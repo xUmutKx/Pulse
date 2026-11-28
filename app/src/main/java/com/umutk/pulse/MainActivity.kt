@@ -116,7 +116,7 @@ open class MainActivity : ComponentActivity() {
         SplashGate.splashed = savedInstanceState != null || this is FilesActivity // the standalone Files app has no opening screen
         WindowCompat.setDecorFitsSystemWindows(window, false)
         beforeContent()
-        setContent { if (this is FilesActivity) FilesRoot() else Root() }
+        setContent { if (this is FilesActivity) FilesRoot() else if (BuildConfig.APP_CORE) Root() }
         if (savedInstanceState == null) handleShare(intent)
     }
 

@@ -2,7 +2,7 @@
 <!-- The free-software full build only (it has the torrent engine): Pulse takes magnet links opened from a browser or any app. The activity is the one of the main manifest; this adds its filter. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
-        <activity android:name="com.umutk.pulse.features.ShareDownloadActivity">
+        <activity android:name="com.umutk.pulse.features.ShareDownloadActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

@@ -53,6 +53,14 @@ android {
     defaultConfig.buildConfigField("String", "STANDALONE_ALIAS", "\"" + pulseAlias + "\"")
     // an app on its own (not Pulse Core): a constant, so the shrinker removes the code of Pulse Core's background work from it (PulseApp)
     defaultConfig.buildConfigField("boolean", "SOLO", if (pulseApp != null && pulseApp != "core") "true" else "false")
+    // one constant for each app and for Pulse Core's own pages: true in Pulse and in Pulse Core's build, true only for its own app in an app on its own
+    // (the screen router in Tools.kt and the main screen read them, so the shrinker drops every other app's screens from an app on its own)
+    run {
+        val soloOf = if (pulseApp != null && pulseApp != "core") pulseApp else null
+        val ids = rootProject.file("scripts/standalone_apps.txt").readLines().filter { it.isNotBlank() && !it.startsWith("#") }.map { it.substringBefore("|") }.filter { it != "core" }
+        for (id in ids) defaultConfig.buildConfigField("boolean", "APP_" + id.uppercase(), if (soloOf == null || soloOf == id) "true" else "false")
+        defaultConfig.buildConfigField("boolean", "APP_CORE", if (soloOf == null) "true" else "false")
+    }
     if (pulseApp != null) {
         defaultConfig.applicationIdSuffix = ".$pulseApp"
         // what an app does not use stays out of its APK: the assets and the native libraries of the other apps (the packs a look or an app needs are downloaded when it is used)

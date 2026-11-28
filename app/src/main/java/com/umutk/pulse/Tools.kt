@@ -65,143 +65,143 @@ import com.umutk.pulse.features.TypeBreakdownScreen
 fun SubScreen(id: String, back: () -> Unit) {
     val root = Environment.getExternalStorageDirectory()
     when {
-        id.startsWith("app:") -> AppDetailsScreen(id.removePrefix("app:"), back)
-        id == "typebreak" -> TypeBreakdownScreen(root, back)
-        id == "folders" -> FolderTreeScreen(root, back)
-        id == "cache" -> CacheCleanerScreen(back)
-        id == "tempgraph" -> TempGraphScreen(back)
-        id == "battery" -> BatteryHealthScreen(back)
-        id == "health" -> HealthScreen(back)
-        id == "qr" -> { com.umutk.pulse.features.QrPage(back) }
-        id == "toolkit" -> { androidx.activity.compose.BackHandler { back() }; com.umutk.pulse.features.ToolkitPage() }
+        (id.startsWith("app:")) && (BuildConfig.APP_CORE) -> AppDetailsScreen(id.removePrefix("app:"), back)
+        (id == "typebreak") && (BuildConfig.APP_CORE) -> TypeBreakdownScreen(root, back)
+        (id == "folders") && (BuildConfig.APP_CORE) -> FolderTreeScreen(root, back)
+        (id == "cache") && (BuildConfig.APP_CORE) -> CacheCleanerScreen(back)
+        (id == "tempgraph") && (BuildConfig.APP_CORE) -> TempGraphScreen(back)
+        (id == "battery") && (BuildConfig.APP_CORE) -> BatteryHealthScreen(back)
+        (id == "health") && (BuildConfig.APP_HEALTH || BuildConfig.APP_CORE) -> HealthScreen(back)
+        (id == "qr") && (BuildConfig.APP_CORE) -> { com.umutk.pulse.features.QrPage(back) }
+        (id == "toolkit") && (BuildConfig.APP_CORE) -> { androidx.activity.compose.BackHandler { back() }; com.umutk.pulse.features.ToolkitPage() }
         // the App lock page: opened from the More menu and the Extra apps group (it had no route, so it showed a blank screen)
-        id == "applock" -> { androidx.activity.compose.BackHandler { back() }; com.umutk.pulse.features.AppLockPage() }
+        (id == "applock") && (BuildConfig.APP_CORE) -> { androidx.activity.compose.BackHandler { back() }; com.umutk.pulse.features.AppLockPage() }
         // Series and movies as a screen of its own (YTXTube's card opens it): not the downloads page with a window over it
-        id == "series" -> { androidx.activity.compose.BackHandler { back() }; com.umutk.pulse.ui.MaxWidthBox { com.umutk.pulse.features.SeasonDl.PageScreen(back) } }
-        id == "extrastore" -> { androidx.activity.compose.BackHandler { back() }; com.umutk.pulse.ui.MaxWidthBox { com.umutk.pulse.extras.store.ExtraStoreScreen(onBack = back) } }
-        id == "installer" -> { androidx.activity.compose.BackHandler { back() }; com.umutk.pulse.features.InstallerPage() }
-        id == "cover" -> {
+        (id == "series") && (BuildConfig.APP_YTX) -> { androidx.activity.compose.BackHandler { back() }; com.umutk.pulse.ui.MaxWidthBox { com.umutk.pulse.features.SeasonDl.PageScreen(back) } }
+        (id == "extrastore") && (BuildConfig.APP_EXTRASTORE) -> { androidx.activity.compose.BackHandler { back() }; com.umutk.pulse.ui.MaxWidthBox { com.umutk.pulse.extras.store.ExtraStoreScreen(onBack = back) } }
+        (id == "installer") && (BuildConfig.APP_FILES || BuildConfig.APP_EXTRASTORE) -> { androidx.activity.compose.BackHandler { back() }; com.umutk.pulse.features.InstallerPage() }
+        (id == "cover") && (BuildConfig.APP_CORE) -> {
             androidx.activity.compose.BackHandler { back() }
             Column(Modifier.fillMaxSize().background(com.umutk.pulse.pageBg).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
                 PHead(tr("Screen cover", "Ekran kapağı"))
                 com.umutk.pulse.features.CoverTool()
             }
         }
-        id == "downloads_settings" -> {
+        (id == "downloads_settings") && (BuildConfig.APP_CORE) -> {
             androidx.activity.compose.BackHandler { back() }
             Column(Modifier.fillMaxSize().background(com.umutk.pulse.pageBg).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
                 PHead("Download manager")
                 com.umutk.pulse.features.SeasonDl.Settings()
             }
         }
-        id == "installer_settings" -> {
+        (id == "installer_settings") && (BuildConfig.APP_CORE) -> {
             androidx.activity.compose.BackHandler { back() }
             Column(Modifier.fillMaxSize().background(com.umutk.pulse.pageBg).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
                 PHead("Installer")
                 InstallWindowSettings()
             }
         }
-        id == "files_settings" -> {
+        (id == "files_settings") && (BuildConfig.APP_CORE) -> {
             androidx.activity.compose.BackHandler { back() }
             Column(Modifier.fillMaxSize().background(com.umutk.pulse.pageBg).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
                 PHead("Files")
                 com.umutk.pulse.features.FilesSettings()
             }
         }
-        id == "ram" -> { androidx.activity.compose.BackHandler { back() }; com.umutk.pulse.features.RamPage() }
-        id == "trayicons" -> com.umutk.pulse.extras.launcher.TrayIconsPage()
-        id == "fonts" -> { androidx.activity.compose.BackHandler { back() }; com.umutk.pulse.features.FontChangerScreen() }
-        id == "dns" -> { androidx.activity.compose.BackHandler { back() }
+        (id == "ram") && (BuildConfig.APP_CORE) -> { androidx.activity.compose.BackHandler { back() }; com.umutk.pulse.features.RamPage() }
+        (id == "trayicons") && (BuildConfig.APP_CORE) -> com.umutk.pulse.extras.launcher.TrayIconsPage()
+        (id == "fonts") && (BuildConfig.APP_CORE) -> { androidx.activity.compose.BackHandler { back() }; com.umutk.pulse.features.FontChangerScreen() }
+        (id == "dns") && (BuildConfig.APP_CORE) -> { androidx.activity.compose.BackHandler { back() }
             // in a window of the launcher the page has no list around it: its cards were drawn on top of each other
             if (com.umutk.pulse.extras.launcher.LocalDesktopWin.current != null) Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { com.umutk.pulse.features.DnsSettings() }
             else com.umutk.pulse.features.DnsSettings() }
-        id == "troubleshoot" -> { androidx.activity.compose.BackHandler { back() }; com.umutk.pulse.features.doctor.TroubleshootScreen(back) }
-        id == "goodlock" -> com.umutk.pulse.extras.goodlock.GoodLockHub(back)
-        id == "buds" -> com.umutk.pulse.extras.buds.DeviceManagerScreen(back)
-        id == "clock" -> com.umutk.pulse.extras.lucid.LucidClockScreen(back)
-        id == "radio" -> com.umutk.pulse.extras.radio.RadioScreen(back)
-        id == "relay" -> com.umutk.pulse.extras.share.ShareHub(back)
-        id == "recap" -> com.umutk.pulse.extras.music.stats.RecapScreen(back)
-        id == "speedtest" -> com.umutk.pulse.extras.speedtest.SpeedTestScreen(back)
-        id == "netlab" -> com.umutk.pulse.extras.netlab.NetLabScreen(back)
-        id == "chargewatts" -> com.umutk.pulse.extras.charging.ChargingWattsScreen(back)
-        id == "mediatools" -> com.umutk.pulse.extras.mediatools.MediaToolsScreen(back)
-        id == "duplicates" -> com.umutk.pulse.features.DuplicatesScreen(back)
-        id == "netusage" -> { androidx.activity.compose.BackHandler { back() }; com.umutk.pulse.features.NetUsageScreen(back) }
-        id == "guide" -> { androidx.activity.compose.BackHandler { back() }; com.umutk.pulse.features.GuidePage() }
-        id == "vault" -> { androidx.activity.compose.BackHandler { back() }; com.umutk.pulse.features.VaultScreen(back) }
-        id == "authenticator" -> { androidx.activity.compose.BackHandler { back() }; com.umutk.pulse.features.AuthenticatorScreen(back) }
-        id == "video" -> com.umutk.pulse.extras.video.VideoHub(back)
-        id == "music" -> com.umutk.pulse.extras.music.MusicHub(back)
-        id == "whitenoise" -> com.umutk.pulse.extras.whitenoise.WhiteNoiseHub(back)
-        id == "voice" -> com.umutk.pulse.extras.voice.VoiceHub(back)
-        id == "notes" -> com.umutk.pulse.extras.notes.NotesHub(back)
-        id == "tempmail" -> com.umutk.pulse.extras.tempmail.TempMailHub(back)
-        id == "ebook" -> com.umutk.pulse.extras.ebook.EbookHub(back)
-        id == "weathermap" -> com.umutk.pulse.extras.weathermap.WeatherMapHub(back)
-        id == "ai" -> com.umutk.pulse.extras.ai.AiHub(back)
-        id == "weather" -> Column(Modifier.fillMaxSize()) {
+        (id == "troubleshoot") && (BuildConfig.APP_CORE) -> { androidx.activity.compose.BackHandler { back() }; com.umutk.pulse.features.doctor.TroubleshootScreen(back) }
+        (id == "goodlock") && (BuildConfig.APP_CORE) -> com.umutk.pulse.extras.goodlock.GoodLockHub(back)
+        (id == "buds") && (BuildConfig.APP_CORE) -> com.umutk.pulse.extras.buds.DeviceManagerScreen(back)
+        (id == "clock") && (BuildConfig.APP_CLOCK) -> com.umutk.pulse.extras.lucid.LucidClockScreen(back)
+        (id == "radio") && (BuildConfig.APP_CORE) -> com.umutk.pulse.extras.radio.RadioScreen(back)
+        (id == "relay") && (BuildConfig.APP_LOCALSEND) -> com.umutk.pulse.extras.share.ShareHub(back)
+        (id == "recap") && (BuildConfig.APP_MUSIC) -> com.umutk.pulse.extras.music.stats.RecapScreen(back)
+        (id == "speedtest") && (BuildConfig.APP_CORE) -> com.umutk.pulse.extras.speedtest.SpeedTestScreen(back)
+        (id == "netlab") && (BuildConfig.APP_CORE) -> com.umutk.pulse.extras.netlab.NetLabScreen(back)
+        (id == "chargewatts") && (BuildConfig.APP_CORE) -> com.umutk.pulse.extras.charging.ChargingWattsScreen(back)
+        (id == "mediatools") && (BuildConfig.APP_CORE) -> com.umutk.pulse.extras.mediatools.MediaToolsScreen(back)
+        (id == "duplicates") && (BuildConfig.APP_CORE) -> com.umutk.pulse.features.DuplicatesScreen(back)
+        (id == "netusage") && (BuildConfig.APP_CORE) -> { androidx.activity.compose.BackHandler { back() }; com.umutk.pulse.features.NetUsageScreen(back) }
+        (id == "guide") && (BuildConfig.APP_CORE) -> { androidx.activity.compose.BackHandler { back() }; com.umutk.pulse.features.GuidePage() }
+        (id == "vault") && (BuildConfig.APP_CORE) -> { androidx.activity.compose.BackHandler { back() }; com.umutk.pulse.features.VaultScreen(back) }
+        (id == "authenticator") && (BuildConfig.APP_CORE) -> { androidx.activity.compose.BackHandler { back() }; com.umutk.pulse.features.AuthenticatorScreen(back) }
+        (id == "video") && (BuildConfig.APP_VIDEO) -> com.umutk.pulse.extras.video.VideoHub(back)
+        (id == "music") && (BuildConfig.APP_MUSIC) -> com.umutk.pulse.extras.music.MusicHub(back)
+        (id == "whitenoise") && (BuildConfig.APP_WHITENOISE) -> com.umutk.pulse.extras.whitenoise.WhiteNoiseHub(back)
+        (id == "voice") && (BuildConfig.APP_VOICE) -> com.umutk.pulse.extras.voice.VoiceHub(back)
+        (id == "notes") && (BuildConfig.APP_NOTES) -> com.umutk.pulse.extras.notes.NotesHub(back)
+        (id == "tempmail") && (BuildConfig.APP_TEMPMAIL) -> com.umutk.pulse.extras.tempmail.TempMailHub(back)
+        (id == "ebook") && (BuildConfig.APP_EBOOK) -> com.umutk.pulse.extras.ebook.EbookHub(back)
+        (id == "weathermap") && (BuildConfig.APP_WEATHER) -> com.umutk.pulse.extras.weathermap.WeatherMapHub(back)
+        (id == "ai") && (BuildConfig.APP_AI) -> com.umutk.pulse.extras.ai.AiHub(back)
+        (id == "weather") && (BuildConfig.APP_WEATHER) -> Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxWidth()) { com.umutk.pulse.extras.weather.WeatherHub(back) }
         }
-        id == "paint" -> com.umutk.pulse.extras.paint.PaintHub(back)
-        id == "browser" -> com.umutk.pulse.extras.browser.BrowserHub(back)
-        id == "office" -> { androidx.activity.compose.BackHandler { back() }; OfficePage() }
-        id == "calculator" -> com.umutk.pulse.extras.calculator.CalculatorHub(back)
-        id == "terminal" -> { androidx.activity.compose.BackHandler { back() }; com.umutk.pulse.features.TerminalPage() }
-        id == "code" -> com.umutk.pulse.extras.code.CodeHome(back)
-        id == "localsend" -> com.umutk.pulse.extras.share.ShareHub(back)
-        id == "palette" -> com.umutk.pulse.extras.palette.PaletteHub(back)
-        id == "blackout" -> com.umutk.pulse.extras.blackout.BlackOutHub(back)
-        id == "gamehub" -> com.umutk.pulse.extras.gamehub.GameHubHub(back)
-        id == "island" -> com.umutk.pulse.extras.island.IslandHub(back)
-        id == "keyboard" -> com.umutk.pulse.extras.keyboard.KeyboardSettings(back)
-        id == "notifhist" -> com.umutk.pulse.extras.notifhist.NotifHistoryScreen(back)
-        id == "crashlog" -> CrashLogScreen(back)
-        id == "screenrec" -> com.umutk.pulse.extras.screenrec.ScreenRecHub(back)
-        id == "launcher" -> com.umutk.pulse.extras.launcher.LauncherSettings(back)
-        id == "messages" -> MessagesScreen(back)
+        (id == "paint") && (BuildConfig.APP_PAINT) -> com.umutk.pulse.extras.paint.PaintHub(back)
+        (id == "browser") && (BuildConfig.APP_BROWSER) -> com.umutk.pulse.extras.browser.BrowserHub(back)
+        (id == "office") && (BuildConfig.APP_OFFICE) -> { androidx.activity.compose.BackHandler { back() }; OfficePage() }
+        (id == "calculator") && (BuildConfig.APP_CALCULATOR) -> com.umutk.pulse.extras.calculator.CalculatorHub(back)
+        (id == "terminal") && (BuildConfig.APP_TERMINAL) -> { androidx.activity.compose.BackHandler { back() }; com.umutk.pulse.features.TerminalPage() }
+        (id == "code") && (BuildConfig.APP_CODE) -> com.umutk.pulse.extras.code.CodeHome(back)
+        (id == "localsend") && (BuildConfig.APP_LOCALSEND) -> com.umutk.pulse.extras.share.ShareHub(back)
+        (id == "palette") && (BuildConfig.APP_PALETTE) -> com.umutk.pulse.extras.palette.PaletteHub(back)
+        (id == "blackout") && (BuildConfig.APP_BLACKOUT) -> com.umutk.pulse.extras.blackout.BlackOutHub(back)
+        (id == "gamehub") && (BuildConfig.APP_GAMEHUB) -> com.umutk.pulse.extras.gamehub.GameHubHub(back)
+        (id == "island") && (BuildConfig.APP_ISLAND) -> com.umutk.pulse.extras.island.IslandHub(back)
+        (id == "keyboard") && (BuildConfig.APP_KEYBOARD) -> com.umutk.pulse.extras.keyboard.KeyboardSettings(back)
+        (id == "notifhist") && (BuildConfig.APP_NOTIFHIST) -> com.umutk.pulse.extras.notifhist.NotifHistoryScreen(back)
+        (id == "crashlog") && (BuildConfig.APP_CORE) -> CrashLogScreen(back)
+        (id == "screenrec") && (BuildConfig.APP_SCREENREC) -> com.umutk.pulse.extras.screenrec.ScreenRecHub(back)
+        (id == "launcher") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.LauncherSettings(back)
+        (id == "messages") && (BuildConfig.APP_MESSAGES) -> MessagesScreen(back)
         // Pulse's own pages (Task Manager, This PC ...), for the launcher's windows
-        id == "win:notepad" -> com.umutk.pulse.extras.launcher.NotepadApp()
-        id == "win:snake" -> com.umutk.pulse.extras.launcher.SnakeGame()
-        id == "win:2048" -> com.umutk.pulse.extras.launcher.Game2048()
-        id == "win:tictactoe" -> com.umutk.pulse.extras.launcher.TicTacToeGame()
-        id.startsWith("win:fun:") -> com.umutk.pulse.extras.launcher.FunAppScreen(id.removePrefix("win:fun:"))
+        (id == "win:notepad") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.NotepadApp()
+        (id == "win:snake") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.SnakeGame()
+        (id == "win:2048") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.Game2048()
+        (id == "win:tictactoe") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.TicTacToeGame()
+        (id.startsWith("win:fun:")) && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.FunAppScreen(id.removePrefix("win:fun:"))
         // the launcher's own settings in a window of the desktop: they change the launcher (its look, wallpaper, icons), not the app
-        id.startsWith("win:lsettings:") -> { val win = com.umutk.pulse.extras.launcher.LocalDesktopWin.current; com.umutk.pulse.extras.launcher.LauncherSettings(back = { win?.let { com.umutk.pulse.extras.launcher.DesktopWindows.close(it) } }, fromLauncher = true, startCat = id.removePrefix("win:lsettings:")) }
-        id == "win:lsettings" -> { val win = com.umutk.pulse.extras.launcher.LocalDesktopWin.current; com.umutk.pulse.extras.launcher.LauncherSettings(back = { win?.let { com.umutk.pulse.extras.launcher.DesktopWindows.close(it) } }, fromLauncher = true) }
-        id == "win:regedit" -> com.umutk.pulse.extras.launcher.MiniRegistry()
-        id == "win:devmgmt" -> com.umutk.pulse.extras.launcher.DeviceManagerWindow()
-        id == "win:eventvwr" -> com.umutk.pulse.extras.launcher.EventViewerWindow()
-        id == "win:diskmgmt" -> com.umutk.pulse.extras.launcher.DiskManagementWindow()
-        id == "win:taskschd" -> com.umutk.pulse.extras.launcher.TaskSchedulerWindow()
-        id == "win:security" -> com.umutk.pulse.extras.launcher.WindowsSecurityWindow()
-        id == "win:gallery" -> com.umutk.pulse.extras.launcher.GalleryWindow()
-        id.startsWith("view:") -> com.umutk.pulse.extras.launcher.FileWindow(id.removePrefix("view:"))
-        id == "game:minesweeper" -> com.umutk.pulse.extras.launcher.MinesweeperGame()
-        id == "game:hub" -> com.umutk.pulse.extras.launcher.GameHub()
-        id == "game:freecell" -> com.umutk.pulse.extras.launcher.FreeCellGame()
-        id == "game:chess" || id == "game:checkers" || id == "game:connect4" -> com.umutk.pulse.extras.launcher.TinyGameHost(id.removePrefix("game:"))
-        id == "game:solitaire" -> com.umutk.pulse.extras.launcher.SolitaireGame()
-        id == "store:launcher" -> com.umutk.pulse.extras.launcher.LauncherStoreWindow()
-        id == "page:filestabs" -> com.umutk.pulse.extras.launcher.ExplorerTabsWindow()
-        id == "controlcenter" -> com.umutk.pulse.extras.launcher.ControlCenterWindow()
-        id == "wpsettings" -> com.umutk.pulse.extras.launcher.PhoneSettingsHome()
-        id == "controlpanel" -> com.umutk.pulse.extras.launcher.ControlPanelHome()
-        id == "winsettings" -> com.umutk.pulse.extras.launcher.WindowsSettingsHome()
-        id == "page:taskmgr" -> com.umutk.pulse.extras.launcher.TaskManagerWindow()
-        id == "page:processes" -> ProcessesPage()
-        id == "page:performance" -> PerformancePage()
-        id == "page:history" -> HistoryPage()
-        id == "page:startup" -> StartupPage()
-        id == "page:details" -> DetailsPage()
-        id == "page:services" -> ServicesPage()
-        id == "page:apps" -> AppsPage()
-        id == "page:device" -> DeviceModule()
-        id == "page:settings" -> SettingsPage()
-        id == "page:recycle" -> com.umutk.pulse.features.RecycleBinPage()
-        id == "page:terminal" -> com.umutk.pulse.features.TerminalPage()
-        id == "page:cmd" -> com.umutk.pulse.features.TerminalPage(windows = true)
-        id == "page:files" -> com.umutk.pulse.features.FilesPage()
+        (id.startsWith("win:lsettings:")) && (BuildConfig.APP_LAUNCHER) -> { val win = com.umutk.pulse.extras.launcher.LocalDesktopWin.current; com.umutk.pulse.extras.launcher.LauncherSettings(back = { win?.let { com.umutk.pulse.extras.launcher.DesktopWindows.close(it) } }, fromLauncher = true, startCat = id.removePrefix("win:lsettings:")) }
+        (id == "win:lsettings") && (BuildConfig.APP_LAUNCHER) -> { val win = com.umutk.pulse.extras.launcher.LocalDesktopWin.current; com.umutk.pulse.extras.launcher.LauncherSettings(back = { win?.let { com.umutk.pulse.extras.launcher.DesktopWindows.close(it) } }, fromLauncher = true) }
+        (id == "win:regedit") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.MiniRegistry()
+        (id == "win:devmgmt") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.DeviceManagerWindow()
+        (id == "win:eventvwr") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.EventViewerWindow()
+        (id == "win:diskmgmt") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.DiskManagementWindow()
+        (id == "win:taskschd") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.TaskSchedulerWindow()
+        (id == "win:security") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.WindowsSecurityWindow()
+        (id == "win:gallery") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.GalleryWindow()
+        (id.startsWith("view:")) && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.FileWindow(id.removePrefix("view:"))
+        (id == "game:minesweeper") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.MinesweeperGame()
+        (id == "game:hub") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.GameHub()
+        (id == "game:freecell") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.FreeCellGame()
+        (id == "game:chess" || id == "game:checkers" || id == "game:connect4") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.TinyGameHost(id.removePrefix("game:"))
+        (id == "game:solitaire") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.SolitaireGame()
+        (id == "store:launcher") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.LauncherStoreWindow()
+        (id == "page:filestabs") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.ExplorerTabsWindow()
+        (id == "controlcenter") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.ControlCenterWindow()
+        (id == "wpsettings") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.PhoneSettingsHome()
+        (id == "controlpanel") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.ControlPanelHome()
+        (id == "winsettings") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.WindowsSettingsHome()
+        (id == "page:taskmgr") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.TaskManagerWindow()
+        (id == "page:processes") && (BuildConfig.APP_CORE) -> ProcessesPage()
+        (id == "page:performance") && (BuildConfig.APP_CORE) -> PerformancePage()
+        (id == "page:history") && (BuildConfig.APP_CORE) -> HistoryPage()
+        (id == "page:startup") && (BuildConfig.APP_CORE) -> StartupPage()
+        (id == "page:details") && (BuildConfig.APP_CORE) -> DetailsPage()
+        (id == "page:services") && (BuildConfig.APP_CORE) -> ServicesPage()
+        (id == "page:apps") && (BuildConfig.APP_CORE) -> AppsPage()
+        (id == "page:device") && (BuildConfig.APP_CORE) -> DeviceModule()
+        (id == "page:settings") && (BuildConfig.APP_CORE) -> SettingsPage()
+        (id == "page:recycle") && (BuildConfig.APP_CORE) -> com.umutk.pulse.features.RecycleBinPage()
+        (id == "page:terminal") && (BuildConfig.APP_CORE) -> com.umutk.pulse.features.TerminalPage()
+        (id == "page:cmd") && (BuildConfig.APP_CORE) -> com.umutk.pulse.features.TerminalPage(windows = true)
+        (id == "page:files") && (BuildConfig.APP_CORE) -> com.umutk.pulse.features.FilesPage()
     }
 }
 
