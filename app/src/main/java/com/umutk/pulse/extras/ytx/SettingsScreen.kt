@@ -1307,6 +1307,25 @@ private fun GeneralModificationContent(context: Context) {
 
         HorizontalDivider(color = c.onSurface.copy(alpha = 0.08f))
 
+        // the progress bar: its colour, the thickness of the bar under the video and its knob (a comet with a rainbow tail at first)
+        Spacer(Modifier.height(8.dp))
+        Text(text = I18n.t("progress_bar", "Progress bar"), fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = c.onSurface)
+        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ScrubberStyle.colors.forEach { col ->
+                Box(Modifier.size(30.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(col))
+                    .then(if (ScrubberStyle.color == col) Modifier.border(3.dp, c.onSurface, androidx.compose.foundation.shape.CircleShape) else Modifier)
+                    .clickable { ScrubberStyle.color = col; ScrubberStyle.save() })
+            }
+        }
+        Text(I18n.t("progress_thickness", "Thickness") + ": " + "%.0f".format(ScrubberStyle.thick), fontSize = 13.sp, color = c.onSurfaceVariant)
+        androidx.compose.material3.Slider(ScrubberStyle.thick, { ScrubberStyle.thick = it }, valueRange = 2f..8f, steps = 5, onValueChangeFinished = { ScrubberStyle.save() })
+        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("comet" to I18n.t("knob_comet", "Comet"), "dot" to I18n.t("knob_dot", "Dot"), "none" to I18n.t("knob_none", "None")).forEach { (k, n) ->
+                androidx.compose.material3.FilterChip(selected = ScrubberStyle.knob == k, onClick = { ScrubberStyle.knob = k; ScrubberStyle.save() }, label = { Text(n) })
+            }
+        }
+        HorizontalDivider(color = c.onSurface.copy(alpha = 0.08f))
+
         Spacer(Modifier.height(8.dp))
         Text(
             text = I18n.t("sponsorblock", "SponsorBlock"),

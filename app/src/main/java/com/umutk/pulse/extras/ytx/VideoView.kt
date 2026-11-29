@@ -1571,6 +1571,18 @@ private val FullscreenScrubKnobDragging = 6.dp
 
 
 @Composable
+/** The look of the progress bar (YTXTube settings > Progress bar): its colour, the thickness of the bar under the video, and its knob. */
+internal object ScrubberStyle {
+    private fun p() = runCatching { YTXTubeApplication.appContext.getSharedPreferences("ytx_scrub", android.content.Context.MODE_PRIVATE) }.getOrNull()
+    val colors = listOf(0xFFFF0033, 0xFFFFFFFF, 0xFF3EA6FF, 0xFF2BD47D, 0xFFFF5FA2, 0xFFFFC83D, 0xFFB388FF)
+    var color by mutableStateOf(p()?.getLong("color", colors[0]) ?: colors[0])
+    var thick by mutableStateOf(p()?.getFloat("thick", 3f) ?: 3f)
+    /** "comet": a small comet with a rainbow tail that waves as the video plays (the default); "dot": a plain round knob; "none": no knob */
+    var knob by mutableStateOf(p()?.getString("knob", "comet") ?: "comet")
+    fun save() { p()?.edit()?.putLong("color", color)?.putFloat("thick", thick)?.putString("knob", knob)?.apply() }
+}
+
+@Composable
 private fun Scrubber(
     segments: List<SponsorBlock.Segment>,
     positionMs: Long,
@@ -1603,12 +1615,15 @@ private fun Scrubber(
 
     val chromeActive = active || dragging
     val playedColor by animateColorAsState(
-        if (chromeActive) ScrubberActiveRed else played,
+        if (chromeActive) Color(ScrubberStyle.color) else played,
         tween(160, easing = Motion.Emphasized),
         label = "scrubPlayed",
     )
     val knobRadius by animateDpAsState(if (dragging) knobDragging else knob, label = "knob")
-    val h = if (edgeToEdge) 2.dp else trackHeight
+    val h = if (edgeToEdge) ScrubberStyle.thick.dp else trackHeight
+    // the rainbow tail of the comet waves on its own
+    val wave by androidx.compose.animation.core.rememberInfiniteTransition(label = "comet").animateFloat(0f, 1f,
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.LinearEasing)), label = "wave")
     val insetEnds = !edgeToEdge
     Canvas(
         modifier = modifier
@@ -1667,7 +1682,8 @@ private fun Scrubber(
             },
     ) {
         val trackH = h.toPx()
-        val centerY = if (edgeToEdge) edgeTouchPadAbove.toPx() else size.height / 2f
+        // the bar under the video lies wholly inside the video (it was centred on its bottom edge, and the page under the video hid half of it and of the knob)
+        val centerY = if (edgeToEdge) edgeTouchPadAbove.toPx() - trackH / 2f else size.height / 2f
         val y = centerY - trackH / 2f
         val r = CornerRadius(trackH / 2f)
         val endInset = if (insetEnds) trackH / 2f else 0f
@@ -1681,10 +1697,27 @@ private fun Scrubber(
             val x1 = left + trackW * (seg.endMs.toFloat() / duration).coerceIn(0f, 1f)
             if (x1 > x0) drawRoundRect(seg.category.color, Offset(x0, y), Size(x1 - x0, trackH), r)
         }
-        if (chromeActive) {
-            val knobR = knobRadius.toPx()
+        val kind = ScrubberStyle.knob
+        if (kind == "comet" || (chromeActive && kind == "dot")) {
+            val knobR = knobRadius.toPx() * (if (kind == "comet" && !chromeActive) .8f else 1f)
             val knobX = (left + trackW * playedFraction).coerceIn(left + knobR, left + trackW - knobR)
-            drawCircle(playedColor, radius = knobR, center = Offset(knobX, centerY))
+            // under the video the knob stands above the edge, so it is never cut
+            val ky = if (edgeToEdge) (edgeTouchPadAbove.toPx() - knobR).coerceAtLeast(knobR) else centerY
+            if (kind == "comet") {
+                // a tail of six colour bands behind the head, each a little wave
+                val bands = listOf(0xFFFF3B30, 0xFFFF9500, 0xFFFFCC00, 0xFF34C759, 0xFF0A84FF, 0xFFAF52DE)
+                val tail = (knobR * 5f).coerceAtMost(knobX - left)
+                val band = knobR * 2f / bands.size
+                val steps = 6
+                for (i in 0 until steps) {
+                    val x0 = knobX - tail + tail * i / steps
+                    val w = tail / steps + 1f
+                    val dy = kotlin.math.sin((i / steps.toFloat() + wave) * 2f * Math.PI.toFloat()) * knobR * .25f
+                    bands.forEachIndexed { b, col -> drawRect(Color(col).copy(alpha = .35f + .65f * i / steps), Offset(x0, ky - knobR + b * band + dy), Size(w, band)) }
+                }
+                drawCircle(Color.White, radius = knobR, center = Offset(knobX, ky))
+                drawCircle(Color(ScrubberStyle.color), radius = knobR * .6f, center = Offset(knobX, ky))
+            } else drawCircle(playedColor, radius = knobR, center = Offset(knobX, ky))
         }
     }
 }
