@@ -40,11 +40,9 @@ class NotifArt(private val ctx: Context) : BitmapLoader {
         val f = SettableFuture.create<Bitmap>()
         Thread {
             val own = runCatching { trackArt(ctx, Track(path, metadata.title?.toString(), artist = metadata.artist?.toString(), album = metadata.albumTitle?.toString()))?.asAndroidBitmap() }.getOrNull()
-            if (own != null) f.set(own)
-            else {
-                val fb = base.loadBitmapFromMetadata(metadata)
-                if (fb == null) f.setException(IllegalStateException("no cover")) else f.setFuture(fb)
-            }
+            // a song with no cover of its own (none in the file, none picked, none found online): the notification shows plain black, as the player does,
+            // not the system's stock album picture
+            f.set(own ?: android.graphics.Bitmap.createBitmap(64, 64, android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.BLACK) })
         }.start()
         return f
     }

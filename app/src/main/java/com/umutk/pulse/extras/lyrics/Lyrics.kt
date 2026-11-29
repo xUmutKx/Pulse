@@ -46,8 +46,8 @@ object Lyrics {
                 return@withContext local
             }
             val key = "t|${artist.trim().lowercase()}|${title.trim().lowercase()}"
-            // a song that had no lyrics online is not asked again for three days
-            if (missed(app, key)) return@withContext null
+            // a song that had no lyrics online is not asked again for three days; a song whose lyrics were deleted twice waits for a search by hand
+            if (missed(app, key) || manualOnly(app, title, artist)) return@withContext null
             val client = LrclibClient(LyricsCache(null))
             val sec = (durationMs / 1000).toInt().takeIf { it > 0 }
             val asked = runCatching { smartFind(client, title, artist, album, sec)?.let { it to (if (it.second) "ovh" else "lrclib") }?.let { it.first.first to it.second } }
@@ -479,18 +479,26 @@ object Lyrics {
     fun forget(ctx: Context, path: String?, title: String, artist: String) {
         val app = ctx.applicationContext
         val key = "t|${artist.trim().lowercase()}|${title.trim().lowercase()}"
-        // these lyrics are remembered as refused: a new search does not give the same ones back
-        path?.let { p -> runCatching { localRecord(p, title, artist) }.getOrNull() }?.let { r ->
-            rejPrefs(app).edit().putStringSet(sha(key), rejectedSet(app, key) + fingerprint(r)).apply()
-        }
+        // these lyrics are remembered as refused, wherever they came from (beside the file, or the copy kept in the app for a stream): a new search does not give them back
+        val st = LyricsStore(app)
+        val saved = runCatching { st.load(path, artist, title) }.getOrNull()
+        val r0 = path?.let { p -> runCatching { localRecord(p, title, artist) }.getOrNull() } ?: saved
+        val refused = rejectedSet(app, key) + listOfNotNull(r0?.let { fingerprint(it) })
+        // how many times the lyrics of this song were deleted: after the second, the song asks for a search by hand instead of finding lyrics by itself
+        rejPrefs(app).edit().putStringSet(sha(key), refused).putInt("n_" + sha(key), rejPrefs(app).getInt("n_" + sha(key), 0) + 1).apply()
         path?.let { runCatching { editFile(app, it).delete() } }
+        // the copy kept in the app goes for every song (it was kept for a stream too, and came straight back the next time)
+        saved?.let { runCatching { st.delete(it, path?.takeIf { p -> !p.contains("://") }) } }
         if (path != null && !path.contains("://")) {
-            runCatching { val st = LyricsStore(app); st.load(path, artist, title)?.let { st.delete(it, path) } }
             runCatching { File(path.substringBeforeLast('.') + ".lrc").delete(); File(path.substringBeforeLast('.') + ".txt").delete() }
         }
         // not marked as a miss any more: the next search gives the next likeliest find (the refused one is left out), or nothing
         missPrefs(app).edit().remove(sha(key)).apply()
     }
+
+    /** The lyrics of this song were deleted twice: no lyrics are taken from the net by themselves any more, the search by hand opens instead. */
+    fun manualOnly(ctx: Context, title: String, artist: String): Boolean =
+        rejPrefs(ctx.applicationContext).getInt("n_" + sha("t|${artist.trim().lowercase()}|${title.trim().lowercase()}"), 0) >= 2
 
     private fun missPrefs(c: Context) = c.getSharedPreferences("lyrics_miss", Context.MODE_PRIVATE)
     private fun missed(c: Context, key: String, ttlMs: Long = 3L * 24 * 3600 * 1000) = System.currentTimeMillis() - missPrefs(c).getLong(sha(key), 0L) < ttlMs
