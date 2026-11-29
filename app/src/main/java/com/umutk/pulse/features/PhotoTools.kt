@@ -1,5 +1,6 @@
 package com.umutk.pulse.features
 
+import androidx.compose.foundation.gestures.detectTransformGestures
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap

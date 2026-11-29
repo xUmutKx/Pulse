@@ -1,5 +1,6 @@
 package com.umutk.pulse.extras.video
 
+import androidx.compose.material.icons.outlined.SmartDisplay
 import android.Manifest
 import android.app.Activity
 import android.content.Context

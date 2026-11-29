@@ -1,5 +1,6 @@
 package com.umutk.pulse.extras.video
 
+import androidx.compose.material.icons.outlined.OpenInFull
 import android.content.Context
 import android.content.Intent
 import android.graphics.PixelFormat

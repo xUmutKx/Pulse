@@ -1,5 +1,6 @@
 package com.umutk.pulse.extras.ytx
 
+import androidx.compose.animation.core.animateFloat
 import android.app.Activity
 import android.content.Context
 import android.media.AudioManager
@@ -1572,7 +1573,6 @@ private val FullscreenScrubKnobDragging = 6.dp
 
 
 
-@Composable
 /** The look of the progress bar (YTXTube settings > Progress bar): its colour, the thickness of the bar under the video, and its knob. */
 internal object ScrubberStyle {
     private fun p() = runCatching { YTXTubeApplication.appContext.getSharedPreferences("ytx_scrub", android.content.Context.MODE_PRIVATE) }.getOrNull()

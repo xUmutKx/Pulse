@@ -1,5 +1,12 @@
 package com.umutk.pulse.extras.video
 
+import androidx.compose.material.icons.outlined.HighQuality
+import androidx.compose.material.icons.outlined.Shuffle
+import androidx.compose.material.icons.outlined.Headphones
+import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.ZoomOutMap
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Check
 import android.app.PictureInPictureParams
