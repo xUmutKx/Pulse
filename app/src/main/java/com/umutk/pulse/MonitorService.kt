@@ -389,23 +389,26 @@ class BottleTile : ToolkitTile() {
     // a tap spins in the panel: the tile shows the angle the bottle stops at (0 is up)
     override fun subtitleFor(values: FloatArray?): String? = prefs.getInt("bottle_last", -1).takeIf { it >= 0 }?.let { "$it°" }
     override fun act(): Boolean { prefs.edit().putInt("bottle_last", (0..359).random()).apply(); return true }
-    // the bottle turns on the tile itself: three turns that slow down (fast at first, then slower and slower) and stop at the angle that came up
+    // the bottle on the tile itself: for 1.5 s it jumps to one random direction after another, then it stops on the one that came up
     override fun onClick() {
         val target = (0..359).random()
         prefs.edit().putInt("bottle_last", target).apply()
-        val d = androidx.core.content.ContextCompat.getDrawable(this, R.drawable.ic_qs_bottle) ?: run { paint(); return }
-        val size = 128; val frames = 36; val total = 360f * 3 + target
+        val d = androidx.core.content.ContextCompat.getDrawable(this, R.drawable.ic_qs_bottle)?.mutate() ?: return
+        val size = 128; val frames = 14
         var i = 0
+        var last = target
         val step = object : Runnable {
             override fun run() {
-                val t = i / frames.toFloat()
-                val eased = 1f - (1f - t) * (1f - t) * (1f - t)
+                // a new direction each time, never close to the last one (so every frame is a visible turn); the last frame is the result
+                val ang = if (i >= frames) target else { var a: Int; do { a = (0..359).random() } while (kotlin.math.abs(((a - last + 540) % 360) - 180) < 60); a }
+                last = ang
                 val bmp = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
                 val cv = android.graphics.Canvas(bmp)
-                cv.rotate(total * eased, size / 2f, size / 2f)
-                d.setBounds(0, 0, size, size); d.setTint(android.graphics.Color.WHITE); d.draw(cv)
+                cv.rotate(ang.toFloat(), size / 2f, size / 2f)
+                // a little room round the bottle so its ends are not cut when it lies across
+                d.setBounds(size / 10, size / 10, size - size / 10, size - size / 10); d.setTint(android.graphics.Color.WHITE); d.draw(cv)
                 qsTile?.apply { state = Tile.STATE_ACTIVE; icon = Icon.createWithBitmap(bmp); subtitleCompat = if (i >= frames) "$target°" else null; updateTile() }
-                if (i < frames) { i++; main.postDelayed(this, 50L + i * 2L) }
+                if (i < frames) { i++; main.postDelayed(this, 107L) }
             }
         }
         main.removeCallbacksAndMessages(null); main.post(step)
