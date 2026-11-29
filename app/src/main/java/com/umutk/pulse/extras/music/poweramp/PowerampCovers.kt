@@ -229,6 +229,23 @@ internal fun CoverArtDialog(track: Track, style: PowerampStyle, onSaved: () -> U
         ) {
             Text(tr("Album art", "Albüm kapağı"), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(12.dp))
+            // a cover drawn by the app (CoverArt): a background, about ten things from the song's genre and its name; Another draws a new one, Use this keeps it
+            var variant by remember { mutableIntStateOf(0) }
+            val made = remember(track.path, variant) { runCatching { com.umutk.pulse.extras.music.CoverArt.make(track, 512, variant) }.getOrNull() }
+            Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                made?.let { androidx.compose.foundation.Image(it.asImageBitmap(), null, Modifier.size(110.dp).clip(RoundedCornerShape(12.dp))) }
+                Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(tr("Another", "Başka bir tane"), color = Color.White, fontSize = 14.sp, modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(Color(0x33FFFFFF)).clickable { variant++ }.padding(horizontal = 16.dp, vertical = 8.dp))
+                    Text(tr("Use this", "Bunu kullan"), color = Color.Black, fontSize = 14.sp, modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(Color.White).clickable {
+                        val b = made ?: return@clickable
+                        saving = true
+                        scope.launch {
+                            withContext(Dispatchers.IO) { runCatching { val o = java.io.ByteArrayOutputStream(); b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 92, o); PowerampCovers.save(ctx, track.path, o.toByteArray()) } }
+                            saving = false; onSaved(); onClose()
+                        }
+                    }.padding(horizontal = 16.dp, vertical = 8.dp))
+                }
+            }
             // the names can always be spelled another way: artist and song (or album), then search again
             if (hits?.isNotEmpty() == true) Column(Modifier.padding(bottom = 10.dp)) {
                 @Composable fun f2(v: String, hint: String, on: (String) -> Unit) = androidx.compose.foundation.text.BasicTextField(

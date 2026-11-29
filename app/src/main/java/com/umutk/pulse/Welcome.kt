@@ -271,11 +271,16 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "store" to (tr("Apps on their own no longer carry Pulse Core: they are built without its main screen, widgets and tiles, so they are smaller.",
-        "Ayrı uygulamalar artık Pulse Core'u taşımıyor: ana ekranı, widget'ları ve karoları olmadan derleniyor, bu yüzden daha küçükler.")),
-    "lock" to (tr("Fixed a crash of the music, video and lyrics widgets on Android 10 and older phones.",
-        "Müzik, video ve söz widget'larının Android 10 ve eski telefonlardaki çökmesi düzeltildi.")),
-    "touch" to (tr("The Motion cues tile has a bigger icon.", "Hareket noktaları karosunun ikonu büyüdü.")),
+    "video" to (tr("Video player: a bottom bar with Videos, YouTube, Link, History and Settings; YouTube videos play in the player itself with a quality choice.",
+        "Video oynatıcı: Videolar, YouTube, Bağlantı, Geçmiş ve Ayarlar ile alt çubuk; YouTube videoları kalite seçimiyle oynatıcının kendisinde oynar.")),
+    "music" to (tr("Music: covers drawn for songs without one, deleted lyrics stay deleted, YouTube Music goes on with its radio.",
+        "Müzik: kapağı olmayan şarkılara çizilen kapaklar, silinen sözler geri gelmez, YouTube Music radyosuyla devam eder.")),
+    "folder" to (tr("Files: the bar of picked files in the top row, Delete back, and a file menu you set yourself.",
+        "Dosyalar: seçilenlerin çubuğu üst satırda, Sil geri geldi ve kendin düzenlediğin dosya menüsü.")),
+    "keyboard" to (tr("Keyboard anywhere from a notification, Floating in the keyboard's menu, . and , on the number pad.",
+        "Bildirimden her yerde klavye, klavye menüsünde Yüzen, sayı tuşlarında . ve ,.")),
+    "lock" to (tr("Fixed the music widget crash on Android 10 and older; updates keep your build (full stays full).",
+        "Android 10 ve eskilerde müzik widget çökmesi düzeltildi; güncellemeler kurduğun sürümü korur (full, full kalır).")),
 )
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable

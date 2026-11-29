@@ -337,7 +337,11 @@ fun MusicSettingsSections(engine: MusicPlayerEngine, which: SettingsFor, onResca
     }
 
     if (cat == "notif") {
-        FlatSection(tr("Cover", "Kapak")) { SwitchRow(tr("Cover in notification", "Bildirimde kapak"), nArt) { nArt = it; MusicSettings.setNotificationArt(c, it) } }
+        FlatSection(tr("Cover", "Kapak")) {
+            SwitchRow(tr("Cover in notification", "Bildirimde kapak"), nArt) { nArt = it; MusicSettings.setNotificationArt(c, it) }
+            var auto by remember { mutableStateOf(MusicSettings.autoCovers(c)) }
+            SwitchRow(tr("Draw covers for songs without one", "Kapağı olmayan şarkılara kapak çiz"), auto) { auto = it; MusicSettings.setAutoCovers(c, it); forgetAllArt() }
+        }
         com.umutk.pulse.extras.music.notif.NotificationSettingsSection()
     }
     if (cat == "misc") com.umutk.pulse.extras.lyrics.LiveLyricsSettingsSection()
