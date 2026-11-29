@@ -477,14 +477,17 @@ private fun NumPad(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.comp
     listOf("123", "456", "789").forEach { line ->
         Row(Modifier.fillMaxWidth()) { line.forEach { d -> Key(th, st, act, KbKey(d.toString(), KeyKind.CHAR, 1f), h) } }
     }
+    // the fourth and fifth rows have the decimal point and the comma too, to write an amount with its cents
     Row(Modifier.fillMaxWidth()) {
         Key(th, st, act, KbKey("+", KeyKind.CHAR, 1f), h)
         Key(th, st, act, KbKey("0", KeyKind.CHAR, 1f), h)
+        Key(th, st, act, KbKey(".", KeyKind.CHAR, 1f), h)
         Key(th, st, act, KbKey("", KeyKind.DELETE, 1f), h)
     }
     Row(Modifier.fillMaxWidth()) {
         Key(th, st, act, KbKey("*", KeyKind.CHAR, 1f), h * .8f)
         Key(th, st, act, KbKey("#", KeyKind.CHAR, 1f), h * .8f)
+        Key(th, st, act, KbKey(",", KeyKind.CHAR, 1f), h * .8f)
         // the bottom right key: the field's action, or the character chosen in Settings > Keyboard > Number pad
         val ek = KeyboardPrefs.numEnter
         Key(th, st, act, if (ek == "enter") KbKey("", KeyKind.ENTER, 1f) else KbKey(ek, KeyKind.CHAR, 1f), h * .8f)
