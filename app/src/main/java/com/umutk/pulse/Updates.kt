@@ -68,7 +68,17 @@ object Updates {
                     val only32 = android.os.Build.SUPPORTED_64_BIT_ABIS.isEmpty()
                     val apks = (0 until a.length()).map { a.getJSONObject(it) }.filter { it.optString("name").endsWith(".apk") }
                         .let { l -> l.filter { it.optString("name").contains("32bit") == only32 }.ifEmpty { l } }
-                    // a release holds the full build (Pulse AI inside) and the "lite" one (without); each install gets its own kind
+                    // a release holds every build: Pulse (full, with Pulse AI), lite, mini, 32-bit and each app on its own. Each install takes the file of its own kind, by its exact
+                    // name: a full install was updated to the mini one before (the first name without "lite" in the list was taken, and the list is in name order)
+                    val ver = tag.trimStart('v', 'V')
+                    val want = when {
+                        BuildConfig.STANDALONE.isNotEmpty() -> "Pulse-${BuildConfig.STANDALONE}-$ver.apk"
+                        BuildConfig.SAFE -> "Pulse-$ver-mini.apk"
+                        only32 -> "Pulse-$ver-32bit.apk"
+                        BuildConfig.LOCAL_AI -> "Pulse-$ver.apk"
+                        else -> "Pulse-$ver-lite.apk"
+                    }
+                    apks.firstOrNull { it.optString("name") == want }?.optString("browser_download_url") ?: if (Regex("Pulse-[a-z]+-[0-9]").containsMatchIn(apks.joinToString { it.optString("name") })) null else
                     (apks.firstOrNull { (it.optString("name").contains("lite") || it.optString("name").contains("32bit")) == !BuildConfig.LOCAL_AI && !it.optString("name").contains("android5") }
                         // older releases held two builds: Android 12+ and the "android5" one; each phone gets its own
                         ?: apks.firstOrNull { (android.os.Build.VERSION.SDK_INT >= 31) != it.optString("name").contains("android5") })?.optString("browser_download_url")

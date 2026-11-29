@@ -699,6 +699,13 @@ private fun uniqueDir(dir: File, name: String): File {
 
 /** Starts the existing installer window; from the standalone Files app it is told to use the Files look. */
 private fun apkInstall(ctx: android.content.Context, f: File) {
+    // lite, mini and the apps on their own have no installer of Pulse (its window stayed empty there): the phone's own installer opens the APK
+    if (!com.umutk.pulse.BuildConfig.LOCAL_AI) {
+        val sys = android.content.Intent(android.content.Intent.ACTION_VIEW).setDataAndType(androidx.core.content.FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f), "application/vnd.android.package-archive")
+            .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { ctx.startActivity(sys) }.onFailure { android.widget.Toast.makeText(ctx, tr("No installer found", "Yükleyici bulunamadı"), android.widget.Toast.LENGTH_SHORT).show() }
+        return
+    }
     if (ctx is com.umutk.pulse.FilesActivity) {
         Installer.load(ctx); InstallShow.load(ctx)
         Thread { com.umutk.pulse.Shell.detectRoot() }.start()
