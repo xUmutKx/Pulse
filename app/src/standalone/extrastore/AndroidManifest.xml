@@ -449,6 +449,7 @@
         <service android:name="com.umutk.pulse.CalculatorTile" tools:node="remove" />
         <service android:name="com.umutk.pulse.NetModeTile" tools:node="remove" />
         <service android:name="com.umutk.pulse.ScaleTile" tools:node="remove" />
+        <service android:name="com.umutk.pulse.BigTextTile" tools:node="remove" />
         <service android:name="com.umutk.pulse.FinderTile" tools:node="remove" />
         <service android:name="com.umutk.pulse.RotationTile" tools:node="remove" />
         <service android:name="com.umutk.pulse.TouchesTile" tools:node="remove" />

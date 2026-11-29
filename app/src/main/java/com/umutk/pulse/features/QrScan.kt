@@ -43,7 +43,7 @@ import kotlin.math.abs
 private val BARCODE_FORMATS = listOf(BarcodeFormat.QR_CODE, BarcodeFormat.DATA_MATRIX, BarcodeFormat.AZTEC, BarcodeFormat.PDF_417, BarcodeFormat.MAXICODE, BarcodeFormat.EAN_13, BarcodeFormat.EAN_8, BarcodeFormat.UPC_A, BarcodeFormat.UPC_E, BarcodeFormat.CODE_128, BarcodeFormat.CODE_39, BarcodeFormat.CODE_93, BarcodeFormat.ITF, BarcodeFormat.CODABAR, BarcodeFormat.RSS_14, BarcodeFormat.RSS_EXPANDED)
 
 /** Back camera into a preview surface plus a YUV reader; every frame's luminance goes to ZXing until a QR code reads. */
-private class QrCamera(ctx: Context, private val preview: Surface, private val size: Size, private val onText: (String) -> Unit) {
+private class QrCamera(ctx: Context, private val preview: Surface, private val size: Size, private val onFail: (String) -> Unit = {}, private val onText: (String) -> Unit) {
     private val main = Handler(Looper.getMainLooper())
     private val thread = HandlerThread("qr").apply { start() }
     private val bg = Handler(thread.looper)
@@ -73,14 +73,14 @@ private class QrCamera(ctx: Context, private val preview: Surface, private val s
                             }
                             runCatching { s.setRepeatingRequest(req.build(), null, bg) }
                         }
-                        override fun onConfigureFailed(s: CameraCaptureSession) {}
+                        override fun onConfigureFailed(s: CameraCaptureSession) { main.post { onFail("configure") } }
                     }, bg)
                 }
                 override fun onDisconnected(d: CameraDevice) { d.close() }
-                override fun onError(d: CameraDevice, e: Int) { d.close() }
+                override fun onError(d: CameraDevice, e: Int) { d.close(); main.post { onFail("error $e") } }
                 override fun onClosed(d: CameraDevice) { thread.quitSafely() }
             }, bg)
-        } catch (e: Exception) { }
+        } catch (e: Exception) { main.post { onFail(e.javaClass.simpleName + (e.message?.let { ": $it" } ?: "")) } }
     }
 
     private fun frame(r: ImageReader) {
@@ -127,26 +127,36 @@ private class QrCamera(ctx: Context, private val preview: Surface, private val s
 @Composable
 fun QrScanDialog(onText: (String) -> Unit, onClose: () -> Unit) {
     var cam by remember { mutableStateOf<QrCamera?>(null) }
+    // a camera that cannot give the first size (some phones refuse 16:9 with a second stream) is opened again at 640 x 480; what failed is shown, never a black screen
+    var err by remember { mutableStateOf<String?>(null) }
     DisposableEffect(Unit) { onDispose { cam?.stop() } }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
             AndroidView(factory = { c ->
                 TextureView(c).apply {
+                    var tries = 0
+                    fun open(st: SurfaceTexture) {
+                        val cm = c.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+                        val id = QrCamera.backCamera(cm) ?: run { err = tr("No camera found", "Kamera bulunamadı"); return }
+                        val size = if (tries == 0) runCatching { QrCamera.pick(cm, id) }.getOrDefault(Size(1280, 720)) else Size(640, 480)
+                        st.setDefaultBufferSize(size.width, size.height)
+                        cam?.stop()
+                        cam = QrCamera(c, Surface(st), size, onFail = { why ->
+                            if (tries++ == 0) open(st) else err = tr("The camera could not start ($why)", "Kamera açılamadı ($why)")
+                        }) { onText(it); onClose() }.also { it.start(id) }
+                    }
                     surfaceTextureListener = object : TextureView.SurfaceTextureListener {
-                        override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
-                            val cm = c.getSystemService(Context.CAMERA_SERVICE) as CameraManager
-                            val id = QrCamera.backCamera(cm) ?: return
-                            val size = QrCamera.pick(cm, id)
-                            st.setDefaultBufferSize(size.width, size.height)
-                            cam = QrCamera(c, Surface(st), size) { onText(it); onClose() }.also { it.start(id) }
-                        }
+                        override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) { open(st) }
                         override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {}
                         override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean { cam?.stop(); cam = null; return true }
                         override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
                     }
+                    // the surface may be ready before the listener is set: the camera opens at once then
+                    surfaceTexture?.let { if (isAvailable) open(it) }
                 }
             }, modifier = Modifier.fillMaxWidth().aspectRatio(9f / 16f))   // the phone is upright: the 16:9 picture stands as 9:16
             Box(Modifier.size(240.dp).clip(RoundedCornerShape(16.dp)).border(3.dp, Look.accent, RoundedCornerShape(16.dp)))
+            err?.let { androidx.compose.material3.Text(it, color = Color.White, modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(24.dp)) }
             Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(24.dp)) { PButton(tr("Cancel", "İptal")) { onClose() } }
         }
     }

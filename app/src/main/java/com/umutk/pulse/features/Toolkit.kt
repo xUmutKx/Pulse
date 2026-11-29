@@ -251,24 +251,14 @@ fun ToolkitPage() {
     }
     Column(Modifier.fillMaxSize().boundedHeight().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         PHead(tr("Toolkit", "Araç kutusu"), guide = "toolkit")
-        tools.chunked(3).forEachIndexed { r, row ->
+        // one grid for every tool (the photo tools follow the others in the same rows of three, no short row of one before them)
+        allTools.chunked(3).forEachIndexed { r, row ->
             // a short last row is centred: the empty room is split evenly on both sides, no gap is left on one side
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 val side = (3 - row.size) / 2f
                 if (row.size < 3) Spacer(Modifier.weight(side))
                 row.forEachIndexed { c, t ->
                     ToolTile(Modifier.weight(1f), t.icon, tr(t.label, t.trLabel)) { if (t.action != null) t.action.invoke(ctx0) else open = r * 3 + c }
-                }
-                if (row.size < 3) Spacer(Modifier.weight(side))
-            }
-        }
-        PHead(tr("Photo tools", "Fotoğraf araçları"))
-        photoTools.chunked(3).forEachIndexed { r, row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                val side = (3 - row.size) / 2f
-                if (row.size < 3) Spacer(Modifier.weight(side))
-                row.forEachIndexed { c, t ->
-                    ToolTile(Modifier.weight(1f), t.icon, tr(t.label, t.trLabel)) { open = tools.size + r * 3 + c }
                 }
                 if (row.size < 3) Spacer(Modifier.weight(side))
             }

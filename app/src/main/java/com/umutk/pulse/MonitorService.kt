@@ -575,6 +575,10 @@ class NetModeTile : ToolkitTile() {
     }
 }
 @androidx.annotation.RequiresApi(24)
+/** Big text: opens the tool that shows a line in letters as big as the screen allows (the first tool with the "document" picture is Big text). */
+@androidx.annotation.RequiresApi(24)
+class BigTextTile : ToolkitTile() { override val motion: String get() = "pop"; override val start: String get() = "toolkit:document"; override val trName: String get() = "Büyük yazı" }
+@androidx.annotation.RequiresApi(24)
 class FinderTile : ToolkitTile() { override val motion: String get() = "find"; override val start: String get() = "toolkit:search"; override val trName: String get() = "Bulucu" }
 @androidx.annotation.RequiresApi(24)
 class DinkTile : ToolkitTile() { override val motion: String get() = "dink"; override val start: String get() = "toolkit:dink"; override val trName: String get() = "Dink" }
