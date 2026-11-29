@@ -645,6 +645,16 @@ fun FunctionsSettings() {
     PCard {
         SwitchRow(tr("Files: full screen", "Dosyalar: tam ekran"), "", Opt.filesFull) { Opt.filesFull = it; Opt.save(ctx) }
     }
+    // what of Pulse runs in the background now, with a stop button for each (it was a tool of the Toolkit)
+    PCard {
+        Row(Modifier.fillMaxWidth().clickable { openTool("bguse") }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            PIcon("bgwork", T.text, 22.dp)
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text(tr("Background use", "Arka plan kullanımı"), color = T.text, fontSize = 15.sp)
+                Text(tr("What of Pulse runs now", "Pulse'tan şu an çalışanlar"), color = T.sub, fontSize = 12.sp)
+            }
+        }
+    }
     // where App manager's Extract APK writes (default: Downloads/Pulse/extract)
     PCard {
         Text(tr("APK extract folder", "APK çıkarma klasörü"), color = Look.accent, fontSize = 15.sp)

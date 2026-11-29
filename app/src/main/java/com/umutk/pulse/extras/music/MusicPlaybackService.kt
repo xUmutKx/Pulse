@@ -180,6 +180,7 @@ class MusicPlaybackService : MediaSessionService() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         session = MediaSession.Builder(this, engine.player).setBitmapLoader(com.umutk.pulse.extras.music.notif.NotifArt(this)).setCallback(callback).setSessionActivity(pi).setCustomLayout(layout()).build()
         engine.player.addListener(listener)
+        engine.player.addListener(idleWatch)
         if (android.os.Build.VERSION.SDK_INT >= 23) { val cb = DevCb(); devCb = cb; devices.registerAudioDeviceCallback(cb, null) }
         ContextCompat.registerReceiver(this, volWatch, IntentFilter("android.media.VOLUME_CHANGED_ACTION"), ContextCompat.RECEIVER_EXPORTED)
         ContextCompat.registerReceiver(this, btAutoplay, IntentFilter(BluetoothDevice.ACTION_ACL_CONNECTED), ContextCompat.RECEIVER_NOT_EXPORTED)
@@ -192,6 +193,29 @@ class MusicPlaybackService : MediaSessionService() {
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
+    // paused and left alone: the service does not stay in the background for good. Ten minutes after the music stops (and is not started again) the place is
+    // saved and the service ends; the next play starts it again where it was
+    private val idleHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val idleStop = Runnable {
+        if (!engine.player.isPlaying && !engine.player.playWhenReady) {
+            runCatching { engine.saveResume() }
+            com.umutk.pulse.extras.watchdog.ServiceWatchdog.setWanted(this, com.umutk.pulse.extras.watchdog.MusicPlaybackService::class.java, false)
+            pauseAllPlayersAndStopSelf()
+        }
+    }
+    private val idleWatch = object : androidx.media3.common.Player.Listener {
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            idleHandler.removeCallbacks(idleStop)
+            if (!isPlaying) idleHandler.postDelayed(idleStop, 10 * 60_000L)
+        }
+    }
+
+    // the app swiped away from the recent apps while nothing plays: the service goes with it
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        if (!engine.player.playWhenReady) { runCatching { engine.saveResume() }; pauseAllPlayersAndStopSelf() }
+        super.onTaskRemoved(rootIntent)
+    }
+
     override fun onDestroy() {
         live = null
         if (android.os.Build.VERSION.SDK_INT >= 23) (devCb as? AudioDeviceCallback)?.let { devices.unregisterAudioDeviceCallback(it) }
@@ -199,6 +223,8 @@ class MusicPlaybackService : MediaSessionService() {
         runCatching { unregisterReceiver(volWatch) }
         lyricsTicker?.stop(); lyricsTicker = null
         runCatching { engine.player.removeListener(listener) }
+        runCatching { engine.player.removeListener(idleWatch) }
+        idleHandler.removeCallbacks(idleStop)
         session?.release()
         session = null
         super.onDestroy()

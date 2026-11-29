@@ -135,7 +135,6 @@ private val tools = listOf(
     Tool("Auto clicker", "Otomatik tıklayıcı", "touch") { AutoClickerTool() },
     Tool("Coin flip", "Yazı tura", "coin") { CoinFlip() },
     Tool("Spin the bottle", "Şişe çevirme", "bottle") { SpinBottle() },
-    Tool("Background use", "Arka plan kullanımı", "bgwork") { BackgroundUse() },
     Tool("Clipboard", "Pano", "clipboard") { ClipboardTool() },
     Tool("Screenshot", "Ekran görüntüsü", "screenshot") { ScreenshotTool() },
     Tool("Sensors off", "Sensörler kapalı", "sensors") { SensorsOffTool() },
@@ -613,7 +612,7 @@ private fun SpinBottle() {
 
 /** What Pulse itself keeps running in the background: its services, since when, with a stop button each and one to stop them all, and a report to copy (the battery of a night). */
 @Composable
-private fun BackgroundUse() {
+internal fun BackgroundUse() {
     val ctx = LocalContext.current
     var tick by remember { mutableStateOf(0) }
     val rows = remember(tick) {

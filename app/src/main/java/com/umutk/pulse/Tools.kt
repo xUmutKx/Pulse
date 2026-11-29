@@ -108,6 +108,12 @@ fun SubScreen(id: String, back: () -> Unit) {
                 com.umutk.pulse.features.FilesSettings()
             }
         }
+        (id == "bguse") && (BuildConfig.APP_CORE) -> { androidx.activity.compose.BackHandler { back() }
+            Column(Modifier.fillMaxSize().background(com.umutk.pulse.pageBg).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
+                PHead(tr("Background use", "Arka plan kullanımı"))
+                com.umutk.pulse.features.BackgroundUse()
+            }
+        }
         (id == "ram") && (BuildConfig.APP_CORE) -> { androidx.activity.compose.BackHandler { back() }; com.umutk.pulse.features.RamPage() }
         (id == "trayicons") && (BuildConfig.APP_CORE) -> com.umutk.pulse.extras.launcher.TrayIconsPage()
         (id == "fonts") && (BuildConfig.APP_CORE) -> { androidx.activity.compose.BackHandler { back() }; com.umutk.pulse.features.FontChangerScreen() }

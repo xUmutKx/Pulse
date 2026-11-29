@@ -43,6 +43,22 @@ import com.umutk.pulse.extras.lyrics.LyricsListenerService
 
 /** Gives the island the notifications other apps post, and a component the media sessions can be read with. Declared in the manifest. */
 class IslandListenerService : NotificationListenerService() {
+    companion object {
+        @Volatile var live: IslandListenerService? = null
+        /** The listener is only needed while the island (or the watch link, which reads the notifications through it) is on. */
+        fun wanted(c: Context): Boolean { IslandPrefs.load(c); return IslandPrefs.on || com.umutk.pulse.features.watch.WatchLink.enabled(c) }
+        /** The island was switched on: the system binds the listener again. */
+        fun rebind(c: Context) { if (Build.VERSION.SDK_INT >= 24) runCatching { requestRebind(ComponentName(c, IslandListenerService::class.java)) } }
+        /** The island was switched off: the listener lets go (the notification access stays granted, nothing runs in the background). */
+        fun release(c: Context) { if (Build.VERSION.SDK_INT >= 24 && !wanted(c)) runCatching { live?.requestUnbind() } }
+    }
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        live = this
+        // the access was granted for the island: while the island is off, the system had kept this listener running in the background for nothing
+        if (Build.VERSION.SDK_INT >= 24 && !wanted(this)) runCatching { requestUnbind() }
+    }
+    override fun onListenerDisconnected() { live = null; super.onListenerDisconnected() }
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val imp = runCatching { currentRanking.let { r -> android.service.notification.NotificationListenerService.Ranking().also { x -> r.getRanking(sbn.key, x) }.importance } }.getOrDefault(3)
         IslandService.live?.let { it.light(sbn, imp); it.onNotification(sbn) }
@@ -99,6 +115,8 @@ class IslandService : Service() {
     override fun onCreate() {
         super.onCreate()
         IslandPrefs.load(this)
+        // the listener that hands the island the notifications is bound again (it lets go while the island is off)
+        IslandListenerService.rebind(this)
         val nm = getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(QuietChannel("island", "Island", NotificationManager.IMPORTANCE_LOW))
         val n = androidx.core.app.NotificationCompat.Builder(this, "island").setSmallIcon(R.drawable.ic_ad_island_fg).setContentTitle("Island on").setOngoing(true).build()
@@ -133,6 +151,8 @@ class IslandService : Service() {
     override fun onDestroy() {
         live = null
         main.removeCallbacksAndMessages(null)
+        // the island is off: its notification listener lets go too, unless the watch link still reads through it
+        IslandListenerService.release(this)
         runCatching { unregisterReceiver(receiver) }
         runCatching { contentResolver.unregisterContentObserver(shots) }
         torchCb?.let { runCatching { getSystemService(CameraManager::class.java).unregisterTorchCallback(it) } }
