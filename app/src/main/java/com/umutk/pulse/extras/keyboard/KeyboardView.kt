@@ -24,6 +24,9 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.LocalFlorist
 import androidx.compose.material.icons.rounded.Favorite
@@ -2242,31 +2245,57 @@ private fun DictPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
     }
 }
 
-/** Notes inside the keyboard: the notes to pick from (a tap puts the text in), a + that saves what is in the field as a note, the keys under it; the Notes app is one tap away. */
+/**
+ * Notes inside the keyboard: the notes of Pulse Notes (not the text being typed) as a board of two columns, pinned ones first.
+ * A tap puts a note's text in; the pin on a card, or a swipe to the side, pins it. + writes a new note in Notes, the arrow brings notes in
+ * (Google Keep Takeout, text files from Samsung Notes; both apps can also share a note to "Pulse Notes").
+ */
 @Composable
 private fun NotesPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.compose.ui.unit.Dp) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val locked = remember { com.umutk.pulse.extras.notes.NotesPrefs.encrypted(ctx) }
     // (an encrypted notes file is left to the app: the keyboard does not read it)
     val notes = remember(st.noteRev, st.panel) {
-        if (locked) emptyList() else runCatching { com.umutk.pulse.extras.notes.NotesStore.load(ctx).filter { it.trashedAt == 0L && !it.locked && it.body.isNotBlank() }.sortedWith(compareByDescending<com.umutk.pulse.extras.notes.Note> { it.pinned }.thenByDescending { it.updated }).take(60) }.getOrDefault(emptyList())
+        if (locked) emptyList() else runCatching { com.umutk.pulse.extras.notes.NotesStore.load(ctx).filter { it.trashedAt == 0L && !it.locked && (it.body.isNotBlank() || it.title.isNotBlank()) }.sortedWith(compareByDescending<com.umutk.pulse.extras.notes.Note> { it.pinned }.thenByDescending { it.updated }).take(80) }.getOrDefault(emptyList())
     }
     Column(Modifier.fillMaxWidth().background(th.menu)) {
-        Row(Modifier.fillMaxWidth().height(40.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().height(40.dp).padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.Edit, null, tint = th.accent, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
-            Text(tr("Notes", "Notlar"), color = th.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-            Text("+", color = th.accent, fontSize = 22.sp, modifier = Modifier.clickable { act.menu("notesSave") }.padding(horizontal = 12.dp))
-            Text(tr("Open", "Aç"), color = th.sub, fontSize = 14.sp, modifier = Modifier.clickable { act.menu("notesApp") }.padding(8.dp))
-            Text(tr("Close", "Kapat"), color = th.sub, fontSize = 14.sp, modifier = Modifier.clickable { st.panel = "keys" }.padding(8.dp))
+            Text(tr("Notes", "Notlar") + if (notes.isNotEmpty()) " · ${notes.size}" else "", color = th.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { act.menu("notesImport") }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Download, tr("Import", "İçe aktar"), tint = th.sub, modifier = Modifier.size(20.dp)) }
+            Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { act.menu("notesNew") }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Add, tr("New note", "Yeni not"), tint = th.accent, modifier = Modifier.size(22.dp)) }
+            Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { st.panel = "keys" }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Close, tr("Close", "Kapat"), tint = th.sub, modifier = Modifier.size(20.dp)) }
         }
-        Box(Modifier.fillMaxWidth().height(keyH * 1.9f)) {
-            if (notes.isEmpty()) Text(if (locked) tr("The notes are locked: open them in the app", "Notlar kilitli: uygulamada aç") else tr("No notes yet: + saves the text of the field", "Henüz not yok: + alandaki metni kaydeder"), color = th.sub, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 14.dp))
-            else LazyColumn(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxWidth().height(keyH * 2.2f)) {
+            if (notes.isEmpty()) Column(Modifier.fillMaxSize().padding(horizontal = 14.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Icon(Icons.Rounded.Edit, null, tint = th.sub.copy(alpha = .5f), modifier = Modifier.size(32.dp))
+                Spacer(Modifier.height(6.dp))
+                Text(if (locked) tr("Notes are locked", "Notlar kilitli") else tr("No notes", "Not yok"), color = th.sub, fontSize = 13.sp)
+            }
+            else androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid(
+                androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells.Fixed(2), Modifier.fillMaxSize(),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(8.dp), verticalItemSpacing = 6.dp, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(notes, key = { it.id }) { n ->
-                    Column(Modifier.fillMaxWidth().clickable { act.menu("noteIn:" + n.id) }.padding(horizontal = 14.dp, vertical = 7.dp)) {
-                        if (n.title.isNotBlank()) Text(n.title, color = th.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(n.body.replace('\n', ' '), color = th.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val dx = remember(n.id) { androidx.compose.animation.core.Animatable(0f) }
+                    val scope = rememberCoroutineScope()
+                    val tint = if (n.color != 0) androidx.compose.ui.graphics.Color(n.color).copy(alpha = .28f).compositeOver(th.key) else th.key
+                    Box(Modifier.fillMaxWidth()
+                        .graphicsLayer { translationX = dx.value; alpha = 1f - (kotlin.math.abs(dx.value) / 600f).coerceAtMost(.5f) }
+                        .pointerInput(n.id) {
+                            detectHorizontalDragGestures(
+                                onDragEnd = { scope.launch { if (kotlin.math.abs(dx.value) > 90.dp.toPx()) act.menu("notePin:" + n.id); dx.animateTo(0f) } },
+                                onDragCancel = { scope.launch { dx.animateTo(0f) } },
+                            ) { _, d -> scope.launch { dx.snapTo(dx.value + d) } }
+                        }
+                        .clip(RoundedCornerShape(12.dp)).background(tint).clickable { act.menu("noteIn:" + n.id) }.padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 8.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(end = 22.dp)) {
+                            if (n.title.isNotBlank()) Text(n.title, color = th.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            if (n.body.isNotBlank()) Text(n.body.trim(), color = th.text.copy(alpha = .75f), fontSize = 12.sp, lineHeight = 16.sp, maxLines = 6, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+                        }
+                        Box(Modifier.align(Alignment.TopEnd).size(24.dp).clip(RoundedCornerShape(12.dp)).clickable { act.menu("notePin:" + n.id) }, contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.PushPin, tr("Pin", "Sabitle"), tint = if (n.pinned) th.accent else th.sub.copy(alpha = .35f), modifier = Modifier.size(15.dp))
+                        }
                     }
                 }
             }

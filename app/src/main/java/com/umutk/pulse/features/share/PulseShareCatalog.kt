@@ -11,7 +11,7 @@ object PulseShareCatalog {
         "calendar" to ShareSpec(listOf("pulse_calendar"), listOf()),
         "contacts" to ShareSpec(listOf("contacts_app"), listOf()),
         "photos" to ShareSpec(listOf(), listOf()),
-        "ytx" to ShareSpec(listOf("appearance", "language_settings", "music_dislikes", "playback", "resume", "sponsorblock", "watched_log", "ytx_neuro", "ytx_perf", "ytx_play", "ytx_taste"), listOf()),
+        "ytx" to ShareSpec(listOf("appearance", "language_settings", "music_dislikes", "playback", "resume", "sponsorblock", "watched_log", "ytx_neuro", "ytx_perf", "ytx_play", "ytx_scrub", "ytx_taste"), listOf()),
         "island" to ShareSpec(listOf("pulse_island"), listOf()),
         "music" to ShareSpec(listOf("artist_art_miss", "listen_log", "music_eq", "music_hub", "music_modes", "music_settings", "music_tags", "music_tags_tried", "music_widgets", "music_wmp12", "online_history", "poweramp_line", "poweramp_vis", "pulse_mp_playlists", "pulse_poweramp", "track_canvas", "winamp_look", "winamp_radio", "winamp_skin_pick"), listOf("playlists", "resume.m3u8", "skins", "music_playlog.tsv", "music_library.tsv")),
         "video" to ShareSpec(listOf("video_player", "video_sub_saved", "video_subs"), listOf("subs")),

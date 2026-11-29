@@ -2289,8 +2289,16 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         if (id.startsWith("noteIn:")) {
             val n = runCatching { com.umutk.pulse.extras.notes.NotesStore.load(this).firstOrNull { it.id == id.removePrefix("noteIn:") } }.getOrNull() ?: return
             finishWord("", false)
-            currentInputConnection?.commitText(n.body, 1)
+            currentInputConnection?.commitText(n.body.ifBlank { n.title }, 1)
             st.panel = "keys"
+            return
+        }
+        if (id.startsWith("notePin:")) {
+            runCatching {
+                val all = com.umutk.pulse.extras.notes.NotesStore.load(this)
+                com.umutk.pulse.extras.notes.NotesStore.save(this, all.map { if (it.id == id.removePrefix("notePin:")) it.copy(pinned = !it.pinned) else it })
+            }
+            st.noteRev++
             return
         }
         when (id) {
@@ -2316,6 +2324,9 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             // Notes opens in the keyboard itself (a list to pick from, and the text of the field saved as a note); the app is one tap away inside it
             "notes" -> st.panel = if (st.panel == "notes") "keys" else "notes"
             "notesApp" -> { st.panel = "keys"; runCatching { startActivity(android.content.Intent().setClassName(this, "com.umutk.pulse.ExtraToolActivity").putExtra("route", "notes").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+            // the board's pin (or a swipe on a card): pinned notes stay first, here and in Notes
+            "notesNew" -> { st.panel = "keys"; runCatching { startActivity(android.content.Intent().setClassName(this, "com.umutk.pulse.extras.notes.NotesEntryActivity").putExtra("new", true).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+            "notesImport" -> { st.panel = "keys"; runCatching { startActivity(android.content.Intent().setClassName(this, "com.umutk.pulse.extras.notes.NotesImportActivity").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
             "notesSave" -> {
                 val c = currentInputConnection ?: return
                 finishWord("", false)

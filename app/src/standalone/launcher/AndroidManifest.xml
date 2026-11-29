@@ -52,6 +52,7 @@
         <activity android:name="com.umutk.pulse.extras.colorpick.ColorPickActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.share.ShareTargetActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.features.AutofillAuthActivity" tools:node="remove" />
+        <activity android:name="com.umutk.pulse.extras.notes.NotesImportActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.keyboard.ScanTextActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.ads.AdGateActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.keyboard.KeyboardFloatActivity" tools:node="remove" />
