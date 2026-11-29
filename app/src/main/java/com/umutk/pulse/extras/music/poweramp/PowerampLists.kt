@@ -275,6 +275,8 @@ fun LibraryScreen(
         is Lib.Online -> { val t = (node as Lib.Online).tab; Box(modifier.fillMaxSize()) { com.umutk.pulse.extras.music.OnlineBrowse(t, embedded = true) { node = Lib.Root } }; return@LibraryScreen }
         else -> Unit
     }
+    // Spotify in the list: off until it is switched on (Music settings > Library)
+    val spotifyRow = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("music_hub", 0).getBoolean("libSpotify", false)
     Column(modifier.fillMaxSize().graphicsLayer { alpha = enter.value; translationY = (1f - enter.value) * 24.dp.toPx() }) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             if (node != Lib.Root) {
@@ -313,7 +315,7 @@ fun LibraryScreen(
                     // the online services are rows like the others, at the end of the list
                     Triple(Icons.Rounded.PlayArrow, Color(0xFFFF0033), Lib.Online(0) to "YouTube Music"),
                     Triple(Icons.Rounded.GraphicEq, Color(0xFF1DB954), Lib.Online(1) to "Spotify"),
-                )
+                ).filter { spotifyRow || (it.third.first as? Lib.Online)?.tab != 1 }
                 itemsIndexed(cats) { _, (ic, col, p) -> CatRow(ic, col, p.second, style) { node = p.first } }
             }
             // the suggestions and the mix maker open from the list: two taps, and the library list itself stays light

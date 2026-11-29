@@ -282,14 +282,11 @@ private fun MusicHubBody(onBack: () -> Unit) {
                     PIcon("search", ink, 22.dp); Text(tr("Floating lyrics search", "Yüzen söz araması"), color = ink, fontSize = 16.sp, modifier = Modifier.padding(start = 12.dp).weight(1f))
                     com.umutk.pulse.PSwitch(floating, { floating = it; if (it) com.umutk.pulse.extras.lyrics.FloatingLyricsSearch.show(ctx) else com.umutk.pulse.extras.lyrics.FloatingLyricsSearch.hide(ctx) })
                 }
-                Row(Modifier.fillMaxWidth().clickable { settingsOpen = false; browseOpen = true }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    PIcon("search", ink, 22.dp); Text(tr("Browse YouTube Music and Spotify", "YouTube Music ve Spotify'a göz at"), color = ink, fontSize = 16.sp, modifier = Modifier.padding(start = 12.dp))
-                }
-                Row(Modifier.fillMaxWidth().clickable { settingsOpen = false; spotifyOpen = true }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    PIcon("heart", ink, 22.dp); Text("Spotify", color = ink, fontSize = 16.sp, modifier = Modifier.padding(start = 12.dp))
-                }
-                Row(Modifier.fillMaxWidth().clickable { settingsOpen = false; onlineOpen = true }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    PIcon("play", ink, 22.dp); Text(tr("Web music: YouTube Music, Spotify", "Web müzik: YouTube Music, Spotify"), color = ink, fontSize = 16.sp, modifier = Modifier.padding(start = 12.dp))
+                // YouTube Music and Spotify are rows of the library itself (no second way in from here); Spotify's row shows when it is switched on
+                var libSp by remember { mutableStateOf(prefs(ctx).getBoolean("libSpotify", false)) }
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PIcon("heart", ink, 22.dp); Text(tr("Spotify in the library", "Kütüphanede Spotify"), color = ink, fontSize = 16.sp, modifier = Modifier.padding(start = 12.dp).weight(1f))
+                    com.umutk.pulse.PSwitch(libSp, { libSp = it; prefs(ctx).edit().putBoolean("libSpotify", it).apply() })
                 }
                 if (!granted) Row(Modifier.fillMaxWidth().clickable { askPermission.launch(MusicLibrary.permission) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     PIcon("search", ink, 22.dp); Text(tr("Scan the phone's music", "Telefondaki müziği tara"), color = ink, fontSize = 16.sp, modifier = Modifier.padding(start = 12.dp))
