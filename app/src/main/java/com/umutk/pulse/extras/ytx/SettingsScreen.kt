@@ -1320,8 +1320,15 @@ private fun GeneralModificationContent(context: Context) {
         Text(I18n.t("progress_thickness", "Thickness") + ": " + "%.0f".format(ScrubberStyle.thick), fontSize = 13.sp, color = c.onSurfaceVariant)
         androidx.compose.material3.Slider(ScrubberStyle.thick, { ScrubberStyle.thick = it }, valueRange = 2f..8f, steps = 5, onValueChangeFinished = { ScrubberStyle.save() })
         Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("comet" to I18n.t("knob_comet", "Comet"), "dot" to I18n.t("knob_dot", "Dot"), "none" to I18n.t("knob_none", "None")).forEach { (k, n) ->
-                androidx.compose.material3.FilterChip(selected = ScrubberStyle.knob == k, onClick = { ScrubberStyle.knob = k; ScrubberStyle.save() }, label = { Text(n) })
+            // your own picture or GIF as the knob: chosen once, it moves on the bar (the video player can use the same one)
+            val ctx0 = androidx.compose.ui.platform.LocalContext.current
+            val pickKnob = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { u ->
+                if (u != null && com.umutk.pulse.extras.ui.BarKnob.choose(ctx0, u)) { ScrubberStyle.knob = "custom"; ScrubberStyle.save() }
+            }
+            listOf("comet" to I18n.t("knob_comet", "Comet"), "custom" to I18n.t("knob_custom", "Picture / GIF"), "dot" to I18n.t("knob_dot", "Dot"), "none" to I18n.t("knob_none", "None")).forEach { (k, n) ->
+                androidx.compose.material3.FilterChip(selected = ScrubberStyle.knob == k, onClick = {
+                    if (k == "custom") pickKnob.launch("image/*") else { ScrubberStyle.knob = k; ScrubberStyle.save() }
+                }, label = { Text(n) })
             }
         }
         HorizontalDivider(color = c.onSurface.copy(alpha = 0.08f))

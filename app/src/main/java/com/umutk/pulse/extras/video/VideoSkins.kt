@@ -19,6 +19,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import com.umutk.pulse.extras.ui.drawComet
+import com.umutk.pulse.extras.ui.drawKnobPicture
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -123,8 +125,13 @@ fun skinOf(id: String): VSkin = videoSkins.firstOrNull { it.id == id } ?: videoS
 
 /** Seek bar drawn per skin (see VSkin.seek): M3 round, glossy blue, bevel, thin line, Poweramp bar, VLC orange, Winamp LEDs, XP trackbar, Win7 glass, Win11 round. */
 @Composable
-fun SkinSeek(value: Float, max: Float, s: VSkin, onChange: (Float) -> Unit, onDone: () -> Unit, modifier: Modifier = Modifier, live: Boolean = true) {
+fun SkinSeek(value: Float, max: Float, s: VSkin, onChange: (Float) -> Unit, onDone: () -> Unit, modifier: Modifier = Modifier, live: Boolean = true, knob: String = "skin") {
     val frac = (value / max.coerceAtLeast(1f)).coerceIn(0f, 1f)
+    // a knob of its own over the skin's bar: the comet, or the picture / GIF chosen in the settings (the skin's own knob otherwise)
+    val pic = if (knob == "custom") com.umutk.pulse.extras.ui.BarKnob.rememberDrawable() else null
+    val own = if (knob == "custom" && pic == null) "comet" else knob
+    val wave by androidx.compose.animation.core.rememberInfiniteTransition(label = "knob").animateFloat(0f, 1f,
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.LinearEasing)), label = "wave")
     // live = false (theme picker preview) has no touch handling, so taps reach the cell
     val touch = if (!live) Modifier else Modifier
         .pointerInput(max) { detectTapGestures { o -> onChange((o.x / size.width).coerceIn(0f, 1f) * max); onDone() } }
@@ -136,6 +143,12 @@ fun SkinSeek(value: Float, max: Float, s: VSkin, onChange: (Float) -> Unit, onDo
         fun track(h: Float, back: Color, front: Brush, r: Float = h / 2) {
             drawRoundRect(back, Offset(0f, cy - h / 2), Size(w, h), CornerRadius(r))
             drawRoundRect(front, Offset(0f, cy - h / 2), Size(x.coerceAtLeast(h), h), CornerRadius(r))
+        }
+        if (own == "comet" || own == "custom") {
+            track(4.dp.toPx(), s.accent.copy(alpha = .3f), SolidColor(s.accent))
+            if (own == "comet") drawComet(x.coerceIn(8.dp.toPx(), w - 8.dp.toPx()), cy, 8.dp.toPx(), s.accent, wave)
+            else drawKnobPicture(pic!!, x.coerceIn(12.dp.toPx(), w - 12.dp.toPx()), cy, 26.dp.toPx(), wave)
+            return@Canvas
         }
         when (s.seek) {
             2 -> {

@@ -159,7 +159,18 @@ fun VideoSettings(prefs: VideoPrefs, onClose: () -> Unit, onChange: () -> Unit) 
         Column(Modifier.verticalScroll(scroll).padding(horizontal = 16.dp)) {
             if (cat == null) { com.umutk.pulse.ExtraLookRow(); VideoIndex { cat = it } }
             val onOff = listOf(tr("Off", "Kapalı"), tr("On", "Açık"))
-            if (cat == "skin") FlatSection(tr("Skin", "Kılıf")) { SkinPicker(prefs.skin) { prefs.skin = it; changed() } }
+            if (cat == "skin") FlatSection(tr("Skin", "Kılıf")) {
+                SkinPicker(prefs.skin) { prefs.skin = it; changed() }
+                // the seek bar's knob: the skin's own, the comet, or a picture / GIF of your own (the same one YTXTube can use)
+                val ctx0 = androidx.compose.ui.platform.LocalContext.current
+                val pickKnob = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { u ->
+                    if (u != null && com.umutk.pulse.extras.ui.BarKnob.choose(ctx0, u)) { prefs.seekKnob = "custom"; changed() }
+                }
+                val kinds = listOf("skin", "comet", "custom")
+                Pick(tr("Seek bar knob", "Çubuk düğmesi"), listOf(tr("The skin's own", "Kılıfın kendi"), tr("Comet", "Kuyruklu yıldız"), tr("Picture or GIF", "Resim ya da GIF")), { kinds.indexOf(prefs.seekKnob).coerceAtLeast(0) }, done) { i ->
+                    if (kinds[i] == "custom") pickKnob.launch("image/*") else { prefs.seekKnob = kinds[i]; changed() }
+                }
+            }
 
             if (cat == "buttons") FlatSection(tr("Buttons on the player", "Oynatıcıdaki düğmeler")) { ButtonsEditor(prefs) { changed() } }
             if (cat == "playback") FlatSection(tr("Playback", "Oynatma")) {

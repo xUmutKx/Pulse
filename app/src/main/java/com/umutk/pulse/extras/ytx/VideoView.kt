@@ -106,6 +106,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import com.umutk.pulse.extras.ui.drawComet
+import com.umutk.pulse.extras.ui.drawKnobPicture
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -1577,7 +1579,7 @@ internal object ScrubberStyle {
     val colors = listOf(0xFFFF0033, 0xFFFFFFFF, 0xFF3EA6FF, 0xFF2BD47D, 0xFFFF5FA2, 0xFFFFC83D, 0xFFB388FF)
     var color by mutableStateOf(p()?.getLong("color", colors[0]) ?: colors[0])
     var thick by mutableStateOf(p()?.getFloat("thick", 3f) ?: 3f)
-    /** "comet": a small comet with a rainbow tail that waves as the video plays (the default); "dot": a plain round knob; "none": no knob */
+    /** "comet": a small comet with a rainbow tail that waves as the video plays (the default); "custom": a picture or GIF of your own; "dot": a plain round knob; "none": no knob */
     var knob by mutableStateOf(p()?.getString("knob", "comet") ?: "comet")
     fun save() { p()?.edit()?.putLong("color", color)?.putFloat("thick", thick)?.putString("knob", knob)?.apply() }
 }
@@ -1621,6 +1623,7 @@ private fun Scrubber(
     )
     val knobRadius by animateDpAsState(if (dragging) knobDragging else knob, label = "knob")
     val h = if (edgeToEdge) ScrubberStyle.thick.dp else trackHeight
+    val knobPic = if (ScrubberStyle.knob == "custom") com.umutk.pulse.extras.ui.BarKnob.rememberDrawable() else null
     // the rainbow tail of the comet waves on its own
     val wave by androidx.compose.animation.core.rememberInfiniteTransition(label = "comet").animateFloat(0f, 1f,
         androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.LinearEasing)), label = "wave")
@@ -1697,27 +1700,17 @@ private fun Scrubber(
             val x1 = left + trackW * (seg.endMs.toFloat() / duration).coerceIn(0f, 1f)
             if (x1 > x0) drawRoundRect(seg.category.color, Offset(x0, y), Size(x1 - x0, trackH), r)
         }
-        val kind = ScrubberStyle.knob
-        if (kind == "comet" || (chromeActive && kind == "dot")) {
-            val knobR = knobRadius.toPx() * (if (kind == "comet" && !chromeActive) .8f else 1f)
+        val kind = if (ScrubberStyle.knob == "custom" && knobPic == null) "comet" else ScrubberStyle.knob
+        if (kind == "comet" || kind == "custom" || (chromeActive && kind == "dot")) {
+            val knobR = knobRadius.toPx() * (if (kind != "dot" && !chromeActive) .8f else 1f)
             val knobX = (left + trackW * playedFraction).coerceIn(left + knobR, left + trackW - knobR)
             // under the video the knob stands above the edge, so it is never cut
             val ky = if (edgeToEdge) (edgeTouchPadAbove.toPx() - knobR).coerceAtLeast(knobR) else centerY
-            if (kind == "comet") {
-                // a tail of six colour bands behind the head, each a little wave
-                val bands = listOf(0xFFFF3B30, 0xFFFF9500, 0xFFFFCC00, 0xFF34C759, 0xFF0A84FF, 0xFFAF52DE)
-                val tail = (knobR * 5f).coerceAtMost(knobX - left)
-                val band = knobR * 2f / bands.size
-                val steps = 6
-                for (i in 0 until steps) {
-                    val x0 = knobX - tail + tail * i / steps
-                    val w = tail / steps + 1f
-                    val dy = kotlin.math.sin((i / steps.toFloat() + wave) * 2f * Math.PI.toFloat()) * knobR * .25f
-                    bands.forEachIndexed { b, col -> drawRect(Color(col).copy(alpha = .35f + .65f * i / steps), Offset(x0, ky - knobR + b * band + dy), Size(w, band)) }
-                }
-                drawCircle(Color.White, radius = knobR, center = Offset(knobX, ky))
-                drawCircle(Color(ScrubberStyle.color), radius = knobR * .6f, center = Offset(knobX, ky))
-            } else drawCircle(playedColor, radius = knobR, center = Offset(knobX, ky))
+            when (kind) {
+                "comet" -> drawComet(knobX, ky, knobR, Color(ScrubberStyle.color), wave, left)
+                "custom" -> { val ph = knobR * 3.2f; drawKnobPicture(knobPic!!, knobX, if (edgeToEdge) (edgeTouchPadAbove.toPx() - ph / 2f).coerceAtLeast(ph / 2f) else centerY, ph, wave) }
+                else -> drawCircle(playedColor, radius = knobR, center = Offset(knobX, ky))
+            }
         }
     }
 }
