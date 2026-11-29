@@ -33,13 +33,14 @@ object CoverArt {
     enum class Genre { JAZZ, ROCK, POP, ELECTRONIC, HIPHOP, CLASSICAL, OTHER }
 
     /** Choices made by hand in the cover window (null leaves each to chance). */
-    class Pick(val genre: Genre? = null, val background: Int? = null, val layout: Int? = null, val title: Boolean = true, val scene: Int? = null)
+    class Pick(val genre: Genre? = null, val background: Int? = null, val layout: Int? = null, val title: Boolean = true, val scene: Int? = null, val people: Boolean = true)
 
     /**
      * The kinds of cover: 0 a graphic (a big 3D shape), 1 a figure in coloured smoke, 2 a figure under a stage light, 3 a figure on a horizon at sunset,
-     * 4 a concert (the crowd from behind, the band small on a lit stage), 5 the instruments on an empty stage (drums, a guitar on its stand, a microphone, an amplifier).
+     * 4 a concert (the crowd from behind, the band small on a lit stage), 5 the instruments on an empty stage (drums, a guitar on its stand, a microphone, an amplifier),
+     * 6 the first kind of cover ([CoverArtClassic]: a plain patterned background with small things of the genre scattered over it).
      */
-    const val SCENES = 6
+    const val SCENES = 7
 
     fun genreOf(t: Track): Genre {
         val s = listOfNotNull(t.genre, t.title, t.album, t.artist).joinToString(" ").lowercase()
@@ -95,11 +96,13 @@ object CoverArt {
         val r = Random(base * 1_000_003L + variant * 7_919L + 17)
         val g = pick?.genre ?: genreOf(t)
         val pal = palettes.getValue(g).let { it[r.nextInt(it.size)] }.let { p -> if (r.nextBoolean()) p else intArrayOf(p[0], p[1], p[3], p[2], p[4]) }
+        // a person in a third of them at most; none when people are turned off (the cover window, or Settings)
+        val pool = if (pick?.people != false) listOf(0, 0, 0, 6, 6, 6, 5, 5, 1, 2, 3, 4) else listOf(0, 0, 0, 6, 6, 6, 5, 5)
+        val scene = pick?.scene ?: pool[r.nextInt(pool.size)]
+        if (scene == 6) return CoverArtClassic.make(t, size, r, g)
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val cv = Canvas(bmp)
         val s = size.toFloat()
-        // most covers are scenes with a person, as real albums are; a graphic now and then
-        val scene = pick?.scene ?: listOf(0, 0, 0, 1, 2, 3, 4, 4, 5, 5)[r.nextInt(10)]
         if (scene != 0) {
             when (scene) { 1 -> smokeScene(cv, s, pal, r, g, person); 2 -> stageScene(cv, s, pal, r, g, person); 4 -> concertScene(cv, s, pal, r, g); 5 -> gearScene(cv, s, pal, r, g); else -> horizonScene(cv, s, pal, r, g, person) }
             finish(cv, s, r)
@@ -228,64 +231,94 @@ object CoverArt {
         layer.recycle()
     }
 
+    /** A limb from (x1, y1) to (x2, y2), [w1] wide at the start and [w2] at the end, with rounded ends (so joints are smooth). */
+    private fun limb(c: Canvas, p: Paint, x1: Float, y1: Float, x2: Float, y2: Float, w1: Float, w2: Float) {
+        val dx = x2 - x1; val dy = y2 - y1; val l = kotlin.math.sqrt(dx * dx + dy * dy).coerceAtLeast(.01f); val nx = -dy / l; val ny = dx / l
+        c.drawPath(Path().apply { moveTo(x1 + nx * w1 / 2, y1 + ny * w1 / 2); lineTo(x2 + nx * w2 / 2, y2 + ny * w2 / 2); lineTo(x2 - nx * w2 / 2, y2 - ny * w2 / 2); lineTo(x1 - nx * w1 / 2, y1 - ny * w1 / 2); close() }, p)
+        c.drawCircle(x1, y1, w1 / 2, p); c.drawCircle(x2, y2, w2 / 2, p)
+    }
+
+    /**
+     * A person as a silhouette, in the proportions of a real body (about seven and a half heads tall): an oval head on a neck, shoulders rounding into
+     * a chest, a waist and hips; arms and legs that narrow from shoulder to wrist and hip to ankle, bent at the elbows and knees; hands and shoes.
+     */
     private fun drawPerson(c: Canvas, x0: Float, foot: Float, h: Float, r: Random, g: Genre, col: Int) {
         val f = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col }
-        val st = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col; style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
         fun y(v: Float) = foot - h * v
         val pose = when (g) { Genre.ROCK -> listOf(2, 3, 1, 0); Genre.JAZZ -> listOf(1, 2, 0, 0); Genre.HIPHOP -> listOf(1, 3, 0, 0); Genre.CLASSICAL -> listOf(0, 0, 1, 2); else -> listOf(0, 1, 3, 2) }[r.nextInt(4)]
-        val hair = r.nextInt(4); val clothes = r.nextInt(4); val lean = (r.nextFloat() - .5f) * h * .03f
-        val headR = h * .062f; val hx = x0 + lean; val hy = y(.915f)
-        // legs: apart a little, in trousers (straight, thick) or bare under a skirt (thinner)
-        st.strokeWidth = h * (if (clothes == 2) .05f else .075f)
-        val spread = h * (.04f + r.nextFloat() * .05f)
-        c.drawLine(x0 - h * .035f, y(.47f), x0 - spread, y(.015f), st); c.drawLine(x0 + h * .035f, y(.47f), x0 + spread, y(.015f), st)
-        // shoes
-        c.drawOval(RectF(x0 - spread - h * .05f, y(.03f), x0 - spread + h * .03f, y(0f)), f); c.drawOval(RectF(x0 + spread - h * .03f, y(.03f), x0 + spread + h * .05f, y(0f)), f)
-        // the body: shoulders to waist; a jacket comes down over the hips, a coat to the knees, a skirt flares
-        val body = Path().apply {
-            moveTo(hx - h * .125f, y(.80f)); quadTo(hx, y(.83f), hx + h * .125f, y(.80f))
-            when (clothes) {
-                1 -> { lineTo(x0 + h * .15f, y(.28f)); lineTo(x0 - h * .15f, y(.28f)) }       // a long coat
-                2 -> { lineTo(x0 + h * .08f, y(.5f)); lineTo(x0 + h * .17f, y(.3f)); lineTo(x0 - h * .17f, y(.3f)); lineTo(x0 - h * .08f, y(.5f)) }   // a skirt
-                else -> { lineTo(x0 + h * .105f, y(.43f)); lineTo(x0 - h * .105f, y(.43f)) }  // a jacket / a shirt
-            }
-            close()
+        val hair = r.nextInt(4); val clothes = r.nextInt(4); val lean = (r.nextFloat() - .5f) * h * .02f
+        val hx = x0 + lean; val hy = y(.93f); val hrx = h * .052f; val hry = h * .064f
+        // legs: hip, knee, ankle; trousers keep them wide to the ankle, bare legs under a skirt narrow
+        val spread = h * (.03f + r.nextFloat() * .045f); val bare = clothes == 2
+        for (sd in listOf(-1f, 1f)) {
+            val hipX = x0 + sd * h * .048f; val kneeX = x0 + sd * (h * .035f + spread * .5f); val ankX = x0 + sd * (h * .03f + spread)
+            limb(c, f, hipX, y(.5f), kneeX, y(.27f), h * .085f, h * (if (bare) .05f else .062f))
+            limb(c, f, kneeX, y(.27f), ankX, y(.04f), h * (if (bare) .05f else .06f), h * (if (bare) .03f else .05f))
+            // the shoe, pointing a little outwards
+            c.drawPath(Path().apply { moveTo(ankX - h * .025f, y(.05f)); quadTo(ankX + sd * h * .02f, y(.065f), ankX + sd * h * .06f, y(.012f)); lineTo(ankX + sd * h * .06f, y(0f)); lineTo(ankX - sd * h * .025f, y(0f)); close() }, f)
         }
-        c.drawPath(body, f)
+        // the body: rounded shoulders, chest, waist, hips (a jacket to the hips, a long coat to the knees, a skirt flaring from the waist)
+        val sh = h * .118f
+        c.drawPath(Path().apply {
+            moveTo(hx - h * .03f, y(.835f))
+            cubicTo(hx - sh * .7f, y(.83f), hx - sh, y(.815f), hx - sh, y(.775f))
+            quadTo(hx - sh * .95f, y(.68f), x0 - h * .082f, y(.6f))
+            when (clothes) {
+                1 -> { quadTo(x0 - h * .11f, y(.45f), x0 - h * .135f, y(.3f)); lineTo(x0 + h * .135f, y(.3f)); quadTo(x0 + h * .11f, y(.45f), x0 + h * .082f, y(.6f)) }
+                2 -> { lineTo(x0 - h * .165f, y(.33f)); quadTo(x0, y(.3f), x0 + h * .165f, y(.33f)); lineTo(x0 + h * .082f, y(.6f)) }
+                else -> { quadTo(x0 - h * .1f, y(.5f), x0 - h * .1f, y(.44f)); lineTo(x0 + h * .1f, y(.44f)); quadTo(x0 + h * .1f, y(.5f), x0 + h * .082f, y(.6f)) }
+            }
+            quadTo(hx + sh * .95f, y(.68f), hx + sh, y(.775f))
+            cubicTo(hx + sh, y(.815f), hx + sh * .7f, y(.83f), hx + h * .03f, y(.835f))
+            close()
+        }, f)
         // the neck and the head
-        c.drawRect(hx - h * .025f, y(.86f), hx + h * .025f, y(.8f), f)
-        c.drawCircle(hx, hy, headR, f)
+        c.drawPath(Path().apply { moveTo(hx - h * .022f, y(.885f)); lineTo(hx + h * .022f, y(.885f)); lineTo(hx + h * .03f, y(.83f)); lineTo(hx - h * .03f, y(.83f)); close() }, f)
+        c.drawOval(RectF(hx - hrx, hy - hry, hx + hrx, hy + hry), f)
         // hair
         when (hair) {
-            0 -> c.drawPath(Path().apply { moveTo(hx - headR * 1.15f, hy); quadTo(hx - headR * 1.6f, y(.78f), hx - headR * .9f, y(.74f)); lineTo(hx + headR * .9f, y(.74f)); quadTo(hx + headR * 1.6f, y(.78f), hx + headR * 1.15f, hy); addCircle(hx, hy - headR * .1f, headR * 1.12f, Path.Direction.CW) }, f)   // long
-            1 -> c.drawCircle(hx, hy - headR * .2f, headR * 1.05f, f)                                                                    // short
-            2 -> repeat(9) { i -> val a = i / 9f * 2f * PI.toFloat(); c.drawCircle(hx + cos(a) * headR * .9f, hy - headR * .3f + sin(a) * headR * .8f, headR * .55f, f) }   // curly
-            else -> { c.drawCircle(hx, hy - headR * 1.25f, headR * .5f, f); c.drawCircle(hx, hy - headR * .1f, headR * 1.08f, f) }       // a bun
+            0 -> c.drawPath(Path().apply {   // long, falling behind the shoulders
+                moveTo(hx - hrx * 1.1f, hy - hry * .2f); cubicTo(hx - hrx * 1.3f, hy + hry * 1.2f, hx - hrx * 1.5f, y(.8f), hx - hrx * 1.2f, y(.76f))
+                lineTo(hx + hrx * 1.2f, y(.76f)); cubicTo(hx + hrx * 1.5f, y(.8f), hx + hrx * 1.3f, hy + hry * 1.2f, hx + hrx * 1.1f, hy - hry * .2f)
+                addOval(RectF(hx - hrx * 1.12f, hy - hry * 1.12f, hx + hrx * 1.12f, hy + hry * .5f), Path.Direction.CW) }, f)
+            1 -> c.drawOval(RectF(hx - hrx * 1.06f, hy - hry * 1.12f, hx + hrx * 1.06f, hy + hry * .15f), f)   // short
+            2 -> repeat(10) { i -> val a = i / 10f * 2f * PI.toFloat(); c.drawCircle(hx + cos(a) * hrx * .95f, hy - hry * .25f + sin(a) * hry * .8f, hrx * .5f, f) }   // curly
+            else -> { c.drawCircle(hx, hy - hry * 1.15f, hrx * .48f, f); c.drawOval(RectF(hx - hrx * 1.06f, hy - hry * 1.08f, hx + hrx * 1.06f, hy + hry * .1f), f) }   // a bun
         }
-        if (clothes == 3) { c.drawOval(RectF(hx - headR * 2f, hy - headR * 1.05f, hx + headR * 2f, hy - headR * .65f), f); c.drawRect(hx - headR * 1.1f, hy - headR * 2f, hx + headR * 1.1f, hy - headR * .8f, f) }   // a hat
-        // arms, by pose
-        st.strokeWidth = h * .052f
-        val shL = PointF(hx - h * .11f, y(.78f)); val shR = PointF(hx + h * .11f, y(.78f))
-        fun arm(a: PointF, e: PointF, w: PointF) { c.drawPath(Path().apply { moveTo(a.x, a.y); lineTo(e.x, e.y); lineTo(w.x, w.y) }, st) }
+        if (clothes == 3) {   // a hat: a brim and a pinched crown
+            c.drawOval(RectF(hx - hrx * 2.1f, hy - hry * .75f, hx + hrx * 2.1f, hy - hry * .45f), f)
+            c.drawPath(Path().apply { moveTo(hx - hrx * 1.15f, hy - hry * .6f); lineTo(hx - hrx * 1.05f, hy - hry * 1.55f); quadTo(hx, hy - hry * 1.35f, hx + hrx * 1.05f, hy - hry * 1.55f); lineTo(hx + hrx * 1.15f, hy - hry * .6f); close() }, f)
+        }
+        // arms: shoulder, elbow, wrist, a hand
+        val shY = y(.79f)
+        fun arm(sd: Float, ex: Float, ey: Float, wx: Float, wy: Float) {
+            val sx = hx + sd * (sh - h * .02f)
+            limb(c, f, sx, shY, ex, ey, h * .058f, h * .042f); limb(c, f, ex, ey, wx, wy, h * .042f, h * .03f)
+            c.drawOval(RectF(wx - h * .02f, wy - h * .026f, wx + h * .02f, wy + h * .026f), f)
+        }
         when (pose) {
-            0 -> { arm(shL, PointF(x0 - h * .15f, y(.62f)), PointF(x0 - h * .1f, y(.47f))); arm(shR, PointF(x0 + h * .15f, y(.62f)), PointF(x0 + h * .1f, y(.47f))) }   // hands in pockets
-            1 -> {   // singing: a hand at the mouth with the microphone, a stand in front
-                arm(shR, PointF(hx + h * .15f, y(.66f)), PointF(hx + h * .05f, y(.86f)))
-                c.drawCircle(hx + h * .045f, y(.88f), h * .022f, f)
-                arm(shL, PointF(x0 - h * .18f, y(.62f)), PointF(x0 - h * .2f, y(.5f)))
-                st.strokeWidth = h * .012f; c.drawLine(hx + h * .07f, y(.88f), x0 + h * .12f, y(0f), st)
+            0 -> { arm(-1f, x0 - h * .14f, y(.62f), x0 - h * .095f, y(.47f)); arm(1f, x0 + h * .14f, y(.62f), x0 + h * .095f, y(.47f)) }   // hands in pockets
+            1 -> {   // singing: one hand at the mouth with the microphone, a stand in front
+                arm(1f, hx + h * .15f, y(.66f), hx + h * .05f, y(.855f))
+                c.drawRoundRect(RectF(hx + h * .02f, y(.905f), hx + h * .065f, y(.86f)), h * .02f, h * .02f, f)
+                arm(-1f, x0 - h * .16f, y(.63f), x0 - h * .2f, y(.5f))
+                val st = Paint(f).apply { style = Paint.Style.STROKE; strokeWidth = h * .011f; strokeCap = Paint.Cap.ROUND }
+                c.drawLine(hx + h * .07f, y(.87f), x0 + h * .13f, y(0f), st)
+                for (d in listOf(-1f, 1f)) c.drawLine(x0 + h * .13f, y(.04f), x0 + h * .13f + d * h * .05f, y(0f), st)
             }
-            2 -> {   // a guitar across the body
+            2 -> {   // a guitar across the body: a body of two rounds, the neck to the left, the hands on the neck and the strings
                 val gx = x0 + h * .02f; val gy = y(.5f)
-                c.save(); c.rotate(-28f, gx, gy)
-                c.drawCircle(gx + h * .05f, gy + h * .02f, h * .1f, f); c.drawCircle(gx - h * .06f, gy, h * .08f, f)
-                c.drawRect(gx - h * .38f, gy - h * .018f, gx - h * .1f, gy + h * .018f, f); c.drawRect(gx - h * .43f, gy - h * .03f, gx - h * .37f, gy + h * .03f, f)
+                c.save(); c.rotate(24f, gx, gy)
+                c.drawPath(Path().apply {
+                    addOval(RectF(gx - h * .005f, gy - h * .1f, gx + h * .19f, gy + h * .1f), Path.Direction.CW)
+                    addOval(RectF(gx - h * .13f, gy - h * .075f, gx + h * .03f, gy + h * .075f), Path.Direction.CW)
+                    addRect(gx - h * .42f, gy - h * .016f, gx - h * .1f, gy + h * .016f, Path.Direction.CW)
+                    addRoundRect(RectF(gx - h * .49f, gy - h * .028f, gx - h * .41f, gy + h * .028f), h * .01f, h * .01f, Path.Direction.CW)
+                }, f)
                 c.restore()
-                st.strokeWidth = h * .052f
-                arm(shL, PointF(x0 - h * .2f, y(.66f)), PointF(x0 - h * .3f, y(.66f))); arm(shR, PointF(x0 + h * .16f, y(.6f)), PointF(x0 + h * .06f, y(.5f)))
+                arm(-1f, x0 - h * .19f, y(.67f), x0 - h * .3f, y(.62f)); arm(1f, x0 + h * .15f, y(.62f), x0 + h * .07f, y(.5f))
             }
-            else -> { arm(shL, PointF(x0 - h * .2f, y(.9f)), PointF(x0 - h * .25f, y(1.02f))); arm(shR, PointF(x0 + h * .2f, y(.9f)), PointF(x0 + h * .25f, y(1.02f)))   // arms up
-                c.drawCircle(x0 - h * .25f, y(1.03f), h * .028f, f); c.drawCircle(x0 + h * .25f, y(1.03f), h * .028f, f) }
+            else -> { arm(-1f, x0 - h * .18f, y(.9f), x0 - h * .23f, y(1.02f)); arm(1f, x0 + h * .18f, y(.9f), x0 + h * .23f, y(1.02f)) }   // arms up
         }
     }
 

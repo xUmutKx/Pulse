@@ -74,9 +74,9 @@ object MusicSettings {
     /** A song with no cover anywhere (file, picked, online) gets one drawn by the app (CoverArt): off until it is switched on. */
     fun autoCovers(c: Context) = sp(c).getBoolean("autoCovers", false)
     fun setAutoCovers(c: Context, on: Boolean) = sp(c).edit().putBoolean("autoCovers", on).apply()
-    /** The drawn covers use people from the net (cut-out pictures, CC0) instead of the drawn figures. Off by default. */
-    fun netPeople(c: Context) = sp(c).getBoolean("coverNetPeople", false)
-    fun setNetPeople(c: Context, on: Boolean) = sp(c).edit().putBoolean("coverNetPeople", on).apply()
+    /** Drawn covers may show people (a figure in smoke, on a stage, a concert); off: only graphics, patterns and instruments. On by default. */
+    fun coverPeople(c: Context) = sp(c).getBoolean("coverPeople", true)
+    fun setCoverPeople(c: Context, on: Boolean) = sp(c).edit().putBoolean("coverPeople", on).apply()
 
     /** Notification buttons in display order (ids from notif.NotifBtn); Android shows at most 5. */
     fun notificationButtonIds(c: Context): List<String> =
