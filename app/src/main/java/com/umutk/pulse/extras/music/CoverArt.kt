@@ -61,11 +61,11 @@ object CoverArt {
 
     private val heroes = mapOf(
         Genre.JAZZ to listOf(::heroVinyl, ::heroNote3d, ::heroBall, ::heroRing3d),
-        Genre.ROCK to listOf(::heroBolt3d, ::heroStar3d, ::heroFlame, ::heroBall),
+        Genre.ROCK to listOf(::heroBolt3d, ::heroStar3d, ::heroFlame, ::heroVinyl),
         Genre.POP to listOf(::heroHeart3d, ::heroBall, ::heroStar3d, ::heroBlob),
-        Genre.ELECTRONIC to listOf(::heroCube, ::heroRing3d, ::heroPyramid, ::heroBall),
-        Genre.HIPHOP to listOf(::heroLetters, ::heroCrown3d, ::heroBolt3d, ::heroBall),
-        Genre.CLASSICAL to listOf(::heroNote3d, ::heroRing3d, ::heroVinyl, ::heroBall),
+        Genre.ELECTRONIC to listOf(::heroCube, ::heroRing3d, ::heroPyramid, ::heroBlob),
+        Genre.HIPHOP to listOf(::heroLetters, ::heroCrown3d, ::heroBolt3d, ::heroVinyl),
+        Genre.CLASSICAL to listOf(::heroNote3d, ::heroRing3d, ::heroVinyl, ::heroStar3d),
         Genre.OTHER to listOf(::heroBlob, ::heroCube, ::heroBall, ::heroStar3d),
     )
     private val accents = mapOf(
@@ -102,7 +102,7 @@ object CoverArt {
         repeat(3 + r.nextInt(3)) { i ->
             val a = (i / 5f + r.nextFloat() * .15f) * 2f * PI.toFloat() + r.nextFloat()
             val d = hs * (1.35f + r.nextFloat() * .45f)
-            val x = (cx + cos(a) * d).coerceIn(s * .08f, s * .92f); val y = (cy + sin(a) * d).coerceIn(s * .08f, s * .78f)
+            val x = (cx + cos(a) * d).coerceIn(s * .08f, s * .92f); val y = (cy + sin(a) * d).coerceIn(s * .08f, s * (if (pick?.title == false) .9f else .66f))
             cv.save(); cv.rotate(r.nextFloat() * 60f - 30f, x, y)
             acc[r.nextInt(acc.size)](cv, x, y, s * (.04f + r.nextFloat() * .05f), pal[2 + r.nextInt(3)], r)
             cv.restore()
@@ -141,6 +141,9 @@ object CoverArt {
         p.shader = RadialGradient(s / 2, s / 2, s * .75f, intArrayOf(0, 0, 0x99000000.toInt()), floatArrayOf(0f, .6f, 1f), Shader.TileMode.CLAMP); c.drawRect(0f, 0f, s, s, p)
     }
 
+    private fun lum(c: Int): Float { fun ch(v: Int) = (v / 255f).let { if (it <= .03928f) it / 12.92f else Math.pow(((it + .055f) / 1.055f).toDouble(), 2.4).toFloat() }
+        return .2126f * ch((c shr 16) and 255) + .7152f * ch((c shr 8) and 255) + .0722f * ch(c and 255) }
+    private fun contrast(a: Int, b: Int): Float { val x = lum(a); val y = lum(b); return (maxOf(x, y) + .05f) / (minOf(x, y) + .05f) }
     private fun alpha(col: Int, a: Int) = (col and 0x00FFFFFF) or (a.coerceIn(0, 255) shl 24)
     private fun shade(col: Int, k: Float): Int {
         val rr = ((col shr 16) and 255) * k; val gg = ((col shr 8) and 255) * k; val bb = (col and 255) * k
@@ -264,7 +267,9 @@ object CoverArt {
     private fun title(c: Canvas, s: Float, t: Track, pal: IntArray, r: Random, layout: Int) {
         val name = (t.album?.takeIf { it.isNotBlank() } ?: t.title ?: t.path.substringAfterLast('/').substringBeforeLast('.')).take(30)
         val artist = t.artist.orEmpty().take(36)
-        val big = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = faces[r.nextInt(faces.size)]; textSize = s * (.075f + r.nextFloat() * .04f); color = pal[4] }
+        // the words in the palette's light colour when it reads on the background, else in white or near-black (a light palette's background is light)
+        val ink = if (contrast(pal[4], pal[0]) >= 3f && contrast(pal[4], pal[1]) >= 3f) pal[4] else if (lum(pal[0]) + lum(pal[1]) > .9f) 0xFF161616.toInt() else Color.WHITE
+        val big = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = faces[r.nextInt(faces.size)]; textSize = s * (.075f + r.nextFloat() * .04f); color = ink }
         val text = when (r.nextInt(3)) { 0 -> name.uppercase(); 1 -> name.lowercase(); else -> name }
         while (big.measureText(text) > s * .86f && big.textSize > s * .04f) big.textSize *= .93f
         val center = layout != 2
@@ -276,7 +281,7 @@ object CoverArt {
         big.setShadowLayer(s * .012f, s * .004f, s * .006f, 0xAA000000.toInt())
         c.drawText(text, x, y, big)
         if (artist.isNotBlank()) {
-            val small = Paint(big).apply { textSize = big.textSize * .5f; color = alpha(pal[4], 210); letterSpacing = .12f; typeface = Typeface.create(big.typeface, Typeface.NORMAL) }
+            val small = Paint(big).apply { textSize = big.textSize * .5f; color = alpha(ink, 210); letterSpacing = .12f; typeface = Typeface.create(big.typeface, Typeface.NORMAL) }
             c.drawText(artist.uppercase(), x, y + big.textSize * .9f, small)
         }
     }
