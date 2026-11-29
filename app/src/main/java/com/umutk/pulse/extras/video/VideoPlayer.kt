@@ -225,7 +225,8 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
         ExoPlayer.Builder(ctx, rf).net(ctx, prefs, items.any { it.uri.scheme?.startsWith("http") == true }).build().apply {
             setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), prefs.audioFocus)
             setHandleAudioBecomingNoisy(prefs.pauseNoisy)
-            setMediaItems(
+            // a YouTube video (ytv:<id>) is given its picture and sound below, once they are fetched; a file or a link plays at once
+            if (!YtVideo.isYt(items[at].uri)) setMediaItems(
                 items.mapIndexed { n, it ->
                     val meta = androidx.media3.common.MediaMetadata.Builder().setTitle(if (prefs.smartNames) smartName(it.name) else it.name.substringBeforeLast('.'))
                     if (n == at) coverAt?.let { b -> meta.setArtworkData(b, androidx.media3.common.MediaMetadata.PICTURE_TYPE_FRONT_COVER) }
@@ -266,6 +267,18 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
     var poke by remember { mutableIntStateOf(0) }
     var locked by remember { mutableStateOf(false) }
     var dlg by remember { mutableStateOf<String?>(null) }
+    // a YouTube video: its picture and sound are fetched at the chosen height (Quality in the ⋮ menu; 720 at first) and played together
+    var ytH by remember { mutableStateOf(prefs.ytHeight.takeIf { it > 0 }) }
+    var ytHeights by remember { mutableStateOf(emptyList<Int>()) }
+    LaunchedEffect(player, ytH, cur) {
+        val y = items.getOrNull(cur)?.takeIf { YtVideo.isYt(it.uri) } ?: return@LaunchedEffect
+        val id = YtVideo.idOf(y.uri)
+        val pos = if (player.currentPosition > 0L) player.currentPosition else prefs.resume(y.key)
+        val src = YtVideo.source(id, ytH)
+        if (src == null) { android.widget.Toast.makeText(ctx, tr("This video could not be opened", "Bu video açılamadı"), android.widget.Toast.LENGTH_LONG).show(); return@LaunchedEffect }
+        player.setMediaSource(src, pos); player.prepare(); player.playWhenReady = true
+        ytHeights = YtVideo.heights(id)
+    }
     var speed by remember { mutableFloatStateOf(if (prefs.rememberSpeed) prefs.speed else prefs.defSpeed) }
     var rep by remember { mutableIntStateOf(prefs.repeat) }
     var shuffle by remember { mutableStateOf(false) }
@@ -1057,6 +1070,7 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
             // only what the bottom bar does not already do (speed, repeat and the sleep timer have their own buttons there)
             val moreItems = CONTROL_IDS.filter { it !in barList(prefs.barButtons) }.map { MoreItem("ctl_$it", "", controlName(it), "") } + listOf(
                 MoreItem("mini", "video", tr("Mini window", "Mini pencere"), "", androidx.compose.material.icons.Icons.Outlined.PictureInPictureAlt),
+            ) + (if (ytHeights.isNotEmpty()) listOf(MoreItem("quality", "", tr("Quality", "Kalite"), "${ytH ?: 720}p", androidx.compose.material.icons.Icons.Outlined.HighQuality)) else emptyList()) + listOf(
                 MoreItem("shuffle", "sort", tr("Shuffle", "Karıştır"), if (shuffle) tr("On", "Açık") else tr("Off", "Kapalı"), androidx.compose.material.icons.Icons.Outlined.Shuffle),
                 MoreItem("bg", "volume", tr("Background audio", "Arka plan sesi"), if (bg) tr("On", "Açık") else tr("Off", "Kapalı"), androidx.compose.material.icons.Icons.Outlined.Headphones),
                 MoreItem("eq", "tune", tr("Equalizer", "Ekolayzır"), "", androidx.compose.material.icons.Icons.Outlined.GraphicEq),
@@ -1070,6 +1084,7 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
                 when (key) {
                     // the video goes to the mini window above other apps and this screen closes; the window keeps playing
                     "mini" -> toMini()
+                    "quality" -> dlg = "quality"
                     "shuffle" -> { shuffle = !shuffle; player.shuffleModeEnabled = shuffle }
                     "bg" -> { bg = !bg; prefs.bg = bg }
                     "eq" -> dlg = "eq"
@@ -1081,6 +1096,9 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
                     else -> if (key.startsWith("ctl_")) runControl(key.removePrefix("ctl_"))
                 }
             }
+        }
+        "quality" -> PickDialog(tr("Quality", "Kalite"), ytHeights.map { "${it}p" to (it == (ytH ?: 720)) }, { dlg = null }) { i ->
+            ytH = ytHeights[i]; prefs.ytHeight = ytHeights[i]; dlg = null
         }
         "cast" -> LaunchedEffect(Unit) {
             // the phone's own cast picker (Smart View on Samsung, Cast on other phones): it mirrors the screen to a TV or a receiver; the video itself is not handed over

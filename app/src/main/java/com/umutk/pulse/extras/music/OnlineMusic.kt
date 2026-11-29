@@ -121,7 +121,18 @@ object OnlineMusic {
     }
 
     /** "For you": the radio of what was played lately (and of the liked songs when signed in), mixed, without what was played already. */
+    // "For you" is fetched once in the background when the music player opens and kept for half an hour, so the online page is full the moment it opens
+    @Volatile private var fyCache: Pair<Long, List<Hit>>? = null
     suspend fun forYou(ctx: Context): List<Hit> {
+        fyCache?.let { (t, l) -> if (System.currentTimeMillis() - t < 30 * 60_000L && l.isNotEmpty()) return l }
+        return forYouFresh(ctx).also { if (it.isNotEmpty()) fyCache = System.currentTimeMillis() to it }
+    }
+    /** Fetches "For you" ahead, off the main thread (the music player calls it when it opens). */
+    fun prefetch(ctx: Context) {
+        if (fyCache != null || OnlineHistory.all(ctx).isEmpty()) return
+        kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch { runCatching { forYou(ctx.applicationContext) } }
+    }
+    private suspend fun forYouFresh(ctx: Context): List<Hit> {
         ytInit(ctx)
         val hist = OnlineHistory.all(ctx)
         // the taste of the person comes first: for each artist the listening log scored highest, the song of theirs played last is a seed (then the last songs and the liked ones)

@@ -331,6 +331,10 @@ class VideoPrefs(ctx: Context) {
     var skin by str(g, "skin", "next")
     /** The seek bar's knob: "skin" (the skin's own), "comet" (a comet with a rainbow tail) or "custom" (a picture or GIF of your own, shared with YTXTube) */
     var seekKnob by str(g, "seek_knob", "skin")
+    /** The buttons of the bottom bar of the video page, in order (Settings > Bottom bar): videos, youtube, link, history, settings */
+    var navItems by str(g, "nav_items", "videos,youtube,link,history,settings")
+    /** The picture height of YouTube videos (0: 720, the default) */
+    var ytHeight by int(g, "yt_height", 0)
     /** The buttons on the player's bar, comma-separated (see VideoControls.kt); the rest are in the ⋮ menu. */
     var barButtons by str(g, "bar_buttons", DEFAULT_BAR)
     /** where the ⋮ menu opens: 0 top right, 1 bottom left (above the control bar) */

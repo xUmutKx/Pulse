@@ -161,6 +161,13 @@ fun VideoSettings(prefs: VideoPrefs, onClose: () -> Unit, onChange: () -> Unit) 
             val onOff = listOf(tr("Off", "Kapalı"), tr("On", "Açık"))
             if (cat == "skin") FlatSection(tr("Skin", "Kılıf")) {
                 SkinPicker(prefs.skin) { prefs.skin = it; changed() }
+                // the buttons of the video page's bottom bar: each one on or off (their order stays Videos, YouTube, Link, History, Settings)
+                NAV_ITEMS.forEach { k ->
+                    Sw(navName(k), { k in prefs.navItems.split(',') }, { on ->
+                        val cur = prefs.navItems.split(',').filter { it in NAV_ITEMS }
+                        prefs.navItems = NAV_ITEMS.filter { if (it == k) on else it in cur }.ifEmpty { listOf("settings") }.joinToString(",")
+                    }, done, navIcon(k))
+                }
                 // the seek bar's knob: the skin's own, the comet, or a picture / GIF of your own (the same one YTXTube can use)
                 val ctx0 = androidx.compose.ui.platform.LocalContext.current
                 val pickKnob = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { u ->

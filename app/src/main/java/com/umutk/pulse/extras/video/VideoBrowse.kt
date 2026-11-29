@@ -20,6 +20,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -83,6 +84,13 @@ import kotlinx.coroutines.withContext
 
 internal class Play(val items: List<VideoItem>, val index: Int)
 
+/** The buttons the bottom bar of the video page can hold. */
+internal val NAV_ITEMS = listOf("videos", "youtube", "link", "history", "settings")
+internal fun navIcon(k: String) = when (k) { "videos" -> "video"; "link" -> "wifi"; "history" -> "history"; "settings" -> "settings"; else -> "play" }
+internal fun navName(k: String) = when (k) {
+    "videos" -> tr("Videos", "Videolar"); "youtube" -> "YouTube"; "link" -> tr("Link", "Bağlantı"); "history" -> tr("History", "Geçmiş"); else -> tr("Settings", "Ayarlar")
+}
+
 private const val RECENT = "\u0000recent"
 
 private class Folder(val key: String, val name: String, val vids: List<VideoItem>)
@@ -142,6 +150,10 @@ fun VideoHub(onBack: () -> Unit) {
     var rev by remember { mutableIntStateOf(0) }
     var skinId by remember { mutableStateOf(prefs.skin) }
     var settings by remember { mutableStateOf(false) }
+    // the page of the bottom bar: the videos of the phone, or YouTube
+    var tab by remember { mutableStateOf("videos") }
+    // YouTube's first page is fetched when the player opens, so it is full the moment it is opened
+    LaunchedEffect(Unit) { YtVideo.preload() }
     var unlocked by remember { mutableStateOf(!prefs.lockOn) }
     var search by remember { mutableStateOf<String?>(null) }
     var sel by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -300,12 +312,13 @@ fun VideoHub(onBack: () -> Unit) {
                 SkinBtn(sk, { resetUnindexed(); rev++ }) { PIcon("refresh", sk.topFg, 24.dp) }
                 SkinBtn(sk, { optDialog = true }) { PIcon("sort", sk.topFg, 24.dp) }
                 SkinBtn(sk, { pick.launch(arrayOf("video/*")) }) { PIcon("folder", sk.topFg, 24.dp) }
-                SkinBtn(sk, { urlDialog = true }) { PIcon("wifi", sk.topFg, 24.dp) }
-                SkinBtn(sk, { settings = true }) { PIcon("settings", sk.topFg, 24.dp) }
             }
         }
-        if (!granted) {
-            Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        if (tab == "youtube") Box(Modifier.weight(1f)) {
+            YouTubeTab(sk) { v -> play = Play(listOf(VideoItem(YtVideo.uriOf(v.id), v.title, v.durationSec * 1000L, "YouTube")), 0) }
+        }
+        else if (!granted) {
+            Column(Modifier.weight(1f).fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                 PButton(tr("Allow video access", "Video erişimine izin ver"), icon = Icons.Outlined.FolderOpen) { ask.launch(Manifest.permission.READ_MEDIA_VIDEO) }
             }
         } else {
@@ -328,18 +341,37 @@ fun VideoHub(onBack: () -> Unit) {
                 )
             }
             if (entries.isEmpty()) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { PIcon("folder", sk.sub, 48.dp) }
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { PIcon("folder", sk.sub, 48.dp) }
             } else if (prefs.grid) {
-                LazyVerticalGrid(GridCells.Adaptive(150.dp), Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                LazyVerticalGrid(GridCells.Adaptive(150.dp), Modifier.weight(1f).fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(entries) { e ->
                         Entry(e, sk, prefs, shape, true, entryMod(e)) { i -> (e as? VideoItem)?.let { act(i, it) } }
                     }
                 }
             } else {
-                LazyColumn(Modifier.fillMaxSize()) {
+                LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
                     items(entries) { e ->
                         Entry(e, sk, prefs, shape, false, entryMod(e)) { i -> (e as? VideoItem)?.let { act(i, it) } }
                     }
+                }
+            }
+        }
+        // the bottom bar: the pages and the ways in that were buttons at the top (its buttons and their order are set in Settings > Bottom bar)
+        Row(Modifier.fillMaxWidth().background(sk.top).navigationBarsPadding().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+            prefs.navItems.split(',').filter { it in NAV_ITEMS }.forEach { k ->
+                val on = (k == "videos" && tab == "videos" && at != RECENT) || (k == "youtube" && tab == "youtube") || (k == "history" && tab == "videos" && at == RECENT)
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable {
+                    when (k) {
+                        "videos" -> { tab = "videos"; if (at == RECENT) at = null }
+                        "youtube" -> tab = "youtube"
+                        "link" -> urlDialog = true
+                        "history" -> { tab = "videos"; at = RECENT; search = null }
+                        "settings" -> settings = true
+                    }
+                }.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (k == "youtube") androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Outlined.SmartDisplay, null, Modifier.size(24.dp), tint = if (on) sk.accent else sk.topFg)
+                    else PIcon(navIcon(k), if (on) sk.accent else sk.topFg, 24.dp)
+                    Text(navName(k), color = if (on) sk.accent else sk.topFg, fontSize = 11.sp, maxLines = 1)
                 }
             }
         }

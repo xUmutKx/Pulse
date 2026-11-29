@@ -137,6 +137,8 @@ fun MusicHub(onBack: () -> Unit) = com.umutk.pulse.WithPlayerFont { MusicHubBody
 @Composable
 private fun MusicHubBody(onBack: () -> Unit) {
     val ctx = LocalContext.current
+    // the online suggestions are fetched in the background as soon as the player opens, so the online page does not wait
+    androidx.compose.runtime.LaunchedEffect(Unit) { OnlineMusic.prefetch(ctx) }
     val engine = remember { MusicPlayerEngine.get(ctx) }
     val openTool = com.umutk.pulse.LocalOpenTool.current
     val st by engine.state.collectAsState()
