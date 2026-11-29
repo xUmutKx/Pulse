@@ -226,6 +226,7 @@ fun VideoSettings(prefs: VideoPrefs, onClose: () -> Unit, onChange: () -> Unit) 
                 Sw(tr("Select automatically", "Kendiliğinden seç"), { prefs.subAutoSel }, { prefs.subAutoSel = it }, done)
                 Sw(tr("Load .srt next to the video", "Yanındaki altyazıyı yükle"), { prefs.subAuto }, { prefs.subAuto = it }, done)
                 Sw(tr("Ignore file styling", "Dosya stilini yok say"), { prefs.subIgnoreStyle }, { prefs.subIgnoreStyle = it }, done)
+                Pick(tr("Spoken word", "Okunan kelime"), listOf(tr("Not marked", "İşaretsiz"), tr("Bold, highlighted", "Kalın, vurgulu"), tr("Underlined", "Altı çizili")), { prefs.subWord }, done) { prefs.subWord = it }
                 Pick(tr("Font", "Yazı tipi"), subFontNames(), { prefs.subFont }, done) { prefs.subFont = it }
                 Num(tr("Text size", "Yazı boyu"), listOf(18, 24, 28, 32, 36, 38, 40, 44, 48, 56), { prefs.subSize }, { "$it" }, done) { prefs.subSize = it }
                 Sw(tr("Back keeps playing in a small window", "Geri tuşu küçük pencerede oynatmaya devam eder"), { prefs.backMini }, { prefs.backMini = it }, done)

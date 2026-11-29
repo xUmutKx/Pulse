@@ -409,6 +409,8 @@ class VideoPrefs(ctx: Context) {
     /** true: use only the options here, false: keep the colours and sizes of the subtitle file */
     // the subtitle file's own styling (colour, place) is used by default; off ignores it and uses the settings below
     var subIgnoreStyle by bool(g, "sub_ignore", false)
+    /** Subtitles that mark the spoken word (karaoke): 1 the word bold and highlighted (default), 2 underlined as the file has it, 0 no marking */
+    var subWord by int(g, "sub_word", 1)
 
     // player extras
     var rememberVolume by bool(g, "rem_vol", false)

@@ -372,6 +372,22 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
             kotlinx.coroutines.delay(100)
         }
     }
+    // subtitles that mark the spoken word (the file underlines it): the player's own view shows the line as it comes, and the line is put in again a moment later
+    // with the word bold and highlighted, or with no marking (Settings > Subtitles > Spoken word)
+    DisposableEffect(player, subView, prefs.subWord) {
+        val v = subView
+        val mode = prefs.subWord
+        val l = object : androidx.media3.common.Player.Listener {
+            override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
+                if (v == null || mode == 2 || extCues != null) return
+                if (cueGroup.cues.none { c -> (c.text as? android.text.Spanned)?.let { s -> s.getSpans(0, s.length, android.text.style.UnderlineSpan::class.java).isNotEmpty() } == true }) return
+                val out = cueGroup.cues.map { c -> c.text.let { t -> if (t is android.text.Spanned) c.buildUpon().setText(markWord(t, mode)).build() else c } }
+                v.post { v.setCues(out) }
+            }
+        }
+        player.addListener(l)
+        onDispose { player.removeListener(l) }
+    }
     // leaving the external subtitle (a new video, or a subtitle picked from the list): its last line is wiped
     LaunchedEffect(extCues) { if (extCues == null) subView?.setCues(emptyList()) }
 
@@ -1040,14 +1056,14 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
         "more" -> {
             // only what the bottom bar does not already do (speed, repeat and the sleep timer have their own buttons there)
             val moreItems = CONTROL_IDS.filter { it !in barList(prefs.barButtons) }.map { MoreItem("ctl_$it", "", controlName(it), "") } + listOf(
-                MoreItem("mini", "video", tr("Mini window", "Mini pencere"), ""),
-                MoreItem("shuffle", "sort", tr("Shuffle", "Karıştır"), if (shuffle) tr("On", "Açık") else tr("Off", "Kapalı")),
-                MoreItem("bg", "volume", tr("Background audio", "Arka plan sesi"), if (bg) tr("On", "Açık") else tr("Off", "Kapalı")),
-                MoreItem("eq", "tune", tr("Equalizer", "Ekolayzır"), ""),
-                MoreItem("cast", "phone", tr("Cast", "Yansıt"), ""),
-                MoreItem("info", "info", tr("Info", "Bilgi"), ""),
-                MoreItem("share", "share", tr("Share", "Paylaş"), ""),
-                MoreItem("zoom", "scale", tr("Reset zoom", "Yakınlaştırmayı sıfırla"), ""),
+                MoreItem("mini", "video", tr("Mini window", "Mini pencere"), "", androidx.compose.material.icons.Icons.Outlined.PictureInPictureAlt),
+                MoreItem("shuffle", "sort", tr("Shuffle", "Karıştır"), if (shuffle) tr("On", "Açık") else tr("Off", "Kapalı"), androidx.compose.material.icons.Icons.Outlined.Shuffle),
+                MoreItem("bg", "volume", tr("Background audio", "Arka plan sesi"), if (bg) tr("On", "Açık") else tr("Off", "Kapalı"), androidx.compose.material.icons.Icons.Outlined.Headphones),
+                MoreItem("eq", "tune", tr("Equalizer", "Ekolayzır"), "", androidx.compose.material.icons.Icons.Outlined.GraphicEq),
+                MoreItem("cast", "phone", tr("Cast", "Yansıt"), "", androidx.compose.material.icons.Icons.Outlined.Cast),
+                MoreItem("info", "info", tr("Info", "Bilgi"), "", androidx.compose.material.icons.Icons.Outlined.Info),
+                MoreItem("share", "share", tr("Share", "Paylaş"), "", androidx.compose.material.icons.Icons.Outlined.Share),
+                MoreItem("zoom", "scale", tr("Reset zoom", "Yakınlaştırmayı sıfırla"), "", androidx.compose.material.icons.Icons.Outlined.ZoomOutMap),
             )
             MoreSheet(moreItems, { dlg = null }, sk, prefs.moreAt == 1) { key ->
                 dlg = null
@@ -1114,7 +1130,21 @@ private fun SubOptions(p: VideoPrefs, delayMs: Long, hasExt: Boolean, onDelay: (
 }
 
 /** One line of the More sheet: its key, its icon, its name and, for a switch, its state. */
-private class MoreItem(val key: String, val icon: String, val name: String, val state: String)
+/** The underlined (spoken) word of a karaoke subtitle line: bold with a soft highlight (mode 1) or with no marking (mode 0). */
+private fun markWord(t: android.text.Spanned, mode: Int): CharSequence {
+    val b = android.text.SpannableStringBuilder(t)
+    b.getSpans(0, b.length, android.text.style.UnderlineSpan::class.java).forEach { u ->
+        val s = b.getSpanStart(u); val e = b.getSpanEnd(u)
+        b.removeSpan(u)
+        if (mode == 1 && s < e) {
+            b.setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), s, e, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            b.setSpan(android.text.style.ForegroundColorSpan(0xFFFFD54F.toInt()), s, e, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+    }
+    return b
+}
+
+private class MoreItem(val key: String, val icon: String, val name: String, val state: String, val vec: androidx.compose.ui.graphics.vector.ImageVector? = null)
 
 /**
  * The More menu: one column under the three-dot button (top right). Every row has the same height; a state (On / Off) sits at the end.
@@ -1148,7 +1178,8 @@ private fun MoreSheet(items: List<MoreItem>, onDismiss: () -> Unit, sk: VSkin, b
                 Row(Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(10.dp)).clickable { onPick(item.key) }.padding(horizontal = 10.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     if (item.key.startsWith("ctl_")) ControlGlyph(item.key.removePrefix("ctl_"), Color.White, sk, false)
-                    else PIcon(item.icon, Color.White, 18.dp)
+                    else if (item.vec != null) androidx.compose.material3.Icon(item.vec, null, Modifier.size(22.dp), tint = Color.White)
+                    else PIcon(item.icon, Color.White, 22.dp)
                     Spacer(Modifier.width(10.dp))
                     Text(item.name, color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     if (item.state.isNotEmpty()) Text(item.state, color = Color(0xFFB0B0B0), fontSize = 11.sp, maxLines = 1)
