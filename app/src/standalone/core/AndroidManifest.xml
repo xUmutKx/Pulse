@@ -374,6 +374,7 @@
         <receiver android:name="com.umutk.pulse.extras.notes.NotesWidget" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.notes.NotesReminderReceiver" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.music.OpenAsMusicReceiver" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.keyboard.KbAnywhereReceiver" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.music.BluetoothAutoplayReceiver" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.island.IslandBoot" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.keyboard.LoginSaveReceiver" tools:node="remove" />

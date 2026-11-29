@@ -486,6 +486,7 @@
         <receiver android:name="com.umutk.pulse.WatchdogReceiver" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.features.DownloadBoot" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.music.OpenAsMusicReceiver" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.keyboard.KbAnywhereReceiver" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.music.BluetoothAutoplayReceiver" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.buds.BudsAutoStart" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.island.IslandBoot" tools:node="remove" />

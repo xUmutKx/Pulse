@@ -431,6 +431,19 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     }
 
     /** The floating look was switched on or off from outside (the tile): the window takes the new flags and touch area, the keyboard is drawn again. */
+    /**
+     * The keyboard shown where the phone is now, floating, even where no text box asked for it (a terminal, a game, a page of its own), as Hacker's Keyboard's
+     * notification did: the keyboard asks the system to show itself for the window in front.
+     */
+    fun showAnywhere() {
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            KeyboardPrefs.floatSession = true
+            floatChanged()
+            if (android.os.Build.VERSION.SDK_INT >= 28) runCatching { requestShowSelf(0) }
+            else runCatching { @Suppress("DEPRECATION") (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInputFromInputMethod(window.window?.attributes?.token, 0) }
+        }
+    }
+
     fun floatChanged() {
         android.os.Handler(android.os.Looper.getMainLooper()).post {
             applyFloatWindow()
@@ -2433,6 +2446,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             "media" -> { val am = getSystemService(AUDIO_SERVICE) as android.media.AudioManager; listOf(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP).forEach { a -> am.dispatchMediaKeyEvent(android.view.KeyEvent(a, android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)) } }
             "mediaNext" -> { val am = getSystemService(AUDIO_SERVICE) as android.media.AudioManager; listOf(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP).forEach { a -> am.dispatchMediaKeyEvent(android.view.KeyEvent(a, android.view.KeyEvent.KEYCODE_MEDIA_NEXT)) } }
             "onehand" -> { KeyboardPrefs.oneHand = when (KeyboardPrefs.oneHand) { "off" -> "right"; "right" -> "left"; else -> "off" }; KeyboardPrefs.save(this) }
+            // the keyboard of this text box floats (a smaller keyboard that is moved by its handle); the same item puts it back at the bottom
+            "float" -> { KeyboardPrefs.floating = !KeyboardPrefs.floating; KeyboardPrefs.save(this); floatChanged() }
             "arrows" -> { KeyboardPrefs.arrows = !KeyboardPrefs.arrows; KeyboardPrefs.save(this) }
             "keyset" -> st.panel = if (st.panel == "keyset") "keys" else "keyset"
             "layout" -> st.panel = if (st.panel == "layout") "keys" else "layout"

@@ -375,6 +375,8 @@ object KeyboardPrefs {
         }
         // no space is added by itself after a sign any more (it can be switched on again in the typing settings)
         if (p.getInt("menuVer", 0) < 9) { autoSpace = false; p.edit().putInt("menuVer", 9).putBoolean("autoSpace", false).apply() }
+        // Floating comes into the menu (the keyboard of the text box floats)
+        if (p.getInt("menuVer", 0) < 10) { if ("float" !in menuItems.split(',')) menuItems = "$menuItems,float"; p.edit().putInt("menuVer", 10).putString("menuItems", menuItems).apply() }
         // Gamepad, Emoji, AI fix and Key layout leave the menu; Quick auth (the password manager) is an icon of the top bar (or the menu row, see authPlace)
         if (!p.getBoolean("menuClean12", false)) {
             val gone = setOf("gamepad", "emoji", "aifix", "layout", "auth")

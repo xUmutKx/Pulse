@@ -188,12 +188,20 @@ private fun FloatingKeyboardTool() {
                 }
             }
         }
+        // the keyboard anywhere: a quiet notification whose tap shows the keyboard floating over the app in front, with or without a text box (as Hacker's Keyboard did)
+        var anywhere by remember { mutableStateOf(com.umutk.pulse.extras.keyboard.KbAnywhere.on(ctx)) }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(tr("Keyboard in the notifications", "Bildirimlerde klavye"), color = T.text, fontSize = 15.sp)
+                Text(tr("A tap opens it anywhere", "Bir dokunuş her yerde açar"), color = T.sub, fontSize = 12.sp)
+            }
+            com.umutk.pulse.PSwitch(anywhere, { anywhere = it; com.umutk.pulse.extras.keyboard.KbAnywhere.set(ctx, it) })
+        }
         PButton(tr("Show the floating keyboard", "Yüzen klavyeyi göster"), Modifier.fillMaxWidth()) {
             // a failure here is shown, never a crash of the whole app
             runCatching {
                 com.umutk.pulse.extras.keyboard.KeyboardPrefs.load(ctx)
-                com.umutk.pulse.extras.keyboard.KeyboardPrefs.floatSession = true
-                ctx.startActivity(Intent(ctx, com.umutk.pulse.extras.keyboard.KeyboardFloatActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                com.umutk.pulse.extras.keyboard.KbAnywhere.show(ctx)
             }.onFailure { Toast.makeText(ctx, tr("Could not show the keyboard: ${it.message ?: it.javaClass.simpleName}", "Klavye gösterilemedi: ${it.message ?: it.javaClass.simpleName}"), Toast.LENGTH_LONG).show() }
         }
         PButton(tr("Edit the keyboard", "Klavyeyi düzenle"), Modifier.fillMaxWidth()) { openTool("keyboard") }
