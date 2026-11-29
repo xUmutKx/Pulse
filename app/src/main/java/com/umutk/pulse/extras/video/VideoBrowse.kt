@@ -259,7 +259,7 @@ fun VideoHub(onBack: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize().background(sk.bg)) {
-        Row(Modifier.fillMaxWidth().background(sk.top).padding(horizontal = 8.dp, vertical = if (sk.bevel) 2.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().background(sk.top).padding(start = 8.dp, end = 8.dp, top = if (sk.bevel) 2.dp else 8.dp, bottom = if (sk.bevel) 2.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
             SkinBtn(sk, { if (sel.isNotEmpty()) sel = emptySet() else if (search != null) search = null else if (at != null && !(tree && at == "")) at = if (tree) parentOf(at!!) else null else onBack() }) { PIcon("back", sk.topFg, 24.dp) }
             if (sel.isNotEmpty()) {
                 val chosenFolders = folders.count { f -> f.key != RECENT && f.vids.isNotEmpty() && f.vids.all { it.key in sel } }

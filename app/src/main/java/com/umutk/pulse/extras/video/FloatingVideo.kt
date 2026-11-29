@@ -169,6 +169,18 @@ object FloatingVideo {
                             runCatching { wm.updateViewLayout(this, lp) }
                         },
                         onClose = { hide(app) },
+                        // back to the full player: the same video, at the same place
+                        onExpand = {
+                            val uri = p.currentMediaItem?.localConfiguration?.uri
+                            val at = p.currentPosition
+                            // the place is kept as the player's own resume point, so the full player opens there
+                            p.currentMediaItem?.mediaId?.takeIf { it.isNotEmpty() }?.let { id -> runCatching { VideoPrefs(app).setResume(id, at, p.duration) } }
+                            hide(app)
+                            if (uri != null) runCatching {
+                                app.startActivity(Intent(app, com.umutk.pulse.ExtraToolActivity::class.java).setAction(Intent.ACTION_VIEW).setDataAndType(uri, "video/*")
+                                    .putExtra("route", "video").putExtra("start_ms", at).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                            }
+                        },
                         cues = cues, cueDelay = cueDelay,
                     )
                 }
@@ -191,31 +203,25 @@ object FloatingVideo {
 }
 
 /**
- * The window thrown: it goes on with the speed of the finger and slows down by friction (as a thing with mass sliding), bouncing softly off the edges of the
- * screen, and stays where it stops.
+ * The window thrown, as Android's own picture-in-picture moves: where the throw would carry it is worked out from the finger's speed, the window goes to the
+ * nearer side of the screen at that height (kept inside the screen) and settles there, quick at first and slowing down at the end.
  */
 private fun fling(v: View, lp: WindowManager.LayoutParams, wm: WindowManager, vx0: Float, vy0: Float, screenW: Int, screenH: Int, margin: Int) {
     val handler = android.os.Handler(android.os.Looper.getMainLooper())
-    var vx = vx0.coerceIn(-9000f, 9000f); var vy = vy0.coerceIn(-9000f, 9000f)
-    var x = lp.x.toFloat(); var y = lp.y.toFloat()
-    val step = object : Runnable {
-        override fun run() {
-            if (v.parent == null) return
-            val dt = 1f / 60f
-            x += vx * dt; y += vy * dt
-            // friction: the speed falls by about 6 % each frame
-            vx *= 0.94f; vy *= 0.94f
-            val maxX = (screenW - lp.width - margin).toFloat(); val maxY = (screenH - lp.height - margin).toFloat()
-            if (x < margin) { x = margin.toFloat(); vx = -vx * .35f }
-            if (x > maxX) { x = maxX; vx = -vx * .35f }
-            if (y < margin) { y = margin.toFloat(); vy = -vy * .35f }
-            if (y > maxY) { y = maxY; vy = -vy * .35f }
-            lp.x = x.toInt(); lp.y = y.toInt()
-            runCatching { wm.updateViewLayout(v, lp) }
-            if (kotlin.math.hypot(vx, vy) > 40f) handler.postDelayed(this, 16L)
-        }
-    }
-    handler.post(step)
+    val vx = vx0.coerceIn(-8000f, 8000f); val vy = vy0.coerceIn(-8000f, 8000f)
+    val fromX = lp.x.toFloat(); val fromY = lp.y.toFloat()
+    // a quarter of a second of the throw's speed decides the side and the height
+    val projX = fromX + vx * .25f; val projY = fromY + vy * .25f
+    val toX = if (projX + lp.width / 2f < screenW / 2f) margin.toFloat() else (screenW - lp.width - margin).toFloat()
+    val toY = projY.coerceIn(margin * 4f, (screenH - lp.height - margin * 4).toFloat())
+    val frames = 18
+    for (i in 1..frames) handler.postDelayed({
+        if (v.parent == null) return@postDelayed
+        val t = i / frames.toFloat()
+        val e = 1f - (1f - t) * (1f - t) * (1f - t)
+        lp.x = (fromX + (toX - fromX) * e).toInt(); lp.y = (fromY + (toY - fromY) * e).toInt()
+        runCatching { wm.updateViewLayout(v, lp) }
+    }, i * 16L)
 }
 
 /** Animates the window to the nearest allowed size (between [minW] and [maxW]) and keeps it on the screen; about 0.2 s, eased. */
@@ -246,8 +252,10 @@ private fun animateSize(
 @Composable
 private fun MiniBody(
     p: Player, w: Dp, h: Dp, onDragStart: () -> Unit, onDrag: (Float, Float) -> Unit, onEnd: (Float, Float) -> Unit,
-    onZoom: (Float) -> Unit, onPinchEnd: () -> Unit, onClose: () -> Unit, cues: List<SubCue>? = null, cueDelay: Long = 0L,
+    onZoom: (Float) -> Unit, onPinchEnd: () -> Unit, onClose: () -> Unit, cues: List<SubCue>? = null, cueDelay: Long = 0L, onExpand: () -> Unit = {},
 ) {
+    // a narrow window (an upright video): only the main buttons, no time line, so nothing is cut at the sides
+    val narrow = w < 170.dp
     // the subtitle file picked in the player goes on in the small window: its line for the moment, ten times a second
     var subView by remember { mutableStateOf<androidx.media3.ui.SubtitleView?>(null) }
     LaunchedEffect(cues, subView) {
@@ -337,19 +345,23 @@ private fun MiniBody(
             modifier = Modifier.fillMaxSize(),
         )
         if (shown) {
-            Row(Modifier.fillMaxWidth().padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(34.dp).clip(RoundedCornerShape(17.dp)).background(Color(0x99000000)).clickable { onClose() },
-                    contentAlignment = Alignment.Center) { PIcon("close", Color.White, 18.dp) }
+            // the full player at the top left, the speed and close at the top right (as Android's own picture-in-picture)
+            val b = if (narrow) 28.dp else 34.dp
+            Row(Modifier.fillMaxWidth().padding(6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(Modifier.size(b).clip(RoundedCornerShape(b / 2)).background(Color(0x99000000)).clickable { onExpand() },
+                    contentAlignment = Alignment.Center) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Outlined.OpenInFull, null, Modifier.size(16.dp), tint = Color.White) }
                 Spacer(Modifier.weight(1f))
-                Box(Modifier.size(34.dp).clip(RoundedCornerShape(17.dp)).background(Color(0x99000000)).clickable {
+                if (!narrow) Box(Modifier.size(b).clip(RoundedCornerShape(b / 2)).background(Color(0x99000000)).clickable {
                     speedIdx = (speedIdx + 1) % 4; p.setPlaybackSpeed(listOf(1f, 1.5f, 2f, .5f)[speedIdx])
                 }, contentAlignment = Alignment.Center) {
                     Text(speedLabel(p.playbackParameters.speed), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
+                Box(Modifier.size(b).clip(RoundedCornerShape(b / 2)).background(Color(0x99000000)).clickable { onClose() },
+                    contentAlignment = Alignment.Center) { PIcon("close", Color.White, 16.dp) }
             }
             // back 10 s, play / pause, forward 10 s in the middle; the time and a bar to seek with at the foot
             Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).background(Color(0x99000000)).clickable { p.seekTo(max(0L, p.currentPosition - 10_000L)); shown = true }, contentAlignment = Alignment.Center) {
+                if (!narrow) Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).background(Color(0x99000000)).clickable { p.seekTo(max(0L, p.currentPosition - 10_000L)); shown = true }, contentAlignment = Alignment.Center) {
                     Text("-10", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
                 Box(Modifier.size(48.dp).clip(RoundedCornerShape(24.dp)).background(Color(0x99000000)).clickable {
@@ -358,7 +370,7 @@ private fun MiniBody(
                 }, contentAlignment = Alignment.Center) {
                     PIcon(if (playing) "pause" else "play", Color.White, 26.dp)
                 }
-                Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).background(Color(0x99000000)).clickable { p.seekTo(p.currentPosition + 10_000L); shown = true }, contentAlignment = Alignment.Center) {
+                if (!narrow) Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).background(Color(0x99000000)).clickable { p.seekTo(p.currentPosition + 10_000L); shown = true }, contentAlignment = Alignment.Center) {
                     Text("+10", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
             }
@@ -366,7 +378,7 @@ private fun MiniBody(
             val dur = p.duration.coerceAtLeast(0L)
             LaunchedEffect(Unit) { while (true) { pos = p.currentPosition; delay(500) } }
             Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color(0xAA000000)))).padding(horizontal = 10.dp, vertical = 6.dp)) {
-                Text(miniClock(pos) + " / " + miniClock(dur), color = Color.White, fontSize = 10.sp)
+                if (!narrow) Text(miniClock(pos) + " / " + miniClock(dur), color = Color.White, fontSize = 10.sp)
                 // a thin bar: a tap or a drag along it seeks
                 Box(Modifier.fillMaxWidth().height(18.dp).pointerInput(dur) {
                     fun seek(x: Float) { if (dur > 0L) { val t = (x / size.width).coerceIn(0f, 1f); pos = (dur * t).toLong(); p.seekTo(pos); shown = true } }

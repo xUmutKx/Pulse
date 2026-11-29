@@ -62,7 +62,12 @@ fun queryVideos(ctx: Context): List<VideoItem> {
 }
 
 /** A temporary file of a camera app ("temp_20241129_…") or a hidden one: it is not listed as a video. */
-internal fun isTempVideo(name: String): Boolean = name.startsWith("temp_", true) || name.startsWith("temp ", true) || name.startsWith(".")
+internal fun isTempVideo(name: String): Boolean {
+    val base = name.substringBeforeLast('.').lowercase()
+    // "temp", "temp_2024...", "temp-1", "video.tmp.mp4", unfinished downloads and hidden files
+    return base == "temp" || base == "tmp" || Regex("^te?mp[ _\\-.(0-9]").containsMatchIn(base) || base.endsWith(".tmp") || base.endsWith(".temp") ||
+        name.endsWith(".part", true) || name.endsWith(".crdownload", true) || name.startsWith(".")
+}
 
 /** Folders the walk never enters: app data, the Android folder and developer folders with source code or dependencies. */
 private val SKIP_DIRS = setOf("Android", "node_modules", "build", "__pycache__", "vendor")
@@ -91,7 +96,7 @@ internal fun unindexedVideos(known: List<VideoItem>): List<VideoItem> {
             when {
                 f.isDirectory -> if (!f.name.startsWith(".") && f.name !in SKIP_DIRS) walk(f, depth + 1)
                 // a .ts file is a video only when it is big: small ones are TypeScript source code, which sits in developer folders
-                f.isFile && f.extension.lowercase() in VIDEO_EXT && (f.extension.lowercase() != "ts" || f.length() >= 5L * 1024 * 1024) && (f.name to f.length()) !in seen -> {
+                f.isFile && f.extension.lowercase() in VIDEO_EXT && !isTempVideo(f.name) && (f.extension.lowercase() != "ts" || f.length() >= 5L * 1024 * 1024) && (f.name to f.length()) !in seen -> {
                     val parent = f.parentFile
                     out += VideoItem(
                         Uri.fromFile(f), f.name, 0L, parent?.name.orEmpty(),
