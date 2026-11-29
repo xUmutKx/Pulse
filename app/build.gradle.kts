@@ -13,8 +13,8 @@ android {
         applicationId = "com.umutk.pulse"
         minSdk = (project.findProperty("pulseMinSdk") as String?)?.toIntOrNull() ?: 21 // -PpulseMinSdk=31 builds the Android 12+ flavour of the same code
         targetSdk = 34
-        versionCode = 891
-        versionName = "2.0.40"
+        versionCode = 892
+        versionName = "2.0.41"
         // the Spotify app of Pulse (developer.spotify.com, redirect pulse-spotify://callback): its Client ID is public (PKCE sign-in has no secret); given with -PspotifyClientId=... or the SPOTIFY_CLIENT_ID variable of the build, so the person only presses Log in
         buildConfigField("String", "SPOTIFY_CLIENT_ID", "\"" + (((project.findProperty("spotifyClientId") as String?) ?: System.getenv("SPOTIFY_CLIENT_ID"))?.trim()?.filter { it.isLetterOrDigit() }.orEmpty().ifEmpty { "YOUR_SPOTIFY_CLIENT_ID" }) + "\"")
         // the processors in the APK: 64-bit only by default (a 32-bit phone gets its own APK, -PpulseAbi=armeabi-v7a, built as the "32bit" variant of the workflow;
@@ -84,6 +84,8 @@ android {
             if (pulseApp !in setOf("core", "launcher")) sourceSets.getByName(fl).res.srcDir("src/standalone_walls/res")
         }
     }
+    // Pulse itself (full, lite, mini, 32-bit): the stock wallpapers that have a full-size pack hold only a small picture too; the pack comes on the first start
+    if (pulseApp == null) for (fl in listOf("full", "lite", "mini")) sourceSets.getByName(fl).res.srcDir("src/standalone_walls/res")
     // the mini app runs on lite's code (the AI stand-ins), with a manifest of its own
     sourceSets.getByName("mini").java.srcDir("src/lite/java")
     buildTypes {

@@ -5,7 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
@@ -29,6 +29,7 @@ import com.umutk.pulse.PIcon
 import com.umutk.pulse.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
 
@@ -41,6 +42,9 @@ object YtVideo {
     fun uriOf(id: String): Uri = Uri.parse("$SCHEME:$id")
     fun isYt(u: Uri) = u.scheme == SCHEME
     fun idOf(u: Uri): String = u.schemeSpecificPart
+
+    /** YouTube's extractor is set up by YTX; the video player starts it too (opened on its own, it was never set up and every YouTube request failed). */
+    fun init(ctx: android.content.Context) { runCatching { com.umutk.pulse.extras.ytx.YTXTubeApplication.init(ctx) } }
 
     private fun usable(info: org.schabi.newpipe.extractor.stream.StreamInfo) = info.videoOnlyStreams
         .filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP && it.height > 0 }
@@ -68,13 +72,28 @@ object YtVideo {
         }.getOrNull()
     }
 
-    /** What the YouTube page shows first, fetched once when the video player opens (so the page is full the moment it is opened). */
+    /**
+     * What the YouTube page shows first: YTX's home feed (the account's own feed when signed in to YTX, else popular topics mixed; YouTube's Trending page is gone,
+     * so it alone came back empty). Fetched once when the video player opens, so the page is full the moment it is opened; [more] goes on down the page.
+     */
     var trending by mutableStateOf<List<com.umutk.pulse.extras.ytx.VideoItem>>(emptyList())
-    private var loading = false
+    var loading by mutableStateOf(false)
+        private set
+    private var next: String? = null
     suspend fun preload() {
         if (trending.isNotEmpty() || loading) return
         loading = true
-        trending = runCatching { com.umutk.pulse.extras.ytx.YouTube.trending().videos }.getOrDefault(emptyList())
+        val page = runCatching { com.umutk.pulse.extras.ytx.InnerTube.homeFeed(null) }.getOrNull()
+        trending = page?.videos?.distinctBy { it.id }.orEmpty().ifEmpty { runCatching { com.umutk.pulse.extras.ytx.YouTube.search("music").take(30) }.getOrDefault(emptyList()) }
+        next = page?.next
+        loading = false
+    }
+    suspend fun more() {
+        val n = next ?: return
+        if (loading) return
+        loading = true
+        val page = runCatching { com.umutk.pulse.extras.ytx.InnerTube.homeFeed(n) }.getOrNull()
+        if (page != null) { val seen = trending.map { it.id }.toHashSet(); trending = trending + page.videos.filter { seen.add(it.id) }; next = page.next }
         loading = false
     }
 }
@@ -85,7 +104,8 @@ internal fun YouTubeTab(sk: VSkin, onPlay: (com.umutk.pulse.extras.ytx.VideoItem
     var q by remember { mutableStateOf("") }
     var found by remember { mutableStateOf<List<com.umutk.pulse.extras.ytx.VideoItem>?>(null) }
     var busy by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { YtVideo.preload() }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(Unit) { YtVideo.init(ctx); YtVideo.preload() }
     LaunchedEffect(q) {
         if (q.trim().length < 2) { found = null; return@LaunchedEffect }
         delay(500)
@@ -98,9 +118,18 @@ internal fun YouTubeTab(sk: VSkin, onPlay: (com.umutk.pulse.extras.ytx.VideoItem
         BasicTextField(q, { q = it }, singleLine = true, textStyle = TextStyle(color = sk.fg, fontSize = 16.sp), cursorBrush = SolidColor(sk.accent),
             modifier = Modifier.fillMaxWidth().padding(12.dp).clip(RoundedCornerShape(22.dp)).background(sk.fg.copy(alpha = .08f)).padding(horizontal = 16.dp, vertical = 12.dp),
             decorationBox = { inner -> Row(verticalAlignment = Alignment.CenterVertically) { PIcon("search", sk.sub, 20.dp); Spacer(Modifier.width(8.dp)); Box { if (q.isEmpty()) Text(tr("Search YouTube", "YouTube'da ara"), color = sk.sub, fontSize = 16.sp); inner() } } })
-        if (list.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { if (busy || found == null) com.umutk.pulse.PLoader() else Text(tr("Nothing found", "Bir şey bulunamadı"), color = sk.sub) }
+        val scope = rememberCoroutineScope()
+        if (list.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            when {
+                busy || (found == null && YtVideo.loading) -> com.umutk.pulse.PLoader()
+                found == null -> Box(Modifier.size(56.dp).clip(RoundedCornerShape(28.dp)).background(sk.fg.copy(alpha = .08f)).clickable { scope.launch { YtVideo.preload() } }, contentAlignment = Alignment.Center) { PIcon("refresh", sk.fg, 26.dp) }
+                else -> Text(tr("Nothing found", "Bir şey bulunamadı"), color = sk.sub)
+            }
+        }
         else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(list, key = { it.id }) { v ->
+            itemsIndexed(list, key = { _, it -> it.id }) { i, v ->
+                // near the end of the home feed: the next page comes
+                if (found == null && i >= list.size - 4) LaunchedEffect(list.size) { YtVideo.more() }
                 Column(Modifier.fillMaxWidth().clickable { onPlay(v) }) {
                     Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp)).background(sk.fg.copy(alpha = .08f))) {
                         coil.compose.AsyncImage(v.thumbnail, v.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)

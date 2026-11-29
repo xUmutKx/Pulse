@@ -341,6 +341,8 @@ fun MusicSettingsSections(engine: MusicPlayerEngine, which: SettingsFor, onResca
             SwitchRow(tr("Cover in notification", "Bildirimde kapak"), nArt) { nArt = it; MusicSettings.setNotificationArt(c, it) }
             var auto by remember { mutableStateOf(MusicSettings.autoCovers(c)) }
             SwitchRow(tr("Draw covers for songs without one", "Kapağı olmayan şarkılara kapak çiz"), auto) { auto = it; MusicSettings.setAutoCovers(c, it); forgetAllArt() }
+            var people by remember { mutableStateOf(MusicSettings.netPeople(c)) }
+            SwitchRow(tr("People from the net in drawn covers", "Çizilen kapaklarda internetten insanlar"), people) { people = it; MusicSettings.setNetPeople(c, it); forgetAllArt() }
         }
         com.umutk.pulse.extras.music.notif.NotificationSettingsSection()
     }

@@ -69,7 +69,7 @@ fun trackArt(ctx: Context, track: Track): ImageBitmap? {
     // a cover the user picked or one found online wins over the embedded picture; both are saved on disk, so they survive a restart
     val found = if (OnlineArt.isOnline(key)) OnlineArt.load(ctx, key) ?: CoverFetch.find(ctx, track) else PowerampCovers.savedSmall(ctx, key) ?: embeddedArt(ctx, key) ?: CoverFetch.find(ctx, track)
     // none anywhere: a cover drawn by the app from the song's name, artist and genre (off the main thread only; a setting can turn it off)
-    val bmp = found ?: if (Looper.myLooper() != Looper.getMainLooper() && MusicSettings.autoCovers(ctx)) runCatching { CoverArt.make(track, 512).asImageBitmap() }.getOrNull() else null
+    val bmp = found ?: if (Looper.myLooper() != Looper.getMainLooper() && MusicSettings.autoCovers(ctx)) runCatching { CoverArt.make(track, 512, person = if (MusicSettings.netPeople(ctx)) CoverPeople.get(ctx, CoverArt.genreOf(track), track.path.hashCode().toLong()) else null).asImageBitmap() }.getOrNull() else null
     // a skipped lookup on the main thread is not remembered as "no cover"
     if (bmp != null) ArtCache.map.put(key, bmp) else if (Looper.myLooper() != Looper.getMainLooper()) synchronized(ArtCache.none) { ArtCache.none += key }
     return bmp

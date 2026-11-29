@@ -318,6 +318,10 @@ fun VideoHub(onBack: () -> Unit) {
         if (tab == "youtube") Box(Modifier.weight(1f)) {
             YouTubeTab(sk) { v -> play = Play(listOf(VideoItem(YtVideo.uriOf(v.id), v.title, v.durationSec * 1000L, "YouTube")), 0) }
         }
+        // the Link page: an address played in the player (a page of a video site opens to its stream)
+        else if (tab == "link") Box(Modifier.weight(1f)) {
+            LinkTab(sk, prefs) { u, title -> play = Play(listOf(VideoItem(u, title, 0, if (YtVideo.isYt(u)) "YouTube" else "")), 0) }
+        }
         else if (!granted) {
             Column(Modifier.weight(1f).fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                 PButton(tr("Allow video access", "Video erişimine izin ver"), icon = Icons.Outlined.FolderOpen) { ask.launch(Manifest.permission.READ_MEDIA_VIDEO) }
@@ -360,12 +364,12 @@ fun VideoHub(onBack: () -> Unit) {
         // the bottom bar: the pages and the ways in that were buttons at the top (its buttons and their order are set in Settings > Bottom bar)
         Row(Modifier.fillMaxWidth().background(sk.top).navigationBarsPadding().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             prefs.navItems.split(',').filter { it in NAV_ITEMS }.forEach { k ->
-                val on = (k == "videos" && tab == "videos" && at != RECENT) || (k == "youtube" && tab == "youtube") || (k == "history" && tab == "videos" && at == RECENT)
+                val on = (k == "videos" && tab == "videos" && at != RECENT) || (k == "youtube" && tab == "youtube") || (k == "link" && tab == "link") || (k == "history" && tab == "videos" && at == RECENT)
                 Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable {
                     when (k) {
                         "videos" -> { tab = "videos"; if (at == RECENT) at = null }
                         "youtube" -> tab = "youtube"
-                        "link" -> urlDialog = true
+                        "link" -> tab = "link"
                         "history" -> { tab = "videos"; at = RECENT; search = null }
                         "settings" -> settings = true
                     }

@@ -280,6 +280,7 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
     LaunchedEffect(player, ytH, cur) {
         val y = items.getOrNull(cur)?.takeIf { YtVideo.isYt(it.uri) } ?: return@LaunchedEffect
         val id = YtVideo.idOf(y.uri)
+        YtVideo.init(ctx)
         val pos = if (player.currentPosition > 0L) player.currentPosition else prefs.resume(y.key)
         val src = YtVideo.source(id, ytH)
         if (src == null) { android.widget.Toast.makeText(ctx, tr("This video could not be opened", "Bu video açılamadı"), android.widget.Toast.LENGTH_LONG).show(); return@LaunchedEffect }

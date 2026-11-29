@@ -143,11 +143,7 @@ fun SettingsScreen(
     var updateFeedback by remember { mutableStateOf<String?>(null) }
 
     val isOverlayOpen = activeFloatingSection != null || showSignOutConfirm || checkingUpdate || updateFeedback != null
-    val blurRadius by animateDpAsState(
-        targetValue = if (isOverlayOpen && Build.VERSION.SDK_INT >= 31) 16.dp else 0.dp,
-        animationSpec = tween(220),
-        label = "settingsBlur",
-    )
+    // (the page behind a window was blurred live: the whole page was drawn again through a blur on every frame, which made the settings stutter; it is dimmed only)
 
     if (showTaste) { YourTasteScreen(onBack = { showTaste = false }, contentPadding = contentPadding); return }
     Box(modifier = Modifier.fillMaxSize()) {
@@ -155,7 +151,6 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .background(c.surface)
-                .then(if (blurRadius > 0.dp) Modifier.blur(blurRadius) else Modifier)
         ) {
             BackScreenHeader(onBack = onBack) {
                 Text(
@@ -248,8 +243,7 @@ fun SettingsScreen(
         AnimatedContent(
             targetState = activeFloatingSection,
             transitionSpec = {
-                (scaleIn(spring(dampingRatio = 0.82f, stiffness = 420f), initialScale = 0.90f) + fadeIn(tween(180))) togetherWith
-                    (scaleOut(tween(130), targetScale = 0.92f) + fadeOut(tween(130)))
+                fadeIn(tween(140)) togetherWith fadeOut(tween(100))
             },
             label = "settingsFloatingSection",
         ) { section ->

@@ -271,12 +271,16 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "music" to (tr("Music: drawn covers are new: one big 3D centrepiece, full backgrounds, many type styles, every Another a new cover; a pencil to choose by hand.",
-        "Müzik: çizilen kapaklar yenilendi: ortada büyük 3D parça, dolu arka planlar, farklı yazı tipleri, her Başka yepyeni kapak; elle seçmek için kalem.")),
-    "keyboard" to (tr("Number pad back to its old keys: hold 4 for , and 5 for .; Floating left the keyboard menu.",
-        "Sayı tuşları eski haline döndü: 4'e basılı tut , 5'e basılı tut .; Yüzen klavye menüsünden çıktı.")),
-    "photos" to (tr("Game Hub CD shelf: the inside of each case shows a picture of the game.",
-        "Game Hub CD rafı: her kutunun içinde oyunun bir görseli var.")),
+    "music" to (tr("Drawn covers look like albums: a person in smoke, under a stage light or on a horizon at sunset.",
+        "Çizilen kapaklar albüm gibi: dumanda, sahne ışığında ya da gün batımında bir insan.")),
+    "image" to (tr("Wallpapers in full size from the original files, downloaded on the first start.",
+        "Duvar kağıtları orijinal dosyalardan tam boyutta, ilk açılışta iner.")),
+    "video" to (tr("Video player: YouTube loads again; Link is a page of its own.",
+        "Video oynatıcı: YouTube yine açılıyor; Bağlantı artık ayrı bir sayfa.")),
+    "keyboard" to (tr("Keyboard: Notes as a board with pins; Block Circle to Search keeps the bottom keys usable.",
+        "Klavye: sabitlemeli pano gibi Notlar; Circle to Search engeli alt tuşları kullanılır tutar.")),
+    "folder" to (tr("Apps on their own are much smaller; YTX settings no longer stutter.",
+        "Tek uygulamalar çok daha küçük; YTX ayarları artık kasmıyor.")),
 )
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable

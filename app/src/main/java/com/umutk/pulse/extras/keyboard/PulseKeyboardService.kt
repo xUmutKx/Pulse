@@ -850,9 +850,12 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             // the floating keyboard moved: the system is asked again which part of the window takes touches
             st.refreshInsets = { post { this@PulseKeyboardService.window.window?.decorView?.requestLayout() } }
             // the camera's cut-out (at the bottom when the screen is turned upside down) and the sides: the keys keep clear of it, so they are not hidden under it
+            // with "Block Circle to Search": the keys also stay above the home bar's strip (where a long press starts Circle to Search), so the bottom keys can be held
             androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(this) { v, insets ->
                 val c = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.displayCutout())
-                v.setPadding(c.left, 0, c.right, c.bottom)
+                val home = if (KeyboardPrefs.blockCts) maxOf(insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.mandatorySystemGestures()).bottom,
+                    insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars()).bottom) else 0
+                v.setPadding(c.left, 0, c.right, maxOf(c.bottom, home))
                 insets
             }
             setViewTreeLifecycleOwner(o); setViewTreeSavedStateRegistryOwner(o)
@@ -1056,11 +1059,14 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         // the touch area is asked again at once: a hidden keyboard takes no touches
         runCatching { window.window?.decorView?.requestLayout() }
     }
-    /** With the setting on, the keyboard's window is secure: a screen capture (and so Circle to Search, started by a long press on the home bar) cannot read the screen while the keyboard is up. */
+    /**
+     * With the setting on, the keys keep clear of the home bar's strip: a long press on the bottom keys is a long press on a key, not on the home bar (which starts
+     * Circle to Search). The screen is not hidden (the window is not secure: an older version did that, it is cleared).
+     */
     private fun applyCtsBlock() {
         runCatching {
-            val w = window.window ?: return
-            if (KeyboardPrefs.blockCts) w.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) else w.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+            window.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+            kbRoot?.let { androidx.core.view.ViewCompat.requestApplyInsets(it) }
         }
     }
 

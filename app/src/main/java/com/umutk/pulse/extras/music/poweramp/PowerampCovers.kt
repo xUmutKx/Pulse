@@ -237,9 +237,16 @@ internal fun CoverArtDialog(track: Track, style: PowerampStyle, onSaved: () -> U
             var pBack by remember { mutableIntStateOf(-1) }
             var pLay by remember { mutableIntStateOf(-1) }
             var pTitle by remember { mutableStateOf(true) }
-            val made = remember(track.path, variant, pGenre, pBack, pLay, pTitle) { runCatching {
+            var pScene by remember { mutableIntStateOf(-1) }
+            // a person from the net for the scenes (when that setting is on), fetched away from the screen
+            val person by produceState<android.graphics.Bitmap?>(null, track.path) {
+                value = if (com.umutk.pulse.extras.music.MusicSettings.netPeople(ctx)) withContext(Dispatchers.IO) {
+                    com.umutk.pulse.extras.music.CoverPeople.get(ctx, com.umutk.pulse.extras.music.CoverArt.genreOf(track), track.path.hashCode().toLong())
+                } else null
+            }
+            val made = remember(track.path, variant, pGenre, pBack, pLay, pTitle, pScene, person) { runCatching {
                 com.umutk.pulse.extras.music.CoverArt.make(track, 512, variant, com.umutk.pulse.extras.music.CoverArt.Pick(
-                    com.umutk.pulse.extras.music.CoverArt.Genre.values().getOrNull(pGenre), pBack.takeIf { it >= 0 }, pLay.takeIf { it >= 0 }, pTitle))
+                    com.umutk.pulse.extras.music.CoverArt.Genre.values().getOrNull(pGenre), pBack.takeIf { it >= 0 }, pLay.takeIf { it >= 0 }, pTitle, pScene.takeIf { it >= 0 }), person)
             }.getOrNull() }
             Column(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 made?.let { androidx.compose.foundation.Image(it.asImageBitmap(), null, Modifier.fillMaxWidth(.72f).aspectRatio(1f).clip(RoundedCornerShape(14.dp))) }
@@ -252,6 +259,8 @@ internal fun CoverArtDialog(track: Track, style: PowerampStyle, onSaved: () -> U
                     }
                     val genres = com.umutk.pulse.extras.music.CoverArt.Genre.values()
                     cyc("music", tr("Style", "Tarz"), genres.getOrNull(pGenre)?.name?.lowercase()?.replaceFirstChar { it.uppercase() } ?: auto) { pGenre = if (pGenre + 1 >= genres.size) -1 else pGenre + 1 }
+                    val scenes = listOf(tr("Graphic", "Grafik"), tr("Smoke", "Duman"), tr("Stage", "Sahne"), tr("Horizon", "Ufuk"))
+                    cyc("image", tr("Scene", "Sahne"), scenes.getOrNull(pScene) ?: auto) { pScene = if (pScene + 1 >= scenes.size) -1 else pScene + 1 }
                     cyc("palette", tr("Background", "Arka plan"), if (pBack < 0) auto else "${pBack + 1}") { pBack = if (pBack + 1 >= 9) -1 else pBack + 1 }
                     cyc("view", tr("Layout", "Düzen"), if (pLay < 0) auto else "${pLay + 1}") { pLay = if (pLay + 1 >= 3) -1 else pLay + 1 }
                     cyc("rename", tr("Title", "Başlık"), if (pTitle) tr("On", "Açık") else tr("Off", "Kapalı")) { pTitle = !pTitle }

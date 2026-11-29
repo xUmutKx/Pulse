@@ -8,6 +8,7 @@ import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PointF
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
@@ -32,7 +33,10 @@ object CoverArt {
     enum class Genre { JAZZ, ROCK, POP, ELECTRONIC, HIPHOP, CLASSICAL, OTHER }
 
     /** Choices made by hand in the cover window (null leaves each to chance). */
-    class Pick(val genre: Genre? = null, val background: Int? = null, val layout: Int? = null, val title: Boolean = true)
+    class Pick(val genre: Genre? = null, val background: Int? = null, val layout: Int? = null, val title: Boolean = true, val scene: Int? = null)
+
+    /** The kinds of cover: 0 a graphic (a big 3D shape), 1 a figure in coloured smoke, 2 a figure under a stage light, 3 a figure on a horizon at sunset. */
+    const val SCENES = 4
 
     fun genreOf(t: Track): Genre {
         val s = listOfNotNull(t.genre, t.title, t.album, t.artist).joinToString(" ").lowercase()
@@ -78,8 +82,11 @@ object CoverArt {
         Genre.OTHER to listOf(::sparkle, ::ring, ::dots, ::bubble),
     )
 
-    /** The cover of [t], [size] pixels square. [variant] 0 is the song's own; any other number draws another. [pick] fixes some choices. */
-    fun make(t: Track, size: Int = 512, variant: Int = 0, pick: Pick? = null): Bitmap {
+    /**
+     * The cover of [t], [size] pixels square. [variant] 0 is the song's own; any other number draws another. [pick] fixes some choices.
+     * [person]: a picture of a person with no background (from the net, when that setting is on) used in the scenes in place of the drawn figure.
+     */
+    fun make(t: Track, size: Int = 512, variant: Int = 0, pick: Pick? = null, person: Bitmap? = null): Bitmap {
         val base = (t.artist.orEmpty() + "|" + (t.album ?: t.title).orEmpty()).hashCode().toLong()
         // a new variant is a new random stream, so nothing of the last cover carries over
         val r = Random(base * 1_000_003L + variant * 7_919L + 17)
@@ -88,6 +95,14 @@ object CoverArt {
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val cv = Canvas(bmp)
         val s = size.toFloat()
+        // most covers are scenes with a person, as real albums are; a graphic now and then
+        val scene = pick?.scene ?: listOf(0, 1, 1, 2, 2, 3)[r.nextInt(6)]
+        if (scene != 0) {
+            when (scene) { 1 -> smokeScene(cv, s, pal, r, g, person); 2 -> stageScene(cv, s, pal, r, g, person); else -> horizonScene(cv, s, pal, r, g, person) }
+            finish(cv, s, r)
+            if (pick?.title != false) albumTitle(cv, s, t, pal, r, scene)
+            return bmp
+        }
         background(cv, s, pal, r, pick?.background ?: r.nextInt(9))
         val layout = pick?.layout ?: r.nextInt(3)
         // the centrepiece: large and in the middle (a little off it in the layouts that leave room for the title)
@@ -109,6 +124,196 @@ object CoverArt {
         }
         if (pick?.title != false) title(cv, s, t, pal, r, layout)
         return bmp
+    }
+
+    // ---- the scenes (a person in a place, as on real albums) --------------------------------------------------------------------------------------------------
+
+    /** Grain and a vignette over a finished scene, so it reads as a photograph. */
+    private fun finish(c: Canvas, s: Float, r: Random) {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        repeat((s * 5).toInt()) { p.color = if (r.nextBoolean()) Color.WHITE else Color.BLACK; p.alpha = 8 + r.nextInt(18); c.drawPoint(r.nextFloat() * s, r.nextFloat() * s, p) }
+        p.shader = RadialGradient(s / 2, s / 2, s * .78f, intArrayOf(0, 0, 0xB0000000.toInt()), floatArrayOf(0f, .55f, 1f), Shader.TileMode.CLAMP); c.drawRect(0f, 0f, s, s, p)
+    }
+
+    /** Soft clouds of smoke, rising: blurred ovals in [col], thicker at the bottom. */
+    private fun smoke(c: Canvas, s: Float, col: Int, r: Random, n: Int, alphaMax: Int, yTop: Float) {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        repeat(n) {
+            val y = yTop + r.nextFloat() * (s * 1.05f - yTop); val k = (y - yTop) / (s - yTop + 1f)
+            val w = s * (.18f + r.nextFloat() * .35f); val h = w * (.35f + r.nextFloat() * .4f)
+            val x = s * (.1f + r.nextFloat() * .8f) + sin(y / s * 9f) * s * .08f
+            p.color = alpha(shade(col, .8f + r.nextFloat() * .6f), (alphaMax * (.35f + .65f * k) * (.5f + r.nextFloat() * .5f)).toInt())
+            p.maskFilter = BlurMaskFilter(w * .45f, BlurMaskFilter.Blur.NORMAL)
+            c.drawOval(RectF(x - w / 2, y - h / 2, x + w / 2, y + h / 2), p)
+        }
+    }
+
+    private fun smokeScene(c: Canvas, s: Float, pal: IntArray, r: Random, g: Genre, person: Bitmap?) {
+        // near black, the colour of the smoke deep in it
+        val smokeCol = pal[2 + r.nextInt(3)]
+        c.drawRect(0f, 0f, s, s, Paint().apply { shader = LinearGradient(0f, 0f, 0f, s, shade(pal[1], .35f), shade(smokeCol, .18f), Shader.TileMode.CLAMP) })
+        smoke(c, s, smokeCol, r, 26, 120, s * .15f)
+        // a light behind the figure
+        glow(c, s / 2, s * .52f, s * .42f, smokeCol)
+        figure(c, s, s / 2 + (r.nextFloat() - .5f) * s * .2f, s * .98f, s * (.62f + r.nextFloat() * .12f), r, g, Color.BLACK, smokeCol, person, pal)
+        // smoke in front of the legs, for depth
+        smoke(c, s, smokeCol, r, 10, 70, s * .7f)
+    }
+
+    private fun stageScene(c: Canvas, s: Float, pal: IntArray, r: Random, g: Genre, person: Bitmap?) {
+        val light = if (r.nextInt(3) == 0) 0xFFFFF4D6.toInt() else pal[2 + r.nextInt(3)]
+        c.drawColor(shade(pal[1], .25f))
+        val cx = s * (.4f + r.nextFloat() * .2f)
+        // the beam: from a small spot at the top to a wide pool on the floor
+        val beam = Path().apply { moveTo(cx - s * .04f, -s * .02f); lineTo(cx + s * .04f, -s * .02f); lineTo(cx + s * .34f, s * .93f); lineTo(cx - s * .34f, s * .93f); close() }
+        c.drawPath(beam, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = LinearGradient(0f, 0f, 0f, s, alpha(light, 150), alpha(light, 25), Shader.TileMode.CLAMP); maskFilter = BlurMaskFilter(s * .03f, BlurMaskFilter.Blur.NORMAL) })
+        c.drawOval(RectF(cx - s * .38f, s * .86f, cx + s * .38f, s * 1.0f), Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = RadialGradient(cx, s * .93f, s * .38f, alpha(light, 170), alpha(light, 0), Shader.TileMode.CLAMP) })
+        // dust in the light
+        val d = Paint(Paint.ANTI_ALIAS_FLAG)
+        repeat(70) { val y = r.nextFloat() * s * .9f; val half = s * .04f + (s * .3f) * (y / s); d.color = alpha(light, 40 + r.nextInt(120)); c.drawCircle(cx + (r.nextFloat() * 2 - 1) * half, y, s * (.002f + r.nextFloat() * .004f), d) }
+        smoke(c, s, light, r, 8, 45, s * .5f)
+        figure(c, s, cx, s * .93f, s * (.6f + r.nextFloat() * .1f), r, g, 0xFF0A0A0A.toInt(), light, person, pal)
+    }
+
+    private fun horizonScene(c: Canvas, s: Float, pal: IntArray, r: Random, g: Genre, person: Bitmap?) {
+        val hz = s * (.62f + r.nextFloat() * .12f)
+        // the sky from deep at the top to the light near the ground
+        c.drawRect(0f, 0f, s, hz, Paint().apply { shader = LinearGradient(0f, 0f, 0f, hz, intArrayOf(shade(pal[1], .5f), pal[3], pal[2]), floatArrayOf(0f, .6f, 1f), Shader.TileMode.CLAMP) })
+        // the sun, cut by bars in some (as on old record sleeves)
+        val sr = s * (.16f + r.nextFloat() * .1f); val sx = s * (.3f + r.nextFloat() * .4f)
+        glow(c, sx, hz - sr * .3f, sr * 2.4f, pal[4])
+        c.save(); c.clipRect(0f, 0f, s, hz)
+        c.drawCircle(sx, hz - sr * .3f, sr, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = LinearGradient(0f, hz - sr * 1.3f, 0f, hz + sr * .7f, shade(pal[4], 1.1f), pal[2], Shader.TileMode.CLAMP) })
+        if (r.nextBoolean()) { val bar = Paint().apply { shader = LinearGradient(0f, 0f, 0f, hz, pal[3], pal[2], Shader.TileMode.CLAMP) }; var y = hz - sr * .6f; var h = s * .006f; while (y < hz) { c.drawRect(0f, y, s, y + h, bar); y += s * .03f; h *= 1.35f } }
+        c.restore()
+        // the ground, dark, with the light of the sky on its far edge
+        c.drawRect(0f, hz, s, s, Paint().apply { shader = LinearGradient(0f, hz, 0f, s, shade(pal[2], .35f), shade(pal[1], .12f), Shader.TileMode.CLAMP) })
+        c.drawLine(0f, hz, s, hz, Paint().apply { color = alpha(pal[4], 140); strokeWidth = s * .003f })
+        // a small figure on the horizon, its shadow long on the ground
+        val fx = s * (.25f + r.nextFloat() * .5f); val fh = s * (.2f + r.nextFloat() * .12f); val foot = hz + fh * .12f
+        val who = r.nextLong()   // the shadow is the same person
+        c.save(); c.translate(fx, foot); c.scale(1f, -.35f); c.skew(-.9f, 0f); c.translate(-fx, -foot)
+        figure(c, s, fx, foot, fh, Random(who), g, alpha(Color.BLACK, 120), 0, null, pal, rim = false)
+        c.restore()
+        figure(c, s, fx, foot, fh, Random(who), g, 0xFF060606.toInt(), pal[4], person, pal)
+    }
+
+    /**
+     * A person, drawn in code as a silhouette (or the picture from the net when there is one): hair (long, short, curly, a bun), clothes (a jacket, a long coat,
+     * a skirt, a hat) and a pose (hands in pockets, singing into a microphone, playing a guitar, arms up). [rim] lights its edge with [light].
+     */
+    private fun figure(c: Canvas, s: Float, x0: Float, foot: Float, h: Float, r: Random, g: Genre, col: Int, light: Int, person: Bitmap?, pal: IntArray, rim: Boolean = true) {
+        val layer = Bitmap.createBitmap(c.width, c.height, Bitmap.Config.ARGB_8888)
+        val lc = Canvas(layer)
+        if (person != null) {
+            // the picture fits the figure's height, its feet at [foot]; toned to the scene's two colours
+            val k = h / person.height; val w = person.width * k
+            val cm = android.graphics.ColorMatrix().apply { setSaturation(0f) }
+            val tone = android.graphics.ColorMatrix(floatArrayOf(
+                ((light shr 16) and 255) / 255f * .9f, 0f, 0f, 0f, 8f, 0f, ((light shr 8) and 255) / 255f * .9f, 0f, 0f, 8f, 0f, 0f, (light and 255) / 255f * .9f, 0f, 8f, 0f, 0f, 0f, 1f, 0f))
+            cm.postConcat(tone)
+            lc.drawBitmap(person, null, RectF(x0 - w / 2, foot - h, x0 + w / 2, foot), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { colorFilter = android.graphics.ColorMatrixColorFilter(cm) })
+        } else drawPerson(lc, x0, foot, h, r, g, col)
+        if (rim && light != 0) {
+            // the light behind the figure: its outline, blurred, in the light's colour
+            val glowP = Paint(Paint.ANTI_ALIAS_FLAG).apply { maskFilter = BlurMaskFilter(h * .025f, BlurMaskFilter.Blur.OUTER) }
+            val off = IntArray(2); val edge = layer.extractAlpha(glowP, off)
+            c.drawBitmap(edge, off[0].toFloat(), off[1].toFloat(), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = alpha(shade(light, 1.3f), 230) })
+            edge.recycle()
+        }
+        c.drawBitmap(layer, 0f, 0f, null)
+        layer.recycle()
+    }
+
+    private fun drawPerson(c: Canvas, x0: Float, foot: Float, h: Float, r: Random, g: Genre, col: Int) {
+        val f = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col }
+        val st = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col; style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+        fun y(v: Float) = foot - h * v
+        val pose = when (g) { Genre.ROCK -> listOf(2, 3, 1, 0); Genre.JAZZ -> listOf(1, 2, 0, 0); Genre.HIPHOP -> listOf(1, 3, 0, 0); Genre.CLASSICAL -> listOf(0, 0, 1, 2); else -> listOf(0, 1, 3, 2) }[r.nextInt(4)]
+        val hair = r.nextInt(4); val clothes = r.nextInt(4); val lean = (r.nextFloat() - .5f) * h * .03f
+        val headR = h * .062f; val hx = x0 + lean; val hy = y(.915f)
+        // legs: apart a little, in trousers (straight, thick) or bare under a skirt (thinner)
+        st.strokeWidth = h * (if (clothes == 2) .05f else .075f)
+        val spread = h * (.04f + r.nextFloat() * .05f)
+        c.drawLine(x0 - h * .035f, y(.47f), x0 - spread, y(.015f), st); c.drawLine(x0 + h * .035f, y(.47f), x0 + spread, y(.015f), st)
+        // shoes
+        c.drawOval(RectF(x0 - spread - h * .05f, y(.03f), x0 - spread + h * .03f, y(0f)), f); c.drawOval(RectF(x0 + spread - h * .03f, y(.03f), x0 + spread + h * .05f, y(0f)), f)
+        // the body: shoulders to waist; a jacket comes down over the hips, a coat to the knees, a skirt flares
+        val body = Path().apply {
+            moveTo(hx - h * .125f, y(.80f)); quadTo(hx, y(.83f), hx + h * .125f, y(.80f))
+            when (clothes) {
+                1 -> { lineTo(x0 + h * .15f, y(.28f)); lineTo(x0 - h * .15f, y(.28f)) }       // a long coat
+                2 -> { lineTo(x0 + h * .08f, y(.5f)); lineTo(x0 + h * .17f, y(.3f)); lineTo(x0 - h * .17f, y(.3f)); lineTo(x0 - h * .08f, y(.5f)) }   // a skirt
+                else -> { lineTo(x0 + h * .105f, y(.43f)); lineTo(x0 - h * .105f, y(.43f)) }  // a jacket / a shirt
+            }
+            close()
+        }
+        c.drawPath(body, f)
+        // the neck and the head
+        c.drawRect(hx - h * .025f, y(.86f), hx + h * .025f, y(.8f), f)
+        c.drawCircle(hx, hy, headR, f)
+        // hair
+        when (hair) {
+            0 -> c.drawPath(Path().apply { moveTo(hx - headR * 1.15f, hy); quadTo(hx - headR * 1.6f, y(.78f), hx - headR * .9f, y(.74f)); lineTo(hx + headR * .9f, y(.74f)); quadTo(hx + headR * 1.6f, y(.78f), hx + headR * 1.15f, hy); addCircle(hx, hy - headR * .1f, headR * 1.12f, Path.Direction.CW) }, f)   // long
+            1 -> c.drawCircle(hx, hy - headR * .2f, headR * 1.05f, f)                                                                    // short
+            2 -> repeat(9) { i -> val a = i / 9f * 2f * PI.toFloat(); c.drawCircle(hx + cos(a) * headR * .9f, hy - headR * .3f + sin(a) * headR * .8f, headR * .55f, f) }   // curly
+            else -> { c.drawCircle(hx, hy - headR * 1.25f, headR * .5f, f); c.drawCircle(hx, hy - headR * .1f, headR * 1.08f, f) }       // a bun
+        }
+        if (clothes == 3) { c.drawOval(RectF(hx - headR * 2f, hy - headR * 1.05f, hx + headR * 2f, hy - headR * .65f), f); c.drawRect(hx - headR * 1.1f, hy - headR * 2f, hx + headR * 1.1f, hy - headR * .8f, f) }   // a hat
+        // arms, by pose
+        st.strokeWidth = h * .052f
+        val shL = PointF(hx - h * .11f, y(.78f)); val shR = PointF(hx + h * .11f, y(.78f))
+        fun arm(a: PointF, e: PointF, w: PointF) { c.drawPath(Path().apply { moveTo(a.x, a.y); lineTo(e.x, e.y); lineTo(w.x, w.y) }, st) }
+        when (pose) {
+            0 -> { arm(shL, PointF(x0 - h * .15f, y(.62f)), PointF(x0 - h * .1f, y(.47f))); arm(shR, PointF(x0 + h * .15f, y(.62f)), PointF(x0 + h * .1f, y(.47f))) }   // hands in pockets
+            1 -> {   // singing: a hand at the mouth with the microphone, a stand in front
+                arm(shR, PointF(hx + h * .15f, y(.66f)), PointF(hx + h * .05f, y(.86f)))
+                c.drawCircle(hx + h * .045f, y(.88f), h * .022f, f)
+                arm(shL, PointF(x0 - h * .18f, y(.62f)), PointF(x0 - h * .2f, y(.5f)))
+                st.strokeWidth = h * .012f; c.drawLine(hx + h * .07f, y(.88f), x0 + h * .12f, y(0f), st)
+            }
+            2 -> {   // a guitar across the body
+                val gx = x0 + h * .02f; val gy = y(.5f)
+                c.save(); c.rotate(-28f, gx, gy)
+                c.drawCircle(gx + h * .05f, gy + h * .02f, h * .1f, f); c.drawCircle(gx - h * .06f, gy, h * .08f, f)
+                c.drawRect(gx - h * .38f, gy - h * .018f, gx - h * .1f, gy + h * .018f, f); c.drawRect(gx - h * .43f, gy - h * .03f, gx - h * .37f, gy + h * .03f, f)
+                c.restore()
+                st.strokeWidth = h * .052f
+                arm(shL, PointF(x0 - h * .2f, y(.66f)), PointF(x0 - h * .3f, y(.66f))); arm(shR, PointF(x0 + h * .16f, y(.6f)), PointF(x0 + h * .06f, y(.5f)))
+            }
+            else -> { arm(shL, PointF(x0 - h * .2f, y(.9f)), PointF(x0 - h * .25f, y(1.02f))); arm(shR, PointF(x0 + h * .2f, y(.9f)), PointF(x0 + h * .25f, y(1.02f)))   // arms up
+                c.drawCircle(x0 - h * .25f, y(1.03f), h * .028f, f); c.drawCircle(x0 + h * .25f, y(1.03f), h * .028f, f) }
+        }
+    }
+
+    /** The words of a scene, set as on an album: the artist large at the top, the name small under it, or both small in a corner, or the name across the bottom. */
+    private fun albumTitle(c: Canvas, s: Float, t: Track, pal: IntArray, r: Random, scene: Int) {
+        val name = (t.album?.takeIf { it.isNotBlank() } ?: t.title ?: t.path.substringAfterLast('/').substringBeforeLast('.')).take(30)
+        val artist = t.artist.orEmpty().take(30)
+        val ink = Color.WHITE
+        val face = faces[r.nextInt(faces.size)]
+        val big = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = face; color = ink; setShadowLayer(s * .01f, 0f, s * .004f, 0x99000000.toInt()) }
+        val small = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.create(face, Typeface.NORMAL); color = alpha(ink, 215); letterSpacing = .25f; setShadowLayer(s * .008f, 0f, s * .003f, 0x99000000.toInt()) }
+        fun fit(p: Paint, text: String, max: Float) { while (p.measureText(text) > max && p.textSize > s * .025f) p.textSize *= .93f }
+        // a tall figure (smoke, stage) keeps the bottom free: the words go at the top there
+        when (r.nextInt(if (scene == 3) 3 else 2)) {
+            0 -> {   // the artist across the top, wide, the name small under it
+                val a = (artist.ifBlank { name }).uppercase()
+                big.textSize = s * .11f; big.textAlign = Paint.Align.CENTER; big.letterSpacing = .08f; fit(big, a, s * .86f)
+                c.drawText(a, s / 2, s * .06f + big.textSize, big)
+                if (artist.isNotBlank()) { small.textSize = s * .034f; small.textAlign = Paint.Align.CENTER; fit(small, name.uppercase(), s * .8f); c.drawText(name.uppercase(), s / 2, s * .1f + big.textSize + small.textSize, small) }
+            }
+            1 -> {   // both small in the top left corner
+                small.textAlign = Paint.Align.LEFT; small.textSize = s * .036f; small.letterSpacing = .18f
+                val a = artist.ifBlank { name }.uppercase(); fit(small, a, s * .8f); c.drawText(a, s * .06f, s * .09f, small)
+                if (artist.isNotBlank()) { val n = Paint(small).apply { color = alpha(ink, 170); textSize = s * .03f; typeface = Typeface.create("serif", Typeface.ITALIC); letterSpacing = .05f }; c.drawText(name, s * .06f, s * .09f + n.textSize * 1.6f, n) }
+            }
+            else -> {   // the name across the bottom, the artist small over it
+                big.textSize = s * .085f; big.textAlign = Paint.Align.CENTER; fit(big, name, s * .88f)
+                c.drawText(name, s / 2, s * .93f, big)
+                if (artist.isNotBlank()) { small.textSize = s * .03f; small.textAlign = Paint.Align.CENTER; fit(small, artist.uppercase(), s * .8f); c.drawText(artist.uppercase(), s / 2, s * .93f - big.textSize * 1.05f, small) }
+            }
+        }
     }
 
     // ---- the background -------------------------------------------------------------------------------------------------------------------------------------------
