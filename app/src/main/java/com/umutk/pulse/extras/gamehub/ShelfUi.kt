@@ -687,11 +687,12 @@ internal fun CdShelf(games: List<GameRow>, hidden: Set<String>, pal: Pal, onPlay
                         // every case has its inside picture (a booklet to page through only when there are screenshots)
                         manual = { booklet(ctx, g.pkg) })
                 } },
-                modifier = Modifier.fillMaxSize(), background = Color.Black, contentColor = Color(0xFFEDEDF2),
+                // the rack starts under the Games / Web games switch, so the game's name is never under it
+                modifier = Modifier.fillMaxSize().padding(top = if (state.inspecting) 0.dp else 56.dp), background = Color.Black, contentColor = Color(0xFFEDEDF2),
                 inspectLabel = tr("Inspect", "İncele"), backLabel = tr("Back", "Geri"), openLabel = tr("Open", "Aç"), nextLabel = tr("Next", "Sonraki"), exitLabel = tr("Exit", "Çık"),
                 state = state,
             )
-            if (looked.intValue < list.size) Column(Modifier.align(Alignment.TopCenter).padding(top = 8.dp, start = 24.dp, end = 24.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (looked.intValue < list.size) Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 74.dp, start = 24.dp, end = 24.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 androidx.compose.material3.LinearProgressIndicator(progress = { looked.intValue / list.size.coerceAtLeast(1).toFloat() }, modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)), color = Color(0xFFEDEDF2), trackColor = Color(0x33FFFFFF))
                 Text("${looked.intValue} / ${list.size}", color = pal.sub, fontSize = 11.sp, modifier = Modifier.padding(top = 3.dp))
             }
