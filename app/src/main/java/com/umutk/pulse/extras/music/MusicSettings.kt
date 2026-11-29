@@ -71,8 +71,8 @@ object MusicSettings {
     /** Cover in the notification and on the lock screen. */
     fun notificationArt(c: Context) = sp(c).getBoolean("notifArt", true)
     fun setNotificationArt(c: Context, on: Boolean) = sp(c).edit().putBoolean("notifArt", on).apply()
-    /** A song with no cover anywhere (file, picked, online) gets one drawn by the app (CoverArt): on at first. */
-    fun autoCovers(c: Context) = sp(c).getBoolean("autoCovers", true)
+    /** A song with no cover anywhere (file, picked, online) gets one drawn by the app (CoverArt): off until it is switched on. */
+    fun autoCovers(c: Context) = sp(c).getBoolean("autoCovers", false)
     fun setAutoCovers(c: Context, on: Boolean) = sp(c).edit().putBoolean("autoCovers", on).apply()
 
     /** Notification buttons in display order (ids from notif.NotifBtn); Android shows at most 5. */
