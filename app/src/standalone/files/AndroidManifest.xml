@@ -616,6 +616,6 @@
         <receiver android:name="com.umutk.pulse.extras.blackout.BlackOutBoot" tools:node="remove" />
         <provider android:name="com.umutk.pulse.extras.palette.PaletteIconProvider" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.IconDefault" tools:node="remove" />
-        <activity-alias android:name="com.umutk.pulse.FilesLauncher" android:enabled="true" tools:replace="android:enabled" />
+        <activity-alias android:name="com.umutk.pulse.FilesLauncher" android:label="Pulse Files" android:enabled="true" tools:replace="android:enabled,android:label" />
     </application>
 </manifest>

@@ -17,7 +17,20 @@ SRC = {"files": J + "features/Explorer*.kt," + J + "files," + J + "FilesActivity
        "launcher": J + "extras/launcher", "core": J + "*.kt"}
 NAMES = {"ytx": "YTXTube", "ebook": "Pulse Books", "extrastore": "Pulse Store", "notifhist": "Pulse Notification history", "screenrec": "Pulse Screen recorder",
          "whitenoise": "Pulse White Noise", "ai": "Pulse AI", "launcher": "Pulse Launcher", "core": "Pulse Core"}
-SKIP = {"artcraft"}  # another project's app (it installs APKs)
+SKIP = {"artcraft"}
+# the launcher entries got shorter names (Pulse Music ...): the long ones still make the names of the repositories
+OLD_LABEL = {"music": "Music Player", "video": "Video Player", "voice": "Voice Recorder", "screenrec": "Screen recorder", "notifhist": "Notification history"}
+# the name under the icon on the phone: at most 12 characters, so a launcher never cuts it with "..." (Pulse X when it fits, else the app's own word)
+SHORT = {"files": "Pulse Files", "calendar": "Calendar", "contacts": "Contacts", "photos": "Pulse Photos", "ytx": "YTXTube", "island": "Pulse Island",
+         "music": "Pulse Music", "video": "Pulse Video", "whitenoise": "White Noise", "voice": "Pulse Voice", "notes": "Pulse Notes", "paint": "Pulse Paint",
+         "browser": "Browser", "office": "Pulse Office", "code": "Pulse Code", "terminal": "Terminal", "calculator": "Calculator", "clock": "Pulse Clock",
+         "ebook": "Pulse Books", "tempmail": "TempMail", "keyboard": "Keyboard", "ai": "Pulse AI", "weather": "Weather", "messages": "Messages",
+         "screenrec": "Screen Rec", "notifhist": "Notif. log", "extrastore": "Pulse Store", "localsend": "LocalSend", "palette": "Palette", "gamehub": "Game Hub",
+         "health": "Pulse Health", "blackout": "BlackOut", "launcher": "Launcher", "core": "Pulse Core"}
+def short(i, name):
+    n = SHORT.get(i) or (name if len(name) <= 12 else name.replace("Pulse ", "")[:12])
+    assert len(n) <= 12, n
+    return n  # another project's app (it installs APKs)
 doc = minidom.parse("app/src/main/AndroidManifest.xml")
 apps = []
 for e in doc.getElementsByTagName("activity-alias"):
@@ -28,7 +41,7 @@ for e in doc.getElementsByTagName("activity-alias"):
     if i in SKIP: continue
     label = e.getAttributeNS(A, "label")
     if label.startswith("@string/"): label = {"files_name": "Files", "photos_name": "Photos", "contacts_name": "Contacts"}.get(label[8:], label[8:])
-    apps.append((i, n, NAMES.get(i, "Pulse " + label)))
+    apps.append((i, n, NAMES.get(i, "Pulse " + OLD_LABEL.get(i, label))))
 apps.append(("launcher", "PulseLauncherIcon", NAMES["launcher"]))
 apps.append(("core", "IconDefault", NAMES["core"]))
 # ---- what each app may keep of the sensitive rights ------------------------------------------------------------------------------------------------------------
@@ -187,23 +200,23 @@ for i, alias, name in apps:
     d = f"app/src/standalone/{i}"; os.makedirs(d, exist_ok=True)
     if i == "core":
         perms, comps = trimmed(i)
-        body = perms + f'    <application android:label="{name}" tools:replace="android:label">\n' + comps + '    </application>\n'
+        body = perms + f'    <application android:label="{short(i, name)}" tools:replace="android:label">\n' + comps + '    </application>\n'
     elif i == "launcher":
         # the launcher is a home screen: an icon of its own opens it (and makes it easy to set as the home app)
         perms, comps = trimmed(i)
-        body = perms + f'''    <application android:label="{name}" tools:replace="android:label">
+        body = perms + f'''    <application android:label="{short(i, name)}" tools:replace="android:label">
 {comps}        <activity-alias android:name="com.umutk.pulse.IconDefault" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.PulseLauncherIcon" android:targetActivity="com.umutk.pulse.extras.launcher.LauncherActivity" android:exported="true"
-            android:label="{name}" android:icon="@mipmap/ic_ti_11" android:roundIcon="@mipmap/ic_ti_11">
+            android:label="{short(i, name)}" android:icon="@mipmap/ic_ti_11" android:roundIcon="@mipmap/ic_ti_11">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
         </activity-alias>
     </application>
 '''
     else:
         perms, comps = trimmed(i)
-        body = perms + f'''    <application android:label="{name}" tools:replace="android:label">
+        body = perms + f'''    <application android:label="{short(i, name)}" tools:replace="android:label">
 {comps}        <activity-alias android:name="com.umutk.pulse.IconDefault" tools:node="remove" />
-        <activity-alias android:name="com.umutk.pulse.{alias}" android:enabled="true" tools:replace="android:enabled" />
+        <activity-alias android:name="com.umutk.pulse.{alias}" android:label="{short(i, name)}" android:enabled="true" tools:replace="android:enabled,android:label" />
     </application>
 '''
     open(d + "/AndroidManifest.xml", "w").write(f'''<?xml version="1.0" encoding="utf-8"?>

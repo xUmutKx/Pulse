@@ -2045,91 +2045,91 @@
             </intent-filter>
             <meta-data android:name="android.view.im" android:resource="@xml/method" />
         </service>
-        <activity-alias android:name=".MusicLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_music" android:roundIcon="@drawable/launch_music" android:label="Music Player">
+        <activity-alias android:name=".MusicLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_music" android:roundIcon="@drawable/launch_music" android:label="Pulse Music">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassMusicLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_music_glass" android:roundIcon="@drawable/launch_music_glass" android:label="Music Player">
+        <activity-alias android:name=".GlassMusicLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_music_glass" android:roundIcon="@drawable/launch_music_glass" android:label="Pulse Music">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassPurpleMusicLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_music_glass_purple" android:roundIcon="@drawable/launch_music_glass_purple" android:label="Music Player">
+        <activity-alias android:name=".GlassPurpleMusicLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_music_glass_purple" android:roundIcon="@drawable/launch_music_glass_purple" android:label="Pulse Music">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassPinkMusicLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_music_glass_pink" android:roundIcon="@drawable/launch_music_glass_pink" android:label="Music Player">
+        <activity-alias android:name=".GlassPinkMusicLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_music_glass_pink" android:roundIcon="@drawable/launch_music_glass_pink" android:label="Pulse Music">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassCyanMusicLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_music_glass_cyan" android:roundIcon="@drawable/launch_music_glass_cyan" android:label="Music Player">
+        <activity-alias android:name=".GlassCyanMusicLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_music_glass_cyan" android:roundIcon="@drawable/launch_music_glass_cyan" android:label="Pulse Music">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassGreenMusicLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_music_glass_green" android:roundIcon="@drawable/launch_music_glass_green" android:label="Music Player">
+        <activity-alias android:name=".GlassGreenMusicLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_music_glass_green" android:roundIcon="@drawable/launch_music_glass_green" android:label="Pulse Music">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassAmberMusicLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_music_glass_amber" android:roundIcon="@drawable/launch_music_glass_amber" android:label="Music Player">
+        <activity-alias android:name=".GlassAmberMusicLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_music_glass_amber" android:roundIcon="@drawable/launch_music_glass_amber" android:label="Pulse Music">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".VideoLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_video" android:roundIcon="@drawable/launch_video" android:label="Video Player">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-            <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:mimeType="video/*"/></intent-filter>
-        </activity-alias>
-        <activity-alias android:name=".GlassVideoLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_video_glass" android:roundIcon="@drawable/launch_video_glass" android:label="Video Player">
+        <activity-alias android:name=".VideoLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_video" android:roundIcon="@drawable/launch_video" android:label="Pulse Video">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
             <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:mimeType="video/*"/></intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassPurpleVideoLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_video_glass_purple" android:roundIcon="@drawable/launch_video_glass_purple" android:label="Video Player">
+        <activity-alias android:name=".GlassVideoLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_video_glass" android:roundIcon="@drawable/launch_video_glass" android:label="Pulse Video">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
             <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:mimeType="video/*"/></intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassPinkVideoLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_video_glass_pink" android:roundIcon="@drawable/launch_video_glass_pink" android:label="Video Player">
+        <activity-alias android:name=".GlassPurpleVideoLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_video_glass_purple" android:roundIcon="@drawable/launch_video_glass_purple" android:label="Pulse Video">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
             <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:mimeType="video/*"/></intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassCyanVideoLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_video_glass_cyan" android:roundIcon="@drawable/launch_video_glass_cyan" android:label="Video Player">
+        <activity-alias android:name=".GlassPinkVideoLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_video_glass_pink" android:roundIcon="@drawable/launch_video_glass_pink" android:label="Pulse Video">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
             <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:mimeType="video/*"/></intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassGreenVideoLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_video_glass_green" android:roundIcon="@drawable/launch_video_glass_green" android:label="Video Player">
+        <activity-alias android:name=".GlassCyanVideoLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_video_glass_cyan" android:roundIcon="@drawable/launch_video_glass_cyan" android:label="Pulse Video">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
             <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:mimeType="video/*"/></intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassAmberVideoLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_video_glass_amber" android:roundIcon="@drawable/launch_video_glass_amber" android:label="Video Player">
+        <activity-alias android:name=".GlassGreenVideoLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_video_glass_green" android:roundIcon="@drawable/launch_video_glass_green" android:label="Pulse Video">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:mimeType="video/*"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassAmberVideoLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_video_glass_amber" android:roundIcon="@drawable/launch_video_glass_amber" android:label="Pulse Video">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -2178,43 +2178,43 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".VoiceLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_voice" android:roundIcon="@drawable/launch_voice" android:label="Voice Recorder">
+        <activity-alias android:name=".VoiceLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_voice" android:roundIcon="@drawable/launch_voice" android:label="Pulse Voice">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassVoiceLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_voice_glass" android:roundIcon="@drawable/launch_voice_glass" android:label="Voice Recorder">
+        <activity-alias android:name=".GlassVoiceLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_voice_glass" android:roundIcon="@drawable/launch_voice_glass" android:label="Pulse Voice">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassPurpleVoiceLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_voice_glass_purple" android:roundIcon="@drawable/launch_voice_glass_purple" android:label="Voice Recorder">
+        <activity-alias android:name=".GlassPurpleVoiceLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_voice_glass_purple" android:roundIcon="@drawable/launch_voice_glass_purple" android:label="Pulse Voice">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassPinkVoiceLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_voice_glass_pink" android:roundIcon="@drawable/launch_voice_glass_pink" android:label="Voice Recorder">
+        <activity-alias android:name=".GlassPinkVoiceLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_voice_glass_pink" android:roundIcon="@drawable/launch_voice_glass_pink" android:label="Pulse Voice">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassCyanVoiceLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_voice_glass_cyan" android:roundIcon="@drawable/launch_voice_glass_cyan" android:label="Voice Recorder">
+        <activity-alias android:name=".GlassCyanVoiceLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_voice_glass_cyan" android:roundIcon="@drawable/launch_voice_glass_cyan" android:label="Pulse Voice">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassGreenVoiceLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_voice_glass_green" android:roundIcon="@drawable/launch_voice_glass_green" android:label="Voice Recorder">
+        <activity-alias android:name=".GlassGreenVoiceLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_voice_glass_green" android:roundIcon="@drawable/launch_voice_glass_green" android:label="Pulse Voice">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassAmberVoiceLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_voice_glass_amber" android:roundIcon="@drawable/launch_voice_glass_amber" android:label="Voice Recorder">
+        <activity-alias android:name=".GlassAmberVoiceLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_voice_glass_amber" android:roundIcon="@drawable/launch_voice_glass_amber" android:label="Pulse Voice">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -2795,85 +2795,85 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".ScreenRecLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_screenrec" android:roundIcon="@drawable/launch_screenrec" android:label="Screen recorder">
+        <activity-alias android:name=".ScreenRecLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_screenrec" android:roundIcon="@drawable/launch_screenrec" android:label="Screen Rec">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassScreenRecLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_screenrec_glass" android:roundIcon="@drawable/launch_screenrec_glass" android:label="Screen recorder">
+        <activity-alias android:name=".GlassScreenRecLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_screenrec_glass" android:roundIcon="@drawable/launch_screenrec_glass" android:label="Screen Rec">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassPurpleScreenRecLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_screenrec_glass_purple" android:roundIcon="@drawable/launch_screenrec_glass_purple" android:label="Screen recorder">
+        <activity-alias android:name=".GlassPurpleScreenRecLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_screenrec_glass_purple" android:roundIcon="@drawable/launch_screenrec_glass_purple" android:label="Screen Rec">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassPinkScreenRecLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_screenrec_glass_pink" android:roundIcon="@drawable/launch_screenrec_glass_pink" android:label="Screen recorder">
+        <activity-alias android:name=".GlassPinkScreenRecLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_screenrec_glass_pink" android:roundIcon="@drawable/launch_screenrec_glass_pink" android:label="Screen Rec">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassCyanScreenRecLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_screenrec_glass_cyan" android:roundIcon="@drawable/launch_screenrec_glass_cyan" android:label="Screen recorder">
+        <activity-alias android:name=".GlassCyanScreenRecLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_screenrec_glass_cyan" android:roundIcon="@drawable/launch_screenrec_glass_cyan" android:label="Screen Rec">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassGreenScreenRecLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_screenrec_glass_green" android:roundIcon="@drawable/launch_screenrec_glass_green" android:label="Screen recorder">
+        <activity-alias android:name=".GlassGreenScreenRecLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_screenrec_glass_green" android:roundIcon="@drawable/launch_screenrec_glass_green" android:label="Screen Rec">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassAmberScreenRecLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_screenrec_glass_amber" android:roundIcon="@drawable/launch_screenrec_glass_amber" android:label="Screen recorder">
+        <activity-alias android:name=".GlassAmberScreenRecLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_screenrec_glass_amber" android:roundIcon="@drawable/launch_screenrec_glass_amber" android:label="Screen Rec">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".NotifHistLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_notifhist" android:roundIcon="@drawable/launch_notifhist" android:label="Notification history">
+        <activity-alias android:name=".NotifHistLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_notifhist" android:roundIcon="@drawable/launch_notifhist" android:label="Notif. log">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassNotifHistLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_notifhist_glass" android:roundIcon="@drawable/launch_notifhist_glass" android:label="Notification history">
+        <activity-alias android:name=".GlassNotifHistLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_notifhist_glass" android:roundIcon="@drawable/launch_notifhist_glass" android:label="Notif. log">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassPurpleNotifHistLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_notifhist_glass_purple" android:roundIcon="@drawable/launch_notifhist_glass_purple" android:label="Notification history">
+        <activity-alias android:name=".GlassPurpleNotifHistLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_notifhist_glass_purple" android:roundIcon="@drawable/launch_notifhist_glass_purple" android:label="Notif. log">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassPinkNotifHistLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_notifhist_glass_pink" android:roundIcon="@drawable/launch_notifhist_glass_pink" android:label="Notification history">
+        <activity-alias android:name=".GlassPinkNotifHistLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_notifhist_glass_pink" android:roundIcon="@drawable/launch_notifhist_glass_pink" android:label="Notif. log">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassCyanNotifHistLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_notifhist_glass_cyan" android:roundIcon="@drawable/launch_notifhist_glass_cyan" android:label="Notification history">
+        <activity-alias android:name=".GlassCyanNotifHistLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_notifhist_glass_cyan" android:roundIcon="@drawable/launch_notifhist_glass_cyan" android:label="Notif. log">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassGreenNotifHistLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_notifhist_glass_green" android:roundIcon="@drawable/launch_notifhist_glass_green" android:label="Notification history">
+        <activity-alias android:name=".GlassGreenNotifHistLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_notifhist_glass_green" android:roundIcon="@drawable/launch_notifhist_glass_green" android:label="Notif. log">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassAmberNotifHistLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_notifhist_glass_amber" android:roundIcon="@drawable/launch_notifhist_glass_amber" android:label="Notification history">
+        <activity-alias android:name=".GlassAmberNotifHistLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_notifhist_glass_amber" android:roundIcon="@drawable/launch_notifhist_glass_amber" android:label="Notif. log">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -3458,26 +3458,26 @@
                 <data android:mimeType="image/*" /><data android:mimeType="text/plain" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassNavyMusicLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_music_glass_navy" android:roundIcon="@drawable/launch_music_glass_navy" android:label="Music Player">
+        <activity-alias android:name=".GlassNavyMusicLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_music_glass_navy" android:roundIcon="@drawable/launch_music_glass_navy" android:label="Pulse Music">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassSkyMusicLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_music_glass_sky" android:roundIcon="@drawable/launch_music_glass_sky" android:label="Music Player">
+        <activity-alias android:name=".GlassSkyMusicLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_music_glass_sky" android:roundIcon="@drawable/launch_music_glass_sky" android:label="Pulse Music">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassNavyVideoLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_video_glass_navy" android:roundIcon="@drawable/launch_video_glass_navy" android:label="Video Player">
+        <activity-alias android:name=".GlassNavyVideoLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_video_glass_navy" android:roundIcon="@drawable/launch_video_glass_navy" android:label="Pulse Video">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
             <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:mimeType="video/*"/></intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassSkyVideoLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_video_glass_sky" android:roundIcon="@drawable/launch_video_glass_sky" android:label="Video Player">
+        <activity-alias android:name=".GlassSkyVideoLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_video_glass_sky" android:roundIcon="@drawable/launch_video_glass_sky" android:label="Pulse Video">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -3496,13 +3496,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassNavyVoiceLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_voice_glass_navy" android:roundIcon="@drawable/launch_voice_glass_navy" android:label="Voice Recorder">
+        <activity-alias android:name=".GlassNavyVoiceLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_voice_glass_navy" android:roundIcon="@drawable/launch_voice_glass_navy" android:label="Pulse Voice">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassSkyVoiceLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_voice_glass_sky" android:roundIcon="@drawable/launch_voice_glass_sky" android:label="Voice Recorder">
+        <activity-alias android:name=".GlassSkyVoiceLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_voice_glass_sky" android:roundIcon="@drawable/launch_voice_glass_sky" android:label="Pulse Voice">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -3652,25 +3652,25 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassNavyScreenRecLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_screenrec_glass_navy" android:roundIcon="@drawable/launch_screenrec_glass_navy" android:label="Screen recorder">
+        <activity-alias android:name=".GlassNavyScreenRecLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_screenrec_glass_navy" android:roundIcon="@drawable/launch_screenrec_glass_navy" android:label="Screen Rec">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassSkyScreenRecLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_screenrec_glass_sky" android:roundIcon="@drawable/launch_screenrec_glass_sky" android:label="Screen recorder">
+        <activity-alias android:name=".GlassSkyScreenRecLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_screenrec_glass_sky" android:roundIcon="@drawable/launch_screenrec_glass_sky" android:label="Screen Rec">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassNavyNotifHistLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_notifhist_glass_navy" android:roundIcon="@drawable/launch_notifhist_glass_navy" android:label="Notification history">
+        <activity-alias android:name=".GlassNavyNotifHistLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_notifhist_glass_navy" android:roundIcon="@drawable/launch_notifhist_glass_navy" android:label="Notif. log">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassSkyNotifHistLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_notifhist_glass_sky" android:roundIcon="@drawable/launch_notifhist_glass_sky" android:label="Notification history">
+        <activity-alias android:name=".GlassSkyNotifHistLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_notifhist_glass_sky" android:roundIcon="@drawable/launch_notifhist_glass_sky" android:label="Notif. log">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

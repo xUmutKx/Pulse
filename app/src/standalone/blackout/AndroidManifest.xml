@@ -28,7 +28,7 @@
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" tools:node="remove" />
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:node="remove" />
     <uses-permission android:name="android.permission.SET_WALLPAPER" tools:node="remove" />
-    <application android:label="Pulse BlackOut" tools:replace="android:label">
+    <application android:label="BlackOut" tools:replace="android:label">
         <service android:name="com.umutk.pulse.features.AutoClickService" tools:node="remove" />
         <service android:name="com.umutk.pulse.applock.CacheCleanService" tools:node="remove" />
         <service android:name="com.umutk.pulse.features.CoverAccessibilityService" tools:node="remove" />
@@ -620,6 +620,6 @@
         <receiver android:name="com.umutk.pulse.widgets.WeatherAllWidget" tools:node="remove" />
         <provider android:name="com.umutk.pulse.extras.palette.PaletteIconProvider" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.IconDefault" tools:node="remove" />
-        <activity-alias android:name="com.umutk.pulse.BlackOutLauncher" android:enabled="true" tools:replace="android:enabled" />
+        <activity-alias android:name="com.umutk.pulse.BlackOutLauncher" android:label="BlackOut" android:enabled="true" tools:replace="android:enabled,android:label" />
     </application>
 </manifest>

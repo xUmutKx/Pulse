@@ -13,7 +13,7 @@
     <uses-permission android:name="android.permission.RECEIVE_WAP_PUSH" tools:node="remove" />
     <uses-permission android:name="android.permission.WRITE_SMS" tools:node="remove" />
     <uses-permission android:name="android.permission.SET_WALLPAPER" tools:node="remove" />
-    <application android:label="Pulse Launcher" tools:replace="android:label">
+    <application android:label="Launcher" tools:replace="android:label">
         <service android:name="com.umutk.pulse.features.AutoClickService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.blackout.AppWatch" tools:node="remove" />
         <service android:name="com.umutk.pulse.applock.CacheCleanService" tools:node="remove" />
@@ -612,7 +612,7 @@
         <provider android:name="com.umutk.pulse.extras.palette.PaletteIconProvider" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.IconDefault" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.PulseLauncherIcon" android:targetActivity="com.umutk.pulse.extras.launcher.LauncherActivity" android:exported="true"
-            android:label="Pulse Launcher" android:icon="@mipmap/ic_ti_11" android:roundIcon="@mipmap/ic_ti_11">
+            android:label="Launcher" android:icon="@mipmap/ic_ti_11" android:roundIcon="@mipmap/ic_ti_11">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
         </activity-alias>
     </application>
