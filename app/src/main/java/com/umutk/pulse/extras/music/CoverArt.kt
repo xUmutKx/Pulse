@@ -35,8 +35,11 @@ object CoverArt {
     /** Choices made by hand in the cover window (null leaves each to chance). */
     class Pick(val genre: Genre? = null, val background: Int? = null, val layout: Int? = null, val title: Boolean = true, val scene: Int? = null)
 
-    /** The kinds of cover: 0 a graphic (a big 3D shape), 1 a figure in coloured smoke, 2 a figure under a stage light, 3 a figure on a horizon at sunset. */
-    const val SCENES = 4
+    /**
+     * The kinds of cover: 0 a graphic (a big 3D shape), 1 a figure in coloured smoke, 2 a figure under a stage light, 3 a figure on a horizon at sunset,
+     * 4 a concert (the crowd from behind, the band small on a lit stage), 5 the instruments on an empty stage (drums, a guitar on its stand, a microphone, an amplifier).
+     */
+    const val SCENES = 6
 
     fun genreOf(t: Track): Genre {
         val s = listOfNotNull(t.genre, t.title, t.album, t.artist).joinToString(" ").lowercase()
@@ -96,9 +99,9 @@ object CoverArt {
         val cv = Canvas(bmp)
         val s = size.toFloat()
         // most covers are scenes with a person, as real albums are; a graphic now and then
-        val scene = pick?.scene ?: listOf(0, 1, 1, 2, 2, 3)[r.nextInt(6)]
+        val scene = pick?.scene ?: listOf(0, 0, 0, 1, 2, 3, 4, 4, 5, 5)[r.nextInt(10)]
         if (scene != 0) {
-            when (scene) { 1 -> smokeScene(cv, s, pal, r, g, person); 2 -> stageScene(cv, s, pal, r, g, person); else -> horizonScene(cv, s, pal, r, g, person) }
+            when (scene) { 1 -> smokeScene(cv, s, pal, r, g, person); 2 -> stageScene(cv, s, pal, r, g, person); 4 -> concertScene(cv, s, pal, r, g); 5 -> gearScene(cv, s, pal, r, g); else -> horizonScene(cv, s, pal, r, g, person) }
             finish(cv, s, r)
             if (pick?.title != false) albumTitle(cv, s, t, pal, r, scene)
             return bmp
@@ -122,7 +125,7 @@ object CoverArt {
             acc[r.nextInt(acc.size)](cv, x, y, s * (.04f + r.nextFloat() * .05f), pal[2 + r.nextInt(3)], r)
             cv.restore()
         }
-        if (pick?.title != false) title(cv, s, t, pal, r, layout)
+        if (pick?.title != false) { if (r.nextInt(3) == 0) shapedTitle(cv, s, t, pal, r, bottom = true) else title(cv, s, t, pal, r, layout) }
         return bmp
     }
 
@@ -286,6 +289,173 @@ object CoverArt {
         }
     }
 
+    /** A layer drawn by [draw] (a figure, an instrument), with the light behind it on its edge (its outline blurred in [light]). */
+    private fun rimmed(c: Canvas, light: Int, blur: Float, draw: (Canvas) -> Unit) {
+        val layer = Bitmap.createBitmap(c.width, c.height, Bitmap.Config.ARGB_8888)
+        draw(Canvas(layer))
+        if (light != 0) {
+            val off = IntArray(2); val edge = layer.extractAlpha(Paint(Paint.ANTI_ALIAS_FLAG).apply { maskFilter = BlurMaskFilter(blur, BlurMaskFilter.Blur.OUTER) }, off)
+            c.drawBitmap(edge, off[0].toFloat(), off[1].toFloat(), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = alpha(shade(light, 1.3f), 230) })
+            edge.recycle()
+        }
+        c.drawBitmap(layer, 0f, 0f, null); layer.recycle()
+    }
+
+    /** Beams of light from the top of the stage, crossing, in the palette's colours. */
+    private fun beams(c: Canvas, s: Float, pal: IntArray, r: Random, n: Int, floor: Float) {
+        repeat(n) {
+            val col = pal[2 + r.nextInt(3)]; val x = s * (.1f + r.nextFloat() * .8f); val to = x + (r.nextFloat() - .5f) * s * 1.1f; val w = s * (.06f + r.nextFloat() * .12f)
+            c.drawPath(Path().apply { moveTo(x - s * .012f, -2f); lineTo(x + s * .012f, -2f); lineTo(to + w, floor); lineTo(to - w, floor); close() },
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = LinearGradient(0f, 0f, 0f, floor, alpha(col, 170), alpha(col, 10), Shader.TileMode.CLAMP); maskFilter = BlurMaskFilter(s * .012f, BlurMaskFilter.Blur.NORMAL) })
+            c.drawCircle(x, 0f, s * .025f, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = RadialGradient(x, 0f, s * .05f, Color.WHITE, alpha(col, 0), Shader.TileMode.CLAMP) })
+        }
+    }
+
+    /** A concert seen from the crowd: beams and haze over a lit stage with the band small on it, the heads and raised hands of the crowd black in front. */
+    private fun concertScene(c: Canvas, s: Float, pal: IntArray, r: Random, g: Genre) {
+        c.drawColor(shade(pal[1], .2f))
+        val stageY = s * (.56f + r.nextFloat() * .08f)
+        beams(c, s, pal, r, 4 + r.nextInt(4), stageY)
+        smoke(c, s, pal[2 + r.nextInt(3)], r, 14, 70, s * .25f)
+        // the stage: a lit edge, the band on it (two to four, small, lit from behind)
+        val light = pal[2 + r.nextInt(3)]
+        c.drawRect(0f, stageY, s, s, Paint().apply { color = shade(pal[1], .12f) })
+        c.drawRect(0f, stageY - s * .004f, s, stageY + s * .006f, Paint().apply { color = alpha(light, 200) })
+        val band = 2 + r.nextInt(3); val bh = s * (.2f + r.nextFloat() * .05f)
+        for (i in 0 until band) { val x = s * (.2f + .6f * (i + .5f) / band) + (r.nextFloat() - .5f) * s * .05f; rimmed(c, light, bh * .03f) { drawPerson(it, x, stageY, bh, Random(r.nextLong()), g, 0xFF050505.toInt()) } }
+        // the light of the stage spills over the crowd, so the heads stand black against it
+        c.drawRect(0f, stageY, s, s, Paint().apply { shader = LinearGradient(0f, stageY, 0f, s, alpha(light, 150), alpha(light, 20), Shader.TileMode.CLAMP) })
+        smoke(c, s, light, r, 8, 60, stageY)
+        // phones held up: small white lights in the crowd
+        val d = Paint(Paint.ANTI_ALIAS_FLAG)
+        // the crowd: rows of heads and shoulders, nearer rows bigger and lower, some hands up
+        val f = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK }
+        val st = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
+        for (row in 0 until 4) {
+            val hr = s * (.026f + row * .012f); val y = stageY + s * .07f + row * s * .1f
+            var x = -hr + r.nextFloat() * hr
+            while (x < s + hr) {
+                val yy = y + (r.nextFloat() - .5f) * hr * .8f
+                c.drawCircle(x, yy, hr, f)
+                c.drawRoundRect(RectF(x - hr * 1.9f, yy + hr * .8f, x + hr * 1.9f, s + hr), hr, hr, f)
+                if (r.nextInt(5) == 0) { st.strokeWidth = hr * .55f; val side = if (r.nextBoolean()) 1 else -1; val hx = x + side * hr * (1.5f + r.nextFloat()); val hy = yy - hr * (2.5f + r.nextFloat() * 1.5f)
+                    c.drawLine(x + side * hr * 1.3f, yy + hr, hx, hy, st); c.drawCircle(hx, hy, hr * .38f, f)
+                    if (r.nextInt(3) == 0) { d.color = alpha(Color.WHITE, 230); d.setShadowLayer(hr * .6f, 0f, 0f, Color.WHITE); c.drawRect(hx - hr * .25f, hy - hr * .9f, hx + hr * .25f, hy - hr * .3f, d); d.clearShadowLayer() } }
+                x += hr * (2.6f + r.nextFloat() * 1.4f)
+            }
+        }
+    }
+
+    /** The instruments on an empty stage under a light: a drum kit, a guitar on its stand, a microphone on its stand, an amplifier. */
+    private fun gearScene(c: Canvas, s: Float, pal: IntArray, r: Random, g: Genre) {
+        val light = if (r.nextInt(3) == 0) 0xFFFFF0D0.toInt() else pal[2 + r.nextInt(3)]
+        c.drawColor(shade(pal[1], .22f))
+        val floor = s * (.8f + r.nextFloat() * .06f)
+        // a back curtain in folds, faint in the light
+        val fold = Paint(Paint.ANTI_ALIAS_FLAG)
+        var x = 0f; while (x < s) { fold.shader = LinearGradient(x, 0f, x + s / 14, 0f, intArrayOf(shade(pal[1], .18f), shade(light, .28f), shade(pal[1], .18f)), null, Shader.TileMode.CLAMP); c.drawRect(x, 0f, x + s / 14, floor, fold); x += s / 14 }
+        beams(c, s, intArrayOf(0, 0, light, light, light), r, 2, floor)
+        c.drawRect(0f, floor, s, s, Paint().apply { shader = LinearGradient(0f, floor, 0f, s, shade(light, .25f), shade(pal[1], .08f), Shader.TileMode.CLAMP) })
+        c.drawOval(RectF(s * .1f, floor - s * .03f, s * .9f, floor + s * .08f), Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = RadialGradient(s / 2, floor + s * .02f, s * .4f, alpha(light, 150), alpha(light, 0), Shader.TileMode.CLAMP) })
+        smoke(c, s, light, r, 8, 50, s * .55f)
+        val k = s * (.72f + r.nextFloat() * .12f)
+        val dark = 0xFF070707.toInt()
+        rimmed(c, light, s * .01f) { cc ->
+            val f = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = dark }
+            val st = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = dark; style = Paint.Style.STROKE; strokeWidth = s * .008f; strokeCap = Paint.Cap.ROUND }
+            // three of the four, each in its own third; the drums (the widest) in the middle when they are there
+            val pick3 = listOf(0, 1, 2, 3).shuffled(r).take(3)
+            val order = if (0 in pick3) listOf(pick3.first { it != 0 }, 0, pick3.last { it != 0 }) else pick3
+            val slots = listOf(s * .2f, s * .52f, s * .82f)
+            order.forEachIndexed { i, kind ->
+                val cx = slots[i]
+                when (kind) {
+                    0 -> {   // the drum kit: the bass drum, two toms, a snare, two cymbals on stands
+                        val bd = k * .13f
+                        cc.drawCircle(cx, floor - bd, bd, f)
+                        cc.drawCircle(cx, floor - bd, bd * .8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = s * .006f; color = alpha(light, 120) })
+                        cc.drawOval(RectF(cx - bd * 1.05f, floor - bd * 2.35f, cx - bd * .1f, floor - bd * 1.75f), f); cc.drawOval(RectF(cx + bd * .1f, floor - bd * 2.35f, cx + bd * 1.05f, floor - bd * 1.75f), f)
+                        cc.drawRect(cx + bd * 1.15f, floor - bd * 1.3f, cx + bd * 1.9f, floor - bd * .9f, f); cc.drawLine(cx + bd * 1.5f, floor - bd * .9f, cx + bd * 1.5f, floor, st)
+                        for (sd in listOf(-1, 1)) { val sx = cx + sd * bd * 1.7f; cc.drawLine(sx, floor, sx, floor - bd * 2.9f, st); cc.drawOval(RectF(sx - bd * .75f, floor - bd * 3.0f, sx + bd * .75f, floor - bd * 2.82f), f) }
+                    }
+                    1 -> {   // a guitar on its stand, leaning
+                        cc.save(); cc.rotate(-12f, cx, floor)
+                        val gh = k * .34f
+                        cc.drawCircle(cx, floor - gh * .2f, gh * .17f, f); cc.drawCircle(cx, floor - gh * .42f, gh * .13f, f)
+                        cc.drawRect(cx - gh * .025f, floor - gh, cx + gh * .025f, floor - gh * .45f, f); cc.drawRoundRect(RectF(cx - gh * .045f, floor - gh * 1.1f, cx + gh * .045f, floor - gh * .97f), gh * .02f, gh * .02f, f)
+                        cc.restore()
+                        cc.drawLine(cx - k * .05f, floor, cx, floor - k * .1f, st); cc.drawLine(cx + k * .05f, floor, cx, floor - k * .1f, st)
+                    }
+                    2 -> {   // a microphone on its stand (a boom arm in some)
+                        val mh = k * .42f
+                        cc.drawLine(cx, floor, cx, floor - mh, st)
+                        for (sd in listOf(-1f, 0f, 1f)) cc.drawLine(cx, floor - k * .02f, cx + sd * k * .05f, floor, st)
+                        val top = if (r.nextBoolean()) { cc.drawLine(cx, floor - mh, cx + k * .1f, floor - mh - k * .06f, st); PointF(cx + k * .1f, floor - mh - k * .06f) } else PointF(cx, floor - mh)
+                        cc.drawRoundRect(RectF(top.x - k * .016f, top.y - k * .05f, top.x + k * .016f, top.y + k * .005f), k * .016f, k * .016f, f)
+                    }
+                    else -> {   // an amplifier: a box with its grille and knobs
+                        val aw = k * .2f; val ah = k * .17f
+                        cc.drawRoundRect(RectF(cx - aw / 2, floor - ah, cx + aw / 2, floor), aw * .05f, aw * .05f, f)
+                        cc.drawRect(cx - aw * .42f, floor - ah * .72f, cx + aw * .42f, floor - ah * .1f, Paint().apply { color = alpha(light, 45) })
+                        repeat(5) { i -> cc.drawCircle(cx - aw * .3f + i * aw * .15f, floor - ah * .86f, aw * .025f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = alpha(light, 160) }) }
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Shaped words: the name on an arc, on a wave, in tall outlined letters stacked, or in 3D (pushed back in a darker shade); the artist small with them.
+     * [bottom] keeps them in the lower part (the graphic covers), else at the top.
+     */
+    private fun shapedTitle(c: Canvas, s: Float, t: Track, pal: IntArray, r: Random, bottom: Boolean) {
+        val name = (t.album?.takeIf { it.isNotBlank() } ?: t.title ?: t.path.substringAfterLast('/').substringBeforeLast('.')).take(24)
+        val artist = t.artist.orEmpty().take(30)
+        val face = faces[r.nextInt(faces.size)]
+        val ink = if (lum(pal[0]) + lum(pal[1]) > .9f) 0xFF161616.toInt() else Color.WHITE
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = face; color = ink; textAlign = Paint.Align.CENTER; setShadowLayer(s * .01f, 0f, s * .004f, 0x88000000.toInt()) }
+        val small = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.create(face, Typeface.NORMAL); color = alpha(ink, 210); textAlign = Paint.Align.CENTER; letterSpacing = .25f; textSize = s * .03f }
+        val y0 = if (bottom) s * .8f else s * .2f
+        when (r.nextInt(4)) {
+            0 -> {   // on an arc, over the top (or under, at the bottom)
+                val text = name.uppercase(); p.textSize = s * .085f; p.letterSpacing = .12f
+                val rad = s * .38f; val oval = RectF(s / 2 - rad, (if (bottom) s * .45f else s * .14f) - 0f, s / 2 + rad, (if (bottom) s * .45f else s * .14f) + rad * 2)
+                val path = Path().apply { if (bottom) addArc(RectF(s / 2 - rad, s * .92f - rad * 2, s / 2 + rad, s * .92f), 160f, -140f) else addArc(oval, 200f, 140f) }
+                val len = android.graphics.PathMeasure(path, false).length
+                while (p.measureText(text) > len * .95f && p.textSize > s * .03f) p.textSize *= .93f
+                c.drawTextOnPath(text, path, 0f, 0f, p)
+                if (artist.isNotBlank()) c.drawText(artist.uppercase(), s / 2, if (bottom) s * .95f else s * .21f, small)
+            }
+            1 -> {   // on a wave
+                val text = name; p.textSize = s * .09f
+                val path = Path().apply { moveTo(s * .06f, y0); var x = s * .06f; while (x <= s * .94f) { lineTo(x, y0 + sin((x / s) * 2.2f * PI.toFloat() * 2f) * s * .035f); x += s / 80 } }
+                val len = android.graphics.PathMeasure(path, false).length
+                while (p.measureText(text) > len * .95f && p.textSize > s * .03f) p.textSize *= .93f
+                c.drawTextOnPath(text, path, 0f, 0f, p)
+                if (artist.isNotBlank()) c.drawText(artist.uppercase(), s / 2, y0 + (if (bottom) s * .09f else s * .085f), small)
+            }
+            2 -> {   // tall outlined letters, the words stacked
+                val words = name.uppercase().split(' ').filter { it.isNotBlank() }.take(3).ifEmpty { listOf(name.uppercase()) }
+                val o = Paint(p).apply { style = Paint.Style.STROKE; strokeWidth = s * .006f; textSize = s * .14f; textScaleX = .8f; letterSpacing = .02f; clearShadowLayer() }
+                words.forEach { w -> while (o.measureText(w) > s * .88f && o.textSize > s * .04f) o.textSize *= .93f }
+                val lh = o.textSize * .92f; var y = if (bottom) s * .93f - lh * (words.size - 1) else s * .06f + lh
+                words.forEachIndexed { i, w -> if (i == words.lastIndex) c.drawText(w, s / 2, y, Paint(o).apply { style = Paint.Style.FILL }) else c.drawText(w, s / 2, y, o); y += lh }
+                if (artist.isNotBlank()) c.drawText(artist.uppercase(), s / 2, if (bottom) s * .93f - lh * words.size + lh * .2f else y + s * .01f, small)
+            }
+            else -> {   // in 3D: the letters pushed back in a darker shade of a colour of the palette
+                val text = name; p.textSize = s * .11f; p.clearShadowLayer()
+                while (p.measureText(text) > s * .86f && p.textSize > s * .03f) p.textSize *= .93f
+                val path = Path(); p.getTextPath(text, 0, text.length, s / 2, y0 + p.textSize * .35f, path)
+                val col = pal[2 + r.nextInt(3)]
+                val depth = (p.textSize * .14f).toInt().coerceAtLeast(3); val side = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = shade(col, .4f) }; val m = Matrix()
+                for (i in depth downTo 1) { m.setTranslate(i * .7f, i * .9f); val q = Path(path); q.transform(m); c.drawPath(q, side) }
+                c.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = shade(col, 1.25f) })
+                c.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = s * .003f; color = 0x88FFFFFF.toInt() })
+                if (artist.isNotBlank()) c.drawText(artist.uppercase(), s / 2, y0 + (if (bottom) s * .1f else -s * .07f), small)
+            }
+        }
+    }
+
     /** The words of a scene, set as on an album: the artist large at the top, the name small under it, or both small in a corner, or the name across the bottom. */
     private fun albumTitle(c: Canvas, s: Float, t: Track, pal: IntArray, r: Random, scene: Int) {
         val name = (t.album?.takeIf { it.isNotBlank() } ?: t.title ?: t.path.substringAfterLast('/').substringBeforeLast('.')).take(30)
@@ -296,6 +466,7 @@ object CoverArt {
         val small = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.create(face, Typeface.NORMAL); color = alpha(ink, 215); letterSpacing = .25f; setShadowLayer(s * .008f, 0f, s * .003f, 0x99000000.toInt()) }
         fun fit(p: Paint, text: String, max: Float) { while (p.measureText(text) > max && p.textSize > s * .025f) p.textSize *= .93f }
         // a tall figure (smoke, stage) keeps the bottom free: the words go at the top there
+        if (r.nextInt(5) < 2) { shapedTitle(c, s, t, pal, r, bottom = false); return }
         when (r.nextInt(if (scene == 3) 3 else 2)) {
             0 -> {   // the artist across the top, wide, the name small under it
                 val a = (artist.ifBlank { name }).uppercase()

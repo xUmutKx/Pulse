@@ -259,7 +259,7 @@ internal fun CoverArtDialog(track: Track, style: PowerampStyle, onSaved: () -> U
                     }
                     val genres = com.umutk.pulse.extras.music.CoverArt.Genre.values()
                     cyc("music", tr("Style", "Tarz"), genres.getOrNull(pGenre)?.name?.lowercase()?.replaceFirstChar { it.uppercase() } ?: auto) { pGenre = if (pGenre + 1 >= genres.size) -1 else pGenre + 1 }
-                    val scenes = listOf(tr("Graphic", "Grafik"), tr("Smoke", "Duman"), tr("Stage", "Sahne"), tr("Horizon", "Ufuk"))
+                    val scenes = listOf(tr("Graphic", "Grafik"), tr("Smoke", "Duman"), tr("Stage", "Sahne"), tr("Horizon", "Ufuk"), tr("Concert", "Konser"), tr("Instruments", "Enstrümanlar"))
                     cyc("image", tr("Scene", "Sahne"), scenes.getOrNull(pScene) ?: auto) { pScene = if (pScene + 1 >= scenes.size) -1 else pScene + 1 }
                     cyc("palette", tr("Background", "Arka plan"), if (pBack < 0) auto else "${pBack + 1}") { pBack = if (pBack + 1 >= 9) -1 else pBack + 1 }
                     cyc("view", tr("Layout", "Düzen"), if (pLay < 0) auto else "${pLay + 1}") { pLay = if (pLay + 1 >= 3) -1 else pLay + 1 }
