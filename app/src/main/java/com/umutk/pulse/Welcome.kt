@@ -271,16 +271,12 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "music" to (tr("Drawn covers look like albums: a person in smoke, under a stage light or on a horizon at sunset.",
-        "Çizilen kapaklar albüm gibi: dumanda, sahne ışığında ya da gün batımında bir insan.")),
-    "image" to (tr("Wallpapers in full size from the original files, downloaded on the first start.",
-        "Duvar kağıtları orijinal dosyalardan tam boyutta, ilk açılışta iner.")),
-    "video" to (tr("Video player: YouTube loads again; Link is a page of its own.",
-        "Video oynatıcı: YouTube yine açılıyor; Bağlantı artık ayrı bir sayfa.")),
-    "keyboard" to (tr("Keyboard: Notes as a board with pins; Block Circle to Search keeps the bottom keys usable.",
-        "Klavye: sabitlemeli pano gibi Notlar; Circle to Search engeli alt tuşları kullanılır tutar.")),
-    "folder" to (tr("Apps on their own are much smaller; YTX settings no longer stutter.",
-        "Tek uygulamalar çok daha küçük; YTX ayarları artık kasmıyor.")),
+    "music" to (tr("Drawn covers: graffiti walls, instruments in colour, concerts, the classic kind back, better drawn people.",
+        "Çizilen kapaklar: grafiti duvarları, renkli enstrümanlar, konserler, klasik tür geri geldi, daha düzgün insanlar.")),
+    "image" to (tr("Covers: fewer people, and People can be turned off in the cover window and in Settings.",
+        "Kapaklar: daha az insan; kapak penceresinde ve Ayarlar'da İnsanlar kapatılabilir.")),
+    "star" to (tr("Shaped titles: on an arc, on a wave, outlined or in 3D.",
+        "Şekilli başlıklar: kavisli, dalgalı, dış hatlı ya da 3D.")),
 )
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
