@@ -271,16 +271,12 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "video" to (tr("Video player: a bottom bar with Videos, YouTube, Link, History and Settings; YouTube videos play in the player itself with a quality choice.",
-        "Video oynatıcı: Videolar, YouTube, Bağlantı, Geçmiş ve Ayarlar ile alt çubuk; YouTube videoları kalite seçimiyle oynatıcının kendisinde oynar.")),
-    "music" to (tr("Music: covers drawn for songs without one, deleted lyrics stay deleted, YouTube Music goes on with its radio.",
-        "Müzik: kapağı olmayan şarkılara çizilen kapaklar, silinen sözler geri gelmez, YouTube Music radyosuyla devam eder.")),
-    "folder" to (tr("Files: the bar of picked files in the top row, Delete back, and a file menu you set yourself.",
-        "Dosyalar: seçilenlerin çubuğu üst satırda, Sil geri geldi ve kendin düzenlediğin dosya menüsü.")),
-    "keyboard" to (tr("Keyboard anywhere from a notification; on the number pad hold 4 for , and 5 for .",
-        "Bildirimden her yerde klavye; sayı tuşlarında 4'e basılı tut , 5'e basılı tut .")),
-    "lock" to (tr("Fixed the music widget crash on Android 10 and older; updates keep your build (full stays full).",
-        "Android 10 ve eskilerde müzik widget çökmesi düzeltildi; güncellemeler kurduğun sürümü korur (full, full kalır).")),
+    "music" to (tr("Music: drawn covers are new: one big 3D centrepiece, full backgrounds, many type styles, every Another a new cover; a pencil to choose by hand.",
+        "Müzik: çizilen kapaklar yenilendi: ortada büyük 3D parça, dolu arka planlar, farklı yazı tipleri, her Başka yepyeni kapak; elle seçmek için kalem.")),
+    "keyboard" to (tr("Number pad back to its old keys: hold 4 for , and 5 for .; Floating left the keyboard menu.",
+        "Sayı tuşları eski haline döndü: 4'e basılı tut , 5'e basılı tut .; Yüzen klavye menüsünden çıktı.")),
+    "photos" to (tr("Game Hub CD shelf: the inside of each case shows a picture of the game.",
+        "Game Hub CD rafı: her kutunun içinde oyunun bir görseli var.")),
 )
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
