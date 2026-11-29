@@ -34,6 +34,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -385,20 +387,22 @@ internal object PhotoToolsCore {
      * A QR code whose free submodules show a picture. Each module is 3x3 blocks of [factor] x [factor] cells of [cell] pixels; the middle block keeps the module's colour,
      * the other eight (outside the function patterns) are dithered from the picture ([bgKind] 0 picture, 1 noise, 2 plain code). Null when the text does not fit.
      */
-    fun halftoneQr(text: String, level: Int, cell: Int, factor: Int, bg: Bitmap?, bgKind: Int, ditherKind: Int, thr: Float, strength: Float, gamma: Float): Bitmap? {
+    fun halftoneQr(text: String, level: Int, cell: Int, factor: Int, bg: Bitmap?, bgKind: Int, ditherKind: Int, thr: Float, strength: Float, gamma: Float, zoom: Float = 1f, panX: Float = 0f, panY: Float = 0f): Bitmap? {
         if (text.isEmpty()) return null
         val ec = when (level) { 0 -> ErrorCorrectionLevel.L; 1 -> ErrorCorrectionLevel.M; 2 -> ErrorCorrectionLevel.Q; else -> ErrorCorrectionLevel.H }
         val code = runCatching { Encoder.encode(text, ec, mapOf(EncodeHintType.CHARACTER_SET to "UTF-8", EncodeHintType.MARGIN to 0)) }.getOrNull() ?: return null
         val m = code.matrix; val n = m.width; val version = code.version.versionNumber
-        val f = factor.coerceIn(1, 4)
+        val f = factor.coerceIn(1, 5)
         val gw = n * 3 * f
         val g = FloatArray(gw * gw)
         val fixed = ByteArray(gw * gw) { -1 }
-        // the picture (or noise) under the whole code, centre-cropped to a square
+        // the picture (or noise) under the whole code: a square of it, as large as [zoom] leaves it, moved by [panX] / [panY] (-1 .. 1, 0 is the middle)
         when {
             bgKind == 0 && bg != null -> {
-                val side = min(bg.width, bg.height)
-                val sq = Bitmap.createBitmap(bg, (bg.width - side) / 2, (bg.height - side) / 2, side, side)
+                val side = (min(bg.width, bg.height) / zoom.coerceIn(1f, 6f)).toInt().coerceAtLeast(8)
+                val x0 = ((bg.width - side) / 2f * (1f + panX.coerceIn(-1f, 1f))).toInt().coerceIn(0, bg.width - side)
+                val y0 = ((bg.height - side) / 2f * (1f + panY.coerceIn(-1f, 1f))).toInt().coerceIn(0, bg.height - side)
+                val sq = Bitmap.createBitmap(bg, x0, y0, side, side)
                 val v = gray(sq, gw, gw); levels(v)
                 for (i in v.indices) g[i] = v[i].toDouble().pow(gamma.toDouble()).toFloat()
             }
@@ -509,7 +513,11 @@ internal fun HalftoneQrTool() {
     var bg by remember { mutableStateOf<Bitmap?>(null) }
     var level by remember { mutableIntStateOf(2) }
     var cell by remember { mutableFloatStateOf(4f) }
-    var factor by remember { mutableFloatStateOf(1f) }
+    var factor by remember { mutableFloatStateOf(2f) }
+    // the part of the picture under the code: two fingers zoom it, one finger moves it (on the preview)
+    var zoom by remember { mutableFloatStateOf(1f) }
+    var panX by remember { mutableFloatStateOf(0f) }
+    var panY by remember { mutableFloatStateOf(0f) }
     var bgKind by remember { mutableIntStateOf(0) }
     var dither by remember { mutableIntStateOf(1) }
     var thr by remember { mutableFloatStateOf(128f) }
@@ -517,15 +525,29 @@ internal fun HalftoneQrTool() {
     var gamma by remember { mutableFloatStateOf(1f) }
     var out by remember { mutableStateOf<Bitmap?>(null) }
     var failed by remember { mutableStateOf(false) }
-    val pick = rememberLauncherForActivityResult(PulsePick.GetContent()) { uri -> if (uri != null) { bg = PhotoToolsCore.load(ctx, uri, 900); bgKind = 0 } }
-    LaunchedEffect(text, bg, level, cell, factor, bgKind, dither, thr, strength, gamma) {
+    val pick = rememberLauncherForActivityResult(PulsePick.GetContent()) { uri -> if (uri != null) { bg = PhotoToolsCore.load(ctx, uri, 1400); bgKind = 0; zoom = 1f; panX = 0f; panY = 0f } }
+    LaunchedEffect(text, bg, level, cell, factor, bgKind, dither, thr, strength, gamma, zoom, panX, panY) {
         delay(200)
-        val r = withContext(Dispatchers.Default) { PhotoToolsCore.halftoneQr(text, level, cell.roundToInt(), factor.roundToInt(), bg, bgKind, dither, thr / 255f, strength, gamma) }
+        val r = withContext(Dispatchers.Default) { PhotoToolsCore.halftoneQr(text, level, cell.roundToInt(), factor.roundToInt(), bg, bgKind, dither, thr / 255f, strength, gamma, zoom, panX, panY) }
         failed = r == null && text.isNotEmpty(); out = r ?: out
     }
     PField(text, { text = it.take(600) }, tr("Text or link of the code", "Kodun metni ya da bağlantısı"), Modifier.fillMaxWidth())
     PButton(tr("Choose the picture", "Resim seç"), Modifier.fillMaxWidth()) { pick.launch("image/*") }
-    PtPreview(out, tr("Write the text of the code.", "Kodun metnini yaz."), Color.White)
+    Box(Modifier.fillMaxWidth().pointerInput(bg) {
+        if (bg == null) return@pointerInput
+        androidx.compose.foundation.gestures.detectTransformGestures { _, pan, z, _ ->
+            zoom = (zoom * z).coerceIn(1f, 6f)
+            // a drag to the right shows more of the left of the picture, as when a photo is moved under a frame
+            panX = (panX - pan.x / size.width * 2f / zoom).coerceIn(-1f, 1f)
+            panY = (panY - pan.y / size.height * 2f / zoom).coerceIn(-1f, 1f)
+        }
+    }) { PtPreview(out, tr("Write the text of the code.", "Kodun metnini yaz."), Color.White) }
+    if (bg != null && bgKind == 0) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        PtLabel(tr("Picture zoom: %.1f×".format(zoom), "Resim yakınlığı: %.1f×".format(zoom)))
+        Spacer(Modifier.weight(1f))
+        if (zoom != 1f || panX != 0f || panY != 0f) PChip(false, tr("Whole picture", "Tüm resim")) { zoom = 1f; panX = 0f; panY = 0f }
+    }
+    if (bg != null && bgKind == 0) PSlider(zoom, { zoom = it }, 1f..6f) { }
     if (failed) Text(tr("The text is too long for this correction level.", "Metin bu düzeltme düzeyi için çok uzun."), color = Color(0xFFE53935), fontSize = 12.sp)
     PtLabel(tr("Error correction", "Hata düzeltme"))
     PtChips(listOf("Low ~7%", "Medium ~15%", "Quartile ~25%", "High ~30%"), level) { level = it }
@@ -536,7 +558,7 @@ internal fun HalftoneQrTool() {
     PtLabel(tr("Dot size: ${cell.roundToInt()}", "Nokta boyutu: ${cell.roundToInt()}"))
     PSlider(cell, { cell = it }, 2f..10f) { }
     PtLabel(tr("Detail of the picture: ${factor.roundToInt()}", "Resim ayrıntısı: ${factor.roundToInt()}"))
-    PSlider(factor, { factor = it }, 1f..3f) { }
+    PSlider(factor, { factor = it }, 1f..5f) { }
     PtLabel(tr("Threshold: ${thr.roundToInt()}", "Eşik: ${thr.roundToInt()}"))
     PSlider(thr, { thr = it }, 0f..255f) { }
     PtLabel(tr("Error strength: %.1f".format(strength), "Hata gücü: %.1f".format(strength)))
