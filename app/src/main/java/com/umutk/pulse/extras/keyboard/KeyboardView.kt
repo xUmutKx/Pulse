@@ -477,17 +477,14 @@ private fun NumPad(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.comp
     listOf("123", "456", "789").forEach { line ->
         Row(Modifier.fillMaxWidth()) { line.forEach { d -> Key(th, st, act, KbKey(d.toString(), KeyKind.CHAR, 1f), h) } }
     }
-    // the fourth and fifth rows have the decimal point and the comma too, to write an amount with its cents
     Row(Modifier.fillMaxWidth()) {
         Key(th, st, act, KbKey("+", KeyKind.CHAR, 1f), h)
         Key(th, st, act, KbKey("0", KeyKind.CHAR, 1f), h)
-        Key(th, st, act, KbKey(".", KeyKind.CHAR, 1f), h)
         Key(th, st, act, KbKey("", KeyKind.DELETE, 1f), h)
     }
     Row(Modifier.fillMaxWidth()) {
         Key(th, st, act, KbKey("*", KeyKind.CHAR, 1f), h * .8f)
         Key(th, st, act, KbKey("#", KeyKind.CHAR, 1f), h * .8f)
-        Key(th, st, act, KbKey(",", KeyKind.CHAR, 1f), h * .8f)
         // the bottom right key: the field's action, or the character chosen in Settings > Keyboard > Number pad
         val ek = KeyboardPrefs.numEnter
         Key(th, st, act, if (ek == "enter") KbKey("", KeyKind.ENTER, 1f) else KbKey(ek, KeyKind.CHAR, 1f), h * .8f)
@@ -856,7 +853,7 @@ internal fun toolIcon(th: KbTheme, id: String): ImageVector = when (id) {
     "cut" -> kbIcon(th, "ContentCut"); "undo" -> kbIcon(th, "Undo"); "redo" -> kbIcon(th, "Redo"); "menu" -> kbIcon(th, "MoreHoriz"); "resize" -> kbIcon(th, "AspectRatio")
     "incognito" -> kbIcon(th, "VisibilityOff"); "arrows" -> kbIcon(th, "OpenWith"); "proRow" -> kbIcon(th, "Dashboard"); "keyset" -> kbIcon(th, "Keyboard"); "numbers" -> kbIcon(th, "Pin")
     "layout" -> kbIcon(th, "Dashboard")
-    "theme" -> kbIcon(th, "Palette"); "settings" -> kbIcon(th, "Settings"); "lang", "languages" -> kbIcon(th, "Language"); "onehand" -> kbIcon(th, "TouchApp"); "float" -> kbIcon(th, "Keyboard")
+    "theme" -> kbIcon(th, "Palette"); "settings" -> kbIcon(th, "Settings"); "lang", "languages" -> kbIcon(th, "Language"); "onehand" -> kbIcon(th, "TouchApp")
     "autocorrect" -> kbIcon(th, "Spellcheck"); "glide" -> kbIcon(th, "Gesture"); "aifix" -> androidx.compose.material.icons.Icons.Rounded.AutoAwesome
     "passgen" -> Icons.Rounded.Key; "case" -> Icons.Rounded.Spellcheck; "lineStart" -> Icons.Rounded.ChevronLeft; "lineEnd" -> Icons.Rounded.ChevronRight; "apps" -> Icons.Rounded.Apps; "emojimix" -> kbIcon(th, "EmojiEmotions"); "torch" -> Icons.Rounded.FlashlightOn; "websearch" -> Icons.Rounded.Search; "alarm" -> Icons.Rounded.Alarm; "voice" -> Icons.Rounded.Mic; "translate" -> Icons.Rounded.Translate; "email" -> Icons.Rounded.AlternateEmail; else -> kbIcon(th, "Keyboard")
 }
@@ -1264,7 +1261,10 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                                     due = Long.MAX_VALUE / 2
                                 }
                                 // the number pad's digits have no pop-up characters, so the hold is read here: 1 opens the clipboard, 2 the authenticator (it runs at once, the release then does nothing)
-                                else -> if (key.kind == KeyKind.CHAR && (st.numpad || st.forceLayout == "numpad") && (key.label == "1" || key.label == "2" || key.label == "3")) {
+                                else -> if (key.kind == KeyKind.CHAR && (st.numpad || st.forceLayout == "numpad") && (key.label == "4" || key.label == "5")) {
+                                    long = true; held = true; st.preview = null; a.feedback(); due = Long.MAX_VALUE / 2
+                                    a.type(if (key.label == "4") "," else ".")
+                                } else if (key.kind == KeyKind.CHAR && (st.numpad || st.forceLayout == "numpad") && (key.label == "1" || key.label == "2" || key.label == "3")) {
                                     long = true; held = true; st.preview = null; a.feedback(); due = Long.MAX_VALUE / 2
                                     a.menu(when (key.label) { "1" -> "clip"; "2" -> "auth"; else -> "vault" })
                                 } else if (!glide && key.alts.isNotEmpty() && big) {
@@ -1446,6 +1446,10 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                     if (k.kind == KeyKind.CHAR && (st.numpad || st.forceLayout == "numpad") && (k.label == "1" || k.label == "2" || k.label == "3")) {
                         val hint = when (k.label) { "1" -> kbIcon(th, "ContentPaste"); "2" -> Icons.Rounded.Lock; else -> Icons.Rounded.Key }
                         Icon(hint, null, tint = th.text.copy(alpha = .45f), modifier = Modifier.align(Alignment.BottomStart).padding(start = 7.dp, bottom = 5.dp).size(13.dp))
+                    }
+                    // 4 and 5: what a hold types, small in the lower left (the comma and the decimal point, for amounts with cents)
+                    if (k.kind == KeyKind.CHAR && (st.numpad || st.forceLayout == "numpad") && (k.label == "4" || k.label == "5")) {
+                        Text(if (k.label == "4") "," else ".", color = th.text.copy(alpha = .55f), fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.BottomStart).padding(start = 9.dp, bottom = 2.dp))
                     }
                     // Ctrl, Alt or Win waiting (or held): each letter says what that chord will do or type (Win+L: lock, Alt+S: ß)
                     if (k.kind == KeyKind.CHAR && !small && k.label.length == 1 && (st.ctrl > 0 || st.alt > 0 || st.win > 0)) chordHint(st, k.label[0])?.let { h ->

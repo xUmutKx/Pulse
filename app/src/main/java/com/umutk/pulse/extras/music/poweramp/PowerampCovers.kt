@@ -231,11 +231,36 @@ internal fun CoverArtDialog(track: Track, style: PowerampStyle, onSaved: () -> U
             Spacer(Modifier.height(12.dp))
             // a cover drawn by the app (CoverArt): a background, about ten things from the song's genre and its name; Another draws a new one, Use this keeps it
             var variant by remember { mutableIntStateOf(0) }
-            val made = remember(track.path, variant) { runCatching { com.umutk.pulse.extras.music.CoverArt.make(track, 512, variant) }.getOrNull() }
-            Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                made?.let { androidx.compose.foundation.Image(it.asImageBitmap(), null, Modifier.size(110.dp).clip(RoundedCornerShape(12.dp))) }
-                Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(tr("Another", "Başka bir tane"), color = Color.White, fontSize = 14.sp, modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(Color(0x33FFFFFF)).clickable { variant++ }.padding(horizontal = 16.dp, vertical = 8.dp))
+            // the pencil opens hand choices: genre, background, layout, title (each "Auto" leaves it to chance)
+            var editing by remember { mutableStateOf(false) }
+            var pGenre by remember { mutableIntStateOf(-1) }
+            var pBack by remember { mutableIntStateOf(-1) }
+            var pLay by remember { mutableIntStateOf(-1) }
+            var pTitle by remember { mutableStateOf(true) }
+            val made = remember(track.path, variant, pGenre, pBack, pLay, pTitle) { runCatching {
+                com.umutk.pulse.extras.music.CoverArt.make(track, 512, variant, com.umutk.pulse.extras.music.CoverArt.Pick(
+                    com.umutk.pulse.extras.music.CoverArt.Genre.values().getOrNull(pGenre), pBack.takeIf { it >= 0 }, pLay.takeIf { it >= 0 }, pTitle))
+            }.getOrNull() }
+            Column(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                made?.let { androidx.compose.foundation.Image(it.asImageBitmap(), null, Modifier.fillMaxWidth(.72f).aspectRatio(1f).clip(RoundedCornerShape(14.dp))) }
+                if (editing) Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
+                    val auto = tr("Auto", "Otomatik")
+                    @Composable fun cyc(icon: String, name: String, value: String, on: () -> Unit) = Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(onClick = on).padding(horizontal = 8.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                        com.umutk.pulse.PIcon(icon, Color.White.copy(alpha = .7f), 18.dp)
+                        Text(name, color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f).padding(start = 10.dp))
+                        Text(value, color = Color.White.copy(alpha = .6f), fontSize = 13.sp)
+                    }
+                    val genres = com.umutk.pulse.extras.music.CoverArt.Genre.values()
+                    cyc("music", tr("Style", "Tarz"), genres.getOrNull(pGenre)?.name?.lowercase()?.replaceFirstChar { it.uppercase() } ?: auto) { pGenre = if (pGenre + 1 >= genres.size) -1 else pGenre + 1 }
+                    cyc("palette", tr("Background", "Arka plan"), if (pBack < 0) auto else "${pBack + 1}") { pBack = if (pBack + 1 >= 9) -1 else pBack + 1 }
+                    cyc("view", tr("Layout", "Düzen"), if (pLay < 0) auto else "${pLay + 1}") { pLay = if (pLay + 1 >= 3) -1 else pLay + 1 }
+                    cyc("rename", tr("Title", "Başlık"), if (pTitle) tr("On", "Açık") else tr("Off", "Kapalı")) { pTitle = !pTitle }
+                }
+                Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr("Another", "Başka"), color = Color.White, fontSize = 14.sp, modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(Color(0x33FFFFFF)).clickable { variant++ }.padding(horizontal = 16.dp, vertical = 8.dp))
+                    Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).background(if (editing) Color.White.copy(alpha = .4f) else Color(0x33FFFFFF)).clickable { editing = !editing }, Alignment.Center) {
+                        com.umutk.pulse.PIcon("edit", Color.White, 18.dp)
+                    }
                     Text(tr("Use this", "Bunu kullan"), color = Color.Black, fontSize = 14.sp, modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(Color.White).clickable {
                         val b = made ?: return@clickable
                         saving = true

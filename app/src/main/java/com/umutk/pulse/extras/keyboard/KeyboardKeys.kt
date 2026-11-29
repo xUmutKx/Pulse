@@ -31,7 +31,7 @@ object ExtraKeys {
     /** The tiles the menu behind the three dots can hold. */
     val menu = listOf(
         "auth" to "Quick auth", "vault" to "Passwords", "clip" to "Clipboard", "gamepad" to "Gamepad", "translate" to "Translate", "emoji" to "Emoji", "settings" to "Settings", "theme" to "Themes", "languages" to "Languages",
-        "resize" to "Resize", "incognito" to "Incognito", "autocorrect" to "Autocorrect", "onehand" to "One-handed", "float" to "Floating", "arrows" to "Key bar", "proRow" to "Extra keys", "keyset" to "Key set", "numbers" to "Numbers",
+        "resize" to "Resize", "incognito" to "Incognito", "autocorrect" to "Autocorrect", "onehand" to "One-handed", "arrows" to "Key bar", "proRow" to "Extra keys", "keyset" to "Key set", "numbers" to "Numbers",
         "glide" to "Swipe typing", "lang" to "Language", "layout" to "Key layout", "aifix" to "AI fix", "dict" to "Dictionary", "notes" to "Notes", "calc" to "Calculator", "convert" to "Convert", "stickers" to "Stickers", "grammar" to "Grammar", "scan" to "Scan text", "media" to "Play / pause", "mediaNext" to "Next track",
         "passgen" to "Password generator", "case" to "Change case", "lineStart" to "Line start", "lineEnd" to "Line end",
         "apps" to "Open an app", "emojimix" to "Emoji mix", "torch" to "Flashlight", "websearch" to "Search the web", "alarm" to "Set an alarm",
@@ -44,6 +44,6 @@ object ExtraKeys {
         "passgen" to "Password generator", "case" to "Change case", "lineStart" to "Line start", "lineEnd" to "Line end",
         "apps" to "Open an app", "emojimix" to "Emoji mix", "torch" to "Flashlight", "websearch" to "Search the web", "alarm" to "Set an alarm",
     )
-    const val DEFAULT_MENU = "settings,theme,languages,resize,incognito,autocorrect,onehand,float,arrows,proRow,keyset,numbers,glide,dict,notes"
+    const val DEFAULT_MENU = "settings,theme,languages,resize,incognito,autocorrect,onehand,arrows,proRow,keyset,numbers,glide,dict,notes"
     const val DEFAULT_TOOLBAR = "layout,clip,auth,menu,translate,settings"
 }

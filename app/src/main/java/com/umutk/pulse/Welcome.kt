@@ -277,8 +277,8 @@ private val WHATS_NEW = listOf(
         "Müzik: kapağı olmayan şarkılara çizilen kapaklar, silinen sözler geri gelmez, YouTube Music radyosuyla devam eder.")),
     "folder" to (tr("Files: the bar of picked files in the top row, Delete back, and a file menu you set yourself.",
         "Dosyalar: seçilenlerin çubuğu üst satırda, Sil geri geldi ve kendin düzenlediğin dosya menüsü.")),
-    "keyboard" to (tr("Keyboard anywhere from a notification, Floating in the keyboard's menu, . and , on the number pad.",
-        "Bildirimden her yerde klavye, klavye menüsünde Yüzen, sayı tuşlarında . ve ,.")),
+    "keyboard" to (tr("Keyboard anywhere from a notification; on the number pad hold 4 for , and 5 for .",
+        "Bildirimden her yerde klavye; sayı tuşlarında 4'e basılı tut , 5'e basılı tut .")),
     "lock" to (tr("Fixed the music widget crash on Android 10 and older; updates keep your build (full stays full).",
         "Android 10 ve eskilerde müzik widget çökmesi düzeltildi; güncellemeler kurduğun sürümü korur (full, full kalır).")),
 )
