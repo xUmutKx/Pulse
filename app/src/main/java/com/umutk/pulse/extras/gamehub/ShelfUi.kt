@@ -684,7 +684,8 @@ internal fun CdShelf(games: List<GameRow>, hidden: Set<String>, pal: Pal, onPlay
                 // the disc prints the game's wide art or a screenshot, and the booklet inside opens on its screenshots (as a real case's), the cover stays on the front
                 items = remember(loaded) { loaded.map { (g, art) ->
                     com.umutk.pulse.extras.gamehub.cdshelf.CdRackItem(image = CdArt.disc[g.pkg] ?: art, title = g.name, artist = "", cover = art,
-                        manual = if (shotFiles(ctx, g.pkg).isEmpty()) null else ({ booklet(ctx, g.pkg) }))
+                        // every case has its inside picture (a booklet to page through only when there are screenshots)
+                        manual = { booklet(ctx, g.pkg) })
                 } },
                 modifier = Modifier.fillMaxSize(), background = Color.Black, contentColor = Color(0xFFEDEDF2),
                 inspectLabel = tr("Inspect", "İncele"), backLabel = tr("Back", "Geri"), openLabel = tr("Open", "Aç"), nextLabel = tr("Next", "Sonraki"), exitLabel = tr("Exit", "Çık"),
@@ -794,5 +795,13 @@ private fun discArt(c: android.content.Context, pkg: String): androidx.compose.u
 
 /** The booklet inside the case: each screenshot a spread, the hero art on its back. */
 private suspend fun booklet(c: android.content.Context, pkg: String): com.umutk.pulse.extras.gamehub.cdshelf.CdManual = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-    com.umutk.pulse.extras.gamehub.cdshelf.CdManual(spreads = shotFiles(c, pkg).mapNotNull { readArt(it, 900) }, back = steamHeroFile(c, pkg).takeIf { it.isFile }?.let { readArt(it, 600) })
+    // the inside of the case (the back of the cover) is never plain white: the game's wide Steam picture, else one of its screenshots (the same one each time),
+    // else its banner, its wide art or its cover
+    val shots = shotFiles(c, pkg)
+    val back = steamHeroFile(c, pkg).takeIf { it.isFile }?.let { readArt(it, 600) }
+        ?: shots.shuffled(kotlin.random.Random(pkg.hashCode())).firstNotNullOfOrNull { readArt(it, 600) }
+        ?: runCatching { GameArt.banner(c, pkg, 600) }.getOrNull()
+        ?: CdArt.disc[pkg] ?: CdArt.cache[pkg]
+        ?: runCatching { GameArt.cover(c, pkg, 600) }.getOrNull()
+    com.umutk.pulse.extras.gamehub.cdshelf.CdManual(spreads = shots.mapNotNull { readArt(it, 900) }, back = back)
 }
