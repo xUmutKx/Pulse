@@ -810,16 +810,12 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                 if (picked.any { it.isFile }) DenseSelSquare(T.text, { shareSheet = picked }) { ExIcon("share", T.text, 24.dp) }
                 if (!FilesPrefs.selIcons) DenseSelSquare(T.text, { askDelete(picked) }) { ExIcon("delete", T.text, 24.dp) }
                 // every other action is an icon of its own (the setting in the top ⋮ menu puts them back in a menu of words). The row has the same places for one file and for several:
-                // Rename and Properties stay (dimmed when more than one is picked) and Delete is always the second from the right, so the buttons never move under a finger
+                // Rename and Properties stay (dimmed when more than one is picked) and Delete is always the third from the right, so the buttons never move under a finger
                 if (FilesPrefs.selIcons) {
                     DenseSelSquare(T.text, { zipAsk = picked }) { ExGlyph(Icons.Outlined.FolderZip, "zip", T.text, 24.dp) }
-                    if (picked.size > 1 && picked.all { isArchiveFile(it) }) DenseSelSquare(T.text, { scope.launch { note = withContext(Dispatchers.IO) { archiveExtractEach(picked) }; sel = emptySet(); refresh++ } }) { ExIcon("extract", T.text, 24.dp) }
-                    arcPick(picked)?.let { f -> archiveMenu(f).forEach { (_, k, kind) ->
-                        DenseSelSquare(T.text, { if (kind == "open") { arcFile = f; arcCwd = ""; arcSel = emptySet(); sel = emptySet() } else arc = ArcReq(kind, f) }) { ExIcon(k, T.text, 24.dp) }
-                    } }
                     val one = picked.singleOrNull()
-                    DenseSelSquare(T.text, { if (one != null) { name = one.name; dialog = "rename" to one } else if (picked.size > 1) { bulkBase = ""; bulkFind = ""; bulkRepl = ""; bulkRen = picked } }) { ExGlyph(Icons.Outlined.DriveFileRenameOutline, "rename", T.text, 24.dp) }
                     DenseSelSquare(T.text, { askDelete(picked) }) { ExIcon("delete", T.text, 24.dp) }
+                    DenseSelSquare(T.text, { if (one != null) { name = one.name; dialog = "rename" to one } else if (picked.size > 1) { bulkBase = ""; bulkFind = ""; bulkRepl = ""; bulkRen = picked } }) { ExGlyph(Icons.Outlined.DriveFileRenameOutline, "rename", T.text, 24.dp) }
                     Box(Modifier.alpha(if (one != null) 1f else .3f)) { DenseSelSquare(T.text, { one?.let { f -> propsOf = f } }) { ExGlyph(Icons.Outlined.Info, "info", T.text, 24.dp) } }
                 } else Box {
                     DenseSelSquare(T.text, { selMore = true }) { ExGlyph(Icons.Outlined.MoreVert, "more", T.text, 24.dp) }
@@ -893,11 +889,14 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
             }
         } else Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(36.dp).clickable { drawer = true }, contentAlignment = Alignment.Center) { ExGlyph(Icons.Outlined.Menu, "menu", T.text, 24.dp) }
+            // files picked: their buttons take the rest of this row (the path bar under it stays as it is)
+            if (sel.isNotEmpty() && arcFile == null) Box(Modifier.weight(1f).padding(start = 4.dp)) { selBar() } else {
             Spacer(Modifier.weight(1f))
             // tap: the folder sizes of the whole storage; hold: the same tree, opened in the folder you are in
             if (FilesPrefs.analysis) ExToolbar({ onTab(it) }) { k -> if (k == "tree") openTreeAt(dir); onTab(k) }
             val openTool = com.umutk.pulse.LocalOpenTool.current
             if (!full) Box(Modifier.size(36.dp).clickable(onClick = onToggleFull), contentAlignment = Alignment.Center) { Icon(Icons.Outlined.OpenInFull, null, Modifier.size(20.dp), T.sub) }
+            }
         }
         // clipboard cue: stays while navigating between folders
         clip?.let { c ->
@@ -1076,8 +1075,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                 SelSquare(T.text, { arcDelete() }) { ExIcon("delete", T.text, 24.dp) }
             }
         }
-        PCard(Modifier.then(if ((sel.isNotEmpty() && !standalone) || arcSel.isNotEmpty()) Modifier.zIndex(1f).graphicsLayer { translationY = exScroll.value.toFloat() } else Modifier).sizeDrag(ctx) { sizing = it }.sizeOverlay(sizing, T.panel, Look.accent)) {
-            if (arcFile != null && arcSel.isNotEmpty()) arcBar() else if (sel.isNotEmpty() && !standalone) selBar() else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        PCard(Modifier.then(if (arcSel.isNotEmpty()) Modifier.zIndex(1f).graphicsLayer { translationY = exScroll.value.toFloat() } else Modifier).sizeDrag(ctx) { sizing = it }.sizeOverlay(sizing, T.panel, Look.accent)) {
+            if (arcFile != null && arcSel.isNotEmpty()) arcBar() else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 if (dir != top || arcFile != null) Box(Modifier.clickable { if (arcFile != null) { if (arcCwd.isEmpty()) arcFile = null else arcCwd = arcCwd.trimEnd('/').substringBeforeLast('/', "").let { if (it.isEmpty()) "" else "$it/" } } else go((dir.parentFile ?: top).path) }) { PIcon("chevron", T.text, 22.dp, Modifier.rotate(180f)) }
                 val cur = buildList<Triple<String, String, () -> Unit>> {
                     val inTop = dir.path == top.path || dir.path.startsWith(top.path + "/")
@@ -1140,13 +1139,13 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                                 namesDir = if (namesOnly) namesDir - here else namesDir + here
                                 exWriteNamesSet(ctx, namesDir)
                             }, checked = namesOnly)
+                            ThemedMenuItem(if (dir.path in marks) tr("Remove bookmark", "Yer imini kaldır") else tr("Add bookmark", "Yer imi ekle"), { viewMenu = false; mark(dir.path) }, checked = dir.path in marks)
                             ThemedMenuItem(tr("Only for this folder", "Yalnızca bu klasör"), {
                                 viewDir = if (viewOwn != null) viewDir - here else viewDir + (here to cur)
                                 exWriteViewMap(ctx, viewDir)
                             }, checked = viewOwn != null)
                         }
                     }
-                    ExAct(if (dir.path in marks) "starOn" else "star", if (dir.path in marks) Look.accent else T.sub) { mark(dir.path) }
                     ExAct("home", T.text) { go(top.path) }
                 }
                 // paste sits outside the standalone check, so the Files app shows it too; inside an archive it writes into the archive
@@ -1232,44 +1231,71 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                         },
                         listOf(Triple("Properties", "info", { propsOf = f })),
                     ).filter { it.isNotEmpty() }
-                    val w = LocalWindowLook.current
+                    // the actions of the menu as the user set them (Settings > File menu): each one an icon (rows of five) or a word (the list under the icons), or hidden
+                    val byLabel = (quick + groups.flatten()).associateBy { it.first }
+                    fun bg(job: () -> String) { scope.launch { note = withContext(Dispatchers.IO) { runCatching { job() }.getOrElse { it.message ?: "Error" } }; refresh++ } }
+                    val acts: Map<String, () -> Unit> = buildMap {
+                        byLabel["Cut"]?.let { put("cut", it.third) }; byLabel["Copy"]?.let { put("copy", it.third) }
+                        byLabel["Rename"]?.let { put("rename", it.third) }; byLabel["Delete"]?.let { put("delete", it.third) }; byLabel["Archive"]?.let { put("archive", it.third) }
+                        byLabel["Properties"]?.let { put("info", it.third) }; byLabel["Create shortcut"]?.let { put("shortcut", it.third) }
+                        (byLabel["Add bookmark"] ?: byLabel["Remove bookmark"])?.let { put("bookmark", it.third) }
+                        byLabel["Share"]?.let { put("share", it.third) }; byLabel["Open with"]?.let { put("openWith", it.third) }; byLabel["Save as"]?.let { put("saveAs", it.third) }
+                        byLabel["Move to Secure Folder"]?.let { put("secure", it.third) }; byLabel["Code editor"]?.let { put("code", it.third) }
+                        put("copyPath") { exCopy(ctx, f.path); note = tr("Path copied", "Yol kopyalandı") }
+                        put("copyName") { exCopy(ctx, f.name); note = tr("Name copied", "Ad kopyalandı") }
+                        put("duplicate") { bg {
+                            val base = if (f.isDirectory) f.name else f.nameWithoutExtension; val ext = if (f.isDirectory || f.extension.isEmpty()) "" else "." + f.extension
+                            var n = 1; var t: File
+                            do { t = File(f.parentFile, "$base (${if (n == 1) tr("copy", "kopya") else "${tr("copy", "kopya")} $n"})$ext"); n++ } while (t.exists())
+                            if (f.isDirectory) f.copyRecursively(t) else f.copyTo(t); tr("Made ${t.name}", "${t.name} yapıldı")
+                        } }
+                        put("hide") { bg {
+                            val t = File(f.parentFile, if (f.name.startsWith(".")) f.name.removePrefix(".") else "." + f.name)
+                            if (!t.exists() && f.renameTo(t)) (if (t.name.startsWith(".")) tr("Hidden", "Gizlendi") else tr("Shown", "Gösterildi")) else tr("Not changed", "Değişmedi")
+                        } }
+                        if (f.isFile) put("checksum") { bg {
+                            val md = java.security.MessageDigest.getInstance("SHA-256"); f.inputStream().use { i -> val buf = ByteArray(1 shl 16); while (true) { val r = i.read(buf); if (r < 0) break; md.update(buf, 0, r) } }
+                            val hex = md.digest().joinToString("") { "%02x".format(it) }
+                            android.os.Handler(android.os.Looper.getMainLooper()).post { exCopy(ctx, hex) }; "SHA-256: $hex"
+                        } }
+                        put("touch") { bg { if (f.setLastModified(System.currentTimeMillis())) tr("Date set to now", "Tarih şimdi yapıldı") else tr("Not changed", "Değişmedi") } }
+                        if (f.isFile) put("intoFolder") { bg {
+                            var d = File(f.parentFile, f.nameWithoutExtension.ifEmpty { f.name }); var n = 2
+                            while (d.exists()) { d = File(f.parentFile, "${f.nameWithoutExtension} $n"); n++ }
+                            if (d.mkdirs() && f.renameTo(File(d, f.name))) tr("Moved into ${d.name}", "${d.name} klasörüne taşındı") else tr("Not moved", "Taşınmadı")
+                        } }
+                        if (f.isFile) put("useAs") { runCatching {
+                            val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f)
+                            ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_ATTACH_DATA).setDataAndType(uri, ctx.contentResolver.getType(uri) ?: "*/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), tr("Use as", "Farklı kullan")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        }.onFailure { note = tr("No app can use it", "Kullanabilecek uygulama yok") } }
+                        put("calcSize") { bg { "${f.name}: " + exSize(if (f.isDirectory) f.walkTopDown().filter { it.isFile }.sumOf { it.length() } else f.length()) } }
+                        f.parentFile?.let { par -> if (par.path != dir.path) put("openParent") { go(par.path) } }
+                    }
+                    val chosen = FilesPrefs.menuActs.split(',').filter { it.isNotBlank() }.mapNotNull { e -> val k = e.substringBefore(':'); acts[k]?.let { Triple(k, e.endsWith(":w"), it) } }
                     ThemedMenu(menuOf == f, { menuOf = null }) {
                         val st = com.umutk.pulse.LocalMenuStyle.current
-                        // two rows of five icons: the work on the file, then its details and ways out; a long press names the icon
-                        val row1 = quick.filter { it.first != "Paste" }.take(5)
-                        val byLabel = groups.flatten().associateBy { it.first }
-                        val row2 = listOfNotNull(
-                            byLabel["Properties"]?.let { Triple("Info", it.second, it.third) },
-                            byLabel["Create shortcut"]?.let { Triple("Shortcut", it.second, it.third) },
-                            (byLabel["Add bookmark"] ?: byLabel["Remove bookmark"])?.let { Triple("Bookmark", it.second, it.third) },
-                            byLabel["Share"],
-                            byLabel["Open with"],
-                            byLabel["Move to Secure Folder"]?.let { Triple("Secure", it.second, it.third) },
-                        ).take(5)
-                        @Composable fun iconRow(items: List<Triple<String, String, () -> Unit>>) {
+                        @Composable fun iconRow(items: List<Triple<String, Boolean, () -> Unit>>) {
                             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                                items.forEach { (label, key, act) ->
+                                items.forEach { (k, _, act) ->
+                                    val label = FilesPrefs.menuName(k)
                                     Box(Modifier.size(42.dp).clip(androidx.compose.foundation.shape.CircleShape)
                                         .combinedClickable(onLongClick = { android.widget.Toast.makeText(ctx, label, android.widget.Toast.LENGTH_SHORT).show() }, onClick = { menuOf = null; act() }), contentAlignment = Alignment.Center) {
-                                        if (label == "Secure") Box(contentAlignment = Alignment.Center) {
+                                        if (k == "secure") Box(contentAlignment = Alignment.Center) {
                                             // a padlock with an arrow going in: the file moves into the Secure Folder
                                             ExIcon("lock", st.ink, 18.dp)
-                                            // the arrow stands in a small disc of the ink colour, so it shows on every look (it was in the accent colour, black on AMOLED)
                                             Box(Modifier.align(Alignment.BottomEnd).size(12.dp).clip(androidx.compose.foundation.shape.CircleShape).background(st.ink), contentAlignment = Alignment.Center) { ExIcon("forward", st.bg, 9.dp) }
                                         }
-                                        else ExIcon(if (T.id == "win11") W11_ACTION[label] ?: key else key, if (label == "Archive") Look.accent else st.ink, 20.dp)
+                                        else ExIcon(if (T.id == "win11") W11_KEY[k] ?: FilesPrefs.menuIcon(k) else FilesPrefs.menuIcon(k), if (k == "archive") Look.accent else st.ink, 20.dp)
                                     }
                                 }
                             }
                         }
-                        iconRow(row1)
-                        Box(Modifier.fillMaxWidth().padding(vertical = 2.dp).height(1.dp).background(st.sub.copy(alpha = .25f)))
-                        iconRow(row2)
-                        // what is left (the code editor, Save as, Copy path, Secure Folder) stays as a short list under the icons; Open and Open with are the icons above and a tap on the file
-                        val rest = groups.flatten().filter { it.first in setOf("Code editor", "Save as") }
-                        if (rest.isNotEmpty()) {
-                            Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(1.dp).background(st.sub.copy(alpha = .25f)))
-                            rest.forEach { (label, key, act) -> ThemedMenuItem(label, { menuOf = null; act() }, leading = { ExIcon(if (T.id == "win11") W11_ACTION[label] ?: key else key, st.sub, 18.dp) }) }
+                        val icons = chosen.filter { !it.second }.chunked(5)
+                        icons.forEachIndexed { i, r -> if (i > 0) Box(Modifier.fillMaxWidth().padding(vertical = 2.dp).height(1.dp).background(st.sub.copy(alpha = .25f))); iconRow(r) }
+                        val words = chosen.filter { it.second }
+                        if (words.isNotEmpty()) {
+                            if (icons.isNotEmpty()) Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(1.dp).background(st.sub.copy(alpha = .25f)))
+                            words.forEach { (k, _, act) -> ThemedMenuItem(FilesPrefs.menuName(k), { menuOf = null; act() }, leading = { ExIcon(FilesPrefs.menuIcon(k), st.sub, 18.dp) }) }
                         }
                     }
                     // every archive job in one place: compress, and for an archive open / extract / add / info, for a split file join the parts
@@ -1948,11 +1974,13 @@ private val EX_MATERIAL: Map<String, ImageVector> = mapOf(
     "dupes" to Icons.Filled.FileCopy, "undo" to Icons.Filled.Undo, "home" to Icons.Filled.Home,
     "share" to Icons.Filled.Share, "openWith" to Icons.Filled.OpenWith, "zip" to Icons.Filled.FolderZip,
     "link" to Icons.Filled.Link, "lock" to Icons.Filled.Lock, "save" to Icons.Filled.Save, "edit" to Icons.Filled.Edit,
+    "newFolder" to Icons.Filled.CreateNewFolder, "useAs" to Icons.Filled.Wallpaper, "move" to Icons.Outlined.ContentCut, "rename" to Icons.Outlined.DriveFileRenameOutline, "info" to Icons.Outlined.Info,
     "delete" to Icons.Filled.Delete, "document" to Icons.Filled.Description, "cut" to Icons.Outlined.ContentCut,
     "search" to Icons.Filled.Search, "code" to Icons.Outlined.Code, "filter" to Icons.Filled.FilterList, "back" to Icons.Filled.ArrowBack, "close" to Icons.Filled.Close, "openFolder" to Icons.Filled.FolderOpen,
 )
 
 /** Win11 file menu: one distinct Fluent glyph per action. */
+private val W11_KEY = mapOf("info" to "properties", "cut" to "cut", "shortcut" to "folderLink", "copyPath" to "link")
 private val W11_ACTION = mapOf("Open" to "open", "Cut" to "cut", "Properties" to "properties", "View archive" to "openFolder", "Copy path" to "link", "Create shortcut" to "folderLink")
 
 private val EX_FLUENT = mapOf(
@@ -1960,7 +1988,7 @@ private val EX_FLUENT = mapOf(
     "ext" to "document", "star" to "heart", "starOn" to "heart", "bookmark" to "bookmark", "check" to "info", "sortName" to "details", "sortSize" to "disk", "sortDate" to "history",
     "eyeOn" to "view", "eyeOff" to "view", "sizes" to "disk", "recent" to "history", "emptyFolder" to "folder", "bigFile" to "disk",
     "dupes" to "copy", "undo" to "paste", "home" to "folder", "share" to "download", "openWith" to "run", "zip" to "extract",
-    "filter" to "details", "link" to "copy", "save" to "rename", "edit" to "rename", "code" to "code",
+    "filter" to "details", "link" to "copy", "save" to "rename", "edit" to "rename", "code" to "code", "newFolder" to "folder", "useAs" to "image",
 )
 
 /** Recent files and bookmarks: one path per line under [key]. */

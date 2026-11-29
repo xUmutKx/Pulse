@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.horizontalScroll
@@ -870,6 +871,25 @@ object FilesPrefs {
     var stdFolders by mutableStateOf(true)   // drawer: standard folders
     var bookmarks by mutableStateOf(true)    // drawer: bookmarks
     var barMarks by mutableStateOf(false)    // the bookmarked folders as chips above the list (off by default)
+    /** The ⋮ menu of a file: its actions in order, each "key" (an icon), "key:w" (a word in the list under the icons); an action not in the list is hidden. */
+    var menuActs by mutableStateOf(MENU_DEFAULT)
+    const val MENU_DEFAULT = "cut,copy,rename,delete,archive,info,shortcut,bookmark,share,openWith,saveAs,secure,code:w"
+    /** Every action the menu can hold: the defaults above and ten more that are off at first (Settings > File menu). */
+    val MENU_ALL = listOf("cut", "copy", "rename", "delete", "archive", "info", "shortcut", "bookmark", "share", "openWith", "saveAs", "secure", "code",
+        "copyPath", "copyName", "duplicate", "hide", "checksum", "touch", "intoFolder", "useAs", "calcSize", "openParent")
+    fun menuName(k: String): String = when (k) {
+        "cut" -> tr("Cut", "Kes"); "copy" -> tr("Copy", "Kopyala"); "rename" -> tr("Rename", "Yeniden adlandır"); "delete" -> tr("Delete", "Sil")
+        "archive" -> tr("Archive", "Arşiv"); "info" -> tr("Properties", "Özellikler"); "shortcut" -> tr("Create shortcut", "Kısayol oluştur"); "bookmark" -> tr("Bookmark", "Yer imi")
+        "share" -> tr("Share", "Paylaş"); "openWith" -> tr("Open with", "Birlikte aç"); "saveAs" -> tr("Save as", "Farklı kaydet"); "secure" -> tr("Move to Secure Folder", "Güvenli Klasör'e taşı")
+        "code" -> tr("Code editor", "Kod düzenleyici"); "copyPath" -> tr("Copy path", "Yolu kopyala"); "copyName" -> tr("Copy name", "Adı kopyala"); "duplicate" -> tr("Duplicate", "Çoğalt")
+        "hide" -> tr("Hide / show", "Gizle / göster"); "checksum" -> tr("SHA-256", "SHA-256"); "touch" -> tr("Date to now", "Tarihi şimdi yap"); "intoFolder" -> tr("Into a new folder", "Yeni klasöre koy")
+        "useAs" -> tr("Use as", "Farklı kullan"); "calcSize" -> tr("Size", "Boyut"); "openParent" -> tr("Open its folder", "Klasörünü aç"); else -> k
+    }
+    /** The picture of each action (ExIcon keys). */
+    fun menuIcon(k: String): String = when (k) {
+        "cut" -> "move"; "rename" -> "rename"; "archive" -> "zip"; "shortcut" -> "link"; "saveAs" -> "save"; "secure" -> "lock"; "copyPath" -> "link"; "copyName" -> "ext"
+        "duplicate" -> "dupes"; "hide" -> "eyeOff"; "checksum" -> "check"; "touch" -> "sortDate"; "intoFolder" -> "newFolder"; "useAs" -> "useAs"; "calcSize" -> "sizes"; "openParent" -> "openFolder"; else -> k
+    }
     var sort by mutableStateOf(0)            // 0..5: name/size/date x asc/desc
     var previews by mutableStateOf(true)     // PDF / Office / video / audio / APK previews and type badges
     var thumbs by mutableStateOf(true)       // image thumbnails in the list
@@ -908,7 +928,7 @@ object FilesPrefs {
         val p = sp(c)
         start = p.getString("ex_start", "") ?: ""; hidden = p.getBoolean("ex_hidden", false); grid = p.getBoolean("ex_grid", false); columns = p.getBoolean("ex_columns", true); selIcons = p.getBoolean("ex_selicons", true)
         icon = p.getInt("ex_icon", 1); confirm = p.getBoolean("ex_confirm", true); ext = p.getBoolean("ex_ext", true); sort = p.getInt("ex_sort_all", 0)
-        stdFolders = p.getBoolean("ex_std", true); bookmarks = p.getBoolean("ex_bm", true); barMarks = p.getBoolean("ex_barmarks", false)
+        stdFolders = p.getBoolean("ex_std", true); bookmarks = p.getBoolean("ex_bm", true); barMarks = p.getBoolean("ex_barmarks", false); menuActs = p.getString("ex_menuacts", MENU_DEFAULT) ?: MENU_DEFAULT
         thumbs = p.getBoolean("ex_thumbs", true); previews = p.getBoolean("ex_prev", true); binary = p.getBoolean("ex_bin", false); dateFmt = p.getInt("ex_datefmt", 0); folderSize = p.getBoolean("ex_fold_size", true); folderDate = p.getBoolean("ex_fold_date", true); fileSize = p.getBoolean("ex_file_size", true); fileDate = p.getBoolean("ex_file_date", true); infoCount = p.getBoolean("ex_info_count", true)
         foldersFirst = p.getBoolean("ex_ff", true); openAsk = p.getBoolean("ex_ask", false); secure = p.getBoolean("ex_secure", false); openRecent = p.getBoolean("ex_openrecent", false); storageInfo = p.getBoolean("ex_sinfo", true)
         cards = p.getBoolean("ex_cards", true); folderCards = p.getBoolean("ex_fcards", false); rowSep = p.getBoolean("ex_rowsep", false); alt = p.getBoolean("ex_alt", false); radius = p.getInt("ex_rad", 1)
@@ -918,7 +938,7 @@ object FilesPrefs {
     fun save(c: android.content.Context) {
         sp(c).edit().putStringSet("ex_lib_off", libHidden).putBoolean("ex_glass", glass).putInt("ex_glass_amt", glassAmt).apply()
         sp(c).edit().putString("ex_start", start).putBoolean("ex_hidden", hidden).putBoolean("ex_grid", grid).putBoolean("ex_columns", columns).putBoolean("ex_selicons", selIcons).putInt("ex_icon", icon)
-            .putBoolean("ex_confirm", confirm).putBoolean("ex_ext", ext).putInt("ex_sort_all", sort).putBoolean("ex_std", stdFolders).putBoolean("ex_bm", bookmarks).putBoolean("ex_barmarks", barMarks)
+            .putBoolean("ex_confirm", confirm).putBoolean("ex_ext", ext).putInt("ex_sort_all", sort).putBoolean("ex_std", stdFolders).putBoolean("ex_bm", bookmarks).putBoolean("ex_barmarks", barMarks).putString("ex_menuacts", menuActs)
             .putBoolean("ex_thumbs", thumbs).putBoolean("ex_prev", previews).putBoolean("ex_bin", binary).putInt("ex_datefmt", dateFmt).putBoolean("ex_fold_size", folderSize).putBoolean("ex_fold_date", folderDate).putBoolean("ex_file_size", fileSize).putBoolean("ex_file_date", fileDate).putBoolean("ex_info_count", infoCount).putBoolean("ex_ff", foldersFirst).putBoolean("ex_rowsep", rowSep).putBoolean("ex_ask", openAsk).putBoolean("ex_secure", secure).putBoolean("ex_openrecent", openRecent).putBoolean("ex_sinfo", storageInfo).putBoolean("ex_cards", cards).putBoolean("ex_fcards", folderCards).putBoolean("ex_alt", alt).putInt("ex_rad", radius).putBoolean("ex_analysis", analysis).putBoolean("ex_startbrowse", startBrowse).apply()
     }
 }
@@ -1097,6 +1117,49 @@ fun FilesSettings() {
             if (fp.cards) {
                 SwRow(tr("Alternate row colours", "Dönüşümlü satır renkleri"), "light", fp.alt, tr("Every second row slightly different", "Her ikinci satır biraz farklı")) { fp.alt = it }
                 Chips(tr("Row corner radius", "Satır köşe yarıçapı"), "gridView", listOf(tr("Small", "Küçük"), tr("Medium", "Orta"), tr("Large", "Büyük")), fp.radius) { fp.radius = it }
+            }
+        }
+        Sec(tr("File menu", "Dosya menüsü"), "more") {
+            val list = fp.menuActs.split(',').filter { it.isNotBlank() }
+            fun modeOf(k: String) = list.firstOrNull { it.substringBefore(':') == k }?.let { if (it.endsWith(":w")) 1 else 0 } ?: 2
+            val order = list.map { it.substringBefore(':') } + FilesPrefs.MENU_ALL.filter { k -> list.none { it.substringBefore(':') == k } }
+            var editing by remember { mutableStateOf<String?>(null) }
+            order.forEach { k ->
+                val m = modeOf(k)
+                Row(Modifier.fillMaxWidth().clickable { editing = k }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.alpha(if (m == 2) .4f else 1f)) { Ic(FilesPrefs.menuIcon(k)) }
+                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                        Text(FilesPrefs.menuName(k), color = if (m == 2) T.sub else T.text, fontSize = 15.sp)
+                        Text(listOf(tr("Icon", "Simge"), tr("Word", "Yazı"), tr("Hidden", "Gizli"))[m], color = T.sub, fontSize = 12.sp)
+                    }
+                }
+            }
+            editing?.let { k ->
+                fun write(mode: Int, move: Int = 0) {
+                    val cur = fp.menuActs.split(',').filter { it.isNotBlank() }.toMutableList()
+                    var at = cur.indexOfFirst { it.substringBefore(':') == k }
+                    val entry = when (mode) { 0 -> k; 1 -> "$k:w"; else -> null }
+                    if (at >= 0) { if (entry == null) cur.removeAt(at) else cur[at] = entry } else if (entry != null) { cur.add(entry); at = cur.lastIndex }
+                    if (move != 0 && at >= 0 && entry != null) { val to = (at + move).coerceIn(0, cur.lastIndex); cur.add(to, cur.removeAt(at)) }
+                    fp.menuActs = cur.joinToString(","); fp.save(ctx)
+                }
+                val m = modeOf(k)
+                WinAlert(onDismissRequest = { editing = null }, title = { Text(FilesPrefs.menuName(k)) },
+                    text = { Column {
+                        listOf(tr("Icon", "Simge"), tr("Word", "Yazı"), tr("Hidden", "Gizli")).forEachIndexed { i, n ->
+                            Row(Modifier.fillMaxWidth().clickable { write(i); editing = null }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                androidx.compose.material3.RadioButton(m == i, null); Spacer(Modifier.width(10.dp)); Text(n, color = T.text, fontSize = 14.sp)
+                            }
+                        }
+                        if (m != 2) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            com.umutk.pulse.PButton(tr("Earlier", "Öne"), compact = true) { write(m, -1) }
+                            com.umutk.pulse.PButton(tr("Later", "Sona"), compact = true) { write(m, 1) }
+                        }
+                    } },
+                    confirmButton = { TextButton({ editing = null }) { Text(tr("Close", "Kapat")) } })
+            }
+            Row(Modifier.fillMaxWidth().clickable { fp.menuActs = FilesPrefs.MENU_DEFAULT; fp.save(ctx) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Ic("restore"); Text(tr("Back to the first set", "İlk hâline döndür"), Modifier.padding(start = 12.dp), color = T.text, fontSize = 15.sp)
             }
         }
         Sec(tr("Drawer", "Çekmece"), "bookmark") {
