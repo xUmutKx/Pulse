@@ -106,7 +106,14 @@ fun Splash(th: PTheme, onDone: () -> Unit) {
             // the dark Windows 11 look opens on the same dark gradient as a tablet turned sideways (the light wallpaper stays for the light look)
             // the Windows 11 opening uses the dark blue wave wallpaper in both looks and on tablets (the user's picture)
             // a screen turned sideways gets the wide version of the same blue bloom (the last wallpaper of the list), not the tall picture cropped
-            "win11" -> Image(painterResource(if (androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) R.drawable.win11_wall_17 else R.drawable.win11_splash_bg), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            "win11" -> {
+                val res = if (androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) R.drawable.win11_wall_17 else R.drawable.win11_splash_bg
+                // the 4K file of the wallpaper pack when it is in (downloaded on the first start), else the picture inside the app
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                val hd = remember(res) { com.umutk.pulse.extras.store.HdWalls.file(ctx, res)?.let { f -> runCatching { android.graphics.BitmapFactory.decodeFile(f.path)?.asImageBitmap() }.getOrNull() } }
+                if (hd != null) Image(hd, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                else Image(painterResource(res), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            }
             "win95" -> Box(Modifier.fillMaxSize().background(Color(0xFF008080)))
             else -> Box(Modifier.fillMaxSize().background(th.bg))
         }

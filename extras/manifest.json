@@ -407,21 +407,21 @@
     },
     {
       "id": "wallpapers-hd-win10",
-      "ad_en": "Windows 10 wallpapers in 1920 x 1200",
-      "ad_tr": "Windows 10 duvar kağıtları 1920 x 1200",
+      "ad_en": "Windows 10 wallpapers in full size",
+      "ad_tr": "Windows 10 duvar kağıtları tam boyut",
       "tur": "veri",
       "kategori": "gorsel",
-      "boyut": 1330482,
-      "surum": "1.0.0",
+      "boyut": 4660019,
+      "surum": "1.1.0",
       "url": "https://raw.githubusercontent.com/xUmutKx/Pulse/main/extras/packs/wallpapers-hd-win10.zip",
-      "sha256": "d7d3747983bbe70e6cb67b81d185198ef69f05b89b09a65e923af451a28e4130",
+      "sha256": "e36b679376d646b862b66ac5d58c25b307220ebba70cd0ff13d15bc816631614",
       "lisans": "LicenseRef-Microsoft-default-wallpapers",
-      "atif": "Microsoft Windows default wallpapers; the same pictures the app already holds in a small size",
+      "atif": "Microsoft Windows default wallpapers, from their original files; the same pictures the app already holds in a small size",
       "min_pulse": 120,
-      "guncellendi": "2026-11-17T00:00:00Z",
+      "guncellendi": "2026-11-29T00:00:00Z",
       "yayinlandi": true,
-      "aciklama_en": "The 5 desktop wallpapers of Windows 10 in 1920 x 1200, the same pictures as the ones in the app.",
-      "aciklama_tr": "Uygulamadaki Windows 10 resimlerinin 1920 x 1200 halleri (5 adet)."
+      "aciklama_en": "The 15 pictures of the Windows 10 look in full size, made from the original files: the desktop wallpapers and the Windows 10 Mobile phone wallpapers.",
+      "aciklama_tr": "Windows 10 görünümünün 15 resminin orijinal dosyalardan tam boyutu: masaüstü ve Windows 10 Mobile telefon duvar kağıtları."
     },
     {
       "id": "wallpapers-hd-win11",
@@ -429,17 +429,17 @@
       "ad_tr": "Windows 11 duvar kağıtları 4K",
       "tur": "veri",
       "kategori": "gorsel",
-      "boyut": 4142368,
-      "surum": "1.0.0",
+      "boyut": 7237071,
+      "surum": "1.1.0",
       "url": "https://raw.githubusercontent.com/xUmutKx/Pulse/main/extras/packs/wallpapers-hd-win11.zip",
-      "sha256": "3b0eadc412da8bb799d53e4f5ecc931a5057d11b25b6cc6758a488498d0f4f00",
+      "sha256": "3c3efafcf9336f6e048050c965726760f46e9f3e6f69734a8f5733a798fe6dd4",
       "lisans": "LicenseRef-Microsoft-default-wallpapers",
-      "atif": "Microsoft Windows default wallpapers; the same pictures the app already holds in a small size",
+      "atif": "Microsoft Windows default wallpapers, from their original files; the same pictures the app already holds in a small size",
       "min_pulse": 120,
-      "guncellendi": "2026-11-17T00:00:00Z",
+      "guncellendi": "2026-11-29T00:00:00Z",
       "yayinlandi": true,
-      "aciklama_en": "The 17 desktop wallpapers of Windows 11 in 3840 x 2400, the same pictures as the ones in the app.",
-      "aciklama_tr": "Uygulamadaki Windows 11 masaüstü resimlerinin 3840 x 2400 halleri (17 adet)."
+      "aciklama_en": "The 22 pictures of the Windows 11 look in full size, made from the original files: the 17 desktop wallpapers in 3840 x 2400, the phone wallpapers and the wide opening picture.",
+      "aciklama_tr": "Windows 11 görünümünün 22 resminin orijinal dosyalardan tam boyutu: 17 masaüstü duvar kağıdı 3840 x 2400, telefon duvar kağıtları ve geniş açılış resmi."
     },
     {
       "id": "wallpapers-hd-win7",
@@ -447,17 +447,17 @@
       "ad_tr": "Windows 7 duvar kağıtları 1920 x 1200",
       "tur": "veri",
       "kategori": "gorsel",
-      "boyut": 2170762,
-      "surum": "1.0.0",
+      "boyut": 2996082,
+      "surum": "1.1.0",
       "url": "https://raw.githubusercontent.com/xUmutKx/Pulse/main/extras/packs/wallpapers-hd-win7.zip",
-      "sha256": "9bfc2dae8d801c1100d64d9f2999d472edaa4597582d48c376e0df6a4b0c4c2d",
+      "sha256": "0fdeef97c04323dadbd4c432f7defa11130aea249f12aab0299555e599ee7ee3",
       "lisans": "LicenseRef-Microsoft-default-wallpapers",
-      "atif": "Microsoft Windows default wallpapers; the same pictures the app already holds in a small size",
+      "atif": "Microsoft Windows default wallpapers, from their original files; the same pictures the app already holds in a small size",
       "min_pulse": 120,
-      "guncellendi": "2026-11-17T00:00:00Z",
+      "guncellendi": "2026-11-29T00:00:00Z",
       "yayinlandi": true,
-      "aciklama_en": "The 10 wallpapers of Windows 7 in 1920 x 1200, the same pictures as the ones in the app.",
-      "aciklama_tr": "Uygulamadaki Windows 7 resimlerinin 1920 x 1200 halleri (10 adet)."
+      "aciklama_en": "The 11 wallpapers of Windows 7 in 1920 x 1200, made from the original files.",
+      "aciklama_tr": "Windows 7'nin 11 duvar kağıdının orijinal dosyalardan 1920 x 1200 hali."
     },
     {
       "id": "wallpapers-more-win10",
@@ -496,5 +496,5 @@
       "aciklama_tr": "Windows XP'nin 13 resmi daha."
     }
   ],
-  "guncellendi": "2026-11-26T12:38:28Z"
+  "guncellendi": "2026-11-29T00:00:00Z"
 }

@@ -111,31 +111,40 @@ fun PackAsk(id: String, title: String) {
  * same sources, under the same names. A pack, once installed, takes the place of the small picture wherever that one is drawn.
  */
 object HdWalls {
-    private val FAMILIES = listOf("wallpapers-hd-win11" to "win11_wall_", "wallpapers-hd-win10" to "wall_w10_", "wallpapers-hd-win7" to "wall_w7_")
+    /** Each pack and the names of the pictures it holds bigger (the desktop wallpapers, the phone ones, the wide Windows 11 opening). */
+    private val FAMILIES = listOf("wallpapers-hd-win11" to listOf("win11_wall_", "mw11_", "splash_win11_wallpaper"), "wallpapers-hd-win10" to listOf("wall_w10_", "mw10_"), "wallpapers-hd-win7" to listOf("wall_w7_"))
+    val PACKS = FAMILIES.map { it.first }
 
     /** The big file of the stock wallpaper [resId] when its pack is installed, else null (the picture inside the app is used). */
     fun file(c: Context, resId: Int): File? {
-        val name = runCatching { c.resources.getResourceEntryName(resId) }.getOrNull() ?: return null
-        val pack = FAMILIES.firstOrNull { name.startsWith(it.second) }?.first ?: return null
-        return File(StoreInstaller.dataDir(c, pack), "files/$name.webp").takeIf { it.isFile }
+        val name0 = runCatching { c.resources.getResourceEntryName(resId) }.getOrNull() ?: return null
+        val pack = FAMILIES.firstOrNull { f -> f.second.any { name0.startsWith(it) } }?.first ?: return null
+        // a picture with a wide version of its own (drawable-land): the wide file when the screen is turned sideways
+        val land = c.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        val dir = File(StoreInstaller.dataDir(c, pack), "files")
+        return (if (land) File(dir, "${name0}_land.webp").takeIf { it.isFile } else null) ?: File(dir, "$name0.webp").takeIf { it.isFile }
     }
+
+    /** The picture [resId] at its best: the big file when its pack is in, else the one inside the app. */
+    fun bitmap(c: Context, resId: Int): android.graphics.Bitmap? =
+        file(c, resId)?.let { runCatching { android.graphics.BitmapFactory.decodeFile(it.path) }.getOrNull() } ?: runCatching { android.graphics.BitmapFactory.decodeResource(c.resources, resId) }.getOrNull()
 
     /** The HD wallpaper packs as the app knows them, so the download button shows even when the list from GitHub could not be read (offline, an old saved list). */
     fun fallback(id: String): ExtraModule? {
         val (en, tr, size, sha) = when (id) {
-            "wallpapers-hd-win11" -> listOf("Windows 11 wallpapers in 4K", "Windows 11 duvar kağıtları 4K", "4142368", "3b0eadc412da8bb799d53e4f5ecc931a5057d11b25b6cc6758a488498d0f4f00")
-            "wallpapers-hd-win10" -> listOf("Windows 10 wallpapers in 1920 x 1200", "Windows 10 duvar kağıtları 1920 x 1200", "1330482", "d7d3747983bbe70e6cb67b81d185198ef69f05b89b09a65e923af451a28e4130")
-            "wallpapers-hd-win7" -> listOf("Windows 7 wallpapers in 1920 x 1200", "Windows 7 duvar kağıtları 1920 x 1200", "2170762", "9bfc2dae8d801c1100d64d9f2999d472edaa4597582d48c376e0df6a4b0c4c2d")
+            "wallpapers-hd-win11" -> listOf("Windows 11 wallpapers in 4K", "Windows 11 duvar kağıtları 4K", "7237071", "3c3efafcf9336f6e048050c965726760f46e9f3e6f69734a8f5733a798fe6dd4")
+            "wallpapers-hd-win10" -> listOf("Windows 10 wallpapers in full size", "Windows 10 duvar kağıtları tam boyut", "4660019", "e36b679376d646b862b66ac5d58c25b307220ebba70cd0ff13d15bc816631614")
+            "wallpapers-hd-win7" -> listOf("Windows 7 wallpapers in 1920 x 1200", "Windows 7 duvar kağıtları 1920 x 1200", "2996082", "0fdeef97c04323dadbd4c432f7defa11130aea249f12aab0299555e599ee7ee3")
             else -> return null
         }
-        return ExtraModule(id, en, tr, "veri", "gorsel", size.toLong(), "1.0.0", "https://raw.githubusercontent.com/xUmutKx/Pulse/main/extras/packs/$id.zip", sha, null, null, null, null,
+        return ExtraModule(id, en, tr, "veri", "gorsel", size.toLong(), "1.1.0", "https://raw.githubusercontent.com/xUmutKx/Pulse/main/extras/packs/$id.zip", sha, null, null, null, null,
             "LicenseRef-Microsoft-default-wallpapers", null, null, en, tr, 120L, "2026-11-17T00:00:00Z")
     }
 
     /** The pack of a look and what it is called, or null for a look without one. */
     fun packFor(lookId: String): Pair<String, String>? = when (lookId) {
         "win11" -> "wallpapers-hd-win11" to tr("Windows 11 wallpapers in 4K", "Windows 11 duvar kağıtları 4K")
-        "win10", "win10black" -> "wallpapers-hd-win10" to tr("Windows 10 wallpapers in 1920 x 1200", "Windows 10 duvar kağıtları 1920 x 1200")
+        "win10", "win10black" -> "wallpapers-hd-win10" to tr("Windows 10 wallpapers in full size", "Windows 10 duvar kağıtları tam boyut")
         "win7" -> "wallpapers-hd-win7" to tr("Windows 7 wallpapers in 1920 x 1200", "Windows 7 duvar kağıtları 1920 x 1200")
         else -> null
     }
@@ -159,16 +168,18 @@ object PackAuto {
     /** True when the pack's files are unzipped on the phone. */
     fun installed(c: Context, id: String): Boolean = StoreInstaller.dataDir(c, id).let { d -> d.isDirectory && !d.list().isNullOrEmpty() }
 
-    fun ensure(c: Context, id0: String) {
+    fun ensure(c: Context, id0: String, update: Boolean = false) {
         val app = c.applicationContext
         // the packs under 1 MB are one download ("small")
         val id = SmallPack.real(id0)
-        if (installed(app, id0) || !asked.add(id)) return
+        // [update]: an installed pack is fetched again when the list has a newer version of it
+        if (installed(app, id0) && (!update || StoreCatalog.load(app).firstOrNull { it.id == id }?.let { StoreInstaller.state(app, it) != ModuleState.UPDATE } != false)) return
+        if (!asked.add(id)) return
         scope.launch {
             var m = StoreCatalog.load(app).firstOrNull { it.id == id }
             // the saved list may be older than the pack (or never read): it is asked for once
             if (m == null) { StoreCatalog.refresh(app, force = true); m = StoreCatalog.load(app).firstOrNull { it.id == id } ?: HdWalls.fallback(id) }
-            if (m != null && StoreInstaller.state(app, m) != ModuleState.INSTALLED) StoreInstaller.download(app, m)
+            if (m != null && StoreInstaller.state(app, m).let { it != ModuleState.INSTALLED && it != ModuleState.DOWNLOADING }) StoreInstaller.download(app, m)
             else if (m == null) asked.remove(id)   // offline: tried again next time
         }
     }
@@ -177,6 +188,8 @@ object PackAuto {
     fun firstRun(c: Context) {
         PackConsent.set(c, SmallPack.ID, true)
         ensure(c, "icons-xp")
+        // the wallpapers in full size (Windows 11 4K, 10, 7, the phone ones and the openings, about 15 MB) come on the first start too, then follow their updates
+        HdWalls.PACKS.forEach { ensure(c, it, update = true) }
     }
 }
 

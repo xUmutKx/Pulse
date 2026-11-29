@@ -79,6 +79,9 @@ android {
         for (fl in listOf("lite", "full")) {
             sourceSets.getByName(fl).manifest.srcFile("src/standalone/$pulseApp/AndroidManifest.xml")
             sourceSets.getByName(fl).res.srcDir("src/standalone/$pulseApp/res")
+            // the stock wallpapers that have a full-size pack hold only a small picture (360 px) here: the pack comes on the first start (PackAuto.firstRun)
+            // and is used in their place; Pulse Core and the launcher keep the pictures inside
+            if (pulseApp !in setOf("core", "launcher")) sourceSets.getByName(fl).res.srcDir("src/standalone_walls/res")
         }
     }
     // the mini app runs on lite's code (the AI stand-ins), with a manifest of its own

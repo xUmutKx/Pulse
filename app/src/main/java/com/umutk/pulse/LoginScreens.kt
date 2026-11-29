@@ -24,6 +24,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -107,7 +108,14 @@ private fun Win7Logon(onUnlock: () -> Unit) {
 @Composable
 private fun Win10Logon(win11: Boolean, onUnlock: () -> Unit) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        if (win11) Image(painterResource(com.umutk.pulse.R.drawable.splash_win11_wallpaper), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        if (win11) {
+            // the big file of the wallpaper pack when it is in (the wide 4K one on a screen turned sideways)
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            val wide = androidx.compose.ui.platform.LocalConfiguration.current.orientation
+            val hd = remember(wide) { com.umutk.pulse.extras.store.HdWalls.file(ctx, com.umutk.pulse.R.drawable.splash_win11_wallpaper)?.let { f -> runCatching { android.graphics.BitmapFactory.decodeFile(f.path)?.let { it.asImageBitmap() } }.getOrNull() } }
+            if (hd != null) Image(hd, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            else Image(painterResource(com.umutk.pulse.R.drawable.splash_win11_wallpaper), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        }
         else Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0B1E3A), Color(0xFF1F5FA8)))))
         // the sign-in screen blurs and dims the lock-screen picture
         Box(Modifier.fillMaxSize().background(Color(0x55000000)))
