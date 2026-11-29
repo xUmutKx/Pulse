@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -79,7 +80,7 @@ object OnlineMusic {
         val queued = queue.mapNotNull { byUrl[it.path]?.second }.toSet()
         val counts = HashMap<String, Int>()
         queue.forEach { t -> byUrl[t.path]?.first?.artist?.let { counts.merge(artistKey(it), 1, Int::plus) } }
-        val all = com.umutk.pulse.extras.ytx.MusicRadio.after(seed).filter { it.id !in played && it.id !in queued && !ListenLog.disliked(ctx, it.id, it.channel) }
+        val all = com.umutk.pulse.extras.ytx.Neuro.rank(com.umutk.pulse.extras.ytx.MusicRadio.after(seed).filter { it.id !in played && it.id !in queued && !ListenLog.disliked(ctx, it.id, it.channel) })
         if (radioAnchors.isEmpty() && all.isNotEmpty()) { radioAnchors = (listOf(seed) + all.map { it.id }).distinct().take(8); usedAnchors.clear(); usedAnchors.add(seed) }
         var next = all.map { hitOf(it) }.filter { h -> val k = artistKey(h.artist); val c = counts.getOrDefault(k, 0); if (c >= MAX_PER_ARTIST) false else { counts[k] = c + 1; true } }.take(8)
         // the radio gave nothing (no mix for this song): songs of the same artist, as before
@@ -100,7 +101,10 @@ object OnlineMusic {
         radioAnchors = emptyList(); usedAnchors.clear()
         radioJob = kotlinx.coroutines.CoroutineScope(Dispatchers.Default).launch {
             var fetching = false
-            engine.state.takeWhile { st -> st.current == null || byUrl.containsKey(st.current.path) }.collect { st ->
+            // the queue is set on the main thread a moment after this starts: the state of the song before (a song of the phone) came first, and the radio stopped
+            // at once, so one online song played and the player went back to the phone's songs. The radio waits for the first online song, then goes on while online songs play
+            engine.state.dropWhile { st -> st.current?.path?.let { !byUrl.containsKey(it) } ?: true }
+                .takeWhile { st -> st.current == null || byUrl.containsKey(st.current.path) }.collect { st ->
                 st.current?.path?.let { byUrl[it] }?.let { (hit, id) -> OnlineHistory.record(ctx, id, hit.title, hit.artist, hit.thumb) }
                 val left = st.queue.size - st.index - 1
                 if (!fetching && st.queue.isNotEmpty() && left < 4) {
@@ -127,7 +131,8 @@ object OnlineMusic {
         if (seeds.isEmpty()) return youtube(ctx, "top hits this week")
         val played = hist.take(80).map { it.id }.toSet()
         // what the person gave up (stars, skips) is not offered again
-        val lists = seeds.map { s -> com.umutk.pulse.extras.ytx.MusicRadio.after(s).filter { it.id !in played && !ListenLog.disliked(ctx, it.id, it.channel) }.map { hitOf(it) } }
+        // each radio is put in the order of YTXTube's taste engine (what is watched, searched and turned down there), so the music and the videos learn from one another
+        val lists = seeds.map { s -> com.umutk.pulse.extras.ytx.Neuro.rank(com.umutk.pulse.extras.ytx.MusicRadio.after(s).filter { it.id !in played && !ListenLog.disliked(ctx, it.id, it.channel) }).map { hitOf(it) } }
         val out = LinkedHashMap<String, Hit>()
         var i = 0
         while (out.size < 40 && lists.any { i < it.size }) { lists.forEach { l -> l.getOrNull(i)?.let { h -> h.ytId?.let { id -> out.putIfAbsent(id, h) } } }; i++ }
