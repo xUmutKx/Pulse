@@ -1036,10 +1036,7 @@ fun GameHubHub(onBack: () -> Unit) {
                     when (page) { 0 -> tr("Home", "Ana sayfa"); 2 -> tr("Settings", "Ayarlar"); else -> when (filter) { 1 -> tr("Installed", "Yüklü"); 2 -> tr("Hidden", "Gizli"); else -> tr("Library", "Kütüphane") } },
                     color = pal.text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 4.dp),
                 )
-                // the view button: the CD rack -> the classic grid -> Boxshelf's shelf (whose own grid button comes back to the CD rack)
-                if (page == 1 && webShelfOk) Box(Modifier.size(44.dp).clickable { setLook(when (ghLook) { "cdrack" -> "classic"; "classic" -> "boxshelf"; else -> "cdrack" }) }, contentAlignment = Alignment.Center) {
-                    FluentIcon("gridView", pal.text, 22.dp)
-                }
+                // (no view button: the CD rack is the library; the other shelves are in Settings > Shelf)
             }
             when (page) {
                 0 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {

@@ -592,7 +592,14 @@ internal fun CdShelf(games: List<GameRow>, hidden: Set<String>, pal: Pal, onPlay
     // the list is keyed by what is in it (the packages), not by the list objects: the caller can hand over a new list each time the screen is drawn, and everything below
     // that was remembered on the old one began again each time (the covers came in, the screen redrew, the rack was emptied again: it stayed on "Loading" for good with many games)
     // (the page has already chosen which games to show, hidden ones included when asked for: they are not left out a second time here, which had emptied the shelf of "hidden" or "all" lists)
-    val shownGames = games.take(120)
+    // two racks: the games on the phone, and the web games (the built-in Mega HTML games and the HTML games added in Boxshelf)
+    var web by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    val webGames = remember(web) {
+        if (!web) emptyList() else
+            (if (MegaGames.enabled(ctx)) MegaGames.LIST.filter { it.id !in MegaGames.removed(ctx) }.map { GameRow(MegaGames.PREFIX + it.id, it.name) } else emptyList()) +
+                runCatching { HtmlGames.list(ctx).map { GameRow(HtmlGames.PREFIX + it.id, it.name) } }.getOrDefault(emptyList())
+    }
+    val shownGames = (if (web) webGames.filter { query.isBlank() || it.name.contains(query, true) } else games).take(120)
     val listKey = shownGames.map { it.pkg }
     val list = remember(listKey) { shownGames }
     // the games with no cover are looked for in the background, once
@@ -627,7 +634,12 @@ internal fun CdShelf(games: List<GameRow>, hidden: Set<String>, pal: Pal, onPlay
                         async {
                             gate.acquire()
                             try {
-                                val real = runCatching { GameArt.cover(ctx, g.pkg, 300) ?: GameArt.banner(ctx, g.pkg, 300) }.getOrNull()
+                                // a web game's cover is its own picture (made from its emoji and name, or the one the HTML game brought)
+                                val live = if (CaseCover.isLive(g.pkg)) runCatching {
+                                    (if (MegaGames.isMega(g.pkg)) MegaGames.cover(ctx, g.pkg.removePrefix(MegaGames.PREFIX))
+                                    else HtmlGames.coverFile(ctx, HtmlGames.idOf(g.pkg)).takeIf { it.isFile }?.let { android.graphics.BitmapFactory.decodeFile(it.absolutePath) })?.asImageBitmap()
+                                }.getOrNull() else null
+                                val real = live ?: if (CaseCover.isLive(g.pkg)) null else runCatching { GameArt.cover(ctx, g.pkg, 300) ?: GameArt.banner(ctx, g.pkg, 300) }.getOrNull()
                                 if (real != null) { CdArt.cache[g.pkg] = real; CdArt.fallback.remove(g.pkg) }
                                 else runCatching { iconCover(g.name, GameArt.icon(ctx, g.pkg, 256)) }.getOrNull()?.let { CdArt.cache[g.pkg] = it; CdArt.fallback.add(g.pkg) }
                             } finally { gate.release() }
@@ -682,15 +694,18 @@ internal fun CdShelf(games: List<GameRow>, hidden: Set<String>, pal: Pal, onPlay
                 androidx.compose.material3.LinearProgressIndicator(progress = { looked.intValue / list.size.coerceAtLeast(1).toFloat() }, modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)), color = Color(0xFFEDEDF2), trackColor = Color(0x33FFFFFF))
                 Text("${looked.intValue} / ${list.size}", color = pal.sub, fontSize = 11.sp, modifier = Modifier.padding(top = 3.dp))
             }
-            // the buttons Boxshelf has on its shelf: the list of the games kept on the shelf, and an HTML game added from a file
-            if (!state.inspecting) Row(Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (onSelect != null) Box(Modifier.size(42.dp).clip(RoundedCornerShape(21.dp)).background(Color(0x22FFFFFF)).clickable { onSelect() }, contentAlignment = Alignment.Center) { com.umutk.pulse.PIcon("filetypes", Color.White, 20.dp) }
-                Box(Modifier.size(42.dp).clip(RoundedCornerShape(21.dp)).background(Color(0x22FFFFFF)).clickable { pickHtml.launch(arrayOf("text/html", "application/zip", "application/x-zip-compressed", "*/*")) }, contentAlignment = Alignment.Center) { com.umutk.pulse.PIcon("language", Color.White, 20.dp) }
+            // the two racks: the games on the phone and the web games
+            if (!state.inspecting) Row(Modifier.align(Alignment.TopStart).padding(top = 8.dp, start = 12.dp).clip(RoundedCornerShape(20.dp)).background(Color(0x22FFFFFF))) {
+                listOf(false to tr("Games", "Oyunlar"), true to tr("Web games", "Web oyunları")).forEach { (w, label) ->
+                    Text(label, color = if (web == w) Color.Black else Color.White, fontSize = 13.sp, modifier = Modifier.clip(RoundedCornerShape(20.dp))
+                        .background(if (web == w) Color.White else Color.Transparent).clickable { web = w }.padding(horizontal = 14.dp, vertical = 8.dp))
+                }
             }
             val cur = loaded.getOrNull(com.umutk.pulse.extras.gamehub.cdshelf.wrapCase(state.slotted, loaded.size))?.first
             if (cur != null) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(tr("Play", "Oyna"), color = Color.Black, fontSize = 15.sp, modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(Color.White).clickable { onPlay(cur) }.padding(horizontal = 22.dp, vertical = 10.dp))
-                Text(tr("Details", "Ayrıntılar"), color = Color.White, fontSize = 15.sp, modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(Color(0x44FFFFFF)).clickable { onDetails(cur) }.padding(horizontal = 22.dp, vertical = 10.dp))
+                Text(tr("Play", "Oyna"), color = Color.Black, fontSize = 15.sp, modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(Color.White).clickable {
+                    if (MegaGames.isMega(cur.pkg)) MegaGames.open(ctx, cur.pkg) else if (HtmlGames.isHtml(cur.pkg)) HtmlGames.open(ctx, cur.pkg) else onPlay(cur) }.padding(horizontal = 22.dp, vertical = 10.dp))
+                if (!CaseCover.isLive(cur.pkg)) Text(tr("Details", "Ayrıntılar"), color = Color.White, fontSize = 15.sp, modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(Color(0x44FFFFFF)).clickable { onDetails(cur) }.padding(horizontal = 22.dp, vertical = 10.dp))
             }
         }
     }
