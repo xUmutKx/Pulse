@@ -536,7 +536,7 @@ internal fun HalftoneQrTool() {
     PButton(tr("Choose the picture", "Resim seç"), Modifier.fillMaxWidth()) { pick.launch("image/*") }
     Box(Modifier.fillMaxWidth().pointerInput(bg) {
         if (bg == null) return@pointerInput
-        androidx.compose.foundation.gestures.detectTransformGestures { _, pan, z, _ ->
+        detectTransformGestures { _, pan, z, _ ->
             zoom = (zoom * z).coerceIn(1f, 6f)
             // a drag to the right shows more of the left of the picture, as when a photo is moved under a frame
             panX = (panX - pan.x / size.width * 2f / zoom).coerceIn(-1f, 1f)
