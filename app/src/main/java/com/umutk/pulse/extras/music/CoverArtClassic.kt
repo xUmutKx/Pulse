@@ -65,7 +65,8 @@ internal object CoverArtClassic {
             val sz = s * (0.06f + r.nextFloat() * 0.22f)
             val col = pal[1 + r.nextInt(pal.size - 1)]
             c.save(); c.rotate(r.nextFloat() * 360f - 180f, x, y)
-            f(c, x, y, sz, col, r)
+            // one in five an instrument in colour or a sprayed sign
+            when (r.nextInt(10)) { 0 -> CoverItems.instrument(c, x, y, sz * .7f, pal, r, g); 1 -> CoverItems.spray(c, x, y, sz * .5f, col, r); else -> f(c, x, y, sz, col, r) }
             c.restore()
         }
         // layer 3: the name of the song (or the album) and the artist, in one of a few styles

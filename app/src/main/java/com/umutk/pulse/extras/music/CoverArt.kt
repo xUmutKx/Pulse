@@ -38,9 +38,10 @@ object CoverArt {
     /**
      * The kinds of cover: 0 a graphic (a big 3D shape), 1 a figure in coloured smoke, 2 a figure under a stage light, 3 a figure on a horizon at sunset,
      * 4 a concert (the crowd from behind, the band small on a lit stage), 5 the instruments on an empty stage (drums, a guitar on its stand, a microphone, an amplifier),
-     * 6 the first kind of cover ([CoverArtClassic]: a plain patterned background with small things of the genre scattered over it).
+     * 6 the first kind of cover ([CoverArtClassic]: a plain patterned background with small things of the genre scattered over it),
+     * 7 a graffiti wall (bricks, sprayed signs, the name as a tag; [CoverItems]).
      */
-    const val SCENES = 7
+    const val SCENES = 8
 
     fun genreOf(t: Track): Genre {
         val s = listOfNotNull(t.genre, t.title, t.album, t.artist).joinToString(" ").lowercase()
@@ -97,9 +98,11 @@ object CoverArt {
         val g = pick?.genre ?: genreOf(t)
         val pal = palettes.getValue(g).let { it[r.nextInt(it.size)] }.let { p -> if (r.nextBoolean()) p else intArrayOf(p[0], p[1], p[3], p[2], p[4]) }
         // a person in a third of them at most; none when people are turned off (the cover window, or Settings)
-        val pool = if (pick?.people != false) listOf(0, 0, 0, 6, 6, 6, 5, 5, 1, 2, 3, 4) else listOf(0, 0, 0, 6, 6, 6, 5, 5)
+        // the covers without a scene (graphics, the classic ones, graffiti walls) come most
+        val pool = if (pick?.people != false) listOf(0, 0, 0, 0, 6, 6, 6, 7, 7, 5, 1, 2, 3, 4) else listOf(0, 0, 0, 0, 6, 6, 6, 7, 7, 5)
         val scene = pick?.scene ?: pool[r.nextInt(pool.size)]
         if (scene == 6) return CoverArtClassic.make(t, size, r, g)
+        if (scene == 7) return CoverItems.wall(t, size, palettes.getValue(g).let { it[r.nextInt(it.size)] }, r, g)
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val cv = Canvas(bmp)
         val s = size.toFloat()
@@ -117,7 +120,8 @@ object CoverArt {
         val hs = s * (.24f + r.nextFloat() * .08f)
         // its glow behind it, then the thing itself with a soft shadow
         glow(cv, cx, cy, hs * 1.5f, pal[2 + r.nextInt(3)])
-        heroes.getValue(g).let { it[r.nextInt(it.size)] }(cv, cx, cy, hs, pal, r)
+        // the centrepiece: a 3D shape, or (in a third) an instrument in colour
+        if (r.nextInt(3) == 0) CoverItems.instrument(cv, cx, cy, hs * 1.05f, pal, r, g) else heroes.getValue(g).let { it[r.nextInt(it.size)] }(cv, cx, cy, hs, pal, r)
         // three to five small things around it, kept off the middle
         val acc = accents.getValue(g)
         repeat(3 + r.nextInt(3)) { i ->
@@ -125,7 +129,12 @@ object CoverArt {
             val d = hs * (1.35f + r.nextFloat() * .45f)
             val x = (cx + cos(a) * d).coerceIn(s * .08f, s * .92f); val y = (cy + sin(a) * d).coerceIn(s * .08f, s * (if (pick?.title == false) .9f else .66f))
             cv.save(); cv.rotate(r.nextFloat() * 60f - 30f, x, y)
-            acc[r.nextInt(acc.size)](cv, x, y, s * (.04f + r.nextFloat() * .05f), pal[2 + r.nextInt(3)], r)
+            // now and then a small instrument or a sprayed sign among the small things
+            when (r.nextInt(6)) {
+                0 -> CoverItems.instrument(cv, x, y, s * (.06f + r.nextFloat() * .03f), pal, r, g)
+                1 -> CoverItems.spray(cv, x, y, s * (.04f + r.nextFloat() * .03f), pal[2 + r.nextInt(3)], r)
+                else -> acc[r.nextInt(acc.size)](cv, x, y, s * (.04f + r.nextFloat() * .05f), pal[2 + r.nextInt(3)], r)
+            }
             cv.restore()
         }
         if (pick?.title != false) { if (r.nextInt(3) == 0) shapedTitle(cv, s, t, pal, r, bottom = true) else title(cv, s, t, pal, r, layout) }
