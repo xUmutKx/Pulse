@@ -1,8 +1,22 @@
 package com.umutk.pulse
 
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -34,6 +48,8 @@ object Updates {
     private const val PREFS = "pulse_updates"
     private const val ENDPOINT = "https://api.github.com/repos/xUmutKx/Pulse/releases/latest"
     private const val GAP = 12L * 3600_000L
+    private const val CHANNEL = "pulse_app_updates"
+    private const val NOTIFICATION_ID = 2049
 
     /** version is the tag without its "v"; url is the APK when the release has one, else the release page. */
     data class Release(val version: String, val notes: List<String>, val url: String)
@@ -98,11 +114,95 @@ object Updates {
         if (now - p.getLong("last", 0L) < GAP) return null
         p.edit().putLong("last", now).apply()
         val r = fetch() ?: return null
-        return r.takeIf { newer(it.version, installed(ctx)) && it.version != p.getString("skip", null) }
+        if (!newer(r.version, installed(ctx)) || r.version == p.getString("skip", null)) return null
+        notifyAvailable(ctx, r)
+        return r
+    }
+
+    fun notifyAvailable(ctx: Context, release: Release) {
+        val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (release.version == prefs.getString("skip", null) ||
+            release.version == prefs.getString("notified", null) ||
+            !newer(release.version, installed(ctx))
+        ) return
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) return
+        if (!NotificationManagerCompat.from(ctx).areNotificationsEnabled()) return
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        if (Build.VERSION.SDK_INT >= 26) {
+            nm.createNotificationChannel(
+                QuietChannel(CHANNEL, tr("App updates", "Uygulama güncellemeleri"), NotificationManager.IMPORTANCE_DEFAULT)
+            )
+        }
+        val open = PendingIntent.getActivity(
+            ctx, NOTIFICATION_ID,
+            Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val download = PendingIntent.getBroadcast(
+            ctx, NOTIFICATION_ID + 1,
+            Intent(ctx, UpdateDownloadReceiver::class.java)
+                .putExtra("version", release.version)
+                .putExtra("url", release.url),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        nm.notify(
+            NOTIFICATION_ID,
+            NotificationCompat.Builder(ctx, CHANNEL)
+                .setSmallIcon(R.drawable.ic_notif_terminal)
+                .setContentTitle(tr("Pulse ${release.version} is available", "Pulse ${release.version} hazır"))
+                .setContentText(release.notes.firstOrNull() ?: tr("A new version is ready to download.", "Yeni sürüm indirilmeye hazır."))
+                .setContentIntent(open)
+                .setAutoCancel(true)
+                .setOnlyAlertOnce(true)
+                .addAction(android.R.drawable.stat_sys_download, tr("Download", "İndir"), download)
+                .build()
+        )
+        prefs.edit().putString("notified", release.version).apply()
+    }
+
+    fun schedule(ctx: Context) {
+        val request = PeriodicWorkRequestBuilder<UpdateCheckWorker>(12, java.util.concurrent.TimeUnit.HOURS)
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .build()
+        WorkManager.getInstance(ctx.applicationContext).enqueueUniquePeriodicWork(
+            "pulse_release_update_check", ExistingPeriodicWorkPolicy.KEEP, request
+        )
     }
 
     fun skip(ctx: Context, version: String) {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("skip", version).apply()
+    }
+
+    fun dismissAvailable(ctx: Context) {
+        ctx.getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
+    }
+}
+
+class UpdateDownloadReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent?) {
+        val version = intent?.getStringExtra("version")?.takeIf { it.isNotBlank() } ?: return
+        val url = intent.getStringExtra("url")?.takeIf { it.startsWith("https://") } ?: return
+        Updates.skip(context, version)
+        if (url.endsWith(".apk", ignoreCase = true)) {
+            com.umutk.pulse.features.Downloads.add(
+                context, url, "Pulse-$version", into = com.umutk.pulse.PulseDirs.updates()
+            )
+        } else {
+            runCatching {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        }
+        Updates.dismissAvailable(context)
+    }
+}
+
+class UpdateCheckWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
+    override suspend fun doWork(): Result {
+        val release = Updates.fetch() ?: return Result.retry()
+        Updates.notifyAvailable(applicationContext, release)
+        return Result.success()
     }
 }
 

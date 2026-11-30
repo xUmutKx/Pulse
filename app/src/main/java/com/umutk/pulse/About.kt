@@ -97,7 +97,7 @@ fun AboutPage() {
                 val r = Updates.fetch()
                 updMsg = when {
                     r == null -> tr("Could not check", "Denetlenemedi")
-                    Updates.newer(r.version, Updates.installed(ctx)) -> { upd = r; "" }
+                    Updates.newer(r.version, Updates.installed(ctx)) -> { Updates.notifyAvailable(ctx, r); upd = r; "" }
                     else -> tr("Up to date", "Güncel")
                 }
             }

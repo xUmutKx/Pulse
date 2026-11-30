@@ -51,6 +51,9 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
             PerfLog.init(this)
             return
         }
+        if (runCatching { Application.getProcessName() == packageName }.getOrDefault(true)) {
+            runCatching { Updates.schedule(this) }
+        }
         // the APKs of Pulse's own updates that stayed in Download/Pulse/Updates and are not newer than this version are deleted (an old one was left there); nothing is downloaded by itself
         if (Application.getProcessName() == packageName) Thread {
             runCatching {

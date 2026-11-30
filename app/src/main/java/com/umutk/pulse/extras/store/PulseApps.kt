@@ -2,8 +2,6 @@ package com.umutk.pulse.extras.store
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
-import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -21,9 +19,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -32,7 +33,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -44,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.umutk.pulse.PField
 import com.umutk.pulse.Look
 import com.umutk.pulse.PButton
 import com.umutk.pulse.PCard
@@ -51,8 +52,10 @@ import com.umutk.pulse.PIcon
 import com.umutk.pulse.T
 import com.umutk.pulse.pageGutter
 import com.umutk.pulse.tr
+import com.umutk.pulse.features.DlState
+import com.umutk.pulse.features.DlTask
+import com.umutk.pulse.features.Downloads
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import java.io.File
@@ -63,32 +66,58 @@ import java.io.File
  */
 object PulseAppsRemote {
     /** What a release holds for one app: its version and its download address and size. */
-    class Build(val version: String, val url: String, val size: Long)
+    data class Build(val version: String, val url: String, val size: Long)
 
-    private const val API = "https://api.github.com/repos/xUmutKx/Pulse/releases?per_page=12"
+    private const val API = "https://api.github.com/repos/xUmutKx/Pulse/releases?per_page=100&page="
     private const val RAW = "https://raw.githubusercontent.com/xUmutKx/Pulse/main/docs/apps/"
-    @Volatile var builds: Map<String, Build>? = null
+    @Volatile var builds: Map<String, List<Build>>? = null
 
     fun packageOf(id: String) = "com.umutk.pulse.$id"
 
-    /** The newest build of each app, read from the latest releases that hold one (blocking; null when the net is down). */
-    fun fetch(): Map<String, Build>? = runCatching {
-        val c = java.net.URL(API).openConnection() as java.net.HttpURLConnection
-        c.connectTimeout = 10_000; c.readTimeout = 15_000; c.setRequestProperty("Accept", "application/vnd.github+json")
-        if (c.responseCode !in 200..299) return null
-        val rel = JSONArray(c.inputStream.use { String(it.readBytes()) })
-        val out = HashMap<String, Build>()
-        for (i in 0 until rel.length()) {
-            val r = rel.getJSONObject(i)
-            if (r.optBoolean("draft")) continue
-            val assets = r.optJSONArray("assets") ?: continue
-            for (k in 0 until assets.length()) {
-                val a = assets.getJSONObject(k)
-                val m = Regex("^Pulse-([a-z0-9]+)-(\\d+(?:\\.\\d+)+)\\.apk$").matchEntire(a.optString("name")) ?: continue
-                out.putIfAbsent(m.groupValues[1], Build(m.groupValues[2], a.optString("browser_download_url"), a.optLong("size")))
+    internal fun compareVersions(left: String, right: String): Int {
+        val a = left.split('.').map { it.toIntOrNull() ?: 0 }
+        val b = right.split('.').map { it.toIntOrNull() ?: 0 }
+        for (i in 0 until maxOf(a.size, b.size)) {
+            val diff = a.getOrElse(i) { 0 }.compareTo(b.getOrElse(i) { 0 })
+            if (diff != 0) return diff
+        }
+        return 0
+    }
+
+    /** All published builds of each app, newest first; GitHub orders releases by recency, not version number. */
+    fun fetch(): Map<String, List<Build>>? = runCatching {
+        val out = HashMap<String, MutableMap<String, Build>>()
+        for (page in 1..10) {
+            val c = java.net.URL(API + page).openConnection() as java.net.HttpURLConnection
+            c.connectTimeout = 10_000
+            c.readTimeout = 15_000
+            c.setRequestProperty("Accept", "application/vnd.github+json")
+            c.setRequestProperty("User-Agent", "Pulse")
+            val rel = try {
+                if (c.responseCode !in 200..299) return null
+                JSONArray(c.inputStream.use { String(it.readBytes()) })
+            } finally {
+                c.disconnect()
+            }
+            if (rel.length() == 0) break
+            for (i in 0 until rel.length()) {
+                val release = rel.getJSONObject(i)
+                if (release.optBoolean("draft")) continue
+                val assets = release.optJSONArray("assets") ?: continue
+                for (k in 0 until assets.length()) {
+                    val asset = assets.getJSONObject(k)
+                    val match = Regex("^Pulse-([a-z0-9]+)-(\\d+(?:\\.\\d+)+)\\.apk$")
+                        .matchEntire(asset.optString("name")) ?: continue
+                    val build = Build(match.groupValues[2], asset.optString("browser_download_url"), asset.optLong("size"))
+                    if (build.url.startsWith("https://")) {
+                        val versions = out.getOrPut(match.groupValues[1]) { LinkedHashMap() }
+                        if (build.version !in versions) versions[build.version] = build
+                    }
+                }
             }
         }
-        out.also { builds = it }
+        out.mapValues { (_, versions) -> versions.values.sortedWith { a, b -> compareVersions(b.version, a.version) } }
+            .also { builds = it }
     }.getOrNull()
 
     /** The screenshots of [id]: the names listed in docs/apps/<id>/shots.txt of the repository, as picture addresses (none when the file is not there). */
@@ -102,51 +131,24 @@ object PulseAppsRemote {
     fun installedVersion(c: Context, id: String): String? = runCatching { c.packageManager.getPackageInfo(packageOf(id), 0).versionName }.getOrNull()
 
     fun newer(remote: String, local: String): Boolean {
-        fun p(v: String) = v.split('.').map { it.toIntOrNull() ?: 0 }
-        val a = p(remote); val b = p(local)
-        for (i in 0 until maxOf(a.size, b.size)) { val x = a.getOrElse(i) { 0 }; val y = b.getOrElse(i) { 0 }; if (x != y) return x > y }
-        return false
+        return compareVersions(remote, local) > 0
     }
 
-    /** Downloads the APK of [id] (progress 0..1 to [onProgress]) and returns its file, or null when it failed. Blocking. */
-    fun download(c: Context, id: String, b: Build, onProgress: (Float) -> Unit): File? = runCatching {
-        val dir = File(c.filesDir, "apps").apply { mkdirs(); listFiles()?.filter { it.name.startsWith("Pulse-$id-") }?.forEach { it.delete() } }
-        val f = File(dir, "Pulse-$id-${b.version}.apk")
-        val tmp = File(dir, f.name + ".part")
-        val conn = java.net.URL(b.url).openConnection() as java.net.HttpURLConnection
-        conn.connectTimeout = 15_000; conn.readTimeout = 30_000; conn.instanceFollowRedirects = true
-        if (conn.responseCode !in 200..299) return null
-        val total = conn.contentLengthLong.takeIf { it > 0 } ?: b.size
-        conn.inputStream.use { i -> tmp.outputStream().use { o ->
-            val buf = ByteArray(64 * 1024); var done = 0L
-            while (true) { val n = i.read(buf); if (n < 0) break; o.write(buf, 0, n); done += n; if (total > 0) onProgress((done.toFloat() / total).coerceIn(0f, 1f)) }
-        } }
-        if (total > 0 && tmp.length() != total) { tmp.delete(); return null }
-        tmp.renameTo(f); f
-    }.getOrNull()
-
-    /** Hands the APK to the system installer (asks first for the right to install apps when it is not given). */
-    fun install(c: Context, f: File) {
-        if (!c.packageManager.canRequestPackageInstalls()) {
-            runCatching { c.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + c.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-            return
-        }
-        val uri = androidx.core.content.FileProvider.getUriForFile(c, c.packageName + ".files", f)
-        runCatching { c.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)) }
-    }
 }
 
 @Composable
 fun PulseAppsScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     var builds by remember { mutableStateOf(PulseAppsRemote.builds) }
     var failed by remember { mutableStateOf(false) }
     var rev by remember { mutableIntStateOf(0) }
-    val progress = remember { mutableStateMapOf<String, Float>() }
+    val downloads by Downloads.tasks.collectAsState()
     val shots = remember { mutableStateMapOf<String, List<String>>() }
+    val selectedVersions = remember { mutableStateMapOf<String, String>() }
+    val expandedMajorVersions = remember { mutableStateMapOf<String, Boolean>() }
     var query by rememberSaveable { mutableStateOf("") }
+    var versionQuery by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(Unit) { if (builds == null) { builds = withContext(Dispatchers.IO) { PulseAppsRemote.fetch() }; failed = builds == null } }
     // back from the installer: the rows are read again
     val lc = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
@@ -155,20 +157,16 @@ fun PulseAppsScreen(onBack: () -> Unit) {
         lc.addObserver(o); onDispose { lc.removeObserver(o) }
     }
     BackHandler(enabled = open != null) { open = null }
-    fun get(app: PulseApp) {
-        val b = builds?.get(app.id) ?: return
-        if (progress.containsKey(app.id)) return
-        scope.launch {
-            progress[app.id] = 0f
-            val f = withContext(Dispatchers.IO) { PulseAppsRemote.download(ctx, app.id, b) { p -> progress[app.id] = p } }
-            progress.remove(app.id)
-            if (f != null) PulseAppsRemote.install(ctx, f) else android.widget.Toast.makeText(ctx, tr("The download failed", "İndirme başarısız"), android.widget.Toast.LENGTH_SHORT).show()
-        }
+    fun get(app: PulseApp, build: PulseAppsRemote.Build) {
+        Downloads.add(ctx, build.url, "Pulse-${app.id}-${build.version}", into = File(ctx.filesDir, "apps"))
     }
     val all = PulseAppsCatalog.all
     val shown = remember(query) { val q = query.trim(); if (q.isEmpty()) all else all.filter { it.name.contains(q, true) || it.about.contains(q, true) } }
     val detail = all.firstOrNull { it.id == open }
-    LaunchedEffect(open) { open?.let { id -> if (!shots.containsKey(id)) shots[id] = withContext(Dispatchers.IO) { PulseAppsRemote.shots(id) } } }
+    LaunchedEffect(open) {
+        versionQuery = ""
+        open?.let { id -> if (!shots.containsKey(id)) shots[id] = withContext(Dispatchers.IO) { PulseAppsRemote.shots(id) } }
+    }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = pageGutter, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).clickable { if (open != null) open = null else onBack() }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 22.dp) }
@@ -178,10 +176,33 @@ fun PulseAppsScreen(onBack: () -> Unit) {
         else if (builds == null) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = pageGutter, vertical = 6.dp).height(3.dp), color = Look.accent)
         LazyColumn(Modifier.weight(1f).padding(horizontal = pageGutter), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (detail != null) item {
-                AppCard(detail, builds?.get(detail.id), rev, progress[detail.id], expanded = true, shots = shots[detail.id].orEmpty(), onOpen = {}, onGet = { get(detail) })
+                val appBuilds = builds?.get(detail.id).orEmpty()
+                val selected = appBuilds.firstOrNull { it.version == selectedVersions[detail.id] } ?: appBuilds.firstOrNull()
+                AppCard(
+                    detail, appBuilds, selected, downloads, rev, expanded = true,
+                    shots = shots[detail.id].orEmpty(), query = versionQuery, onQuery = { versionQuery = it },
+                    isMajorExpanded = { major ->
+                        expandedMajorVersions["${detail.id}:$major"]
+                            ?: false
+                    },
+                    onToggleMajor = { major ->
+                        val key = "${detail.id}:$major"
+                        expandedMajorVersions[key] = !(expandedMajorVersions[key] ?: false)
+                    },
+                    onSelectVersion = { selectedVersions[detail.id] = it },
+                    onOpen = {}, onGet = { selected?.let { get(detail, it) } }
+                )
             } else {
                 item { Text(tr("Every app of Pulse as an app of its own. Download the ones you want; each installs beside Pulse.", "Pulse'un her uygulaması ayrı bir uygulama olarak. İstediğini indir; her biri Pulse'un yanına kurulur."), color = T.sub, fontSize = 13.sp, modifier = Modifier.padding(bottom = 4.dp)) }
-                items(shown, key = { it.id }) { app -> AppCard(app, builds?.get(app.id), rev, progress[app.id], expanded = false, shots = emptyList(), onOpen = { open = app.id }, onGet = { get(app) }) }
+                items(shown, key = { it.id }) { app ->
+                    val appBuilds = builds?.get(app.id).orEmpty()
+                    AppCard(
+                        app, appBuilds, appBuilds.firstOrNull(), downloads, rev, expanded = false,
+                        shots = emptyList(), query = "", onQuery = {}, isMajorExpanded = { false },
+                        onToggleMajor = {}, onSelectVersion = {}, onOpen = { open = app.id },
+                        onGet = { appBuilds.firstOrNull()?.let { get(app, it) } }
+                    )
+                }
             }
             item { Spacer(Modifier.height(24.dp)) }
         }
@@ -189,10 +210,27 @@ fun PulseAppsScreen(onBack: () -> Unit) {
 }
 
 @Composable
-private fun AppCard(app: PulseApp, build: PulseAppsRemote.Build?, rev: Int, progress: Float?, expanded: Boolean, shots: List<String>, onOpen: () -> Unit, onGet: () -> Unit) {
+private fun AppCard(
+    app: PulseApp,
+    builds: List<PulseAppsRemote.Build>,
+    selectedBuild: PulseAppsRemote.Build?,
+    downloads: List<DlTask>,
+    rev: Int,
+    expanded: Boolean,
+    shots: List<String>,
+    query: String,
+    onQuery: (String) -> Unit,
+    isMajorExpanded: (String) -> Boolean,
+    onToggleMajor: (String) -> Unit,
+    onSelectVersion: (String) -> Unit,
+    onOpen: () -> Unit,
+    onGet: () -> Unit,
+) {
     val ctx = LocalContext.current
     val have = remember(rev, app.id) { PulseAppsRemote.installedVersion(ctx, app.id) }
-    val update = have != null && build != null && PulseAppsRemote.newer(build.version, have)
+    val latest = builds.firstOrNull()
+    val update = have != null && latest != null && PulseAppsRemote.newer(latest.version, have)
+    val selectedTask = selectedBuild?.let { build -> downloads.firstOrNull { it.url == build.url } }
     PCard(Modifier.fillMaxWidth().then(if (expanded) Modifier else Modifier.clickable { onOpen() })) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(Look.accent.copy(alpha = .18f)), contentAlignment = Alignment.Center) { PIcon(iconOf(app.id), Look.accent, 24.dp) }
@@ -202,22 +240,95 @@ private fun AppCard(app: PulseApp, build: PulseAppsRemote.Build?, rev: Int, prog
             }
         }
         if (expanded) {
-            app.features.forEach { (en, trk) -> Text("•  " + tr(en, trk), color = T.text, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp)) }
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(1f)) {
+                    app.features.forEach { (en, trk) ->
+                        Text("•  " + tr(en, trk), color = T.text, fontSize = 12.sp, modifier = Modifier.padding(top = 5.dp))
+                    }
+                    Text(
+                        tr("Installed", "Kurulu") + ": " + (have ?: tr("Not installed", "Kurulu değil")),
+                        color = T.sub, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp)
+                    )
+                    Text(
+                        tr("Latest", "En yeni") + ": " + (latest?.version?.let { "v$it" } ?: "—"),
+                        color = T.sub, fontSize = 11.sp
+                    )
+                }
+                Column(Modifier.weight(1f)) {
+                    PField(query, onQuery, tr("Search versions", "Sürüm ara"), Modifier.fillMaxWidth())
+                    val filtered = remember(builds, query) {
+                        val q = query.trim()
+                        if (q.isEmpty()) builds else builds.filter { it.version.contains(q, ignoreCase = true) }
+                    }
+                    val groups = filtered.groupBy { it.version.substringBeforeLast('.', it.version) }
+                    Column(Modifier.height(180.dp).verticalScroll(rememberScrollState())) {
+                        if (filtered.isEmpty()) {
+                            Text(tr("No matching versions", "Eşleşen sürüm yok"), color = T.sub, fontSize = 11.sp, modifier = Modifier.padding(6.dp))
+                        }
+                        groups.forEach { (major, versions) ->
+                            val expandedGroup = isMajorExpanded(major) || query.isNotBlank()
+                            Text(
+                                (if (expandedGroup) "▾ " else "▸ ") + "v$major (${versions.size})",
+                                Modifier.fillMaxWidth().clickable { onToggleMajor(major) }.padding(vertical = 5.dp),
+                                color = Look.accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold
+                            )
+                            if (expandedGroup) versions.forEach { build ->
+                                Text(
+                                    (if (selectedBuild?.version == build.version) "● " else "○ ") + "v${build.version}",
+                                    Modifier.fillMaxWidth().clickable { onSelectVersion(build.version) }.padding(start = 8.dp, top = 3.dp, bottom = 3.dp),
+                                    color = if (selectedBuild?.version == build.version) Look.accent else T.text,
+                                    fontSize = 11.sp, maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+            }
             if (shots.isNotEmpty()) LazyRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(shots) { u -> coil.compose.AsyncImage(u, null, Modifier.height(320.dp).width(150.dp).clip(RoundedCornerShape(12.dp)).background(T.panel), contentScale = ContentScale.Crop) }
+                items(shots) { u -> coil.compose.AsyncImage(u, null, Modifier.height(220.dp).width(130.dp).clip(RoundedCornerShape(12.dp)).background(T.panel), contentScale = ContentScale.Crop) }
             }
             Text(tr("Its own page: github.com/xUmutKx/${app.repo}", "Kendi sayfası: github.com/xUmutKx/${app.repo}"), color = T.sub, fontSize = 11.sp, modifier = Modifier.padding(top = 10.dp))
         }
         Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(listOfNotNull(have?.let { tr("Installed $it", "Kurulu $it") } ?: build?.let { "v${it.version} · ${(it.size / 1048576).coerceAtLeast(1)} MB" }).firstOrNull().orEmpty(), color = T.sub, fontSize = 12.sp, modifier = Modifier.weight(1f))
+            Text(
+                selectedBuild?.let { "v${it.version} · ${(it.size / 1048576).coerceAtLeast(1)} MB" }
+                    ?: (have?.let { tr("Installed $it", "Kurulu $it") } ?: ""),
+                color = T.sub, fontSize = 12.sp, modifier = Modifier.weight(1f)
+            )
             when {
-                progress != null -> Column(Modifier.width(120.dp)) { LinearProgressIndicator(progress = { progress }, Modifier.fillMaxWidth().height(4.dp), color = Look.accent) }
-                have != null && !update -> PButton(tr("Open", "Aç"), compact = true) {
-                    runCatching { ctx.startActivity(ctx.packageManager.getLaunchIntentForPackage(PulseAppsRemote.packageOf(app.id))!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                selectedBuild == null -> PButton(tr("Unavailable", "Kullanılamıyor"), compact = true) {}
+                selectedTask != null -> DownloadTaskAction(selectedTask)
+                have != null && !update && selectedBuild == latest -> PButton(tr("Open", "Aç"), compact = true) {
+                    ctx.packageManager.getLaunchIntentForPackage(PulseAppsRemote.packageOf(app.id))?.let { launch ->
+                        runCatching { ctx.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    }
                 }
-                else -> PButton(if (update) tr("Update", "Güncelle") else tr("Download", "İndir"), compact = true) { if (build != null) onGet() }
+                else -> PButton(
+                    if (update && selectedBuild == latest) tr("Update", "Güncelle") else tr("Install version", "Sürümü kur"),
+                    compact = true, onClick = onGet
+                )
             }
         }
+    }
+}
+
+@Composable
+private fun DownloadTaskAction(task: DlTask) {
+    val state by task.state.collectAsState()
+    val done by task.done.collectAsState()
+    val total by task.total.collectAsState()
+    val ctx = LocalContext.current
+    when (state) {
+        DlState.RUNNING -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            LinearProgressIndicator(
+                progress = { if (total > 0) (done.toFloat() / total).coerceIn(0f, 1f) else 0f },
+                Modifier.width(54.dp).height(4.dp), color = Look.accent
+            )
+            PButton(tr("Cancel", "İptal"), compact = true) { Downloads.remove(task) }
+        }
+        DlState.PAUSED -> PButton(tr("Resume", "Sürdür"), compact = true) { Downloads.resume(task) }
+        DlState.DONE -> PButton(tr("Install", "Kur"), compact = true) { Downloads.openFile(ctx, task.file) }
+        DlState.FAILED -> PButton(tr("Retry", "Yeniden dene"), compact = true) { Downloads.resume(task) }
     }
 }
 

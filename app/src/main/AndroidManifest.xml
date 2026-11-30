@@ -689,6 +689,7 @@
         </provider>
         <!-- the result of a PackageInstaller session (see features/Installer.kt); not exported, only Pulse starts sessions -->
         <receiver android:name="com.umutk.pulse.features.InstallReceiver" android:exported="false" />
+        <receiver android:name=".UpdateDownloadReceiver" android:exported="false" />
         <receiver android:name="com.umutk.pulse.features.TimerReceiver" android:exported="false" />
         <receiver android:name="com.umutk.pulse.extras.localsend.LocalSendActionReceiver" android:exported="false" />
         <!-- YTXTube (extras/ytx, GPL-3.0, Koustubh12345/YTXTube): YouTube and YouTube Music client, its own task and its own process (so video, the keyboard and the music player do not share one main thread) -->
