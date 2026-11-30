@@ -776,6 +776,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     }
 
     override fun onDestroy() {
+        CtsGuard.restore()
         runCatching { recognizer?.destroy() }; recognizer = null
         clipboard?.removePrimaryClipChangedListener(clipListener)
         stopShotWatch()
@@ -1054,6 +1055,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     override fun onFinishInputView(finishingInput: Boolean) { super.onFinishInputView(finishingInput); backToKeys(); stopShotWatch() }
     override fun onWindowHidden() {
         stopShotWatch()
+        CtsGuard.restore()
         super.onWindowHidden(); backToKeys(); st.floatArmed = false
         mirrorPrefs()
         // the touch area is asked again at once: a hidden keyboard takes no touches
@@ -1068,6 +1070,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             window.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
             kbRoot?.let { androidx.core.view.ViewCompat.requestApplyInsets(it) }
         }
+        // with root or Shizuku the phone's "hold the home bar" search is really turned off while the keyboard is up (CtsGuard)
+        if (KeyboardPrefs.blockCts) CtsGuard.block() else CtsGuard.restore()
     }
 
     override fun onWindowShown() {
@@ -2812,6 +2816,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             finishWord("", false)
             heldPrev[id] = get(); heldMods[id] = SystemClock.uptimeMillis(); heldUsed.remove(id)
             if (get() == 0) set(1)
+            // the Win key held for a moment: Circle to Search, on purpose (it is blocked otherwise while the keyboard is up)
+            if (id == "win" && KeyboardPrefs.blockCts) { val t0 = heldMods[id]; kbRoot?.postDelayed({ if (heldMods[id] == t0 && id !in heldUsed) { heldUsed.add(id); CtsGuard.openNow { isInputViewShown } } }, 700) }
         } else {
             val prev = heldPrev.remove(id) ?: 0; val t0 = heldMods.remove(id) ?: return
             val used = heldUsed.remove(id)

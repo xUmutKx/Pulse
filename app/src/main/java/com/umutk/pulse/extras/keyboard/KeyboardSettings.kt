@@ -74,7 +74,9 @@ import kotlinx.coroutines.withContext
 @Composable
 fun KeyboardSettings(back: () -> Unit) {
     val ctx = LocalContext.current
-    BackHandler { back() }
+    // each section is a page of its own: back leaves the page first, then the settings
+    BackHandler { if (KbPage.cur != null) KbPage.cur = null else back() }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { KbPage.cur = null } }
     KeyboardPrefs.load(ctx)
     val save = { KeyboardPrefs.save(ctx) }
     val st = remember { KbState().also { it.slots = listOf("to", "the", "that") } }
@@ -116,16 +118,19 @@ fun KeyboardSettings(back: () -> Unit) {
     }
     // the keyboard stays at the bottom, as it does on the phone, so every change shows at once
     Column(Modifier.fillMaxSize()) {
-    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = pageGutter)) {
+    val pageScroll = rememberScrollState()
+    LaunchedEffect(KbPage.cur) { pageScroll.scrollTo(0) }
+    Column(Modifier.weight(1f).verticalScroll(pageScroll).padding(horizontal = pageGutter)) {
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).clickable { back() }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 20.dp) }
-            Text(tr("Keyboard", "Klavye"), color = T.text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Box(Modifier.size(40.dp).clickable { if (KbPage.cur != null) KbPage.cur = null else back() }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 20.dp) }
+            Text(KbPage.cur ?: tr("Keyboard", "Klavye"), color = T.text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             Box(Modifier.size(40.dp).clickable { showKb = !showKb }, contentAlignment = Alignment.Center) { PIcon("keyboard", if (showKb) T.accent else T.text, 22.dp) }
         }
-        ExtraLookRow()
+        val home = KbPage.cur == null
+        if (home) ExtraLookRow()
 
         // set-up: switch the keyboard on, then pick it
-        PCard {
+        if (home) PCard {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PButton(tr("Turn on", "Etkinleştir"), Modifier.weight(1f)) { ctx.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                 PButton(tr("Choose", "Seç"), Modifier.weight(1f)) { (ctx.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker() }
@@ -149,7 +154,7 @@ fun KeyboardSettings(back: () -> Unit) {
 
         // themes
         // search the settings: the sections open and only the matching switches show
-        PField(KbFind.q, { KbFind.q = it }, tr("Search settings", "Ayarlarda ara"), Modifier.fillMaxWidth().padding(vertical = 6.dp))
+        if (home) PField(KbFind.q, { KbFind.q = it }, tr("Search settings", "Ayarlarda ara"), Modifier.fillMaxWidth().padding(vertical = 6.dp))
         // the features that matter most, all in one place: pick what you want (each one is also in its own section below)
         KbSection("tune", tr("Pick your features", "Özelliklerini seç")) {
             Switch(tr("Suggestions", "Öneriler"), tr("The bar above the keys offers words", "Tuşların üstündeki çubuk kelime önerir"), KeyboardPrefs.suggestions) { KeyboardPrefs.suggestions = it; save() }
@@ -158,7 +163,7 @@ fun KeyboardSettings(back: () -> Unit) {
             Switch(tr("Capital at the start of a sentence", "Cümle başında büyük harf"), "", KeyboardPrefs.autoCap) { KeyboardPrefs.autoCap = it; save() }
             Switch(tr("Emoji suggestions", "Emoji önerileri"), tr("A word can offer its emoji", "Kelime kendi emojisini önerebilir"), KeyboardPrefs.emojiPredictions) { KeyboardPrefs.emojiPredictions = it; save() }
             Switch(tr("Mark a possible slip", "Olası yazım hatasını işaretle"), tr("A small grey dot on a word you typed that looks like a kept mistake", "Yazdığın kelime kalmış bir hataya benziyorsa küçük gri nokta"), KeyboardPrefs.slipMark) { KeyboardPrefs.slipMark = it; save() }
-            Switch(tr("Block Circle to Search", "Circle to Search'ü engelle"), tr("The keys stay above the home bar, so the bottom keys can be held", "Tuşlar ana çubuğun üstünde durur, alt tuşlar basılı tutulabilir"), KeyboardPrefs.blockCts) { KeyboardPrefs.blockCts = it; save() }
+            Switch(tr("Block Circle to Search", "Circle to Search'ü engelle"), tr("Off while the keyboard is up (root or Shizuku); hold Win to open it", "Klavye açıkken kapalı (root ya da Shizuku); açmak için Win'e basılı tut"), KeyboardPrefs.blockCts) { KeyboardPrefs.blockCts = it; save() }
             Switch(tr("Swipe typing", "Kaydırarak yazma"), "", KeyboardPrefs.glide) { KeyboardPrefs.glide = it; save() }
             Switch(tr("Number row", "Sayı satırı"), "", KeyboardPrefs.numberRow) { KeyboardPrefs.numberRow = it; save() }
             Switch(tr("Symbols on long press", "Basılı tutunca semboller"), "", KeyboardPrefs.longPressSymbols) { KeyboardPrefs.longPressSymbols = it; save() }
@@ -324,7 +329,16 @@ fun KeyboardSettings(back: () -> Unit) {
                 }
             }
         }
-        KbSection("keyboard", tr("Swipes and keys", "Kaydırma ve tuşlar")) {
+        // swipes on a key (not swipe typing): a flick up, the corners, a circle, out and back, Shift held with another finger
+        KbSection("touch", tr("Key swipes", "Tuş kaydırmaları")) {
+            Switch(tr("Flick up for the symbol", "Yukarı kaydırınca sembol"), tr("A short flick up on a key types its first long-press character", "Tuşu kısaca yukarı kaydırmak uzun basış karakterini yazar"), KeyboardPrefs.flick) { KeyboardPrefs.flick = it; save() }
+            Switch(tr("Corner swipes", "Köşe kaydırmaları"), tr("Swipe a letter toward a corner for the symbol or key written there (Esc, Tab, Copy ...). Turns swipe typing off", "Harfi köşesine kaydırınca orada yazan sembol ya da tuş çalışır (Esc, Tab, Kopyala ...). Kaydırarak yazmayı kapatır"), KeyboardPrefs.corners) { KeyboardPrefs.corners = it; save() }
+            if (KeyboardPrefs.corners) Switch(tr("Symbols on the corners", "Köşelerde semboller"), tr("The small labels around each letter", "Her harfin çevresindeki küçük yazılar"), KeyboardPrefs.cornerHints) { KeyboardPrefs.cornerHints = it; save() }
+            Switch(tr("Shift + key", "Shift + tuş"), tr("Hold Shift with one finger and tap a key with another: its extra character is typed (/ @ ...)", "Bir parmağınla Shift'i basılı tut, diğeriyle bir tuşa dokun: tuşun ek karakteri yazılır (/ @ ...)"), KeyboardPrefs.holdShiftSymbols) { KeyboardPrefs.holdShiftSymbols = it; save() }
+            Switch(tr("Circle and round trip", "Daire ve gidiş-dönüş"), tr("A circle on a letter types its capital, out and back types its accent. Turns swipe typing off", "Harfte daire büyük harfini, gidip dönmek aksanlısını yazar. Kaydırarak yazmayı kapatır"), KeyboardPrefs.circleGestures) { KeyboardPrefs.circleGestures = it; save() }
+        }
+
+        KbSection("keyboard", tr("Keys and rows", "Tuşlar ve satırlar")) {
             // the layout kind: letters as on a computer or a phone, an old phone keypad, or the PC one with Esc, Ctrl, arrows and F keys
             Text(tr("Layout type", "Düzen türü"), color = T.sub, fontSize = 12.sp)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -338,12 +352,7 @@ fun KeyboardSettings(back: () -> Unit) {
                 }
             }
             Switch(tr("Swipe typing", "Kaydırarak yazma"), tr("Slide over the letters to type a word", "Harflerin üstünde kaydırarak kelime yaz"), KeyboardPrefs.glide) { KeyboardPrefs.glide = it; save() }
-            Switch(tr("Flick up for the symbol", "Yukarı kaydırınca sembol"), tr("A short flick up on a key types its first long-press character", "Tuşu kısaca yukarı kaydırmak uzun basış karakterini yazar"), KeyboardPrefs.flick) { KeyboardPrefs.flick = it; save() }
-            Switch(tr("Corner swipes", "Köşe kaydırmaları"), tr("Swipe a letter toward a corner for the symbol or key written there (Esc, Tab, Copy ...). Turns swipe typing off", "Harfi köşesine kaydırınca orada yazan sembol ya da tuş çalışır (Esc, Tab, Kopyala ...). Kaydırarak yazmayı kapatır"), KeyboardPrefs.corners) { KeyboardPrefs.corners = it; save() }
-            if (KeyboardPrefs.corners) Switch(tr("Symbols on the corners", "Köşelerde semboller"), tr("The small labels around each letter", "Her harfin çevresindeki küçük yazılar"), KeyboardPrefs.cornerHints) { KeyboardPrefs.cornerHints = it; save() }
             Switch(tr("Files in the bar", "Çubukta dosyalar"), tr("Five letters of a file's name offer that file at the right of the bar", "Bir dosya adının beş harfi yazılınca o dosya çubuğun sağında önerilir"), KeyboardPrefs.fileSuggest) { KeyboardPrefs.fileSuggest = it; save() }
-            Switch(tr("Shift + key", "Shift + tuş"), tr("Hold Shift with one finger and tap a key with another: its extra character is typed (/ @ ...)", "Bir parmağınla Shift'i basılı tut, diğeriyle bir tuşa dokun: tuşun ek karakteri yazılır (/ @ ...)"), KeyboardPrefs.holdShiftSymbols) { KeyboardPrefs.holdShiftSymbols = it; save() }
-            Switch(tr("Circle and round trip", "Daire ve gidiş-dönüş"), tr("A circle on a letter types its capital, out and back types its accent. Turns swipe typing off", "Harfte daire büyük harfini, gidip dönmek aksanlısını yazar. Kaydırarak yazmayı kapatır"), KeyboardPrefs.circleGestures) { KeyboardPrefs.circleGestures = it; save() }
             Switch(tr("Phone keypad (multi-tap)", "Telefon tuş takımı (çoklu basış)"), tr("Letters on nine digit keys, as on an old phone", "Harfler dokuz rakam tuşunda, eski telefonlardaki gibi"), KeyboardPrefs.multiTap) { KeyboardPrefs.multiTap = it; save() }
             Switch(tr("Animations", "Animasyonlar"), "", KeyboardPrefs.anim) { KeyboardPrefs.anim = it; save() }
             Switch(tr("Smooth mode", "Akıcı mod"), tr("No animations, effects, RGB light or neural weighing", "Animasyon, efekt, RGB ışık ve sinirsel tartım yok"), KeyboardPrefs.smooth) { KeyboardPrefs.smooth = it; save() }
@@ -1003,19 +1012,38 @@ private fun OrientPreview(land: Boolean, dark: Boolean) {
 private object KbBackupPw { var pw by androidx.compose.runtime.mutableStateOf("") }
 private object KbFind { var q by androidx.compose.runtime.mutableStateOf("") }
 
+/** The page of the keyboard settings that is open (a section's title), or null for the list of sections. */
+internal object KbPage { var cur by androidx.compose.runtime.mutableStateOf<String?>(null) }
+
+/**
+ * A section of the keyboard settings, as a page of its own: on the list it is one row (its icon, its name, a chevron) that opens it; open, only it shows.
+ * While searching, every section shows what matches (a section whose name matches shows all of it).
+ */
 @Composable
 private fun KbSection(icon: String, title: String, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
-    var open by androidx.compose.runtime.saveable.rememberSaveable(title) { androidx.compose.runtime.mutableStateOf(false) }
-    val searching = KbFind.q.isNotBlank()
-    PCard(Modifier.padding(vertical = 5.dp)) {
-        Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            PIcon(icon, T.accent, 22.dp)
-            Text(title, color = T.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
-            PIcon("chevron", T.sub, 20.dp, Modifier.graphicsLayer { rotationZ = if (open || searching) 90f else 0f })
+    val q = KbFind.q.trim()
+    when {
+        KbPage.cur == title -> Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) { content() }
+        KbPage.cur != null -> {}
+        q.isNotEmpty() -> PCard(Modifier.padding(vertical = 5.dp)) {
+            Row(Modifier.fillMaxWidth().clickable { KbFind.q = ""; KbPage.cur = title }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                PIcon(icon, T.accent, 22.dp)
+                Text(title, color = T.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
+                PIcon("chevron", T.sub, 20.dp)
+            }
+            androidx.compose.runtime.CompositionLocalProvider(LocalKbSectionHit provides title.contains(q, true)) { content() }
         }
-        if (open || searching) content()
+        else -> Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(12.dp)).background(T.panel).clickable { KbPage.cur = title }.padding(horizontal = 14.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            PIcon(icon, T.accent, 22.dp)
+            Text(title, color = T.text, fontSize = 16.sp, modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
+            PIcon("chevron", T.sub, 18.dp)
+        }
     }
 }
+
+/** True inside a section whose own name matches the search: all its settings show, not only the matching ones. */
+private val LocalKbSectionHit = androidx.compose.runtime.compositionLocalOf { false }
 
 @Composable
 private fun Title(text: String) {
@@ -1025,7 +1053,7 @@ private fun Title(text: String) {
 @Composable
 private fun Switch(title: String, sub: String, on: Boolean, onChange: (Boolean) -> Unit) {
     val q = KbFind.q.trim()
-    if (q.isNotEmpty() && !title.contains(q, true) && !sub.contains(q, true)) return
+    if (q.isNotEmpty() && !LocalKbSectionHit.current && !title.contains(q, true) && !sub.contains(q, true)) return
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 8.dp)) {
             Text(title, color = T.text, fontSize = 15.sp)

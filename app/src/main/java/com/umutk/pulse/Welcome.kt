@@ -271,6 +271,10 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
+    "keyboard" to (tr("Keyboard settings: a page for each section, search through all; Key swipes on their own page.",
+        "Klavye ayarları: her bölüm ayrı sayfa, hepsinde arama; Tuş kaydırmaları kendi sayfasında.")),
+    "lock" to (tr("Block Circle to Search works with root or Shizuku; hold Win to open it.",
+        "Circle to Search engeli root ya da Shizuku ile çalışır; açmak için Win'e basılı tut.")),
     "office" to (tr("Office: zoom grows around your fingers; turning the phone keeps your place.",
         "Office: yakınlaştırma parmaklarının ortasına doğru; telefonu çevirince yerin korunur.")),
     "play" to (tr("YTX: Progress bar in Settings: rainbow, one colour or colour cycle, your own knob.",
