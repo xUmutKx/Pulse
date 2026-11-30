@@ -389,6 +389,36 @@ class BottleTile : ToolkitTile() {
     // a tap spins in the panel: the tile shows the angle the bottle stops at (0 is up)
     override fun subtitleFor(values: FloatArray?): String? = prefs.getInt("bottle_last", -1).takeIf { it >= 0 }?.let { "$it°" }
     override fun act(): Boolean { prefs.edit().putInt("bottle_last", (0..359).random()).apply(); return true }
+    private var spinStep: Runnable? = null
+
+    private fun showAngle(angle: Int) {
+        val d = androidx.core.content.ContextCompat.getDrawable(this, R.drawable.ic_qs_bottle)?.mutate() ?: return
+        val size = 128
+        val bmp = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+        val cv = android.graphics.Canvas(bmp)
+        cv.rotate(angle.toFloat(), size / 2f, size / 2f)
+        d.setBounds(size / 10, size / 10, size - size / 10, size - size / 10)
+        d.setTint(android.graphics.Color.WHITE)
+        d.draw(cv)
+        qsTile?.apply {
+            state = Tile.STATE_ACTIVE
+            icon = Icon.createWithBitmap(bmp)
+            subtitleCompat = "$angle°"
+            updateTile()
+        }
+    }
+
+    override fun onStartListening() {
+        super.onStartListening()
+        prefs.getInt("bottle_last", -1).takeIf { it >= 0 }?.let(::showAngle)
+    }
+
+    override fun onStopListening() {
+        spinStep?.let(main::removeCallbacks)
+        spinStep = null
+        super.onStopListening()
+    }
+
     // the bottle on the tile itself: for 1.5 s it jumps to one random direction after another, then it stops on the one that came up
     override fun onClick() {
         val target = (0..359).random()
@@ -408,10 +438,12 @@ class BottleTile : ToolkitTile() {
                 // a little room round the bottle so its ends are not cut when it lies across
                 d.setBounds(size / 10, size / 10, size - size / 10, size - size / 10); d.setTint(android.graphics.Color.WHITE); d.draw(cv)
                 qsTile?.apply { state = Tile.STATE_ACTIVE; icon = Icon.createWithBitmap(bmp); subtitleCompat = if (i >= frames) "$target°" else null; updateTile() }
-                if (i < frames) { i++; main.postDelayed(this, 107L) }
+                if (i < frames) { i++; main.postDelayed(this, 107L) } else spinStep = null
             }
         }
-        main.removeCallbacksAndMessages(null); main.post(step)
+        spinStep?.let(main::removeCallbacks)
+        spinStep = step
+        main.post(step)
     }
 }
 private val DICE_FACES = intArrayOf(R.drawable.ic_dice_1, R.drawable.ic_dice_2, R.drawable.ic_dice_3, R.drawable.ic_dice_4, R.drawable.ic_dice_5, R.drawable.ic_dice_6)

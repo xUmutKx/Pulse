@@ -96,16 +96,14 @@ fun Welcome(onDone: () -> Unit) {
         }
 
         WelcomeCard(tr("What's new", "Yenilikler")) {
-            WelcomeLine(tr("Keyboard: a floating keyboard, a number pad with +, a rounded suggestion bar and a custom bottom key.",
-                "Klavye: yüzen klavye, + tuşlu sayı paneli, yuvarlak öneri çubuğu ve özel alt tuş."))
-            WelcomeLine(tr("Game Hub: your game library with covers, play time, hidden games and the Play button.",
-                "Game Hub: kapaklı oyun kütüphanesi, oynama süresi, gizli oyunlar ve Oyna düğmesi."))
-            WelcomeLine(tr("Weather from several sources combined, and the last forecast when nothing answers.",
-                "Hava durumu: birden çok kaynak birleşik, hiçbiri yanıt vermezse son tahmin."))
-            WelcomeLine(tr("Alarms: awake check, its own volume for the final ring, and a dismiss you hold and drag.",
-                "Alarmlar: uyanıklık kontrolü, son çalmanın kendi sesi ve basılı tutup sürükleyerek kapatma."))
-            WelcomeLine(tr("Video links from other apps open in Pulse, with a download or an outside player.",
-                "Diğer uygulamalardan gelen video bağlantıları Pulse'ta açılır: indirme ya da dış oynatıcı."))
+            WelcomeLine(tr("Office PDFs zoom around your fingers; Recents avoid duplicate files, and large text previews render only visible chunks.",
+                "Office PDF'leri parmakların etrafında yakınlaşır; Son kullanılanlar yinelenen dosyaları göstermez, büyük metin önizlemeleri yalnızca görünen bölümleri işler."))
+            WelcomeLine(tr("Quick Paste refreshes copied text and screenshots immediately; used or deleted screenshots leave the clipboard.",
+                "Hızlı Yapıştır kopyalanan metinleri ve ekran görüntülerini anında yeniler; kullanılan veya silinen ekran görüntüleri panodan kaldırılır."))
+            WelcomeLine(tr("Emoji-panel swipes now dismiss the keyboard without interrupting grid scrolling.",
+                "Emoji paneli kaydırmaları artık ızgara hareketini kesmeden klavyeyi kapatıyor."))
+            WelcomeLine(tr("The Spin the bottle tile remembers its final direction, and the AMOLED keyboard keeps a steady white accent.",
+                "Şişe çevirme kutucuğu son yönünü hatırlar; AMOLED klavye sabit beyaz vurgu rengini kullanır."))
         }
 
         WelcomeCard(tr("Built from open source", "Açık kaynak parçalar")) {
@@ -271,6 +269,14 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
+    "clipboard" to (tr("Quick Paste refreshes copied content immediately and removes used or deleted screenshots.",
+        "Hızlı Yapıştır kopyalanan içeriği anında yeniler, kullanılan veya silinen ekran görüntülerini kaldırır.")),
+    "emoji" to (tr("Emoji-panel swipes dismiss the keyboard without interrupting grid scrolling.",
+        "Emoji paneli kaydırmaları klavyeyi kapatırken ızgara hareketini kesmez.")),
+    "bottle" to (tr("The Spin the bottle tile remembers its final direction.",
+        "Şişe çevirme kutucuğu son yönünü hatırlar.")),
+    "keyboard" to (tr("The AMOLED keyboard keeps a steady white accent.",
+        "AMOLED klavye sabit beyaz vurgu rengini kullanır.")),
     "office" to (tr("PDF zoom now stays anchored under your fingers.",
         "PDF yakınlaştırması artık parmaklarının altındaki noktayı koruyor.")),
     "recent" to (tr("Recent files no longer list the same document twice.",

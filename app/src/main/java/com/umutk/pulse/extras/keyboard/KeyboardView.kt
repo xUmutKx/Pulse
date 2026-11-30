@@ -211,6 +211,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.findRootCoordinates
@@ -703,6 +704,9 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
                                 drawPath(androidx.compose.ui.graphics.Path().apply {
                                     moveTo(center.x - r * .32f, center.y - r * .45f); lineTo(center.x + r * .5f, center.y); lineTo(center.x - r * .32f, center.y + r * .45f); close()
                                 }, Color.White)
+                            }
+                            if (st.shotThumb == null && !st.shotVideo && st.shotFile.isEmpty()) {
+                                Icon(kbIcon(th, "ContentPaste"), null, tint = th.sub, modifier = Modifier.size(24.dp))
                             }
                         }
                         else if (s.startsWith("\u0003")) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
@@ -1639,7 +1643,51 @@ private fun EmojiPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.
     // the same height as the keys, so the keyboard does not shrink; the search needs the keys under it and is taller
     if (st.artKeys && !split && q == null && tab == 11) { ArtKeysMode(th, st, act, keyH); return }
     val fixed = if (q == null && st.keysH > 0) Modifier.height(with(dens) { st.keysH.toDp() }) else Modifier
-    Column(Modifier.fillMaxWidth().then(fixed)) {
+    val dismissEmojiPull = remember(act, dens) {
+        object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+            private var pulled = 0f
+            private var dismissed = false
+
+            override fun onPreScroll(
+                available: androidx.compose.ui.geometry.Offset,
+                source: androidx.compose.ui.input.nestedscroll.NestedScrollSource,
+            ): androidx.compose.ui.geometry.Offset {
+                if (source == androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput && available.y < 0f) {
+                    pulled = 0f
+                    dismissed = false
+                }
+                return androidx.compose.ui.geometry.Offset.Zero
+            }
+
+            override fun onPostScroll(
+                consumed: androidx.compose.ui.geometry.Offset,
+                available: androidx.compose.ui.geometry.Offset,
+                source: androidx.compose.ui.input.nestedscroll.NestedScrollSource,
+            ): androidx.compose.ui.geometry.Offset {
+                if (source == androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput && available.y > 0f) {
+                    pulled += available.y
+                    if (pulled >= with(dens) { 72.dp.toPx() } && !dismissed) {
+                        dismissed = true
+                        act.hide()
+                    }
+                } else if (available.y < 0f) {
+                    pulled = 0f
+                    dismissed = false
+                }
+                return androidx.compose.ui.geometry.Offset.Zero
+            }
+
+            override suspend fun onPostFling(
+                consumed: androidx.compose.ui.unit.Velocity,
+                available: androidx.compose.ui.unit.Velocity,
+            ): androidx.compose.ui.unit.Velocity {
+                pulled = 0f
+                dismissed = false
+                return androidx.compose.ui.unit.Velocity.Zero
+            }
+        }
+    }
+    Column(Modifier.fillMaxWidth().then(fixed).nestedScroll(dismissEmojiPull)) {
         // on the symbol page the families sit above the search, where the thumb reaches them
         if (q == null && tab == 11) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
             fams.forEachIndexed { i, f ->

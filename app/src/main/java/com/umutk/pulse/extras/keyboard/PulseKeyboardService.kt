@@ -165,6 +165,19 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     /** The clip last taken (its time and text), so the check on opening does not take the same one twice. */
     private var lastClipSig = ""
 
+    private fun clipSignature(clip: android.content.ClipData): String {
+        val stamp = if (android.os.Build.VERSION.SDK_INT >= 26) clip.description.timestamp else 0L
+        val item = clip.getItemAt(0)
+        return "$stamp|" + (item.text?.toString()?.take(200) ?: item.uri?.toString().orEmpty())
+    }
+
+    /** Clipboard listeners are occasionally skipped by other apps; check the current clip when suggestions refresh. */
+    private fun refreshClipboardIfChanged() {
+        if (st.incognito || st.plain) return
+        val clip = runCatching { clipboard?.primaryClip }.getOrNull()?.takeIf { it.itemCount > 0 } ?: return
+        if (clipSignature(clip) != lastClipSig) takeClip(false)
+    }
+
     /**
      * The newest copy into the keyboard's clipboard and the bar. The system does not always tell the keyboard about a copy (Circle to Search, Google Lens and
      * some overlays copy while no field is open), so the clipboard is also looked at whenever the keyboard opens: a copy of the last two minutes that was missed is taken then.
@@ -177,7 +190,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         if (st.incognito || st.plain) return
         if (android.os.Build.VERSION.SDK_INT >= 24 && clip.description.extras?.getBoolean("android.content.extra.IS_SENSITIVE") == true) return
         val stamp = if (android.os.Build.VERSION.SDK_INT >= 26) clip.description.timestamp else 0L
-        val sig = "$stamp|" + (clip.getItemAt(0).text?.toString()?.take(200) ?: clip.getItemAt(0).uri?.toString().orEmpty())
+        val sig = clipSignature(clip)
         if (sig == lastClipSig) return
         if (onOpen && (stamp == 0L || android.os.SystemClock.elapsedRealtime() - stamp > 120_000)) {
             lastClipSig = sig
@@ -209,8 +222,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 val thumb = runCatching { contentResolver.openInputStream(uri)?.use { ins -> android.graphics.BitmapFactory.decodeStream(ins, null, android.graphics.BitmapFactory.Options().apply { inSampleSize = 8 })?.asImageBitmap() } }.getOrNull()
                 withContext(Dispatchers.Main) {
                     st.clipItems = l
-                    val newest = l.firstOrNull { it.image != null }
-                    if (newest != null && thumb != null) {
+                    val newest = l.firstOrNull { it.src == uri.toString() && it.image != null }
+                    if (newest != null) {
                         quickClip = null; shotVideo = null; st.shotVideo = false; st.shotFile = ""; shotItem = newest
                         shotAt = SystemClock.uptimeMillis(); shotPinned = false; st.quickPinned = false; st.shotThumb = thumb
                         shotExpiry.removeCallbacks(shotExpire); shotExpiry.postDelayed(shotExpire, 15_000L)
@@ -519,7 +532,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             }
             withContext(Dispatchers.Main) { updateSuggestions() }
         }
-        st.clipItems = ClipStore.load(this)
+        st.clipItems = ClipStore.load(this, forceSourceCheck = true)
         clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         clipboard?.addPrimaryClipChangedListener(clipListener)
         // (the file observers are not set here: they are on only while the keyboard is on the screen, see startShotWatch)
@@ -577,7 +590,43 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         private var job: kotlinx.coroutines.Job? = null
         override fun onChange(selfChange: Boolean) {
             job?.cancel()
-            job = scope.launch { delay(250); checkShot(); checkVideo(); checkFile(); delay(900); checkShot(); checkVideo(); checkFile(); delay(2500); checkShot(); checkVideo(); checkFile(); delay(5000); checkShot(); checkVideo(); checkFile() }
+            job = scope.launch {
+                delay(250)
+                refreshClipItems()
+                checkShot(); checkVideo(); checkFile()
+                delay(900); checkShot(); checkVideo(); checkFile()
+                delay(2500); checkShot(); checkVideo(); checkFile()
+                delay(5000); checkShot(); checkVideo(); checkFile()
+            }
+        }
+    }
+
+    private fun refreshClipItems() {
+        scope.launch(Dispatchers.IO) {
+            val items = ClipStore.load(this@PulseKeyboardService, forceSourceCheck = true)
+            withContext(Dispatchers.Main) {
+                st.clipItems = items
+                val validGroup = shotGroup.filter { it.isFile && it.length() > 0L }
+                if (validGroup.size != shotGroup.size) {
+                    shotGroup = validGroup
+                    st.shotCount = validGroup.size
+                }
+                val waitingFileGone = shotVideo?.let { !it.isFile || it.length() == 0L } == true
+                if (waitingFileGone || shotItem?.let { shot -> items.none { it.id == shot.id } } == true) {
+                    shotItem = null
+                    if (waitingFileGone) {
+                        shotVideo = null
+                        shotGroup = emptyList()
+                        st.shotCount = 0
+                        st.shotVideo = false
+                        st.shotFile = ""
+                    }
+                    shotPinned = false
+                    st.quickPinned = false
+                    st.shotThumb = null
+                    updateSuggestions()
+                }
+            }
         }
     }
     /** The pictures already taken in (their numbers in the phone's picture list), so none is taken twice and none is skipped when two come close together. */
@@ -655,9 +704,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         val same = batchPaths.filter { kind(it) == kind(hit.third) }.map { java.io.File(it) }.filter { it.isFile && it.length() > 0 }
         // many pictures at once that are not from the camera or a screenshot (a zip opened, a folder copied) are not a thing to paste: nothing shows in the bar
         if (kind(hit.third) == 2 && same.size > 5) return
-        // only a stack made in the last ten seconds is added to; an older one (already pasted, or left behind) is not carried into the new picture's stack
-        val older = if (SystemClock.uptimeMillis() - shotAt < 10_000L) shotGroup else emptyList()
-        shotGroup = (same + older.filter { f -> f.isFile && kind(f.path) == kind(hit.third) && same.none { it.path == f.path } }).take(12)
+        // each newly detected batch replaces the previous one; an earlier screenshot is never carried into the new stack
+        shotGroup = same.take(12)
         st.shotCount = shotGroup.size
         val mime = when (file.extension.lowercase()) { "png" -> "image/png"; "webp" -> "image/webp"; "gif" -> "image/gif"; "heic", "heif" -> "image/heic"; else -> "image/jpeg" }
         // the newest copy wins the slot: a screenshot takes it from a copied text
@@ -962,7 +1010,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         if (!restarting) shownAt = android.os.SystemClock.uptimeMillis()
         runCatching { KeyboardPrefs.saverOn = (getSystemService(POWER_SERVICE) as android.os.PowerManager).isPowerSaveMode }
-        if (!restarting) runCatching { takeClip(true) }
+        runCatching { takeClip(true) }
         // a screenshot or download made a moment before the keyboard came up is offered too
         scope.launch { runCatching { checkShot(fromStart = true) } }
         super.onStartInputView(info, restarting)
@@ -2057,6 +2105,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 }
                 shotGroup = emptyList(); st.shotCount = 0
             } else if (v != null) pasteVideo(v, shotVideoMime) else shotItem?.let { pasteClip(it) }
+            val pastedSources = (grp.ifEmpty { listOfNotNull(v) }).map { android.net.Uri.fromFile(it).toString() }.toSet()
+            if (pastedSources.isNotEmpty()) st.clipItems = ClipStore.deleteSources(this, pastedSources)
             // what was pasted is not offered again: the stack is emptied also when the chip was held (pinned), or the next picture would carry it along
             shotGroup = emptyList(); st.shotCount = 0
             if (!shotPinned) { shotItem = null; shotVideo = null; st.shotVideo = false; st.shotFile = ""; st.shotThumb = null }; updateSuggestions(); return
@@ -3156,6 +3206,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     private fun updateSuggestions() {
         // no text field to write in (a game, a screen with no field): the bar has nothing to suggest, and nothing looks like typing
         if (currentInputConnection == null || (currentInputEditorInfo?.inputType == 0 && !st.terminal)) { st.slots = listOf("", "", ""); slotWords = arrayOf("", "", ""); target = null; return }
+        refreshClipboardIfChanged()
         if (st.trans) scheduleTrans()
         // a terminal (Termux): no word is open and nothing is mended, but the bar offers the commands and the words typed there before
         if (st.terminal && termApp && st.plain && KeyboardPrefs.suggestions) { termSuggestions(); return }

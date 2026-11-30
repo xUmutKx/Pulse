@@ -20,7 +20,7 @@ object ClipStore {
     private var loaded = false
 
     /** The files changed on disk (an import): read them again at the next use. */
-    fun reload() { loaded = false; items = emptyList() }
+    @Synchronized fun reload() { loaded = false; items = emptyList() }
 
     private fun read(c: Context) {
         if (loaded) return
@@ -43,17 +43,17 @@ object ClipStore {
     }
 
     /** The items now (old unpinned ones dropped first). */
-    fun load(c: Context): List<ClipItem> {
+    @Synchronized fun load(c: Context, forceSourceCheck: Boolean = false): List<ClipItem> {
         read(c)
         // 0 hours = for ever; otherwise the unpinned ones older than that go
         val hours = KeyboardPrefs.clipHours
         val limit = if (hours <= 0) Long.MIN_VALUE else System.currentTimeMillis() - hours * 3_600_000L
         val nowMs = System.currentTimeMillis()
-        val checkGone = nowMs - lastGoneCheck > 20_000L
+        val checkGone = forceSourceCheck || nowMs - lastGoneCheck > 20_000L
         if (checkGone) lastGoneCheck = nowMs
-        // a picture whose original was deleted elsewhere (the gallery, Files) leaves the clipboard too; a pinned one stays
+        // a picture whose original was deleted elsewhere (the gallery, Files) leaves the clipboard too
         // a picture whose own copy is gone (the app's storage was cleared, a cleaner took it) would stay as an empty tile: it leaves the list, pinned or not
-        val keep = items.filter { (it.pinned || it.time >= limit) && !(checkGone && !it.pinned && it.src != null && originalGone(c, it.src)) && (it.image == null || File(it.image).let { f -> f.isFile && f.length() > 0 }) }
+        val keep = items.filter { (it.pinned || it.time >= limit) && !(checkGone && it.src != null && originalGone(c, it.src)) && (it.image == null || File(it.image).let { f -> f.isFile && f.length() > 0 }) }
         if (keep.size != items.size) { drop(c, items - keep.toSet()); items = keep; write(c) }
         return sorted(items)
     }
@@ -76,7 +76,7 @@ object ClipStore {
         gone.forEach { g -> g.image?.let { p -> val f = File(p); if (f.canonicalPath.startsWith(own)) f.delete() } }
     }
 
-    fun addText(c: Context, t: String): List<ClipItem> {
+    @Synchronized fun addText(c: Context, t: String): List<ClipItem> {
         read(c)
         val text = t.trim()
         if (text.isEmpty() || text.length > 300_000) return load(c)
@@ -87,8 +87,10 @@ object ClipStore {
     }
 
     /** A picture copied: its bytes are kept in the app's files (the source may go away). Blocking: call off the main thread. */
-    fun addImage(c: Context, uri: Uri): List<ClipItem> {
+    @Synchronized fun addImage(c: Context, uri: Uri): List<ClipItem> {
         read(c)
+        val source = uri.toString()
+        if (items.any { it.src == source && it.image?.let { path -> File(path).isFile } == true }) return load(c)
         runCatching {
             dir(c).mkdirs()
             val now = System.currentTimeMillis()
@@ -108,11 +110,11 @@ object ClipStore {
                     } else android.graphics.BitmapFactory.decodeFile(f.path, android.graphics.BitmapFactory.Options().apply { inSampleSize = 2 })
                     bmp != null && jpg.outputStream().use { o -> bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 92, o) }
                 }.getOrDefault(false)
-                if (ok) { f.delete(); items = items + ClipItem(now, "", jpg.path, now, false, uri.toString()); trim(c); write(c); return load(c) }
+                if (ok) { f.delete(); items = items + ClipItem(now, "", jpg.path, now, false, source); trim(c); write(c); return load(c) }
             }
             val real = File(dir(c), "$now." + if (head[0] == 0x89.toByte() && head[1] == 'P'.code.toByte()) "png" else "jpg")
             val path = if (f.renameTo(real)) real.path else f.path
-            items = items + ClipItem(now, "", path, now, false, uri.toString())
+            items = items + ClipItem(now, "", path, now, false, source)
             trim(c); write(c)
         }
         return load(c)
@@ -125,16 +127,25 @@ object ClipStore {
         if (un.size > max) { val gone = un.drop(max); drop(c, gone); items = items - gone.toSet() }
     }
 
-    fun togglePin(c: Context, id: Long): List<ClipItem> {
+    @Synchronized fun togglePin(c: Context, id: Long): List<ClipItem> {
         read(c); items = items.map { if (it.id == id) ClipItem(it.id, it.text, it.image, it.time, !it.pinned, it.src) else it }; write(c); return load(c)
     }
 
-    fun delete(c: Context, ids: Set<Long>): List<ClipItem> {
+    @Synchronized fun delete(c: Context, ids: Set<Long>): List<ClipItem> {
         read(c); val gone = items.filter { it.id in ids }; drop(c, gone); items = items - gone.toSet(); write(c); return load(c)
     }
 
+    @Synchronized fun deleteSources(c: Context, sources: Set<String>): List<ClipItem> {
+        read(c)
+        val gone = items.filter { it.src in sources }
+        drop(c, gone)
+        items = items - gone.toSet()
+        write(c)
+        return load(c)
+    }
+
     /** Everything that is not pinned. */
-    fun clear(c: Context): List<ClipItem> {
+    @Synchronized fun clear(c: Context): List<ClipItem> {
         read(c); val gone = items.filter { !it.pinned }; drop(c, gone); items = items - gone.toSet(); write(c); return load(c)
     }
 }

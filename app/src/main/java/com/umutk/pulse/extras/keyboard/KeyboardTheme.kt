@@ -81,7 +81,7 @@ object KeyboardThemes {
                 else -> { val bg = c(0xFF28343A); KbTheme(id, bg, if (flat) bg else c(0xFF424D54), c(0xFFE3E8EB), if (flat) bg else c(0xFF313C42), c(0xFFE3E8EB), c(0xFF6DB1A8), c(0xFF0B2B27), bg, c(0xFF4F5B62), c(0xFFAAB6BD), 12, icons = "rounded") }
             }
         }
-        "amoled" -> KbTheme(id, c(0xFF000000), c(0xFF1F1F1F), c(0xFFFFFFFF), c(0xFF141414), c(0xFFFFFFFF), c(0xFFB0B0B0), c(0xFF000000), c(0xFF000000), c(0xFF2B2B2B), c(0xFF9A9A9A), 10, icons = "outlined")
+        "amoled" -> KbTheme(id, c(0xFF000000), c(0xFF1F1F1F), c(0xFFFFFFFF), c(0xFF141414), c(0xFFFFFFFF), c(0xFFFFFFFF), c(0xFF000000), c(0xFF000000), c(0xFF2B2B2B), c(0xFF9A9A9A), 10, icons = "outlined")
         "material" -> if (dark) KbTheme(id, c(0xFF1C1B1F), c(0xFF36343B), c(0xFFE6E1E5), c(0xFF2B2930), c(0xFFE6E1E5), c(0xFFD0BCFF), c(0xFF381E72), c(0xFF2B2930), c(0xFF49454F), c(0xFFCAC4D0), 12, icons = "rounded")
         else KbTheme(id, c(0xFFFEF7FF), c(0xFFFFFFFF), c(0xFF1D1B20), c(0xFFE7E0EC), c(0xFF1D1B20), c(0xFF6750A4), c(0xFFFFFFFF), c(0xFFF3EDF7), c(0xFFE6E0E9), c(0xFF49454F), 12, icons = "rounded")
         // the Samsung keyboard's own greys: black board, lighter letter keys, darker function keys, the blue of its action key
