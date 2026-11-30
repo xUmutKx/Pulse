@@ -18,6 +18,6 @@ class KeyboardTile : TileService() {
         KbAnywhere.show(this)
         val open = AccessKeyboardService.instance?.padOpen() == true
         qsTile?.apply { state = if (open) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE; updateTile() }
-        if (open) collapsePanel()
+        collapsePanel()
     }
 }

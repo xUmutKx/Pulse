@@ -269,8 +269,8 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "keyboard" to (tr("The floating keyboard opens only when requested from Quick Settings, then hides when switched off. Resize it diagonally; its grip matches the keyboard, and the extra Copy/Clear panel is gone.",
-        "Yüzen klavye yalnızca Hızlı Ayarlar'dan istendiğinde açılır, kapatılınca gizlenir. Çapraz sürükleyerek boyutlandır; tutamacı klavyeyle aynı görünümdedir ve ek Kopyala/Temizle alanı kaldırıldı.")),
+    "keyboard" to (tr("The floating keyboard opens only when requested from Quick Settings, then hides and returns to the app when switched off. Resize it diagonally; its grip matches the keyboard, and the extra Copy/Clear panel is gone.",
+        "Yüzen klavye yalnızca Hızlı Ayarlar'dan istendiğinde açılır; kapatılınca gizlenir ve uygulamaya dönülür. Çapraz sürükleyerek boyutlandır; tutamacı klavyeyle aynı görünümdedir ve ek Kopyala/Temizle alanı kaldırıldı.")),
     "emoji" to (tr("Emoji suggestions stay together in the rightmost slot, with no emoji in the left word suggestions; holding either opens emoji search.",
         "Emoji önerileri en sağdaki alanda yan yana kalır; soldaki kelime önerilerinde emoji görünmez. Basılı tutunca emoji araması açılır.")),
 )
