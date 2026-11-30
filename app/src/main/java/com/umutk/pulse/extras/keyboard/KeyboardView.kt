@@ -498,15 +498,34 @@ private fun NumPad(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.comp
 /** A chosen layout, over whatever the field itself would ask for. "Default" clears the pick, so the field decides again. */
 @Composable
 private fun LayoutPanel(th: KbTheme, st: KbState, keyH: androidx.compose.ui.unit.Dp) {
+    val ctx = LocalContext.current
     // each layout has its own icon; the rows share the height evenly
-    val options = listOf(Triple(null, tr("Default", "Varsayılan"), "Keyboard"), Triple("numpad", tr("Numbers", "Sayılar"), "Pin"), Triple("game", tr("Game controls", "Oyun tuşları"), "SportsEsports"), Triple("gamepad", tr("Gamepad", "Gamepad"), "SportsEsports"))
+    val options = listOf(
+        Triple(null, tr("Default", "Varsayılan"), "Keyboard"),
+        Triple("phone", tr("Old phone (T9)", "Eski telefon (T9)"), "Keyboard"),
+        Triple("numpad", tr("Numbers", "Sayılar"), "Pin"),
+        Triple("game", tr("Game controls", "Oyun tuşları"), "SportsEsports"),
+        Triple("gamepad", tr("Gamepad", "Gamepad"), "SportsEsports"),
+    )
     Column(Modifier.fillMaxWidth().height(keyH * 4f), verticalArrangement = Arrangement.SpaceEvenly) {
         Text(tr("Key layout", "Tuş düzeni"), color = th.sub, fontSize = 12.sp, modifier = Modifier.padding(start = 14.dp))
         options.forEach { (v, label, icon) ->
             // the gamepad is one of the layouts: it opens its own panel
-            val on = if (v == "gamepad") st.panel == "gamepad" else st.forceLayout == v
+            val on = when (v) {
+                "phone" -> KeyboardPrefs.multiTap
+                "gamepad" -> st.panel == "gamepad"
+                else -> !KeyboardPrefs.multiTap && st.forceLayout == v
+            }
             Row(
-                Modifier.fillMaxWidth().clickable { if (v == "gamepad") st.panel = "gamepad" else { st.forceLayout = v; st.panel = "keys" } }.padding(horizontal = 14.dp),
+                Modifier.fillMaxWidth().clickable {
+                    if (v == "gamepad") st.panel = "gamepad"
+                    else {
+                        KeyboardPrefs.multiTap = v == "phone"
+                        KeyboardPrefs.save(ctx)
+                        st.forceLayout = if (v == "phone") null else v
+                        st.panel = "keys"
+                    }
+                }.padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(if (icon == "SportsEsports") Icons.Rounded.SportsEsports else kbIcon(th, icon), null, tint = if (on) th.accent else th.text, modifier = Modifier.size(22.dp))
@@ -925,7 +944,7 @@ private fun androidx.compose.foundation.layout.BoxScope.HoldHint(th: KbTheme, ki
     if (h != "none") Icon(toolIcon(th, h), null, tint = if (listening) th.accent else th.text.copy(alpha = .7f), modifier = Modifier.align(Alignment.TopCenter).padding(top = 3.dp).size(15.dp))
 }
 
-private fun toolOn(id: String, st: KbState) = when (id) { "incognito" -> st.incognito; "float" -> KeyboardPrefs.floating; "autocorrect" -> KeyboardPrefs.autocorrect; "onehand" -> KeyboardPrefs.oneHand != "off"; "glide" -> KeyboardPrefs.glide; "arrows" -> KeyboardPrefs.arrows; "keyset" -> st.panel == "keyset"; "proRow" -> (if (KeyboardPrefs.theme == "samsung") KeyboardPrefs.samProRow else KeyboardPrefs.proRowAt(st.land)); "numbers" -> KeyboardPrefs.numberRowAt(st.land); "layout" -> st.panel == "layout" || st.forceLayout != null; else -> false }
+private fun toolOn(id: String, st: KbState) = when (id) { "incognito" -> st.incognito; "autocorrect" -> KeyboardPrefs.autocorrect; "onehand" -> KeyboardPrefs.oneHand != "off"; "glide" -> KeyboardPrefs.glide; "arrows" -> KeyboardPrefs.arrows; "keyset" -> st.panel == "keyset"; "proRow" -> (if (KeyboardPrefs.theme == "samsung") KeyboardPrefs.samProRow else KeyboardPrefs.proRowAt(st.land)); "numbers" -> KeyboardPrefs.numberRowAt(st.land); "layout" -> st.panel == "layout" || st.forceLayout != null; else -> false }
 
 /** The keyboard is drawn for a screen turned sideways (its own height and rows, see KeyboardPrefs.heightAt). */
 @Composable
@@ -1983,7 +2002,7 @@ private class MenuItem(val id: String, val icon: ImageVector, val label: String,
 @Composable
 private fun MenuPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.compose.ui.unit.Dp) {
     val ids = KeyboardPrefs.menuItems.split(',').filter { id -> ExtraKeys.menu.any { it.first == id } }
-    val items = ids.map { id -> MenuItem(id, toolIcon(th, id), ExtraKeys.menu.first { it.first == id }.second, toolOn(id, st)) } + MenuItem("back", kbIcon(th, "Keyboard"), "Keys")
+    val items = ids.map { id -> MenuItem(id, toolIcon(th, id), ExtraKeys.menu.first { it.first == id }.second, toolOn(id, st)) }
     Column(Modifier.fillMaxWidth().height(panelHeight(st, keyH)).background(th.menu)) {
     LazyVerticalGrid(GridCells.Fixed(4), Modifier.fillMaxWidth().weight(1f)) {
         items(items) { m ->

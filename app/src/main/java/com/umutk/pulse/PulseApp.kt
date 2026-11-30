@@ -84,7 +84,7 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
         CoroutineScope(Dispatchers.IO).launch { LyricsMigrate.run(this@PulseApp) }
         // the folders Pulse made in Downloads before are moved under Download/Pulse (once the storage permission is there; nothing happens without it)
         if (android.os.Build.VERSION.SDK_INT < 28 || getProcessName() == packageName) CoroutineScope(Dispatchers.IO).launch { runCatching { PulseDirs.migrateAll() } }
-        // the small packs (icons of the older looks, more wallpapers, the Office Assistants: one download of about 2 MB) come once by themselves, from the main process only
+        // the older-look icons and full-size Windows wallpapers download automatically at first start, from the main process only
         if (android.os.Build.VERSION.SDK_INT < 28 || getProcessName() == packageName) runCatching { com.umutk.pulse.extras.store.PackAuto.firstRun(this) }
         // the ads start (play build) and Premium is checked with Google Play, so a reinstall gets it back
         com.umutk.pulse.ads.PulseAds.init(this)

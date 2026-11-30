@@ -443,20 +443,6 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         @Volatile var live: PulseKeyboardService? = null
     }
 
-    /** The floating look was switched on or off from outside (the tile): the window takes the new flags and touch area, the keyboard is drawn again. */
-    /**
-     * The keyboard shown where the phone is now, floating, even where no text box asked for it (a terminal, a game, a page of its own), as Hacker's Keyboard's
-     * notification did: the keyboard asks the system to show itself for the window in front.
-     */
-    fun showAnywhere() {
-        android.os.Handler(android.os.Looper.getMainLooper()).post {
-            KeyboardPrefs.floatSession = true
-            floatChanged()
-            if (android.os.Build.VERSION.SDK_INT >= 28) runCatching { requestShowSelf(0) }
-            else runCatching { @Suppress("DEPRECATION") (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInputFromInputMethod(window.window?.attributes?.token, 0) }
-        }
-    }
-
     fun floatChanged() {
         android.os.Handler(android.os.Looper.getMainLooper()).post {
             applyFloatWindow()
@@ -514,8 +500,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         }
         runCatching { (getSystemService(Context.INPUT_SERVICE) as android.hardware.input.InputManager).registerInputDeviceListener(deviceListener, null) }
         KeyboardPrefs.load(this)
-        // the tile's floating keyboard lasts across restarts of the keyboard until the tile is tapped again
-        KeyboardPrefs.floatSession = floatTileOn(this)
+        KeyboardPrefs.floatSession = false
         owner = StandByOwner().also { it.start() }
         st.lang = KeyboardPrefs.langList().first()
         scope.launch(Dispatchers.IO) { runCatching { EmojiData.index(this@PulseKeyboardService) } }
@@ -2009,6 +1994,15 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         val sl = st.slots.getOrNull(i).orEmpty()
         if (sl.startsWith("\u0002")) { st.previewShot = true; return }
         if (sl.startsWith("\u0001") && !sl.startsWith("\u0001🔑")) { quickClip?.let { st.previewText = it; return } }
+        if (KeyboardPrefs.emojiPredictions && EmojiData.isSymbolSuggestion(w)) {
+            val query = word.toString().ifBlank { prevWord.orEmpty() }
+            if (query.isNotBlank()) {
+                st.panel = "emoji"
+                st.emojiQuery = query
+                st.gifSearch = false
+                return
+            }
+        }
         // the address in the left slot of an empty box: held, all the saved addresses come up on the bar to pick from
         if (i == 0 && word.isEmpty() && '@' in w && emailRe.matches(w)) {
             val all = emailsSaved().filter { !KeyboardDictionary.isBanned(it) }.take(8)
@@ -2517,8 +2511,6 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             "media" -> { val am = getSystemService(AUDIO_SERVICE) as android.media.AudioManager; listOf(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP).forEach { a -> am.dispatchMediaKeyEvent(android.view.KeyEvent(a, android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)) } }
             "mediaNext" -> { val am = getSystemService(AUDIO_SERVICE) as android.media.AudioManager; listOf(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP).forEach { a -> am.dispatchMediaKeyEvent(android.view.KeyEvent(a, android.view.KeyEvent.KEYCODE_MEDIA_NEXT)) } }
             "onehand" -> { KeyboardPrefs.oneHand = when (KeyboardPrefs.oneHand) { "off" -> "right"; "right" -> "left"; else -> "off" }; KeyboardPrefs.save(this) }
-            // the keyboard of this text box floats (a smaller keyboard that is moved by its handle); the same item puts it back at the bottom
-            "float" -> { KeyboardPrefs.floating = !KeyboardPrefs.floating; KeyboardPrefs.save(this); floatChanged() }
             "arrows" -> { KeyboardPrefs.arrows = !KeyboardPrefs.arrows; KeyboardPrefs.save(this) }
             "keyset" -> st.panel = if (st.panel == "keyset") "keys" else "keyset"
             "layout" -> st.panel = if (st.panel == "layout") "keys" else "layout"
@@ -2632,8 +2624,6 @@ class PulseKeyboardService : InputMethodService(), KbActions {
 
     override fun hide() {
         finishWord("", false); requestHideSelf(0)
-        // an old floating window of the tile (from before the tile stopped opening one) goes too
-        runCatching { KeyboardFloatActivity.current?.finish() }
     }
 
     private var recognizer: android.speech.SpeechRecognizer? = null
@@ -2867,7 +2857,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             heldPrev[id] = get(); heldMods[id] = SystemClock.uptimeMillis(); heldUsed.remove(id)
             if (get() == 0) set(1)
             // the Win key held for a moment: Circle to Search, on purpose (it is blocked otherwise while the keyboard is up)
-            if (id == "win" && KeyboardPrefs.blockCts) { val t0 = heldMods[id]; kbRoot?.postDelayed({ if (heldMods[id] == t0 && id !in heldUsed) { heldUsed.add(id); CtsGuard.openNow { isInputViewShown } } }, 700) }
+            if (id == "win" && KeyboardPrefs.blockCts) { val t0 = heldMods[id]; kbRoot?.postDelayed({ if (heldMods[id] == t0 && id !in heldUsed) { heldUsed.add(id); CtsGuard.openNow { isInputViewShown } } }, 450) }
         } else {
             val prev = heldPrev.remove(id) ?: 0; val t0 = heldMods.remove(id) ?: return
             val used = heldUsed.remove(id)
@@ -3662,7 +3652,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             val pair = if (lower.length in 5..16) candCodes.firstNotNullOfOrNull { c0 -> looseSplit(c0, lower) } else null
             (others + listOfNotNull(pair) + wide).distinct().filter { it != lower }
         } else others
-        val emoji = if (KeyboardPrefs.emojiPredictions) (KeyboardDictionary.emoji(lower) ?: EmojiData.forWord(lower)) else null
+        val emojiOptions = if (KeyboardPrefs.emojiPredictions) EmojiData.suggestions(this@PulseKeyboardService, lower) else emptyList()
+        val emoji = emojiOptions.firstOrNull()
         val mid: String; val left: String; val right: String
         // Shift pressed while the word is open: the middle holds the capital-letter form (the one the correction would give, when there is one), and a tap puts it in
         val loc = lang.locale
@@ -3672,6 +3663,10 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         else if (capital) { mid = capped(typed); left = "\"$typed\""; right = emoji ?: others2.getOrNull(0)?.let { capped(cased(it, typed)) }.orEmpty() }
         else { mid = typed; left = others2.getOrNull(0)?.let { cased(it, typed) }.orEmpty(); right = emoji ?: others2.getOrNull(1)?.let { cased(it, typed) }.orEmpty() }
         val words = arrayOf(if (fix != null || capital) typed else left, mid, right)
+        if (fix == null && emojiOptions.size >= 2) {
+            val choices = arrayOf(emojiOptions[0], mid, emojiOptions[1])
+            return Triple(choices.toList(), choices, null)
+        }
         return Triple(listOf(left, mid, right), words, fix?.let { capped(cased(it.word, typed)) })
     }
 }

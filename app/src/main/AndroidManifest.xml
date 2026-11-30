@@ -1141,7 +1141,6 @@
         <!-- opens a tool page, bringing the one that is already open to the front instead of starting another (notifications and widgets use it) -->
         <!-- the ad offer before a tile's screen (the play build): a transparent window, started from the tile -->
         <activity android:name="com.umutk.pulse.ads.AdGateActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:taskAffinity="" android:noHistory="true" />
-        <activity android:name="com.umutk.pulse.extras.keyboard.KeyboardFloatActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:taskAffinity="" android:noHistory="true" />
         <activity android:name=".ToolOpenActivity" android:exported="false" android:theme="@android:style/Theme.NoDisplay" android:excludeFromRecents="true" android:taskAffinity="" android:noHistory="true" />
         <!-- screen cover tile (features/CoverTile): needs the overlay permission, the tile opens that page until it is granted -->
         <service android:name="com.umutk.pulse.features.CoverTile" android:exported="true" android:label="Screen cover" android:icon="@drawable/ic_qs_cover"
@@ -3347,8 +3346,8 @@
             <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/blackout_watch" />
         </service>
-        <!-- the accessibility keyboard: a keyboard window over any app while a text field is focused (extras/keyboard/AccessKeyboard.kt); switched on in Settings > Keyboard -->
-        <service android:name="com.umutk.pulse.extras.keyboard.AccessKeyboardService" android:exported="true" android:label="Pulse · Floating keyboard"
+        <!-- Keyboard anywhere: a keyboard window over any app, even without a text field (extras/keyboard/AccessKeyboard.kt). -->
+        <service android:name="com.umutk.pulse.extras.keyboard.AccessKeyboardService" android:exported="true" android:label="Pulse · Keyboard anywhere"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/accessibility_keyboard" />

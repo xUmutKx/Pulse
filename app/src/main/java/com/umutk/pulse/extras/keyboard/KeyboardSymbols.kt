@@ -85,4 +85,31 @@ object KeyboardSymbols {
         if (w.isEmpty()) return emptyList()
         return all.asSequence().flatMap { it.signs.asSequence() }.filter { s -> w.all { it in s.name } }.take(120).toList()
     }
+
+    fun suggestions(all: List<Family>, query: String, max: Int = 8): List<Sign> {
+        val aliases = mapOf("cicek" to "flower", "kalp" to "heart", "yildiz" to "star")
+        val words = EmojiData.norm(query).split(' ').filter { it.isNotEmpty() }.map { aliases[it] ?: it }
+        if (words.isEmpty()) return emptyList()
+        fun simple(s: String): Boolean {
+            if (Character.codePointCount(s, 0, s.length) > 2) return false
+            var i = 0
+            while (i < s.length) {
+                val cp = Character.codePointAt(s, i)
+                if (Character.isLetterOrDigit(cp) || Character.isWhitespace(cp)) return false
+                i += Character.charCount(cp)
+            }
+            return true
+        }
+        return all.asSequence().flatMap { it.signs.asSequence() }
+            .filter { sign ->
+                val name = EmojiData.norm(sign.name).split(' ')
+                simple(sign.ch) && words.all { word -> name.any { it.contains(word) } }
+            }
+            .distinctBy { it.ch }
+            .sortedWith(compareByDescending<Sign> { sign ->
+                val name = EmojiData.norm(sign.name).split(' ')
+                words.count { word -> word in name }
+            }.thenBy { it.name.length })
+            .take(max).toList()
+    }
 }

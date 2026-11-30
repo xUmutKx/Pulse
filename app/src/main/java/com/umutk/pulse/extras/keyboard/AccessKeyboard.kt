@@ -202,7 +202,7 @@ class AccessKeyboardService : AccessibilityService() {
                     }
                     // no field in front (a game, a screen with no text box): what is typed lands here, and can be copied out
                     if (!hasField) Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp)) {
-                        Text(AccessScratch.text.ifEmpty { tr("No text box here: type, then copy it", "Burada yazı kutusu yok: yaz, sonra kopyala") }, color = if (AccessScratch.text.isEmpty()) Color(0xFF9AA0B0) else Color.White,
+                        Text(AccessScratch.text.ifEmpty { tr("No text box here; typed text stays in this panel", "Burada yazı kutusu yok; yazılan metin bu panelde kalır") }, color = if (AccessScratch.text.isEmpty()) Color(0xFF9AA0B0) else Color.White,
                             fontSize = 15.sp, maxLines = 3, modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp))
                         Row {
                             Text(tr("Copy", "Kopyala"), color = Color(0xFF7FB0FF), fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
@@ -289,6 +289,12 @@ class AccessKeyboardService : AccessibilityService() {
     }
 
     fun closePad() = hidePad()
+    fun showAnywhere() {
+        AccessKeyboard.setOn(this, true)
+        showBubble()
+        showPad()
+    }
+    fun padOpen() = pad != null
 
     private fun hidePad() {
         val v = pad ?: return

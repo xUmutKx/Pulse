@@ -99,6 +99,10 @@ fun wallBias(lookId: String): BiasAlignment = BiasAlignment(themeWallPos(lookId,
 @Composable
 fun themeWallBitmap(lookId: String): androidx.compose.ui.graphics.ImageBitmap? {
     val ctx = LocalContext.current
+    val hdPack = com.umutk.pulse.extras.store.HdWalls.packFor(lookId)
+    androidx.compose.runtime.LaunchedEffect(hdPack?.first) {
+        hdPack?.first?.let { com.umutk.pulse.extras.store.PackAuto.ensure(ctx, it) }
+    }
     val uri = themeWallpaper(lookId)
     val res = if (uri == null) builtinWall(lookId) else null
     // a downloaded pack of higher-quality wallpapers takes the place of the small stock picture (the picture is decoded again when one is installed)

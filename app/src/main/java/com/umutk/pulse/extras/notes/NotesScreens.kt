@@ -253,7 +253,8 @@ fun HomeView(
                 gridItems(items, key = { it.id }) { n ->
                     if (view == "book") NoteBookCard(n, n.id in selected,
                         onTap = { if (selected.isNotEmpty()) onSelect(if (n.id in selected) selected - n.id else selected + n.id) else onOpen(n.id) },
-                        onLong = { onSelect(if (n.id in selected) selected - n.id else selected + n.id) })
+                        onLong = { onSelect(if (n.id in selected) selected - n.id else selected + n.id) },
+                        onSwipe = { onSwipe(it) })
                     else NoteCard(n, query, grid, showDates, n.id in selected,
                         onTap = { if (selected.isNotEmpty()) onSelect(if (n.id in selected) selected - n.id else selected + n.id) else onOpen(n.id) },
                         onLong = { onSelect(if (n.id in selected) selected - n.id else selected + n.id) },
@@ -574,7 +575,7 @@ private fun NoteSideRow(icon: String, label: String, count: Int, selected: Boole
 
 /** One note as a page: the title on top, the first lines of the text under it, the date at the foot. Locked notes show no text. */
 @Composable
-private fun NoteBookCard(n: Note, selected: Boolean, onTap: () -> Unit, onLong: () -> Unit) {
+private fun NoteBookCard(n: Note, selected: Boolean, onTap: () -> Unit, onLong: () -> Unit, onSwipe: (String) -> Unit) {
     val ctx = LocalContext.current
     val fg = T.text
     val sub = T.sub
@@ -607,6 +608,15 @@ private fun NoteBookCard(n: Note, selected: Boolean, onTap: () -> Unit, onLong: 
                         pressed = false
                     },
                     onTap = { onTap() }, onLongPress = { onLong() },
+                )
+            }
+            .pointerInput(n.id) {
+                var total = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { total = 0f },
+                    onDragEnd = { if (total < -160f) onSwipe(n.id) },
+                    onDragCancel = { total = 0f },
+                    onHorizontalDrag = { _, dx -> total += dx },
                 )
             },
     ) {

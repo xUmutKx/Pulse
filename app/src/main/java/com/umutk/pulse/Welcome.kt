@@ -156,8 +156,8 @@ private val ACCESS_ROWS = listOf(
         "Draws over other apps. Reads no screen content.", "Diğer uygulamaların üstüne çizer. Ekran içeriğini okumaz."),
     AccessRow("com.umutk.pulse.extras.blackout.AppWatch", "BlackOut", "BlackOut",
         "Sees the app in front, to change its colors.", "Önde olan uygulamaya göre renkleri değiştirir."),
-    AccessRow("com.umutk.pulse.extras.keyboard.AccessKeyboardService", "Floating keyboard", "Yüzen klavye",
-        "Appears when a text field is focused and writes into that field.", "Bir metin alanı seçildiğinde açılır ve o alana yazar."),
+    AccessRow("com.umutk.pulse.extras.keyboard.AccessKeyboardService", "Keyboard anywhere", "Her yerde klavye",
+        "Shows a movable keyboard over apps; it writes into a focused text field or lets you copy text where there is none.", "Uygulamaların üstünde taşınabilir klavye açar; seçili alana yazar, alan yoksa metni kopyalamanı sağlar."),
 )
 
 /** True when the Accessibility service [cls] of this app is on (Android keeps the list in a secure setting; reading it needs no permission). */
@@ -269,6 +269,18 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
+    "emoji" to (tr("The keyboard offers two emoji or symbol suggestions with more matching choices.",
+        "Klavye iki emoji veya sembol önerisi ve eşleşen başka seçenekler sunar.")),
+    "keyboard" to (tr("Keyboard anywhere opens a movable keyboard over apps, even without a text box.",
+        "Her yerde klavye, yazı kutusu olmasa da uygulamaların üstünde taşınabilir klavye açar.")),
+    "search" to (tr("Circle to Search opens sooner, and keyboard settings keep your place when you return.",
+        "Circle to Search daha çabuk açılır; klavye ayarlarına dönünce kaldığın yer korunur.")),
+    "wallpaper" to (tr("Windows wallpaper previews and launcher backgrounds use higher-resolution images.",
+        "Windows duvar kağıdı önizlemeleri ve başlatıcı arka planları daha yüksek çözünürlüklü görseller kullanır.")),
+    "notes" to (tr("Swipe notes left to move them to Trash, including in the notebook view.",
+        "Defter görünümü dahil notları sola kaydırarak Çöp'e taşı.")),
+    "layout" to (tr("Old phone (T9) is in the quick layout picker; the keyboard menu is simpler.",
+        "Eski telefon (T9) hızlı düzen seçicisinde; klavye menüsü sadeleştirildi.")),
     "clipboard" to (tr("Quick Paste refreshes copied content immediately and removes used or deleted screenshots.",
         "Hızlı Yapıştır kopyalanan içeriği anında yeniler, kullanılan veya silinen ekran görüntülerini kaldırır.")),
     "emoji" to (tr("Emoji-panel swipes dismiss the keyboard without interrupting grid scrolling.",

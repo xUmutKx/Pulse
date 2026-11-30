@@ -6,13 +6,14 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.provider.Settings
+import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import com.umutk.pulse.R
 import com.umutk.pulse.tr
 
 /**
- * The keyboard anywhere, as Hacker's Keyboard had it: a quiet notification whose tap shows Pulse Keyboard floating over what is in front (a terminal, a game,
- * a page with no text box of its own). The keyboard must be the phone's keyboard; otherwise the tap opens the floating keyboard over a hidden text box.
+ * The keyboard anywhere: a quiet notification whose tap shows Pulse Keyboard over the app in front, even when it has no text box.
  */
 object KbAnywhere {
     private const val CH = "kb_anywhere"
@@ -25,12 +26,17 @@ object KbAnywhere {
         if (on) post(c) else c.getSystemService(NotificationManager::class.java)?.cancel(ID)
     }
 
-    /** Shows the keyboard now: the keyboard's own service when it is the phone's keyboard, else the floating window. */
+    /** Shows the accessibility keyboard so it also works over apps without an editable field. */
     fun show(c: Context) {
-        val kb = PulseKeyboardService.live
-        if (kb != null) { kb.showAnywhere(); return }
-        KeyboardPrefs.load(c); KeyboardPrefs.floatSession = true
-        runCatching { c.startActivity(Intent(c, KeyboardFloatActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        AccessKeyboard.setOn(c, true)
+        if (!AccessKeyboard.serviceEnabled(c)) {
+            Toast.makeText(c, tr("Enable Pulse Keyboard in Accessibility settings, then try again", "Erişilebilirlik ayarlarından Pulse Klavye'yi etkinleştirip tekrar dene"), Toast.LENGTH_LONG).show()
+            runCatching { c.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            return
+        }
+        val service = AccessKeyboardService.instance
+        if (service != null) service.showAnywhere()
+        else Toast.makeText(c, tr("Pulse's accessibility keyboard is starting; try again", "Pulse erişilebilirlik klavyesi başlatılıyor; tekrar dene"), Toast.LENGTH_LONG).show()
     }
 
     fun post(c: Context) {

@@ -103,6 +103,8 @@ fun KeyboardSettings(back: () -> Unit) {
     // the live keyboard at the bottom is shown only when asked for (the button at the top), so it does not take the room of the settings
     var showKb by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var dataNote by remember { mutableStateOf("") }
+    val homeScroll = rememberScrollState()
+    val sectionScroll = rememberScrollState()
     val exportData = androidx.activity.compose.rememberLauncherForActivityResult(com.umutk.pulse.PulsePick.CreateDocument("application/zip")) { uri ->
         if (uri != null) scope.launch {
             val n = withContext(Dispatchers.IO) { runCatching { KeyboardBackup.export(ctx, uri, KbBackupPw.pw) }.getOrDefault(-1) }
@@ -118,8 +120,7 @@ fun KeyboardSettings(back: () -> Unit) {
     }
     // the keyboard stays at the bottom, as it does on the phone, so every change shows at once
     Column(Modifier.fillMaxSize()) {
-    val pageScroll = rememberScrollState()
-    LaunchedEffect(KbPage.cur) { pageScroll.scrollTo(0) }
+    val pageScroll = if (KbPage.cur == null) homeScroll else sectionScroll
     Column(Modifier.weight(1f).verticalScroll(pageScroll).padding(horizontal = pageGutter)) {
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).clickable { if (KbPage.cur != null) KbPage.cur = null else back() }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 20.dp) }
@@ -154,7 +155,12 @@ fun KeyboardSettings(back: () -> Unit) {
 
         // themes
         // search the settings: the sections open and only the matching switches show
-        if (home) PField(KbFind.q, { KbFind.q = it }, tr("Search settings", "Ayarlarda ara"), Modifier.fillMaxWidth().padding(vertical = 6.dp))
+        if (home) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            PField(KbFind.q, { KbFind.q = it }, tr("Search settings", "Ayarlarda ara"), Modifier.weight(1f).padding(vertical = 6.dp))
+            if (KbFind.q.isNotEmpty()) Box(Modifier.size(44.dp).clickable { KbFind.q = "" }, contentAlignment = Alignment.Center) {
+                PIcon("close", T.sub, 18.dp)
+            }
+        }
         // the features that matter most, all in one place: pick what you want (each one is also in its own section below)
         KbSection("tune", tr("Pick your features", "Özelliklerini seç")) {
             Switch(tr("Suggestions", "Öneriler"), tr("The bar above the keys offers words", "Tuşların üstündeki çubuk kelime önerir"), KeyboardPrefs.suggestions) { KeyboardPrefs.suggestions = it; save() }
@@ -276,12 +282,10 @@ fun KeyboardSettings(back: () -> Unit) {
             }
             Switch(tr("Direction keys", "Yön tuşları"), tr("Nine big keys: drag a key towards a character to type it", "Dokunun veya bir karaktere doğru kaydırın: dokuz büyük tuş"), KeyboardPrefs.dirLayout) { KeyboardPrefs.dirLayout = it; save() }
             Switch(tr("Extra button", "Ek tuş"), tr("A compact bottom row with a Shift key at the left", "Solda Shift tuşu olan, daha sıkışık alt satır"), KeyboardPrefs.bottomShift) { KeyboardPrefs.bottomShift = it; save() }
-            Switch(tr("Floating keyboard", "Yüzen klavye"), tr("A keyboard you move anywhere on the screen by the handle on top", "Üstteki tutamakla ekranın her yerine taşınan klavye"), KeyboardPrefs.floating) { KeyboardPrefs.floating = it; save() }
-            if (KeyboardPrefs.floating) Switch(tr("Number row in the floating keyboard", "Yüzen klavyede sayı satırı"), tr("Off: hold a letter for its digit", "Kapalı: sayı için harfe basılı tut"), KeyboardPrefs.floatNumberRow) { KeyboardPrefs.floatNumberRow = it; save() }
             // the accessibility keyboard: over any app, switched on here; turning it on sends the phone to its accessibility settings when Pulse is not on there yet
             val accCtx = LocalContext.current
             var accOn by remember { mutableStateOf(AccessKeyboard.on(accCtx)) }
-            Switch(tr("Floating keyboard (always on)", "Yüzen klavye (hep açık)"), tr("A button stays on top of every app and game; it opens the whole Pulse keyboard anywhere on the screen, with or without a text box. The phone's own keyboard still opens in text boxes. Pulse's accessibility service must be on", "Her uygulamanın ve oyunun üstünde duran bir düğme; yazı kutusu olsun olmasın ekranın her yerinde tüm Pulse klavyesini açar. Telefonun klavyesi yazı kutularında yine açılır. Pulse erişilebilirlik hizmeti açık olmalı"), accOn) {
+            Switch(tr("Keyboard anywhere", "Her yerde klavye"), tr("Opens above any app, even without a text box; keeps typed text available to copy. Enable Pulse's Accessibility service when asked.", "Yazı kutusu olmasa da tüm uygulamaların üzerinde açılır; yazılan metni kopyalamak için saklar. Sorulduğunda Pulse Erişilebilirlik hizmetini etkinleştir."), accOn) {
                 accOn = it
                 AccessKeyboard.setOn(accCtx, it)
                 if (it && !AccessKeyboard.serviceEnabled(accCtx)) accCtx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

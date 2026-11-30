@@ -184,7 +184,7 @@ object PackAuto {
         }
     }
 
-    /** First start: the small packs (one download of about 2 MB) come by themselves, without a question, once; when it cannot (offline) it is tried again at the next start. */
+    /** First start: the older-look icons and full-size Windows wallpapers download without a question; if offline, the next start tries again. */
     fun firstRun(c: Context) {
         PackConsent.set(c, SmallPack.ID, true)
         ensure(c, "icons-xp")

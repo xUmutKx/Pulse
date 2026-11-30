@@ -19,6 +19,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,8 +40,20 @@ import com.umutk.pulse.tr
 @Composable
 fun WallThumb(resId: Int, selected: Boolean, modifier: Modifier = Modifier, aspect: Float = 16f / 10f, onClick: () -> Unit) {
     val ctx = LocalContext.current
-    val img = remember(resId) {
-        runCatching { BitmapFactory.decodeResource(ctx.resources, resId, BitmapFactory.Options().apply { inSampleSize = 16; inPreferredConfig = android.graphics.Bitmap.Config.RGB_565 }) }.getOrNull()?.asImageBitmap()
+    val packs by com.umutk.pulse.extras.store.StoreInstaller.rev.collectAsState()
+    val img = remember(resId, packs) {
+        runCatching {
+            val hd = com.umutk.pulse.extras.store.HdWalls.file(ctx, resId)
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            if (hd != null) BitmapFactory.decodeFile(hd.path, bounds) else BitmapFactory.decodeResource(ctx.resources, resId, bounds)
+            var sample = 1
+            while (maxOf(bounds.outWidth / (sample * 2), bounds.outHeight / (sample * 2)) > 400) sample *= 2
+            val options = BitmapFactory.Options().apply {
+                inSampleSize = sample
+                inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
+            }
+            (if (hd != null) BitmapFactory.decodeFile(hd.path, options) else BitmapFactory.decodeResource(ctx.resources, resId, options))?.asImageBitmap()
+        }.getOrNull()
     }
     val shape = RoundedCornerShape(if (T.bevel) 0.dp else 6.dp)
     Box(modifier.then(if (T.bevel) Modifier.background(T.bg).bevel(!selected).padding(3.dp) else Modifier)) {

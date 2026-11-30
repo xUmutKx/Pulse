@@ -66,6 +66,52 @@ object EmojiData {
     /** The emoji for [word] once the index is built (null before that, or when none fits). */
     fun forWord(word: String): String? = wordIndex?.get(word.lowercase(Locale.ROOT)) ?: chem[word.lowercase(Locale.ROOT)]
 
+    fun suggestions(c: Context, query: String): List<String> {
+        val normalized = norm(query).trim()
+        if (normalized.length < 2) return emptyList()
+        val all = load(c)
+        val emoji = search(all, query, 48).filter { it.group < 10 }.map { it.e }
+        val symbolQuery = when (normalized) {
+            "cicek", "cicekler" -> "flower"
+            "kalp", "kalpler" -> "heart"
+            "yildiz", "yildizlar" -> "star"
+            else -> query
+        }
+        val symbols = KeyboardSymbols.suggestions(KeyboardSymbols.load(c), symbolQuery).map { it.ch }
+        val direct = KeyboardDictionary.emoji(query) ?: forWord(query)
+        val available = (all.map { it.e } + symbols).toSet()
+        return chooseSuggestions(query, available, direct, emoji, symbols)
+    }
+
+    internal fun chooseSuggestions(
+        query: String,
+        available: Set<String>,
+        direct: String?,
+        emoji: List<String>,
+        symbols: List<String>,
+    ): List<String> {
+        val featured = when (norm(query).trim()) {
+            "cool", "havali" -> listOf("🆒", "😎")
+            else -> emptyList()
+        }.filter { it in available }
+        val first = featured.firstOrNull() ?: direct ?: emoji.firstOrNull() ?: symbols.firstOrNull()
+        val second = featured.getOrNull(1)
+            ?: symbols.firstOrNull { it != first }
+            ?: emoji.firstOrNull { it != first }
+        return listOfNotNull(first, second).distinct()
+    }
+
+    fun isSymbolSuggestion(text: String): Boolean {
+        if (text.isBlank() || text.any(Char::isLetterOrDigit)) return false
+        var i = 0
+        while (i < text.length) {
+            val cp = Character.codePointAt(text, i)
+            if (Character.getType(cp) in setOf(Character.OTHER_SYMBOL, Character.MATH_SYMBOL, Character.OTHER_PUNCTUATION)) return true
+            i += Character.charCount(cp)
+        }
+        return false
+    }
+
     /** Chemistry words (Turkish and English) -> the sign or formula written for them: the benzene ring, formulas, the elements' symbols. Offered on the bar like an emoji. */
     private val chem: Map<String, String> = buildMap {
         // (a local function named put called itself: the map's own put is reached through the receiver)
