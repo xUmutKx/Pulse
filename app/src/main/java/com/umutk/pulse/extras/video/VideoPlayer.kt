@@ -1119,7 +1119,7 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
                 MoreItem("eq", "tune", tr("Equalizer", "Ekolayzır"), "", androidx.compose.material.icons.Icons.Outlined.GraphicEq),
                 MoreItem("cast", "phone", tr("Cast", "Yansıt"), "", androidx.compose.material.icons.Icons.Outlined.Cast),
                 MoreItem("info", "info", tr("Info", "Bilgi"), "", androidx.compose.material.icons.Icons.Outlined.Info),
-                MoreItem("edit_title", "edit", tr("Edit title", "Başlığı düzenle"), "", androidx.compose.material.icons.Icons.Outlined.Edit),
+                MoreItem("edit_title", "edit", tr("Edit title", "Başlığı düzenle"), ""),
                 MoreItem("share", "share", tr("Share", "Paylaş"), "", androidx.compose.material.icons.Icons.Outlined.Share),
                 MoreItem("zoom", "scale", tr("Reset zoom", "Yakınlaştırmayı sıfırla"), "", androidx.compose.material.icons.Icons.Outlined.ZoomOutMap),
             )
