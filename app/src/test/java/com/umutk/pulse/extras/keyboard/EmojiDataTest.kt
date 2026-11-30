@@ -30,16 +30,27 @@ class EmojiDataTest {
     }
 
     @Test
-    fun decorative_and_symbol_emoji_are_filtered_but_real_objects_remain() {
+    fun common_emoji_icons_are_kept_but_text_art_is_not_suggested() {
         val candidates = listOf(
             EmojiItem("❤️", 0, "red heart;kalp"),
             EmojiItem("☁️", 2, "cloud;bulut"),
-            EmojiItem("💫", 5, "shooting star;yıldız"),
-            EmojiItem("🛡️", 5, "shield;kalkan"),
+            EmojiItem("💫", 7, "shooting star;yıldız"),
+            EmojiItem("🛡️", 7, "shield;kalkan"),
             EmojiItem("🔧", 6, "wrench;anahtar"),
+            EmojiItem("〾", 9, "security symbol"),
+            EmojiItem("♡", 11, "white heart;art"),
         )
-        assertTrue(candidates.take(4).none { EmojiData.isUsefulSuggestion(it.e, candidates) })
+        assertTrue(candidates.take(5).all { EmojiData.isUsefulSuggestion(it.e, candidates) })
+        assertFalse(EmojiData.isUsefulSuggestion("〾", candidates))
+        assertFalse(EmojiData.isUsefulSuggestion("♡", candidates))
         assertTrue(EmojiData.isUsefulSuggestion("🔧", candidates))
+    }
+
+    @Test
+    fun emoji_replaces_an_adjacent_word_but_appends_after_space_or_selection() {
+        assertEquals("😀", insertEmojiAtCursor("hello", 5, 5, "😀").first)
+        assertEquals("hello 😀", insertEmojiAtCursor("hello ", 6, 6, "😀").first)
+        assertEquals("hello 😀!", insertEmojiAtCursor("hello world!", 6, 11, "😀").first)
     }
 
     @Test

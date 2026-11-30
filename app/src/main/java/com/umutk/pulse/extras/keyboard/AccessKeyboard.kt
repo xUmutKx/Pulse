@@ -666,6 +666,14 @@ class AccessKeyboardService : AccessibilityService() {
     /** Replaces the selection of the focused field with [s] (typing a key). */
     fun commitText(s: String) = edit { cur, lo, hi -> (cur.substring(0, lo) + s + cur.substring(hi)) to (lo + s.length) }
 
+    fun typeEmoji(s: String) {
+        if (focusedField()?.also { runCatching { it.recycle() } } == null) {
+            AccessScratch.text += s
+            return
+        }
+        edit { cur, lo, hi -> insertEmojiAtCursor(cur, lo, hi, s) }
+    }
+
     private fun deleteBefore() = edit { cur, lo, hi ->
         when {
             lo != hi -> (cur.removeRange(lo, hi)) to lo
@@ -776,7 +784,7 @@ private class OverlayActions(private val svc: AccessKeyboardService, private val
         st.lang = l[(l.indexOf(st.lang) + 1).mod(l.size)]
         Thread({ KeyboardDictionary.load(svc, st.lang); android.os.Handler(android.os.Looper.getMainLooper()).post { refreshQuery() } }, "pulse-floating-dictionary").start()
     }
-    override fun emoji(e: String) { svc.typeText(e); refreshQuery() }
+    override fun emoji(e: String) { svc.typeEmoji(e); refreshQuery() }
     override fun paste(s: String) { svc.typeText(s); refreshQuery() }
     override fun arrow(code: Int) = svc.arrowKey(code)
     override fun moveCursor(delta: Int) = svc.moveCursor(delta)

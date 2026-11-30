@@ -2857,7 +2857,15 @@ class PulseKeyboardService : InputMethodService(), KbActions {
 
     override fun emoji(e: String) {
         val c = currentInputConnection ?: return
+        val activeWord = word.toString()
+        val before = c.getTextBeforeCursor(maxOf(128, activeWord.length + 1), 0)?.toString().orEmpty()
+        val token = before.takeLastWhile { !it.isWhitespace() }
+        val replaceLength = if (activeWord.isNotEmpty()) activeWord.length
+            else if (token.isNotEmpty() && token.any(Char::isLetter) && token.all { it.isLetterOrDigit() || it == '\'' || it == '’' }) token.length
+            else 0
+        val replaceWord = replaceLength > 0 && before.lastOrNull()?.isWhitespace() != true
         finishWord("", false)
+        if (replaceWord) c.deleteSurroundingText(replaceLength, 0)
         c.commitText(e, 1)
         // pictures (block shading, multi-line art) are not kept in the recent emoji: they show as broken dots there
         if (!isArt(e)) {

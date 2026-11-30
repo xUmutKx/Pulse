@@ -7,18 +7,22 @@ import java.util.Locale
 /** One emoji (or kaomoji) of the picker: the text, its group (0..8 the Unicode groups, 10 and up kaomoji) and its words, in Turkish and English, for the search. */
 class EmojiItem(val e: String, val group: Int, val kw: String)
 
+internal fun insertEmojiAtCursor(text: String, start: Int, end: Int, emoji: String): Pair<String, Int> {
+    val lo = start.coerceIn(0, text.length)
+    val hi = end.coerceIn(lo, text.length)
+    val prefix = text.substring(0, lo)
+    val token = prefix.takeLastWhile { !it.isWhitespace() }
+    val replaceWord = lo == hi && token.isNotEmpty() &&
+        token.any(Char::isLetter) && token.all { it.isLetterOrDigit() || it == '\'' || it == '’' }
+    val from = if (replaceWord) lo - token.length else lo
+    return (text.substring(0, from) + emoji + text.substring(hi)) to (from + emoji.length)
+}
+
 /**
  * Every emoji of Unicode with its names and keywords (assets/kbd/emoji.txt: Unicode CLDR annotations in Turkish and English, the emoji list of the
  * unicode-emoji-json project), plus a set of kaomoji. Emoji this phone's font cannot draw are left out, so the picker shows no empty boxes.
  */
 object EmojiData {
-    private val excludedSuggestionWords = setOf(
-        "heart", "hearts", "kalp", "kalpler", "cloud", "clouds", "bulut", "bulutlar",
-        "star", "stars", "yildiz", "yildizlar", "shield", "shields", "kalkan", "kalkanlar",
-        "sparkle", "sparkles", "symbol", "symbols", "ornament", "ornaments",
-        "decoration", "decorative", "geometric", "shape", "shapes",
-    )
-
     @Volatile private var cache: List<EmojiItem>? = null
 
     fun norm(s: String): String = buildString(s.length) { s.lowercase(Locale.ROOT).forEach { append(KeyboardDictionary.fold(it)) } }
@@ -107,9 +111,7 @@ object EmojiData {
     }
 
     private fun isUsefulSuggestion(item: EmojiItem): Boolean {
-        if (item.group !in 0..6) return false
-        val words = item.kw.split(';', ' ', '-').map(::norm)
-        return words.none { it in excludedSuggestionWords }
+        return item.group in 0..8
     }
 
     internal fun chooseSuggestions(

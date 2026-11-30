@@ -22,6 +22,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.Box
@@ -31,6 +32,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -45,6 +47,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -59,6 +64,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import kotlinx.coroutines.launch
@@ -66,6 +73,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -127,7 +136,32 @@ object MsgPrefs {
     fun setMuted(c: Context, s: Set<String>) { p(c).edit().putStringSet("muted", s.toSet()).apply() }
     fun unreadFirst(c: Context) = p(c).getBoolean("unreadFirst", false)
     fun setUnreadFirst(c: Context, v: Boolean) { p(c).edit().putBoolean("unreadFirst", v).apply() }
+    fun globalBubbleColor(c: Context, sent: Boolean): Int =
+        p(c).getInt(if (sent) "bubble_out" else "bubble_in", DEFAULT_MESSAGE_BUBBLE)
+    fun bubbleColor(c: Context, address: String, sent: Boolean): Int {
+        val prefs = p(c)
+        val global = globalBubbleColor(c, sent)
+        if (address.isBlank()) return global
+        return prefs.getInt(bubbleKey(address, sent), global)
+    }
+    fun setGlobalBubbleColor(c: Context, sent: Boolean, color: Int) {
+        p(c).edit().putInt(if (sent) "bubble_out" else "bubble_in", color).apply()
+    }
+    fun setBubbleColor(c: Context, address: String, sent: Boolean, color: Int?) {
+        if (address.isBlank()) return
+        p(c).edit().apply {
+            if (color == null) remove(bubbleKey(address, sent)) else putInt(bubbleKey(address, sent), color)
+        }.apply()
+    }
+    private fun bubbleKey(address: String, sent: Boolean) =
+        "bubble_${if (sent) "out" else "in"}_${Uri.encode(address)}"
 }
+
+private const val DEFAULT_MESSAGE_BUBBLE = 0xCC17191C.toInt()
+private val MESSAGE_BUBBLE_COLORS = listOf(
+    DEFAULT_MESSAGE_BUBBLE, 0xCC30343B.toInt(), 0xCC193344.toInt(),
+    0xCC20382B.toInt(), 0xCC3B2638.toInt(), 0xCC493021.toInt(),
+)
 
 private val MESSAGE_PERMS = buildList {
     add(Manifest.permission.READ_SMS); add(Manifest.permission.SEND_SMS); add(Manifest.permission.RECEIVE_SMS); add(Manifest.permission.READ_CONTACTS)
@@ -306,6 +340,10 @@ fun MessagesScreen(back: () -> Unit) {
     }
     var nameOn by remember { mutableStateOf(MsgPrefs.names(ctx)) }
     var unreadFirst by remember { mutableStateOf(MsgPrefs.unreadFirst(ctx)) }
+    var bubbleColorsRevision by remember { mutableIntStateOf(0) }
+    var bubblePickerFor by remember { mutableStateOf<String?>(null) }
+    var incomingBubbleColor by remember { mutableIntStateOf(MsgPrefs.globalBubbleColor(ctx, false)) }
+    var outgoingBubbleColor by remember { mutableIntStateOf(MsgPrefs.globalBubbleColor(ctx, true)) }
     var pins by remember { mutableStateOf(MsgPrefs.pinned(ctx)) }
     var blocks by remember { mutableStateOf(MsgPrefs.blocked(ctx)) }
     var archives by remember { mutableStateOf(MsgPrefs.archived(ctx)) }
@@ -417,6 +455,7 @@ fun MessagesScreen(back: () -> Unit) {
             }
             if (t != null && !settings && !newMode) {
                 if (t.address.isNotEmpty()) MessagesIcon("call") { ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(t.address)))) }
+                if (t.address.isNotEmpty()) MessagesIcon("palette") { bubblePickerFor = t.address }
                 MessagesIcon("search") { threadSearch = !threadSearch; threadQuery = "" }
                 MessagesIcon("share") { shareThread(ctx, t.name ?: t.address, msgs.orEmpty()) }
             } else if (granted && !settings && !newMode) {
@@ -441,7 +480,13 @@ fun MessagesScreen(back: () -> Unit) {
                 onUnread = { unreadFirst = it; MsgPrefs.setUnreadFirst(ctx, it) },
                 onUnblock = { a -> blocks = blocks - a; MsgPrefs.setBlocked(ctx, blocks) },
                 onUnarchive = { a -> archives = archives - a; MsgPrefs.setArchived(ctx, archives) },
-                onOpenBlocked = { settings = false; blockedView = true })
+                onOpenBlocked = { settings = false; blockedView = true },
+                incomingBubbleColor = incomingBubbleColor, outgoingBubbleColor = outgoingBubbleColor,
+                onBubbleColor = { sent, color ->
+                    if (sent) outgoingBubbleColor = color else incomingBubbleColor = color
+                    MsgPrefs.setGlobalBubbleColor(ctx, sent, color)
+                    bubbleColorsRevision++
+                })
             newMode -> Column(Modifier.fillMaxWidth().weight(1f)) {
                 Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     PField(newTo, { newTo = it }, tr("Message to…", "Mesaj gönder…"), Modifier.weight(1f).fillMaxWidth())
@@ -548,7 +593,7 @@ fun MessagesScreen(back: () -> Unit) {
                 if (msgs != null && list.isEmpty()) MessagesEmpty(Modifier.weight(1f), tr("No messages", "Mesaj yok"))
                 else LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp), state = listState,
                     reverseLayout = true, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(list.indices.reversed().toList()) { k -> if (msn) MsnMessageItem(list, k, ctx, openName ?: addr) else MessagesItem(list, k, ctx) }
+                    items(list.indices.reversed().toList()) { k -> if (msn) MsnMessageItem(list, k, ctx, openName ?: addr) else MessagesItem(list, k, ctx, addr, bubbleColorsRevision) }
                 }
                 val draft = drafts[addr].orEmpty()
                 val parts = runCatching { smsManager(ctx).divideMessage(draft).size }.getOrDefault(1)
@@ -592,11 +637,36 @@ fun MessagesScreen(back: () -> Unit) {
                 }
                 Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     MessagesIcon("attach", black = true) { pickFor = addr; pickFile.launch("*/*") }
-                    PField(draft, { drafts[addr] = it }, tr("Message", "Mesaj"), Modifier.weight(1f), onDone = { sendNow() })
+                    MessageComposerField(draft, { drafts[addr] = it }, tr("Message", "Mesaj"), Modifier.weight(1f)) { sendNow() }
                     Spacer(Modifier.width(8.dp))
                     MessagesIcon("send", black = true) { sendNow() }
                 }
             }
+        }
+        bubblePickerFor?.let { address ->
+            val incoming = remember(address, bubbleColorsRevision) { MsgPrefs.bubbleColor(ctx, address, false) }
+            val outgoing = remember(address, bubbleColorsRevision) { MsgPrefs.bubbleColor(ctx, address, true) }
+            WinAlert(onDismissRequest = { bubblePickerFor = null },
+                title = { Text(tr("Message bubble colours", "Mesaj balonu renkleri"), color = T.text) },
+                text = {
+                    Column {
+                        Text(tr("Incoming", "Gelen"), color = T.sub, fontSize = 13.sp)
+                        MessageBubbleSwatches(incoming) { color ->
+                            MsgPrefs.setBubbleColor(ctx, address, false, color); bubbleColorsRevision++
+                        }
+                        Text(tr("Outgoing", "Giden"), color = T.sub, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+                        MessageBubbleSwatches(outgoing) { color ->
+                            MsgPrefs.setBubbleColor(ctx, address, true, color); bubbleColorsRevision++
+                        }
+                        PButton(tr("Reset to general settings", "Genel ayarlara sıfırla"), compact = true,
+                            modifier = Modifier.padding(top = 12.dp)) {
+                            MsgPrefs.setBubbleColor(ctx, address, false, null)
+                            MsgPrefs.setBubbleColor(ctx, address, true, null)
+                            bubbleColorsRevision++
+                        }
+                    }
+                },
+                confirmButton = { PButton(tr("Done", "Bitti")) { bubblePickerFor = null } })
         }
     }
 }
@@ -604,6 +674,30 @@ fun MessagesScreen(back: () -> Unit) {
 @Composable
 private fun MessagesIcon(key: String, black: Boolean = false, onClick: () -> Unit) {
     Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (black) androidx.compose.ui.graphics.Color.Black else androidx.compose.ui.graphics.Color.Transparent).clickable(onClick = onClick), contentAlignment = Alignment.Center) { PIcon(key, if (black) androidx.compose.ui.graphics.Color.White else T.text, 22.dp) }
+}
+
+@Composable
+private fun MessageBubbleSwatches(selected: Int, onSelect: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        MESSAGE_BUBBLE_COLORS.forEach { color ->
+            Box(Modifier.size(34.dp).clip(CircleShape).background(Color(color))
+                .border(if (color == selected) 2.dp else 1.dp, if (color == selected) T.text else T.sub, CircleShape)
+                .clickable { onSelect(color) })
+        }
+    }
+}
+
+@Composable
+private fun MessageComposerField(value: String, onValueChange: (String) -> Unit, hint: String, modifier: Modifier, onDone: () -> Unit) {
+    Box(modifier.fillMaxWidth().heightIn(min = 42.dp).clip(RoundedCornerShape(22.dp)).padding(horizontal = 14.dp),
+        contentAlignment = Alignment.CenterStart) {
+        if (value.isEmpty()) Text(hint, color = T.sub, fontSize = 14.sp)
+        BasicTextField(value, onValueChange, modifier = Modifier.fillMaxWidth(), singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+            keyboardActions = KeyboardActions(onSend = { onDone() }),
+            textStyle = TextStyle(color = T.text, fontSize = 15.sp),
+            cursorBrush = SolidColor(T.accent))
+    }
 }
 
 @Composable
@@ -673,8 +767,9 @@ private fun MessagesThreadRow(th: SmsThread, pins: Set<String>, muted: Set<Strin
 /** One bubble; [k] indexes the oldest-first [list]. A day label sits above the first message of each day. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun MessagesItem(list: List<SmsMsg>, k: Int, ctx: Context) {
+private fun MessagesItem(list: List<SmsMsg>, k: Int, ctx: Context, address: String, bubbleColorsRevision: Int) {
     val m = list[k]
+    val bubbleColor = remember(address, m.sent, bubbleColorsRevision) { MsgPrefs.bubbleColor(ctx, address, m.sent) }
     var menu by remember { mutableStateOf(false) }
     var num by remember { mutableStateOf<String?>(null) }
     val newDay = k == 0 || !sameDay(list[k - 1].date, m.date)
@@ -684,12 +779,12 @@ private fun MessagesItem(list: List<SmsMsg>, k: Int, ctx: Context) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = if (m.sent) Arrangement.End else Arrangement.Start) {
             Column(horizontalAlignment = if (m.sent) Alignment.End else Alignment.Start) {
                 Box(Modifier.widthIn(max = 280.dp).clip(RoundedCornerShape(16.dp))
-                    .background(if (m.sent) T.accent else T.panel)
+                    .background(Color(bubbleColor))
                     .combinedClickable(onClick = {}, onLongClick = { menu = true })
                     .padding(horizontal = 12.dp, vertical = 8.dp)) {
                     Column {
                         m.images.forEach { u -> MsgPicture(u, ctx); Spacer(Modifier.height(4.dp)) }
-                        if (m.body.isNotEmpty()) MsgLinkedText(m.body, if (m.sent) onAccent(T.accent) else T.text, if (m.sent) onAccent(T.accent) else T.accent, onLong = { menu = true }) { num = it }
+                        if (m.body.isNotEmpty()) MsgLinkedText(m.body, Color.White, if (m.sent) Color(0xFF90CAF9) else Color(0xFF80CBC4), onLong = { menu = true }) { num = it }
                     }
                     ThemedMenu(menu, { menu = false }) {
                         ThemedMenuItem(tr("Copy", "Kopyala"), { menu = false; copyText(ctx, m.body) }, iconKey = "copy")
@@ -706,7 +801,8 @@ private fun MessagesItem(list: List<SmsMsg>, k: Int, ctx: Context) {
 @Composable
 private fun MessagesSettings(names: Boolean, unreadFirst: Boolean, blocks: Set<String>, archives: Set<String>,
                              isDefault: Boolean, onDefault: () -> Unit, notif: List<Boolean>, sig: String, onSig: (String) -> Unit, delay: Int, onDelay: (Int) -> Unit, onNotif: (Int, Boolean) -> Unit,
-                             onNames: (Boolean) -> Unit, onUnread: (Boolean) -> Unit, onUnblock: (String) -> Unit, onUnarchive: (String) -> Unit, onOpenBlocked: () -> Unit = {}) {
+                             onNames: (Boolean) -> Unit, onUnread: (Boolean) -> Unit, onUnblock: (String) -> Unit, onUnarchive: (String) -> Unit, onOpenBlocked: () -> Unit = {},
+                             incomingBubbleColor: Int, outgoingBubbleColor: Int, onBubbleColor: (Boolean, Int) -> Unit) {
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).verticalScroll(rememberScrollState())) {
         Row(Modifier.fillMaxWidth().clickable(enabled = !isDefault, onClick = onDefault).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             PIcon("chat", T.text, 22.dp)
@@ -723,6 +819,11 @@ private fun MessagesSettings(names: Boolean, unreadFirst: Boolean, blocks: Set<S
         MessagesSettingRow("eyeOn", tr("Show message text", "Mesaj metnini göster"), notif[1]) { onNotif(1, it) }
         MessagesSettingRow("copy", tr("Copy verification codes", "Doğrulama kodunu kopyala"), notif[2]) { onNotif(2, it) }
         MessagesSettingRow("chat", tr("Chat bubbles", "Sohbet balonları"), notif[3]) { onNotif(3, it) }
+        Text(tr("Message bubble colours", "Mesaj balonu renkleri"), color = T.sub, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+        Text(tr("Incoming", "Gelen"), color = T.text, fontSize = 14.sp)
+        MessageBubbleSwatches(incomingBubbleColor) { onBubbleColor(false, it) }
+        Text(tr("Outgoing", "Giden"), color = T.text, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
+        MessageBubbleSwatches(outgoingBubbleColor) { onBubbleColor(true, it) }
         MessagesSettingRow("volume", tr("Sound", "Ses"), notif[4]) { onNotif(4, it) }
         MessagesSettingRow("vibrate", tr("Vibrate", "Titreşim"), notif[5]) { onNotif(5, it) }
         Text(tr("Signature", "İmza"), color = T.sub, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))

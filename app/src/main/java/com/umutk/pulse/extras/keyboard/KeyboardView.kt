@@ -1811,12 +1811,11 @@ private fun EmojiPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.
     val tab = st.emojiTab
     val q = st.emojiQuery
     val fams by androidx.compose.runtime.produceState(emptyList<KeyboardSymbols.Family>()) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { KeyboardSymbols.load(ctx) } }
-    val searchSuggestions by androidx.compose.runtime.produceState(emptyList<String>(), floatingKeyboard, q, KeyboardPrefs.emojiPredictions, all, fams) {
+    val searchSuggestions by androidx.compose.runtime.produceState(emptyList<String>(), floatingKeyboard, q, KeyboardPrefs.emojiPredictions, all) {
         value = if (floatingKeyboard && KeyboardPrefs.emojiPredictions && !st.gifSearch && q != null && EmojiData.norm(q).trim().length >= 3) {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                val symbols = KeyboardSymbols.suggestions(fams, q).map { it.ch }
-                val matches = EmojiData.search(all, q, 48).filter { it.group < 10 }.map { it.e }
-                (EmojiData.suggestions(ctx, q) + symbols + matches).distinct().take(8)
+                val matches = EmojiData.search(all, q, 48).filter { it.group in 0..8 }.map { it.e }
+                (EmojiData.suggestions(ctx, q) + matches).distinct().take(8)
             }
         } else emptyList()
     }
