@@ -616,7 +616,7 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
     val context = LocalContext.current
     val emojiSuggestions by androidx.compose.runtime.produceState(emptyList<String>(), floatingKeyboard, st.suggestionQuery, KeyboardPrefs.emojiPredictions) {
         val query = st.suggestionQuery
-        value = if (floatingKeyboard && KeyboardPrefs.emojiPredictions && EmojiData.norm(query).trim().length >= 2) {
+        value = if (floatingKeyboard && KeyboardPrefs.emojiPredictions && EmojiData.norm(query).trim().length >= 3) {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { EmojiData.suggestions(context, query).take(2) }
         } else emptyList()
     }
@@ -635,7 +635,7 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
     }
     // the Samsung look: while there is nothing to suggest the bar holds its round tool buttons (the smart fix, emoji, translate, clipboard, settings, more)
     val samBar = th.samsung && st.panel == "keys" && st.inline.isEmpty() && st.slots.none { it.isNotEmpty() } &&
-        !(floatingKeyboard && KeyboardPrefs.emojiPredictions && EmojiData.norm(st.suggestionQuery).trim().length >= 2)
+        !(floatingKeyboard && KeyboardPrefs.emojiPredictions && EmojiData.norm(st.suggestionQuery).trim().length >= 3)
     // a field that takes suggestions keeps its bar at full height while nothing is suggested (a word the dictionary does not know): the bar used to shrink to a thin handle and
     // grow again with the next word, and the keys jumped up and down with it. Only a field without suggestions (a password box, a number field), or the setting off, gives the room to the keys
     val keepBar = KeyboardPrefs.suggestions && (!st.plain || st.terminal) && st.panel == "keys"
@@ -973,6 +973,7 @@ private fun holdOf(k: KeyKind): String = when (k) {
 private fun chordIcon(st: KbState, ch: Char): ImageVector? {
     val c = ch.lowercaseChar()
     if (st.win > 0 && st.ctrl == 0) return when (c) { 'd' -> Icons.Rounded.Home; 'l' -> Icons.Rounded.Lock; 'a' -> Icons.Rounded.Tune; 'n' -> Icons.Rounded.Notifications; else -> null }
+    if (st.terminal && st.plain && st.ctrl > 0 && st.alt == 0 && st.win == 0) return null
     if (st.ctrl > 0 && st.alt == 0 && st.win == 0) return when (c) {
         'a' -> Icons.Rounded.SelectAll; 'c' -> Icons.Rounded.ContentCopy; 'x' -> Icons.Rounded.ContentCut; 'v' -> Icons.Rounded.ContentPaste; 'y' -> Icons.Rounded.Redo; 'z' -> Icons.Rounded.Undo; else -> null
     }
@@ -983,6 +984,12 @@ private fun chordIcon(st: KbState, ch: Char): ImageVector? {
 private fun chordHint(st: KbState, ch: Char): String? {
     val c = ch.lowercaseChar()
     if (st.win > 0 && st.ctrl == 0) when (c) { 'd' -> return tr("Home", "Ana ekran"); 'l' -> return tr("Lock", "Kilit"); 'a' -> return tr("Quick", "Hızlı"); 'n' -> return tr("Notif.", "Bildirim") }
+    if (st.terminal && st.plain && st.ctrl > 0 && st.alt == 0 && st.win == 0) when (c) {
+        'a' -> return tr("Home", "Başa"); 'c' -> return tr("Stop", "Durdur"); 'd' -> return "EOF"; 'e' -> return tr("End", "Sona")
+        'k' -> return tr("Clear", "Sil"); 'l' -> return tr("Clear", "Temizle"); 'n' -> return tr("Next", "Sonraki")
+        'p' -> return tr("Prev.", "Önceki"); 'r' -> return tr("Hist", "Geçmiş"); 'u' -> return tr("Clear", "Sil")
+        'w' -> return tr("Word", "Kelime"); 'z' -> return tr("Pause", "Durdur")
+    }
     if (st.ctrl > 0 && st.alt == 0 && st.win == 0) when (c) {
         'a' -> return tr("All", "Hepsi"); 'c' -> return tr("Copy", "Kopya"); 'x' -> return tr("Cut", "Kes"); 'v' -> return tr("Paste", "Yapıştır"); 'y' -> return tr("Redo", "İleri"); 'z' -> return tr("Undo", "Geri al")
     }
@@ -1041,9 +1048,22 @@ private fun KeysPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
     val n1 = rows[0].size.toFloat()
     // the direction keyboard: nine swipe keys (letters page only; the symbol pages stay the ordinary ones)
     if (KeyboardPrefs.dirLayout && st.page == 0) { ThumbPanel(th, st, act, keyH); return }
-    val extraRow = if (th.samsung) KeyboardPrefs.samProRow else KeyboardPrefs.proRowAt(land)
+    val terminalKeys = st.terminal && st.plain
+    val extraRow = !terminalKeys && (if (th.samsung) KeyboardPrefs.samProRow else KeyboardPrefs.proRowAt(land))
     if (extraRow && !KeyboardPrefs.proBottom) ExtraRow(th, st, act, keyH)
-    if (KeyboardPrefs.arrows) {
+    if (terminalKeys) {
+        TerminalKeyRow(th, st, act, keyH, listOf("esc", "tab", "ctrl", "alt", "shiftm", "fn"))
+        if (st.fnOpen) {
+            listOf((1..6), (7..12)).forEach { row ->
+                Row(Modifier.fillMaxWidth()) {
+                    row.forEach { n -> ExtraKeys.byId("f$n")?.let { d ->
+                        ExtraCell(th, 0.dp, keyH * .8f, d, 0, Modifier.weight(1f)) { act.extraKey(d.id) }
+                    } }
+                }
+            }
+        }
+        TerminalKeyRow(th, st, act, keyH, listOf("selectAll", "copy", "paste", "left", "down", "up", "right"))
+    } else if (KeyboardPrefs.arrows) {
         // the key bar: Fn (its twelve keys open from it), Shift, the arrows, Home / End, Page up / down, Esc, Tab and the editing keys
         if (st.fnOpen) {
             listOf((1..6), (7..12)).forEach { r ->
@@ -1201,6 +1221,24 @@ private fun ExtraRow(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.co
     }
 }
 
+@Composable
+private fun TerminalKeyRow(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.compose.ui.unit.Dp, ids: List<String>) {
+    Row(Modifier.fillMaxWidth()) {
+        ids.mapNotNull { ExtraKeys.byId(it) }.forEach { d ->
+            val level = when (d.id) {
+                "ctrl" -> st.ctrl
+                "alt" -> st.alt
+                "win" -> st.win
+                "shiftm" -> st.shiftMod
+                else -> 0
+            }
+            ExtraCell(th, 0.dp, keyH * .8f, d, level, Modifier.weight(1f), hold = holdOf(d, act)) {
+                act.extraKey(d.id)
+            }
+        }
+    }
+}
+
 private fun extraIcon(id: String): ImageVector? = when (id) {
     "tab" -> Icons.Rounded.KeyboardTab; "shiftm" -> Icons.Rounded.KeyboardCapslock
     "left" -> Icons.Rounded.ArrowBack; "right" -> Icons.Rounded.ArrowForward; "up" -> Icons.Rounded.ArrowUpward; "down" -> Icons.Rounded.ArrowDownward
@@ -1297,9 +1335,9 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
     val isLetter = k.kind == KeyKind.CHAR && k.label.length == 1 && k.label[0].isLetter()
     val isLetterNow by rememberUpdatedState(isLetter)
     // a key whose corners can be swiped: a letter (its own switch), or a number / symbol key with a preset chosen
-    val cornerKey = isLetter || (k.kind == KeyKind.CHAR && k.label.length == 1 && !k.label[0].isLetter() && KeyboardPrefs.numCorners != "off" && KeyCorners.of(k.label) != null)
+    val cornerKey = isLetter || (k.kind == KeyKind.CHAR && k.label.length == 1 && !k.label[0].isLetter() && (KeyboardPrefs.numCorners != "off" || KeyCorners.hasCustom(k.label)) && KeyCorners.of(k.label) != null)
     val cornerNow by rememberUpdatedState(cornerKey)
-    fun cornersOn() = if (isLetterNow) KeyboardPrefs.corners else KeyboardPrefs.numCorners != "off"
+    fun cornersOn() = if (isLetterNow) KeyboardPrefs.corners else KeyboardPrefs.numCorners != "off" || KeyCorners.hasCustom(kNow.label)
     val view = androidx.compose.ui.platform.LocalView.current
     val bg = if (th.samsung) (when (k.kind) { KeyKind.CHAR, KeyKind.MULTI, KeyKind.SPACE, KeyKind.COMMA, KeyKind.PERIOD -> th.key; else -> th.special })
         else if (th.gboard) (when (k.kind) { KeyKind.CHAR, KeyKind.MULTI, KeyKind.SPACE, KeyKind.COMMA, KeyKind.PERIOD -> th.key; KeyKind.ENTER -> th.accent; else -> th.special })
@@ -1421,6 +1459,12 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                         }
                         if (c.changedToUp() || !c.pressed) {
                             if (st.swiped) { st.preview = null; break }
+                            if (glide) {
+                                val end = st.letterRects.entries.firstOrNull { it.value.contains(curRoot) }
+                                    ?: st.letterRects.entries.minByOrNull { (_, r) -> (r.center - curRoot).getDistance() }
+                                        ?.takeIf { (_, r) -> (r.center - curRoot).getDistance() <= r.width * .65f }
+                                end?.key?.let { l -> if (seq.isEmpty() || seq.last().toString() != l) seq.append(l) }
+                            }
                             val up = (startRoot.y - curRoot.y)
                             // corner swipes: the symbol or key written on the corner the key was swiped toward
                             val corner = if (cornersOn() && cornerNow && st.page == 0 && !long) KeyCorners.pick(key.label, curRoot - startRoot, 22.dp.toPx()) else null
@@ -1750,7 +1794,7 @@ private fun EmojiPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.
     val q = st.emojiQuery
     val fams by androidx.compose.runtime.produceState(emptyList<KeyboardSymbols.Family>()) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { KeyboardSymbols.load(ctx) } }
     val searchSuggestions by androidx.compose.runtime.produceState(emptyList<String>(), floatingKeyboard, q, KeyboardPrefs.emojiPredictions, all, fams) {
-        value = if (floatingKeyboard && KeyboardPrefs.emojiPredictions && !st.gifSearch && q != null && EmojiData.norm(q).trim().length >= 2) {
+        value = if (floatingKeyboard && KeyboardPrefs.emojiPredictions && !st.gifSearch && q != null && EmojiData.norm(q).trim().length >= 3) {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 val symbols = KeyboardSymbols.suggestions(fams, q).map { it.ch }
                 val matches = EmojiData.search(all, q, 48).filter { it.group < 10 }.map { it.e }
@@ -2122,11 +2166,13 @@ private fun MenuPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
     LazyVerticalGrid(GridCells.Fixed(4), Modifier.fillMaxWidth().weight(1f)) {
         items(items) { m ->
             Column(
-                Modifier.height(keyH).clickable { when (m.id) { "selectAll", "copy", "cut", "paste", "undo", "redo" -> act.edit(m.id); "emoji" -> act.emojiPanel(); "lang" -> act.lang(); else -> act.menu(m.id) } },
+                Modifier.fillMaxWidth().height(keyH).clip(RoundedCornerShape(8.dp))
+                    .background(if (m.on) th.sub.copy(alpha = .28f) else th.menu)
+                    .clickable { when (m.id) { "selectAll", "copy", "cut", "paste", "undo", "redo" -> act.edit(m.id); "emoji" -> act.emojiPanel(); "lang" -> act.lang(); else -> act.menu(m.id) } },
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
             ) {
-                Icon(m.icon, null, tint = if (m.on) th.accent else th.text, modifier = Modifier.size(24.dp))
-                Text(m.label, color = if (m.on) th.accent else th.text, fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
+                Icon(m.icon, null, tint = if (m.on) th.sub else th.text, modifier = Modifier.size(24.dp))
+                Text(m.label, color = if (m.on) th.sub else th.text, fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
             }
         }
     }

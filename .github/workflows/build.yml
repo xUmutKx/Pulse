@@ -171,7 +171,7 @@ jobs:
                 cp "$(find app/build/outputs/apk -name '*-release.apk' | head -1)" "out/Pulse-$ID-$VER.apk"
               fi ;;
             mini)
-              # the safe app: lite without root or Shizuku, SMS, accessibility services, APK installs or call log (what app scanners flag)
+              # mini: lite with root/Shizuku retained, but without SMS, contacts, call log, camera, microphone, overlay, boot, APK install or secure-settings permissions
               G assembleFossMiniRelease -x lintVitalAnalyzeFossMiniRelease -x lintVitalReportFossMiniRelease -x lintVitalFossMiniRelease
               cp "$(find app/build/outputs/apk -name '*-release.apk' | head -1)" "out/Pulse-$VER-mini.apk" ;;
             nosms)

@@ -56,7 +56,7 @@ object YtVideo {
     }
 
     /** The picture at [height] (or the nearest below it; 720 when none is asked) and the sound, played together. */
-    suspend fun source(id: String, height: Int?): MediaSource? = withContext(Dispatchers.IO) {
+    suspend fun source(id: String, height: Int?, title: String = ""): MediaSource? = withContext(Dispatchers.IO) {
         runCatching {
             val info = com.umutk.pulse.extras.ytx.StreamCache.getOrLoad(id)
             val vids = usable(info)
@@ -64,10 +64,12 @@ object YtVideo {
             val v = vids.filter { it.height <= want }.maxByOrNull { it.height } ?: vids.minByOrNull { it.height }
             val a = com.umutk.pulse.extras.ytx.StreamSelection.selectAudio(info)
             val f = ProgressiveMediaSource.Factory(DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true))
+            fun item(uri: String) = MediaItem.Builder().setUri(uri).setMediaId(uriOf(id).toString())
+                .setMediaMetadata(androidx.media3.common.MediaMetadata.Builder().setTitle(title).build()).build()
             when {
-                v != null && a != null -> MergingMediaSource(true, true, f.createMediaSource(MediaItem.fromUri(v.content)), f.createMediaSource(MediaItem.fromUri(a.content)))
-                else -> info.videoStreams.firstOrNull { it.isUrl }?.let { f.createMediaSource(MediaItem.fromUri(it.content)) }
-                    ?: info.hlsUrl?.takeIf { it.isNotBlank() }?.let { HlsMediaSource.Factory(DefaultHttpDataSource.Factory()).createMediaSource(MediaItem.fromUri(it)) }
+                v != null && a != null -> MergingMediaSource(true, true, f.createMediaSource(item(v.content)), f.createMediaSource(item(a.content)))
+                else -> info.videoStreams.firstOrNull { it.isUrl }?.let { f.createMediaSource(item(it.content)) }
+                    ?: info.hlsUrl?.takeIf { it.isNotBlank() }?.let { HlsMediaSource.Factory(DefaultHttpDataSource.Factory()).createMediaSource(item(it)) }
             }
         }.getOrNull()
     }

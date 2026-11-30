@@ -685,11 +685,24 @@ fun FunctionsSettings() {
     RootSettings()
 }
 
-/** Fresh installs only, once: the extra-app launcher aliases start switched off. Existing installs keep their state. */
+/** Removes the standalone media aliases once, then disables all extra-app aliases on a fresh install. */
 internal fun disableExtraAppsOnFreshInstall(ctx: android.content.Context) {
     val pm = ctx.packageManager
     val pi = pm.getPackageInfo(ctx.packageName, 0)
     val prefs = ctx.getSharedPreferences("p", android.content.Context.MODE_PRIVATE)
+    // The full media players are now distributed as their own APKs, not extra launcher icons in Pulse.
+    if (!Standalone.on && !prefs.getBoolean("mediaAliasesRemoved", false)) {
+        listOf(
+            "MusicLauncher", "GlassMusicLauncher", "GlassPurpleMusicLauncher", "GlassPinkMusicLauncher",
+            "GlassCyanMusicLauncher", "GlassGreenMusicLauncher", "GlassAmberMusicLauncher", "GlassNavyMusicLauncher",
+            "GlassSkyMusicLauncher", "VideoLauncher", "GlassVideoLauncher", "GlassPurpleVideoLauncher",
+            "GlassPinkVideoLauncher", "GlassCyanVideoLauncher", "GlassGreenVideoLauncher", "GlassAmberVideoLauncher",
+            "GlassNavyVideoLauncher", "GlassSkyVideoLauncher",
+        ).forEach { alias ->
+            runCatching { pm.setComponentEnabledSetting(android.content.ComponentName(ctx, "com.umutk.pulse.$alias"), android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED, android.content.pm.PackageManager.DONT_KILL_APP) }
+        }
+        prefs.edit().putBoolean("mediaAliasesRemoved", true).apply()
+    }
     if (pi.firstInstallTime != pi.lastUpdateTime || prefs.getBoolean("extraAppsOff", false)) return
     // a standalone app keeps its one icon
     if (Standalone.on) { prefs.edit().putBoolean("extraAppsOff", true).apply(); return }
@@ -735,7 +748,10 @@ private fun ExtraAppsCard() {
         Triple("TerminalLauncher", R.drawable.launch_terminal, "Terminal"),
         Triple("YtxLauncher", R.drawable.ytx_ic_glass, "YTXTube"),
     // ArtCraft installs APK files: it is not in the Play build (its launcher entry is removed from the manifest there)
-    ).filter { (it.first != "ArtCraftLauncher" || (BuildConfig.APK_INSTALL && !BuildConfig.SAFE)) && !Standalone.core }
+    ).filter {
+        (it.first != "ArtCraftLauncher" || (BuildConfig.APK_INSTALL && !BuildConfig.SAFE)) &&
+            it.first !in setOf("MusicLauncher", "VideoLauncher") && !Standalone.core
+    }
     // the apps in catalogs: a heading before each group
     val catalog = listOf(
         (tr("Files and documents", "Dosyalar ve belgeler")) to listOf("FilesLauncher", "PhotosLauncher", "NotesLauncher", "EbookLauncher", "VoiceLauncher"),

@@ -982,12 +982,14 @@ fun FullscreenPlayer(state: PlayerState, onExit: () -> Unit) {
     // the touches are only watched, never taken, so taps and the player's own gestures work as before
     // the video follows the finger down (and shrinks a little) while it is pulled; let go past the line it leaves full screen, before it it springs back
     val pull = remember { androidx.compose.animation.core.Animatable(0f) }
+    val pullUp = remember { androidx.compose.animation.core.Animatable(0f) }
     val pullScope = rememberCoroutineScope()
     val exitSwipe = Modifier.pointerInput(Unit) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
             val w = size.width.toFloat()
-            if (down.position.x < w / 3f || down.position.x > w * 2f / 3f) return@awaitEachGesture
+            val fromBottom = down.position.y >= size.height - 100.dp.toPx()
+            if (!fromBottom && (down.position.x < w / 3f || down.position.x > w * 2f / 3f)) return@awaitEachGesture
             val need = 110.dp.toPx()
             var pulling = false
             var last = 0f
@@ -997,18 +999,23 @@ fun FullscreenPlayer(state: PlayerState, onExit: () -> Unit) {
                 if (!ch.pressed) break
                 val dy = ch.position.y - down.position.y
                 val dx = kotlin.math.abs(ch.position.x - down.position.x)
-                if (!pulling && dy > 24.dp.toPx() && dx < dy * 0.6f) pulling = true
-                if (pulling) { last = dy.coerceAtLeast(0f); pullScope.launch { pull.snapTo(last) } }
+                val distance = if (fromBottom) -dy else dy
+                if (!pulling && distance > 24.dp.toPx() && dx < distance * 0.6f) pulling = true
+                if (pulling) {
+                    last = distance.coerceAtLeast(0f)
+                    pullScope.launch { (if (fromBottom) pullUp else pull).snapTo(last) }
+                }
             }
             if (pulling) {
-                if (last > need) { exitNow(); pullScope.launch { pull.snapTo(0f) } }
-                else pullScope.launch { pull.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 500f)) }
+                val motion = if (fromBottom) pullUp else pull
+                if (last > need) { exitNow(); pullScope.launch { motion.snapTo(0f) } }
+                else pullScope.launch { motion.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 500f)) }
             }
         }
     }
     val pullLayer = Modifier.graphicsLayer {
-        val p = pull.value
-        translationY = p
+        val p = maxOf(pull.value, pullUp.value)
+        translationY = pull.value - pullUp.value
         val k = 1f - (p / size.height.coerceAtLeast(1f)).coerceIn(0f, 1f) * 0.25f
         scaleX = k; scaleY = k
     }
@@ -1086,7 +1093,7 @@ fun QualitySheet(state: PlayerState, backdrop: Backdrop, onDismiss: () -> Unit) 
     val details = state.details ?: return
     val chosen = QualityPreference.height
     val chosenHdr = QualityPreference.hdr
-    PlayerSideGlassSheet("Quality", state.playingFormat, backdrop, onDismiss) {
+    PlayerBottomGlassSheet("Quality", state.playingFormat, backdrop, onDismiss) {
         QualityRow("Auto", "Adapts to your internet speed", chosen == null) {
             state.setQuality(null)
             onDismiss()

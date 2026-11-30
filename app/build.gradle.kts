@@ -13,8 +13,8 @@ android {
         applicationId = "com.umutk.pulse"
         minSdk = (project.findProperty("pulseMinSdk") as String?)?.toIntOrNull() ?: 21 // -PpulseMinSdk=31 builds the Android 12+ flavour of the same code
         targetSdk = 34
-        versionCode = 900
-        versionName = "2.0.49"
+        versionCode = 901
+        versionName = "2.0.50"
         // the Spotify app of Pulse (developer.spotify.com, redirect pulse-spotify://callback): its Client ID is public (PKCE sign-in has no secret); given with -PspotifyClientId=... or the SPOTIFY_CLIENT_ID variable of the build, so the person only presses Log in
         buildConfigField("String", "SPOTIFY_CLIENT_ID", "\"" + (((project.findProperty("spotifyClientId") as String?) ?: System.getenv("SPOTIFY_CLIENT_ID"))?.trim()?.filter { it.isLetterOrDigit() }.orEmpty().ifEmpty { "YOUR_SPOTIFY_CLIENT_ID" }) + "\"")
         // the processors in the APK: 64-bit only by default (a 32-bit phone gets its own APK, -PpulseAbi=armeabi-v7a, built as the "32bit" variant of the workflow;
@@ -36,11 +36,11 @@ android {
         create("foss") { dimension = "store"; buildConfigField("boolean", "APK_INSTALL", "true"); buildConfigField("boolean", "YT_SIGNIN", "true") }
         create("play") { dimension = "store"; targetSdk = 36; buildConfigField("boolean", "APK_INSTALL", "false"); buildConfigField("boolean", "YT_SIGNIN", "false") } // Google Play requires API 36 for new uploads; the foss flavor keeps 34
         // ai: "full" has Pulse AI inside (llama.cpp chat, whisper.cpp speech to text: native code, about 8 MB more, a longer build); "lite" has neither (the same app, the AI pages say it is not in this build; src/lite has the empty stand-ins)
-        create("full") { dimension = "ai"; buildConfigField("boolean", "LOCAL_AI", "true"); buildConfigField("boolean", "SAFE", "false") }
-        create("lite") { dimension = "ai"; buildConfigField("boolean", "LOCAL_AI", "false"); buildConfigField("boolean", "SAFE", "false") }
-        // mini: the safe app: lite (no Pulse AI) and also no root or Shizuku, no SMS, no accessibility services, no APK installs, no call log (src/mini/AndroidManifest.xml);
-        // app scanners take the full set of rights for a banking trojan. Its code is lite's (the AI stand-ins of src/lite)
-        create("mini") { dimension = "ai"; buildConfigField("boolean", "LOCAL_AI", "false"); buildConfigField("boolean", "SAFE", "true") }
+        create("full") { dimension = "ai"; buildConfigField("boolean", "LOCAL_AI", "true"); buildConfigField("boolean", "SAFE", "false"); buildConfigField("boolean", "ROOT_ALLOWED", "true") }
+        create("lite") { dimension = "ai"; buildConfigField("boolean", "LOCAL_AI", "false"); buildConfigField("boolean", "SAFE", "false"); buildConfigField("boolean", "ROOT_ALLOWED", "true") }
+        // mini: lite without high-risk optional permissions, but root and Shizuku remain available (src/mini/AndroidManifest.xml).
+        // It shares lite's code, including the AI stand-ins in src/lite.
+        create("mini") { dimension = "ai"; buildConfigField("boolean", "LOCAL_AI", "false"); buildConfigField("boolean", "SAFE", "true"); buildConfigField("boolean", "ROOT_ALLOWED", "true") }
     }
     // -PnoSms: the lite app without any SMS/MMS permission or receiver (src/nosms overlays the lite manifest)
     if (project.hasProperty("noSms")) sourceSets.getByName("lite").manifest.srcFile("src/nosms/AndroidManifest.xml")

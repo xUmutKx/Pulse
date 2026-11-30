@@ -251,7 +251,7 @@ fun VideoHub(onBack: () -> Unit) {
     var folders: List<Folder> = emptyList()
     var list: List<VideoItem> = emptyList()
     when {
-        q.isNotEmpty() -> list = all.filter { it.name.contains(q, true) }.sortedWith(vOrder)
+        q.isNotEmpty() -> list = all.filter { it.name.contains(q, true) || prefs.playerTitle(it).contains(q, true) }.sortedWith(vOrder)
         browse == 1 -> list = all.sortedWith(vOrder)
         cur == RECENT -> list = prefs.recent().map { r -> all.firstOrNull { it.key == r.key } ?: r }
         tree -> {
@@ -437,7 +437,7 @@ private fun Entry(e: Any, sk: VSkin, p: VideoPrefs, shape: androidx.compose.ui.g
                     if (e.key != RECENT) Text(e.vids.size.toString(), color = sk.sub, fontSize = 12.sp)
                 }
                 is VideoItem -> {
-                    Text(if (p.smartNames) smartName(e.name) else e.name, color = sk.fg, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(p.playerTitle(e), color = sk.fg, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     val sub = listOfNotNull(
                         e.ext.takeIf { p.showExt && it.isNotBlank() }, fmtSize(e.size).takeIf { p.showSize && e.size > 0 },
                         "${e.w}x${e.h}".takeIf { p.showRes && e.w > 0 }, e.path.trimEnd('/').takeIf { p.showPath && it.isNotBlank() },

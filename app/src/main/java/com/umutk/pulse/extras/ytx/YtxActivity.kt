@@ -136,6 +136,13 @@ class YtxActivity : ComponentActivity() {
     internal var shortsPlayerHolder: androidx.media3.exoplayer.ExoPlayer? = null
     internal var pipController: PipController? = null
     internal var intentHandler: ((Intent) -> Unit)? = null
+    internal fun refreshKeyboardVideoState() {
+        com.umutk.pulse.extras.keyboard.KeyboardPrefs.setVideoPlayback(
+            this,
+            "ytx",
+            (playerHolder?.isPlaying == true && playerHolder?.isMusicMode == false) || shortsPlayerHolder?.isPlaying == true,
+        )
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         YTXTubeApplication.init(this)
@@ -350,6 +357,10 @@ fun YtxTubeApp() {
     }
     val appFlipRotation = remember { androidx.compose.animation.core.Animatable(0f) }
     val appContext = LocalContext.current
+    val hostActivity = appContext as? YtxActivity
+    LaunchedEffect(player.isPlaying, player.isMusicMode) {
+        hostActivity?.refreshKeyboardVideoState()
+    }
 
     LaunchedEffect(updateState.message) {
         updateState.message?.let { message ->
@@ -445,6 +456,7 @@ fun YtxTubeApp() {
     SideEffect {
         mainActivity?.playerHolder = player
         mainActivity?.pipController = pip
+        mainActivity?.refreshKeyboardVideoState()
     }
 
     val isVideoPlaying = player.isPlaying && !player.isMusicMode

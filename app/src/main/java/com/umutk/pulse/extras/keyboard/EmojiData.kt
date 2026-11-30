@@ -68,7 +68,7 @@ object EmojiData {
 
     fun suggestions(c: Context, query: String): List<String> {
         val normalized = norm(query).trim()
-        if (normalized.length < 2) return emptyList()
+        if (normalized.length < 3) return emptyList()
         val all = load(c)
         val emoji = search(all, query, 48).filter { it.group < 10 }.map { it.e }
         val symbolQuery = when (normalized) {
@@ -90,7 +90,7 @@ object EmojiData {
         emoji: List<String>,
         symbols: List<String>,
     ): List<String> {
-        if (norm(query).trim().length < 2) return emptyList()
+        if (norm(query).trim().length < 3) return emptyList()
         val featured = when (norm(query).trim()) {
             "cool", "havali" -> listOf("🆒", "😎")
             else -> emptyList()

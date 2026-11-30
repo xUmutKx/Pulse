@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The lite app is the "safe" one: none of the rights an app scanner reads as a banking trojan or spyware.
-     No root or Shizuku, no SMS / MMS, no accessibility services (App lock, auto clicker, cache cleaner, cover, App watch, keyboard helper), no APK installs (ArtCraft),
-     no call log, no secure settings. The pages of those tools say they are not in this build. The full app keeps all of them. -->
+<!-- The mini build keeps root and Shizuku, but omits optional SMS, contact, call-log, camera, microphone,
+     overlay, boot-start, APK-install and secure-settings permissions. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
-    <uses-permission android:name="moe.shizuku.manager.permission.API_V23" tools:node="remove" />
+    <uses-permission android:name="android.permission.CALL_PHONE" tools:node="remove" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" tools:node="remove" />
+    <uses-permission android:name="android.permission.WRITE_CONTACTS" tools:node="remove" />
     <uses-permission android:name="android.permission.READ_SMS" tools:node="remove" />
     <uses-permission android:name="android.permission.SEND_SMS" tools:node="remove" />
     <uses-permission android:name="android.permission.RECEIVE_SMS" tools:node="remove" />
@@ -13,11 +14,14 @@
     <uses-permission android:name="android.permission.READ_CALL_LOG" tools:node="remove" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove" />
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:node="remove" />
+    <uses-permission android:name="android.permission.CAMERA" tools:node="remove" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" tools:node="remove" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" tools:node="remove" />
     <application>
         <receiver android:name="com.umutk.pulse.extras.messages.SmsDeliverReceiver" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.messages.SmsReceivedReceiver" tools:node="remove" />
         <receiver android:name="com.android.mms.transaction.PushReceiver" tools:node="remove" />
-        <provider android:name="rikka.shizuku.ShizukuProvider" tools:node="remove" />
         <service android:name="com.umutk.pulse.features.AutoClickService" tools:node="remove" />
         <service android:name="com.umutk.pulse.features.CoverAccessibilityService" tools:node="remove" />
         <service android:name="com.umutk.pulse.applock.CacheCleanService" tools:node="remove" />
