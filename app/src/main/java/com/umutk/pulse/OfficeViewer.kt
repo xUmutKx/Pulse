@@ -399,6 +399,7 @@ private fun OfExtTile(ext: String, modifier: Modifier = Modifier, onClick: () ->
 
 /** The Office page of the left menu: compact "new" row, recent documents; settings behind the top-right icon. */
 @Composable
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 fun OfficePage() {
     val ctx = LocalContext.current
     LaunchedEffect(Unit) { OfficePrefs.load(ctx) }
