@@ -106,7 +106,8 @@ object EmojiData {
         var i = 0
         while (i < text.length) {
             val cp = Character.codePointAt(text, i)
-            if (Character.getType(cp) in setOf(Character.OTHER_SYMBOL, Character.MATH_SYMBOL, Character.OTHER_PUNCTUATION)) return true
+            val type = Character.getType(cp)
+            if (type == Character.OTHER_SYMBOL || type == Character.MATH_SYMBOL || type == Character.OTHER_PUNCTUATION) return true
             i += Character.charCount(cp)
         }
         return false

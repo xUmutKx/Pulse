@@ -790,6 +790,18 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         }
     }
     // the buttons of the picked files: drawn in the top row of the page (see the Box below), next to the menu button
+    val archiveAction: (List<File>) -> Unit = { selected ->
+        val splitArchive = arcPick(selected)
+        val archives = when {
+            splitArchive != null -> listOf(splitArchive)
+            selected.isNotEmpty() && selected.all(::isArchiveFile) -> selected
+            else -> emptyList()
+        }
+        if (archives.isNotEmpty()) {
+            sel = emptySet()
+            arc = ArcReq("extractOptions", archives.first(), archives)
+        } else zipAsk = selected
+    }
     val selBar: @Composable () -> Unit = {
             // the buttons spread over the whole width of the card (no empty strip on the right); more of them than fit: the row scrolls
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -812,7 +824,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                 // every other action is an icon of its own (the setting in the top ⋮ menu puts them back in a menu of words). The row has the same places for one file and for several:
                 // Rename and Properties stay (dimmed when more than one is picked) and Delete is always the third from the right, so the buttons never move under a finger
                 if (FilesPrefs.selIcons) {
-                    DenseSelSquare(T.text, { zipAsk = picked }) { ExGlyph(Icons.Outlined.FolderZip, "zip", T.text, 24.dp) }
+                    DenseSelSquare(T.text, { archiveAction(picked) }) { ExGlyph(Icons.Outlined.FolderZip, "zip", T.text, 24.dp) }
                     val one = picked.singleOrNull()
                     DenseSelSquare(T.text, { askDelete(picked) }) { ExIcon("delete", T.text, 24.dp) }
                     DenseSelSquare(T.text, { if (one != null) { name = one.name; dialog = "rename" to one } else if (picked.size > 1) { bulkBase = ""; bulkFind = ""; bulkRepl = ""; bulkRen = picked } }) { ExGlyph(Icons.Outlined.DriveFileRenameOutline, "rename", T.text, 24.dp) }
@@ -820,7 +832,12 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                 } else Box {
                     DenseSelSquare(T.text, { selMore = true }) { ExGlyph(Icons.Outlined.MoreVert, "more", T.text, 24.dp) }
                     ThemedMenu(selMore, { selMore = false }) {
-                        ThemedMenuItem(tr("Compress", "Sıkıştır"), { selMore = false; zipAsk = picked }, icon = Icons.Outlined.FolderZip)
+                        val hasArchives = arcPick(picked) != null || picked.isNotEmpty() && picked.all(::isArchiveFile)
+                        ThemedMenuItem(
+                            if (hasArchives) tr("Extract options", "Çıkarma seçenekleri") else tr("Compress", "Sıkıştır"),
+                            { selMore = false; archiveAction(picked) },
+                            icon = Icons.Outlined.FolderZip,
+                        )
                         // Share is in this menu too, for one file or for several (folders in the pick are left out)
                         if (picked.any { it.isFile }) ThemedMenuItem(tr("Share", "Paylaş"), { selMore = false; shareSheet = picked }, icon = Icons.Outlined.Share)
                         picked.singleOrNull()?.let { f -> ThemedMenuItem(tr("Rename", "Yeniden adlandır"), { selMore = false; name = f.name; dialog = "rename" to f }, icon = Icons.Outlined.DriveFileRenameOutline) }
@@ -1302,8 +1319,11 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                     ThemedMenu(archiveOpen, { archiveOpen = false }) {
                         val st = com.umutk.pulse.LocalMenuStyle.current
                         ThemedMenuItem("Compress", { archiveOpen = false; zipAsk = listOf(f) }, leading = { ExIcon("zip", st.sub, 18.dp) })
-                        if (isArchiveFile(f)) archiveMenu(f).forEach { (l, k, kind) ->
+                        if (isArchiveFile(f)) {
+                            ThemedMenuItem(tr("Extract options", "Çıkarma seçenekleri"), { archiveOpen = false; arc = ArcReq("extractOptions", f) }, leading = { ExIcon("extract", st.sub, 18.dp) })
+                            archiveMenu(f).forEach { (l, k, kind) ->
                             ThemedMenuItem(l, { archiveOpen = false; if (kind == "open") { arcFile = f; arcCwd = ""; arcSel = emptySet(); sel = emptySet() } else arc = ArcReq(kind, f, if (kind == "add" && f.path in sel) picked else listOf(f)) }, leading = { ExIcon(k, st.sub, 18.dp) })
+                            }
                         }
                         if (isFirstPart(f)) ThemedMenuItem(tr("Join parts", "Parçaları birleştir"), { archiveOpen = false; scope.launch { note = withContext(Dispatchers.IO) { joinParts(f) }; refresh++ } }, leading = { ExIcon("zip", st.sub, 18.dp) })
                     }

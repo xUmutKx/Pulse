@@ -269,6 +269,10 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
+    "archive" to (tr("Files can extract several archives into separate folders and optionally remove them after extraction.",
+        "Dosyalar birden çok arşivi ayrı klasörlere çıkarabilir ve istenirse çıkarma sonrası arşivleri silebilir.")),
+    "terminal" to (tr("Select all terminal output at once; the running-session notification is silent.",
+        "Terminal çıktısının tümünü tek seferde seç; açık oturum bildirimi sessizdir.")),
     "emoji" to (tr("The keyboard offers two emoji or symbol suggestions with more matching choices.",
         "Klavye iki emoji veya sembol önerisi ve eşleşen başka seçenekler sunar.")),
     "keyboard" to (tr("Keyboard anywhere opens a movable keyboard over apps, even without a text box.",

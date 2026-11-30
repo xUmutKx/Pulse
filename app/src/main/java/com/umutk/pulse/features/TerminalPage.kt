@@ -176,6 +176,10 @@ fun TerminalPage(windows: Boolean = false) {
     val glass = com.umutk.pulse.T.id == "win11"
     androidx.compose.runtime.DisposableEffect(deskWin, glass) { if (glass) deskWin?.glass = true; onDispose { if (glass) deskWin?.glass = false } }
     var size by remember { mutableStateOf(12) }
+    val shownText = TermSession.shown
+    val coloured = remember(shownText) { ansi(shownText, fg) }
+    var outputSelection by remember { mutableStateOf(androidx.compose.ui.text.TextRange.Zero) }
+    LaunchedEffect(shownText) { outputSelection = androidx.compose.ui.text.TextRange.Zero }
     // the page lifts itself above the keyboard (once): the page host does not do it too, which had left an empty band as tall as the keyboard under the input line
     androidx.compose.runtime.DisposableEffect(Unit) { com.umutk.pulse.ImeFree.on = true; onDispose { com.umutk.pulse.ImeFree.on = false } }
     val cm = remember { ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager }
@@ -186,6 +190,9 @@ fun TerminalPage(windows: Boolean = false) {
             // copy the whole output, paste into the command line, and the text size (the output itself can be selected by holding a word)
             Text("copy", color = fg, fontSize = 13.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.clickable { cm.setPrimaryClip(android.content.ClipData.newPlainText("terminal", TermSession.shown)); android.widget.Toast.makeText(ctx, "Copied", android.widget.Toast.LENGTH_SHORT).show() }.padding(4.dp))
             Text("paste", color = fg, fontSize = 13.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.clickable { cmd += cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(ctx)?.toString().orEmpty().replace('\n', ' ') }.padding(4.dp))
+            Box(Modifier.size(28.dp).clickable { outputSelection = androidx.compose.ui.text.TextRange(0, coloured.length) }, contentAlignment = Alignment.Center) {
+                PIcon("selectAll", fg, 18.dp)
+            }
             Text("A-", color = fg, fontSize = 13.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.clickable { size = (size - 1).coerceAtLeast(8) }.padding(4.dp))
             Text("A+", color = fg, fontSize = 13.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.clickable { size = (size + 1).coerceAtMost(24) }.padding(4.dp))
             Text("^C", color = fg, fontSize = 13.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.clickable { TermSession.interrupt() }.padding(4.dp))
@@ -193,10 +200,10 @@ fun TerminalPage(windows: Boolean = false) {
             if (Shell.root == true) Text(if (TermSession.asRoot) "sh" else "su", color = fg, fontSize = 13.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.clickable { TermSession.start(TermSession.cwd.ifEmpty { home }, !TermSession.asRoot) }.padding(4.dp))
         }
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(top = 6.dp)) {
-            // the colour codes are worked out once per output, not on every frame (up to 60,000 characters)
-            val shownText = TermSession.shown
-            val coloured = remember(shownText) { ansi(shownText, fg) }
-            androidx.compose.foundation.text.selection.SelectionContainer {
+            androidx.compose.foundation.text.selection.SelectionContainer(
+                selection = outputSelection,
+                onSelectionChange = { outputSelection = it },
+            ) {
                 Text(coloured, color = fg, fontSize = size.sp, fontFamily = FontFamily.Monospace, lineHeight = (size + 3).sp)
             }
         }
@@ -248,11 +255,12 @@ class TermService : android.app.Service() {
     override fun onStartCommand(i: android.content.Intent?, f: Int, id: Int): Int {
         if (i?.action == "stop") { TermSession.stop(); stopSelf(); return START_NOT_STICKY }
         val nm = getSystemService(android.app.NotificationManager::class.java)
-        if (android.os.Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(com.umutk.pulse.QuietChannel("terminal", "Terminal", android.app.NotificationManager.IMPORTANCE_LOW))
+        val channel = "terminal_silent"
+        if (android.os.Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(com.umutk.pulse.QuietChannel(channel, "Terminal", android.app.NotificationManager.IMPORTANCE_LOW).apply { setSound(null, null); enableVibration(false) })
         val stop = android.app.PendingIntent.getService(this, 0, android.content.Intent(this, TermService::class.java).setAction("stop"), android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
-        val n = androidx.core.app.NotificationCompat.Builder(this, "terminal").setSmallIcon(com.umutk.pulse.R.drawable.ic_notif_terminal)
+        val n = androidx.core.app.NotificationCompat.Builder(this, channel).setSmallIcon(com.umutk.pulse.R.drawable.ic_notif_terminal)
             .setContentTitle(com.umutk.pulse.tr("Terminal session open", "Terminal oturumu açık")).setContentText(com.umutk.pulse.tr("The shell keeps running in the background", "Kabuk arka planda çalışmaya devam ediyor"))
-            .setOngoing(true).addAction(0, com.umutk.pulse.tr("Stop", "Durdur"), stop).build()
+            .setOngoing(true).setSilent(true).addAction(0, com.umutk.pulse.tr("Stop", "Durdur"), stop).build()
         if (android.os.Build.VERSION.SDK_INT >= 34) androidx.core.app.ServiceCompat.startForeground(this, 7301, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         else startForeground(7301, n)
         if (wl == null) wl = (getSystemService(POWER_SERVICE) as android.os.PowerManager).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "pulse:terminal").apply { setReferenceCounted(false); acquire(LOCK_MS) }   // a minute at a time, renewed while the session is in use (it used to be held for ever)

@@ -48,9 +48,11 @@ import androidx.core.graphics.drawable.toBitmap
 import com.umutk.pulse.Guard
 import com.umutk.pulse.InfoRows
 import com.umutk.pulse.Look
+import com.umutk.pulse.PButton
 import com.umutk.pulse.PChip
 import com.umutk.pulse.PField
 import com.umutk.pulse.PIcon
+import com.umutk.pulse.PCheck
 import com.umutk.pulse.T
 import com.umutk.pulse.WinAlert
 import com.umutk.pulse.tr
@@ -280,7 +282,9 @@ private fun walk(f: File, body: (AEntry, () -> InputStream) -> Unit) {
 internal fun archiveEntries(f: File): List<AEntry> { val l = ArrayList<AEntry>(); walk(f) { e, _ -> l += e }; return l }
 
 /** Unpacks everything into [dest]; entries that would leave it are skipped. Returns a note for the user. */
-internal fun archiveExtract(f: File, dest: File, job: FileJob? = null): String = try {
+internal data class ArchiveExtractOutcome(val message: String, val succeeded: Boolean)
+
+internal fun archiveExtractOutcome(f: File, dest: File, job: FileJob? = null): ArchiveExtractOutcome = try {
     dest.mkdirs()
     val root = dest.canonicalPath + File.separator
     var n = 0
@@ -296,8 +300,10 @@ internal fun archiveExtract(f: File, dest: File, job: FileJob? = null): String =
             n++
         }
     }
-    tr("Extracted $n files to ${dest.name}", "$n dosya ${dest.name} içine çıkarıldı")
-} catch (x: Exception) { tr("Could not extract ${f.name}", "${f.name} çıkarılamadı") }
+    ArchiveExtractOutcome(tr("Extracted $n files to ${dest.name}", "$n dosya ${dest.name} içine çıkarıldı"), job?.cancelled != true)
+} catch (x: Exception) { ArchiveExtractOutcome(tr("Could not extract ${f.name}", "${f.name} çıkarılamadı"), false) }
+
+internal fun archiveExtract(f: File, dest: File, job: FileJob? = null): String = archiveExtractOutcome(f, dest, job).message
 
 /** Writes one entry to [out]. */
 /** The entries picked in an archive ([sel] are entry paths; a picked folder brings everything under it) written into [dest].
@@ -515,6 +521,7 @@ internal fun ArchiveHost(req: ArcReq, onClose: () -> Unit, onNote: (String) -> U
     when (kind) {
         "open" -> ArcBrowser(f, onClose, onNote, onChanged, onView)
         "apk" -> ApkInfo(f, onClose) { kind = "open" }
+        "extractOptions" -> ExtractOptionsDialog(req.files, onClose, onNote, onChanged)
         "pick" -> FolderPick(parent, onClose) { dest ->
             onClose()
             kotlinx.coroutines.GlobalScope.launch(Dispatchers.IO) {
@@ -531,6 +538,93 @@ internal fun ArchiveHost(req: ArcReq, onClose: () -> Unit, onNote: (String) -> U
                 confirmButton = { TextButton(onClose) { Text(tr("Close", "Kapat")) } })
         }
         "add" -> AddDialog(req.files, parent, onClose, onNote, onChanged)
+    }
+}
+
+@Composable
+private fun ExtractOptionsDialog(files: List<File>, onClose: () -> Unit, onNote: (String) -> Unit, onChanged: () -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val archives = remember(files) { files.filter(::isArchiveFile) }
+    var deleteSources by remember { mutableStateOf(false) }
+    var pickingFolder by remember { mutableStateOf(false) }
+    var extracting by remember { mutableStateOf(false) }
+
+    fun startExtract(destination: File?, intoSeparateFolders: Boolean) {
+        if (extracting) return
+        pickingFolder = false
+        extracting = true
+        scope.launch {
+            val total = withContext(Dispatchers.IO) {
+                archives.sumOf { archive ->
+                    try { archiveEntries(archive).filter { !it.dir }.sumOf { it.size } }
+                    catch (_: Exception) { 0L }
+                }.coerceAtLeast(1L)
+            }
+            val job = FileJobs.begin(ctx, tr("Extracting archives", "Arşivler çıkarılıyor"), total)
+            val result = withContext(Dispatchers.IO) {
+                if (intoSeparateFolders) archiveExtractEach(archives, destination, deleteSources, job)
+                else {
+                    val archive = archives.single()
+                    val target = destination ?: archive.parentFile ?: File(".")
+                    val outcome = archiveExtractOutcome(archive, target, job)
+                    when {
+                        !outcome.succeeded -> outcome.message
+                        deleteSources && !archive.delete() -> outcome.message + " · " + tr("Could not delete ${archive.name}", "${archive.name} silinemedi")
+                        else -> outcome.message
+                    }
+                }
+            }
+            val finalNote = if (job.cancelled) tr("Extraction cancelled", "Çıkarma iptal edildi") else result
+            FileJobs.end(ctx, job, finalNote)
+            onClose()
+            onNote(finalNote)
+            onChanged()
+        }
+    }
+
+    if (pickingFolder) {
+        FolderPick(archives.firstOrNull()?.parentFile ?: File("."), { pickingFolder = false }) { folder ->
+            startExtract(folder, archives.size > 1)
+        }
+    } else {
+        WinAlert(
+            onDismissRequest = { if (!extracting) onClose() },
+            title = { Text(tr("Extract archive", "Arşivi çıkar")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        if (archives.size == 1) archives.first().name
+                        else tr("${archives.size} archives selected", "${archives.size} arşiv seçildi"),
+                        color = T.sub,
+                        fontSize = 13.sp,
+                    )
+                    if (extracting) {
+                        Text(tr("Extracting…", "Çıkarılıyor…"), color = T.sub, fontSize = 13.sp)
+                    } else {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            PCheck(deleteSources, { deleteSources = it })
+                            Text(tr("Delete archives after successful extraction", "Başarıyla çıkarınca arşivleri sil"), color = T.text, fontSize = 13.sp)
+                        }
+                        if (archives.size == 1) {
+                            PButton(tr("Extract into its own folder", "Kendi klasörüne çıkar"), Modifier.fillMaxWidth()) {
+                                val archive = archives.first()
+                                startExtract(uniqueFile(archive.parentFile ?: File("."), baseName(archive)), false)
+                            }
+                            PButton(tr("Extract here", "Buraya çıkar"), Modifier.fillMaxWidth()) {
+                                startExtract(archives.first().parentFile ?: File("."), false)
+                            }
+                        } else {
+                            PButton(tr("Extract all into separate folders", "Tümünü ayrı klasörlere çıkar"), Modifier.fillMaxWidth()) {
+                                startExtract(null, true)
+                            }
+                        }
+                        PButton(tr("Choose destination…", "Hedef klasör seç…"), Modifier.fillMaxWidth()) { pickingFolder = true }
+                    }
+                }
+            },
+            confirmButton = { TextButton({ if (!extracting) onClose() }, enabled = !extracting) { Text(tr("Close", "Kapat")) } },
+        )
     }
 }
 
@@ -1291,8 +1385,28 @@ internal fun arcPick(picked: List<File>): File? {
 
 
 /** Several archives picked: each goes into a folder of its own name next to it (nothing is spread into the folder they are in). */
-internal fun archiveExtractEach(files: List<File>): String {
-    var n = 0
-    files.filter { isArchiveFile(it) }.forEach { f -> runCatching { archiveExtract(f, uniqueFile(f.parentFile ?: f, baseName(f)), null); n++ } }
-    return tr("Extracted $n archives, each into its own folder", "$n arşiv, her biri kendi klasörüne çıkarıldı")
+internal fun archiveExtractEach(
+    files: List<File>,
+    destination: File? = null,
+    deleteSources: Boolean = false,
+    job: FileJob? = null,
+): String {
+    val archives = files.filter(::isArchiveFile)
+    if (archives.isEmpty()) return tr("No archives to extract", "Çıkarılacak arşiv yok")
+    var succeeded = 0
+    val errors = mutableListOf<String>()
+    for (archive in archives) {
+        if (job?.cancelled == true) break
+        val parent = destination ?: archive.parentFile ?: File(".")
+        val target = uniqueFile(parent, baseName(archive))
+        val result = archiveExtractOutcome(archive, target, job)
+        if (result.succeeded) {
+            succeeded++
+            if (deleteSources && !archive.delete()) errors += tr("Could not delete ${archive.name}", "${archive.name} silinemedi")
+        } else {
+            errors += "${archive.name}: ${result.message}"
+        }
+    }
+    val summary = tr("Extracted $succeeded of ${archives.size} archives", "$succeeded/${archives.size} arşiv çıkarıldı")
+    return if (errors.isEmpty()) summary else "$summary · ${errors.take(3).joinToString("; ")}"
 }
