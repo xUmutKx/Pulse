@@ -178,8 +178,8 @@ fun TerminalPage(windows: Boolean = false) {
     var size by remember { mutableStateOf(12) }
     val shownText = TermSession.shown
     val coloured = remember(shownText) { ansi(shownText, fg) }
-    var outputSelection by remember { mutableStateOf(androidx.compose.ui.text.TextRange.Zero) }
-    LaunchedEffect(shownText) { outputSelection = androidx.compose.ui.text.TextRange.Zero }
+    var outputValue by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(coloured)) }
+    LaunchedEffect(shownText) { outputValue = androidx.compose.ui.text.input.TextFieldValue(coloured) }
     // the page lifts itself above the keyboard (once): the page host does not do it too, which had left an empty band as tall as the keyboard under the input line
     androidx.compose.runtime.DisposableEffect(Unit) { com.umutk.pulse.ImeFree.on = true; onDispose { com.umutk.pulse.ImeFree.on = false } }
     val cm = remember { ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager }
@@ -190,7 +190,9 @@ fun TerminalPage(windows: Boolean = false) {
             // copy the whole output, paste into the command line, and the text size (the output itself can be selected by holding a word)
             Text("copy", color = fg, fontSize = 13.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.clickable { cm.setPrimaryClip(android.content.ClipData.newPlainText("terminal", TermSession.shown)); android.widget.Toast.makeText(ctx, "Copied", android.widget.Toast.LENGTH_SHORT).show() }.padding(4.dp))
             Text("paste", color = fg, fontSize = 13.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.clickable { cmd += cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(ctx)?.toString().orEmpty().replace('\n', ' ') }.padding(4.dp))
-            Box(Modifier.size(28.dp).clickable { outputSelection = androidx.compose.ui.text.TextRange(0, coloured.length) }, contentAlignment = Alignment.Center) {
+            Box(Modifier.size(28.dp).clickable {
+                outputValue = outputValue.copy(selection = androidx.compose.ui.text.TextRange(0, coloured.length))
+            }, contentAlignment = Alignment.Center) {
                 PIcon("selectAll", fg, 18.dp)
             }
             Text("A-", color = fg, fontSize = 13.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.clickable { size = (size - 1).coerceAtLeast(8) }.padding(4.dp))
@@ -200,12 +202,14 @@ fun TerminalPage(windows: Boolean = false) {
             if (Shell.root == true) Text(if (TermSession.asRoot) "sh" else "su", color = fg, fontSize = 13.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.clickable { TermSession.start(TermSession.cwd.ifEmpty { home }, !TermSession.asRoot) }.padding(4.dp))
         }
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(top = 6.dp)) {
-            androidx.compose.foundation.text.selection.SelectionContainer(
-                selection = outputSelection,
-                onSelectionChange = { outputSelection = it },
-            ) {
-                Text(coloured, color = fg, fontSize = size.sp, fontFamily = FontFamily.Monospace, lineHeight = (size + 3).sp)
-            }
+            BasicTextField(
+                value = outputValue,
+                onValueChange = { outputValue = it },
+                readOnly = true,
+                textStyle = androidx.compose.ui.text.TextStyle(color = fg, fontSize = size.sp, fontFamily = FontFamily.Monospace, lineHeight = (size + 3).sp),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(fg),
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
         Text(TermSession.cwd, color = Color(0xFF729FCF), fontSize = 11.sp, fontFamily = FontFamily.Monospace, maxLines = 1)
         // with nothing typed the favourites are on offer; typing offers the favourites, the history and the usual commands that start the same (a tap puts it in the line; hold a favourite to drop it)
