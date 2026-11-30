@@ -569,20 +569,25 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
     }
 
     // the screen stays on, the system bars hide, the options of the window return to normal on leave
-    DisposableEffect(act) {
+    DisposableEffect(act, view, prefs.keepAwake) {
         val win = act?.window
         val ctl = win?.let { WindowCompat.getInsetsController(it, view) }
+        val oldViewKeepScreenOn = view.keepScreenOn
+        val keepScreenOn = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        val oldWindowKeepScreenOn = (win?.attributes?.flags ?: 0) and keepScreenOn != 0
         val oldBright = win?.attributes?.screenBrightness ?: -1f
         val oldCutoutMode = if (android.os.Build.VERSION.SDK_INT >= 28) win?.attributes?.layoutInDisplayCutoutMode else null
         if (android.os.Build.VERSION.SDK_INT >= 28) win?.attributes = win.attributes.also {
             it.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
-        if (prefs.keepAwake) win?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        view.keepScreenOn = prefs.keepAwake
+        if (prefs.keepAwake) win?.addFlags(keepScreenOn)
         if (prefs.rememberBright && prefs.bright > 0f) win?.attributes = win.attributes.also { it.screenBrightness = prefs.bright }
         ctl?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         ctl?.hide(WindowInsetsCompat.Type.systemBars())
         onDispose {
-            win?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            view.keepScreenOn = oldViewKeepScreenOn
+            if (!oldWindowKeepScreenOn) win?.clearFlags(keepScreenOn)
             ctl?.show(WindowInsetsCompat.Type.systemBars())
             win?.attributes = win.attributes.also { it.screenBrightness = oldBright }
             if (android.os.Build.VERSION.SDK_INT >= 28 && oldCutoutMode != null) win?.attributes = win.attributes.also { it.layoutInDisplayCutoutMode = oldCutoutMode }

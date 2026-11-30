@@ -509,7 +509,7 @@ private fun XScreen(doc: OfDoc, t: OfTheme, book: XBook) {
                 }
             }
             Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
-                XGrid(st, book, sh, ev, t, onPic = { sh.picsDirty = true; doc.dirty = true; st.ver++ })
+                XGrid(st, book, sh, ev, t, onEdit = { touch() }, onPic = { sh.picsDirty = true; doc.dirty = true; st.ver++ })
                 st.menu?.let { o ->
                     val mbg = if (OfficePrefs.bars == 3) Color.Black else if (t.dark) Color(0xFF2B2B2B) else Color.White; val mi = if (t.dark) Color.White else Color.Black
                     Box(Modifier.offset { IntOffset(o.x.toInt(), o.y.toInt()) }) {
@@ -642,7 +642,7 @@ private fun XPresent(st: XState, book: XBook, sh: XSheet, ev: XEval, t: OfTheme)
 }
 
 @Composable
-private fun XGrid(st: XState, book: XBook, sh: XSheet, ev: XEval, t: OfTheme, ro: Boolean = false, onPic: () -> Unit = {}) {
+private fun XGrid(st: XState, book: XBook, sh: XSheet, ev: XEval, t: OfTheme, ro: Boolean = false, onEdit: () -> Unit = {}, onPic: () -> Unit = {}) {
     val d = LocalDensity.current.density; val pal = t.pal; val z = st.zoom
     val nCols = (sh.maxC + 12).coerceIn(26, 16384); val nRows = (sh.maxR + 40).coerceIn(100, 1048576)
     val colX = remember(sh, st.ver, z, d, nCols) { FloatArray(nCols + 1).also { for (c in 0 until nCols) it[c + 1] = it[c] + ((sh.colW[c] ?: 8.43f) * 7f + 5f) * d * z } }
@@ -738,7 +738,7 @@ private fun XGrid(st: XState, book: XBook, sh: XSheet, ev: XEval, t: OfTheme, ro
                 },
                 onDragEnd = {
                     if (mode == 1 || mode == 2) { pic?.moved = true; onPic() }
-                    if (mode == 4) touch()
+                    if (mode == 4) onEdit()
                     if (mode == 0) {
                         val v = vt.calculateVelocity()
                         val bounds = lim.copyOf()
@@ -747,7 +747,7 @@ private fun XGrid(st: XState, book: XBook, sh: XSheet, ev: XEval, t: OfTheme, ro
                     }
                     mode = 0
                 },
-                onDragCancel = { if (mode == 4) touch(); mode = 0 },
+                onDragCancel = { if (mode == 4) onEdit(); mode = 0 },
             ) { ch, drag ->
                 ch.consume()
                 when (mode) {
