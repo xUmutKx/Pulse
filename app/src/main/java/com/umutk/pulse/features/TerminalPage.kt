@@ -202,7 +202,7 @@ fun TerminalPage(windows: Boolean = false) {
             if (Shell.root == true) Text(if (TermSession.asRoot) "sh" else "su", color = fg, fontSize = 13.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.clickable { TermSession.start(TermSession.cwd.ifEmpty { home }, !TermSession.asRoot) }.padding(4.dp))
         }
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(top = 6.dp)) {
-            BasicTextField(
+            androidx.compose.foundation.text.BasicTextField(
                 value = outputValue,
                 onValueChange = { outputValue = it },
                 readOnly = true,
