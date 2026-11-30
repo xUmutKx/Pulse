@@ -18,11 +18,17 @@ object RecentStore {
 
     private fun prefs(c: Context) = com.umutk.pulse.filesPrefs(c)
 
-    fun list(c: Context): List<String> = prefs(c).getString(KEY, "").orEmpty().lines().filter { it.isNotBlank() }
+    fun list(c: Context): List<String> = prefs(c).getString(KEY, "").orEmpty().lines()
+        .filter { it.isNotBlank() }
+        .distinctBy(::pathKey)
+
+    fun pathKey(path: String): String = runCatching { File(path).canonicalPath }
+        .getOrElse { File(path).absoluteFile.path }
 
     /** Moves [path] to the top (adding it if needed) and returns the new list. */
     fun add(c: Context, path: String): List<String> {
-        val l = (listOf(path) + list(c).filter { it != path }).take(MAX)
+        val key = pathKey(path)
+        val l = (listOf(path) + list(c).filter { pathKey(it) != key }).take(MAX)
         prefs(c).edit().putString(KEY, l.joinToString("\n")).apply()
         return l
     }
@@ -83,7 +89,7 @@ object RecentStore {
                     if (f.isFile && !f.name.startsWith(".")) out += Arrival(p, f.name, cur.getLong(addCol) * 1000L)
                 }
             }
-            out to rows
+            out.distinctBy { pathKey(it.path) } to rows
         }.getOrDefault(emptyList<Arrival>() to 0)
     }
 }

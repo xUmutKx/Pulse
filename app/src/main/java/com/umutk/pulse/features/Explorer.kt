@@ -2399,6 +2399,29 @@ fun RootPage() {
 
 private val TEXT_EXT = setOf("txt", "md", "json", "csv", "log", "xml", "html", "htm", "kt", "java", "py", "sh", "gradle", "properties", "yml", "yaml", "ini", "cfg")
 private val IMAGE_EXT = setOf("jpg", "jpeg", "png", "gif", "webp", "bmp")
+private const val TEXT_PREVIEW_MAX_BYTES = 2 * 1024 * 1024
+private const val TEXT_PREVIEW_CHUNK_CHARS = 2048
+
+private fun textPreviewRows(text: String): List<String> {
+    val rows = ArrayList<String>()
+    var lineStart = 0
+    while (lineStart < text.length) {
+        val lineEnd = text.indexOf('\n', lineStart).let { if (it < 0) text.length else it }
+        if (lineStart == lineEnd) {
+            rows += " "
+        } else {
+            var chunkStart = lineStart
+            while (chunkStart < lineEnd) {
+                var chunkEnd = minOf(chunkStart + TEXT_PREVIEW_CHUNK_CHARS, lineEnd)
+                if (chunkEnd < lineEnd && Character.isHighSurrogate(text[chunkEnd - 1]) && Character.isLowSurrogate(text[chunkEnd])) chunkEnd--
+                rows += text.substring(chunkStart, chunkEnd).removeSuffix("\r")
+                chunkStart = chunkEnd
+            }
+        }
+        lineStart = if (lineEnd < text.length) lineEnd + 1 else lineEnd
+    }
+    return rows
+}
 
 /** A picture that zooms with pinch (1x to 5x) and pans while zoomed. */
 @Composable
@@ -2415,7 +2438,7 @@ private fun ZoomPic(img: ImageBitmap) {
     }
 }
 
-/** Shows a picture (zoomable) or the start of a text file. A text file that fits the 200 KB read can be edited and saved. Anything else says there is no preview. */
+/** Shows a picture or a text preview (up to 2 MB, rendered as visible chunks); text files up to 200 KB can also be edited. */
 @Composable
 private fun FileViewer(f: File, onOpen: (File) -> Unit, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
@@ -2424,9 +2447,10 @@ private fun FileViewer(f: File, onOpen: (File) -> Unit, onDismiss: () -> Unit) {
         if (ext in IMAGE_EXT) runCatching { android.graphics.BitmapFactory.decodeFile(f.path, android.graphics.BitmapFactory.Options().apply { inSampleSize = 2 }) }.getOrNull()?.asImageBitmap() else null
     }
     val text = remember(f) {
-        if (image == null && ext in TEXT_EXT) runCatching { f.inputStream().use { String(it.readUpTo(200_000)) } }.getOrNull() else null
+        if (image == null && ext in TEXT_EXT) runCatching { f.inputStream().use { String(it.readUpTo(TEXT_PREVIEW_MAX_BYTES)) } }.getOrNull() else null
     }
     val editable = text != null && f.length() <= 200_000L
+    val textRows = remember(text) { text?.let(::textPreviewRows).orEmpty() }
     var editing by remember(f) { mutableStateOf(false) }
     var body by remember(f) { mutableStateOf(text.orEmpty()) }
     var note by remember(f) { mutableStateOf("") }
@@ -2456,8 +2480,10 @@ private fun FileViewer(f: File, onOpen: (File) -> Unit, onDismiss: () -> Unit) {
                             textStyle = TextStyle(color = T.text, fontSize = 12.sp, fontFamily = FontFamily.Monospace),
                             cursorBrush = SolidColor(Look.accent))
                     }
-                    text != null -> Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                        Text(text, color = T.text, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+                    text != null -> LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                        items(textRows.size) { index ->
+                            Text(textRows[index], color = T.text, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+                        }
                     }
                     else -> Text("No preview for this file", color = T.sub, fontSize = 13.sp)
                 }

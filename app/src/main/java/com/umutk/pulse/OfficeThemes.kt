@@ -232,7 +232,9 @@ object OfficePrefs {
         iconAccent = p.getBoolean("icon_accent", false); darkPages = p.getBoolean("dark_pages", false); darkPdf = if (p.contains("dark_pdf")) p.getBoolean("dark_pdf", false) else p.getBoolean("dark_pages", false)
         bars = p.getInt("bars_v2", 0)
         pageBg = p.getInt("page_bg", 0xFF000000.toInt()); pageFg = p.getInt("page_fg", 0xFFFFFFFF.toInt())
-        recent = (p.getString("recent", "") ?: "").split('\n').filter { it.isNotBlank() }
+        val loadedRecent = (p.getString("recent", "") ?: "").split('\n').filter { it.isNotBlank() }
+        recent = loadedRecent.distinctBy { recentKey(it.substringBefore('\u0001')) }
+        if (recent.size != loadedRecent.size) p.edit().putString("recent", recent.joinToString("\n")).apply()
     }
     fun setTheme(c: Context, k: OfKind, id: String) { themes[k] = id; sp(c).edit().putString("theme_${k.name}", id).apply() }
     fun applyAll(c: Context, id: String) { val e = sp(c).edit(); OfKind.values().forEach { themes[it] = id; e.putString("theme_${it.name}", id) }; e.apply() }
@@ -243,12 +245,22 @@ object OfficePrefs {
     fun setPageBg(c: Context, v: Int) { pageBg = v; sp(c).edit().putInt("page_bg", v).apply() }
     fun setPageFg(c: Context, v: Int) { pageFg = v; sp(c).edit().putInt("page_fg", v).apply() }
     fun setDir(c: Context, d: String) { dir = d; sp(c).edit().putString("dir", d).apply() }
+    private fun recentKey(uri: String): String {
+        val parsed = Uri.parse(uri)
+        val path = parsed.path
+        return if (parsed.scheme == "file" && path != null) {
+            runCatching { "file:${java.io.File(path).canonicalPath}" }.getOrDefault(uri)
+        } else uri
+    }
     fun addRecent(c: Context, uri: String, name: String, k: OfKind) {
         val e = "$uri\u0001$name\u0001${k.name}"
-        recent = (listOf(e) + recent.filter { it.substringBefore('\u0001') != uri }).take(15)
+        val key = recentKey(uri)
+        recent = (listOf(e) + recent.filter { recentKey(it.substringBefore('\u0001')) != key })
+            .distinctBy { recentKey(it.substringBefore('\u0001')) }
+            .take(15)
         sp(c).edit().putString("recent", recent.joinToString("\n")).apply()
     }
-    fun forget(c: Context, uri: String) { if (uri.startsWith("file://")) Uri.parse(uri).path?.takeIf { it.contains("/office_recent/") }?.let { java.io.File(it).delete() }; recent = recent.filter { it.substringBefore('\u0001') != uri }; sp(c).edit().putString("recent", recent.joinToString("\n")).apply() }
+    fun forget(c: Context, uri: String) { if (uri.startsWith("file://")) Uri.parse(uri).path?.takeIf { it.contains("/office_recent/") }?.let { java.io.File(it).delete() }; val key = recentKey(uri); recent = recent.filter { recentKey(it.substringBefore('\u0001')) != key }; sp(c).edit().putString("recent", recent.joinToString("\n")).apply() }
     val folder: java.io.File get() = java.io.File(android.os.Environment.getExternalStorageDirectory(), dir)
 }
 

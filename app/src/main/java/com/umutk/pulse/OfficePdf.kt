@@ -10,7 +10,6 @@ import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -50,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -74,7 +74,7 @@ fun Modifier.ofPinch(onZoom: (Float) -> Unit): Modifier = composed {
 }
 
 /** Two-finger pinch with the point between the fingers: [onZoom] gets the zoom factor of each step and where the fingers are (in this box), so the page can grow around them. */
-fun Modifier.ofPinchAt(onZoom: (Float, Offset) -> Unit): Modifier = composed {
+fun Modifier.ofPinchAt(onZoom: suspend (Float, Offset) -> Unit): Modifier = composed {
     val cur by androidx.compose.runtime.rememberUpdatedState(onZoom)
     pointerInput(Unit) {
     awaitEachGesture {
@@ -567,14 +567,45 @@ fun OfPdfScreen(doc: OfDoc, theme: OfTheme) {
         }
         // behind the pages: pure black in the AMOLED look (as the other office apps) and with dark pages, the look's own canvas otherwise (it was see-through)
         Box(Modifier.weight(1f).fillMaxWidth().background(if (OfficePrefs.darkPdf || theme.rid == "amoled") Color.Black else theme.pal.canvas).ofPinchAt { f, c ->
-            // the page grows around the point between the fingers (it used to grow from the top left): what is under the fingers stays under them
-            val old = zoom; val nz = (old * f).coerceIn(.4f, 4f); val r = nz / old
-            if (r != 1f) {
-                zoom = nz
-                val info = list.layoutInfo.visibleItemsInfo.firstOrNull()
-                val absY = if (info != null) info.index * (info.size + 8 * density) - info.offset + c.y else c.y
-                val absX = hScroll.value + c.x
-                scope.launch { androidx.compose.runtime.withFrameNanos { }; hScroll.scrollBy(absX * (r - 1)); list.scrollBy(absY * (r - 1)) }
+            val oldZoom = zoom
+            val newZoom = (oldZoom * f).coerceIn(.4f, 4f)
+            if (newZoom == oldZoom) return@ofPinchAt
+
+            val anchor = list.layoutInfo.visibleItemsInfo.minByOrNull { item ->
+                when {
+                    c.y < item.offset -> item.offset - c.y
+                    c.y > item.offset + item.size -> c.y - item.offset - item.size
+                    else -> 0
+                }
+            }
+            val pageY = anchor?.let {
+                ((c.y - it.offset) / it.size.coerceAtLeast(1)).coerceIn(0f, 1f)
+            }
+
+            val viewportDp = widthDp.value
+            val fingerXDp = c.x / density
+            val oldPageLeft = (maxOf(viewportDp, viewportDp * oldZoom) - viewportDp * oldZoom) / 2f
+            val pageX = ((hScroll.value / density + fingerXDp - oldPageLeft) / (viewportDp * oldZoom))
+                .coerceIn(0f, 1f)
+
+            zoom = newZoom
+            val newPageLeft = (maxOf(viewportDp, viewportDp * newZoom) - viewportDp * newZoom) / 2f
+            val targetX = ((newPageLeft + pageX * viewportDp * newZoom - fingerXDp) * density).toInt()
+            val maxX = ((viewportDp * (newZoom - 1f)).coerceAtLeast(0f) * density).toInt()
+
+            val expectedHeight = anchor?.let { (it.size * newZoom / oldZoom).toInt() }
+            androidx.compose.runtime.snapshotFlow {
+                list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == anchor?.index }?.size to hScroll.maxValue
+            }.first { (height, maxScroll) ->
+                zoom == newZoom &&
+                    (expectedHeight == null || height != null && kotlin.math.abs(height - expectedHeight) <= 2) &&
+                    kotlin.math.abs(maxScroll - maxX) <= 2
+            }
+            hScroll.scrollTo(targetX.coerceIn(0, maxX))
+            if (anchor != null) {
+                val anchorPageY = pageY ?: return@ofPinchAt
+                val scaledPageHeight = expectedHeight ?: return@ofPinchAt
+                list.scrollToItem(anchor.index, (anchorPageY * scaledPageHeight - c.y).toInt())
             }
         }) {
             Box(Modifier.fillMaxSize().horizontalScroll(hScroll)) {

@@ -46,6 +46,7 @@ fun RecentScreen(onOpen: (File) -> Unit, onClose: () -> Unit, onLong: (File) -> 
     val ctx = LocalContext.current
     FilesPrefs.load(ctx)
     val recent = remember { RecentStore.list(ctx).map { File(it) }.filter { it.isFile } }
+    val recentPaths = remember(recent) { recent.map { RecentStore.pathKey(it.path) }.toSet() }
     // the new files come in pages as the list is scrolled: no limit, and no wait for the whole phone to be read
     var arrivals by remember { mutableStateOf<List<RecentStore.Arrival>?>(null) }
     var offset by remember { mutableStateOf(0) }
@@ -57,7 +58,9 @@ fun RecentScreen(onOpen: (File) -> Unit, onClose: () -> Unit, onLong: (File) -> 
         val (page, rows) = withContext(Dispatchers.IO) { RecentStore.arrivalsPage(ctx, offset, 60) }
         offset += rows
         if (rows == 0) ended = true
-        arrivals = ((arrivals ?: emptyList()) + page).distinctBy { it.path }
+        arrivals = ((arrivals ?: emptyList()) + page)
+            .distinctBy { RecentStore.pathKey(it.path) }
+            .filterNot { RecentStore.pathKey(it.path) in recentPaths }
         loading = false
     }
     LaunchedEffect(Unit) { more() }
