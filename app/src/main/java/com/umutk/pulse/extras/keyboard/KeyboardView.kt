@@ -238,6 +238,7 @@ private val LocalHue = androidx.compose.runtime.compositionLocalOf<androidx.comp
 
 /** True inside the window of the accessibility keyboard: that window is only as big as the keyboard, so the tall window of the floating mode is not used there. */
 val LocalOverlayKb = androidx.compose.runtime.compositionLocalOf { false }
+internal val LocalOverlayScaleY = androidx.compose.runtime.compositionLocalOf { 1f }
 
 @Composable
 fun KeyboardView(st: KbState, act: KbActions, themeId: String = KeyboardPrefs.theme, modifier: Modifier = Modifier) {
@@ -263,7 +264,8 @@ private fun KeyboardViewBody(th: KbTheme, st: KbState, act: KbActions, modifier:
     androidx.compose.runtime.SideEffect { if (st.land != land) st.land = land }
     // (the Samsung look: its rows are a little lower than ours, as measured on the real keyboard)
     // the phone keypad has four rows, not five: its keys take the room, and the Old phone look is taller still
-    val keyH = (61f * scale * (if (th.samsung) .85f else 1f) * (if (KeyboardPrefs.multiTap) 1.2f else 1f) * (if (th.id == "retro") 1.1f else 1f) * (if (KeyboardPrefs.floatNow && !LocalOverlayKb.current) KeyboardPrefs.floatScale else 1f)).dp
+    val keyH = (61f * scale * (if (th.samsung) .85f else 1f) * (if (KeyboardPrefs.multiTap) 1.2f else 1f) * (if (th.id == "retro") 1.1f else 1f) *
+        (if (LocalOverlayKb.current) LocalOverlayScaleY.current else if (KeyboardPrefs.floatNow) KeyboardPrefs.floatScale else 1f)).dp
     val one = KeyboardPrefs.oneHand
     // a pull down on the bar: the keys follow the finger, and let go far enough they go away
     val pull = remember { Animatable(0f) }
@@ -585,8 +587,10 @@ private fun androidx.compose.foundation.layout.BoxScope.Trail(th: KbTheme, st: K
 private fun kbBarHeight(): androidx.compose.ui.unit.Dp {
     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
     // the floating keyboard keeps its bar slim, so its keys get the room
-    if (KeyboardPrefs.floatNow && !LocalOverlayKb.current) return 38.dp
-    return if (cfg.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE && cfg.screenWidthDp < 600) 30.dp else if (KeyboardPrefs.theme == "samsung") 49.dp else 44.dp
+    val height = if (KeyboardPrefs.floatNow && !LocalOverlayKb.current) 38.dp
+        else if (cfg.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE && cfg.screenWidthDp < 600) 30.dp
+        else if (KeyboardPrefs.theme == "samsung") 49.dp else 44.dp
+    return height * if (LocalOverlayKb.current) LocalOverlayScaleY.current else 1f
 }
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
@@ -651,7 +655,7 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
             }
             // the three dots always sit at the right end, drawn in Fluent
             if (th.samsung || KeyboardPrefs.toolbarItems.split(',').contains("menu")) FluentBarIcon(th, "more", on = toolOn("menu", st)) { act.menu("menu") }
-        } else if (st.inline.isNotEmpty()) {
+        } else if (st.inline.isNotEmpty() && !floatingKeyboard) {
             // a password manager has something for this field (login, password, card): its own suggestions take the bar, close together,
             // each on a grey rounded back; one alone sits in the middle, several scroll with an arrow at each end
             val scroll = rememberScrollState()
@@ -678,7 +682,7 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
                 else Row(Modifier.weight(1f).fillMaxSize().horizontalScroll(scroll), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) { chips() }
                 if (!one) Box(Modifier.size(32.dp).clickable { sc.launch { scroll.animateScrollBy(260f) } }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.ChevronRight, null, tint = th.sub, modifier = Modifier.size(22.dp)) }
             }
-        } else if (st.emailBar) {
+        } else if (st.emailBar && !floatingKeyboard) {
             EmailChips(st, th, act)
         } else if (floatingKeyboard) {
             Row(Modifier.weight(1f).fillMaxSize(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
@@ -709,9 +713,34 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
                     val s = if (crowded && i == 2) "" else s0
                     // the copied item and the photo in the right slot get a wider place to tap
                     val wt = if (s.isEmpty() && crowded && i == 2) 0.001f else 1f
-                    Box(Modifier.weight(wt).fillMaxSize().combinedClickable(enabled = s.isNotEmpty(), onClick = { if (st.banAsk == i) act.banSlot(i) else act.slot(i) }, onLongClick = { act.longFeedback(); act.slotLong(i) }), contentAlignment = Alignment.Center) {
+                    Box(Modifier.weight(wt).fillMaxSize().combinedClickable(
+                        enabled = s.isNotEmpty() && !s.startsWith("\u0004"),
+                        onClick = { if (st.banAsk == i) act.banSlot(i) else act.slot(i) },
+                        onLongClick = { act.longFeedback(); act.slotLong(i) },
+                    ), contentAlignment = Alignment.Center) {
                         if ((st.previewText != null || st.previewShot) && i == 2) SlotPreview(st, th)
                         if (st.banAsk == i) Icon(Icons.Rounded.Block, tr("Never suggest", "Bir daha önerme"), tint = th.accent, modifier = Modifier.size(26.dp))
+                        else if (s.startsWith("\u0004")) {
+                            val pair = s.drop(1).split('\u0001').take(2)
+                            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                                pair.forEach { emoji ->
+                                    Box(
+                                        Modifier.weight(1f).fillMaxHeight().combinedClickable(
+                                            onClick = { act.emoji(emoji) },
+                                            onLongClick = {
+                                                act.longFeedback()
+                                                st.panel = "emoji"
+                                                st.emojiQuery = st.suggestionQuery
+                                                st.gifSearch = false
+                                            },
+                                        ),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(emoji, color = th.text, fontSize = 23.sp, maxLines = 1)
+                                    }
+                                }
+                            }
+                        }
                         else if (s.startsWith("\u0002")) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                             // the photo keeps its own shape (a portrait one stands upright), inside a box as tall as the bar allows
                             st.shotThumb?.let { Box(contentAlignment = Alignment.Center) {

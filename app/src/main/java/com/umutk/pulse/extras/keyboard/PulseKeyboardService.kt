@@ -3665,8 +3665,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         else { mid = typed; left = others2.getOrNull(0)?.let { cased(it, typed) }.orEmpty(); right = emoji ?: others2.getOrNull(1)?.let { cased(it, typed) }.orEmpty() }
         val words = arrayOf(if (fix != null || capital) typed else left, mid, right)
         if (fix == null && emojiOptions.size >= 2) {
-            val choices = arrayOf(emojiOptions[0], mid, emojiOptions[1])
-            return Triple(choices.toList(), choices, null)
+            val pair = "\u0004${emojiOptions[0]}\u0001${emojiOptions[1]}"
+            return Triple(listOf(left, mid, pair), arrayOf(if (capital) typed else left, mid, pair), null)
         }
         return Triple(listOf(left, mid, right), words, fix?.let { capped(cased(it.word, typed)) })
     }

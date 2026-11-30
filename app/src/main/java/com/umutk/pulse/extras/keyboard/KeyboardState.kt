@@ -1,6 +1,7 @@
 package com.umutk.pulse.extras.keyboard
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -67,6 +68,8 @@ class KbState {
     var enter by mutableStateOf("newline")
     /** The current word used by the floating keyboard's emoji-only suggestion strip. */
     var suggestionQuery by mutableStateOf("")
+    /** Vertical size of the standalone accessibility keyboard, independently of its width. */
+    var overlayScaleY by mutableFloatStateOf(1f)
     var dark by mutableStateOf(true)
     var incognito by mutableStateOf(false)
     var toolbar by mutableStateOf(false)

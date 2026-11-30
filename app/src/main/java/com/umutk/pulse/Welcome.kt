@@ -269,12 +269,10 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "keyboard" to (tr("The floating keyboard toggles consistently from Toolkit, Quick Settings, and its movable button; turning it off in Quick Settings also hides the button. It offers two matching emoji or symbols together at the right, and holding one opens emoji search.",
-        "Yüzen klavye Araçlar'dan, Hızlı Ayarlar'dan ve taşınabilir düğmesinden tutarlı biçimde açılıp kapanır; Hızlı Ayarlar'dan kapatınca düğme de gizlenir. Sağda eşleşen iki emoji veya sembol gösterir; basılı tutunca emoji araması açılır.")),
-    "accessibility" to (tr("Opening the floating keyboard resumes after its accessibility service is enabled.",
-        "Erişilebilirlik hizmeti açıldıktan sonra yüzen klavye isteği otomatik sürer.")),
-    "office" to (tr("Office Recents stay in sync, avoid duplicate documents, remove missing files, and let you remove entries.",
-        "Office Son Kullanılanlar eşitlenir, yinelenen belgeleri ve bulunamayan dosyaları kaldırır; kayıtları silmeyi sağlar.")),
+    "keyboard" to (tr("The floating keyboard opens only when requested from Quick Settings, then hides when switched off. Resize it diagonally; its grip matches the keyboard, and the extra Copy/Clear panel is gone.",
+        "Yüzen klavye yalnızca Hızlı Ayarlar'dan istendiğinde açılır, kapatılınca gizlenir. Çapraz sürükleyerek boyutlandır; tutamacı klavyeyle aynı görünümdedir ve ek Kopyala/Temizle alanı kaldırıldı.")),
+    "emoji" to (tr("Emoji suggestions stay together in the rightmost slot, with no emoji in the left word suggestions; holding either opens emoji search.",
+        "Emoji önerileri en sağdaki alanda yan yana kalır; soldaki kelime önerilerinde emoji görünmez. Basılı tutunca emoji araması açılır.")),
 )
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
