@@ -10,23 +10,36 @@ class EmojiDataTest {
     fun cool_offers_the_requested_button_and_sunglasses_first() {
         assertEquals(
             listOf("🆒", "😎"),
-            EmojiData.chooseSuggestions("cool", setOf("🆒", "😎", "😛"), null, listOf("😛", "😎"), emptyList()),
+            EmojiData.chooseSuggestions("cool", setOf("🆒", "😎", "😛"), null, listOf("😛", "😎")),
         )
     }
 
     @Test
     fun one_character_does_not_offer_emoji_or_symbol_suggestions() {
         assertTrue(
-            EmojiData.chooseSuggestions("a", setOf("😀", "♡"), "😀", listOf("😀"), listOf("♡")).isEmpty(),
+            EmojiData.chooseSuggestions("a", setOf("😀", "♡"), "😀", listOf("😀")).isEmpty(),
         )
     }
 
     @Test
-    fun flower_offers_a_unicode_symbol_alongside_its_emoji() {
+    fun symbol_characters_are_not_offered_as_text_suggestions() {
         assertEquals(
-            listOf("🌸", "⚘"),
-            EmojiData.chooseSuggestions("flower", setOf("🌸", "⚘"), "🌸", listOf("🌸", "💐"), listOf("⚘")),
+            listOf("🌸", "💐"),
+            EmojiData.chooseSuggestions("flower", setOf("🌸", "⚘", "💐"), "🌸", listOf("🌸", "💐")),
         )
+    }
+
+    @Test
+    fun decorative_and_symbol_emoji_are_filtered_but_real_objects_remain() {
+        val candidates = listOf(
+            EmojiItem("❤️", 0, "red heart;kalp"),
+            EmojiItem("☁️", 2, "cloud;bulut"),
+            EmojiItem("💫", 5, "shooting star;yıldız"),
+            EmojiItem("🛡️", 5, "shield;kalkan"),
+            EmojiItem("🔧", 6, "wrench;anahtar"),
+        )
+        assertTrue(candidates.take(4).none { EmojiData.isUsefulSuggestion(it.e, candidates) })
+        assertTrue(EmojiData.isUsefulSuggestion("🔧", candidates))
     }
 
     @Test

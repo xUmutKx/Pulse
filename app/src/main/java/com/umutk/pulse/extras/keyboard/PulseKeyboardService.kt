@@ -1280,8 +1280,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     private fun hardwareKey(keyCode: Int, e: KeyEvent): Boolean {
         if (currentInputConnection == null) return false
         val altGrQ = keyCode == KeyEvent.KEYCODE_Q && (
-            (e.metaState and (KeyEvent.META_ALT_GRAPH_ON or KeyEvent.META_ALT_RIGHT_ON)) != 0 ||
-                (e.isAltPressed && e.getUnicodeChar(e.metaState) == '@'.code)
+            e.isAltPressed && e.getUnicodeChar(e.metaState) == '@'.code
             )
         if (altGrQ) {
             turkishDown.add(keyCode)
@@ -3326,7 +3325,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         val shown = lastCorrection
         if (typed.isEmpty() && shown != null) {
             // the emoji of the word that was just written stays on offer at the right: a tap writes it after the word, which stays
-            val em = if (KeyboardPrefs.emojiPredictions && shown.corrected.length >= 3) (KeyboardDictionary.emoji(shown.corrected) ?: EmojiData.forWord(shown.corrected)).orEmpty() else ""
+            val em = if (KeyboardPrefs.emojiPredictions && shown.corrected.length >= 3) EmojiData.suggestionForWord(shown.corrected).orEmpty() else ""
             slotWords = arrayOf("", "", em); target = null
             st.slots = listOf("\"${shown.original}\"", shown.corrected, em)
             return
@@ -3628,7 +3627,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             }.getOrDefault(pool)
             val n = ranked.take(3).map { if (up) it.replaceFirstChar { c -> c.titlecase(loc) } else KeyboardDictionary.form(it) }
             // after a word and a space: the emoji of the word just written takes the last place
-            val em = if (KeyboardPrefs.emojiPredictions && prev != null && prev.length >= 3) (KeyboardDictionary.emoji(prev) ?: EmojiData.forWord(prev)) else null
+            val em = if (KeyboardPrefs.emojiPredictions && prev != null && prev.length >= 3) EmojiData.suggestionForWord(prev) else null
             val w = arrayOf(n.getOrElse(0) { "" }, n.getOrElse(1) { "" }, em ?: n.getOrElse(2) { "" })
             return Triple(w.toList(), w, null)
         }

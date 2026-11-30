@@ -173,6 +173,7 @@ import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material.icons.outlined.Send
 import androidx.compose.material.icons.outlined.SkipNext
 import androidx.compose.material.icons.outlined.SkipPrevious
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.filled.KeyboardCapslock
 import androidx.compose.material.icons.filled.ArrowUpward as ArrowUpFilled
 import androidx.compose.material3.Icon
@@ -2553,7 +2554,7 @@ private fun NotesPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.
                         }
                     },
                 )
-                Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { saveQuickNote() }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Check, tr("Save note", "Notu kaydet"), tint = th.accent, modifier = Modifier.size(20.dp)) }
+                Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { saveQuickNote() }, contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Check, tr("Save note", "Notu kaydet"), tint = th.accent, modifier = Modifier.size(20.dp)) }
                 Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { composing = false; quickDraft = "" }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Close, tr("Cancel", "İptal"), tint = th.sub, modifier = Modifier.size(20.dp)) }
             }
         }
@@ -2602,7 +2603,7 @@ private fun NotesPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.
                                 if (selectedIds.isNotEmpty()) selectedIds = if (selected) selectedIds - n.id else selectedIds + n.id
                                 else act.menu("notePin:" + n.id)
                             }, contentAlignment = Alignment.Center) {
-                                if (selected) Icon(Icons.Rounded.Check, tr("Selected", "Seçildi"), tint = th.accent, modifier = Modifier.size(17.dp))
+                                if (selected) Icon(Icons.Outlined.Check, tr("Selected", "Seçildi"), tint = th.accent, modifier = Modifier.size(17.dp))
                                 else Icon(Icons.Rounded.PushPin, tr("Pin", "Sabitle"), tint = if (n.pinned) th.accent else th.sub.copy(alpha = .35f), modifier = Modifier.size(15.dp))
                             }
                         }

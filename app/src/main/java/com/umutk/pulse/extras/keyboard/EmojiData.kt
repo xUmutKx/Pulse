@@ -12,6 +12,13 @@ class EmojiItem(val e: String, val group: Int, val kw: String)
  * unicode-emoji-json project), plus a set of kaomoji. Emoji this phone's font cannot draw are left out, so the picker shows no empty boxes.
  */
 object EmojiData {
+    private val excludedSuggestionWords = setOf(
+        "heart", "hearts", "kalp", "kalpler", "cloud", "clouds", "bulut", "bulutlar",
+        "star", "stars", "yildiz", "yildizlar", "shield", "shields", "kalkan", "kalkanlar",
+        "sparkle", "sparkles", "symbol", "symbols", "ornament", "ornaments",
+        "decoration", "decorative", "geometric", "shape", "shapes",
+    )
+
     @Volatile private var cache: List<EmojiItem>? = null
 
     fun norm(s: String): String = buildString(s.length) { s.lowercase(Locale.ROOT).forEach { append(KeyboardDictionary.fold(it)) } }
@@ -38,19 +45,24 @@ object EmojiData {
     }
 
     @Volatile private var wordIndex: Map<String, String>? = null
+    @Volatile private var suggestionEmojis: Set<String>? = null
     private val vague = setOf("yüz", "face", "adam", "man", "woman", "kadın", "el", "hand", "kişi", "person", "işaret", "sign", "sembol", "symbol", "renk", "color", "kare", "square", "daire", "circle", "ok", "arrow", "the", "and", "ile", "bir", "one", "two", "iki")
 
     /** One emoji for a single word (a keyword of the emoji, in Turkish or English): the most specific emoji, the one with the fewest keywords. Call from a background thread. */
     fun index(c: Context): Map<String, String> {
         wordIndex?.let { return it }
         val best = HashMap<String, Pair<String, Int>>()
+        val allowedSuggestions = HashSet<String>()
         runCatching {
             c.assets.open("kbd/emoji.txt").bufferedReader().useLines { lines ->
                 lines.forEach { line ->
                     val p = line.split('\t')
                     if (p.size < 3) return@forEach
                     val g = p[0].toIntOrNull() ?: return@forEach
-                    if (g >= 10) return@forEach
+                    val emoji = p[1]
+                    val item = EmojiItem(emoji, g, norm(p[2]))
+                    if (!isUsefulSuggestion(item)) return@forEach
+                    allowedSuggestions += emoji
                     val kws = p[2].split(';').map { it.trim().lowercase(Locale.ROOT) }.filter { it.isNotEmpty() }
                     kws.forEach { k ->
                         if (k.length < 3 || ' ' in k || k in vague) return@forEach
@@ -60,27 +72,44 @@ object EmojiData {
                 }
             }
         }
+        suggestionEmojis = allowedSuggestions
         return best.mapValues { it.value.first }.also { wordIndex = it }
     }
 
     /** The emoji for [word] once the index is built (null before that, or when none fits). */
     fun forWord(word: String): String? = wordIndex?.get(word.lowercase(Locale.ROOT)) ?: chem[word.lowercase(Locale.ROOT)]
 
+    fun suggestionForWord(word: String): String? {
+        val candidate = KeyboardDictionary.emoji(word) ?: forWord(word) ?: return null
+        val allowed = suggestionEmojis ?: return null
+        return candidate.takeIf { it in allowed }
+    }
+
     fun suggestions(c: Context, query: String): List<String> {
         val normalized = norm(query).trim()
         if (normalized.length < 3) return emptyList()
         val all = load(c)
-        val emoji = search(all, query, 48).filter { it.group < 10 }.map { it.e }
-        val symbolQuery = when (normalized) {
-            "cicek", "cicekler" -> "flower"
-            "kalp", "kalpler" -> "heart"
-            "yildiz", "yildizlar" -> "star"
-            else -> query
-        }
-        val symbols = KeyboardSymbols.suggestions(KeyboardSymbols.load(c), symbolQuery).map { it.ch }
-        val direct = KeyboardDictionary.emoji(query) ?: forWord(query)
-        val available = (all.map { it.e } + symbols).toSet()
-        return chooseSuggestions(query, available, direct, emoji, symbols)
+        val available = all.asSequence()
+            .filter(::isUsefulSuggestion)
+            .map { it.e }
+            .toSet()
+        val emoji = search(all, query, 120).asSequence()
+            .map { it.e }
+            .filter { it in available }
+            .toList()
+        val direct = (KeyboardDictionary.emoji(query) ?: forWord(query))?.takeIf { it in available }
+        return chooseSuggestions(query, available, direct, emoji)
+    }
+
+    internal fun isUsefulSuggestion(emoji: String, all: List<EmojiItem>): Boolean {
+        val item = all.firstOrNull { it.e == emoji } ?: return false
+        return isUsefulSuggestion(item)
+    }
+
+    private fun isUsefulSuggestion(item: EmojiItem): Boolean {
+        if (item.group !in 0..6) return false
+        val words = item.kw.split(';', ' ', '-').map(::norm)
+        return words.none { it in excludedSuggestionWords }
     }
 
     internal fun chooseSuggestions(
@@ -88,17 +117,14 @@ object EmojiData {
         available: Set<String>,
         direct: String?,
         emoji: List<String>,
-        symbols: List<String>,
     ): List<String> {
         if (norm(query).trim().length < 3) return emptyList()
         val featured = when (norm(query).trim()) {
             "cool", "havali" -> listOf("🆒", "😎")
             else -> emptyList()
         }.filter { it in available }
-        val first = featured.firstOrNull() ?: direct ?: emoji.firstOrNull() ?: symbols.firstOrNull()
-        val second = featured.getOrNull(1)
-            ?: symbols.firstOrNull { it != first }
-            ?: emoji.firstOrNull { it != first }
+        val first = featured.firstOrNull() ?: direct ?: emoji.firstOrNull()
+        val second = featured.getOrNull(1) ?: emoji.firstOrNull { it != first }
         return listOfNotNull(first, second).distinct()
     }
 
