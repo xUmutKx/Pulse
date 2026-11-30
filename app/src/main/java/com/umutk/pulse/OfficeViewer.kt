@@ -15,6 +15,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -401,6 +402,14 @@ private fun OfExtTile(ext: String, modifier: Modifier = Modifier, onClick: () ->
 fun OfficePage() {
     val ctx = LocalContext.current
     LaunchedEffect(Unit) { OfficePrefs.load(ctx) }
+    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) OfficePrefs.load(ctx)
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     var settings by remember { mutableStateOf(false) }
     var browse by remember { mutableStateOf(false) }
     var newKind by remember { mutableStateOf<OfKind?>(null) }
@@ -408,6 +417,7 @@ fun OfficePage() {
     var scan by remember { mutableStateOf(false) }
     var tools by remember { mutableStateOf(false) }
     var pdfTools by remember { mutableStateOf(false) }
+    var recentDelete by remember { mutableStateOf<String?>(null) }
     BackHandler(settings) { settings = false }
     BackHandler(browse) { browse = false }
     BackHandler(scan) { scan = false }
@@ -439,22 +449,40 @@ fun OfficePage() {
             PButton(tr("Open file", "Dosya aç"), Modifier.weight(1f), icon = Icons.Outlined.FolderOpen) { browse = true }
             PButton(tr("Office tools", "Office araçları"), Modifier.weight(1f), icon = Icons.Outlined.Build) { tools = true }
         }
+        LaunchedEffect(OfficePrefs.recent) {
+            OfficePrefs.recent.forEach { entry ->
+                val uri = entry.substringBefore('\u0001')
+                if (uri.startsWith("file://") && Uri.parse(uri).path?.let { !File(it).isFile } == true) {
+                    OfficePrefs.forget(ctx, uri)
+                }
+            }
+        }
         val recents = OfficePrefs.recent.mapNotNull { e -> e.split('\u0001').takeIf { it.size == 3 } }
         if (recents.isNotEmpty()) PCard {
             Text(tr("Recent", "Son kullanılanlar"), color = T.sub, fontSize = 12.sp)
             recents.forEach { (u, n, kn) ->
                 val k = OfKind.values().firstOrNull { it.name == kn } ?: OfKind.WORD
-                Row(Modifier.fillMaxWidth().clickable {
-                    val uri = Uri.parse(u)
-                    if (uri.scheme == "file" && uri.path?.let { File(it).exists() } != true) { OfficePrefs.forget(ctx, u); Toast.makeText(ctx, tr("File not found", "Dosya bulunamadı"), Toast.LENGTH_SHORT).show() }
-                    else if (uri.scheme == "file" && ofIsText(File(uri.path!!))) ofOpenText(ctx, File(uri.path!!))
-                    else ofOpenUri(ctx, uri)
-                }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().combinedClickable(
+                    onClick = {
+                        recentDelete = null
+                        val uri = Uri.parse(u)
+                        if (uri.scheme == "file" && uri.path?.let { File(it).exists() } != true) {
+                            OfficePrefs.forget(ctx, u)
+                            Toast.makeText(ctx, tr("File not found", "Dosya bulunamadı"), Toast.LENGTH_SHORT).show()
+                        } else if (uri.scheme == "file" && ofIsText(File(uri.path!!))) ofOpenText(ctx, File(uri.path!!))
+                        else ofOpenUri(ctx, uri)
+                    },
+                    onLongClick = { recentDelete = if (recentDelete == u) null else u },
+                ).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     OfFileIcon(k, 28.dp, ext = n.substringAfterLast('.', k.ext)); Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(n, color = T.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(if (u.startsWith("file://")) Uri.parse(u).path ?: u else u, color = T.sub, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
+                    if (recentDelete == u) Box(Modifier.size(40.dp).clickable {
+                        OfficePrefs.forget(ctx, u)
+                        recentDelete = null
+                    }, contentAlignment = Alignment.Center) { PIcon("trash", T.sub, 20.dp) }
                 }
             }
         }

@@ -52,7 +52,6 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import java.util.Locale
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.shape.CircleShape
 import com.umutk.pulse.PIcon
 import com.umutk.pulse.tr
 
@@ -74,6 +73,11 @@ object AccessKeyboard {
     fun padX(c: Context) = prefs(c).getInt("padX", -1)
     fun padY(c: Context) = prefs(c).getInt("padY", -1)
     fun setPad(c: Context, x: Int, y: Int) = prefs(c).edit().putInt("padX", x).putInt("padY", y).apply()
+    fun padWidthRatio(c: Context) = prefs(c).getFloat("padWidthRatio", -1f)
+    fun setPadWidthRatio(c: Context, ratio: Float) = prefs(c).edit().putFloat("padWidthRatio", ratio.coerceIn(.52f, .98f)).apply()
+    fun bubbleX(c: Context) = prefs(c).getInt("bubbleX", -1)
+    fun bubbleY(c: Context) = prefs(c).getInt("bubbleY", -1)
+    fun setBubble(c: Context, x: Int, y: Int) = prefs(c).edit().putInt("bubbleX", x).putInt("bubbleY", y).apply()
 
     /** Whether Pulse's accessibility keyboard is switched on in the phone's accessibility settings. */
     fun serviceEnabled(c: Context): Boolean {
@@ -105,6 +109,7 @@ class AccessKeyboardService : AccessibilityService() {
     // the always-there button, and the pad it opens (a text area with the keys, for the places with no text field)
     private var bubble: ComposeView? = null
     private var bubbleOwner: AccessOwner? = null
+    private var bubbleParams: WindowManager.LayoutParams? = null
     private var pad: ComposeView? = null
     private var padOwner: AccessOwner? = null
     private var padParams: WindowManager.LayoutParams? = null
@@ -113,37 +118,64 @@ class AccessKeyboardService : AccessibilityService() {
         super.onServiceConnected()
         instance = this
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
-        if (AccessKeyboard.on(this)) showBubble()
+        if (AccessKeyboard.on(this)) {
+            showBubble()
+            if (KbAnywhere.consumePendingShow(this)) showPad()
+        }
     }
 
     /** The button at the screen's bottom right: always there while the keyboard is on, so it works in games too. */
     private fun showBubble() {
         if (bubble != null) return
         val w = wm ?: return
+        val d = resources.displayMetrics
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT,
-        ).apply { gravity = Gravity.BOTTOM or Gravity.END; x = 16; y = 120 }
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = AccessKeyboard.bubbleX(this@AccessKeyboardService).takeIf { it >= 0 }
+                ?.coerceIn(0, d.widthPixels - (40 * d.density).toInt())
+                ?: (d.widthPixels - (40 * d.density).toInt()).coerceAtLeast(0)
+            y = AccessKeyboard.bubbleY(this@AccessKeyboardService).takeIf { it >= 0 }
+                ?.coerceIn(0, d.heightPixels - (40 * d.density).toInt())
+                ?: (d.heightPixels * .72f).toInt()
+        }
+        bubbleParams = params
         val o = AccessOwner().also { it.start() }
         val v = ComposeView(this).apply {
             setViewTreeLifecycleOwner(o)
             setViewTreeSavedStateRegistryOwner(o)
             setContent {
-                Box(Modifier.size(52.dp).clip(CircleShape).background(Color(0xFF1F6FEB)).clickable { togglePad() }, contentAlignment = Alignment.Center) {
-                    PIcon("keyboard", Color.White, 24.dp)
+                Box(
+                    Modifier.size(36.dp)
+                        .pointerInput(Unit) {
+                            detectDragGestures(onDragEnd = {
+                                AccessKeyboard.setBubble(this@AccessKeyboardService, params.x, params.y)
+                            }) { _, drag ->
+                                val m = resources.displayMetrics
+                                params.x = (params.x + drag.x.toInt()).coerceIn(0, (m.widthPixels - size.width).coerceAtLeast(0))
+                                params.y = (params.y + drag.y.toInt()).coerceIn(0, (m.heightPixels - size.height).coerceAtLeast(0))
+                                runCatching { w.updateViewLayout(this@apply, params) }
+                            }
+                        }
+                        .clickable { togglePad() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    PIcon("keyboard", Color.White.copy(alpha = .8f), 20.dp)
                 }
             }
         }
         bubble = v; bubbleOwner = o
-        runCatching { w.addView(v, params) }.onFailure { bubble = null; o.stop(); bubbleOwner = null }
+        runCatching { w.addView(v, params) }.onFailure { bubble = null; bubbleParams = null; o.stop(); bubbleOwner = null }
     }
 
     private fun hideBubble() {
         val v = bubble ?: return
         runCatching { wm?.removeView(v) }
-        bubbleOwner?.stop(); bubbleOwner = null; bubble = null
+        bubbleOwner?.stop(); bubbleOwner = null; bubble = null; bubbleParams = null
     }
 
     private fun togglePad() { if (pad != null) hidePad() else showPad() }
@@ -163,7 +195,7 @@ class AccessKeyboardService : AccessibilityService() {
         val d = resources.displayMetrics
         val land = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
         val params = WindowManager.LayoutParams(
-            (d.widthPixels * (if (land) 0.62f else 0.94f)).toInt(), WindowManager.LayoutParams.WRAP_CONTENT,
+            (d.widthPixels * AccessKeyboard.padWidthRatio(this).takeIf { it > 0f }?.coerceIn(.52f, .98f).let { it ?: if (land) .62f else .94f }).toInt(), WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT,
@@ -202,9 +234,7 @@ class AccessKeyboardService : AccessibilityService() {
                     }
                     // no field in front (a game, a screen with no text box): what is typed lands here, and can be copied out
                     if (!hasField) Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp)) {
-                        Text(AccessScratch.text.ifEmpty { tr("No text box here; typed text stays in this panel", "Burada yazı kutusu yok; yazılan metin bu panelde kalır") }, color = if (AccessScratch.text.isEmpty()) Color(0xFF9AA0B0) else Color.White,
-                            fontSize = 15.sp, maxLines = 3, modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp))
-                        Row {
+                        Row(Modifier.heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(tr("Copy", "Kopyala"), color = Color(0xFF7FB0FF), fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { copyPad() }.padding(horizontal = 12.dp, vertical = 6.dp))
                             Text(tr("Clear", "Temizle"), color = Color(0xFF9AA0B0), fontSize = 14.sp,
@@ -212,12 +242,26 @@ class AccessKeyboardService : AccessibilityService() {
                         }
                     }
                     CompositionLocalProvider(LocalOverlayKb provides true) { KeyboardView(st, act) }
+                    Box(Modifier.fillMaxWidth().height(22.dp)) {
+                        Box(
+                            Modifier.align(Alignment.CenterEnd).width(34.dp).height(22.dp).pointerInput(Unit) {
+                                detectDragGestures { _, drag ->
+                                    val m = resources.displayMetrics
+                                    params.width = (params.width + drag.x.toInt())
+                                        .coerceIn((m.widthPixels * .52f).toInt(), (m.widthPixels * .98f).toInt())
+                                    AccessKeyboard.setPadWidthRatio(this@AccessKeyboardService, params.width.toFloat() / m.widthPixels)
+                                    runCatching { w.updateViewLayout(this@apply, params) }
+                                }
+                            },
+                            contentAlignment = Alignment.Center,
+                        ) { PIcon("resize", Color.White.copy(alpha = .65f), 16.dp) }
+                    }
                 }
             }
         }
         pad = v; padOwner = o
         hasField = focusedField()?.also { runCatching { it.recycle() } } != null
-        runCatching { w.addView(v, params) }.onFailure { pad = null; o.stop(); padOwner = null; padState = null }
+        runCatching { w.addView(v, params) }.onFailure { pad = null; padParams = null; o.stop(); padOwner = null; padState = null }
     }
 
     // what the keys of the floating keyboard do (called by [OverlayActions])
@@ -294,12 +338,22 @@ class AccessKeyboardService : AccessibilityService() {
         showBubble()
         showPad()
     }
+    fun toggleAnywhere() {
+        if (pad != null || bubble != null) {
+            AccessKeyboard.setOn(this, false)
+            hideKeys()
+            hidePad()
+            hideBubble()
+        } else {
+            showAnywhere()
+        }
+    }
     fun padOpen() = pad != null
 
     private fun hidePad() {
         val v = pad ?: return
         runCatching { wm?.removeView(v) }
-        padOwner?.stop(); padOwner = null; pad = null
+        padOwner?.stop(); padOwner = null; pad = null; padParams = null; padState = null
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
@@ -343,6 +397,21 @@ class AccessKeyboardService : AccessibilityService() {
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
+        val d = resources.displayMetrics
+        padParams?.let { p ->
+            val v = pad ?: return@let
+            val land = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+            p.width = (d.widthPixels * AccessKeyboard.padWidthRatio(this).takeIf { it > 0f }?.coerceIn(.52f, .98f).let { it ?: if (land) .62f else .94f }).toInt()
+            p.x = p.x.coerceIn(0, (d.widthPixels - p.width).coerceAtLeast(0))
+            p.y = p.y.coerceIn(0, (d.heightPixels * .9f).toInt())
+            runCatching { wm?.updateViewLayout(v, p) }
+        }
+        bubbleParams?.let { p ->
+            val v = bubble ?: return@let
+            p.x = p.x.coerceIn(0, (d.widthPixels - (40 * d.density).toInt()).coerceAtLeast(0))
+            p.y = p.y.coerceIn(0, (d.heightPixels - (40 * d.density).toInt()).coerceAtLeast(0))
+            runCatching { wm?.updateViewLayout(v, p) }
+        }
         val p = kbParams ?: return
         val v = view ?: return
         placeKeys(p)

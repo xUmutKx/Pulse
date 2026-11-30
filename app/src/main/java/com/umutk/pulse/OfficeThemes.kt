@@ -232,9 +232,7 @@ object OfficePrefs {
         iconAccent = p.getBoolean("icon_accent", false); darkPages = p.getBoolean("dark_pages", false); darkPdf = if (p.contains("dark_pdf")) p.getBoolean("dark_pdf", false) else p.getBoolean("dark_pages", false)
         bars = p.getInt("bars_v2", 0)
         pageBg = p.getInt("page_bg", 0xFF000000.toInt()); pageFg = p.getInt("page_fg", 0xFFFFFFFF.toInt())
-        val loadedRecent = (p.getString("recent", "") ?: "").split('\n').filter { it.isNotBlank() }
-        recent = loadedRecent.distinctBy { recentKey(it.substringBefore('\u0001')) }
-        if (recent.size != loadedRecent.size) p.edit().putString("recent", recent.joinToString("\n")).apply()
+        loadRecent(c)
     }
     fun setTheme(c: Context, k: OfKind, id: String) { themes[k] = id; sp(c).edit().putString("theme_${k.name}", id).apply() }
     fun applyAll(c: Context, id: String) { val e = sp(c).edit(); OfKind.values().forEach { themes[it] = id; e.putString("theme_${it.name}", id) }; e.apply() }
@@ -248,11 +246,25 @@ object OfficePrefs {
     private fun recentKey(uri: String): String {
         val parsed = Uri.parse(uri)
         val path = parsed.path
-        return if (parsed.scheme == "file" && path != null) {
-            runCatching { "file:${java.io.File(path).canonicalPath}" }.getOrDefault(uri)
-        } else uri
+        return when {
+            parsed.scheme == "file" && path != null ->
+                runCatching { "file:${java.io.File(path).canonicalPath}" }.getOrDefault(uri)
+            parsed.scheme == "content" -> parsed.buildUpon().clearQuery().fragment(null).build().toString()
+            else -> uri
+        }
     }
     fun addRecent(c: Context, uri: String, name: String, k: OfKind) {
+        val extras = android.os.Bundle().apply {
+            putString("uri", uri)
+            putString("name", name)
+            putString("kind", k.name)
+        }
+        c.contentResolver.call(recentUri(c), "add", null, extras)
+    }
+    @Synchronized
+    internal fun addRecentLocal(c: Context, uri: String, name: String, kind: String) {
+        val k = OfKind.valueOf(kind)
+        loadRecent(c)
         val e = "$uri\u0001$name\u0001${k.name}"
         val key = recentKey(uri)
         recent = (listOf(e) + recent.filter { recentKey(it.substringBefore('\u0001')) != key })
@@ -260,7 +272,25 @@ object OfficePrefs {
             .take(15)
         sp(c).edit().putString("recent", recent.joinToString("\n")).apply()
     }
-    fun forget(c: Context, uri: String) { if (uri.startsWith("file://")) Uri.parse(uri).path?.takeIf { it.contains("/office_recent/") }?.let { java.io.File(it).delete() }; val key = recentKey(uri); recent = recent.filter { recentKey(it.substringBefore('\u0001')) != key }; sp(c).edit().putString("recent", recent.joinToString("\n")).apply() }
+    fun forget(c: Context, uri: String) {
+        c.contentResolver.call(recentUri(c), "forget", null, android.os.Bundle().apply { putString("uri", uri) })
+    }
+    @Synchronized
+    internal fun forgetLocal(c: Context, uri: String) {
+        loadRecent(c)
+        if (uri.startsWith("file://")) Uri.parse(uri).path?.takeIf { it.contains("/office_recent/") }?.let { java.io.File(it).delete() }
+        val key = recentKey(uri)
+        recent = recent.filter { recentKey(it.substringBefore('\u0001')) != key }
+        sp(c).edit().putString("recent", recent.joinToString("\n")).apply()
+    }
+    @Synchronized
+    private fun loadRecent(c: Context) {
+        val p = sp(c)
+        val loaded = (p.getString("recent", "") ?: "").split('\n').filter { it.isNotBlank() }
+        recent = loaded.distinctBy { recentKey(it.substringBefore('\u0001')) }
+        if (recent.size != loaded.size) p.edit().putString("recent", recent.joinToString("\n")).apply()
+    }
+    private fun recentUri(c: Context) = Uri.parse("content://${c.packageName}.office.recent")
     val folder: java.io.File get() = java.io.File(android.os.Environment.getExternalStorageDirectory(), dir)
 }
 

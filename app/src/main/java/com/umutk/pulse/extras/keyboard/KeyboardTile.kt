@@ -15,16 +15,9 @@ class KeyboardTile : TileService() {
     }
 
     override fun onClick() {
-        val service = AccessKeyboardService.instance
-        if (service == null) {
-            KbAnywhere.show(this)
-            qsTile?.apply { state = Tile.STATE_INACTIVE; updateTile() }
-            collapsePanel()
-            return
-        }
-        val on = !service.padOpen()
-        if (on) service.showAnywhere() else service.closePad()
-        qsTile?.apply { state = if (on) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE; updateTile() }
-        if (on) collapsePanel()
+        KbAnywhere.show(this)
+        val open = AccessKeyboardService.instance?.padOpen() == true
+        qsTile?.apply { state = if (open) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE; updateTile() }
+        if (open) collapsePanel()
     }
 }

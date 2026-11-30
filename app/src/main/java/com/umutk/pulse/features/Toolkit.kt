@@ -188,16 +188,16 @@ private fun FloatingKeyboardTool() {
                 }
             }
         }
-        // the keyboard anywhere: a quiet notification whose tap shows the keyboard floating over the app in front, with or without a text box (as Hacker's Keyboard did)
+        // the notification and this button toggle the same accessibility keyboard overlay as the Quick Settings tile
         var anywhere by remember { mutableStateOf(com.umutk.pulse.extras.keyboard.KbAnywhere.on(ctx)) }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(tr("Keyboard in the notifications", "Bildirimlerde klavye"), color = T.text, fontSize = 15.sp)
-                Text(tr("A tap opens it anywhere", "Bir dokunuş her yerde açar"), color = T.sub, fontSize = 12.sp)
+                Text(tr("Tap to open or close it anywhere", "Her yerde açıp kapatmak için dokun"), color = T.sub, fontSize = 12.sp)
             }
             com.umutk.pulse.PSwitch(anywhere, { anywhere = it; com.umutk.pulse.extras.keyboard.KbAnywhere.set(ctx, it) })
         }
-        PButton(tr("Show the floating keyboard", "Yüzen klavyeyi göster"), Modifier.fillMaxWidth()) {
+        PButton(tr("Toggle floating keyboard", "Yüzen klavyeyi aç / kapat"), Modifier.fillMaxWidth()) {
             // a failure here is shown, never a crash of the whole app
             runCatching {
                 com.umutk.pulse.extras.keyboard.KeyboardPrefs.load(ctx)

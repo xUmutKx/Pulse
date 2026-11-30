@@ -683,6 +683,7 @@
             </intent-filter>
         </activity>
         <!-- lets a finished download be opened or installed from its notification and the Downloads page -->
+        <provider android:name=".OfficeRecentProvider" android:authorities="${applicationId}.office.recent" android:exported="false" />
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.files" android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
         </provider>
