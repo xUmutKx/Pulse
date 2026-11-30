@@ -410,7 +410,7 @@ class BottleTile : ToolkitTile() {
 
     override fun onStartListening() {
         super.onStartListening()
-        prefs.getInt("bottle_last", -1).takeIf { it >= 0 }?.let(::showAngle)
+        if (spinStep == null) prefs.getInt("bottle_last", -1).takeIf { it >= 0 }?.let(::showAngle)
     }
 
     override fun onStopListening() {
@@ -419,12 +419,12 @@ class BottleTile : ToolkitTile() {
         super.onStopListening()
     }
 
-    // the bottle on the tile itself: for 1.5 s it jumps to one random direction after another, then it stops on the one that came up
+    // The tile spins for about one second, then holds the saved result angle.
     override fun onClick() {
         val target = (0..359).random()
         prefs.edit().putInt("bottle_last", target).apply()
         val d = androidx.core.content.ContextCompat.getDrawable(this, R.drawable.ic_qs_bottle)?.mutate() ?: return
-        val size = 128; val frames = 14
+        val size = 128; val frames = 10
         var i = 0
         var last = target
         val step = object : Runnable {
@@ -438,7 +438,7 @@ class BottleTile : ToolkitTile() {
                 // a little room round the bottle so its ends are not cut when it lies across
                 d.setBounds(size / 10, size / 10, size - size / 10, size - size / 10); d.setTint(android.graphics.Color.WHITE); d.draw(cv)
                 qsTile?.apply { state = Tile.STATE_ACTIVE; icon = Icon.createWithBitmap(bmp); subtitleCompat = if (i >= frames) "$target°" else null; updateTile() }
-                if (i < frames) { i++; main.postDelayed(this, 107L) } else spinStep = null
+                if (i < frames) { i++; main.postDelayed(this, 100L) } else spinStep = null
             }
         }
         spinStep?.let(main::removeCallbacks)
