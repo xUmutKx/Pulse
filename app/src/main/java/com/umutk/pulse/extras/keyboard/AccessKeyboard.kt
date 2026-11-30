@@ -203,7 +203,7 @@ class AccessKeyboardService : AccessibilityService() {
 
     /**
      * The floating keyboard: the whole Pulse keyboard (its look, languages, emoji, clipboard and menu) in a window of its own that stays open on top of any app or game,
-     * moved by its handle. It writes into the field that has the focus, and into a box of its own where there is none. It never takes the focus and never hides the phone's keyboard.
+     * moved by its handle. It writes into the field that has the focus, and into a box of its own where there is none. It never takes focus; while open, it keeps the phone's keyboard hidden.
      */
     private fun showPad() {
         if (pad != null) return
@@ -308,6 +308,15 @@ class AccessKeyboardService : AccessibilityService() {
         pad = v; padOwner = o
         hasField = focusedField()?.also { runCatching { it.recycle() } } != null
         runCatching { w.addView(v, params) }.onFailure { pad = null; padParams = null; o.stop(); padOwner = null; padState = null }
+        if (pad != null) {
+            systemKeyboard(hidden = true)
+            Thread({
+                KeyboardDictionary.load(this@AccessKeyboardService, st.lang)
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    if (padState === st) refreshSuggestions(st)
+                }
+            }, "pulse-floating-dictionary").start()
+        }
     }
 
     // what the keys of the floating keyboard do (called by [OverlayActions])
@@ -315,6 +324,132 @@ class AccessKeyboardService : AccessibilityService() {
     fun typeText(s: String) { if (focusedField()?.also { runCatching { it.recycle() } } != null) commitText(s) else AccessScratch.text += s }
     fun backspaceKey() { if (focusedField()?.also { runCatching { it.recycle() } } != null) deleteBefore() else AccessScratch.text = AccessScratch.text.dropLast(1) }
     fun enterKey() { if (focusedField()?.also { runCatching { it.recycle() } } != null) enter() else AccessScratch.text += "\n" }
+    fun globalAction(action: Int) = performGlobalAction(action)
+    fun focusNext(reverse: Boolean = false): Boolean {
+        val root = rootInActiveWindow ?: return false
+        val next = try { root.focusSearch(if (reverse) View.FOCUS_BACKWARD else View.FOCUS_FORWARD) } finally { runCatching { root.recycle() } } ?: return false
+        return try { next.performAction(AccessibilityNodeInfo.ACTION_FOCUS) } finally { runCatching { next.recycle() } }
+    }
+    fun deleteForward() {
+        if (focusedField()?.also { runCatching { it.recycle() } } != null) edit { cur, lo, hi ->
+            when {
+                lo != hi -> cur.removeRange(lo, hi) to lo
+                hi < cur.length -> cur.removeRange(hi, hi + 1) to hi
+                else -> null
+            }
+        } else AccessScratch.text = AccessScratch.text.dropLast(1)
+    }
+    fun deleteWord() {
+        if (focusedField()?.also { runCatching { it.recycle() } } != null) edit { cur, lo, hi ->
+            if (lo != hi) cur.removeRange(lo, hi) to lo
+            else {
+                var start = lo
+                while (start > 0 && cur[start - 1].isWhitespace()) start--
+                while (start > 0 && cur[start - 1].isLetterOrDigit()) start--
+                if (start == lo && start > 0) start--
+                cur.removeRange(start, hi) to start
+            }
+        } else {
+            val text = AccessScratch.text
+            val end = text.length
+            var start = end
+            while (start > 0 && text[start - 1].isWhitespace()) start--
+            while (start > 0 && text[start - 1].isLetterOrDigit()) start--
+            if (start == end && start > 0) start--
+            AccessScratch.text = text.removeRange(start, end)
+        }
+    }
+    fun insertEmailDomain() {
+        val node = focusedField()
+        val before = try {
+            val text = node?.text?.toString().orEmpty()
+            val cursor = node?.textSelectionStart?.takeIf { it >= 0 }?.coerceIn(0, text.length) ?: text.length
+            text.getOrNull(cursor - 1)
+        } finally { node?.let { runCatching { it.recycle() } } }
+        val domain = KeyboardPrefs.emailDomain.trim().removePrefix("@").ifEmpty { "gmail.com" }
+        typeText(if (before == '@' || (node == null && AccessScratch.text.endsWith("@"))) domain else "@$domain")
+    }
+    fun applySuggestion(word: String) {
+        val node = focusedField()
+        if (node == null) {
+            val text = AccessScratch.text
+            val start = text.indexOfLast { !it.isLetter() } + 1
+            AccessScratch.text = text.substring(0, start) + word + " "
+            return
+        }
+        try {
+            val text = node.text?.toString().orEmpty()
+            val a = node.textSelectionStart.let { if (it < 0) text.length else it.coerceIn(0, text.length) }
+            val b = node.textSelectionEnd.let { if (it < 0) a else it.coerceIn(0, text.length) }
+            var start = minOf(a, b)
+            var end = maxOf(a, b)
+            if (start == end) {
+                while (start > 0 && text[start - 1].isLetter()) start--
+                while (end < text.length && text[end].isLetter()) end++
+            }
+            val suffix = if (end == text.length || !text[end].isWhitespace()) " " else ""
+            val updated = text.substring(0, start) + word + suffix + text.substring(end)
+            node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, updated)
+            })
+            val cursor = start + word.length + suffix.length
+            node.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, Bundle().apply {
+                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, cursor)
+                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, cursor)
+            })
+        } finally { runCatching { node.recycle() } }
+    }
+    fun refreshSuggestions(st: KbState) {
+        val node = focusedField()
+        val text: String
+        val cursor: Int
+        try {
+            val inputType = if (Build.VERSION.SDK_INT >= 26) node?.inputType ?: 0 else 0
+            val inputClass = inputType and android.text.InputType.TYPE_MASK_CLASS
+            val variation = inputType and android.text.InputType.TYPE_MASK_VARIATION
+            val noSuggestions = node?.isPassword == true || (inputType != 0 && (
+                inputClass != android.text.InputType.TYPE_CLASS_TEXT ||
+                    variation in setOf(
+                        android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
+                        android.text.InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS,
+                        android.text.InputType.TYPE_TEXT_VARIATION_URI,
+                        android.text.InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT,
+                        android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD,
+                        android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+                        android.text.InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
+                    )
+                ))
+            if (noSuggestions) {
+                st.plain = true
+                st.suggestionQuery = ""
+                st.slots = listOf("", "", "")
+                return
+            }
+            st.plain = false
+            text = node?.text?.toString() ?: AccessScratch.text
+            cursor = node?.textSelectionStart?.takeIf { it >= 0 }?.coerceIn(0, text.length) ?: text.length
+        } finally { node?.let { runCatching { it.recycle() } } }
+        val before = text.substring(0, cursor)
+        val prefix = before.takeLastWhile(Char::isLetter)
+        st.suggestionQuery = prefix
+        if (!KeyboardPrefs.suggestions) {
+            st.slots = listOf("", "", "")
+            return
+        }
+        val locale = Locale.forLanguageTag(st.lang)
+        val previous = before.dropLast(prefix.length).trimEnd().takeLastWhile(Char::isLetter).ifEmpty { null }
+        val candidates = if (prefix.isNotEmpty()) {
+            KeyboardDictionary.complete(st.lang, prefix.lowercase(locale), 8)
+                .map { it.word }
+                .filterNot { it.equals(prefix, ignoreCase = true) }
+                .take(3)
+                .ifEmpty { listOf(prefix) }
+        } else KeyboardDictionary.next(st.lang, previous, 3)
+        val shown = candidates.map { candidate ->
+            if (prefix.firstOrNull()?.isUpperCase() == true) candidate.replaceFirstChar { it.titlecase(locale) } else candidate
+        }
+        st.slots = (shown + listOf("", "", "")).take(3)
+    }
     fun suggestionWord(): String {
         val node = focusedField() ?: return AccessScratch.text.trimEnd().takeLastWhile(Char::isLetter)
         return try {
@@ -405,17 +540,22 @@ class AccessKeyboardService : AccessibilityService() {
         runCatching { wm?.removeView(v) }
         padOwner?.stop(); padOwner = null; pad = null; padParams = null; padState = null
         AccessScratch.text = ""
+        systemKeyboard(hidden = false)
         refreshBubbleVisibility()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         if (!AccessKeyboard.on(this)) { hideKeys(); hidePad(); hideBubble(); return }
         when (event.eventType) {
-            AccessibilityEvent.TYPE_VIEW_FOCUSED, AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED, AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
+            AccessibilityEvent.TYPE_VIEW_FOCUSED, AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED, AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED, AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
                 val f = focusedField()
                 val has = f != null
                 if (f != null) runCatching { f.recycle() }
-                if (pad != null) hasField = has
+                if (pad != null) {
+                    hasField = has
+                    systemKeyboard(hidden = true)
+                    padState?.let { refreshSuggestions(it) }
+                }
                 // the strip of the earlier version (it opens by itself in every field and keeps the phone's keyboard down) is only there when it is asked for
                 else if (AccessKeyboard.auto(this)) { if (has) showKeys() else if (event.eventType != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) hideKeys() }
             }
@@ -567,25 +707,133 @@ class AccessKeyboardService : AccessibilityService() {
 
 /** What the keys of the floating keyboard do: they write through the accessibility service into the field that has the focus (or the pad's own box). */
 private class OverlayActions(private val svc: AccessKeyboardService, private val st: KbState) : KbActions by NoKbActions {
-    private fun refreshQuery() { st.suggestionQuery = svc.suggestionWord() }
+    private val heldMods = HashMap<String, Pair<Long, Int>>()
+    private val heldUsed = HashSet<String>()
+
+    private fun refreshQuery() = svc.refreshSuggestions(st)
+    private fun modifier(id: String) = when (id) { "ctrl" -> st.ctrl; "alt" -> st.alt; "win" -> st.win; else -> st.shiftMod }
+    private fun modifier(id: String, value: Int) { when (id) { "ctrl" -> st.ctrl = value; "alt" -> st.alt = value; "win" -> st.win = value; else -> st.shiftMod = value } }
+    private fun useModifiers() {
+        heldUsed.addAll(heldMods.keys)
+        listOf("ctrl", "alt", "win", "shiftm").forEach { id ->
+            if (modifier(id) == 1 && id !in heldMods) modifier(id, 0)
+        }
+    }
+
+    private fun sendChord(ch: Char): Boolean {
+        val c = ch.lowercaseChar()
+        if (st.win > 0 && st.ctrl == 0 && st.alt == 0) {
+            val action = when (c) {
+                'd' -> android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME
+                'l' -> android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN
+                'a' -> android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS
+                'n' -> android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS
+                else -> null
+            }
+            if (action != null) {
+                val done = svc.globalAction(action)
+                if (!done && c == 'd') svc.startActivity(android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                useModifiers()
+                return true
+            }
+        }
+        if (st.ctrl > 0 && st.alt == 0 && st.win == 0) {
+            val action = when (c) { 'a' -> "selectAll"; 'c' -> "copy"; 'x' -> "cut"; 'v' -> "paste"; 'z' -> "undo"; 'y' -> "redo"; else -> null }
+            if (action != null) svc.editAction(action)
+            useModifiers()
+            return true
+        }
+        if (st.alt > 0 && st.ctrl == 0 && st.win == 0) {
+            val map = android.view.KeyCharacterMap.load(android.view.KeyCharacterMap.VIRTUAL_KEYBOARD)
+            val code = map.getEvents(charArrayOf(c))?.firstOrNull { it.action == android.view.KeyEvent.ACTION_DOWN }?.keyCode
+            val alt = code?.let { map.get(it, android.view.KeyEvent.META_ALT_ON) } ?: 0
+            if (alt > 32 && alt.toChar() != c) svc.typeText(alt.toChar().toString())
+            else svc.typeText(ch.toString())
+            useModifiers()
+            refreshQuery()
+            return true
+        }
+        return false
+    }
+
     override fun type(s: String) {
         st.keyTick++
         val q = st.emojiQuery
         if (st.panel == "emoji" && q != null) { st.emojiQuery = q + s; return }
-        svc.typeText(s); refreshQuery(); if (st.shift == 1) st.shift = 0
+        if (s.length == 1 && (st.ctrl > 0 || st.alt > 0 || st.win > 0) && sendChord(s[0])) return
+        val typed = if (st.shiftMod > 0 && s.length == 1 && s[0].isLetter()) s.uppercase(Locale.forLanguageTag(st.lang)) else s
+        svc.typeText(typed); useModifiers(); refreshQuery(); if (st.shift == 1) st.shift = 0
     }
-    override fun backspace() { st.keyTick++; svc.backspaceKey(); refreshQuery() }
-    override fun enter() = svc.enterKey()
-    override fun space() { st.keyTick++; svc.typeText(" "); refreshQuery() }
+    override fun backspace() { st.keyTick++; if (st.ctrl > 0) svc.deleteWord() else svc.backspaceKey(); useModifiers(); refreshQuery() }
+    override fun enter() { svc.enterKey(); useModifiers(); refreshQuery() }
+    override fun space() { st.keyTick++; svc.typeText(" "); useModifiers(); refreshQuery() }
     override fun shift() { st.shift = (st.shift + 1) % 3 }
     override fun page(p: Int) { st.page = p; st.panel = "keys" }
     override fun emojiPanel() { st.emojiQuery = null; st.panel = if (st.panel == "emoji") "keys" else "emoji" }
-    override fun lang() { val l = KeyboardPrefs.langList(); st.lang = l[(l.indexOf(st.lang) + 1).mod(l.size)] }
+    override fun lang() {
+        val l = KeyboardPrefs.langList()
+        st.lang = l[(l.indexOf(st.lang) + 1).mod(l.size)]
+        Thread({ KeyboardDictionary.load(svc, st.lang); android.os.Handler(android.os.Looper.getMainLooper()).post { refreshQuery() } }, "pulse-floating-dictionary").start()
+    }
     override fun emoji(e: String) { svc.typeText(e); refreshQuery() }
     override fun paste(s: String) { svc.typeText(s); refreshQuery() }
     override fun arrow(code: Int) = svc.arrowKey(code)
     override fun moveCursor(delta: Int) = svc.moveCursor(delta)
     override fun edit(id: String) { if (id == "capslock") st.shift = if (st.shift == 2) 0 else 2 else svc.editAction(id) }
+    override fun slot(i: Int) {
+        val suggestion = st.slots.getOrNull(i).orEmpty()
+        if (suggestion.isNotBlank()) svc.applySuggestion(suggestion)
+        refreshQuery()
+    }
+    override fun modHold(id: String, down: Boolean) {
+        if (down) {
+            heldMods[id] = android.os.SystemClock.uptimeMillis() to modifier(id)
+            heldUsed.remove(id)
+            if (modifier(id) == 0) modifier(id, 1)
+        } else {
+            val (started, previous) = heldMods.remove(id) ?: return
+            val wasUsed = heldUsed.remove(id)
+            modifier(id, if (!wasUsed && android.os.SystemClock.uptimeMillis() - started < 450L) (previous + 1) % 3 else previous)
+        }
+    }
+    override fun extraKey(id: String) {
+        if (id in setOf("ctrl", "alt", "win", "shiftm")) {
+            modifier(id, (modifier(id) + 1) % 3)
+            return
+        }
+        when (id) {
+            "esc" -> svc.globalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+            "tab" -> if (st.alt > 0) svc.globalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_RECENTS) else svc.focusNext(st.shiftMod > 0)
+            "left" -> svc.arrowKey(21)
+            "right" -> svc.arrowKey(22)
+            "up" -> svc.arrowKey(19)
+            "down" -> svc.arrowKey(20)
+            "home" -> svc.arrowKey(122)
+            "end" -> svc.arrowKey(123)
+            "pgup" -> repeat(5) { svc.arrowKey(19) }
+            "pgdn" -> repeat(5) { svc.arrowKey(20) }
+            "del" -> svc.deleteForward()
+            "fn" -> st.fnOpen = !st.fnOpen
+            "email" -> svc.insertEmailDomain()
+            "selectAll", "copy", "cut", "paste", "undo", "redo" -> svc.editAction(id)
+            "gSpace" -> svc.typeText(" ")
+            "gEnter" -> svc.enterKey()
+            "gShift" -> st.shift = (st.shift + 1) % 3
+            "gCtrl" -> modifier("ctrl", (modifier("ctrl") + 1) % 3)
+            else -> when {
+                id.startsWith("g") && id.length == 2 -> svc.typeText(id.last().lowercaseChar().toString())
+                id.startsWith("f") -> Unit
+            }
+        }
+        useModifiers()
+        refreshQuery()
+    }
+    override fun deleteWord() { svc.deleteWord(); refreshQuery() }
+    override fun glide(letters: String) {
+        val word = KeyboardDictionary.glide(st.lang, letters, 1).firstOrNull() ?: return
+        svc.applySuggestion(word)
+        refreshQuery()
+    }
     override fun menu(id: String) {
         when (id) {
             "menu", "clip", "resize", "keyset", "layout" -> st.panel = if (st.panel == id) "keys" else id

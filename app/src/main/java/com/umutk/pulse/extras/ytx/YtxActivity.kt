@@ -720,6 +720,8 @@ fun YtxTubeApp() {
                     onAddToQueue = player::addToMusicQueue,
                     onOpenQueue = { items, index -> player.openMusicQueue(items, index) },
                     onFillQueue = { items -> player.openMusicQueue(items, 0, expand = false) },
+                    onOpenOnlineQueue = { items, index -> player.openMusicQueue(items, index, useLocalDownloads = false) },
+                    onFillOnlineQueue = { items -> player.openMusicQueue(items, 0, expand = false, useLocalDownloads = false) },
                     scrollToTop = scrollToTop[Tab.Music] ?: 0,
                 )
                 Tab.Shorts -> ShortsScreen(

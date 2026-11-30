@@ -188,6 +188,12 @@ fun SettingsScreen(
                         subtitle = I18n.t("appearance_sub", "Theme mode, color palette and UI style"),
                         onClick = { activeFloatingSection = SettingsFloatingSection.APPEARANCE },
                     )
+                    SettingsRow(
+                        icon = Icons.Rounded.Palette,
+                        title = com.umutk.pulse.tr("Progress bar", "İlerleme çubuğu"),
+                        subtitle = com.umutk.pulse.tr("Rainbow, colour, knob, your own GIF", "Gökkuşağı, renk, topuz, kendi GIF'in"),
+                        onClick = { activeFloatingSection = SettingsFloatingSection.PROGRESS },
+                    )
                 }
 
                 SettingsSectionHeader(I18n.t("player_interface", "Player & Interface"))
@@ -197,13 +203,6 @@ fun SettingsScreen(
                         title = I18n.t("general_modification", "General Modification"),
                         subtitle = I18n.t("general_modification_sub", "Font, gestures, quality & downloads"),
                         onClick = { activeFloatingSection = SettingsFloatingSection.GENERAL_MODS },
-                    )
-                    // the progress bar has a row of its own (it was deep inside General Modification and could not be found)
-                    SettingsRow(
-                        icon = Icons.Rounded.Palette,
-                        title = com.umutk.pulse.tr("Progress bar", "İlerleme çubuğu"),
-                        subtitle = com.umutk.pulse.tr("Rainbow, colour, knob, your own GIF", "Gökkuşağı, renk, topuz, kendi GIF'in"),
-                        onClick = { activeFloatingSection = SettingsFloatingSection.PROGRESS },
                     )
                 }
 

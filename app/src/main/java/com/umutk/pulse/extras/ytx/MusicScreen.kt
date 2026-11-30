@@ -189,6 +189,8 @@ fun MusicScreen(
     onAddToQueue: (VideoItem) -> Unit = {},
     onOpenQueue: (List<VideoItem>, Int) -> Unit = { list, index -> list.getOrNull(index)?.let(onOpen) },
     onFillQueue: (List<VideoItem>) -> Unit = {},
+    onOpenOnlineQueue: (List<VideoItem>, Int) -> Unit = onOpenQueue,
+    onFillOnlineQueue: (List<VideoItem>) -> Unit = onFillQueue,
     scrollToTop: Int = 0,
 ) {
     val scope = rememberCoroutineScope()
@@ -215,6 +217,8 @@ fun MusicScreen(
 
     var isSearching by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
+    var searchSubmitted by rememberSaveable { mutableStateOf(false) }
+    var searchRequest by rememberSaveable { mutableIntStateOf(0) }
     var searchResults by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
     var searchLoading by remember { mutableStateOf(false) }
     var searchSuggestions by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -242,9 +246,26 @@ fun MusicScreen(
     BackHandler(enabled = isSearching) {
         if (searchQuery.isNotEmpty()) {
             searchQuery = ""
+            searchSubmitted = false
             searchResults = emptyList()
         } else {
             isSearching = false
+        }
+    }
+
+    LaunchedEffect(isSearching, searchSubmitted, searchRequest, searchQuery) {
+        if (!isSearching || !searchSubmitted || searchQuery.isBlank()) return@LaunchedEffect
+        val submittedQuery = searchQuery
+        val request = searchRequest
+        searchLoading = true
+        try {
+            searchResults = YouTube.searchMusic(submittedQuery)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            searchResults = emptyList()
+        } finally {
+            if (searchRequest == request) searchLoading = false
         }
     }
 
@@ -291,6 +312,7 @@ fun MusicScreen(
                 query = searchQuery,
                 onQueryChange = { q ->
                     searchQuery = q
+                    searchSubmitted = false
                     if (q.isBlank()) {
                         searchSuggestions = emptyList()
                         searchResults = emptyList()
@@ -304,17 +326,13 @@ fun MusicScreen(
                 },
                 onSearchSubmit = { q ->
                     searchQuery = q
-                    searchLoading = true
-                    scope.launch {
-                        runCatching {
-                            searchResults = YouTube.searchMusic(q)
-                        }
-                        searchLoading = false
-                    }
+                    searchSubmitted = q.isNotBlank()
+                    if (q.isNotBlank()) searchRequest++
                 },
                 onClose = {
                     isSearching = false
                     searchQuery = ""
+                    searchSubmitted = false
                     searchResults = emptyList()
                 },
                 results = searchResults,
@@ -322,10 +340,10 @@ fun MusicScreen(
                 suggestions = searchSuggestions,
                 onOpenTrack = { track, _ ->
                     // the picked song plays at once; the songs after it are the same artist's other songs, not the remixes of this one
-                    onOpenQueue(listOf(track), 0)
+                    onOpenOnlineQueue(listOf(track), 0)
                     scope.launch {
                         val more = runCatching { YouTube.sameArtistSongs(track, searchResults) }.getOrDefault(emptyList())
-                        if (more.isNotEmpty()) onFillQueue(listOf(track) + more)
+                        if (more.isNotEmpty()) onFillOnlineQueue(listOf(track) + more)
                     }
                 },
                 onDownloadTrack = ::downloadAudio,

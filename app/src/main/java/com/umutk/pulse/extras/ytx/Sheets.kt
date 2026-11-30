@@ -92,7 +92,19 @@ fun VideoOptionsSheet(video: VideoItem, player: PlayerState, onDismiss: () -> Un
             player.actionMessage = "Playing in the music player"
             onDismiss()
         }
-        OptionRow(Icons.Rounded.Download, "Download") { player.downloadFor = video; onDismiss() }
+        OptionRow(Icons.Rounded.Download, if (player.isMusicMode) "Download audio" else "Download video") {
+            if (player.isMusicMode) {
+                val queued = Downloads.enqueueMusic(video)
+                player.actionMessage = if (queued) {
+                    "Downloading audio: ${video.title}"
+                } else {
+                    "Already queued or downloaded"
+                }
+            } else {
+                player.downloadFor = video
+            }
+            onDismiss()
+        }
         if (Account.signedIn) {
             OptionRow(Icons.Rounded.WatchLater, "Save to Watch later") { player.saveToWatchLater(video); onDismiss() }
         }

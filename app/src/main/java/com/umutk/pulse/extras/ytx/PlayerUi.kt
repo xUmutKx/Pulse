@@ -251,24 +251,6 @@ fun PlayerScreen(
             }
         }
     }
-    val ambientColor by animateColorAsState(dominantColor, tween(600), label = "ambient")
-    // the slow drift of the ambient light is a still value now: it was read while the player screen was composed, so the whole screen was composed again every frame (30 percent of the CPU)
-    val ambientDrift = if (false && GlassQuality.effectsSupported) {
-        val ambientMotion = androidx.compose.animation.core.rememberInfiniteTransition(label = "ambientDrift")
-        val drift by ambientMotion.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-                animation = tween(14_000, easing = androidx.compose.animation.core.LinearEasing),
-                repeatMode = androidx.compose.animation.core.RepeatMode.Reverse,
-            ),
-            label = "ambientDriftValue",
-        )
-        drift
-    } else {
-        0.5f
-    }
-
     val isDark = isDarkTheme()
     val isAmoled = ThemeSettings.mode == "amoled"
     val pageColor = if (isAmoled) Color.Black else c.surface
@@ -300,48 +282,6 @@ fun PlayerScreen(
 
                 drawRect(lerpColor(miniColor, pageColor, ramp(p, 0f, 0.6f)))
             }
-            .drawBehind {
-                // AMOLED is meant to be pure black. The drifting status-bar/player glow
-                // is a normal-theme effect only; low-end devices skip it to keep playback smooth.
-                if (isAmoled || !GlassQuality.effectsSupported || state.isMusicMode || size.width < 10f || size.height < 10f) return@drawBehind
-                val topStrength = if (isAmoled) 0.40f else if (isDark) 0.35f else 0.22f
-                val bodyStrength = if (isAmoled) 0.30f else if (isDark) 0.26f else 0.16f
-                val aspect = state.stageAspect.coerceAtLeast(0.5f)
-                val topRadius = (size.width * 0.95f).coerceAtLeast(10f)
-                // Live moving blur effect above video in status bar
-                drawRect(
-                    Brush.radialGradient(
-                        colors = listOf(ambientColor.copy(alpha = topStrength), Color.Transparent),
-                        center = Offset(size.width * (0.2f + 0.6f * ambientDrift), 0f),
-                        radius = topRadius,
-                    ),
-                )
-                // Color shade stretching down behind title, channel and fading away slowly after the like/action buttons row
-                val startY = top.toPx() + (size.width / aspect * 0.4f).coerceAtLeast(0f)
-                val glowReach = minOf(size.height * 0.58f, size.width * 1.35f).coerceAtLeast(startY + 50f)
-                drawRect(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            ambientColor.copy(alpha = bodyStrength * 0.85f),
-                            ambientColor.copy(alpha = bodyStrength * 0.65f),
-                            ambientColor.copy(alpha = bodyStrength * 0.25f),
-                            Color.Transparent,
-                        ),
-                        startY = startY,
-                        endY = glowReach,
-                    ),
-                )
-                val bottomRadius = (size.width * 0.85f).coerceAtLeast(10f)
-                drawRect(
-                    Brush.radialGradient(
-                        colors = listOf(ambientColor.copy(alpha = bodyStrength * 0.7f), Color.Transparent),
-                        center = Offset(size.width * (0.85f - 0.7f * ambientDrift), top.toPx() + size.width / aspect + 100f),
-                        radius = bottomRadius,
-                    ),
-                )
-            }
-
-
             .then(if (interactive) Modifier.pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } } else Modifier),
     ) {
         ActionMessage(state, Modifier.align(Alignment.BottomCenter).zIndex(1f).navigationBarsPadding().padding(bottom = bottom + 48.dp))
@@ -581,7 +521,9 @@ private fun VideoStage(state: PlayerState, morph: PlayerMorph, onCollapse: () ->
             },
         )
 
-    val controlsAlpha = { ramp(morph.progress.value, 0.7f) }
+    val controlsAlpha = {
+        ramp(morph.progress.value, 0.7f) * if (state.videoControlsVisible || TvMode.isTv) 1f else 0f
+    }
     if (AudioOnly.enabled) {
         AudioOnlyStage(
             state = state,
@@ -665,11 +607,15 @@ private fun PlayerActions(state: PlayerState) {
         if (item != null) {
             ActionPill(
                 icon = Icons.Rounded.Download,
-                label = if (item.localUri != null) I18n.t("downloaded", "Downloaded") else I18n.t("download", "Download"),
+                label = when {
+                    item.localUri != null -> I18n.t("downloaded", "Downloaded")
+                    state.isMusicMode -> "Download audio"
+                    else -> I18n.t("download", "Download")
+                },
                 active = item.localUri != null,
                 flourish = Flourish.Pop,
                 shape = RoundedCornerShape(18.dp),
-                description = "Download video",
+                description = if (state.isMusicMode) "Download audio" else "Download video",
             ) {
                 if (item.localUri != null) {
                     state.actionMessage = "Playing from your downloads"

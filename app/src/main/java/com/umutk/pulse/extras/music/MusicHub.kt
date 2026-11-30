@@ -146,10 +146,8 @@ private fun MusicHubBody(onBack: () -> Unit) {
     // songs without a cover get one in the background, whether or not they are played (see CoverFetch.backfill)
     LaunchedEffect(library) { CoverFetch.backfill(ctx, library); OnlineTags.backfill(ctx, library); com.umutk.pulse.extras.lyrics.Lyrics.warmIndex(ctx, library); com.umutk.pulse.extras.lyrics.LyricsAuto.ensure(ctx) }
     androidx.compose.runtime.LaunchedEffect(Unit) { ExtraThemes.load(ctx) }
-    // the Lyrics look is gone: a player still set to it opens on Poweramp; the default is Poweramp too, and the Windows Media Player look in a Windows look (the launcher's Windows 7 window, for one)
-    // in a Windows look's desktop window the player is Windows Media Player, always (the look chosen for the phone's own player is not used there)
-    val onWinDesk = com.umutk.pulse.extras.launcher.LocalDesktopWin.current != null && com.umutk.pulse.T.id in setOf("win7", "win10", "win11", "xp", "win95")
-    var look by remember { mutableStateOf(if (onWinDesk) MusicLook.WMP else runCatching { MusicLook.valueOf(prefs(ctx).getString("look", "")!!) }.getOrDefault(if (com.umutk.pulse.T.id in setOf("win7", "win10", "win11", "xp", "win95")) MusicLook.WMP else MusicLook.POWERAMP).let { if (it == MusicLook.LYRICS) MusicLook.POWERAMP else it }) }
+    // The Lyrics look is gone: a player still set to it opens on Poweramp; the default is Poweramp too.
+    var look by remember { mutableStateOf(runCatching { MusicLook.valueOf(prefs(ctx).getString("look", "")!!) }.getOrDefault(MusicLook.POWERAMP).let { if (it == MusicLook.LYRICS) MusicLook.POWERAMP else it }) }
     var artBg by remember { mutableStateOf(prefs(ctx).getBoolean("artBg", false)) }
     var lyrics by remember { mutableStateOf(false) }
     var nowPlaying by remember { mutableStateOf(false) } // Material's full-screen player is open
@@ -399,8 +397,7 @@ private fun WmpPage(engine: MusicPlayerEngine, st: PlaybackState, library: List<
             shuffleOn = com.umutk.pulse.extras.music.PlayModes.shuffle != com.umutk.pulse.extras.music.ShuffleKind.OFF, repeat = repeat,
             onShuffle = { com.umutk.pulse.extras.music.PlayModes.cycleShuffle(wctx) }, onRepeat = { repeat = com.umutk.pulse.extras.music.PlayModes.cycleRepeat(wctx) },
             maximized = winMax,
-            // a window of Windows 11 or 10 gets the Fluent player (Mica on 11), the other looks keep the Aero one
-            fluent = com.umutk.pulse.extras.launcher.LocalDesktopWin.current != null && com.umutk.pulse.T.id in setOf("win11", "win10", "win10black"), mica = com.umutk.pulse.T.id == "win11",
+            fluent = false, mica = false,
         )
         return
     }

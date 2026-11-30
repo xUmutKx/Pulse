@@ -614,6 +614,7 @@ private fun kbBarHeight(): androidx.compose.ui.unit.Dp {
 private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> Unit, onRelease: () -> Unit) {
     val floatingKeyboard = KeyboardPrefs.floatNow || LocalOverlayKb.current
     val context = LocalContext.current
+    val landscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     val emojiSuggestions by androidx.compose.runtime.produceState(emptyList<String>(), floatingKeyboard, st.suggestionQuery, KeyboardPrefs.emojiPredictions) {
         val query = st.suggestionQuery
         value = if (floatingKeyboard && KeyboardPrefs.emojiPredictions && EmojiData.norm(query).trim().length >= 3) {
@@ -658,7 +659,8 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
         if (!samBar && (KeyboardPrefs.barTools || st.panel != "keys")) BarIcon(th, if (st.toolbar || st.panel != "keys") kbIcon(th, "Close") else kbIcon(th, "ExpandMore")) { if (st.panel != "keys") st.panel = "keys" else st.toolbar = !st.toolbar }
         if ((st.toolbar && KeyboardPrefs.barTools) || samBar) {
             // the icons share the width evenly; only when they would be smaller than a finger's reach does the row scroll
-            val shown = if (th.samsung) listOf("aifix", "emoji", "translate", "clip", "settings") else KeyboardPrefs.toolbarItems.split(',').filter { id -> id != "menu" && ExtraKeys.toolbar.any { it.first == id } }
+            val selected = if (th.samsung) listOf("aifix", "emoji", "translate", "clip", "settings") else KeyboardPrefs.toolbarItems.split(',').filter { id -> id != "menu" && ExtraKeys.toolbar.any { it.first == id } }
+            val shown = selected + if (landscape) listOf("notes", "arrows").filterNot { it in selected } else emptyList()
             BoxWithConstraints(Modifier.weight(1f)) {
                 val slot = if (shown.isEmpty()) maxWidth else maxOf(44.dp, maxWidth / shown.size)
                 Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
@@ -701,22 +703,37 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
         } else if (st.emailBar && !floatingKeyboard) {
             EmailChips(st, th, act)
         } else if (floatingKeyboard) {
-            Row(Modifier.weight(1f).fillMaxSize(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                 if (st.panel == "keys") {
-                    emojiSuggestions.take(2).forEach { emoji ->
-                        Box(
-                            Modifier.padding(start = 4.dp).size(36.dp).clip(CircleShape).background(th.special)
-                                .combinedClickable(
-                                    onClick = { act.emoji(emoji) },
-                                    onLongClick = {
-                                        act.longFeedback()
-                                        st.panel = "emoji"
-                                        st.emojiQuery = st.suggestionQuery
-                                        st.gifSearch = false
-                                    },
+                    if (KeyboardPrefs.suggestions && !st.plain && st.slots.any { it.isNotBlank() }) {
+                        st.slots.take(3).forEachIndexed { i, suggestion ->
+                            Box(
+                                Modifier.weight(1f).fillMaxHeight().combinedClickable(
+                                    enabled = suggestion.isNotBlank(),
+                                    onClick = { act.slot(i) },
+                                    onLongClick = { act.longFeedback(); act.slotLong(i) },
                                 ),
-                            contentAlignment = Alignment.Center,
-                        ) { Text(emoji, color = th.text, fontSize = 23.sp, maxLines = 1) }
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (suggestion.isNotBlank()) Text(suggestion, color = th.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    } else {
+                        emojiSuggestions.take(2).forEach { emoji ->
+                            Box(
+                                Modifier.padding(start = 4.dp).size(36.dp).clip(CircleShape).background(th.special)
+                                    .combinedClickable(
+                                        onClick = { act.emoji(emoji) },
+                                        onLongClick = {
+                                            act.longFeedback()
+                                            st.panel = "emoji"
+                                            st.emojiQuery = st.suggestionQuery
+                                            st.gifSearch = false
+                                        },
+                                    ),
+                                contentAlignment = Alignment.Center,
+                            ) { Text(emoji, color = th.text, fontSize = 23.sp, maxLines = 1) }
+                        }
                     }
                 }
             }
@@ -2475,27 +2492,72 @@ private fun DictPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
 
 /**
  * Notes inside the keyboard: the notes of Pulse Notes (not the text being typed) as a board of two columns, pinned ones first.
- * A tap puts a note's text in; the pin on a card, or a swipe to the side, pins it. + writes a new note in Notes, the arrow brings notes in
+ * A tap puts a note's text in; the pin on a card, or a swipe to the side, pins it. + adds a quick note inline; the arrow brings notes in
  * (Google Keep Takeout, text files from Samsung Notes; both apps can also share a note to "Pulse Notes").
  */
 @Composable
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 private fun NotesPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.compose.ui.unit.Dp) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val locked = remember { com.umutk.pulse.extras.notes.NotesPrefs.encrypted(ctx) }
+    var composing by remember { mutableStateOf(false) }
+    var quickDraft by remember { mutableStateOf("") }
+    var selectedIds by remember { mutableStateOf(emptySet<String>()) }
     // (an encrypted notes file is left to the app: the keyboard does not read it)
     val notes = remember(st.noteRev, st.panel) {
         if (locked) emptyList() else runCatching { com.umutk.pulse.extras.notes.NotesStore.load(ctx).filter { it.trashedAt == 0L && !it.locked && (it.body.isNotBlank() || it.title.isNotBlank()) }.sortedWith(compareByDescending<com.umutk.pulse.extras.notes.Note> { it.pinned }.thenByDescending { it.updated }).take(80) }.getOrDefault(emptyList())
+    }
+    fun saveQuickNote() {
+        val text = quickDraft.trim()
+        if (text.isEmpty()) return
+        runCatching {
+            val now = System.currentTimeMillis()
+            val note = com.umutk.pulse.extras.notes.Note(java.util.UUID.randomUUID().toString(), text.lineSequence().first().take(60), text, now, now)
+            com.umutk.pulse.extras.notes.NotesStore.save(ctx, listOf(note) + com.umutk.pulse.extras.notes.NotesStore.load(ctx))
+        }.onSuccess {
+            quickDraft = ""
+            composing = false
+            st.noteRev++
+            android.widget.Toast.makeText(ctx, tr("Saved to Notes", "Notlara kaydedildi"), android.widget.Toast.LENGTH_SHORT).show()
+        }.onFailure {
+            android.widget.Toast.makeText(ctx, tr("Could not save note", "Not kaydedilemedi"), android.widget.Toast.LENGTH_SHORT).show()
+        }
     }
     Column(Modifier.fillMaxWidth().background(th.menu)) {
         Row(Modifier.fillMaxWidth().height(40.dp).padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.Edit, null, tint = th.accent, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
-            Text(tr("Notes", "Notlar") + if (notes.isNotEmpty()) " · ${notes.size}" else "", color = th.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-            Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { act.menu("notesImport") }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Download, tr("Import", "İçe aktar"), tint = th.sub, modifier = Modifier.size(20.dp)) }
-            Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { act.menu("notesNew") }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Add, tr("New note", "Yeni not"), tint = th.accent, modifier = Modifier.size(22.dp)) }
-            Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { st.panel = "keys" }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Close, tr("Close", "Kapat"), tint = th.sub, modifier = Modifier.size(20.dp)) }
+            Text(if (selectedIds.isNotEmpty()) tr("${selectedIds.size} selected", "${selectedIds.size} seçildi") else tr("Notes", "Notlar") + if (notes.isNotEmpty()) " · ${notes.size}" else "", color = th.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            if (selectedIds.isNotEmpty()) {
+                Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { act.menu("noteDelete:" + selectedIds.joinToString(",")); selectedIds = emptySet() }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Delete, tr("Move to trash", "Çöp kutusuna taşı"), tint = th.accent, modifier = Modifier.size(20.dp)) }
+                Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { selectedIds = emptySet() }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Close, tr("Cancel selection", "Seçimi iptal et"), tint = th.sub, modifier = Modifier.size(20.dp)) }
+            } else {
+                if (!locked && !composing) Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { act.menu("notesImport") }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Download, tr("Import", "İçe aktar"), tint = th.sub, modifier = Modifier.size(20.dp)) }
+                if (!locked) Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { composing = !composing; quickDraft = "" }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Add, tr("New note", "Yeni not"), tint = th.accent, modifier = Modifier.size(22.dp)) }
+                Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { st.panel = "keys" }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Close, tr("Close", "Kapat"), tint = th.sub, modifier = Modifier.size(20.dp)) }
+            }
         }
-        Box(Modifier.fillMaxWidth().height(keyH * 2.2f)) {
+        if (composing && !locked) {
+            Row(Modifier.fillMaxWidth().height(42.dp).padding(horizontal = 10.dp, vertical = 3.dp).clip(RoundedCornerShape(10.dp)).background(th.key), verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.foundation.text.BasicTextField(
+                    value = quickDraft,
+                    onValueChange = { quickDraft = it },
+                    modifier = Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 8.dp),
+                    singleLine = true,
+                    textStyle = androidx.compose.ui.text.TextStyle(color = th.text, fontSize = 14.sp),
+                    cursorBrush = androidx.compose.ui.graphics.SolidColor(th.accent),
+                    decorationBox = { inner ->
+                        Box {
+                            if (quickDraft.isEmpty()) Text(tr("Write a quick note…", "Hızlı not yaz…"), color = th.sub, fontSize = 14.sp)
+                            inner()
+                        }
+                    },
+                )
+                Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { saveQuickNote() }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Check, tr("Save note", "Notu kaydet"), tint = th.accent, modifier = Modifier.size(20.dp)) }
+                Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { composing = false; quickDraft = "" }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Close, tr("Cancel", "İptal"), tint = th.sub, modifier = Modifier.size(20.dp)) }
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(if (composing) keyH * 1.65f else keyH * 2.2f)) {
             if (notes.isEmpty()) Column(Modifier.fillMaxSize().padding(horizontal = 14.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 Icon(Icons.Rounded.Edit, null, tint = th.sub.copy(alpha = .5f), modifier = Modifier.size(32.dp))
                 Spacer(Modifier.height(6.dp))
@@ -2507,6 +2569,8 @@ private fun NotesPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.
                 items(notes, key = { it.id }) { n ->
                     val dx = remember(n.id) { androidx.compose.animation.core.Animatable(0f) }
                     val scope = rememberCoroutineScope()
+                    val selected = n.id in selectedIds
+                    val shape = RoundedCornerShape(12.dp)
                     val tint = if (n.color != 0) androidx.compose.ui.graphics.Color(n.color).copy(alpha = .28f).compositeOver(th.key) else th.key
                     Box(Modifier.fillMaxWidth()
                         .graphicsLayer { translationX = dx.value; alpha = 1f - (kotlin.math.abs(dx.value) / 600f).coerceAtMost(.5f) }
@@ -2516,13 +2580,31 @@ private fun NotesPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.
                                 onDragCancel = { scope.launch { dx.animateTo(0f) } },
                             ) { _, d -> scope.launch { dx.snapTo(dx.value + d) } }
                         }
-                        .clip(RoundedCornerShape(12.dp)).background(tint).clickable { act.menu("noteIn:" + n.id) }.padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 8.dp)) {
+                        .clip(shape).background(tint)
+                        .then(if (selected) Modifier.border(2.dp, th.accent, shape) else Modifier)
+                        .combinedClickable(
+                            onClick = {
+                                if (selectedIds.isNotEmpty()) selectedIds = if (selected) selectedIds - n.id else selectedIds + n.id
+                                else act.menu("noteIn:" + n.id)
+                            },
+                            onLongClick = {
+                                act.longFeedback()
+                                selectedIds = if (selected) selectedIds - n.id else selectedIds + n.id
+                            },
+                        )
+                        .padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 8.dp)) {
                         Column(Modifier.fillMaxWidth().padding(end = 22.dp)) {
                             if (n.title.isNotBlank()) Text(n.title, color = th.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             if (n.body.isNotBlank()) Text(n.body.trim(), color = th.text.copy(alpha = .75f), fontSize = 12.sp, lineHeight = 16.sp, maxLines = 6, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
                         }
-                        Box(Modifier.align(Alignment.TopEnd).size(24.dp).clip(RoundedCornerShape(12.dp)).clickable { act.menu("notePin:" + n.id) }, contentAlignment = Alignment.Center) {
-                            Icon(Icons.Rounded.PushPin, tr("Pin", "Sabitle"), tint = if (n.pinned) th.accent else th.sub.copy(alpha = .35f), modifier = Modifier.size(15.dp))
+                        if (!selectedIds.isNotEmpty() || selected) {
+                            Box(Modifier.align(Alignment.TopEnd).size(24.dp).clip(RoundedCornerShape(12.dp)).clickable {
+                                if (selectedIds.isNotEmpty()) selectedIds = if (selected) selectedIds - n.id else selectedIds + n.id
+                                else act.menu("notePin:" + n.id)
+                            }, contentAlignment = Alignment.Center) {
+                                if (selected) Icon(Icons.Rounded.Check, tr("Selected", "Seçildi"), tint = th.accent, modifier = Modifier.size(17.dp))
+                                else Icon(Icons.Rounded.PushPin, tr("Pin", "Sabitle"), tint = if (n.pinned) th.accent else th.sub.copy(alpha = .35f), modifier = Modifier.size(15.dp))
+                            }
                         }
                     }
                 }

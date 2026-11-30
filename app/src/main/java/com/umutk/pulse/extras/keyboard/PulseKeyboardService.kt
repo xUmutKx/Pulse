@@ -1278,8 +1278,17 @@ class PulseKeyboardService : InputMethodService(), KbActions {
      * Shortcuts (Ctrl, Alt, Win) and keys that are not text are left to the system.
      */
     private fun hardwareKey(keyCode: Int, e: KeyEvent): Boolean {
-        if (e.isCtrlPressed || e.isAltPressed || e.isMetaPressed) return false
         if (currentInputConnection == null) return false
+        val altGrQ = keyCode == KeyEvent.KEYCODE_Q && (
+            (e.metaState and (KeyEvent.META_ALT_GRAPH_ON or KeyEvent.META_ALT_RIGHT_ON)) != 0 ||
+                (e.isAltPressed && e.getUnicodeChar(e.metaState) == '@'.code)
+            )
+        if (altGrQ) {
+            turkishDown.add(keyCode)
+            type("@")
+            return true
+        }
+        if (e.isCtrlPressed || e.isAltPressed || e.isMetaPressed) return false
         val fn = keyCode - KeyEvent.KEYCODE_F1
         if (fn in 0..2) { turkishDown.add(keyCode); slot(fn); return true }
         // the translation bar is open: Tab puts the translation in, Enter puts it in and sends
@@ -2404,6 +2413,20 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 com.umutk.pulse.extras.notes.NotesStore.save(this, all.map { if (it.id == id.removePrefix("notePin:")) it.copy(pinned = !it.pinned) else it })
             }
             st.noteRev++
+            return
+        }
+        if (id.startsWith("noteDelete:")) {
+            val ids = id.removePrefix("noteDelete:").split(',').toSet()
+            runCatching {
+                val now = System.currentTimeMillis()
+                val all = com.umutk.pulse.extras.notes.NotesStore.load(this)
+                com.umutk.pulse.extras.notes.NotesStore.save(this, all.map { if (it.id in ids) it.copy(trashedAt = now, updated = now) else it })
+            }.onSuccess {
+                st.noteRev++
+                android.widget.Toast.makeText(this, tr("Moved to trash", "Çöp kutusuna taşındı"), android.widget.Toast.LENGTH_SHORT).show()
+            }.onFailure {
+                android.widget.Toast.makeText(this, tr("Could not delete note", "Not silinemedi"), android.widget.Toast.LENGTH_SHORT).show()
+            }
             return
         }
         when (id) {
@@ -3541,30 +3564,35 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         return if (up) w.map { it.replaceFirstChar { c -> c.uppercase() } } else w
     }
 
-    /** How many words the bar shows: three on a phone, five from 600 dp of width, six from 900 dp (a tablet, also in landscape). */
+    /** Three suggestions on narrow screens, scaling up to five as the screen gets wider. */
     /** The sentence-start words beyond the first three, for a wide bar. */
     private var startsMore: List<String> = emptyList()
 
     private fun slotCount(): Int {
         val w = resources.configuration.screenWidthDp
-        // about one word per 115 dp of the bar: landscape and low-DPI screens (more dp across) show more, a portrait phone keeps three
-        return (w / 115).coerceIn(3, 7)
+        // Keep enough width for whole suggestions; phones show three in portrait and up to five when turned sideways.
+        return (w / 150).coerceIn(3, 5)
     }
 
-    /** The first three slots stay as they are (the word, the one in the middle, the special one); more words follow them when the screen is wide. */
+    /** Extra word suggestions go before the emoji or symbol suggestion so it stays at the far right. */
     private fun widenBar(words: Array<String>, list: List<String>, typed: String, code: String, prev: String?, up: Boolean): Pair<List<String>, Array<String>> {
         val n = slotCount()
         if (n <= 3) return list to words
-        val have = HashSet<String>(); list.forEach { if (it.isNotEmpty()) have.add(it.lowercase(lang.locale)) }
+        val rightEmoji = list.firstOrNull { it.startsWith("\u0004") }
+            ?: list.lastOrNull()?.takeIf { KeyboardPrefs.emojiPredictions && EmojiData.isSymbolSuggestion(it) }
+        val baseList = if (rightEmoji == null) list.take(3) else list.filterNot { it == rightEmoji }.take(3)
+        val baseWords = if (rightEmoji == null) words.take(3).toList() else words.filterNot { it == rightEmoji }.take(3)
+        val have = HashSet<String>(); baseList.forEach { if (it.isNotEmpty()) have.add(it.lowercase(lang.locale)) }
         val lowerTyped = typed.lowercase(lang.locale)
         val cands: List<String> = if (typed.isEmpty()) KeyboardDictionary.next(code, prev, 14).filter { !KeyboardDictionary.isBanned(it) }
             .map { if (up) it.replaceFirstChar { c -> c.titlecase(lang.locale) } else KeyboardDictionary.form(it) }
         else KeyboardDictionary.complete(dictCodes(code).first(), lowerTyped, 14).map { it.word }
             .map { if (up) it.replaceFirstChar { c -> c.titlecase(lang.locale) } else it }
-        val extra = cands.filter { it.isNotEmpty() && have.add(it.lowercase(lang.locale)) }.take(n - 3)
-        val newList = list.take(3).let { it + List(maxOf(0, 3 - it.size)) { "" } } + extra
-        val newWords = words.take(3).toTypedArray().let { arr -> Array(3) { arr.getOrElse(it) { "" } } } + extra.toTypedArray()
-        return newList to newWords
+        val extraLimit = (n - baseList.size - if (rightEmoji == null) 0 else 1).coerceAtLeast(0)
+        val extra = cands.filter { it.isNotEmpty() && have.add(it.lowercase(lang.locale)) }.take(extraLimit)
+        val newList = baseList + extra + listOfNotNull(rightEmoji)
+        val newWords = baseWords + extra + listOfNotNull(rightEmoji)
+        return newList to newWords.toTypedArray()
     }
 
     /** Two words run together with a slip in one of them: one half a word of the list, the other a near word ("kşabye" -> "kısa bye"). Null when there is no such pair. */

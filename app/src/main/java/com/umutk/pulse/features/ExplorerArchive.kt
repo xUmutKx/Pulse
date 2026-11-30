@@ -76,7 +76,7 @@ import java.util.zip.ZipOutputStream
 /** One entry of an archive; [path] has no leading "./" or "/", folders have no trailing slash. [packed] is the stored size. */
 internal class AEntry(val path: String, val dir: Boolean, val size: Long, val packed: Long, val time: Long)
 
-/** What the file manager asks the archive screens to do: kind is open, apk, here, named, pick, test, info or add. */
+/** What the file manager asks the archive screens to do: kind is open, apk, here, named, each, pick, test, info or add. */
 internal class ArcReq(val kind: String, val file: File, val files: List<File> = listOf(file))
 
 private val ZIP_EXT = setOf("zip", "apk", "jar", "xapk", "apks", "apkm", "aar", "poweramp-backup")
@@ -508,11 +508,26 @@ internal fun ArchiveHost(req: ArcReq, onClose: () -> Unit, onNote: (String) -> U
     var kind by remember(req) { mutableStateOf(req.kind) }
     LaunchedEffect(req) {
         File(ctx.cacheDir, "arc").deleteRecursively()
-        if (kind == "here" || kind == "named" || kind == "test") {
+        if (kind == "here" || kind == "named" || kind == "each" || kind == "test") {
             // extracting shows a bar in the Files screen (FileJobLines) instead of a "Working" text
-            val job = if (kind == "test") null else FileJobs.begin(ctx, tr("Extracting ${f.name}", "${f.name} çıkarılıyor"), withContext(Dispatchers.IO) { runCatching { archiveEntries(f).filter { !it.dir }.sumOf { it.size } }.getOrDefault(0L) }.coerceAtLeast(1L))
+            val job = if (kind == "test") null else FileJobs.begin(
+                ctx,
+                if (kind == "each") tr("Extracting archives", "Arşivler çıkarılıyor") else tr("Extracting ${f.name}", "${f.name} çıkarılıyor"),
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        (if (kind == "each") req.files else listOf(f)).sumOf { archive ->
+                            archiveEntries(archive).filter { !it.dir }.sumOf { it.size }
+                        }
+                    }.getOrDefault(0L)
+                }.coerceAtLeast(1L),
+            )
             val note = withContext(Dispatchers.IO) {
-                when (kind) { "here" -> archiveExtract(f, parent, job); "named" -> archiveExtract(f, uniqueFile(parent, baseName(f)), job); else -> archiveTest(f) }
+                when (kind) {
+                    "here" -> archiveExtract(f, parent, job)
+                    "named" -> archiveExtract(f, uniqueFile(parent, baseName(f)), job)
+                    "each" -> archiveExtractEach(req.files, job = job)
+                    else -> archiveTest(f)
+                }
             }
             job?.let { FileJobs.end(ctx, it, if (it.cancelled) tr("Cancelled", "İptal edildi") else note) }
             onNote(if (job?.cancelled == true) "" else note); onChanged(); onClose()
@@ -525,8 +540,13 @@ internal fun ArchiveHost(req: ArcReq, onClose: () -> Unit, onNote: (String) -> U
         "pick" -> FolderPick(parent, onClose) { dest ->
             onClose()
             kotlinx.coroutines.GlobalScope.launch(Dispatchers.IO) {
-                val job = FileJobs.begin(ctx, tr("Extracting ${f.name}", "${f.name} çıkarılıyor"), runCatching { archiveEntries(f).filter { !it.dir }.sumOf { it.size } }.getOrDefault(0L).coerceAtLeast(1L))
-                val n = archiveExtract(f, dest, job)
+                val archives = req.files.filter(::isArchiveFile)
+                val job = FileJobs.begin(
+                    ctx,
+                    if (archives.size > 1) tr("Extracting archives", "Arşivler çıkarılıyor") else tr("Extracting ${f.name}", "${f.name} çıkarılıyor"),
+                    runCatching { archives.sumOf { archiveEntries(it).filter { entry -> !entry.dir }.sumOf { entry -> entry.size } } }.getOrDefault(0L).coerceAtLeast(1L),
+                )
+                val n = if (archives.size > 1) archiveExtractEach(archives, dest, job = job) else archiveExtract(f, dest, job)
                 FileJobs.end(ctx, job, if (job.cancelled) tr("Cancelled", "İptal edildi") else n)
                 withContext(Dispatchers.Main) { onNote(if (job.cancelled) "" else n); onChanged() }
             }

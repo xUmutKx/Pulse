@@ -310,13 +310,21 @@ class PlayerState(private val scope: CoroutineScope) {
         }
     }
 
-    fun openMusicQueue(items: List<VideoItem>, index: Int, expand: Boolean = true) {
-        val item = items.getOrNull(index) ?: return
+    fun openMusicQueue(items: List<VideoItem>, index: Int, expand: Boolean = true, useLocalDownloads: Boolean = true) {
+        val requested = items.getOrNull(index) ?: return
+        val downloaded = if (useLocalDownloads) Downloads.musicDownloads.firstOrNull {
+            it.videoId == requested.id && it.played
+        } else null
+        val item = if (requested.localUri == null && downloaded != null) {
+            requested.copy(localUri = downloaded.localUri)
+        } else {
+            requested
+        }
         isMusicMode = true
         applyVideoTrack()
         musicQueue = MusicDislikes.clean(items.drop(index + 1).filter { it.id != item.id })
         if (expand) expanded = true
-        if (current?.id == item.id && error == null) return
+        if (current?.id == item.id && current?.localUri == item.localUri && error == null) return
         known[item.id] = item
         show(item, startPlayback = true)
     }
