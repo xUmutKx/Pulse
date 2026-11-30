@@ -392,10 +392,26 @@ private fun KeyboardViewBody(th: KbTheme, st: KbState, act: KbActions, modifier:
                     }
                     // the resize grip at the right end of the handle: dragging it makes the keyboard smaller or bigger
                     Box(Modifier.align(Alignment.CenterEnd).size(34.dp).onGloballyPositioned { gripRect = it.boundsInRoot() }.pointerInput(Unit) {
-                        detectDragGestures(onDragEnd = { KeyboardPrefs.saveFloat() }) { c, d ->
+                        var startScale = 1f
+                        var startWidth = 1f
+                        var startHeight = 1f
+                        var dragX = 0f
+                        var dragY = 0f
+                        detectDragGestures(
+                            onDragStart = {
+                                startScale = KeyboardPrefs.floatScale
+                                startWidth = (st.rootW * .92f * startScale).coerceAtLeast(1f)
+                                startHeight = kbH.coerceAtLeast(1f)
+                                dragX = 0f
+                                dragY = 0f
+                            },
+                            onDragEnd = { KeyboardPrefs.saveFloat() },
+                        ) { c, d ->
                             c.consume()
-                            val full = (st.rootW * .92f).coerceAtLeast(1f)
-                            KeyboardPrefs.floatScale = (KeyboardPrefs.floatScale + d.x / full).coerceIn(.55f, 1f)
+                            dragX += d.x
+                            dragY += d.y
+                            val factor = 1f + (dragX / startWidth + dragY / startHeight) / 2f
+                            KeyboardPrefs.floatScale = (startScale * factor).coerceIn(.55f, 1f)
                         }
                     }, contentAlignment = Alignment.Center) {
                         Canvas(Modifier.size(14.dp)) {
@@ -1037,10 +1053,20 @@ private fun KeysPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
             // the arrows are left out: the bottom extra row already has them by default, and the same four icons twice just crowded the bar
             val ids = listOf("fn", "shiftm", "home", "end", "pgup", "pgdn", "esc", "tab", "selectAll", "copy", "paste")
             val w = maxWidth / 10
-            Row(Modifier.horizontalScroll(rememberScrollState())) {
-                ids.mapNotNull { ExtraKeys.byId(it) }.forEach { d ->
-                    val level = when (d.id) { "shiftm" -> st.shiftMod; else -> 0 }
-                    ExtraCell(th, w, keyH * .8f, d, level, hold = holdOf(d, act)) { act.extraKey(d.id) }
+            val defs = ids.mapNotNull { ExtraKeys.byId(it) }
+            if (LocalOverlayKb.current) {
+                Row(Modifier.fillMaxWidth()) {
+                    defs.forEach { d ->
+                        val level = if (d.id == "shiftm") st.shiftMod else 0
+                        ExtraCell(th, 0.dp, keyH * .8f, d, level, Modifier.weight(1f), holdOf(d, act)) { act.extraKey(d.id) }
+                    }
+                }
+            } else {
+                Row(Modifier.horizontalScroll(rememberScrollState())) {
+                    defs.forEach { d ->
+                        val level = if (d.id == "shiftm") st.shiftMod else 0
+                        ExtraCell(th, w, keyH * .8f, d, level, hold = holdOf(d, act)) { act.extraKey(d.id) }
+                    }
                 }
             }
         }
@@ -1146,11 +1172,20 @@ private fun ExtraRow(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.co
         val defs = list.split(',').mapNotNull { ExtraKeys.byId(it) }
         if (defs.isEmpty()) return
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val w = if (defs.size * 42 <= maxWidth.value) maxWidth / defs.size else 46.dp
-            Row(Modifier.horizontalScroll(rememberScrollState())) {
-                defs.forEach { d ->
-                    val level = when (d.id) { "ctrl" -> st.ctrl; "alt" -> st.alt; "win" -> st.win; "shiftm" -> st.shiftMod; else -> 0 }
-                    ExtraCell(th, w, keyH * .78f, d, level, hold = holdOf(d, act)) { act.extraKey(d.id) }
+            if (LocalOverlayKb.current) {
+                Row(Modifier.fillMaxWidth()) {
+                    defs.forEach { d ->
+                        val level = when (d.id) { "ctrl" -> st.ctrl; "alt" -> st.alt; "win" -> st.win; "shiftm" -> st.shiftMod; else -> 0 }
+                        ExtraCell(th, 0.dp, keyH * .78f, d, level, Modifier.weight(1f), holdOf(d, act)) { act.extraKey(d.id) }
+                    }
+                }
+            } else {
+                val w = if (defs.size * 42 <= maxWidth.value) maxWidth / defs.size else 46.dp
+                Row(Modifier.horizontalScroll(rememberScrollState())) {
+                    defs.forEach { d ->
+                        val level = when (d.id) { "ctrl" -> st.ctrl; "alt" -> st.alt; "win" -> st.win; "shiftm" -> st.shiftMod; else -> 0 }
+                        ExtraCell(th, w, keyH * .78f, d, level, hold = holdOf(d, act)) { act.extraKey(d.id) }
+                    }
                 }
             }
         }
@@ -1713,12 +1748,16 @@ private fun EmojiPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.
     // the category (the bar above the keyboard holds the icons) lives in the state, so the bar and the pages agree
     val tab = st.emojiTab
     val q = st.emojiQuery
-    val searchSuggestions by androidx.compose.runtime.produceState(emptyList<String>(), floatingKeyboard, q, KeyboardPrefs.emojiPredictions) {
+    val fams by androidx.compose.runtime.produceState(emptyList<KeyboardSymbols.Family>()) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { KeyboardSymbols.load(ctx) } }
+    val searchSuggestions by androidx.compose.runtime.produceState(emptyList<String>(), floatingKeyboard, q, KeyboardPrefs.emojiPredictions, all, fams) {
         value = if (floatingKeyboard && KeyboardPrefs.emojiPredictions && !st.gifSearch && q != null && EmojiData.norm(q).trim().length >= 2) {
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { EmojiData.suggestions(ctx, q).take(2) }
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val symbols = KeyboardSymbols.suggestions(fams, q).map { it.ch }
+                val matches = EmojiData.search(all, q, 48).filter { it.group < 10 }.map { it.e }
+                (EmojiData.suggestions(ctx, q) + symbols + matches).distinct().take(8)
+            }
         } else emptyList()
     }
-    val fams by androidx.compose.runtime.produceState(emptyList<KeyboardSymbols.Family>()) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { KeyboardSymbols.load(ctx) } }
     var g by remember { mutableStateOf(0) }
     var sub by remember { mutableStateOf(0) }
     // the emoji whose five skin tones are on offer (long press); the strip takes the place of the search box
@@ -1793,9 +1832,15 @@ private fun EmojiPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.
                 Box(Modifier.padding(end = 8.dp).height(30.dp).clip(RoundedCornerShape(15.dp)).background(if (st.gifSearch) th.accent else th.special).clickable { st.gifSearch = !st.gifSearch }.padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
                     Text("GIF", color = if (st.gifSearch) th.onAccent else th.text, fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                 }
-                searchSuggestions.take(2).forEach { emoji ->
-                    Box(Modifier.size(34.dp).clip(CircleShape).clickable { act.emoji(emoji) }, contentAlignment = Alignment.Center) {
-                        Text(emoji, color = th.text, fontSize = 22.sp, maxLines = 1)
+                Row(Modifier.widthIn(max = 136.dp).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                    searchSuggestions.forEach { emoji ->
+                        Box(
+                            Modifier.padding(start = 4.dp).size(36.dp).clip(CircleShape).background(th.special)
+                                .clickable { act.emoji(emoji) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(emoji, color = th.text, fontSize = 22.sp, maxLines = 1)
+                        }
                     }
                 }
             } else if (toneBase != null) {

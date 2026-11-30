@@ -15,6 +15,8 @@ class KeyboardTile : TileService() {
     }
 
     override fun onClick() {
+        AccessKeyboard.suppressButtonUntilChanged(this)
+        AccessKeyboardService.instance?.hideFloatingButton()
         KbAnywhere.show(this)
         val open = AccessKeyboardService.instance?.padOpen() == true
         qsTile?.apply { state = if (open) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE; updateTile() }

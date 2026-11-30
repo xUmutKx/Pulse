@@ -70,6 +70,11 @@ object AccessKeyboard {
     fun setOn(c: Context, v: Boolean) = prefs(c).edit().putBoolean("on", v).apply()
     /** The strip that opens by itself when a field is focused (it keeps the phone's own keyboard down): off, the phone's keyboard comes up as usual and the floating one is opened by its button. */
     fun auto(c: Context) = prefs(c).getBoolean("auto", false)
+    fun keepButtonVisible(c: Context) = prefs(c).getBoolean("keepButtonVisible", false)
+    fun setKeepButtonVisible(c: Context, visible: Boolean) = prefs(c).edit().putBoolean("keepButtonVisible", visible).apply()
+    fun suppressButtonUntilChanged(c: Context) = prefs(c).edit().putBoolean("buttonSuppressed", true).apply()
+    fun clearButtonSuppression(c: Context) = prefs(c).edit().remove("buttonSuppressed").apply()
+    fun buttonSuppressed(c: Context) = prefs(c).getBoolean("buttonSuppressed", false)
     /** Where the floating keyboard was left (pixels from the left and the top of the screen); -1 before it was ever moved. */
     fun padX(c: Context) = prefs(c).getInt("padX", -1)
     fun padY(c: Context) = prefs(c).getInt("padY", -1)
@@ -109,7 +114,7 @@ class AccessKeyboardService : AccessibilityService() {
     private var wm: WindowManager? = null
     private var view: ComposeView? = null
     private var owner: AccessOwner? = null
-    // the always-there button, and the pad it opens (a text area with the keys, for the places with no text field)
+    // The optional button and the pad it opens (a text area with the keys when no field is focused).
     private var bubble: ComposeView? = null
     private var bubbleOwner: AccessOwner? = null
     private var bubbleParams: WindowManager.LayoutParams? = null
@@ -121,9 +126,9 @@ class AccessKeyboardService : AccessibilityService() {
         super.onServiceConnected()
         instance = this
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
-        if (AccessKeyboard.on(this) && KbAnywhere.consumePendingShow(this)) {
-            showBubble()
-            showPad()
+        if (AccessKeyboard.on(this)) {
+            refreshBubbleVisibility()
+            if (KbAnywhere.consumePendingShow(this)) showPad()
         }
     }
 
@@ -181,7 +186,16 @@ class AccessKeyboardService : AccessibilityService() {
         bubbleOwner?.stop(); bubbleOwner = null; bubble = null; bubbleParams = null
     }
 
-    private fun togglePad() { if (pad != null) hidePad() else showPad() }
+    private fun togglePad() {
+        if (pad != null) hidePad() else showPad()
+        refreshBubbleVisibility()
+    }
+
+    fun refreshBubbleVisibility() {
+        if (AccessKeyboard.on(this) && AccessKeyboard.keepButtonVisible(this) && !AccessKeyboard.buttonSuppressed(this)) showBubble() else hideBubble()
+    }
+
+    fun hideFloatingButton() = hideBubble()
 
     /** A field of the app in front has the focus: the keys write into it; otherwise into the box of the floating keyboard. */
     private var hasField by mutableStateOf(false)
@@ -223,42 +237,70 @@ class AccessKeyboardService : AccessibilityService() {
             setViewTreeSavedStateRegistryOwner(o)
             setContent {
                 val keyTheme = KeyboardThemes.of(KeyboardPrefs.theme, st.dark).tuned()
-                Column(Modifier.clip(RoundedCornerShape(16.dp)).background(keyTheme.bg)) {
-                    Row(Modifier.fillMaxWidth().height(30.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            Modifier.weight(1f).fillMaxSize().pointerInput(Unit) {
-                                detectDragGestures(onDragEnd = { AccessKeyboard.setPad(this@AccessKeyboardService, params.x, params.y) }) { _, drag ->
-                                    val m = resources.displayMetrics
-                                    params.x = (params.x + drag.x.toInt()).coerceIn(0, (m.widthPixels - params.width).coerceAtLeast(0))
-                                    params.y = (params.y + drag.y.toInt()).coerceIn(0, (m.heightPixels * 0.9f).toInt())
-                                    runCatching { w.updateViewLayout(this@apply, params) }
-                                }
-                            },
-                            contentAlignment = Alignment.Center,
-                        ) { Box(Modifier.width(64.dp).height(5.dp).clip(RoundedCornerShape(3.dp)).background(keyTheme.sub.copy(alpha = .7f))) }
-                        Text("×", color = keyTheme.text, fontSize = 20.sp, modifier = Modifier.clickable { hidePad() }.padding(horizontal = 14.dp))
+                var resizing by remember { mutableStateOf(false) }
+                Box(Modifier.clip(RoundedCornerShape(16.dp)).background(keyTheme.bg)) {
+                    Column(Modifier.fillMaxWidth()) {
+                        Row(Modifier.fillMaxWidth().height(30.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                Modifier.weight(1f).fillMaxSize().pointerInput(Unit) {
+                                    detectDragGestures(onDragEnd = { AccessKeyboard.setPad(this@AccessKeyboardService, params.x, params.y) }) { _, drag ->
+                                        val m = resources.displayMetrics
+                                        params.x = (params.x + drag.x.toInt()).coerceIn(0, (m.widthPixels - params.width).coerceAtLeast(0))
+                                        params.y = (params.y + drag.y.toInt()).coerceIn(0, (m.heightPixels * 0.9f).toInt())
+                                        runCatching { w.updateViewLayout(this@apply, params) }
+                                    }
+                                },
+                                contentAlignment = Alignment.Center,
+                            ) { Box(Modifier.width(64.dp).height(5.dp).clip(RoundedCornerShape(3.dp)).background(keyTheme.sub.copy(alpha = .7f))) }
+                            Text("×", color = keyTheme.text, fontSize = 20.sp, modifier = Modifier.clickable { hidePad() }.padding(horizontal = 14.dp))
+                        }
+                        CompositionLocalProvider(LocalOverlayKb provides true, LocalOverlayScaleY provides st.overlayScaleY) { KeyboardView(st, act) }
                     }
-                    CompositionLocalProvider(LocalOverlayKb provides true, LocalOverlayScaleY provides st.overlayScaleY) { KeyboardView(st, act) }
-                    Box(Modifier.fillMaxWidth().height(30.dp * st.overlayScaleY)) {
-                        Box(
-                            Modifier.align(Alignment.BottomEnd).width(38.dp).fillMaxHeight()
-                                .clip(RoundedCornerShape(topStart = 12.dp))
-                                .background(keyTheme.key)
-                                .pointerInput(Unit) {
-                                detectDragGestures { _, drag ->
+                    Box(
+                        Modifier.align(Alignment.BottomEnd).size(28.dp).pointerInput(Unit) {
+                            var startWidth = 0f
+                            var startHeightScale = 1f
+                            var startWidthRatio = 1f
+                            var dragX = 0f
+                            var dragY = 0f
+                            detectDragGestures(
+                                onDragStart = {
                                     val m = resources.displayMetrics
-                                    params.width = (params.width + drag.x.toInt())
-                                        .coerceIn((m.widthPixels * .52f).toInt(), (m.widthPixels * .98f).toInt())
-                                    AccessKeyboard.setPadWidthRatio(this@AccessKeyboardService, params.width.toFloat() / m.widthPixels)
-                                    st.overlayScaleY = (st.overlayScaleY - drag.y / (m.heightPixels * .55f))
-                                        .coerceIn(.55f, 1.5f)
+                                    startWidth = params.width.toFloat()
+                                    startWidthRatio = startWidth / m.widthPixels.coerceAtLeast(1)
+                                    startHeightScale = st.overlayScaleY
+                                    dragX = 0f
+                                    dragY = 0f
+                                    resizing = true
+                                },
+                                onDragEnd = {
+                                    AccessKeyboard.setPadWidthRatio(this@AccessKeyboardService, params.width.toFloat() / resources.displayMetrics.widthPixels.coerceAtLeast(1))
                                     AccessKeyboard.setPadHeightScale(this@AccessKeyboardService, st.overlayScaleY)
-                                    params.height = WindowManager.LayoutParams.WRAP_CONTENT
-                                    runCatching { w.updateViewLayout(this@apply, params) }
-                                }
-                            },
-                            contentAlignment = Alignment.Center,
-                        ) { PIcon("resize", keyTheme.text.copy(alpha = .72f), 17.dp) }
+                                    resizing = false
+                                },
+                                onDragCancel = { resizing = false },
+                            ) { change, drag ->
+                                change.consume()
+                                dragX += drag.x
+                                dragY += drag.y
+                                val m = resources.displayMetrics
+                                val normalizedDrag = (dragX / startWidth.coerceAtLeast(1f) +
+                                    dragY / (m.heightPixels * startHeightScale).coerceAtLeast(1f)) / 2f
+                                val factor = (1f + normalizedDrag).coerceIn(
+                                    maxOf(.52f / startWidthRatio, .55f / startHeightScale),
+                                    minOf(.98f / startWidthRatio, 1.5f / startHeightScale),
+                                )
+                                params.width = (startWidth * factor).toInt()
+                                st.overlayScaleY = startHeightScale * factor
+                                AccessKeyboard.setPadWidthRatio(this@AccessKeyboardService, params.width.toFloat() / m.widthPixels.coerceAtLeast(1))
+                                AccessKeyboard.setPadHeightScale(this@AccessKeyboardService, st.overlayScaleY)
+                                params.height = WindowManager.LayoutParams.WRAP_CONTENT
+                                runCatching { w.updateViewLayout(this@apply, params) }
+                            }
+                        },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (resizing) PIcon("resize", keyTheme.text.copy(alpha = .8f), 17.dp)
                     }
                 }
             }
@@ -343,7 +385,7 @@ class AccessKeyboardService : AccessibilityService() {
     fun closePad() = hidePad()
     fun showAnywhere() {
         AccessKeyboard.setOn(this, true)
-        showBubble()
+        refreshBubbleVisibility()
         showPad()
     }
     fun toggleAnywhere() {
@@ -362,6 +404,8 @@ class AccessKeyboardService : AccessibilityService() {
         val v = pad ?: return
         runCatching { wm?.removeView(v) }
         padOwner?.stop(); padOwner = null; pad = null; padParams = null; padState = null
+        AccessScratch.text = ""
+        refreshBubbleVisibility()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {

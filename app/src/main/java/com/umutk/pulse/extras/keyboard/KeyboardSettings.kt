@@ -290,6 +290,13 @@ fun KeyboardSettings(back: () -> Unit) {
                 AccessKeyboard.setOn(accCtx, it)
                 if (it && !AccessKeyboard.serviceEnabled(accCtx)) accCtx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
+            var keepAccessButton by remember { mutableStateOf(AccessKeyboard.keepButtonVisible(accCtx)) }
+            Switch(tr("Keep floating keyboard button visible", "Yüzen klavye düğmesini göster"), tr("Off by default; when on, the small button stays after closing the keyboard.", "Varsayılan olarak kapalıdır; açılırsa klavyeyi kapattıktan sonra küçük düğme kalır."), keepAccessButton) {
+                keepAccessButton = it
+                AccessKeyboard.setKeepButtonVisible(accCtx, it)
+                AccessKeyboard.clearButtonSuppression(accCtx)
+                AccessKeyboardService.instance?.refreshBubbleVisibility()
+            }
             Switch(tr("Large key text", "Büyük tuş yazısı"), "", KeyboardPrefs.largeText) { KeyboardPrefs.largeText = it; save() }
             Switch(tr("Key pop-ups", "Tuş balonları"), "", KeyboardPrefs.keyPopups) { KeyboardPrefs.keyPopups = it; save() }
             Switch(tr("Long-press symbols", "Uzun basınca semboller"), tr("Accents and digits", "Aksanlar ve rakamlar"), KeyboardPrefs.longPressSymbols) { KeyboardPrefs.longPressSymbols = it; save() }
