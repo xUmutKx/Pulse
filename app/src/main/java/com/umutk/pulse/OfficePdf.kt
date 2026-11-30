@@ -477,6 +477,17 @@ fun OfPdfScreen(doc: OfDoc, theme: OfTheme) {
         Toast.makeText(ctx, tr("Copied", "Kopyalandı"), Toast.LENGTH_SHORT).show()
     }
     val widthDp = LocalConfiguration.current.screenWidthDp.dp
+    // turned sideways (or back): the pages take the new width; the place is kept (the page seen stays at the top, its offset scaled), so nothing jumps down
+    var lastWidth by remember { mutableStateOf(widthDp) }
+    val rotList = list; val rotH = hScroll
+    LaunchedEffect(widthDp) {
+        if (lastWidth != widthDp && lastWidth.value > 0f) {
+            val k = widthDp.value / lastWidth.value
+            rotList.scrollToItem(rotList.firstVisibleItemIndex, (rotList.firstVisibleItemScrollOffset * k).toInt())
+            rotH.scrollTo((rotH.value * k).toInt())
+        }
+        lastWidth = widthDp
+    }
     val pagePx = with(LocalDensity.current) { (widthDp * committed).roundToPx() }.coerceIn(300, 2400)
     fun goto(i: Int) { scope.launch { list.animateScrollToItem(i.coerceIn(0, p.count - 1)) } }
     val here = list.firstVisibleItemIndex

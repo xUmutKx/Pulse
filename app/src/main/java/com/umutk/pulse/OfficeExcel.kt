@@ -680,7 +680,10 @@ private fun XGrid(st: XState, book: XBook, sh: XSheet, ev: XEval, t: OfTheme, ro
     fun cellOf(o: Offset) = rowAt(o.y - hdrH + st.gy).coerceIn(0, nRows - 1) to colAt(o.x - hdrW + st.gx).coerceIn(0, nCols - 1)
 
     Canvas(Modifier.fillMaxSize().clipToBounds().onSizeChanged { vp = it }
-        .ofPinch { f -> val n = (st.zoom * f).coerceIn(.4f, 3f); val k = n / st.zoom; st.zoom = n; st.gx = (st.gx * k).coerceIn(0f, lim[0] * k); st.gy = (st.gy * k).coerceIn(0f, lim[1] * k) }
+        // the grid grows around the point between the fingers (it grew from the top left corner)
+        .ofPinchAt { f, c -> val n = (st.zoom * f).coerceIn(.4f, 3f); val k = n / st.zoom; st.zoom = n
+            val fx = (c.x - hdrW).coerceAtLeast(0f); val fy = (c.y - hdrH).coerceAtLeast(0f)
+            st.gx = ((st.gx + fx) * k - fx).coerceIn(0f, lim[0] * k); st.gy = ((st.gy + fy) * k - fy).coerceIn(0f, lim[1] * k) }
         .then(if (ro) Modifier else Modifier.pointerInput(colX, rowY) {
             fun tap(o: Offset) {
                 if (o.x >= hdrW && o.y >= hdrH) { val hp = hitPic(o); st.pic = hp; if (hp != null) return } else st.pic = null

@@ -23,6 +23,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -197,6 +198,13 @@ fun SettingsScreen(
                         subtitle = I18n.t("general_modification_sub", "Font, gestures, quality & downloads"),
                         onClick = { activeFloatingSection = SettingsFloatingSection.GENERAL_MODS },
                     )
+                    // the progress bar has a row of its own (it was deep inside General Modification and could not be found)
+                    SettingsRow(
+                        icon = Icons.Rounded.Palette,
+                        title = com.umutk.pulse.tr("Progress bar", "İlerleme çubuğu"),
+                        subtitle = com.umutk.pulse.tr("Rainbow, colour, knob, your own GIF", "Gökkuşağı, renk, topuz, kendi GIF'in"),
+                        onClick = { activeFloatingSection = SettingsFloatingSection.PROGRESS },
+                    )
                 }
 
                 SettingsSectionHeader(com.umutk.pulse.tr("Recommendations", "Öneriler"))
@@ -256,6 +264,13 @@ fun SettingsScreen(
                     ) {
                         AppearanceThemeContent(context = context)
                     }
+                }
+                SettingsFloatingSection.PROGRESS -> {
+                    SettingsFloatingDialog(
+                        title = com.umutk.pulse.tr("Progress bar", "İlerleme çubuğu"),
+                        subtitle = com.umutk.pulse.tr("Under the video and in the player", "Videonun altında ve oynatıcıda"),
+                        onDismiss = { activeFloatingSection = null },
+                    ) { ProgressBarContent() }
                 }
                 SettingsFloatingSection.GENERAL_MODS -> {
                     SettingsFloatingDialog(
@@ -490,6 +505,7 @@ fun SettingsScreen(
 
 private enum class SettingsFloatingSection {
     APPEARANCE,
+    PROGRESS,
     GENERAL_MODS,
     STORAGE_USAGE,
     LANGUAGE,
@@ -1299,32 +1315,6 @@ private fun GeneralModificationContent(context: Context) {
             onCheckedChange = { MiniPlayerSettings.set(it) },
         )
 
-        HorizontalDivider(color = c.onSurface.copy(alpha = 0.08f))
-
-        // the progress bar: its colour, the thickness of the bar under the video and its knob (a comet with a rainbow tail at first)
-        Spacer(Modifier.height(8.dp))
-        Text(text = I18n.t("progress_bar", "Progress bar"), fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = c.onSurface)
-        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ScrubberStyle.colors.forEach { col ->
-                Box(Modifier.size(30.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(col))
-                    .then(if (ScrubberStyle.color == col) Modifier.border(3.dp, c.onSurface, androidx.compose.foundation.shape.CircleShape) else Modifier)
-                    .clickable { ScrubberStyle.color = col; ScrubberStyle.save() })
-            }
-        }
-        Text(I18n.t("progress_thickness", "Thickness") + ": " + "%.0f".format(ScrubberStyle.thick), fontSize = 13.sp, color = c.onSurfaceVariant)
-        androidx.compose.material3.Slider(ScrubberStyle.thick, { ScrubberStyle.thick = it }, valueRange = 2f..8f, steps = 5, onValueChangeFinished = { ScrubberStyle.save() })
-        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            // your own picture or GIF as the knob: chosen once, it moves on the bar (the video player can use the same one)
-            val ctx0 = androidx.compose.ui.platform.LocalContext.current
-            val pickKnob = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { u ->
-                if (u != null && com.umutk.pulse.extras.ui.BarKnob.choose(ctx0, u)) { ScrubberStyle.knob = "custom"; ScrubberStyle.save() }
-            }
-            listOf("comet" to I18n.t("knob_comet", "Comet"), "custom" to I18n.t("knob_custom", "Picture / GIF"), "dot" to I18n.t("knob_dot", "Dot"), "none" to I18n.t("knob_none", "None")).forEach { (k, n) ->
-                androidx.compose.material3.FilterChip(selected = ScrubberStyle.knob == k, onClick = {
-                    if (k == "custom") pickKnob.launch("image/*") else { ScrubberStyle.knob = k; ScrubberStyle.save() }
-                }, label = { Text(n) })
-            }
-        }
         HorizontalDivider(color = c.onSurface.copy(alpha = 0.08f))
 
         Spacer(Modifier.height(8.dp))
@@ -2199,4 +2189,51 @@ private fun SettingsSwitchRow(
             colors = SwitchDefaults.colors(checkedTrackColor = c.primary),
         )
     }
+}
+
+/** The progress bar: the colours of its played part (rainbow, one colour, a colour going round), their movement, the thickness and the knob (or your own picture / GIF). */
+@Composable
+private fun ProgressBarContent() {
+    val c = MaterialTheme.colorScheme
+    @Composable fun chips(items: List<Pair<String, String>>, sel: String, on: (String) -> Unit) =
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items.forEach { (k, n) -> androidx.compose.material3.FilterChip(selected = sel == k, onClick = { on(k) }, label = { Text(n) }) }
+        }
+    // a live sample of the bar as it is set
+    val turn by androidx.compose.animation.core.rememberInfiniteTransition(label = "pv").animateFloat(0f, 1f,
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(6000, easing = androidx.compose.animation.core.LinearEasing)), label = "pvTurn")
+    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(28.dp).padding(vertical = 8.dp)) {
+        val ph = if (ScrubberStyle.animate) turn else 0f
+        val h = ScrubberStyle.thick.dp.toPx(); val y = size.height / 2 - h / 2; val w = size.width * .62f
+        drawRoundRect(c.onSurface.copy(alpha = .15f), androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Size(size.width, h), androidx.compose.ui.geometry.CornerRadius(h / 2))
+        val sz = androidx.compose.ui.geometry.Size(w, h); val o = androidx.compose.ui.geometry.Offset(0f, y); val cr = androidx.compose.ui.geometry.CornerRadius(h / 2)
+        when (ScrubberStyle.fill) {
+            "rainbow" -> drawRoundRect(androidx.compose.ui.graphics.Brush.horizontalGradient(List(7) { Color.hsv(((it * 60f + ph * 360f) % 360f + 360f) % 360f, .85f, 1f) }, 0f, size.width), o, sz, cr)
+            "hue" -> drawRoundRect(Color.hsv((ph * 360f) % 360f, .8f, 1f), o, sz, cr)
+            else -> drawRoundRect(Color(ScrubberStyle.color), o, sz, cr)
+        }
+        if (ScrubberStyle.knob != "none") drawCircle(if (ScrubberStyle.fill == "solid") Color(ScrubberStyle.color) else Color.White, h * 1.6f, androidx.compose.ui.geometry.Offset(w, size.height / 2))
+    }
+    Text(com.umutk.pulse.tr("Colours", "Renkler"), fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = c.onSurface)
+    chips(listOf("rainbow" to com.umutk.pulse.tr("Rainbow", "Gökkuşağı"), "solid" to com.umutk.pulse.tr("One colour", "Tek renk"), "hue" to com.umutk.pulse.tr("Colour cycle", "Renk döngüsü")), ScrubberStyle.fill) { ScrubberStyle.fill = it; ScrubberStyle.save() }
+    if (ScrubberStyle.fill == "solid") Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        ScrubberStyle.colors.forEach { col ->
+            Box(Modifier.size(30.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(col))
+                .then(if (ScrubberStyle.color == col) Modifier.border(3.dp, c.onSurface, androidx.compose.foundation.shape.CircleShape) else Modifier)
+                .clickable { ScrubberStyle.color = col; ScrubberStyle.save() })
+        }
+    }
+    if (ScrubberStyle.fill != "solid") SettingsSwitchRow(title = com.umutk.pulse.tr("Moving colours", "Hareketli renkler"), subtitle = "", checked = ScrubberStyle.animate, onCheckedChange = { ScrubberStyle.animate = it; ScrubberStyle.save() })
+    Text(com.umutk.pulse.tr("Thickness", "Kalınlık") + ": " + "%.0f".format(ScrubberStyle.thick), fontSize = 13.sp, color = c.onSurfaceVariant)
+    androidx.compose.material3.Slider(ScrubberStyle.thick, { ScrubberStyle.thick = it }, valueRange = 2f..8f, steps = 5, onValueChangeFinished = { ScrubberStyle.save() })
+    Text(com.umutk.pulse.tr("Knob", "Topuz"), fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = c.onSurface)
+    // your own picture or GIF as the knob: chosen once, it moves on the bar (the video player can use the same one)
+    val ctx0 = androidx.compose.ui.platform.LocalContext.current
+    val pickKnob = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { u ->
+        if (u != null && com.umutk.pulse.extras.ui.BarKnob.choose(ctx0, u)) { ScrubberStyle.knob = "custom"; ScrubberStyle.save() }
+    }
+    chips(listOf("comet" to I18n.t("knob_comet", "Comet"), "custom" to I18n.t("knob_custom", "Picture / GIF"), "dot" to I18n.t("knob_dot", "Dot"), "none" to I18n.t("knob_none", "None")), ScrubberStyle.knob) { k ->
+        if (k == "custom") pickKnob.launch("image/*") else { ScrubberStyle.knob = k; ScrubberStyle.save() }
+    }
+    if (ScrubberStyle.knob == "custom") Text(com.umutk.pulse.tr("Choose another", "Başkasını seç"), color = c.primary, fontSize = 13.sp, modifier = Modifier.clickable { pickKnob.launch("image/*") }.padding(vertical = 8.dp))
 }

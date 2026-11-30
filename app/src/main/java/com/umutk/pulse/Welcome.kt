@@ -271,12 +271,10 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "music" to (tr("Drawn covers: graffiti walls, instruments in colour, concerts, the classic kind back, better drawn people.",
-        "Çizilen kapaklar: grafiti duvarları, renkli enstrümanlar, konserler, klasik tür geri geldi, daha düzgün insanlar.")),
-    "image" to (tr("Covers: fewer people, and People can be turned off in the cover window and in Settings.",
-        "Kapaklar: daha az insan; kapak penceresinde ve Ayarlar'da İnsanlar kapatılabilir.")),
-    "star" to (tr("Shaped titles: on an arc, on a wave, outlined or in 3D.",
-        "Şekilli başlıklar: kavisli, dalgalı, dış hatlı ya da 3D.")),
+    "office" to (tr("Office: zoom grows around your fingers; turning the phone keeps your place.",
+        "Office: yakınlaştırma parmaklarının ortasına doğru; telefonu çevirince yerin korunur.")),
+    "play" to (tr("YTX: Progress bar in Settings: rainbow, one colour or colour cycle, your own knob.",
+        "YTX: Ayarlar'da İlerleme çubuğu: gökkuşağı, tek renk ya da renk döngüsü, kendi topuzun.")),
 )
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable

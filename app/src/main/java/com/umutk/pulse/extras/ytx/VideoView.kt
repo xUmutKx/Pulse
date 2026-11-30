@@ -1581,7 +1581,11 @@ internal object ScrubberStyle {
     var thick by mutableStateOf(p()?.getFloat("thick", 3f) ?: 3f)
     /** "comet": a small comet with a rainbow tail that waves as the video plays (the default); "custom": a picture or GIF of your own; "dot": a plain round knob; "none": no knob */
     var knob by mutableStateOf(p()?.getString("knob", "comet") ?: "comet")
-    fun save() { p()?.edit()?.putLong("color", color)?.putFloat("thick", thick)?.putString("knob", knob)?.apply() }
+    /** The played part of the bar: "rainbow" (all the colours along it, the default), "solid" ([color]) or "hue" (one colour going round the colour wheel). */
+    var fill by mutableStateOf(p()?.getString("fill", "rainbow") ?: "rainbow")
+    /** The rainbow flows along the bar, the hue goes round; off: they stand still. */
+    var animate by mutableStateOf(p()?.getBoolean("animate", true) ?: true)
+    fun save() { p()?.edit()?.putLong("color", color)?.putFloat("thick", thick)?.putString("knob", knob)?.putString("fill", fill)?.putBoolean("animate", animate)?.apply() }
 }
 
 @Composable
@@ -1627,6 +1631,9 @@ private fun Scrubber(
     // the rainbow tail of the comet waves on its own
     val wave by androidx.compose.animation.core.rememberInfiniteTransition(label = "comet").animateFloat(0f, 1f,
         androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.LinearEasing)), label = "wave")
+    // the rainbow and the hue move slowly (one round in six seconds) when the setting is on
+    val hueTurn by androidx.compose.animation.core.rememberInfiniteTransition(label = "hue").animateFloat(0f, 1f,
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(6000, easing = androidx.compose.animation.core.LinearEasing)), label = "hueTurn")
     val insetEnds = !edgeToEdge
     Canvas(
         modifier = modifier
@@ -1685,8 +1692,11 @@ private fun Scrubber(
             },
     ) {
         val trackH = h.toPx()
-        // the bar under the video lies wholly inside the video (it was centred on its bottom edge, and the page under the video hid half of it and of the knob)
-        val centerY = if (edgeToEdge) edgeTouchPadAbove.toPx() - trackH / 2f else size.height / 2f
+        // the bar under the video lies wholly inside the video, raised by the knob's half, so the knob sits on the middle of the bar (it stood above the bar
+        // when the video was upright) and neither is cut by the page under the video
+        val kind0 = if (ScrubberStyle.knob == "custom" && knobPic == null) "comet" else ScrubberStyle.knob
+        val knobHalf = if (kind0 == "none") 0f else if (kind0 == "custom") knobRadius.toPx() * 1.6f else knobRadius.toPx()
+        val centerY = if (edgeToEdge) edgeTouchPadAbove.toPx() - maxOf(trackH / 2f, knobHalf) else size.height / 2f
         val y = centerY - trackH / 2f
         val r = CornerRadius(trackH / 2f)
         val endInset = if (insetEnds) trackH / 2f else 0f
@@ -1694,7 +1704,14 @@ private fun Scrubber(
         val left = endInset
         drawRoundRect(track, Offset(left, y), Size(trackW, trackH), r)
         drawRoundRect(buffered, Offset(left, y), Size(trackW * bufferedFraction, trackH), r)
-        drawRoundRect(playedColor, Offset(left, y), Size(trackW * playedFraction.coerceAtLeast(0f), trackH), r)
+        val phase = if (ScrubberStyle.animate) hueTurn else 0f
+        when (ScrubberStyle.fill) {
+            // every colour along the whole bar (the played part shows as far as it goes), flowing along it
+            "rainbow" -> drawRoundRect(androidx.compose.ui.graphics.Brush.horizontalGradient(List(7) { Color.hsv(((it * 60f + phase * 360f) % 360f + 360f) % 360f, .85f, 1f) }, left, left + trackW),
+                Offset(left, y), Size(trackW * playedFraction.coerceAtLeast(0f), trackH), r)
+            "hue" -> drawRoundRect(Color.hsv((phase * 360f) % 360f, .8f, 1f), Offset(left, y), Size(trackW * playedFraction.coerceAtLeast(0f), trackH), r)
+            else -> drawRoundRect(playedColor, Offset(left, y), Size(trackW * playedFraction.coerceAtLeast(0f), trackH), r)
+        }
         segments.forEach { seg ->
             val x0 = left + trackW * (seg.startMs.toFloat() / duration).coerceIn(0f, 1f)
             val x1 = left + trackW * (seg.endMs.toFloat() / duration).coerceIn(0f, 1f)
@@ -1705,10 +1722,10 @@ private fun Scrubber(
             val knobR = knobRadius.toPx() * (if (kind != "dot" && !chromeActive) .8f else 1f)
             val knobX = (left + trackW * playedFraction).coerceIn(left + knobR, left + trackW - knobR)
             // under the video the knob stands above the edge, so it is never cut
-            val ky = if (edgeToEdge) (edgeTouchPadAbove.toPx() - knobR).coerceAtLeast(knobR) else centerY
+            val ky = centerY
             when (kind) {
                 "comet" -> drawComet(knobX, ky, knobR, Color(ScrubberStyle.color), wave, left)
-                "custom" -> { val ph = knobR * 3.2f; drawKnobPicture(knobPic!!, knobX, if (edgeToEdge) (edgeTouchPadAbove.toPx() - ph / 2f).coerceAtLeast(ph / 2f) else centerY, ph, wave) }
+                "custom" -> { val ph = knobR * 3.2f; drawKnobPicture(knobPic!!, knobX, centerY, ph, wave) }
                 else -> drawCircle(playedColor, radius = knobR, center = Offset(knobX, ky))
             }
         }

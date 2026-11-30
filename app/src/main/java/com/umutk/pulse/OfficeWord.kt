@@ -530,6 +530,19 @@ private fun WordBody(doc: OfDoc, theme: OfTheme, w: WDoc) {
 
     val screenW = LocalConfiguration.current.screenWidthDp.toFloat()
     val pageDp = screenW * zoom; val scale = pageDp / pg.w
+    val hScroll = rememberScrollState()
+    val zScope = rememberCoroutineScope()
+    // turned sideways (or back): the page is as wide as the screen times the zoom, so it grows or shrinks; the place in the text is kept (the first line
+    // seen stays at the top, its offset scaled) instead of the page jumping down
+    var lastW by remember { mutableFloatStateOf(screenW) }
+    LaunchedEffect(screenW) {
+        if (lastW != screenW && lastW > 0f) {
+            val k = screenW / lastW
+            list.scrollToItem(list.firstVisibleItemIndex, (list.firstVisibleItemScrollOffset * k).toInt())
+            hScroll.scrollTo((hScroll.value * k).toInt())
+        }
+        lastW = screenW
+    }
     val first = items.first.getOrNull(list.firstVisibleItemIndex)?.bi ?: 0
     val ph = (pg.h - pg.t - pg.b).coerceAtLeast(50f)
     val pages = Math.ceil((cum.last() / ph).toDouble()).toInt().coerceAtLeast(1)
@@ -552,8 +565,21 @@ private fun WordBody(doc: OfDoc, theme: OfTheme, w: WDoc) {
                 Icon(Icons.Outlined.KeyboardArrowDown, null, Modifier.size(32.dp).clickable { gotoMatch(cur + 1) }.padding(4.dp), theme.pal.ink)
                 Icon(Icons.Outlined.Close, null, Modifier.size(32.dp).clickable { findOn = false }.padding(4.dp), theme.pal.ink)
             }
-            Box(Modifier.weight(1f).fillMaxWidth().ofPinch { zoom = (zoom * it).coerceIn(WORD_MIN, 4f) }) {
-                Box(Modifier.fillMaxSize().horizontalScroll(rememberScrollState())) {
+            // the page grows around the point between the fingers: what is under them stays under them (it grew from the top left)
+            Box(Modifier.weight(1f).fillMaxWidth().ofPinchAt { f, c ->
+                val old = zoom; val nz = (old * f).coerceIn(WORD_MIN, 4f); val k = nz / old
+                if (k != 1f) {
+                    zoom = nz
+                    val idx = list.firstVisibleItemIndex; val off = list.firstVisibleItemScrollOffset
+                    val hx = hScroll.value
+                    zScope.launch {
+                        androidx.compose.runtime.withFrameNanos { }
+                        list.scrollToItem(idx, ((off + c.y) * k - c.y).toInt().coerceAtLeast(0))
+                        hScroll.scrollTo(((hx + c.x) * k - c.x).toInt().coerceAtLeast(0))
+                    }
+                }
+            }) {
+                Box(Modifier.fillMaxSize().horizontalScroll(hScroll)) {
                     Column(Modifier.width(maxOf(screenW, pageDp).dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         if (theme.classic) WRuler(theme, scale, pg)
                         LazyColumn(Modifier.width(pageDp.dp).weight(1f).then(if (theme.base == "365" || theme.base == "2017") Modifier else Modifier.shadow(3.dp)).background(if (OfficePrefs.darkPages) OfficePrefs.pageBgC else theme.pal.paper),
