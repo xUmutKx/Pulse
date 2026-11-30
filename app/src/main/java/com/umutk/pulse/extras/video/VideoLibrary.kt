@@ -202,7 +202,26 @@ class VideoPrefs(ctx: Context) {
     private val sp = ctx.getSharedPreferences("video_player", Context.MODE_PRIVATE)
     private val g = { sp }
 
+    init {
+        if (sp.getInt("pip_subtitle_size_v2", 0) < 1) {
+            if (sp.getInt("sub_size_pip", 18) == 18) sp.edit().putInt("sub_size_pip", 8).apply()
+            sp.edit().putInt("pip_subtitle_size_v2", 1).apply()
+        }
+    }
+
     fun resume(key: String): Long = if (resumeOn) sp.getLong("r_" + key.hashCode(), 0L) else 0L
+
+    fun customPlayerTitle(key: String): String? = sp.getString("title_" + key.hashCode(), null)?.takeIf { it.isNotBlank() }
+
+    fun playerTitle(v: VideoItem): String = customPlayerTitle(v.key)
+        ?: if (smartNames) smartName(v.name) else v.name.substringBeforeLast('.')
+
+    fun setPlayerTitle(key: String, title: String?) {
+        val e = sp.edit()
+        if (title.isNullOrBlank()) e.remove("title_" + key.hashCode())
+        else e.putString("title_" + key.hashCode(), title.trim())
+        e.apply()
+    }
 
     /** Forgets the position near the start or the end, so a finished film starts over. */
     fun setResume(key: String, pos: Long, dur: Long) {
@@ -244,7 +263,7 @@ class VideoPrefs(ctx: Context) {
         e.apply()
     }
 
-    private fun isSetting(k: String) = !(k.startsWith("r_") || k.startsWith("p_") || k in setOf("recent", "urls", "last_uri", "last_dur"))
+    private fun isSetting(k: String) = !(k.startsWith("r_") || k.startsWith("p_") || k.startsWith("title_") || k in setOf("recent", "urls", "last_uri", "last_dur"))
 
     /** Every option as JSON: key -> [type, value]. History, addresses and resume positions stay out. */
     fun exportJson(): String {
@@ -397,7 +416,7 @@ class VideoPrefs(ctx: Context) {
     var rememberSel by bool(g, "remember_sel", true)
     /** subtitle size in sp: one for the full screen, a smaller one for the picture-in-picture window; fixed for every video and speed */
     var subSize by int(g, "sub_size_sp", 38)
-    var subSizePip by int(g, "sub_size_pip", 18)
+    var subSizePip by int(g, "sub_size_pip", 8)
     /** The text size held upright (the landscape size is [subSize], the small window has its own); 18 is the smallest. */
     var subSizePort by int(g, "sub_size_port", 38)
     var subBg by bool(g, "sub_bg", false)

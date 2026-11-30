@@ -171,6 +171,12 @@ class VideoPlaybackService : MediaService() {
     private var thumb: android.graphics.Bitmap? = null
     private var thumbKey: String? = null
 
+    override fun onCreate() {
+        super.onCreate()
+        runCatching { getSystemService(NotificationManager::class.java).cancel(LEGACY_LIVE_ID) }
+        runCatching { getSystemService(NotificationManager::class.java).deleteNotificationChannel(LEGACY_LIVE_CHANNEL) }
+    }
+
     // the notification follows the video: another video, play or pause, new title
     private val listener = object : androidx.media3.common.Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) { refreshNotification(); ticker.removeCallbacks(tick); if (isPlaying) ticker.postDelayed(tick, 5_000L) }
@@ -183,14 +189,18 @@ class VideoPlaybackService : MediaService() {
         if (bound === p) return
         bound?.removeListener(listener)
         p.addListener(listener); bound = p
+        refreshNotification()
+        ticker.removeCallbacks(tick)
+        if (p.isPlaying) ticker.postDelayed(tick, 5_000L)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val p = com.umutk.pulse.extras.video.VideoSessionService.player
         when (intent?.action) {
-            ACT_PREV -> { p?.seekToPreviousMediaItem(); return START_STICKY }
-            ACT_NEXT -> { p?.seekToNextMediaItem(); return START_STICKY }
+            ACT_PREV -> { p?.seekToPreviousMediaItem(); refreshNotification(); return START_STICKY }
+            ACT_NEXT -> { p?.seekToNextMediaItem(); refreshNotification(); return START_STICKY }
             ACT_TOGGLE -> { if (p?.isPlaying == true) p.pause() else p?.play(); refreshNotification(); return START_STICKY }
+            ACT_REFRESH -> { attach(); return super.onStartCommand(intent, flags, startId) }
         }
         attach()
         return super.onStartCommand(intent, flags, startId)
@@ -199,7 +209,7 @@ class VideoPlaybackService : MediaService() {
     override fun onDestroy() {
         bound?.removeListener(listener); bound = null
         ticker.removeCallbacksAndMessages(null)
-        runCatching { getSystemService(NotificationManager::class.java).cancel(LIVE_ID) }
+        runCatching { getSystemService(NotificationManager::class.java).cancel(LEGACY_LIVE_ID) }
         super.onDestroy()
     }
 
@@ -213,8 +223,25 @@ class VideoPlaybackService : MediaService() {
         if (key == thumbKey) return
         thumbKey = key; thumb = null
         Thread {
-            // the picture of the video, by the ways in turn: the artwork the player knows, the system's own thumbnail, a frame of the file (a path or a link as well as a content address)
+            // Prefer actual artwork and a visible video frame over the black placeholder returned by some media providers.
             val uri = if (key.startsWith("/")) android.net.Uri.fromFile(java.io.File(key)) else android.net.Uri.parse(key)
+            fun visible(bitmap: android.graphics.Bitmap?): android.graphics.Bitmap? {
+                if (bitmap == null) return null
+                val w = bitmap.width
+                val h = bitmap.height
+                if (w == 0 || h == 0) return null
+                var light = 0
+                var total = 0
+                for (y in 0..7) for (x in 0..7) {
+                    val c = bitmap.getPixel((w * (x + .5f) / 8).toInt().coerceIn(0, w - 1), (h * (y + .5f) / 8).toInt().coerceIn(0, h - 1))
+                    val luma = (android.graphics.Color.red(c) * 299 + android.graphics.Color.green(c) * 587 + android.graphics.Color.blue(c) * 114) / 1000
+                    if (luma > 22) light++
+                    total += luma
+                }
+                if (light >= 4 || total / 64 > 12) return bitmap
+                bitmap.recycle()
+                return null
+            }
             fun art(): android.graphics.Bitmap? = runCatching {
                 val md = bound?.currentMediaItem?.mediaMetadata ?: return@runCatching null
                 md.artworkData?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }
@@ -227,14 +254,21 @@ class VideoPlaybackService : MediaService() {
                 android.media.MediaMetadataRetriever().let { r ->
                     try {
                         if (uri.scheme == "http" || uri.scheme == "https") r.setDataSource(uri.toString(), HashMap()) else r.setDataSource(this, uri)
-                        // a frame a tenth into the video (the first second is often black), at most 1024 px
                         val dur = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
-                        val f = r.getFrameAtTime((dur * 100).coerceAtLeast(1_000_000L), android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC) ?: r.getFrameAtTime(1_000_000)
-                        f?.let { b -> val m = maxOf(b.width, b.height); if (m > 1024) android.graphics.Bitmap.createScaledBitmap(b, b.width * 1024 / m, b.height * 1024 / m, true) else b }
+                        val samples = listOf(1_000_000L, 3_000_000L, 8_000_000L, dur * 150L, dur * 350L, dur * 600L)
+                            .filter { it >= 0L && (dur <= 0L || it < dur * 1000L) }.distinct()
+                        samples.firstNotNullOfOrNull { at ->
+                            val b = r.getFrameAtTime(at, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC) ?: return@firstNotNullOfOrNull null
+                            val scaled = if (maxOf(b.width, b.height) > 1024) {
+                                val m = maxOf(b.width, b.height)
+                                android.graphics.Bitmap.createScaledBitmap(b, b.width * 1024 / m, b.height * 1024 / m, true).also { if (it !== b) b.recycle() }
+                            } else b
+                            visible(scaled)
+                        }
                     } finally { r.release() }
                 }
             }.getOrNull()
-            val bmp = art() ?: system() ?: frame()
+            val bmp = visible(art()) ?: visible(system()) ?: frame()
             if (bmp != null && key == thumbKey) { thumb = bmp; android.os.Handler(Looper.getMainLooper()).post { refreshNotification() } }
         }.start()
     }
@@ -243,70 +277,47 @@ class VideoPlaybackService : MediaService() {
         val p = com.umutk.pulse.extras.video.VideoSessionService.player
         val item = p?.currentMediaItem
         // the title the player knows, else the clean name of the file (the notification said only "Playing video")
-        val name = (item?.mediaMetadata?.title?.toString() ?: p?.mediaMetadata?.title?.toString())?.takeIf { it.isNotBlank() }
+        val name = item?.mediaId?.let { com.umutk.pulse.extras.video.VideoPrefs(this).customPlayerTitle(it) }
+            ?: (item?.mediaMetadata?.title?.toString() ?: p?.mediaMetadata?.title?.toString())?.takeIf { it.isNotBlank() }
             ?: item?.mediaId?.substringBefore('?')?.substringAfterLast('/')?.takeIf { it.isNotBlank() }?.let { runCatching { com.umutk.pulse.extras.video.smartName(android.net.Uri.decode(it)) }.getOrDefault(it) }
             ?: title
         item?.mediaId?.takeIf { it.isNotBlank() }?.let { loadThumb(it) }
         val open = PendingIntent.getActivity(this, 0, openIntent().addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE)
         fun act(code: Int, action: String) = PendingIntent.getService(this, code, Intent(this, VideoPlaybackService::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val playing = p?.isPlaying == true
+        val duration = p?.duration?.takeIf { it > 0L } ?: 0L
+        val position = p?.currentPosition?.coerceAtLeast(0L)?.let { if (duration > 0L) it.coerceAtMost(duration) else it } ?: 0L
         val b = NotificationCompat.Builder(this, CH)
-            .setSmallIcon(android.R.drawable.ic_media_play)
+            .setSmallIcon(com.umutk.pulse.R.drawable.ic_notif_pulse)
             .setContentTitle(name)
-            // where the video is and how long it is (the card's own bar comes from the session; this line is for every phone)
-            .setContentText((if (playing) tr("Playing", "Oynatılıyor") else tr("Paused", "Duraklatıldı")) + (p?.duration?.takeIf { it > 0L }?.let { d -> "  ·  " + clockOf(p.currentPosition) + " / " + clockOf(d) } ?: ""))
+            .setContentText((if (playing) tr("Playing", "Oynatılıyor") else tr("Paused", "Duraklatıldı")) + (if (duration > 0L) "  ·  " + clockOf(position) + " / " + clockOf(duration) else ""))
             .setOngoing(playing)
             .setOnlyAlertOnce(true)
+            .setSilent(true)
             .setContentIntent(open)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .addAction(android.R.drawable.ic_media_previous, tr("Previous", "Önceki"), act(11, ACT_PREV))
             .addAction(if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play, if (playing) tr("Pause", "Duraklat") else tr("Play", "Oynat"), act(12, ACT_TOGGLE))
             .addAction(android.R.drawable.ic_media_next, tr("Next", "Sonraki"), act(13, ACT_NEXT))
+            .setProgress(1000, if (duration > 0L) (position * 1000 / duration).toInt() else 0, duration <= 0L)
         thumb?.let { b.setLargeIcon(it) }
-        live(name, p, open, act(12, ACT_TOGGLE))
-        // the media card: the system draws the cover, the title and the three buttons (also on the lock screen)
+        if (android.os.Build.VERSION.SDK_INT >= 36) b.addExtras(android.os.Bundle().apply {
+            putBoolean("android.requestPromotedOngoing", true)
+            putCharSequence("android.shortCriticalText", if (!playing) "II" else if (duration > 0L) "-" + clockOf(duration - position) else "▶")
+        })
         com.umutk.pulse.extras.video.VideoSessionService.session?.let {
             b.setStyle(androidx.media3.session.MediaStyleNotificationHelper.MediaStyle(it).setShowActionsInCompactView(0, 1, 2))
         }
         return b.build()
     }
 
-    /**
-     * Android 16's live update (the chip in the status bar, the card at the top of the shade and on the lock screen): the video's picture, its name, where it is
-     * and how long it is, as a bar, and the time left in the chip. A media card cannot be one, so it is a notification of its own beside it.
-     */
-    private fun live(name: String, p: androidx.media3.common.Player?, open: PendingIntent, toggle: PendingIntent) {
-        if (android.os.Build.VERSION.SDK_INT < 36) return
-        val nm = getSystemService(NotificationManager::class.java)
-        if (p == null || p.currentMediaItem == null) { runCatching { nm.cancel(LIVE_ID) }; return }
-        // a live update cannot be in a channel of the lowest importance (the playback one is): a quiet channel of its own
-        runCatching { nm.createNotificationChannel(com.umutk.pulse.QuietChannel(LIVE_CH, tr("Video, live update", "Video, canlı güncelleme"), NotificationManager.IMPORTANCE_DEFAULT).apply { setSound(null, null); enableVibration(false) }) }
-        val d = p.duration.takeIf { it > 0L } ?: 0L
-        val pos = p.currentPosition.coerceAtLeast(0L)
-        val playing = p.isPlaying
-        val b = NotificationCompat.Builder(this, LIVE_CH)
-            .setSmallIcon(android.R.drawable.ic_media_play)
-            .setContentTitle(name)
-            .setContentText(if (d > 0L) clockOf(pos) + " / " + clockOf(d) else if (playing) tr("Playing", "Oynatılıyor") else tr("Paused", "Duraklatıldı"))
-            .setOngoing(true).setOnlyAlertOnce(true).setSilent(true)
-            .setContentIntent(open)
-            .setProgress(1000, if (d > 0L) (pos * 1000 / d).toInt() else 0, d <= 0L)
-            .addAction(if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play, if (playing) tr("Pause", "Duraklat") else tr("Play", "Oynat"), toggle)
-            .addExtras(android.os.Bundle().apply {
-                putBoolean("android.requestPromotedOngoing", true)
-                // the chip: the time left while it plays, a pause sign while it waits
-                putCharSequence("android.shortCriticalText", if (!playing) "II" else if (d > 0L) "-" + clockOf(d - pos) else "▶")
-            })
-        thumb?.let { b.setLargeIcon(it) }
-        runCatching { nm.notify(LIVE_ID, b.build()) }
-    }
-
     companion object {
-        private const val LIVE_CH = "pulse_video_live"
-        private const val LIVE_ID = 9312
+        private const val LEGACY_LIVE_CHANNEL = "pulse_video_live"
+        private const val LEGACY_LIVE_ID = 9312
         const val ACT_PREV = "com.umutk.pulse.action.VIDEO_PREV"
         const val ACT_NEXT = "com.umutk.pulse.action.VIDEO_NEXT"
         const val ACT_TOGGLE = "com.umutk.pulse.action.VIDEO_TOGGLE"
+        const val ACT_REFRESH = "com.umutk.pulse.action.VIDEO_REFRESH"
     }
 }
 

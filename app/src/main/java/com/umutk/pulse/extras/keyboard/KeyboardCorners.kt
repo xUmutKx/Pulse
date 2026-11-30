@@ -47,11 +47,24 @@ object KeyCorners {
     )
     private val names = mapOf("esc" to "Esc", "tab" to "Tab", "selectAll" to "All", "cut" to "Cut", "copy" to "Copy", "paste" to "Paste", "undo" to "Undo", "home" to "Home", "end" to "End")
 
-    fun of(label: String): KeyCorner? =
-        if (label.length != 1) null
-        else if (label[0].isLetter()) map[label[0].lowercaseChar()]
-        // the number and symbol keys (the number pad, the number row): what the chosen preset writes on them
-        else numPad(KeyboardPrefs.numCorners)[label[0]]
+    fun of(label: String): KeyCorner? {
+        if (label.length != 1) return null
+        val key = label[0].lowercaseChar()
+        val base = if (key.isLetter()) map[key] else numPad(KeyboardPrefs.numCorners)[key]
+        val prefix = "$key:"
+        val custom = KeyboardPrefs.cornerShortcuts.filterKeys { it.startsWith(prefix) }
+        if (base == null && custom.isEmpty()) return null
+        fun result(dir: String, original: String) = custom["$prefix$dir"] ?: original
+        return KeyCorner(
+            nw = result("nw", base?.nw.orEmpty()), n = result("n", base?.n.orEmpty()),
+            ne = result("ne", base?.ne.orEmpty()), w = result("w", base?.w.orEmpty()),
+            e = result("e", base?.e.orEmpty()), sw = result("sw", base?.sw.orEmpty()),
+            s = result("s", base?.s.orEmpty()), se = result("se", base?.se.orEmpty()),
+        )
+    }
+
+    fun hasCustom(label: String): Boolean =
+        label.length == 1 && KeyboardPrefs.cornerShortcuts.keys.any { it.startsWith("${label[0].lowercaseChar()}:") }
 
     /** Presets for the number keys, in the way of the letters' corners: swipe a key toward a corner to type what is written there. "off" writes nothing. */
     val NUM_PRESETS = listOf("off", "phone", "edit", "symbols", "math")

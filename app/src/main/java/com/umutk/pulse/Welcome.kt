@@ -269,8 +269,10 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "keyboard" to (tr("The floating keyboard opens only when requested from Quick Settings, then hides and returns to the app when switched off. Resize it diagonally; its grip matches the keyboard, and the extra Copy/Clear panel is gone.",
-        "Yüzen klavye yalnızca Hızlı Ayarlar'dan istendiğinde açılır; kapatılınca gizlenir ve uygulamaya dönülür. Çapraz sürükleyerek boyutlandır; tutamacı klavyeyle aynı görünümdedir ve ek Kopyala/Temizle alanı kaldırıldı.")),
+    "video" to tr("Video playback now uses one live notification with a moving progress bar, previous/play-next controls and the correct video cover. Edit a video's player title; the full title scrolls in the full-screen and floating players. Picture-in-picture subtitles default to 8 sp. Pulse Video and Music Player are separate apps, not extra Pulse launcher icons.",
+        "Video oynatımı artık hareketli ilerleme çubuğu, önceki/oynat-sonraki kontrolleri ve doğru video kapağı olan tek bir canlı bildirim kullanır. Video başlığını düzenleyebilir, tam başlığı tam ekran ve yüzen oynatıcıda kaydırarak görebilirsiniz. Resim içinde resim altyazıları 8 sp ile başlar. Pulse Video ve Music Player, Pulse içinde ek simgeler değil ayrı uygulamalardır."),
+    "keyboard" to tr("The floating keyboard opens only when requested from Quick Settings, then hides and returns to the app when switched off. Resize it diagonally; its grip matches the keyboard, and the extra Copy/Clear panel is gone. Its optional floating button stays out of the way while the keyboard is open. Visual effects are reduced while video plays to keep typing responsive.",
+        "Yüzen klavye yalnızca Hızlı Ayarlar'dan istendiğinde açılır; kapatılınca gizlenir ve uygulamaya dönülür. Çapraz sürükleyerek boyutlandır; tutamacı klavyeyle aynı görünümdedir ve ek Kopyala/Temizle alanı kaldırıldı. İsteğe bağlı yüzen düğme, klavye açıkken ekranı kapatmaz. Yazmanın akıcı kalması için video oynarken görsel efektler azaltılır."),
     "emoji" to (tr("Emoji suggestions stay together in the rightmost slot, with no emoji in the left word suggestions; holding either opens emoji search.",
         "Emoji önerileri en sağdaki alanda yan yana kalır; soldaki kelime önerilerinde emoji görünmez. Basılı tutunca emoji araması açılır.")),
 )

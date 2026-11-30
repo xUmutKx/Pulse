@@ -235,7 +235,7 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
             // a YouTube video (ytv:<id>) is given its picture and sound below, once they are fetched; a file or a link plays at once
             if (!YtVideo.isYt(items[at].uri)) setMediaItems(
                 items.mapIndexed { n, it ->
-                    val meta = androidx.media3.common.MediaMetadata.Builder().setTitle(if (prefs.smartNames) smartName(it.name) else it.name.substringBeforeLast('.'))
+                    val meta = androidx.media3.common.MediaMetadata.Builder().setTitle(prefs.playerTitle(it))
                     if (n == at) coverAt?.let { b -> meta.setArtworkData(b, androidx.media3.common.MediaMetadata.PICTURE_TYPE_FRONT_COVER) }
                     MediaItem.Builder().setUri(it.uri).setMediaId(it.key).setMediaMetadata(meta.build()).setSubtitleConfigurations(siblingSubs(ctx, it, prefs)).build()
                 },
@@ -271,9 +271,12 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
     val subReload = remember { booleanArrayOf(false) }
     val textBefore = remember { intArrayOf(-1) }
     var shown by remember { mutableStateOf(true) }
+    var titleRevision by remember { mutableIntStateOf(0) }
+    val currentTitle = remember(items, cur, titleRevision) { items.getOrNull(cur)?.let(prefs::playerTitle).orEmpty() }
     var poke by remember { mutableIntStateOf(0) }
     var locked by remember { mutableStateOf(false) }
     var dlg by remember { mutableStateOf<String?>(null) }
+    var editTitleFor by remember { mutableStateOf<VideoItem?>(null) }
     // a YouTube video: its picture and sound are fetched at the chosen height (Quality in the ⋮ menu; 720 at first) and played together
     var ytH by remember { mutableStateOf(prefs.ytHeight.takeIf { it > 0 }) }
     var ytHeights by remember { mutableStateOf(emptyList<Int>()) }
@@ -282,7 +285,7 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
         val id = YtVideo.idOf(y.uri)
         YtVideo.init(ctx)
         val pos = if (player.currentPosition > 0L) player.currentPosition else prefs.resume(y.key)
-        val src = YtVideo.source(id, ytH)
+        val src = YtVideo.source(id, ytH, prefs.playerTitle(y))
         if (src == null) { android.widget.Toast.makeText(ctx, tr("This video could not be opened", "Bu video açılamadı"), android.widget.Toast.LENGTH_LONG).show(); return@LaunchedEffect }
         player.setMediaSource(src, pos); player.prepare(); player.playWhenReady = true
         ytHeights = YtVideo.heights(id)
@@ -317,6 +320,24 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
 
     fun saveResume() {
         player.currentMediaItem?.let { prefs.setResume(it.mediaId, player.currentPosition, player.duration.coerceAtLeast(0L)) }
+    }
+    fun applyPlayerTitle(item: VideoItem, title: String) {
+        prefs.setPlayerTitle(item.key, title)
+        titleRevision++
+        val i = player.currentMediaItemIndex
+        if (!YtVideo.isYt(item.uri) && i in 0 until player.mediaItemCount) {
+            val current = player.getMediaItemAt(i)
+            if (current.mediaId == item.key) {
+                val metadata = current.mediaMetadata.buildUpon().setTitle(prefs.playerTitle(item)).build()
+                player.replaceMediaItem(i, current.buildUpon().setMediaMetadata(metadata).build())
+            }
+        }
+        runCatching {
+            ctx.startService(
+                android.content.Intent(ctx, com.umutk.pulse.extras.watchdog.VideoPlaybackService::class.java)
+                    .setAction(com.umutk.pulse.extras.watchdog.VideoPlaybackService.ACT_REFRESH),
+            )
+        }
     }
     fun applyBoost(session: Int) {
         runCatching { booster[0]?.release() }
@@ -413,6 +434,16 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
     LaunchedEffect(extCues) { if (extCues == null) subView?.setCues(emptyList()) }
 
     LaunchedEffect(player) { loadSaved(items.getOrNull(cur)) }
+    LaunchedEffect(playing) {
+        com.umutk.pulse.extras.keyboard.KeyboardPrefs.setVideoPlayback(ctx, "video", playing)
+    }
+    DisposableEffect(player) {
+        onDispose {
+            if (!FloatingVideo.owns(player) && act?.isInPictureInPictureMode != true) {
+                com.umutk.pulse.extras.keyboard.KeyboardPrefs.setVideoPlayback(ctx, "video", false)
+            }
+        }
+    }
 
     // ---- a damaged spot in the file (a torrent or a download with a broken piece): the player goes past it by itself, losing as little as it can ----
     // the jump starts small (half a second) and doubles while the same place keeps failing (up to 30 s); the seek lands on the next whole picture AFTER the damage
@@ -973,7 +1004,11 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 SkinBtn(sk, onBack) { PIcon("back", tf, 24.dp) }
-                Text(items.getOrNull(cur)?.name.orEmpty(), Modifier.weight(1f), color = tf, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    currentTitle,
+                    Modifier.weight(1f).then(com.umutk.pulse.nameMarquee()), color = tf, fontSize = 15.sp,
+                    maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
+                )
                 SkinBtn(sk, { dlg = "more" }) { com.umutk.pulse.extras.ui.TIcon("more", tf, 22.dp, sk.icons) }
             }
                 Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
@@ -1084,6 +1119,7 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
                 MoreItem("eq", "tune", tr("Equalizer", "Ekolayzır"), "", androidx.compose.material.icons.Icons.Outlined.GraphicEq),
                 MoreItem("cast", "phone", tr("Cast", "Yansıt"), "", androidx.compose.material.icons.Icons.Outlined.Cast),
                 MoreItem("info", "info", tr("Info", "Bilgi"), "", androidx.compose.material.icons.Icons.Outlined.Info),
+                MoreItem("edit_title", "edit", tr("Edit title", "Başlığı düzenle"), "", androidx.compose.material.icons.Icons.Outlined.Edit),
                 MoreItem("share", "share", tr("Share", "Paylaş"), "", androidx.compose.material.icons.Icons.Outlined.Share),
                 MoreItem("zoom", "scale", tr("Reset zoom", "Yakınlaştırmayı sıfırla"), "", androidx.compose.material.icons.Icons.Outlined.ZoomOutMap),
             )
@@ -1099,6 +1135,7 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
                     // the phone's own cast picker (Smart View on Samsung, Cast on other phones): it mirrors the screen to a TV or a receiver; the video itself is not handed over
                     "cast" -> dlg = "cast"
                     "info" -> dlg = "info"
+                    "edit_title" -> editTitleFor = items.getOrNull(cur)
                     "share" -> items.getOrNull(cur)?.let { shareVideo(ctx, it) }
                     "zoom" -> { zoom = 1f; panX = 0f; panY = 0f }
                     else -> if (key.startsWith("ctl_")) runControl(key.removePrefix("ctl_"))
@@ -1116,6 +1153,12 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
             dlg = null
         }
         "info" -> items.getOrNull(cur)?.let { FileInfoDialog(it.copy(durMs = if (dur > 0) dur else it.durMs, w = if (vsize.width > 0) vsize.width else it.w, h = if (vsize.height > 0) vsize.height else it.h), liveRows(tracks)) { dlg = null } }
+    }
+    editTitleFor?.let { item ->
+        TextDialog(tr("Edit player title", "Oynatıcı başlığını düzenle"), prefs.playerTitle(item), { editTitleFor = null }) { title ->
+            applyPlayerTitle(item, title)
+            editTitleFor = null
+        }
     }
 }
 

@@ -192,7 +192,7 @@ class AccessKeyboardService : AccessibilityService() {
     }
 
     fun refreshBubbleVisibility() {
-        if (AccessKeyboard.on(this) && AccessKeyboard.keepButtonVisible(this) && !AccessKeyboard.buttonSuppressed(this)) showBubble() else hideBubble()
+        if (pad == null && AccessKeyboard.on(this) && AccessKeyboard.keepButtonVisible(this) && !AccessKeyboard.buttonSuppressed(this)) showBubble() else hideBubble()
     }
 
     fun hideFloatingButton() = hideBubble()

@@ -35,6 +35,11 @@ import java.util.Locale
  * keeps the suggestions of the bar up to date, and lets the settings page (KeyboardSettings) change how it looks and behaves.
  */
 class PulseKeyboardService : InputMethodService(), KbActions {
+    private val videoPlaybackReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            KeyboardPrefs.videoPlaying = intent.getBooleanExtra("active", false)
+        }
+    }
     private val st = KbState()
     private var owner: StandByOwner? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -487,6 +492,15 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         runCatching { KeyboardEffects.loadOwn(this); KbFont.load(this) }
         live = this
         mirrorPrefs()
+        KeyboardPrefs.videoPlaying = KeyboardPrefs.readVideoPlayback(this)
+        runCatching {
+            ContextCompat.registerReceiver(
+                this,
+                videoPlaybackReceiver,
+                android.content.IntentFilter(KeyboardPrefs.ACTION_VIDEO_PLAYBACK_CHANGED),
+                ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+        }
         // started before the unlock: at the unlock the learned words and the normal settings are read again
         if (locked()) runCatching {
             registerReceiver(object : android.content.BroadcastReceiver() {
@@ -809,6 +823,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     }
 
     override fun onDestroy() {
+        runCatching { unregisterReceiver(videoPlaybackReceiver) }
         CtsGuard.restore()
         runCatching { recognizer?.destroy() }; recognizer = null
         clipboard?.removePrimaryClipChangedListener(clipListener)
@@ -993,6 +1008,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     private var shownAt = 0L
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
+        KeyboardPrefs.videoPlaying = KeyboardPrefs.readVideoPlayback(this)
         if (!restarting) shownAt = android.os.SystemClock.uptimeMillis()
         runCatching { KeyboardPrefs.saverOn = (getSystemService(POWER_SERVICE) as android.os.PowerManager).isPowerSaveMode }
         runCatching { takeClip(true) }
@@ -1289,6 +1305,11 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         val e = event ?: return super.onKeyDown(keyCode, event)
         // Ctrl + Shift + Esc (a real keyboard): the Task Manager of Pulse, as on Windows
         if (keyCode == KeyEvent.KEYCODE_ESCAPE && e.isCtrlPressed && e.isShiftPressed) { openTaskManager(); return true }
+        if (e.isCtrlPressed && !e.isAltPressed && !e.isMetaPressed && keyCode in setOf(KeyEvent.KEYCODE_Z, KeyEvent.KEYCODE_Y)) {
+            edit(if (keyCode == KeyEvent.KEYCODE_Y || e.isShiftPressed) "redo" else "undo")
+            turkishDown.add(keyCode)
+            return true
+        }
         // a key from a real keyboard: one is attached, whatever the configuration said (its letters then go through the keyboard's own typing: suggestions and automatic correction)
         if (!st.hardware && e.device?.let { d -> !d.isVirtual && d.keyboardType == android.view.InputDevice.KEYBOARD_TYPE_ALPHABETIC } == true) st.hardware = true
         if (st.hardware && hardwareKey(keyCode, e)) return true
@@ -2214,6 +2235,14 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     override fun edit(id: String) {
         endFlash()
         val c = currentInputConnection ?: return
+        if (id == "copy") {
+            val selected = selectedText(c)
+            if (!selected.isNullOrEmpty()) {
+                clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("Pulse", selected))
+                if (!st.incognito && !st.plain) st.clipItems = ClipStore.addText(this, selected.trim())
+                return
+            }
+        }
         finishWord("", false)
         when (id) {
             "selectAll" -> c.performContextMenuAction(android.R.id.selectAll)
@@ -2224,10 +2253,32 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 if (!sel.isNullOrEmpty() && !st.incognito && !st.plain) st.clipItems = ClipStore.addText(this, sel)
             }
             "paste" -> c.performContextMenuAction(android.R.id.paste)
-            "undo" -> c.performContextMenuAction(android.R.id.undo)
-            "redo" -> c.performContextMenuAction(android.R.id.redo)
+            "undo" -> undoRedo(c, false)
+            "redo" -> undoRedo(c, true)
             "capslock" -> st.shift = if (st.shift == 2) 0 else 2
         }
+    }
+
+    private fun selectedText(c: android.view.inputmethod.InputConnection): String? {
+        val selected = c.getSelectedText(0)?.toString()
+        if (!selected.isNullOrEmpty() || selStart == selEnd) return selected
+        val length = (maxOf(selStart, selEnd) - minOf(selStart, selEnd)).coerceAtMost(4000)
+        return if (selEnd > selStart) c.getTextBeforeCursor(length, 0)?.toString()
+        else c.getTextAfterCursor(length, 0)?.toString()
+    }
+
+    private fun undoRedo(c: android.view.inputmethod.InputConnection, redo: Boolean) {
+        val action = if (redo) android.R.id.redo else android.R.id.undo
+        val before = c.getTextBeforeCursor(2048, 0)?.toString() to c.getTextAfterCursor(2048, 0)?.toString()
+        if (c.performContextMenuAction(action)) {
+            val after = c.getTextBeforeCursor(2048, 0)?.toString() to c.getTextAfterCursor(2048, 0)?.toString()
+            if (after != before) return
+        }
+        val key = if (redo) KeyEvent.KEYCODE_Y else KeyEvent.KEYCODE_Z
+        val meta = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
+        val now = SystemClock.uptimeMillis()
+        c.sendKeyEvent(softKey(now, KeyEvent.ACTION_DOWN, key, meta))
+        c.sendKeyEvent(softKey(now, KeyEvent.ACTION_UP, key, meta))
     }
 
     override fun moveCursor(delta: Int) {
@@ -2900,6 +2951,17 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 useModifiers(); return true
             }
         }
+        // A terminal interprets these as control characters (Ctrl+C interrupts, Ctrl+D sends EOF, Ctrl+Z suspends); never turn them into editor actions.
+        if (st.terminal && st.plain && st.ctrl > 0 && st.alt == 0 && st.win == 0) {
+            val code = KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD)
+                .getEvents(charArrayOf(ch.lowercaseChar()))
+                ?.firstOrNull { it.action == KeyEvent.ACTION_DOWN && it.keyCode !in setOf(59, 60, 57, 58, 113, 114, 117, 118) }
+                ?.keyCode ?: return false
+            val shift = if (ch.isUpperCase() || st.shift > 0) KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON else 0
+            sendKey(code, shift)
+            if (st.shift == 1) st.shift = 0
+            return true
+        }
         // Ctrl with A, C, X, V, Z, Y: the editor's own actions (a raw key chord is not understood by every text field, and some typed the letter after it)
         if (st.ctrl > 0 && st.alt == 0 && st.win == 0) {
             val act = when (ch.lowercaseChar()) {
@@ -2944,6 +3006,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
 
     override fun extraKey(id: String) {
         val d = ExtraKeys.byId(id) ?: return
+        if (id == "copy") { edit(id); return }
         finishWord("", false); lastGlide = null; lastWasSpace = false
         when (id) {
             // Ctrl + Shift + Esc on the key bar: the Task Manager (the keyboard used to close at that chord)
@@ -3240,7 +3303,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         val shown = lastCorrection
         if (typed.isEmpty() && shown != null) {
             // the emoji of the word that was just written stays on offer at the right: a tap writes it after the word, which stays
-            val em = if (KeyboardPrefs.emojiPredictions) (KeyboardDictionary.emoji(shown.corrected) ?: EmojiData.forWord(shown.corrected)).orEmpty() else ""
+            val em = if (KeyboardPrefs.emojiPredictions && shown.corrected.length >= 3) (KeyboardDictionary.emoji(shown.corrected) ?: EmojiData.forWord(shown.corrected)).orEmpty() else ""
             slotWords = arrayOf("", "", em); target = null
             st.slots = listOf("\"${shown.original}\"", shown.corrected, em)
             return
@@ -3537,7 +3600,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             }.getOrDefault(pool)
             val n = ranked.take(3).map { if (up) it.replaceFirstChar { c -> c.titlecase(loc) } else KeyboardDictionary.form(it) }
             // after a word and a space: the emoji of the word just written takes the last place
-            val em = if (KeyboardPrefs.emojiPredictions && prev != null) (KeyboardDictionary.emoji(prev) ?: EmojiData.forWord(prev)) else null
+            val em = if (KeyboardPrefs.emojiPredictions && prev != null && prev.length >= 3) (KeyboardDictionary.emoji(prev) ?: EmojiData.forWord(prev)) else null
             val w = arrayOf(n.getOrElse(0) { "" }, n.getOrElse(1) { "" }, em ?: n.getOrElse(2) { "" })
             return Triple(w.toList(), w, null)
         }

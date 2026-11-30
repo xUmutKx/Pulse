@@ -48,6 +48,7 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -257,6 +258,9 @@ private fun MiniBody(
 ) {
     // a narrow window (an upright video): only the main buttons, no time line, so nothing is cut at the sides
     val narrow = w < 170.dp
+    fun readTitle() = p.currentMediaItem?.mediaMetadata?.title?.toString()?.takeIf { it.isNotBlank() }
+        ?: p.currentMediaItem?.localConfiguration?.uri?.lastPathSegment.orEmpty()
+    var title by remember(p) { mutableStateOf(readTitle()) }
     // the subtitle file picked in the player goes on in the small window: its line for the moment, ten times a second
     var subView by remember { mutableStateOf<androidx.media3.ui.SubtitleView?>(null) }
     LaunchedEffect(cues, subView) {
@@ -275,7 +279,11 @@ private fun MiniBody(
     var shown by remember { mutableStateOf(false) }
     var speedIdx by remember { mutableIntStateOf(0) }
     DisposableEffect(p) {
-        val l = object : Player.Listener { override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying } }
+        val l = object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying }
+            override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) { title = readTitle() }
+            override fun onMediaMetadataChanged(mediaMetadata: androidx.media3.common.MediaMetadata) { title = readTitle() }
+        }
         p.addListener(l)
         onDispose { p.removeListener(l) }
     }
@@ -351,7 +359,11 @@ private fun MiniBody(
             Row(Modifier.fillMaxWidth().padding(6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Box(Modifier.size(b).clip(RoundedCornerShape(b / 2)).background(Color(0x99000000)).clickable { onExpand() },
                     contentAlignment = Alignment.Center) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Outlined.OpenInFull, null, Modifier.size(16.dp), tint = Color.White) }
-                Spacer(Modifier.weight(1f))
+                Text(
+                    title, Modifier.weight(1f).then(com.umutk.pulse.nameMarquee()),
+                    color = Color.White, fontSize = if (narrow) 9.sp else 11.sp,
+                    maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
+                )
                 if (!narrow) Box(Modifier.size(b).clip(RoundedCornerShape(b / 2)).background(Color(0x99000000)).clickable {
                     speedIdx = (speedIdx + 1) % 4; p.setPlaybackSpeed(listOf(1f, 1.5f, 2f, .5f)[speedIdx])
                 }, contentAlignment = Alignment.Center) {

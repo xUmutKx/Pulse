@@ -8,7 +8,25 @@ import androidx.compose.runtime.setValue
 /** Settings of the Pulse keyboard. One process, so the keyboard service and its settings page read the same state. */
 object KeyboardPrefs {
     const val FILE = "pulse_keyboard"
+    const val ACTION_VIDEO_PLAYBACK_CHANGED = "com.umutk.pulse.keyboard.VIDEO_PLAYBACK_CHANGED"
     internal var loaded = false
+
+    fun setVideoPlayback(context: Context, source: String, playing: Boolean) {
+        val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean("video_playing_$source", playing).apply()
+        val active = prefs.getBoolean("video_playing_ytx", false) || prefs.getBoolean("video_playing_video", false)
+        videoPlaying = active
+        context.sendBroadcast(
+            android.content.Intent(ACTION_VIDEO_PLAYBACK_CHANGED)
+                .setPackage(context.packageName)
+                .putExtra("active", active),
+        )
+    }
+
+    fun readVideoPlayback(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        return prefs.getBoolean("video_playing_ytx", false) || prefs.getBoolean("video_playing_video", false)
+    }
 
     // look
     var theme by mutableStateOf("gboard")   // first start: the Google Keyboard look in the phone's own (Material You) colours
@@ -150,6 +168,8 @@ object KeyboardPrefs {
     var cornerHints by mutableStateOf(true)
     /** Corner swipes on the number keys (a preset of KeyCorners.NUM_PRESETS; "off" by default). Independent of the letters' corners, so swipe typing stays on. */
     var numCorners by mutableStateOf("off")
+    /** User-assigned swipe results, keyed as lowercase key:direction (for example a:ne). */
+    var cornerShortcuts by mutableStateOf<Map<String, String>>(emptyMap())
     /** A sum typed in the field is answered when "=" follows it (off by default). */
     var calcEquals by mutableStateOf(false)
     /** One-time codes from new notifications offered in the bar (off by default; needs Pulse's notification access). */
@@ -194,13 +214,20 @@ object KeyboardPrefs {
     fun picsToText(): String = capPics.entries.joinToString(";") { "${it.key}=${it.value}" }
     private fun parseInts(s: String): Map<String, Int> = s.split(';').mapNotNull { e -> e.split('=', limit = 2).takeIf { it.size == 2 && it[0].isNotEmpty() }?.let { v -> v[1].toIntOrNull()?.let { v[0] to it } } }.toMap()
     private fun parseStrs(s: String): Map<String, String> = s.split(';').mapNotNull { e -> e.split('=', limit = 2).takeIf { it.size == 2 && it[0].isNotEmpty() && it[1].isNotEmpty() }?.let { it[0] to it[1] } }.toMap()
+    private fun parseCornerShortcuts(s: String): Map<String, String> = s.split('\n').mapNotNull { line ->
+        val tab = line.indexOf('\t')
+        if (tab <= 0 || tab == line.lastIndex) null else line.substring(0, tab) to line.substring(tab + 1)
+    }.toMap()
     var anim by mutableStateOf(true)
     /** Smooth mode: no key animations, press, key or board effects, RGB light or neural weighing, for a phone that lags. The chosen effects stay saved. */
     var smooth by mutableStateOf(false)
+    /** Automatically quiet expensive keyboard effects while YTX video playback is active. */
+    var autoSmoothVideo by mutableStateOf(true)
+    var videoPlaying by mutableStateOf(false)
     /** The phone's battery saver is on (read each time the keyboard opens). */
     var saverOn by mutableStateOf(false)
     /** Smooth mode, or power saving while the battery saver is on (WM Keyboard's power-saving idea). */
-    val calm get() = smooth || (powerSave && saverOn)
+    val calm get() = smooth || (powerSave && saverOn) || (autoSmoothVideo && videoPlaying)
     val animOn get() = anim && !calm
     val keyFxNow get() = if (calm) 0 else keyFx
     val boardFxNow get() = if (calm) 0 else boardFx
@@ -300,6 +327,7 @@ object KeyboardPrefs {
         cursorControl = p.getBoolean("cursorControl", cursorControl); cursorSens = p.getInt("cursorSens", cursorSens).coerceIn(50, 200); quickDelete = p.getBoolean("quickDelete", quickDelete)
         emojiPredictions = p.getBoolean("emojiPredictions", emojiPredictions); learn = p.getBoolean("learn", learn); rememberNumbers = p.getBoolean("rememberNumbers", rememberNumbers); learnMode = p.getInt("learnMode", if (learn) 3 else 0); autoLang = p.getBoolean("autoLang", true); emailDomain = p.getString("emailDomain", "gmail.com") ?: "gmail.com"; learn = learnMode != 0
         glide = p.getBoolean("glide", glide); flick = p.getBoolean("flick", flick); corners = p.getBoolean("corners", corners); anim = p.getBoolean("anim", anim); proRow = p.getBoolean("proRow", proRow)
+        autoSmoothVideo = p.getBoolean("autoSmoothVideo", true)
         numEnter = p.getString("numEnter", numEnter) ?: numEnter
         proKeys = p.getString("proKeys", proKeys) ?: proKeys; proRow2 = p.getBoolean("proRow2", proRow2); proKeys2 = p.getString("proKeys2", proKeys2) ?: proKeys2; proBottom = p.getBoolean("proBottom", proBottom); proIcons = p.getBoolean("proIcons", proIcons); split = p.getBoolean("split", split); floating = false; if (p.getBoolean("floating", false)) p.edit().putBoolean("floating", false).apply(); floatX = .5f; floatY = 0f; appCtx = c.applicationContext; menuItems = p.getString("menuItems", menuItems) ?: menuItems; toolbarItems = p.getString("toolbarItems", toolbarItems) ?: toolbarItems
         // once: Shift joins the default extra keys (only for those who never changed the row)
@@ -438,6 +466,13 @@ object KeyboardPrefs {
             toolbarItems = toolbarItems.split(',').filter { it.isNotBlank() && it !in drop }.joinToString(",")
             p.edit().putBoolean("trimMenu2011", true).putString("menuItems", menuItems).putString("toolbarItems", toolbarItems).apply()
         }
+        if (!p.getBoolean("menuSwipeTyping2012", false)) {
+            val mn = menuItems.split(',').filter { it.isNotBlank() && it != "glide" }.toMutableList()
+            if ("notes" !in mn) mn.add("notes")
+            menuItems = mn.joinToString(",")
+            p.edit().putBoolean("menuSwipeTyping2012", true).putString("menuItems", menuItems).apply()
+        }
+        cornerShortcuts = parseCornerShortcuts(p.getString("cornerShortcuts", "") ?: "")
         // once: the floating keyboard is a little wider than before (88 percent of the full size; a size the person set himself stays)
         if (!p.getBoolean("floatWide2017", false)) {
             if (kotlin.math.abs(floatScale - .76f) < .001f) floatScale = .88f
@@ -458,8 +493,8 @@ object KeyboardPrefs {
             .putString("langs", langs).putInt("barSlots", barSlots).putInt("padScale", padScale).putInt("padDead", padDead).putInt("padLift", padLift).putBoolean("authLock", authLock).putString("commaHold", commaHold).putString("periodHold", periodHold).putString("bottomHold", bottomHold)
             .putBoolean("numberRow", numberRow).putBoolean("floatNumberRow", floatNumberRow).putBoolean("arrows", arrows).putBoolean("emojiKey", emojiKey).putString("bottomKey2", bottomKey).putBoolean("largeText", largeText)
             .putBoolean("keyPopups", keyPopups).putBoolean("longPressSymbols", longPressSymbols).putBoolean("spaceLabel", spaceLabel)
-            .putBoolean("suggestions", suggestions).putBoolean("barTools", barTools).putString("emojiTheme", emojiTheme).putFloat("floatScale", floatScale).putBoolean("autocorrect", autocorrect).putBoolean("fixFlash", fixFlash).putBoolean("fixSelect2", fixSelect).putBoolean("pauseFix", pauseFix).putString("numCorners", numCorners).putBoolean("calcEquals", calcEquals).putBoolean("otpCodes", otpOn).putBoolean("cleanLinks", cleanLinks).putString("numerals", numerals).putInt("splitGap", splitGap).putInt("keyRadius", keyRadius).putString("keyIcons", keyIcons).putString("gifKey", gifKey).putBoolean("powerSave", powerSave).putBoolean("perAppLang", perAppLang).putBoolean("voiceWhisper", voiceWhisper).putBoolean("hybridFix", hybridFix).putBoolean("undoOnBackspace", undoOnBackspace).putInt("undoToKeep", undoToKeep)
-            .putBoolean("quickPrediction", quickPrediction).putBoolean("quickPinBtn", quickPinBtn).putBoolean("inlineAutofill", inlineAutofill).putBoolean("neural", neural).putBoolean("smooth", smooth).putBoolean("cornerHints", cornerHints).putBoolean("circleGestures", circleGestures).putBoolean("holdShiftSymbols", holdShiftSymbols).putBoolean("multiTap", multiTap).putBoolean("fileSuggest", fileSuggest).putString("spacePic", spacePic).putString("spaceWalker", spaceWalker).putString("spaceWalkerPic", spaceWalkerPic).putBoolean("spaceFlip", spaceFlip).putString("capColors", capsToText()).putString("capPics", picsToText()).putBoolean("quickPeriod", quickPeriod).putBoolean("autoCap", autoCap).putBoolean("autoSpace", autoSpace)
+            .putBoolean("suggestions", suggestions).putBoolean("barTools", barTools).putString("emojiTheme", emojiTheme).putFloat("floatScale", floatScale).putBoolean("autocorrect", autocorrect).putBoolean("fixFlash", fixFlash).putBoolean("fixSelect2", fixSelect).putBoolean("pauseFix", pauseFix).putString("numCorners", numCorners).putString("cornerShortcuts", cornerShortcuts.toSortedMap().entries.joinToString("\n") { (k, v) -> "$k\t$v" }).putBoolean("calcEquals", calcEquals).putBoolean("otpCodes", otpOn).putBoolean("cleanLinks", cleanLinks).putString("numerals", numerals).putInt("splitGap", splitGap).putInt("keyRadius", keyRadius).putString("keyIcons", keyIcons).putString("gifKey", gifKey).putBoolean("powerSave", powerSave).putBoolean("perAppLang", perAppLang).putBoolean("voiceWhisper", voiceWhisper).putBoolean("hybridFix", hybridFix).putBoolean("undoOnBackspace", undoOnBackspace).putInt("undoToKeep", undoToKeep)
+            .putBoolean("quickPrediction", quickPrediction).putBoolean("quickPinBtn", quickPinBtn).putBoolean("inlineAutofill", inlineAutofill).putBoolean("neural", neural).putBoolean("smooth", smooth).putBoolean("autoSmoothVideo", autoSmoothVideo).putBoolean("cornerHints", cornerHints).putBoolean("circleGestures", circleGestures).putBoolean("holdShiftSymbols", holdShiftSymbols).putBoolean("multiTap", multiTap).putBoolean("fileSuggest", fileSuggest).putString("spacePic", spacePic).putString("spaceWalker", spaceWalker).putString("spaceWalkerPic", spaceWalkerPic).putBoolean("spaceFlip", spaceFlip).putString("capColors", capsToText()).putString("capPics", picsToText()).putBoolean("quickPeriod", quickPeriod).putBoolean("autoCap", autoCap).putBoolean("autoSpace", autoSpace)
             .putBoolean("rememberNumbers", rememberNumbers).putBoolean("cursorControl", cursorControl).putInt("cursorSens", cursorSens).putBoolean("quickDelete", quickDelete).putBoolean("emojiPredictions", emojiPredictions).putBoolean("learn", learn).putInt("learnMode", learnMode).putBoolean("autoLang", autoLang).putString("emailDomain", emailDomain)
             .putString("numEnter", numEnter).putBoolean("glide", glide).putBoolean("flick", flick).putBoolean("corners", corners).putBoolean("anim", anim).putBoolean("proRow", proRow).putInt("ver", 2).putString("proKeys", proKeys).putBoolean("proRow2", proRow2).putString("proKeys2", proKeys2).putBoolean("proBottom", proBottom).putBoolean("proIcons", proIcons).putBoolean("split", split).putBoolean("floating", floating).putBoolean("floating_v2", true).putFloat("floatX", floatX).putFloat("floatY", floatY).putString("menuItems", menuItems).putString("toolbarItems", toolbarItems)
             .putBoolean("haptic", haptic).putInt("bright", bright).putInt("bottomBright", bottomBright).putInt("topBright", topBright).putBoolean("bottomShift", bottomShift).putBoolean("dirLayout", dirLayout).putInt("rgb", rgb).putInt("rgbSpeed", rgbSpeed).putInt("clipKeep", clipHours).putBoolean("clipLimitOn", clipLimitOn).putInt("clipLimit", clipLimit).putString("clipLayout", clipLayout).putBoolean("commaSlip2", commaSlip).putInt("keyFx", keyFx).putInt("boardFx", boardFx).putInt("motionFx", motionFx).putInt("pressFx", pressFx).putInt("fxColor", fxColor).putInt("fxCustom", fxCustom).putString("bgPath", bgPath).putInt("bgDim", bgDim).putInt("fxSpeed", fxSpeed).putInt("soundKind", soundKind).putInt("hapticMs", hapticMs).putBoolean("sound", sound)
@@ -480,7 +515,7 @@ object KeyboardPrefs {
         theme = "gboard"; gbTone = "system"; gbBorders = true; gbGlass = false; proRow = false; proRow2 = false; heightPct = 110; landHeightPct = 120; landProRow = false; samProRow = false; landNumberRow = false; autoRatio = 80; autoLevel = 1; sidePad = 2; bottomPad = 0; keyGap = 3; compact = false; compactPct = 66; emojiRight = false; emojiFull = true; modeShrink = 15; commaShrink = 10; oneHand = "off"; langs = "tr,en"
         numberRow = false; arrows = false; emojiKey = true; bottomKey = "emoji"; largeText = false; keyPopups = true; longPressSymbols = true; spaceLabel = true
         suggestions = true; autocorrect = true; undoOnBackspace = true; quickPrediction = false; quickPeriod = true; autoCap = true; autoSpace = true
-        numEnter = "enter"; cursorControl = true; cursorSens = 100; quickDelete = true; emojiPredictions = true; learn = true; learnMode = 3; autoLang = true; glide = true; flick = true; corners = false; anim = true; smooth = false; cornerHints = true; circleGestures = false; multiTap = false; fileSuggest = true; proRow = true; proKeys = ExtraKeys.DEFAULT; proBottom = true; proIcons = true; split = false; floating = false; floatX = .5f; floatY = 0f; menuItems = ExtraKeys.DEFAULT_MENU; toolbarItems = ExtraKeys.DEFAULT_TOOLBAR; haptic = true; bright = 100; bottomBright = 100; topBright = 100; bottomShift = false; dirLayout = false; keyFx = 0; boardFx = 0; motionFx = 0; pressFx = 0; fxColor = 0; fxSpeed = 100; soundKind = 0; rgb = 0; hapticMs = 8; sound = false
+        numEnter = "enter"; cursorControl = true; cursorSens = 100; quickDelete = true; emojiPredictions = true; learn = true; learnMode = 3; autoLang = true; glide = true; flick = true; corners = false; cornerShortcuts = emptyMap(); anim = true; smooth = false; autoSmoothVideo = true; videoPlaying = false; cornerHints = true; circleGestures = false; multiTap = false; fileSuggest = true; proRow = true; proKeys = ExtraKeys.DEFAULT; proBottom = true; proIcons = true; split = false; floating = false; floatX = .5f; floatY = 0f; menuItems = ExtraKeys.DEFAULT_MENU; toolbarItems = ExtraKeys.DEFAULT_TOOLBAR; haptic = true; bright = 100; bottomBright = 100; topBright = 100; bottomShift = false; dirLayout = false; keyFx = 0; boardFx = 0; motionFx = 0; pressFx = 0; fxColor = 0; fxSpeed = 100; soundKind = 0; rgb = 0; hapticMs = 8; sound = false
         resetTheme(c)
         KeyboardDictionary.forgetUser(c)
         loaded = true

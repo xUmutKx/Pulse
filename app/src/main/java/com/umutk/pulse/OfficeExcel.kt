@@ -705,15 +705,27 @@ private fun XGrid(st: XState, book: XBook, sh: XSheet, ev: XEval, t: OfTheme, ro
             })
         })
         .pointerInput(colX, rowY, ro) {
-            var mode = 0   // 0 scroll, 1 move picture, 2 resize picture, 3 select range
+            var mode = 0   // 0 scroll, 1 move picture, 2 resize picture, 3 select range, 4 resize column
+            var resizeCol = -1
             val da = FloatArray(4); var pic: XPic? = null
             detectDragGestures(
                 onDragStart = { o ->
                     flingJobs.forEach { it?.cancel() }; vt.resetTracking()
-                    mode = 0; pic = null
+                    mode = 0; resizeCol = -1; pic = null
                     if (!ro) {
+                        if (o.y < hdrH && o.x >= hdrW) {
+                            val gridX = o.x - hdrW + st.gx
+                            val cell = colAt(gridX)
+                            val boundary = listOf(cell, cell + 1)
+                                .filter { it in 1 until nCols }
+                                .minByOrNull { kotlin.math.abs(colX[it] - gridX) } ?: -1
+                            if (boundary in 1 until nCols && kotlin.math.abs(colX[boundary] - gridX) <= 24f * d) {
+                                mode = 4
+                                resizeCol = boundary - 1
+                            }
+                        }
                         val sp = st.pic?.takeIf { !it.deleted }
-                        if (sp != null) {
+                        if (mode == 0 && sp != null) {
                             val r = picRect(sp)
                             if (Math.abs(o.x - (hdrW - st.gx + r[2])) < 28f * d && Math.abs(o.y - (hdrH - st.gy + r[3])) < 28f * d) mode = 2 else if (hitPic(o) === sp) mode = 1
                             if (mode != 0) { pic = sp; r.copyInto(da) }
@@ -726,6 +738,7 @@ private fun XGrid(st: XState, book: XBook, sh: XSheet, ev: XEval, t: OfTheme, ro
                 },
                 onDragEnd = {
                     if (mode == 1 || mode == 2) { pic?.moved = true; onPic() }
+                    if (mode == 4) touch()
                     if (mode == 0) {
                         val v = vt.calculateVelocity()
                         val bounds = lim.copyOf()
@@ -734,7 +747,7 @@ private fun XGrid(st: XState, book: XBook, sh: XSheet, ev: XEval, t: OfTheme, ro
                     }
                     mode = 0
                 },
-                onDragCancel = { mode = 0 },
+                onDragCancel = { if (mode == 4) touch(); mode = 0 },
             ) { ch, drag ->
                 ch.consume()
                 when (mode) {
@@ -742,6 +755,16 @@ private fun XGrid(st: XState, book: XBook, sh: XSheet, ev: XEval, t: OfTheme, ro
                         da[0] += sx; da[2] += sx; da[1] += sy; da[3] += sy; pic?.let { applyRect(it, da) }; st.pv++ }
                     2 -> { da[2] += drag.x; da[3] += drag.y; pic?.let { applyRect(it, da) }; st.pv++ }
                     3 -> { val (r, c) = cellOf(ch.position); st.r2 = r; st.c2 = c }
+                    4 -> {
+                        val old = sh.colW[resizeCol] ?: 8.43f
+                        val next = (old + drag.x / (7f * d * z).coerceAtLeast(1f)).coerceIn(4f, 80f)
+                        val shift = (next - old) * 7f * d * z
+                        if (shift != 0f) {
+                            sh.colW[resizeCol] = next
+                            for (i in resizeCol + 1 until colX.size) colX[i] += shift
+                            st.pv++
+                        }
+                    }
                     else -> { vt.addPosition(ch.uptimeMillis, ch.position); st.gx = (st.gx - drag.x).coerceIn(0f, lim[0]); st.gy = (st.gy - drag.y).coerceIn(0f, lim[1]) }
                 }
             }

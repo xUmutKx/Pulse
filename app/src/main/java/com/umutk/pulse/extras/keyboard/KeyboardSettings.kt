@@ -103,6 +103,13 @@ fun KeyboardSettings(back: () -> Unit) {
     // the live keyboard at the bottom is shown only when asked for (the button at the top), so it does not take the room of the settings
     var showKb by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var dataNote by remember { mutableStateOf("") }
+    var shortcutName by remember { mutableStateOf("") }
+    var shortcutText by remember { mutableStateOf("") }
+    var shortcutEntries by remember { mutableStateOf(KeyShortcuts.all(ctx)) }
+    var cornerKeyText by remember { mutableStateOf("a") }
+    var cornerDirection by remember { mutableStateOf("ne") }
+    var cornerValue by remember { mutableStateOf("") }
+    var cornerNote by remember { mutableStateOf("") }
     val homeScroll = rememberScrollState()
     val sectionScroll = rememberScrollState()
     val exportData = androidx.activity.compose.rememberLauncherForActivityResult(com.umutk.pulse.PulsePick.CreateDocument("application/zip")) { uri ->
@@ -319,17 +326,6 @@ fun KeyboardSettings(back: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(10.dp))
-            // corner swipes on the number keys: a preset says what a swipe toward each corner types (off by default; the small marks show it)
-            Title(tr("Corner swipes on the keys", "Tuşlarda köşe kaydırması"))
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                KeyCorners.NUM_PRESETS.forEach { pr ->
-                    val on = KeyboardPrefs.numCorners == pr
-                    Box(Modifier.clip(RoundedCornerShape(12.dp)).background(if (on) T.accent else T.sub.copy(alpha = .12f)).clickable { KeyboardPrefs.numCorners = pr; save() }.padding(horizontal = 14.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
-                        Text(when (pr) { "phone" -> tr("Old phone letters", "Eski telefon harfleri"); "edit" -> tr("Edit functions", "Düzenleme işlevleri"); "symbols" -> tr("Symbols", "Semboller"); "math" -> tr("Maths", "Matematik"); else -> tr("Off", "Kapalı") }, color = if (on) T.bg else T.text, fontSize = 14.sp)
-                    }
-                }
-            }
-            Spacer(Modifier.height(10.dp))
             // the preview: the bottom row of the number pad as it will look
             Title(tr("Preview", "Önizleme"))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -340,13 +336,94 @@ fun KeyboardSettings(back: () -> Unit) {
                 }
             }
         }
-        // swipes on a key (not swipe typing): a flick up, the corners, a circle, out and back, Shift held with another finger
-        KbSection("touch", tr("Key swipes", "Tuş kaydırmaları")) {
+        KbSection("keyboard", tr("Shortcuts", "Kısayollar")) {
+            Text(tr("Type a short name to offer its saved text. Names cannot contain spaces.", "Kaydedilen metni önermek için kısa adını yaz. Adlarda boşluk olmaz."), color = T.sub, fontSize = 12.sp)
+            PField(shortcutName, { shortcutName = it.filterNot { c -> c.isWhitespace() } }, tr("Shortcut name", "Kısayol adı"), Modifier.fillMaxWidth().padding(top = 8.dp))
+            PField(shortcutText, { shortcutText = it }, tr("Text to insert", "Eklenecek metin"), Modifier.fillMaxWidth().padding(top = 6.dp))
+            Text(tr("Use {date}, {time}, or {clip} for the current date, time, or copied text.", "{date}, {time} veya {clip} kullanarak tarihi, saati ya da kopyalanan metni ekle."), color = T.sub, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+            PButton(tr("Save shortcut", "Kısayolu kaydet"), compact = true, modifier = Modifier.padding(top = 8.dp)) {
+                val name = shortcutName.trim().lowercase(KeyboardLayouts.lang(KeyboardPrefs.langList().first()).locale)
+                if (name.isNotEmpty() && shortcutText.isNotEmpty()) {
+                    KeyShortcuts.put(ctx, name, shortcutText)
+                    shortcutEntries = KeyShortcuts.all(ctx)
+                    shortcutName = ""; shortcutText = ""
+                }
+            }
+            shortcutEntries.toSortedMap().forEach { (name, value) ->
+                Row(Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(10.dp)).background(T.panel).clickable { shortcutName = name; shortcutText = value }.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(name, color = T.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Text(value, color = T.sub, fontSize = 12.sp, maxLines = 2)
+                    }
+                    Text(tr("Delete", "Sil"), color = T.sub, fontSize = 12.sp, modifier = Modifier.clickable {
+                        KeyShortcuts.remove(ctx, name)
+                        shortcutEntries = KeyShortcuts.all(ctx)
+                        if (shortcutName == name) { shortcutName = ""; shortcutText = "" }
+                    }.padding(8.dp))
+                }
+            }
+        }
+
+        KbSection("touch", tr("Swipe shortcuts", "Kaydırma kısayolları")) {
+            Switch(tr("Swipe typing", "Kaydırarak yazma"), tr("Slide over the letters to type a word", "Harflerin üzerinde kaydırarak kelime yaz"), KeyboardPrefs.glide) { KeyboardPrefs.glide = it; save() }
             Switch(tr("Flick up for the symbol", "Yukarı kaydırınca sembol"), tr("A short flick up on a key types its first long-press character", "Tuşu kısaca yukarı kaydırmak uzun basış karakterini yazar"), KeyboardPrefs.flick) { KeyboardPrefs.flick = it; save() }
             Switch(tr("Corner swipes", "Köşe kaydırmaları"), tr("Swipe a letter toward a corner for the symbol or key written there (Esc, Tab, Copy ...). Turns swipe typing off", "Harfi köşesine kaydırınca orada yazan sembol ya da tuş çalışır (Esc, Tab, Kopyala ...). Kaydırarak yazmayı kapatır"), KeyboardPrefs.corners) { KeyboardPrefs.corners = it; save() }
             if (KeyboardPrefs.corners) Switch(tr("Symbols on the corners", "Köşelerde semboller"), tr("The small labels around each letter", "Her harfin çevresindeki küçük yazılar"), KeyboardPrefs.cornerHints) { KeyboardPrefs.cornerHints = it; save() }
+            Text(tr("Assign your own result to a key and swipe direction. Use @copy, @paste, or another key action for commands.", "Bir tuş ve kaydırma yönü için kendi sonucunu ata. Komutlar için @copy, @paste veya başka bir tuş işlemi kullan."), color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                PField(cornerKeyText, { cornerKeyText = it.filter(Char::isLetterOrDigit).take(1).lowercase() }, tr("Key", "Tuş"), Modifier.weight(1f))
+                PField(cornerValue, { cornerValue = it; cornerNote = "" }, tr("Text or @action", "Metin veya @işlem"), Modifier.weight(2f))
+            }
+            val cornerDirections = listOf("nw" to 45f, "n" to 90f, "ne" to 135f, "w" to 0f, "e" to 180f, "sw" to 315f, "s" to 270f, "se" to 225f)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                cornerDirections.forEach { (id, rotation) ->
+                    val selected = cornerDirection == id
+                    Box(Modifier.size(32.dp).clip(RoundedCornerShape(9.dp))
+                        .background(if (selected) T.accent else T.sub.copy(alpha = .12f))
+                        .clickable { cornerDirection = id }, contentAlignment = Alignment.Center) {
+                        PIcon("back", if (selected) T.bg else T.text, 16.dp, Modifier.graphicsLayer(rotationZ = rotation))
+                    }
+                }
+            }
+            if (cornerNote.isNotEmpty()) Text(cornerNote, color = T.sub, fontSize = 12.sp)
+            PButton(tr("Add swipe shortcut", "Kaydırma kısayolu ekle"), compact = true, modifier = Modifier.padding(top = 6.dp)) {
+                val value = cornerValue.trim()
+                val action = value.removePrefix("@")
+                val validKey = cornerKeyText.length == 1 && cornerKeyText[0].isLetterOrDigit()
+                val validValue = value.isNotEmpty() && (!value.startsWith("@") || ExtraKeys.all.any { it.id == action })
+                if (!validKey || !validValue) {
+                    cornerNote = tr("Enter one letter or number and valid text or an @action.", "Bir harf veya rakam ile geçerli metin ya da @işlem gir.")
+                } else {
+                    KeyboardPrefs.cornerShortcuts = KeyboardPrefs.cornerShortcuts + ("${cornerKeyText}:$cornerDirection" to value)
+                    if (cornerKeyText[0].isLetter()) KeyboardPrefs.corners = true
+                    save()
+                    cornerValue = ""
+                    cornerNote = ""
+                }
+            }
+            KeyboardPrefs.cornerShortcuts.toSortedMap().forEach { (id, value) ->
+                val key = id.substringBefore(':')
+                val direction = id.substringAfter(':')
+                Row(Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(10.dp)).background(T.panel).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("$key ${direction.uppercase()}", color = T.text, fontSize = 14.sp)
+                    Text(value, color = T.sub, fontSize = 13.sp, modifier = Modifier.weight(1f).padding(horizontal = 8.dp), maxLines = 1)
+                    Box(Modifier.clickable {
+                        KeyboardPrefs.cornerShortcuts = KeyboardPrefs.cornerShortcuts - id
+                        save()
+                    }.padding(6.dp), contentAlignment = Alignment.Center) { PIcon("close", T.sub, 16.dp) }
+                }
+            }
             Switch(tr("Shift + key", "Shift + tuş"), tr("Hold Shift with one finger and tap a key with another: its extra character is typed (/ @ ...)", "Bir parmağınla Shift'i basılı tut, diğeriyle bir tuşa dokun: tuşun ek karakteri yazılır (/ @ ...)"), KeyboardPrefs.holdShiftSymbols) { KeyboardPrefs.holdShiftSymbols = it; save() }
             Switch(tr("Circle and round trip", "Daire ve gidiş-dönüş"), tr("A circle on a letter types its capital, out and back types its accent. Turns swipe typing off", "Harfte daire büyük harfini, gidip dönmek aksanlısını yazar. Kaydırarak yazmayı kapatır"), KeyboardPrefs.circleGestures) { KeyboardPrefs.circleGestures = it; save() }
+            Title(tr("Number-key swipe shortcuts", "Sayı tuşu kaydırma kısayolları"))
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                KeyCorners.NUM_PRESETS.forEach { pr ->
+                    val on = KeyboardPrefs.numCorners == pr
+                    Box(Modifier.clip(RoundedCornerShape(12.dp)).background(if (on) T.accent else T.sub.copy(alpha = .12f)).clickable { KeyboardPrefs.numCorners = pr; save() }.padding(horizontal = 14.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
+                        Text(when (pr) { "phone" -> tr("Old phone letters", "Eski telefon harfleri"); "edit" -> tr("Edit functions", "Düzenleme işlevleri"); "symbols" -> tr("Symbols", "Semboller"); "math" -> tr("Maths", "Matematik"); else -> tr("Off", "Kapalı") }, color = if (on) T.bg else T.text, fontSize = 14.sp)
+                    }
+                }
+            }
         }
 
         KbSection("keyboard", tr("Keys and rows", "Tuşlar ve satırlar")) {
@@ -362,11 +439,11 @@ fun KeyboardSettings(back: () -> Unit) {
                     }
                 }
             }
-            Switch(tr("Swipe typing", "Kaydırarak yazma"), tr("Slide over the letters to type a word", "Harflerin üstünde kaydırarak kelime yaz"), KeyboardPrefs.glide) { KeyboardPrefs.glide = it; save() }
             Switch(tr("Files in the bar", "Çubukta dosyalar"), tr("Five letters of a file's name offer that file at the right of the bar", "Bir dosya adının beş harfi yazılınca o dosya çubuğun sağında önerilir"), KeyboardPrefs.fileSuggest) { KeyboardPrefs.fileSuggest = it; save() }
             Switch(tr("Phone keypad (multi-tap)", "Telefon tuş takımı (çoklu basış)"), tr("Letters on nine digit keys, as on an old phone", "Harfler dokuz rakam tuşunda, eski telefonlardaki gibi"), KeyboardPrefs.multiTap) { KeyboardPrefs.multiTap = it; save() }
             Switch(tr("Animations", "Animasyonlar"), "", KeyboardPrefs.anim) { KeyboardPrefs.anim = it; save() }
             Switch(tr("Smooth mode", "Akıcı mod"), tr("No animations, effects, RGB light or neural weighing", "Animasyon, efekt, RGB ışık ve sinirsel tartım yok"), KeyboardPrefs.smooth) { KeyboardPrefs.smooth = it; save() }
+            Switch(tr("Reduce effects while video plays", "Video oynarken efektleri azalt"), tr("Automatically quiets keyboard effects while video playback is active", "Video oynatılırken klavye efektlerini otomatik azaltır"), KeyboardPrefs.autoSmoothVideo) { KeyboardPrefs.autoSmoothVideo = it; save() }
             // (the Samsung look has its own switch, off until it is asked for)
             if (KeyboardPrefs.theme == "samsung") Switch(tr("Extra key row (Samsung look)", "Ek tuş satırı (Samsung görünümü)"), tr("Esc, Tab, Ctrl, Alt, Win, arrows", "Esc, Tab, Ctrl, Alt, Win, oklar"), KeyboardPrefs.samProRow) { KeyboardPrefs.samProRow = it; save() }
             Switch(tr("Extra key row", "Ek tuş satırı"), tr("Esc, Tab, Ctrl, Alt, Win, arrows, F-keys", "Esc, Tab, Ctrl, Alt, Win, oklar, F tuşları"), KeyboardPrefs.proRow) { KeyboardPrefs.proRow = it; save() }

@@ -408,9 +408,9 @@ private fun PlayerGlassSheet(
     }
 }
 
-/** The same glass as the other player sheets, but a panel on the right side of the screen (the quality list), with a clear backdrop so the video stays visible. */
+/** A compact bottom sheet for quality choices; the video remains visible behind it. */
 @Composable
-fun PlayerSideGlassSheet(
+fun PlayerBottomGlassSheet(
     title: String,
     trailing: String?,
     backdrop: Backdrop,
@@ -419,27 +419,33 @@ fun PlayerSideGlassSheet(
 ) {
     val c = MaterialTheme.colorScheme
     BackHandler(onBack = onDismiss)
-    val shape = RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp)
+    val shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
     val spec = glassSpec(shape = shape, tint = sheetFill(), blur = 28.dp, refractionHeight = 14.dp, refractionAmount = 18.dp)
-    Box(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
         Box(
             Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
         )
         Column(
             modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .fillMaxHeight()
-                .width(340.dp)
+                .align(Alignment.BottomCenter)
+                .widthIn(max = 420.dp)
+                .fillMaxWidth()
+                .heightIn(max = maxHeight * .56f)
                 .liquidGlass(backdrop, spec)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {})
-                .padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+                .padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 12.dp),
         ) {
+            Box(
+                Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp)
+                    .size(width = 36.dp, height = 4.dp).clip(CircleShape)
+                    .background(c.onSurfaceVariant.copy(alpha = .35f)),
+            )
             Row(Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(title, fontFamily = RoundedHeavy, fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.weight(1f))
                 if (trailing != null) Text(trailing, color = c.onSurfaceVariant, fontSize = 11.sp, modifier = Modifier.padding(end = 8.dp))
                 CircleAction(Icons.Rounded.Close, "Close", onDismiss)
             }
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), content = content)
+            Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()), content = content)
         }
     }
 }

@@ -119,10 +119,11 @@ internal fun SubMenu(
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 listOf(tr("Upright", "Dikey") to Icons.Outlined.StayCurrentPortrait, tr("Sideways", "Yatay") to Icons.Outlined.StayCurrentLandscape, tr("Small window", "Küçük pencere") to Icons.Outlined.PictureInPicture).forEachIndexed { i, (n, ic) -> chip(n, where == i, ic) { where = i } }
                             }
-                            val now = when (where) { 0 -> prefs.subSizePort; 1 -> prefs.subSize; else -> prefs.subSizePip }.coerceIn(18, 56)
+                            val minimum = if (where == 2) 8 else 18
+                            val now = when (where) { 0 -> prefs.subSizePort; 1 -> prefs.subSize; else -> prefs.subSizePip }.coerceIn(minimum, 56)
                             Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 androidx.compose.material3.Slider(
-                                    value = now.toFloat(), valueRange = 18f..56f, steps = 37, modifier = Modifier.weight(1f),
+                                    value = now.toFloat(), valueRange = minimum.toFloat()..56f, steps = 55 - minimum, modifier = Modifier.weight(1f),
                                     onValueChange = { v -> val n = v.toInt(); when (where) { 0 -> prefs.subSizePort = n; 1 -> prefs.subSize = n; else -> prefs.subSizePip = n }; bump() },
                                     colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = Look.accent, activeTrackColor = Look.accent, inactiveTrackColor = w.sub.copy(alpha = .3f)),
                                 )

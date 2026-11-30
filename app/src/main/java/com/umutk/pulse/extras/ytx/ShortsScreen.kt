@@ -287,10 +287,13 @@ fun ShortsScreen(
     val inPip = pip?.active == true
 
     DisposableEffect(exo) {
-        (context as? YtxActivity)?.shortsPlayerHolder = exo
+        val host = context as? YtxActivity
+        host?.shortsPlayerHolder = exo
+        host?.refreshKeyboardVideoState()
         onDispose {
-            if ((context as? YtxActivity)?.shortsPlayerHolder == exo) {
-                (context as? YtxActivity)?.shortsPlayerHolder = null
+            if (host?.shortsPlayerHolder == exo) {
+                host.shortsPlayerHolder = null
+                host.refreshKeyboardVideoState()
             }
             pip?.updateAutoPip(false)
         }
@@ -379,6 +382,7 @@ fun ShortsScreen(
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (isPlaying) playing = true
+                (context as? YtxActivity)?.refreshKeyboardVideoState()
             }
 
             override fun onPlaybackStateChanged(state: Int) {

@@ -46,7 +46,7 @@ object KbAnywhere {
         AccessKeyboard.setOn(c, true)
         prefs(c).edit().putBoolean(PENDING_SHOW, true).apply()
         Thread {
-            if (!AccessKeyboard.serviceEnabled(c) && !com.umutk.pulse.BuildConfig.SAFE) {
+            if (!AccessKeyboard.serviceEnabled(c) && com.umutk.pulse.BuildConfig.ROOT_ALLOWED) {
                 if (com.umutk.pulse.Shell.root != true) com.umutk.pulse.Shell.detectRoot()
                 if (com.umutk.pulse.Shell.root == true) enableWithRoot(c)
             }
