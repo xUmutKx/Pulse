@@ -261,6 +261,7 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
     var seeking by remember { mutableStateOf(false) }
     var cur by remember { mutableIntStateOf(index.coerceIn(items.indices)) }
     var tracks by remember { mutableStateOf(Tracks.EMPTY) }
+    var embeddedCues by remember { mutableStateOf<List<androidx.media3.common.text.Cue>>(emptyList()) }
     var vsize by remember { mutableStateOf(VideoSize.UNKNOWN) }
     var inPip by remember { mutableStateOf(false) }
     // set while the video was in the picture-in-picture window: when that window is closed (the activity stops), the video stops too
@@ -409,7 +410,7 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
             val text = cueAt(cues, player.currentPosition - subDelay)
             if (text != last) {
                 last = text
-                v.setCues(if (text.isEmpty()) emptyList() else listOf(androidx.media3.common.text.Cue.Builder().setText(text).build()))
+                v.setCues(if (text.isEmpty()) emptyList() else listOf(androidx.media3.common.text.Cue.Builder().setText(text).build().centeredForVideo()))
             }
             kotlinx.coroutines.delay(100)
         }
@@ -479,8 +480,19 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
             if (still >= 3000 || framesStill >= 2500) { still = 0; framesStill = 0; jumpPast(false) }
         }
     }
+    LaunchedEffect(inPip, embeddedCues, subView) {
+        val target = subView ?: return@LaunchedEffect
+        if (inPip && embeddedCues.isNotEmpty()) target.setCues(embeddedCues.map { it.centeredForVideo() })
+    }
     DisposableEffect(player) {
         val l = object : Player.Listener {
+            override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
+                embeddedCues = cueGroup.cues
+                if (act?.isInPictureInPictureMode != true) return
+                val target = subView ?: return
+                val centered = cueGroup.cues.map { it.centeredForVideo() }
+                target.post { if (act?.isInPictureInPictureMode == true) target.setCues(centered) }
+            }
             // a file that cannot be read or decoded at one place: past that place, not the end of the video
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                 val code = error.errorCode
@@ -561,6 +573,10 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
         val win = act?.window
         val ctl = win?.let { WindowCompat.getInsetsController(it, view) }
         val oldBright = win?.attributes?.screenBrightness ?: -1f
+        val oldCutoutMode = if (android.os.Build.VERSION.SDK_INT >= 28) win?.attributes?.layoutInDisplayCutoutMode else null
+        if (android.os.Build.VERSION.SDK_INT >= 28) win?.attributes = win.attributes.also {
+            it.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        }
         if (prefs.keepAwake) win?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         if (prefs.rememberBright && prefs.bright > 0f) win?.attributes = win.attributes.also { it.screenBrightness = prefs.bright }
         ctl?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -569,6 +585,7 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
             win?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             ctl?.show(WindowInsetsCompat.Type.systemBars())
             win?.attributes = win.attributes.also { it.screenBrightness = oldBright }
+            if (android.os.Build.VERSION.SDK_INT >= 28 && oldCutoutMode != null) win?.attributes = win.attributes.also { it.layoutInDisplayCutoutMode = oldCutoutMode }
             act?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             if (android.os.Build.VERSION.SDK_INT >= 31) runCatching { act?.setPictureInPictureParams(PictureInPictureParams.Builder().setAutoEnterEnabled(false).build()) }
             MediaService.stop(ctx, VideoPlaybackService::class.java)

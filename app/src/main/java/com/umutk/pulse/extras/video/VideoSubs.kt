@@ -6,6 +6,7 @@ import android.graphics.Typeface
 import android.net.Uri
 import android.os.Environment
 import androidx.media3.common.C
+import androidx.media3.common.text.Cue
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.ui.CaptionStyleCompat
@@ -116,3 +117,10 @@ internal fun SubtitleView.applySubPrefs(p: VideoPrefs, pip: Boolean = false, lan
     val m = (p.subMargin * resources.displayMetrics.density).toInt()
     setPadding(m, 0, m, 0)
 }
+
+internal fun Cue.centeredForVideo(): Cue = buildUpon()
+    .setPosition(.5f)
+    .setPositionAnchor(Cue.ANCHOR_TYPE_MIDDLE)
+    .setTextAlignment(android.text.Layout.Alignment.ALIGN_CENTER)
+    .setMultiRowAlignment(android.text.Layout.Alignment.ALIGN_CENTER)
+    .build()

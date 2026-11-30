@@ -269,7 +269,7 @@ private fun MiniBody(
         var last = "\u0000"
         while (true) {
             val text = cueAt(list, p.currentPosition - cueDelay)
-            if (text != last) { last = text; sv.setCues(if (text.isEmpty()) emptyList() else listOf(androidx.media3.common.text.Cue.Builder().setText(text).build())) }
+            if (text != last) { last = text; sv.setCues(if (text.isEmpty()) emptyList() else listOf(androidx.media3.common.text.Cue.Builder().setText(text).build().centeredForVideo())) }
             delay(100)
         }
     }
