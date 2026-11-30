@@ -15,6 +15,13 @@ class EmojiDataTest {
     }
 
     @Test
+    fun one_character_does_not_offer_emoji_or_symbol_suggestions() {
+        assertTrue(
+            EmojiData.chooseSuggestions("a", setOf("😀", "♡"), "😀", listOf("😀"), listOf("♡")).isEmpty(),
+        )
+    }
+
+    @Test
     fun flower_offers_a_unicode_symbol_alongside_its_emoji() {
         assertEquals(
             listOf("🌸", "⚘"),

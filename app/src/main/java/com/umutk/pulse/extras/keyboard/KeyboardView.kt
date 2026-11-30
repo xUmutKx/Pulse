@@ -592,6 +592,14 @@ private fun kbBarHeight(): androidx.compose.ui.unit.Dp {
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> Unit, onRelease: () -> Unit) {
+    val floatingKeyboard = KeyboardPrefs.floatNow || LocalOverlayKb.current
+    val context = LocalContext.current
+    val emojiSuggestions by androidx.compose.runtime.produceState(emptyList<String>(), floatingKeyboard, st.suggestionQuery, KeyboardPrefs.emojiPredictions) {
+        val query = st.suggestionQuery
+        value = if (floatingKeyboard && KeyboardPrefs.emojiPredictions && EmojiData.norm(query).trim().length >= 2) {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { EmojiData.suggestions(context, query).take(2) }
+        } else emptyList()
+    }
     if (st.trans) { TransBar(th, st, act); return }
     // "save this login?" on the keys, not in a notification: the bar shows it while the answer is open (ten minutes)
     val ask = LoginSaver.live()
@@ -606,11 +614,13 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
         return
     }
     // the Samsung look: while there is nothing to suggest the bar holds its round tool buttons (the smart fix, emoji, translate, clipboard, settings, more)
-    val samBar = th.samsung && st.panel == "keys" && st.inline.isEmpty() && st.slots.none { it.isNotEmpty() }
+    val samBar = th.samsung && st.panel == "keys" && st.inline.isEmpty() && st.slots.none { it.isNotEmpty() } &&
+        !(floatingKeyboard && KeyboardPrefs.emojiPredictions && EmojiData.norm(st.suggestionQuery).trim().length >= 2)
     // a field that takes suggestions keeps its bar at full height while nothing is suggested (a word the dictionary does not know): the bar used to shrink to a thin handle and
     // grow again with the next word, and the keys jumped up and down with it. Only a field without suggestions (a password box, a number field), or the setting off, gives the room to the keys
     val keepBar = KeyboardPrefs.suggestions && (!st.plain || st.terminal) && st.panel == "keys"
-    val barHasContent = samBar || keepBar || st.toolbar || st.panel != "keys" || st.inline.isNotEmpty() || st.slots.any { it.isNotEmpty() }
+    val floatingEmojiBar = floatingKeyboard && KeyboardPrefs.emojiPredictions && st.panel == "keys"
+    val barHasContent = samBar || keepBar || floatingEmojiBar || st.toolbar || st.panel != "keys" || st.inline.isNotEmpty() || st.slots.any { it.isNotEmpty() }
     // no suggestions: no container, only a short handle line just above the keys (the space of an empty bar is given to the keys)
     if (!barHasContent) {
         Box(Modifier.fillMaxWidth().height(18.dp), contentAlignment = Alignment.Center) {
@@ -670,6 +680,26 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
             }
         } else if (st.emailBar) {
             EmailChips(st, th, act)
+        } else if (floatingKeyboard) {
+            Row(Modifier.weight(1f).fillMaxSize(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                if (st.panel == "keys") {
+                    emojiSuggestions.take(2).forEach { emoji ->
+                        Box(
+                            Modifier.padding(start = 4.dp).size(36.dp).clip(CircleShape).background(th.special)
+                                .combinedClickable(
+                                    onClick = { act.emoji(emoji) },
+                                    onLongClick = {
+                                        act.longFeedback()
+                                        st.panel = "emoji"
+                                        st.emojiQuery = st.suggestionQuery
+                                        st.gifSearch = false
+                                    },
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) { Text(emoji, color = th.text, fontSize = 23.sp, maxLines = 1) }
+                    }
+                }
+            }
         } else {
             Row(Modifier.weight(1f).fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                 // long words get more of the bar; when three would not fit whole, the last one steps aside so no word is cut with dots
@@ -1644,6 +1674,7 @@ private fun Preview(th: KbTheme, st: KbState) {
 @Composable
 private fun EmojiPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.compose.ui.unit.Dp, split: Boolean = false) {
     val ctx = LocalContext.current
+    val floatingKeyboard = KeyboardPrefs.floatNow || LocalOverlayKb.current
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { st.artKeys = false } }
     // every emoji of Unicode and the kaomoji, read once from the app
     val all by androidx.compose.runtime.produceState(emptyList<EmojiItem>()) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { EmojiData.load(ctx) } }
@@ -1653,6 +1684,11 @@ private fun EmojiPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.
     // the category (the bar above the keyboard holds the icons) lives in the state, so the bar and the pages agree
     val tab = st.emojiTab
     val q = st.emojiQuery
+    val searchSuggestions by androidx.compose.runtime.produceState(emptyList<String>(), floatingKeyboard, q, KeyboardPrefs.emojiPredictions) {
+        value = if (floatingKeyboard && KeyboardPrefs.emojiPredictions && !st.gifSearch && q != null && EmojiData.norm(q).trim().length >= 2) {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { EmojiData.suggestions(ctx, q).take(2) }
+        } else emptyList()
+    }
     val fams by androidx.compose.runtime.produceState(emptyList<KeyboardSymbols.Family>()) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { KeyboardSymbols.load(ctx) } }
     var g by remember { mutableStateOf(0) }
     var sub by remember { mutableStateOf(0) }
@@ -1727,6 +1763,11 @@ private fun EmojiPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.
                 // GIF: the same box looks for GIFs (Tenor; a key in the settings is optional)
                 Box(Modifier.padding(end = 8.dp).height(30.dp).clip(RoundedCornerShape(15.dp)).background(if (st.gifSearch) th.accent else th.special).clickable { st.gifSearch = !st.gifSearch }.padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
                     Text("GIF", color = if (st.gifSearch) th.onAccent else th.text, fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                }
+                searchSuggestions.take(2).forEach { emoji ->
+                    Box(Modifier.size(34.dp).clip(CircleShape).clickable { act.emoji(emoji) }, contentAlignment = Alignment.Center) {
+                        Text(emoji, color = th.text, fontSize = 22.sp, maxLines = 1)
+                    }
                 }
             } else if (toneBase != null) {
                 val base = toneBase!!

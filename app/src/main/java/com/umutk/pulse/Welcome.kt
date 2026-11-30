@@ -269,8 +269,8 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "keyboard" to (tr("The floating keyboard now toggles consistently from Toolkit, Quick Settings, and its movable button; turning it off in Quick Settings also hides the button, and its width can be resized.",
-        "Yüzen klavye artık Araçlar'dan, Hızlı Ayarlar'dan ve taşınabilir düğmesinden tutarlı biçimde açılıp kapanır; Hızlı Ayarlar'dan kapatınca düğme de gizlenir, genişliği ayarlanabilir.")),
+    "keyboard" to (tr("The floating keyboard toggles consistently from Toolkit, Quick Settings, and its movable button; turning it off in Quick Settings also hides the button. It offers two matching emoji or symbols together at the right, and holding one opens emoji search.",
+        "Yüzen klavye Araçlar'dan, Hızlı Ayarlar'dan ve taşınabilir düğmesinden tutarlı biçimde açılıp kapanır; Hızlı Ayarlar'dan kapatınca düğme de gizlenir. Sağda eşleşen iki emoji veya sembol gösterir; basılı tutunca emoji araması açılır.")),
     "accessibility" to (tr("Opening the floating keyboard resumes after its accessibility service is enabled.",
         "Erişilebilirlik hizmeti açıldıktan sonra yüzen klavye isteği otomatik sürer.")),
     "office" to (tr("Office Recents stay in sync, avoid duplicate documents, remove missing files, and let you remove entries.",

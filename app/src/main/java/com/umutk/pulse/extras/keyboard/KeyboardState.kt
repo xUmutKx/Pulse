@@ -65,6 +65,8 @@ class KbState {
     var emailBar by mutableStateOf(false)
     /** The letters typed so far in the word under way (shown as a quoted slot when it differs from the middle one). */
     var enter by mutableStateOf("newline")
+    /** The current word used by the floating keyboard's emoji-only suggestion strip. */
+    var suggestionQuery by mutableStateOf("")
     var dark by mutableStateOf(true)
     var incognito by mutableStateOf(false)
     var toolbar by mutableStateOf(false)

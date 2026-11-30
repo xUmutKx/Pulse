@@ -3194,8 +3194,9 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     }
 
     private fun updateSuggestions() {
+        st.suggestionQuery = word.toString().ifEmpty { prevWord.orEmpty() }
         // no text field to write in (a game, a screen with no field): the bar has nothing to suggest, and nothing looks like typing
-        if (currentInputConnection == null || (currentInputEditorInfo?.inputType == 0 && !st.terminal)) { st.slots = listOf("", "", ""); slotWords = arrayOf("", "", ""); target = null; return }
+        if (currentInputConnection == null || (currentInputEditorInfo?.inputType == 0 && !st.terminal)) { st.suggestionQuery = ""; st.slots = listOf("", "", ""); slotWords = arrayOf("", "", ""); target = null; return }
         refreshClipboardIfChanged()
         if (st.trans) scheduleTrans()
         // a terminal (Termux): no word is open and nothing is mended, but the bar offers the commands and the words typed there before

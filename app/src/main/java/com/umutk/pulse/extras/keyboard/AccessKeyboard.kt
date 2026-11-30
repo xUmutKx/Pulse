@@ -209,6 +209,7 @@ class AccessKeyboardService : AccessibilityService() {
         val st = KbState().apply {
             dark = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
             lang = KeyboardPrefs.langList().first()
+            suggestionQuery = this@AccessKeyboardService.suggestionWord()
         }
         padState = st
         val act = OverlayActions(this, st)
@@ -269,6 +270,16 @@ class AccessKeyboardService : AccessibilityService() {
     fun typeText(s: String) { if (focusedField()?.also { runCatching { it.recycle() } } != null) commitText(s) else AccessScratch.text += s }
     fun backspaceKey() { if (focusedField()?.also { runCatching { it.recycle() } } != null) deleteBefore() else AccessScratch.text = AccessScratch.text.dropLast(1) }
     fun enterKey() { if (focusedField()?.also { runCatching { it.recycle() } } != null) enter() else AccessScratch.text += "\n" }
+    fun suggestionWord(): String {
+        val node = focusedField() ?: return AccessScratch.text.trimEnd().takeLastWhile(Char::isLetter)
+        return try {
+            val text = node.text?.toString().orEmpty()
+            val cursor = node.textSelectionStart.takeIf { it >= 0 }?.coerceIn(0, text.length) ?: text.length
+            text.substring(0, cursor).trimEnd().takeLastWhile(Char::isLetter)
+        } finally {
+            runCatching { node.recycle() }
+        }
+    }
 
     /** The cursor of the focused field moves by [delta] characters. */
     fun moveCursor(delta: Int) {
@@ -516,21 +527,22 @@ class AccessKeyboardService : AccessibilityService() {
 
 /** What the keys of the floating keyboard do: they write through the accessibility service into the field that has the focus (or the pad's own box). */
 private class OverlayActions(private val svc: AccessKeyboardService, private val st: KbState) : KbActions by NoKbActions {
+    private fun refreshQuery() { st.suggestionQuery = svc.suggestionWord() }
     override fun type(s: String) {
         st.keyTick++
         val q = st.emojiQuery
         if (st.panel == "emoji" && q != null) { st.emojiQuery = q + s; return }
-        svc.typeText(s); if (st.shift == 1) st.shift = 0
+        svc.typeText(s); refreshQuery(); if (st.shift == 1) st.shift = 0
     }
-    override fun backspace() { st.keyTick++; svc.backspaceKey() }
+    override fun backspace() { st.keyTick++; svc.backspaceKey(); refreshQuery() }
     override fun enter() = svc.enterKey()
-    override fun space() { st.keyTick++; svc.typeText(" ") }
+    override fun space() { st.keyTick++; svc.typeText(" "); refreshQuery() }
     override fun shift() { st.shift = (st.shift + 1) % 3 }
     override fun page(p: Int) { st.page = p; st.panel = "keys" }
     override fun emojiPanel() { st.emojiQuery = null; st.panel = if (st.panel == "emoji") "keys" else "emoji" }
     override fun lang() { val l = KeyboardPrefs.langList(); st.lang = l[(l.indexOf(st.lang) + 1).mod(l.size)] }
-    override fun emoji(e: String) = svc.typeText(e)
-    override fun paste(s: String) = svc.typeText(s)
+    override fun emoji(e: String) { svc.typeText(e); refreshQuery() }
+    override fun paste(s: String) { svc.typeText(s); refreshQuery() }
     override fun arrow(code: Int) = svc.arrowKey(code)
     override fun moveCursor(delta: Int) = svc.moveCursor(delta)
     override fun edit(id: String) { if (id == "capslock") st.shift = if (st.shift == 2) 0 else 2 else svc.editAction(id) }

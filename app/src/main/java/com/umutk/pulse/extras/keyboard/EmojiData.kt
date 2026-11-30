@@ -90,6 +90,7 @@ object EmojiData {
         emoji: List<String>,
         symbols: List<String>,
     ): List<String> {
+        if (norm(query).trim().length < 2) return emptyList()
         val featured = when (norm(query).trim()) {
             "cool", "havali" -> listOf("🆒", "😎")
             else -> emptyList()
