@@ -1349,6 +1349,7 @@ private fun RowScope.ActionKey(th: KbTheme, h: androidx.compose.ui.unit.Dp, icon
 
 @Composable
 private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, keyH: androidx.compose.ui.unit.Dp, small: Boolean = false) {
+    val context = LocalContext.current
     var rect by remember { mutableStateOf(Rect.Zero) }
     var down by remember { mutableStateOf(false) }
     val actNow by rememberUpdatedState(act)
@@ -1397,6 +1398,7 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                     var long = false
                     // a key whose long press runs an action (the comma's voice typing): the pop-up characters never open for it
                     var held = false
+                    var assistantHold = false
                     var sel = -1
                     var spaceDragged = false
                     var lastStep = 0
@@ -1434,7 +1436,14 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                                     // held long enough: a whole word per repeat instead of a letter, with a tick under the finger each time
                                     if (!quick) { delRepeats++; a.deleteWord(); view.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK); due = now + maxOf(55L, 230L - delRepeats * 22L) } else due = now + 55L
                                 }
-                                KeyKind.SPACE -> { if (KeyboardPrefs.cursorControl) { long = true; spaceDragged = true; st.cursorDrag = true; startX = curX; startY = curY; lastStep = 0; lastLine = 0; a.feedback() }; due = Long.MAX_VALUE / 2 }
+                                KeyKind.SPACE -> {
+                                    if (KeyboardPrefs.spaceAssistant != KeyboardAssistant.NONE) {
+                                        long = true; held = true; assistantHold = true; st.preview = null; a.feedback()
+                                    } else if (KeyboardPrefs.cursorControl) {
+                                        long = true; spaceDragged = true; st.cursorDrag = true; startX = curX; startY = curY; lastStep = 0; lastLine = 0; a.feedback()
+                                    }
+                                    due = Long.MAX_VALUE / 2
+                                }
                                 KeyKind.SHIFT -> { long = true; due = Long.MAX_VALUE / 2 }
                                 // the comma, the period and the key beside ?123 run the action chosen for them in Settings; "none" leaves the key's own pop-up characters
                                 KeyKind.COMMA, KeyKind.PERIOD, KeyKind.MENU, KeyKind.EMOJI, KeyKind.LANG -> {
@@ -1507,6 +1516,7 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                                 glide && key.alts.isNotEmpty() && KeyboardPrefs.flick && up > 24.dp.toPx() -> a.type(key.alts[0])
                                 glide -> a.type(key.label)
                                 long && sel >= 0 && key.alts.isNotEmpty() -> a.type(key.alts[sel.coerceIn(0, key.alts.lastIndex)])
+                                assistantHold && !spaceDragged -> a.menu("assistant")
                                 spaceDragged -> {}
                                 long && key.kind == KeyKind.SHIFT -> if (!st.shiftUsed) a.edit("capslock")
                                 !long -> when (key.kind) {
@@ -1550,7 +1560,7 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                             key.kind == KeyKind.DELETE && KeyboardPrefs.quickDelete && !quick && dx < -28.dp.toPx() -> { quick = true; a.quickDeleteStart(); startX = c.position.x }
                             key.kind == KeyKind.DELETE && quick -> a.quickDelete((-dx / 14.dp.toPx()).toInt().coerceAtLeast(0))
                             // sliding along the space key moves the cursor, held first or not
-                            key.kind == KeyKind.SPACE && KeyboardPrefs.cursorControl && !spaceDragged && (abs(dx) > 18.dp.toPx() || abs(c.position.y - startY) > 18.dp.toPx()) -> { spaceDragged = true; st.cursorDrag = true; long = true; startX = c.position.x; startY = c.position.y; lastStep = 0; lastLine = 0; a.feedback() }
+                            key.kind == KeyKind.SPACE && KeyboardPrefs.cursorControl && !spaceDragged && (abs(dx) > 18.dp.toPx() || abs(c.position.y - startY) > 18.dp.toPx()) -> { spaceDragged = true; assistantHold = false; st.cursorDrag = true; long = true; startX = c.position.x; startY = c.position.y; lastStep = 0; lastLine = 0; a.feedback() }
                             spaceDragged && key.kind == KeyKind.SPACE -> {
                                 // across: exactly a letter per unit of slide for the first six letters (it stops where the finger is, it never runs past a letter), and only after that the slide
                                 // speeds up, gently, so a long swipe still crosses a line of text; and the cursor never takes more than four letters in one step: it follows the finger
@@ -1615,7 +1625,24 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                 KeyKind.EMOJI -> { Icon(kbIcon(th, "EmojiEmotions"), null, tint = fg, modifier = Modifier.size(24.dp)); HoldHint(th, k.kind) }
                 KeyKind.MENU -> { Icon(kbIcon(th, "MoreHoriz"), null, tint = fg, modifier = Modifier.size(24.dp)); HoldHint(th, k.kind) }
                 KeyKind.LANG -> { Icon(kbIcon(th, "Language"), null, tint = fg, modifier = Modifier.size(24.dp)); HoldHint(th, k.kind) }
-                KeyKind.SPACE -> { SpaceDeco(); Text(k.label, color = if (th.samsung) th.text else th.sub, fontSize = if (th.samsung) 14.sp else 12.sp, maxLines = 1) }
+                KeyKind.SPACE -> {
+                    SpaceDeco()
+                    val assistant = KeyboardPrefs.spaceAssistant
+                    if (assistant == KeyboardAssistant.NONE) {
+                        Text(k.label, color = if (th.samsung) th.text else th.sub, fontSize = if (th.samsung) 14.sp else 12.sp, maxLines = 1)
+                    } else {
+                        val label = KeyboardAssistant.shortLabel(context, assistant)
+                        val icon = remember(assistant) {
+                            if (assistant == KeyboardAssistant.SYSTEM) null
+                            else runCatching { context.packageManager.getApplicationIcon(assistant).toBitmap(48, 48).asImageBitmap() }.getOrNull()
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            if (assistant == KeyboardAssistant.SYSTEM) Icon(kbIcon(th, "Search"), null, tint = th.sub, modifier = Modifier.size(14.dp))
+                            else if (icon != null) Image(icon, null, Modifier.size(14.dp))
+                            Text(label.ifBlank { k.label }, color = if (th.samsung) th.text else th.sub, fontSize = 11.sp, maxLines = 1)
+                        }
+                    }
+                }
                 KeyKind.MODE, KeyKind.SYMBOLS2 -> Text(k.label, color = fg, fontSize = if (th.samsung) 18.sp else 15.sp, maxLines = 1)
                 KeyKind.MULTI -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(k.label.last().toString(), color = fg, fontSize = (fs.value * .8f).sp, maxLines = 1)

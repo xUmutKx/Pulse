@@ -102,6 +102,8 @@ fun Welcome(onDone: () -> Unit) {
                 "iOS klavyede degradeli zemin ve yumuşak kabartmalı tuşlar var. QWERTY, T9, PC, gamepad, tek elle ve bölünmüş düzenlerin ayrı önizlemesi bulunur; araç sırası daha kolay görülüp değiştirilebilir."))
             WelcomeLine(tr("The Love chat theme now uses red and pink outgoing bubbles; other message themes are unchanged.",
                 "Aşk sohbet teması artık kırmızı ve pembe giden mesaj balonları kullanıyor; diğer temalar değişmedi."))
+            WelcomeLine(tr("Hold the space bar to open system Circle to Search, Google Lens, or the installed CircleToSearch app; sliding still moves the cursor.",
+                "Sistem Circle to Search'ü, Google Lens'i veya yüklü CircleToSearch uygulamasını açmak için boşluk tuşunu basılı tut; kaydırmak imleci hareket ettirmeye devam eder."))
             WelcomeLine(tr("Pull a video down for a black cinema view without rotating the phone; swipe up to return. Pinch or swipe the centre in fullscreen to zoom up to 500%, with brightness and volume on the sides.",
                 "Telefonu döndürmeden siyah sinema görünümü için videoyu aşağı çek; dönmek için yukarı kaydır. Tam ekranda yakınlaştırmayı %500'e kadar parmakla veya ortada kaydırarak ayarla; parlaklık ve ses yanlarda."))
             WelcomeLine(tr("Office PDFs zoom around your fingers; Recents avoid duplicate files, and large text previews render only visible chunks.",
@@ -277,6 +279,8 @@ private val WHATS_NEW = listOf(
         "Yüzen klavye yalnızca Hızlı Ayarlar'dan istendiğinde açılır; kapatılınca gizlenir ve uygulamaya dönülür. Çapraz sürükleyerek boyutlandır; tutamacı klavyeyle aynı görünümdedir ve ek Kopyala/Temizle alanı kaldırıldı. İsteğe bağlı yüzen düğme, klavye açıkken ekranı kapatmaz. Yazmanın akıcı kalması için video oynarken görsel efektler azaltılır."),
     "emoji" to (tr("Emoji suggestions stay together in the rightmost slot, with no emoji in the left word suggestions; holding either opens emoji search.",
         "Emoji önerileri en sağdaki alanda yan yana kalır; soldaki kelime önerilerinde emoji görünmez. Basılı tutunca emoji araması açılır.")),
+    "keyboard" to tr("Hold the space bar to open system Circle to Search, Google Lens, or the installed CircleToSearch app. Sliding the space bar still moves the cursor.",
+        "Sistem Circle to Search'ü, Google Lens'i veya yüklü CircleToSearch uygulamasını açmak için boşluk tuşunu basılı tut. Boşluk tuşunu kaydırmak imleci hareket ettirmeye devam eder."),
 )
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable

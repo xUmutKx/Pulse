@@ -2438,6 +2438,15 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             return
         }
         when (id) {
+            "assistant" -> {
+                if (!KeyboardAssistant.launch(this, KeyboardPrefs.spaceAssistant) { isInputViewShown }) {
+                    android.widget.Toast.makeText(
+                        this,
+                        tr("Could not open this assistant. Choose an installed assistant or grant root/Shizuku for system Circle to Search.", "Bu asistan açılamadı. Yüklü bir asistan seçin ya da sistem Circle to Search için root/Shizuku izni verin."),
+                        android.widget.Toast.LENGTH_LONG,
+                    ).show()
+                }
+            }
             "menu" -> st.panel = if (st.panel == "menu") "keys" else "menu"
             "clip" -> st.panel = if (st.panel == "clip") "keys" else "clip"
             "auth" -> if (st.panel == "auth") st.panel = "keys" else openAuth()

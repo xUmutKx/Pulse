@@ -75,24 +75,52 @@ object CtsGuard {
         return false
     }
 
-    /** The Win key held: Circle to Search opens (the settings back on for a moment and a long press of Home is sent). */
-    fun openNow(context: Context, keyboardUp: () -> Boolean) = thread(name = "cts-open") {
-        if (!ready()) return@thread
-        val s = synchronized(lock) {
-            if (saved == null) saved = readBackup(context)
-            val current = saved
-            if (current != null) Privilege.run(current.entries.joinToString("; ") { "settings put secure ${it.key} ${it.value}" })
-            Privilege.run("input keyevent --longpress 3")
-            current
-        }
-        if (s != null) main.postDelayed({
-            if (keyboardUp()) {
-                thread(name = "cts-reblock") {
-                    synchronized(lock) {
-                        if (blockRequested && saved != null) Privilege.run(s.keys.joinToString("; ") { "settings put secure $it 0" })
+    /** Opens the system search gesture after restoring its secure settings for the gesture. */
+    fun openNow(context: Context, keyboardUp: () -> Boolean): Boolean {
+        if (!ready()) return false
+        thread(name = "cts-open") {
+            var failed = false
+            val s = synchronized(lock) {
+                if (saved == null) saved = readBackup(context)
+                val current = saved
+                if (current != null) {
+                    Privilege.run(current.entries.joinToString("; ") { "settings put secure ${it.key} ${it.value}" })
+                    if (current.any { (key, value) -> Privilege.run("settings get secure $key").text.trim() != value }) {
+                        failed = true
+                        return@synchronized null
                     }
                 }
-            } else restore(context)
-        }, 4000)
+                val trigger = Privilege.run("input keyevent --longpress KEYCODE_HOME; echo __PULSE_CTS_EXIT:$?")
+                if (!trigger.text.contains("__PULSE_CTS_EXIT:0")) {
+                    failed = true
+                    return@synchronized null
+                }
+                current
+            }
+            if (failed) {
+                val backup = synchronized(lock) { saved }
+                if (blockRequested && backup != null) {
+                    synchronized(lock) { Privilege.run(backup.keys.joinToString("; ") { "settings put secure $it 0" }) }
+                }
+                main.post {
+                    android.widget.Toast.makeText(
+                        context,
+                        com.umutk.pulse.tr("Could not trigger system Circle to Search. Check root/Shizuku permission and Android gesture settings.", "Sistem Circle to Search başlatılamadı. Root/Shizuku iznini ve Android hareket ayarlarını kontrol edin."),
+                        android.widget.Toast.LENGTH_LONG,
+                    ).show()
+                }
+                return@thread
+            }
+            if (s != null) main.postDelayed({
+                if (keyboardUp()) {
+                    thread(name = "cts-reblock") {
+                        synchronized(lock) {
+                            if (blockRequested && saved != null) Privilege.run(s.keys.joinToString("; ") { "settings put secure $it 0" })
+                        }
+                    }
+                } else restore(context)
+            }, 4000)
+        }
+        return true
     }
 }

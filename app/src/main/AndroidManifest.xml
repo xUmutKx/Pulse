@@ -90,6 +90,8 @@
         <package android:name="dev.rikka.shizuku" />
         <package android:name="com.deniscerri.ytdl" />
         <package android:name="com.spotify.music" />
+        <package android:name="com.google.android.googlequicksearchbox" />
+        <package android:name="com.akslabs.circletosearch" />
         <intent><action android:name="android.intent.action.VIEW" /><data android:mimeType="text/*" /></intent>
         <intent><action android:name="android.intent.action.VIEW" /><data android:mimeType="audio/*" /></intent>
     </queries>

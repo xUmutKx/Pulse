@@ -7,6 +7,7 @@ import android.view.inputmethod.InputMethodManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.Image
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -43,8 +44,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.runtime.LaunchedEffect
 import com.umutk.pulse.extras.keyboard.KeyboardEffects.keyWash
 import com.umutk.pulse.extras.keyboard.KeyboardEffects.boardWash
@@ -179,6 +183,39 @@ fun KeyboardSettings(back: () -> Unit) {
             Switch(tr("Emoji suggestions", "Emoji önerileri"), tr("A word can offer its emoji", "Kelime kendi emojisini önerebilir"), KeyboardPrefs.emojiPredictions) { KeyboardPrefs.emojiPredictions = it; save() }
             Switch(tr("Mark a possible slip", "Olası yazım hatasını işaretle"), tr("A small grey dot on a word you typed that looks like a kept mistake", "Yazdığın kelime kalmış bir hataya benziyorsa küçük gri nokta"), KeyboardPrefs.slipMark) { KeyboardPrefs.slipMark = it; save() }
             Switch(tr("Block Circle to Search", "Circle to Search'ü engelle"), tr("Off while the keyboard is up (root or Shizuku); hold Win to open it", "Klavye açıkken kapalı (root ya da Shizuku); açmak için Win'e basılı tut"), KeyboardPrefs.blockCts) { KeyboardPrefs.blockCts = it; save() }
+            Text(tr("Hold the space bar to open", "Boşluk tuşunu basılı tutunca aç"), color = T.text, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
+            Text(tr("Sliding still moves the cursor. Choose the assistant to launch on a stationary hold.", "Kaydırmak imleci hareket ettirmeye devam eder. Sabit basılı tutmada açılacak asistanı seç."), color = T.sub, fontSize = 12.sp)
+            val assistantChoices = remember(ctx.packageManager) {
+                KeyboardAssistant.choices(ctx) + KeyboardAssistant.Choice(KeyboardAssistant.NONE, "Off", null)
+            }
+            assistantChoices.forEach { choice ->
+                val selected = KeyboardPrefs.spaceAssistant == choice.id
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                        .background(if (selected) T.accent.copy(alpha = .14f) else Color.Transparent)
+                        .clickable { KeyboardPrefs.spaceAssistant = choice.id; save() }
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (choice.icon != null) {
+                        val icon = remember(choice.id) { runCatching { choice.icon.toBitmap(64, 64).asImageBitmap() }.getOrNull() }
+                        if (icon != null) Image(icon, null, Modifier.size(24.dp))
+                    } else {
+                        PIcon(if (choice.id == KeyboardAssistant.SYSTEM) "search" else "close", if (selected) T.accent else T.sub, 22.dp)
+                    }
+                    Text(
+                        when (choice.id) {
+                            KeyboardAssistant.SYSTEM -> tr("System Circle to Search", "Sistem Circle to Search")
+                            KeyboardAssistant.NONE -> tr("Off", "Kapalı")
+                            else -> choice.label
+                        },
+                        color = if (selected) T.accent else T.text,
+                        fontSize = 14.sp,
+                        modifier = Modifier.weight(1f).padding(start = 10.dp),
+                    )
+                    if (selected) PIcon("check", T.accent, 18.dp)
+                }
+            }
             Switch(tr("Number row", "Sayı satırı"), "", KeyboardPrefs.numberRow) { KeyboardPrefs.numberRow = it; save() }
             Switch(tr("Symbols on long press", "Basılı tutunca semboller"), "", KeyboardPrefs.longPressSymbols) { KeyboardPrefs.longPressSymbols = it; save() }
             Switch(tr("Key pop-ups", "Tuş balonları"), "", KeyboardPrefs.keyPopups) { KeyboardPrefs.keyPopups = it; save() }
@@ -1243,11 +1280,21 @@ private fun Switch(title: String, sub: String, on: Boolean, onChange: (Boolean) 
 @Composable
 private fun ThemeTile(id: String, dark: Boolean, picked: Boolean, onClick: () -> Unit) {
     val th = KeyboardThemes.of(id, dark)
+    val background = if (th.ios) {
+        val colors = if (dark) {
+            listOf(Color(0xFF263451), Color(0xFF46385F), Color(0xFF354D75))
+        } else {
+            listOf(Color(0xFFFFD978), Color(0xFFEAF2CF), Color(0xFFCBE8D1))
+        }
+        Modifier.background(Brush.horizontalGradient(colors))
+    } else {
+        Modifier.background(th.bg)
+    }
     // the Turkish Q keyboard when the app speaks Turkish, the English one otherwise
     val rows = if (tr("en", "tr") == "tr") listOf("qwertyuıopğü", "asdfghjklşi", "⇧zxcvbnmöç⌫") else listOf("qwertyuiop", "asdfghjkl", "⇧zxcvbnm⌫")
     Column(Modifier.width(150.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick).padding(2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(Modifier.fillMaxWidth().height(92.dp).clip(RoundedCornerShape(8.dp))
-            .then(if (th.ios) Modifier.background(Brush.horizontalGradient(if (dark) listOf(Color(0xFF263451), Color(0xFF46385F), Color(0xFF354D75)) else listOf(Color(0xFFFFD978), Color(0xFFEAF2CF), Color(0xFFCBE8D1))) else Modifier.background(th.bg))
+            .then(background)
             .border(if (picked) 2.dp else 1.dp, if (picked) T.text else T.sub.copy(alpha = .4f), RoundedCornerShape(8.dp)).padding(4.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp)) {
             if (th.ios) {
@@ -1283,6 +1330,16 @@ private fun LayoutPreviewTile(
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(10.dp)
+    val background = if (th.ios) {
+        val colors = if (th.bg.red < .3f) {
+            listOf(Color(0xFF263451), Color(0xFF46385F), Color(0xFF354D75))
+        } else {
+            listOf(Color(0xFFFFD978), Color(0xFFEAF2CF), Color(0xFFCBE8D1))
+        }
+        Modifier.background(Brush.horizontalGradient(colors))
+    } else {
+        Modifier.background(th.bg)
+    }
     Column(
         Modifier.width(126.dp).clip(shape)
             .background(T.panel)
@@ -1292,7 +1349,7 @@ private fun LayoutPreviewTile(
     ) {
         Box(
             Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(7.dp))
-                .then(if (th.ios) Modifier.background(Brush.horizontalGradient(if (th.bg.red < .3f) listOf(Color(0xFF263451), Color(0xFF46385F), Color(0xFF354D75)) else listOf(Color(0xFFFFD978), Color(0xFFEAF2CF), Color(0xFFCBE8D1))) else Modifier.background(th.bg))
+                .then(background)
                 .padding(3.dp),
         ) {
             if (kind == "gamepad") {
