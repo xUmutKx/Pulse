@@ -42,7 +42,7 @@ object KeyboardAssistant {
             if (packageName == GOOGLE) {
                 add(Intent(Intent.ACTION_VIEW, Uri.parse("googleapp://lens")).setPackage(packageName))
             }
-            add(Intent(Intent.ACTION_ASSIST).addCategory(Intent.CATEGORY_ASSIST).setPackage(packageName))
+            add(Intent(Intent.ACTION_ASSIST).addCategory("android.intent.category.ASSIST").setPackage(packageName))
         }
         for (intent in intents) {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

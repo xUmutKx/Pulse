@@ -220,7 +220,6 @@ open class ExtraToolActivity : ComponentActivity() {
         toolLook = store
         if (glass) {
             window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0))
-            if (android.os.Build.VERSION.SDK_INT >= 31 && getSystemService(android.view.WindowManager::class.java).isCrossWindowBlurEnabled) window.setBackgroundBlurRadius(40)
         }
         enter()
         setContent {
@@ -245,6 +244,17 @@ open class ExtraToolActivity : ComponentActivity() {
                         else Box(Modifier.fillMaxSize().background(if (glass && shown == "win11") th.bg.copy(alpha = th.glassA) else th.bg).statusBarsPadding().navigationBarsPadding()
                             // Game Hub's page is not squeezed by the keyboard: it was resized on every frame of the keyboard's slide (its 3D shelf froze), and its search sits at the top anyway
                             .then(if (route.substringBefore(':') == "gamehub" || com.umutk.pulse.ImeFree.on) Modifier else Modifier.imePadding())) { SubScreen(route, back) }
+                    }
+                }
+            }
+            if (glass && android.os.Build.VERSION.SDK_INT >= 31 && getSystemService(android.view.WindowManager::class.java).isCrossWindowBlurEnabled) {
+                window.decorView.post {
+                    if (!isFinishing && !isDestroyed) {
+                        try {
+                            window.setBackgroundBlurRadius(40)
+                        } catch (e: NullPointerException) {
+                            android.util.Log.w("ExtraToolActivity", "Window blur is unavailable before the decor view is ready", e)
+                        }
                     }
                 }
             }
