@@ -259,10 +259,15 @@ jobs:
           print(json.dumps([app_id for app_id in ids if os.path.isfile(f"files/Pulse-{app_id}-{version}.apk")]))
           PY
           )
+          PREV=$(gh release list --limit 20 --exclude-drafts --json tagName -q '[.[] | select(.tagName | test("^v[0-9]"))][0].tagName' 2>/dev/null | sed 's/^v//')
           if [[ "$APP_IDS" == *'"messages"'* ]]; then
             mkdir -p files/previous-messages
             if ! gh release download --repo xUmutKx/Pulse-Messages --pattern 'Pulse-messages-*.apk' --dir files/previous-messages; then
-              echo "::notice::Previous Messages APK unavailable; release notes will show source and current APK sizes only"
+              if [ -n "$PREV" ] && gh release download --repo xUmutKx/Pulse --tag "v$PREV" --pattern 'Pulse-messages-*.apk' --dir files/previous-messages; then
+                echo "::notice::Using the previous Pulse release for Messages APK size comparison"
+              else
+                echo "::notice::Previous Messages APK unavailable; release notes will show source and current APK sizes only"
+              fi
             fi
           fi
           # a run of the standalone apps: each goes to its own repository (with APPS_TOKEN), and all of them to one release here as well
@@ -278,7 +283,6 @@ jobs:
             gh release create "watch-v$WV-$GITHUB_RUN_NUMBER" files/PulseWatch.apk --target "$GITHUB_SHA" --latest=false --title "Pulse Watch $WV" --notes "Pulse Watch (Wear OS)."
             exit 0
           fi
-          PREV=$(gh release list --limit 20 --exclude-drafts --json tagName -q '[.[] | select(.tagName | test("^v[0-9]"))][0].tagName' 2>/dev/null | sed 's/^v//')
           python3 -I .github/release_notes.py "$VER" "$PREV" "$BASELINE" "$APP_VER" "$BUILT_APP_IDS" > RELEASE_NOTES.md
           # the full APK first (an older app's updater takes the first one it finds), then the lite one
           ASSETS=("files/Pulse-$VER.apk" "files/Pulse-$VER-lite.apk")

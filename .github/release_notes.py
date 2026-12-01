@@ -56,7 +56,9 @@ if os.path.isfile('scripts/standalone_apps.txt'):
             download = f"https://github.com/xUmutKx/Pulse/releases/download/v{cur_s}/{apk}"
             file_cell = f"[`{apk}`]({download})"
         else:
-            file_cell = f"[Latest existing APK](https://github.com/xUmutKx/{repo}/releases/latest)"
+            existing_apk = f"Pulse-{i}-{prev_s}.apk"
+            download = f"https://github.com/xUmutKx/Pulse/releases/download/v{prev_s}/{existing_apk}"
+            file_cell = f"[`{existing_apk}`]({download})"
         apps.append(f"| {name} | {file_cell} | [{repo}](https://github.com/xUmutKx/{repo}) |")
 print(f"""
 ### Which file: Pulse, all in one
