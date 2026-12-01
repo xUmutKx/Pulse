@@ -412,6 +412,7 @@ class OAct(val label: String, val group: String, val icon: ImageVector, val on: 
  * The three per-app agents may call this and add their own tabs/groups, or draw a whole own chrome from [OfTheme.pal].
  */
 @Composable
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 fun OfChromeBasic(t: OfTheme, title: String, screenActs: List<OAct>, status: String, onBack: () -> Unit, tabs: List<String>? = null, content: @Composable BoxScope.() -> Unit) {
     val fileOps = LocalOfFile.current
     val acts = if (fileOps?.pip != null && screenActs.any { it.group == "View" } &&
