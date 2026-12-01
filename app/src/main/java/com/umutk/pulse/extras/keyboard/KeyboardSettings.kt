@@ -548,7 +548,7 @@ fun KeyboardSettings(back: () -> Unit) {
             Text(tr("Toolbar", "Araç çubuğu"), color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp))
             ItemPicker(ExtraKeys.toolbar, KeyboardPrefs.toolbarItems) { KeyboardPrefs.toolbarItems = it; KeyboardPrefs.menuItems = KeyboardPrefs.menuItems.split(',').filter { id -> id !in it.split(',') }.joinToString(","); save() }
             Text(tr("Menu (the three dots)", "Menü (üç nokta)"), color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp))
-            ItemPicker(ExtraKeys.menu, KeyboardPrefs.menuItems) { KeyboardPrefs.menuItems = it; KeyboardPrefs.toolbarItems = KeyboardPrefs.toolbarItems.split(',').filter { id -> id !in it.split(',') }.joinToString(","); save() }
+            ItemPicker(ExtraKeys.menu, KeyboardPrefs.menuItems, previewIcons = true) { KeyboardPrefs.menuItems = it; KeyboardPrefs.toolbarItems = KeyboardPrefs.toolbarItems.split(',').filter { id -> id !in it.split(',') }.joinToString(","); save() }
         }
 
         // turned sideways: the keyboard's own height and rows there, with both keyboards drawn as they will look
@@ -1427,7 +1427,7 @@ private fun ColorEditor(label: String, argb: Int, onChange: (Int) -> Unit) {
  * The selected keys in display order; drag vertically or use the arrows to reorder them.
  */
 @Composable
-private fun ItemPicker(all: List<Pair<String, String>>, csv: String, onChange: (String) -> Unit) {
+private fun ItemPicker(all: List<Pair<String, String>>, csv: String, previewIcons: Boolean = false, onChange: (String) -> Unit) {
     val chosen = csv.split(',').filter { id -> all.any { it.first == id } }
     val cur by androidx.compose.runtime.rememberUpdatedState(chosen)
     val push by androidx.compose.runtime.rememberUpdatedState(onChange)
@@ -1461,6 +1461,7 @@ private fun ItemPicker(all: List<Pair<String, String>>, csv: String, onChange: (
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("${index + 1}", color = T.sub, fontSize = 11.sp, modifier = Modifier.width(28.dp).padding(start = 8.dp))
+                    if (previewIcons) Icon(toolIcon(keyboardThemeNow(), id), null, tint = T.sub, modifier = Modifier.size(18.dp))
                     Text(name(id), color = T.text, fontSize = 13.sp, maxLines = 1, modifier = Modifier.weight(1f).padding(start = 4.dp))
                     Box(Modifier.size(34.dp).clickable(enabled = index > 0) {
                         push(chosen.toMutableList().also { it.add(index - 1, it.removeAt(index)) }.joinToString(","))
@@ -1478,7 +1479,21 @@ private fun ItemPicker(all: List<Pair<String, String>>, csv: String, onChange: (
     }
     val rest = all.filter { it.first !in chosen }
     if (rest.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        rest.forEach { (id, n) -> PChip(false, "+ $n") { push((chosen + id).joinToString(",")) } }
+        rest.forEach { (id, n) ->
+            if (previewIcons) {
+                Row(
+                    Modifier.clip(RoundedCornerShape(18.dp)).background(T.panel)
+                        .clickable { push((chosen + id).joinToString(",")) }
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(toolIcon(keyboardThemeNow(), id), null, tint = T.sub, modifier = Modifier.size(16.dp))
+                    Text("+ $n", color = T.text, fontSize = 12.sp, modifier = Modifier.padding(start = 5.dp))
+                }
+            } else {
+                PChip(false, "+ $n") { push((chosen + id).joinToString(",")) }
+            }
+        }
     }
 }
 
