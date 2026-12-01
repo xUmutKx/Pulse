@@ -63,7 +63,7 @@ object Thumbs {
         val bmp = runCatching { if (disk.exists()) BitmapFactory.decodeFile(disk.path) else null }.getOrNull()
             ?: runCatching {
                 // keeps the aspect ratio and reads the EXIF rotation; HEIC included
-                (previewOf(ctx, f) ?: if (f.extension.lowercase() !in PV_IMAGE) throw java.io.IOException("no preview") else if (android.os.Build.VERSION.SDK_INT >= 29) ThumbnailUtils.createImageThumbnail(f, Size(PX, PX), null) else decodeSmall(f)).also { b ->
+                (previewOf(ctx, f) ?: if (f.extension.lowercase() !in PV_IMAGE) throw java.io.IOException("no preview") else if (android.os.Build.VERSION.SDK_INT >= 29) ThumbnailUtils.createImageThumbnail(f, Size(PX, PX), null) else decodeSmall(ctx, f)).also { b ->
                     runCatching { disk.outputStream().use { b.compress(if (android.os.Build.VERSION.SDK_INT >= 30) Bitmap.CompressFormat.WEBP_LOSSY else @Suppress("DEPRECATION") Bitmap.CompressFormat.WEBP, 80, it) } }
                 }
             }.getOrNull()
@@ -71,14 +71,10 @@ object Thumbs {
     }
 }
 
-/** Android 5 to 9: a small version of the picture with the factory (the EXIF turn is not applied). */
-private fun decodeSmall(f: File): Bitmap {
-    val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    BitmapFactory.decodeFile(f.path, o)
-    var step = 1
-    while (maxOf(o.outWidth, o.outHeight) / (step * 2) >= 256) step *= 2
-    return BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = step }) ?: throw java.io.IOException("unreadable")
-}
+/** Older Android versions need the app decoder to apply EXIF orientation to thumbnails. */
+private fun decodeSmall(ctx: Context, f: File): Bitmap =
+    com.umutk.pulse.imgDecode(ctx, com.umutk.pulse.ImgSrc(android.net.Uri.fromFile(f), f, f.name), PX)
+        ?: throw java.io.IOException("unreadable")
 
 private val PV_IMAGE = setOf("jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "heif")
 private val PV_VIDEO = setOf("mp4", "mkv", "webm", "3gp", "mov", "avi", "m4v")

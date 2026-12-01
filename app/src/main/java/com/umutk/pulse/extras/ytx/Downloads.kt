@@ -202,6 +202,7 @@ object Downloads {
                 }
                 ctx.contentResolver.update(uri, v, null, null)
             }
+            scope.launch { runCatching { com.umutk.pulse.extras.music.MusicLibrary.refresh(ctx) } }
         }
     }
 

@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -77,7 +78,7 @@ import java.util.zip.ZipOutputStream
 internal class AEntry(val path: String, val dir: Boolean, val size: Long, val packed: Long, val time: Long)
 
 /** What the file manager asks the archive screens to do: kind is open, apk, here, named, each, pick, test, info or add. */
-internal class ArcReq(val kind: String, val file: File, val files: List<File> = listOf(file))
+internal class ArcReq(val kind: String, val file: File, val files: List<File> = listOf(file), val deleteSources: Boolean = false)
 
 private val ZIP_EXT = setOf("zip", "apk", "jar", "xapk", "apks", "apkm", "aar", "poweramp-backup")
 
@@ -219,9 +220,13 @@ internal fun isEncryptedZip(f: File): Boolean = kindOf(f) == "zip" && runCatchin
 private fun zip4jWalk(f: File, body: (AEntry, () -> InputStream) -> Unit) {
     val pw = ArchiveKeys.get(f) ?: throw NeedPassword()
     val zf = net.lingala.zip4j.ZipFile(f, pw.toCharArray())
-    for (h in zf.fileHeaders.toList()) {
-        val p = norm(h.fileName)
-        if (p.isNotEmpty()) body(AEntry(p, h.isDirectory, maxOf(h.uncompressedSize, 0), maxOf(h.compressedSize, 0), maxOf(h.lastModifiedTimeEpoch, 0))) { zf.getInputStream(h) }
+    try {
+        for (h in zf.fileHeaders.toList()) {
+            val p = norm(h.fileName)
+            if (p.isNotEmpty()) body(AEntry(p, h.isDirectory, maxOf(h.uncompressedSize, 0), maxOf(h.compressedSize, 0), maxOf(h.lastModifiedTimeEpoch, 0))) { zf.getInputStream(h) }
+        }
+    } finally {
+        zf.close()
     }
 }
 
@@ -493,11 +498,25 @@ private fun shortName(f: File): String = baseName(f).let { if (it.length > 14) i
 
 internal fun archiveMenu(f: File): List<Triple<String, String, String>> = listOf(
     Triple(tr("Open archive", "Arşivi aç"), "zip", "open"),
+    Triple(tr("Extract here", "Buraya çıkar"), "extract", "here"),
     Triple(tr("Extract to ${shortName(f)}/", "${shortName(f)}/ içine çıkar"), "folder", "named"),
     Triple(tr("Extract to…", "Şuraya çıkar…"), "openWith", "pick"),
     Triple(tr("Add to archive…", "Arşive ekle…"), "zip", "add"),
     Triple(tr("Archive info", "Arşiv bilgisi"), "info", "info"),
 )
+
+/** Source volumes for a split archive; the first volume is the archive's visible entry in Files. */
+private fun archiveSources(f: File): List<File> {
+    if (!f.name.endsWith(".001") || !isFirstPart(f)) return listOf(f)
+    val stem = f.name.dropLast(4)
+    return generateSequence(1) { it + 1 }
+        .map { File(f.parentFile, "$stem.${it.toString().padStart(3, '0')}") }
+        .takeWhile { it.isFile }
+        .toList()
+}
+
+private fun deleteArchiveSources(f: File): List<File> =
+    archiveSources(f).filterNot { it.delete() }
 
 /** Runs one archive request: a browser, a dialog, or a quick job whose result goes to [onNote]. [onChanged] fires after files were written. */
 @Composable
@@ -522,10 +541,18 @@ internal fun ArchiveHost(req: ArcReq, onClose: () -> Unit, onNote: (String) -> U
                 }.coerceAtLeast(1L),
             )
             val note = withContext(Dispatchers.IO) {
+                fun extract(archive: File, destination: File): String {
+                    val outcome = archiveExtractOutcome(archive, destination, job)
+                    if (!outcome.succeeded || !req.deleteSources) return outcome.message
+                    job?.finalizing = true
+                    val failed = deleteArchiveSources(archive)
+                    return if (failed.isEmpty()) outcome.message
+                    else outcome.message + " · " + tr("Could not delete ${failed.joinToString { it.name }}", "${failed.joinToString { it.name }} silinemedi")
+                }
                 when (kind) {
-                    "here" -> archiveExtract(f, parent, job)
-                    "named" -> archiveExtract(f, uniqueFile(parent, baseName(f)), job)
-                    "each" -> archiveExtractEach(req.files, job = job)
+                    "here" -> extract(f, parent)
+                    "named" -> extract(f, uniqueFile(parent, baseName(f)))
+                    "each" -> archiveExtractEach(req.files, deleteSources = req.deleteSources, job = job)
                     else -> archiveTest(f)
                 }
             }
@@ -536,7 +563,6 @@ internal fun ArchiveHost(req: ArcReq, onClose: () -> Unit, onNote: (String) -> U
     when (kind) {
         "open" -> ArcBrowser(f, onClose, onNote, onChanged, onView)
         "apk" -> ApkInfo(f, onClose) { kind = "open" }
-        "extractOptions" -> ExtractOptionsDialog(req.files, onClose, onNote, onChanged)
         "pick" -> FolderPick(parent, onClose) { dest ->
             onClose()
             kotlinx.coroutines.GlobalScope.launch(Dispatchers.IO) {
@@ -546,7 +572,15 @@ internal fun ArchiveHost(req: ArcReq, onClose: () -> Unit, onNote: (String) -> U
                     if (archives.size > 1) tr("Extracting archives", "Arşivler çıkarılıyor") else tr("Extracting ${f.name}", "${f.name} çıkarılıyor"),
                     runCatching { archives.sumOf { archiveEntries(it).filter { entry -> !entry.dir }.sumOf { entry -> entry.size } } }.getOrDefault(0L).coerceAtLeast(1L),
                 )
-                val n = if (archives.size > 1) archiveExtractEach(archives, dest, job = job) else archiveExtract(f, dest, job)
+                val n = if (archives.size > 1) archiveExtractEach(archives, dest, req.deleteSources, job) else {
+                    val outcome = archiveExtractOutcome(f, dest, job)
+                    if (!outcome.succeeded || !req.deleteSources) outcome.message else {
+                        job.finalizing = true
+                        val failed = deleteArchiveSources(f)
+                        if (failed.isEmpty()) outcome.message else outcome.message + " · " +
+                            tr("Could not delete ${failed.joinToString { it.name }}", "${failed.joinToString { it.name }} silinemedi")
+                    }
+                }
                 FileJobs.end(ctx, job, if (job.cancelled) tr("Cancelled", "İptal edildi") else n)
                 withContext(Dispatchers.Main) { onNote(if (job.cancelled) "" else n); onChanged() }
             }
@@ -562,7 +596,8 @@ internal fun ArchiveHost(req: ArcReq, onClose: () -> Unit, onNote: (String) -> U
 }
 
 @Composable
-private fun ExtractOptionsDialog(files: List<File>, onClose: () -> Unit, onNote: (String) -> Unit, onChanged: () -> Unit) {
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private fun ExtractOptionsDialog(files: List<File>, onClose: () -> Unit, onNote: (String) -> Unit, onChanged: () -> Unit, onDelete: (List<File>) -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val archives = remember(files) { files.filter(::isArchiveFile) }
@@ -590,7 +625,12 @@ private fun ExtractOptionsDialog(files: List<File>, onClose: () -> Unit, onNote:
                     val outcome = archiveExtractOutcome(archive, target, job)
                     when {
                         !outcome.succeeded -> outcome.message
-                        deleteSources && !archive.delete() -> outcome.message + " · " + tr("Could not delete ${archive.name}", "${archive.name} silinemedi")
+                        deleteSources -> {
+                            job.finalizing = true
+                            val failed = deleteArchiveSources(archive)
+                            if (failed.isEmpty()) outcome.message
+                            else outcome.message + " · " + tr("Could not delete ${failed.joinToString { it.name }}", "${failed.joinToString { it.name }} silinemedi")
+                        }
                         else -> outcome.message
                     }
                 }
@@ -622,9 +662,31 @@ private fun ExtractOptionsDialog(files: List<File>, onClose: () -> Unit, onNote:
                     if (extracting) {
                         Text(tr("Extracting…", "Çıkarılıyor…"), color = T.sub, fontSize = 13.sp)
                     } else {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            PCheck(deleteSources, { deleteSources = it })
-                            Text(tr("Delete archives after successful extraction", "Başarıyla çıkarınca arşivleri sil"), color = T.text, fontSize = 13.sp)
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(tr("Delete after successful extraction", "Başarıyla çıkarınca sil"), Modifier.weight(1f), color = T.text, fontSize = 13.sp)
+                            Box(
+                                Modifier.size(42.dp).combinedClickable(
+                                    onClick = { deleteSources = !deleteSources },
+                                    onLongClick = {
+                                        android.widget.Toast.makeText(ctx, tr("Toggle deleting these archives after a successful extraction", "Başarılı çıkarma sonrası bu arşivleri silmeyi aç/kapat"), android.widget.Toast.LENGTH_SHORT).show()
+                                    },
+                                ).semantics { contentDescription = tr("Delete after extraction", "Çıkarma sonrası sil") },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                PIcon(if (deleteSources) "history" else "delete", if (deleteSources) Look.accent else T.sub, 23.dp)
+                                if (deleteSources) Box(Modifier.align(Alignment.BottomEnd).size(17.dp).background(T.panel, RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
+                                    PIcon("delete", Look.accent, 15.dp)
+                                }
+                            }
+                            Box(
+                                Modifier.size(42.dp).combinedClickable(
+                                    onClick = { onClose(); onDelete(archives) },
+                                    onLongClick = {
+                                        android.widget.Toast.makeText(ctx, tr("Delete the selected archive now", "Seçili arşivi şimdi sil"), android.widget.Toast.LENGTH_SHORT).show()
+                                    },
+                                ).semantics { contentDescription = tr("Delete archive now", "Arşivi şimdi sil") },
+                                contentAlignment = Alignment.Center,
+                            ) { PIcon("delete", T.sub, 23.dp) }
                         }
                         if (archives.size == 1) {
                             PButton(tr("Extract into its own folder", "Kendi klasörüne çıkar"), Modifier.fillMaxWidth()) {
@@ -1422,7 +1484,11 @@ internal fun archiveExtractEach(
         val result = archiveExtractOutcome(archive, target, job)
         if (result.succeeded) {
             succeeded++
-            if (deleteSources && !archive.delete()) errors += tr("Could not delete ${archive.name}", "${archive.name} silinemedi")
+            if (deleteSources) {
+                job?.finalizing = true
+                val failed = deleteArchiveSources(archive)
+                if (failed.isNotEmpty()) errors += tr("Could not delete ${failed.joinToString { it.name }}", "${failed.joinToString { it.name }} silinemedi")
+            }
         } else {
             errors += "${archive.name}: ${result.message}"
         }

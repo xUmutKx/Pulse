@@ -685,23 +685,17 @@ fun FunctionsSettings() {
     RootSettings()
 }
 
-/** Removes the standalone media aliases once, then disables all extra-app aliases on a fresh install. */
+/** Restores the media launcher entries on upgrade, then disables extra-app aliases on a fresh install. */
 internal fun disableExtraAppsOnFreshInstall(ctx: android.content.Context) {
     val pm = ctx.packageManager
     val pi = pm.getPackageInfo(ctx.packageName, 0)
     val prefs = ctx.getSharedPreferences("p", android.content.Context.MODE_PRIVATE)
-    // The full media players are now distributed as their own APKs, not extra launcher icons in Pulse.
-    if (!Standalone.on && !prefs.getBoolean("mediaAliasesRemoved", false)) {
-        listOf(
-            "MusicLauncher", "GlassMusicLauncher", "GlassPurpleMusicLauncher", "GlassPinkMusicLauncher",
-            "GlassCyanMusicLauncher", "GlassGreenMusicLauncher", "GlassAmberMusicLauncher", "GlassNavyMusicLauncher",
-            "GlassSkyMusicLauncher", "VideoLauncher", "GlassVideoLauncher", "GlassPurpleVideoLauncher",
-            "GlassPinkVideoLauncher", "GlassCyanVideoLauncher", "GlassGreenVideoLauncher", "GlassAmberVideoLauncher",
-            "GlassNavyVideoLauncher", "GlassSkyVideoLauncher",
-        ).forEach { alias ->
-            runCatching { pm.setComponentEnabledSetting(android.content.ComponentName(ctx, "com.umutk.pulse.$alias"), android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED, android.content.pm.PackageManager.DONT_KILL_APP) }
+    // Earlier versions disabled these aliases, making the in-Pulse players disappear from Android's launcher.
+    if (!Standalone.on && pi.firstInstallTime != pi.lastUpdateTime && !prefs.getBoolean("mediaAliasesRestored", false)) {
+        listOf("MusicLauncher", "VideoLauncher").forEach { alias ->
+            com.umutk.pulse.extras.store.LauncherGlass.setShown(ctx, alias, true)
         }
-        prefs.edit().putBoolean("mediaAliasesRemoved", true).apply()
+        prefs.edit().putBoolean("mediaAliasesRestored", true).apply()
     }
     if (pi.firstInstallTime != pi.lastUpdateTime || prefs.getBoolean("extraAppsOff", false)) return
     // a standalone app keeps its one icon
@@ -713,7 +707,7 @@ internal fun disableExtraAppsOnFreshInstall(ctx: android.content.Context) {
     prefs.edit().putBoolean("extraAppsOff", true).apply()
 }
 
-/** Settings > General: which of the extra apps (Files, Photos, Calendar, Contacts) show in the launcher; each is a launcher activity-alias. */
+/** Settings > General: which extra-app launcher aliases show in Android's launcher. */
 @Composable
 private fun ExtraAppsCard() {
     val ctx = LocalContext.current
@@ -729,7 +723,7 @@ private fun ExtraAppsCard() {
         Triple("ClockLauncher", R.drawable.ic_ad_clock_fg, tr("Clock", "Saat")),
         Triple("ArtCraftLauncher", R.drawable.mat_palette, "ArtCraft"),
         Triple("MusicLauncher", R.drawable.ic_music, tr("Music player", "Müzik çalar")),
-        Triple("VideoLauncher", R.drawable.ic_video, tr("Video", "Video")),
+        Triple("VideoLauncher", R.drawable.ic_video, tr("Video player", "Video oynatıcı")),
         Triple("WhiteNoiseLauncher", R.drawable.ic_whitenoise, tr("White noise", "Beyaz gürültü")),
         Triple("VoiceLauncher", R.drawable.mat_voice, tr("Voice recorder", "Ses kaydedici")),
         Triple("NotesLauncher", R.drawable.mat_notes, tr("Notes", "Notlar")),
@@ -750,7 +744,7 @@ private fun ExtraAppsCard() {
     // ArtCraft installs APK files: it is not in the Play build (its launcher entry is removed from the manifest there)
     ).filter {
         (it.first != "ArtCraftLauncher" || (BuildConfig.APK_INSTALL && !BuildConfig.SAFE)) &&
-            it.first !in setOf("MusicLauncher", "VideoLauncher") && !Standalone.core
+            !Standalone.core
     }
     // the apps in catalogs: a heading before each group
     val catalog = listOf(

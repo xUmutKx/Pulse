@@ -105,7 +105,7 @@ object DesktopWindows {
     }
     fun open(route: String, title: String, extraLook: String?) {
         if (route == "messages") LauncherSession.msnTray = true
-        list.firstOrNull { it.start == route }?.let { it.min = false; it.extraLook = extraLook; front(it); return }
+        list.filter { it.start == route }.maxByOrNull { it.z }?.let { it.min = false; it.extraLook = extraLook; front(it); return }
         val n = list.size % 6
         list += DWin(++seq, title, route, 14f + n * 22f, 20f + n * 26f, ++top).apply { this.extraLook = extraLook }
     }

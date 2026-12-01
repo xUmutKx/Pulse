@@ -155,6 +155,7 @@ private fun PptEditor(m: PptModel, doc: OfDoc, theme: OfTheme) {
     var menu by remember { mutableStateOf(false) }
     var sizePick by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
+    val inPip = LocalOfficePip.current
     var msg by remember { mutableStateOf("") }
     val pickImg = rememberLauncherForActivityResult(com.umutk.pulse.PulsePick.GetContent()) { uri ->
         if (uri != null) runCatching {
@@ -166,6 +167,9 @@ private fun PptEditor(m: PptModel, doc: OfDoc, theme: OfTheme) {
     val ed = doc.canEdit
     val v = ver
     cur = cur.coerceIn(0, m.slides.size - 1)
+    SideEffect {
+        (ctx as? OfficeViewActivity)?.onOfficePage = { step -> cur = (cur + step).coerceIn(0, m.slides.lastIndex); sel = null }
+    }
     val r = remember(v, cur) { m.render(cur) }
     val selShape = r.shapes.firstOrNull { it.el === sel }
     val hasText = selShape != null && selShape.kind == "sp"
@@ -222,7 +226,9 @@ private fun PptEditor(m: PptModel, doc: OfDoc, theme: OfTheme) {
         OAct(tr("Notes", "Notlar"), "View", Icons.Outlined.Notes, on = notesOn, cap = tr("Show", "Göster")) { notesOn = !notesOn },
     )
     val pal = theme.pal
-    PptChrome(theme, doc.name, acts, "${tr("Slide", "Slayt")} ${cur + 1} / ${m.slides.size}   $msg", doc.close) {
+    if (inPip) BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+        PptSlideView(m, r, minOf(maxWidth, maxHeight * (m.cx / m.cy)), null, false) { }
+    } else PptChrome(theme, doc.name, acts, "${tr("Slide", "Slayt")} ${cur + 1} / ${m.slides.size}   $msg", doc.close) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val land = maxWidth > maxHeight
             val main: @Composable (Modifier) -> Unit = { mod ->

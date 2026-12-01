@@ -76,19 +76,35 @@ object OnlineMusic {
     /** Adds the next songs of YouTube Music's radio for [seed] to the queue: none that was played lately or is queued, and no artist more than twice (as Flow's stations). */
     private suspend fun addRadio(ctx: Context, engine: MusicPlayerEngine, seed: String, artistHint: String) {
         val played = OnlineHistory.all(ctx).take(60).map { it.id }.toSet()
-        val queue = engine.state.value.queue
-        val queued = queue.mapNotNull { byUrl[it.path]?.second }.toSet()
+        val state = engine.state.value
+        val queue = state.queue
+        val queued = queue.mapNotNull { byUrl[it.path]?.second }.toMutableSet()
         val counts = HashMap<String, Int>()
         queue.forEach { t -> byUrl[t.path]?.first?.artist?.let { counts.merge(artistKey(it), 1, Int::plus) } }
         val all = com.umutk.pulse.extras.ytx.Neuro.rank(com.umutk.pulse.extras.ytx.MusicRadio.after(seed).filter { it.id !in played && it.id !in queued && !ListenLog.disliked(ctx, it.id, it.channel) })
         if (radioAnchors.isEmpty() && all.isNotEmpty()) { radioAnchors = (listOf(seed) + all.map { it.id }).distinct().take(8); usedAnchors.clear(); usedAnchors.add(seed) }
-        var next = all.map { hitOf(it) }.filter { h -> val k = artistKey(h.artist); val c = counts.getOrDefault(k, 0); if (c >= MAX_PER_ARTIST) false else { counts[k] = c + 1; true } }.take(8)
-        // the radio gave nothing (no mix for this song): songs of the same artist, as before
-        if (next.isEmpty() && artistHint.isNotBlank()) next = runCatching { youtube(ctx, "$artistHint songs") }.getOrDefault(emptyList()).filter { it.ytId != null && it.ytId !in played && it.ytId !in queued }.take(8)
-        for (n in next) {
-            val id = n.ytId ?: continue
-            val u = withContext(Dispatchers.IO) { streamUrl(id) } ?: continue
-            withContext(Dispatchers.Main) { engine.addToQueue(track(n, u, id)) }
+        val added = HashSet<String>()
+        suspend fun append(candidates: List<Hit>) {
+            for (hit in candidates) {
+                if (added.size >= 8) break
+                val id = hit.ytId ?: continue
+                if (id in played || id in queued || id in added || ListenLog.disliked(ctx, id, hit.artist)) continue
+                val artist = artistKey(hit.artist)
+                if (artist.isNotEmpty() && counts.getOrDefault(artist, 0) >= MAX_PER_ARTIST) continue
+                val url = withContext(Dispatchers.IO) { streamUrl(id) } ?: continue
+                withContext(Dispatchers.Main) { engine.addToQueue(track(hit, url, id)) }
+                added += id
+                queued += id
+                if (artist.isNotEmpty()) counts.merge(artist, 1, Int::plus)
+            }
+        }
+        append(all.map(::hitOf))
+        // A radio may return entries whose audio URLs have expired. Keep the queue moving with a fresh search in that case.
+        if (added.size < 4) {
+            val title = queue.getOrNull(state.index)?.title.orEmpty()
+            val query = artistHint.takeIf { it.isNotBlank() }?.let { "$it songs" }
+                ?: title.takeIf { it.isNotBlank() }?.let { "$it similar songs" }
+            if (query != null) append(runCatching { youtube(ctx, query) }.getOrDefault(emptyList()))
         }
     }
 

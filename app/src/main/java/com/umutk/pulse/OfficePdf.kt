@@ -417,6 +417,7 @@ fun OfPdfScreen(doc: OfDoc, theme: OfTheme) {
     var committed by remember { mutableFloatStateOf(.94f) }
     LaunchedEffect(zoom) { delay(250); committed = zoom }
     val ctx = LocalContext.current
+    val inPip = LocalOfficePip.current
     val anns = remember { mutableStateListOf<PAnn>() }
     var tool by remember { mutableIntStateOf(0) } // 1 pen, 2 highlighter, 3 text
     var ci by remember { mutableIntStateOf(0) }
@@ -494,6 +495,13 @@ fun OfPdfScreen(doc: OfDoc, theme: OfTheme) {
     val pagePx = with(LocalDensity.current) { (widthDp * committed).roundToPx() }.coerceIn(300, 2400)
     fun goto(i: Int) { scope.launch { list.animateScrollToItem(i.coerceIn(0, p.count - 1)) } }
     val here = list.firstVisibleItemIndex
+    var pipPage by remember { mutableIntStateOf(here) }
+    LaunchedEffect(inPip) {
+        if (inPip) pipPage = list.firstVisibleItemIndex else if (pipPage != list.firstVisibleItemIndex) goto(pipPage)
+    }
+    SideEffect {
+        (ctx as? OfficeViewActivity)?.onOfficePage = { step -> pipPage = (pipPage + step).coerceIn(0, p.count - 1) }
+    }
     val acts = listOf(
         OAct(tr("Zoom in", "Yakınlaştır"), "View", Icons.Outlined.ZoomIn, cap = tr("Zoom", "Yakınlaştırma")) { zoom = (zoom * 1.25f).coerceAtMost(4f) },
         OAct(tr("Zoom out", "Uzaklaştır"), "View", Icons.Outlined.ZoomOut, cap = tr("Zoom", "Yakınlaştırma")) { zoom = (zoom / 1.25f).coerceAtLeast(.4f) },
@@ -537,7 +545,14 @@ fun OfPdfScreen(doc: OfDoc, theme: OfTheme) {
         },
         OAct(tr("Close", "Kapat"), "File", Icons.Outlined.Close) { doc.close() },
     )
-    CompositionLocalProvider(LocalOfRibbon provides ofCaptionRibbons(theme, acts)) { PdfChrome(theme, doc.name, acts, "${tr("Page", "Sayfa")} ${list.firstVisibleItemIndex + 1} / ${p.count}   ${(zoom * 100).toInt()}%", doc.close) {
+    if (inPip) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(if (OfficePrefs.darkPdf) Color.Black else Color.White), contentAlignment = Alignment.Center) {
+            val px = with(LocalDensity.current) { maxWidth.roundToPx() }.coerceAtLeast(300)
+            Box(Modifier.fillMaxWidth()) {
+                PdfPage(p, pipPage.coerceIn(0, p.count - 1), px, anns, 0, cols[ci], {}, { _, _, _ -> }, null, {})
+            }
+        }
+    } else CompositionLocalProvider(LocalOfRibbon provides ofCaptionRibbons(theme, acts)) { PdfChrome(theme, doc.name, acts, "${tr("Page", "Sayfa")} ${list.firstVisibleItemIndex + 1} / ${p.count}   ${(zoom * 100).toInt()}%", doc.close) {
       Column(Modifier.fillMaxSize()) {
         if (pdfTools) androidx.compose.ui.window.Dialog(onDismissRequest = { pdfTools = false }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
             Box(Modifier.fillMaxSize().background(com.umutk.pulse.T.bg)) { PdfToolsPage { pdfTools = false } }
@@ -629,7 +644,7 @@ fun OfPdfScreen(doc: OfDoc, theme: OfTheme) {
         }
       }
     } }
-    textAt?.let { (pg, x, y) ->
+    if (!inPip) textAt?.let { (pg, x, y) ->
         WinAlert(onDismissRequest = { textAt = null }, title = { Text(if (tool == 4 || editing != null) tr("Edit text", "Metni düzenle") else tr("Add text", "Yazı ekle")) },
             text = { PField(textVal, { textVal = it }, "") },
             confirmButton = { TextButton({

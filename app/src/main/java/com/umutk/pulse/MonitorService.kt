@@ -326,8 +326,8 @@ open class ToolkitTile : TileService() {
 
     override fun onClick() {
         val f0 = flicker()
-        // a tile without pictures of its own: its icon moves first, then it does its job (a tool that opens Pulse opens once the move is over)
-        if (f0.isNullOrEmpty()) { animateIcon(motion) { act(); paint(); if (listening && refreshMs > 0) { main.removeCallbacks(tick); main.postDelayed(tick, refreshMs) } }; return }
+        // Tools without their own frames perform their normal action without a generic icon animation.
+        if (f0.isNullOrEmpty()) { act(); paint(); if (listening && refreshMs > 0) { main.removeCallbacks(tick); main.postDelayed(tick, refreshMs) }; return }
         if (!act()) return
         val f = flicker()
         if (f.isNullOrEmpty()) { paint(); return }

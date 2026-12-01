@@ -126,13 +126,33 @@ internal fun TrackSheet(
                 Line()
                 SheetRow(Icons.Rounded.Delete, tr("Delete", "Sil")) { pane = "delete" }
                 SheetRow(Icons.Rounded.Add, tr("Add to Playlist", "Çalma listesine ekle")) { pane = "playlist" }
-                // an online song: one tap sends its stream to the Download Manager (it keeps going and resumes there); the title is the file name
+                // Save an online song through YTXTube's audio downloader so it is tagged and scanned into Music.
                 if (com.umutk.pulse.extras.music.OnlineArt.isOnline(track.path)) SheetRow(Icons.Rounded.Download, tr("Download", "İndir")) {
-                    val ext = if (track.path.contains("mime=audio%2Fwebm") || track.path.contains("mime=audio/webm")) "webm" else "m4a"
-                    val name = listOfNotNull(track.artist?.takeIf { it.isNotBlank() }, track.title?.takeIf { it.isNotBlank() }).joinToString(" - ").ifBlank { "song" }.replace(Regex("[\\\\/:*?\"<>|]"), "_") + "." + ext
-                    com.umutk.pulse.features.Downloads.add(ctx, track.path, name)
-                    Toast.makeText(ctx, tr("Added to Downloads", "İndirilenlere eklendi"), Toast.LENGTH_SHORT).show()
+                    val online = com.umutk.pulse.extras.music.OnlineMusic.ofUrl(track.path)
                     close()
+                    if (online == null) {
+                        Toast.makeText(ctx, tr("This online song is no longer available to download", "Bu çevrimiçi şarkı artık indirilemiyor"), Toast.LENGTH_SHORT).show()
+                        return@SheetRow
+                    }
+                    try {
+                        com.umutk.pulse.extras.ytx.YTXTubeApplication.init(ctx)
+                        val (hit, id) = online
+                        val video = com.umutk.pulse.extras.ytx.VideoItem(
+                            id = id,
+                            title = hit.title,
+                            channel = hit.artist,
+                            channelUrl = null,
+                            thumbnail = hit.thumb,
+                            avatar = null,
+                            durationSec = track.durationSec.coerceAtLeast(0).toLong(),
+                            views = -1,
+                            uploaded = null,
+                        )
+                        val added = com.umutk.pulse.extras.ytx.Downloads.enqueueMusic(video)
+                        Toast.makeText(ctx, tr(if (added) "Song added to downloads" else "Song is already downloading", if (added) "Şarkı indirmelere eklendi" else "Şarkı zaten indiriliyor"), Toast.LENGTH_SHORT).show()
+                    } catch (e: Exception) {
+                        Toast.makeText(ctx, tr("Could not download song: ", "Şarkı indirilemedi: ") + (e.message ?: e.javaClass.simpleName), Toast.LENGTH_LONG).show()
+                    }
                 }
                 if (onFindArt != null) SheetRow(Icons.Rounded.Image, tr("Album Art", "Albüm kapağı")) { close(); onFindArt() }
                 Line()

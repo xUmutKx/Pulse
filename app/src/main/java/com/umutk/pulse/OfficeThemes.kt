@@ -38,6 +38,7 @@ import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material.icons.outlined.SaveAs
 import androidx.compose.material.icons.outlined.TextSnippet
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.PictureInPictureAlt
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -348,6 +349,7 @@ fun ofAutoHide(keep: Boolean = false): Pair<Boolean, Modifier> {
 
 /** Optional own ribbon body per tab name (modern looks only); the Word screen provides its stacked Home ribbon through it. */
 val LocalOfRibbon = compositionLocalOf<Map<String, @Composable () -> Unit>> { emptyMap() }
+val LocalOfficePip = compositionLocalOf { false }
 
 /**
  * The Word-style ribbon of every tab that has captions: the actions of a tab are grouped by [OAct.cap] (in the order they appear), each group a row of icon cells with
@@ -388,7 +390,12 @@ class OAct(val label: String, val group: String, val icon: ImageVector, val on: 
  * The three per-app agents may call this and add their own tabs/groups, or draw a whole own chrome from [OfTheme.pal].
  */
 @Composable
-fun OfChromeBasic(t: OfTheme, title: String, acts: List<OAct>, status: String, onBack: () -> Unit, content: @Composable BoxScope.() -> Unit) {
+fun OfChromeBasic(t: OfTheme, title: String, screenActs: List<OAct>, status: String, onBack: () -> Unit, content: @Composable BoxScope.() -> Unit) {
+    val fileOps = LocalOfFile.current
+    val acts = if (fileOps?.pip != null && screenActs.any { it.group == "View" } &&
+        screenActs.none { it.label == tr("Picture in picture", "Resim içinde resim") }) {
+        screenActs + OAct(tr("Picture in picture", "Resim içinde resim"), "View", Icons.Outlined.PictureInPictureAlt, cap = tr("Display", "Görünüm")) { fileOps.pip.invoke() }
+    } else screenActs
     if (t.base == "365") { OfChromeM365(t, title, acts, status, onBack, content = content); return }
     val pal = t.pal; val view = LocalView.current; val ctx = LocalContext.current
     val is17 = t.base == "2017"; val brand = ofBrand(t); val below = ofBelow(t)
@@ -399,7 +406,6 @@ fun OfChromeBasic(t: OfTheme, title: String, acts: List<OAct>, status: String, o
         w.statusBarColor = bt.toArgb(); w.navigationBarColor = bb.toArgb()
         WindowCompat.getInsetsController(w, view).apply { isAppearanceLightStatusBars = bt.luminance() > .5f; isAppearanceLightNavigationBars = bb.luminance() > .5f }
     }
-    val fileOps = LocalOfFile.current
     var fileOpen by remember { mutableStateOf(false) }; var info by remember { mutableStateOf(false) }
     val fileItems = ofFileItems(acts, onBack) { info = true }
     val groups = (listOfNotNull("File".takeIf { fileOps != null }) + acts.map { it.group }.filter { it != "Quick" }).distinct()
@@ -475,8 +481,16 @@ fun OfChromeBasic(t: OfTheme, title: String, acts: List<OAct>, status: String, o
                 }
             }
             val custom = LocalOfRibbon.current[tab]
+            val pipAct = acts.firstOrNull { it.label == tr("Picture in picture", "Resim içinde resim") }
             val ribbon: @Composable () -> Unit = {
-                if (custom != null) custom() else Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 5.dp)) {
+                if (custom != null) {
+                    Column {
+                        custom()
+                        if (tab == "View" && pipAct != null) Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 3.dp)) {
+                            OfPipRibbonAction(t, pipAct, ofInkOn(if (is17) below else pal.ribbonBg))
+                        }
+                    }
+                } else Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 5.dp)) {
                     acts.filter { it.group == tab && it.group != "Quick" }.forEach { a ->
                         Column(Modifier.padding(horizontal = 2.dp).widthIn(min = 54.dp).clip(RoundedCornerShape(if (t.base == "365") 8.dp else 2.dp))
                             .background(if (a.on) pal.accent.copy(alpha = .18f) else Color.Transparent).alpha(if (a.enabled) 1f else .4f)
@@ -584,7 +598,15 @@ fun OfChromeM365(t: OfTheme, title: String, acts: List<OAct>, status: String, on
             }
         }
         val custom = LocalOfRibbon.current[tab]
-        if (open && custom != null) Box(Modifier.fillMaxWidth().background(below).border(1.dp, pal.line)) { custom() }
+        val pipAct = acts.firstOrNull { it.label == tr("Picture in picture", "Resim içinde resim") }
+        if (open && custom != null) Box(Modifier.fillMaxWidth().background(below).border(1.dp, pal.line)) {
+            Column {
+                custom()
+                if (tab == "View" && pipAct != null) Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 3.dp)) {
+                    OfPipRibbonAction(t, pipAct, ink)
+                }
+            }
+        }
         else if (open) Row(Modifier.fillMaxWidth().background(below).border(1.dp, pal.line).horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
             acts.filter { it.group == tab }.forEach { a ->
                 Column(Modifier.padding(horizontal = 1.dp).widthIn(min = 46.dp).clip(RoundedCornerShape(4.dp)).background(if (a.on) brand.copy(alpha = .18f) else Color.Transparent)
@@ -627,6 +649,8 @@ class OfFileOps(
     val saveAs: ((() -> Unit) -> Unit)? = null,
     /** "Save as TXT": the viewer asks for a .txt target and writes [OfDoc.txt] there; null when not offered */
     val saveTxt: (() -> Unit)? = null,
+    /** enters the shared Office viewer into PiP */
+    val pip: (() -> Unit)? = null,
 )
 val LocalOfFile = staticCompositionLocalOf<OfFileOps?> { null }
 
@@ -726,6 +750,18 @@ internal fun OfActIcon(t: OfTheme, a: OAct, size: Dp, tint: Color) {
     val ctx = LocalContext.current
     val bmp = if (t.classic && a.png != null) ThemeIcons.bitmap(ctx, if (t.base == "95") "win95" else "xp", a.png) else null
     if (bmp != null) Image(bmp, null, Modifier.size(size)) else Icon(a.icon, null, Modifier.size(size), tint)
+}
+
+@Composable
+private fun OfPipRibbonAction(t: OfTheme, a: OAct, tint: Color) {
+    Column(
+        Modifier.width(58.dp).clip(RoundedCornerShape(4.dp)).alpha(if (a.enabled) 1f else .4f)
+            .clickable(enabled = a.enabled, onClick = a.click).padding(vertical = 3.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        OfActIcon(t, a, 22.dp, tint)
+        Text(a.label, color = tint, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
 }
 
 /** Title-bar tile: on the brand bar a white tile with the app letter (stays legible), otherwise the era logo of the look. */

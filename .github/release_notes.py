@@ -1,12 +1,30 @@
 import os
+import json
+import subprocess
 import sys
 
 # The release notes are written in English, one short file per version (.github/notes/<version>.md); a release shows its own file only.
 # YAPILACAKLAR.md is the author's own work log (Turkish) and never goes into a release.
 cur_s, prev_s = sys.argv[1], sys.argv[2]
+baseline = sys.argv[3] if len(sys.argv) > 3 else ""
+app_ver = sys.argv[4] if len(sys.argv) > 4 else cur_s
+app_ids = set(json.loads(sys.argv[5])) if len(sys.argv) > 5 else set()
 cur = tuple(int(x) for x in cur_s.split('.'))
 prev = tuple(int(x) for x in prev_s.split('.')) if prev_s and all(x.isdigit() for x in prev_s.split('.')) else (0, 0, 0)
 entries = []
+
+
+def changed_files():
+    if not baseline:
+        return []
+    result = subprocess.run(
+        ["git", "diff", "--name-status", "--find-renames", f"{baseline}...HEAD"],
+        check=True, capture_output=True, text=True,
+    )
+    return [line.split("\t", 1) for line in result.stdout.splitlines()]
+
+
+files_changed = changed_files()
 def _ver(n):
     # a file that is not <version>.md (e.g. play-whatsnew-1.0.400.md) sorts first and is skipped below
     try:
@@ -33,7 +51,13 @@ if os.path.isfile('scripts/standalone_apps.txt'):
         if line.startswith('#') or '|' not in line:
             continue
         i, alias, name, repo, src = line.rstrip('\n').split('|')
-        apps.append(f"| {name} | `Pulse-{i}-{cur_s}.apk` | [{repo}](https://github.com/xUmutKx/{repo}) |")
+        apk = f"Pulse-{i}-{app_ver}.apk"
+        if i in app_ids:
+            download = f"https://github.com/xUmutKx/Pulse/releases/download/v{cur_s}/{apk}"
+            file_cell = f"[`{apk}`]({download})"
+        else:
+            file_cell = f"[Latest existing APK](https://github.com/xUmutKx/{repo}/releases/latest)"
+        apps.append(f"| {name} | {file_cell} | [{repo}](https://github.com/xUmutKx/{repo}) |")
 print(f"""
 ### Which file: Pulse, all in one
 | File | What it is |
@@ -58,3 +82,32 @@ Pulse is an all-in-one app, so the full and lite APKs ask for rights that, taken
 Android 5 and newer (Pulse AI needs Android 9 and a 64-bit phone). Updating keeps your settings (mini, lite and full are the same app: one can replace another). Not every phone has been tested: a crash report can be made in Settings > Report > Create crash report.
 
 [README and videos](https://github.com/xUmutKx/Pulse#readme)""")
+
+print("\n### Changed files since the previous release")
+print("| State | File |")
+print("|---|---|")
+for row in files_changed:
+    status, path = row
+    print(f"| {status} | `{path}` |")
+if not files_changed:
+    print("| — | No tracked files changed. |")
+
+theme_source = "app/src/main/java/com/umutk/pulse/MessageThemes.kt"
+current_messages_apk = f"files/Pulse-messages-{app_ver}.apk"
+previous_messages_apks = [
+    os.path.join("files/previous-messages", name)
+    for name in os.listdir("files/previous-messages")
+] if os.path.isdir("files/previous-messages") else []
+if "messages" in app_ids and os.path.isfile(theme_source):
+    source_size = os.path.getsize(theme_source)
+    print(f"\n### SMS theme size\nThe theme source file is {source_size:,} bytes.")
+    if os.path.isfile(current_messages_apk):
+        current_size = os.path.getsize(current_messages_apk)
+        if previous_messages_apks:
+            previous_size = os.path.getsize(previous_messages_apks[0])
+            delta = current_size - previous_size
+            sign = "+" if delta >= 0 else ""
+            print(f"Messages standalone APK: {current_size:,} bytes; previous APK: {previous_size:,} bytes; change: {sign}{delta:,} bytes.")
+        else:
+            print(f"Messages standalone APK: {current_size:,} bytes; a previous APK was unavailable for comparison.")
+    print("The APK delta is for the complete Messages app, not an isolated measurement of theme code.")

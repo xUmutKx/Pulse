@@ -12,7 +12,7 @@ on:
         type: boolean
         default: false
       apps:
-        description: "Build the standalone apps (Keyboard, Music, Video, YTXTube, Code, Books, Game Hub, Clock, Office) and publish each to its own repository"
+        description: "Build only standalone apps changed since the latest release"
         type: boolean
         default: false
       watch:
@@ -30,23 +30,34 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       variants: ${{ steps.p.outputs.variants }}
+      app_ids: ${{ steps.p.outputs.app_ids }}
+      baseline: ${{ steps.p.outputs.baseline }}
     steps:
       # the list of the standalone apps is read from the repository
       - uses: actions/checkout@v5
         with:
+          fetch-depth: 0
           sparse-checkout: scripts
       - id: p
         run: |
+          BASE=$(git for-each-ref --sort=-creatordate --format='%(refname:short)' refs/tags | grep -E '^(v|apps-v)[0-9]' | head -1)
+          if [ -z "$BASE" ]; then BASE=$(git rev-list --max-parents=0 "$GITHUB_SHA" | tail -1); fi
+          APP_IDS=$(python3 -I scripts/changed_standalone_apps.py "$BASE" "$GITHUB_SHA")
+          APP_VARIANTS=$(python3 -c 'import json,sys; print(",".join(json.dumps("app-"+v) for v in json.loads(sys.argv[1])))' "$APP_IDS")
+          APP_SUFFIX=""; [ -z "$APP_VARIANTS" ] || APP_SUFFIX=",$APP_VARIANTS"
           V='["full"]'
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && { [ "${{ inputs.release }}" = "true" ] || [ "${{ inputs.lite }}" = "true" ]; }; then V='["full","lite","mini","32bit","play"]'; fi
-          # a release holds everything in one: Pulse (full, lite, mini, 32-bit), each app on its own, and the watch app (the Play bundle is built but kept out of the release)
+          # A release always builds Pulse; standalone apps are added only when their code changed (shared code selects all).
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.release }}" = "true" ]; then
-            APPS=$(grep -v '^#' scripts/standalone_apps.txt | cut -d'|' -f1 | grep . | sed 's/^/"app-/;s/$/"/' | paste -sd, -)
-            V='["full","lite","mini","32bit","play",'"$APPS"',"watch"]'
+            V='["full","lite","mini","32bit","play"'"$APP_SUFFIX"',"watch"]'
           fi
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.watch }}" = "true" ]; then V='["watch"]'; fi
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.apps }}" = "true" ]; then V=$(grep -v '^#' scripts/standalone_apps.txt | cut -d'|' -f1 | grep . | sed 's/^/"app-/;s/$/"/' | paste -sd, - | sed 's/^/[/;s/$/,"watch"]/'); fi  # every app of scripts/standalone_apps.txt, and the watch app
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.apps }}" = "true" ]; then
+            if [ -n "$APP_VARIANTS" ]; then V='['"$APP_VARIANTS"']'; else V='[]'; echo "::notice::No standalone app source changes since $BASE; existing app releases stay current"; fi
+          fi
           echo "variants=$V" >> "$GITHUB_OUTPUT"
+          echo "app_ids=$APP_IDS" >> "$GITHUB_OUTPUT"
+          echo "baseline=$BASE" >> "$GITHUB_OUTPUT"
 
   # the builds run side by side on their own machines
   build:
@@ -141,7 +152,9 @@ jobs:
         run: |
           set -o pipefail
           G() { gradle "$@" -Dorg.gradle.jvmargs='-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' -Pkotlin.daemon.jvmargs=-Xmx6g -Porg.gradle.workers.max=4 --no-daemon 2>&1 | tee -a build.log; }
-          VER=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          VER=$(grep -oP 'versionName = standaloneVersionName \?: "\K[^"]+' app/build.gradle.kts)
+          APP_VER="$VER.$GITHUB_RUN_NUMBER"
+          APP_CODE=$(($(grep -oP 'versionCode = standaloneVersionCode \?: \K\d+' app/build.gradle.kts) + GITHUB_RUN_NUMBER))
           mkdir -p out
           case "$VARIANT" in
             full)
@@ -160,15 +173,15 @@ jobs:
               if grep -q "^$ID|" lean/apps.txt; then
                 # when the lean build fails the app is still built, as the lite build of the whole of Pulse (bigger), so no app is lost from the release
                 rm -rf lean/build/outputs
-                if G :lean:assembleRelease -PleanApp=$ID; then LEAN=1; else echo "::warning::lean build of $ID failed: built as the whole of Pulse instead"; grep -E '^e: ' build.log | tail -25 | while IFS= read -r l; do echo "::warning::lean $ID: ${l}"; done; fi
+                if G :lean:assembleRelease -PleanApp=$ID -PstandaloneVersionName="$APP_VER" -PstandaloneVersionCode="$APP_CODE"; then LEAN=1; else echo "::warning::lean build of $ID failed: built as the whole of Pulse instead"; grep -E '^e: ' build.log | tail -25 | while IFS= read -r l; do echo "::warning::lean $ID: ${l}"; done; fi
               fi
               if [ -n "$LEAN" ]; then
-                cp "$(find lean/build/outputs/apk -name '*-release.apk' | head -1)" "out/Pulse-$ID-$VER.apk"
+                cp "$(find lean/build/outputs/apk -name '*-release.apk' | head -1)" "out/Pulse-$ID-$APP_VER.apk"
               else
                 # Pulse AI needs the AI engines (the full flavour); every other app is built on lite
                 if [ "$ID" = "ai" ]; then FL=Full; else FL=Lite; fi
-                G assembleFoss${FL}Release -PpulseApp=$ID -x lintVitalAnalyzeFoss${FL}Release -x lintVitalReportFoss${FL}Release -x lintVitalFoss${FL}Release
-                cp "$(find app/build/outputs/apk -name '*-release.apk' | head -1)" "out/Pulse-$ID-$VER.apk"
+                G assembleFoss${FL}Release -PpulseApp=$ID -PstandaloneVersionName="$APP_VER" -PstandaloneVersionCode="$APP_CODE" -x lintVitalAnalyzeFoss${FL}Release -x lintVitalReportFoss${FL}Release -x lintVitalFoss${FL}Release
+                cp "$(find app/build/outputs/apk -name '*-release.apk' | head -1)" "out/Pulse-$ID-$APP_VER.apk"
               fi ;;
             mini)
               # mini: lite with root/Shizuku retained, but without SMS, contacts, call log, camera, microphone, overlay, boot, APK install or secure-settings permissions
@@ -217,11 +230,16 @@ jobs:
 
   # the release, once every build is done: the files from the builds above, and the notes of every version since the last release
   publish:
-    needs: build
+    needs: [plan, build]
     if: github.event_name == 'workflow_dispatch' && inputs.release
     runs-on: ubuntu-latest
+    env:
+      APP_IDS: ${{ needs.plan.outputs.app_ids }}
+      BASELINE: ${{ needs.plan.outputs.baseline }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - uses: actions/download-artifact@v5
         with:
           pattern: pulse-*
@@ -232,13 +250,26 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           APPS_TOKEN: ${{ secrets.APPS_TOKEN }}
         run: |
-          VER=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          VER=$(grep -oP 'versionName = standaloneVersionName \?: "\K[^"]+' app/build.gradle.kts)
+          APP_VER="$VER.$GITHUB_RUN_NUMBER"
           ls -l files
+          BUILT_APP_IDS=$(python3 - "$APP_IDS" "$APP_VER" <<'PY'
+          import json, os, sys
+          ids, version = json.loads(sys.argv[1]), sys.argv[2]
+          print(json.dumps([app_id for app_id in ids if os.path.isfile(f"files/Pulse-{app_id}-{version}.apk")]))
+          PY
+          )
+          if [[ "$APP_IDS" == *'"messages"'* ]]; then
+            mkdir -p files/previous-messages
+            if ! gh release download --repo xUmutKx/Pulse-Messages --pattern 'Pulse-messages-*.apk' --dir files/previous-messages; then
+              echo "::notice::Previous Messages APK unavailable; release notes will show source and current APK sizes only"
+            fi
+          fi
           # a run of the standalone apps: each goes to its own repository (with APPS_TOKEN), and all of them to one release here as well
-          if [ ! -f "files/Pulse-$VER.apk" ] && ls files/Pulse-*-"$VER".apk >/dev/null 2>&1; then
+          if [ ! -f "files/Pulse-$VER.apk" ] && ls files/Pulse-*-"$APP_VER".apk >/dev/null 2>&1; then
             W=(); [ -f files/PulseWatch.apk ] && W=(files/PulseWatch.apk)
-            gh release create "apps-v$VER-$GITHUB_RUN_NUMBER" files/Pulse-*-"$VER".apk "${W[@]}" --target "$GITHUB_SHA" --latest=false --title "Pulse apps $VER" --notes-file <(python3 -I .github/apps_notes.py "$VER")
-            if [ -n "$APPS_TOKEN" ]; then GH_TOKEN="$APPS_TOKEN" bash scripts/publish_standalone.sh "$VER"; else echo "::warning::APPS_TOKEN is not set: the apps were not sent to their own repositories"; fi
+            gh release create "apps-v$APP_VER-$GITHUB_RUN_NUMBER" files/Pulse-*-"$APP_VER".apk "${W[@]}" --target "$GITHUB_SHA" --latest=false --title "Pulse apps $APP_VER" --notes-file <(python3 -I .github/apps_notes.py "$APP_VER" "$BASELINE" "$BUILT_APP_IDS")
+            if [ -n "$APPS_TOKEN" ]; then GH_TOKEN="$APPS_TOKEN" bash scripts/publish_standalone.sh "$APP_VER"; else echo "::warning::APPS_TOKEN is not set: the apps were not sent to their own repositories"; fi
             exit 0
           fi
           # a watch-only run: a release of its own, the phone app's release is left alone
@@ -248,7 +279,7 @@ jobs:
             exit 0
           fi
           PREV=$(gh release list --limit 20 --exclude-drafts --json tagName -q '[.[] | select(.tagName | test("^v[0-9]"))][0].tagName' 2>/dev/null | sed 's/^v//')
-          python3 -I .github/release_notes.py "$VER" "$PREV" > RELEASE_NOTES.md
+          python3 -I .github/release_notes.py "$VER" "$PREV" "$BASELINE" "$APP_VER" "$BUILT_APP_IDS" > RELEASE_NOTES.md
           # the full APK first (an older app's updater takes the first one it finds), then the lite one
           ASSETS=("files/Pulse-$VER.apk" "files/Pulse-$VER-lite.apk")
           # the Google Play bundle when it was built (it is only for the Play Console, not for installing)
@@ -256,7 +287,7 @@ jobs:
           [ -f "files/Pulse-$VER-nosms.apk" ] && ASSETS+=("files/Pulse-$VER-nosms.apk")
           [ -f "files/Pulse-$VER-32bit.apk" ] && ASSETS+=("files/Pulse-$VER-32bit.apk")
           # each app on its own (Pulse-<app>-<version>.apk) and the watch app; the Play bundle stays out (it is in the run's files, for the Play Console)
-          for f in files/Pulse-*-"$VER".apk; do [ -f "$f" ] && ASSETS+=("$f"); done
+          for f in files/Pulse-*-"$APP_VER".apk; do [ -f "$f" ] && ASSETS+=("$f"); done
           [ -f "files/PulseWatch.apk" ] && ASSETS+=("files/PulseWatch.apk")
           # a run of the same version again (a rebuild after a fix): the release that is there gets the new files and notes instead of the run failing
           if gh release view "v$VER" >/dev/null 2>&1; then
@@ -266,4 +297,4 @@ jobs:
             gh release create "v$VER" "${ASSETS[@]}" --target "$GITHUB_SHA" --title "Pulse $VER" --notes-file RELEASE_NOTES.md
           fi
           # and each app to its own repository too (when APPS_TOKEN is set and the repository exists)
-          if [ -n "$APPS_TOKEN" ]; then GH_TOKEN="$APPS_TOKEN" bash scripts/publish_standalone.sh "$VER"; else echo "::warning::APPS_TOKEN is not set: the apps were not sent to their own repositories"; fi
+          if [ -n "$APPS_TOKEN" ]; then GH_TOKEN="$APPS_TOKEN" bash scripts/publish_standalone.sh "$APP_VER"; else echo "::warning::APPS_TOKEN is not set: the apps were not sent to their own repositories"; fi

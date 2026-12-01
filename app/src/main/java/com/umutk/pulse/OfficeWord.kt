@@ -368,6 +368,7 @@ fun OfWordScreen(doc: OfDoc, theme: OfTheme) {
 @Composable
 private fun WordBody(doc: OfDoc, theme: OfTheme, w: WDoc) {
     val ctx = LocalContext.current; val scope = rememberCoroutineScope()
+    val inPip = LocalOfficePip.current
     val editable = doc.canEdit && w.editableFmt
     var ver by remember { mutableIntStateOf(0) }
     var sel by remember { mutableIntStateOf(-1) }
@@ -547,10 +548,25 @@ private fun WordBody(doc: OfDoc, theme: OfTheme, w: WDoc) {
     val ph = (pg.h - pg.t - pg.b).coerceAtLeast(50f)
     val pages = Math.ceil((cum.last() / ph).toDouble()).toInt().coerceAtLeast(1)
     val pageNo = ((cum.getOrElse(first) { 0f } / ph).toInt() + 1).coerceIn(1, pages)
+    var pipPage by remember { mutableIntStateOf(pageNo) }
+    fun gotoPipPage(target: Int) {
+        if (blocks.isEmpty()) return
+        val y = (target - 1).coerceIn(0, pages - 1) * ph
+        var bi = 0
+        while (bi < blocks.lastIndex && cum[bi + 1] <= y) bi++
+        scope.launch { list.animateScrollToItem(items.second.getOrElse(bi) { 0 }) }
+    }
+    LaunchedEffect(inPip) {
+        if (inPip) pipPage = pageNo else if (pipPage != pageNo) gotoPipPage(pipPage)
+    }
+    SideEffect {
+        (ctx as? OfficeViewActivity)?.onOfficePage = { step -> pipPage = (pipPage + step).coerceIn(1, pages) }
+    }
     val status = "${tr("Page", "Sayfa")} $pageNo ${tr("of", "/")} $pages     $words ${tr("words", "sözcük")}" + if (!E) "     ${tr("Read only", "Salt okunur")}" else if (doc.dirty && w.converted) "     ${tr("Edited \u2014 save as new file", "Düzenlendi \u2014 yeni dosya kaydet")}" else if (doc.dirty) "     *" else ""
 
     val ctx2 = WCtx(w, scale, theme, E, labels, flat, pg.w - pg.l - pg.r, matches.toSet(), matches.getOrNull(cur) ?: -1, if (findOn) query else "", sel, ed, { ed = it }, { select(it) }, menu = menuActs)
-    if (present) WordPresent(ctx2.view(false, 1f), blocks, cum, pg, pages) { present = false }
+    if (inPip) WordPipPage(ctx2, blocks, cum, pg, pages, pipPage - 1)
+    else if (present) WordPresent(ctx2.view(false, 1f), blocks, cum, pg, pages) { present = false }
     else WordChrome(theme, doc.name, acts, status, doc.close, zoom, { zoom = it }, homeRibbon = {
         val h = acts.filter { it.group == "Home" }
         WordHomeRibbon(theme, cp?.let { w.effRp(it, null) }, fmtActs, h.take(2), h.drop(2 + fmtActs.size))
@@ -649,6 +665,21 @@ private fun WordPresent(c: WCtx, blocks: List<XN>, cum: FloatArray, pg: WPage, p
         Column(Modifier.size((pg.w * scale).dp, (pg.h * scale).dp).background(if (OfficePrefs.darkPages) OfficePrefs.pageBgC else c.t.pal.paper).verticalScroll(rememberScrollState())
             .padding(start = (pg.l * scale).dp, end = (pg.r * scale).dp, top = (pg.t * scale).dp, bottom = (pg.b * scale).dp)) {
             blocks.indices.filter { (cum[it] / ph).toInt().coerceAtMost(pages - 1) == page }.forEach { WBlock(cc, blocks[it]) }
+        }
+
+        @Composable
+        private fun WordPipPage(c: WCtx, blocks: List<XN>, cum: FloatArray, pg: WPage, pages: Int, page: Int) {
+            val ph = (pg.h - pg.t - pg.b).coerceAtLeast(50f)
+            BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+                val scale = minOf(maxWidth.value / pg.w, maxHeight.value / pg.h)
+                val cc = remember(scale, c) { c.view(false, scale) }
+                val pageBlocks = blocks.indices.filter { (cum[it] / ph).toInt().coerceAtMost(pages - 1) == page.coerceIn(0, pages - 1) }
+                Column(Modifier.width((pg.w * scale).dp).height((pg.h * scale).dp)
+                    .background(if (OfficePrefs.darkPages) OfficePrefs.pageBgC else c.t.pal.paper).verticalScroll(rememberScrollState())
+                    .padding(start = (pg.l * scale).dp, end = (pg.r * scale).dp, top = (pg.t * scale).dp, bottom = (pg.b * scale).dp)) {
+                    pageBlocks.forEach { WBlock(cc, blocks[it]) }
+                }
+            }
         }
         Text("${page + 1}/$pages", color = Color.Gray, fontSize = 11.sp, modifier = Modifier.align(Alignment.BottomCenter).padding(2.dp))
     }

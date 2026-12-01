@@ -74,6 +74,15 @@ fun ofOpenUri(ctx: Context, uri: Uri, lookDefault: String? = null) {
  * Pulse's own opens carry edit=true; a VIEW from another app is view-only. The file is copied to the cache first, the screens read that copy.
  */
 class OfficeViewActivity : ComponentActivity() {
+    internal var onOfficePage: ((Int) -> Unit)? = null
+    private var officePip by mutableStateOf(false)
+    private var pipReceiverRegistered = false
+    private val officePipReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            onOfficePage?.invoke(intent?.getIntExtra(EXTRA_PIP_STEP, 0) ?: 0)
+        }
+    }
+
     private var doc by mutableStateOf<OfDoc?>(null)
     private var kind by mutableStateOf<OfKind?>(null)
     private var err by mutableStateOf<String?>(null)
@@ -101,6 +110,15 @@ class OfficeViewActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            androidx.core.content.ContextCompat.registerReceiver(
+                this,
+                officePipReceiver,
+                android.content.IntentFilter(ACTION_OFFICE_PIP_PAGE),
+                androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+            pipReceiverRegistered = true
+        }
         saveLook()
         Cfg.load(this); Opt.load(this)
         OfficePrefs.defLook = intent.getStringExtra("of_look_default") ?: if (intent.action != null) "material" else "365"
@@ -115,6 +133,11 @@ class OfficeViewActivity : ComponentActivity() {
         if (k == null) { err = "Unsupported file type: $name"; kind = OfKind.WORD }
         setContent { LookHost(transparent = true) { Screen() } }
         if (k != null) Thread { load(uri, k) }.start()
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        officePip = isInPictureInPictureMode
     }
 
     private fun nameOf(uri: Uri): String {
@@ -166,7 +189,51 @@ class OfficeViewActivity : ComponentActivity() {
     private fun fileOps(d: OfDoc, k: OfKind) = OfFileOps(d.name, { d.dirty }, { share(d) }, { pickOther.launch(arrayOf("*/*")) },
         { try { ofOpen(this, ofCreate(k, "${k.app} ${tr("document", "belge")}")) } catch (e: Exception) { Toast.makeText(this, "Could not create: ${e.message ?: e.javaClass.simpleName}", Toast.LENGTH_LONG).show() } },
         if (k == OfKind.PDF) ({ print(d) }) else null, { info(d, k) }, { trig -> saveAsTrigger = trig },
-        saveTxt = if (k == OfKind.WORD && !name.endsWith(".txt", true)) ({ txtAsk = true }) else null)
+        saveTxt = if (k == OfKind.WORD && !name.endsWith(".txt", true)) ({ txtAsk = true }) else null,
+        pip = { enterOfficePip() })
+
+    private fun enterOfficePip(): Boolean {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O) {
+            Toast.makeText(this, tr("Picture in picture requires Android 8 or later", "Resim içinde resim için Android 8 veya üzeri gerekir"), Toast.LENGTH_SHORT).show()
+            return false
+        }
+        fun pageAction(step: Int, title: String, icon: Int, requestCode: Int) = android.app.RemoteAction(
+            android.graphics.drawable.Icon.createWithResource(this, icon),
+            title,
+            title,
+            android.app.PendingIntent.getBroadcast(
+                this,
+                requestCode,
+                Intent(ACTION_OFFICE_PIP_PAGE).setPackage(packageName).putExtra(EXTRA_PIP_STEP, step),
+                android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
+            ),
+        )
+        val ratio = if (resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
+            android.util.Rational(4, 3)
+        } else {
+            android.util.Rational(3, 4)
+        }
+        return runCatching {
+            enterPictureInPictureMode(
+                android.app.PictureInPictureParams.Builder()
+                    .setAspectRatio(ratio)
+                    .setActions(
+                        listOf(
+                            pageAction(-1, tr("Previous page", "Önceki sayfa"), android.R.drawable.ic_media_previous, 1901),
+                            pageAction(1, tr("Next page", "Sonraki sayfa"), android.R.drawable.ic_media_next, 1902),
+                        ),
+                    )
+                    .build(),
+            )
+        }.onFailure {
+            Toast.makeText(this, tr("Could not start picture in picture", "Resim içinde resim başlatılamadı"), Toast.LENGTH_SHORT).show()
+        }.getOrDefault(false)
+    }
+
+    private companion object {
+        const val ACTION_OFFICE_PIP_PAGE = "com.umutk.pulse.office.PIP_PAGE"
+        const val EXTRA_PIP_STEP = "step"
+    }
 
     /** writes the screen's plain text to [f] on a worker thread; the result is a toast */
     private fun saveTxt(f: File) {
@@ -262,13 +329,14 @@ class OfficeViewActivity : ComponentActivity() {
     @Composable
     private fun Screen() {
         LaunchedEffect(Unit) { delay(800); splashDone = true }
+        val inPip = officePip
         val k = kind ?: OfKind.WORD
         val t = ofTheme(k)
         val d = doc; val e = err
         BackHandler(true) { requestClose() }
         // the window is see-through (Theme.Pulse.Office) so the 365 / 2017 splash floats over wherever the file was opened from: everything after it paints its own canvas
         // the Microsoft 365 window draws its icons as Fluent glyphs, the other Office looks keep their own
-        CompositionLocalProvider(LocalFluentIcons provides (t.base == "365")) {
+        CompositionLocalProvider(LocalOfficePip provides inPip, LocalFluentIcons provides (t.base == "365")) {
             if (!splashDone || (d == null && e == null)) OfSplash(t, name)
             else Box(Modifier.fillMaxSize().background(t.pal.canvas)) {
                 when {
@@ -280,19 +348,20 @@ class OfficeViewActivity : ComponentActivity() {
             }
         }
         // system status / navigation bars wear the chrome colours of the current look (Window APIs; edge-to-edge devices also get the drawn strips)
-        val (barTop, barBot) = ofBars(t)
-        Box(Modifier.fillMaxSize()) {
-            Box(Modifier.align(Alignment.TopStart).fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(barTop))
-            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().windowInsetsBottomHeight(WindowInsets.navigationBars).background(barBot))
-            // the play build's banner at the foot of the Office viewer (nothing in the foss build)
-            if (com.umutk.pulse.ads.PulseAds.ENABLED) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars)) { com.umutk.pulse.ads.PulseAds.Banner(Modifier.fillMaxWidth()) }
-        }
-        val sbView = androidx.compose.ui.platform.LocalView.current
-        SideEffect {
-            val win = (sbView.context as android.app.Activity).window
-            win.statusBarColor = barTop.toArgb(); win.navigationBarColor = barBot.toArgb()
-            if (android.os.Build.VERSION.SDK_INT >= 29) { win.isStatusBarContrastEnforced = false; win.isNavigationBarContrastEnforced = false }
-            androidx.core.view.WindowCompat.getInsetsController(win, sbView).apply { isAppearanceLightStatusBars = barTop.luminance() > .5f; isAppearanceLightNavigationBars = barBot.luminance() > .5f }
+        if (!inPip) {
+            val (barTop, barBot) = ofBars(t)
+            Box(Modifier.fillMaxSize()) {
+                Box(Modifier.align(Alignment.TopStart).fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(barTop))
+                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().windowInsetsBottomHeight(WindowInsets.navigationBars).background(barBot))
+                if (com.umutk.pulse.ads.PulseAds.ENABLED) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars)) { com.umutk.pulse.ads.PulseAds.Banner(Modifier.fillMaxWidth()) }
+            }
+            val sbView = androidx.compose.ui.platform.LocalView.current
+            SideEffect {
+                val win = (sbView.context as android.app.Activity).window
+                win.statusBarColor = barTop.toArgb(); win.navigationBarColor = barBot.toArgb()
+                if (android.os.Build.VERSION.SDK_INT >= 29) { win.isStatusBarContrastEnforced = false; win.isNavigationBarContrastEnforced = false }
+                androidx.core.view.WindowCompat.getInsetsController(win, sbView).apply { isAppearanceLightStatusBars = barTop.luminance() > .5f; isAppearanceLightNavigationBars = barBot.luminance() > .5f }
+            }
         }
         saveAsTrigger?.let { trig ->
             val ext = name.substringAfterLast('.', "").lowercase()
@@ -328,7 +397,13 @@ class OfficeViewActivity : ComponentActivity() {
         lookSaved = { Look.theme = t; Look.accentIdx = a; Look.mode = m; Look.effect = e; Look.windowTheme = w; Look.blurDp = bd; Look.blurTint = bt; Look.dynamic = d; Look.corner = c }
     }
     override fun onStop() { super.onStop(); if (isFinishing) lookSaved?.invoke() }
-    override fun onDestroy() { super.onDestroy(); lookSaved?.invoke(); runCatching { File(cacheDir, "office").listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > 3600_000L }?.forEach { it.delete() } } }
+    override fun onDestroy() {
+        super.onDestroy()
+        onOfficePage = null
+        if (pipReceiverRegistered) runCatching { unregisterReceiver(officePipReceiver) }
+        lookSaved?.invoke()
+        runCatching { File(cacheDir, "office").listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > 3600_000L }?.forEach { it.delete() } }
+    }
 }
 
 /** One "create new" tile: a white sample page with realistic miniature content and a ribbon with the type on top. */

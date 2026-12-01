@@ -405,7 +405,10 @@ fun FileJobLines() {
     var tick by remember { mutableStateOf(0) }
     androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { delay(250); tick++ } }
     val jobs = remember(tick) { FileJobs.running() }
-    jobs.forEach { j -> JobLine(j.title, if (j.total > 0) j.done.get().toFloat() / j.total else 0f) { j.cancelled = true } }
+    jobs.forEach { j ->
+        val progress = if (j.total > 0) j.done.get().toFloat() / j.total else 0f
+        JobLine(j.title, if (j.finalizing && progress >= 1f) .99f else progress) { j.cancelled = true }
+    }
 }
 
 /** What the box shows before the zip: items, the size now, and the size the zip should come to (a guess from the file types). */

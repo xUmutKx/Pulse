@@ -137,9 +137,16 @@ private val X_FORMATS = listOf("General" to "General", "Number" to "0.00", "Inte
 @Composable
 private fun XScreen(doc: OfDoc, t: OfTheme, book: XBook) {
     val pal = t.pal; val ctx = LocalContext.current
+    val inPip = LocalOfficePip.current
     val st = remember { XState() }
     val sh = book.sheets[st.sheet.coerceIn(0, book.sheets.size - 1)]
     val ev = remember(st.ver, st.sheet) { XEval(sh) }
+    SideEffect {
+        (ctx as? OfficeViewActivity)?.onOfficePage = { step ->
+            st.sheet = (st.sheet + step).coerceIn(0, book.sheets.lastIndex)
+            st.pick(0, 0); st.gx = 0f; st.gy = 0f; st.pic = null; st.menu = null
+        }
+    }
     var dlg by remember { mutableStateOf("") }
     val ed = doc.canEdit
     fun toast(m: String) { Handler(Looper.getMainLooper()).post { Toast.makeText(ctx, m, Toast.LENGTH_SHORT).show() } }
@@ -481,7 +488,9 @@ private fun XScreen(doc: OfDoc, t: OfTheme, book: XBook) {
         }
     }
     CompositionLocalProvider(LocalOfRibbon provides mapOf("Home" to ribbon), LocalContentColor provides pal.ink) {
-    if (st.present) XPresent(st, book, sh, ev, t) else ExcelChrome(t, doc.name + if (doc.dirty) " *" else "", acts, status, doc.close) {
+    if (inPip) Box(Modifier.fillMaxSize().background(if (t.dark) Color.Black else Color.White)) {
+        XGrid(st, book, sh, ev, t, ro = true)
+    } else if (st.present) XPresent(st, book, sh, ev, t) else ExcelChrome(t, doc.name + if (doc.dirty) " *" else "", acts, status, doc.close) {
         Column(Modifier.fillMaxSize()) {
             // formula bar
             val fieldBg = if (OfficePrefs.bars == 3) Color(0xFF111111) else if (t.dark) Color(0xFF3B3B3B) else Color.White; val fieldInk = if (t.dark) Color.White else Color.Black

@@ -1,6 +1,8 @@
 package com.umutk.pulse.features
 
 import com.umutk.pulse.readUpTo
+import com.umutk.pulse.ImgSrc
+import com.umutk.pulse.imgDecode
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import android.content.ClipData
@@ -88,6 +90,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.key
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
@@ -766,6 +769,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     var selMore by remember { mutableStateOf(false) }
     var selArchiveMenu by remember { mutableStateOf(false) }
     var selArchiveFiles by remember { mutableStateOf(emptyList<File>()) }
+    var selDeleteAfterExtract by remember { mutableStateOf(false) }
+    val archiveDeleteAfter = remember { mutableStateMapOf<String, Boolean>() }
 
     var arcPasteNow: () -> Unit = {}
     // a physical keyboard: Ctrl+C / X / V copy, cut and paste the picked files into the folder on screen, Ctrl+A picks all, Delete deletes, F2 renames, Ctrl+N makes a folder,
@@ -801,9 +806,11 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         }
     }
     @Composable
-    fun ArchiveExtractMenuItems(archives: List<File>, onAction: (String) -> Unit, onMore: () -> Unit) {
+    fun ArchiveExtractMenuItems(archives: List<File>, deleteAfterExtract: Boolean, onToggleDelete: () -> Unit, onAction: (String) -> Unit) {
+        ThemedMenuItem(tr("Compress", "Sıkıştır"), { onAction("compress") }, iconKey = "zip")
         if (archives.size == 1) {
             val archive = archives.single()
+            ThemedMenuItem(tr("Open archive", "Arşivi aç"), { onAction("open") }, iconKey = "zip")
             ThemedMenuItem(tr("Extract here", "Buraya çıkar"), { onAction("here") }, iconKey = "extract")
             ThemedMenuItem(
                 tr("Extract to ${archive.nameWithoutExtension}/", "${archive.nameWithoutExtension}/ içine çıkar"),
@@ -811,6 +818,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                 iconKey = "folder",
             )
             ThemedMenuItem(tr("Extract to…", "Şuraya çıkar…"), { onAction("pick") }, iconKey = "openWith")
+            ThemedMenuItem(tr("Extract each to its own folder", "Her birini kendi klasörüne çıkar"), { onAction("each") }, iconKey = "extract")
+            ThemedMenuItem(tr("Extract each to…", "Her birini şuraya çıkar…"), { onAction("pick") }, iconKey = "openWith")
         } else {
             ThemedMenuItem(
                 tr("Extract each to its own folder", "Her birini kendi klasörüne çıkar"),
@@ -819,12 +828,43 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
             )
             ThemedMenuItem(tr("Extract each to…", "Her birini şuraya çıkar…"), { onAction("pick") }, iconKey = "openWith")
         }
-        ThemedMenuItem(tr("More extraction options…", "Daha fazla çıkarma seçeneği…"), onMore, iconKey = "settings")
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("Delete after extraction", "Çıkarma sonrası sil"), Modifier.weight(1f), color = T.text, fontSize = 13.sp)
+            Box(Modifier.size(42.dp).combinedClickable(
+                onClick = onToggleDelete,
+                onLongClick = { android.widget.Toast.makeText(ctx, tr("Toggle deleting these archives after a successful extraction", "Başarılı çıkarma sonrası bu arşivleri silmeyi aç/kapat"), android.widget.Toast.LENGTH_SHORT).show() },
+            ).semantics { contentDescription = tr("Delete after successful extraction", "Başarıyla çıkarınca sil") }, contentAlignment = Alignment.Center) {
+                PIcon("history", if (deleteAfterExtract) Look.accent else T.sub, 23.dp)
+                if (deleteAfterExtract) Box(Modifier.align(Alignment.BottomEnd).size(17.dp).background(T.panel, RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
+                    PIcon("delete", Look.accent, 15.dp)
+                }
+            }
+            Box(Modifier.size(42.dp).combinedClickable(
+                onClick = { onAction("deleteNow") },
+                onLongClick = { android.widget.Toast.makeText(ctx, tr("Delete the selected archive now", "Seçili arşivi şimdi sil"), android.widget.Toast.LENGTH_SHORT).show() },
+            ).semantics { contentDescription = tr("Delete archive now", "Arşivi şimdi sil") }, contentAlignment = Alignment.Center) {
+                PIcon("delete", T.sub, 23.dp)
+            }
+        }
+        ThemedMenuItem(tr("Add to archive…", "Arşive ekle…"), { onAction("add") }, iconKey = "zip")
+        if (archives.size == 1) ThemedMenuItem(tr("Archive info", "Arşiv bilgisi"), { onAction("info") }, iconKey = "info")
+    }
+    fun runArchiveAction(archives: List<File>, kind: String, deleteSources: Boolean = false) {
+        val first = archives.first()
+        when (kind) {
+            "compress" -> zipAsk = archives
+            "deleteNow" -> askDelete(archives)
+            "open" -> { arcFile = first; arcCwd = ""; arcSel = emptySet(); sel = emptySet() }
+            "add" -> arc = ArcReq("add", first, archives)
+            "info" -> arc = ArcReq("info", first)
+            else -> arc = ArcReq(kind, first, archives, deleteSources)
+        }
     }
     val archiveAction: (List<File>) -> Unit = { selected ->
         val archives = archivesIn(selected)
         if (archives.isNotEmpty()) {
             selArchiveFiles = archives
+            selDeleteAfterExtract = archives.all { archiveDeleteAfter[it.path] == true }
             selArchiveMenu = true
         } else zipAsk = selected
     }
@@ -855,15 +895,15 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                         ThemedMenu(selArchiveMenu, { selArchiveMenu = false }) {
                             ArchiveExtractMenuItems(
                                 selArchiveFiles,
+                                selDeleteAfterExtract,
+                                onToggleDelete = {
+                                    selDeleteAfterExtract = !selDeleteAfterExtract
+                                    selArchiveFiles.forEach { archiveDeleteAfter[it.path] = selDeleteAfterExtract }
+                                },
                                 onAction = { kind ->
                                     selArchiveMenu = false
                                     sel = emptySet()
-                                    arc = ArcReq(kind, selArchiveFiles.first(), selArchiveFiles)
-                                },
-                                onMore = {
-                                    selArchiveMenu = false
-                                    sel = emptySet()
-                                    arc = ArcReq("extractOptions", selArchiveFiles.first(), selArchiveFiles)
+                                    runArchiveAction(selArchiveFiles, kind, selDeleteAfterExtract)
                                 },
                             )
                         }
@@ -873,7 +913,11 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                     DenseSelSquare(T.text, { if (one != null) { name = one.name; dialog = "rename" to one } else if (picked.size > 1) { bulkBase = ""; bulkFind = ""; bulkRepl = ""; bulkRen = picked } }) { ExGlyph(Icons.Outlined.DriveFileRenameOutline, "rename", T.text, 24.dp) }
                     Box(Modifier.alpha(if (one != null) 1f else .3f)) { DenseSelSquare(T.text, { one?.let { f -> propsOf = f } }) { ExGlyph(Icons.Outlined.Info, "info", T.text, 24.dp) } }
                 } else Box {
-                    DenseSelSquare(T.text, { selMore = true }) { ExGlyph(Icons.Outlined.MoreVert, "more", T.text, 24.dp) }
+                    DenseSelSquare(T.text, {
+                        val archives = archivesIn(picked)
+                        selDeleteAfterExtract = archives.isNotEmpty() && archives.all { archiveDeleteAfter[it.path] == true }
+                        selMore = true
+                    }) { ExGlyph(Icons.Outlined.MoreVert, "more", T.text, 24.dp) }
                     ThemedMenu(selMore, { selMore = false }) {
                         val archives = archivesIn(picked)
                         if (archives.isEmpty()) {
@@ -881,15 +925,15 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                         } else {
                             ArchiveExtractMenuItems(
                                 archives,
+                                selDeleteAfterExtract,
+                                onToggleDelete = {
+                                    selDeleteAfterExtract = !selDeleteAfterExtract
+                                    archives.forEach { archiveDeleteAfter[it.path] = selDeleteAfterExtract }
+                                },
                                 onAction = { kind ->
                                     selMore = false
                                     sel = emptySet()
-                                    arc = ArcReq(kind, archives.first(), archives)
-                                },
-                                onMore = {
-                                    selMore = false
-                                    sel = emptySet()
-                                    arc = ArcReq("extractOptions", archives.first(), archives)
+                                    runArchiveAction(archives, kind, selDeleteAfterExtract)
                                 },
                             )
                         }
@@ -898,15 +942,6 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                         picked.singleOrNull()?.let { f -> ThemedMenuItem(tr("Rename", "Yeniden adlandır"), { selMore = false; name = f.name; dialog = "rename" to f }, icon = Icons.Outlined.DriveFileRenameOutline) }
                         if (picked.size > 1) ThemedMenuItem(tr("Rename all", "Hepsini yeniden adlandır"), { selMore = false; bulkBase = ""; bulkFind = ""; bulkRepl = ""; bulkRen = picked }, icon = Icons.Outlined.DriveFileRenameOutline)
                         picked.singleOrNull()?.let { f -> ThemedMenuItem(tr("Properties", "Özellikler"), { selMore = false; propsOf = f }, icon = Icons.Outlined.Info) }
-                        arcPick(picked)?.let { f ->
-                            archiveMenu(f).filter { it.third in setOf("open", "add", "info") }.forEach { (l, k, kind) ->
-                                ThemedMenuItem(l, {
-                                    selMore = false
-                                    if (kind == "open") { arcFile = f; arcCwd = ""; arcSel = emptySet(); sel = emptySet() }
-                                    else arc = ArcReq(kind, f, if (kind == "add" && f.path in sel) picked else listOf(f))
-                                }, leading = { ExIcon(k, com.umutk.pulse.LocalMenuStyle.current.sub, 18.dp) })
-                            }
-                        }
                     }
                 }
             }
@@ -1259,6 +1294,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                 Box {
                     Box(Modifier.size(36.dp).clickable { menuOf = f }, contentAlignment = Alignment.Center) { MoreIcon(T.sub, 20.dp) }
                     var archiveOpen by remember(f.path) { mutableStateOf(false) }
+                val deleteAfterExtract = archiveDeleteAfter[f.path] == true
                     // the quick actions are icons on one line; the archive icon opens a menu of its own with every archive job
                     val quick = buildList<Triple<String, String, () -> Unit>> {
                         add(Triple("Cut", "move", { clip = Clip(listOf(f), true) }))
@@ -1380,15 +1416,20 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                     }
                     // every archive job in one place: compress, and for an archive open / extract / add / info, for a split file join the parts
                     ThemedMenu(archiveOpen, { archiveOpen = false }) {
-                        val st = com.umutk.pulse.LocalMenuStyle.current
-                        ThemedMenuItem("Compress", { archiveOpen = false; zipAsk = listOf(f) }, leading = { ExIcon("zip", st.sub, 18.dp) })
                         if (isArchiveFile(f)) {
-                            ThemedMenuItem(tr("Extract options", "Çıkarma seçenekleri"), { archiveOpen = false; arc = ArcReq("extractOptions", f) }, leading = { ExIcon("extract", st.sub, 18.dp) })
-                            archiveMenu(f).forEach { (l, k, kind) ->
-                            ThemedMenuItem(l, { archiveOpen = false; if (kind == "open") { arcFile = f; arcCwd = ""; arcSel = emptySet(); sel = emptySet() } else arc = ArcReq(kind, f, if (kind == "add" && f.path in sel) picked else listOf(f)) }, leading = { ExIcon(k, st.sub, 18.dp) })
-                            }
+                            ArchiveExtractMenuItems(
+                                listOf(f),
+                                deleteAfterExtract,
+                                onToggleDelete = { archiveDeleteAfter[f.path] = !deleteAfterExtract },
+                                onAction = { kind ->
+                                    archiveOpen = false
+                                    runArchiveAction(listOf(f), kind, deleteAfterExtract)
+                                },
+                            )
+                        } else ThemedMenuItem("Compress", { archiveOpen = false; zipAsk = listOf(f) }, iconKey = "zip")
+                        if (isFirstPart(f)) {
+                            ThemedMenuItem(tr("Join parts", "Parçaları birleştir"), { archiveOpen = false; scope.launch { note = withContext(Dispatchers.IO) { joinParts(f) }; refresh++ } }, iconKey = "zip")
                         }
-                        if (isFirstPart(f)) ThemedMenuItem(tr("Join parts", "Parçaları birleştir"), { archiveOpen = false; scope.launch { note = withContext(Dispatchers.IO) { joinParts(f) }; refresh++ } }, leading = { ExIcon("zip", st.sub, 18.dp) })
                     }
                 }
                 }
@@ -2321,13 +2362,18 @@ private val invertedPages = object : android.util.LruCache<String, androidx.comp
 
 /** [src] with its colours inverted (white page to black, black text to white). */
 private fun invertedPage(path: String, src: androidx.compose.ui.graphics.ImageBitmap): androidx.compose.ui.graphics.ImageBitmap {
-    val key = "$path|${src.width}x${src.height}"
+    val source = File(path)
+    val key = "$path|${source.lastModified()}|${source.length()}|${src.width}x${src.height}"
     invertedPages.get(key)?.let { return it }
     val b = src.asAndroidBitmap()
-    val out = android.graphics.Bitmap.createBitmap(b.width, b.height, android.graphics.Bitmap.Config.ARGB_8888)
-    val p = android.graphics.Paint().apply { colorFilter = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix(floatArrayOf(
-        -1f, 0f, 0f, 0f, 255f,  0f, -1f, 0f, 0f, 255f,  0f, 0f, -1f, 0f, 255f,  0f, 0f, 0f, 1f, 0f))) }
-    android.graphics.Canvas(out).drawBitmap(b, 0f, 0f, p)
+    val out = b.copy(android.graphics.Bitmap.Config.ARGB_8888, true)
+    if (path.substringAfterLast('.', "").equals("pdf", ignoreCase = true)) {
+        com.umutk.pulse.smartInvert(out)
+    } else {
+        val p = android.graphics.Paint().apply { colorFilter = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix(floatArrayOf(
+            -1f, 0f, 0f, 0f, 255f,  0f, -1f, 0f, 0f, 255f,  0f, 0f, -1f, 0f, 255f,  0f, 0f, 0f, 1f, 0f))) }
+        android.graphics.Canvas(out).drawBitmap(b, 0f, 0f, p)
+    }
     return out.asImageBitmap().also { invertedPages.put(key, it) }
 }
 
@@ -2525,9 +2571,12 @@ private fun ZoomPic(img: ImageBitmap) {
 @Composable
 private fun FileViewer(f: File, onOpen: (File) -> Unit, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
+    val ctx = LocalContext.current
     val ext = f.extension.lowercase()
     val image = remember(f) {
-        if (ext in IMAGE_EXT) runCatching { android.graphics.BitmapFactory.decodeFile(f.path, android.graphics.BitmapFactory.Options().apply { inSampleSize = 2 }) }.getOrNull()?.asImageBitmap() else null
+        if (ext in IMAGE_EXT) runCatching {
+            imgDecode(ctx, ImgSrc(android.net.Uri.fromFile(f), f, f.name), 2048)?.asImageBitmap()
+        }.getOrNull() else null
     }
     val text = remember(f) {
         if (image == null && ext in TEXT_EXT) runCatching { f.inputStream().use { String(it.readUpTo(TEXT_PREVIEW_MAX_BYTES)) } }.getOrNull() else null

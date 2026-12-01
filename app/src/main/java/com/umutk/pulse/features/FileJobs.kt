@@ -34,6 +34,7 @@ private const val FJ_ACT_PAUSE = "com.umutk.pulse.FILEOPS_PAUSE"
 class FileJob(val id: Int, val title: String, val total: Long) {
     val done = AtomicLong(0)
     @Volatile var cancelled = false
+    @Volatile var finalizing = false
     /** Held while the copy waits between two blocks; the notification button (or the file manager) switches it. */
     @Volatile var paused = false
 }
@@ -145,7 +146,8 @@ class FileOpService : Service() {
         val b = NotificationCompat.Builder(this, FJ_CH_RUN).setSmallIcon(android.R.drawable.stat_notify_sync)
             .setOngoing(true).setOnlyAlertOnce(true).setSilent(true).setPriority(NotificationCompat.PRIORITY_LOW)
         val job = FileJobs.running().firstOrNull() ?: return b.setContentTitle("Pulse").setContentText(tr("Done", "Bitti")).build()
-        val pct = if (job.total > 0) (job.done.get() * 100 / job.total).toInt().coerceIn(0, 100) else 0
+        val progress = if (job.total > 0) (job.done.get() * 100 / job.total).toInt().coerceIn(0, 100) else 0
+        val pct = if (job.finalizing && progress >= 100) 99 else progress
         val more = FileJobs.running().size - 1
         val cancel = PendingIntent.getService(this, job.id, Intent(this, FileOpService::class.java).setAction(FJ_ACT_CANCEL), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val pause = PendingIntent.getService(this, job.id + 5000, Intent(this, FileOpService::class.java).setAction(FJ_ACT_PAUSE), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)

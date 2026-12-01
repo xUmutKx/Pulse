@@ -12,8 +12,10 @@ val leanApp = (project.findProperty("leanApp") as String?)?.trim().orEmpty().ifE
 val appRow = rootProject.file("lean/apps.txt").readLines().filter { !it.startsWith("#") }.map { it.split("|") }.first { it.size >= 3 && it[0] == leanApp }
 val appPerms = appRow.getOrElse(3) { "" }.split(",").map { it.trim() }.filter { it.isNotEmpty() }
 val appLibs = appRow.getOrElse(4) { "" }.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-val appVersion = Regex("versionName = \"([^\"]+)\"").find(rootProject.file("app/build.gradle.kts").readText())!!.groupValues[1]
-val appCode = Regex("versionCode = (\\d+)").find(rootProject.file("app/build.gradle.kts").readText())!!.groupValues[1].toInt()
+val appVersion = Regex("versionName = standaloneVersionName \\?: \"([^\"]+)\"").find(rootProject.file("app/build.gradle.kts").readText())!!.groupValues[1]
+val appCode = Regex("versionCode = standaloneVersionCode \\?: (\\d+)").find(rootProject.file("app/build.gradle.kts").readText())!!.groupValues[1].toInt()
+val standaloneVersionName = rootProject.findProperty("standaloneVersionName") as String? ?: appVersion
+val standaloneVersionCode = (rootProject.findProperty("standaloneVersionCode") as String?)?.toIntOrNull() ?: appCode
 
 // the manifest of this app: its name, its permissions and its one activity (written here so that each app asks only for its own)
 val manifestFile = layout.buildDirectory.file("leanManifest/AndroidManifest.xml").get().asFile
@@ -61,8 +63,8 @@ android {
         applicationId = "com.umutk.pulse.$leanApp"
         minSdk = 21
         targetSdk = 34
-        versionCode = appCode
-        versionName = appVersion
+        versionCode = standaloneVersionCode
+        versionName = standaloneVersionName
         resourceConfigurations += listOf("en", "tr")
         buildConfigField("String", "APP", "\"$leanApp\"")
     }
