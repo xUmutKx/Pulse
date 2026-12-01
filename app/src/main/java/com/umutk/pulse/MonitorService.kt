@@ -419,26 +419,28 @@ class BottleTile : ToolkitTile() {
         super.onStopListening()
     }
 
-    // The tile spins for about one second, then holds the saved result angle.
+    // The tile turns smoothly through several revolutions, then settles on the saved result.
     override fun onClick() {
+        val start = prefs.getInt("bottle_last", -1).takeIf { it >= 0 } ?: 0
         val target = (0..359).random()
         prefs.edit().putInt("bottle_last", target).apply()
         val d = androidx.core.content.ContextCompat.getDrawable(this, R.drawable.ic_qs_bottle)?.mutate() ?: return
-        val size = 128; val frames = 10
+        val size = 128
+        val frames = 20
+        val delta = ((target - start + 540) % 360) - 180
+        val travel = 720f + delta
         var i = 0
-        var last = target
         val step = object : Runnable {
             override fun run() {
-                // a new direction each time, never close to the last one (so every frame is a visible turn); the last frame is the result
-                val ang = if (i >= frames) target else { var a: Int; do { a = (0..359).random() } while (kotlin.math.abs(((a - last + 540) % 360) - 180) < 60); a }
-                last = ang
+                val progress = (i / frames.toFloat()).coerceIn(0f, 1f)
+                val eased = 1f - (1f - progress) * (1f - progress) * (1f - progress)
+                val angle = if (i >= frames) target.toFloat() else start + travel * eased
                 val bmp = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
                 val cv = android.graphics.Canvas(bmp)
-                cv.rotate(ang.toFloat(), size / 2f, size / 2f)
-                // a little room round the bottle so its ends are not cut when it lies across
+                cv.rotate(angle, size / 2f, size / 2f)
                 d.setBounds(size / 10, size / 10, size - size / 10, size - size / 10); d.setTint(android.graphics.Color.WHITE); d.draw(cv)
                 qsTile?.apply { state = Tile.STATE_ACTIVE; icon = Icon.createWithBitmap(bmp); subtitleCompat = if (i >= frames) "$target°" else null; updateTile() }
-                if (i < frames) { i++; main.postDelayed(this, 100L) } else spinStep = null
+                if (i < frames) { i++; main.postDelayed(this, 40L) } else spinStep = null
             }
         }
         spinStep?.let(main::removeCallbacks)
@@ -646,8 +648,13 @@ class RotationTile : ToolkitTile() {
         if (steps == 0) base = TileActions.rotation(this).coerceAtLeast(0)
         steps++
         prefs.edit().putLong("rot_tap", System.currentTimeMillis()).apply()
-        main.removeCallbacks(apply); main.postDelayed(apply, 500)
-        qsTile?.icon = android.graphics.drawable.Icon.createWithBitmap(turned(((base + steps) % 4) * 90f))
+        main.removeCallbacks(apply); main.postDelayed(apply, 250)
+        qsTile?.apply {
+            state = Tile.STATE_ACTIVE
+            icon = android.graphics.drawable.Icon.createWithBitmap(turned(((base + steps) % 4) * 90f))
+            subtitleCompat = "${((base + steps) % 4) * 90}°"
+            updateTile()
+        }
         return true
     }
     /** The tile's own picture turned to [deg], so each tap visibly turns the phone. */

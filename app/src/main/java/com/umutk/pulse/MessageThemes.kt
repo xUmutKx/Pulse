@@ -1,7 +1,10 @@
 package com.umutk.pulse
 
 import android.content.Context
+import android.graphics.BitmapFactory
 import android.graphics.Color as AndroidColor
+import android.net.Uri
+import androidx.compose.foundation.Image
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -36,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -44,6 +48,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,6 +58,8 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 internal data class MessageThemeStyle(
     val id: Int,
@@ -183,6 +191,9 @@ internal fun MessageAppearanceEditor(
     theme: MessageThemeStyle,
     selectedId: Int,
     animated: Boolean,
+    wallpaperUri: String?,
+    onPickWallpaper: () -> Unit,
+    onClearWallpaper: () -> Unit,
     onPreset: (MessageThemeStyle) -> Unit,
     onColor: (MessageThemeColor, Int) -> Unit,
     onPattern: (String) -> Unit,
@@ -191,7 +202,11 @@ internal fun MessageAppearanceEditor(
     var picker by remember { mutableStateOf<MessageThemeColor?>(null) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
         Text(tr("Preview", "Önizleme"), color = T.sub, fontSize = 13.sp)
-        MessageThemePreview(theme, animated, Modifier.fillMaxWidth().height(190.dp))
+        MessageThemePreview(theme, animated, Modifier.fillMaxWidth().height(190.dp), wallpaperUri)
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PButton(tr("Choose wallpaper", "Duvar kâğıdı seç"), compact = true, modifier = Modifier.weight(1f), onClick = onPickWallpaper)
+            if (wallpaperUri != null) PButton(tr("Remove", "Kaldır"), compact = true, onClick = onClearWallpaper)
+        }
         Text(tr("50 chat themes", "50 sohbet teması"), color = T.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -259,17 +274,27 @@ internal fun MessageAppearanceEditor(
 
 @Composable
 private fun MessageThemeChip(theme: MessageThemeStyle, selected: Boolean, onClick: () -> Unit) {
-    Row(
-        Modifier.width(124.dp).height(42.dp).clip(RoundedCornerShape(12.dp))
+    val shape = RoundedCornerShape(12.dp)
+    Box(
+        Modifier.width(152.dp).height(62.dp).clip(shape)
             .background(Color(theme.background ?: 0xFF20232A.toInt()))
-            .border(if (selected) 2.dp else 1.dp, if (selected) Color(theme.accent) else T.sub.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick).padding(horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .border(if (selected) 2.dp else 1.dp, if (selected) Color(theme.accent) else T.sub.copy(alpha = 0.45f), shape)
+            .clickable(onClick = onClick),
     ) {
-        Text(theme.emoji, fontSize = 18.sp)
-        Spacer(Modifier.width(6.dp))
-        Text(theme.name, color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        Box(Modifier.size(10.dp).clip(CircleShape).background(Color(theme.accent)))
+        MessageThemeBackdrop(theme, animated = false, Modifier.fillMaxSize())
+        Column(Modifier.fillMaxSize().padding(horizontal = 7.dp, vertical = 5.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(theme.emoji, fontSize = 14.sp)
+                Spacer(Modifier.width(4.dp))
+                Text(theme.name, color = Color.White, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Box(Modifier.size(8.dp).clip(CircleShape).background(Color(theme.accent)))
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                ThemeSampleBubble("Hi", theme.incoming, theme.incomingEnd, Modifier)
+                Spacer(Modifier.weight(1f))
+                ThemeSampleBubble("✨", theme.outgoing, theme.outgoingEnd, Modifier)
+            }
+        }
     }
 }
 
@@ -351,15 +376,38 @@ internal fun MessageThemeBackdrop(theme: MessageThemeStyle, animated: Boolean, m
 }
 
 @Composable
-private fun MessageThemePreview(theme: MessageThemeStyle, animated: Boolean, modifier: Modifier = Modifier) {
+private fun MessageThemePreview(theme: MessageThemeStyle, animated: Boolean, modifier: Modifier = Modifier, wallpaperUri: String? = null) {
     Box(modifier.clip(RoundedCornerShape(20.dp)).border(1.dp, Color(theme.accent).copy(alpha = 0.65f), RoundedCornerShape(20.dp))) {
         MessageThemeBackdrop(theme, animated, Modifier.fillMaxSize())
+        if (wallpaperUri != null) MessageWallpaper(wallpaperUri, Modifier.fillMaxSize(), alpha = .3f)
         Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("${theme.emoji}  ${tr("Chat preview", "Sohbet önizlemesi")}", color = T.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             ThemeSampleBubble(tr("Hi! 🌸", "Selam! 🌸"), theme.incoming, theme.incomingEnd, Modifier.align(Alignment.Start))
             ThemeSampleBubble(tr("Looks lovely ✨", "Çok güzel olmuş ✨"), theme.outgoing, theme.outgoingEnd, Modifier.align(Alignment.End))
             ThemeSampleBubble(tr("Let's go! 🏀", "Hadi başlayalım! 🏀"), theme.incoming, theme.incomingEnd, Modifier.align(Alignment.Start))
         }
+    }
+}
+
+@Composable
+internal fun MessageWallpaper(uri: String, modifier: Modifier = Modifier, alpha: Float = 1f) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val bitmap by produceState<android.graphics.Bitmap?>(null, uri) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val parsed = Uri.parse(uri)
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                context.contentResolver.openInputStream(parsed)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                var sample = 1
+                while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1440) sample *= 2
+                context.contentResolver.openInputStream(parsed)?.use {
+                    BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
+                }
+            }.getOrNull()
+        }
+    }
+    bitmap?.let {
+        Image(it.asImageBitmap(), null, modifier.graphicsLayer { this.alpha = alpha }, contentScale = ContentScale.Crop)
     }
 }
 

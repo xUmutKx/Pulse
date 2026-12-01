@@ -108,7 +108,7 @@ import kotlin.math.roundToInt
 fun PptChrome(theme: OfTheme, title: String, acts: List<OAct>, status: String, onBack: () -> Unit, content: @Composable BoxScope.() -> Unit) =
     // the Home tab gets the Word-style ribbon instead of the plain button row
     CompositionLocalProvider(LocalOfRibbon provides ofCaptionRibbons(theme, acts)) {
-        OfChromeBasic(theme, title, acts, status, onBack, content)
+        OfChromeBasic(theme, title, acts, status, onBack, content = content)
     }
 
 /** The PowerPoint Home tab in the Word style: one row of icon cells with a caption under each, scrolling sideways. */

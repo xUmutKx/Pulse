@@ -69,7 +69,7 @@ import kotlinx.coroutines.withContext
 /** The Excel window in the look chosen for it (theme = ofTheme(OfKind.EXCEL)): the shared themed chrome (ribbon tabs, or menus + toolbar in 2003 / 95). */
 @Composable
 fun ExcelChrome(theme: OfTheme, title: String, acts: List<OAct>, status: String, onBack: () -> Unit, content: @Composable BoxScope.() -> Unit) =
-    OfChromeBasic(theme, title, acts, status, onBack, content)
+    OfChromeBasic(theme, title, acts, status, onBack, content = content)
 
 /** Copied cells (row / column offsets from the top-left of the copied range). */
 class XClip(val h: Int, val w: Int, val items: List<Triple<Int, Int, XCell>>)

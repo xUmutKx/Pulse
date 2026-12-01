@@ -103,6 +103,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.drag
@@ -464,6 +465,7 @@ private fun Panel(p: String, th: KbTheme, st: KbState, act: KbActions, keyH: and
                 }
             } else { val eth = emojiTh(th); Box(Modifier.fillMaxWidth().background(eth.bg)) { EmojiPanel(eth, st, act, keyH) } }
             "menu" -> MenuPanel(th, st, act, keyH)
+            "menuEdit" -> MenuEditPanel(th, st, keyH)
             "clip" -> { if (st.numpad) NumPanelClose(th, st); ClipPanel(th, st, act, keyH) }
             "gamepad" -> GamepadPanel(th, act)
             "auth" -> { if (st.numpad) NumPanelClose(th, st); AuthPanel(th, st, act, keyH) }
@@ -471,6 +473,7 @@ private fun Panel(p: String, th: KbTheme, st: KbState, act: KbActions, keyH: and
             "dict" -> DictPanel(th, st, act, keyH)
             "stickers" -> StickerPanel(th, st, act, keyH)
             "notes" -> NotesPanel(th, st, act, keyH)
+            "aiWrite" -> AiWritePanel(th, st, act, keyH)
             "apps" -> AppsPanel(th, st, keyH)
             "voice" -> VoicePanel(th, st, act, keyH)
             "resize" -> ResizePanel(th, st, keyH)
@@ -973,7 +976,7 @@ internal fun toolIcon(th: KbTheme, id: String): ImageVector = when (id) {
     "incognito" -> kbIcon(th, "VisibilityOff"); "arrows" -> kbIcon(th, "OpenWith"); "proRow" -> kbIcon(th, "Dashboard"); "keyset" -> kbIcon(th, "Keyboard"); "numbers" -> kbIcon(th, "Pin")
     "layout" -> kbIcon(th, "Dashboard")
     "theme" -> kbIcon(th, "Palette"); "settings" -> kbIcon(th, "Settings"); "lang", "languages" -> kbIcon(th, "Language"); "onehand" -> kbIcon(th, "TouchApp")
-    "autocorrect" -> kbIcon(th, "Spellcheck"); "glide" -> kbIcon(th, "Gesture"); "aifix" -> androidx.compose.material.icons.Icons.Rounded.AutoAwesome
+    "autocorrect" -> kbIcon(th, "Spellcheck"); "glide" -> kbIcon(th, "Gesture"); "aifix", "aiWrite" -> androidx.compose.material.icons.Icons.Rounded.AutoAwesome
     "passgen" -> Icons.Rounded.Key; "case" -> Icons.Rounded.Spellcheck; "lineStart" -> Icons.Rounded.ChevronLeft; "lineEnd" -> Icons.Rounded.ChevronRight; "apps" -> Icons.Rounded.Apps; "emojimix" -> kbIcon(th, "EmojiEmotions"); "torch" -> Icons.Rounded.FlashlightOn; "websearch" -> Icons.Rounded.Search; "alarm" -> Icons.Rounded.Alarm; "voice" -> Icons.Rounded.Mic; "translate" -> Icons.Rounded.Translate; "email" -> Icons.Rounded.AlternateEmail; else -> kbIcon(th, "Keyboard")
 }
 
@@ -1044,7 +1047,7 @@ private fun androidx.compose.foundation.layout.BoxScope.HoldHint(th: KbTheme, ki
     if (h != "none") Icon(toolIcon(th, h), null, tint = if (listening) th.accent else th.text.copy(alpha = .7f), modifier = Modifier.align(Alignment.TopCenter).padding(top = 3.dp).size(15.dp))
 }
 
-private fun toolOn(id: String, st: KbState) = when (id) { "incognito" -> st.incognito; "autocorrect" -> KeyboardPrefs.autocorrect; "onehand" -> KeyboardPrefs.oneHand != "off"; "glide" -> KeyboardPrefs.glide; "arrows" -> KeyboardPrefs.arrows; "keyset" -> st.panel == "keyset"; "proRow" -> (if (KeyboardPrefs.theme == "samsung") KeyboardPrefs.samProRow else KeyboardPrefs.proRowAt(st.land)); "numbers" -> KeyboardPrefs.numberRowAt(st.land); "layout" -> st.panel == "layout" || st.forceLayout != null; else -> false }
+private fun toolOn(id: String, st: KbState) = when (id) { "incognito" -> st.incognito; "autocorrect" -> KeyboardPrefs.autocorrect; "onehand" -> KeyboardPrefs.oneHand != "off"; "glide" -> KeyboardPrefs.glide; "aiWrite" -> st.panel == "aiWrite"; "arrows" -> KeyboardPrefs.arrows; "keyset" -> st.panel == "keyset"; "proRow" -> (if (KeyboardPrefs.theme == "samsung") KeyboardPrefs.samProRow else KeyboardPrefs.proRowAt(st.land)); "numbers" -> KeyboardPrefs.numberRowAt(st.land); "layout" -> st.panel == "layout" || st.forceLayout != null; else -> false }
 
 /** The keyboard is drawn for a screen turned sideways (its own height and rows, see KeyboardPrefs.heightAt). */
 @Composable
@@ -1281,10 +1284,10 @@ private fun ExtraCell(th: KbTheme, w: androidx.compose.ui.unit.Dp, h: androidx.c
                 down = true
                 if (d.repeat) {
                     tap()
-                    var due = android.os.SystemClock.uptimeMillis() + 380L
+                    var due = android.os.SystemClock.uptimeMillis() + 240L
                     while (true) {
                         val ev = withTimeoutOrNull((due - android.os.SystemClock.uptimeMillis()).coerceAtLeast(1L)) { awaitPointerEvent() }
-                        if (ev == null) { tap(); due = android.os.SystemClock.uptimeMillis() + 70L; continue }
+                        if (ev == null) { tap(); due = android.os.SystemClock.uptimeMillis() + 45L; continue }
                         val c = ev.changes.firstOrNull { it.id == first.id } ?: break
                         if (c.changedToUp() || !c.pressed || (c.position - first.position).getDistance() > 24.dp.toPx()) break
                     }
@@ -1326,10 +1329,10 @@ private fun RowScope.ActionKey(th: KbTheme, h: androidx.compose.ui.unit.Dp, icon
                 // the key must not stay lit when the touch is cancelled or the tap throws
                 try {
                     tap()
-                    var due = android.os.SystemClock.uptimeMillis() + 380L
+                    var due = android.os.SystemClock.uptimeMillis() + 240L
                     while (true) {
                         val ev = withTimeoutOrNull((due - android.os.SystemClock.uptimeMillis()).coerceAtLeast(1L)) { awaitPointerEvent() }
-                        if (ev == null) { if (repeat) tap(); due = android.os.SystemClock.uptimeMillis() + 70L; continue }
+                        if (ev == null) { if (repeat) tap(); due = android.os.SystemClock.uptimeMillis() + 45L; continue }
                         val c = ev.changes.firstOrNull { it.id == d.id } ?: break
                         c.consume()
                         if (c.changedToUp() || !c.pressed) break
@@ -2180,19 +2183,120 @@ private fun MenuPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
     val ids = KeyboardPrefs.menuItems.split(',').filter { id -> ExtraKeys.menu.any { it.first == id } }
     val items = ids.map { id -> MenuItem(id, toolIcon(th, id), ExtraKeys.menu.first { it.first == id }.second, toolOn(id, st)) }
     Column(Modifier.fillMaxWidth().height(panelHeight(st, keyH)).background(th.menu)) {
-    LazyVerticalGrid(GridCells.Fixed(4), Modifier.fillMaxWidth().weight(1f)) {
-        items(items) { m ->
-            Column(
-                Modifier.fillMaxWidth().height(keyH).clip(RoundedCornerShape(8.dp))
-                    .background(if (m.on) th.sub.copy(alpha = .28f) else th.menu)
-                    .clickable { when (m.id) { "selectAll", "copy", "cut", "paste", "undo", "redo" -> act.edit(m.id); "emoji" -> act.emojiPanel(); "lang" -> act.lang(); else -> act.menu(m.id) } },
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-            ) {
-                Icon(m.icon, null, tint = if (m.on) th.sub else th.text, modifier = Modifier.size(24.dp))
-                Text(m.label, color = if (m.on) th.sub else th.text, fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+            LazyVerticalGrid(GridCells.Fixed(4), Modifier.fillMaxSize().padding(bottom = 38.dp)) {
+                items(items) { m ->
+                    Column(
+                        Modifier.fillMaxWidth().height(keyH).clip(RoundedCornerShape(8.dp))
+                            .background(if (m.on) th.sub.copy(alpha = .28f) else th.menu)
+                            .clickable { when (m.id) { "selectAll", "copy", "cut", "paste", "undo", "redo" -> act.edit(m.id); "emoji" -> act.emojiPanel(); "lang" -> act.lang(); else -> act.menu(m.id) } },
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+                    ) {
+                        Icon(m.icon, null, tint = if (m.on) th.sub else th.text, modifier = Modifier.size(24.dp))
+                        Text(m.label, color = if (m.on) th.sub else th.text, fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
+                    }
+                }
             }
+            Box(
+                Modifier.align(Alignment.BottomEnd).padding(5.dp).size(30.dp).graphicsLayer { alpha = .58f }
+                    .clip(CircleShape).background(th.special).clickable { st.panel = "menuEdit" },
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Rounded.Edit, tr("Edit menu", "Menüyü düzenle"), tint = th.text, modifier = Modifier.size(17.dp)) }
         }
     }
+}
+
+@Composable
+private fun MenuEditPanel(th: KbTheme, st: KbState, keyH: androidx.compose.ui.unit.Dp) {
+    val ctx = LocalContext.current
+    val chosen = KeyboardPrefs.menuItems.split(',').filter { id -> ExtraKeys.menu.any { it.first == id } }
+    val current by rememberUpdatedState(chosen)
+    var dragId by remember { mutableStateOf<String?>(null) }
+    var dragOffset by remember { mutableFloatStateOf(0f) }
+    val tileWidth = 68.dp
+
+    fun apply(next: List<String>) {
+        val selected = next.distinct().filter { id -> ExtraKeys.menu.any { it.first == id } }
+        KeyboardPrefs.menuItems = selected.joinToString(",")
+        val selectedSet = selected.toSet()
+        KeyboardPrefs.toolbarItems = KeyboardPrefs.toolbarItems.split(',').filter { it !in selectedSet }.joinToString(",")
+        KeyboardPrefs.save(ctx)
+    }
+
+    Column(Modifier.fillMaxWidth().height(panelHeight(st, keyH)).background(th.menu)) {
+        Row(Modifier.fillMaxWidth().height(34.dp).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Close, tr("Close", "Kapat"), tint = th.sub, modifier = Modifier.size(20.dp).clickable { st.panel = "menu" })
+            Text(tr("Edit three-dot menu", "Üç nokta menüsünü düzenle"), color = th.text, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                modifier = Modifier.weight(1f).padding(start = 8.dp), maxLines = 1)
+            Text(tr("Hold and drag", "Basılı tutup sürükle"), color = th.sub, fontSize = 10.sp)
+        }
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 5.dp, vertical = 3.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            chosen.forEach { id ->
+                val def = ExtraKeys.menu.first { it.first == id }
+                Box(
+                    Modifier.width(tileWidth).height((keyH * .72f).coerceAtLeast(38.dp))
+                        .graphicsLayer { translationX = if (dragId == id) dragOffset else 0f; alpha = if (dragId == id) .72f else 1f; scaleX = if (dragId == id) 1.06f else 1f; scaleY = if (dragId == id) 1.06f else 1f }
+                        .clip(RoundedCornerShape(8.dp)).background(th.special)
+                        .pointerInput(id) {
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = { dragId = id; dragOffset = 0f },
+                                onDragEnd = { dragId = null; dragOffset = 0f },
+                                onDragCancel = { dragId = null; dragOffset = 0f },
+                            ) { change, delta ->
+                                change.consume()
+                                dragOffset += delta.x
+                                val widthPx = tileWidth.toPx() + 4.dp.toPx()
+                                val list = current
+                                val index = list.indexOf(id)
+                                if (dragOffset > widthPx * .55f && index < list.lastIndex) {
+                                    apply(list.toMutableList().also { it.add(index + 1, it.removeAt(index)) })
+                                    dragOffset -= widthPx
+                                } else if (dragOffset < -widthPx * .55f && index > 0) {
+                                    apply(list.toMutableList().also { it.add(index - 1, it.removeAt(index)) })
+                                    dragOffset += widthPx
+                                }
+                            }
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(Modifier.fillMaxSize().padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                        Icon(toolIcon(th, id), null, tint = th.text, modifier = Modifier.size(18.dp))
+                        Text(def.second, color = th.text, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Box(
+                        Modifier.align(Alignment.TopEnd).padding(2.dp).size(16.dp).clickable { apply(chosen - id) },
+                        contentAlignment = Alignment.Center,
+                    ) { Text("−", color = th.text, fontSize = 12.sp, lineHeight = 12.sp) }
+                }
+            }
+        }
+        val available = ExtraKeys.menu.filter { (id, _) -> id !in chosen }
+        LazyVerticalGrid(
+            GridCells.Fixed(4),
+            Modifier.fillMaxWidth().weight(1f),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            items(available) { (id, label) ->
+                Box(
+                    Modifier.fillMaxWidth().height((keyH * .78f).coerceAtLeast(38.dp))
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { apply(chosen + id) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(Modifier.fillMaxSize().padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                        Icon(toolIcon(th, id), null, tint = th.sub.copy(alpha = .72f), modifier = Modifier.size(18.dp))
+                        Text(label, color = th.sub.copy(alpha = .8f), fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Box(Modifier.align(Alignment.TopEnd).padding(2.dp).size(16.dp).clickable { apply(chosen + id) },
+                        contentAlignment = Alignment.Center) { Text("+", color = th.text, fontSize = 12.sp, lineHeight = 12.sp) }
+                }
+            }
+        }
     }
 }
 
@@ -2490,6 +2594,63 @@ private fun DictPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
     }
 }
 
+@Composable
+private fun AiWritePanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.compose.ui.unit.Dp) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var prompt by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("") }
+    Column(Modifier.fillMaxWidth().background(th.menu)) {
+        Row(Modifier.fillMaxWidth().height(38.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.AutoAwesome, null, tint = th.accent, modifier = Modifier.size(18.dp))
+            Text(tr("Write with Pulse AI", "Pulse AI ile yaz"), color = th.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).padding(start = 8.dp))
+            Text(tr("Close", "Kapat"), color = th.sub, fontSize = 12.sp, modifier = Modifier.clickable { if (!busy) st.panel = "keys" }.padding(8.dp))
+        }
+        androidx.compose.foundation.text.BasicTextField(
+            value = prompt,
+            onValueChange = { prompt = it; status = "" },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp, max = 72.dp).padding(horizontal = 12.dp, vertical = 6.dp)
+                .clip(RoundedCornerShape(10.dp)).background(th.key).padding(horizontal = 10.dp, vertical = 8.dp),
+            singleLine = false,
+            textStyle = androidx.compose.ui.text.TextStyle(color = th.text, fontSize = 14.sp),
+            cursorBrush = androidx.compose.ui.graphics.SolidColor(th.accent),
+            decorationBox = { inner ->
+                Box {
+                    if (prompt.isEmpty()) Text(tr("Describe what to write…", "Ne yazılacağını tarif et…"), color = th.sub, fontSize = 14.sp)
+                    inner()
+                }
+            },
+        )
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(status.ifEmpty { tr("Runs locally on this device", "Bu cihazda yerel çalışır") }, color = th.sub, fontSize = 11.sp, modifier = Modifier.weight(1f))
+            Text(if (busy) tr("Writing…", "Yazılıyor…") else tr("Write", "Yaz"), color = if (prompt.isNotBlank() && !busy) th.accent else th.sub,
+                fontSize = 14.sp, modifier = Modifier.clickable(enabled = prompt.isNotBlank() && !busy) {
+                    busy = true
+                    scope.launch {
+                        val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            runCatching {
+                                com.umutk.pulse.extras.ai.AiEngine.once(
+                                    ctx,
+                                    "Write text requested by the user. Match their language and tone. Reply with the text only.",
+                                    prompt.trim(),
+                                    256,
+                                )
+                            }
+                        }
+                        busy = false
+                        when {
+                            result.isFailure -> status = tr("Could not write: ${result.exceptionOrNull()?.message}", "Yazılamadı: ${result.exceptionOrNull()?.message}")
+                            result.getOrNull().isNullOrBlank() -> status = tr("Install a chat model in Pulse AI > Models", "Pulse AI > Modeller bölümünden sohbet modeli kur")
+                            else -> { act.type(result.getOrNull().orEmpty()); st.panel = "keys" }
+                        }
+                    }
+                }.padding(horizontal = 8.dp, vertical = 6.dp))
+        }
+        KeysPanel(th, st, act, keyH)
+    }
+}
+
 /**
  * Notes inside the keyboard: the notes of Pulse Notes (not the text being typed) as a board of two columns, pinned ones first.
  * A tap puts a note's text in; the pin on a card, or a swipe to the side, pins it. + adds a quick note inline; the arrow brings notes in
@@ -2529,7 +2690,9 @@ private fun NotesPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.
             Spacer(Modifier.width(8.dp))
             Text(if (selectedIds.isNotEmpty()) tr("${selectedIds.size} selected", "${selectedIds.size} seçildi") else tr("Notes", "Notlar") + if (notes.isNotEmpty()) " · ${notes.size}" else "", color = th.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
             if (selectedIds.isNotEmpty()) {
-                Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { act.menu("noteDelete:" + selectedIds.joinToString(",")); selectedIds = emptySet() }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Delete, tr("Move to trash", "Çöp kutusuna taşı"), tint = th.accent, modifier = Modifier.size(20.dp)) }
+                Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable(enabled = notes.any { it.id in selectedIds && !it.pinned }) {
+                    act.menu("noteDelete:" + selectedIds.joinToString(",")); selectedIds = emptySet()
+                }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Delete, tr("Move unpinned notes to trash", "Sabitlenmemiş notları çöpe taşı"), tint = if (notes.any { it.id in selectedIds && !it.pinned }) th.accent else th.sub.copy(alpha = .4f), modifier = Modifier.size(20.dp)) }
                 Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { selectedIds = emptySet() }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Close, tr("Cancel selection", "Seçimi iptal et"), tint = th.sub, modifier = Modifier.size(20.dp)) }
             } else {
                 if (!locked && !composing) Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { act.menu("notesImport") }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Download, tr("Import", "İçe aktar"), tint = th.sub, modifier = Modifier.size(20.dp)) }
@@ -2576,7 +2739,11 @@ private fun NotesPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.
                         .graphicsLayer { translationX = dx.value; alpha = 1f - (kotlin.math.abs(dx.value) / 600f).coerceAtMost(.5f) }
                         .pointerInput(n.id) {
                             detectHorizontalDragGestures(
-                                onDragEnd = { scope.launch { if (kotlin.math.abs(dx.value) > 90.dp.toPx()) act.menu("notePin:" + n.id); dx.animateTo(0f) } },
+                                onDragEnd = { scope.launch {
+                                    if (dx.value > 90.dp.toPx() && !n.pinned) act.menu("noteDelete:" + n.id)
+                                    else if (dx.value < -90.dp.toPx()) act.menu("notePin:" + n.id)
+                                    dx.animateTo(0f)
+                                } },
                                 onDragCancel = { scope.launch { dx.animateTo(0f) } },
                             ) { _, d -> scope.launch { dx.snapTo(dx.value + d) } }
                         }

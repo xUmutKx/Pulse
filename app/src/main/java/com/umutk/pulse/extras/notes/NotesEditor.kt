@@ -71,6 +71,7 @@ import com.umutk.pulse.tr
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 /**
  * One note open for editing. The toolbar holds the actions, the paper holds the title, the body (raw text, or the
@@ -119,6 +120,11 @@ fun NoteEditor(
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     // the tools of the note (pin, colour, folder, reminder, lock, photo, sketch, voice, read aloud, checklist) sit behind one plus button
     var more by remember(note.id) { mutableStateOf(false) }
+    var aiDialog by remember(note.id) { mutableStateOf(false) }
+    var aiPrompt by remember(note.id) { mutableStateOf("") }
+    var aiResult by remember(note.id) { mutableStateOf("") }
+    var aiBusy by remember(note.id) { mutableStateOf(false) }
+    val aiScope = androidx.compose.runtime.rememberCoroutineScope()
     // the text row: a heading, bold, a bullet or a checklist line, added at the end of the note
     var fmt by remember(note.id) { mutableStateOf(false) }
     var recording by remember(note.id) { mutableStateOf(false) }
@@ -273,6 +279,7 @@ fun NoteEditor(
             penTint = if (penColor == 0) ink else Color(penColor), markerTint = Color(markerColor),
         )
         if (more) Row(Modifier.fillMaxWidth().padding(top = 6.dp).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+            NChip(tr("Write with AI", "Yapay zekâyla yaz"), T.accent) { aiDialog = true; aiPrompt = ""; aiResult = "" }
             NChip(tr("Undo", "Geri al"), fg) { undo.removeLastOrNull()?.let { prev -> onEdit { it.copy(body = prev) } } }
             NChip(if (preview) tr("Edit", "Düzenle") else tr("Preview", "Önizleme"), fg) { preview = !preview }
             // code mode: the body is a small code editor (coloured by language), with a button that opens the whole editor
@@ -293,6 +300,68 @@ fun NoteEditor(
             NChip(tr("Read aloud", "Sesli oku"), if (speaking) T.accent else fg) { toggleSpeak() }
             NChip(tr("Move to trash", "Çöpe taşı"), fg) { onTrash() }
         }
+        if (aiDialog) com.umutk.pulse.WinAlert(
+            onDismissRequest = { if (!aiBusy) aiDialog = false },
+            title = { Text(tr("Write with Pulse AI", "Pulse AI ile yaz"), color = T.text) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(tr("The draft stays on this device. Choose where to insert it before saving.", "Taslak bu cihazda kalır. Kaydetmeden önce nereye ekleneceğini seçebilirsin."),
+                        color = T.sub, fontSize = 12.sp)
+                    BasicTextField(
+                        value = aiPrompt,
+                        onValueChange = { aiPrompt = it },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp, max = 140.dp).padding(top = 12.dp),
+                        textStyle = TextStyle(color = T.text, fontSize = 15.sp),
+                        cursorBrush = SolidColor(T.accent),
+                        decorationBox = { inner ->
+                            Box {
+                                if (aiPrompt.isEmpty()) Text(tr("What should this note say?", "Bu notta ne yazsın?"), color = T.sub, fontSize = 15.sp)
+                                inner()
+                            }
+                        },
+                    )
+                    if (aiBusy) Text(tr("Writing locally…", "Cihazda yazılıyor…"), color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+                    if (aiResult.isNotBlank()) Text(aiResult, color = T.text, fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp))
+                }
+            },
+            confirmButton = {
+                com.umutk.pulse.PButton(if (aiResult.isBlank()) tr("Draft", "Taslak oluştur") else tr("Insert at cursor", "İmlece ekle"), compact = true) {
+                    if (aiResult.isNotBlank()) {
+                        val value = bodyField
+                        val start = value.selection.min.coerceIn(0, value.text.length)
+                        val end = value.selection.max.coerceIn(start, value.text.length)
+                        val prefix = value.text.substring(0, start)
+                        val suffix = value.text.substring(end)
+                        val draft = aiResult.trim()
+                        val separator = if (prefix.isNotEmpty() && !prefix.last().isWhitespace()) " " else ""
+                        val inserted = separator + draft
+                        val next = prefix + inserted + suffix
+                        bodyField = TextFieldValue(next, TextRange(prefix.length + inserted.length))
+                        changeBody(next)
+                        aiDialog = false
+                    } else if (!aiBusy && aiPrompt.isNotBlank()) {
+                        aiBusy = true
+                        aiScope.launch {
+                            val result = withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                runCatching {
+                                    com.umutk.pulse.extras.ai.AiEngine.once(
+                                        ctx,
+                                        "Write a clear, useful note draft. Match the user's language. Return only the draft text.",
+                                        "Current note title: ${note.title}\nCurrent note:\n${note.body.take(4000)}\n\nRequest: ${aiPrompt.trim()}",
+                                        512,
+                                    )
+                                }
+                            }
+                            aiBusy = false
+                            aiResult = result.getOrNull()?.trim().orEmpty()
+                            if (result.isFailure) noteToast(ctx, tr("Could not draft: ${result.exceptionOrNull()?.message ?: "AI error"}", "Taslak oluşturulamadı: ${result.exceptionOrNull()?.message ?: "AI hatası"}"))
+                            else if (aiResult.isBlank()) noteToast(ctx, tr("Pulse AI needs a chat model in AI > Models", "Pulse AI için AI > Modeller bölümünde sohbet modeli gerekli"))
+                        }
+                    }
+                }
+            },
+            dismissButton = { com.umutk.pulse.PButton(tr("Cancel", "İptal"), compact = true) { if (!aiBusy) aiDialog = false } },
+        )
         if (palette) Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
             NSwatchRow(note.color) { v -> onEdit { it.copy(color = v) }; palette = false }
         }

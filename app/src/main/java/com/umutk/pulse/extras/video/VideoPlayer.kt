@@ -578,7 +578,9 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
         val oldBright = win?.attributes?.screenBrightness ?: -1f
         val oldCutoutMode = if (android.os.Build.VERSION.SDK_INT >= 28) win?.attributes?.layoutInDisplayCutoutMode else null
         if (android.os.Build.VERSION.SDK_INT >= 28) win?.attributes = win.attributes.also {
-            it.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            it.layoutInDisplayCutoutMode = if (android.os.Build.VERSION.SDK_INT >= 30)
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            else WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
         view.keepScreenOn = prefs.keepAwake
         if (prefs.keepAwake) win?.addFlags(keepScreenOn)

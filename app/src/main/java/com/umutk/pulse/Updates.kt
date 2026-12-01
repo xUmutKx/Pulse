@@ -30,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -52,7 +54,7 @@ object Updates {
     private const val NOTIFICATION_ID = 2049
 
     /** version is the tag without its "v"; url is the APK when the release has one, else the release page. */
-    data class Release(val version: String, val notes: List<String>, val url: String)
+    data class Release(val version: String, val notes: List<String>, val url: String, val sizeBytes: Long = 0L)
 
     fun installed(ctx: Context): String = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName.orEmpty() }.getOrDefault("")
 
@@ -94,15 +96,16 @@ object Updates {
                         BuildConfig.LOCAL_AI -> "Pulse-$ver.apk"
                         else -> "Pulse-$ver-lite.apk"
                     }
-                    apks.firstOrNull { it.optString("name") == want }?.optString("browser_download_url") ?: if (Regex("Pulse-[a-z]+-[0-9]").containsMatchIn(apks.joinToString { it.optString("name") })) null else
+                    val apk = apks.firstOrNull { it.optString("name") == want } ?: if (Regex("Pulse-[a-z]+-[0-9]").containsMatchIn(apks.joinToString { it.optString("name") })) null else
                     (apks.firstOrNull { (it.optString("name").contains("lite") || it.optString("name").contains("32bit")) == !BuildConfig.LOCAL_AI && !it.optString("name").contains("android5") }
                         // older releases held two builds: Android 12+ and the "android5" one; each phone gets its own
-                        ?: apks.firstOrNull { (android.os.Build.VERSION.SDK_INT >= 31) != it.optString("name").contains("android5") })?.optString("browser_download_url")
+                        ?: apks.firstOrNull { (android.os.Build.VERSION.SDK_INT >= 31) != it.optString("name").contains("android5") })
+                    apk?.optString("browser_download_url") to (apk?.optLong("size") ?: 0L)
                 }
                 // only this release's own notes: the lines under its heading up to the "Which file" part (the file list is not a note)
                 val notes = j.optString("body").lines().let { l -> l.takeWhile { !it.trimStart().startsWith("### ") } }.filter { !it.trimStart().startsWith("## ") }
                     .map { it.trim().trimStart('-', '*', ' ') }.filter { it.isNotEmpty() }.take(12)
-                Release(tag.trimStart('v', 'V'), notes, if (apk.isNullOrEmpty()) j.optString("html_url") else apk)
+                Release(tag.trimStart('v', 'V'), notes, apk?.first?.takeUnless { it.isNullOrEmpty() } ?: j.optString("html_url"), apk?.second ?: 0L)
             } finally { c.disconnect() }
         }.getOrNull()
     }
@@ -220,9 +223,13 @@ fun UpdatePrompt() {
 fun UpdateDialog(r: Updates.Release, onDone: () -> Unit) {
     val ctx = LocalContext.current
     val w = LocalWindowLook.current
+    val scope = rememberCoroutineScope()
+    var downloading by remember(r) { mutableStateOf(false) }
+    var progress by remember(r) { mutableStateOf(0f) }
+    var error by remember(r) { mutableStateOf<String?>(null) }
     fun close() { Updates.skip(ctx, r.version); onDone() }
     WinAlert(
-        onDismissRequest = { close() },
+        onDismissRequest = { if (!downloading) close() },
         title = { Text(tr("New update available", "Yeni güncelleme var"), color = w.text) },
         text = {
             // the notes can be long: the window scrolls (it did not, and the buttons went off the screen)
@@ -230,16 +237,49 @@ fun UpdateDialog(r: Updates.Release, onDone: () -> Unit) {
                 Image(rememberLauncherLogo(), null, Modifier.size(64.dp))
                 Text("Pulse ${r.version}", color = w.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
                 r.notes.forEach { Text("•  $it", color = w.sub, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp)) }
+                if (downloading) {
+                    androidx.compose.material3.LinearProgressIndicator(progress = { progress }, modifier = Modifier.padding(top = 12.dp))
+                    Text(tr("Downloading update… ${(progress * 100).toInt()}%", "Güncelleme indiriliyor… ${(progress * 100).toInt()}%"), color = w.sub, fontSize = 12.sp)
+                }
+                error?.let { Text(it, color = w.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp)) }
             }
         },
         confirmButton = {
-            PButton(tr("Download", "İndir")) {
-                // the APK comes through Pulse's own download manager into Download/Pulse/Updates (not loose in Downloads); a page link opens in the browser as before
-                if (r.url.contains(".apk", ignoreCase = true)) com.umutk.pulse.features.Downloads.add(ctx, r.url, "Pulse-${r.version}", into = com.umutk.pulse.PulseDirs.updates())
-                else ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(r.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                close()
+            PButton(if (downloading) tr("Downloading…", "İndiriliyor…") else tr("Download and install", "İndir ve kur")) {
+                if (downloading) return@PButton
+                if (!r.url.contains(".apk", ignoreCase = true)) {
+                    ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(r.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    close()
+                } else {
+                    downloading = true
+                    progress = 0f
+                    error = null
+                    scope.launch {
+                        try {
+                            val file = java.io.File(ctx.cacheDir, "updates/Pulse-${r.version}.apk")
+                            file.parentFile?.mkdirs()
+                            file.delete()
+                            com.umutk.pulse.features.Downloads.fetchFile(ctx, r.url, file, r.sizeBytes) { progress = it }
+                            if (BuildConfig.APK_INSTALL && !BuildConfig.SAFE) {
+                                com.umutk.pulse.features.Downloads.openFile(ctx, file)
+                            } else {
+                                val uri = androidx.core.content.FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", file)
+                                ctx.startActivity(
+                                    Intent(Intent.ACTION_VIEW)
+                                        .setDataAndType(uri, "application/vnd.android.package-archive")
+                                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                                )
+                            }
+                            Updates.dismissAvailable(ctx)
+                            onDone()
+                        } catch (e: Exception) {
+                            error = tr("Update download failed: ${e.message ?: e.javaClass.simpleName}", "Güncelleme indirilemedi: ${e.message ?: e.javaClass.simpleName}")
+                            downloading = false
+                        }
+                    }
+                }
             }
         },
-        dismissButton = { PButton(tr("Later", "Sonra")) { close() } },
+        dismissButton = { PButton(tr("Later", "Sonra")) { if (!downloading) close() } },
     )
 }

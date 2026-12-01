@@ -449,6 +449,10 @@ object KeyboardPrefs {
             menuItems = mn.joinToString(",")
             p.edit().putBoolean("scanMenu209", true).putString("menuItems", menuItems).apply()
         }
+        if (!p.getBoolean("aiWriteMenu", false)) {
+            if ("aiWrite" !in menuItems.split(',')) menuItems = "$menuItems,aiWrite"
+            p.edit().putBoolean("aiWriteMenu", true).putString("menuItems", menuItems).apply()
+        }
         // once: the password generator, change case, line start and line end tiles are taken out of the ⋮ menu and the bar again (they were added to it; they stay in the list of
         // Settings > Keyboard > menu for whoever wants them)
         if (!p.getBoolean("textToolsOff2029", false)) {

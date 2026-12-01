@@ -395,7 +395,7 @@ private fun drawAnn(cv: android.graphics.Canvas, a: PAnn, w: Float, h: Float, pt
 /** PDF window: same chrome as the other apps in the PDF look chosen in Settings. */
 @Composable
 fun PdfChrome(theme: OfTheme, title: String, acts: List<OAct>, status: String, onBack: () -> Unit, content: @Composable BoxScope.() -> Unit) =
-    OfChromeBasic(theme, title, acts, status, onBack, content)
+    OfChromeBasic(theme, title, acts, status, onBack, tabs = listOf("View", "Edit", "Zoom", "Pages", "Search", "Display", "Tools"), content = content)
 
 @Composable
 fun OfPdfScreen(doc: OfDoc, theme: OfTheme) {
@@ -503,17 +503,17 @@ fun OfPdfScreen(doc: OfDoc, theme: OfTheme) {
         (ctx as? OfficeViewActivity)?.onOfficePage = { step -> pipPage = (pipPage + step).coerceIn(0, p.count - 1) }
     }
     val acts = listOf(
-        OAct(tr("Zoom in", "Yakınlaştır"), "View", Icons.Outlined.ZoomIn, cap = tr("Zoom", "Yakınlaştırma")) { zoom = (zoom * 1.25f).coerceAtMost(4f) },
-        OAct(tr("Zoom out", "Uzaklaştır"), "View", Icons.Outlined.ZoomOut, cap = tr("Zoom", "Yakınlaştırma")) { zoom = (zoom / 1.25f).coerceAtLeast(.4f) },
         OAct(tr("Fit width", "Genişliğe sığdır"), "View", Icons.Outlined.FitScreen, cap = tr("Zoom", "Yakınlaştırma"), enabled = zoom != .94f) { zoom = .94f },
-        OAct(tr("Go to page", "Sayfaya git"), "View", Icons.Outlined.FormatListNumbered, cap = tr("Pages", "Sayfalar")) { jumpText = ""; jump = true },
-        OAct(tr("First", "İlk"), "View", Icons.Outlined.FirstPage, cap = tr("Pages", "Sayfalar"), enabled = here > 0) { goto(0) },
-        OAct(tr("Previous", "Önceki"), "View", Icons.Outlined.KeyboardArrowUp, cap = tr("Pages", "Sayfalar"), enabled = here > 0) { goto(here - 1) },
-        OAct(tr("Next", "Sonraki"), "View", Icons.Outlined.KeyboardArrowDown, cap = tr("Pages", "Sayfalar"), enabled = here < p.count - 1) { goto(here + 1) },
-        OAct(tr("Last", "Son"), "View", Icons.Outlined.LastPage, cap = tr("Pages", "Sayfalar"), enabled = here < p.count - 1) { goto(p.count - 1) },
-        OAct(tr("Find", "Bul"), "View", Icons.Outlined.Search, on = findOn, cap = tr("Search", "Ara"), png = "search") { findOn = !findOn },
-        OAct(tr("Dark pages", "Koyu sayfalar"), "View", Icons.Outlined.DarkMode, on = OfficePrefs.darkPdf, cap = tr("Display", "Görünüm")) { OfficePrefs.setDarkPdf(ctx, !OfficePrefs.darkPdf) },
-        OAct(tr("PDF tools", "PDF araçları"), "File", Icons.Outlined.Build, cap = tr("Tools", "Araçlar")) { pdfTools = true },
+        OAct(tr("Zoom in", "Yakınlaştır"), "Zoom", Icons.Outlined.ZoomIn, cap = tr("Zoom", "Yakınlaştırma")) { zoom = (zoom * 1.25f).coerceAtMost(4f) },
+        OAct(tr("Zoom out", "Uzaklaştır"), "Zoom", Icons.Outlined.ZoomOut, cap = tr("Zoom", "Yakınlaştırma")) { zoom = (zoom / 1.25f).coerceAtLeast(.4f) },
+        OAct(tr("Go to page", "Sayfaya git"), "Pages", Icons.Outlined.FormatListNumbered, cap = tr("Pages", "Sayfalar")) { jumpText = ""; jump = true },
+        OAct(tr("First", "İlk"), "Pages", Icons.Outlined.FirstPage, cap = tr("Pages", "Sayfalar"), enabled = here > 0) { goto(0) },
+        OAct(tr("Previous", "Önceki"), "Pages", Icons.Outlined.KeyboardArrowUp, cap = tr("Pages", "Sayfalar"), enabled = here > 0) { goto(here - 1) },
+        OAct(tr("Next", "Sonraki"), "Pages", Icons.Outlined.KeyboardArrowDown, cap = tr("Pages", "Sayfalar"), enabled = here < p.count - 1) { goto(here + 1) },
+        OAct(tr("Last", "Son"), "Pages", Icons.Outlined.LastPage, cap = tr("Pages", "Sayfalar"), enabled = here < p.count - 1) { goto(p.count - 1) },
+        OAct(tr("Find", "Bul"), "Search", Icons.Outlined.Search, on = findOn, cap = tr("Search", "Ara"), png = "search") { findOn = !findOn },
+        OAct(tr("Dark pages", "Koyu sayfalar"), "Display", Icons.Outlined.DarkMode, on = OfficePrefs.darkPdf, cap = tr("Display", "Görünüm")) { OfficePrefs.setDarkPdf(ctx, !OfficePrefs.darkPdf) },
+        OAct(tr("PDF tools", "PDF araçları"), "Tools", Icons.Outlined.Build, cap = tr("Tools", "Araçlar")) { pdfTools = true },
         OAct(tr("Pen", "Kalem"), "Edit", Icons.Outlined.Edit, on = tool == 1, cap = tr("Mark up", "İşaretle")) { tool = if (tool == 1) 0 else 1 },
         OAct(tr("Highlight", "Vurgu"), "Edit", Icons.Outlined.BorderColor, on = tool == 2, cap = tr("Mark up", "İşaretle")) { tool = if (tool == 2) 0 else 2; if (tool == 2 && ci == 0) ci = 4 },
         OAct(tr("Add text", "Yazı ekle"), "Edit", Icons.Outlined.TextFields, on = tool == 3, cap = tr("Text", "Yazı")) { tool = if (tool == 3) 0 else 3 },
@@ -552,7 +552,7 @@ fun OfPdfScreen(doc: OfDoc, theme: OfTheme) {
                 PdfPage(p, pipPage.coerceIn(0, p.count - 1), px, anns, 0, cols[ci], {}, { _, _, _ -> }, null, {})
             }
         }
-    } else CompositionLocalProvider(LocalOfRibbon provides ofCaptionRibbons(theme, acts)) { PdfChrome(theme, doc.name, acts, "${tr("Page", "Sayfa")} ${list.firstVisibleItemIndex + 1} / ${p.count}   ${(zoom * 100).toInt()}%", doc.close) {
+    } else CompositionLocalProvider(LocalOfRibbon provides ofCaptionRibbons(theme, acts, compactPhone = true)) { PdfChrome(theme, doc.name, acts, "${tr("Page", "Sayfa")} ${list.firstVisibleItemIndex + 1} / ${p.count}   ${(zoom * 100).toInt()}%", doc.close) {
       Column(Modifier.fillMaxSize()) {
         if (pdfTools) androidx.compose.ui.window.Dialog(onDismissRequest = { pdfTools = false }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
             Box(Modifier.fillMaxSize().background(com.umutk.pulse.T.bg)) { PdfToolsPage { pdfTools = false } }

@@ -45,6 +45,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.withContext
 import androidx.compose.runtime.remember
@@ -65,12 +66,10 @@ import java.io.File
 /**
  * Pulse's own file picker, in place of Android's document picker. Every place that opened the system picker (open a file, several files, a photo,
  * save a file) goes through these contracts instead: they start [PulsePickActivity], which browses the phone's storage in Pulse's look, and hand
- * back a content address of the chosen file. When the app has no all-files access the system picker is used as before.
+ * back a content address of the chosen file.
  */
 object PulsePick {
     const val FLAG = "pulse_pick"
-
-    private fun usable(c: Context) = android.os.Build.VERSION.SDK_INT < 30 || Environment.isExternalStorageManager()
 
     private fun intent(c: Context, mode: String, mimes: Array<String>, name: String = ""): Intent =
         Intent(c, PulsePickActivity::class.java).putExtra(FLAG, true).putExtra("mode", mode).putExtra("mimes", mimes).putExtra("name", name)
@@ -79,24 +78,21 @@ object PulsePick {
     fun uriOf(c: Context, f: File): Uri = runCatching { FileProvider.getUriForFile(c, c.packageName + ".files", f) }.getOrElse { Uri.fromFile(f) }
 
     class OpenDocument : ActivityResultContract<Array<String>, Uri?>() {
-        private val sys = ActivityResultContracts.OpenDocument()
-        override fun createIntent(context: Context, input: Array<String>): Intent = if (usable(context)) intent(context, "open", input) else sys.createIntent(context, input)
+        override fun createIntent(context: Context, input: Array<String>): Intent = intent(context, "open", input)
         override fun parseResult(resultCode: Int, intent: Intent?): Uri? =
-            if (intent?.getBooleanExtra(FLAG, false) == true) (if (resultCode == Activity.RESULT_OK) intent.data else null) else sys.parseResult(resultCode, intent)
+            if (intent?.getBooleanExtra(FLAG, false) == true && resultCode == Activity.RESULT_OK) intent.data else null
     }
 
     class GetContent : ActivityResultContract<String, Uri?>() {
-        private val sys = ActivityResultContracts.GetContent()
-        override fun createIntent(context: Context, input: String): Intent = if (usable(context)) intent(context, "open", arrayOf(input)) else sys.createIntent(context, input)
+        override fun createIntent(context: Context, input: String): Intent = intent(context, "open", arrayOf(input))
         override fun parseResult(resultCode: Int, intent: Intent?): Uri? =
-            if (intent?.getBooleanExtra(FLAG, false) == true) (if (resultCode == Activity.RESULT_OK) intent.data else null) else sys.parseResult(resultCode, intent)
+            if (intent?.getBooleanExtra(FLAG, false) == true && resultCode == Activity.RESULT_OK) intent.data else null
     }
 
     class OpenMultipleDocuments : ActivityResultContract<Array<String>, List<Uri>>() {
-        private val sys = ActivityResultContracts.OpenMultipleDocuments()
-        override fun createIntent(context: Context, input: Array<String>): Intent = if (usable(context)) intent(context, "multi", input) else sys.createIntent(context, input)
+        override fun createIntent(context: Context, input: Array<String>): Intent = intent(context, "multi", input)
         override fun parseResult(resultCode: Int, intent: Intent?): List<Uri> {
-            if (intent?.getBooleanExtra(FLAG, false) != true) return sys.parseResult(resultCode, intent)
+            if (intent?.getBooleanExtra(FLAG, false) != true) return emptyList()
             if (resultCode != Activity.RESULT_OK) return emptyList()
             val clip = intent.clipData ?: return listOfNotNull(intent.data)
             return (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri }
@@ -104,9 +100,7 @@ object PulsePick {
     }
 
     class PickVisualMedia : ActivityResultContract<PickVisualMediaRequest, Uri?>() {
-        private val sys = ActivityResultContracts.PickVisualMedia()
         override fun createIntent(context: Context, input: PickVisualMediaRequest): Intent {
-            if (!usable(context)) return sys.createIntent(context, input)
             val mimes = when (val t = input.mediaType) {
                 is ActivityResultContracts.PickVisualMedia.ImageOnly -> arrayOf("image/*")
                 is ActivityResultContracts.PickVisualMedia.VideoOnly -> arrayOf("video/*")
@@ -116,14 +110,13 @@ object PulsePick {
             return intent(context, "open", mimes)
         }
         override fun parseResult(resultCode: Int, intent: Intent?): Uri? =
-            if (intent?.getBooleanExtra(FLAG, false) == true) (if (resultCode == Activity.RESULT_OK) intent.data else null) else sys.parseResult(resultCode, intent)
+            if (intent?.getBooleanExtra(FLAG, false) == true && resultCode == Activity.RESULT_OK) intent.data else null
     }
 
     class CreateDocument(private val mime: String) : ActivityResultContract<String, Uri?>() {
-        private val sys = ActivityResultContracts.CreateDocument(mime)
-        override fun createIntent(context: Context, input: String): Intent = if (usable(context)) intent(context, "save", arrayOf(mime), input) else sys.createIntent(context, input)
+        override fun createIntent(context: Context, input: String): Intent = intent(context, "save", arrayOf(mime), input)
         override fun parseResult(resultCode: Int, intent: Intent?): Uri? =
-            if (intent?.getBooleanExtra(FLAG, false) == true) (if (resultCode == Activity.RESULT_OK) intent.data else null) else sys.parseResult(resultCode, intent)
+            if (intent?.getBooleanExtra(FLAG, false) == true && resultCode == Activity.RESULT_OK) intent.data else null
     }
 
     /** A folder of the phone: the path comes back as text (no system picker has a folder path to fall back to, so this one is always Pulse's own). */
@@ -287,16 +280,17 @@ private fun PickerBody(mode: String, mimes: List<String>, suggested: String, onC
     var drawer by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf<String?>(null) }
     var kind by remember { mutableStateOf(0) }
-    var sortBy by remember { mutableStateOf(sp.getInt("sort", 1)) }          // 0 name, 1 date, 2 size, 3 type
-    var desc by remember { mutableStateOf(sp.getBoolean("desc", true)) }
-    var grid by remember { mutableStateOf(sp.getBoolean("viewGrid", false)) }
-    var sortMenu by remember { mutableStateOf(false) }
-    val ticked = remember { mutableStateListOf<File>() }
     // picking a file opens on Recent: the newest files of the phone, in one list; a place in the side panel browses the folders
     val canRecent = mode == "open" || mode == "multi"
     // a song is wanted: the picker opens the folder that holds the most songs, not the list of recent files
     val wantsAudio = mimes.any { it.startsWith("audio/") }
     var recents by remember { mutableStateOf(canRecent && !wantsAudio) }
+    val viewKey = if (recents) "recent" else cur.path
+    var sortBy by remember(viewKey) { mutableIntStateOf(sp.getInt("sort:$viewKey", sp.getInt("sort", 1))) } // 0 name, 1 date, 2 size, 3 type
+    var desc by remember(viewKey) { mutableStateOf(sp.getBoolean("desc:$viewKey", sp.getBoolean("desc", true))) }
+    var grid by remember(viewKey) { mutableStateOf(sp.getBoolean("viewGrid:$viewKey", sp.getBoolean("viewGrid", false))) }
+    var sortMenu by remember { mutableStateOf(false) }
+    val ticked = remember { mutableStateListOf<File>() }
     // until the music folder is known the list waits (it would otherwise show the storage root first)
     var resolved by remember { mutableStateOf(!wantsAudio) }
     LaunchedEffect(wantsAudio) {
@@ -337,11 +331,14 @@ private fun PickerBody(mode: String, mimes: List<String>, suggested: String, onC
             else -> compareBy { it.lastModified() }
         }
         val files = l.filter { it.isFile && (kind == 0 || kindOf(it) == kind) && (q.isEmpty() || it.name.contains(q, true)) }
-            .let { if (recents) it else it.sortedWith(cmp).let { s -> if (desc) s.reversed() else s } }
+            .sortedWith(cmp).let { s -> if (desc) s.reversed() else s }
         dirs + files
     }
     val list = if (listRaw == null || !lyrDone || !wantsAudio) listRaw
         else listRaw.filter { it.isDirectory } + listRaw.filter { it.isFile && lyr[it.path] != true } + listRaw.filter { it.isFile && lyr[it.path] == true }
+    val featured = if (recents) list.orEmpty().filter { it.isFile }.take(6) else emptyList()
+    val featuredPaths = remember(featured) { featured.mapTo(HashSet()) { it.path } }
+    val listBelowFeatured = list?.filterNot { it.path in featuredPaths }
     val firstWithLyrics = if (list == null || !lyrDone || !wantsAudio) -1 else list.indexOfFirst { it.isFile && lyr[it.path] == true }
     val up: () -> Unit = { if (drawer) drawer = false else if (search != null) { search = null } else if (ticked.isNotEmpty()) ticked.clear() else if (recents) onCancel() else if (cur != top) cur = cur.parentFile ?: top else onCancel() }
     BackHandler { up() }
@@ -378,12 +375,12 @@ private fun PickerBody(mode: String, mimes: List<String>, suggested: String, onC
                         // the same themed menu as the file manager's, each order with its icon; the chosen one is ticked (a second tap turns the direction)
                         ThemedMenu(sortMenu, { sortMenu = false }) {
                             listOf(tr("Name", "Ad") to "document", tr("Date", "Tarih") to "calendar", tr("Size", "Boyut") to "storage", tr("Type", "Tür") to "apps").forEachIndexed { i, (n, ic) ->
-                                ThemedMenuItem(n + if (sortBy == i) (if (desc) "  ↓" else "  ↑") else "", { if (sortBy == i) desc = !desc else sortBy = i; sp.edit().putInt("sort", sortBy).putBoolean("desc", desc).apply(); sortMenu = false },
+                                ThemedMenuItem(n + if (sortBy == i) (if (desc) "  ↓" else "  ↑") else "", { if (sortBy == i) desc = !desc else sortBy = i; sp.edit().putInt("sort:$viewKey", sortBy).putBoolean("desc:$viewKey", desc).apply(); sortMenu = false },
                                     iconKey = ic, checked = sortBy == i)
                             }
                         }
                     }
-                    Box(Modifier.size(40.dp).clickable { grid = !grid; sp.edit().putBoolean("viewGrid", grid).apply() }, contentAlignment = Alignment.Center) { PIcon(if (grid) "listView" else "gridView", T.text, 22.dp) }
+                    Box(Modifier.size(40.dp).clickable { grid = !grid; sp.edit().putBoolean("viewGrid:$viewKey", grid).apply() }, contentAlignment = Alignment.Center) { PIcon(if (grid) "listView" else "gridView", T.text, 22.dp) }
                     Box(Modifier.size(40.dp).clickable { onCancel() }, contentAlignment = Alignment.Center) { PIcon("close", T.text, 22.dp) }
                     if (mode == "folder") Box(Modifier.size(48.dp).clickable { onPicked(listOf(cur)) }, contentAlignment = Alignment.Center) { PIcon("check", T.accent, 26.dp) }
                 }
@@ -408,13 +405,32 @@ private fun PickerBody(mode: String, mimes: List<String>, suggested: String, onC
                         }
                     }
             }
-            if (list == null) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { PLoader(Modifier.size(28.dp)) }
-            else if (list.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { PIcon("folder", T.sub, 48.dp) }
+            if (featured.isNotEmpty()) {
+                Text(tr("Latest files", "En yeni dosyalar"), color = T.sub, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 14.dp, top = 7.dp, bottom = 2.dp))
+                androidx.compose.foundation.lazy.LazyRow(
+                    Modifier.fillMaxWidth().height(126.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(featured, key = { "featured:${it.path}" }) { f ->
+                        Column(
+                            Modifier.width(104.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                                .background(T.panel).clickable { open(f) }.padding(5.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            RowIcon(f, box = 82.dp, px = 256)
+                            Text(f.name, color = T.text, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+                        }
+                    }
+                }
+            }
+            if (listBelowFeatured == null) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { PLoader(Modifier.size(28.dp)) }
+            else if (listBelowFeatured.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { PIcon("folder", T.sub, 48.dp) }
             else if (grid) androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
                 androidx.compose.foundation.lazy.grid.GridCells.Adaptive(112.dp), Modifier.weight(1f).fillMaxWidth(),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(list, key = { it.path }) { f ->
+                items(listBelowFeatured, key = { it.path }) { f ->
                     val on = f in ticked
                     Column(
                         Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).background(if (on) T.accent.copy(alpha = .22f) else androidx.compose.ui.graphics.Color.Transparent)
@@ -433,7 +449,7 @@ private fun PickerBody(mode: String, mimes: List<String>, suggested: String, onC
                 }
             }
             else LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-                itemsIndexed(list, key = { _, f -> f.path }) { idx, f ->
+                itemsIndexed(listBelowFeatured, key = { _, f -> f.path }) { idx, f ->
                     val on = f in ticked
                     val hasLyrics = lyr[f.path] == true
                     Column {

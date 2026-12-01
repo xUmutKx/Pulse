@@ -2416,13 +2416,16 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         }
         if (id.startsWith("noteDelete:")) {
             val ids = id.removePrefix("noteDelete:").split(',').toSet()
+            var moved = false
             runCatching {
                 val now = System.currentTimeMillis()
                 val all = com.umutk.pulse.extras.notes.NotesStore.load(this)
-                com.umutk.pulse.extras.notes.NotesStore.save(this, all.map { if (it.id in ids) it.copy(trashedAt = now, updated = now) else it })
+                com.umutk.pulse.extras.notes.NotesStore.save(this, all.map {
+                    if (it.id in ids && !it.pinned) { moved = true; it.copy(trashedAt = now, updated = now) } else it
+                })
             }.onSuccess {
                 st.noteRev++
-                android.widget.Toast.makeText(this, tr("Moved to trash", "Çöp kutusuna taşındı"), android.widget.Toast.LENGTH_SHORT).show()
+                android.widget.Toast.makeText(this, if (moved) tr("Moved to trash", "Çöp kutusuna taşındı") else tr("Pinned notes cannot be deleted", "Sabitlenmiş notlar silinemez"), android.widget.Toast.LENGTH_SHORT).show()
             }.onFailure {
                 android.widget.Toast.makeText(this, tr("Could not delete note", "Not silinemedi"), android.widget.Toast.LENGTH_SHORT).show()
             }
@@ -2450,6 +2453,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             "gif" -> { finishWord("", false); st.emojiQuery = null; st.gifSearch = false; st.emojiTab = 12; st.panel = "emoji" }
             // Notes opens in the keyboard itself (a list to pick from, and the text of the field saved as a note); the app is one tap away inside it
             "notes" -> st.panel = if (st.panel == "notes") "keys" else "notes"
+            "aiWrite" -> st.panel = if (st.panel == "aiWrite") "keys" else "aiWrite"
             "notesApp" -> { st.panel = "keys"; runCatching { startActivity(android.content.Intent().setClassName(this, "com.umutk.pulse.ExtraToolActivity").putExtra("route", "notes").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
             // the board's pin (or a swipe on a card): pinned notes stay first, here and in Notes
             "notesNew" -> { st.panel = "keys"; runCatching { startActivity(android.content.Intent().setClassName(this, "com.umutk.pulse.extras.notes.NotesEntryActivity").putExtra("new", true).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }

@@ -62,6 +62,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Brush
@@ -143,6 +144,12 @@ object MsgPrefs {
     fun chatBackground(c: Context): Int? {
         val prefs = p(c)
         return if (prefs.contains("chat_background")) prefs.getInt("chat_background", 0) else null
+    }
+    fun chatWallpaper(c: Context): String? = p(c).getString("chat_wallpaper", null)
+    fun setChatWallpaper(c: Context, uri: String?) {
+        p(c).edit().apply {
+            if (uri == null) remove("chat_wallpaper") else putString("chat_wallpaper", uri)
+        }.apply()
     }
     fun chatAccent(c: Context) = p(c).getInt("chat_accent", 0xFF8C6EFF.toInt())
     fun chatPattern(c: Context) = p(c).getString("chat_pattern", "none") ?: "none"
@@ -366,6 +373,8 @@ fun MessagesScreen(back: () -> Unit) {
     var incomingBubbleColor by remember { mutableIntStateOf(MsgPrefs.globalBubbleColor(ctx, false)) }
     var outgoingBubbleColor by remember { mutableIntStateOf(MsgPrefs.globalBubbleColor(ctx, true)) }
     var themeRevision by remember { mutableIntStateOf(0) }
+    var wallpaperRevision by remember { mutableIntStateOf(0) }
+    val chatWallpaper = remember(wallpaperRevision) { MsgPrefs.chatWallpaper(ctx) }
     var chatAnimated by remember { mutableStateOf(MsgPrefs.chatAnimated(ctx)) }
     var themeEditor by remember { mutableStateOf(false) }
     val activeTheme = remember(themeRevision, bubbleColorsRevision, chatAnimated) {
@@ -394,6 +403,10 @@ fun MessagesScreen(back: () -> Unit) {
     var numMenu by remember { mutableStateOf<String?>(null) }
     var sigText by remember { mutableStateOf(MsgPrefs.signature(ctx)) }
     var delaySec by remember { mutableIntStateOf(MsgPrefs.sendDelay(ctx)) }
+    var aiPromptOpen by remember { mutableStateOf(false) }
+    var aiPrompt by remember { mutableStateOf("") }
+    var aiBusy by remember { mutableStateOf(false) }
+    val aiScope = androidx.compose.runtime.rememberCoroutineScope()
     var muted by remember { mutableStateOf(MsgPrefs.muted(ctx)) }
     // a message waiting to go out: (number, text, seconds left); Undo puts the text back in the box
     var queued by remember { mutableStateOf<Triple<String, String, Int>?>(null) }
@@ -412,10 +425,37 @@ fun MessagesScreen(back: () -> Unit) {
     val pickFile = rememberLauncherForActivityResult(com.umutk.pulse.PulsePick.GetContent()) { uri ->
         if (uri != null && pickFor.isNotEmpty()) attach[pickFor] = uri
     }
+    val pickWallpaper = rememberLauncherForActivityResult(com.umutk.pulse.PulsePick.OpenDocument()) { uri ->
+        if (uri != null) {
+            aiScope.launch {
+                val copied = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val temp = java.io.File(ctx.filesDir, "chat-wallpaper.tmp")
+                        val saved = java.io.File(ctx.filesDir, "chat-wallpaper-${System.currentTimeMillis()}.img")
+                        try {
+                            val input = ctx.contentResolver.openInputStream(uri) ?: throw java.io.IOException("Could not read selected image")
+                            input.use { source -> temp.outputStream().use { source.copyTo(it) } }
+                            if (!temp.renameTo(saved)) throw java.io.IOException("Could not save selected image")
+                            saved
+                        } finally {
+                            if (temp.exists()) temp.delete()
+                        }
+                    }.getOrNull()
+                }
+                if (copied != null) {
+                    val oldFile = MsgPrefs.chatWallpaper(ctx)?.let { runCatching { java.io.File(Uri.parse(it).path.orEmpty()) }.getOrNull() }
+                    MsgPrefs.setChatWallpaper(ctx, Uri.fromFile(copied).toString())
+                    oldFile?.takeIf { it.parentFile == ctx.filesDir && it.name.startsWith("chat-wallpaper-") }?.delete()
+                    wallpaperRevision++
+                } else Toast.makeText(ctx, tr("Could not save wallpaper", "Duvar kâğıdı kaydedilemedi"), Toast.LENGTH_LONG).show()
+            }
+        }
+    }
     var reload by remember { mutableIntStateOf(0) }
     val listState = rememberLazyListState()
     fun goBack() {
-        if (themeEditor) { themeEditor = false; settings = true }
+        if (aiPromptOpen) { if (!aiBusy) aiPromptOpen = false }
+        else if (themeEditor) { themeEditor = false; settings = true }
         else if (settings) settings = false
         else if (newMode) newMode = false
         else if (open != null) open = null
@@ -508,6 +548,16 @@ fun MessagesScreen(back: () -> Unit) {
                 theme = activeTheme,
                 selectedId = MsgPrefs.themeId(ctx),
                 animated = chatAnimated,
+                wallpaperUri = chatWallpaper,
+                onPickWallpaper = { pickWallpaper.launch(arrayOf("image/*")) },
+                onClearWallpaper = {
+                    MsgPrefs.chatWallpaper(ctx)?.let { raw ->
+                        val file = runCatching { java.io.File(Uri.parse(raw).path.orEmpty()) }.getOrNull()
+                        file?.takeIf { it.parentFile == ctx.filesDir && it.name.startsWith("chat-wallpaper-") }?.delete()
+                    }
+                    MsgPrefs.setChatWallpaper(ctx, null)
+                    wallpaperRevision++
+                },
                 onPreset = { preset ->
                     MsgPrefs.setThemeId(ctx, preset.id)
                     MsgPrefs.setGlobalBubbleColor(ctx, false, preset.incoming)
@@ -677,6 +727,7 @@ fun MessagesScreen(back: () -> Unit) {
                 val list = msgs.orEmpty().filter { threadQuery.isBlank() || it.body.contains(threadQuery, true) }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     if (!msn) MessageThemeBackdrop(activeTheme, chatAnimated, Modifier.matchParentSize())
+                    if (!msn && chatWallpaper != null) MessageWallpaper(chatWallpaper, Modifier.matchParentSize(), alpha = .25f)
                     if (msgs != null && list.isEmpty()) MessagesEmpty(Modifier.fillMaxSize(), tr("No messages", "Mesaj yok"))
                     else LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp), state = listState,
                         reverseLayout = true, verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -690,6 +741,36 @@ fun MessagesScreen(back: () -> Unit) {
                 val parts = runCatching { smsManager(ctx).divideMessage(draft).size }.getOrDefault(1)
                 // a picked file goes as MMS with the text; without one it is a plain SMS
                 val file = attach[addr]
+                fun requestAiDraft() {
+                    val request = aiPrompt.trim()
+                    if (aiBusy || request.isEmpty()) return
+                    aiBusy = true
+                    aiScope.launch {
+                        val contextText = msgs.orEmpty().takeLast(8).joinToString("\n") {
+                            (if (it.sent) tr("Me", "Ben") else openName ?: addr) + ": " + it.body.take(500)
+                        }
+                        val result = withContext(Dispatchers.IO) {
+                            runCatching {
+                                com.umutk.pulse.extras.ai.AiEngine.once(
+                                    ctx,
+                                    "Write a concise, natural text-message draft. Match the user's language and requested tone. Never claim to send it. Reply with the draft only.",
+                                    "Recent conversation:\n$contextText\n\nDraft request: $request",
+                                    256,
+                                )
+                            }
+                        }
+                        aiBusy = false
+                        if (result.isFailure) {
+                            Toast.makeText(ctx, tr("Could not draft: ${result.exceptionOrNull()?.message ?: "AI error"}", "Taslak oluşturulamadı: ${result.exceptionOrNull()?.message ?: "AI hatası"}"), Toast.LENGTH_LONG).show()
+                        } else if (result.getOrNull().isNullOrBlank()) {
+                            Toast.makeText(ctx, tr("Pulse AI needs a chat model in AI > Models", "Pulse AI için AI > Modeller bölümünde sohbet modeli gerekli"), Toast.LENGTH_LONG).show()
+                        } else {
+                            drafts[addr] = result.getOrNull().orEmpty()
+                            aiPrompt = ""
+                            aiPromptOpen = false
+                        }
+                    }
+                }
                 fun sendNow(quickReaction: String? = null) {
                     val body = quickReaction ?: (drafts[addr] ?: "").trim()
                     if (addr.isEmpty()) return
@@ -728,15 +809,50 @@ fun MessagesScreen(back: () -> Unit) {
                 }
                 Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     MessagesIcon("attach", black = true) { pickFor = addr; pickFile.launch("*/*") }
-                    MessageComposerField(draft, { drafts[addr] = it }, tr("Message", "Mesaj"), Modifier.weight(1f)) { sendNow() }
-                    Spacer(Modifier.width(8.dp))
-                    if (draft.isBlank() && file == null) {
-                        Box(Modifier.size(42.dp).clip(CircleShape).background(Color(activeTheme.accent)).clickable { sendNow(activeTheme.emoji) },
-                            contentAlignment = Alignment.Center) {
-                            Text(activeTheme.emoji, fontSize = 21.sp)
+                    if (aiPromptOpen) {
+                        val promptFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+                        LaunchedEffect(aiPromptOpen) { promptFocus.requestFocus() }
+                        Row(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(T.panel).padding(start = 12.dp, end = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            BasicTextField(
+                                value = aiPrompt,
+                                onValueChange = { aiPrompt = it },
+                                modifier = Modifier.weight(1f).padding(vertical = 12.dp).focusRequester(promptFocus),
+                                singleLine = true,
+                                textStyle = TextStyle(color = T.text, fontSize = 15.sp),
+                                cursorBrush = SolidColor(T.accent),
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                                keyboardActions = KeyboardActions(onSend = { requestAiDraft() }),
+                                decorationBox = { inner ->
+                                    Box {
+                                        if (aiPrompt.isEmpty()) Text(tr("Ask Pulse AI…", "Pulse AI'ye sor…"), color = T.sub, fontSize = 15.sp, maxLines = 1)
+                                        inner()
+                                    }
+                                },
+                            )
+                            if (aiPrompt.isNotEmpty()) MessagesIcon("close", black = true) { aiPrompt = "" }
                         }
-                    } else MessagesIcon("send", black = true) { sendNow() }
+                    } else MessageComposerField(draft, { drafts[addr] = it }, tr("Message", "Mesaj"), Modifier.weight(1f)) { sendNow() }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.size(34.dp).clip(CircleShape).background(Color.Black).clickable {
+                            if (!aiBusy) {
+                                if (aiPromptOpen) aiPromptOpen = false
+                                else { aiPrompt = ""; aiPromptOpen = true }
+                            }
+                        }, contentAlignment = Alignment.Center) {
+                            Text("AI", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                        if (aiPromptOpen) MessagesIcon("send", black = true) { requestAiDraft() }
+                        else if (draft.isBlank() && file == null) {
+                            Box(Modifier.size(42.dp).clip(CircleShape).background(Color(activeTheme.accent)).clickable { sendNow(activeTheme.emoji) },
+                                contentAlignment = Alignment.Center) {
+                                Text(activeTheme.emoji, fontSize = 21.sp)
+                            }
+                        } else MessagesIcon("send", black = true) { sendNow() }
+                    }
                 }
+                if (aiBusy) Text(tr("Pulse AI is writing on this device…", "Pulse AI bu cihazda yazıyor…"), color = T.sub, fontSize = 11.sp,
+                    modifier = Modifier.padding(start = 58.dp, bottom = 4.dp))
             }
         }
         bubblePickerFor?.let { address ->

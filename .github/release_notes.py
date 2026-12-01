@@ -1,30 +1,15 @@
 import os
 import json
-import subprocess
 import sys
 
 # The release notes are written in English, one short file per version (.github/notes/<version>.md); a release shows its own file only.
 # YAPILACAKLAR.md is the author's own work log (Turkish) and never goes into a release.
 cur_s, prev_s = sys.argv[1], sys.argv[2]
-baseline = sys.argv[3] if len(sys.argv) > 3 else ""
 app_ver = sys.argv[4] if len(sys.argv) > 4 else cur_s
 app_ids = set(json.loads(sys.argv[5])) if len(sys.argv) > 5 else set()
 cur = tuple(int(x) for x in cur_s.split('.'))
 prev = tuple(int(x) for x in prev_s.split('.')) if prev_s and all(x.isdigit() for x in prev_s.split('.')) else (0, 0, 0)
 entries = []
-
-
-def changed_files():
-    if not baseline:
-        return []
-    result = subprocess.run(
-        ["git", "diff", "--name-status", "--find-renames", f"{baseline}...HEAD"],
-        check=True, capture_output=True, text=True,
-    )
-    return [line.split("\t", 1) for line in result.stdout.splitlines()]
-
-
-files_changed = changed_files()
 def _ver(n):
     # a file that is not <version>.md (e.g. play-whatsnew-1.0.400.md) sorts first and is skipped below
     try:
@@ -84,15 +69,6 @@ Pulse is an all-in-one app, so the full and lite APKs ask for rights that, taken
 Android 5 and newer (Pulse AI needs Android 9 and a 64-bit phone). Updating keeps your settings (mini, lite and full are the same app: one can replace another). Not every phone has been tested: a crash report can be made in Settings > Report > Create crash report.
 
 [README and videos](https://github.com/xUmutKx/Pulse#readme)""")
-
-print("\n### Changed files since the previous release")
-print("| State | File |")
-print("|---|---|")
-for row in files_changed:
-    status, path = row
-    print(f"| {status} | `{path}` |")
-if not files_changed:
-    print("| — | No tracked files changed. |")
 
 theme_source = "app/src/main/java/com/umutk/pulse/MessageThemes.kt"
 current_messages_apk = f"files/Pulse-messages-{app_ver}.apk"

@@ -771,8 +771,18 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     var selMore by remember { mutableStateOf(false) }
     var selArchiveMenu by remember { mutableStateOf(false) }
     var selArchiveFiles by remember { mutableStateOf(emptyList<File>()) }
-    var selDeleteAfterExtract by remember { mutableStateOf(false) }
-    val archiveDeleteAfter = remember { mutableStateMapOf<String, Boolean>() }
+    var selDeletePolicy by remember { mutableStateOf(ArchiveDeletePolicy.NONE) }
+    val archiveDeletePolicy = remember { mutableStateMapOf<String, ArchiveDeletePolicy>() }
+    var pendingArchivePick by remember { mutableStateOf<ArcReq?>(null) }
+    val archiveFolderPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        com.umutk.pulse.PulsePick.PickFolder(),
+    ) { path ->
+        val request = pendingArchivePick
+        pendingArchivePick = null
+        if (!path.isNullOrBlank() && request != null) {
+            arc = ArcReq("destination", request.file, request.files, request.deletePolicy, destination = File(path))
+        }
+    }
 
     var arcPasteNow: () -> Unit = {}
     // a physical keyboard: Ctrl+C / X / V copy, cut and paste the picked files into the folder on screen, Ctrl+A picks all, Delete deletes, F2 renames, Ctrl+N makes a folder,
@@ -808,7 +818,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         }
     }
     @Composable
-    fun ArchiveExtractMenuItems(archives: List<File>, deleteAfterExtract: Boolean, onToggleDelete: () -> Unit, onAction: (String) -> Unit) {
+    fun ArchiveExtractMenuItems(archives: List<File>, deletePolicy: ArchiveDeletePolicy, onDeletePolicy: (ArchiveDeletePolicy) -> Unit, onAction: (String) -> Unit) {
         ThemedMenuItem(tr("Compress", "Sıkıştır"), { onAction("compress") }, iconKey = "zip")
         if (archives.size == 1) {
             val archive = archives.single()
@@ -820,53 +830,50 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                 iconKey = "folder",
             )
             ThemedMenuItem(tr("Extract to…", "Şuraya çıkar…"), { onAction("pick") }, iconKey = "openWith")
-            ThemedMenuItem(tr("Extract each to its own folder", "Her birini kendi klasörüne çıkar"), { onAction("each") }, iconKey = "extract")
-            ThemedMenuItem(tr("Extract each to…", "Her birini şuraya çıkar…"), { onAction("pick") }, iconKey = "openWith")
         } else {
-            ThemedMenuItem(
-                tr("Extract each to its own folder", "Her birini kendi klasörüne çıkar"),
-                { onAction("each") },
-                iconKey = "extract",
-            )
-            ThemedMenuItem(tr("Extract each to…", "Her birini şuraya çıkar…"), { onAction("pick") }, iconKey = "openWith")
+            ThemedMenuItem(tr("Choose destination for separate folders…", "Ayrı klasörler için hedef seç…"), { onAction("pick") }, iconKey = "openWith")
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("Delete after extraction", "Çıkarma sonrası sil"), Modifier.weight(1f), color = T.text, fontSize = 13.sp)
+            Text(tr("Delete originals", "Arşivleri sil"), Modifier.weight(1f), color = T.text, fontSize = 13.sp)
             Box(Modifier.size(42.dp).combinedClickable(
-                onClick = onToggleDelete,
-                onLongClick = { android.widget.Toast.makeText(ctx, tr("Toggle deleting these archives after a successful extraction", "Başarılı çıkarma sonrası bu arşivleri silmeyi aç/kapat"), android.widget.Toast.LENGTH_SHORT).show() },
-            ).semantics { contentDescription = tr("Delete after successful extraction", "Başarıyla çıkarınca sil") }, contentAlignment = Alignment.Center) {
-                PIcon("history", if (deleteAfterExtract) Look.accent else T.sub, 23.dp)
-                if (deleteAfterExtract) Box(Modifier.align(Alignment.BottomEnd).size(17.dp).background(T.panel, RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
-                    PIcon("delete", Look.accent, 15.dp)
-                }
+                onClick = { onDeletePolicy(if (deletePolicy == ArchiveDeletePolicy.EACH_SUCCESS) ArchiveDeletePolicy.NONE else ArchiveDeletePolicy.EACH_SUCCESS) },
+                onLongClick = { android.widget.Toast.makeText(ctx, tr("Delete each source archive as soon as its extraction succeeds", "Her arşiv başarıyla çıkar çıkmaz kaynağını sil"), android.widget.Toast.LENGTH_SHORT).show() },
+            ).semantics { contentDescription = tr("Delete each archive after its extraction succeeds", "Her arşiv başarıyla çıkarılınca sil") }, contentAlignment = Alignment.Center) {
+                PIcon("delete", if (deletePolicy == ArchiveDeletePolicy.EACH_SUCCESS) Look.accent else T.sub, 23.dp)
             }
             Box(Modifier.size(42.dp).combinedClickable(
-                onClick = { onAction("deleteNow") },
-                onLongClick = { android.widget.Toast.makeText(ctx, tr("Delete the selected archive now", "Seçili arşivi şimdi sil"), android.widget.Toast.LENGTH_SHORT).show() },
-            ).semantics { contentDescription = tr("Delete archive now", "Arşivi şimdi sil") }, contentAlignment = Alignment.Center) {
-                PIcon("delete", T.sub, 23.dp)
+                onClick = { onDeletePolicy(if (deletePolicy == ArchiveDeletePolicy.ALL_SUCCESS) ArchiveDeletePolicy.NONE else ArchiveDeletePolicy.ALL_SUCCESS) },
+                onLongClick = { android.widget.Toast.makeText(ctx, tr("Delete all source archives only after every extraction succeeds", "Tüm arşivleri yalnızca hepsi başarıyla çıkarılırsa sil"), android.widget.Toast.LENGTH_SHORT).show() },
+            ).semantics { contentDescription = tr("Delete all archives only when every extraction succeeds", "Tüm çıkarma işlemleri başarılı olursa hepsini sil") }, contentAlignment = Alignment.Center) {
+                PIcon("history", if (deletePolicy == ArchiveDeletePolicy.ALL_SUCCESS) Look.accent else T.sub, 23.dp)
+                if (deletePolicy == ArchiveDeletePolicy.ALL_SUCCESS) Box(Modifier.align(Alignment.BottomEnd).size(17.dp).background(T.panel, RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
+                    PIcon("delete", Look.accent, 11.dp)
+                }
             }
         }
         ThemedMenuItem(tr("Add to archive…", "Arşive ekle…"), { onAction("add") }, iconKey = "zip")
         if (archives.size == 1) ThemedMenuItem(tr("Archive info", "Arşiv bilgisi"), { onAction("info") }, iconKey = "info")
     }
-    fun runArchiveAction(archives: List<File>, kind: String, deleteSources: Boolean = false) {
+    fun runArchiveAction(archives: List<File>, kind: String, deletePolicy: ArchiveDeletePolicy = ArchiveDeletePolicy.NONE) {
         val first = archives.first()
         when (kind) {
             "compress" -> zipAsk = archives
-            "deleteNow" -> askDelete(archives)
             "open" -> { arcFile = first; arcCwd = ""; arcSel = emptySet(); sel = emptySet() }
             "add" -> arc = ArcReq("add", first, archives)
             "info" -> arc = ArcReq("info", first)
-            else -> arc = ArcReq(kind, first, archives, deleteSources)
+            "pick" -> {
+                pendingArchivePick = ArcReq("destination", first, archives, deletePolicy)
+                archiveFolderPicker.launch(Unit)
+            }
+            else -> arc = ArcReq(kind, first, archives, deletePolicy)
         }
     }
     val archiveAction: (List<File>) -> Unit = { selected ->
         val archives = archivesIn(selected)
         if (archives.isNotEmpty()) {
             selArchiveFiles = archives
-            selDeleteAfterExtract = archives.all { archiveDeleteAfter[it.path] == true }
+            val policies = archives.map { archiveDeletePolicy[it.path] ?: ArchiveDeletePolicy.NONE }.distinct()
+            selDeletePolicy = policies.singleOrNull() ?: ArchiveDeletePolicy.NONE
             selArchiveMenu = true
         } else zipAsk = selected
     }
@@ -897,15 +904,15 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                         ThemedMenu(selArchiveMenu, { selArchiveMenu = false }) {
                             ArchiveExtractMenuItems(
                                 selArchiveFiles,
-                                selDeleteAfterExtract,
-                                onToggleDelete = {
-                                    selDeleteAfterExtract = !selDeleteAfterExtract
-                                    selArchiveFiles.forEach { archiveDeleteAfter[it.path] = selDeleteAfterExtract }
+                                selDeletePolicy,
+                                onDeletePolicy = { policy ->
+                                    selDeletePolicy = policy
+                                    selArchiveFiles.forEach { archiveDeletePolicy[it.path] = policy }
                                 },
                                 onAction = { kind ->
                                     selArchiveMenu = false
                                     sel = emptySet()
-                                    runArchiveAction(selArchiveFiles, kind, selDeleteAfterExtract)
+                                    runArchiveAction(selArchiveFiles, kind, selDeletePolicy)
                                 },
                             )
                         }
@@ -917,7 +924,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                 } else Box {
                     DenseSelSquare(T.text, {
                         val archives = archivesIn(picked)
-                        selDeleteAfterExtract = archives.isNotEmpty() && archives.all { archiveDeleteAfter[it.path] == true }
+                        val policies = archives.map { archiveDeletePolicy[it.path] ?: ArchiveDeletePolicy.NONE }.distinct()
+                        selDeletePolicy = policies.singleOrNull() ?: ArchiveDeletePolicy.NONE
                         selMore = true
                     }) { ExGlyph(Icons.Outlined.MoreVert, "more", T.text, 24.dp) }
                     ThemedMenu(selMore, { selMore = false }) {
@@ -927,15 +935,15 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                         } else {
                             ArchiveExtractMenuItems(
                                 archives,
-                                selDeleteAfterExtract,
-                                onToggleDelete = {
-                                    selDeleteAfterExtract = !selDeleteAfterExtract
-                                    archives.forEach { archiveDeleteAfter[it.path] = selDeleteAfterExtract }
+                                selDeletePolicy,
+                                onDeletePolicy = { policy ->
+                                    selDeletePolicy = policy
+                                    archives.forEach { archiveDeletePolicy[it.path] = policy }
                                 },
                                 onAction = { kind ->
                                     selMore = false
                                     sel = emptySet()
-                                    runArchiveAction(archives, kind, selDeleteAfterExtract)
+                                    runArchiveAction(archives, kind, selDeletePolicy)
                                 },
                             )
                         }
@@ -1296,7 +1304,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                 Box {
                     Box(Modifier.size(36.dp).clickable { menuOf = f }, contentAlignment = Alignment.Center) { MoreIcon(T.sub, 20.dp) }
                     var archiveOpen by remember(f.path) { mutableStateOf(false) }
-                val deleteAfterExtract = archiveDeleteAfter[f.path] == true
+                val deletePolicy = archiveDeletePolicy[f.path] ?: ArchiveDeletePolicy.NONE
                     // the quick actions are icons on one line; the archive icon opens a menu of its own with every archive job
                     val quick = buildList<Triple<String, String, () -> Unit>> {
                         add(Triple("Cut", "move", { clip = Clip(listOf(f), true) }))
@@ -1421,11 +1429,11 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                         if (isArchiveFile(f)) {
                             ArchiveExtractMenuItems(
                                 listOf(f),
-                                deleteAfterExtract,
-                                onToggleDelete = { archiveDeleteAfter[f.path] = !deleteAfterExtract },
+                                deletePolicy,
+                                onDeletePolicy = { archiveDeletePolicy[f.path] = it },
                                 onAction = { kind ->
                                     archiveOpen = false
-                                    runArchiveAction(listOf(f), kind, deleteAfterExtract)
+                                    runArchiveAction(listOf(f), kind, archiveDeletePolicy[f.path] ?: ArchiveDeletePolicy.NONE)
                                 },
                             )
                         } else ThemedMenuItem("Compress", { archiveOpen = false; zipAsk = listOf(f) }, iconKey = "zip")

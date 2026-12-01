@@ -15,11 +15,14 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -64,6 +67,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
@@ -355,26 +359,44 @@ val LocalOfficePip = compositionLocalOf { false }
  * The Word-style ribbon of every tab that has captions: the actions of a tab are grouped by [OAct.cap] (in the order they appear), each group a row of icon cells with
  * its label under the icon, a thin line between groups and the group's name under it. Tabs where no action has a caption are left to the plain row.
  */
-fun ofCaptionRibbons(t: OfTheme, acts: List<OAct>): Map<String, @Composable () -> Unit> =
+fun ofCaptionRibbons(t: OfTheme, acts: List<OAct>, compactPhone: Boolean = false): Map<String, @Composable () -> Unit> =
     acts.filter { it.group != "File" && it.group != "Quick" }.groupBy { it.group }.filter { (_, l) -> l.any { it.cap != null } }.mapValues { (tab, l) ->
         val groups = l.groupBy { it.cap ?: tab }.toList()
         val body: @Composable () -> Unit = {
             val pal = t.pal
             val ink = ofInkOn(if (t.base == "365" || t.base == "2017") ofBelow(t) else pal.ribbonBg)
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.Top) {
-                groups.forEachIndexed { gi, (cap, items) ->
-                    if (gi > 0) Box(Modifier.padding(horizontal = 5.dp).width(1.dp).height(64.dp).background(pal.line))
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Row {
-                            items.forEach { a ->
-                                Column(Modifier.width(54.dp).clip(RoundedCornerShape(4.dp)).background(if (a.on) pal.accent.copy(alpha = .22f) else Color.Transparent).alpha(if (a.enabled) 1f else .4f)
-                                    .clickable(enabled = a.enabled, onClick = a.click).padding(vertical = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Icon(a.icon, a.label, Modifier.size(22.dp), ink)
-                                    Text(a.label, color = ink, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BoxWithConstraints {
+                if (compactPhone && maxWidth <= 600.dp) {
+                    val cells = groups.flatMap { (cap, items) -> items.map { cap to it } }
+                    Column(Modifier.fillMaxWidth().heightIn(max = 144.dp).verticalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 3.dp)) {
+                        cells.chunked(3).forEach { row ->
+                            Row(Modifier.fillMaxWidth()) {
+                                row.forEach { (cap, a) ->
+                                    Column(Modifier.weight(1f).clip(RoundedCornerShape(4.dp)).background(if (a.on) pal.accent.copy(alpha = .22f) else Color.Transparent).alpha(if (a.enabled) 1f else .4f)
+                                        .clickable(enabled = a.enabled, onClick = a.click).padding(horizontal = 2.dp, vertical = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Icon(a.icon, a.label, Modifier.size(21.dp), ink)
+                                        Text(a.label, color = ink, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
                                 }
+                                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
-                        Text(cap, color = ink.copy(alpha = .6f), fontSize = 9.sp, maxLines = 1)
+                    }
+                } else Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.Top) {
+                    groups.forEachIndexed { gi, (cap, items) ->
+                        if (gi > 0) Box(Modifier.padding(horizontal = 5.dp).width(1.dp).height(64.dp).background(pal.line))
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Row {
+                                items.forEach { a ->
+                                    Column(Modifier.width(54.dp).clip(RoundedCornerShape(4.dp)).background(if (a.on) pal.accent.copy(alpha = .22f) else Color.Transparent).alpha(if (a.enabled) 1f else .4f)
+                                        .clickable(enabled = a.enabled, onClick = a.click).padding(vertical = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Icon(a.icon, a.label, Modifier.size(22.dp), ink)
+                                        Text(a.label, color = ink, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                            }
+                            Text(cap, color = ink.copy(alpha = .6f), fontSize = 9.sp, maxLines = 1)
+                        }
                     }
                 }
             }
@@ -390,13 +412,13 @@ class OAct(val label: String, val group: String, val icon: ImageVector, val on: 
  * The three per-app agents may call this and add their own tabs/groups, or draw a whole own chrome from [OfTheme.pal].
  */
 @Composable
-fun OfChromeBasic(t: OfTheme, title: String, screenActs: List<OAct>, status: String, onBack: () -> Unit, content: @Composable BoxScope.() -> Unit) {
+fun OfChromeBasic(t: OfTheme, title: String, screenActs: List<OAct>, status: String, onBack: () -> Unit, tabs: List<String>? = null, content: @Composable BoxScope.() -> Unit) {
     val fileOps = LocalOfFile.current
     val acts = if (fileOps?.pip != null && screenActs.any { it.group == "View" } &&
         screenActs.none { it.label == tr("Picture in picture", "Resim içinde resim") }) {
         screenActs + OAct(tr("Picture in picture", "Resim içinde resim"), "View", Icons.Outlined.PictureInPictureAlt, cap = tr("Display", "Görünüm")) { fileOps.pip.invoke() }
     } else screenActs
-    if (t.base == "365") { OfChromeM365(t, title, acts, status, onBack, content = content); return }
+    if (t.base == "365") { OfChromeM365(t, title, acts, status, onBack, tabs = tabs, content = content); return }
     val pal = t.pal; val view = LocalView.current; val ctx = LocalContext.current
     val is17 = t.base == "2017"; val brand = ofBrand(t); val below = ofBelow(t)
     SideEffect {
@@ -408,7 +430,7 @@ fun OfChromeBasic(t: OfTheme, title: String, screenActs: List<OAct>, status: Str
     }
     var fileOpen by remember { mutableStateOf(false) }; var info by remember { mutableStateOf(false) }
     val fileItems = ofFileItems(acts, onBack) { info = true }
-    val groups = (listOfNotNull("File".takeIf { fileOps != null }) + acts.map { it.group }.filter { it != "Quick" }).distinct()
+    val groups = (listOfNotNull("File".takeIf { fileOps != null }) + (tabs ?: acts.map { it.group }).filter { it != "Quick" && it != "File" }).distinct()
     var tab by remember(groups) { mutableStateOf(if ("Home" in groups) "Home" else groups.firstOrNull { it != "File" } ?: "") }
     var menu by remember { mutableStateOf("") }
     val (autoHid, tapWatch) = ofAutoHide(keep = menu.isNotEmpty() || fileOpen || info)
@@ -419,7 +441,7 @@ fun OfChromeBasic(t: OfTheme, title: String, screenActs: List<OAct>, status: Str
     val hid = autoHid || manualHid
     // a tap on the screen (anywhere the page or the background takes it) shows or hides the top block, like the bar does
     Box(Modifier.fillMaxSize().then(tapWatch).pointerInput(Unit) { detectTapGestures(onTap = { if (!autoOn) manualHid = !manualHid }) }) {
-    Column(Modifier.fillMaxSize().background(if (t.classic) pal.ribbonBg else if (is17) below else pal.titleBg).then(if (is17) Modifier.navigationBarsPadding() else Modifier.systemBarsPadding())) {
+    Column(Modifier.fillMaxSize().background(if (t.classic) pal.ribbonBg else if (is17) below else pal.titleBg).animateContentSize(tween(1000)).then(if (is17) Modifier.navigationBarsPadding() else Modifier.systemBarsPadding())) {
         // title bar
         if (!hid) if (t.classic) {
             val band = if (OfficePrefs.bars != 0) Brush.horizontalGradient(listOf(pal.titleBg, pal.titleBg)) else if (t.base == "95") Brush.horizontalGradient(listOf(Color(0xFF000080), Color(0xFF1084D0))) else Brush.horizontalGradient(listOf(Color(0xFF0058EE), Color(0xFF3A93FF)))
@@ -461,7 +483,7 @@ fun OfChromeBasic(t: OfTheme, title: String, screenActs: List<OAct>, status: Str
                 Box(Modifier.size(44.dp).clickable(onClick = onBack), contentAlignment = Alignment.Center) { Icon(Icons.Outlined.ArrowBack, null, Modifier.size(22.dp), titleInk) }
                 OfTile(t.kind, 22.dp, is17); Spacer(Modifier.width(8.dp))
                 OfTitle(title, titleInk)
-                Box(Modifier.size(40.dp).clickable { manualHid = true }, contentAlignment = Alignment.Center) { Box(Modifier.width(26.dp).height(4.dp).clip(RoundedCornerShape(50)).background(titleInk)) }
+                Box(Modifier.size(40.dp).combinedClickable(onClick = { manualHid = true }, onLongClick = { manualHid = true }), contentAlignment = Alignment.Center) { Box(Modifier.width(26.dp).height(4.dp).clip(RoundedCornerShape(50)).background(titleInk)) }
                 acts.filter { it.group == "Quick" }.forEach { a -> Box(Modifier.size(40.dp).alpha(if (a.enabled) 1f else .4f).clickable(enabled = a.enabled, onClick = a.click), contentAlignment = Alignment.Center) { Icon(a.icon, null, Modifier.size(20.dp), titleInk) } }
             }
             Row(Modifier.fillMaxWidth().then(if (is17) Modifier.background(below) else Modifier).horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp)) {
@@ -486,10 +508,25 @@ fun OfChromeBasic(t: OfTheme, title: String, screenActs: List<OAct>, status: Str
                 if (custom != null) {
                     Column {
                         custom()
-                        if (tab == "View" && pipAct != null) Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 3.dp)) {
-                            OfPipRibbonAction(t, pipAct, ofInkOn(if (is17) below else pal.ribbonBg))
+                        if (tab == "View" && pipAct != null) OfPipRibbonRow(t, pipAct, ofInkOn(if (is17) below else pal.ribbonBg), pal.ribbonBg)
+                    }
+                } else if (LocalConfiguration.current.screenWidthDp <= 600) Column(
+                    Modifier.fillMaxWidth().heightIn(max = 144.dp).verticalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 3.dp),
+                ) {
+                    acts.filter { it.group == tab && it.group != "Quick" }.chunked(3).forEach { row ->
+                        Row(Modifier.fillMaxWidth()) {
+                            row.forEach { a ->
+                                Column(Modifier.weight(1f).clip(RoundedCornerShape(4.dp)).background(if (a.on) pal.accent.copy(alpha = .18f) else Color.Transparent)
+                                    .alpha(if (a.enabled) 1f else .4f).clickable(enabled = a.enabled, onClick = a.click).padding(horizontal = 2.dp, vertical = 3.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally) {
+                                    OfActIcon(t, a, 21.dp, ofInkOn(if (is17) below else pal.ribbonBg))
+                                    Text(a.label, color = ofInkOn(if (is17) below else pal.ribbonBg), fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
+                    if (tab == "View" && pipAct != null) OfPipRibbonRow(t, pipAct, ofInkOn(if (is17) below else pal.ribbonBg), pal.ribbonBg)
                 } else Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 5.dp)) {
                     acts.filter { it.group == tab && it.group != "Quick" }.forEach { a ->
                         Column(Modifier.padding(horizontal = 2.dp).widthIn(min = 54.dp).clip(RoundedCornerShape(if (t.base == "365") 8.dp else 2.dp))
@@ -572,7 +609,8 @@ fun OfChromeM365(t: OfTheme, title: String, acts: List<OAct>, status: String, on
     var pull by remember { mutableStateOf(1f) }
     var blockH by remember { mutableStateOf(0) }
     val gripDrag = androidx.compose.foundation.gestures.rememberDraggableState { d -> pull = (pull + d / blockH.coerceAtLeast(1)).coerceIn(0f, 1f) }
-    val openP = if (autoHid) 0f else pull
+    val openTarget = if (autoHid) 0f else pull
+    val openP by animateFloatAsState(openTarget, animationSpec = tween(1000), label = "officeTopPanel")
     val hid = openP < .5f
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides ink) {
     // a tap on the screen (anywhere the page or the background takes it) shows or hides the top block, like the bar does
@@ -580,7 +618,7 @@ fun OfChromeM365(t: OfTheme, title: String, acts: List<OAct>, status: String, on
     Column(Modifier.fillMaxSize().background(below).navigationBarsPadding()) {
         // the top block shows only the part pulled out; its top edge stays fixed
         Box(Modifier.fillMaxWidth().height(with(LocalDensity.current) { (blockH * openP).toDp() }).clipToBounds()) {
-        Column(Modifier.fillMaxWidth().wrapContentHeight(align = Alignment.Top, unbounded = true).onSizeChanged { blockH = it.height }) {
+        Column(Modifier.animateContentSize(tween(1000)).fillMaxWidth().wrapContentHeight(align = Alignment.Top, unbounded = true).onSizeChanged { blockH = it.height }) {
         Row(Modifier.fillMaxWidth().background(top).statusBarsPadding().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(44.dp).clickable(onClick = onBack), contentAlignment = Alignment.Center) { Icon(Icons.Outlined.ArrowBack, null, Modifier.size(22.dp), topInk) }
             OfTile(t.kind, 22.dp, true); Spacer(Modifier.width(8.dp))
@@ -602,10 +640,24 @@ fun OfChromeM365(t: OfTheme, title: String, acts: List<OAct>, status: String, on
         if (open && custom != null) Box(Modifier.fillMaxWidth().background(below).border(1.dp, pal.line)) {
             Column {
                 custom()
-                if (tab == "View" && pipAct != null) Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 3.dp)) {
-                    OfPipRibbonAction(t, pipAct, ink)
+                if (tab == "View" && pipAct != null) OfPipRibbonRow(t, pipAct, ink, below)
+            }
+        }
+        else if (open && LocalConfiguration.current.screenWidthDp <= 600) Column(Modifier.fillMaxWidth().heightIn(max = 144.dp).background(below).border(1.dp, pal.line).verticalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 3.dp)) {
+            acts.filter { it.group == tab }.chunked(3).forEach { row ->
+                Row(Modifier.fillMaxWidth()) {
+                    row.forEach { a ->
+                        Column(Modifier.weight(1f).clip(RoundedCornerShape(4.dp)).background(if (a.on) brand.copy(alpha = .18f) else Color.Transparent)
+                            .alpha(if (a.enabled) 1f else .4f).clickable(enabled = a.enabled, onClick = a.click).padding(horizontal = 2.dp, vertical = 3.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(a.icon, null, Modifier.size(20.dp), if (a.on) tabInk else ink)
+                            Text(a.label, color = ink, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
+            if (tab == "View" && pipAct != null) OfPipRibbonRow(t, pipAct, ink, below)
         }
         else if (open) Row(Modifier.fillMaxWidth().background(below).border(1.dp, pal.line).horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
             acts.filter { it.group == tab }.forEach { a ->
@@ -753,14 +805,14 @@ internal fun OfActIcon(t: OfTheme, a: OAct, size: Dp, tint: Color) {
 }
 
 @Composable
-private fun OfPipRibbonAction(t: OfTheme, a: OAct, tint: Color) {
-    Column(
-        Modifier.width(58.dp).clip(RoundedCornerShape(4.dp)).alpha(if (a.enabled) 1f else .4f)
-            .clickable(enabled = a.enabled, onClick = a.click).padding(vertical = 3.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+private fun OfPipRibbonRow(t: OfTheme, a: OAct, tint: Color, background: Color) {
+    Row(
+        Modifier.fillMaxWidth().height(36.dp).background(background).padding(start = 8.dp)
+            .alpha(if (a.enabled) 1f else .4f).clickable(enabled = a.enabled, onClick = a.click),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        OfActIcon(t, a, 22.dp, tint)
-        Text(a.label, color = tint, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        OfActIcon(t, a, 20.dp, tint)
+        Text(a.label, Modifier.padding(start = 8.dp), color = tint, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

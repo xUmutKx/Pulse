@@ -14,6 +14,7 @@ import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Row
@@ -177,7 +178,6 @@ fun KeyboardSettings(back: () -> Unit) {
             Switch(tr("Emoji suggestions", "Emoji önerileri"), tr("A word can offer its emoji", "Kelime kendi emojisini önerebilir"), KeyboardPrefs.emojiPredictions) { KeyboardPrefs.emojiPredictions = it; save() }
             Switch(tr("Mark a possible slip", "Olası yazım hatasını işaretle"), tr("A small grey dot on a word you typed that looks like a kept mistake", "Yazdığın kelime kalmış bir hataya benziyorsa küçük gri nokta"), KeyboardPrefs.slipMark) { KeyboardPrefs.slipMark = it; save() }
             Switch(tr("Block Circle to Search", "Circle to Search'ü engelle"), tr("Off while the keyboard is up (root or Shizuku); hold Win to open it", "Klavye açıkken kapalı (root ya da Shizuku); açmak için Win'e basılı tut"), KeyboardPrefs.blockCts) { KeyboardPrefs.blockCts = it; save() }
-            Switch(tr("Swipe typing", "Kaydırarak yazma"), "", KeyboardPrefs.glide) { KeyboardPrefs.glide = it; save() }
             Switch(tr("Number row", "Sayı satırı"), "", KeyboardPrefs.numberRow) { KeyboardPrefs.numberRow = it; save() }
             Switch(tr("Symbols on long press", "Basılı tutunca semboller"), "", KeyboardPrefs.longPressSymbols) { KeyboardPrefs.longPressSymbols = it; save() }
             Switch(tr("Key pop-ups", "Tuş balonları"), "", KeyboardPrefs.keyPopups) { KeyboardPrefs.keyPopups = it; save() }
@@ -364,8 +364,14 @@ fun KeyboardSettings(back: () -> Unit) {
             }
         }
 
+        KbSection("gesture", tr("Swipe typing", "Kaydırarak yazma")) {
+            Switch(tr("Swipe typing", "Kaydırarak yazma"), tr("Slide over the letters to type a whole word", "Bir kelimeyi yazmak için harflerin üzerinden kaydır"), KeyboardPrefs.glide) { KeyboardPrefs.glide = it; save() }
+            GlideTypingGuide()
+            Text(tr("Keep your finger on the keyboard and glide from letter to letter; lift it when the word is complete.", "Parmağını klavyede tutup harften harfe kaydır; kelime bitince kaldır."),
+                color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
+        }
+
         KbSection("touch", tr("Swipe shortcuts", "Kaydırma kısayolları")) {
-            Switch(tr("Swipe typing", "Kaydırarak yazma"), tr("Slide over the letters to type a word", "Harflerin üzerinde kaydırarak kelime yaz"), KeyboardPrefs.glide) { KeyboardPrefs.glide = it; save() }
             Switch(tr("Flick up for the symbol", "Yukarı kaydırınca sembol"), tr("A short flick up on a key types its first long-press character", "Tuşu kısaca yukarı kaydırmak uzun basış karakterini yazar"), KeyboardPrefs.flick) { KeyboardPrefs.flick = it; save() }
             Switch(tr("Corner swipes", "Köşe kaydırmaları"), tr("Swipe a letter toward a corner for the symbol or key written there (Esc, Tab, Copy ...). Turns swipe typing off", "Harfi köşesine kaydırınca orada yazan sembol ya da tuş çalışır (Esc, Tab, Kopyala ...). Kaydırarak yazmayı kapatır"), KeyboardPrefs.corners) { KeyboardPrefs.corners = it; save() }
             if (KeyboardPrefs.corners) Switch(tr("Symbols on the corners", "Köşelerde semboller"), tr("The small labels around each letter", "Her harfin çevresindeki küçük yazılar"), KeyboardPrefs.cornerHints) { KeyboardPrefs.cornerHints = it; save() }
@@ -1111,21 +1117,44 @@ internal object KbPage { var cur by androidx.compose.runtime.mutableStateOf<Stri
 private fun KbSection(icon: String, title: String, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     val q = KbFind.q.trim()
     when {
-        KbPage.cur == title -> Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) { content() }
-        KbPage.cur != null -> {}
         q.isNotEmpty() -> PCard(Modifier.padding(vertical = 5.dp)) {
             Row(Modifier.fillMaxWidth().clickable { KbFind.q = ""; KbPage.cur = title }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 PIcon(icon, T.accent, 22.dp)
                 Text(title, color = T.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
-                PIcon("chevron", T.sub, 20.dp)
             }
             androidx.compose.runtime.CompositionLocalProvider(LocalKbSectionHit provides title.contains(q, true)) { content() }
         }
+        KbPage.cur == title -> Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) { content() }
+        KbPage.cur != null -> {}
         else -> Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(12.dp)).background(T.panel).clickable { KbPage.cur = title }.padding(horizontal = 14.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically) {
             PIcon(icon, T.accent, 22.dp)
             Text(title, color = T.text, fontSize = 16.sp, modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
-            PIcon("chevron", T.sub, 18.dp)
+        }
+    }
+}
+
+@Composable
+private fun GlideTypingGuide() {
+    val letters = listOf("s", "w", "i", "p", "e")
+    BoxWithConstraints(Modifier.fillMaxWidth().height(52.dp).padding(vertical = 4.dp)) {
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            val step = size.width / letters.size
+            val path = androidx.compose.ui.graphics.Path().apply {
+                moveTo(step * .5f, size.height * .58f)
+                for (i in 1 until letters.size) lineTo(step * (i + .5f), size.height * if (i % 2 == 0) .42f else .58f)
+            }
+            drawPath(path, T.accent, style = androidx.compose.ui.graphics.drawscope.Stroke(width = with(density) { 3.dp.toPx() }, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+        }
+        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+            letters.forEach { letter ->
+                Box(
+                    Modifier.size(32.dp).clip(RoundedCornerShape(8.dp))
+                        .background(T.panel.copy(alpha = .94f)).border(1.dp, T.accent.copy(alpha = .7f), RoundedCornerShape(8.dp)),
+                    contentAlignment = Alignment.Center,
+                ) { Text(letter, color = T.text, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
+            }
         }
     }
 }
@@ -1386,6 +1415,14 @@ private fun LayoutsBlock(save: () -> Unit) {
     val base = KeyboardPrefs.langList().first()
     val list = remember(rev, KeyboardPrefs.layoutRev) { KbCustomLayouts.all(ctx).filter { it.base == base } }
     val active = remember(rev, KeyboardPrefs.layoutRev) { KbCustomLayouts.activeId(ctx, base) }
+    val presets = if (base == "tr") listOf(
+        Triple("Turkish F", "fgğıodrnhpqw\nuieaütkmlyş\njövcçzsbx", base),
+    ) else listOf(
+        Triple("AZERTY", "azertyuiop\nqsdfghjklm\nwxcvbn", base),
+        Triple("QWERTZ", "qwertzuiop\nasdfghjkl\nyxcvbnm", base),
+        Triple("Dvorak", "pyfgcrl\naoeuidhtns\nqjkxbmwvz", base),
+        Triple("Colemak", "qwfpgjluy\narstdhneio\nzxcvbkm", base),
+    )
     var editId by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
@@ -1403,6 +1440,15 @@ private fun LayoutsBlock(save: () -> Unit) {
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         PChip(active == null, tr("Standard", "Standart")) { KbCustomLayouts.use(ctx, base, null); rev++; save() }
         list.forEach { l -> PChip(active == l.id, l.name) { KbCustomLayouts.use(ctx, base, l.id); rev++; save() } }
+        presets.forEach { (presetName, rows, presetBase) ->
+            val saved = list.firstOrNull { it.name == presetName }
+            PChip(saved != null && active == saved.id, presetName) {
+                val layout = saved ?: KbCustomLayouts.save(ctx, null, presetName, presetBase, rows.lines())
+                KbCustomLayouts.use(ctx, presetBase, layout.id)
+                rev++
+                save()
+            }
+        }
         PChip(false, "+ " + tr("New", "Yeni")) { editId = null; name = ""; text = KeyboardLayouts.lang(base).rows.joinToString("\n"); editing = true }
         PChip(false, tr("Import", "İçe aktar")) { pick.launch(arrayOf("text/*", "application/octet-stream")) }
     }

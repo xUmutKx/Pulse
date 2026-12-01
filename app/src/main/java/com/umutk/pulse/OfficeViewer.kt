@@ -217,6 +217,7 @@ class OfficeViewActivity : ComponentActivity() {
             enterPictureInPictureMode(
                 android.app.PictureInPictureParams.Builder()
                     .setAspectRatio(ratio)
+                    .setSeamlessResizeEnabled(false)
                     .setActions(
                         listOf(
                             pageAction(-1, tr("Previous page", "Önceki sayfa"), android.R.drawable.ic_media_previous, 1901),
