@@ -3740,16 +3740,19 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             val pair = if (lower.length in 5..16) candCodes.firstNotNullOfOrNull { c0 -> looseSplit(c0, lower) } else null
             (others + listOfNotNull(pair) + wide).distinct().filter { it != lower }
         } else others
-        val emoji = if (KeyboardPrefs.emojiPredictions) EmojiData.suggestions(this@PulseKeyboardService, lower).firstOrNull() else null
+        val emojis = if (KeyboardPrefs.emojiPredictions) EmojiData.suggestions(this@PulseKeyboardService, lower) else emptyList()
+        val emoji = emojis.firstOrNull()
+        val secondEmoji = emojis.getOrNull(1)
         val mid: String; val left: String; val right: String
         // Shift pressed while the word is open: the middle holds the capital-letter form (the one the correction would give, when there is one), and a tap puts it in
         val loc = lang.locale
         val capital = up && typed.isNotEmpty() && typed[0].isLetter() && typed[0].isLowerCase()
         fun capped(w: String) = if (capital) w.replaceFirstChar { it.titlecase(loc) } else w
-        if (fix != null) { mid = capped(cased(fix.word, typed)); left = "\"$typed\""; right = emoji ?: others2.firstOrNull()?.let { cased(it, typed) }.orEmpty() }
-        else if (capital) { mid = capped(typed); left = "\"$typed\""; right = emoji ?: others2.getOrNull(0)?.let { capped(cased(it, typed)) }.orEmpty() }
-        else { mid = typed; left = others2.getOrNull(0)?.let { cased(it, typed) }.orEmpty(); right = emoji ?: others2.getOrNull(1)?.let { cased(it, typed) }.orEmpty() }
-        val words = arrayOf(if (fix != null || capital) typed else left, mid, right)
+        if (fix != null) { mid = capped(cased(fix.word, typed)); left = secondEmoji ?: "\"$typed\""; right = emoji ?: others2.firstOrNull()?.let { cased(it, typed) }.orEmpty() }
+        else if (capital) { mid = capped(typed); left = secondEmoji ?: "\"$typed\""; right = emoji ?: others2.getOrNull(0)?.let { capped(cased(it, typed)) }.orEmpty() }
+        else { mid = typed; left = secondEmoji ?: others2.getOrNull(0)?.let { cased(it, typed) }.orEmpty(); right = emoji ?: others2.getOrNull(1)?.let { cased(it, typed) }.orEmpty() }
+        val words = if (secondEmoji != null) arrayOf(secondEmoji, mid, right)
+        else arrayOf(if (fix != null || capital) typed else left, mid, right)
         return Triple(listOf(left, mid, right), words, fix?.let { capped(cased(it.word, typed)) })
     }
 }

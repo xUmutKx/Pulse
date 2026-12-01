@@ -99,7 +99,11 @@ object EmojiData {
             "cool", "havali" -> "😎"
             else -> KeyboardDictionary.emoji(query) ?: exactKeywordSuggestion(normalized, indexed)
         }
-        return chooseSuggestions(query, suggestionEmojis.orEmpty(), direct)
+        val matching = search(load(c), normalized, 12).asSequence()
+            .filter { it.group in 0..8 }
+            .map { it.e }
+            .toList()
+        return chooseSuggestions(query, suggestionEmojis.orEmpty(), direct, matching)
     }
 
     internal fun isPredictionQuery(query: String): Boolean {
@@ -125,13 +129,16 @@ object EmojiData {
         query: String,
         available: Set<String>,
         direct: String?,
+        matching: List<String> = emptyList(),
     ): List<String> {
         val normalized = norm(query).trim()
         if (!isPredictionQuery(normalized)) return emptyList()
         val featured = if (normalized == "cool" || normalized == "havali") "😎" else null
         val first = featured?.takeIf { it in available }
             ?: direct?.takeIf { it in available }
-        return listOfNotNull(first)
+        val remaining = 2 - listOfNotNull(first).size
+        return (listOfNotNull(first) + matching.filter { it in available && it != first }.take(remaining))
+            .distinct()
     }
 
     internal fun fixedSuggestionSlots(
@@ -139,12 +146,14 @@ object EmojiData {
         displayed: List<String>,
         emojiPredictions: Boolean,
     ): Pair<List<String>, Array<String>> {
-        val emoji = displayed.lastOrNull { emojiPredictions && isSymbolSuggestion(it) }
-        val wordCount = if (emoji == null) 3 else 2
-        val labels = displayed.filterNot(::isSymbolSuggestion).take(wordCount)
-        val values = words.filterNot(::isSymbolSuggestion).take(wordCount)
-        val visible = (labels + listOfNotNull(emoji)).take(3)
-        val mapped = (values + listOfNotNull(emoji)).take(3)
+        val pairs = displayed.zip(words.toList())
+        val emojis = pairs.filter { emojiPredictions && isSymbolSuggestion(it.first) }
+            .distinctBy { it.first }
+            .takeLast(2)
+        val textPairs = pairs.filterNot { emojiPredictions && isSymbolSuggestion(it.first) }
+            .take(3 - emojis.size)
+        val visible = (textPairs.map { it.first } + emojis.map { it.first }).take(3)
+        val mapped = (textPairs.map { it.second } + emojis.map { it.second }).take(3)
         return (visible + List(3 - visible.size) { "" }) to
             (mapped + List(3 - mapped.size) { "" }).toTypedArray()
     }

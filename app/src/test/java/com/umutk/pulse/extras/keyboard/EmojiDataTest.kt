@@ -8,10 +8,10 @@ import org.junit.Test
 
 class EmojiDataTest {
     @Test
-    fun cool_offers_one_relevant_emoji() {
+    fun cool_offers_two_relevant_emojis() {
         assertEquals(
-            listOf("😎"),
-            EmojiData.chooseSuggestions("cool", setOf("🆒", "😎", "😛"), null),
+            listOf("😎", "😛"),
+            EmojiData.chooseSuggestions("cool", setOf("🆒", "😎", "😛"), null, listOf("😛", "😎", "🆒")),
         )
     }
 
@@ -68,6 +68,17 @@ class EmojiDataTest {
     }
 
     @Test
+    fun suggestion_bar_keeps_two_emojis_and_their_insert_values_together() {
+        val slots = EmojiData.fixedSuggestionSlots(
+            arrayOf("typed", "🌸", "🌻"),
+            listOf("typed", "🌸", "🌻"),
+            emojiPredictions = true,
+        )
+        assertEquals(listOf("typed", "🌸", "🌻"), slots.first)
+        assertEquals(listOf("typed", "🌸", "🌻"), slots.second.toList())
+    }
+
+    @Test
     fun symbol_characters_are_not_offered_as_text_suggestions() {
         assertEquals(listOf("🌸"), EmojiData.chooseSuggestions("flower", setOf("🌸", "⚘", "💐"), "🌸"))
         assertTrue(EmojiData.chooseSuggestions("unrelated", setOf("🌸", "💐"), null).isEmpty())
@@ -106,6 +117,17 @@ class EmojiDataTest {
             listOf("" to listOf(Sign("❀", "flower"), Sign("❀♡❀", "flower pattern"))),
         )
         assertEquals(listOf("❀"), KeyboardSymbols.suggestions(listOf(family), "çiçek").map { it.ch })
+    }
+
+    @Test
+    fun symbol_search_returns_star_glyphs_without_multicharacter_art() {
+        val family = KeyboardSymbols.Family(
+            "Patterns",
+            "Presets",
+            "Presetler",
+            listOf("" to listOf(Sign("✯", "star"), Sign("✫", "star"), Sign("★", "black star"), Sign("✯✫", "star pattern"))),
+        )
+        assertEquals(listOf("✯", "✫", "★"), KeyboardSymbols.search(listOf(family), "yıldız").map { it.ch })
     }
 
     @Test

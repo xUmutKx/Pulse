@@ -482,6 +482,20 @@ object KeyboardPrefs {
             menuItems = mn.joinToString(",")
             p.edit().putBoolean("menuSwipeTyping2012", true).putString("menuItems", menuItems).apply()
         }
+        // Settings stays as a one-touch toolbar icon instead of being hidden in the three-dot menu.
+        if (!p.getBoolean("settingsToolbar2026", false)) {
+            val toolbar = toolbarItems.split(',').filter { it.isNotBlank() }.toMutableList()
+            if ("settings" !in toolbar) {
+                val translate = toolbar.indexOf("translate")
+                toolbar.add(if (translate >= 0) translate + 1 else minOf(4, toolbar.size), "settings")
+            }
+            toolbarItems = toolbar.distinct().joinToString(",")
+            menuItems = menuItems.split(',').filter { it.isNotBlank() && it != "settings" }.distinct().joinToString(",")
+            p.edit().putBoolean("settingsToolbar2026", true)
+                .putString("toolbarItems", toolbarItems)
+                .putString("menuItems", menuItems)
+                .apply()
+        }
         cornerShortcuts = parseCornerShortcuts(p.getString("cornerShortcuts", "") ?: "")
         // once: the floating keyboard is a little wider than before (88 percent of the full size; a size the person set himself stays)
         if (!p.getBoolean("floatWide2017", false)) {

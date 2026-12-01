@@ -554,12 +554,43 @@ private fun LayoutPanel(th: KbTheme, st: KbState, keyH: androidx.compose.ui.unit
             ) {
                 Icon(if (icon == "SportsEsports") Icons.Rounded.SportsEsports else kbIcon(th, icon), null, tint = if (on) th.accent else th.text, modifier = Modifier.size(22.dp))
                 Text(label, color = if (on) th.accent else th.text, fontSize = 16.sp, fontWeight = if (on) FontWeight.Medium else FontWeight.Normal, modifier = Modifier.weight(1f).padding(start = 12.dp))
+                LayoutMiniPreview(th, v, st.lang)
                 if (on) Icon(kbIcon(th, "Check"), null, tint = th.accent, modifier = Modifier.size(20.dp))
             }
         }
         Row(Modifier.fillMaxWidth().clickable { st.panel = "keyset" }.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(kbIcon(th, "Keyboard"), null, tint = th.text, modifier = Modifier.size(22.dp))
             Text(tr("Key set", "Tuş seti"), color = th.text, fontSize = 16.sp, modifier = Modifier.weight(1f).padding(start = 12.dp))
+        }
+    }
+}
+
+@Composable
+private fun LayoutMiniPreview(th: KbTheme, kind: String?, lang: String) {
+    val rows = when (kind) {
+        "phone" -> listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("*", "0", "#"))
+        "numpad" -> listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("+", "0", "⌫"), listOf("*", "#", "↵"))
+        "game" -> listOf(listOf("W", "Q", "E"), listOf("A", "S", "D", "⇧", "Ctrl"), listOf("Space", "↵"))
+        "gamepad" -> listOf(listOf("▲", "Y", "A"), listOf("◀", "●", "X"), listOf("▼", "▶", "B"))
+        else -> KeyboardLayouts.lang(lang).rows.map { row -> row.map { it.toString() } }
+    }
+    Box(
+        Modifier.width(72.dp).height(30.dp).clip(RoundedCornerShape(5.dp))
+            .background(th.bg).padding(2.dp),
+    ) {
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            rows.forEach { row ->
+                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+                    row.take(12).forEach { label ->
+                        Box(
+                            Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(th.key),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(label, color = th.text, fontSize = 4.5.sp, maxLines = 1)
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -1627,21 +1658,7 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                 KeyKind.LANG -> { Icon(kbIcon(th, "Language"), null, tint = fg, modifier = Modifier.size(24.dp)); HoldHint(th, k.kind) }
                 KeyKind.SPACE -> {
                     SpaceDeco()
-                    val assistant = KeyboardPrefs.spaceAssistant
-                    if (assistant == KeyboardAssistant.NONE) {
-                        Text(k.label, color = if (th.samsung) th.text else th.sub, fontSize = if (th.samsung) 14.sp else 12.sp, maxLines = 1)
-                    } else {
-                        val label = KeyboardAssistant.shortLabel(context, assistant)
-                        val icon = remember(assistant) {
-                            if (assistant == KeyboardAssistant.SYSTEM) null
-                            else runCatching { context.packageManager.getApplicationIcon(assistant).toBitmap(48, 48).asImageBitmap() }.getOrNull()
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            if (assistant == KeyboardAssistant.SYSTEM) Icon(kbIcon(th, "Search"), null, tint = th.sub, modifier = Modifier.size(14.dp))
-                            else if (icon != null) Image(icon, null, Modifier.size(14.dp))
-                            Text(label.ifBlank { k.label }, color = if (th.samsung) th.text else th.sub, fontSize = 11.sp, maxLines = 1)
-                        }
-                    }
+                    Text(k.label, color = if (th.samsung) th.text else th.sub, fontSize = if (th.samsung) 14.sp else 12.sp, maxLines = 1)
                 }
                 KeyKind.MODE, KeyKind.SYMBOLS2 -> Text(k.label, color = fg, fontSize = if (th.samsung) 18.sp else 15.sp, maxLines = 1)
                 KeyKind.MULTI -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1845,9 +1862,21 @@ private fun Preview(th: KbTheme, st: KbState) {
 // ---- panels ----------------------------------------------------------------------------------------------------------------------------------------
 
 @Composable
+private fun GifSearchButton(th: KbTheme, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.padding(end = 6.dp).size(width = 42.dp, height = 32.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (selected) th.accent else th.special)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("GIF", color = if (selected) th.onAccent else th.text, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
 private fun EmojiPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.compose.ui.unit.Dp, split: Boolean = false) {
     val ctx = LocalContext.current
-    val floatingKeyboard = KeyboardPrefs.floatNow || LocalOverlayKb.current
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { st.artKeys = false } }
     // every emoji of Unicode and the kaomoji, read once from the app
     val all by androidx.compose.runtime.produceState(emptyList<EmojiItem>()) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { EmojiData.load(ctx) } }
@@ -1858,15 +1887,6 @@ private fun EmojiPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.
     val tab = st.emojiTab
     val q = st.emojiQuery
     val fams by androidx.compose.runtime.produceState(emptyList<KeyboardSymbols.Family>()) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { KeyboardSymbols.load(ctx) } }
-    val searchSuggestions by androidx.compose.runtime.produceState(emptyList<String>(), floatingKeyboard, q, KeyboardPrefs.emojiPredictions, all, fams) {
-        value = if (KeyboardPrefs.emojiPredictions && !st.gifSearch && q != null && EmojiData.norm(q).trim().isNotEmpty()) {
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                val matches = EmojiData.search(all, q, 48).filter { it.group in 0..8 }.map { it.e }
-                val signs = KeyboardSymbols.suggestions(fams, q, 8).map { it.ch }
-                (EmojiData.suggestions(ctx, q) + signs + matches).distinct().take(8)
-            }
-        } else emptyList()
-    }
     var g by remember { mutableStateOf(0) }
     var sub by remember { mutableStateOf(0) }
     // the emoji whose five skin tones are on offer (long press); the strip takes the place of the search box
@@ -1933,31 +1953,17 @@ private fun EmojiPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.
             if (q != null) {
                 // search: the box takes the place of the tabs; the keys below type into it
                 Box(Modifier.size(40.dp).clickable { st.emojiQuery = null; st.gifSearch = false }, contentAlignment = Alignment.Center) { Icon(kbIcon(th, "ArrowBack"), null, tint = th.text, modifier = Modifier.size(22.dp)) }
-                if (th.ios) {
-                    Row(Modifier.weight(1f).fillMaxHeight().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-                        searchSuggestions.forEach { emoji ->
-                            Box(Modifier.padding(start = 4.dp).size(34.dp).clip(CircleShape).background(th.special).clickable { act.emoji(emoji) }, contentAlignment = Alignment.Center) {
-                                Text(emoji, color = th.text, fontSize = 21.sp, maxLines = 1)
-                            }
-                        }
-                    }
-                    Row(Modifier.weight(1.15f).height(32.dp).padding(end = 6.dp).clip(RoundedCornerShape(16.dp)).background(th.special).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(kbIcon(th, "Search"), null, tint = th.sub, modifier = Modifier.size(17.dp))
-                        Text(if (q.isEmpty()) tr(if (st.gifSearch) "Search GIFs" else "Search emoji, kaomoji, symbols", if (st.gifSearch) "GIF ara" else "Emoji, kaomoji, sembol ara") else q, color = if (q.isEmpty()) th.sub else th.text, fontSize = 14.sp, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
-                    }
-                } else {
-                    Row(Modifier.weight(1f).height(32.dp).padding(end = 8.dp).clip(RoundedCornerShape(16.dp)).background(th.special).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(kbIcon(th, "Search"), null, tint = th.sub, modifier = Modifier.size(18.dp))
-                        Text(if (q.isEmpty()) tr(if (st.gifSearch) "Search GIFs" else "Search emoji, kaomoji, symbols", if (st.gifSearch) "GIF ara" else "Emoji, kaomoji, sembol ara") else q, color = if (q.isEmpty()) th.sub else th.text, fontSize = 15.sp, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
-                    }
-                    Row(Modifier.weight(1f).widthIn(max = 136.dp).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-                        searchSuggestions.forEach { emoji ->
-                            Box(Modifier.padding(start = 4.dp).size(36.dp).clip(CircleShape).background(th.special).clickable { act.emoji(emoji) }, contentAlignment = Alignment.Center) {
-                                Text(emoji, color = th.text, fontSize = 22.sp, maxLines = 1)
-                            }
-                        }
-                    }
+                Row(Modifier.weight(1f).height(32.dp).clip(RoundedCornerShape(16.dp)).background(th.special).padding(horizontal = if (th.ios) 10.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(kbIcon(th, "Search"), null, tint = th.sub, modifier = Modifier.size(if (th.ios) 17.dp else 18.dp))
+                    Text(
+                        if (q.isNotEmpty()) q else if (st.gifSearch) "" else tr("Search emoji, kaomoji, symbols", "Emoji, kaomoji, sembol ara"),
+                        color = if (q.isEmpty()) th.sub else th.text,
+                        fontSize = if (th.ios) 14.sp else 15.sp,
+                        maxLines = 1,
+                        modifier = Modifier.padding(start = if (th.ios) 6.dp else 8.dp),
+                    )
                 }
+                GifSearchButton(th, st.gifSearch) { st.gifSearch = true; st.emojiQuery = "" }
             } else if (toneBase != null) {
                 val base = toneBase!!
                 Row(Modifier.weight(1f).height(36.dp).padding(horizontal = 6.dp).clip(RoundedCornerShape(10.dp)).background(th.special), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -1982,7 +1988,11 @@ private fun EmojiPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.
                 // the search box on top, like the phone's own emoji page; the category bar sits at the bottom
                 Row(Modifier.weight(1f).height(36.dp).padding(horizontal = 6.dp).clip(RoundedCornerShape(10.dp)).background(th.special).clickable { st.gifSearch = st.emojiTab == 12; st.emojiQuery = "" }.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(kbIcon(th, "Search"), null, tint = th.sub, modifier = Modifier.size(20.dp))
-                    Text(if (st.emojiTab == 12) tr("Search GIFs", "GIF ara") else tr("Search emojis", "Emoji ara"), color = th.sub, fontSize = 16.sp, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
+                    if (st.emojiTab == 12) {
+                        Text("GIF", color = th.sub, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
+                    } else {
+                        Text(tr("Search emojis", "Emoji ara"), color = th.sub, fontSize = 16.sp, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
+                    }
                 }
             }
         }
@@ -1999,7 +2009,9 @@ private fun EmojiPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.
             GifStrip(th, act, q)
             if (!split) KeysPanel(th, st, act, keyH)
         } else if (q != null) {
-            val found = remember(q, all, fams) { EmojiData.search(all, q) + KeyboardSymbols.search(fams, q).map { EmojiItem(it.ch, 11, it.name) } }
+            val found = remember(q, all, fams) {
+                (KeyboardSymbols.search(fams, q).map { EmojiItem(it.ch, 11, it.name) } + EmojiData.search(all, q)).distinctBy { it.e }
+            }
             LazyVerticalGrid(GridCells.Adaptive(44.dp), Modifier.fillMaxWidth().height(48.dp)) {
                 items(found) { it2 -> EmojiCell(it2, th, act) }
             }
@@ -2248,12 +2260,12 @@ private fun MenuPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
                 items(items) { m ->
                     Column(
                         Modifier.fillMaxWidth().height(keyH).clip(RoundedCornerShape(8.dp))
-                            .background(if (m.on) th.sub.copy(alpha = .28f) else th.menu)
+                            .background(th.menu)
                             .clickable { when (m.id) { "selectAll", "copy", "cut", "paste", "undo", "redo" -> act.edit(m.id); "emoji" -> act.emojiPanel(); "lang" -> act.lang(); else -> act.menu(m.id) } },
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                     ) {
                         Icon(m.icon, null, tint = if (m.on) th.sub else th.text, modifier = Modifier.size(24.dp))
-                        Text(m.label, color = if (m.on) th.sub else th.text, fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
+                        Text(m.label, color = th.text, fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
                     }
                 }
             }
