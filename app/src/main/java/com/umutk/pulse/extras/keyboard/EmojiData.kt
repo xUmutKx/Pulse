@@ -50,7 +50,7 @@ object EmojiData {
 
     @Volatile private var wordIndex: Map<String, String>? = null
     @Volatile private var suggestionEmojis: Set<String>? = null
-    private val vague = setOf("yüz", "face", "adam", "man", "woman", "kadın", "el", "hand", "kişi", "person", "işaret", "sign", "sembol", "symbol", "renk", "color", "kare", "square", "daire", "circle", "ok", "arrow", "the", "and", "ile", "bir", "one", "two", "iki")
+    private val vague = setOf("yüz", "face", "adam", "man", "woman", "kadın", "el", "hand", "kişi", "person", "işaret", "sign", "sembol", "symbol", "renk", "color", "kare", "square", "daire", "circle", "ok", "arrow", "the", "and", "ile", "bir", "one", "two", "iki").mapTo(HashSet()) { norm(it) }
 
     /** One emoji for a single word (a keyword of the emoji, in Turkish or English): the most specific emoji, the one with the fewest keywords. Call from a background thread. */
     fun index(c: Context): Map<String, String> {
@@ -69,9 +69,10 @@ object EmojiData {
                     allowedSuggestions += emoji
                     val kws = p[2].split(';').map { it.trim().lowercase(Locale.ROOT) }.filter { it.isNotEmpty() }
                     kws.forEach { k ->
-                        if (k.length < 3 || ' ' in k || k in vague) return@forEach
-                        val cur = best[k]
-                        if (cur == null || kws.size < cur.second) best[k] = p[1] to kws.size
+                        val key = norm(k)
+                        if (!isPredictionQuery(key) || key in vague) return@forEach
+                        val cur = best[key]
+                        if (cur == null || kws.size < cur.second) best[key] = p[1] to kws.size
                     }
                 }
             }
@@ -81,9 +82,10 @@ object EmojiData {
     }
 
     /** The emoji for [word] once the index is built (null before that, or when none fits). */
-    fun forWord(word: String): String? = wordIndex?.get(word.lowercase(Locale.ROOT)) ?: chem[word.lowercase(Locale.ROOT)]
+    fun forWord(word: String): String? = wordIndex?.get(norm(word)) ?: chem[word.lowercase(Locale.ROOT)]
 
     fun suggestionForWord(word: String): String? {
+        if (!isPredictionQuery(word)) return null
         val candidate = KeyboardDictionary.emoji(word) ?: forWord(word) ?: return null
         val allowed = suggestionEmojis ?: return null
         return candidate.takeIf { it in allowed }
@@ -91,18 +93,23 @@ object EmojiData {
 
     fun suggestions(c: Context, query: String): List<String> {
         val normalized = norm(query).trim()
-        if (normalized.length < 3) return emptyList()
-        val all = load(c)
-        val available = all.asSequence()
-            .filter(::isUsefulSuggestion)
-            .map { it.e }
-            .toSet()
-        val emoji = search(all, query, 120).asSequence()
-            .map { it.e }
-            .filter { it in available }
-            .toList()
-        val direct = (KeyboardDictionary.emoji(query) ?: forWord(query))?.takeIf { it in available }
-        return chooseSuggestions(query, available, direct, emoji)
+        if (!isPredictionQuery(normalized)) return emptyList()
+        val indexed = index(c)
+        val direct = when (normalized) {
+            "cool", "havali" -> "😎"
+            else -> KeyboardDictionary.emoji(query) ?: exactKeywordSuggestion(normalized, indexed)
+        }
+        return chooseSuggestions(query, suggestionEmojis.orEmpty(), direct)
+    }
+
+    internal fun isPredictionQuery(query: String): Boolean {
+        val normalized = norm(query).trim()
+        return normalized.length >= 3 && normalized.all(Char::isLetter)
+    }
+
+    internal fun exactKeywordSuggestion(query: String, indexed: Map<String, String>): String? {
+        val normalized = norm(query).trim()
+        return indexed[normalized].takeIf { isPredictionQuery(normalized) }
     }
 
     internal fun isUsefulSuggestion(emoji: String, all: List<EmojiItem>): Boolean {
@@ -118,16 +125,28 @@ object EmojiData {
         query: String,
         available: Set<String>,
         direct: String?,
-        emoji: List<String>,
     ): List<String> {
-        if (norm(query).trim().length < 3) return emptyList()
-        val featured = when (norm(query).trim()) {
-            "cool", "havali" -> listOf("🆒", "😎")
-            else -> emptyList()
-        }.filter { it in available }
-        val first = featured.firstOrNull() ?: direct ?: emoji.firstOrNull()
-        val second = featured.getOrNull(1) ?: emoji.firstOrNull { it != first }
-        return listOfNotNull(first, second).distinct()
+        val normalized = norm(query).trim()
+        if (!isPredictionQuery(normalized)) return emptyList()
+        val featured = if (normalized == "cool" || normalized == "havali") "😎" else null
+        val first = featured?.takeIf { it in available }
+            ?: direct?.takeIf { it in available }
+        return listOfNotNull(first)
+    }
+
+    internal fun fixedSuggestionSlots(
+        words: Array<String>,
+        displayed: List<String>,
+        emojiPredictions: Boolean,
+    ): Pair<List<String>, Array<String>> {
+        val emoji = displayed.lastOrNull { emojiPredictions && isSymbolSuggestion(it) }
+        val wordCount = if (emoji == null) 3 else 2
+        val labels = displayed.filterNot(::isSymbolSuggestion).take(wordCount)
+        val values = words.filterNot(::isSymbolSuggestion).take(wordCount)
+        val visible = (labels + listOfNotNull(emoji)).take(3)
+        val mapped = (values + listOfNotNull(emoji)).take(3)
+        return (visible + List(3 - visible.size) { "" }) to
+            (mapped + List(3 - mapped.size) { "" }).toTypedArray()
     }
 
     fun isSymbolSuggestion(text: String): Boolean {

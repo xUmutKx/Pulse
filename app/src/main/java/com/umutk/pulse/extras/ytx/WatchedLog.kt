@@ -9,6 +9,7 @@ import org.json.JSONObject
  */
 object WatchedLog {
     private const val MAX = 200
+    private const val RECENT_RECOMMENDATION_EXCLUSIONS = 12
     private val prefs by lazy { YTXTubeApplication.appContext.getSharedPreferences("watched_log", android.content.Context.MODE_PRIVATE) }
 
     @Synchronized fun all(): List<VideoItem> = runCatching {
@@ -27,4 +28,16 @@ object WatchedLog {
         l.forEach { a.put(JSONObject().put("id", it.id).put("title", it.title).put("channel", it.channel).put("thumb", it.thumbnail ?: "").put("duration", it.durationSec)) }
         prefs.edit().putString("list", a.toString()).apply()
     }
+
+    @Synchronized fun recentIds(limit: Int = RECENT_RECOMMENDATION_EXCLUSIONS): Set<String> =
+        all().asSequence().take(limit.coerceAtLeast(0)).mapTo(HashSet()) { it.id }
+}
+
+internal fun freshRecommendations(
+    currentId: String,
+    candidates: List<VideoItem>,
+    recentlyWatched: Set<String>,
+): List<VideoItem> {
+    val seen = HashSet<String>()
+    return candidates.filter { it.id.isNotBlank() && it.id != currentId && it.id !in recentlyWatched && seen.add(it.id) }
 }

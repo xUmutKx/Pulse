@@ -283,7 +283,15 @@ fun KeyboardSettings(back: () -> Unit) {
                     Text(ExtraKeys.hold.firstOrNull { it.first == chosen }?.second ?: tr("None", "Yok"), color = T.text, fontSize = 13.sp)
                 }
             }
-            Switch(tr("Split keys", "Bölünmüş tuşlar"), tr("A gap in the middle of the rows, for a tablet", "Satırların ortasında boşluk, tablet için"), KeyboardPrefs.split) { KeyboardPrefs.split = it; save() }
+            Text(tr("Split keyboard", "Bölünmüş klavye"), color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(false to tr("Together", "Bitişik"), true to tr("Split", "Bölünmüş")).forEach { (split, label) ->
+                    LayoutPreviewTile(label, KeyboardPrefs.split == split, "qwerty", split = split, th = KeyboardThemes.of(KeyboardPrefs.theme, dark)) {
+                        KeyboardPrefs.split = split
+                        save()
+                    }
+                }
+            }
             if (KeyboardPrefs.split) {
                 Text("${tr("Gap", "Boşluk")}: ${KeyboardPrefs.splitGap / 10f}", color = T.sub, fontSize = 12.sp)
                 PSlider((KeyboardPrefs.splitGap - 5) / 45f, { KeyboardPrefs.splitGap = 5 + (it * 45).roundToInt() }, 0f..1f, onDone = { save() })
@@ -467,14 +475,22 @@ fun KeyboardSettings(back: () -> Unit) {
         KbSection("keyboard", tr("Keys and rows", "Tuşlar ve satırlar")) {
             // the layout kind: letters as on a computer or a phone, an old phone keypad, or the PC one with Esc, Ctrl, arrows and F keys
             Text(tr("Layout type", "Düzen türü"), color = T.sub, fontSize = 12.sp)
+            val kind = if (KeyboardPrefs.multiTap) "phone" else if (KeyboardPrefs.arrows) "pc" else "qwerty"
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val kind = if (KeyboardPrefs.multiTap) "phone" else if (KeyboardPrefs.arrows) "pc" else "qwerty"
-                listOf("qwerty" to "QWERTY", "phone" to tr("Old phone (T9)", "Eski telefon (T9)"), "pc" to "PC").forEach { (k, n) ->
-                    PChip(kind == k, n) {
-                        KeyboardPrefs.multiTap = k == "phone"; KeyboardPrefs.arrows = k == "pc"
-                        if (k == "pc") KeyboardPrefs.proRow = true
-                        save()
-                    }
+                listOf(
+                    Triple("qwerty", "QWERTY", kind == "qwerty"),
+                    Triple("phone", tr("Phone (T9)", "Telefon (T9)"), kind == "phone"),
+                    Triple("pc", "PC", kind == "pc"),
+                    Triple("gamepad", tr("Gamepad", "Gamepad"), false),
+                ).forEach { (k, label, selected) ->
+                    LayoutPreviewTile(label, selected, k, th = KeyboardThemes.of(KeyboardPrefs.theme, dark), onClick = {
+                        if (k == "gamepad") { st.panel = "gamepad"; showKb = true }
+                        else {
+                            KeyboardPrefs.multiTap = k == "phone"; KeyboardPrefs.arrows = k == "pc"
+                            if (k == "pc") KeyboardPrefs.proRow = true
+                            save()
+                        }
+                    })
                 }
             }
             Switch(tr("Files in the bar", "Çubukta dosyalar"), tr("Five letters of a file's name offer that file at the right of the bar", "Bir dosya adının beş harfi yazılınca o dosya çubuğun sağında önerilir"), KeyboardPrefs.fileSuggest) { KeyboardPrefs.fileSuggest = it; save() }
@@ -537,35 +553,17 @@ fun KeyboardSettings(back: () -> Unit) {
             Text("${tr("Comma key narrower", "Virgül tuşu daha dar")}: ${KeyboardPrefs.commaShrink}%", color = T.sub, fontSize = 12.sp)
             PSlider(KeyboardPrefs.commaShrink / 40f, { KeyboardPrefs.commaShrink = (it * 40).roundToInt() }, 0f..1f, onDone = { save() })
             Text(tr("The space bar gets the room these keys leave.", "Space tuşu bu tuşların bıraktığı yeri alır."), color = T.sub, fontSize = 11.sp)
-            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("off" to tr("Full width", "Tam genişlik"), "left" to tr("Left hand", "Sol el"), "right" to tr("Right hand", "Sağ el")).forEach { (k, n) ->
-                    PChip(KeyboardPrefs.oneHand == k, n) { KeyboardPrefs.oneHand = k; save() }
-                }
-            }
-            Box(
-                Modifier.fillMaxWidth().height(66.dp).padding(top = 6.dp)
-                    .clip(RoundedCornerShape(10.dp)).background(T.panel).padding(6.dp),
-            ) {
-                val previewWidth = if (KeyboardPrefs.oneHand == "off") 1f else .72f
-                val previewAlignment = when (KeyboardPrefs.oneHand) {
-                    "left" -> Alignment.CenterStart
-                    "right" -> Alignment.CenterEnd
-                    else -> Alignment.Center
-                }
-                Column(
-                    Modifier.align(previewAlignment).fillMaxWidth(previewWidth).padding(horizontal = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                ) {
-                    listOf("qwertyuiop", "asdfghjkl", "zxcvbnm").forEach { line ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                            line.forEach { key ->
-                                Box(
-                                    Modifier.weight(1f).height(12.dp).clip(RoundedCornerShape(3.dp)).background(T.sub.copy(alpha = .14f)),
-                                    contentAlignment = Alignment.Center,
-                                ) { Text(key.toString(), color = T.sub, fontSize = 7.sp) }
-                            }
-                        }
-                    }
+            Text(tr("One-handed layout", "Tek elle kullanım"), color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(
+                    "off" to tr("Full width", "Tam genişlik"),
+                    "left" to tr("Left hand", "Sol el"),
+                    "right" to tr("Right hand", "Sağ el"),
+                ).forEach { (hand, label) ->
+                    LayoutPreviewTile(
+                        label, KeyboardPrefs.oneHand == hand, "qwerty", oneHand = hand,
+                        th = KeyboardThemes.of(KeyboardPrefs.theme, dark),
+                    ) { KeyboardPrefs.oneHand = hand; save() }
                 }
             }
         }
@@ -1248,22 +1246,105 @@ private fun ThemeTile(id: String, dark: Boolean, picked: Boolean, onClick: () ->
     // the Turkish Q keyboard when the app speaks Turkish, the English one otherwise
     val rows = if (tr("en", "tr") == "tr") listOf("qwertyuıopğü", "asdfghjklşi", "⇧zxcvbnmöç⌫") else listOf("qwertyuiop", "asdfghjkl", "⇧zxcvbnm⌫")
     Column(Modifier.width(150.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick).padding(2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Column(Modifier.fillMaxWidth().height(92.dp).clip(RoundedCornerShape(8.dp)).background(th.bg).border(if (picked) 2.dp else 1.dp, if (picked) T.text else T.sub.copy(alpha = .4f), RoundedCornerShape(8.dp)).padding(4.dp),
+        Column(Modifier.fillMaxWidth().height(92.dp).clip(RoundedCornerShape(8.dp))
+            .then(if (th.ios) Modifier.background(Brush.horizontalGradient(if (dark) listOf(Color(0xFF263451), Color(0xFF46385F), Color(0xFF354D75)) else listOf(Color(0xFFFFD978), Color(0xFFEAF2CF), Color(0xFFCBE8D1))) else Modifier.background(th.bg))
+            .border(if (picked) 2.dp else 1.dp, if (picked) T.text else T.sub.copy(alpha = .4f), RoundedCornerShape(8.dp)).padding(4.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            if (th.ios) {
+                Row(Modifier.fillMaxWidth().height(11.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    listOf("kids", "boys", "girls").forEach { Text(it, color = th.text, fontSize = 6.sp, maxLines = 1) }
+                }
+            }
             rows.forEachIndexed { r, keys ->
                 Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = if (r == 1) 6.dp else 0.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     keys.forEachIndexed { i, ch ->
                         val special = ch == '⇧' || ch == '⌫'
                         val action = r == 2 && i == keys.lastIndex
                         Box(Modifier.weight(if (special) 1.4f else 1f).fillMaxSize().clip(RoundedCornerShape((th.radius / 3).dp))
-                            .background(if (action) th.accent else if (special) th.special else th.key), contentAlignment = Alignment.Center) {
-                            Text(ch.toString(), color = if (action) th.onAccent else if (special) th.specialText else th.text, fontSize = 8.sp, maxLines = 1)
+                            .background(if (action && !th.ios) th.accent else if (special || action) th.special else th.key), contentAlignment = Alignment.Center) {
+                            Text(ch.toString(), color = if (action && !th.ios) th.onAccent else if (special || action) th.specialText else th.text, fontSize = 8.sp, maxLines = 1)
                         }
                     }
                 }
             }
         }
         Text(KeyboardThemes.name(id), color = T.text, fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(top = 3.dp))
+    }
+}
+
+@Composable
+private fun LayoutPreviewTile(
+    title: String,
+    selected: Boolean,
+    kind: String,
+    oneHand: String = "off",
+    split: Boolean = false,
+    th: KbTheme,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(10.dp)
+    Column(
+        Modifier.width(126.dp).clip(shape)
+            .background(T.panel)
+            .border(if (selected) 2.dp else 1.dp, if (selected) T.accent else T.sub.copy(alpha = .3f), shape)
+            .clickable(onClick = onClick).padding(6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(7.dp))
+                .then(if (th.ios) Modifier.background(Brush.horizontalGradient(if (th.bg.red < .3f) listOf(Color(0xFF263451), Color(0xFF46385F), Color(0xFF354D75)) else listOf(Color(0xFFFFD978), Color(0xFFEAF2CF), Color(0xFFCBE8D1))) else Modifier.background(th.bg))
+                .padding(3.dp),
+        ) {
+            if (kind == "gamepad") {
+                Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("▲", color = th.text, fontSize = 8.sp, lineHeight = 8.sp)
+                        Text("◀ ● ▶", color = th.text, fontSize = 8.sp, lineHeight = 9.sp)
+                        Text("▼", color = th.text, fontSize = 8.sp, lineHeight = 8.sp)
+                    }
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Y   A", color = th.text, fontSize = 8.sp, lineHeight = 12.sp)
+                        Text("X   B", color = th.text, fontSize = 8.sp, lineHeight = 12.sp)
+                    }
+                }
+            } else {
+                val rows = when (kind) {
+                    "phone" -> listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("*", "0", "#"))
+                    "pc" -> listOf(listOf("Esc", "F1", "F2", "F3"), "qwertyuiop".map { it.toString() }, "asdfghjkl".map { it.toString() }, "zxcvbnm".map { it.toString() })
+                    else -> listOf("qwertyuiop".map { it.toString() }, "asdfghjkl".map { it.toString() }, "zxcvbnm".map { it.toString() })
+                }
+                val width = if (oneHand == "off") 1f else .78f
+                val alignment = when (oneHand) {
+                    "left" -> Alignment.CenterStart
+                    "right" -> Alignment.CenterEnd
+                    else -> Alignment.Center
+                }
+                Column(
+                    Modifier.align(alignment).fillMaxWidth(width),
+                    verticalArrangement = Arrangement.spacedBy(1.dp),
+                ) {
+                    rows.forEach { row ->
+                        val half = row.size / 2
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+                            row.take(if (split) half else row.size).forEach { label ->
+                                Box(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(2.dp)).background(th.key), contentAlignment = Alignment.Center) {
+                                    Text(label, color = th.text, fontSize = 5.sp, maxLines = 1)
+                                }
+                            }
+                            if (split) {
+                                Spacer(Modifier.width(8.dp))
+                                row.drop(half).forEach { label ->
+                                    Box(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(2.dp)).background(th.key), contentAlignment = Alignment.Center) {
+                                        Text(label, color = th.text, fontSize = 5.sp, maxLines = 1)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Text(title, color = if (selected) T.accent else T.text, fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
     }
 }
 
@@ -1286,7 +1367,7 @@ private fun ColorEditor(label: String, argb: Int, onChange: (Int) -> Unit) {
 }
 
 /**
- * The keys of a row as they sit on the keyboard: hold a key and drag it to another place, tap it to take it off; the keys that are left over wait below to be added.
+ * The selected keys in display order; drag vertically or use the arrows to reorder them.
  */
 @Composable
 private fun ItemPicker(all: List<Pair<String, String>>, csv: String, onChange: (String) -> Unit) {
@@ -1295,43 +1376,48 @@ private fun ItemPicker(all: List<Pair<String, String>>, csv: String, onChange: (
     val push by androidx.compose.runtime.rememberUpdatedState(onChange)
     var drag by remember { mutableStateOf<String?>(null) }
     var off by remember { mutableFloatStateOf(0f) }
-    var picked by remember { mutableStateOf<String?>(null) }
     fun name(id: String) = all.firstOrNull { it.first == id }?.second ?: id
-    val tileW = 62.dp
-    val dens = androidx.compose.ui.platform.LocalDensity.current.density
-    Row(
-        Modifier.padding(top = 6.dp).horizontalScroll(rememberScrollState()).clip(RoundedCornerShape(10.dp)).background(T.text.copy(alpha = .06f)).padding(6.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    Column(
+        Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(10.dp))
+            .background(T.text.copy(alpha = .06f)).padding(6.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        chosen.forEach { id ->
+        chosen.forEachIndexed { index, id ->
             val dragging = drag == id
             key(id) {
-                Box(
-                    Modifier.width(tileW).height(46.dp).graphicsLayer { translationX = if (dragging) off else 0f; alpha = if (dragging) .75f else 1f; scaleX = if (dragging) 1.08f else 1f; scaleY = if (dragging) 1.08f else 1f }
-                        .clip(RoundedCornerShape(8.dp)).background(if (picked == id) T.text.copy(alpha = .28f) else T.text.copy(alpha = .14f))
-                        .clickable { picked = if (picked == id) null else id }
+                Row(
+                    Modifier.fillMaxWidth().height(40.dp)
+                        .graphicsLayer { translationY = if (dragging) off else 0f; alpha = if (dragging) .75f else 1f; scaleX = if (dragging) 1.03f else 1f; scaleY = if (dragging) 1.03f else 1f }
+                        .clip(RoundedCornerShape(8.dp)).background(T.text.copy(alpha = .14f))
                         .pointerInput(id) {
                             detectDragGesturesAfterLongPress(
-                                onDragStart = { drag = id; off = 0f; picked = null },
+                                onDragStart = { drag = id; off = 0f },
                                 onDragEnd = { drag = null; off = 0f }, onDragCancel = { drag = null; off = 0f },
                             ) { change, d ->
-                                change.consume(); off += d.x
-                                val w = tileW.toPx() + 4 * dens
+                                change.consume(); off += d.y
+                                val h = 43.dp.toPx()
                                 val l = cur; val i = l.indexOf(id)
-                                if (off > w * .6f && i < l.lastIndex) { push(l.toMutableList().also { it.add(i + 1, it.removeAt(i)) }.joinToString(",")); off -= w }
-                                else if (off < -w * .6f && i > 0) { push(l.toMutableList().also { it.add(i - 1, it.removeAt(i)) }.joinToString(",")); off += w }
+                                if (off > h * .55f && i < l.lastIndex) { push(l.toMutableList().also { it.add(i + 1, it.removeAt(i)) }.joinToString(",")); off -= h }
+                                else if (off < -h * .55f && i > 0) { push(l.toMutableList().also { it.add(i - 1, it.removeAt(i)) }.joinToString(",")); off += h }
                             }
                         },
-                    contentAlignment = Alignment.Center,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(name(id), color = T.text, fontSize = 12.sp, maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                    if (picked == id) Box(Modifier.align(Alignment.TopEnd).size(20.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFFC42B1C)).clickable { push((chosen - id).joinToString(",")); picked = null }, contentAlignment = Alignment.Center) {
-                        Text("×", color = Color.White, fontSize = 14.sp)
+                    Text("${index + 1}", color = T.sub, fontSize = 11.sp, modifier = Modifier.width(28.dp).padding(start = 8.dp))
+                    Text(name(id), color = T.text, fontSize = 13.sp, maxLines = 1, modifier = Modifier.weight(1f).padding(start = 4.dp))
+                    Box(Modifier.size(34.dp).clickable(enabled = index > 0) {
+                        push(chosen.toMutableList().also { it.add(index - 1, it.removeAt(index)) }.joinToString(","))
+                    }, contentAlignment = Alignment.Center) { Text("↑", color = if (index > 0) T.text else T.sub.copy(alpha = .35f), fontSize = 17.sp) }
+                    Box(Modifier.size(34.dp).clickable(enabled = index < chosen.lastIndex) {
+                        push(chosen.toMutableList().also { it.add(index + 1, it.removeAt(index)) }.joinToString(","))
+                    }, contentAlignment = Alignment.Center) { Text("↓", color = if (index < chosen.lastIndex) T.text else T.sub.copy(alpha = .35f), fontSize = 17.sp) }
+                    Box(Modifier.size(34.dp).clickable { push((chosen - id).joinToString(",")) }, contentAlignment = Alignment.Center) {
+                        Text("×", color = Color(0xFFC42B1C), fontSize = 17.sp)
                     }
                 }
             }
         }
-        if (chosen.isEmpty()) Text("—", color = T.sub, modifier = Modifier.padding(12.dp))
+        if (chosen.isEmpty()) Text("—", color = T.sub, modifier = Modifier.padding(8.dp))
     }
     val rest = all.filter { it.first !in chosen }
     if (rest.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

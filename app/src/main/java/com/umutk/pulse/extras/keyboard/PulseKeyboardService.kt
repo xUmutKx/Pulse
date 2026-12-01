@@ -3352,11 +3352,12 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         if (typed.isEmpty()) {
             val tb = currentInputConnection?.getTextBeforeCursor(3, 0)?.toString().orEmpty()
             if (tb.isEmpty() || tb.trimEnd(' ').let { it.isEmpty() || it.last() in ".!?\n" }) {
-                val starts = (if (KeyboardLayouts.dict(code) == "tr") listOf("Merhaba", "Ben", "Evet", "Bir", "Ve") else listOf("I", "The", "Hello", "A", "And")).filter { !KeyboardDictionary.isBanned(it) }.let { all -> all.take(3).let { s -> s + List(3 - s.size) { "" } } to all.drop(3).take(slotCount() - 3) }.let { (s, more) -> startsMore = more; s }
+                val starts = (if (KeyboardLayouts.dict(code) == "tr") listOf("Merhaba", "Ben", "Evet", "Bir", "Ve") else listOf("I", "The", "Hello", "A", "And"))
+                    .filter { !KeyboardDictionary.isBanned(it) }.take(3).let { it + List(3 - it.size) { "" } }
                 // an empty box of any kind: the left slot holds the address used most (a tap writes it, a long press shows the others), the middle and right the sentence words
                 val mail = if (tb.isEmpty() && !st.plain) getSharedPreferences("pulse_kb_emails", MODE_PRIVATE).getString("list", "").orEmpty().split('\n').firstOrNull { it.isNotBlank() && '@' in it && !KeyboardDictionary.isBanned(it) } else null
                 if (mail != null) { slotWords = arrayOf(mail, starts[0], starts[1]); st.slots = listOf(mail, starts[0], starts[1]); target = null; showClipSlot(); return }
-                slotWords = (starts + startsMore).toTypedArray(); st.slots = starts + startsMore; target = null; showClipSlot(); return
+                slotWords = starts.toTypedArray(); st.slots = starts; target = null; showClipSlot(); return
             }
         }
         // every keystroke: the older correction work stops, and the new word is looked at at once (the completions); the corrections follow only when typing pauses
@@ -3366,7 +3367,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             // first the completions alone (a prefix look-up, no waiting), then the same with the corrections
             if (typed.length >= 2) {
                 val q = withContext(Dispatchers.Default) { compute(code, l.locale, typed, prev, up, prev2, tc, fast = true) }
-                if (word.toString() == typed) { target = q.third; targetFor = typed; val wd = widenBar(q.second, q.first, typed, code, prev, up); slotWords = wd.second; st.slots = wd.first; withPersonal(typed); withFiles(typed); showClipSlot() }
+                if (word.toString() == typed) { target = q.third; targetFor = typed; val slots = EmojiData.fixedSuggestionSlots(q.second, q.first, KeyboardPrefs.emojiPredictions); slotWords = slots.second; st.slots = slots.first; withPersonal(typed); withFiles(typed); showClipSlot() }
             }
             // the full pass (the corrections) waits for a short pause in the typing: while the letters come fast nothing heavy runs behind them
             kotlinx.coroutines.delay(55)
@@ -3385,7 +3386,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 val sc = if (typed.length >= 2) KeyShortcuts.find(this@PulseKeyboardService, typed.lowercase(l.locale)) else null
                 if (sc == null) schedulePauseFix(typed, res.third, code, l.locale)
                 if (sc != null) { target = null; slotWords = arrayOf(typed, sc, res.second[2]); st.slots = listOf("\"$typed\"", sc, res.first[2]) }
-                else { target = res.third; targetFor = typed; val wd = widenBar(res.second, res.first, typed, code, prev, up); slotWords = wd.second; st.slots = wd.first; withPersonal(typed); withFiles(typed) }
+                else { target = res.third; targetFor = typed; val slots = EmojiData.fixedSuggestionSlots(res.second, res.first, KeyboardPrefs.emojiPredictions); slotWords = slots.second; st.slots = slots.first; withPersonal(typed); withFiles(typed) }
                 // nothing found for what is being typed (a first word, a name, a word no list knows): the bar is not left empty, it shows the word as typed (a tap keeps it)
                 // and the same word with a capital (a name), so something is always there to tap
                 if (typed.isNotEmpty() && st.slots.all { it.isBlank() }) {
@@ -3581,37 +3582,6 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         return if (up) w.map { it.replaceFirstChar { c -> c.uppercase() } } else w
     }
 
-    /** Three suggestions on narrow screens, scaling up to five as the screen gets wider. */
-    /** The sentence-start words beyond the first three, for a wide bar. */
-    private var startsMore: List<String> = emptyList()
-
-    private fun slotCount(): Int {
-        val w = resources.configuration.screenWidthDp
-        // Keep enough width for whole suggestions; phones show three in portrait and up to five when turned sideways.
-        return (w / 150).coerceIn(3, 5)
-    }
-
-    /** Extra word suggestions go before the emoji or symbol suggestion so it stays at the far right. */
-    private fun widenBar(words: Array<String>, list: List<String>, typed: String, code: String, prev: String?, up: Boolean): Pair<List<String>, Array<String>> {
-        val n = slotCount()
-        if (n <= 3) return list to words
-        val rightEmoji = list.firstOrNull { it.startsWith("\u0004") }
-            ?: list.lastOrNull()?.takeIf { KeyboardPrefs.emojiPredictions && EmojiData.isSymbolSuggestion(it) }
-        val baseList = if (rightEmoji == null) list.take(3) else list.filterNot { it == rightEmoji }.take(3)
-        val baseWords = if (rightEmoji == null) words.take(3).toList() else words.filterNot { it == rightEmoji }.take(3)
-        val have = HashSet<String>(); baseList.forEach { if (it.isNotEmpty()) have.add(it.lowercase(lang.locale)) }
-        val lowerTyped = typed.lowercase(lang.locale)
-        val cands: List<String> = if (typed.isEmpty()) KeyboardDictionary.next(code, prev, 14).filter { !KeyboardDictionary.isBanned(it) }
-            .map { if (up) it.replaceFirstChar { c -> c.titlecase(lang.locale) } else KeyboardDictionary.form(it) }
-        else KeyboardDictionary.complete(dictCodes(code).first(), lowerTyped, 14).map { it.word }
-            .map { if (up) it.replaceFirstChar { c -> c.titlecase(lang.locale) } else it }
-        val extraLimit = (n - baseList.size - if (rightEmoji == null) 0 else 1).coerceAtLeast(0)
-        val extra = cands.filter { it.isNotEmpty() && have.add(it.lowercase(lang.locale)) }.take(extraLimit)
-        val newList = baseList + extra + listOfNotNull(rightEmoji)
-        val newWords = baseWords + extra + listOfNotNull(rightEmoji)
-        return newList to newWords.toTypedArray()
-    }
-
     /** Two words run together with a slip in one of them: one half a word of the list, the other a near word ("kşabye" -> "kısa bye"). Null when there is no such pair. */
     private fun looseSplit(code: String, lower: String): String? {
         var best: Pair<String, Float>? = null
@@ -3761,8 +3731,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             val pair = if (lower.length in 5..16) candCodes.firstNotNullOfOrNull { c0 -> looseSplit(c0, lower) } else null
             (others + listOfNotNull(pair) + wide).distinct().filter { it != lower }
         } else others
-        val emojiOptions = if (KeyboardPrefs.emojiPredictions) EmojiData.suggestions(this@PulseKeyboardService, lower) else emptyList()
-        val emoji = emojiOptions.firstOrNull()
+        val emoji = if (KeyboardPrefs.emojiPredictions) EmojiData.suggestions(this@PulseKeyboardService, lower).firstOrNull() else null
         val mid: String; val left: String; val right: String
         // Shift pressed while the word is open: the middle holds the capital-letter form (the one the correction would give, when there is one), and a tap puts it in
         val loc = lang.locale
@@ -3772,10 +3741,6 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         else if (capital) { mid = capped(typed); left = "\"$typed\""; right = emoji ?: others2.getOrNull(0)?.let { capped(cased(it, typed)) }.orEmpty() }
         else { mid = typed; left = others2.getOrNull(0)?.let { cased(it, typed) }.orEmpty(); right = emoji ?: others2.getOrNull(1)?.let { cased(it, typed) }.orEmpty() }
         val words = arrayOf(if (fix != null || capital) typed else left, mid, right)
-        if (fix == null && emojiOptions.size >= 2) {
-            val pair = "\u0004${emojiOptions[0]}\u0001${emojiOptions[1]}"
-            return Triple(listOf(left, mid, pair), arrayOf(if (capital) typed else left, mid, pair), null)
-        }
         return Triple(listOf(left, mid, right), words, fix?.let { capped(cased(it.word, typed)) })
     }
 }

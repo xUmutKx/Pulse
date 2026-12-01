@@ -222,6 +222,8 @@ class PlayerState(private val scope: CoroutineScope) {
 
     var fullscreen by mutableStateOf(false)
 
+    var cinemaMode by mutableStateOf(false)
+
     /** Portrait videos go edge-to-edge without rotating the device, exactly like YouTube. */
     var portraitFullscreen by mutableStateOf(false)
 
@@ -396,6 +398,7 @@ class PlayerState(private val scope: CoroutineScope) {
             fadeInNext = true
         }
         current = item
+        cinemaMode = false
         if (isMusicMode) RecentMusic.record(item) else WatchedLog.record(item)
         details = null
         error = null
@@ -443,7 +446,10 @@ class PlayerState(private val scope: CoroutineScope) {
         loadJob?.cancel()
         loadJob = scope.launch {
             runCatching { YouTube.details(item.id) }
-                .onSuccess { d ->
+                .onSuccess { loaded ->
+                    val d = if (isMusicMode) loaded else loaded.copy(
+                        related = freshRecommendations(loaded.item.id, loaded.related, WatchedLog.recentIds()),
+                    )
                     Log.i("YTXTubeTime", "details +${android.os.SystemClock.elapsedRealtime() - openedAt}ms")
                     details = d
                     refreshTracks()
@@ -611,7 +617,9 @@ class PlayerState(private val scope: CoroutineScope) {
             skipNext()
             return
         }
-        val relList = details?.related.orEmpty().filter { it.id != currId && !(isMusicMode && MusicDislikes.has(it.id)) }
+        val source = details?.related.orEmpty()
+        val relList = (if (isMusicMode) source else freshRecommendations(currId, source, WatchedLog.recentIds()))
+            .filter { it.id != currId && !(isMusicMode && MusicDislikes.has(it.id)) }
 
         val next = if (isMusicMode) {
             relList.firstOrNull { isMusicTrack(it) } ?: relList.firstOrNull()
@@ -624,7 +632,8 @@ class PlayerState(private val scope: CoroutineScope) {
             scope.launch {
                 runCatching { YouTube.details(currId) }
                     .onSuccess { d ->
-                        val list = d.related.filter { it.id != currId && !(isMusicMode && MusicDislikes.has(it.id)) }
+                        val source = if (isMusicMode) d.related else freshRecommendations(currId, d.related, WatchedLog.recentIds())
+                        val list = source.filter { it.id != currId && !(isMusicMode && MusicDislikes.has(it.id)) }
                         val rel = if (isMusicMode) {
                             list.firstOrNull { isMusicTrack(it) } ?: list.firstOrNull()
                         } else {
@@ -1091,7 +1100,13 @@ class PlayerState(private val scope: CoroutineScope) {
         )
         current = item
         loadJob = scope.launch {
-            runCatching { YouTube.details(item.id) }.onSuccess { details = it; current = it.item; refreshTracks() }
+            runCatching { YouTube.details(item.id) }.onSuccess { loaded ->
+                details = if (isMusicMode) loaded else loaded.copy(
+                    related = freshRecommendations(loaded.item.id, loaded.related, WatchedLog.recentIds()),
+                )
+                current = loaded.item
+                refreshTracks()
+            }
         }
     }
 

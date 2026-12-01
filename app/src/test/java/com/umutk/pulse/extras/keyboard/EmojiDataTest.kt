@@ -2,31 +2,75 @@ package com.umutk.pulse.extras.keyboard
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EmojiDataTest {
     @Test
-    fun cool_offers_the_requested_button_and_sunglasses_first() {
+    fun cool_offers_one_relevant_emoji() {
         assertEquals(
-            listOf("🆒", "😎"),
-            EmojiData.chooseSuggestions("cool", setOf("🆒", "😎", "😛"), null, listOf("😛", "😎")),
+            listOf("😎"),
+            EmojiData.chooseSuggestions("cool", setOf("🆒", "😎", "😛"), null),
         )
     }
 
     @Test
     fun one_character_does_not_offer_emoji_or_symbol_suggestions() {
         assertTrue(
-            EmojiData.chooseSuggestions("a", setOf("😀", "♡"), "😀", listOf("😀")).isEmpty(),
+            EmojiData.chooseSuggestions("a", setOf("😀", "♡"), "😀").isEmpty(),
         )
     }
 
     @Test
-    fun symbol_characters_are_not_offered_as_text_suggestions() {
+    fun emoji_suggestions_require_an_exact_three_character_keyword() {
+        val index = mapOf("love" to "❤️", "lo" to "🌹")
+        assertFalse(EmojiData.isPredictionQuery("lo"))
+        assertTrue(EmojiData.isPredictionQuery("lov"))
+        assertEquals("❤️", EmojiData.exactKeywordSuggestion("love", index))
+        assertEquals("❤️", EmojiData.exactKeywordSuggestion("loVe", index))
+        assertNull(EmojiData.exactKeywordSuggestion("lo", index))
+        assertNull(EmojiData.exactKeywordSuggestion("lov", index))
+        assertNull(EmojiData.exactKeywordSuggestion("lvoe", index))
+        assertNull(EmojiData.exactKeywordSuggestion("unrelated", index))
+        assertNull(EmojiData.exactKeywordSuggestion("very unrelated", index))
+    }
+
+    @Test
+    fun gelin_offers_the_bride_emoji_without_a_second_emoji() {
         assertEquals(
-            listOf("🌸", "💐"),
-            EmojiData.chooseSuggestions("flower", setOf("🌸", "⚘", "💐"), "🌸", listOf("🌸", "💐")),
+            listOf("👰"),
+            EmojiData.chooseSuggestions("gelin", setOf("👰", "👰‍♀️"), "👰"),
         )
+        assertNull(EmojiData.exactKeywordSuggestion("gelsin", mapOf("gelin" to "👰")))
+    }
+
+    @Test
+    fun portrait_bar_keeps_two_words_and_one_emoji_in_three_slots() {
+        val slots = EmojiData.fixedSuggestionSlots(
+            arrayOf("typed", "middle", "🌸"),
+            listOf("\"typed\"", "middle", "🌸"),
+            emojiPredictions = true,
+        )
+        assertEquals(listOf("\"typed\"", "middle", "🌸"), slots.first)
+        assertEquals(listOf("typed", "middle", "🌸"), slots.second.toList())
+    }
+
+    @Test
+    fun landscape_bar_discards_extra_words_and_keeps_one_emoji_at_the_right() {
+        val slots = EmojiData.fixedSuggestionSlots(
+            arrayOf("typed", "middle", "🌸", "extra one", "extra two"),
+            listOf("\"typed\"", "middle", "🌸", "extra one", "extra two"),
+            emojiPredictions = true,
+        )
+        assertEquals(listOf("\"typed\"", "middle", "🌸"), slots.first)
+        assertEquals(listOf("typed", "middle", "🌸"), slots.second.toList())
+    }
+
+    @Test
+    fun symbol_characters_are_not_offered_as_text_suggestions() {
+        assertEquals(listOf("🌸"), EmojiData.chooseSuggestions("flower", setOf("🌸", "⚘", "💐"), "🌸"))
+        assertTrue(EmojiData.chooseSuggestions("unrelated", setOf("🌸", "💐"), null).isEmpty())
     }
 
     @Test

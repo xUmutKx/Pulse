@@ -146,11 +146,12 @@ internal val MESSAGE_THEMES: List<MessageThemeStyle> = MESSAGE_THEME_SEEDS.mapIn
     val variant = index % 5
     val hue = seed.hue + variant * 5f
     val isAmoled = seed.name == "Monochrome AMOLED"
+    val romantic = seed.name == "Love"
     val background = if (isAmoled) AndroidColor.BLACK else hsv(hue, seed.saturation * 0.48f, 0.18f + variant * 0.018f)
     val incoming = hsv(hue, seed.saturation * 0.43f, 0.24f + variant * 0.018f)
     val incomingEnd = hsv(hue + 12f, seed.saturation * 0.52f, 0.31f + variant * 0.016f)
-    val outgoing = hsv(hue + 154f, seed.saturation * 0.78f, 0.54f + variant * 0.025f)
-    val outgoingEnd = hsv(hue + 186f, seed.saturation * 0.9f, 0.68f + variant * 0.022f)
+    val outgoing = hsv(if (romantic) 350f + variant * 3f else hue + 154f, seed.saturation * 0.78f, 0.54f + variant * 0.025f)
+    val outgoingEnd = hsv(if (romantic) 330f + variant * 3f else hue + 186f, seed.saturation * 0.9f, 0.68f + variant * 0.022f)
     MessageThemeStyle(
         id = index,
         name = seed.name,

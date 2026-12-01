@@ -526,16 +526,15 @@ fun YtxTubeApp() {
         }
     }
     LaunchedEffect(player.isPlaying, pip.active) { if (pip.active) pip.refresh() }
-    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val isTabletOrTv = TvMode.isTv || LocalConfiguration.current.smallestScreenWidthDp >= 600
 
     val fullscreenBeforePip = remember { mutableStateOf(false) }
     val showFullscreen = if (pip.active) fullscreenBeforePip.value
         else if (isTabletOrTv) (playerOpen && (player.fullscreen || player.portraitFullscreen) && !player.isMusicMode)
-        else (playerOpen && (landscape || player.fullscreen || player.portraitFullscreen) && !player.isMusicMode)
+        else (playerOpen && (player.fullscreen || player.portraitFullscreen) && !player.isMusicMode)
     SideEffect { if (!pip.active) fullscreenBeforePip.value = showFullscreen }
     LaunchedEffect(showFullscreen) { player.fullscreen = showFullscreen }
-    SystemBarsHidden(showFullscreen)
+    SystemBarsHidden(showFullscreen || player.cinemaMode)
 
     fun exitFullscreen() {
         player.portraitFullscreen = false
@@ -550,7 +549,10 @@ fun YtxTubeApp() {
             // A vertical video fills the portrait screen instead of being letterboxed in landscape.
             player.portraitVideo -> player.portraitFullscreen = true
             isTabletOrTv -> player.fullscreen = true
-            else -> orientation.enterFullscreen()
+            else -> {
+                orientation.enterFullscreen()
+                player.fullscreen = true
+            }
         }
     }
 

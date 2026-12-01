@@ -252,7 +252,7 @@ fun VideoContent(
     val scrubPreviewMs = state.scrubPreviewMs
     val zoomState = rememberTransformableState { zoomChange, _, _ ->
         if (interactive) {
-            state.videoZoom = (state.videoZoom * zoomChange).coerceIn(1f, 4f)
+            state.videoZoom = (state.videoZoom * zoomChange).coerceIn(1f, MAX_VIDEO_ZOOM)
         }
     }
     LaunchedEffect(state.current?.id) {
@@ -316,8 +316,33 @@ fun VideoContent(
                 }
                 down.consume()
                 if (!currentInteractive) {
-                    waitForUpOrCancellation()
-                    currentInactiveTap()
+                    if (onPullDown == null) {
+                        waitForUpOrCancellation()
+                        currentInactiveTap()
+                        return@awaitEachGesture
+                    }
+                    val startY = down.position.y
+                    var lastY = startY
+                    var dragging = false
+                    val tracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
+                    tracker.addPosition(down.uptimeMillis, down.position)
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) break
+                        val totalY = change.position.y - startY
+                        val totalX = change.position.x - down.position.x
+                        if (!dragging && kotlin.math.abs(totalY) > 24.dp.toPx() &&
+                            kotlin.math.abs(totalY) > kotlin.math.abs(totalX) * 1.5f
+                        ) dragging = true
+                        if (dragging) {
+                            change.consume()
+                            tracker.addPosition(change.uptimeMillis, change.position)
+                            onPullDown(change.position.y - lastY)
+                        }
+                        lastY = change.position.y
+                    }
+                    if (dragging) onPullEnd?.invoke(tracker.calculateVelocity().y) else currentInactiveTap()
                     return@awaitEachGesture
                 }
                 if (state.error != null) {
@@ -334,12 +359,23 @@ fun VideoContent(
                 var verticalSwipeHandled = false
                 var volStart = -1f
                 var volAnchorY = 0f
-                // left side: brightness, right side: volume (like the video player); the middle keeps its swipe down to leave full screen
+                var zoomStart = state.videoZoom
+                // Left/right adjust brightness and volume; the middle zooms in fullscreen.
                 val gestureZone = if (!VideoGestureSettings.enabled) 0 else if (downX < 0.4f) 1 else if (downX > 0.6f) 2 else 0
                 var pullMode = false
+                var zoomMode = false
                 val pullTracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
                 fun applyDrag(change: androidx.compose.ui.input.pointer.PointerInputChange, dy: Float) {
                     change.consume()
+                    if (zoomMode) {
+                        state.videoZoom = videoZoomAfterSwipe(
+                            zoomStart,
+                            downY - change.position.y,
+                            size.height.toFloat(),
+                        )
+                        lastY = change.position.y
+                        return
+                    }
                     if (pullMode) {
                         pullTracker.addPosition(change.uptimeMillis, change.position)
                         onPullDown?.invoke(-dy)
@@ -378,6 +414,13 @@ fun VideoContent(
 
                             // full screen, or the tall black stage of the cinema view: the sides set brightness and volume
                             if (fullscreen || (size.height > size.width * 1.2f && gestureZone != 0)) {
+                                if (!isDraggingGesture && fullscreen && gestureZone == 0 && isVerticalIntent && kotlin.math.abs(totalDy) > 24f) {
+                                    zoomMode = true
+                                    isDraggingGesture = true
+                                    zoomStart = state.videoZoom
+                                    applyDrag(change, dy)
+                                    return@withTimeoutOrNull null
+                                }
                                 if (!isDraggingGesture && isVerticalIntent && kotlin.math.abs(totalDy) > 24f && gestureZone != 0) {
                                     isDraggingGesture = true
                                     // the drag goes on after the hold-speed wait is over: leave this loop and carry on below
@@ -387,12 +430,12 @@ fun VideoContent(
                             } else {
 
 
-                                if (onPullDown != null && !isDraggingGesture && isVerticalIntent && totalDy < -24f) {
+                                if (onPullDown != null && !isDraggingGesture && isVerticalIntent && kotlin.math.abs(totalDy) > 24f) {
                                     pullMode = true; isDraggingGesture = true
                                     applyDrag(change, dy)
                                     return@withTimeoutOrNull null
                                 }
-                                if ((onPullDown == null || totalDy > 0f) && !verticalSwipeHandled && isVerticalIntent && kotlin.math.abs(totalDy) > 90f) {
+                                if (onPullDown == null && !verticalSwipeHandled && isVerticalIntent && kotlin.math.abs(totalDy) > 90f) {
                                     verticalSwipeHandled = true
                                     change.consume()
                                     if (totalDy < -90f) {
@@ -531,7 +574,7 @@ fun VideoContent(
                     .padding(horizontal = 12.dp, vertical = 6.dp)
             ) {
                 Text(
-                    text = "Reset",
+                    text = "${(state.videoZoom * 100).roundToInt()}%  ·  Reset",
                     color = Color.White,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -977,8 +1020,8 @@ fun Modifier.aspectFit(aspect: Float, cover: Boolean = false) = layout { measura
 @Composable
 fun FullscreenPlayer(state: PlayerState, onExit: () -> Unit) {
     val exitNow by rememberUpdatedState(onExit)
-    // a swipe down that starts in the middle of the screen leaves full screen (the sides keep their brightness and volume swipes);
-    // the touches are only watched, never taken, so taps and the player's own gestures work as before
+    // Pulling from the bottom edge leaves full screen; the centre remains available for zoom and the sides for brightness/volume.
+    // The touches are only watched, never taken, so taps and the player's own gestures work as before.
     // the video follows the finger down (and shrinks a little) while it is pulled; let go past the line it leaves full screen, before it it springs back
     val pull = remember { androidx.compose.animation.core.Animatable(0f) }
     val pullUp = remember { androidx.compose.animation.core.Animatable(0f) }
@@ -986,9 +1029,8 @@ fun FullscreenPlayer(state: PlayerState, onExit: () -> Unit) {
     val exitSwipe = Modifier.pointerInput(Unit) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
-            val w = size.width.toFloat()
             val fromBottom = down.position.y >= size.height - 100.dp.toPx()
-            if (!fromBottom && (down.position.x < w / 3f || down.position.x > w * 2f / 3f)) return@awaitEachGesture
+            if (!fromBottom) return@awaitEachGesture
             val need = 110.dp.toPx()
             var pulling = false
             var last = 0f
@@ -1025,6 +1067,14 @@ fun FullscreenPlayer(state: PlayerState, onExit: () -> Unit) {
         onToggleFullscreen = onExit,
         modifier = Modifier.fillMaxSize().then(exitSwipe).then(pullLayer),
     )
+}
+
+internal const val MAX_VIDEO_ZOOM = 5f
+
+internal fun videoZoomAfterSwipe(startZoom: Float, upwardPixels: Float, heightPx: Float): Float {
+    if (heightPx <= 0f) return startZoom.coerceIn(1f, MAX_VIDEO_ZOOM)
+    return (startZoom + upwardPixels / (heightPx * .6f) * (MAX_VIDEO_ZOOM - 1f))
+        .coerceIn(1f, MAX_VIDEO_ZOOM)
 }
 
 @Composable

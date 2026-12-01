@@ -207,14 +207,54 @@ fun PlayerScreen(
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     var descriptionOpen by remember(item.id) { mutableStateOf(false) }
     // the lower part of the page (comments, more videos) pulled down puts the video in the middle of a black screen (portrait stays, the picture sits in the middle)
-    var cinema by remember(item.id) { mutableStateOf(false) }
     var listH by remember { mutableStateOf(1) }
     var downY by remember { mutableStateOf(0f) }
     var cinemaAcc by remember { mutableStateOf(0f) }
+    var cinemaGestureDistance by remember { mutableFloatStateOf(0f) }
+    var cinemaGestureStarted by remember { mutableStateOf(false) }
+    var pullModeChosen by remember { mutableStateOf(false) }
+    var pullTargetsCinema by remember { mutableStateOf(false) }
+    val cinemaThreshold = with(LocalDensity.current) { 110.dp.toPx() }
     // predictive: the page darkens while it is pulled down, then the cinema view fades in (and the page fades back in when it closes)
     var pullDim by remember { mutableStateOf(0f) }
     val viewFade = remember { androidx.compose.animation.core.Animatable(1f) }
-    LaunchedEffect(cinema) { pullDim = 0f; viewFade.snapTo(0f); viewFade.animateTo(1f, androidx.compose.animation.core.tween(260)) }
+    LaunchedEffect(item.id) { state.cinemaMode = false }
+    LaunchedEffect(state.cinemaMode) {
+        cinemaGestureDistance = 0f
+        cinemaGestureStarted = false
+        pullModeChosen = false
+        pullTargetsCinema = false
+        pullDim = 0f
+        viewFade.snapTo(0f)
+        viewFade.animateTo(1f, androidx.compose.animation.core.tween(260))
+    }
+    fun dragPlayer(delta: Float) {
+        if (!pullModeChosen && delta != 0f) {
+            pullModeChosen = true
+            pullTargetsCinema = (!state.cinemaMode && delta > 0f) || (state.cinemaMode && delta < 0f)
+        }
+        if (pullTargetsCinema) {
+            cinemaGestureStarted = true
+            cinemaGestureDistance += delta
+            pullDim = (kotlin.math.abs(cinemaGestureDistance) / cinemaThreshold).coerceIn(0f, 1f) * .7f
+        } else if (!state.cinemaMode) {
+            morph.dragBy(delta)
+        }
+    }
+    fun settlePlayerDrag(velocity: Float) {
+        if (cinemaGestureStarted) {
+            val thresholdReached = kotlin.math.abs(cinemaGestureDistance) > cinemaThreshold * .55f
+            val flung = kotlin.math.abs(velocity) > PlayerMorph.FLING_PX_PER_S
+            if (thresholdReached || flung) state.cinemaMode = !state.cinemaMode
+            cinemaGestureDistance = 0f
+            cinemaGestureStarted = false
+            pullDim = 0f
+        } else {
+            if (!state.cinemaMode) morph.settle(velocity, false)
+        }
+        pullModeChosen = false
+        pullTargetsCinema = false
+    }
     val pageConn = remember(morph) {
         object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
             private fun lower() = downY > listH * 0.35f
@@ -227,13 +267,13 @@ fun PlayerScreen(
             }
             override suspend fun onPreFling(available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
                 if (!lower()) return morph.nestedScroll.onPreFling(available)
-                if (cinemaAcc > 140f) { cinema = true; cinemaAcc = 0f; return available }
+                if (cinemaAcc > 140f) { state.cinemaMode = true; cinemaAcc = 0f; return available }
                 cinemaAcc = 0f; pullDim = 0f
                 return androidx.compose.ui.unit.Velocity.Zero
             }
         }
     }
-    androidx.activity.compose.BackHandler(enabled = cinema) { cinema = false }
+    androidx.activity.compose.BackHandler(enabled = state.cinemaMode) { state.cinemaMode = false }
 
     val context = LocalContext.current
     var dominantColor by remember(item.id) { mutableStateOf(c.primaryContainer) }
@@ -251,14 +291,9 @@ fun PlayerScreen(
             }
         }
     }
-    val isDark = isDarkTheme()
     val isAmoled = ThemeSettings.mode == "amoled"
-    val pageColor = if (isAmoled) Color.Black else c.surface
-    val miniColor = when {
-        isAmoled -> Color(0xFF000000)
-        isDark -> Color(0xFF1A1A1E)
-        else -> Color(0xFFFFFFFF)
-    }
+    val pageColor = if (isAmoled || state.cinemaMode) Color.Black else c.surface
+    val miniColor = Color.Black
     Box(
         Modifier
             .fillMaxSize()
@@ -316,7 +351,7 @@ fun PlayerScreen(
                 ) {
                     Spacer(Modifier.height(top))
                     Box(Modifier.zIndex(2f)) {
-                        VideoStage(state, morph, onCollapse, onFullscreen, interactive)
+                        VideoStage(state, morph, onCollapse, onFullscreen, interactive, onPullDrag = ::dragPlayer, onPullEnd = ::settlePlayerDrag)
                     }
                     if (showDetails) {
                         VideoDetailsBlock(state, item, details, c, descriptionOpen, { descriptionOpen = !descriptionOpen }, isLiveStream)
@@ -349,9 +384,20 @@ fun PlayerScreen(
                     }
                 }
             }
-        } else if (cinema && state.expanded) {
+        } else if (state.cinemaMode && state.expanded) {
         Box(Modifier.fillMaxSize().background(Color.Black).graphicsLayer { alpha = viewFade.value }, contentAlignment = Alignment.Center) {
-            Box(Modifier.zIndex(2f).fillMaxSize()) { VideoStage(state, morph, onCollapse, onFullscreen, interactive, fill = true) }
+            Box(Modifier.zIndex(2f).fillMaxSize()) {
+                VideoStage(
+                    state,
+                    morph,
+                    onCollapse,
+                    onFullscreen,
+                    interactive,
+                    fill = true,
+                    onPullDrag = ::dragPlayer,
+                    onPullEnd = ::settlePlayerDrag,
+                )
+            }
         }
         } else {
         Box(Modifier.fillMaxSize()) {
@@ -360,7 +406,7 @@ fun PlayerScreen(
 
 
             Box(Modifier.zIndex(2f)) {
-                VideoStage(state, morph, onCollapse, onFullscreen, interactive)
+                VideoStage(state, morph, onCollapse, onFullscreen, interactive, onPullDrag = ::dragPlayer, onPullEnd = ::settlePlayerDrag)
             }
 
 
@@ -457,36 +503,28 @@ fun PlayerScreen(
 
 
 @Composable
-private fun VideoStage(state: PlayerState, morph: PlayerMorph, onCollapse: () -> Unit, onFullscreen: () -> Unit, interactive: Boolean, fill: Boolean = false) {
+private fun VideoStage(
+    state: PlayerState,
+    morph: PlayerMorph,
+    onCollapse: () -> Unit,
+    onFullscreen: () -> Unit,
+    interactive: Boolean,
+    fill: Boolean = false,
+    onPullDrag: ((Float) -> Unit)? = null,
+    onPullEnd: ((Float) -> Unit)? = null,
+) {
     val reduced = rememberReducedMotion()
-    val scope = rememberCoroutineScope()
 
     val aspect by animateFloatAsState(
         state.stageAspect,
         if (reduced) snap() else spring(dampingRatio = 1f, stiffness = 380f),
         label = "stageAspect",
     )
-    val pullUp = remember { Animatable(0f) }
-    val pullDistance = with(LocalDensity.current) { FullscreenPull.toPx() }
-
-
-    var decided by remember { mutableStateOf(false) }
-    var pulling by remember { mutableStateOf(false) }
     val stage = Modifier
         .padding(horizontal = if (fill) 0.dp else StageSideGap)
         .fillMaxWidth()
         // cinema: the stage is the whole black screen, so a touch on the black above or below the picture works like one on the picture
         .then(if (fill) Modifier.fillMaxHeight() else Modifier.aspectRatio(aspect))
-        .graphicsLayer {
-
-            val k = 1f + 0.06f * (1f - exp(-pullUp.value / (pullDistance * 1.5f)))
-            scaleX = k
-            scaleY = k
-            transformOrigin = TransformOrigin(0.5f, 0f)
-        }
-
-
-
         .graphicsLayer {
             val g = morph.geometry
             val p = morph.progress.value
@@ -510,32 +548,8 @@ private fun VideoStage(state: PlayerState, morph: PlayerMorph, onCollapse: () ->
             ambientShadowColor = Color.Black.copy(alpha = 0.25f)
             spotShadowColor = Color.Black.copy(alpha = 0.35f)
         }
-        .draggable(
-            state = rememberDraggableState { delta ->
-                if (!decided) {
-                    decided = true
-                    pulling = delta < 0f && state.expanded && !state.fullscreen && !AudioOnly.enabled && morph.progress.value >= 0.999f
-                }
-                if (pulling) scope.launch(start = CoroutineStart.UNDISPATCHED) { pullUp.snapTo((pullUp.value - delta).coerceAtLeast(0f)) }
-                else morph.dragBy(delta)
-            },
-            orientation = Orientation.Vertical,
-            onDragStopped = { velocity ->
-                val wasPulling = pulling
-                decided = false
-                pulling = false
-                if (wasPulling) {
-                    if (pullUp.value > pullDistance || velocity < -PlayerMorph.FLING_PX_PER_S) onFullscreen()
-                    if (reduced) pullUp.snapTo(0f) else pullUp.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 500f))
-                } else {
-                    morph.settle(velocity, reduced)
-                }
-            },
-        )
 
-    val controlsAlpha = {
-        ramp(morph.progress.value, 0.7f) * if (state.videoControlsVisible || TvMode.isTv) 1f else 0f
-    }
+    val controlsAlpha = { if (fill) 0f else ramp(morph.progress.value, 0.7f) * if (state.videoControlsVisible || TvMode.isTv) 1f else 0f }
     if (AudioOnly.enabled) {
         AudioOnlyStage(
             state = state,
@@ -549,24 +563,19 @@ private fun VideoStage(state: PlayerState, morph: PlayerMorph, onCollapse: () ->
         VideoContent(
             state = state,
             fullscreen = false,
-            interactive = interactive,
-
+            interactive = interactive && !fill,
             onInactiveTap = { state.expanded = true },
             onCollapse = onCollapse,
             onToggleFullscreen = onFullscreen,
             controlsAlpha = controlsAlpha,
             portraitEdgeScrub = true,
-            onPullDown = { morph.dragBy(it) },
-            onPullEnd = { v -> morph.settle(v, false) },
-            showCaptionOverlay = !interactive,
+            onPullDown = { delta -> onPullDrag?.invoke(delta) ?: morph.dragBy(delta) },
+            onPullEnd = { velocity -> onPullEnd?.invoke(velocity) ?: morph.settle(velocity, reduced) },
+            showCaptionOverlay = !interactive || fill,
             modifier = stage,
         )
     }
 }
-
-
-private val FullscreenPull = 96.dp
-
 
 
 @Composable

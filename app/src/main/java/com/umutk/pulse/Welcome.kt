@@ -96,14 +96,16 @@ fun Welcome(onDone: () -> Unit) {
         }
 
         WelcomeCard(tr("What's new", "Yenilikler")) {
+            WelcomeLine(tr("Emoji suggestions show one exact match in the rightmost slot, keeping word suggestions visible in portrait and landscape. GIF is grouped with the emoji categories.",
+                "Emoji önerileri dikey ve yatay düzende kelime önerilerini koruyup en sağda tek tam eşleşme gösterir. GIF, emoji kategorilerine eklendi."))
+            WelcomeLine(tr("The iOS keyboard has a gradient board and softly raised keys. QWERTY, T9, PC, gamepad, one-handed and split layouts each have a preview; tool order is easier to see and change.",
+                "iOS klavyede degradeli zemin ve yumuşak kabartmalı tuşlar var. QWERTY, T9, PC, gamepad, tek elle ve bölünmüş düzenlerin ayrı önizlemesi bulunur; araç sırası daha kolay görülüp değiştirilebilir."))
+            WelcomeLine(tr("The Love chat theme now uses red and pink outgoing bubbles; other message themes are unchanged.",
+                "Aşk sohbet teması artık kırmızı ve pembe giden mesaj balonları kullanıyor; diğer temalar değişmedi."))
+            WelcomeLine(tr("Pull a video down for a black cinema view without rotating the phone; swipe up to return. Pinch or swipe the centre in fullscreen to zoom up to 500%, with brightness and volume on the sides.",
+                "Telefonu döndürmeden siyah sinema görünümü için videoyu aşağı çek; dönmek için yukarı kaydır. Tam ekranda yakınlaştırmayı %500'e kadar parmakla veya ortada kaydırarak ayarla; parlaklık ve ses yanlarda."))
             WelcomeLine(tr("Office PDFs zoom around your fingers; Recents avoid duplicate files, and large text previews render only visible chunks.",
                 "Office PDF'leri parmakların etrafında yakınlaşır; Son kullanılanlar yinelenen dosyaları göstermez, büyük metin önizlemeleri yalnızca görünen bölümleri işler."))
-            WelcomeLine(tr("Quick Paste refreshes copied text and screenshots immediately; used or deleted screenshots leave the clipboard.",
-                "Hızlı Yapıştır kopyalanan metinleri ve ekran görüntülerini anında yeniler; kullanılan veya silinen ekran görüntüleri panodan kaldırılır."))
-            WelcomeLine(tr("Emoji-panel swipes now dismiss the keyboard without interrupting grid scrolling.",
-                "Emoji paneli kaydırmaları artık ızgara hareketini kesmeden klavyeyi kapatıyor."))
-            WelcomeLine(tr("The Spin the bottle tile remembers its final direction, and the AMOLED keyboard keeps a steady white accent.",
-                "Şişe çevirme kutucuğu son yönünü hatırlar; AMOLED klavye sabit beyaz vurgu rengini kullanır."))
         }
 
         WelcomeCard(tr("Built from open source", "Açık kaynak parçalar")) {
