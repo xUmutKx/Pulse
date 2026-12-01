@@ -8,10 +8,10 @@ import org.junit.Test
 
 class EmojiDataTest {
     @Test
-    fun cool_offers_one_relevant_emoji() {
+    fun cool_offers_two_relevant_emojis() {
         assertEquals(
-            listOf("😎"),
-            EmojiData.chooseSuggestions("cool", setOf("🆒", "😎", "😛"), null),
+            listOf("😎", "😛"),
+            EmojiData.chooseSuggestions("cool", setOf("🆒", "😎", "😛"), null, listOf("😛", "😎", "🆒")),
         )
     }
 
@@ -65,6 +65,17 @@ class EmojiDataTest {
         )
         assertEquals(listOf("\"typed\"", "middle", "🌸"), slots.first)
         assertEquals(listOf("typed", "middle", "🌸"), slots.second.toList())
+    }
+
+    @Test
+    fun suggestion_bar_keeps_two_emojis_and_their_insert_values_together() {
+        val slots = EmojiData.fixedSuggestionSlots(
+            arrayOf("typed", "🌸", "🌻"),
+            listOf("typed", "🌸", "🌻"),
+            emojiPredictions = true,
+        )
+        assertEquals(listOf("typed", "🌸", "🌻"), slots.first)
+        assertEquals(listOf("typed", "🌸", "🌻"), slots.second.toList())
     }
 
     @Test

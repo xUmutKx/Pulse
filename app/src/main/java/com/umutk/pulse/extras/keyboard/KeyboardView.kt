@@ -1627,21 +1627,7 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                 KeyKind.LANG -> { Icon(kbIcon(th, "Language"), null, tint = fg, modifier = Modifier.size(24.dp)); HoldHint(th, k.kind) }
                 KeyKind.SPACE -> {
                     SpaceDeco()
-                    val assistant = KeyboardPrefs.spaceAssistant
-                    if (assistant == KeyboardAssistant.NONE) {
-                        Text(k.label, color = if (th.samsung) th.text else th.sub, fontSize = if (th.samsung) 14.sp else 12.sp, maxLines = 1)
-                    } else {
-                        val label = KeyboardAssistant.shortLabel(context, assistant)
-                        val icon = remember(assistant) {
-                            if (assistant == KeyboardAssistant.SYSTEM) null
-                            else runCatching { context.packageManager.getApplicationIcon(assistant).toBitmap(48, 48).asImageBitmap() }.getOrNull()
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            if (assistant == KeyboardAssistant.SYSTEM) Icon(kbIcon(th, "Search"), null, tint = th.sub, modifier = Modifier.size(14.dp))
-                            else if (icon != null) Image(icon, null, Modifier.size(14.dp))
-                            Text(label.ifBlank { k.label }, color = if (th.samsung) th.text else th.sub, fontSize = 11.sp, maxLines = 1)
-                        }
-                    }
+                    Text(k.label, color = if (th.samsung) th.text else th.sub, fontSize = if (th.samsung) 14.sp else 12.sp, maxLines = 1)
                 }
                 KeyKind.MODE, KeyKind.SYMBOLS2 -> Text(k.label, color = fg, fontSize = if (th.samsung) 18.sp else 15.sp, maxLines = 1)
                 KeyKind.MULTI -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
