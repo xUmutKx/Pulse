@@ -68,6 +68,8 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -351,6 +353,7 @@ fun VideoHub(onBack: () -> Unit) {
             val gridState = rememberLazyGridState()
             val selectionAtGesture by androidx.compose.runtime.rememberUpdatedState(sel)
             val shape = RoundedCornerShape(sk.round.coerceAtMost(12.dp))
+            val dragEdgePx = with(LocalDensity.current) { 64.dp.toPx() }
             val onOpen: (Any) -> Unit = { e ->
                 if (e is Folder) { at = e.key; search = null }
                 else if (e is VideoItem) play = Play(list, list.indexOf(e).coerceAtLeast(0))
@@ -398,9 +401,9 @@ fun VideoHub(onBack: () -> Unit) {
                             selectRange(hitAt(change.position))
                             val rootY = entryViewport?.takeIf { it.isAttached }?.localToRoot(change.position)?.y ?: return@detectDragGesturesAfterLongPress
                             val bounds = entryViewport?.takeIf { it.isAttached }?.boundsInRoot() ?: return@detectDragGesturesAfterLongPress
-                            if (rootY < bounds.top + 64.dp.toPx()) {
+                            if (rootY < bounds.top + dragEdgePx) {
                                 netScope.launch { if (prefs.grid) gridState.scrollBy(-20f) else listState.scrollBy(-20f) }
-                            } else if (rootY > bounds.bottom - 64.dp.toPx()) {
+                            } else if (rootY > bounds.bottom - dragEdgePx) {
                                 netScope.launch { if (prefs.grid) gridState.scrollBy(20f) else listState.scrollBy(20f) }
                             }
                         },
