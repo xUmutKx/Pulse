@@ -192,6 +192,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.StrokeCap
@@ -1362,6 +1363,7 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
     val view = androidx.compose.ui.platform.LocalView.current
     val bg = if (th.samsung) (when (k.kind) { KeyKind.CHAR, KeyKind.MULTI, KeyKind.SPACE, KeyKind.COMMA, KeyKind.PERIOD -> th.key; else -> th.special })
         else if (th.gboard) (when (k.kind) { KeyKind.CHAR, KeyKind.MULTI, KeyKind.SPACE, KeyKind.COMMA, KeyKind.PERIOD -> th.key; KeyKind.ENTER -> th.accent; else -> th.special })
+        else if (th.ios) (when (k.kind) { KeyKind.CHAR, KeyKind.MULTI, KeyKind.SPACE, KeyKind.COMMA, KeyKind.PERIOD -> th.key; KeyKind.ENTER -> th.accent; else -> th.special })
         else when (k.kind) { KeyKind.CHAR, KeyKind.MULTI, KeyKind.SPACE, KeyKind.ENTER -> lerp(th.key, androidx.compose.ui.graphics.Color(0xFF808080), .07f); else -> th.special }
     // a cap of the person's own: its colour replaces the theme's (the press still lightens it)
     val capKey = when (k.kind) { KeyKind.SPACE -> "space"; KeyKind.ENTER -> "enter"; KeyKind.SHIFT -> "shift"; KeyKind.DELETE -> "delete"; else -> k.label.lowercase().takeIf { k.kind == KeyKind.CHAR && it.length == 1 } }
@@ -1400,6 +1402,7 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                     var quick = false
                     var delRepeats = 0
                     var startX = d.position.x
+                    val altStartX = d.position.x
                     var startY = d.position.y
                     var lastLine = 0
                     var curX = d.position.x
@@ -1566,8 +1569,8 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                             long && !held && key.alts.isNotEmpty() -> {
                                 val count = key.alts.size
                                 val w = minOf(POPUP_W.dp.toPx(), st.rootW * .96f / count)
-                                val left = popupLeft(rect, count, st.rootW, w)
-                                val i = ((rect.left + c.position.x - left) / w).toInt().coerceIn(0, count - 1)
+                                val slide = c.position.x - altStartX
+                                val i = KeyboardLayouts.longPressPopupIndex(slide, 18.dp.toPx(), w, count)
                                 if (i != sel) { sel = i; st.preview = KbPreview(rect, key.label, key.alts, i); a.feedback() }
                             }
                         }
@@ -1583,9 +1586,12 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
             }.padding(horizontal = if (th.samsung) 3.dp else if (th.gboard) 2.5.dp else KeyboardPrefs.gap.dp * .75f, vertical = if (th.samsung) 6.dp else if (th.gboard) 4.dp else KeyboardPrefs.gap.dp / 2),
     ) {
         val special = k.kind != KeyKind.CHAR && k.kind != KeyKind.SPACE
-        val fg = if (th.samsung && k.kind == KeyKind.ENTER) th.accent else if (th.gboard && k.kind == KeyKind.ENTER) th.onAccent else when (k.kind) { KeyKind.CHAR, KeyKind.MULTI, KeyKind.SPACE, KeyKind.ENTER -> th.text; else -> th.specialText }
+        val fg = if ((th.samsung && k.kind == KeyKind.ENTER)) th.accent else if ((th.gboard || th.ios) && k.kind == KeyKind.ENTER) th.onAccent else when (k.kind) { KeyKind.CHAR, KeyKind.MULTI, KeyKind.SPACE, KeyKind.ENTER -> th.text; else -> th.specialText }
         val keyHue = LocalHue.current
-        Box(Modifier.fillMaxSize().graphicsLayer { scaleX = grow; scaleY = grow }.keyLook(th, fill, down, if (th.gboard && k.kind == KeyKind.ENTER) RoundedCornerShape(50) else RoundedCornerShape(th.radius.dp)).keyWash(KeyboardPrefs.keyFxNow, th.accent, with(androidx.compose.ui.platform.LocalDensity.current) { th.radius.dp.toPx() })
+        val keyShape = if (th.gboard && k.kind == KeyKind.ENTER) RoundedCornerShape(50) else RoundedCornerShape(th.radius.dp)
+        Box(Modifier.fillMaxSize().graphicsLayer { scaleX = grow; scaleY = grow }
+            .then(if (th.ios) Modifier.shadow(2.dp, keyShape) else Modifier)
+            .keyLook(th, fill, down, keyShape).keyWash(KeyboardPrefs.keyFxNow, th.accent, with(androidx.compose.ui.platform.LocalDensity.current) { th.radius.dp.toPx() })
             .then(if (KeyboardPrefs.rgbNow == 2 && keyHue != null) Modifier.drawWithContent { drawContent(); val h = (keyHue.value + rect.left / maxOf(1f, st.rootW) * 300f) % 360f; drawRoundRect(Color.hsv(h, .9f, 1f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(th.radius.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx())) } else Modifier)
             // the chasing light: a bright arc runs round the edge of the key (turning once per colour cycle, each key a little ahead of the one beside it), the rest of the edge stays faint
             .then(if (KeyboardPrefs.rgbNow == 3 && keyHue != null) Modifier.drawWithContent {

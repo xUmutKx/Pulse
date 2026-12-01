@@ -15,6 +15,9 @@ class KbTheme(
     /** The Samsung look: its own bottom row (!#1, comma, the space bar with the language, period, the action key in the accent colour), the number row, round toolbar buttons. */
     val samsung: Boolean get() = id == "samsung"
 
+    /** The iOS-style look uses raised, softly rounded keycaps and the familiar grey function keys. */
+    val ios: Boolean get() = id == "ios"
+
     /** The Google Keyboard look: rounded keys (not pills), tight gaps, letter keys in one colour, the action key a pill in the accent colour (as Gboard draws it). */
     val gboard: Boolean get() = id == "gboard"
 
@@ -39,10 +42,10 @@ object KeyboardThemes {
     }
 
     /** The picker's order. */
-    val ids = listOf("samsung", "amoled", "gboard", "material", "win11", "win10", "win7", "xp", "win95", "retro", "midnight", "forest", "rose", "sunset", "contrast", "cvd", "custom")
+    val ids = listOf("ios", "samsung", "amoled", "gboard", "material", "win11", "win10", "win7", "xp", "win95", "retro", "midnight", "forest", "rose", "sunset", "contrast", "cvd", "custom")
 
     fun name(id: String) = when (id) {
-        "amoled" -> "SwiftKey"; "gboard" -> "Google Keyboard"; "material" -> "Material"; "samsung" -> "Samsung"; "win11" -> "Windows 11"; "win10" -> "Windows 10"; "win7" -> "Windows 7"
+        "ios" -> "iOS"; "amoled" -> "SwiftKey"; "gboard" -> "Google Keyboard"; "material" -> "Material"; "samsung" -> "Samsung"; "win11" -> "Windows 11"; "win10" -> "Windows 10"; "win7" -> "Windows 7"
         "xp" -> "Windows XP"; "win95" -> "Windows 95"; "retro" -> "Old phone"; "midnight" -> "Midnight"; "forest" -> "Forest"; "rose" -> "Rosé"; "sunset" -> "Sunset"; "contrast" -> "High contrast"; "cvd" -> "Colour-blind safe"; else -> "Custom"
     }
 
@@ -52,6 +55,8 @@ object KeyboardThemes {
     fun of(id: String, dark: Boolean): KbTheme = base(id, dark).let { if (id == "gboard" && KeyboardPrefs.gbGlass) it.glassed() else it }
 
     private fun base(id: String, dark: Boolean): KbTheme = when (id) {
+        "ios" -> if (dark) KbTheme(id, c(0xFF2C2C30), c(0xFF5C5C61), c(0xFFF9F9FB), c(0xFF444449), c(0xFFF9F9FB), c(0xFF0A84FF), c(0xFFFFFFFF), c(0xFF2C2C30), c(0xFF68686D), c(0xFFB7B7BC), 9, icons = "rounded")
+            else KbTheme(id, c(0xFFD1D3D9), c(0xFFFFFFFF), c(0xFF17171A), c(0xFFB6BAC2), c(0xFF17171A), c(0xFF007AFF), c(0xFFFFFFFF), c(0xFFD1D3D9), c(0xFFFFFFFF), c(0xFF676A70), 9, icons = "rounded")
         // an old phone's keypad: silver grey keys with a raised edge on a grey body, dark ink, an olive highlight (its small screen)
         "retro" -> KbTheme(id, c(0xFF8D9193), c(0xFFC9CCCE), c(0xFF1C1F21), c(0xFFA9ADB0), c(0xFF1C1F21), c(0xFFB5BE7A), c(0xFF1C1F21), c(0xFF8D9193), c(0xFFDADDDF), c(0xFF3A3F42), 18, bevel = true, border = c(0xFF5E6264), icons = "outlined")
         // new looks (the default stays as it was)

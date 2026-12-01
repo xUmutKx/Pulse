@@ -1,5 +1,6 @@
 package com.umutk.pulse.extras.keyboard
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -28,5 +29,14 @@ class KeyboardDictionaryTest {
     fun loose_similarity_ignores_very_short_words() {
         assertFalse(KeyboardDictionary.similarLoose("ab", "ac"))
         assertFalse(KeyboardDictionary.similarLoose("hello", "world"))
+    }
+
+    @Test
+    fun held_popup_starts_on_first_option_until_a_horizontal_slide() {
+        assertEquals(0, KeyboardLayouts.longPressPopupIndex(0f, 18f, 40f, 8))
+        assertEquals(0, KeyboardLayouts.longPressPopupIndex(18f, 18f, 40f, 8))
+        assertEquals(1, KeyboardLayouts.longPressPopupIndex(57f, 18f, 40f, 8))
+        assertEquals(2, KeyboardLayouts.longPressPopupIndex(58f, 18f, 40f, 8))
+        assertEquals(7, KeyboardLayouts.longPressPopupIndex(500f, 18f, 40f, 8))
     }
 }

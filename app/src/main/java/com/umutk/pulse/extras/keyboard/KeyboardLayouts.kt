@@ -1,6 +1,7 @@
 package com.umutk.pulse.extras.keyboard
 
 import java.util.Locale
+import kotlin.math.floor
 
 enum class KeyKind { CHAR, SHIFT, DELETE, ENTER, SPACE, MODE, EMOJI, MENU, COMMA, PERIOD, LANG, SYMBOLS2, MULTI }
 
@@ -37,6 +38,12 @@ object KeyboardLayouts {
         // a layout of the person's own, switched on for this language: its rows, the language's own long presses and capitals
         val rows = KbCustomLayouts.rowsFor(b.code)?.map { r -> r.filter { c -> !c.isWhitespace() } } ?: return b
         return Lang(b.code, b.name, rows, b.locale, b.alts)
+    }
+
+    /** Keeps a held popup on its first option until the finger deliberately slides horizontally. */
+    internal fun longPressPopupIndex(deltaX: Float, threshold: Float, cellWidth: Float, count: Int): Int {
+        if (count <= 1 || cellWidth <= 0f || deltaX <= threshold) return 0
+        return (1 + floor((deltaX - threshold) / cellWidth).toInt()).coerceIn(0, count - 1)
     }
 
     /** The letter rows of [code] as keys; [upper] gives capital letters. Without the number row the top letters carry their digit on long press. */
