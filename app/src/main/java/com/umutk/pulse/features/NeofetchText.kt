@@ -27,27 +27,21 @@ object NeofetchText {
     private val PALETTE = listOf(0xFF000000, 0xFFCD3131, 0xFF0DBC79, 0xFFE5E510, 0xFF2472C8, 0xFFBC3FBC, 0xFF11A8CD, 0xFFE5E5E5,
         0xFF666666, 0xFFF14C4C, 0xFF23D18B, 0xFFF5F543, 0xFF3B8EEA, 0xFFD670D6, 0xFF29B8DB, 0xFFFFFFFF).map { Color(it) }
 
-    /** The Android robot, the drawing of the real neofetch (its Android logo), for every Android version. */
+    /** A compact Android robot drawn entirely with printable ASCII. */
     @Suppress("UNUSED_PARAMETER")
     private fun logo(api: Int): List<String> = listOf(
-            "         -o          o-         ",
-            "          +hydNNNNdyh+          ",
-            "        +mMMMMMMMMMMMMm+        ",
-            "      `dMMm:NMMMMMMN:mMMd`      ",
-            "      hMMMMMMMMMMMMMMMMMMh      ",
-            "  ..  yyyyyyyyyyyyyyyyyyyy  ..  ",
-            ".mMMm`MMMMMMMMMMMMMMMMMMMM`mMMm.",
-            ":MMMM-MMMMMMMMMMMMMMMMMMMM-MMMM:",
-            ":MMMM-MMMMMMMMMMMMMMMMMMMM-MMMM:",
-            ":MMMM-MMMMMMMMMMMMMMMMMMMM-MMMM:",
-            ":MMMM-MMMMMMMMMMMMMMMMMMMM-MMMM:",
-            "-MMMM-MMMMMMMMMMMMMMMMMMMM-MMMM-",
-            " +yy+ MMMMMMMMMMMMMMMMMMMM +yy+ ",
-            "      mMMMMMMMMMMMMMMMMMMm      ",
-            "      `/++MMMMh++hMMMM++/`      ",
-            "          MMMMo  oMMMM          ",
-            "          MMMMo  oMMMM          ",
-            "          oNMm-  -mMNs          ",
+            "       .-\"\"\"\"\"-.",
+            "      /  .--.   \\",
+            "     |  /    \\   |",
+            "     | |  oo  |  |",
+            "     | |      |  |",
+            "     |  \\____/   |",
+            "      \\         /",
+            "      /|       |\\",
+            "     / |_______| \\",
+            "       |  | |  |",
+            "       |  | |  |",
+            "      /___| |___\\",
     )
 
     private fun uptime(): String {
@@ -163,8 +157,8 @@ object NeofetchText {
         right.add(listOf(NfSeg("-".repeat("pulse@$host".length), Color(0xFFFFFFFF))))
         info.take(rows).forEach { (k, v) -> right.add(listOf(NfSeg(k, KEY, true), NfSeg(": "), NfSeg(v))) }
         right.add(emptyList())
-        right.add(PALETTE.take(8).map { NfSeg("\u2588\u2588\u2588", it) })
-        right.add(PALETTE.drop(8).map { NfSeg("\u2588\u2588\u2588", it) })
+        right.add(PALETTE.take(8).map { NfSeg("###", it) })
+        right.add(PALETTE.drop(8).map { NfSeg("###", it) })
         return art to right
     }
 }
@@ -178,13 +172,12 @@ fun NeofetchCard(art: List<String>, right: List<List<NfSeg>>, fs: Float, shown: 
     val mono = androidx.compose.ui.text.font.FontFamily.Monospace
     val lh = (fs * 1.25f).sp
     androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.Top) {
-        // the logo as the real neofetch draws it: green, and the two letter pairs on the eyes' line (m: and :m) white
+        // Keep the logo readable in fonts that do not support block-drawing characters.
         val logo = androidx.compose.ui.text.buildAnnotatedString {
             art.take(shown).forEachIndexed { row, line ->
                 if (row > 0) append("\n")
-                line.forEachIndexed { j, ch ->
-                    val white = row == 3 && (j == 10 || j == 11 || j == 20 || j == 21)
-                    pushStyle(androidx.compose.ui.text.SpanStyle(color = if (white) Color(0xFFFFFFFF) else NeofetchText.GREEN)); append(ch.toString()); pop()
+                line.forEach { ch ->
+                    pushStyle(androidx.compose.ui.text.SpanStyle(color = NeofetchText.GREEN)); append(ch.toString()); pop()
                 }
             }
         }

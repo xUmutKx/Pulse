@@ -17,7 +17,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,8 +37,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -61,6 +64,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -159,6 +165,8 @@ fun VideoHub(onBack: () -> Unit) {
     var search by remember { mutableStateOf<String?>(null) }
     var sel by remember { mutableStateOf<Set<String>>(emptySet()) }
     var selMenu by remember { mutableStateOf(false) }
+    val entryHits = remember { HashMap<String, LayoutCoordinates>() }
+    var entryViewport by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var confirmDelete by remember { mutableStateOf<List<VideoItem>?>(null) }
     var infoFor by remember { mutableStateOf<VideoItem?>(null) }
     val netScope = rememberCoroutineScope()
@@ -332,31 +340,88 @@ fun VideoHub(onBack: () -> Unit) {
                 if (recentOn) add(Folder(RECENT, tr("Recent", "Son oynatılanlar"), emptyList()))
                 addAll(folders); addAll(list)
             }
+            val entryIds = entries.map { e -> if (e is VideoItem) "video:${e.key}" else "folder:${(e as Folder).key}" }
+            fun entryId(e: Any) = if (e is VideoItem) "video:${e.key}" else "folder:${(e as Folder).key}"
+            fun entryVideoKeys(e: Any): Set<String> = when (e) {
+                is VideoItem -> setOf(e.key)
+                is Folder -> e.vids.mapTo(linkedSetOf()) { it.key }
+                else -> emptySet()
+            }
+            val listState = rememberLazyListState()
+            val gridState = rememberLazyGridState()
+            val selectionAtGesture by androidx.compose.runtime.rememberUpdatedState(sel)
             val shape = RoundedCornerShape(sk.round.coerceAtMost(12.dp))
             val onOpen: (Any) -> Unit = { e ->
                 if (e is Folder) { at = e.key; search = null }
                 else if (e is VideoItem) play = Play(list, list.indexOf(e).coerceAtLeast(0))
             }
-            // a video or a folder: a long press chooses it, and while something is chosen a tap chooses or lets go
+            // A long press starts selection and keeps adding the entries crossed by the finger.
             val entryMod: (Any) -> Modifier = { e ->
                 val on = (e is VideoItem && e.key in sel) || (e is Folder && e.key != RECENT && e.vids.isNotEmpty() && e.vids.all { it.key in sel })
-                Modifier.background(if (on) sk.accent.copy(alpha = .28f) else Color.Transparent).combinedClickable(
-                    onClick = { if (sel.isNotEmpty() && e is VideoItem) toggle(e) else if (sel.isNotEmpty() && e is Folder && e.key != RECENT) toggleFolder(e) else onOpen(e) },
-                    onLongClick = { if (e is VideoItem) toggle(e) else if (e is Folder && e.key != RECENT) toggleFolder(e) },
-                )
+                Modifier.onGloballyPositioned { entryHits[entryId(e)] = it }
+                    .background(if (on) sk.accent.copy(alpha = .28f) else Color.Transparent)
+                    .clickable {
+                        if (sel.isNotEmpty() && e is VideoItem) toggle(e)
+                        else if (sel.isNotEmpty() && e is Folder && e.key != RECENT) toggleFolder(e)
+                        else onOpen(e)
+                    }
             }
+            val dragSelect = Modifier
+                .fillMaxSize()
+                .onGloballyPositioned { entryViewport = it }
+                .pointerInput(entryIds, prefs.grid) {
+                    var anchor = -1
+                    var base: Set<String> = emptySet()
+                    fun hitAt(position: androidx.compose.ui.geometry.Offset): Int {
+                        val root = entryViewport?.takeIf { it.isAttached }?.localToRoot(position) ?: return -1
+                        return entries.indices.firstOrNull { i ->
+                            entryHits[entryIds[i]]?.let { it.isAttached && it.boundsInRoot().contains(root) } == true
+                        } ?: -1
+                    }
+                    fun selectRange(to: Int) {
+                        if (anchor < 0 || to < 0) return
+                        val crossed = (minOf(anchor, to)..maxOf(anchor, to))
+                            .flatMap { entryVideoKeys(entries[it]) }
+                            .toSet()
+                        sel = base + crossed
+                    }
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = { position ->
+                            anchor = hitAt(position)
+                            base = selectionAtGesture
+                            selectRange(anchor)
+                        },
+                        onDragEnd = { anchor = -1 },
+                        onDragCancel = { anchor = -1 },
+                        onDrag = { change, _ ->
+                            change.consume()
+                            selectRange(hitAt(change.position))
+                            val rootY = entryViewport?.takeIf { it.isAttached }?.localToRoot(change.position)?.y ?: return@detectDragGesturesAfterLongPress
+                            val bounds = entryViewport?.takeIf { it.isAttached }?.boundsInRoot() ?: return@detectDragGesturesAfterLongPress
+                            if (rootY < bounds.top + 64.dp.toPx()) {
+                                netScope.launch { if (prefs.grid) gridState.scrollBy(-20f) else listState.scrollBy(-20f) }
+                            } else if (rootY > bounds.bottom - 64.dp.toPx()) {
+                                netScope.launch { if (prefs.grid) gridState.scrollBy(20f) else listState.scrollBy(20f) }
+                            }
+                        },
+                    )
+                }
             if (entries.isEmpty()) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { PIcon("folder", sk.sub, 48.dp) }
             } else if (prefs.grid) {
-                LazyVerticalGrid(GridCells.Adaptive(150.dp), Modifier.weight(1f).fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(entries) { e ->
-                        Entry(e, sk, prefs, shape, true, entryMod(e)) { i -> (e as? VideoItem)?.let { act(i, it) } }
+                Box(Modifier.weight(1f).fillMaxWidth().then(dragSelect)) {
+                    LazyVerticalGrid(GridCells.Adaptive(150.dp), Modifier.fillMaxSize(), state = gridState, contentPadding = androidx.compose.foundation.layout.PaddingValues(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(entries) { e ->
+                            Entry(e, sk, prefs, shape, true, entryMod(e)) { i -> (e as? VideoItem)?.let { act(i, it) } }
+                        }
                     }
                 }
             } else {
-                LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-                    items(entries) { e ->
-                        Entry(e, sk, prefs, shape, false, entryMod(e)) { i -> (e as? VideoItem)?.let { act(i, it) } }
+                Box(Modifier.weight(1f).fillMaxWidth().then(dragSelect)) {
+                    LazyColumn(Modifier.fillMaxSize(), state = listState) {
+                        items(entries) { e ->
+                            Entry(e, sk, prefs, shape, false, entryMod(e)) { i -> (e as? VideoItem)?.let { act(i, it) } }
+                        }
                     }
                 }
             }

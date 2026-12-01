@@ -42,7 +42,7 @@ object KeyboardThemes {
     }
 
     /** The picker's order. */
-    val ids = listOf("ios", "samsung", "amoled", "gboard", "material", "win11", "win10", "win7", "xp", "win95", "retro", "midnight", "forest", "rose", "sunset", "contrast", "cvd", "custom")
+    val ids = listOf("amoled", "samsung", "gboard", "ios", "material", "win11", "win10", "win7", "xp", "win95", "retro", "midnight", "forest", "rose", "sunset", "contrast", "cvd", "custom")
 
     fun name(id: String) = when (id) {
         "ios" -> "iOS"; "amoled" -> "SwiftKey"; "gboard" -> "Google Keyboard"; "material" -> "Material"; "samsung" -> "Samsung"; "win11" -> "Windows 11"; "win10" -> "Windows 10"; "win7" -> "Windows 7"

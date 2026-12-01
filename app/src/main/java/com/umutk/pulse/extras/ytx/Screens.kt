@@ -635,7 +635,11 @@ fun LibraryScreen(
     // signed out the History row shows what was watched on this phone; after signing in it is loaded again from the account
     var wasSignedOut by remember { mutableStateOf(!signedIn) }
     LaunchedEffect(signedIn) {
-        if (!signedIn) { wasSignedOut = true; lib.history.refresh() }
+        if (!signedIn) {
+            val justSignedOut = !wasSignedOut
+            wasSignedOut = true
+            if (justSignedOut) lib.history.refresh() else lib.history.ensureLoaded()
+        }
         if (signedIn) {
             if (wasSignedOut) { wasSignedOut = false; lib.history.refresh() } else lib.history.ensureLoaded()
             if (lib.playlists.isEmpty()) lib.loadPlaylists()

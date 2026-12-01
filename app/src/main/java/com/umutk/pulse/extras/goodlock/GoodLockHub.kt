@@ -63,20 +63,28 @@ private class Module(val label: String, val pkg: String, val version: String, va
 
 /** The names of the modules; the installed apps are matched to them by their label, so the package names need not be known. */
 private val NAMES = listOf("Good Lock", "QuickStar", "NavStar", "Keys Cafe", "LockStar", "ClockFace", "Home Up", "MultiStar", "NiceCatch", "Nice Shot", "One Hand Operation",
-    "Theme Park", "Wonderland", "SoundAssistant", "RegiStar", "Routines+", "Edge lighting", "Pentastic", "Camera Assistant", "Display Assistant", "Battery Assistant",
-    "Good Guardians", "Good Lock Plugin", "Edge Touch", "Wallpaper Classic", "Nice Lock", "Gallery Assistant", "Keyboard Assistant", "Dex Assistant", "Pattern Lock")
+    "Theme Park", "Wonderland", "SoundAssistant", "RegiStar", "Routines+", "Edge lighting+", "Pentastic", "Camera Assistant", "Display Assistant", "Battery Guardian",
+    "Good Guardians", "Edge Touch", "Thermal Guardian", "Memory Guardian", "App Booster")
 
 /** The modules grouped by what they change, shown as the headings of the "Not installed" list. */
 private val CATEGORIES = listOf(
-    tr("Lock screen", "Kilit ekranı") to listOf("LockStar", "Nice Lock", "Pattern Lock", "Keys Cafe", "ClockFace"),
-    tr("Home and edge", "Ana ekran ve kenar") to listOf("Home Up", "Edge lighting", "Edge Touch", "NavStar", "Pentastic"),
+    tr("Lock screen", "Kilit ekranı") to listOf("LockStar", "ClockFace"),
+    tr("Home and edge", "Ana ekran ve kenar") to listOf("Home Up", "Edge lighting+", "Edge Touch", "NavStar", "Pentastic"),
     tr("Quick panel and routines", "Hızlı panel ve rutinler") to listOf("QuickStar", "Routines+", "Good Guardians"),
-    tr("Camera and gallery", "Kamera ve galeri") to listOf("NiceCatch", "Nice Shot", "Camera Assistant", "Gallery Assistant"),
-    tr("Sound, display and battery", "Ses, ekran ve pil") to listOf("SoundAssistant", "Display Assistant", "Battery Assistant"),
-    tr("Look and theme", "Görünüm ve tema") to listOf("Theme Park", "Wonderland", "Wallpaper Classic"),
-    tr("Input and one hand", "Giriş ve tek el") to listOf("One Hand Operation", "Keyboard Assistant"),
-    tr("Other", "Diğer") to listOf("MultiStar", "RegiStar", "Dex Assistant", "Good Lock Plugin", "Good Lock"),
+    tr("Camera and gallery", "Kamera ve galeri") to listOf("NiceCatch", "Nice Shot", "Camera Assistant"),
+    tr("Sound, display and battery", "Ses, ekran ve pil") to listOf("SoundAssistant", "Display Assistant", "Battery Guardian"),
+    tr("Look and theme", "Görünüm ve tema") to listOf("Theme Park", "Wonderland"),
+    tr("Input and one hand", "Giriş ve tek el") to listOf("One Hand Operation", "Keys Cafe"),
+    tr("Other", "Diğer") to listOf("MultiStar", "RegiStar", "Good Lock"),
 )
+
+private fun normalizedName(value: String) = value.lowercase().filter(Char::isLetterOrDigit)
+
+private fun isModuleLabel(label: String, module: String): Boolean {
+    val actual = normalizedName(label)
+    val expected = normalizedName(module)
+    return actual == expected || actual == "${expected}plus" || actual == "${expected}assistant"
+}
 
 private fun installed(c: Context): List<Module> {
     val pm = c.packageManager
@@ -85,7 +93,7 @@ private fun installed(c: Context): List<Module> {
         .mapNotNull { ai ->
             val label = ai.loadLabel(pm).toString()
             if (!ai.packageName.startsWith("com.samsung") && !ai.packageName.startsWith("com.android.systemui.plugin")) return@mapNotNull null
-            if (NAMES.none { label.contains(it, true) }) return@mapNotNull null
+            if (NAMES.none { isModuleLabel(label, it) }) return@mapNotNull null
             val pi = runCatching { pm.getPackageInfo(ai.packageName, 0) }.getOrNull()
             Module(label, ai.packageName, pi?.versionName.orEmpty(), pi?.lastUpdateTime ?: 0L, pi?.let { com.umutk.pulse.Compat.longVersion(it) } ?: 0L)
         }.sortedBy { it.label.lowercase() }
@@ -95,9 +103,21 @@ private fun installed(c: Context): List<Module> {
 private class StoreInfo(val code: Long, val name: String)
 
 /** Packages of the modules that are not installed, for the version their store page shows (a wrong name is simply not answered). */
-private val KNOWN = mapOf("Good Lock" to "com.samsung.android.goodlock", "QuickStar" to "com.samsung.android.qstuner", "NavStar" to "com.samsung.systemui.navillera",
-    "Keys Cafe" to "com.samsung.android.keyscafe", "LockStar" to "com.samsung.systemui.lockstar", "Home Up" to "com.samsung.android.app.homestar", "MultiStar" to "com.samsung.android.multistar",
-    "SoundAssistant" to "com.samsung.android.soundassistant", "Theme Park" to "com.samsung.android.themedesigner")
+private val KNOWN = mapOf(
+    "Good Lock" to "com.samsung.android.goodlock", "QuickStar" to "com.samsung.android.qstuner",
+    "NavStar" to "com.samsung.systemui.navillera", "Keys Cafe" to "com.samsung.android.keyscafe",
+    "LockStar" to "com.samsung.systemui.lockstar", "ClockFace" to "com.samsung.android.app.clockface",
+    "Home Up" to "com.samsung.android.app.homestar", "MultiStar" to "com.samsung.android.multistar",
+    "NiceCatch" to "com.samsung.android.app.nicecatch", "Nice Shot" to "com.samsung.android.app.niceshot",
+    "One Hand Operation" to "com.samsung.android.sidegesturepad", "Theme Park" to "com.samsung.android.themedesigner",
+    "Wonderland" to "com.samsung.android.wonderland", "SoundAssistant" to "com.samsung.android.soundassistant",
+    "RegiStar" to "com.samsung.android.app.registar", "Routines+" to "com.samsung.android.app.routines",
+    "Pentastic" to "com.samsung.android.pentastic", "Camera Assistant" to "com.samsung.android.app.cameraassistant",
+    "Display Assistant" to "com.samsung.android.displayassistant", "Battery Guardian" to "com.samsung.android.batteryguardian",
+    "Good Guardians" to "com.samsung.android.goodguardians",
+    "Thermal Guardian" to "com.samsung.android.thermalguardian", "Memory Guardian" to "com.samsung.android.memoryguardian",
+    "App Booster" to "com.samsung.android.appbooster", "Edge Touch" to "com.samsung.android.edgetouch",
+)
 
 /**
  * The newest version of an app in Samsung's own store (the answer of the store's download service, the one the Galaxy Store itself asks): no download happens,
@@ -140,14 +160,13 @@ fun GoodLockHub(onBack: () -> Unit) {
             checking = false
         }
     }
-    fun check() = reload()
     LaunchedEffect(Unit) { reload() }
     // a module is outdated when the store lists a higher version code than the installed one
     fun latest(m: Module): String? = store[m.pkg]?.name?.takeIf { it.isNotBlank() }
     fun hasUpdate(m: Module): Boolean = store[m.pkg]?.let { it.code > m.code && m.code > 0L } == true
     val list = mods.orEmpty()
     // the names of the modules this phone does not have, in their groups (a name in no group goes to "Other")
-    val missing = NAMES.filter { n -> list.none { it.label.contains(n, true) } }
+    val missing = NAMES.filter { n -> list.none { isModuleLabel(it.label, n) } }
     val grouped = CATEGORIES.map { (title, names) -> title to names.filter { it in missing } }.toMutableList()
     val placed = grouped.flatMap { it.second }.toSet()
     val rest = missing.filter { it !in placed }
@@ -156,7 +175,7 @@ fun GoodLockHub(onBack: () -> Unit) {
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).clickable { onBack() }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 22.dp) }
             Text("Good Lock", color = T.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            Box(Modifier.size(40.dp).clickable { reload(); check() }, contentAlignment = Alignment.Center) { PIcon("refresh", T.text, 22.dp) }
+            Box(Modifier.size(40.dp).clickable { reload() }, contentAlignment = Alignment.Center) { PIcon("refresh", T.text, 22.dp) }
             ExtraLookIcon()
         }
         // a failed check is said out loud, never shown as "no updates"
@@ -247,14 +266,14 @@ private fun openModule(ctx: Context, pkg: String) {
 
 /** The app's page in the Galaxy Store (where the update is made), else its page on the store's website. */
 private fun openStore(ctx: Context, pkg: String) {
-    val ok = runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("samsungapps://ProductDetail/$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
-    if (!ok) runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://galaxystore.samsung.com/detail/$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    val label = runCatching { ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(pkg, 0)).toString() }
+        .getOrDefault(NAMES.firstOrNull { KNOWN[it] == pkg } ?: pkg)
+    openMirror(ctx, label)
 }
 
-/** The page of the newest release when the feed gave one, else the search for the name. */
+/** Search APKMirror directly for the module; no third-party search-results page or Galaxy Store redirect. */
 private fun openMirror(ctx: Context, label: String, link: String? = null) {
-    // the release page of the feed when it has one; else a web search limited to APKMirror and Samsung (the site's own search lists other apps)
     val url = link?.takeIf { it.startsWith("https://www.apkmirror.com/") }
-        ?: ("https://www.google.com/search?q=" + Uri.encode("site:apkmirror.com Samsung \"$label\" apk"))
+        ?: "https://www.apkmirror.com/?post_type=app_release&searchtype=apk&s=${Uri.encode(label)}"
     runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }

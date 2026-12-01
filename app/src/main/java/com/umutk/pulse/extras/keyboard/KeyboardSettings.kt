@@ -36,6 +36,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.key
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -307,6 +308,37 @@ fun KeyboardSettings(back: () -> Unit) {
             Switch(tr("Large key text", "Büyük tuş yazısı"), "", KeyboardPrefs.largeText) { KeyboardPrefs.largeText = it; save() }
             Switch(tr("Key pop-ups", "Tuş balonları"), "", KeyboardPrefs.keyPopups) { KeyboardPrefs.keyPopups = it; save() }
             Switch(tr("Long-press symbols", "Uzun basınca semboller"), tr("Accents and digits", "Aksanlar ve rakamlar"), KeyboardPrefs.longPressSymbols) { KeyboardPrefs.longPressSymbols = it; save() }
+            var holdKey by remember { mutableStateOf("") }
+            var holdText by remember { mutableStateOf("") }
+            var holdNote by remember { mutableStateOf("") }
+            Text(tr("Custom long-press shortcuts", "Özel basılı tutma kısayolları"), color = T.sub, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
+            Text(tr("Hold Q to type @ by default. Add another letter and its shortcut here.", "Q tuşunu basılı tutunca varsayılan olarak @ yazılır. Buradan başka bir harf ve kısayol ekle."),
+                color = T.sub, fontSize = 12.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                PField(holdKey, { holdKey = it.filter(Char::isLetter).take(1).lowercase() }, tr("Key", "Tuş"), Modifier.weight(1f))
+                PField(holdText, { holdText = it.filterNot { c -> c == '\n' || c == '\t' }.take(12); holdNote = "" }, tr("Text", "Metin"), Modifier.weight(2f))
+            }
+            if (holdNote.isNotEmpty()) Text(holdNote, color = T.sub, fontSize = 12.sp)
+            PButton(tr("Add shortcut", "Kısayol ekle"), compact = true, modifier = Modifier.padding(top = 6.dp)) {
+                val key = holdKey.lowercase()
+                val value = holdText.trim()
+                if (key.length != 1 || value.isEmpty()) {
+                    holdNote = tr("Enter one letter and a shortcut.", "Bir harf ve kısayol gir.")
+                } else {
+                    KeyboardPrefs.keyHoldShortcuts = KeyboardPrefs.keyHoldShortcuts + (key to value)
+                    save()
+                    holdKey = ""; holdText = ""; holdNote = ""
+                }
+            }
+            KeyboardPrefs.keyHoldShortcuts.toSortedMap().forEach { (key, value) ->
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp).clip(RoundedCornerShape(10.dp)).background(T.panel).padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(key.uppercase(), color = T.text, fontSize = 14.sp)
+                    Text(value, color = T.sub, fontSize = 13.sp, modifier = Modifier.weight(1f).padding(horizontal = 8.dp), maxLines = 1)
+                    Box(Modifier.clickable { KeyboardPrefs.keyHoldShortcuts = KeyboardPrefs.keyHoldShortcuts - key; save() }.padding(6.dp), contentAlignment = Alignment.Center) {
+                        PIcon("close", T.sub, 16.dp)
+                    }
+                }
+            }
             Switch(tr("Language on the space key", "Boşluk tuşunda dil adı"), "", KeyboardPrefs.spaceLabel) { KeyboardPrefs.spaceLabel = it; save() }
         }
 
@@ -510,6 +542,32 @@ fun KeyboardSettings(back: () -> Unit) {
                     PChip(KeyboardPrefs.oneHand == k, n) { KeyboardPrefs.oneHand = k; save() }
                 }
             }
+            Box(
+                Modifier.fillMaxWidth().height(66.dp).padding(top = 6.dp)
+                    .clip(RoundedCornerShape(10.dp)).background(T.panel).padding(6.dp),
+            ) {
+                val previewWidth = if (KeyboardPrefs.oneHand == "off") 1f else .72f
+                val previewAlignment = when (KeyboardPrefs.oneHand) {
+                    "left" -> Alignment.CenterStart
+                    "right" -> Alignment.CenterEnd
+                    else -> Alignment.Center
+                }
+                Column(
+                    Modifier.align(previewAlignment).fillMaxWidth(previewWidth).padding(horizontal = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    listOf("qwertyuiop", "asdfghjkl", "zxcvbnm").forEach { line ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            line.forEach { key ->
+                                Box(
+                                    Modifier.weight(1f).height(12.dp).clip(RoundedCornerShape(3.dp)).background(T.sub.copy(alpha = .14f)),
+                                    contentAlignment = Alignment.Center,
+                                ) { Text(key.toString(), color = T.sub, fontSize = 7.sp) }
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         // typing
@@ -553,6 +611,9 @@ fun KeyboardSettings(back: () -> Unit) {
             PSlider((KeyboardPrefs.autoRatio - 70) / 30f, { KeyboardPrefs.autoRatio = 70 + (it * 30).roundToInt() }, 0f..1f, onDone = { save() })
             Switch(tr("Comma inside a word is a slip", "Kelime içindeki virgül hatadır"), tr("A comma typed straight before a letter is taken out and the word goes on", "Harften hemen önce yazılan virgül silinir, kelime devam eder"), KeyboardPrefs.commaSlip) { KeyboardPrefs.commaSlip = it; save() }
             Text(tr("Keep clipboard items for", "Pano öğeleri şu kadar saklansın"), color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+            Switch(tr("Update longer copied text", "Daha uzun kopyalanan metni güncelle"),
+                tr("When a copied text extends an existing clipboard entry, replace it instead of adding a near-duplicate. On by default.", "Kopyalanan metin panodaki bir kaydın devamıysa benzer bir kayıt eklemek yerine güncelle. Varsayılan olarak açık."),
+                KeyboardPrefs.mergeClipPrefixes) { KeyboardPrefs.mergeClipPrefixes = it; save() }
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(1 to tr("1 hour", "1 saat"), 3 to tr("3 hours", "3 saat"), 24 to tr("1 day", "1 gün"), 168 to tr("1 week", "1 hafta"), 0 to tr("Never delete", "Hiç silme")).forEach { (h, label) ->
                     val on = KeyboardPrefs.clipHours == h
@@ -1244,27 +1305,29 @@ private fun ItemPicker(all: List<Pair<String, String>>, csv: String, onChange: (
     ) {
         chosen.forEach { id ->
             val dragging = drag == id
-            Box(
-                Modifier.width(tileW).height(46.dp).graphicsLayer { translationX = if (dragging) off else 0f; alpha = if (dragging) .75f else 1f; scaleX = if (dragging) 1.08f else 1f; scaleY = if (dragging) 1.08f else 1f }
-                    .clip(RoundedCornerShape(8.dp)).background(if (picked == id) T.text.copy(alpha = .28f) else T.text.copy(alpha = .14f))
-                    .clickable { picked = if (picked == id) null else id }
-                    .pointerInput(id) {
-                        detectDragGesturesAfterLongPress(
-                            onDragStart = { drag = id; off = 0f; picked = null },
-                            onDragEnd = { drag = null; off = 0f }, onDragCancel = { drag = null; off = 0f },
-                        ) { change, d ->
-                            change.consume(); off += d.x
-                            val w = tileW.toPx() + 4 * dens
-                            val l = cur; val i = l.indexOf(id)
-                            if (off > w * .6f && i < l.lastIndex) { push(l.toMutableList().also { it.add(i + 1, it.removeAt(i)) }.joinToString(",")); off -= w }
-                            else if (off < -w * .6f && i > 0) { push(l.toMutableList().also { it.add(i - 1, it.removeAt(i)) }.joinToString(",")); off += w }
-                        }
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(name(id), color = T.text, fontSize = 12.sp, maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                if (picked == id) Box(Modifier.align(Alignment.TopEnd).size(20.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFFC42B1C)).clickable { push((chosen - id).joinToString(",")); picked = null }, contentAlignment = Alignment.Center) {
-                    Text("×", color = Color.White, fontSize = 14.sp)
+            key(id) {
+                Box(
+                    Modifier.width(tileW).height(46.dp).graphicsLayer { translationX = if (dragging) off else 0f; alpha = if (dragging) .75f else 1f; scaleX = if (dragging) 1.08f else 1f; scaleY = if (dragging) 1.08f else 1f }
+                        .clip(RoundedCornerShape(8.dp)).background(if (picked == id) T.text.copy(alpha = .28f) else T.text.copy(alpha = .14f))
+                        .clickable { picked = if (picked == id) null else id }
+                        .pointerInput(id) {
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = { drag = id; off = 0f; picked = null },
+                                onDragEnd = { drag = null; off = 0f }, onDragCancel = { drag = null; off = 0f },
+                            ) { change, d ->
+                                change.consume(); off += d.x
+                                val w = tileW.toPx() + 4 * dens
+                                val l = cur; val i = l.indexOf(id)
+                                if (off > w * .6f && i < l.lastIndex) { push(l.toMutableList().also { it.add(i + 1, it.removeAt(i)) }.joinToString(",")); off -= w }
+                                else if (off < -w * .6f && i > 0) { push(l.toMutableList().also { it.add(i - 1, it.removeAt(i)) }.joinToString(",")); off += w }
+                            }
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(name(id), color = T.text, fontSize = 12.sp, maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    if (picked == id) Box(Modifier.align(Alignment.TopEnd).size(20.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFFC42B1C)).clickable { push((chosen - id).joinToString(",")); picked = null }, contentAlignment = Alignment.Center) {
+                        Text("×", color = Color.White, fontSize = 14.sp)
+                    }
                 }
             }
         }

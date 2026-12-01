@@ -27,6 +27,7 @@ import com.umutk.pulse.PChip
 import com.umutk.pulse.PField
 import com.umutk.pulse.Shell
 import com.umutk.pulse.T
+import com.umutk.pulse.WinAlert
 import com.umutk.pulse.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -39,11 +40,11 @@ import kotlin.math.roundToInt
  * density follows the resolution, so a quarter of the pixels needs a quarter of the density, counted from the phone's OWN density and not from
  * what is set at the moment (a half-size screen at half the density, then a quarter-size one left at that density, made everything twice too big).
  * Changing it needs root or Shizuku (`wm size`, `wm density`). A change is kept only when it is confirmed: unconfirmed, the old values come back after
- * 15 seconds, by three independent ways: a guard process in the shell (still runs when the screen has become unusable and the app is gone), the countdown
+ * 10 seconds, by three independent ways: a guard process in the shell (still runs when the screen has become unusable and the app is gone), the countdown
  * in the app, and a check when the tool is opened again.
  */
 private const val MARK = "/data/local/tmp/pulse_res_pending"
-private const val GRACE_S = 15
+private const val GRACE_S = 10
 
 /** The phone's own display values and what is set now (an override is what `wm` reports on top of the physical value). */
 private class Disp(val nW: Int, val nH: Int, val nDpi: Int, val cW: Int, val cH: Int, val cDpi: Int, val ovSize: Boolean, val ovDpi: Boolean)
@@ -140,8 +141,22 @@ fun ResolutionTool() {
                 val nw = wT.toIntOrNull()
                 if (keepRatio && nw != null) { hT = even(nw * d.nH / d.nW.toFloat()).toString(); dT = (d.nDpi * nw / d.nW.toFloat()).roundToInt().toString() }
             }, tr("Width", "Genişlik"), Modifier.weight(1f))
-            PField(hT, { hT = it.filter { c -> c.isDigit() } }, tr("Height", "Yükseklik"), Modifier.weight(1f))
-            PField(dT, { dT = it.filter { c -> c.isDigit() } }, "dpi", Modifier.weight(1f))
+            PField(hT, { v ->
+                hT = v.filter { c -> c.isDigit() }
+                val nh = hT.toIntOrNull()
+                if (keepRatio && nh != null) {
+                    wT = even(nh * d.nW / d.nH.toFloat()).toString()
+                    dT = (d.nDpi * nh / d.nH.toFloat()).roundToInt().toString()
+                }
+            }, tr("Height", "Yükseklik"), Modifier.weight(1f))
+            PField(dT, { v ->
+                dT = v.filter { c -> c.isDigit() }
+                val nd = dT.toIntOrNull()
+                if (keepRatio && nd != null && nd > 0) {
+                    wT = (d.nW * nd / d.nDpi.toFloat()).roundToInt().toString()
+                    hT = (d.nH * nd / d.nDpi.toFloat()).roundToInt().toString()
+                }
+            }, "dpi", Modifier.weight(1f))
         }
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PChip(keepRatio, tr("Keep the ratio and the density in step", "Oran ve yoğunluk birlikte gitsin")) { keepRatio = !keepRatio }
@@ -157,17 +172,18 @@ fun ResolutionTool() {
         }
     }
     if (pendRestore.isNotEmpty()) {
-        PCard {
-            Text(tr("Keep these settings?", "Bu ayarlar kalsın mı?") + "  ($left s)", color = T.text, fontSize = 16.sp)
-            Text(tr("Without an answer the old values come back by themselves.", "Cevap verilmezse eski değerler kendiliğinden geri gelir."), color = T.sub, fontSize = 13.sp)
-            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        WinAlert(
+            onDismissRequest = { putBack() },
+            title = { Text(tr("Keep these settings?", "Bu ayarlar kalsın mı?") + "  ($left s)", color = T.text) },
+            text = { Text(tr("Without an answer the old values come back by themselves.", "Cevap verilmezse eski değerler kendiliğinden geri gelir."), color = T.sub) },
+            confirmButton = {
                 PButton(tr("Keep", "Kalsın")) {
                     pendRestore = ""; deadline = 0L; sp.edit().remove("restore").remove("deadline").apply()
                     scope.launch { withContext(Dispatchers.IO) { Shell.run("rm -f $MARK") }; reload++ }
                 }
-                PButton(tr("Go back now", "Şimdi geri dön"), danger = true) { putBack() }
-            }
-        }
+            },
+            dismissButton = { PButton(tr("Go back now", "Şimdi geri dön"), danger = true) { putBack() } },
+        )
     } else {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PButton(tr("Apply", "Uygula"), Modifier.weight(1f)) {

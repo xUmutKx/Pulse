@@ -280,8 +280,8 @@ private fun StandByUi(ctx: Context, onClose: () -> Unit) {
     val curtainOn = remember { StandByPrefs.curtain(ctx) }
     val reveal = remember { androidx.compose.animation.core.Animatable(if (curtainOn) 0f else 1f) }
     val sc = androidx.compose.runtime.rememberCoroutineScope()
-    LaunchedEffect(Unit) { if (curtainOn) reveal.animateTo(1f, androidx.compose.animation.core.tween(560, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
-    val closeIt: () -> Unit = { sc.launch { if (curtainOn) reveal.animateTo(0f, androidx.compose.animation.core.tween(420, easing = androidx.compose.animation.core.FastOutSlowInEasing)); onClose() } }
+    LaunchedEffect(Unit) { if (curtainOn) reveal.animateTo(1f, androidx.compose.animation.core.tween(330, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+    val closeIt: () -> Unit = { sc.launch { if (curtainOn) reveal.animateTo(0f, androidx.compose.animation.core.tween(330, easing = androidx.compose.animation.core.FastOutSlowInEasing)); onClose() } }
     val faceAlpha = ((reveal.value - .55f) / .45f).coerceIn(0f, 1f)
     Box(
         Modifier.fillMaxSize()

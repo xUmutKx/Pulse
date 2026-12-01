@@ -1083,9 +1083,12 @@ private fun QualitySelectionDialog(
 
 @Composable
 private fun DownloadFolderSelectionDialog(
+    title: String,
     currentPath: String,
+    defaultPath: String,
+    defaultLabel: String,
+    music: Boolean,
     onResetDefault: () -> Unit,
-    onSelectMusic: () -> Unit,
     onCustomPick: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -1100,7 +1103,7 @@ private fun DownloadFolderSelectionDialog(
         ) {
             Column(modifier = Modifier.fillMaxWidth().padding(20.dp)) {
                 Text(
-                    text = I18n.t("download_location", "Download Location"),
+                    text = title,
                     fontFamily = RoundedHeavy,
                     fontWeight = FontWeight.Bold,
                     fontSize = 18.sp,
@@ -1116,8 +1119,7 @@ private fun DownloadFolderSelectionDialog(
                 )
                 Spacer(Modifier.height(14.dp))
 
-                val defaultDir = Downloads.defaultDownloadDir().absolutePath
-                val isDefault = currentPath == defaultDir
+                val isDefault = currentPath == defaultPath
 
                 Row(
                     modifier = Modifier
@@ -1129,7 +1131,7 @@ private fun DownloadFolderSelectionDialog(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
-                        Icons.Rounded.Download,
+                        if (music) Icons.Rounded.MusicNote else Icons.Rounded.Download,
                         contentDescription = null,
                         tint = if (isDefault) c.primary else c.onSurfaceVariant,
                         modifier = Modifier.size(24.dp),
@@ -1137,13 +1139,15 @@ private fun DownloadFolderSelectionDialog(
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Download/YTXTube Downloads",
+                            text = defaultLabel,
                             fontWeight = if (isDefault) FontWeight.SemiBold else FontWeight.Medium,
                             fontSize = 13.sp,
                             color = if (isDefault) c.primary else c.onSurface,
                         )
                         Text(
-                            text = I18n.t("default_dir_sub", "Default public Downloads directory"),
+                            text = if (music) {
+                                com.umutk.pulse.tr("Audio downloads appear in music players", "Ses indirmeleri müzik çalarlarda görünür")
+                            } else I18n.t("default_dir_sub", "Default public Downloads directory"),
                             fontSize = 11.sp,
                             color = c.onSurfaceVariant,
                         )
@@ -1155,45 +1159,7 @@ private fun DownloadFolderSelectionDialog(
 
                 Spacer(Modifier.height(6.dp))
 
-                val musicDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "YTXTube").absolutePath
-                val isMusic = currentPath == musicDir
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(if (isMusic) c.primaryContainer.copy(alpha = 0.5f) else Color.Transparent)
-                        .pressable { onSelectMusic() }
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        Icons.Rounded.MusicNote,
-                        contentDescription = null,
-                        tint = if (isMusic) c.primary else c.onSurfaceVariant,
-                        modifier = Modifier.size(24.dp),
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Music/YTXTube",
-                            fontWeight = if (isMusic) FontWeight.SemiBold else FontWeight.Medium,
-                            fontSize = 13.sp,
-                            color = if (isMusic) c.primary else c.onSurface,
-                        )
-                        Text(
-                            text = I18n.t("music_dir_sub", "Dedicated Music directory"),
-                            fontSize = 11.sp,
-                            color = c.onSurfaceVariant,
-                        )
-                    }
-                    if (isMusic) {
-                        Icon(Icons.Rounded.Check, null, tint = c.primary, modifier = Modifier.size(18.dp))
-                    }
-                }
-
-                Spacer(Modifier.height(6.dp))
-
-                val isCustom = !isDefault && !isMusic
+                val isCustom = !isDefault
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1251,13 +1217,19 @@ private fun GeneralModificationContent(context: Context) {
     val c = MaterialTheme.colorScheme
     var showVideoQualityDialog by remember { mutableStateOf(false) }
     var showShortsQualityDialog by remember { mutableStateOf(false) }
-    var showFolderDialog by remember { mutableStateOf(false) }
+    var showVideoFolderDialog by remember { mutableStateOf(false) }
+    var showAudioFolderDialog by remember { mutableStateOf(false) }
 
     // Pulse's own folder picker (the phone's storage in Pulse's look), not Android's
-    val folderPicker = rememberLauncherForActivityResult(
+    val videoFolderPicker = rememberLauncherForActivityResult(
         contract = com.umutk.pulse.PulsePick.PickFolder()
     ) { path: String? ->
         if (!path.isNullOrBlank()) Downloads.setCustomDownloadDir(File(path))
+    }
+    val audioFolderPicker = rememberLauncherForActivityResult(
+        contract = com.umutk.pulse.PulsePick.PickFolder()
+    ) { path: String? ->
+        if (!path.isNullOrBlank()) Downloads.setCustomMusicDownloadDir(File(path))
     }
 
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -1410,11 +1382,15 @@ private fun GeneralModificationContent(context: Context) {
         )
         Spacer(Modifier.height(2.dp))
 
-        val currentPath = Downloads.currentDownloadDir.absolutePath
         SettingsClickRow(
-            title = I18n.t("select_download_folder", "Select Download folder"),
-            subtitle = currentPath,
-            onClick = { showFolderDialog = true },
+            title = com.umutk.pulse.tr("Video download folder", "Video indirme klasörü"),
+            subtitle = Downloads.currentDownloadDir.absolutePath,
+            onClick = { showVideoFolderDialog = true },
+        )
+        SettingsClickRow(
+            title = com.umutk.pulse.tr("Audio download folder", "Ses indirme klasörü"),
+            subtitle = Downloads.currentMusicDownloadDir.absolutePath,
+            onClick = { showAudioFolderDialog = true },
         )
     }
 
@@ -1452,23 +1428,41 @@ private fun GeneralModificationContent(context: Context) {
         )
     }
 
-    if (showFolderDialog) {
+    if (showVideoFolderDialog) {
         DownloadFolderSelectionDialog(
+            title = com.umutk.pulse.tr("Video download location", "Video indirme konumu"),
             currentPath = Downloads.currentDownloadDir.absolutePath,
+            defaultPath = Downloads.defaultDownloadDir().absolutePath,
+            defaultLabel = "Download/Pulse/YTXTube",
+            music = false,
             onResetDefault = {
                 Downloads.resetToDefaultDownloadDir()
-                showFolderDialog = false
-            },
-            onSelectMusic = {
-                val musicDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "YTXTube")
-                Downloads.setCustomDownloadDir(musicDir)
-                showFolderDialog = false
+                showVideoFolderDialog = false
             },
             onCustomPick = {
-                runCatching { folderPicker.launch(Unit) }
-                showFolderDialog = false
+                videoFolderPicker.launch(Unit)
+                showVideoFolderDialog = false
             },
-            onDismiss = { showFolderDialog = false }
+            onDismiss = { showVideoFolderDialog = false }
+        )
+    }
+
+    if (showAudioFolderDialog) {
+        DownloadFolderSelectionDialog(
+            title = com.umutk.pulse.tr("Audio download location", "Ses indirme konumu"),
+            currentPath = Downloads.currentMusicDownloadDir.absolutePath,
+            defaultPath = Downloads.defaultMusicDir().absolutePath,
+            defaultLabel = "Music/YTXTube",
+            music = true,
+            onResetDefault = {
+                Downloads.resetToDefaultMusicDownloadDir()
+                showAudioFolderDialog = false
+            },
+            onCustomPick = {
+                audioFolderPicker.launch(Unit)
+                showAudioFolderDialog = false
+            },
+            onDismiss = { showAudioFolderDialog = false }
         )
     }
 }

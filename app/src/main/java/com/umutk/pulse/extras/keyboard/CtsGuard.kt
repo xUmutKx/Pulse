@@ -1,5 +1,6 @@
 package com.umutk.pulse.extras.keyboard
 
+import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import com.umutk.pulse.extras.blackout.Privilege
@@ -14,36 +15,84 @@ import kotlin.concurrent.thread
 object CtsGuard {
     // Pixel (Android 14+), the older "long press home" one, Samsung's
     private val KEYS = listOf("search_press_hold_nav_handle_enabled", "search_long_press_home_enabled", "assist_long_press_home_enabled", "touch_and_hold_to_search")
-    @Volatile private var saved: Map<String, String>? = null
+    private const val PREFS = "pulse_cts_guard"
+    private const val BACKUP = "restore_values"
+    private val lock = Any()
+    @Volatile private var blockRequested = false
+    private var saved: Map<String, String>? = null
     private val main = Handler(Looper.getMainLooper())
+
+    private fun preferences(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     private fun ready(): Boolean {
         if (Privilege.mode == Privilege.Mode.None) Privilege.detect()
         return Privilege.mode != Privilege.Mode.None
     }
 
+    private fun readBackup(context: Context): Map<String, String>? =
+        preferences(context).getString(BACKUP, null)?.lineSequence()?.mapNotNull { line ->
+            val key = line.substringBefore('=', "")
+            val value = line.substringAfter('=', "")
+            if (key in KEYS && value.isNotBlank()) key to value else null
+        }?.toMap()?.takeIf { it.isNotEmpty() }
+
     /** The keyboard came up: the settings that are on are turned off, their values kept. */
-    fun block() = thread(name = "cts-block") {
-        if (saved != null || !ready()) return@thread
-        val now = KEYS.associateWith { Privilege.run("settings get secure $it").text.trim() }.filterValues { it == "1" }
-        if (now.isEmpty()) return@thread
-        saved = now
-        Privilege.run(now.keys.joinToString("; ") { "settings put secure $it 0" })
+    fun block(context: Context) {
+        blockRequested = true
+        thread(name = "cts-block") {
+            synchronized(lock) {
+                if (!blockRequested || !ready()) return@synchronized
+                if (saved == null) saved = readBackup(context)
+                if (saved != null && !restoreLocked(context)) return@synchronized
+                val now = KEYS.associateWith { Privilege.run("settings get secure $it").text.trim() }.filterValues { it == "1" }
+                if (!blockRequested || now.isEmpty()) return@synchronized
+                if (!preferences(context).edit().putString(BACKUP, now.entries.joinToString("\n") { "${it.key}=${it.value}" }).commit()) return@synchronized
+                saved = now
+                Privilege.run(now.keys.joinToString("; ") { "settings put secure $it 0" })
+                if (!blockRequested) restoreLocked(context)
+            }
+        }
     }
 
     /** The keyboard went away: the settings come back as they were. */
-    fun restore() = thread(name = "cts-restore") {
-        val s = saved ?: return@thread
-        saved = null
-        Privilege.run(s.entries.joinToString("; ") { "settings put secure ${it.key} ${it.value}" })
+    fun restore(context: Context) {
+        blockRequested = false
+        thread(name = "cts-restore") {
+            synchronized(lock) { restoreLocked(context) }
+        }
     }
 
-    /** The Win key held: Circle to Search opens (the settings back on, a long press of Home), then it is blocked again while the keyboard is still up. */
-    fun openNow(keyboardUp: () -> Boolean) = thread(name = "cts-open") {
+    private fun restoreLocked(context: Context): Boolean {
+        val s = saved ?: readBackup(context) ?: return true
+        if (!ready()) return false
+        Privilege.run(s.entries.joinToString("; ") { "settings put secure ${it.key} ${it.value}" })
+        if (s.all { (key, value) -> Privilege.run("settings get secure $key").text.trim() == value }) {
+            saved = null
+            preferences(context).edit().remove(BACKUP).commit()
+            return true
+        }
+        saved = s
+        return false
+    }
+
+    /** The Win key held: Circle to Search opens (the settings back on for a moment and a long press of Home is sent). */
+    fun openNow(context: Context, keyboardUp: () -> Boolean) = thread(name = "cts-open") {
         if (!ready()) return@thread
-        val s = saved
-        if (s != null) Privilege.run(s.entries.joinToString("; ") { "settings put secure ${it.key} ${it.value}" })
-        Privilege.run("input keyevent --longpress 3")
-        main.postDelayed({ if (s != null && keyboardUp()) thread { if (saved != null) Privilege.run(s.keys.joinToString("; ") { "settings put secure $it 0" }) } }, 4000)
+        val s = synchronized(lock) {
+            if (saved == null) saved = readBackup(context)
+            val current = saved
+            if (current != null) Privilege.run(current.entries.joinToString("; ") { "settings put secure ${it.key} ${it.value}" })
+            Privilege.run("input keyevent --longpress 3")
+            current
+        }
+        if (s != null) main.postDelayed({
+            if (keyboardUp()) {
+                thread(name = "cts-reblock") {
+                    synchronized(lock) {
+                        if (blockRequested && saved != null) Privilege.run(s.keys.joinToString("; ") { "settings put secure $it 0" })
+                    }
+                }
+            } else restore(context)
+        }, 4000)
     }
 }

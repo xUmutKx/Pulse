@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -45,7 +47,7 @@ import com.umutk.pulse.tr
 
 /**
  * Big text: write a message and show it across the whole screen in huge letters, in the colours you pick, still or running across like a signboard
- * (for a concert, a pick-up sign, a note to someone far away). The screen stays on while the message shows; a tap closes it.
+ * (for a concert, a pick-up sign, a note to someone far away). The screen stays on while the message shows; a double tap closes it.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -78,7 +80,9 @@ fun BigTextTool() {
             // the screen stays on while the message shows
             val view = androidx.compose.ui.platform.LocalView.current
             androidx.compose.runtime.DisposableEffect(Unit) { view.keepScreenOn = true; onDispose { view.keepScreenOn = false } }
-            Box(Modifier.fillMaxSize().background(bg).clickable { show = false }, contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxSize().background(bg).pointerInput(Unit) {
+                detectTapGestures(onDoubleTap = { show = false })
+            }, contentAlignment = Alignment.Center) {
                 if (run) Text(text.trim(), color = fg, fontSize = size.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false, modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, velocity = (size * .9f).dp))
                 else Text(text.trim(), color = fg, fontSize = (size * .6f).sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, modifier = Modifier.padding(16.dp))
             }

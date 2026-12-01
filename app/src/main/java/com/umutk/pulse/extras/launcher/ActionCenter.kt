@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.Screenshot
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Nfc
+import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.BlurCircular
 import androidx.compose.material.icons.outlined.HourglassEmpty
@@ -137,6 +138,7 @@ internal val QUICK = listOf(
     QTile(Icons.Outlined.LocationOn, "Location", "Konum", toggle(::locOn, "cmd location set-location-enabled true", "cmd location set-location-enabled false", Settings.ACTION_LOCATION_SOURCE_SETTINGS), ::locOn),
     QTile(Icons.Outlined.AirplanemodeActive, "Airplane mode", "Uçak modu", ::airplane, ::airOn),
     QTile(Icons.Outlined.CameraAlt, "Camera", "Kamera", { c -> runCatching { c.startActivity(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }),
+    QTile(Icons.Outlined.QrCode2, "QR reader", "QR okuyucu", { c -> com.umutk.pulse.features.startQrReader(c) }),
     QTile(Icons.Outlined.Cast, "Connect", "Bağlan", settings(Settings.ACTION_CAST_SETTINGS)),
     // Pulse's own screen recorder, in a window of the launcher (or its own screen when windows are off)
     QTile(Icons.Outlined.FiberManualRecord, "Screen recorder", "Ekran kaydı", { c -> openDesktopItem(c, "pulse:x:screenrec", "win11") }),

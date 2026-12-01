@@ -1177,6 +1177,15 @@ fun YtxTubeApp() {
         if (pip.active) {
             Box(Modifier.fillMaxSize().background(Color.Black)) {
                 sharedSurface(Modifier.fillMaxSize().aspectFit(player.videoAspect))
+                player.captionText?.let { caption ->
+                    CaptionOverlay(
+                        text = caption,
+                        small = true,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(horizontal = 4.dp, vertical = 4.dp),
+                    )
+                }
             }
         }
 

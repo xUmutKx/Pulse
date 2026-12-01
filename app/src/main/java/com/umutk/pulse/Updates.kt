@@ -49,7 +49,6 @@ import java.net.URL
 object Updates {
     private const val PREFS = "pulse_updates"
     private const val ENDPOINT = "https://api.github.com/repos/xUmutKx/Pulse/releases/latest"
-    private const val GAP = 12L * 3600_000L
     private const val CHANNEL = "pulse_app_updates"
     private const val NOTIFICATION_ID = 2049
 
@@ -110,12 +109,9 @@ object Updates {
         }.getOrNull()
     }
 
-    /** The start-up check: at most once per 12 hours, and not for a version the user already dismissed. */
+    /** Checks GitHub's latest release on each app start, and skips versions the user already dismissed. */
     suspend fun due(ctx: Context): Release? {
         val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val now = System.currentTimeMillis()
-        if (now - p.getLong("last", 0L) < GAP) return null
-        p.edit().putLong("last", now).apply()
         val r = fetch() ?: return null
         if (!newer(r.version, installed(ctx)) || r.version == p.getString("skip", null)) return null
         notifyAvailable(ctx, r)

@@ -81,7 +81,12 @@ object ClipStore {
         val text = t.trim()
         if (text.isEmpty() || text.length > 300_000) return load(c)
         val same = items.firstOrNull { it.image == null && it.text == text }
-        items = items.filter { it !== same } + ClipItem(System.currentTimeMillis(), text, null, System.currentTimeMillis(), same?.pinned == true)
+            ?: if (KeyboardPrefs.mergeClipPrefixes && text.length >= 12) {
+                items.filter { it.image == null && it.text.length >= 12 && text.startsWith(it.text) }
+                    .maxByOrNull { it.text.length }
+            } else null
+        val now = System.currentTimeMillis()
+        items = items.filter { it !== same } + ClipItem(now, text, null, now, same?.pinned == true)
         trim(c); write(c)
         return load(c)
     }

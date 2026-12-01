@@ -488,6 +488,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
 
     override fun onCreate() {
         super.onCreate()
+        CtsGuard.restore(this)
         // the person's own touch sound and key font, read once
         runCatching { KeyboardEffects.loadOwn(this); KbFont.load(this) }
         live = this
@@ -824,7 +825,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
 
     override fun onDestroy() {
         runCatching { unregisterReceiver(videoPlaybackReceiver) }
-        CtsGuard.restore()
+        CtsGuard.restore(this)
         runCatching { recognizer?.destroy() }; recognizer = null
         clipboard?.removePrimaryClipChangedListener(clipListener)
         stopShotWatch()
@@ -1101,10 +1102,15 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         st.ctrl = 0; st.alt = 0; st.win = 0; st.shiftMod = 0; st.fnOpen = false
         heldMods.clear(); heldPrev.clear(); heldUsed.clear()
     }
-    override fun onFinishInputView(finishingInput: Boolean) { super.onFinishInputView(finishingInput); backToKeys(); stopShotWatch() }
+    override fun onFinishInputView(finishingInput: Boolean) {
+        CtsGuard.restore(this)
+        super.onFinishInputView(finishingInput)
+        backToKeys()
+        stopShotWatch()
+    }
     override fun onWindowHidden() {
         stopShotWatch()
-        CtsGuard.restore()
+        CtsGuard.restore(this)
         super.onWindowHidden(); backToKeys(); st.floatArmed = false
         mirrorPrefs()
         // the touch area is asked again at once: a hidden keyboard takes no touches
@@ -1120,7 +1126,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             kbRoot?.let { androidx.core.view.ViewCompat.requestApplyInsets(it) }
         }
         // with root or Shizuku the phone's "hold the home bar" search is really turned off while the keyboard is up (CtsGuard)
-        if (KeyboardPrefs.blockCts) CtsGuard.block() else CtsGuard.restore()
+        if (KeyboardPrefs.blockCts) CtsGuard.block(this) else CtsGuard.restore(this)
     }
 
     override fun onWindowShown() {
@@ -2942,7 +2948,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             heldPrev[id] = get(); heldMods[id] = SystemClock.uptimeMillis(); heldUsed.remove(id)
             if (get() == 0) set(1)
             // the Win key held for a moment: Circle to Search, on purpose (it is blocked otherwise while the keyboard is up)
-            if (id == "win" && KeyboardPrefs.blockCts) { val t0 = heldMods[id]; kbRoot?.postDelayed({ if (heldMods[id] == t0 && id !in heldUsed) { heldUsed.add(id); CtsGuard.openNow { isInputViewShown } } }, 450) }
+            if (id == "win" && KeyboardPrefs.blockCts) { val t0 = heldMods[id]; kbRoot?.postDelayed({ if (heldMods[id] == t0 && id !in heldUsed) { heldUsed.add(id); CtsGuard.openNow(this@PulseKeyboardService) { isInputViewShown } } }, 450) }
         } else {
             val prev = heldPrev.remove(id) ?: 0; val t0 = heldMods.remove(id) ?: return
             val used = heldUsed.remove(id)

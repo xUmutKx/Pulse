@@ -138,31 +138,46 @@ object MsgPrefs {
     fun setMuted(c: Context, s: Set<String>) { p(c).edit().putStringSet("muted", s.toSet()).apply() }
     fun unreadFirst(c: Context) = p(c).getBoolean("unreadFirst", false)
     fun setUnreadFirst(c: Context, v: Boolean) { p(c).edit().putBoolean("unreadFirst", v).apply() }
-    fun globalBubbleColor(c: Context, sent: Boolean): Int =
-        p(c).getInt(if (sent) "bubble_out" else "bubble_in", DEFAULT_MESSAGE_BUBBLE)
-    fun themeId(c: Context) = p(c).getInt("chat_theme", -1)
-    fun chatBackground(c: Context): Int? {
+    private fun chatKey(address: String?, key: String) =
+        if (address.isNullOrBlank()) key else "chat_${Uri.encode(address)}_$key"
+    fun globalBubbleColor(c: Context, sent: Boolean, address: String? = null): Int {
         val prefs = p(c)
-        return if (prefs.contains("chat_background")) prefs.getInt("chat_background", 0) else null
+        val key = chatKey(address, if (sent) "bubble_out" else "bubble_in")
+        return prefs.getInt(key, prefs.getInt(if (sent) "bubble_out" else "bubble_in", DEFAULT_MESSAGE_BUBBLE))
     }
-    fun chatWallpaper(c: Context): String? = p(c).getString("chat_wallpaper", null)
-    fun setChatWallpaper(c: Context, uri: String?) {
+    fun themeId(c: Context, address: String? = null) =
+        p(c).getInt(chatKey(address, "chat_theme"), p(c).getInt("chat_theme", -1))
+    fun chatBackground(c: Context, address: String? = null): Int? {
+        val prefs = p(c)
+        val key = chatKey(address, "chat_background")
+        return if (prefs.contains(key)) prefs.getInt(key, 0) else if (address != null) chatBackground(c) else null
+    }
+    fun chatWallpaper(c: Context, address: String? = null): String? =
+        p(c).getString(chatKey(address, "chat_wallpaper"), if (address != null) p(c).getString("chat_wallpaper", null) else null)
+    fun setChatWallpaper(c: Context, uri: String?, address: String? = null) {
         p(c).edit().apply {
-            if (uri == null) remove("chat_wallpaper") else putString("chat_wallpaper", uri)
+            val key = chatKey(address, "chat_wallpaper")
+            if (uri == null) remove(key) else putString(key, uri)
         }.apply()
     }
-    fun chatAccent(c: Context) = p(c).getInt("chat_accent", 0xFF8C6EFF.toInt())
-    fun chatPattern(c: Context) = p(c).getString("chat_pattern", "none") ?: "none"
-    fun chatAnimated(c: Context) = p(c).getBoolean("chat_animated", true)
-    fun setThemeId(c: Context, id: Int) { p(c).edit().putInt("chat_theme", id).apply() }
-    fun setChatBackground(c: Context, color: Int?) {
+    fun chatAccent(c: Context, address: String? = null) =
+        p(c).getInt(chatKey(address, "chat_accent"), p(c).getInt("chat_accent", 0xFF8C6EFF.toInt()))
+    fun chatPattern(c: Context, address: String? = null) =
+        p(c).getString(chatKey(address, "chat_pattern"), p(c).getString("chat_pattern", "none")) ?: "none"
+    fun chatAnimated(c: Context, address: String? = null) =
+        p(c).getBoolean(chatKey(address, "chat_animated"), p(c).getBoolean("chat_animated", true))
+    fun setThemeId(c: Context, id: Int, address: String? = null) {
+        p(c).edit().putInt(chatKey(address, "chat_theme"), id).apply()
+    }
+    fun setChatBackground(c: Context, color: Int?, address: String? = null) {
         p(c).edit().apply {
-            if (color == null) remove("chat_background") else putInt("chat_background", color)
+            val key = chatKey(address, "chat_background")
+            if (color == null) remove(key) else putInt(key, color)
         }.apply()
     }
-    fun setChatAccent(c: Context, color: Int) { p(c).edit().putInt("chat_accent", color).apply() }
-    fun setChatPattern(c: Context, pattern: String) { p(c).edit().putString("chat_pattern", pattern).apply() }
-    fun setChatAnimated(c: Context, animated: Boolean) { p(c).edit().putBoolean("chat_animated", animated).apply() }
+    fun setChatAccent(c: Context, color: Int, address: String? = null) { p(c).edit().putInt(chatKey(address, "chat_accent"), color).apply() }
+    fun setChatPattern(c: Context, pattern: String, address: String? = null) { p(c).edit().putString(chatKey(address, "chat_pattern"), pattern).apply() }
+    fun setChatAnimated(c: Context, animated: Boolean, address: String? = null) { p(c).edit().putBoolean(chatKey(address, "chat_animated"), animated).apply() }
     fun hasBubbleOverride(c: Context, address: String, sent: Boolean): Boolean =
         address.isNotBlank() && p(c).contains(bubbleKey(address, sent))
     fun bubbleColor(c: Context, address: String, sent: Boolean): Int {
@@ -171,8 +186,8 @@ object MsgPrefs {
         if (address.isBlank()) return global
         return prefs.getInt(bubbleKey(address, sent), global)
     }
-    fun setGlobalBubbleColor(c: Context, sent: Boolean, color: Int) {
-        p(c).edit().putInt(if (sent) "bubble_out" else "bubble_in", color).apply()
+    fun setGlobalBubbleColor(c: Context, sent: Boolean, color: Int, address: String? = null) {
+        p(c).edit().putInt(chatKey(address, if (sent) "bubble_out" else "bubble_in"), color).apply()
     }
     fun setBubbleColor(c: Context, address: String, sent: Boolean, color: Int?) {
         if (address.isBlank()) return
@@ -374,12 +389,9 @@ fun MessagesScreen(back: () -> Unit) {
     var outgoingBubbleColor by remember { mutableIntStateOf(MsgPrefs.globalBubbleColor(ctx, true)) }
     var themeRevision by remember { mutableIntStateOf(0) }
     var wallpaperRevision by remember { mutableIntStateOf(0) }
-    val chatWallpaper = remember(wallpaperRevision) { MsgPrefs.chatWallpaper(ctx) }
+    var appearanceAddress by remember { mutableStateOf<String?>(null) }
     var chatAnimated by remember { mutableStateOf(MsgPrefs.chatAnimated(ctx)) }
     var themeEditor by remember { mutableStateOf(false) }
-    val activeTheme = remember(themeRevision, bubbleColorsRevision, chatAnimated) {
-        currentMessageTheme(ctx).copy(animated = chatAnimated)
-    }
     var pins by remember { mutableStateOf(MsgPrefs.pinned(ctx)) }
     var blocks by remember { mutableStateOf(MsgPrefs.blocked(ctx)) }
     var archives by remember { mutableStateOf(MsgPrefs.archived(ctx)) }
@@ -388,6 +400,11 @@ fun MessagesScreen(back: () -> Unit) {
     var askSuspect by remember { mutableStateOf(false) }
     val startIntent = remember { MsgCore.activityOf(ctx)?.intent }
     var open by remember { mutableStateOf<SmsThread?>(MsgCore.addressOf(startIntent)?.let { SmsThread(-1L, it, null, "", 0L) }) }
+    val themeAddress = if (themeEditor) appearanceAddress else open?.address
+    val chatWallpaper = remember(wallpaperRevision, themeAddress) { MsgPrefs.chatWallpaper(ctx, themeAddress) }
+    val activeTheme = remember(themeRevision, bubbleColorsRevision, chatAnimated, themeAddress) {
+        currentMessageTheme(ctx, themeAddress).copy(animated = chatAnimated)
+    }
     var newMode by remember { mutableStateOf(false) }
     // conversations picked by a long press, for the bulk actions above the list
     var picked by remember { mutableStateOf(setOf<String>()) }
@@ -403,10 +420,6 @@ fun MessagesScreen(back: () -> Unit) {
     var numMenu by remember { mutableStateOf<String?>(null) }
     var sigText by remember { mutableStateOf(MsgPrefs.signature(ctx)) }
     var delaySec by remember { mutableIntStateOf(MsgPrefs.sendDelay(ctx)) }
-    var aiPromptOpen by remember { mutableStateOf(false) }
-    var aiPrompt by remember { mutableStateOf("") }
-    var aiBusy by remember { mutableStateOf(false) }
-    val aiScope = androidx.compose.runtime.rememberCoroutineScope()
     var muted by remember { mutableStateOf(MsgPrefs.muted(ctx)) }
     // a message waiting to go out: (number, text, seconds left); Undo puts the text back in the box
     var queued by remember { mutableStateOf<Triple<String, String, Int>?>(null) }
@@ -422,12 +435,13 @@ fun MessagesScreen(back: () -> Unit) {
     // the file picked for one conversation (by address); it goes out as MMS with that conversation's text
     val attach = remember { mutableStateMapOf<String, Uri>() }
     var pickFor by remember { mutableStateOf("") }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val pickFile = rememberLauncherForActivityResult(com.umutk.pulse.PulsePick.GetContent()) { uri ->
         if (uri != null && pickFor.isNotEmpty()) attach[pickFor] = uri
     }
     val pickWallpaper = rememberLauncherForActivityResult(com.umutk.pulse.PulsePick.OpenDocument()) { uri ->
         if (uri != null) {
-            aiScope.launch {
+            scope.launch {
                 val copied = withContext(Dispatchers.IO) {
                     runCatching {
                         val temp = java.io.File(ctx.filesDir, "chat-wallpaper.tmp")
@@ -443,8 +457,8 @@ fun MessagesScreen(back: () -> Unit) {
                     }.getOrNull()
                 }
                 if (copied != null) {
-                    val oldFile = MsgPrefs.chatWallpaper(ctx)?.let { runCatching { java.io.File(Uri.parse(it).path.orEmpty()) }.getOrNull() }
-                    MsgPrefs.setChatWallpaper(ctx, Uri.fromFile(copied).toString())
+                            val oldFile = MsgPrefs.chatWallpaper(ctx, appearanceAddress)?.let { runCatching { java.io.File(Uri.parse(it).path.orEmpty()) }.getOrNull() }
+                            MsgPrefs.setChatWallpaper(ctx, Uri.fromFile(copied).toString(), appearanceAddress)
                     oldFile?.takeIf { it.parentFile == ctx.filesDir && it.name.startsWith("chat-wallpaper-") }?.delete()
                     wallpaperRevision++
                 } else Toast.makeText(ctx, tr("Could not save wallpaper", "Duvar kâğıdı kaydedilemedi"), Toast.LENGTH_LONG).show()
@@ -454,8 +468,7 @@ fun MessagesScreen(back: () -> Unit) {
     var reload by remember { mutableIntStateOf(0) }
     val listState = rememberLazyListState()
     fun goBack() {
-        if (aiPromptOpen) { if (!aiBusy) aiPromptOpen = false }
-        else if (themeEditor) { themeEditor = false; settings = true }
+        if (themeEditor) { themeEditor = false; settings = appearanceAddress == null; appearanceAddress = null }
         else if (settings) settings = false
         else if (newMode) newMode = false
         else if (open != null) open = null
@@ -464,6 +477,7 @@ fun MessagesScreen(back: () -> Unit) {
     }
 
     LaunchedEffect(Unit) { if (!granted) ask.launch(MESSAGE_PERMS) }
+    LaunchedEffect(open?.address) { if (!themeEditor) chatAnimated = MsgPrefs.chatAnimated(ctx, open?.address) }
     // a conversation that is open is read: its notification goes and its unread count is cleared
     LaunchedEffect(open?.address) {
         val addr = open?.address ?: return@LaunchedEffect
@@ -532,7 +546,12 @@ fun MessagesScreen(back: () -> Unit) {
             }
             if (t != null && !settings && !themeEditor && !newMode) {
                 if (t.address.isNotEmpty()) MessagesIcon("call") { ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(t.address)))) }
-                if (t.address.isNotEmpty()) MessagesIcon("palette") { bubblePickerFor = t.address }
+                if (t.address.isNotEmpty()) MessagesIcon("palette") {
+                    appearanceAddress = t.address
+                    chatAnimated = MsgPrefs.chatAnimated(ctx, t.address)
+                    settings = false
+                    themeEditor = true
+                }
                 MessagesIcon("search") { threadSearch = !threadSearch; threadQuery = "" }
                 MessagesIcon("share") { shareThread(ctx, t.name ?: t.address, msgs.orEmpty()) }
             } else if (granted && !settings && !themeEditor && !newMode) {
@@ -546,57 +565,63 @@ fun MessagesScreen(back: () -> Unit) {
             }
             themeEditor -> MessageAppearanceEditor(
                 theme = activeTheme,
-                selectedId = MsgPrefs.themeId(ctx),
+                selectedId = MsgPrefs.themeId(ctx, appearanceAddress),
                 animated = chatAnimated,
                 wallpaperUri = chatWallpaper,
                 onPickWallpaper = { pickWallpaper.launch(arrayOf("image/*")) },
                 onClearWallpaper = {
-                    MsgPrefs.chatWallpaper(ctx)?.let { raw ->
+                    MsgPrefs.chatWallpaper(ctx, appearanceAddress)?.let { raw ->
                         val file = runCatching { java.io.File(Uri.parse(raw).path.orEmpty()) }.getOrNull()
                         file?.takeIf { it.parentFile == ctx.filesDir && it.name.startsWith("chat-wallpaper-") }?.delete()
                     }
-                    MsgPrefs.setChatWallpaper(ctx, null)
+                    MsgPrefs.setChatWallpaper(ctx, null, appearanceAddress)
                     wallpaperRevision++
                 },
                 onPreset = { preset ->
-                    MsgPrefs.setThemeId(ctx, preset.id)
-                    MsgPrefs.setGlobalBubbleColor(ctx, false, preset.incoming)
-                    MsgPrefs.setGlobalBubbleColor(ctx, true, preset.outgoing)
-                    MsgPrefs.setChatBackground(ctx, preset.background)
-                    MsgPrefs.setChatAccent(ctx, preset.accent)
-                    MsgPrefs.setChatPattern(ctx, preset.pattern)
+                    MsgPrefs.setThemeId(ctx, preset.id, appearanceAddress)
+                    MsgPrefs.setGlobalBubbleColor(ctx, false, preset.incoming, appearanceAddress)
+                    MsgPrefs.setGlobalBubbleColor(ctx, true, preset.outgoing, appearanceAddress)
+                    appearanceAddress?.let { address ->
+                        MsgPrefs.setBubbleColor(ctx, address, false, null)
+                        MsgPrefs.setBubbleColor(ctx, address, true, null)
+                    }
+                    MsgPrefs.setChatBackground(ctx, preset.background, appearanceAddress)
+                    MsgPrefs.setChatAccent(ctx, preset.accent, appearanceAddress)
+                    MsgPrefs.setChatPattern(ctx, preset.pattern, appearanceAddress)
                     chatAnimated = preset.animated
-                    MsgPrefs.setChatAnimated(ctx, preset.animated)
+                    MsgPrefs.setChatAnimated(ctx, preset.animated, appearanceAddress)
                     incomingBubbleColor = preset.incoming
                     outgoingBubbleColor = preset.outgoing
                     themeRevision++
                     bubbleColorsRevision++
                 },
                 onColor = { target, color ->
-                    MsgPrefs.setThemeId(ctx, -1)
+                    MsgPrefs.setThemeId(ctx, -1, appearanceAddress)
                     when (target) {
                         MessageThemeColor.INCOMING -> {
                             incomingBubbleColor = color
-                            MsgPrefs.setGlobalBubbleColor(ctx, false, color)
+                            MsgPrefs.setGlobalBubbleColor(ctx, false, color, appearanceAddress)
+                            appearanceAddress?.let { MsgPrefs.setBubbleColor(ctx, it, false, color) }
                         }
                         MessageThemeColor.OUTGOING -> {
                             outgoingBubbleColor = color
-                            MsgPrefs.setGlobalBubbleColor(ctx, true, color)
+                            MsgPrefs.setGlobalBubbleColor(ctx, true, color, appearanceAddress)
+                            appearanceAddress?.let { MsgPrefs.setBubbleColor(ctx, it, true, color) }
                         }
-                        MessageThemeColor.BACKGROUND -> MsgPrefs.setChatBackground(ctx, color)
-                        MessageThemeColor.ACCENT -> MsgPrefs.setChatAccent(ctx, color)
+                        MessageThemeColor.BACKGROUND -> MsgPrefs.setChatBackground(ctx, color, appearanceAddress)
+                        MessageThemeColor.ACCENT -> MsgPrefs.setChatAccent(ctx, color, appearanceAddress)
                     }
                     themeRevision++
                     bubbleColorsRevision++
                 },
                 onPattern = { pattern ->
-                    MsgPrefs.setThemeId(ctx, -1)
-                    MsgPrefs.setChatPattern(ctx, pattern)
+                    MsgPrefs.setThemeId(ctx, -1, appearanceAddress)
+                    MsgPrefs.setChatPattern(ctx, pattern, appearanceAddress)
                     themeRevision++
                 },
                 onAnimated = {
                     chatAnimated = it
-                    MsgPrefs.setChatAnimated(ctx, it)
+                    MsgPrefs.setChatAnimated(ctx, it, appearanceAddress)
                     themeRevision++
                 },
             )
@@ -621,7 +646,7 @@ fun MessagesScreen(back: () -> Unit) {
                     MsgPrefs.setThemeId(ctx, -1)
                     bubbleColorsRevision++
                     themeRevision++
-                }, onOpenAppearance = { settings = false; themeEditor = true })
+                }, onOpenAppearance = { settings = false; appearanceAddress = null; chatAnimated = MsgPrefs.chatAnimated(ctx); themeEditor = true })
             newMode -> Column(Modifier.fillMaxWidth().weight(1f)) {
                 Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     PField(newTo, { newTo = it }, tr("Message to…", "Mesaj gönder…"), Modifier.weight(1f).fillMaxWidth())
@@ -741,36 +766,6 @@ fun MessagesScreen(back: () -> Unit) {
                 val parts = runCatching { smsManager(ctx).divideMessage(draft).size }.getOrDefault(1)
                 // a picked file goes as MMS with the text; without one it is a plain SMS
                 val file = attach[addr]
-                fun requestAiDraft() {
-                    val request = aiPrompt.trim()
-                    if (aiBusy || request.isEmpty()) return
-                    aiBusy = true
-                    aiScope.launch {
-                        val contextText = msgs.orEmpty().takeLast(8).joinToString("\n") {
-                            (if (it.sent) tr("Me", "Ben") else openName ?: addr) + ": " + it.body.take(500)
-                        }
-                        val result = withContext(Dispatchers.IO) {
-                            runCatching {
-                                com.umutk.pulse.extras.ai.AiEngine.once(
-                                    ctx,
-                                    "Write a concise, natural text-message draft. Match the user's language and requested tone. Never claim to send it. Reply with the draft only.",
-                                    "Recent conversation:\n$contextText\n\nDraft request: $request",
-                                    256,
-                                )
-                            }
-                        }
-                        aiBusy = false
-                        if (result.isFailure) {
-                            Toast.makeText(ctx, tr("Could not draft: ${result.exceptionOrNull()?.message ?: "AI error"}", "Taslak oluşturulamadı: ${result.exceptionOrNull()?.message ?: "AI hatası"}"), Toast.LENGTH_LONG).show()
-                        } else if (result.getOrNull().isNullOrBlank()) {
-                            Toast.makeText(ctx, tr("Pulse AI needs a chat model in AI > Models", "Pulse AI için AI > Modeller bölümünde sohbet modeli gerekli"), Toast.LENGTH_LONG).show()
-                        } else {
-                            drafts[addr] = result.getOrNull().orEmpty()
-                            aiPrompt = ""
-                            aiPromptOpen = false
-                        }
-                    }
-                }
                 fun sendNow(quickReaction: String? = null) {
                     val body = quickReaction ?: (drafts[addr] ?: "").trim()
                     if (addr.isEmpty()) return
@@ -809,50 +804,15 @@ fun MessagesScreen(back: () -> Unit) {
                 }
                 Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     MessagesIcon("attach", black = true) { pickFor = addr; pickFile.launch("*/*") }
-                    if (aiPromptOpen) {
-                        val promptFocus = remember { androidx.compose.ui.focus.FocusRequester() }
-                        LaunchedEffect(aiPromptOpen) { promptFocus.requestFocus() }
-                        Row(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(T.panel).padding(start = 12.dp, end = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            BasicTextField(
-                                value = aiPrompt,
-                                onValueChange = { aiPrompt = it },
-                                modifier = Modifier.weight(1f).padding(vertical = 12.dp).focusRequester(promptFocus),
-                                singleLine = true,
-                                textStyle = TextStyle(color = T.text, fontSize = 15.sp),
-                                cursorBrush = SolidColor(T.accent),
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                                keyboardActions = KeyboardActions(onSend = { requestAiDraft() }),
-                                decorationBox = { inner ->
-                                    Box {
-                                        if (aiPrompt.isEmpty()) Text(tr("Ask Pulse AI…", "Pulse AI'ye sor…"), color = T.sub, fontSize = 15.sp, maxLines = 1)
-                                        inner()
-                                    }
-                                },
-                            )
-                            if (aiPrompt.isNotEmpty()) MessagesIcon("close", black = true) { aiPrompt = "" }
+                    MessageComposerField(draft, { drafts[addr] = it }, tr("Message", "Mesaj"), Modifier.weight(1f)) { sendNow() }
+                    if (draft.isBlank() && file == null) {
+                        Box(Modifier.size(42.dp).clip(CircleShape).background(Color(activeTheme.accent))
+                            .combinedClickable(onClick = {}, onLongClick = { sendNow(activeTheme.emoji) }),
+                            contentAlignment = Alignment.Center) {
+                            Text(activeTheme.emoji, fontSize = 21.sp)
                         }
-                    } else MessageComposerField(draft, { drafts[addr] = it }, tr("Message", "Mesaj"), Modifier.weight(1f)) { sendNow() }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(Modifier.size(34.dp).clip(CircleShape).background(Color.Black).clickable {
-                            if (!aiBusy) {
-                                if (aiPromptOpen) aiPromptOpen = false
-                                else { aiPrompt = ""; aiPromptOpen = true }
-                            }
-                        }, contentAlignment = Alignment.Center) {
-                            Text("AI", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        }
-                        if (aiPromptOpen) MessagesIcon("send", black = true) { requestAiDraft() }
-                        else if (draft.isBlank() && file == null) {
-                            Box(Modifier.size(42.dp).clip(CircleShape).background(Color(activeTheme.accent)).clickable { sendNow(activeTheme.emoji) },
-                                contentAlignment = Alignment.Center) {
-                                Text(activeTheme.emoji, fontSize = 21.sp)
-                            }
-                        } else MessagesIcon("send", black = true) { sendNow() }
-                    }
+                    } else MessagesIcon("send", black = true) { sendNow() }
                 }
-                if (aiBusy) Text(tr("Pulse AI is writing on this device…", "Pulse AI bu cihazda yazıyor…"), color = T.sub, fontSize = 11.sp,
-                    modifier = Modifier.padding(start = 58.dp, bottom = 4.dp))
             }
         }
         bubblePickerFor?.let { address ->
@@ -1010,10 +970,10 @@ private fun MessagesItem(
     val m = list[k]
     val hasOverride = remember(address, m.sent, bubbleColorsRevision) { MsgPrefs.hasBubbleOverride(ctx, address, m.sent) }
     val bubbleColor = remember(address, m.sent, bubbleColorsRevision) { MsgPrefs.bubbleColor(ctx, address, m.sent) }
-    val startColor = if (theme.id >= 0 && !hasOverride) {
+    val startColor = if (!hasOverride) {
         if (m.sent) theme.outgoing else theme.incoming
     } else bubbleColor
-    val endColor = if (theme.id >= 0 && !hasOverride) {
+    val endColor = if (!hasOverride) {
         if (m.sent) theme.outgoingEnd else theme.incomingEnd
     } else bubbleColor
     val ink = if (relativeLuminance(startColor) > 0.48f) Color.Black else Color.White

@@ -414,6 +414,18 @@ fun PlayerScreen(
         MorphingMiniDetails(state, morph)
         }
 
+        if (!state.isMusicMode && interactive && state.scrubPreviewMs == null) {
+            state.captionText?.let { caption ->
+                CaptionOverlay(
+                    text = caption,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .zIndex(5f)
+                        .padding(horizontal = 24.dp)
+                        .padding(bottom = bottom + (if (state.videoControlsVisible) 80.dp else 20.dp)),
+                )
+            }
+        }
 
         if (state.sheet == PlayerSheet.Comments) {
             val detailItem = state.details?.item
@@ -546,6 +558,7 @@ private fun VideoStage(state: PlayerState, morph: PlayerMorph, onCollapse: () ->
             portraitEdgeScrub = true,
             onPullDown = { morph.dragBy(it) },
             onPullEnd = { v -> morph.settle(v, false) },
+            showCaptionOverlay = !interactive,
             modifier = stage,
         )
     }

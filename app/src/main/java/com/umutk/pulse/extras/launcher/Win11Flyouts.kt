@@ -92,8 +92,14 @@ private fun QuickFlyout(taskbar: Dp) {
     var rev by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     // the tiles on show (kept in a list the user edits with the pencil): nine to a page
     val qp = remember { ctx.getSharedPreferences("pulse_quick_tiles", Context.MODE_PRIVATE) }
-    val defaults = remember { listOf("Wi-Fi", "Bluetooth", "Airplane mode", "Battery saver", "Rotation lock", "Flashlight", "Location", "Cellular", "Screen recorder", "Motion cues", "Floating timer", "Auto clicker", "Screenshot", "Private DNS", "Dark mode", "NFC", "Sync", "Quiet hours") }
+    val defaults = remember { listOf("Wi-Fi", "Bluetooth", "Airplane mode", "Battery saver", "Rotation lock", "Flashlight", "Location", "Cellular", "QR reader", "Screen recorder", "Motion cues", "Floating timer", "Auto clicker", "Screenshot", "Private DNS", "Dark mode", "NFC", "Sync", "Quiet hours") }
     var shown by remember { mutableStateOf(qp.getString("shown", null)?.split("|")?.filter { n -> QUICK.any { it.en == n } } ?: defaults) }
+    LaunchedEffect(Unit) {
+        if (!qp.getBoolean("qrReaderTileAdded", false)) {
+            shown = (shown + "QR reader").distinct()
+            qp.edit().putString("shown", shown.joinToString("|")).putBoolean("qrReaderTileAdded", true).apply()
+        }
+    }
     var editing by remember { mutableStateOf(false) }
     val names = if (editing) QUICK.map { it.en }.filter { it != "All settings" } else shown
     val tiles = remember(names) { names.mapNotNull { n -> QUICK.firstOrNull { it.en == n } } }

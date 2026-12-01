@@ -177,6 +177,7 @@ fun VideoContent(
     // a pull down on the stage follows the finger (the player shrinks as it is pulled) and settles on release; null: the old one-step collapse
     onPullDown: ((Float) -> Unit)? = null,
     onPullEnd: ((Float) -> Unit)? = null,
+    showCaptionOverlay: Boolean = true,
 ) {
 
 
@@ -752,21 +753,19 @@ fun VideoContent(
         }
 
         val captionText = state.captionText
-        if (!scrubbing && captionText != null) {
+        val inPip = pip?.active == true
+        if (showCaptionOverlay && !inPip && !scrubbing && captionText != null) {
             val captionLift by animateDpAsState(
                 targetValue = if (controlsVisible) EdgeScrubTimeRowBottomPad + EdgeScrubTimeRowHeight + 10.dp else 20.dp,
                 animationSpec = if (reduced) tween(0) else tween(200, easing = Motion.Emphasized),
                 label = "captionLift",
             )
-            // in the small picture-in-picture window the subtitles stay on: smaller letters, close to the edges, nothing else lifts them
-            val inPip = pip?.active == true
             CaptionOverlay(
                 text = captionText,
-                small = inPip,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(horizontal = if (inPip) 4.dp else 24.dp)
-                    .padding(bottom = if (inPip) 4.dp else captionLift),
+                    .padding(horizontal = 24.dp)
+                    .padding(bottom = captionLift),
             )
         }
 
@@ -1385,7 +1384,7 @@ private const val SeekStepMs = 10_000L
 
 /** YouTube-style caption plate: black rounded box, white centred text, no chrome. */
 @Composable
-private fun CaptionOverlay(text: String, modifier: Modifier = Modifier, small: Boolean = false) {
+internal fun CaptionOverlay(text: String, modifier: Modifier = Modifier, small: Boolean = false) {
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(7.dp))

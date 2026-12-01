@@ -15,10 +15,10 @@ object KeyboardLayouts {
     private const val DIGITS = "1234567890"
 
     private val en = Lang("en", "English", listOf("qwertyuiop", "asdfghjkl", "zxcvbnm"), Locale.ENGLISH, mapOf(
-        'a' to "àáâäãåāæąă", 'e' to "èéêëēęėě", 'i' to "ìíîïīįı", 'o' to "òóôöõøœōő", 'u' to "ùúûüūůűų", 'c' to "çćčĉ", 'n' to "ñńň", 's' to "śšßşŝ", 'y' to "ýÿŷ", 'z' to "žźż",
+        'q' to "@", 'a' to "àáâäãåāæąă", 'e' to "èéêëēęėě", 'i' to "ìíîïīįı", 'o' to "òóôöõøœōő", 'u' to "ùúûüūůűų", 'c' to "çćčĉ", 'n' to "ñńň", 's' to "śšßşŝ", 'y' to "ýÿŷ", 'z' to "žźż",
         'l' to "łľĺ", 'd' to "ðďđ", 'g' to "ğĝ", 't' to "ťþţ", 'r' to "řŕ", 'w' to "ŵ", 'h' to "ĥħ", 'j' to "ĵ"))
     private val tr = Lang("tr", "Türkçe", listOf("qwertyuıopğü", "asdfghjklşi", "zxcvbnmöç"), Locale("tr", "TR"), mapOf(
-        'a' to "âáàäãåā", 'e' to "éêèëēę", 'i' to "îíìïī", 'ı' to "î", 'o' to "ôóòõøœ", 'u' to "ûúùūů", 'c' to "çćč", 'g' to "ğĝ", 's' to "şśšß", 'n' to "ñń", 't' to "ţť", 'z' to "žźż", 'y' to "ýÿ", 'l' to "ł", 'd' to "đð", 'r' to "ř"))
+        'q' to "@", 'a' to "âáàäãåā", 'e' to "éêèëēę", 'i' to "îíìïī", 'ı' to "î", 'o' to "ôóòõøœ", 'u' to "ûúùūů", 'c' to "çćč", 'g' to "ğĝ", 's' to "şśšß", 'n' to "ñń", 't' to "ţť", 'z' to "žźż", 'y' to "ýÿ", 'l' to "ł", 'd' to "đð", 'r' to "ř"))
     // the Turkish F keyboard: the letters in the order of Turkish, the common ones under the fingers
     private val trf = Lang("trf", "Türkçe F", listOf("fgğıodrnhpqw", "uieaütkmlyş", "jövcçzsbx"), Locale("tr", "TR"), tr.alts)
     private val de = Lang("de", "Deutsch", listOf("qwertzuiop", "asdfghjkl", "yxcvbnm"), Locale.GERMAN, mapOf(
@@ -47,13 +47,15 @@ object KeyboardLayouts {
     }
 
     /** The letter rows of [code] as keys; [upper] gives capital letters. Without the number row the top letters carry their digit on long press. */
-    fun letterRows(code: String, upper: Boolean, digitsOnPress: Boolean): List<List<KbKey>> {
+    fun letterRows(code: String, upper: Boolean, digitsOnPress: Boolean, customAlts: Map<String, String> = emptyMap()): List<List<KbKey>> {
         val l = lang(code)
         return l.rows.mapIndexed { r, row ->
             row.mapIndexed { i, ch ->
                 val alts = buildList {
+                    customAlts[ch.toString().lowercase(l.locale)]?.takeIf { it.isNotEmpty() }?.let { add(it) }
+                    l.alts[ch]?.takeIf { '@' in it }?.forEach { add(it.toString()) }
                     if (digitsOnPress && r == 0 && i < DIGITS.length) add(DIGITS[i].toString())
-                    l.alts[ch]?.forEach { add(it.toString()) }
+                    l.alts[ch]?.filterNot { it == '@' }?.forEach { add(it.toString()) }
                 }
                 KbKey(cap(ch.toString(), l, upper), KeyKind.CHAR, 1f, if (upper) alts.map { cap(it, l, true) } else alts)
             }

@@ -166,23 +166,23 @@ internal val MESSAGE_THEMES: List<MessageThemeStyle> = MESSAGE_THEME_SEEDS.mapIn
     )
 }
 
-internal fun currentMessageTheme(context: Context): MessageThemeStyle {
-    val id = MsgPrefs.themeId(context)
+internal fun currentMessageTheme(context: Context, address: String? = null): MessageThemeStyle {
+    val id = MsgPrefs.themeId(context, address)
     MESSAGE_THEMES.getOrNull(id)?.let { return it }
-    val incoming = MsgPrefs.globalBubbleColor(context, false)
-    val outgoing = MsgPrefs.globalBubbleColor(context, true)
+    val incoming = MsgPrefs.globalBubbleColor(context, false, address)
+    val outgoing = MsgPrefs.globalBubbleColor(context, true, address)
     return MessageThemeStyle(
         id = -1,
         name = tr("Custom", "Özel"),
         emoji = "✨",
-        background = MsgPrefs.chatBackground(context),
+        background = MsgPrefs.chatBackground(context, address),
         incoming = incoming,
         incomingEnd = incoming,
         outgoing = outgoing,
         outgoingEnd = outgoing,
-        accent = MsgPrefs.chatAccent(context),
-        pattern = MsgPrefs.chatPattern(context),
-        animated = MsgPrefs.chatAnimated(context),
+        accent = MsgPrefs.chatAccent(context, address),
+        pattern = MsgPrefs.chatPattern(context, address),
+        animated = MsgPrefs.chatAnimated(context, address),
     )
 }
 
@@ -233,7 +233,7 @@ internal fun MessageAppearanceEditor(
         }
         Text(tr("Emoji pattern", "Emoji deseni"), color = T.text, fontSize = 15.sp, modifier = Modifier.padding(top = 16.dp, bottom = 6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("hearts", "petals", "sports", "bubbles", "stars", "leaves", "sparkles", "none").forEach { pattern ->
+            listOf("hearts", "petals", "sports", "bubbles", "stars", "leaves", "sparkles", "skull", "rgb", "none").forEach { pattern ->
                 val label = when (pattern) {
                     "hearts" -> "❤️"
                     "petals" -> "🌸"
@@ -242,6 +242,8 @@ internal fun MessageAppearanceEditor(
                     "stars" -> "⭐"
                     "leaves" -> "🍃"
                     "sparkles" -> "✨"
+                    "skull" -> "💀"
+                    "rgb" -> "🌈"
                     else -> tr("Off", "Kapalı")
                 }
                 PChip(theme.pattern == pattern, label) { onPattern(pattern) }
@@ -321,6 +323,20 @@ internal fun MessageThemeBackdrop(theme: MessageThemeStyle, animated: Boolean, m
         value
     } else 0f
     BoxWithConstraints(modifier.background(Color(theme.background ?: 0x00000000))) {
+        if (theme.pattern == "rgb") {
+            val hue = phase * 360f
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.linearGradient(
+                        listOf(
+                            Color(AndroidColor.HSVToColor(floatArrayOf(hue, .9f, .8f))).copy(alpha = .14f),
+                            Color(AndroidColor.HSVToColor(floatArrayOf((hue + 120f) % 360f, .9f, .8f))).copy(alpha = .14f),
+                            Color(AndroidColor.HSVToColor(floatArrayOf((hue + 240f) % 360f, .9f, .8f))).copy(alpha = .14f),
+                        ),
+                    ),
+                ),
+            )
+        }
         if (theme.pattern != "none") {
             val positions = listOf(0.07f to 0.12f, 0.58f to 0.10f, 0.82f to 0.29f, 0.22f to 0.42f,
                 0.69f to 0.55f, 0.08f to 0.72f, 0.45f to 0.84f, 0.84f to 0.90f)
@@ -331,6 +347,8 @@ internal fun MessageThemeBackdrop(theme: MessageThemeStyle, animated: Boolean, m
                 } else 1f
                 val emoji = when (theme.pattern) {
                     "hearts", "heartbeat" -> if (index % 2 == 0) "💗" else "♡"
+                    "skull" -> if (index % 3 == 0) "💀" else "✦"
+                    "rgb" -> if (index % 2 == 0) "✦" else "✧"
                     "petals" -> if (index % 2 == 0) "🌸" else "🌷"
                     "sports" -> if (index % 2 == 0) "🏀" else "✨"
                     "bubbles" -> if (index % 2 == 0) "🫧" else "◦"

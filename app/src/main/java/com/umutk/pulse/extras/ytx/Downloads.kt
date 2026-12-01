@@ -146,12 +146,18 @@ object Downloads {
     private val lastReport = ConcurrentHashMap<String, Long>()
 
     private const val KEY_CUSTOM_DIR = "custom_download_dir"
+    private const val KEY_CUSTOM_MUSIC_DIR = "custom_music_download_dir"
 
     val currentDownloadDir: File get() = if (::dir.isInitialized) dir else defaultDownloadDir()
+    private var musicDownloadDir: File? = null
+    val currentMusicDownloadDir: File get() = musicDownloadDir ?: defaultMusicDir()
 
     fun defaultDownloadDir(): File {
         return com.umutk.pulse.PulseDirs.ytx()
     }
+
+    fun defaultMusicDir(): File =
+        File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "YTXTube")
 
     fun init(context: Context) {
         if (initialized) return
@@ -163,6 +169,8 @@ object Downloads {
             defaultDownloadDir()
         }
         dir = targetDir.apply { runCatching { mkdirs() } }
+        musicDownloadDir = File(prefs.getString(KEY_CUSTOM_MUSIC_DIR, null) ?: defaultMusicDir().absolutePath)
+            .apply { runCatching { mkdirs() } }
         initialized = true
         restore()
         persist()
@@ -180,8 +188,20 @@ object Downloads {
         prefs.edit().remove(KEY_CUSTOM_DIR).apply()
     }
 
+    fun setCustomMusicDownloadDir(newDir: File) {
+        runCatching { newDir.mkdirs() }
+        musicDownloadDir = newDir
+        prefs.edit().putString(KEY_CUSTOM_MUSIC_DIR, newDir.absolutePath).apply()
+    }
+
+    fun resetToDefaultMusicDownloadDir() {
+        val def = defaultMusicDir().apply { runCatching { mkdirs() } }
+        musicDownloadDir = def
+        prefs.edit().remove(KEY_CUSTOM_MUSIC_DIR).apply()
+    }
+
     /** Songs (audio only) go to Music/YTXTube, so the phone's music players (Pulse's own too) list them as music; videos stay in the download folder. */
-    fun musicDir(): File = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "YTXTube")
+    fun musicDir(): File = currentMusicDownloadDir
 
     fun fileFor(name: String): File = if (name.endsWith(".m4a")) File(musicDir().apply { runCatching { mkdirs() } }, name) else File(dir, name)
 

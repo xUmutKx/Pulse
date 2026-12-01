@@ -622,8 +622,11 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
     val landscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     val emojiSuggestions by androidx.compose.runtime.produceState(emptyList<String>(), floatingKeyboard, st.suggestionQuery, KeyboardPrefs.emojiPredictions) {
         val query = st.suggestionQuery
-        value = if (floatingKeyboard && KeyboardPrefs.emojiPredictions && EmojiData.norm(query).trim().length >= 3) {
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { EmojiData.suggestions(context, query).take(2) }
+        value = if (KeyboardPrefs.emojiPredictions && EmojiData.norm(query).trim().isNotEmpty()) {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                (EmojiData.suggestions(context, query) + KeyboardSymbols.suggestions(KeyboardSymbols.load(context), query, 4).map { it.ch })
+                    .distinct().take(2)
+            }
         } else emptyList()
     }
     if (st.trans) { TransBar(th, st, act); return }
@@ -641,11 +644,11 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
     }
     // the Samsung look: while there is nothing to suggest the bar holds its round tool buttons (the smart fix, emoji, translate, clipboard, settings, more)
     val samBar = th.samsung && st.panel == "keys" && st.inline.isEmpty() && st.slots.none { it.isNotEmpty() } &&
-        !(floatingKeyboard && KeyboardPrefs.emojiPredictions && EmojiData.norm(st.suggestionQuery).trim().length >= 3)
+        !(KeyboardPrefs.emojiPredictions && emojiSuggestions.isNotEmpty())
     // a field that takes suggestions keeps its bar at full height while nothing is suggested (a word the dictionary does not know): the bar used to shrink to a thin handle and
     // grow again with the next word, and the keys jumped up and down with it. Only a field without suggestions (a password box, a number field), or the setting off, gives the room to the keys
     val keepBar = KeyboardPrefs.suggestions && (!st.plain || st.terminal) && st.panel == "keys"
-    val floatingEmojiBar = floatingKeyboard && KeyboardPrefs.emojiPredictions && st.panel == "keys"
+    val floatingEmojiBar = KeyboardPrefs.emojiPredictions && emojiSuggestions.isNotEmpty() && st.panel == "keys"
     val barHasContent = samBar || keepBar || floatingEmojiBar || st.toolbar || st.panel != "keys" || st.inline.isNotEmpty() || st.slots.any { it.isNotEmpty() }
     // no suggestions: no container, only a short handle line just above the keys (the space of an empty bar is given to the keys)
     if (!barHasContent) {
@@ -664,7 +667,7 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
         if (!samBar && (KeyboardPrefs.barTools || st.panel != "keys")) BarIcon(th, if (st.toolbar || st.panel != "keys") kbIcon(th, "Close") else kbIcon(th, "ExpandMore")) { if (st.panel != "keys") st.panel = "keys" else st.toolbar = !st.toolbar }
         if ((st.toolbar && KeyboardPrefs.barTools) || samBar) {
             // the icons share the width evenly; only when they would be smaller than a finger's reach does the row scroll
-            val selected = if (th.samsung) listOf("aifix", "emoji", "translate", "clip", "settings") else KeyboardPrefs.toolbarItems.split(',').filter { id -> id != "menu" && ExtraKeys.toolbar.any { it.first == id } }
+            val selected = if (th.samsung) listOf("emoji", "translate", "clip", "settings") else KeyboardPrefs.toolbarItems.split(',').filter { id -> id != "menu" && ExtraKeys.toolbar.any { it.first == id } }
             val shown = selected + if (landscape) listOf("notes", "arrows").filterNot { it in selected } else emptyList()
             BoxWithConstraints(Modifier.weight(1f)) {
                 val slot = if (shown.isEmpty()) maxWidth else maxOf(44.dp, maxWidth / shown.size)
@@ -707,6 +710,23 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
             }
         } else if (st.emailBar && !floatingKeyboard) {
             EmailChips(st, th, act)
+        } else if (floatingEmojiBar && emojiSuggestions.isNotEmpty()) {
+            Row(Modifier.weight(1f).fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                emojiSuggestions.forEach { emoji ->
+                    Box(
+                        Modifier.weight(1f).fillMaxHeight().combinedClickable(
+                            onClick = { act.emoji(emoji) },
+                            onLongClick = {
+                                act.longFeedback()
+                                st.panel = "emoji"
+                                st.emojiQuery = st.suggestionQuery
+                                st.gifSearch = false
+                            },
+                        ),
+                        contentAlignment = Alignment.Center,
+                    ) { Text(emoji, color = th.text, fontSize = 23.sp, maxLines = 1) }
+                }
+            }
         } else if (floatingKeyboard) {
             Row(Modifier.weight(1f).fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                 if (st.panel == "keys") {
@@ -894,15 +914,17 @@ private fun EmojiTopBar(th: KbTheme, st: KbState, act: KbActions) {
         Row(Modifier.weight(1f).fillMaxHeight().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
             // recent, faces, then the symbols and presets beside the smiley, people, animals, the kaomoji between animals and food, the rest
             EMOJI_ORDER.forEach { i ->
-                if (i == 10) Box(Modifier.width(48.dp).fillMaxHeight().clickable { st.emojiTab = 10 }, contentAlignment = Alignment.Center) { Text("(ツ)", color = if (st.emojiTab == 10) th.text else th.sub, fontSize = 15.sp) }
+                val selected = i == st.emojiTab
+                val selectedColor = if (th.ios) th.accent else th.text
+                if (i == 10) Box(Modifier.width(48.dp).fillMaxHeight().clickable { st.emojiTab = 10 }, contentAlignment = Alignment.Center) { Text("(ツ)", color = if (selected) selectedColor else th.sub, fontSize = 15.sp) }
                 else if (i == 12) Box(Modifier.width(48.dp).fillMaxHeight().clickable { st.emojiTab = 12 }, contentAlignment = Alignment.Center) {
-                    Text("GIF", color = if (st.emojiTab == 12) th.text else th.sub, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    if (st.emojiTab == 12) Box(Modifier.align(Alignment.BottomCenter).width(26.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(th.text))
+                    Text("GIF", color = if (selected) selectedColor else th.sub, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    if (selected && !th.ios) Box(Modifier.align(Alignment.BottomCenter).width(26.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(th.text))
                 }
-                else if (i == 11) Box(Modifier.width(44.dp).fillMaxHeight().clickable { st.emojiTab = 11 }, contentAlignment = Alignment.Center) { Text("✦", color = if (st.emojiTab == 11) th.text else th.sub, fontSize = 20.sp) }
+                else if (i == 11) Box(Modifier.width(44.dp).fillMaxHeight().clickable { st.emojiTab = 11 }, contentAlignment = Alignment.Center) { Text("✦", color = if (selected) selectedColor else th.sub, fontSize = 20.sp) }
                 else Box(Modifier.width(44.dp).fillMaxHeight().clickable { st.emojiTab = i }, contentAlignment = Alignment.Center) {
-                    Icon(emojiTabIcons[i], null, tint = if (i == st.emojiTab) th.text else th.sub, modifier = Modifier.size(24.dp))
-                    if (i == st.emojiTab) Box(Modifier.align(Alignment.BottomCenter).width(26.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(th.text))
+                    Icon(emojiTabIcons[i], null, tint = if (selected) selectedColor else th.sub, modifier = Modifier.size(24.dp))
+                    if (selected && !th.ios) Box(Modifier.align(Alignment.BottomCenter).width(26.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(th.text))
                 }
             }
         }
@@ -942,7 +964,7 @@ private fun FluentBarIcon(th: KbTheme, key: String, on: Boolean = false, onClick
     val tint = if (on) th.accent else th.text
     Box(Modifier.size(minOf(44.dp, kbBarHeight())).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
         // (the Samsung look: a filled round button, no ring)
-        Box((if (th.samsung) Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).background(if (on) th.accent.copy(alpha = .28f) else lerp(th.menu, th.text, .1f)) else Modifier.size(30.dp).border(1.5.dp, if (on) th.accent else th.sub, RoundedCornerShape(15.dp))), contentAlignment = Alignment.Center) {
+        Box((if (th.samsung) Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).background(if (on) th.accent.copy(alpha = .28f) else lerp(th.menu, th.text, .1f)) else if (th.ios) Modifier.size(30.dp) else Modifier.size(30.dp).border(1.5.dp, if (on) th.accent else th.sub, RoundedCornerShape(15.dp))), contentAlignment = Alignment.Center) {
             androidx.compose.foundation.Canvas(Modifier.size(20.dp)) {
                 scale(size.width / 24f, pivot = Offset.Zero) { paths.forEach { drawPath(it, tint) } }
             }
@@ -967,7 +989,7 @@ private fun LoginAskBar(th: KbTheme, ask: LoginSaver.Pending) {
 private fun BarIcon(th: KbTheme, icon: ImageVector, on: Boolean = false, onClick: () -> Unit) {
     Box(Modifier.size(minOf(44.dp, kbBarHeight())).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
         // (the Samsung look: a filled round button, no ring)
-        Box((if (th.samsung) Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).background(if (on) th.accent.copy(alpha = .28f) else lerp(th.menu, th.text, .1f)) else Modifier.size(30.dp).border(1.5.dp, if (on) th.accent else th.sub, RoundedCornerShape(15.dp))), contentAlignment = Alignment.Center) { Icon(icon, null, tint = if (on) th.accent else th.text, modifier = Modifier.size(if (th.samsung) 16.dp else 20.dp)) }
+        Box((if (th.samsung) Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).background(if (on) th.accent.copy(alpha = .28f) else lerp(th.menu, th.text, .1f)) else if (th.ios) Modifier.size(30.dp) else Modifier.size(30.dp).border(1.5.dp, if (on) th.accent else th.sub, RoundedCornerShape(15.dp))), contentAlignment = Alignment.Center) { Icon(icon, null, tint = if (on) th.accent else th.text, modifier = Modifier.size(if (th.samsung) 16.dp else 20.dp)) }
     }
 }
 
@@ -1066,7 +1088,7 @@ private fun KeysPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
     val digits = !numRow && KeyboardPrefs.longPressSymbols
     val langs = KeyboardPrefs.langList()
     val lang = KeyboardLayouts.lang(if (st.lang in langs) st.lang else langs.first())
-    val rows = run { KeyboardPrefs.layoutRev; KeyboardLayouts.letterRows(lang.code, up, digits) }
+    val rows = run { KeyboardPrefs.layoutRev; KeyboardLayouts.letterRows(lang.code, up, digits, KeyboardPrefs.keyHoldShortcuts) }
     val n1 = rows[0].size.toFloat()
     // the direction keyboard: nine swipe keys (letters page only; the symbol pages stay the ordinary ones)
     if (KeyboardPrefs.dirLayout && st.page == 0) { ThumbPanel(th, st, act, keyH); return }
@@ -1820,11 +1842,12 @@ private fun EmojiPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.
     val tab = st.emojiTab
     val q = st.emojiQuery
     val fams by androidx.compose.runtime.produceState(emptyList<KeyboardSymbols.Family>()) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { KeyboardSymbols.load(ctx) } }
-    val searchSuggestions by androidx.compose.runtime.produceState(emptyList<String>(), floatingKeyboard, q, KeyboardPrefs.emojiPredictions, all) {
-        value = if (floatingKeyboard && KeyboardPrefs.emojiPredictions && !st.gifSearch && q != null && EmojiData.norm(q).trim().length >= 3) {
+    val searchSuggestions by androidx.compose.runtime.produceState(emptyList<String>(), floatingKeyboard, q, KeyboardPrefs.emojiPredictions, all, fams) {
+        value = if (KeyboardPrefs.emojiPredictions && !st.gifSearch && q != null && EmojiData.norm(q).trim().isNotEmpty()) {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 val matches = EmojiData.search(all, q, 48).filter { it.group in 0..8 }.map { it.e }
-                (EmojiData.suggestions(ctx, q) + matches).distinct().take(8)
+                val signs = KeyboardSymbols.suggestions(fams, q, 8).map { it.ch }
+                (EmojiData.suggestions(ctx, q) + signs + matches).distinct().take(8)
             }
         } else emptyList()
     }
