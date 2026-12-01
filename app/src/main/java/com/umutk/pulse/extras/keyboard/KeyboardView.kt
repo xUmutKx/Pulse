@@ -2260,12 +2260,12 @@ private fun MenuPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
                 items(items) { m ->
                     Column(
                         Modifier.fillMaxWidth().height(keyH).clip(RoundedCornerShape(8.dp))
-                            .background(if (m.on) th.sub.copy(alpha = .28f) else th.menu)
+                            .background(th.menu)
                             .clickable { when (m.id) { "selectAll", "copy", "cut", "paste", "undo", "redo" -> act.edit(m.id); "emoji" -> act.emojiPanel(); "lang" -> act.lang(); else -> act.menu(m.id) } },
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                     ) {
                         Icon(m.icon, null, tint = if (m.on) th.sub else th.text, modifier = Modifier.size(24.dp))
-                        Text(m.label, color = if (m.on) th.sub else th.text, fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
+                        Text(m.label, color = th.text, fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
                     }
                 }
             }
