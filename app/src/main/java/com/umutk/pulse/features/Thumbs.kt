@@ -19,10 +19,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import java.security.MessageDigest
 
+private const val PX = 320
+
 /** Small picture previews for the file list: memory cache, then a disk cache in cacheDir/thumbs, then a sampled decode. */
 object Thumbs {
     // 320 px: sharp enough for the list and the grid, a little over twice cheaper to decode, store and draw than 480 (the viewer itself decodes the original)
-    private const val PX = 320
     // a byte budget, not a count: 480 px previews are ~0.9 MB each in memory
     private val mem = object : LruCache<String, ImageBitmap>((Runtime.getRuntime().maxMemory() / 10).toInt().coerceAtLeast(8 shl 20)) {
         override fun sizeOf(key: String, value: ImageBitmap): Int = value.width * value.height * 4

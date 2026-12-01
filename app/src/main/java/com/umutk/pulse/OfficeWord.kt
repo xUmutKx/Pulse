@@ -666,22 +666,22 @@ private fun WordPresent(c: WCtx, blocks: List<XN>, cum: FloatArray, pg: WPage, p
             .padding(start = (pg.l * scale).dp, end = (pg.r * scale).dp, top = (pg.t * scale).dp, bottom = (pg.b * scale).dp)) {
             blocks.indices.filter { (cum[it] / ph).toInt().coerceAtMost(pages - 1) == page }.forEach { WBlock(cc, blocks[it]) }
         }
-
-        @Composable
-        private fun WordPipPage(c: WCtx, blocks: List<XN>, cum: FloatArray, pg: WPage, pages: Int, page: Int) {
-            val ph = (pg.h - pg.t - pg.b).coerceAtLeast(50f)
-            BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-                val scale = minOf(maxWidth.value / pg.w, maxHeight.value / pg.h)
-                val cc = remember(scale, c) { c.view(false, scale) }
-                val pageBlocks = blocks.indices.filter { (cum[it] / ph).toInt().coerceAtMost(pages - 1) == page.coerceIn(0, pages - 1) }
-                Column(Modifier.width((pg.w * scale).dp).height((pg.h * scale).dp)
-                    .background(if (OfficePrefs.darkPages) OfficePrefs.pageBgC else c.t.pal.paper).verticalScroll(rememberScrollState())
-                    .padding(start = (pg.l * scale).dp, end = (pg.r * scale).dp, top = (pg.t * scale).dp, bottom = (pg.b * scale).dp)) {
-                    pageBlocks.forEach { WBlock(cc, blocks[it]) }
-                }
-            }
-        }
         Text("${page + 1}/$pages", color = Color.Gray, fontSize = 11.sp, modifier = Modifier.align(Alignment.BottomCenter).padding(2.dp))
+    }
+}
+
+@Composable
+private fun WordPipPage(c: WCtx, blocks: List<XN>, cum: FloatArray, pg: WPage, pages: Int, page: Int) {
+    val ph = (pg.h - pg.t - pg.b).coerceAtLeast(50f)
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+        val scale = minOf(maxWidth.value / pg.w, maxHeight.value / pg.h)
+        val cc = remember(scale, c) { c.view(false, scale) }
+        val pageBlocks = blocks.indices.filter { (cum[it] / ph).toInt().coerceAtMost(pages - 1) == page.coerceIn(0, pages - 1) }
+        Column(Modifier.width((pg.w * scale).dp).height((pg.h * scale).dp)
+            .background(if (OfficePrefs.darkPages) OfficePrefs.pageBgC else c.t.pal.paper).verticalScroll(rememberScrollState())
+            .padding(start = (pg.l * scale).dp, end = (pg.r * scale).dp, top = (pg.t * scale).dp, bottom = (pg.b * scale).dp)) {
+            pageBlocks.forEach { WBlock(cc, blocks[it]) }
+        }
     }
 }
 
