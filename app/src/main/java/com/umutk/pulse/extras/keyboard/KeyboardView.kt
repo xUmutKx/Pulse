@@ -554,12 +554,43 @@ private fun LayoutPanel(th: KbTheme, st: KbState, keyH: androidx.compose.ui.unit
             ) {
                 Icon(if (icon == "SportsEsports") Icons.Rounded.SportsEsports else kbIcon(th, icon), null, tint = if (on) th.accent else th.text, modifier = Modifier.size(22.dp))
                 Text(label, color = if (on) th.accent else th.text, fontSize = 16.sp, fontWeight = if (on) FontWeight.Medium else FontWeight.Normal, modifier = Modifier.weight(1f).padding(start = 12.dp))
+                LayoutMiniPreview(th, v, st.lang)
                 if (on) Icon(kbIcon(th, "Check"), null, tint = th.accent, modifier = Modifier.size(20.dp))
             }
         }
         Row(Modifier.fillMaxWidth().clickable { st.panel = "keyset" }.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(kbIcon(th, "Keyboard"), null, tint = th.text, modifier = Modifier.size(22.dp))
             Text(tr("Key set", "Tuş seti"), color = th.text, fontSize = 16.sp, modifier = Modifier.weight(1f).padding(start = 12.dp))
+        }
+    }
+}
+
+@Composable
+private fun LayoutMiniPreview(th: KbTheme, kind: String?, lang: String) {
+    val rows = when (kind) {
+        "phone" -> listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("*", "0", "#"))
+        "numpad" -> listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("+", "0", "⌫"), listOf("*", "#", "↵"))
+        "game" -> listOf(listOf("W", "Q", "E"), listOf("A", "S", "D", "⇧", "Ctrl"), listOf("Space", "↵"))
+        "gamepad" -> listOf(listOf("▲", "Y", "A"), listOf("◀", "●", "X"), listOf("▼", "▶", "B"))
+        else -> KeyboardLayouts.lang(lang).rows.map { row -> row.map { it.toString() } }
+    }
+    Box(
+        Modifier.width(72.dp).height(30.dp).clip(RoundedCornerShape(5.dp))
+            .background(th.bg).padding(2.dp),
+    ) {
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            rows.forEach { row ->
+                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+                    row.take(12).forEach { label ->
+                        Box(
+                            Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(th.key),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(label, color = th.text, fontSize = 4.5.sp, maxLines = 1)
+                        }
+                    }
+                }
+            }
         }
     }
 }
