@@ -109,6 +109,17 @@ class EmojiDataTest {
     }
 
     @Test
+    fun symbol_search_returns_star_glyphs_without_multicharacter_art() {
+        val family = KeyboardSymbols.Family(
+            "Patterns",
+            "Presets",
+            "Presetler",
+            listOf("" to listOf(Sign("✯", "star"), Sign("✫", "star"), Sign("★", "black star"), Sign("✯✫", "star pattern"))),
+        )
+        assertEquals(listOf("✯", "✫", "★"), KeyboardSymbols.search(listOf(family), "yıldız").map { it.ch })
+    }
+
+    @Test
     fun emoji_suggestion_long_press_recognizes_symbols_not_words() {
         assertTrue(EmojiData.isSymbolSuggestion("😎"))
         assertTrue(EmojiData.isSymbolSuggestion("♡"))
