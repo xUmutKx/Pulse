@@ -68,7 +68,7 @@ object AccessKeyboard {
 
     private fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     fun on(c: Context) = prefs(c).getBoolean("on", false)
-    fun setOn(c: Context, v: Boolean) = prefs(c).edit().putBoolean("on", v).apply()
+    fun setOn(c: Context, v: Boolean) { prefs(c).edit().putBoolean("on", v).apply(); if (v) com.umutk.pulse.features.ServiceJanitor.wake(c, "com.umutk.pulse.extras.keyboard.AccessKeyboardService") }
     /** The strip that opens by itself when a field is focused (it keeps the phone's own keyboard down): off, the phone's keyboard comes up as usual and the floating one is opened by its button. */
     fun auto(c: Context) = prefs(c).getBoolean("auto", false)
     fun keepButtonVisible(c: Context) = prefs(c).getBoolean("keepButtonVisible", false)

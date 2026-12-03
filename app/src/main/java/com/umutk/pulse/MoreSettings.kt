@@ -296,6 +296,7 @@ fun MonitorSettings() {
         }
     }
     PCard { SwitchRow("Ask before ending", "Prevents ending a process by accident", Cfg.confirmKill) { Cfg.setConfirm(ctx, it) } }
+    com.umutk.pulse.features.BatteryUsageCard()
 }
 
 /** Settings > Report: everything in one text, to share or copy. */

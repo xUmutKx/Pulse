@@ -102,6 +102,8 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
         if (runCatching { Application.getProcessName() == packageName }.getOrDefault(true)) runCatching { com.umutk.pulse.features.DnsPerNet.start(this) }
         // accessibility services Android marked "Not working" are switched off and on again (with root, Shizuku or the secure-settings grant), and are on by default
         if (runCatching { Application.getProcessName() == packageName }.getOrDefault(true)) runCatching { com.umutk.pulse.features.A11yRepair.schedule(this) }
+        // unused background services stop (01, 06, 12, 18 o'clock, and after 10 unused minutes); Settings > Battery
+        if (runCatching { Application.getProcessName() == packageName }.getOrDefault(true)) runCatching { com.umutk.pulse.features.ServiceJanitor.schedule(this) }
         // the lyrics kept in the app's data and cache move beside their songs, once, in the background
         CoroutineScope(Dispatchers.IO).launch { LyricsMigrate.run(this@PulseApp) }
         // the folders Pulse made in Downloads before are moved under Download/Pulse (once the storage permission is there; nothing happens without it)
