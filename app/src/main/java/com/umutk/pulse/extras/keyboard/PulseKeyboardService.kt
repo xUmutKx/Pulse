@@ -1053,6 +1053,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         kindType = info.inputType
         // the command words (ls, cd, git ...) only in a real terminal (Termux and the like) or Pulse's own code editor; any other app's box with no input type gets the usual words
         termApp = nTerm && info.packageName.orEmpty().let { p -> p.startsWith("com.termux") || p == packageName || "terminal" in p.lowercase() || "ssh" in p.lowercase() || p.startsWith("jackpal") }
+        // Pulse's own boxes never ask for no input type on purpose (a Compose box does it only for a moment while it takes focus): no terminal rows there
+        st.termKeys = termApp && info.packageName != packageName
         val changed = termChanged || nAuto != noAuto || nPlain != st.plain || nEmail != emailField || nUri != uriField || nName != nameField
         noAuto = nAuto; st.plain = nPlain; emailField = nEmail; uriField = nUri; nameField = nName
         passwordField = (cls == InputType.TYPE_CLASS_TEXT && v in setOf(InputType.TYPE_TEXT_VARIATION_PASSWORD, InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD)) ||

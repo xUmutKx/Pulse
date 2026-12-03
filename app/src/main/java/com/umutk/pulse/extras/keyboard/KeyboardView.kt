@@ -1177,7 +1177,7 @@ private fun KeysPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
     val n1 = rows[0].size.toFloat()
     // the direction keyboard: nine swipe keys (letters page only; the symbol pages stay the ordinary ones)
     if (KeyboardPrefs.dirLayout && st.page == 0) { ThumbPanel(th, st, act, keyH); return }
-    val terminalKeys = st.terminal && st.plain
+    val terminalKeys = st.terminal && st.plain && st.termKeys
     val extraRow = !terminalKeys && (if (th.samsung) KeyboardPrefs.samProRow else KeyboardPrefs.proRowAt(land))
     if (extraRow && !KeyboardPrefs.proBottom) ExtraRow(th, st, act, keyH)
     if (terminalKeys) {

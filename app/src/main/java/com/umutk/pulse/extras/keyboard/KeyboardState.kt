@@ -126,6 +126,8 @@ class KbState {
     var plain by mutableStateOf(false)
     /** The field is a terminal (Termux and the like): plain keys, but the suggestion bar stays on. */
     var terminal by mutableStateOf(false)
+    /** The Esc / Tab / Ctrl / Alt rows: only in a real terminal (Termux, an SSH app, Pulse's code editor). A box of another app with no input type (a launcher's or a browser's search box for a moment while it gets focus) keeps the usual keys, so that row never flashes up. */
+    var termKeys by mutableStateOf(false)
     /** A number, phone, date or numeric-password field: only the number pad shows. */
     var numpad by mutableStateOf(false)
     /** Picked by hand from the Layouts panel, over the field's own kind: null (the field decides), "numpad" or "game". */
