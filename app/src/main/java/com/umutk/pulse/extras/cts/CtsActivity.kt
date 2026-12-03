@@ -112,7 +112,14 @@ private fun CtsHome(close: () -> Unit) {
     var root by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         root = withContext(Dispatchers.IO) { CtsSystem.privileged() }
-        // the home bar's hold is taken only from the switch below (the automatic take-over left the phone without any search)
+        // root / Shizuku: the first opening takes the home bar's hold at once, so holding the bar opens Pulse's search (the phone's own values are kept for "Put the phone back")
+        val sp = ctx.getSharedPreferences("pulse_cts_system", Context.MODE_PRIVATE)
+        if (root && !sp.getBoolean("auto_done", false) && !CtsSystem.isAssistant(ctx)) {
+            sp.edit().putBoolean("auto_done", true).apply()
+            busy = true
+            withContext(Dispatchers.IO) { CtsSystem.takeOver(ctx) }
+            busy = false; rev++
+        }
     }
 
     // the original app's own settings pages (triggers, zones, search engines), Material

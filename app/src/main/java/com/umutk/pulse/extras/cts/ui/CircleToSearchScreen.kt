@@ -189,6 +189,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.window.Dialog
@@ -1150,7 +1151,7 @@ fun CircleToSearchScreen(
                 // Update WebViewClient for dark mode. AI-chat tabs (aiChatUrl !=
                 // null) never get the invert CSS — they have their own dark theme
                 // and inverting turns it light.
-                applyCtsDark(wv, isDarkMode && engine.aiChatUrl == null)
+                applyCtsDark(wv, engine.aiChatUrl == null)
                 wv.reload()
                 android.util.Log.d("CircleToSearch", "Dark mode changed to: $isDarkMode - Reloaded WebViews")
             } catch (e: Exception) {
@@ -1933,7 +1934,7 @@ fun CircleToSearchScreen(
                 }
             }
             
-            applyCtsDark(this, isDarkMode && engine.aiChatUrl == null, reload = false)
+            applyCtsDark(this, engine.aiChatUrl == null, reload = false)
             webViewClient = object : WebViewClient() {
 
                 // Pulse Browser's ad and tracker list: the result pages load lighter and faster
@@ -1944,7 +1945,7 @@ fun CircleToSearchScreen(
 
                 override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
                     super.onPageStarted(view, url, favicon)
-                    if (isDarkMode && engine.aiChatUrl == null) view?.evaluateJavascript(CTS_AMOLED_JS, null)
+                    if (engine.aiChatUrl == null) view?.evaluateJavascript(CTS_AMOLED_JS, null)
                 }
                 
                 override fun onReceivedHttpError(
@@ -1977,7 +1978,7 @@ fun CircleToSearchScreen(
                     maybeInjectAiAutopost(view, url)
                     // Inject dark mode CSS if enabled. AI-chat tabs are skipped:
                     // they theme themselves and the invert hack turns them light.
-                    if (isDarkMode && engine.aiChatUrl == null) view?.evaluateJavascript(if (ctsRealDark()) CTS_AMOLED_JS else CTS_INVERT_JS, null)
+                    if (engine.aiChatUrl == null) view?.evaluateJavascript(CTS_AMOLED_JS, null)
                 }
             }
             webChromeClient = object : android.webkit.WebChromeClient() {
@@ -2102,15 +2103,13 @@ fun CircleToSearchScreen(
                             searchEngines.take(4).forEach { e -> if (!initializedEngines.contains(e)) initializedEngines.add(e) }
                         },
                         text = {
-                            Text(
-                                com.umutk.pulse.tr("All", "Hepsi"),
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = if (gridMode) FontWeight.Bold else FontWeight.Medium),
-                                modifier = Modifier
-                                    .background(pageBackgroundColor, RoundedCornerShape(16.dp))
-                                    .border(1.dp, if (gridMode) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f) else Color.Transparent, RoundedCornerShape(16.dp))
-                                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                                color = if (gridMode) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Box(
+                                Modifier
+                                    .background(Color.Black, RoundedCornerShape(16.dp))
+                                    .border(1.5.dp, if (gridMode) Color.White.copy(alpha = .85f) else Color.White.copy(alpha = .12f), RoundedCornerShape(16.dp))
+                                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                                contentAlignment = Alignment.Center,
+                            ) { CtsSparkle(Modifier.size(26.dp), lit = gridMode) }
                         }
                     )
                     searchEngines.forEach { engine ->
@@ -2130,24 +2129,20 @@ fun CircleToSearchScreen(
                                 this.alpha = alpha * preloadDim
                             },
                             text = {
-                                Text(
-                                    engine.getDisplayName(context),
-                                    style = MaterialTheme.typography.labelLarge.copy(
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                    ),
-                                    modifier = Modifier
-                                        .background(
-                                            pageBackgroundColor,
-                                            RoundedCornerShape(16.dp)
-                                        )
-                                        .border(
-                                             width = 1.dp,
-                                             color = if(selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f) else Color.Transparent,
-                                             shape = RoundedCornerShape(16.dp)
-                                        )
-                                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                                    color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                // the engine's own logo, no name
+                                Box(
+                                    Modifier
+                                        .background(Color.Black, RoundedCornerShape(16.dp))
+                                        .border(1.5.dp, if (selected) Color.White.copy(alpha = .85f) else Color.White.copy(alpha = .12f), RoundedCornerShape(16.dp))
+                                        .padding(horizontal = 14.dp, vertical = 6.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Image(
+                                        painter = painterResource(engine.iconRes),
+                                        contentDescription = engine.getDisplayName(context),
+                                        modifier = Modifier.size(26.dp).clip(RoundedCornerShape(7.dp)),
+                                    )
+                                }
                             }
                         )
                     }
@@ -3037,31 +3032,7 @@ fun CircleToSearchScreen(
                     }
                     }
 
-                    // Branding is centered on its own layer so the button
-                    // cluster on either side never shifts it off-center.
-                    Box(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (selectedEngine.name == "Google") {
-                            // Si c'est Google, on affiche ta belle typo officielle
-                            Image(
-                                painter = painterResource(id = com.umutk.pulse.R.drawable.cts_googletypo),
-                                contentDescription = stringResource(R.string.cts_cd_google_search),
-                                modifier = Modifier.height(50.dp), // Hauteur ajustable selon ton PNG
-                                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.White)
-                            )
-                        } else {
-                            // Si c'est Bing, Yandex, etc., on garde le texte stylé d'origine
-                            Text(
-                                text = selectedEngine.getDisplayName(context),
-                                style = MaterialTheme.typography.headlineMedium.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White
-                                )
-                            )
-                        }
-                    }
+                    // no title over the screen: the tabs below show which engine it is
                 }
             }
             // Translate the live screen underneath Circle to Search: close CTS and
@@ -4165,14 +4136,16 @@ internal fun applyCtsDark(wv: WebView, dark: Boolean, reload: Boolean = true) {
 
 /** AMOLED: the page's dark greys (Google's #202124 / #1f1f1f surfaces) become pure black, again as the page adds results. */
 internal const val CTS_AMOLED_JS = """(function(){try{
-var d=document;if(!d.getElementById('__pulse_amoled')){var s=d.createElement('style');s.id='__pulse_amoled';s.textContent='html,body{background:#000!important}';(d.head||d.documentElement).appendChild(s);}
-function fix(){var all=d.querySelectorAll('body *');for(var i=0;i<all.length&&i<8000;i++){var e=all[i];var c=getComputedStyle(e).backgroundColor;var m=c&&c.match(/rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)/);if(!m)continue;if(m[4]!==undefined&&parseFloat(m[4])<0.5)continue;var r=+m[1],g=+m[2],b=+m[3];if(r<64&&g<64&&b<64&&Math.max(r,g,b)-Math.min(r,g,b)<18&&(r+g+b)>0)e.style.setProperty('background-color','#000','important');}}
-if(d.body)fix();if(!window.__pulseAmo){window.__pulseAmo=1;d.addEventListener('DOMContentLoaded',fix);var t=0;new MutationObserver(function(){if(t)return;t=setTimeout(function(){t=0;fix();},350);}).observe(d.documentElement,{childList:true,subtree:true});}
+var d=document;if(window.__pulseAmo)return;window.__pulseAmo=1;
+function rgb(e){var c=getComputedStyle(e).backgroundColor;var m=c&&c.match(/rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)/);if(!m||(m[4]!==undefined&&parseFloat(m[4])<0.1))return null;return [+m[1],+m[2],+m[3]];}
+function light(){var c=(d.body&&rgb(d.body))||rgb(d.documentElement);return !c||c[0]+c[1]+c[2]>480;}
+var mode=0;
+function decide(){if(mode||!d.body)return;mode=light()?2:1;var s=d.createElement('style');s.id='__pulse_amoled';
+s.textContent=mode==1?'html,body{background:#000!important}':'html{filter:invert(1) hue-rotate(180deg)!important;background:#fff!important}img,video,picture,canvas,iframe,[style*="background-image"]{filter:invert(1) hue-rotate(180deg)!important}';
+(d.head||d.documentElement).appendChild(s);}
+function fix(){decide();if(mode!=1)return;var all=d.querySelectorAll('body *');for(var i=0;i<all.length&&i<8000;i++){var e=all[i];var c=rgb(e);if(!c)continue;var r=c[0],g=c[1],b=c[2];if(r<64&&g<64&&b<64&&Math.max(r,g,b)-Math.min(r,g,b)<18&&(r+g+b)>0)e.style.setProperty('background-color','#000','important');}}
+if(d.body)fix();d.addEventListener('DOMContentLoaded',fix);var t=0;new MutationObserver(function(){if(t)return;t=setTimeout(function(){t=0;fix();},350);}).observe(d.documentElement,{childList:true,subtree:true});
 }catch(e){}})()"""
-
-/** Old WebView (no dark theme of the page): the colours are turned over, pictures turned back. */
-internal const val CTS_INVERT_JS = """(function(){if(document.getElementById('__pulse_inv'))return;var s=document.createElement('style');s.id='__pulse_inv';
-s.textContent='html{filter:invert(1) hue-rotate(180deg)!important;background:#000!important}img,video,[style*="background-image"]{filter:invert(1) hue-rotate(180deg)!important}';(document.head||document.documentElement).appendChild(s);})()"""
 
 /** Pulse's own Browser (dark, ad blocking) when this build has it, else the phone's browser. */
 internal fun ctsOpenInBrowser(context: android.content.Context, url: String) {
@@ -4184,4 +4157,35 @@ private fun Modifier.ctsQuadrant(i: Int): Modifier = this.layout { m, c ->
     val w = c.maxWidth / 2; val h = c.maxHeight / 2
     val p = m.measure(androidx.compose.ui.unit.Constraints.fixed(w, h))
     layout(c.maxWidth, c.maxHeight) { p.place((i % 2) * w, (i / 2) * h) }
+}
+
+/** The "All" tab's logo: a four-pointed star that glows, the light behind it turning through the engines' colours. */
+@Composable
+internal fun CtsSparkle(modifier: Modifier, lit: Boolean) {
+    val t = rememberInfiniteTransition(label = "sparkle")
+    val turn by t.animateFloat(0f, 360f, androidx.compose.animation.core.infiniteRepeatable(tween(4000, easing = androidx.compose.animation.core.LinearEasing)), label = "turn")
+    val pulse by t.animateFloat(.75f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(1300), androidx.compose.animation.core.RepeatMode.Reverse), label = "pulse")
+    Canvas(modifier) {
+        val c = center; val r = size.minDimension / 2f
+        val glow = if (lit) 1f else .45f
+        // the light behind: four colours turning, soft at the edge
+        rotate(turn) {
+            drawCircle(
+                androidx.compose.ui.graphics.Brush.sweepGradient(listOf(Color(0xFF4285F4), Color(0xFFEA4335), Color(0xFFFBBC05), Color(0xFF34A853), Color(0xFF4285F4)), c),
+                radius = r * pulse, alpha = .55f * glow,
+            )
+        }
+        drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color.Transparent, Color.Black), c, r), radius = r)
+        // the star
+        val k = r * .92f * (if (lit) pulse else .9f); val w = k * .28f
+        val star = androidx.compose.ui.graphics.Path().apply {
+            moveTo(c.x, c.y - k)
+            quadraticTo(c.x + w * .35f, c.y - w * .35f, c.x + k, c.y)
+            quadraticTo(c.x + w * .35f, c.y + w * .35f, c.x, c.y + k)
+            quadraticTo(c.x - w * .35f, c.y + w * .35f, c.x - k, c.y)
+            quadraticTo(c.x - w * .35f, c.y - w * .35f, c.x, c.y - k)
+            close()
+        }
+        drawPath(star, androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF8AB4F8), Color.White, Color(0xFFF6AEA9)), androidx.compose.ui.geometry.Offset(c.x - k, c.y - k), androidx.compose.ui.geometry.Offset(c.x + k, c.y + k)))
+    }
 }

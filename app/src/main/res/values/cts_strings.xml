@@ -303,31 +303,6 @@
     <string name="cts_support_body">If you like CircleToSearch and want to support its development, please consider donating. Your support will help me dedicate more time and resources to this project and help make it even better. Thank you for your support!</string>
 
     
-    <string name="cts_friendly_msg_1">Ready when you are, boss. What\'s the mission today? &#x1F575;&#xFE0F;&#x200D;&#x2642;&#xFE0F;&#x1F602;</string>
-    <string name="cts_friendly_msg_2">Say the word, chief. What are we hunting for now? &#x1F50D;&#x1F604;</string>
-    <string name="cts_friendly_msg_3">Alright boss, what mystery are we solving this time? &#x1F9D0;&#x1F602;</string>
-    <string name="cts_friendly_msg_4">I\'m here, captain! What\'s the next target? &#x1F3AF;&#x1F923;</string>
-    <string name="cts_friendly_msg_5">Reporting for duty, boss. What do we search? &#x1F4EC;&#x1F606;</string>
-    <string name="cts_friendly_msg_6">Okayyy boss, what are we looking up this time\u2014something normal or chaos again? &#x1F602;&#x1F525;</string>
-    <string name="cts_friendly_msg_7">Search mode activated! What\'s the order, boss? &#x1F916;&#x1F604;</string>
-    <string name="cts_friendly_msg_8">Ready, boss! Who are we stalking\u2014uhh\u2026 searching today? &#x1F440;&#x1F602;</string>
-    <string name="cts_friendly_msg_9">Here I am, boss. Drop the keyword. &#x1F60E;&#x1F50D;</string>
-    <string name="cts_friendly_msg_10">Alright boss, hit me. What are we digging up now? &#x1FA96;&#x1F923;</string>
-    <string name="cts_friendly_msg_11">Show me the pic, boss. Let\'s go detective mode! &#x1F50D;&#x1F604;</string>
-    <string name="cts_friendly_msg_12">Drop the image, chief. I\'ll find its secrets! &#x1F5BC;&#xFE0F;\u2728;&#x1F602;</string>
-    <string name="cts_friendly_msg_13">Alright boss, what are we zooming into today? &#x1F4F8;&#x1F444;&#x1F923;</string>
-    <string name="cts_friendly_msg_14">Got a picture? Hand it over. I\'m in full CSI mode. &#x1F575;&#xFE0F;&#x200D;&#x2642;&#xFE0F;&#x1F4F7;&#x1F602;</string>
-    <string name="cts_friendly_msg_15">What visual mystery are we cracking today, boss? &#x1F441;&#xFE0F;&#x1F9E9;&#x1F606;</string>
-    <string name="cts_friendly_msg_16">Show me the image. I promise I won\'t judge\u2026 much. &#x1F62D;&#x1F4F8;&#x1F602;</string>
-    <string name="cts_friendly_msg_17">Ready to search! Bring me your weirdest picture. &#x1F923;&#x1F5BC;&#xFE0F;&#x1F50D;</string>
-    <string name="cts_friendly_msg_18">Picture, please! Let me work my magic. \u2728&#x1F4F7;&#x1F604;</string>
-    <string name="cts_friendly_msg_19">Boss, got another random image for me to analyze? &#x1F606;&#x1F5BC;&#xFE0F;&#x1F9D0;</string>
-    <string name="cts_friendly_msg_20">New photo? Awesome. Let me eye-spy everything in it. &#x1F440;&#x1F602;</string>
-    <string name="cts_friendly_msg_21">Give me an image and I\'ll dig up its whole life story. &#x1F4F8;&#x1F4DC;&#x1F923;</string>
-    <string name="cts_friendly_msg_22">Image detective reporting! What\'s today\'s case? &#x1F575;&#xFE0F;&#x200D;&#x2642;&#xFE0F;&#x1F50D;&#x1F604;</string>
-    <string name="cts_friendly_msg_23">Hand me the pic, boss. Time for some visual chaat-masala! &#x1F336;&#x1F4F7;&#x1F602;</string>
-    <string name="cts_friendly_msg_24">What are we zooming, scanning, stalking\u2014 I mean, searching today? &#x1F444;&#x1F923;</string>
-    <string name="cts_friendly_msg_25">Drop the image, boss. Let\'s find where it came from\u2026 and where it\'s been. &#x1F602;&#x1F4F8;&#x1F30D;</string>
 
     
     <string name="cts_action_none">No Action</string>

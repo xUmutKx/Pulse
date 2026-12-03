@@ -33,7 +33,7 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
         super.onCreate()
         // the keyboard's "Block Circle to Search" left the phone's search off (the app was stopped while the keyboard was up): it goes back now
         runCatching { if (com.umutk.pulse.extras.keyboard.CtsGuard.pending(this)) com.umutk.pulse.extras.keyboard.CtsGuard.restore(this) }
-        // once: what root changed for Circle to Search goes back (the automatic take-over and an old "Block" left the phone's own search off)
+        // once: the keyboard's old "Block Circle to Search" left the phone's search off; it is turned back on (Pulse's own take-over of the home bar is kept)
         runCatching {
             val fx = getSharedPreferences("pulse_cts_system", MODE_PRIVATE)
             if (!fx.getBoolean("root_fix_1", false) && runCatching { Application.getProcessName() == packageName }.getOrDefault(true)) {
@@ -42,7 +42,6 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
                         // tried again at the next start while root / Shizuku is not there yet
                         if (!com.umutk.pulse.extras.cts.CtsSystem.privileged()) return@Thread
                         fx.edit().putBoolean("root_fix_1", true).apply()
-                        if (fx.getBoolean("auto_done", false) && com.umutk.pulse.extras.cts.CtsSystem.takenOver(this)) com.umutk.pulse.extras.cts.CtsSystem.restore(this)
                         com.umutk.pulse.extras.keyboard.CtsGuard.repair(this)
                     }
                 }.start()
