@@ -56,6 +56,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -147,6 +148,43 @@ fun SettingsScreen(
     // (the page behind a window was blurred live: the whole page was drawn again through a blur on every frame, which made the settings stutter; it is dimmed only)
 
     if (showTaste) { YourTasteScreen(onBack = { showTaste = false }, contentPadding = contentPadding); return }
+    // Rewritten light: one page at a time. The start page is a short list of categories (icon, name, what is set) under a live preview;
+    // a category opens as a page of its own in place of the list (no floating window over a dimmed page, no cross-fade of two pages),
+    // so only the rows of that one category are ever drawn.
+    val section = activeFloatingSection
+    if (section != null) {
+        BackHandler { activeFloatingSection = null }
+        val (title, sub, icon) = when (section) {
+            SettingsFloatingSection.APPEARANCE -> Triple(I18n.t("appearance_theme", "Appearance & Theme"), I18n.t("appearance_sub", "Theme mode, color palette & UI style"), "palette")
+            SettingsFloatingSection.PROGRESS -> Triple(com.umutk.pulse.tr("Progress bar", "İlerleme çubuğu"), com.umutk.pulse.tr("Under the video and in the player", "Videonun altında ve oynatıcıda"), "sizes")
+            SettingsFloatingSection.GENERAL_MODS -> Triple(I18n.t("general_modification", "General Modification"), I18n.t("general_modification_sub", "Font, gestures, quality & downloads"), "settings")
+            SettingsFloatingSection.STORAGE_USAGE -> Triple(I18n.t("storage_usage", "Storage Usage"), I18n.t("storage_sub", "Device memory & YTXTube data"), "storage")
+            SettingsFloatingSection.LANGUAGE -> Triple(I18n.t("language", "Language"), I18n.t("language_sub", "Choose application language"), "globe")
+        }
+        Column(Modifier.fillMaxSize().background(c.surface)) {
+            BackScreenHeader(onBack = { activeFloatingSection = null }) {
+                com.umutk.pulse.PIcon(icon, c.primary, 22.dp)
+                Spacer(Modifier.width(10.dp))
+                Column {
+                    Text(title, fontFamily = RoundedHeavy, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = c.onSurface, maxLines = 1)
+                    Text(sub, fontSize = 11.5.sp, color = c.onSurfaceVariant, maxLines = 1)
+                }
+            }
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)
+                    .padding(bottom = contentPadding.calculateBottomPadding() + 24.dp)
+            ) {
+                when (section) {
+                    SettingsFloatingSection.APPEARANCE -> AppearanceThemeContent(context = context)
+                    SettingsFloatingSection.PROGRESS -> ProgressBarContent()
+                    SettingsFloatingSection.GENERAL_MODS -> GeneralModificationContent(context = context)
+                    SettingsFloatingSection.STORAGE_USAGE -> StorageUsageContent(context = context) { cacheMessage = I18n.t("cache_cleared", "Cache cleared successfully") }
+                    SettingsFloatingSection.LANGUAGE -> LanguageContent(context = context) { activeFloatingSection = null }
+                }
+            }
+        }
+        return
+    }
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -172,70 +210,34 @@ fun SettingsScreen(
                     .padding(bottom = contentPadding.calculateBottomPadding() + 24.dp)
             ) {
                 Spacer(Modifier.height(2.dp))
-
                 SettingsProfileCard(
                     profile = profile,
                     onSignIn = onSignIn,
                     onRequestSignOut = { showSignOutConfirm = true },
                     onAccountSwitched = onAccountSwitched,
                 )
-
-                SettingsSectionHeader(I18n.t("customization", "Customization"))
-                SettingsCard {
-                    SettingsRow(
-                        icon = Icons.Rounded.Palette,
-                        title = I18n.t("appearance_theme", "Appearance & Theme"),
-                        subtitle = I18n.t("appearance_sub", "Theme mode, color palette and UI style"),
-                        onClick = { activeFloatingSection = SettingsFloatingSection.APPEARANCE },
-                    )
-                    SettingsRow(
-                        icon = Icons.Rounded.Palette,
-                        title = com.umutk.pulse.tr("Progress bar", "İlerleme çubuğu"),
-                        subtitle = com.umutk.pulse.tr("Rainbow, colour, knob, your own GIF", "Gökkuşağı, renk, topuz, kendi GIF'in"),
-                        onClick = { activeFloatingSection = SettingsFloatingSection.PROGRESS },
-                    )
+                Spacer(Modifier.height(12.dp))
+                SettingsLivePreview()
+                Spacer(Modifier.height(8.dp))
+                @Composable fun cat(icon: String, title: String, value: String, onClick: () -> Unit) {
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(c.primary.copy(alpha = .14f)), contentAlignment = Alignment.Center) {
+                            com.umutk.pulse.PIcon(icon, c.primary, 20.dp)
+                        }
+                        Text(title, color = c.onSurface, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 14.dp), maxLines = 1)
+                        if (value.isNotEmpty()) Text(value, color = c.onSurfaceVariant, fontSize = 12.5.sp, maxLines = 1, modifier = Modifier.widthIn(max = 140.dp))
+                        com.umutk.pulse.PIcon("chevron", c.onSurfaceVariant, 16.dp, Modifier.padding(start = 6.dp).graphicsLayer { rotationZ = -90f })
+                    }
                 }
-
-                SettingsSectionHeader(I18n.t("player_interface", "Player & Interface"))
-                SettingsCard {
-                    SettingsRow(
-                        icon = Icons.Rounded.Tune,
-                        title = I18n.t("general_modification", "General Modification"),
-                        subtitle = I18n.t("general_modification_sub", "Font, gestures, quality & downloads"),
-                        onClick = { activeFloatingSection = SettingsFloatingSection.GENERAL_MODS },
-                    )
-                }
-
-                SettingsSectionHeader(com.umutk.pulse.tr("Recommendations", "Öneriler"))
-                SettingsCard {
-                    SettingsRow(
-                        icon = Icons.Rounded.Tune,
-                        title = com.umutk.pulse.tr("Your taste", "Zevkin"),
-                        subtitle = com.umutk.pulse.tr("What the feed learned about you, on this phone only", "Akışın senin hakkında öğrendikleri, yalnızca bu telefonda"),
-                        onClick = { showTaste = true },
-                    )
-                }
-
-                SettingsSectionHeader(I18n.t("language_section", "Language"))
-                SettingsCard {
-                    SettingsRow(
-                        icon = Icons.Rounded.Translate,
-                        title = I18n.t("language", "Language"),
-                        subtitle = LanguageSettings.currentDisplay(),
-                        onClick = { activeFloatingSection = SettingsFloatingSection.LANGUAGE },
-                    )
-                }
-
-                SettingsSectionHeader(I18n.t("data_storage", "Data & Storage"))
-                SettingsCard {
-                    SettingsRow(
-                        icon = Icons.Rounded.DataUsage,
-                        title = I18n.t("storage_usage", "Storage Usage"),
-                        subtitle = I18n.t("storage_sub", "See phone storage & clear YTXTube cache"),
-                        onClick = { activeFloatingSection = SettingsFloatingSection.STORAGE_USAGE },
-                    )
-                }
-
+                cat("palette", I18n.t("appearance_theme", "Appearance & Theme"), if (GlassSettings.enabled) "Glass" else "Material") { activeFloatingSection = SettingsFloatingSection.APPEARANCE }
+                cat("sizes", com.umutk.pulse.tr("Progress bar", "İlerleme çubuğu"), ScrubberStyle.fill) { activeFloatingSection = SettingsFloatingSection.PROGRESS }
+                cat("play", I18n.t("general_modification", "Player & downloads"), "") { activeFloatingSection = SettingsFloatingSection.GENERAL_MODS }
+                cat("heart", com.umutk.pulse.tr("Your taste", "Zevkin"), "") { showTaste = true }
+                cat("globe", I18n.t("language", "Language"), LanguageSettings.currentDisplay()) { activeFloatingSection = SettingsFloatingSection.LANGUAGE }
+                cat("storage", I18n.t("storage_usage", "Storage Usage"), "") { activeFloatingSection = SettingsFloatingSection.STORAGE_USAGE }
             }
         }
 
@@ -245,65 +247,6 @@ fun SettingsScreen(
                     .fillMaxSize()
                     .background(Color.Black.copy(alpha = 0.28f))
             )
-        }
-
-        AnimatedContent(
-            targetState = activeFloatingSection,
-            transitionSpec = {
-                fadeIn(tween(140)) togetherWith fadeOut(tween(100))
-            },
-            label = "settingsFloatingSection",
-        ) { section ->
-            when (section) {
-                SettingsFloatingSection.APPEARANCE -> {
-                    SettingsFloatingDialog(
-                        title = I18n.t("appearance_theme", "Appearance & Theme"),
-                        subtitle = I18n.t("appearance_sub", "Theme mode, color palette & UI style"),
-                        onDismiss = { activeFloatingSection = null },
-                    ) {
-                        AppearanceThemeContent(context = context)
-                    }
-                }
-                SettingsFloatingSection.PROGRESS -> {
-                    SettingsFloatingDialog(
-                        title = com.umutk.pulse.tr("Progress bar", "İlerleme çubuğu"),
-                        subtitle = com.umutk.pulse.tr("Under the video and in the player", "Videonun altında ve oynatıcıda"),
-                        onDismiss = { activeFloatingSection = null },
-                    ) { ProgressBarContent() }
-                }
-                SettingsFloatingSection.GENERAL_MODS -> {
-                    SettingsFloatingDialog(
-                        title = I18n.t("general_modification", "General Modification"),
-                        subtitle = I18n.t("general_modification_sub", "Font, gestures, quality & downloads"),
-                        onDismiss = { activeFloatingSection = null },
-                    ) {
-                        GeneralModificationContent(context = context)
-                    }
-                }
-                SettingsFloatingSection.STORAGE_USAGE -> {
-                    SettingsFloatingDialog(
-                        title = I18n.t("storage_usage", "Storage Usage"),
-                        subtitle = I18n.t("storage_sub", "Device memory & YTXTube data"),
-                        onDismiss = { activeFloatingSection = null },
-                    ) {
-                        StorageUsageContent(context = context) {
-                            cacheMessage = I18n.t("cache_cleared", "Cache cleared successfully")
-                        }
-                    }
-                }
-                SettingsFloatingSection.LANGUAGE -> {
-                    SettingsFloatingDialog(
-                        title = I18n.t("language", "Language"),
-                        subtitle = I18n.t("language_sub", "Choose application language"),
-                        onDismiss = { activeFloatingSection = null },
-                    ) {
-                        LanguageContent(context = context) {
-                            activeFloatingSection = null
-                        }
-                    }
-                }
-                null -> {}
-            }
         }
 
         AnimatedVisibility(
@@ -497,6 +440,39 @@ fun SettingsScreen(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/** The start page's preview: a video card as the feed draws it, with the progress bar as it is set and the theme's colours, so a change shows at once. */
+@Composable
+private fun SettingsLivePreview() {
+    val c = MaterialTheme.colorScheme
+    val turn by androidx.compose.animation.core.rememberInfiniteTransition(label = "spv").animateFloat(0f, 1f,
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(6000, easing = androidx.compose.animation.core.LinearEasing)), label = "spvT")
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surfaceContainerHigh).padding(12.dp)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(14.dp))
+            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(c.primary.copy(alpha = .55f), c.tertiary.copy(alpha = .45f), Color.Black))), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(46.dp).clip(CircleShape).background(Color.Black.copy(alpha = .45f)), contentAlignment = Alignment.Center) { com.umutk.pulse.PIcon("play", Color.White, 22.dp) }
+            androidx.compose.foundation.Canvas(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(14.dp)) {
+                val ph = if (ScrubberStyle.animate) turn else 0f
+                val h = ScrubberStyle.thick.dp.toPx(); val y = size.height - h; val w = size.width * (.25f + .5f * turn)
+                drawRect(Color.White.copy(alpha = .25f), androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Size(size.width, h))
+                val o = androidx.compose.ui.geometry.Offset(0f, y); val sz = androidx.compose.ui.geometry.Size(w, h)
+                when (ScrubberStyle.fill) {
+                    "rainbow" -> drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(List(7) { Color.hsv(((it * 60f + ph * 360f) % 360f + 360f) % 360f, .85f, 1f) }, 0f, size.width), o, sz)
+                    "hue" -> drawRect(Color.hsv((ph * 360f) % 360f, .8f, 1f), o, sz)
+                    else -> drawRect(Color(ScrubberStyle.color), o, sz)
+                }
+            }
+        }
+        Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(30.dp).clip(CircleShape).background(c.primary))
+            Column(Modifier.padding(start = 10.dp)) {
+                Box(Modifier.width(170.dp).height(10.dp).clip(RoundedCornerShape(5.dp)).background(c.onSurface.copy(alpha = .75f)))
+                Spacer(Modifier.height(6.dp))
+                Box(Modifier.width(110.dp).height(8.dp).clip(RoundedCornerShape(4.dp)).background(c.onSurfaceVariant.copy(alpha = .5f)))
             }
         }
     }
