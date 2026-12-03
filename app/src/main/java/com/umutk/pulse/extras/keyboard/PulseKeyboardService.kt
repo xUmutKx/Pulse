@@ -933,7 +933,9 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 val c = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.displayCutout())
                 val home = if (KeyboardPrefs.blockCts) maxOf(insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.mandatorySystemGestures()).bottom,
                     insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars()).bottom) else 0
-                v.setPadding(c.left, 0, c.right, maxOf(c.bottom, home))
+                // the camera's side sideways: both sides keep the same room (the keys stay centred), and that room is painted in the keyboard's colour (see paintRoot)
+                val side = maxOf(c.left, c.right)
+                v.setPadding(side, 0, side, maxOf(c.bottom, home))
                 insets
             }
             setViewTreeLifecycleOwner(o); setViewTreeSavedStateRegistryOwner(o)
@@ -942,6 +944,9 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             if (android.os.Build.VERSION.SDK_INT >= 29) addOnLayoutChangeListener { v, l, t, r, b, _, _, _, _ -> v.systemGestureExclusionRects = listOf(android.graphics.Rect(0, 0, r - l, b - t)) }
         }
     }
+
+    /** The room left at the sides (the camera's cut-out sideways) and under the keys takes the keyboard's own colour instead of showing through. */
+    internal fun paintRoot(bg: Int?) { kbRoot?.let { r -> if (bg == null) r.background = null else r.setBackgroundColor(bg) } }
 
     override fun onEvaluateInputViewShown(): Boolean = true
 

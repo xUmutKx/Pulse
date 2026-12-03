@@ -250,6 +250,8 @@ fun KeyboardView(st: KbState, act: KbActions, themeId: String = KeyboardPrefs.th
     val sysCtx = androidx.compose.ui.platform.LocalContext.current
     remember(st.dark) { KeyboardThemes.loadSystem(sysCtx); st.dark }   // the phone's colours for the "System colours" tone
     val th = KeyboardThemes.of(themeId, st.dark).tuned()
+    // the window's side room (the camera's cut-out sideways) is the board's colour; the iOS panel is see-through, so it stays clear there
+    if (act is PulseKeyboardService) androidx.compose.runtime.SideEffect { act.paintRoot(if (th.ios) null else androidx.compose.ui.graphics.toArgb(th.bg)) }
     val hue: androidx.compose.runtime.State<Float>? = if (KeyboardPrefs.rgbNow > 0) androidx.compose.animation.core.rememberInfiniteTransition(label = "rgb").animateFloat(0f, 360f, androidx.compose.animation.core.infiniteRepeatable(tween((14000 * 100 / KeyboardPrefs.rgbSpeed.coerceIn(25, 300)), easing = androidx.compose.animation.core.LinearEasing)), label = "hue") else null
     // the person's own font for the labels (Settings > Keyboard > Look), when one was picked
     val ctx0 = androidx.compose.ui.platform.LocalContext.current
@@ -1120,7 +1122,7 @@ private fun chordHint(st: KbState, ch: Char): String? {
 private fun holdName(key: KbKey, st: KbState): String? {
     val id = when (key.kind) {
         KeyKind.COMMA, KeyKind.PERIOD, KeyKind.MENU, KeyKind.EMOJI, KeyKind.LANG -> holdOf(key.kind).takeIf { it != "none" }
-        KeyKind.CHAR -> if ((st.numpad || st.forceLayout == "numpad") && key.label in listOf("1", "2", "3")) when (key.label) { "1" -> "clip"; "2" -> "auth"; else -> "vault" } else null
+        // (the number pad's 1, 2 and 3 no longer open the clipboard, the authenticator and the passwords when held: they are plain digits)
         else -> null
     } ?: return null
     return cornerName(id)
@@ -1585,9 +1587,6 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                                 else -> if (key.kind == KeyKind.CHAR && (st.numpad || st.forceLayout == "numpad") && (key.label == "4" || key.label == "5")) {
                                     long = true; held = true; st.preview = null; a.feedback(); due = Long.MAX_VALUE / 2
                                     a.type(if (key.label == "4") "," else ".")
-                                } else if (key.kind == KeyKind.CHAR && (st.numpad || st.forceLayout == "numpad") && (key.label == "1" || key.label == "2" || key.label == "3")) {
-                                    long = true; held = true; st.preview = null; a.feedback(); due = Long.MAX_VALUE / 2
-                                    a.menu(when (key.label) { "1" -> "clip"; "2" -> "auth"; else -> "vault" })
                                 } else if (!glide && key.alts.isNotEmpty() && big) {
                                     long = true; sel = 0; due = Long.MAX_VALUE / 2
                                     st.preview = KbPreview(rect, key.label, key.alts, 0); a.feedback()
@@ -1777,10 +1776,6 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                         Text(k.alts.first(), color = th.text.copy(alpha = .75f), fontSize = 11.sp, modifier = Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 5.dp))
                     }
                     // the number pad's 1, 2 and 3: a tiny icon in the lower left says what holding the key opens (clipboard, authenticator, passwords)
-                    if (k.kind == KeyKind.CHAR && (st.numpad || st.forceLayout == "numpad") && (k.label == "1" || k.label == "2" || k.label == "3")) {
-                        val hint = when (k.label) { "1" -> kbIcon(th, "ContentPaste"); "2" -> Icons.Rounded.Lock; else -> Icons.Rounded.Key }
-                        Icon(hint, null, tint = th.text.copy(alpha = .45f), modifier = Modifier.align(Alignment.BottomStart).padding(start = 7.dp, bottom = 5.dp).size(13.dp))
-                    }
                     // 4 and 5: what a hold types, small in the lower left (the comma and the decimal point, for amounts with cents)
                     if (k.kind == KeyKind.CHAR && (st.numpad || st.forceLayout == "numpad") && (k.label == "4" || k.label == "5")) {
                         Text(if (k.label == "4") "," else ".", color = th.text.copy(alpha = .55f), fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.BottomStart).padding(start = 9.dp, bottom = 2.dp))
