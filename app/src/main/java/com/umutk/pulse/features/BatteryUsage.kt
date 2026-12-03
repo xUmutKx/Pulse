@@ -38,7 +38,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** One of Pulse's processes: its name, memory (PSS) and CPU time since it started. */
-private class ProcRow(val name: String, val pid: Int, val pssKb: Int, val cpuMs: Long)
+private class PulseProcRow(val name: String, val pid: Int, val pssKb: Int, val cpuMs: Long)
 
 private fun cpuMs(pid: Int): Long = runCatching {
     // utime + stime (fields 14 and 15 of /proc/<pid>/stat, in clock ticks of 10 ms)
@@ -46,11 +46,11 @@ private fun cpuMs(pid: Int): Long = runCatching {
     (f[11].toLong() + f[12].toLong()) * 10L
 }.getOrDefault(0L)
 
-private fun pulseProcesses(c: Context): List<ProcRow> {
+private fun pulseProcesses(c: Context): List<PulseProcRow> {
     val am = c.getSystemService(ActivityManager::class.java) ?: return emptyList()
     val procs = am.runningAppProcesses.orEmpty().filter { it.processName.startsWith(c.packageName) }
     val mem = runCatching { am.getProcessMemoryInfo(procs.map { it.pid }.toIntArray()) }.getOrNull()
-    return procs.mapIndexed { i, p -> ProcRow(p.processName.removePrefix(c.packageName).ifEmpty { "main" }.removePrefix(":"), p.pid, mem?.getOrNull(i)?.totalPss ?: 0, cpuMs(p.pid)) }
+    return procs.mapIndexed { i, p -> PulseProcRow(p.processName.removePrefix(c.packageName).ifEmpty { "main" }.removePrefix(":"), p.pid, mem?.getOrNull(i)?.totalPss ?: 0, cpuMs(p.pid)) }
         .sortedByDescending { it.cpuMs }
 }
 
@@ -69,7 +69,7 @@ fun BatteryUsageCard() {
     val scope = rememberCoroutineScope()
     var on by remember { mutableStateOf(ServiceJanitor.on(ctx)) }
     var tick by remember { mutableIntStateOf(0) }
-    var procs by remember { mutableStateOf<List<ProcRow>>(emptyList()) }
+    var procs by remember { mutableStateOf<List<PulseProcRow>>(emptyList()) }
     var stats by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(tick) {
         procs = withContext(Dispatchers.IO) { pulseProcesses(ctx) }
