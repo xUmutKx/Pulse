@@ -281,12 +281,16 @@ private val WHATS_NEW = listOf(
         "El feneri: SOS, çakar ve istediğin renkte ekran ışığı."),
     "messages" to tr("Messages: chat themes are AMOLED black with one colour and one or two emoji.",
         "Mesajlar: sohbet temaları AMOLED siyah, tek renk ve bir iki emoji."),
+    "chat" to tr("Chat bubbles: every Messages or Pulse AI chat can open as its own bubble. Messages: a picture of your choice for each chat, also in the notification and the bubble.",
+        "Sohbet baloncukları: her Mesajlar ya da Pulse AI sohbeti kendi baloncuğunda açılabilir. Mesajlar: her sohbete istediğin profil fotoğrafı, bildirimde ve baloncukta da."),
+    "video" to tr("YTX: a faster home (the feed is read in Rust and shows at once) and settings written again as one page.",
+        "YTX: daha hızlı ana sayfa (akış Rust ile okunuyor, anında geliyor) ve baştan yazılmış tek sayfa ayarlar."),
     "music" to tr("Music: songs without a cover get one found online or drawn; no more radio picture in the notification.",
         "Müzik: kapağı olmayan şarkıya internetten bulunan ya da çizilen kapak; bildirimde radyo resmi yok."),
     "play" to tr("Game hub: the native shelf is the default and the web shelf is a small download when needed.",
         "Oyun merkezi: yerel raf varsayılan, web rafı gerekince küçük bir indirme."),
-    "search" to tr("Pulling down the status bar opens the normal panel again everywhere. The keyboard menu has left and right arrows; Office PDF scrolls back instantly.",
-        "Durum çubuğunu çekmek her yerde yine normal paneli açar. Klavye menüsünde sol ve sağ oklar var; Office PDF geri kaydırınca anında gelir."),
+    "search" to tr("Pulling down the status bar opens the normal panel again everywhere. The keyboard menu has left and right arrows and its Esc row no longer flashes in search boxes; Office PDF scrolls back instantly.",
+        "Durum çubuğunu çekmek her yerde yine normal paneli açar. Klavye menüsünde sol ve sağ oklar var, Esc satırı arama kutularında artık anlık çıkmıyor; Office PDF geri kaydırınca anında gelir."),
 )
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
