@@ -80,13 +80,15 @@ object ClipStore {
         read(c)
         val text = t.trim()
         if (text.isEmpty() || text.length > 300_000) return load(c)
-        val same = items.firstOrNull { it.image == null && it.text == text }
-            ?: if (KeyboardPrefs.mergeClipPrefixes && text.length >= 12) {
-                items.filter { it.image == null && it.text.length >= 12 && text.startsWith(it.text) }
-                    .maxByOrNull { it.text.length }
-            } else null
         val now = System.currentTimeMillis()
-        items = items.filter { it !== same } + ClipItem(now, text, null, now, same?.pinned == true)
+        // the same text, and (merge on, the default) every shorter copy the new one grows out of: the part copied first, or a copy of a few minutes
+        // ago that the new one holds whole (the start the same and more around it); only the new, whole text is kept
+        val gone = items.filter { it.image == null && !it.pinned || it.image == null && it.text == text }.filter { old ->
+            old.text == text || (KeyboardPrefs.mergeClipPrefixes && old.text.length >= 4 && old.text.length < text.length &&
+                (text.startsWith(old.text) || (now - old.time < 10 * 60_000L && text.contains(old.text))))
+        }
+        val keepPin = gone.any { it.pinned }
+        items = items.filter { it !in gone } + ClipItem(now, text, null, now, keepPin)
         trim(c); write(c)
         return load(c)
     }

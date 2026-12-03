@@ -101,6 +101,8 @@ object EmojiData {
         }
         val matching = search(load(c), normalized, 12).asSequence()
             .filter { it.group in 0..8 }
+            // the whole word has to be one of the emoji's words (or its stem, for a long word): "koy" (put) no longer offers the sheep of "koyun"
+            .filter { e -> e.kw.split(';', ' ').any { t -> t == normalized || (normalized.length >= 5 && t.length >= 4 && t == stem(normalized)) } }
             .map { it.e }
             .toList()
         val emojis = chooseSuggestions(query, suggestionEmojis.orEmpty(), direct, matching, 3)

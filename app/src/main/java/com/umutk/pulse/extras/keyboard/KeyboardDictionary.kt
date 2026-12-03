@@ -195,6 +195,8 @@ object KeyboardDictionary {
         runCatching { File(c.filesDir, "kbd_keys.txt").forEachLine { l -> val p = l.split(' '); if (p.size == 2 && p[0].length == 1) keyCounts[p[0][0]] = p[1].toIntOrNull() ?: 0 } }
         runCatching { File(c.filesDir, "kbd_rejects.txt").forEachLine { l -> val p = l.split(' '); if (p.size == 2) rejects[p[0]] = p[1].toIntOrNull() ?: 1 } }
         runCatching { File(c.filesDir, "kbd_banned.txt").forEachLine { l -> if (l.isNotBlank()) banned += l.trim() } }
+        // blocked words that were learned anyway (an older version let them back in) leave the learned words
+        banned.forEach { b -> if (user.remove(b) != null) dirty = 1 }
         // the slips of one person's everyday writing that no near-word rule mends (two or three letters wrong in the same word): a small list inside the app, under what is learned
         runCatching { c.assets.open("kbd/habits.txt").bufferedReader().useLines { it.forEach { l -> val p = l.split(' '); if (p.size == 2) typos[p[0]] = p[1] } } }
         // the slips the owner's typing showed (typed -> fixed), the corrections the owner undid, and the words the owner types as they are: bundled, so a new install has them too
@@ -264,7 +266,7 @@ object KeyboardDictionary {
     /** Words taken from another keyboard: each becomes a known word (counted three times, so it is not "corrected" away). */
     fun importUser(c: Context, words: List<String>) {
         if (!userLoaded) loadUser(c)
-        words.forEach { w -> val l = w.lowercase(Locale.ROOT); if ((user[l] ?: 0) < 3) user[l] = 3 }
+        words.forEach { w -> val l = w.lowercase(Locale.ROOT); if (l !in banned && (user[l] ?: 0) < 3) user[l] = 3 }
         dirty = 1; saveUser(c)
     }
 
@@ -287,7 +289,8 @@ object KeyboardDictionary {
 
     fun learn(c: Context, prev: String?, word: String) {
         val w = word.lowercase(Locale.ROOT)
-        if (w.length < 2 || w.any { it.isDigit() }) return
+        // a blocked word is never learned again (it came back as a learned word after being typed a few times)
+        if (w.length < 2 || w.any { it.isDigit() } || w in banned) return
         // behind another word and still capitalised: a name, so the suggestions give it its capital again
         // (a capital that comes back: one shift left on by mistake must not capitalise the word for ever)
         if (!prev.isNullOrEmpty() && word[0].isUpperCase() && word.drop(1).none { it.isUpperCase() } && w !in commonNames) {
@@ -333,7 +336,7 @@ object KeyboardDictionary {
     /** A word the person is known to use (a contact name, a word of the phone's dictionary): counted [times] times. */
     fun learnWord(word: String, times: Int) {
         val w = word.lowercase(Locale.ROOT)
-        if (w.length < 2 || w.any { it.isDigit() }) return
+        if (w.length < 2 || w.any { it.isDigit() } || w in banned) return
         user[w] = maxOf(user[w] ?: 0, times)
         dirty++
     }
@@ -344,7 +347,7 @@ object KeyboardDictionary {
         var prev: String? = null
         for (raw in text.lowercase(Locale.ROOT).split(Regex("[^\\p{L}'’]+"))) {
             val w = raw.trim('\'', '’')
-            if (w.length < 2 || w.length > 24) { prev = null; continue }
+            if (w.length < 2 || w.length > 24 || w in banned) { prev = null; continue }
             user[w] = (user[w] ?: 0) + 1
             val p = prev
             if (p != null) { val m = pairs.getOrPut(p) { ConcurrentHashMap() }; m[w] = (m[w] ?: 0) + 1 }
