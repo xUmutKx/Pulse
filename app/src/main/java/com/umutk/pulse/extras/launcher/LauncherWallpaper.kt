@@ -76,7 +76,19 @@ fun LauncherWallpaper(lookId: String, fallback: Brush, modifier: Modifier = Modi
     val packs by com.umutk.pulse.extras.store.StoreInstaller.rev.collectAsState()
     // the higher-quality pictures of the look come by themselves, no question asked
     androidx.compose.runtime.LaunchedEffect(lookId) { com.umutk.pulse.extras.store.HdWalls.packFor(lookId)?.let { com.umutk.pulse.extras.store.PackAuto.ensure(ctx, it.first) } }
-    val bmp = remember(res, packs, LauncherPrefs.wallFile, LauncherPrefs.wallFileLand, land) {
+    // the launcher runs in a process of its own: a pack downloaded from Pulse (another process) does not reach [packs], so the big file is looked for again
+    // whenever the launcher comes back to the screen, and every few seconds while the pack is not there yet
+    var hdPath by remember(res) { androidx.compose.runtime.mutableStateOf(res?.let { com.umutk.pulse.extras.store.HdWalls.file(ctx, it)?.path }) }
+    val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(owner, res) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) hdPath = res?.let { com.umutk.pulse.extras.store.HdWalls.file(ctx, it)?.path } }
+        owner.lifecycle.addObserver(obs); onDispose { owner.lifecycle.removeObserver(obs) }
+    }
+    androidx.compose.runtime.LaunchedEffect(res, hdPath) {
+        if (res == null || hdPath != null || com.umutk.pulse.extras.store.HdWalls.packFor(lookId) == null) return@LaunchedEffect
+        repeat(40) { delay(3000); com.umutk.pulse.extras.store.HdWalls.file(ctx, res)?.let { hdPath = it.path; return@LaunchedEffect } }
+    }
+    val bmp = remember(res, packs, hdPath, LauncherPrefs.wallFile, LauncherPrefs.wallFileLand, land) {
         // a picture of the person's own (Look > Custom wallpaper) or a file chosen in "more wallpapers" wins over the stock picture, and shows on a look that has no stock one too;
         // the turned phone has its own picture, and with only one chosen it serves both ways
         val ownPath = (if (land) LauncherPrefs.wallFileLand.ifEmpty { LauncherPrefs.wallFile } else LauncherPrefs.wallFile.ifEmpty { LauncherPrefs.wallFileLand })

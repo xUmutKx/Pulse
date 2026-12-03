@@ -28,13 +28,15 @@ object PhoneWall {
         c.packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == c.packageName
     }.getOrDefault(false)
 
-    private fun key(lookId: String): String = "$lookId|${wallpaperRes(lookId)}|${LauncherPrefs.wallFile}|${LauncherPrefs.wallFileLand}"
+    // the 4K file once its pack is in counts too: the phone takes the big picture as soon as it is downloaded
+    private fun key(c: Context, lookId: String): String = "$lookId|${wallpaperRes(lookId)}|${LauncherPrefs.wallFile}|${LauncherPrefs.wallFileLand}|" +
+        (wallpaperRes(lookId)?.let { com.umutk.pulse.extras.store.HdWalls.file(c, it) != null } ?: false)
 
     /** The launcher is on screen: its picture becomes the phone's when Pulse is the home app (off the main thread). */
     fun sync(c: Context, lookId: String) {
         val app = c.applicationContext
         if (!enabled(app) || !isDefaultHome(app)) return
-        val k = key(lookId)
+        val k = key(app, lookId)
         if (prefs(app).getString("key", "") == k) return
         Thread {
             runCatching {
