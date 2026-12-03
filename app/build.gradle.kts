@@ -87,6 +87,8 @@ android {
             // the stock wallpapers that have a full-size pack hold only a small picture (360 px) here: the pack comes on the first start (PackAuto.firstRun)
             // and is used in their place; Pulse Core and the launcher keep the pictures inside
             if (pulseApp !in setOf("core", "launcher")) sourceSets.getByName(fl).res.srcDir("src/standalone_walls/res")
+            // the screen covers' clock fonts in full only where the covers are (Core, the launcher, the clock, Game hub); the other apps keep a small static Latin copy of each
+            if (pulseApp !in setOf("core", "launcher", "clock", "gamehub")) sourceSets.getByName(fl).res.srcDir("src/standalone_fonts/res")
         }
     }
     // Pulse itself (full, lite, mini, 32-bit): the stock wallpapers that have a full-size pack hold only a small picture too; the pack comes on the first start
