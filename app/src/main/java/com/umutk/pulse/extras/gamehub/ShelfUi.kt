@@ -713,7 +713,12 @@ internal fun CdShelf(games: List<GameRow>, hidden: Set<String>, pal: Pal, onPlay
                         .background(if (web == w) Color.White else Color.Transparent).clickable { web = w }.padding(horizontal = 14.dp, vertical = 8.dp))
                 }
             }
-            val cur = loaded.getOrNull(com.umutk.pulse.extras.gamehub.cdshelf.wrapCase(state.slotted, loaded.size))?.first
+            val curPair = loaded.getOrNull(com.umutk.pulse.extras.gamehub.cdshelf.wrapCase(state.slotted, loaded.size))
+            val cur = curPair?.first
+            // the case out and open: its disc can be taken out, looked at, and put into a console to start the game
+            if (cur != null && state.inspecting && state.case.isOpen && !state.case.coverLoose) DiscConsole(CdArt.disc[cur.pkg] ?: curPair.second, onInsert = {
+                if (MegaGames.isMega(cur.pkg)) MegaGames.open(ctx, cur.pkg) else if (HtmlGames.isHtml(cur.pkg)) HtmlGames.open(ctx, cur.pkg) else onPlay(cur)
+            })
             if (cur != null) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(tr("Play", "Oyna"), color = Color.Black, fontSize = 15.sp, modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(Color.White).clickable {
                     com.umutk.pulse.extras.gamehub.cdshelf.ShelfSound.go()
