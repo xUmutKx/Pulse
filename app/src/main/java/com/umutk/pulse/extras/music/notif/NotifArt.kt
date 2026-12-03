@@ -28,21 +28,15 @@ class NotifArt(private val ctx: Context) : BitmapLoader {
 
     override fun loadBitmapFromMetadata(metadata: MediaMetadata): ListenableFuture<Bitmap>? {
         val path = metadata.extras?.getString(KEY_PATH)
-        // an internet radio station has no cover: a drawn radio picture instead of the grey placeholder
-        // a song from YouTube Music or Spotify (a stream link with a remembered cover) shows its own cover, fetched off the main thread
-        if (path != null && path.startsWith("http")) {
-            if (!com.umutk.pulse.extras.music.OnlineArt.has(path)) return SettableFuture.create<Bitmap>().also { it.set(GeneratedArt.make(GeneratedArt.Kind.RADIO)) }
-            val f = SettableFuture.create<Bitmap>()
-            Thread { f.set(runCatching { com.umutk.pulse.extras.music.OnlineArt.load(ctx, path)?.asAndroidBitmap() }.getOrNull() ?: GeneratedArt.make(GeneratedArt.Kind.RADIO)) }.start()
-            return f
-        }
         if (path == null) return base.loadBitmapFromMetadata(metadata)
+        // the cover: the remembered one of a stream (YouTube Music, Spotify), the picked or embedded one, then one found online (by name and artist);
+        // a song with none anywhere gets one drawn from its name, never the stock radio picture or a grey/black square
         val f = SettableFuture.create<Bitmap>()
         Thread {
-            val own = runCatching { trackArt(ctx, Track(path, metadata.title?.toString(), artist = metadata.artist?.toString(), album = metadata.albumTitle?.toString()))?.asAndroidBitmap() }.getOrNull()
-            // a song with no cover of its own (none in the file, none picked, none found online): the notification shows plain black, as the player does,
-            // not the system's stock album picture
-            f.set(own ?: android.graphics.Bitmap.createBitmap(64, 64, android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.BLACK) })
+            val t = Track(path, metadata.title?.toString(), artist = metadata.artist?.toString(), album = metadata.albumTitle?.toString())
+            val own = runCatching { trackArt(ctx, t)?.asAndroidBitmap() }.getOrNull()
+            f.set(own ?: runCatching { com.umutk.pulse.extras.music.CoverArt.make(t, 512) }.getOrNull()
+                ?: android.graphics.Bitmap.createBitmap(64, 64, android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.BLACK) })
         }.start()
         return f
     }

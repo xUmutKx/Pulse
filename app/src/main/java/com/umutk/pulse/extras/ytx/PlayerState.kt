@@ -487,7 +487,8 @@ class PlayerState(private val scope: CoroutineScope) {
         val metadata = MediaMetadata.Builder()
             .setTitle(item.title)
             .setArtist(item.channel)
-            .setArtworkUri(item.thumbnail?.toUri())
+            // a song or video with no picture of its own: YouTube's still of it (the id is an 11-character video id)
+            .setArtworkUri((item.thumbnail?.takeIf { it.isNotBlank() } ?: item.id.takeIf { it.length == 11 && item.localUri == null }?.let { "https://i.ytimg.com/vi/$it/hqdefault.jpg" })?.toUri())
             .apply {
                 if (localUri != null) {
                     setExtras(android.os.Bundle().apply { putString("local_uri", localUri) })

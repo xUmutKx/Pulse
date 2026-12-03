@@ -71,8 +71,12 @@ object MusicSettings {
     /** Cover in the notification and on the lock screen. */
     fun notificationArt(c: Context) = sp(c).getBoolean("notifArt", true)
     fun setNotificationArt(c: Context, on: Boolean) = sp(c).edit().putBoolean("notifArt", on).apply()
-    /** A song with no cover anywhere (file, picked, online) gets one drawn by the app (CoverArt): off until it is switched on. */
-    fun autoCovers(c: Context) = sp(c).getBoolean("autoCovers", false)
+    /** A song with no cover anywhere (file, picked, online) gets one drawn by the app (CoverArt): on by default (moved on once for everyone). */
+    fun autoCovers(c: Context): Boolean {
+        val p = sp(c)
+        if (!p.getBoolean("autoCovers_v2", false)) p.edit().putBoolean("autoCovers", true).putBoolean("autoCovers_v2", true).apply()
+        return p.getBoolean("autoCovers", true)
+    }
     fun setAutoCovers(c: Context, on: Boolean) = sp(c).edit().putBoolean("autoCovers", on).apply()
     /** Drawn covers may show people (a figure in smoke, on a stage, a concert); off: only graphics, patterns and instruments. On by default. */
     fun coverPeople(c: Context) = sp(c).getBoolean("coverPeople", true)
