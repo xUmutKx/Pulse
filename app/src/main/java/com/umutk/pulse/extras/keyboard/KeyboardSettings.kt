@@ -183,7 +183,7 @@ fun KeyboardSettings(back: () -> Unit) {
             Switch(tr("Emoji suggestions", "Emoji önerileri"), tr("A word can offer its emoji", "Kelime kendi emojisini önerebilir"), KeyboardPrefs.emojiPredictions) { KeyboardPrefs.emojiPredictions = it; save() }
             if (KeyboardPrefs.emojiPredictions) Switch(tr("Three emojis", "Üç emoji"), tr("In the right place of the bar; off: two", "Çubuğun sağında; kapalı: iki"), KeyboardPrefs.emojiSlotCount == 3) { KeyboardPrefs.emojiSlotCount = if (it) 3 else 2; save() }
             Switch(tr("Mark a possible slip", "Olası yazım hatasını işaretle"), tr("A small grey dot on a word you typed that looks like a kept mistake", "Yazdığın kelime kalmış bir hataya benziyorsa küçük gri nokta"), KeyboardPrefs.slipMark) { KeyboardPrefs.slipMark = it; save() }
-            Switch(tr("Block Circle to Search", "Circle to Search'ü engelle"), tr("The phone's own one is off while the keyboard is up (root or Shizuku)", "Klavye açıkken telefonun kendi aracı kapalı (root ya da Shizuku)"), KeyboardPrefs.blockCts) { KeyboardPrefs.blockCts = it; save() }
+            Switch(tr("Block Circle to Search", "Circle to Search'ü engelle"), tr("The phone's own one is off while the keyboard is up (root or Shizuku)", "Klavye açıkken telefonun kendi aracı kapalı (root ya da Shizuku)"), KeyboardPrefs.blockCts) { KeyboardPrefs.blockCts = it; save(); if (!it) CtsGuard.repair(ctx) }
             val assistantChoices = remember(ctx.packageManager) {
                 KeyboardAssistant.choices(ctx) + KeyboardAssistant.Choice(KeyboardAssistant.NONE, "Off", null)
             }
