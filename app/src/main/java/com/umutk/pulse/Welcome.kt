@@ -285,6 +285,8 @@ private val WHATS_NEW = listOf(
         "Kullanılmayan erişilebilirlik hizmetleri kendiliğinden durur, pil kullanımı kartı Pulse hizmetlerini ve işlemlerini gösterir, ekran kapalıyken canlı şarkı sözleri durur."),
     "apps" to tr("Several screen covers can share one screen, neofetch shows the real Android logo, and Game hub shows the screen cover after 30 s idle. On the shelf the box turns; the first press opens its case and leaves it alone, the second puts the disc into the console. The shelf background is darker.",
         "Birden fazla ekran kapağı tek ekranda birlikte görünebilir, neofetch gerçek Android logosunu gösterir, Oyun merkezi 30 sn boşta kalınca ekran kapağını açar. Rafta kutu döner; ilk basışta kutu açılır ve tek o kalır, ikincide disk konsola girer. Raf arka planı daha koyu."),
+    "video" to tr("YTXTube: pull the video down for the mini player, pull the page below it down for the cinema view. Home refresh brings videos related to what you watched last.",
+        "YTXTube: videoyu aşağı çekince mini oynatıcı, altındaki sayfayı aşağı çekince sinema görünümü. Ana sayfa yenilenince son izlediklerine benzer yeni videolar gelir."),
     "settings" to tr("Dismissing the alarm's awake check no longer starts a new one. Pulse Code and Health have their own glass icons.",
         "Alarmın uyanık mısın kontrolü kapatılınca yenisi başlamaz. Pulse Code ve Health'in kendi cam simgeleri var."),
 )
