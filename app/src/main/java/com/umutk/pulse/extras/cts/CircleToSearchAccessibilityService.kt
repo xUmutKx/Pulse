@@ -2630,7 +2630,8 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
         // deliberately lose to the long-press.
         private val longPressSlop = touchSlop * 2.5f
         private val swipeHandoffThreshold = touchSlop * 7f
-        private val longPressTimeoutMs = 500L
+        // the hold time is the one set in Circle to Search settings (one second by default)
+        private val longPressTimeoutMs = runCatching { configManager.holdMs }.getOrDefault(1000L)
         // Minimum gap between forwarded scroll segments (each one briefly makes the
         // window untouchable and dispatches a synthetic gesture).
         private val scrollForwardIntervalMs = 180L

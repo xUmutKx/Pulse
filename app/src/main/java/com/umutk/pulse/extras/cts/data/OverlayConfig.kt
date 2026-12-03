@@ -211,7 +211,18 @@ private const val KEY_STATUS_BAR_DEDICATED_MIGRATED = "status_bar_dedicated_migr
      * Pulse: only the middle of the bottom edge listens (hold it: Pulse's Circle to Search). The corner arcs, the strip over the status bar,
      * the notch and the strips placed elsewhere kept touches from the quick panel and the screen's corners, so none of them is put on the screen.
      */
-    fun getBottomEdgeConfig(): BottomEdgeConfig = readBottomEdgeConfig().copy(leftEnabled = false, rightEnabled = false, midEnabled = true)
+    /** The bottom edge stays the phone's own (home swipe, hold for the assistant): Pulse's hold-to-open strip in its middle is there only when switched on. */
+    fun getBottomEdgeConfig(): BottomEdgeConfig = readBottomEdgeConfig().copy(leftEnabled = false, rightEnabled = false, midEnabled = bottomHold)
+
+    /** Pulse's own hold-to-open strip at the bottom centre (off by default: it took the home swipe). */
+    var bottomHold: Boolean
+        get() = prefs.getBoolean("pulse_bottom_hold", false)
+        set(v) { prefs.edit().putBoolean("pulse_bottom_hold", v).apply() }
+
+    /** How long the strip is held before Circle to Search opens (default one second). */
+    var holdMs: Long
+        get() = prefs.getLong("pulse_hold_ms", 1000L).coerceIn(200L, 3000L)
+        set(v) { prefs.edit().putLong("pulse_hold_ms", v.coerceIn(200L, 3000L)).apply() }
 
     private fun readBottomEdgeConfig(): BottomEdgeConfig {
         val json = prefs.getString(KEY_BOTTOM_EDGE, null)

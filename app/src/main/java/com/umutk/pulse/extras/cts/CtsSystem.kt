@@ -85,7 +85,14 @@ object CtsSystem {
         val script = buildList {
             add("cmd role remove-role-holder $ROLE $pkg 0 2>/dev/null || cmd role remove-role-holder --user 0 $ROLE $pkg")
             kept["__role"]?.takeIf { it.isNotBlank() && it != pkg }?.let { add("cmd role add-role-holder $ROLE $it 0 2>/dev/null || cmd role add-role-holder --user 0 $ROLE $it") }
-            kept.filterKeys { it != "__role" }.forEach { (k, v) ->
+            // the accessibility list is not put back as it was (that turned off services switched on since, like the one the launcher's swipe down uses):
+            // only Pulse's screenshot service leaves it, when it was not on before
+            val before = kept["enabled_accessibility_services"].orEmpty().split(':')
+            if (before.none { it.equals(a11y(c), true) }) {
+                val now = Settings.Secure.getString(c.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty().split(':').filter { it.isNotBlank() && !it.equals(a11y(c), true) }
+                add(if (now.isEmpty()) "settings delete secure enabled_accessibility_services" else "settings put secure enabled_accessibility_services '${now.joinToString(":")}'")
+            }
+            kept.filterKeys { it != "__role" && it != "enabled_accessibility_services" && it != "accessibility_enabled" }.forEach { (k, v) ->
                 // "null": the setting did not exist before, so it is taken away again
                 add(if (v.isBlank() || v == "null") "settings delete secure $k" else "settings put secure $k '${v.replace("'", "")}'")
             }

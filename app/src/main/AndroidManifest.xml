@@ -2,6 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <!-- Pulse AI's engines are built for Android 9+; Pulse checks the version before it loads them -->
     <uses-sdk tools:overrideLibrary="com.arm.aichat, com.umutk.pulse.ai.stt" />
+    <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
     <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
     <!-- LocalSend: the multicast announcement of nearby devices -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />

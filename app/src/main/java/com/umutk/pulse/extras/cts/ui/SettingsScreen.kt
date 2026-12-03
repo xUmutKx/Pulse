@@ -153,6 +153,30 @@ fun SettingsScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
+            // Opening: the bottom edge stays the phone's own unless Pulse's hold strip is switched on; the hold time is set here
+            val overlayCfg = remember { com.umutk.pulse.extras.cts.data.OverlayConfigurationManager(context) }
+            var bottomHold by remember { mutableStateOf(overlayCfg.bottomHold) }
+            var holdMs by remember { mutableStateOf(overlayCfg.holdMs.toFloat()) }
+            SettingsSectionHeader(title = com.umutk.pulse.tr("Opening", "Açılış"))
+            SettingsToggleItem(
+                title = com.umutk.pulse.tr("Hold the bottom edge", "Alt kenarı basılı tut"),
+                subtitle = com.umutk.pulse.tr("Off: the phone's own bottom edge", "Kapalı: telefonun kendi alt kenarı"),
+                icon = Icons.Default.TouchApp,
+                checked = bottomHold,
+            ) { bottomHold = it; overlayCfg.bottomHold = it }
+            Text(
+                com.umutk.pulse.tr("Hold time", "Basılı tutma süresi") + ": " + "%.1f".format(holdMs / 1000f) + " s",
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(start = 16.dp, top = 8.dp),
+            )
+            Slider(
+                value = holdMs, onValueChange = { holdMs = it }, valueRange = 200f..3000f, steps = 13,
+                onValueChangeFinished = { overlayCfg.holdMs = holdMs.toLong() },
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+
+            Spacer(modifier = Modifier.height(24.dp))
+
             // Search Engines Section
             SettingsSectionHeader(title = stringResource(R.string.cts_section_search_engines))
             Text(
