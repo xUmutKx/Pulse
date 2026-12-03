@@ -288,6 +288,12 @@ object NavSettings {
     fun updateSplit(context: android.content.Context, v: Int) { splitPct = v.coerceIn(25, 70); context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).edit().putInt("split_pct", splitPct).apply() }
     fun init(context: android.content.Context) {
         val p = context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+        // once: the bottom bar without Shorts and Music, Material in AMOLED black without the glass (as on a new install), whatever an older version saved
+        if (!p.getBoolean("defaults_v2", false)) {
+            p.edit().putBoolean("nav_shorts", false).putBoolean("nav_music", false).putBoolean("defaults_v2", true).apply()
+            // (the theme and the glass were read already: they are set through their own objects, so this run shows them too)
+            ThemeSettings.chooseMode("amoled"); GlassSettings.updateEnabled(false)
+        }
         splitPct = p.getInt("split_pct", 35)
         showShorts = p.getBoolean("nav_shorts", false); showMusic = p.getBoolean("nav_music", false)
     }

@@ -104,11 +104,58 @@ fun isMusicTrack(video: VideoItem): Boolean {
         ch.contains("music") || ch.contains("topic") || video.durationSec in 60..720
 }
 
+/**
+ * What the Music page showed last, kept for the whole run and its shelves on the disk too: the page opens with it at once and is
+ * brought up to date quietly behind (at most every 20 minutes), instead of loading from nothing every time the tab is opened.
+ */
+object MusicCache {
+    var shelves: List<MusicShelf> = emptyList()
+    var recent: List<VideoItem> = emptyList()
+    var liked: List<VideoItem> = emptyList()
+    var at = 0L
+    private var read = false
+    private fun file() = java.io.File(YTXTubeApplication.appContext.filesDir, "ytx_music_home.json")
+
+    fun load() {
+        if (read) return
+        read = true
+        if (shelves.isNotEmpty()) return
+        runCatching {
+            val a = org.json.JSONArray(file().readText())
+            shelves = (0 until a.length()).map { i ->
+                val o = a.getJSONObject(i); val it = o.getJSONArray("items")
+                MusicShelf(o.getString("t"), o.optString("s").ifEmpty { null }, (0 until it.length()).map { j ->
+                    val x = it.getJSONObject(j)
+                    MusicShelfItem(x.getString("t"), x.optString("s"), x.optString("th").ifEmpty { null }, x.optString("v").ifEmpty { null }, x.optString("b").ifEmpty { null }, x.optString("p").ifEmpty { null })
+                })
+            }
+        }
+    }
+
+    fun save(sh: List<MusicShelf>, rec: List<VideoItem>, lk: List<VideoItem>) {
+        shelves = sh; recent = rec; liked = lk; at = System.currentTimeMillis()
+        val snapshot = sh
+        Thread {
+            runCatching {
+                val a = org.json.JSONArray()
+                snapshot.forEach { shelf ->
+                    val items = org.json.JSONArray()
+                    shelf.items.forEach { x -> items.put(org.json.JSONObject().put("t", x.title).put("s", x.subtitle).put("th", x.thumbnail ?: "").put("v", x.videoId ?: "").put("b", x.browseId ?: "").put("p", x.playlistId ?: "")) }
+                    a.put(org.json.JSONObject().put("t", shelf.title).put("s", shelf.subtitle ?: "").put("items", items))
+                }
+                file().writeText(a.toString())
+            }
+        }.start()
+    }
+
+    val fresh get() = at > 0 && System.currentTimeMillis() - at < 20 * 60_000L
+}
+
 @Stable
 class MusicFeedState(private val scope: CoroutineScope) {
-    var shelves by mutableStateOf<List<MusicShelf>>(emptyList())
-    var recentPlays by mutableStateOf<List<VideoItem>>(emptyList())
-    var likedTracks by mutableStateOf<List<VideoItem>>(emptyList())
+    var shelves by mutableStateOf<List<MusicShelf>>(MusicCache.run { load(); shelves })
+    var recentPlays by mutableStateOf<List<VideoItem>>(MusicCache.recent)
+    var likedTracks by mutableStateOf<List<VideoItem>>(MusicCache.liked)
     var loading by mutableStateOf(false)
     var error by mutableStateOf<String?>(null)
 
@@ -116,13 +163,16 @@ class MusicFeedState(private val scope: CoroutineScope) {
     private var job: Job? = null
 
     fun ensureLoaded(lib: LibraryData) {
-        if (!initialLoaded && !loading) loadAll(lib)
+        if (initialLoaded || loading) return
+        // shown from the cache already: brought up to date only when it is old, and without the loading circle
+        if (MusicCache.fresh) { initialLoaded = true; return }
+        loadAll(lib, quiet = shelves.isNotEmpty())
     }
 
-    fun loadAll(lib: LibraryData) {
+    fun loadAll(lib: LibraryData, quiet: Boolean = false) {
         RecentMusic.load()
         initialLoaded = true
-        loading = true
+        loading = !quiet
         error = null
         job?.cancel()
         job = scope.launch {
@@ -165,9 +215,11 @@ class MusicFeedState(private val scope: CoroutineScope) {
                     val fetchedHistory = historyDeferred.await()
                     val fetchedLiked = likedDeferred.await()
 
-                    shelves = fetchedShelves.map { sh -> sh.copy(items = sh.items.filter { it.videoId?.let { v -> MusicDislikes.has(v) } != true }) }
+                    // an empty answer (offline, refused) keeps what was shown
+                    if (fetchedShelves.isNotEmpty() || shelves.isEmpty()) shelves = fetchedShelves.map { sh -> sh.copy(items = sh.items.filter { it.videoId?.let { v -> MusicDislikes.has(v) } != true }) }
                     recentPlays = MusicDislikes.clean(fetchedHistory)
                     likedTracks = fetchedLiked
+                    MusicCache.save(shelves, recentPlays, likedTracks)
                 }
             } catch (t: Throwable) {
                 error = t.message ?: "Failed to load YouTube Music"
