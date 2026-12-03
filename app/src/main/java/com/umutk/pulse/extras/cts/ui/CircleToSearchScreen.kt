@@ -204,10 +204,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.runtime.key
 import com.umutk.pulse.extras.cts.data.PrivacySearchEngine
 import com.umutk.pulse.extras.cts.data.SearchEngine
-import com.umutk.pulse.extras.cts.ui.components.FriendlyMessageBubble
 import com.umutk.pulse.extras.cts.ui.components.searchWithGoogleLens
 import com.umutk.pulse.extras.cts.ui.theme.OverlayGradientColors
-import com.umutk.pulse.extras.cts.utils.FriendlyMessageManager
 import com.umutk.pulse.extras.cts.utils.ImageSearchUploader
 import com.umutk.pulse.extras.cts.utils.ImageUtils
 import com.umutk.pulse.extras.cts.utils.QrResult
@@ -219,8 +217,6 @@ import com.umutk.pulse.extras.cts.utils.InstantOcrStore
 import com.umutk.pulse.extras.cts.utils.CameraCaptureContract
 import com.umutk.pulse.extras.cts.utils.PendingCameraCapture
 import com.umutk.pulse.extras.cts.utils.UIPreferences
-import com.umutk.pulse.extras.cts.ui.components.MoreAppsBottomSheet
-import com.umutk.pulse.extras.cts.ui.components.DonateBottomSheet
 import com.umutk.pulse.extras.cts.ui.components.ImageSourceSheet
 import com.umutk.pulse.extras.cts.ocr.DetectedRegions
 import com.umutk.pulse.extras.cts.ocr.ImageWordSelection
@@ -760,8 +756,6 @@ fun CircleToSearchScreen(
 
 
     // New Sheet States
-    var showMoreAppsSheet by remember { mutableStateOf(false) }
-    var showDonateSheet by remember { mutableStateOf(false) }
 
     // Circle to Search's OCR language whitelist (empty = auto-detect all).
     // Read once per overlay open; writes from the sheet land in the pref store
@@ -814,9 +808,6 @@ fun CircleToSearchScreen(
     // Support Settings Sheet
     var showSettingsScreen by remember { mutableStateOf(false) }
 
-    // Friendly Message State
-    var friendlyMessage by remember { mutableStateOf("") }
-    var isMessageVisible by remember { mutableStateOf(false) }
     
     // Resizing state
     var isResizing by remember { mutableStateOf(false) }
@@ -841,17 +832,6 @@ fun CircleToSearchScreen(
     // entities extracted for the previous image.
     var entityScanGeneration by remember { mutableStateOf(0) }
     
-    LaunchedEffect(Unit) {
-        if (uiPreferences.isShowFriendlyMessages()) {
-            val manager = FriendlyMessageManager(context)
-            friendlyMessage = manager.getNextMessage()
-            delay(500) // Small delay for smooth entrance
-            isMessageVisible = true
-            delay(4000) // Show for 4 seconds
-            isMessageVisible = false
-        }
-    }
-
     // Search State
     var selectedEngine by remember(searchEngines) { mutableStateOf<SearchEngine>(searchEngines.first()) }
     var searchUrl by remember { mutableStateOf<String?>(null) }
@@ -2544,22 +2524,6 @@ fun CircleToSearchScreen(
         ) {
             // Close button for Copy Mode (Top Left)
 
-            // Friendly Message Overlay (Top Center)
-            if (!isTranslatorMode) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .offset(y = 100.dp) // Offset to not cover potential top icons
-                        .zIndex(100f), // Ensure on top
-                    contentAlignment = Alignment.TopCenter
-                ) {
-                    FriendlyMessageBubble(
-                        message = friendlyMessage,
-                        visible = isMessageVisible
-                    )
-                }
-            }
-
             // 1. Screenshot Layer
             if (screenshot != null) {
                 Box(
@@ -4200,30 +4164,6 @@ fun CircleToSearchScreen(
                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                     )
                 },
-            )
-        }
-
-        if (showMoreAppsSheet) {
-            MoreAppsBottomSheet(
-                onDismiss = { showMoreAppsSheet = false },
-                onAppSelected = { url ->
-                    try {
-                        context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(url)).apply { addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK) })
-                    } catch (e: Exception) {}
-                    showMoreAppsSheet = false
-                }
-            )
-        }
-
-        if (showDonateSheet) {
-            DonateBottomSheet(
-                onDismiss = { showDonateSheet = false },
-                onDonateOptionSelected = { url ->
-                    try {
-                        context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(url)).apply { addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK) })
-                    } catch (e: Exception) {}
-                    showDonateSheet = false
-                }
             )
         }
 

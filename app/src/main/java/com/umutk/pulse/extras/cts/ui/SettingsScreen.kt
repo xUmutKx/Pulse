@@ -66,7 +66,6 @@ fun SettingsScreen(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val context = LocalContext.current
     
-    var showFriendlyMessages by remember { mutableStateOf(uiPreferences.isShowFriendlyMessages()) }
     val initialOrderString = uiPreferences.getSearchEngineOrder()
     val allEngines = SearchEngine.values()
     
@@ -87,9 +86,6 @@ fun SettingsScreen(
         mutableStateListOf(*ordered.toTypedArray())
     }
 
-    LaunchedEffect(showFriendlyMessages) {
-        uiPreferences.setShowFriendlyMessages(showFriendlyMessages)
-    }
 
     LaunchedEffect(engineOrder.toList()) {
         uiPreferences.setSearchEngineOrder(engineOrder.joinToString(",") { it.name })
@@ -122,14 +118,6 @@ fun SettingsScreen(
             // General Section
             SettingsSectionHeader(title = stringResource(R.string.cts_general))
             
-            SettingsToggleItem(
-                title = stringResource(R.string.cts_setting_friendly_messages_title),
-                subtitle = stringResource(R.string.cts_setting_friendly_messages_subtitle),
-                icon = Icons.Default.ChatBubbleOutline,
-                checked = showFriendlyMessages,
-                onCheckedChange = { showFriendlyMessages = it }
-            )
-
             Spacer(modifier = Modifier.height(16.dp))
 
             UnifiedSearchMethodSelector(uiPreferences = uiPreferences)
