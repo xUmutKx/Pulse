@@ -2231,8 +2231,9 @@ private fun ProgressBarContent() {
     val pickKnob = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { u ->
         if (u != null && com.umutk.pulse.extras.ui.BarKnob.choose(ctx0, u)) { ScrubberStyle.knob = "custom"; ScrubberStyle.save() }
     }
-    chips(listOf("comet" to I18n.t("knob_comet", "Comet"), "custom" to I18n.t("knob_custom", "Picture / GIF"), "dot" to I18n.t("knob_dot", "Dot"), "none" to I18n.t("knob_none", "None")), ScrubberStyle.knob) { k ->
+    chips(listOf("cat" to com.umutk.pulse.tr("Cat", "Kedi"), "comet" to I18n.t("knob_comet", "Comet"), "custom" to I18n.t("knob_custom", "Picture / GIF"), "dot" to I18n.t("knob_dot", "Dot"), "none" to I18n.t("knob_none", "None")), ScrubberStyle.knob) { k ->
         if (k == "custom") pickKnob.launch("image/*") else { ScrubberStyle.knob = k; ScrubberStyle.save() }
     }
+    if (ScrubberStyle.knob == "cat") SettingsSwitchRow(title = com.umutk.pulse.tr("Cat's rainbow", "Kedinin gökkuşağı"), subtitle = "", checked = ScrubberStyle.catRainbow, onCheckedChange = { ScrubberStyle.catRainbow = it; ScrubberStyle.save() })
     if (ScrubberStyle.knob == "custom") Text(com.umutk.pulse.tr("Choose another", "Başkasını seç"), color = c.primary, fontSize = 13.sp, modifier = Modifier.clickable { pickKnob.launch("image/*") }.padding(vertical = 8.dp))
 }

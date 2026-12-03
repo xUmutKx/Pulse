@@ -109,6 +109,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import com.umutk.pulse.extras.ui.drawComet
+import com.umutk.pulse.extras.ui.drawCat
+import com.umutk.pulse.extras.ui.drawCatRainbow
 import com.umutk.pulse.extras.ui.drawKnobPicture
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -661,6 +663,9 @@ fun VideoContent(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
+                        // the status bar is hidden in full screen: the time and the battery stand here instead
+                        FullscreenClock()
+                        Spacer(Modifier.width(8.dp))
                     } else {
                         GlassButton(Icons.Rounded.KeyboardArrowDown, "Minimize", enabled, size = 32.dp, iconSize = 22.dp, backdrop = videoBackdrop) {
                             touched()
@@ -1682,12 +1687,19 @@ internal object ScrubberStyle {
     var color by mutableStateOf(p()?.getLong("color", colors[0]) ?: colors[0])
     var thick by mutableStateOf(p()?.getFloat("thick", 3f) ?: 3f)
     /** "comet": a small comet with a rainbow tail that waves as the video plays (the default); "custom": a picture or GIF of your own; "dot": a plain round knob; "none": no knob */
-    var knob by mutableStateOf(p()?.getString("knob", "comet") ?: "comet")
+    var knob by mutableStateOf(migrated()?.getString("knob", "cat") ?: "cat")
+    /** The cat knob's own rainbow along the played part (off by default: the bar keeps its colour). */
+    var catRainbow by mutableStateOf(p()?.getBoolean("catRainbow", false) ?: false)
+    /** Once: the cat becomes the knob and the bar's moving rainbow is turned off (the owner's new defaults). */
+    private fun migrated() = p()?.also { sp ->
+        if (!sp.getBoolean("cat_v1", false)) sp.edit().putBoolean("cat_v1", true).putString("knob", "cat")
+            .apply { if (sp.getString("fill", "rainbow") == "rainbow") putString("fill", "solid") }.commit()
+    }
     /** The played part of the bar: "rainbow" (all the colours along it, the default), "solid" ([color]) or "hue" (one colour going round the colour wheel). */
-    var fill by mutableStateOf(p()?.getString("fill", "rainbow") ?: "rainbow")
+    var fill by mutableStateOf(p()?.getString("fill", "solid") ?: "solid")
     /** The rainbow flows along the bar, the hue goes round; off: they stand still. */
     var animate by mutableStateOf(p()?.getBoolean("animate", true) ?: true)
-    fun save() { p()?.edit()?.putLong("color", color)?.putFloat("thick", thick)?.putString("knob", knob)?.putString("fill", fill)?.putBoolean("animate", animate)?.apply() }
+    fun save() { p()?.edit()?.putLong("color", color)?.putFloat("thick", thick)?.putString("knob", knob)?.putString("fill", fill)?.putBoolean("animate", animate)?.putBoolean("catRainbow", catRainbow)?.apply() }
 }
 
 @Composable
@@ -1730,6 +1742,10 @@ private fun Scrubber(
     val knobRadius by animateDpAsState(if (dragging) knobDragging else knob, label = "knob")
     val h = if (edgeToEdge) ScrubberStyle.thick.dp else trackHeight
     val knobPic = if (ScrubberStyle.knob == "custom") com.umutk.pulse.extras.ui.BarKnob.rememberDrawable() else null
+    val catCtx = androidx.compose.ui.platform.LocalContext.current
+    val catSheet = if (ScrubberStyle.knob == "cat") androidx.compose.runtime.remember { com.umutk.pulse.extras.ui.CatKnob.sheet(catCtx) } else null
+    var catFrame by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    if (catSheet != null) androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(com.umutk.pulse.extras.ui.CatKnob.FRAME_MS); catFrame++ } }
     // the rainbow tail of the comet waves on its own
     val wave by androidx.compose.animation.core.rememberInfiniteTransition(label = "comet").animateFloat(0f, 1f,
         androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.LinearEasing)), label = "wave")
@@ -1796,9 +1812,11 @@ private fun Scrubber(
         val trackH = h.toPx()
         // the bar under the video lies wholly inside the video, raised by the knob's half, so the knob sits on the middle of the bar (it stood above the bar
         // when the video was upright) and neither is cut by the page under the video
-        val kind0 = if (ScrubberStyle.knob == "custom" && knobPic == null) "comet" else ScrubberStyle.knob
-        val knobHalf = if (kind0 == "none") 0f else if (kind0 == "custom") knobRadius.toPx() * 1.6f else knobRadius.toPx()
-        val centerY = if (edgeToEdge) edgeTouchPadAbove.toPx() - maxOf(trackH / 2f, knobHalf) else size.height / 2f
+        val kind0 = if ((ScrubberStyle.knob == "custom" && knobPic == null) || (ScrubberStyle.knob == "cat" && catSheet == null)) "comet" else ScrubberStyle.knob
+        val knobHalf = if (kind0 == "none") 0f else if (kind0 == "custom" || kind0 == "cat") knobRadius.toPx() * 1.6f else knobRadius.toPx()
+        // under the video the bar lies on the video's very bottom edge; the knob stands on it, whole, inside the video
+        val centerY = if (edgeToEdge) edgeTouchPadAbove.toPx() - trackH / 2f else size.height / 2f
+        val knobY = if (edgeToEdge) edgeTouchPadAbove.toPx() - maxOf(trackH / 2f, knobHalf) else centerY
         val y = centerY - trackH / 2f
         val r = CornerRadius(trackH / 2f)
         val endInset = if (insetEnds) trackH / 2f else 0f
@@ -1814,20 +1832,24 @@ private fun Scrubber(
             "hue" -> drawRoundRect(Color.hsv((phase * 360f) % 360f, .8f, 1f), Offset(left, y), Size(trackW * playedFraction.coerceAtLeast(0f), trackH), r)
             else -> drawRoundRect(playedColor, Offset(left, y), Size(trackW * playedFraction.coerceAtLeast(0f), trackH), r)
         }
+        if (kind0 == "cat" && ScrubberStyle.catRainbow) drawCatRainbow(left, left + trackW * playedFraction.coerceIn(0f, 1f), centerY, maxOf(trackH * 1.6f, knobRadius.toPx() * 1.4f), catFrame)
         segments.forEach { seg ->
             val x0 = left + trackW * (seg.startMs.toFloat() / duration).coerceIn(0f, 1f)
             val x1 = left + trackW * (seg.endMs.toFloat() / duration).coerceIn(0f, 1f)
             if (x1 > x0) drawRoundRect(seg.category.color, Offset(x0, y), Size(x1 - x0, trackH), r)
         }
-        val kind = if (ScrubberStyle.knob == "custom" && knobPic == null) "comet" else ScrubberStyle.knob
-        if (kind == "comet" || kind == "custom" || (chromeActive && kind == "dot")) {
+        val kind = kind0
+        if (kind == "comet" || kind == "custom" || kind == "cat" || (chromeActive && kind == "dot")) {
             val knobR = knobRadius.toPx() * (if (kind != "dot" && !chromeActive) .8f else 1f)
-            val knobX = (left + trackW * playedFraction).coerceIn(left + knobR, left + trackW - knobR)
+            // the cat is wider than tall: it stays whole at both ends
+            val halfW = if (kind == "cat") knobR * 2.45f else knobR
+            val knobX = (left + trackW * playedFraction).coerceIn(left + halfW, left + trackW - halfW)
             // under the video the knob stands above the edge, so it is never cut
-            val ky = centerY
+            val ky = knobY
             when (kind) {
                 "comet" -> drawComet(knobX, ky, knobR, Color(ScrubberStyle.color), wave, left)
-                "custom" -> { val ph = knobR * 3.2f; drawKnobPicture(knobPic!!, knobX, centerY, ph, wave) }
+                "custom" -> { val ph = knobR * 3.2f; drawKnobPicture(knobPic!!, knobX, ky, ph, wave) }
+                "cat" -> drawCat(catSheet!!, catFrame, knobX, ky, knobR * 3.2f)
                 else -> drawCircle(playedColor, radius = knobR, center = Offset(knobX, ky))
             }
         }
@@ -1859,6 +1881,46 @@ private fun GestureHUD(
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
             )
+        }
+    }
+}
+
+
+/** The time and the battery level, small and white, for the full-screen player (the phone's status bar is hidden there). */
+@Composable
+private fun FullscreenClock() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    var level by remember { mutableStateOf(-1) }
+    var charging by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        while (true) {
+            now = System.currentTimeMillis()
+            runCatching {
+                val i = ctx.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
+                val l = i?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1; val sc = i?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100) ?: 100
+                level = if (l >= 0 && sc > 0) l * 100 / sc else -1
+                charging = (i?.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1) ?: -1).let { it == android.os.BatteryManager.BATTERY_STATUS_CHARGING || it == android.os.BatteryManager.BATTERY_STATUS_FULL }
+            }
+            kotlinx.coroutines.delay(15_000L - now % 15_000L)
+        }
+    }
+    val time = remember(now) { android.text.format.DateFormat.getTimeFormat(ctx).format(java.util.Date(now)) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(time, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        if (level >= 0) {
+            Spacer(Modifier.width(8.dp))
+            // a small battery: the outline, its tip and the level inside (green while charging, red when low)
+            androidx.compose.foundation.Canvas(Modifier.width(22.dp).height(11.dp)) {
+                val tip = size.width * .1f; val bw = size.width - tip; val sw = 1.2.dp.toPx()
+                drawRoundRect(Color.White, androidx.compose.ui.geometry.Offset(sw / 2, sw / 2), androidx.compose.ui.geometry.Size(bw - sw, size.height - sw), androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(sw))
+                drawRect(Color.White, androidx.compose.ui.geometry.Offset(bw, size.height * .3f), androidx.compose.ui.geometry.Size(tip, size.height * .4f))
+                val col = if (charging) Color(0xFF34C759) else if (level <= 15) Color(0xFFFF3B30) else Color.White
+                val pad = sw * 2
+                drawRect(col, androidx.compose.ui.geometry.Offset(pad, pad), androidx.compose.ui.geometry.Size((bw - pad * 2) * level / 100f, size.height - pad * 2))
+            }
+            Spacer(Modifier.width(4.dp))
+            Text("$level%", color = Color.White, fontSize = 12.sp, maxLines = 1)
         }
     }
 }
