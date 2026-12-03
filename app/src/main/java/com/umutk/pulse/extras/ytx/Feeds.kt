@@ -48,6 +48,27 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 
+/** The ids a feed has shown, with the hour they were shown; forgotten after three days (and only the last 3000 are kept). */
+internal object SeenFeed {
+    private const val KEEP_HOURS = 72L
+    private val prefs by lazy { YTXTubeApplication.appContext.getSharedPreferences("ytx_seen_feed", android.content.Context.MODE_PRIVATE) }
+    private fun now() = System.currentTimeMillis() / 3_600_000L
+    @Synchronized fun load(key: String): HashSet<String> {
+        val cut = now() - KEEP_HOURS
+        return prefs.getString(key, "").orEmpty().lineSequence().mapNotNull { l ->
+            val id = l.substringBefore(':'); val h = l.substringAfter(':', "0").toLongOrNull() ?: 0L
+            id.takeIf { it.isNotBlank() && h >= cut }
+        }.toHashSet()
+    }
+    @Synchronized fun add(key: String, ids: List<String>) {
+        if (ids.isEmpty()) return
+        val cut = now() - KEEP_HOURS; val h = now()
+        val kept = prefs.getString(key, "").orEmpty().lineSequence().filter { l -> (l.substringAfter(':', "0").toLongOrNull() ?: 0L) >= cut && l.substringBefore(':') !in ids }
+        val all = (kept + ids.map { "$it:$h" }).toList().takeLast(3000)
+        prefs.edit().putString(key, all.joinToString("\n")).apply()
+    }
+}
+
 @Stable
 class FeedState(
     private val scope: CoroutineScope,
@@ -76,7 +97,9 @@ class FeedState(
     private var next: String? = null
     private var loaded = false
 
-    private val shown = HashSet<String>()
+    // the videos the feed already showed: kept on the phone for the home feed (a few days), so the next start and every refresh bring new ones
+    private val shown: HashSet<String> = if (freshOnRefresh && cacheKey != null) SeenFeed.load(cacheKey) else HashSet()
+    private fun markShown(ids: List<String>) { shown += ids; if (freshOnRefresh && cacheKey != null) SeenFeed.add(cacheKey, ids) }
     private var job: Job? = null
     val hasMore get() = next != null
     /** Takes out what was just marked "not interested" (or its channel) without loading again. */
@@ -106,7 +129,7 @@ class FeedState(
                     videos = list
                     next = it.next
                     generation++
-                    if (freshOnRefresh) it.videos.forEach { v -> shown += v.id }
+                    if (freshOnRefresh) markShown(it.videos.map { v -> v.id })
                     cacheKey?.let { k -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { FeedCache.write(k, list.take(40)) } }
                 }
                 .onFailure { error = if (videos.isEmpty()) friendly(it) else null }
@@ -123,9 +146,13 @@ class FeedState(
             runCatching { loader(token) }
                 .onSuccess { page ->
                     val seen = videos.mapTo(HashSet()) { it.id }
-                    val added = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { page.videos.filter { seen.add(it.id) && Taste.ok(it) } }
+                    val added = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                        val all = page.videos.filter { seen.add(it.id) && Taste.ok(it) }
+                        // seen at an earlier time: left out, unless that would leave the page empty
+                        if (freshOnRefresh) all.filter { it.id !in shown }.ifEmpty { all } else all
+                    }
                     videos = videos + added
-                    if (freshOnRefresh) added.forEach { v -> shown += v.id }
+                    if (freshOnRefresh) markShown(added.map { v -> v.id })
                     next = page.next
                 }
                 .onFailure { error = friendly(it) }
