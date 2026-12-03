@@ -368,6 +368,9 @@ object OfficePipShape { @Volatile var ratio = 0f }
  * The Word-style ribbon of every tab that has captions: the actions of a tab are grouped by [OAct.cap] (in the order they appear), each group a row of icon cells with
  * its label under the icon, a thin line between groups and the group's name under it. Tabs where no action has a caption are left to the plain row.
  */
+/** Extra commands the chrome appends as the last group of a caption ribbon (e.g. Picture in picture on View). */
+val LocalOfRibbonTail = androidx.compose.runtime.compositionLocalOf<List<OAct>> { emptyList() }
+
 fun ofCaptionRibbons(t: OfTheme, acts: List<OAct>, compactPhone: Boolean = false): Map<String, @Composable () -> Unit> =
     acts.filter { it.group != "File" && it.group != "Quick" }.groupBy { it.group }.filter { (_, l) -> l.any { it.cap != null } }.mapValues { (tab, l) ->
         val groups = l.groupBy { it.cap ?: tab }.toList()
@@ -375,24 +378,9 @@ fun ofCaptionRibbons(t: OfTheme, acts: List<OAct>, compactPhone: Boolean = false
             val pal = t.pal
             val ink = ofInkOn(if (t.base == "365" || t.base == "2017") ofBelow(t) else pal.ribbonBg)
             BoxWithConstraints {
-                if (compactPhone && maxWidth <= 600.dp) {
-                    val cells = groups.flatMap { (cap, items) -> items.map { cap to it } }
-                    Column(Modifier.fillMaxWidth().heightIn(max = 144.dp).verticalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 3.dp)) {
-                        cells.chunked(3).forEach { row ->
-                            Row(Modifier.fillMaxWidth()) {
-                                row.forEach { (cap, a) ->
-                                    Column(Modifier.weight(1f).clip(RoundedCornerShape(4.dp)).background(if (a.on) pal.accent.copy(alpha = .22f) else Color.Transparent).alpha(if (a.enabled) 1f else .4f)
-                                        .clickable(enabled = a.enabled, onClick = a.click).padding(horizontal = 2.dp, vertical = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Icon(a.icon, a.label, Modifier.size(21.dp), ink)
-                                        Text(a.label, color = ink, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    }
-                                }
-                                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
-                            }
-                        }
-                    }
-                } else Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.Top) {
-                    groups.forEachIndexed { gi, (cap, items) ->
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.Top) {
+                    val tail = LocalOfRibbonTail.current.filter { x -> l.none { it.label == x.label } }
+                    (if (tail.isEmpty()) groups else groups + (tail.first().cap.orEmpty() to tail)).forEachIndexed { gi, (cap, items) ->
                         if (gi > 0) Box(Modifier.padding(horizontal = 5.dp).width(1.dp).height(64.dp).background(pal.line))
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Row {
@@ -530,27 +518,7 @@ fun OfChromeBasic(t: OfTheme, title: String, screenActs: List<OAct>, status: Str
             val pipAct = acts.firstOrNull { it.label == tr("Picture in picture", "Resim içinde resim") }
             val ribbon: @Composable () -> Unit = {
                 if (custom != null) {
-                    Column {
-                        custom()
-                        if (tab == "View" && pipAct != null) OfPipRibbonRow(t, pipAct, ofInkOn(if (is17) below else pal.ribbonBg), pal.ribbonBg)
-                    }
-                } else if (LocalConfiguration.current.screenWidthDp <= 600) Column(
-                    Modifier.fillMaxWidth().heightIn(max = 144.dp).verticalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 3.dp),
-                ) {
-                    acts.filter { it.group == tab && it.group != "Quick" }.chunked(3).forEach { row ->
-                        Row(Modifier.fillMaxWidth()) {
-                            row.forEach { a ->
-                                Column(Modifier.weight(1f).clip(RoundedCornerShape(4.dp)).background(if (a.on) pal.accent.copy(alpha = .18f) else Color.Transparent)
-                                    .alpha(if (a.enabled) 1f else .4f).clickable(enabled = a.enabled, onClick = a.click).padding(horizontal = 2.dp, vertical = 3.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally) {
-                                    OfActIcon(t, a, 21.dp, ofInkOn(if (is17) below else pal.ribbonBg))
-                                    Text(a.label, color = ofInkOn(if (is17) below else pal.ribbonBg), fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                            }
-                            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
-                        }
-                    }
-                    if (tab == "View" && pipAct != null) OfPipRibbonRow(t, pipAct, ofInkOn(if (is17) below else pal.ribbonBg), pal.ribbonBg)
+                    androidx.compose.runtime.CompositionLocalProvider(LocalOfRibbonTail provides (if (tab == "View" && pipAct != null) listOf(pipAct) else emptyList())) { custom() }
                 } else Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 5.dp)) {
                     acts.filter { it.group == tab && it.group != "Quick" }.forEach { a ->
                         Column(Modifier.padding(horizontal = 2.dp).widthIn(min = 54.dp).clip(RoundedCornerShape(if (t.base == "365") 8.dp else 2.dp))
@@ -671,26 +639,7 @@ fun OfChromeM365(t: OfTheme, title: String, acts: List<OAct>, status: String, on
         val custom = LocalOfRibbon.current[tab]
         val pipAct = acts.firstOrNull { it.label == tr("Picture in picture", "Resim içinde resim") }
         if (open && custom != null) Box(Modifier.fillMaxWidth().background(below).border(1.dp, pal.line)) {
-            Column {
-                custom()
-                if (tab == "View" && pipAct != null) OfPipRibbonRow(t, pipAct, ink, below)
-            }
-        }
-        else if (open && LocalConfiguration.current.screenWidthDp <= 600) Column(Modifier.fillMaxWidth().heightIn(max = 144.dp).background(below).border(1.dp, pal.line).verticalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 3.dp)) {
-            acts.filter { it.group == tab }.chunked(3).forEach { row ->
-                Row(Modifier.fillMaxWidth()) {
-                    row.forEach { a ->
-                        Column(Modifier.weight(1f).clip(RoundedCornerShape(4.dp)).background(if (a.on) brand.copy(alpha = .18f) else Color.Transparent)
-                            .alpha(if (a.enabled) 1f else .4f).clickable(enabled = a.enabled, onClick = a.click).padding(horizontal = 2.dp, vertical = 3.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(a.icon, null, Modifier.size(20.dp), if (a.on) tabInk else ink)
-                            Text(a.label, color = ink, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
-            if (tab == "View" && pipAct != null) OfPipRibbonRow(t, pipAct, ink, below)
+            androidx.compose.runtime.CompositionLocalProvider(LocalOfRibbonTail provides (if (tab == "View" && pipAct != null) listOf(pipAct) else emptyList())) { custom() }
         }
         else if (open) Row(Modifier.fillMaxWidth().background(below).border(1.dp, pal.line).horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
             acts.filter { it.group == tab }.forEach { a ->
@@ -870,18 +819,6 @@ internal fun OfActIcon(t: OfTheme, a: OAct, size: Dp, tint: Color) {
     val ctx = LocalContext.current
     val bmp = if (t.classic && a.png != null) ThemeIcons.bitmap(ctx, if (t.base == "95") "win95" else "xp", a.png) else null
     if (bmp != null) Image(bmp, null, Modifier.size(size)) else Icon(a.icon, null, Modifier.size(size), tint)
-}
-
-@Composable
-private fun OfPipRibbonRow(t: OfTheme, a: OAct, tint: Color, background: Color) {
-    Row(
-        Modifier.fillMaxWidth().height(36.dp).background(background).padding(start = 8.dp)
-            .alpha(if (a.enabled) 1f else .4f).clickable(enabled = a.enabled, onClick = a.click),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        OfActIcon(t, a, 20.dp, tint)
-        Text(a.label, Modifier.padding(start = 8.dp), color = tint, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
 }
 
 /** Title-bar tile: on the brand bar a white tile with the app letter (stays legible), otherwise the era logo of the look. */
