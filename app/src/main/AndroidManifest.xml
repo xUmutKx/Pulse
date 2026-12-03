@@ -1171,6 +1171,28 @@
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
         </service>
+        <service android:name=".WheelTile" android:exported="true" android:label="Wheel of names" android:icon="@drawable/ic_qs_wheel"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <service android:name=".EightBallTile" android:exported="true" android:label="Magic 8 ball" android:icon="@drawable/ic_qs_8ball"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <service android:name=".RpsTile" android:exported="true" android:label="Rock paper scissors" android:icon="@drawable/ic_qs_scissors"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <service android:name=".WaterTile" android:exported="true" android:label="Water" android:icon="@drawable/ic_qs_water"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <service android:name=".CounterTile" android:exported="true" android:label="Counter" android:icon="@drawable/ic_qs_counter"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <activity android:name=".features.ScreenLightActivity" android:exported="false" android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout" />
         <service android:name=".CoinTile" android:exported="true" android:label="Coin flip" android:icon="@drawable/ic_qs_coin"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>

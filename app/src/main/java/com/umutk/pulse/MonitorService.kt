@@ -281,7 +281,7 @@ open class ToolkitTile : TileService() {
         listening = true; paint(); listen()
         main.removeCallbacks(tick); if (refreshMs > 0) main.postDelayed(tick, refreshMs)
     }
-    override fun onStopListening() { listening = false; listen(); main.removeCallbacks(tick) }
+    override fun onStopListening() { listening = false; listen(); main.removeCallbacks(tick); stopFrames() }
     /** How the tile's own icon moves after a tap when it has no pictures of its own ([flicker]): spin, wobble, shake, bounce, pulse or pop. */
     open val motion: String get() = "toolkit"
 
@@ -303,7 +303,7 @@ open class ToolkitTile : TileService() {
                 // the tool's own drawing (TileArt); the moving icon is the fallback for one without
                 if (TileArt.draw(kind, cv, size, t)) {
                     qsTile?.apply { state = Tile.STATE_ACTIVE; icon = Icon.createWithBitmap(bmp); updateTile() }
-                    if (i < frames) { i++; main.postDelayed(this, 45L) } else { flashing = false; then() }
+                    if (i < frames) { i++; main.postDelayed(this, 90L) } else { flashing = false; then() }
                     return
                 }
                 when (kind) {
@@ -318,11 +318,43 @@ open class ToolkitTile : TileService() {
                 val pad = if (kind == "pulse") size / 24 else size / 8   // the pulsing icon (Motion cues) fills the tile, a smaller move than the others
                 d.setBounds(pad, pad, size - pad, size - pad); d.setTint(android.graphics.Color.WHITE); d.draw(cv)
                 qsTile?.apply { state = Tile.STATE_ACTIVE; icon = Icon.createWithBitmap(bmp); updateTile() }
-                if (i < frames) { i++; main.postDelayed(this, 40L) } else { flashing = false; then() }
+                if (i < frames) { i++; main.postDelayed(this, 90L) } else { flashing = false; then() }
             }
         }
         main.removeCallbacksAndMessages(null); main.post(step)
     }
+
+    // SystemUI drops tile updates that come faster than about a tenth of a second (the last one too): frames are spaced for it,
+    // and the final picture is sent once more a little later
+    private var framesRun: Runnable? = null
+    private val settles = ArrayList<Runnable>()
+    /** Draws [count] frames ([frame] gives each picture, [gap] the wait after it), then [show] the result (three times, a moment apart). */
+    protected fun playFrames(count: Int, frame: (Int) -> android.graphics.Bitmap?, gap: (Int) -> Long, show: () -> Unit) {
+        stopFrames()
+        flashing = true
+        var i = 0
+        val r = object : Runnable {
+            override fun run() {
+                if (i >= count) {
+                    framesRun = null; flashing = false
+                    show()
+                    for (ms in longArrayOf(300L, 900L)) Runnable { if (framesRun == null) show() }.also { settles += it; main.postDelayed(it, ms) }
+                    return
+                }
+                frame(i)?.let { bmp -> qsTile?.apply { state = Tile.STATE_ACTIVE; icon = Icon.createWithBitmap(bmp); updateTile() } }
+                val wait = gap(i); i++
+                main.postDelayed(this, wait)
+            }
+        }
+        framesRun = r
+        main.post(r)
+    }
+    protected fun stopFrames() {
+        framesRun?.let(main::removeCallbacks); framesRun = null
+        settles.forEach(main::removeCallbacks); settles.clear()
+        flashing = false
+    }
+    protected val animating get() = framesRun != null
 
     override fun onClick() {
         val f0 = flicker()
@@ -334,7 +366,7 @@ open class ToolkitTile : TileService() {
         // the result is already stored: the tile lights up and shows a few pictures, then settles on the real one
         flashing = true
         var i = 0
-        val step = object : Runnable { override fun run() { if (i < f.size) { frame = f[i++]; paint(); main.postDelayed(this, 45) } else { frame = null; flashing = false; paint() } } }
+        val step = object : Runnable { override fun run() { if (i < f.size) { frame = f[i++]; paint(); main.postDelayed(this, 100) } else { frame = null; flashing = false; paint(); main.postDelayed({ paint() }, 350L) } } }
         main.removeCallbacks(step); main.post(step)
     }
 }
@@ -770,20 +802,45 @@ class FlashlightTile : TileService() {
         override fun onTorchModeChanged(cameraId: String, enabled: Boolean) { if (cameraId == camId) { torchOn = enabled; busy = false; paint() } }
         override fun onTorchModeUnavailable(cameraId: String) { if (cameraId == camId) { busy = true; paint() } }
     }
-    override fun onStartListening() { Opt.load(this); cm.registerTorchCallback(torch, null); paint() }
-    override fun onStopListening() { cm.unregisterTorchCallback(torch) }
+    private val blinkWatch = { paint() }
+    override fun onStartListening() { Opt.load(this); cm.registerTorchCallback(torch, null); com.umutk.pulse.features.TorchModes.listen(blinkWatch); paint() }
+    override fun onStopListening() { cm.unregisterTorchCallback(torch); com.umutk.pulse.features.TorchModes.unlisten(blinkWatch) }
     private fun paint() {
+        val mode = com.umutk.pulse.features.TorchModes.mode(this)
+        val blinking = com.umutk.pulse.features.TorchModes.blinking != null
+        val on = torchOn || blinking
         qsTile?.apply {
             label = tr("Flashlight", "El feneri")
-            state = if (camId == null) Tile.STATE_UNAVAILABLE else if (torchOn) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-            subtitleCompat = when { camId == null -> tr("No flash", "Flaş yok"); busy -> tr("Camera in use", "Kamera kullanımda"); torchOn -> tr("On", "Açık"); else -> tr("Off", "Kapalı") }
-            icon = Icon.createWithResource(this@FlashlightTile, if (torchOn) R.drawable.ic_qs_flashlight else R.drawable.qs_flashlight_off)
+            // the screen light needs no flash: the tile stays usable on a phone without one
+            state = if (camId == null && mode != "screen") Tile.STATE_UNAVAILABLE else if (on) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+            subtitleCompat = when {
+                camId == null && mode != "screen" -> tr("No flash", "Flaş yok")
+                busy -> tr("Camera in use", "Kamera kullanımda")
+                mode != "torch" -> com.umutk.pulse.features.TorchModes.label(mode) + (if (on) " · " + tr("On", "Açık") else "")
+                torchOn -> tr("On", "Açık")
+                else -> tr("Off", "Kapalı")
+            }
+            icon = Icon.createWithResource(this@FlashlightTile, if (on) R.drawable.ic_qs_flashlight else R.drawable.qs_flashlight_off)
             updateTile()
         }
     }
     override fun onClick() { try { click0() } finally { com.umutk.pulse.features.TilePop.play(this) } }
     private fun click0() {
-        val id = camId ?: return
-        try { cm.setTorchMode(id, !torchOn) } catch (e: Exception) { busy = true; paint() }
+        val modes = com.umutk.pulse.features.TorchModes
+        val mode = modes.mode(this)
+        // a blink is running: a tap stops it, whatever the mode
+        if (modes.blinking != null) { modes.stop(this); paint(); return }
+        when (mode) {
+            "screen" -> {
+                val i = Intent(this, com.umutk.pulse.features.ScreenLightActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                if (Build.VERSION.SDK_INT >= 34) startActivityAndCollapse(PendingIntent.getActivity(this, 7301, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+                else @Suppress("DEPRECATION") startActivityAndCollapse(i)
+            }
+            "sos", "strobe" -> { if (camId == null) return; if (torchOn) runCatching { cm.setTorchMode(camId!!, false) }; modes.start(this, mode); paint() }
+            else -> {
+                val id = camId ?: return
+                try { cm.setTorchMode(id, !torchOn) } catch (e: Exception) { busy = true; paint() }
+            }
+        }
     }
 }

@@ -214,6 +214,12 @@ open class MainActivity : ComponentActivity() {
         // a long-pressed Quick Settings tile: open the page of that tile instead of the app info screen
         if (i?.action == android.service.quicksettings.TileService.ACTION_QS_TILE_PREFERENCES)
             IntentCompat.getParcelableExtra(i, Intent.EXTRA_COMPONENT_NAME, android.content.ComponentName::class.java)?.let {
+                // long press on the counter tile: back to nought, nothing opens
+                if (it.className.endsWith(".CounterTile")) {
+                    com.umutk.pulse.features.FunTools.setCount(this, 0)
+                    runCatching { android.service.quicksettings.TileService.requestListeningState(this, it) }
+                    finish(); return
+                }
                 if (it.className.endsWith("ScreenRecTile")) {
                     // long press on the screenshot / record tile: the video recorder
                     startActivity(Intent(this, com.umutk.pulse.extras.screenrec.ScreenRecActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

@@ -135,6 +135,12 @@ private val tools = listOf(
     Tool("Auto clicker", "Otomatik tıklayıcı", "touch") { AutoClickerTool() },
     Tool("Coin flip", "Yazı tura", "coin") { CoinFlip() },
     Tool("Spin the bottle", "Şişe çevirme", "bottle") { SpinBottle() },
+    Tool("Wheel of names", "İsim çarkı", "wheel") { WheelTool() },
+    Tool("Magic 8 ball", "Sihirli 8 topu", "ball8") { EightBallTool() },
+    Tool("Rock paper scissors", "Taş kâğıt makas", "scissors") { RpsTool() },
+    Tool("Water", "Su", "water") { WaterTool() },
+    Tool("Counter", "Sayaç", "tally") { CounterTool() },
+    Tool("Sound meter", "Ses ölçer", "decibel") { SoundMeterTool() },
     Tool("Clipboard", "Pano", "clipboard") { ClipboardTool() },
     Tool("Screenshot", "Ekran görüntüsü", "screenshot") { ScreenshotTool() },
     Tool("Sensors off", "Sensörler kapalı", "sensors") { SensorsOffTool() },
@@ -433,7 +439,7 @@ private fun Flashlight() {
     val ctx = LocalContext.current
     val cm = ctx.getSystemService(CameraManager::class.java)
     val id = remember { runCatching { cm.cameraIdList.firstOrNull { cm.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true } }.getOrNull() }
-    if (id == null) { PCard { ToolNote(tr("No flash on this phone", "Bu telefonda flaş yok")) }; return }
+    if (id == null) { PCard { ToolNote(tr("No flash on this phone", "Bu telefonda flaş yok")) }; TorchModeCard(); return }
     // brightness steps exist on Android 13+ when the flash supports them (max level above 1)
     val max = remember { if (Build.VERSION.SDK_INT >= 33) runCatching { cm.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL) ?: 1 }.getOrDefault(1) else 1 }
     var level by remember { mutableIntStateOf(if (max > 1 && Build.VERSION.SDK_INT >= 33) runCatching { cm.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_STRENGTH_DEFAULT_LEVEL) ?: max }.getOrDefault(max) else 1) }
@@ -463,6 +469,8 @@ private fun Flashlight() {
             }, 1f..max.toFloat()) {}
         }
     }
+    // SOS, strobe and the screen as a light (the tile follows the mode chosen here)
+    TorchModeCard()
 }
 
 @Composable
