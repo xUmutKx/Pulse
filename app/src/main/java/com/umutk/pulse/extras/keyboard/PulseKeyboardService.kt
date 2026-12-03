@@ -952,8 +952,9 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             // with "Block Circle to Search": the keys also stay above the home bar's strip (where a long press starts Circle to Search), so the bottom keys can be held
             androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(this) { v, insets ->
                 val c = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.displayCutout())
-                val home = if (KeyboardPrefs.blockCts) maxOf(insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.mandatorySystemGestures()).bottom,
-                    insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars()).bottom) else 0
+                // the navigation bar (or the home handle) never covers the bottom keys: where the system lets the keyboard draw under it, the keys stay above it
+                val nav = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars()).bottom
+                val home = if (KeyboardPrefs.blockCts) maxOf(insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.mandatorySystemGestures()).bottom, nav) else nav
                 // the camera's side sideways: both sides keep the same room (the keys stay centred), and that room is painted in the keyboard's colour (see paintRoot)
                 val side = maxOf(c.left, c.right)
                 v.setPadding(side, 0, side, maxOf(c.bottom, home))

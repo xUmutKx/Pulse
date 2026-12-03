@@ -1768,7 +1768,7 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                     SpaceDeco()
                     Text(k.label, color = if (th.samsung) th.text else th.sub, fontSize = if (th.samsung) 14.sp else 12.sp, maxLines = 1)
                 }
-                KeyKind.MODE, KeyKind.SYMBOLS2 -> Text(k.label, color = fg, fontSize = if (th.samsung) 18.sp else 15.sp, maxLines = 1)
+                KeyKind.MODE, KeyKind.SYMBOLS2 -> Text(k.label, color = fg, fontSize = ((if (th.samsung) 18f else if (k.label.length >= 4) 12.5f else 15f) / LocalDensity.current.fontScale.coerceAtLeast(1f)).sp, maxLines = 1, softWrap = false, letterSpacing = if (k.label.length >= 4) (-0.3).sp else androidx.compose.ui.unit.TextUnit.Unspecified)
                 KeyKind.MULTI -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(k.label.last().toString(), color = fg, fontSize = (fs.value * .8f).sp, maxLines = 1)
                     Text(k.label.dropLast(1).let { if (st.shift > 0) it.uppercase() else it }, color = th.sub, fontSize = 11.sp, maxLines = 1)
