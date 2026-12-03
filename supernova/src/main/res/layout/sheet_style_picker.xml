@@ -1,0 +1,271 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingBottom="@dimen/space_ml">
+
+        <include layout="@layout/sheet_handle" />
+
+        <!-- The title, and Default at the top right: it clears the slot,
+             whatever was picked below. -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/styleTitle"
+                style="@style/SheetTitle"
+                android:layout_width="0dp"
+                android:layout_weight="1" />
+
+            <Button
+                android:id="@+id/styleDefault"
+                style="@style/Widget.Supernova.Button.Text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="@dimen/space_sm"
+                android:text="@string/option_default" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="@dimen/space_ml">
+
+        <FrameLayout
+            android:id="@+id/stripSurface"
+            android:layout_width="match_parent"
+            android:layout_height="64dp"
+            android:layout_marginTop="@dimen/space_md"
+            android:paddingHorizontal="@dimen/space_ml">
+
+            <TextView
+                android:id="@+id/stripText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="start|center_vertical"
+                android:text="@string/style_preview_sample"
+                android:textSize="@dimen/text_body" />
+
+            <View
+                android:id="@+id/stripAccent"
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:layout_gravity="end|center_vertical" />
+        </FrameLayout>
+
+        <com.google.android.material.button.MaterialButtonToggleGroup
+            android:id="@+id/slotGroup"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_md"
+            app:checkedButton="@id/slotSurface"
+            app:selectionRequired="true"
+            app:singleSelection="true">
+
+            <Button
+                android:id="@+id/slotSurface"
+                style="@style/Widget.Supernova.Button.Segment"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/style_slot_surface" />
+
+            <Button
+                android:id="@+id/slotText"
+                style="@style/Widget.Supernova.Button.Segment"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/style_slot_text" />
+
+            <Button
+                android:id="@+id/slotAccent"
+                style="@style/Widget.Supernova.Button.Segment"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/style_slot_accent" />
+        </com.google.android.material.button.MaterialButtonToggleGroup>
+
+        <!-- Opacity, then minimum contrast, over the color rows. -->
+        <LinearLayout
+            android:id="@+id/opacityRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_ms"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:labelFor="@id/opacitySeek"
+                    android:text="@string/style_opacity"
+                    android:textColor="@color/textSecondary"
+                    android:textSize="@dimen/text_secondary" />
+
+                <TextView
+                    android:id="@+id/opacityValue"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/space_sm"
+                    android:textColor="@color/textSecondary"
+                    android:textSize="@dimen/text_secondary" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="40dp"
+                android:layout_marginTop="@dimen/space_xs"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageButton
+                    android:id="@+id/opacityDown"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="@drawable/bg_step_circle"
+                    android:contentDescription="@string/stepper_decrease"
+                    android:padding="@dimen/space_ms"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_step_minus" />
+
+                <SeekBar
+                    android:id="@+id/opacitySeek"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:max="100"
+                    android:paddingHorizontal="@dimen/space_sm" />
+
+                <ImageButton
+                    android:id="@+id/opacityUp"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="@drawable/bg_step_circle"
+                    android:contentDescription="@string/stepper_increase"
+                    android:padding="@dimen/space_ms"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_step_plus" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Minimum contrast, shown on the Text slot. -->
+        <LinearLayout
+            android:id="@+id/contrastRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_ms"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:labelFor="@id/contrastSeek"
+                    android:text="@string/style_min_contrast"
+                    android:textColor="@color/textSecondary"
+                    android:textSize="@dimen/text_secondary" />
+
+                <TextView
+                    android:id="@+id/contrastValue"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/space_sm"
+                    android:textColor="@color/textSecondary"
+                    android:textSize="@dimen/text_secondary" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_xxs"
+                android:text="@string/style_min_contrast_summary"
+                android:textColor="@color/textSecondary"
+                android:textSize="@dimen/text_secondary" />
+
+            <!-- The bar between its minus and plus, which step it and keep
+                 stepping while held. -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="40dp"
+                android:layout_marginTop="@dimen/space_xs"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageButton
+                    android:id="@+id/contrastDown"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="@drawable/bg_step_circle"
+                    android:contentDescription="@string/stepper_decrease"
+                    android:padding="@dimen/space_ms"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_step_minus" />
+
+                <SeekBar
+                    android:id="@+id/contrastSeek"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:max="12"
+                    android:paddingHorizontal="@dimen/space_sm" />
+
+                <ImageButton
+                    android:id="@+id/contrastUp"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="@drawable/bg_step_circle"
+                    android:contentDescription="@string/stepper_increase"
+                    android:padding="@dimen/space_ms"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_step_plus" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/styleGlassNote"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/space_sm"
+            android:text="@string/style_bar_glass_note"
+            android:textColor="@color/textSecondary"
+            android:textSize="@dimen/text_secondary"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/swatchRows"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+
+        <!-- Custom color, under Fixed colors: Color and Shade sliders, hex, recent colors. -->
+        <LinearLayout
+            android:id="@+id/customRows"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone" />
+
+        </LinearLayout>
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>

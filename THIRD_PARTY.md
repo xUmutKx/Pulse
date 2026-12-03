@@ -81,3 +81,12 @@ The steps of the music radio in `extras/ytx/MusicRadio.kt` (the automix playlist
 
 Ported from [AKS-Labs/CircleToSearch](https://github.com/AKS-Labs/CircleToSearch), Copyright (C) 2025 AKS-Labs, GNU General Public License v3.0 or later.
 The source files under `app/src/main/java/com/umutk/pulse/extras/cts/` keep their original headers; the offline translator module (OCR-translation, its native library) is not included.
+
+## Supernova Launcher (supernova/)
+
+The home screen of the launcher's Material and AMOLED looks is [tanujnotes/Supernova](https://github.com/tanujnotes/Supernova),
+Copyright (C) Tanuj, GNU Affero General Public License v3.0 (`supernova/LICENSE`). Its code is kept as a separate module with its
+package (`com.supernova.launcher`); the changes for Pulse are: no Application class of its own (`SupernovaApp` is a holder started on
+first use), no HOME filter or drawer icon (Pulse's launcher holds the home role and hands the screen over), its own FileProvider class,
+three resource names prefixed `sn_`, an AMOLED-black dark palette and dark theme by default, and a Settings row back to Pulse's looks.
+Under GPL-3.0 section 13 the combined work is distributed with the module's AGPL-3.0 terms intact; its source is this repository.

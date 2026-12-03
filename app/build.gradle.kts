@@ -128,6 +128,8 @@ dependencies {
     implementation("com.tom-roush:pdfbox-android:2.0.27.0") { // reads the text of a PDF for the book reader (text PDFs are reflowed)
         exclude(group = "org.bouncycastle") // the app already ships bcprov 1.79 (bcpkix below); the 1.72 copy clashes with it
     }
+    // Supernova (the Material / AMOLED home screen): in Pulse itself and the launcher app only
+    (project.findProperty("pulseApp") as String?)?.trim()?.takeIf { it.isNotEmpty() }.let { app -> if (app == null || app == "launcher") implementation(project(":supernova")) }
     "fullImplementation"(project(":localai")) // Pulse AI chat: llama.cpp (arm64)
     "fullImplementation"(project(":aistt")) // Pulse AI speech to text: whisper.cpp (arm64)
     // the torrent engine of the download manager (magnet links): libtorrent for 64-bit phones only (about 7 MB), in the free-software full build only (src/fossFull);

@@ -96,6 +96,8 @@ class LauncherActivity : ComponentActivity() {
         ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { v, insets -> sideInsetPx = insetPx(insets); ViewCompat.onApplyWindowInsets(v, insets) }
         @Suppress("DEPRECATION") overridePendingTransition(0, 0)
         setContent {
+            // the Material and AMOLED looks are Supernova's home: Pulse's window stays black behind it
+            if (SupernovaHome.on(LauncherPrefs.look)) { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)); return@setContent }
             val look = LauncherLooks.byId(LauncherPrefs.look)
             val apps by produceState(emptyList<LaunchApp>(), LauncherPrefs.iconPack, LauncherPrefs.look, LauncherPrefs.names) { value = withContext(Dispatchers.IO) { loadApps(this@LauncherActivity) } }
             LaunchedEffect(look.id, LauncherPrefs.sounds) { LauncherSounds.prepare(this@LauncherActivity, look.id) }
@@ -164,6 +166,7 @@ class LauncherActivity : ComponentActivity() {
     // a home press while the launcher is already open: close the apps list and go back to the first page
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (SupernovaHome.open(this)) return
         // the Windows key taken by the accessibility service (before the phone's own launcher could answer it): -1 the key alone (Start), else a letter with it
         if (intent.hasExtra("winkey")) { winKey(intent.getIntExtra("winkey", -1)); intent.removeExtra("winkey"); return }
         // the Windows key of a keyboard makes the phone send the home intent: when Pulse is the home app, that is the Start menu (not "go home"), as on a PC
@@ -280,7 +283,7 @@ class LauncherActivity : ComponentActivity() {
         else winCombo(code, LauncherPrefs.look, DesktopWindows.list.filter { !it.min }.maxByOrNull { it.z })
     }
     override fun onStart() { enter(); super.onStart() }
-    override fun onResume() { enter(); super.onResume(); PhoneWall.restoreIfLeft(this); PhoneWall.sync(this, LauncherPrefs.look); LauncherPrefs.dailyBackupIfDue(this) }
+    override fun onResume() { enter(); super.onResume(); SupernovaHome.open(this); PhoneWall.restoreIfLeft(this); PhoneWall.sync(this, LauncherPrefs.look); LauncherPrefs.dailyBackupIfDue(this) }
     override fun onStop() { super.onStop(); LauncherPrefs.restorePulse(); AppLookGuard.leave(this) }
     override fun onDestroy() { super.onDestroy(); AppLookGuard.leave(this) }
 }

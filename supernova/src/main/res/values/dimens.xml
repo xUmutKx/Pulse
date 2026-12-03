@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app's type and spacing scale. Layouts and styles take their text
+     sizes and their paddings and margins from here rather than inline
+     numbers, so sibling screens agree. -->
+<resources>
+    <!-- Text: six steps. -->
+    <dimen name="text_caption">12sp</dimen>
+    <dimen name="text_secondary">14sp</dimen>
+    <dimen name="text_body">16sp</dimen>
+    <dimen name="text_title">20sp</dimen>
+    <dimen name="text_headline">24sp</dimen>
+    <dimen name="text_display">32sp</dimen>
+
+    <!-- Spacing: a 4dp grid. -->
+    <dimen name="space_xxs">2dp</dimen>
+    <dimen name="space_xs">4dp</dimen>
+    <dimen name="space_sm">8dp</dimen>
+    <!-- The pinned settings preview card's least height; the dock's card hugs the dock. -->
+    <dimen name="settings_preview_min_height">168dp</dimen>
+    <!-- Side margin of the settings pages' cards, preview and search pill. -->
+    <dimen name="settings_gutter">8dp</dimen>
+    <dimen name="space_ms">12dp</dimen>
+    <dimen name="space_md">16dp</dimen>
+    <dimen name="space_ml">20dp</dimen>
+    <dimen name="space_lg">24dp</dimen>
+    <dimen name="space_xl">32dp</dimen>
+    <!-- Widget picker: tallest a preview is drawn (it shows at its own size
+         below that), and the size of the app icon that stands in for one. -->
+    <dimen name="picker_card_radius">18dp</dimen>
+    <dimen name="divider_thin">1dp</dimen>
+    <dimen name="widget_preview_max_height">128dp</dimen>
+    <dimen name="widget_preview_icon">48dp</dimen>
+    <!-- Room a preview gets per grid cell of its widget's span, so a 2x2 shows
+         smaller than a 4x2 whatever size its picture ships at. -->
+    <dimen name="widget_preview_per_cell">40dp</dimen>
+
+    <!-- The smallest comfortable touch target. -->
+    <dimen name="touch_min">48dp</dimen>
+    <!-- The folder icon in the Move to drawer dialog. -->
+    <dimen name="move_folder_icon">40dp</dimen>
+</resources>

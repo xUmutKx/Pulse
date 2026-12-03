@@ -1,0 +1,246 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The card editor, one sheet for both kinds of card. An apps-and-shortcuts
+     card shows a live preview, its list of apps and shortcuts and the large
+     tile switch; a widget card shows its widget with Change, the height and
+     the background switch. Both have a name and Pin to top. The rows scroll
+     between the handle and a pinned button row: Remove on its own at the
+     left, Cancel then Save. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingBottom="@dimen/space_ml">
+
+    <include layout="@layout/sheet_handle" />
+
+    <androidx.core.widget.NestedScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <!-- Apps and shortcuts: the card as the feed will draw it, on a
+                 dark well like the feed's dimmed page. -->
+            <FrameLayout
+                android:id="@+id/cardPreviewWell"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="@dimen/space_ml"
+                android:layout_marginVertical="@dimen/space_sm"
+                android:background="@drawable/bg_card_preview_well"
+                android:padding="@dimen/space_ms">
+
+                <FrameLayout
+                    android:id="@+id/cardPreview"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content" />
+            </FrameLayout>
+
+            <!-- A widget card: the widget, and Change to pick another. -->
+            <LinearLayout
+                android:id="@+id/cardWidgetRow"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:minHeight="64dp"
+                android:orientation="horizontal"
+                android:paddingStart="@dimen/space_ml"
+                android:paddingEnd="@dimen/space_ms">
+
+                <ImageView
+                    android:id="@+id/cardWidgetIcon"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_marginEnd="@dimen/space_md"
+                    android:importantForAccessibility="no"
+                    android:scaleType="fitCenter" />
+
+                <LinearLayout style="@style/SheetRowText">
+
+                    <TextView
+                        android:id="@+id/cardWidgetLabel"
+                        style="@style/SheetRowTitle"
+                        android:layout_width="match_parent"
+                        android:ellipsize="end"
+                        android:fontFamily="sans-serif-medium"
+                        android:maxLines="1" />
+
+                    <TextView
+                        style="@style/SheetRowSubtitle"
+                        android:text="@string/card_widget_kind" />
+                </LinearLayout>
+
+                <Button
+                    android:id="@+id/cardWidgetChange"
+                    style="@style/Widget.Supernova.Button.Text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/card_widget_change" />
+            </LinearLayout>
+
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/cardNameLayout"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="@dimen/space_ml"
+                android:layout_marginVertical="@dimen/space_ms"
+                android:hint="@string/card_name_optional">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/cardName"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:imeOptions="actionDone"
+                    android:inputType="textCapSentences"
+                    android:maxLines="1" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <!-- The list: apps and shortcuts, or a widget's shortcuts. -->
+            <LinearLayout
+                android:id="@+id/cardItemsRow"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:paddingHorizontal="@dimen/space_ml"
+                android:paddingVertical="@dimen/space_md">
+
+                <TextView
+                    android:id="@+id/cardItemsLabel"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:fontFamily="sans-serif-medium"
+                    android:textColor="?attr/colorAccentOnRaised"
+                    android:textSize="@dimen/text_secondary" />
+
+                <TextView
+                    android:id="@+id/cardItemsCount"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/textSecondary"
+                    android:textSize="@dimen/text_secondary" />
+            </LinearLayout>
+
+            <com.supernova.launcher.ui.FlowLayout
+                android:id="@+id/cardItems"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingHorizontal="@dimen/space_ml"
+                android:paddingBottom="@dimen/space_md" />
+
+
+            <LinearLayout
+                android:id="@+id/cardLargeTileRow"
+                style="@style/SheetRow"
+                android:layout_marginTop="@dimen/space_sm">
+
+                <TextView
+                    style="@style/SheetRowTitle"
+                    android:text="@string/card_large_tile" />
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/cardLargeTile"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:contentDescription="@string/card_large_tile" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/cardFrameRow"
+                style="@style/SheetRow">
+
+                <LinearLayout style="@style/SheetRowText">
+
+                    <TextView
+                        style="@style/SheetRowTitle"
+                        android:layout_width="match_parent"
+                        android:text="@string/card_frame" />
+
+                    <TextView
+                        style="@style/SheetRowSubtitle"
+                        android:text="@string/card_frame_desc" />
+                </LinearLayout>
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/cardFrame"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:contentDescription="@string/card_frame" />
+            </LinearLayout>
+
+
+            <!-- Fullscreen, last: the biggest change to the card, and
+                 what it costs (the shortcuts above, the plate) is said
+                 under it, whether it is on or off. -->
+            <LinearLayout
+                android:id="@+id/cardFullscreenRow"
+                style="@style/SheetRow"
+                android:layout_marginTop="@dimen/space_sm">
+
+                <LinearLayout style="@style/SheetRowText">
+
+                    <TextView
+                        style="@style/SheetRowTitle"
+                        android:layout_width="match_parent"
+                        android:text="@string/card_menu_fullscreen" />
+
+                    <TextView
+                        android:id="@+id/cardFullscreenNote"
+                        style="@style/SheetRowSubtitle"
+                        android:text="@string/card_fullscreen_note" />
+                </LinearLayout>
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/cardFullscreen"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:contentDescription="@string/card_menu_fullscreen" />
+            </LinearLayout>
+
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+
+    <!-- Remove stands apart on the left; Cancel still comes before Save,
+         which is what ButtonOrder asks for. -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_sm"
+        android:gravity="end|center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="@dimen/space_ml"
+        tools:ignore="ButtonOrder">
+
+        <Button
+            android:id="@+id/cardRemove"
+            style="@style/Widget.Supernova.Button.Text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/card_menu_remove" />
+
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
+        <Button
+            android:id="@+id/cardCancel"
+            style="@style/Widget.Supernova.Button.Text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/cancel" />
+
+        <Button
+            android:id="@+id/cardSave"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/space_sm"
+            android:text="@string/save" />
+    </LinearLayout>
+</LinearLayout>

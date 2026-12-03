@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <!-- Pulse AI's engines are built for Android 9+; Pulse checks the version before it loads them -->
-    <uses-sdk tools:overrideLibrary="com.arm.aichat, com.umutk.pulse.ai.stt" />
+    <uses-sdk tools:overrideLibrary="com.arm.aichat, com.umutk.pulse.ai.stt, com.supernova.launcher" />
     <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
     <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />

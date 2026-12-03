@@ -7,6 +7,8 @@ dependencyResolutionManagement {
 }
 rootProject.name = "Pulse"
 include(":app")
+// Supernova Launcher (AGPL-3.0): the home screen of the Material and AMOLED launcher looks
+include(":supernova")
 
 // Pulse AI's engines (llama.cpp and whisper.cpp, arm64): the workflow fetches their sources into localai/vendor first
 include(":localai")
