@@ -181,6 +181,7 @@ fun KeyboardSettings(back: () -> Unit) {
             Switch(tr("Learn from what I type", "Yazdıklarımdan öğren"), tr("New words and names are kept on the phone", "Yeni kelimeler ve isimler telefonda tutulur"), KeyboardPrefs.learn) { KeyboardPrefs.learn = it; save() }
             Switch(tr("Capital at the start of a sentence", "Cümle başında büyük harf"), "", KeyboardPrefs.autoCap) { KeyboardPrefs.autoCap = it; save() }
             Switch(tr("Emoji suggestions", "Emoji önerileri"), tr("A word can offer its emoji", "Kelime kendi emojisini önerebilir"), KeyboardPrefs.emojiPredictions) { KeyboardPrefs.emojiPredictions = it; save() }
+            if (KeyboardPrefs.emojiPredictions) Switch(tr("Three emojis", "Üç emoji"), tr("In the right place of the bar; off: two", "Çubuğun sağında; kapalı: iki"), KeyboardPrefs.emojiSlotCount == 3) { KeyboardPrefs.emojiSlotCount = if (it) 3 else 2; save() }
             Switch(tr("Mark a possible slip", "Olası yazım hatasını işaretle"), tr("A small grey dot on a word you typed that looks like a kept mistake", "Yazdığın kelime kalmış bir hataya benziyorsa küçük gri nokta"), KeyboardPrefs.slipMark) { KeyboardPrefs.slipMark = it; save() }
             Switch(tr("Block Circle to Search", "Circle to Search'ü engelle"), tr("Off while the keyboard is up (root or Shizuku); hold Win to open it", "Klavye açıkken kapalı (root ya da Shizuku); açmak için Win'e basılı tut"), KeyboardPrefs.blockCts) { KeyboardPrefs.blockCts = it; save() }
             Text(tr("Hold the space bar to open", "Boşluk tuşunu basılı tutunca aç"), color = T.text, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
@@ -674,6 +675,7 @@ fun KeyboardSettings(back: () -> Unit) {
             }
             Switch(tr("Quick delete", "Hızlı silme"), tr("Slide from the delete key to select and delete text", "Silme tuşundan kaydırarak seç ve sil"), KeyboardPrefs.quickDelete) { KeyboardPrefs.quickDelete = it; save() }
             Switch(tr("Emoji predictions", "Emoji tahminleri"), tr("Emoji on the suggestion bar", "Öneri çubuğunda emoji"), KeyboardPrefs.emojiPredictions) { KeyboardPrefs.emojiPredictions = it; save() }
+            if (KeyboardPrefs.emojiPredictions) Switch(tr("Three emojis", "Üç emoji"), tr("In the right place of the bar; off: two", "Çubuğun sağında; kapalı: iki"), KeyboardPrefs.emojiSlotCount == 3) { KeyboardPrefs.emojiSlotCount = if (it) 3 else 2; save() }
             Switch(tr("Detect the language of a sentence", "Cümlenin dilini algıla"), tr("The words of the sentence decide: a single English word does not switch the keyboard", "Cümlenin kelimeleri belirler: tek bir İngilizce kelime klavyeyi değiştirmez"), KeyboardPrefs.autoLang) { KeyboardPrefs.autoLang = it; save() }
             // the e-mail key (put it on the bar, in the menu, or on a long press): the domain it types after "@"
             PField(KeyboardPrefs.emailDomain, { KeyboardPrefs.emailDomain = it.trim(); save() }, tr("E-mail key adds (e.g. gmail.com)", "E-posta tuşu ekler (örn. gmail.com)"), Modifier.fillMaxWidth().padding(vertical = 6.dp))

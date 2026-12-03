@@ -183,6 +183,7 @@ interface KbActions {
     fun emojiPanel()
     fun lang()
     fun slot(i: Int)
+    fun slotPick(i: Int, text: String) { slot(i) }
     fun arrow(code: Int)
     fun edit(id: String)
     fun moveCursor(delta: Int)

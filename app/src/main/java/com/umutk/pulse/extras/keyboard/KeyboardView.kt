@@ -743,7 +743,8 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
                                 ),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                if (suggestion.isNotBlank()) Text(suggestion, color = th.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (suggestion.startsWith(EmojiData.EMOJI_PACK)) EmojiPackSlot(suggestion, i, 16, act)
+                                else if (suggestion.isNotBlank()) Text(suggestion, color = th.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
@@ -765,6 +766,7 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
                     ), contentAlignment = Alignment.Center) {
                         if ((st.previewText != null || st.previewShot) && i == 2) SlotPreview(st, th)
                         if (st.banAsk == i) Icon(Icons.Rounded.Block, tr("Never suggest", "Bir daha önerme"), tint = th.accent, modifier = Modifier.size(26.dp))
+                        else if (s.startsWith(EmojiData.EMOJI_PACK)) EmojiPackSlot(s, i, 22, act)
                         else if (s.startsWith("\u0002")) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                             // the photo keeps its own shape (a portrait one stands upright), inside a box as tall as the bar allows
                             st.shotThumb?.let { Box(contentAlignment = Alignment.Center) {
@@ -841,6 +843,19 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/** The right place of the bar holding two or three emojis side by side: each is its own tap, a hold opens the emoji page for the word. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun EmojiPackSlot(s: String, i: Int, size: Int, act: KbActions) {
+    Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+        EmojiData.unpack(s).forEach { e ->
+            Box(Modifier.weight(1f).fillMaxHeight().combinedClickable(onClick = { act.slotPick(i, e) }, onLongClick = { act.longFeedback(); act.slotLong(i) }), contentAlignment = Alignment.Center) {
+                Text(e, fontSize = size.sp, maxLines = 1)
             }
         }
     }

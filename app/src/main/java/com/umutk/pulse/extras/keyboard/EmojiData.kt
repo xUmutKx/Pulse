@@ -103,7 +103,7 @@ object EmojiData {
             .filter { it.group in 0..8 }
             .map { it.e }
             .toList()
-        return chooseSuggestions(query, suggestionEmojis.orEmpty(), direct, matching)
+        return chooseSuggestions(query, suggestionEmojis.orEmpty(), direct, matching, KeyboardPrefs.emojiSlotCount)
     }
 
     internal fun isPredictionQuery(query: String): Boolean {
@@ -130,13 +130,14 @@ object EmojiData {
         available: Set<String>,
         direct: String?,
         matching: List<String> = emptyList(),
+        max: Int = 2,
     ): List<String> {
         val normalized = norm(query).trim()
         if (!isPredictionQuery(normalized)) return emptyList()
         val featured = if (normalized == "cool" || normalized == "havali") "😎" else null
         val first = featured?.takeIf { it in available }
             ?: direct?.takeIf { it in available }
-        val remaining = 2 - listOfNotNull(first).size
+        val remaining = max - listOfNotNull(first).size
         return (listOfNotNull(first) + matching.filter { it in available && it != first }.take(remaining))
             .distinct()
     }
@@ -147,16 +148,25 @@ object EmojiData {
         emojiPredictions: Boolean,
     ): Pair<List<String>, Array<String>> {
         val pairs = displayed.zip(words.toList())
+        // the emojis all share the right place of the bar (two or three, Settings); the words keep the left and the middle
         val emojis = pairs.filter { emojiPredictions && isSymbolSuggestion(it.first) }
             .distinctBy { it.first }
-            .takeLast(2)
-        val textPairs = pairs.filterNot { emojiPredictions && isSymbolSuggestion(it.first) }
-            .take(3 - emojis.size)
-        val visible = (textPairs.map { it.first } + emojis.map { it.first }).take(3)
-        val mapped = (textPairs.map { it.second } + emojis.map { it.second }).take(3)
-        return (visible + List(3 - visible.size) { "" }) to
-            (mapped + List(3 - mapped.size) { "" }).toTypedArray()
+            .take(KeyboardPrefs.emojiSlotCount)
+        val textPairs = pairs.filterNot { emojiPredictions && isSymbolSuggestion(it.first) || it.first.startsWith(EMOJI_PACK) }
+            .take(if (emojis.isEmpty()) 3 else 2)
+        val visible = textPairs.map { it.first } + List(3 - textPairs.size) { "" }
+        val mapped = textPairs.map { it.second } + List(3 - textPairs.size) { "" }
+        if (emojis.isEmpty()) return visible to mapped.toTypedArray()
+        val v = visible.take(2) + pack(emojis.map { it.first })
+        val m = mapped.take(2) + emojis.first().second
+        return v to m.toTypedArray()
     }
+
+    /** The right place of the bar holding several emojis: a mark, then the emojis split by [EMOJI_SEP]; each one is its own tap. */
+    const val EMOJI_PACK = "\u0004"
+    const val EMOJI_SEP = "\u001F"
+    fun pack(list: List<String>): String = if (list.size <= 1) list.firstOrNull().orEmpty() else EMOJI_PACK + list.joinToString(EMOJI_SEP)
+    fun unpack(slot: String): List<String> = if (slot.startsWith(EMOJI_PACK)) slot.drop(1).split(EMOJI_SEP).filter { it.isNotEmpty() } else listOf(slot)
 
     fun isSymbolSuggestion(text: String): Boolean {
         if (text.isBlank() || text.any(Char::isLetterOrDigit)) return false
