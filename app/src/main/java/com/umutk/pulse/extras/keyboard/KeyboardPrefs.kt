@@ -426,6 +426,12 @@ object KeyboardPrefs {
         // Floating comes into the menu (the keyboard of the text box floats)
         // Floating left the menu again (it reopened the keyboard and was not needed)
         if (p.getInt("menuVer", 0) < 11) { menuItems = menuItems.split(',').filter { it != "float" }.joinToString(","); p.edit().putInt("menuVer", 11).putString("menuItems", menuItems).apply() }
+        // the menu lists each tile once (One-handed showed twice) and gets the key preview switch beside it
+        if (p.getInt("menuVer", 0) < 13) {
+            val items = menuItems.split(',').filter { it.isNotBlank() }.distinct().toMutableList()
+            if ("keyPreview" !in items) { val i = items.indexOf("onehand"); if (i >= 0) items.add(i + 1, "keyPreview") else items.add("keyPreview") }
+            menuItems = items.joinToString(","); p.edit().putInt("menuVer", 13).putString("menuItems", menuItems).apply()
+        }
         // Gamepad, Emoji, AI fix and Key layout leave the menu; Quick auth (the password manager) is an icon of the top bar (or the menu row, see authPlace)
         if (!p.getBoolean("menuClean12", false)) {
             val gone = setOf("gamepad", "emoji", "aifix", "layout", "auth")

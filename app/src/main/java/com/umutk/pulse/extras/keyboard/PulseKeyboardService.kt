@@ -2693,6 +2693,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             }
             "theme" -> { val l = KeyboardThemes.ids; KeyboardPrefs.theme = l[(l.indexOf(KeyboardPrefs.theme) + 1).mod(l.size)]; KeyboardPrefs.save(this) }
             "incognito" -> st.incognito = !st.incognito
+            "keyPreview" -> { KeyboardPrefs.keyPopups = !KeyboardPrefs.keyPopups; runCatching { KeyboardPrefs.save(this) } }
             "autocorrect" -> { KeyboardPrefs.autocorrect = !KeyboardPrefs.autocorrect; KeyboardPrefs.save(this) }
             "aifix" -> { st.panel = "keys"; aiFix() }
             // media controls (WM Keyboard's idea): the music or video playing in any app

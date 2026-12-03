@@ -31,7 +31,7 @@ object ExtraKeys {
     /** The tiles the menu behind the three dots can hold. */
     val menu = listOf(
         "auth" to "Quick auth", "vault" to "Passwords", "clip" to "Clipboard", "gamepad" to "Gamepad", "translate" to "Translate", "emoji" to "Emoji", "settings" to "Settings", "theme" to "Themes", "languages" to "Languages", "notes" to "Notes",
-        "resize" to "Resize", "incognito" to "Incognito", "onehand" to "One-handed", "arrows" to "Key bar", "proRow" to "Extra keys", "keyset" to "Key set", "numbers" to "Numbers",
+        "resize" to "Resize", "incognito" to "Incognito", "onehand" to "One-handed", "keyPreview" to "Key preview", "arrows" to "Key bar", "proRow" to "Extra keys", "keyset" to "Key set", "numbers" to "Numbers",
         "lang" to "Language", "layout" to "Key layout", "aifix" to "AI fix", "aiWrite" to "AI write", "dict" to "Dictionary", "calc" to "Calculator", "convert" to "Convert", "stickers" to "Stickers", "grammar" to "Grammar", "scan" to "Scan text", "media" to "Play / pause", "mediaNext" to "Next track",
         "passgen" to "Password generator", "case" to "Change case", "lineStart" to "Line start", "lineEnd" to "Line end",
         "apps" to "Open an app", "emojimix" to "Emoji mix", "torch" to "Flashlight", "websearch" to "Search the web", "alarm" to "Set an alarm",
