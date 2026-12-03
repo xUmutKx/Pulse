@@ -920,6 +920,8 @@ fun GameHubHub(onBack: () -> Unit) {
     var ghLook by remember {
         // Boxshelf's 3D shelf is the default (once moved to it for everyone; the shelf's settings can change it back)
         if (!prefs(ctx).getBoolean("ghLook_box_v1", false)) prefs(ctx).edit().putString("ghLook", "boxshelf").putBoolean("ghLook_box_v1", true).apply()
+        // the shelf drawn by the Rust renderer (wgpu) is Boxshelf's default; the CD rack a grid button left behind is put back once
+        if (!prefs(ctx).getBoolean("ghLook_native_v1", false)) prefs(ctx).edit().putString("ghLook", "boxshelf").putBoolean("nativeShelf", true).putBoolean("ghLook_native_v1", true).apply()
         mutableStateOf(prefs(ctx).getString("ghLook", "boxshelf").let { k ->
             if (k == "cdrack" && prefs(ctx).getBoolean("cdrack_try", false)) { prefs(ctx).edit().putString("ghLook", "boxshelf").putBoolean("cdrack_try", false).apply(); "boxshelf" } else k ?: "boxshelf"
         })
@@ -943,7 +945,14 @@ fun GameHubHub(onBack: () -> Unit) {
     var showHidden by remember { mutableStateOf(showHiddenInLibrary(ctx)) }
     var selectOpen by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { withContext(Dispatchers.IO) { autoHideGames(ctx) }; ShelfSync.bump() }
-    var nativeShelf by remember { mutableStateOf(prefs(ctx).getBoolean("nativeShelf", false)) }
+    // the native shelf marks its first seconds as "being tried" too: a phone whose graphics driver took the app down goes back to the web shelf on the next start
+    var nativeShelf by remember {
+        if (prefs(ctx).getBoolean("native_try", false)) prefs(ctx).edit().putBoolean("nativeShelf", false).putBoolean("native_try", false).apply()
+        mutableStateOf(prefs(ctx).getBoolean("nativeShelf", true))
+    }
+    androidx.compose.runtime.LaunchedEffect(nativeShelf, ghLook) {
+        if (nativeShelf && ghLook == "boxshelf" && NativeShelf.AVAILABLE) { prefs(ctx).edit().putBoolean("native_try", true).commit(); try { kotlinx.coroutines.delay(6000) } finally { prefs(ctx).edit().putBoolean("native_try", false).apply() } }
+    }
     var viewMode by remember { mutableStateOf(prefs(ctx).getInt("view", 0)) }   // library: 0 tiles, 1 banners
     val favs = remember(GameHubState.favVersion.intValue) { favSet(ctx) }
     // the library's own search: a floating button on the right opens the field under the sort row
@@ -1209,7 +1218,7 @@ fun GameHubHub(onBack: () -> Unit) {
                         showHidden = on; prefs(ctx).edit().putBoolean("showHidden", on).apply()
                     }
                     // the shelf drawn natively by the Rust renderer (wgpu) instead of the web page; the web one stays the default until this is chosen
-                    if (NativeShelf.AVAILABLE) SettingRow(pal, tr("Native shelf (wgpu, preview)", "Yerel raf (wgpu, önizleme)"), nativeShelf, true, icon = "speed") { on ->
+                    if (NativeShelf.AVAILABLE) SettingRow(pal, tr("Native shelf (wgpu)", "Yerel raf (wgpu)"), nativeShelf, true, icon = "speed") { on ->
                         nativeShelf = on; prefs(ctx).edit().putBoolean("nativeShelf", on).apply(); ShelfSync.bump()
                     }
                     ChoiceRow(pal, "photos", tr("Icons", "Simgeler"), listOf(0 to tr("Cover, else APK icon", "Kapak, yoksa APK simgesi"), 1 to tr("APK icon only", "Yalnız APK simgesi")), prefs(ctx).getInt("iconMode", 0)) { k -> prefs(ctx).edit().putInt("iconMode", k).apply(); page = page }

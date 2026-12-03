@@ -405,7 +405,7 @@ function build(){
     H("Access"),
     A("Root or Shizuku",()=>{const m=api.ghGet?api.ghGet("access"):"None";return m==="Root"?"Root is on":m==="Shizuku"?"Shizuku is on":"Not connected"},"Root or Shizuku lets Game Hub hide games and switch background apps. Check again after you connect one.",()=>{if(api.ghRun)api.ghRun("checkAccess")},{keys:"root shizuku access"}),
     H("Look"),
-    GHC("Shelf","ghLook",[["boxshelf","Boxshelf 3D"],["cdrack","CD shelf"],["classic","Classic grid"]],"boxshelf","Boxshelf's 3D shelf, or Game Hub's CD shelf or grid instead."),
+    GHC("Shelf","ghLook",[["boxshelf","Boxshelf 3D (wgpu)"],["cdrack","CD shelf"],["classic","Classic grid"]],"boxshelf","Boxshelf's 3D shelf, or Game Hub's CD shelf or grid instead."),
     GHT("Shelf sounds on the CD shelf","shelfSounds",true,"Boxshelf's sounds when moving, opening and closing cases on the CD shelf."),
     GHT("AMOLED black background","amoledShelf",false,"A pure black background behind the shelf and the settings, for AMOLED screens. The shelf is built again when this changes."),
     H("Library"),
