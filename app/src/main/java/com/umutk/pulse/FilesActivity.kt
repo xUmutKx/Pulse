@@ -30,7 +30,7 @@ class FilesActivity : MainActivity() {
     fun setGlass(on: Boolean) {
         if (on == glass) return
         glass = on; FilesGlass.on = on; paint()
-        if (android.os.Build.VERSION.SDK_INT >= 31) window.setBackgroundBlurRadius(if (on && getSystemService(android.view.WindowManager::class.java).isCrossWindowBlurEnabled) 40 else 0)
+        if (android.os.Build.VERSION.SDK_INT >= 31) safeBlur(window, if (on && getSystemService(android.view.WindowManager::class.java).isCrossWindowBlurEnabled) 40 else 0)
     }
 
     /** A zip (or another archive) opened from outside: a file path is used as it is, a content Uri is copied to the cache first. */
@@ -72,7 +72,7 @@ class FilesActivity : MainActivity() {
         FilesPrefs.load(this); glass = FilesLook.theme == "win11" && FilesPrefs.glass; FilesGlass.on = glass
         @Suppress("DEPRECATION") overridePendingTransition(0, 0)
         paint()
-        if (glass && android.os.Build.VERSION.SDK_INT >= 31) window.setBackgroundBlurRadius(40)
+        if (glass && android.os.Build.VERSION.SDK_INT >= 31) safeBlur(window, 40)
     }
 
     // every start path re-applies the Files look before the first frame (Pulse's onCreate / viewers' Cfg.load reset the global Look)

@@ -332,7 +332,7 @@ private fun FilesPageInner() {
         androidx.compose.runtime.SideEffect {
             val win = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window ?: return@SideEffect
             win.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            if (android.os.Build.VERSION.SDK_INT >= 31) win.setBackgroundBlurRadius(if (glass && ctx.getSystemService(android.view.WindowManager::class.java).isCrossWindowBlurEnabled) 40 else 0)
+            if (android.os.Build.VERSION.SDK_INT >= 31) com.umutk.pulse.safeBlur(win, if (glass && ctx.getSystemService(android.view.WindowManager::class.java).isCrossWindowBlurEnabled) 40 else 0)
         }
         val shape = if (windowed) RoundedCornerShape(if (w.tabs) w.radius else if (w.material) 20.dp else 12.dp) else RoundedCornerShape(0.dp)
         ExOpenAnim {

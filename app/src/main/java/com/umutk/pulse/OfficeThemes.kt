@@ -578,8 +578,8 @@ private fun OfMicaBlur(on: Boolean) {
     val view = LocalView.current
     DisposableEffect(on) {
         val w = (view.context as? Activity)?.window
-        if (on && w != null && android.os.Build.VERSION.SDK_INT >= 31) w.setBackgroundBlurRadius(40)
-        onDispose { if (w != null && android.os.Build.VERSION.SDK_INT >= 31) w.setBackgroundBlurRadius(0) }
+        if (on && w != null && android.os.Build.VERSION.SDK_INT >= 31) safeBlur(w, 40)
+        onDispose { if (w != null && android.os.Build.VERSION.SDK_INT >= 31) safeBlur(w, 0) }
     }
 }
 
