@@ -132,8 +132,8 @@
                 <action android:name="com.umutk.pulse.action.RESUME_LAST" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
-            <!-- Pulse as the file manager: a folder to browse opens Files full screen -->
-            <intent-filter>
+            <!-- Pulse as the file manager: a folder to browse opens Files full screen (shown with the Files icon in other apps' choosers) -->
+            <intent-filter android:icon="@mipmap/ic_files" android:roundIcon="@mipmap/ic_files" android:label="@string/files_name">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="resource/folder" />
@@ -220,7 +220,7 @@
         <!-- an APK opened from a file app: the install window floats over the current app (see features/InstallActivity.kt) -->
         <!-- Pulse Files: its own launcher entry and task (Edge panel, recents), opens the Files page -->
         <!-- Pulse Files as another app's file picker (choose a file to upload or attach) -->
-        <activity android:name=".FilePickActivity" android:exported="true" android:theme="@style/Theme.Pulse" android:label="@string/files_name" android:icon="@mipmap/ic_files" android:excludeFromRecents="true">
+        <activity android:name=".FilePickActivity" android:exported="true" android:theme="@style/Theme.Pulse" android:label="@string/files_name" android:icon="@mipmap/ic_files" android:roundIcon="@mipmap/ic_files" android:excludeFromRecents="true">
             <intent-filter>
                 <action android:name="android.intent.action.GET_CONTENT" />
                 <category android:name="android.intent.category.DEFAULT" />
