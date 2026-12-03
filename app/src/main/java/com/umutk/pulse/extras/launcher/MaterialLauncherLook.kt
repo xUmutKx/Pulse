@@ -55,18 +55,20 @@ class MaterialLauncherLook(
     override val nameTr: String,
     private val black: Boolean,
 ) : LauncherLook {
-    override val taskbarHeight: Dp = 84.dp
+    /** Material and AMOLED: the clean Supernova-like home (black, a plain icon dock over a search pill, a black A-Z apps list). One UI and ColorOS keep the tonal look. */
+    private val nova = id == "material" || id == "amoled"
+    override val taskbarHeight: Dp get() = if (nova) 150.dp else 84.dp
     override val taskbarTop: Boolean = false
     // the drawer draws its own search pill, so the launcher does not put one above it
     override val ownSearch: Boolean = true
 
-    private fun bg(): Color = if (black) Color.Black else T.bg
-    private fun fg(): Color = if (black) Color.White else T.text
-    private fun sub(): Color = if (black) Color(0xFFC4C4C4) else T.sub
+    private fun bg(): Color = if (black || nova) Color.Black else T.bg
+    private fun fg(): Color = if (black || nova) Color.White else T.text
+    private fun sub(): Color = if (black || nova) Color(0xFFC4C4C4) else T.sub
     /** surfaceContainer: cards and icon tiles. */
-    private fun pill(): Color = if (black) Color(0xFF1C1C1C) else T.panel
+    private fun pill(): Color = if (black || nova) Color(0xFF1C1C1C) else T.panel
     /** surfaceContainerHigh: the dock and the search field. */
-    private fun high(): Color = if (black) Color(0xFF2B2B2B) else lerp(T.panel, T.text, .06f)
+    private fun high(): Color = if (black || nova) Color(0xFF2B2B2B) else lerp(T.panel, T.text, .06f)
 
     /** The accent: the phone's own colour when that is switched on (Look > Use the device's colours), else the look's accent. */
     @Composable
@@ -82,7 +84,7 @@ class MaterialLauncherLook(
         val own = LauncherPrefs.wallFile.isNotEmpty() && java.io.File(LauncherPrefs.wallFile).isFile
         if (own) { LauncherWallpaper(id, bg(), modifier) { content() }; return }
         // the AMOLED look stays pure black
-        if (black) { Box(modifier.fillMaxSize().background(bg())) { content() }; return }
+        if (black || nova) { Box(modifier.fillMaxSize().background(bg())) { content() }; return }
         val act = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
         androidx.compose.runtime.DisposableEffect(act) {
             act?.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
@@ -98,6 +100,7 @@ class MaterialLauncherLook(
 
     @Composable
     override fun Taskbar(state: LauncherState, modifier: Modifier) {
+        if (nova) { NovaMaterial.Dock(state, this, acc(), modifier); return }
         val fg = fg()
         val edge = LocalLauncherEdge.current
         val shape = RoundedCornerShape(28.dp)
@@ -122,6 +125,7 @@ class MaterialLauncherLook(
 
     @Composable
     override fun StartMenu(state: LauncherState, onClose: () -> Unit, modifier: Modifier) {
+        if (nova) { NovaMaterial.Drawer(state, this, acc(), onClose, modifier); return }
         val fg = fg()
         val edge = LocalLauncherEdge.current
         var query by remember { mutableStateOf("") }
