@@ -390,16 +390,23 @@ class BottleTile : ToolkitTile() {
     override fun subtitleFor(values: FloatArray?): String? = prefs.getInt("bottle_last", -1).takeIf { it >= 0 }?.let { "$it°" }
     override fun act(): Boolean { prefs.edit().putInt("bottle_last", (0..359).random()).apply(); return true }
     private var spinStep: Runnable? = null
+    private val settle = ArrayList<Runnable>()
 
-    private fun showAngle(angle: Int) {
-        val d = androidx.core.content.ContextCompat.getDrawable(this, R.drawable.ic_qs_bottle)?.mutate() ?: return
+    private fun frame(angle: Float): android.graphics.Bitmap? {
+        val d = androidx.core.content.ContextCompat.getDrawable(this, R.drawable.ic_qs_bottle)?.mutate() ?: return null
         val size = 128
         val bmp = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
         val cv = android.graphics.Canvas(bmp)
-        cv.rotate(angle.toFloat(), size / 2f, size / 2f)
+        cv.rotate(angle, size / 2f, size / 2f)
         d.setBounds(size / 10, size / 10, size - size / 10, size - size / 10)
         d.setTint(android.graphics.Color.WHITE)
         d.draw(cv)
+        return bmp
+    }
+
+    /** The bottle at rest, pointing where it stopped. */
+    private fun showAngle(angle: Int) {
+        val bmp = frame(angle.toFloat()) ?: return
         qsTile?.apply {
             state = Tile.STATE_ACTIVE
             icon = Icon.createWithBitmap(bmp)
@@ -408,42 +415,55 @@ class BottleTile : ToolkitTile() {
         }
     }
 
+    private fun clearPending() {
+        spinStep?.let(main::removeCallbacks); spinStep = null
+        settle.forEach(main::removeCallbacks); settle.clear()
+    }
+
     override fun onStartListening() {
-        super.onStartListening()
-        if (spinStep == null) prefs.getInt("bottle_last", -1).takeIf { it >= 0 }?.let(::showAngle)
+        super.onStartListening() // paints the manifest icon: the turned bottle goes back on top of it
+        val last = prefs.getInt("bottle_last", -1)
+        if (spinStep == null && last >= 0) {
+            showAngle(last)
+            // sent right after the base paint, the turned picture can be merged away: once more a moment later
+            Runnable { if (spinStep == null) showAngle(last) }.also { settle += it; main.postDelayed(it, 180L) }
+        }
     }
 
     override fun onStopListening() {
-        spinStep?.let(main::removeCallbacks)
-        spinStep = null
+        clearPending()
         super.onStopListening()
     }
 
-    // The tile turns smoothly through several revolutions, then settles on the saved result.
+    // The tile turns through two revolutions, slowing down, then stays on the saved result. SystemUI shows a tile
+    // update only every ~100 ms (faster ones are dropped, the last one too), so the frames are spaced to be seen and
+    // the final picture is sent again a little later.
     override fun onClick() {
+        clearPending()
         val start = prefs.getInt("bottle_last", -1).takeIf { it >= 0 } ?: 0
         val target = (0..359).random()
         prefs.edit().putInt("bottle_last", target).apply()
-        val d = androidx.core.content.ContextCompat.getDrawable(this, R.drawable.ic_qs_bottle)?.mutate() ?: return
-        val size = 128
-        val frames = 20
+        val frames = 16
         val delta = ((target - start + 540) % 360) - 180
         val travel = 720f + delta
         var i = 0
         val step = object : Runnable {
             override fun run() {
-                val progress = (i / frames.toFloat()).coerceIn(0f, 1f)
+                if (i >= frames) {
+                    spinStep = null
+                    showAngle(target)
+                    for (ms in longArrayOf(250L, 700L, 1500L)) Runnable { if (spinStep == null) showAngle(target) }.also { settle += it; main.postDelayed(it, ms) }
+                    return
+                }
+                val progress = i / frames.toFloat()
                 val eased = 1f - (1f - progress) * (1f - progress) * (1f - progress)
-                val angle = if (i >= frames) target.toFloat() else start + travel * eased
-                val bmp = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
-                val cv = android.graphics.Canvas(bmp)
-                cv.rotate(angle, size / 2f, size / 2f)
-                d.setBounds(size / 10, size / 10, size - size / 10, size - size / 10); d.setTint(android.graphics.Color.WHITE); d.draw(cv)
-                qsTile?.apply { state = Tile.STATE_ACTIVE; icon = Icon.createWithBitmap(bmp); subtitleCompat = if (i >= frames) "$target°" else null; updateTile() }
-                if (i < frames) { i++; main.postDelayed(this, 40L) } else spinStep = null
+                val bmp = frame(start + travel * eased)
+                if (bmp != null) qsTile?.apply { state = Tile.STATE_ACTIVE; icon = Icon.createWithBitmap(bmp); subtitleCompat = null; updateTile() }
+                i++
+                // slower towards the end, like a bottle losing speed
+                main.postDelayed(this, (95L + 80L * progress * progress).toLong())
             }
         }
-        spinStep?.let(main::removeCallbacks)
         spinStep = step
         main.post(step)
     }
