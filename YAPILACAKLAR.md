@@ -2551,3 +2551,8 @@ Hepsi kodda hazır; hiçbiri cihazda denenmedi. Bir derleme (`derle`) sonrası h
 
 ## 2026-12-03 (derlenmedi)
 - Klavye öneri çubuğu: emojiler sağdaki tek kutuda (3, ayardan 2), sol ve orta kelime
+- Circle to Search (AKS-Labs, GPL-3) Pulse'a taşındı: extras/cts, kendi başlatıcı simgesi (CtsLauncher), ⋮ Ek uygulamalar, Ayarlar > Ek uygulamalar, mağaza listesi. OCR Pulse'un Ocr'si (Play: ML Kit), çeviri Google Çeviri'ye/web'e verilir; 39 MB çevirmen kütüphanesi ve font alınmadı
+- Ana çubuğu basılı tutma: root/Shizuku ile Pulse asistan olur, telefonun kendi CTS'i kapanır (her değer saklanır, "Telefonu eski haline getir" geri koyar); root yoksa sistem asistan seçicisi
+- Durum çubuğu tetikleyicisi varsayılan kapalı ve aşağı çekince bildirim/hızlı panel açılır (hızlı panel engellenmiyordu)
+- Klavye: Win ve boşluk basılı tutma varsayılan Pulse CTS; Win tuşu için ayrı seçim (Pulse / telefonun / Google / kapalı)
+- Klavye: türünü geç bildiren alan (önce tipsiz, sonra metin/sayı) hemen yeniden dizilir: terminal tuşları kalmaz, sayı alanında sayılar anında gelir
