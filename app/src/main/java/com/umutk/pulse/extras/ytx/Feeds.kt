@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -262,6 +263,8 @@ fun FeedList(
     channelAvatarSeed: Map<String, String?> = emptyMap(),
     /** Compact rows (a small picture at the left) instead of the big cards: the playlist page. */
     compact: Boolean = false,
+    /** Home: the card in the upper part of the screen plays muted over its picture (see HomePreview). */
+    preview: Boolean = false,
 ) {
     val c = MaterialTheme.colorScheme
     // "not interested": the video (or its channel) leaves the list at once
@@ -282,12 +285,17 @@ fun FeedList(
         }
     }
     LaunchedEffect(nearEnd, listVideos.size) { if (nearEnd && listVideos.isNotEmpty()) feed.loadMore() }
+    if (preview && !compact) HomePreviewEffects(list, listVideos)
     PullToRefresh(enabled = pullToRefresh, refreshing = feed.refreshing, onRefresh = feed::refresh, topPadding = indicatorTop) {
     LazyColumn(state = list, contentPadding = contentPadding) {
         header()
         // one kind of row, no item animation: the list reuses its rows as it scrolls and nothing is measured twice
         items(listVideos, key = { it.id }, contentType = { "video" }) { video ->
             if (compact) Box(Modifier.padding(horizontal = 16.dp)) { VideoRow(video, onClick = { onOpen(video) }) }
+            else if (preview) Box {
+                VideoCard(video, onClick = { onOpen(video) })
+                HomePreviewSurface(video.id, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+            }
             else VideoCard(
                 video,
                 onClick = { onOpen(video) },

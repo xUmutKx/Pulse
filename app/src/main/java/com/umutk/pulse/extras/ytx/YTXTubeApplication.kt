@@ -46,6 +46,7 @@ object YTXTubeApplication {
         HdrItags.install()
         ThemeSettings.init(self)
         NavSettings.init(self)
+        HomePreview.init(self)
         HdrSupport.init(self)
         QualityPreference.init(self)
         PlaybackSpeed.init(self)

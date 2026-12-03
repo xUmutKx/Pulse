@@ -455,6 +455,8 @@ fun YtxTubeApp() {
     val mainActivity = activity as? YtxActivity
     val orientation = rememberOrientationController(activity)
     val playerOpen = player.current != null && player.expanded
+    // Home's muted preview: never while the player is open or playing, nor on another tab
+    androidx.compose.runtime.SideEffect { HomePreview.blocked = playerOpen || player.isPlaying || tab != Tab.Home || openSettings }
 
     orientation.Bind(playerOpen && !AudioOnly.enabled && !player.isMusicMode)
     val pip = remember(activity) { PipController(activity as ComponentActivity) }

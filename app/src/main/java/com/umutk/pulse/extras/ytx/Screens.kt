@@ -247,6 +247,7 @@ fun HomeScreen(
                 indicatorTop = top,
                 videos = filteredVideos,
                 filterScrollKey = activeFilter,
+                preview = true,
                 header = {
                     if (!signedIn) {
                         item(key = "anon_banner") {
