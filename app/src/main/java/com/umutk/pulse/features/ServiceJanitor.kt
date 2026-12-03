@@ -51,6 +51,11 @@ object ServiceJanitor {
     private fun coverNeeded(c: Context): Boolean {
         if (CoverService.running || StandBy.showing) return true
         if (runCatching { StandByPrefs.autoCharge(c) }.getOrDefault(false)) return true
+        // the idle trigger (cover after N seconds untouched) counts the touches in this service: switching it off restarted the count every sweep
+        if (runCatching { StandByPrefs.idleSec(c) > 0 }.getOrDefault(false)) return true
+        // Game Hub's in-game menu brings the real cover up when a game sits untouched
+        val gh = c.getSharedPreferences("gamehub", Context.MODE_PRIVATE)
+        if (gh.getBoolean("menu", false) && gh.getBoolean("coverReal", true) && gh.getInt("coverIdle", 30) > 0) return true
         // Pulse's launcher uses it for its swipe down and lock gestures
         val home = runCatching { c.packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)?.activityInfo?.packageName }.getOrNull()
         return home == c.packageName

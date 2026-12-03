@@ -101,6 +101,9 @@ class CoverService : Service() {
         // the accessibility service, when it is on, draws the cover above everything (bars, keyboard, other overlays); otherwise the overlay permission is needed
         val acc = CoverAccessibilityService.instance
         if (acc == null && !com.umutk.pulse.Compat.canOverlay(this)) { stopSelf(); return }
+        // drawn through the accessibility layer, the cover needs no notification: the accessibility service keeps the process alive, so the foreground
+        // notification is taken away at once (it only had to be posted because the service was started as a foreground service)
+        if (acc != null) runCatching { if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else @Suppress("DEPRECATION") stopForeground(true) }
 
         val v = object : FrameLayout(this) {
             override fun dispatchTouchEvent(ev: MotionEvent): Boolean { gestures.onTouchEvent(ev); countTaps(ev); return super.dispatchTouchEvent(ev) }
