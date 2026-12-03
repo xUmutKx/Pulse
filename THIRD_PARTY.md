@@ -76,3 +76,8 @@ The steps of the music radio in `extras/ytx/MusicRadio.kt` (the automix playlist
 ## WM Keyboard
 - Source: https://github.com/wasi-master/wmkeyboard (MIT License, Copyright (c) 2026 Wasi Master)
 - Used for: ideas and logic of the keyboard's tools (link trackers, open an app, flashlight, web search, alarm), ported to Pulse's keyboard.
+
+## Circle to Search (extras/cts)
+
+Ported from [AKS-Labs/CircleToSearch](https://github.com/AKS-Labs/CircleToSearch), Copyright (C) 2025 AKS-Labs, GNU General Public License v3.0 or later.
+The source files under `app/src/main/java/com/umutk/pulse/extras/cts/` keep their original headers; the offline translator module (OCR-translation, its native library) is not included.

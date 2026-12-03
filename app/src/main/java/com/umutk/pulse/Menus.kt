@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.PlayCircle
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.SportsEsports
@@ -223,6 +224,7 @@ object AppPlace {
         App("GameHubLauncher", "Game Hub", "Game Hub", "phone", Icons.Outlined.SportsEsports) { c, _ -> launchExtra(c, TOOL, "gamehub") },
         App("HealthLauncher", "Health", "Sağlık", "heart", Icons.Outlined.Favorite) { c, _ -> launchExtra(c, TOOL, "health") },
         App("YtxLauncher", "YTXTube", "YTXTube", "video", Icons.Outlined.PlayCircle) { c, _ -> launchExtra(c, "com.umutk.pulse.extras.ytx.YtxActivity") },
+        App("CtsLauncher", "Circle to Search", "Circle to Search", "search", Icons.Outlined.Search) { c, _ -> launchExtra(c, "com.umutk.pulse.extras.cts.CtsActivity") },
     ).filter {
         (it.alias != "ArtCraftLauncher" || (com.umutk.pulse.BuildConfig.APK_INSTALL && !com.umutk.pulse.BuildConfig.SAFE)) &&
             it.alias !in setOf("MusicLauncher", "VideoLauncher") && !Standalone.core

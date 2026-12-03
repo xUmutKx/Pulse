@@ -3752,5 +3752,73 @@
         <provider android:name="com.umutk.pulse.features.share.PulseShareProvider" android:authorities="${applicationId}.share" android:exported="true" android:permission="com.umutk.pulse.permission.SHARE_DATA" />
         <!-- the first-start setup of one of Pulse's apps on its own: asks only for what that app needs (see StandaloneSetup.kt) -->
         <activity android:name=".StandaloneSetupActivity" android:exported="false" android:theme="@style/Theme.Pulse" android:configChanges="orientation|screenSize|keyboardHidden|uiMode" />
+        <!-- Circle to Search (ported from AKS-Labs/CircleToSearch, GPL-3.0) -->
+        <activity android:name=".extras.cts.CtsActivity" android:exported="true" android:label="@string/cts_app_name" android:icon="@drawable/cts_logo" android:roundIcon="@drawable/cts_logo" android:theme="@style/Theme.Pulse.Cts" android:launchMode="singleTop" android:taskAffinity="com.umutk.pulse.cts" android:configChanges="orientation|screenSize|keyboardHidden|uiMode" />
+        <activity-alias android:name=".CtsLauncher" android:enabled="false" android:targetActivity=".extras.cts.CtsActivity" android:exported="true" android:icon="@drawable/cts_logo" android:roundIcon="@drawable/cts_logo" android:label="@string/cts_app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity android:name=".extras.cts.AssistEntryActivity" android:exported="true" android:excludeFromRecents="true" android:launchMode="singleTask" android:taskAffinity="com.umutk.pulse.cts.assist" android:theme="@style/Theme.Pulse.Cts.Transparent">
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST" />
+                <category android:name="android.intent.category.ASSIST" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VOICE_COMMAND" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VOICE_ASSIST" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.app.contextualsearch.action.LAUNCH_CONTEXTUAL_SEARCH" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".extras.cts.OverlayActivity" android:exported="false" android:theme="@style/Theme.Pulse.Cts.Transparent" android:excludeFromRecents="true" android:taskAffinity="com.umutk.pulse.cts.overlay" android:launchMode="singleInstance" />
+        <activity android:name=".extras.cts.TileTriggerActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:taskAffinity="" android:launchMode="singleInstance" />
+        <service android:name=".extras.cts.CircleToSearchAccessibilityService" android:exported="true" android:label="@string/cts_app_name" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/cts_accessibility_service" />
+        </service>
+        <service android:name=".extras.cts.CircleToSearchVoiceService" android:exported="true" android:label="@string/cts_app_name" android:permission="android.permission.BIND_VOICE_INTERACTION">
+            <intent-filter>
+                <action android:name="android.service.voice.VoiceInteractionService" />
+            </intent-filter>
+            <meta-data android:name="android.voice_interaction" android:resource="@xml/cts_assist_service" />
+        </service>
+        <service android:name=".extras.cts.AssistSessionService" android:permission="android.permission.BIND_VOICE_INTERACTION" android:exported="true" />
+        <service android:name=".extras.cts.CircleToSearchRecognitionService" android:label="@string/cts_app_name" android:exported="true" android:permission="android.permission.BIND_RECOGNITION_SERVICE">
+            <intent-filter>
+                <action android:name="android.speech.RecognitionService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </service>
+        <service android:name=".extras.cts.CircleToSearchTileService" android:exported="true" android:icon="@drawable/cts_cts1" android:label="@string/cts_qs_tile_label" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service android:name=".extras.cts.TranslateTileService" android:exported="true" android:icon="@drawable/cts_translate_indic_24px" android:label="@string/cts_qs_translate_label" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service android:name=".extras.cts.ScreenTranslateTileService" android:exported="true" android:icon="@drawable/cts_translate_screen" android:label="@string/cts_qs_screen_translate_label" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service android:name=".extras.cts.CameraTileService" android:exported="true" android:icon="@drawable/cts_camera" android:label="@string/cts_qs_camera_label" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

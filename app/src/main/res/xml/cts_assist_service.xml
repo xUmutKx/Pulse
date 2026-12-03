@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Circle to Search as the phone's assistant: holding the home bar / Home opens it -->
+<voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:sessionService="com.umutk.pulse.extras.cts.AssistSessionService"
+    android:recognitionService="com.umutk.pulse.extras.cts.CircleToSearchRecognitionService"
+    android:settingsActivity="com.umutk.pulse.extras.cts.CtsActivity"
+    android:supportsAssist="true"
+    android:supportsLaunchVoiceAssistFromKeyguard="true"
+    android:supportsLocalInteraction="true" />
