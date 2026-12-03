@@ -114,9 +114,13 @@ class AlarmAudioService : Service() {
                 stopOngoingPlayback()
                 sendBroadcast(Intent(ACTION_RINGING_DISMISSED).setPackage(packageName))
                 if (dismissedAlarmId >= 0) {
-                    CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-                        maybePostAwakeCheck(dismissedAlarmId, wasAwakeCheck)
+                    // the ring being dismissed was the "Are you awake?" ring itself: the person answered it, so no new check follows (it used to post another one);
+                    // a normal alarm asks only when the check is on for it (the alarm's own choice, else the setting)
+                    if (wasAwakeCheck) runCatching { com.umutk.pulse.extras.lucid.receiver.AwakeCheckReceiver.cancelAwakeCheck(applicationContext, dismissedAlarmId) }
+                    else CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                        maybePostAwakeCheck(dismissedAlarmId, false)
                     }
+                    isAwakeCheckActive = false
                     stopForeground(STOP_FOREGROUND_REMOVE)
                     stopSelf()
                 } else {
