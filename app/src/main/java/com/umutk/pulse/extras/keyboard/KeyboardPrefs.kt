@@ -522,6 +522,8 @@ object KeyboardPrefs {
         if (!p.getBoolean("pauseOff13", false)) { pauseFix = false; p.edit().putBoolean("pauseOff13", true).putBoolean("pauseFix", false).apply() }
         haptic = p.getBoolean("haptic", haptic); bright = p.getInt("bright", 100); bottomBright = p.getInt("bottomBright", 100); topBright = p.getInt("topBright", 100); bottomShift = p.getBoolean("bottomShift", false); dirLayout = p.getBoolean("dirLayout", false); rgb = p.getInt("rgb", 0); rgbSpeed = p.getInt("rgbSpeed", 100); clipHours = p.getInt("clipKeep", clipHours); clipLimitOn = p.getBoolean("clipLimitOn", false); clipLimit = p.getInt("clipLimit", 3000).coerceIn(10, 100000); clipLayout = p.getString("clipLayout", "list") ?: "list"; commaSlip = p.getBoolean("commaSlip2", false); keyFx = p.getInt("keyFx", 0); boardFx = p.getInt("boardFx", 0); motionFx = p.getInt("motionFx", 0); pressFx = p.getInt("pressFx", 0); fxColor = p.getInt("fxColor", 0); fxCustom = p.getInt("fxCustom", 0xFF7C4DFF.toInt()); bgPath = p.getString("bgPath", "") ?: ""; bgDim = p.getInt("bgDim", 50); fxSpeed = p.getInt("fxSpeed", 100); soundKind = p.getInt("soundKind", 0); hapticMs = p.getInt("hapticMs", hapticMs); sound = p.getBoolean("sound", sound)
         keyHoldShortcuts = parseCornerShortcuts(p.getString("keyHoldShortcuts", "") ?: "")
+        // (on for everyone once: an older setting had left it off)
+        if (!p.getBoolean("mergeClip_v2", false)) { p.edit().putBoolean("mergeClip_v2", true).putBoolean("mergeClipPrefixes", true).apply() }
         mergeClipPrefixes = p.getBoolean("mergeClipPrefixes", true)
     }
 

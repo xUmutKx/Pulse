@@ -796,7 +796,7 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
                                 ),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                if (suggestion.startsWith(EmojiData.EMOJI_PACK)) EmojiPackSlot(suggestion, i, 16, act)
+                                if (suggestion.startsWith(EmojiData.EMOJI_PACK)) EmojiPackSlot(suggestion, i, 16, act, th.text)
                                 else if (suggestion.isNotBlank()) Text(suggestion, color = th.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
@@ -819,7 +819,7 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
                     ), contentAlignment = Alignment.Center) {
                         if ((st.previewText != null || st.previewShot) && i == 2) SlotPreview(st, th)
                         if (st.banAsk == i) Icon(Icons.Rounded.Block, tr("Never suggest", "Bir daha önerme"), tint = th.accent, modifier = Modifier.size(26.dp))
-                        else if (s.startsWith(EmojiData.EMOJI_PACK)) EmojiPackSlot(s, i, 22, act)
+                        else if (s.startsWith(EmojiData.EMOJI_PACK)) EmojiPackSlot(s, i, 22, act, th.text)
                         else if (s.startsWith("\u0002")) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                             // the photo keeps its own shape (a portrait one stands upright), inside a box as tall as the bar allows
                             st.shotThumb?.let { Box(contentAlignment = Alignment.Center) {
@@ -910,11 +910,12 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
 /** The right place of the bar holding two or three emojis side by side: each is its own tap, a hold opens the emoji page for the word. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun EmojiPackSlot(s: String, i: Int, size: Int, act: KbActions) {
+private fun EmojiPackSlot(s: String, i: Int, size: Int, act: KbActions, color: Color = Color.Unspecified) {
     Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
         EmojiData.unpack(s).forEach { e ->
             Box(Modifier.weight(1f).fillMaxHeight().combinedClickable(onClick = { act.slotPick(i, e) }, onLongClick = { act.longFeedback(); act.slotLong(i) }), contentAlignment = Alignment.Center) {
-                Text(e, fontSize = size.sp, maxLines = 1)
+                // a one-colour symbol (♡ ★ ✦) takes the keyboard's text colour: with no colour it was drawn black on the black bar
+                Text(e, fontSize = size.sp, maxLines = 1, color = color)
             }
         }
     }
@@ -1596,7 +1597,11 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                                     due = Long.MAX_VALUE / 2
                                 }
                                 // the number pad's digits have no pop-up characters, so the hold is read here: 1 opens the clipboard, 2 the authenticator (it runs at once, the release then does nothing)
-                                else -> if (key.kind == KeyKind.CHAR && (st.numpad || st.forceLayout == "numpad") && (key.label == "4" || key.label == "5")) {
+                                // Ctrl held on and C held: copied and pinned in the clipboard at once (the release then does nothing)
+                                else -> if (key.kind == KeyKind.CHAR && st.ctrl > 0 && key.label.equals("c", true)) {
+                                    long = true; held = true; st.preview = null; a.feedback(); due = Long.MAX_VALUE / 2
+                                    a.edit("copyPin")
+                                } else if (key.kind == KeyKind.CHAR && (st.numpad || st.forceLayout == "numpad") && (key.label == "4" || key.label == "5")) {
                                     long = true; held = true; st.preview = null; a.feedback(); due = Long.MAX_VALUE / 2
                                     a.type(if (key.label == "4") "," else ".")
                                 } else if (!glide && key.alts.isNotEmpty() && big) {

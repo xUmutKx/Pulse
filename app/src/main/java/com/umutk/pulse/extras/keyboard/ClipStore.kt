@@ -76,6 +76,8 @@ object ClipStore {
         gone.forEach { g -> g.image?.let { p -> val f = File(p); if (f.canonicalPath.startsWith(own)) f.delete() } }
     }
 
+    private fun squash(s: String) = s.replace(Regex("\\s+"), " ").trim()
+
     @Synchronized fun addText(c: Context, t: String): List<ClipItem> {
         read(c)
         val text = t.trim()
@@ -84,8 +86,10 @@ object ClipStore {
         // the same text, and (merge on, the default) every shorter copy the new one grows out of: the part copied first, or a copy of a few minutes
         // ago that the new one holds whole (the start the same and more around it); only the new, whole text is kept
         val gone = items.filter { it.image == null && !it.pinned || it.image == null && it.text == text }.filter { old ->
-            old.text == text || (KeyboardPrefs.mergeClipPrefixes && old.text.length >= 4 && old.text.length < text.length &&
-                (text.startsWith(old.text) || (now - old.time < 10 * 60_000L && text.contains(old.text))))
+            // spaces and line breaks are not counted (a text written on and copied again often has one more or one less)
+            val o = squash(old.text); val n = squash(text)
+            old.text == text || o == n || (KeyboardPrefs.mergeClipPrefixes && o.length >= 4 && o.length < n.length &&
+                (n.startsWith(o) || (now - old.time < 10 * 60_000L && n.contains(o))))
         }
         val keepPin = gone.any { it.pinned }
         items = items.filter { it !in gone } + ClipItem(now, text, null, now, keepPin)

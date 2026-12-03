@@ -46,6 +46,9 @@ object CtsGuard {
                 if (saved != null && !restoreLocked(context)) return@synchronized
                 val now = KEYS.associateWith { Privilege.run("settings get secure $it").text.trim() }.filterValues { it == "1" }
                 if (!blockRequested || now.isEmpty()) return@synchronized
+                // the settings seen on: only these are ever turned on again by ensureOnLocked (never one the phone had off, like "hold Home for the assistant")
+                val known = preferences(context).getStringSet("known_on", emptySet()).orEmpty()
+                if (!known.containsAll(now.keys)) preferences(context).edit().putStringSet("known_on", known + now.keys).apply()
                 if (!preferences(context).edit().putString(BACKUP, now.entries.joinToString("\n") { "${it.key}=${it.value}" }).commit()) return@synchronized
                 saved = now
                 Privilege.run(now.keys.joinToString("; ") { "settings put secure $it 0" })
@@ -60,7 +63,7 @@ object CtsGuard {
         thread(name = "cts-restore") {
             for (i in 0 until 4) {
                 if (blockRequested) return@thread
-                if (synchronized(lock) { restoreLocked(context) }) return@thread
+                if (synchronized(lock) { restoreLocked(context) && ensureOnLocked(context) }) return@thread
                 Thread.sleep(700L * (i + 1))
                 Privilege.detect()
             }
@@ -87,6 +90,19 @@ object CtsGuard {
                 preferences(context).edit().remove(BACKUP).commit()
             }
         }
+    }
+
+    /**
+     * With the keyboard gone, the phone's own hold-to-search is on again: a lost note or a race (block and restore crossing) left it off, and then Circle to Search
+     * was blocked everywhere, not only over the keyboard. Not while Pulse's own Circle to Search holds the home bar.
+     */
+    private fun ensureOnLocked(context: Context): Boolean {
+        if (blockRequested || !ready()) return true
+        if (com.umutk.pulse.extras.cts.CtsSystem.takenOver(context)) return true
+        val known = preferences(context).getStringSet("known_on", emptySet()).orEmpty()
+        val off = KEYS.filter { it in known && Privilege.run("settings get secure $it").text.trim() == "0" }
+        if (off.isNotEmpty() && !blockRequested) Privilege.run(off.joinToString("; ") { "settings put secure $it 1" })
+        return true
     }
 
     private fun restoreLocked(context: Context): Boolean {

@@ -123,9 +123,13 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     private var quickAt = 0L
     private var quickLeft = 0
     private var quickPinned = false
+    /** When the copied text leaves the bar: ten seconds of the keyboard being up (the time away is counted apart: over a minute away, it is gone). 0 = not counting. */
+    private var quickDeadline = 0L
+    private var kbUp = false
     // the copied text leaves the bar after two minutes even when nothing is typed: the bar is refreshed then (it only refreshed on a key before)
     private val quickExpiry = android.os.Handler(android.os.Looper.getMainLooper())
-    private val quickExpire = Runnable { if (quickClip != null && !quickPinned && SystemClock.uptimeMillis() - quickAt >= 120_000L) { quickClip = null; updateSuggestions() } }
+    private val quickExpire = Runnable { if (quickClip != null && !quickPinned && quickDeadline > 0L && SystemClock.uptimeMillis() >= quickDeadline) { quickClip = null; quickDeadline = 0L; updateSuggestions() } }
+    private fun armQuick() { quickExpiry.removeCallbacks(quickExpire); if (kbUp) { quickDeadline = SystemClock.uptimeMillis() + 10_000L; quickExpiry.postDelayed(quickExpire, 10_050L) } else quickDeadline = 0L }
     private var lastEmail: String? = null
     private class Correction(val original: String, val corrected: String, val sep: String)
     private var lastCorrection: Correction? = null
@@ -263,9 +267,11 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             // a long copy used to skip the quick-paste slot entirely (nothing showed); it belongs there too, the bar label is cut short regardless of the length
             // the newest copy wins the slot: a copied text takes it from a screenshot that is still shown
             // a link copied with trackers (utm_…, fbclid, gclid, si, igshid …): the bar offers it clean, and the clipboard gets the clean one too
+            // a copied picture whose text part is only a stand-in ("?", the object mark) is not a text: it is never offered as one (it showed as a "?")
+            if (t0 != null && t0.trim().let { it.isEmpty() || it == "?" || it.all { ch -> ch == '\uFFFC' || ch == '?' } }) return
             val t = t0?.let { KbLinks.clean(it) }?.also { c -> if (c != t0) { lastClipSig = "clean|" + c.take(200); runCatching { clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("link", c)) } } } ?: t0
             if (!t.isNullOrEmpty()) { if (st.clipItems.none { it.image == null && it.text == t }) st.clipItems = listOf(ClipItem(-System.nanoTime(), t, null, System.currentTimeMillis(), false)) + st.clipItems
-                shotItem = null; shotVideo = null; st.shotVideo = false; st.shotFile = ""; st.shotThumb = null; quickClip = t; quickAt = SystemClock.uptimeMillis(); quickLeft = 1; quickPinned = false; st.quickPinned = false; quickExpiry.removeCallbacks(quickExpire); quickExpiry.postDelayed(quickExpire, 120_000L); updateSuggestions()
+                shotItem = null; shotVideo = null; st.shotVideo = false; st.shotFile = ""; st.shotThumb = null; quickClip = t; quickAt = SystemClock.uptimeMillis(); quickLeft = 1; quickPinned = false; st.quickPinned = false; armQuick(); updateSuggestions()
                 // the clipboard list is written off the main thread: a long copy (a page, a log) took seconds to save there, or failed, and the bar's quick paste never showed
                 scope.launch(Dispatchers.IO) { runCatching { ClipStore.addText(this@PulseKeyboardService, t) }.getOrNull()?.let { l -> withContext(Dispatchers.Main) { st.clipItems = l } } }
                 if (t.length <= 600) st.clips = (listOf(t) + st.clips.filter { it != t }).take(20) }
@@ -1168,6 +1174,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         stopShotWatch()
     }
     override fun onWindowHidden() {
+        kbUp = false; quickExpiry.removeCallbacks(quickExpire)
         stopShotWatch()
         CtsGuard.restore(this)
         super.onWindowHidden(); backToKeys(); st.floatArmed = false
@@ -1189,6 +1196,9 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     }
 
     override fun onWindowShown() {
+        kbUp = true
+        // the copied text: away for over a minute, it is gone; otherwise it stays ten more seconds with the keyboard up
+        if (quickClip != null && !quickPinned) { if (SystemClock.uptimeMillis() - quickAt > 60_000L) { quickClip = null; quickDeadline = 0L } else armQuick() }
         applyCtsBlock()
         startShotWatch()
         kbOpenAt = SystemClock.uptimeMillis()
@@ -2192,7 +2202,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             fileHit = null; updateSuggestions(); return
         }
         // the screenshot just taken: a tap pastes it (when the field takes pictures)
-        if (i == 2 && word.isEmpty() && st.slots.getOrNull(2)?.startsWith("\u0002") == true) {
+        if (i == 2 && st.slots.getOrNull(2)?.startsWith("\u0002") == true) {
+            if (word.isNotEmpty()) finishWord("", false)
             val v = shotVideo
             val grp = shotGroup
             if (v != null && grp.size > 1) {
@@ -2332,6 +2343,19 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         finishWord("", false)
         when (id) {
             "selectAll" -> c.performContextMenuAction(android.R.id.selectAll)
+            // Ctrl+C held: copy, then the copy is pinned in the keyboard's clipboard (it comes over a moment later)
+            "copyPin" -> {
+                c.performContextMenuAction(android.R.id.copy); st.ctrl = 0
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                    takeClip(false)
+                    scope.launch(Dispatchers.IO) {
+                        val copied = runCatching { clipboard?.primaryClip?.getItemAt(0)?.text?.toString()?.trim() }.getOrNull().orEmpty()
+                        val item = ClipStore.load(this@PulseKeyboardService).firstOrNull { it.image == null && it.text == copied && !it.pinned } ?: return@launch
+                        val l = ClipStore.togglePin(this@PulseKeyboardService, item.id)
+                        withContext(Dispatchers.Main) { st.clipItems = l; android.widget.Toast.makeText(this@PulseKeyboardService, com.umutk.pulse.tr("Copied and pinned", "Kopyalandı ve sabitlendi"), android.widget.Toast.LENGTH_SHORT).show() }
+                    }
+                }, 350L)
+            }
             "copy", "cut" -> {
                 // the selected text goes into the clipboard history right here too, so a cut or a copy is never missing from it (the system listener can be late or skipped)
                 val sel = c.getSelectedText(0)?.toString()?.trim()
@@ -3296,7 +3320,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         }
         val q = quickClip ?: return
         // the copied text stays in the bar for two minutes; after that it is only in the clipboard (a newer copy replaces it)
-        if (!quickPinned && SystemClock.uptimeMillis() - quickAt > 120_000L) { quickClip = null; return }
+        if (!quickPinned && quickDeadline > 0L && SystemClock.uptimeMillis() >= quickDeadline) { quickClip = null; quickDeadline = 0L; return }
         // it stays at the right while a word is being typed too (until it is pasted twice, a newer copy comes, or the two minutes pass)
         if (emailField || st.plain) return
         val label = "\u0001" + q.replace('\n', ' ').take(14) + if (q.length > 14) "…" else ""
