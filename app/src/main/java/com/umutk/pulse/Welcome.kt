@@ -275,18 +275,18 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "video" to tr("YTXTube: the cinema view shows its controls on a tap and slides in, the Nyan Cat bar is centred and slower with the rainbow behind the cat, volume moves smoothly, watch history is on, and the settings are rewritten light with a live preview.",
-        "YTXTube: sinema görünümü dokununca kontrolleri gösterir ve kayarak açılır, Nyan Cat çubuğu ortalı ve yavaş, gökkuşağı kedinin arkasında; ses akıcı değişir, izleme geçmişi açık, ayarlar canlı önizlemeyle hafif biçimde yeniden yazıldı."),
-    "keyboard" to tr("Hold Ctrl+C to copy and pin, quick paste right after a word, matching copies merge, Block Circle to Search only while the keyboard is up, and a Key preview switch in the menu.",
-        "Ctrl+C basılı tutunca kopyalar ve sabitler, kelimeden hemen sonra hızlı yapıştırma, aynı başlayan kopyalar birleşir, Daire çiz ara engeli yalnızca klavye açıkken, menüde Tuş önizleme anahtarı."),
-    "search" to tr("Circle to Search: cookie banners and pop-ups close by themselves, pages are AMOLED black, a Lens-like All tab, drag along text to select it, translations appear at once in your language.",
-        "Daire çiz ara: çerez uyarıları ve açılır pencereler kendiliğinden kapanır, sayfalar AMOLED siyah, Lens benzeri Tümü sekmesi, metnin üstünde sürükleyince seçilir, çeviri seçtiğin dilde hemen görünür."),
-    "office" to tr("Office: each ribbon tab is one scrolling row. Files shows its own icon in other apps.",
-        "Office: her şerit sekmesi tek kaydırılan satır. Files diğer uygulamalarda kendi simgesiyle görünür."),
-    "play" to tr("Game hub: Boxshelf is the default shelf again, its sounds play on the CD shelf, and the disc can be taken out and put into a console to play.",
-        "Oyun merkezi: Boxshelf yine varsayılan raf, sesleri CD rafında da çalar, disk çıkarılıp konsola takılarak oyun başlatılır."),
-    "apps" to tr("Hidden apps can be opened, shown again and uninstalled in the app manager. The screen cover is no longer restarted every few hours.",
-        "Uygulama yöneticisinde gizli uygulamalar açılır, yeniden gösterilir ve kaldırılır. Ekran kapağı birkaç saatte bir yeniden başlamaz."),
+    "dice" to tr("Toolkit: a wheel of names, a Magic 8 ball, rock paper scissors, glasses of water, a counter and a sound meter, with Quick panel tiles; Spin the bottle turns visibly and keeps its direction.",
+        "Araç kutusu: isim çarkı, sihirli 8 topu, taş kâğıt makas, su bardağı sayacı, sayaç ve ses ölçer; hızlı panel kutucuklarıyla. Şişe çevirme artık görünür dönüyor ve yönünü koruyor."),
+    "flash" to tr("Flashlight: SOS, strobe and a screen light in any colour.",
+        "El feneri: SOS, çakar ve istediğin renkte ekran ışığı."),
+    "messages" to tr("Messages: chat themes are AMOLED black with one colour and one or two emoji.",
+        "Mesajlar: sohbet temaları AMOLED siyah, tek renk ve bir iki emoji."),
+    "music" to tr("Music: songs without a cover get one found online or drawn; no more radio picture in the notification.",
+        "Müzik: kapağı olmayan şarkıya internetten bulunan ya da çizilen kapak; bildirimde radyo resmi yok."),
+    "play" to tr("Game hub: the native shelf is the default and the web shelf is a small download when needed.",
+        "Oyun merkezi: yerel raf varsayılan, web rafı gerekince küçük bir indirme."),
+    "search" to tr("Pulling down the status bar opens the normal panel again everywhere. The keyboard menu has left and right arrows; Office PDF scrolls back instantly.",
+        "Durum çubuğunu çekmek her yerde yine normal paneli açar. Klavye menüsünde sol ve sağ oklar var; Office PDF geri kaydırınca anında gelir."),
 )
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
