@@ -186,9 +186,9 @@ internal class NativeShelfView(c: Context, private val onSelected: (Int) -> Unit
     /** The middle box leaves the shelf towards you (the renderer animates it), then [done] runs (the game starts); the shelf settles back a moment later. */
     /** Whether the chosen box stands alone with its case open (first press); the next press puts the disc in. */
     var caseOpen by androidx.compose.runtime.mutableStateOf(false)
-    fun openCase() { caseOpen = true; post2 { NativeShelf.openCase(it) } }
-    fun closeCase() { caseOpen = false; post2 { NativeShelf.closeCase(it) } }
-    fun launchGame(done: () -> Unit) { caseOpen = false; launchCb = done; post2 { NativeShelf.startLaunch(it) } }
+    fun openCase() { caseOpen = true; com.umutk.pulse.extras.gamehub.cdshelf.ShelfSound.caseOpen(); post2 { NativeShelf.openCase(it) } }
+    fun closeCase() { caseOpen = false; com.umutk.pulse.extras.gamehub.cdshelf.ShelfSound.caseClose(); post2 { NativeShelf.closeCase(it) } }
+    fun launchGame(done: () -> Unit) { caseOpen = false; com.umutk.pulse.extras.gamehub.cdshelf.ShelfSound.go(); launchCb = done; post2 { NativeShelf.startLaunch(it) } }
     @Volatile var flipped = false
     fun flip() { flipped = !flipped; post2 { NativeShelf.flip(it, flipped) } }
     fun select(i: Int) { caseOpen = false; post2 { NativeShelf.select(it, i) } }

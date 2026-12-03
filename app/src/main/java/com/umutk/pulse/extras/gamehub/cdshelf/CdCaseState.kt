@@ -231,6 +231,7 @@ class CdCaseState internal constructor() {
         phase = Phase.Opening
         phaseAt = t
         isOpen = true
+        ShelfSound.caseOpen()
     }
 
     /** Shuts the case; one still opening shuts as soon as it is open. */
@@ -243,6 +244,7 @@ class CdCaseState internal constructor() {
         phase = Phase.Closing
         phaseAt = t
         isOpen = false
+        ShelfSound.caseClose()
     }
 
     fun toggle() {
@@ -411,6 +413,7 @@ class CdCaseState internal constructor() {
         leafAt = t
         leafT = LEAF_T
         riffleSpeed = 0f
+        ShelfSound.page()
     }
 
     /** How far over the leaf turning is, eased; 1 with none turning. */

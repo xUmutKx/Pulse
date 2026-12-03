@@ -216,6 +216,7 @@ class CdRackScrollState internal constructor(intro: Int) {
             return
         }
         inspecting = false
+        ShelfSound.back()
     }
 
     // --- input ---------------------------------------------------------------
@@ -282,18 +283,20 @@ class CdRackScrollState internal constructor(intro: Int) {
         }
         if (!dragging) speed = if (dt > 0f) (position - before) / dt else 0f
         val nearest = position.roundToInt()
-        if (nearest != slotted) slotted = nearest
+        if (nearest != slotted) { if (tick > 2) ShelfSound.tick(nearest - slotted); slotted = nearest }
 
         // Taking a case out, once it has come to rest in the slot.
         if (wanted != NONE && primed == wanted && !moving && !dragging && position == wanted.toFloat()) {
             chosen = wanted
             wanted = NONE
             inspecting = true
+            ShelfSound.open()
         }
         if (chosen != NONE) case.advance(dt, spinning = true)
         if (leaving && case.shut) {
             leaving = false
             inspecting = false
+            ShelfSound.back()
         }
         focus = if (inspecting) minOf(focus + dt, FOCUS_SECONDS) else maxOf(focus - dt, 0f)
         if (!inspecting && focus <= 0f) chosen = NONE

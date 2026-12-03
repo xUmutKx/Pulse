@@ -915,10 +915,14 @@ fun GameHubHub(onBack: () -> Unit) {
     // the look of the shelf: the CD rack (jewel cases on the rails of a rack, the default) or Boxshelf's 3D shelf; chosen in the settings
     // the CD shelf marks itself as "being tried" for its first seconds: if the app died in them (a phone whose graphics cannot take it), the next start goes back to Boxshelf by itself
     var ghLook by remember {
-        mutableStateOf(prefs(ctx).getString("ghLook", "cdrack").let { k ->
-            if (k == "cdrack" && prefs(ctx).getBoolean("cdrack_try", false)) { prefs(ctx).edit().putString("ghLook", "boxshelf").putBoolean("cdrack_try", false).apply(); "boxshelf" } else k ?: "cdrack"
+        // Boxshelf's 3D shelf is the default (once moved to it for everyone; the shelf's settings can change it back)
+        if (!prefs(ctx).getBoolean("ghLook_box_v1", false)) prefs(ctx).edit().putString("ghLook", "boxshelf").putBoolean("ghLook_box_v1", true).apply()
+        mutableStateOf(prefs(ctx).getString("ghLook", "boxshelf").let { k ->
+            if (k == "cdrack" && prefs(ctx).getBoolean("cdrack_try", false)) { prefs(ctx).edit().putString("ghLook", "boxshelf").putBoolean("cdrack_try", false).apply(); "boxshelf" } else k ?: "boxshelf"
         })
     }
+    // Boxshelf's interface sounds on Game Hub's own shelves too (the switch is in the shelf's settings)
+    LaunchedEffect(Unit) { com.umutk.pulse.extras.gamehub.cdshelf.ShelfSound.enabled = prefs(ctx).getBoolean("shelfSounds", true); com.umutk.pulse.extras.gamehub.cdshelf.ShelfSound.init(ctx) }
     androidx.compose.runtime.LaunchedEffect(ghLook) {
         if (ghLook == "cdrack") { prefs(ctx).edit().putBoolean("cdrack_try", true).commit(); try { kotlinx.coroutines.delay(6000) } finally { prefs(ctx).edit().putBoolean("cdrack_try", false).apply() } }
     }
@@ -1170,7 +1174,7 @@ fun GameHubHub(onBack: () -> Unit) {
                 else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
                     // every setting is a row with its icon, its name and its value; a list of choices opens as a dialog of radio rows (no rows of pills)
                     SectionTitle(pal, tr("Look", "Görünüm"))
-                    ChoiceRow(pal, "view", tr("Shelf", "Raf"), listOf("cdrack" to tr("CD shelf (default)", "CD rafı (varsayılan)"), "boxshelf" to tr("Boxshelf 3D", "Boxshelf 3B"), "classic" to tr("Classic grid", "Klasik ızgara")), ghLook) { k ->
+                    ChoiceRow(pal, "view", tr("Shelf", "Raf"), listOf("boxshelf" to tr("Boxshelf 3D (default)", "Boxshelf 3B (varsayılan)"), "cdrack" to tr("CD shelf", "CD rafı"), "classic" to tr("Classic grid", "Klasik ızgara")), ghLook) { k ->
                         ghLook = k; prefs(ctx).edit().putString("ghLook", k).apply(); ShelfSync.bump()
                     }
                     IconRow(pal, "palette", tr("Colours", "Renkler"), themeName(theme)) { themeOpen = true }

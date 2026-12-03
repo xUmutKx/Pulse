@@ -290,10 +290,12 @@ private class PulseHost(val c: Context, val onLaunch: (String) -> Unit, val onDe
             "amoledShelf" -> amoled().toString()
             "playCovers" -> p.getBoolean(key, false).toString()
             "miniGames" -> p.getBoolean(key, true).toString()
+            "shelfSounds" -> p.getBoolean(key, true).toString()
             "boxStyle" -> CaseCover.style(c)
             "menu" -> GameMenuService.enabled(c).toString()
             "coversRunning" -> CoverJob.running.value.toString()
             "theme" -> p.getString(key, "shelf") ?: "shelf"
+            "ghLook" -> p.getString(key, "boxshelf") ?: "boxshelf"
             "access" -> Privilege.mode.name
             else -> ""
         }
@@ -309,6 +311,9 @@ private class PulseHost(val c: Context, val onLaunch: (String) -> Unit, val onDe
         if (key == "amoledShelf") { prefs(c).edit().putBoolean(key, value == "true").apply(); ShelfSync.bump(); return }
         // the built-in games go on or off the shelf, which reads its games again
         if (key == "miniGames") { prefs(c).edit().putBoolean(key, value == "true").apply(); ShelfSync.bump(); return }
+        // the shelf itself: Boxshelf's 3D shelf (default) or Game Hub's CD shelf / grid; Game Hub switches at once
+        if (key == "shelfSounds") { prefs(c).edit().putBoolean(key, value == "true").apply(); com.umutk.pulse.extras.gamehub.cdshelf.ShelfSound.enabled = value == "true"; return }
+        if (key == "ghLook") { if (value in listOf("boxshelf", "cdrack", "classic")) { prefs(c).edit().putString(key, value).apply(); android.os.Handler(android.os.Looper.getMainLooper()).post { ShelfAsk.look.value = value } }; return }
         if (key == "theme") { if (value in THEMES) prefs(c).edit().putString("theme", value).apply(); return }
         val e = prefs(c).edit()
         when (key) {
