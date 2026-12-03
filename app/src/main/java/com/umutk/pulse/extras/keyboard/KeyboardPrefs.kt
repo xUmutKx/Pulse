@@ -432,6 +432,13 @@ object KeyboardPrefs {
             if ("keyPreview" !in items) { val i = items.indexOf("onehand"); if (i >= 0) items.add(i + 1, "keyPreview") else items.add("keyPreview") }
             menuItems = items.joinToString(","); p.edit().putInt("menuVer", 13).putString("menuItems", menuItems).apply()
         }
+        // the left / right arrows (a letter at a time) next to the key preview switch
+        if (p.getInt("menuVer", 0) < 14) {
+            val items = menuItems.split(',').filter { it.isNotBlank() }.distinct().toMutableList()
+            val at = items.indexOf("keyPreview").let { if (it >= 0) it + 1 else items.size }
+            listOf("cursorRight", "cursorLeft").forEach { if (it !in items) items.add(at, it) }
+            menuItems = items.joinToString(","); p.edit().putInt("menuVer", 14).putString("menuItems", menuItems).apply()
+        }
         // Gamepad, Emoji, AI fix and Key layout leave the menu; Quick auth (the password manager) is an icon of the top bar (or the menu row, see authPlace)
         if (!p.getBoolean("menuClean12", false)) {
             val gone = setOf("gamepad", "emoji", "aifix", "layout", "auth")

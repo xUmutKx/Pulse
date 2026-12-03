@@ -2624,6 +2624,9 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 c.commitText(out, 1)
             }
             "lineStart" -> { st.panel = "keys"; arrow(android.view.KeyEvent.KEYCODE_MOVE_HOME) }
+            // the gamepad-like arrows of the menu: one letter left or right, the menu stays open for the next press
+            "cursorLeft" -> arrow(android.view.KeyEvent.KEYCODE_DPAD_LEFT)
+            "cursorRight" -> arrow(android.view.KeyEvent.KEYCODE_DPAD_RIGHT)
             "lineEnd" -> { st.panel = "keys"; arrow(android.view.KeyEvent.KEYCODE_MOVE_END) }
             // from WM Keyboard (MIT): open an app, the flashlight, a web search of the selection or the word, an alarm from a time typed
             "apps" -> {
