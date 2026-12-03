@@ -14,7 +14,7 @@ import kotlin.concurrent.thread
  */
 object CtsGuard {
     // Pixel (Android 14+), the older "long press home" one, Samsung's
-    private val KEYS = listOf("search_press_hold_nav_handle_enabled", "search_long_press_home_enabled", "assist_long_press_home_enabled", "touch_and_hold_to_search")
+    private val KEYS = listOf("search_press_hold_nav_handle_enabled", "search_long_press_home_enabled", "assist_long_press_home_enabled", "touch_and_hold_to_search", "assist_touch_gesture_enabled")
     private const val PREFS = "pulse_cts_guard"
     private const val BACKUP = "restore_values"
     private val lock = Any()

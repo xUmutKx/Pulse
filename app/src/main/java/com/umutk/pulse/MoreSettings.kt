@@ -832,6 +832,10 @@ private fun ExtraAppsCard() {
                             .clickable {
                                 com.umutk.pulse.extras.store.LauncherGlass.setShown(ctx, alias, !on) // the line icon or its glass twin, by the look
                                 state[alias] = !on
+                                // Circle to Search switched on: with root or Shizuku it becomes the phone's hold-the-home-bar search at once
+                                if (alias == "CtsLauncher" && !on) kotlin.concurrent.thread {
+                                    runCatching { if (com.umutk.pulse.extras.cts.CtsSystem.privileged() && !com.umutk.pulse.extras.cts.CtsSystem.isAssistant(ctx)) com.umutk.pulse.extras.cts.CtsSystem.takeOver(ctx) }
+                                }
                                 rev++
                             }.padding(horizontal = 10.dp, vertical = 4.dp),
                     ) { Text(if (on) tr("On home", "Ana ekranda") else tr("Off", "Kapalı"), color = if (on) (if (Look.accent.luminance() > .5f) androidx.compose.ui.graphics.Color.Black else androidx.compose.ui.graphics.Color.White) else T.sub, fontSize = 11.sp, maxLines = 1) }
