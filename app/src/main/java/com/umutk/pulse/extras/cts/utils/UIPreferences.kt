@@ -151,7 +151,9 @@ class UIPreferences(context: Context) {
     }
     
     fun isDarkMode(): Boolean {
-        return prefs.getBoolean(KEY_DARK_MODE, false)
+        // every result page AMOLED black by default (once turned on for everyone; it can be turned off again)
+        if (!prefs.getBoolean("dark_amoled_v1", false)) prefs.edit().putBoolean(KEY_DARK_MODE, true).putBoolean("dark_amoled_v1", true).apply()
+        return prefs.getBoolean(KEY_DARK_MODE, true)
     }
     
     fun setDarkMode(isEnabled: Boolean) {

@@ -85,7 +85,17 @@ class CtsActivity : ComponentActivity() {
         CtsPrefs.load(this); CtsPrefs.apply()
         @Suppress("DEPRECATION") overridePendingTransition(0, 0) // standalone start: no open animation
         paint()
-        setContent { LookHost(transparent = false, lookId = CtsPrefs.lookId()) { th -> LookFade { Box(Modifier.fillMaxSize().background(th.bg)) { CtsHome { finish() } } } } }
+        setContent {
+            // something else of Pulse (its own look loaded back on another window's stop) must not leave this app in Pulse's look (it came back as Windows):
+            // while this window is in front, its own look is put back at once
+            LaunchedEffect(Unit) {
+                androidx.compose.runtime.snapshotFlow { Look.theme.id to Look.windowTheme }.collect { (id, w) ->
+                    val want = Themes.firstOrNull { it.id == CtsPrefs.look }?.id ?: "material"
+                    if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) && (id != want || w != (if (CtsPrefs.amoled) "amoled" else "win"))) { CtsPrefs.apply(); paint() }
+                }
+            }
+            LookHost(transparent = false, lookId = CtsPrefs.lookId()) { th -> LookFade { Box(Modifier.fillMaxSize().background(th.bg)) { CtsHome { finish() } } } }
+        }
     }
 
     private fun paint() = paintWindow(CtsPrefs.amoled || (Look.mode != "light" && (resources.configuration.uiMode and 0x30) == 0x20), CtsPrefs.amoled, if (CtsPrefs.look != "material") Look.theme else null)

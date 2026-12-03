@@ -882,6 +882,8 @@ fun CircleToSearchScreen(
     // the sheet never shows a Material color that clashes with the page.
     fun samplePageBackgroundColor(view: WebView?) {
         if (view == null) return
+        // AMOLED: the strip stays pure black whatever the page says (grey headers made a grey tab area)
+        if (isDarkMode) { pageBackgroundColor = Color.Black; return }
         val js = "(function(){var b=getComputedStyle(document.body).backgroundColor;" +
             "if(b==='rgba(0, 0, 0, 0)'||b==='transparent'){b=getComputedStyle(document.documentElement).backgroundColor;}" +
             "return b;})()"
@@ -1544,6 +1546,7 @@ fun CircleToSearchScreen(
     // web-search sheet's tab strip so the two sheets never fight over the tint.
     fun sampleWebSearchPageBg(view: WebView?) {
         if (view == null) return
+        if (isDarkMode) { webSearchPageBg = Color.Black; return }
         val js = "(function(){var b=getComputedStyle(document.body).backgroundColor;" +
             "if(b==='rgba(0, 0, 0, 0)'||b==='transparent'){b=getComputedStyle(document.documentElement).backgroundColor;}" +
             "return b;})()"
@@ -1672,6 +1675,7 @@ fun CircleToSearchScreen(
     // networks riding on result pages can't track across engines.
     fun createPrivacyWebView(ctx: android.content.Context): WebView {
         return WebView(ctx).apply {
+            if (isDarkMode) setBackgroundColor(android.graphics.Color.BLACK)
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -1750,6 +1754,8 @@ fun CircleToSearchScreen(
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
                     sampleWebSearchPageBg(view)
+                    view?.evaluateJavascript(CTS_ANNOY_JS, null)
+                    if (isDarkMode) view?.evaluateJavascript(CTS_AMOLED_JS, null)
                 }
             }
             android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
@@ -1759,6 +1765,7 @@ fun CircleToSearchScreen(
     // Helper to create and configure WebView
     fun createWebView(ctx: android.content.Context, engine: SearchEngine): WebView {
         return WebView(ctx).apply {
+            if (isDarkMode) setBackgroundColor(android.graphics.Color.BLACK)
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -1947,6 +1954,7 @@ fun CircleToSearchScreen(
                 override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
                     super.onPageStarted(view, url, favicon)
                     if (engine.aiChatUrl == null) view?.evaluateJavascript(CTS_AMOLED_JS, null)
+                    view?.evaluateJavascript(CTS_ANNOY_JS, null)
                 }
                 
                 override fun onReceivedHttpError(
@@ -1980,6 +1988,7 @@ fun CircleToSearchScreen(
                     // Inject dark mode CSS if enabled. AI-chat tabs are skipped:
                     // they theme themselves and the invert hack turns them light.
                     if (engine.aiChatUrl == null) view?.evaluateJavascript(CTS_AMOLED_JS, null)
+                    view?.evaluateJavascript(CTS_ANNOY_JS, null)
                 }
             }
             webChromeClient = object : android.webkit.WebChromeClient() {
@@ -4146,6 +4155,26 @@ s.textContent=mode==1?'html,body{background:#000!important}':'html{filter:invert
 (d.head||d.documentElement).appendChild(s);}
 function fix(){decide();if(mode!=1)return;var all=d.querySelectorAll('body *');for(var i=0;i<all.length&&i<8000;i++){var e=all[i];var c=rgb(e);if(!c)continue;var r=c[0],g=c[1],b=c[2];if(r<64&&g<64&&b<64&&Math.max(r,g,b)-Math.min(r,g,b)<18&&(r+g+b)>0)e.style.setProperty('background-color','#000','important');}}
 if(d.body)fix();d.addEventListener('DOMContentLoaded',fix);var t=0;new MutationObserver(function(){if(t)return;t=setTimeout(function(){t=0;fix();},350);}).observe(d.documentElement,{childList:true,subtree:true});
+}catch(e){}})()"""
+
+/**
+ * Cookie banners and pop-ups go away by themselves, in the spirit of uBlock Origin's "Annoyances" and "Cookie notices" lists: the common consent
+ * frameworks (Google's consent page, OneTrust, Didomi, Quantcast, Cookiebot, Usercentrics, TrustArc, Sourcepoint, Osano, Complianz, Iubenda …)
+ * are answered with "reject" (else "accept" when no reject exists), the leftover overlays are hidden by CSS, and the page scrolls again.
+ */
+internal const val CTS_ANNOY_JS = """(function(){try{
+var d=document;if(window.__pulseAnnoy)return;window.__pulseAnnoy=1;
+var css='#onetrust-consent-sdk,#onetrust-banner-sdk,.onetrust-pc-dark-filter,#didomi-host,.didomi-popup-backdrop,#qc-cmp2-container,.qc-cmp2-container,#CybotCookiebotDialog,#CybotCookiebotDialogBodyUnderlay,#usercentrics-root,#truste-consent-track,.truste_overlay,.truste_box_overlay,[id^=sp_message_container],.sp_veil,#cmpbox,#cmpbox2,.cmpboxBG,.osano-cm-window,.cmplz-cookiebanner,#iubenda-cs-banner,.cc-window,.cc-banner,#cookie-law-info-bar,.cookie-notice,#cookie-notice,#cookieConsent,#cookie-consent,.cookie-consent,.cookie-banner,#cookie-banner,.cookiebanner,#gdpr-banner,.gdpr-banner,.fc-consent-root,.fc-dialog-overlay,#moove_gdpr_cookie_info_bar,.js-consent-banner,[aria-label*="cookie" i][role=dialog],[class*="newsletter-popup"],[class*="NewsletterPopup"],[id*="newsletter-popup"],.modal-backdrop.show[data-cookie],#credential_picker_container,#credential_picker_iframe{display:none!important;visibility:hidden!important}html,body{overflow:auto!important;position:static!important}';
+var s=d.createElement('style');s.textContent=css;(d.head||d.documentElement).appendChild(s);
+var rej=/^(reject all|reject|decline|decline all|refuse|refuse all|deny|only necessary|necessary only|use necessary cookies only|continue without accepting|tümünü reddet|reddet|yalnızca gerekli|sadece gerekli|alle ablehnen|ablehnen|tout refuser|refuser|rechazar todo|rechazar|rifiuta tutto|rifiuta)$/i;
+var acc=/^(accept all|accept|i agree|agree|got it|ok|allow all|tümünü kabul et|kabul et|kabul ediyorum|anladım|tamam|alle akzeptieren|akzeptieren|tout accepter|accepter|aceptar todo|aceptar|accetta tutto|accetta)$/i;
+var ids=['#onetrust-reject-all-handler','.ot-pc-refuse-all-handler','#didomi-notice-disagree-button','.didomi-continue-without-agreeing','#CybotCookiebotDialogBodyButtonDecline','[data-testid=uc-deny-all-button]','.cmpboxbtnno','.osano-cm-denyAll','.cmplz-deny','.iubenda-cs-reject-btn','.fc-cta-do-not-consent','[aria-label="Reject all"]','[aria-label="Tümünü reddet"]'];
+function txt(e){return (e.innerText||e.value||e.getAttribute('aria-label')||'').trim().replace(/\s+/g,' ');}
+function act(){var n=0;for(var i=0;i<ids.length;i++){var b=d.querySelector(ids[i]);if(b&&b.offsetParent!==null){b.click();n++;}}
+if(n)return;var bs=d.querySelectorAll('button,[role=button],a.button,input[type=button],input[type=submit]');var a=null;
+for(var j=0;j<bs.length&&j<400;j++){var t=txt(bs[j]);if(!t||t.length>40)continue;var box=bs[j].closest('[class*=cookie],[id*=cookie],[class*=consent],[id*=consent],[class*=gdpr],[id*=gdpr],[role=dialog],[aria-modal=true],form[action*=consent]');if(!box&&location.host.indexOf('consent.')!==0)continue;
+if(rej.test(t)){bs[j].click();return;}if(!a&&acc.test(t))a=bs[j];}if(a)a.click();}
+act();var k=0,iv=setInterval(function(){act();if(++k>12)clearInterval(iv);},700);
 }catch(e){}})()"""
 
 /** Pulse's own Browser (dark, ad blocking) when this build has it, else the phone's browser. */
