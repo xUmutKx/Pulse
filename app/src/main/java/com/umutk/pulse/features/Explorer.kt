@@ -3217,7 +3217,9 @@ private fun ExPeek(f: File, top: File) {
     // the colours of the Files look (T: panel, text, sub)
     val grow = remember { androidx.compose.animation.core.Animatable(0.4f) }
     LaunchedEffect(Unit) { grow.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.72f, stiffness = 520f)) }
-    val big by produceState<ImageBitmap?>(null, f.path) {
+    // other files: the small preview Files already makes (a composable, so it is read here, not inside the loader)
+    val small = exPreview(f)
+    val big0 by produceState<ImageBitmap?>(null, f.path) {
         value = if (f.isDirectory) null else withContext(Dispatchers.IO) {
             runCatching {
                 when {
@@ -3231,12 +3233,12 @@ private fun ExPeek(f: File, top: File) {
                         val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }; android.graphics.BitmapFactory.decodeFile(f.path, o)
                         var ss = 1; while (maxOf(o.outWidth, o.outHeight) / ss > 1400) ss *= 2
                         android.graphics.BitmapFactory.decodeFile(f.path, android.graphics.BitmapFactory.Options().apply { inSampleSize = ss })?.asImageBitmap()
-                            ?: exPreview(f)
                     }
                 }
             }.getOrNull()
         }
     }
+    val big = big0 ?: small
     val kids = remember(f.path) { if (f.isDirectory) (f.listFiles()?.sortedWith(compareBy<File>({ !it.isDirectory }, { it.name.lowercase() })) ?: emptyList()) else emptyList() }
     androidx.compose.ui.window.Popup(alignment = Alignment.Center, properties = androidx.compose.ui.window.PopupProperties(focusable = false, clippingEnabled = false)) {
         Box(Modifier.fillMaxWidth(.92f).graphicsLayer { scaleX = grow.value; scaleY = grow.value; alpha = ((grow.value - .4f) / .6f).coerceIn(0f, 1f) }
