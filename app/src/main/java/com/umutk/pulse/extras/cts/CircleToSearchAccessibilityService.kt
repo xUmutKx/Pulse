@@ -19,6 +19,7 @@
 
 package com.umutk.pulse.extras.cts
 
+import androidx.compose.runtime.withFrameNanos
 import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
 import android.content.Context
