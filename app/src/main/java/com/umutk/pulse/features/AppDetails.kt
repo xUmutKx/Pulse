@@ -105,6 +105,7 @@ private class Details(
     val label: String,
     val version: String,
     val isSystem: Boolean,
+    val hidden: Boolean,
     val activities: List<CompRow>,
     val services: List<CompRow>,
     val receivers: List<CompRow>,
@@ -121,7 +122,8 @@ private val COMPONENT_TAGS = setOf("activity", "activity-alias", "service", "rec
 private fun loadDetails(ctx: Context, pkg: String): Details {
     val pm = ctx.packageManager
     val flags = PackageManager.GET_ACTIVITIES or PackageManager.GET_SERVICES or
-        PackageManager.GET_RECEIVERS or PackageManager.GET_PERMISSIONS
+        PackageManager.GET_RECEIVERS or PackageManager.GET_PERMISSIONS or PackageManager.MATCH_DISABLED_COMPONENTS or PackageManager.MATCH_UNINSTALLED_PACKAGES
+    // a hidden app (pm hide) is found only with MATCH_UNINSTALLED_PACKAGES: its page shows its activities and its uninstall button too
     val pi = pm.getPackageInfo(pkg, flags)
     val ai = pi.applicationInfo ?: throw IllegalStateException("No application info for $pkg")
 
@@ -137,6 +139,7 @@ private fun loadDetails(ctx: Context, pkg: String): Details {
         label = ai.loadLabel(pm).toString(),
         version = pi.versionName ?: "",
         isSystem = ai.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0,
+        hidden = runCatching { pm.getPackageInfo(pkg, 0); false }.getOrDefault(true),
         activities = pi.activities.orEmpty().map { CompRow(it.name, it.exported) },
         services = pi.services.orEmpty().map { CompRow(it.name, it.exported) },
         receivers = pi.receivers.orEmpty().map { CompRow(it.name, it.exported) },
@@ -189,7 +192,7 @@ object ApkExtract {
 /** The app's icon as a 512 px PNG in Pictures/Pulse; returns what to tell the person. */
 internal fun extractIcon(ctx: Context, pkg: String): String = try {
     val pm = ctx.packageManager
-    val label = pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString().replace(Regex("[^\\p{L}\\p{N} .-]"), "_").ifBlank { pkg }
+    val label = pm.getApplicationLabel(pm.getApplicationInfo(pkg, PackageManager.MATCH_UNINSTALLED_PACKAGES)).toString().replace(Regex("[^\\p{L}\\p{N} .-]"), "_").ifBlank { pkg }
     val bmp = pm.getApplicationIcon(pkg).let { androidx.core.graphics.drawable.DrawableCompat.wrap(it) }.let { d ->
         val b = android.graphics.Bitmap.createBitmap(512, 512, android.graphics.Bitmap.Config.ARGB_8888)
         val c = android.graphics.Canvas(b); d.setBounds(0, 0, 512, 512); d.draw(c); b
@@ -212,7 +215,7 @@ internal fun extractIcon(ctx: Context, pkg: String): String = try {
 
 internal fun extractApp(ctx: Context, pkg: String): String {
     val pm = ctx.packageManager
-    val pi = pm.getPackageInfo(pkg, 0)
+    val pi = pm.getPackageInfo(pkg, PackageManager.MATCH_UNINSTALLED_PACKAGES)
     val ai = pi.applicationInfo ?: return "Could not read"
     val splits = ai.splitSourceDirs.orEmpty().toList()
     val files = listOf(File(ai.sourceDir)) + splits.map { File(it) }
@@ -331,6 +334,8 @@ fun AppDetailsScreen(pkg: String, onBack: () -> Unit) {
                     note = "${d?.label ?: pkg} was stopped"
                 }
                 act("apkPackage", tr("Extract APK", "APK çıkar"), tint = androidx.compose.ui.graphics.Color(0xFF34D3C0)) { scope.launch { note = tr("Extracting…", "Çıkarılıyor…"); note = withContext(Dispatchers.IO) { extractApp(ctx, pkg) } } }
+                // a hidden app: shown again on the phone (root or Shizuku)
+                if (d != null && d.hidden) act("visibility", tr("Show again", "Yeniden göster")) { val ok = com.umutk.pulse.extras.gamehub.setGameHidden(ctx, pkg, false, quiet = true); note = if (ok) tr("Shown again", "Yeniden gösterildi") else tr("Root or Shizuku is needed", "Root ya da Shizuku gerekli") }
                 if (d != null && !d.isSystem) act("delete", tr("Uninstall", "Kaldır"), danger = true) { confirmUninstall = true }
             }
             if (note.isNotEmpty()) Text(note, color = androidx.compose.ui.graphics.Color.White, fontSize = 12.sp)

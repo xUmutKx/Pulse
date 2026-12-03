@@ -23,7 +23,9 @@ object AppUninstall {
                 // an app Game Hub hid (pm hide) is not found by the package manager until it is shown again: it is shown first, and leaves Game Hub's hidden list
                 val gh = app.getSharedPreferences("gamehub", Context.MODE_PRIVATE)
                 val hid = gh.getStringSet("hidden", emptySet()).orEmpty()
-                if (pkg in hid) { Privilege.run("pm unhide $pkg"); gh.edit().putStringSet("hidden", hid - pkg).apply() }
+                if (pkg in hid) gh.edit().putStringSet("hidden", hid - pkg).apply()
+                // hidden by anything (Game Hub, a shell, another tool): shown again first, or "pm uninstall" does not find it
+                if (pkg in hid || hiddenOnPhone(app, pkg)) Privilege.run("pm unhide $pkg")
                 val out = Privilege.run("pm uninstall $pkg").text
                 ok = out.contains("Success", true) || !installed(app, pkg)
                 // a system app has no full removal: it is taken off the user's profile instead
@@ -34,6 +36,9 @@ object AppUninstall {
             }
         }.start()
     }
+
+    private fun hiddenOnPhone(c: Context, pkg: String) = runCatching { c.packageManager.getPackageInfo(pkg, 0); false }.getOrDefault(true) &&
+        runCatching { c.packageManager.getPackageInfo(pkg, android.content.pm.PackageManager.MATCH_UNINSTALLED_PACKAGES); true }.getOrDefault(false)
 
     private fun installed(c: Context, pkg: String) = runCatching { c.packageManager.getPackageInfo(pkg, 0); true }.getOrDefault(false)
 

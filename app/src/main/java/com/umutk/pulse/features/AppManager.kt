@@ -414,7 +414,7 @@ fun AppManagerScreen(onOpen: (String) -> Unit) {
             PCard(Modifier.combinedClickable(onClick = {
                     if (picked.isNotEmpty()) picked = if (on) picked - a.pkg else picked + a.pkg
                     // a hidden app has no page of its own on the phone: a tap shows it again (through Game Hub's own way: root or Shizuku)
-                    else if (a.hidden) { val ok = com.umutk.pulse.extras.gamehub.setGameHidden(ctx, a.pkg, false, quiet = true); Toast.makeText(ctx, if (ok) tr("Shown again", "Yeniden gösterildi") else tr("Could not show it: root or Shizuku is needed", "Gösterilemedi: root ya da Shizuku gerekli"), Toast.LENGTH_SHORT).show(); if (ok) rows = rows?.filterNot { it.pkg == a.pkg } }
+                    // a hidden app opens its page too (activities, uninstall); uninstalling shows it again first
                     else onOpen(a.pkg)
                 },
                 onLongClick = { picked = if (on) picked - a.pkg else picked + a.pkg }).then(if (on) Modifier.border(2.dp, Look.accent, RoundedCornerShape(10.dp)) else Modifier)) {

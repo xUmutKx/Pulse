@@ -3390,6 +3390,17 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     }
 
     private fun updateSuggestions() {
+
+        updateSuggestions0()
+
+        // the copied text (quick paste) waits at the right in the middle of a text too: whatever filled the bar, an empty right slot takes it
+
+        if (currentInputConnection != null && slotWords.size >= 3 && st.slots.size >= 3 && st.slots[2].isBlank()) showClipSlot()
+
+    }
+
+
+    private fun updateSuggestions0() {
         st.suggestionQuery = word.toString().ifEmpty { prevWord.orEmpty() }
         // no text field to write in (a game, a screen with no field): the bar has nothing to suggest, and nothing looks like typing
         if (currentInputConnection == null || (currentInputEditorInfo?.inputType == 0 && !st.terminal)) { st.suggestionQuery = ""; st.slots = listOf("", "", ""); slotWords = arrayOf("", "", ""); target = null; return }
