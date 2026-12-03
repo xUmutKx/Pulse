@@ -103,7 +103,63 @@ object EmojiData {
             .filter { it.group in 0..8 }
             .map { it.e }
             .toList()
-        return chooseSuggestions(query, suggestionEmojis.orEmpty(), direct, matching, KeyboardPrefs.emojiSlotCount)
+        val emojis = chooseSuggestions(query, suggestionEmojis.orEmpty(), direct, matching, 3)
+        // a chemistry word gives its sign first (benzen: the ring); symbols that fit the word (✫★✯⁺⋆✦ for a star) stand next to the emoji
+        val chemSign = chem[query.lowercase(Locale.ROOT)] ?: chem[normalized]
+        val syms = symbolsFor(query)
+        return (listOfNotNull(chemSign) + emojis.take(if (syms.isEmpty()) 3 else 1) + syms + emojis.drop(1)).distinct().take(3)
+    }
+
+    /** Symbols offered for a word, like an emoji (the right place of the bar holds three). */
+    fun symbolsFor(word: String): List<String> = symbols[word.lowercase(Locale.ROOT)] ?: symbols[norm(word)] ?: emptyList()
+
+    /** A word the bar knows as a sign or a symbol: it is never "corrected" into another word (benzen stays benzen, not benzin). */
+    fun isTermWord(word: String): Boolean { val l = word.lowercase(Locale.ROOT); return l in chem || l in symbols || norm(l) in symbols }
+
+    private val symbols: Map<String, List<String>> = buildMap {
+        val m = this
+        fun add(list: String, vararg names: String) { val l = list.split(' ').filter { it.isNotEmpty() }; names.forEach { n -> m.put(n, l); m.put(norm(n), l) } }
+        add("✫ ★ ✯ ⁺ ⋆ ✦ ☆ ✪ ✬ ✮", "star", "stars", "yıldız", "yildiz", "yıldızlar")
+        add("✧ ✦ ⋆ ⁺ ✩ ˚", "sparkle", "sparkles", "parıltı", "pırıltı", "ışıltı", "parilti")
+        add("♡ ♥ ❥ ❣ ღ", "heart", "love", "kalp", "aşk", "sevgi")
+        add("✓ ✔ ☑", "check", "tick", "tamam", "onay", "doğru")
+        add("✗ ✘ × ☒", "cross", "wrong", "yanlış", "çarpı")
+        add("→ ➜ ⇒ ➤ ↳", "arrow", "sağa")
+        add("← ⇐ ↞", "sola", "left")
+        add("♪ ♫ ♬ ♩", "music", "song", "müzik", "şarkı", "nota")
+        add("✿ ❀ ❁ ✾ ❃", "flower", "çiçek", "cicek")
+        add("☀ ☼ ☉", "sun", "güneş", "gunes")
+        add("☾ ☽ ◐", "moon", "ayışığı", "hilal")
+        add("❄ ❅ ❆", "snow", "kar", "kış", "winter")
+        add("☁ ☂ ☔", "cloud", "bulut", "yağmur", "rain", "umbrella", "şemsiye")
+        add("∞", "infinity", "sonsuz", "sonsuzluk", "forever")
+        add("° ℃ ℉", "degree", "derece")
+        add("© ® ™", "copyright", "telif")
+        add("• ◦ ∙ ·", "dot", "nokta", "bullet")
+        add("◆ ◇ ♦ ❖", "diamond", "elmas", "karo")
+        add("■ □ ▪ ▫", "square", "kare")
+        add("● ○ ◉ ◎", "circle", "daire", "yuvarlak")
+        add("☺ ☻ ☹", "smile", "gülümse", "gülücük", "mutlu")
+        add("☎ ✆ ☏", "phone", "telefon")
+        add("✉ ✎ ✏", "mail", "zarf", "mektup")
+        add("✎ ✏ ✐", "pen", "pencil", "kalem")
+        add("✂ ✄", "scissors", "makas")
+        add("♔ ♕ ♛ ♚", "crown", "king", "queen", "kral", "kraliçe", "taç")
+        add("♠ ♣ ♥ ♦", "cards", "kart", "iskambil")
+        add("☮ ☯", "peace", "barış", "yinyang")
+        add("⚡ ☇", "lightning", "şimşek", "yıldırım")
+        add("€", "euro", "avro")
+        add("₺", "lira", "tl")
+        add("$ ¢", "dollar", "dolar")
+        add("£", "pound", "sterlin")
+        add("¥", "yen")
+        add("½ ¼ ¾", "half", "yarım", "buçuk")
+        add("± ≈ ≠ ≤ ≥", "math", "matematik")
+        add("√ ∑ ∫ ∆", "formula", "formül")
+        add("♂ ♀ ⚥", "gender", "cinsiyet")
+        add("☠ ☢ ☣", "danger", "tehlike", "skull", "kurukafa")
+        add("⌘ ⌥ ⇧ ⌫ ⏎", "mac", "command", "komut")
+        add("⏰ ⌚ ⌛", "clock", "saat", "zaman", "time")
     }
 
     internal fun isPredictionQuery(query: String): Boolean {
@@ -174,7 +230,7 @@ object EmojiData {
         while (i < text.length) {
             val cp = Character.codePointAt(text, i)
             val type = Character.getType(cp)
-            if (type == Character.OTHER_SYMBOL.toInt() || type == Character.MATH_SYMBOL.toInt() || type == Character.OTHER_PUNCTUATION.toInt()) return true
+            if (type == Character.OTHER_SYMBOL.toInt() || type == Character.MATH_SYMBOL.toInt() || type == Character.OTHER_PUNCTUATION.toInt() || type == Character.CURRENCY_SYMBOL.toInt() || type == Character.MODIFIER_SYMBOL.toInt() || type == Character.MODIFIER_LETTER.toInt()) return true
             i += Character.charCount(cp)
         }
         return false

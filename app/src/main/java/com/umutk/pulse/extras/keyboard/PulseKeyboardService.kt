@@ -3787,7 +3787,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         }
         if (lm != null) NeuralLm.took((System.nanoTime() - nnT0) / 1_000_000L)
         // a blocked word is never the correction, whichever of the ways found it
-        val fix = (swapFix ?: split ?: if (lm != null) (learned?.takeIf { it != lower }?.let { KeyboardDictionary.Cand(it, 40f, 0f) } ?: nnFix) else fix0)?.takeIf { !KeyboardDictionary.isBanned(it.word) }
+        val fix = (swapFix ?: split ?: if (lm != null) (learned?.takeIf { it != lower }?.let { KeyboardDictionary.Cand(it, 40f, 0f) } ?: nnFix) else fix0)?.takeIf { !KeyboardDictionary.isBanned(it.word) && !EmojiData.isTermWord(lower) }
         val others = (comp.map { it.word } + corr.map { it.word } + nnScore.keys).distinct().filter { it != lower && it != fix?.word && !KeyboardDictionary.isBanned(it) }
             .let { o -> if (nnScore.isEmpty()) o else o.sortedByKeyOnce { nnScore[it] ?: -1e9f } }
         // a word nothing is near (a slip the rule cannot reach): the bar is not left empty. A wider look for near words, and two words run together ("kşabye": "kısa bye")
@@ -3805,7 +3805,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         val capital = up && typed.isNotEmpty() && typed[0].isLetter() && typed[0].isLowerCase()
         fun capped(w: String) = if (capital) w.replaceFirstChar { it.titlecase(loc) } else w
         // the emojis (two or three) all stand together in the right place; the left and the middle stay words
-        val packed = if (emojis.isNotEmpty()) EmojiData.pack(emojis.take(KeyboardPrefs.emojiSlotCount)) else null
+        val packed = if (emojis.isNotEmpty()) EmojiData.pack(emojis.take(3)) else null
         if (fix != null) { mid = capped(cased(fix.word, typed)); left = "\"$typed\""; right = packed ?: others2.firstOrNull()?.let { cased(it, typed) }.orEmpty() }
         else if (capital) { mid = capped(typed); left = "\"$typed\""; right = packed ?: others2.getOrNull(0)?.let { capped(cased(it, typed)) }.orEmpty() }
         else { mid = typed; left = others2.getOrNull(0)?.let { cased(it, typed) }.orEmpty(); right = packed ?: others2.getOrNull(1)?.let { cased(it, typed) }.orEmpty() }
