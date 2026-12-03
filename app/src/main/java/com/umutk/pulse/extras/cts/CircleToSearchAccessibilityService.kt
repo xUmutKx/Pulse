@@ -151,6 +151,24 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
         updateStatusBarOverlay()
     }
 
+    // Pulse: the shade from the status-bar strip. Over a full-screen app (a game, bars hidden) the first pull brings only the top part
+    // (the notifications with the first row of tiles); a second pull within a few seconds opens the whole quick panel
+    private var shadeAt = 0L
+    private fun openShade(v: android.view.View?, leftHalf: Boolean) {
+        val now = android.os.SystemClock.uptimeMillis()
+        val fullScreen = android.os.Build.VERSION.SDK_INT >= 30 && runCatching { v?.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.statusBars()) == false }.getOrDefault(false)
+        val second = now - shadeAt < 4000L
+        shadeAt = now
+        val action = when {
+            fullScreen && !second -> GLOBAL_ACTION_NOTIFICATIONS
+            fullScreen -> GLOBAL_ACTION_QUICK_SETTINGS
+            leftHalf -> GLOBAL_ACTION_NOTIFICATIONS
+            else -> GLOBAL_ACTION_QUICK_SETTINGS
+        }
+        // a pull that did not open anything (the system was busy, a game held the focus) is tried once more
+        if (!performGlobalAction(action)) android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ performGlobalAction(action) }, 150L)
+    }
+
     override fun onServiceConnected() {
         super.onServiceConnected()
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
@@ -812,11 +830,11 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
                 // makes the window untouchable and swallows the second tap).
                 // Pulse: a short pull down on the status-bar strip opens the shade at once (the 40dp wait made the quick panel feel blocked)
                 val stripWidth = resources.displayMetrics.widthPixels
-                if (segmentIndex == 0 && segment.width >= stripWidth && dy > 12 * resources.displayMetrics.density && Math.abs(dy) > Math.abs(dx)) {
+                if (segmentIndex == 0 && segment.width >= stripWidth && dy > 8 * resources.displayMetrics.density && Math.abs(dy) > Math.abs(dx)) {
                     if (!shadeOpenedThisGesture) {
                         shadeOpenedThisGesture = true
                         scrollForwardedThisGesture = true
-                        performGlobalAction(if (e1.rawX < stripWidth / 2) GLOBAL_ACTION_NOTIFICATIONS else GLOBAL_ACTION_QUICK_SETTINGS)
+                        openShade(view, e1.rawX < stripWidth / 2)
                     }
                     return true
                 }
@@ -841,11 +859,7 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
                     if (!shadeOpenedThisGesture) {
                         shadeOpenedThisGesture = true
                         scrollForwardedThisGesture = true
-                        if (e1.rawX < screenWidth / 2) {
-                            performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)
-                        } else {
-                            performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS)
-                        }
+                        openShade(view, e1.rawX < screenWidth / 2)
                     }
                     return true
                 }
@@ -913,13 +927,7 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
                                      // Left half of screen = Notifications, Right half = Quick Settings
                                      val touchX = e1.rawX
                                      android.util.Log.d("CTS_Swipe", "Smart swipe active - touchX=$touchX, screenWidth/2=${screenWidth/2}")
-                                     if (touchX < (screenWidth / 2)) {
-                                         android.util.Log.d("CTS_Swipe", "Opening NOTIFICATIONS (left half)")
-                                         performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)
-                                     } else {
-                                         android.util.Log.d("CTS_Swipe", "Opening QUICK_SETTINGS (right half)")
-                                         performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS)
-                                     }
+                                     openShade(view, touchX < (screenWidth / 2))
                                  } else {
                                      // Default: Always open notification shade
                                      android.util.Log.d("CTS_Swipe", "Default behavior - Opening NOTIFICATIONS")
