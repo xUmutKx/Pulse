@@ -91,7 +91,7 @@ object HomePreview {
 
     internal fun unmetered(c: Context): Boolean = runCatching {
         val cm = c.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
-        !cm.isActiveNetworkMetered
+        cm.isActiveNetworkMetered.not()
     }.getOrDefault(false)
 
     @OptIn(UnstableApi::class)

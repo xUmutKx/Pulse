@@ -42,6 +42,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import kotlin.math.roundToInt
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -297,6 +299,17 @@ fun smartInvert(b: Bitmap) {
     // only a dark area, not the thick stroke of a big letter: the block and the blocks round it are all dark
     val darkArea = BooleanArray(bw * bh) { k -> val x = k % bw; val y = k / bw
         darkBlk[k] && (x == 0 || darkBlk[k - 1]) && (x == bw - 1 || darkBlk[k + 1]) && (y == 0 || darkBlk[k - bw]) && (y == bh - 1 || darkBlk[k + bw]) }
+    // how much of each block is plain paper (near white, no colour): a round shape taken as a rectangle (a circle, an ellipse of a diagram) keeps the paper
+    // in its corners, which stayed white as squares round the shape on a dark page; such paper is turned dark like the rest of the page
+    val paperBlk = BooleanArray(bw * bh)
+    for (by in 0 until bh) for (bx in 0 until bw) {
+        var pw = 0; var n = 0
+        for (y in by * bs until minOf(h, by * bs + bs) step 2) for (x in bx * bs until minOf(w, bx * bs + bs) step 2) {
+            val c = px[y * w + x]; val r = c shr 16 and 255; val g = c shr 8 and 255; val bl = c and 255
+            if (minOf(r, g, bl) > 225 && maxOf(r, g, bl) - minOf(r, g, bl) < 22) pw++; n++
+        }
+        paperBlk[by * bw + bx] = n > 0 && pw * 10 >= n * 2
+    }
     val src = img.copyOf() // close one-block holes inside photos
     for (by in 1 until bh - 1) for (bx in 1 until bw - 1) if (!src[by * bw + bx]) {
         val k = by * bw + bx
@@ -304,7 +317,12 @@ fun smartInvert(b: Bitmap) {
     }
     for (y in 0 until h) { val by = y / bs; val ly = y % bs
         for (x in 0 until w) {
-            val bx = x / bs; val isImg = img[by * bw + bx]
+            val bx = x / bs
+            val c0 = px[y * w + x]
+            // paper inside a picture's box (the corners round a circle): not a part of the picture
+            val paperHere = img[by * bw + bx] && paperBlk[by * bw + bx] && run { val r = c0 shr 16 and 255; val g = c0 shr 8 and 255; val b2 = c0 and 255; minOf(r, g, b2) > 215 && maxOf(r, g, b2) - minOf(r, g, b2) < 26 }
+            if (paperHere) { px[y * w + x] = (c0 and 0xFF000000.toInt()); continue }
+            val isImg = img[by * bw + bx]
             var keep = 0 // 0..3: how much of the original shows (photo edge feather)
             if (isImg) {
                 val lx = x % bs
@@ -619,13 +637,18 @@ fun OfPdfScreen(doc: OfDoc, theme: OfTheme) {
                     val maxX = ((viewportDp * (newZoom - 1f)).coerceAtLeast(0f) * density).toInt()
 
                     val expectedHeight = anchor?.let { (it.size * newZoom / oldZoom).toInt() }
-                    androidx.compose.runtime.snapshotFlow {
-                        list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == anchor?.index }?.size to hScroll.maxValue
-                    }.first { (height, maxScroll) ->
-                        zoom == newZoom &&
-                            (expectedHeight == null || height != null && kotlin.math.abs(height - expectedHeight) <= 2) &&
-                            kotlin.math.abs(maxScroll - maxX) <= 2
+                    // the wait for the new layout has a limit: it could wait for ever (a size off by a few pixels, the page scrolled away) while holding the lock,
+                    // and every later pinch queued behind it, so after a while zooming stopped for good; a late wait also threw the list to another page
+                    val settled = kotlinx.coroutines.withTimeoutOrNull(400L) {
+                        androidx.compose.runtime.snapshotFlow {
+                            list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == anchor?.index }?.size to hScroll.maxValue
+                        }.first { (height, maxScroll) ->
+                            zoom == newZoom &&
+                                (expectedHeight == null || height != null && kotlin.math.abs(height - expectedHeight) <= 4) &&
+                                kotlin.math.abs(maxScroll - maxX) <= 4
+                        }
                     }
+                    if (settled == null) { hScroll.scrollTo(targetX.coerceIn(0, hScroll.maxValue)); return@withLock }
                     hScroll.scrollTo(targetX.coerceIn(0, maxX))
                     if (anchor != null) {
                         val anchorPageY = pageY ?: return@withLock
@@ -642,8 +665,27 @@ fun OfPdfScreen(doc: OfDoc, theme: OfTheme) {
                     items(p.count) { i -> Box(Modifier.width(widthDp * zoom)) { PdfPage(p, i, pagePx, anns.filter { it.page == i }, tool, cols[ci],
                         { a -> anns.add(a); doc.dirty = true }, { x, y, hit -> editing = hit; textVal = hit?.text ?: ""; textAt = Triple(i, x, y) },
                         sel?.takeIf { it.page == i }, { s -> sel = s },
-                        if (findOn) hits.withIndex().filter { it.value.page == i }.map { it.value to (it.index == curHit) } else emptyList()) } }
+                        if (findOn) hits.withIndex().filter { it.value.page == i }.map { it.value to (it.index == curHit) } else emptyList())
+                        // every page says which it is, at its lower right: page / pages
+                        Text("${i + 1}/${p.count}", color = Color.White, fontSize = 11.sp, modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp)
+                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(6.dp)).background(Color.Black.copy(alpha = .55f)).padding(horizontal = 6.dp, vertical = 2.dp))
+                    } }
                 }
+                }
+            }
+            // the quick scroll bar at the right edge: its thumb follows the page being read; dragged, the list jumps page by page (a long PDF in one move)
+            if (p.count > 2) BoxWithConstraints(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(28.dp).padding(vertical = 8.dp)) {
+                val trackH = constraints.maxHeight.toFloat()
+                val thumbH = with(LocalDensity.current) { 44.dp.toPx() }
+                var dragging by remember { mutableStateOf(false) }
+                val frac = (list.firstVisibleItemIndex.toFloat() / (p.count - 1).coerceAtLeast(1)).coerceIn(0f, 1f)
+                fun jumpTo(y: Float) { val f = ((y - thumbH / 2) / (trackH - thumbH)).coerceIn(0f, 1f); scope.launch { list.scrollToItem((f * (p.count - 1)).roundToInt()) } }
+                Box(Modifier.fillMaxSize().pointerInput(p.count) {
+                    detectVerticalDragGestures(onDragStart = { o -> dragging = true; jumpTo(o.y) }, onDragEnd = { dragging = false }, onDragCancel = { dragging = false }) { ch, _ -> ch.consume(); jumpTo(ch.position.y) }
+                }) {
+                    Box(Modifier.align(Alignment.TopEnd).offset { androidx.compose.ui.unit.IntOffset(0, (frac * (trackH - thumbH)).roundToInt()) }
+                        .padding(end = 3.dp).width(if (dragging) 8.dp else 5.dp).height(44.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp))
+                        .background(theme.pal.accent.copy(alpha = if (dragging) 1f else .7f)))
                 }
             }
         }

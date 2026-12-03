@@ -8,6 +8,7 @@ import android.app.Activity
 import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
+import com.umutk.pulse.R
 
 /**
  * A transparent activity launched from the Quick Settings tiles.
