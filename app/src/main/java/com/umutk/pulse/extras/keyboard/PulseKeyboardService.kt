@@ -2065,7 +2065,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         val w = slotWords.getOrNull(i).orEmpty()
         // the copied item in the right slot: held, a preview opens above the bar (the text in full, the picture bigger, the video playing)
         val sl = st.slots.getOrNull(i).orEmpty()
-        if (sl.startsWith("\u0002")) { st.previewShot = true; return }
+        if (sl.startsWith("\u0002")) { st.previewPath = shotItem?.image ?: shotVideo?.path ?: ""; st.previewShot = true; return }
         if (sl.startsWith("\u0001") && !sl.startsWith("\u0001🔑")) { quickClip?.let { st.previewText = it; return } }
         if (KeyboardPrefs.emojiPredictions && EmojiData.isSymbolSuggestion(w)) {
             val query = word.toString().ifBlank { prevWord.orEmpty() }

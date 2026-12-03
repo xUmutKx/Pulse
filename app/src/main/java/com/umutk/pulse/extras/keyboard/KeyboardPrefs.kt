@@ -70,6 +70,13 @@ object KeyboardPrefs {
     var autoLevel by mutableStateOf(1)
     var sidePad by mutableStateOf(2)
     var bottomPad by mutableStateOf(0)
+    /** The suggestion bar's height, upright and turned sideways (percent of its own size). */
+    var barPct by mutableStateOf(100)
+    var landBarPct by mutableStateOf(100)
+    /** The space under the keys when the phone is turned sideways (its own, the upright one is [bottomPad]). */
+    var landBottomPad by mutableStateOf(0)
+    /** Sideways on a phone: Ctrl, Alt and Shift stand in the last letter row (z x c … ç), so Ctrl+A and the others are at hand without the extra row. */
+    var landMods by mutableStateOf(true)
     var keyGap by mutableStateOf(3)
     /** the compact layout (like a tablet's own keyboard): the keys sit close together and the keyboard takes [compactPct] percent of the width, in the middle */
     var compact by mutableStateOf(false)
@@ -325,7 +332,7 @@ object KeyboardPrefs {
         gbTone = p.getString("gbTone", "system") ?: "system"; gbBorders = p.getBoolean("gbBorders", true); gbGlass = p.getBoolean("gbGlass", false); slipMark = p.getBoolean("slipMark", false); blockCts = p.getBoolean("blockCts", false); spaceAssistant = p.getString("spaceAssistant", "pulse") ?: "pulse"; winAction = p.getString("winAction", "pulse") ?: "pulse"
         cBg = p.getInt("cBg", cBg); cKey = p.getInt("cKey", cKey); cText = p.getInt("cText", cText); cSpecial = p.getInt("cSpecial", cSpecial)
         cAccent = p.getInt("cAccent", cAccent); cMenu = p.getInt("cMenu", cMenu); cRadius = p.getInt("cRadius", cRadius)
-        heightPct = p.getInt("heightPct", heightPct); landHeightPct = p.getInt("landHeightPct", landHeightPct); landProRow = p.getBoolean("landProRow", landProRow); samProRow = p.getBoolean("samProRow", samProRow); landNumberRow = p.getBoolean("landNumberRow", landNumberRow); autoRatio = p.getInt("autoRatio", autoRatio); autoLevel = p.getInt("autoLevel", autoLevel); sidePad = p.getInt("sidePad", sidePad); bottomPad = p.getInt("bottomPad", bottomPad)
+        heightPct = p.getInt("heightPct", heightPct); barPct = p.getInt("barPct", 100).coerceIn(60, 160); landBarPct = p.getInt("landBarPct", 100).coerceIn(60, 160); landBottomPad = p.getInt("landBottomPad", 0); landMods = p.getBoolean("landMods", true); landHeightPct = p.getInt("landHeightPct", landHeightPct); landProRow = p.getBoolean("landProRow", landProRow); samProRow = p.getBoolean("samProRow", samProRow); landNumberRow = p.getBoolean("landNumberRow", landNumberRow); autoRatio = p.getInt("autoRatio", autoRatio); autoLevel = p.getInt("autoLevel", autoLevel); sidePad = p.getInt("sidePad", sidePad); bottomPad = p.getInt("bottomPad", bottomPad)
         keyGap = p.getInt("keyGap", keyGap); compact = p.getBoolean("compact", compact); compactPct = p.getInt("compactPct", compactPct); emojiRight = p.getBoolean("emojiRight", emojiRight); emojiFull = p.getBoolean("emojiFull", emojiFull); modeShrink = p.getInt("modeShrink", modeShrink); commaShrink = p.getInt("commaShrink", commaShrink); oneHand = p.getString("oneHand", oneHand) ?: oneHand
         langs = p.getString("langs", langs) ?: langs
         numberRow = p.getBoolean("numberRow", numberRow); floatNumberRow = p.getBoolean("floatNumberRow", false); arrows = p.getBoolean("arrows", arrows); emojiKey = p.getBoolean("emojiKey", emojiKey); bottomKey = p.getString("bottomKey2", null) ?: "emoji"
@@ -519,7 +526,7 @@ object KeyboardPrefs {
         c.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
             .putString("theme", theme).putString("gbTone", gbTone).putBoolean("gbBorders", gbBorders).putBoolean("gbGlass", gbGlass).putBoolean("slipMark", slipMark).putBoolean("blockCts", blockCts)
             .putInt("cBg", cBg).putInt("cKey", cKey).putInt("cText", cText).putInt("cSpecial", cSpecial).putInt("cAccent", cAccent).putInt("cMenu", cMenu).putInt("cRadius", cRadius)
-            .putInt("heightPct", heightPct).putInt("landHeightPct", landHeightPct).putBoolean("landProRow", landProRow).putBoolean("samProRow", samProRow).putBoolean("landNumberRow", landNumberRow).putInt("autoRatio", autoRatio).putInt("autoLevel", autoLevel).putInt("sidePad", sidePad).putInt("bottomPad", bottomPad).putInt("keyGap", keyGap).putBoolean("compact", compact).putInt("compactPct", compactPct).putBoolean("emojiRight", emojiRight).putBoolean("emojiFull", emojiFull).putInt("modeShrink", modeShrink).putInt("commaShrink", commaShrink).putString("oneHand", oneHand)
+            .putInt("heightPct", heightPct).putInt("barPct", barPct).putInt("landBarPct", landBarPct).putInt("landBottomPad", landBottomPad).putBoolean("landMods", landMods).putInt("landHeightPct", landHeightPct).putBoolean("landProRow", landProRow).putBoolean("samProRow", samProRow).putBoolean("landNumberRow", landNumberRow).putInt("autoRatio", autoRatio).putInt("autoLevel", autoLevel).putInt("sidePad", sidePad).putInt("bottomPad", bottomPad).putInt("keyGap", keyGap).putBoolean("compact", compact).putInt("compactPct", compactPct).putBoolean("emojiRight", emojiRight).putBoolean("emojiFull", emojiFull).putInt("modeShrink", modeShrink).putInt("commaShrink", commaShrink).putString("oneHand", oneHand)
             .putString("langs", langs).putInt("barSlots", barSlots).putInt("padScale", padScale).putInt("padDead", padDead).putInt("padLift", padLift).putBoolean("authLock", authLock).putString("commaHold", commaHold).putString("periodHold", periodHold).putString("bottomHold", bottomHold)
             .putBoolean("numberRow", numberRow).putBoolean("floatNumberRow", floatNumberRow).putBoolean("arrows", arrows).putBoolean("emojiKey", emojiKey).putString("bottomKey2", bottomKey).putBoolean("largeText", largeText)
             .putBoolean("keyPopups", keyPopups).putBoolean("longPressSymbols", longPressSymbols).putBoolean("spaceLabel", spaceLabel).putString("spaceAssistant", spaceAssistant).putString("winAction", winAction)

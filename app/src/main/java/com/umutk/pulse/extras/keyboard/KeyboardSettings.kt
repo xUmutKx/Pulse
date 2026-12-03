@@ -564,6 +564,11 @@ fun KeyboardSettings(back: () -> Unit) {
             OrientPreview(true, dark)
             Text("${tr("Height", "Yükseklik")}: ${KeyboardPrefs.landHeightPct}%", color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
             PSlider((KeyboardPrefs.landHeightPct - 70) / 180f, { KeyboardPrefs.landHeightPct = 70 + (it * 180).roundToInt() }, 0f..1f, onDone = { save() })
+            Text("${tr("Suggestion bar", "Öneri çubuğu")}: ${KeyboardPrefs.landBarPct}%", color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+            PSlider((KeyboardPrefs.landBarPct - 60) / 100f, { KeyboardPrefs.landBarPct = 60 + (it * 100).roundToInt() }, 0f..1f, onDone = { save() })
+            Text("${tr("Bottom space", "Alt boşluk")}: ${KeyboardPrefs.landBottomPad} dp", color = T.sub, fontSize = 12.sp)
+            PSlider(KeyboardPrefs.landBottomPad / 60f, { KeyboardPrefs.landBottomPad = (it * 60).roundToInt() }, 0f..1f, onDone = { save() })
+            Switch(tr("Ctrl, Alt, Shift in the last row", "Son satırda Ctrl, Alt, Shift"), "", KeyboardPrefs.landMods) { KeyboardPrefs.landMods = it; save() }
             Switch(tr("Extra key row", "Ek tuş satırı"), tr("Esc, Tab, Ctrl, Alt, Win, arrows, F-keys", "Esc, Tab, Ctrl, Alt, Win, oklar, F tuşları"), KeyboardPrefs.landProRow) { KeyboardPrefs.landProRow = it; save() }
             Switch(tr("Number row", "Sayı satırı"), "", KeyboardPrefs.landNumberRow) { KeyboardPrefs.landNumberRow = it; save() }
         }
@@ -572,6 +577,8 @@ fun KeyboardSettings(back: () -> Unit) {
         KbSection("sizes", tr("Size", "Boyut")) {
             Text("${tr("Height", "Yükseklik")}: ${KeyboardPrefs.heightPct}%", color = T.sub, fontSize = 12.sp)
             PSlider((KeyboardPrefs.heightPct - 70) / 180f, { KeyboardPrefs.heightPct = 70 + (it * 180).roundToInt() }, 0f..1f, onDone = { save() })
+            Text("${tr("Suggestion bar", "Öneri çubuğu")}: ${KeyboardPrefs.barPct}%", color = T.sub, fontSize = 12.sp)
+            PSlider((KeyboardPrefs.barPct - 60) / 100f, { KeyboardPrefs.barPct = 60 + (it * 100).roundToInt() }, 0f..1f, onDone = { save() })
             Text("${tr("Bottom space", "Alt boşluk")}: ${KeyboardPrefs.bottomPad} dp", color = T.sub, fontSize = 12.sp)
             PSlider(KeyboardPrefs.bottomPad / 60f, { KeyboardPrefs.bottomPad = (it * 60).roundToInt() }, 0f..1f, onDone = { save() })
             Text("${tr("Gamepad size", "Gamepad boyutu")}: ${KeyboardPrefs.padScale}%", color = T.sub, fontSize = 12.sp)
