@@ -777,6 +777,8 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
                                     if (st.shotCount > 2) Image(it, null, Modifier.height(36.dp).widthIn(max = 54.dp).rotate(9f).offset(4.dp, (-2).dp).clip(RoundedCornerShape(5.dp)).border(1.dp, th.bg, RoundedCornerShape(5.dp)), contentScale = ContentScale.Crop, alpha = .85f)
                                 }
                                 Image(it, null, Modifier.height(38.dp).widthIn(max = 58.dp).rotate(if (st.shotCount > 1) -3f else 0f).clip(RoundedCornerShape(5.dp)).then(if (st.shotCount > 1) Modifier.border(1.dp, th.bg, RoundedCornerShape(5.dp)) else Modifier), contentScale = ContentScale.Fit)
+                                // a video plays its first three seconds there, over and over, without sound
+                                if (st.shotVideo && st.shotVideoPath.isNotEmpty()) SlotVideo(st.shotVideoPath, Modifier.height(38.dp).aspectRatio((it.width.toFloat() / it.height.coerceAtLeast(1)).coerceIn(.4f, 2.4f)).clip(RoundedCornerShape(5.dp)))
                                 if (st.shotCount > 1) Text("${st.shotCount}", color = th.onAccent, fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                                     modifier = Modifier.align(Alignment.BottomEnd).background(th.accent, CircleShape).padding(horizontal = 5.dp, vertical = 1.dp))
                                 // a video: a small black disc with a white play mark in the middle, seen on a white picture too
@@ -2987,6 +2989,7 @@ private fun SlotPreview(st: KbState, th: KbTheme) {
             else st.shotThumb?.let { bmp ->
                 Box(contentAlignment = Alignment.Center) {
                     Image(bmp, null, Modifier.heightIn(max = 260.dp).widthIn(max = 320.dp).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Fit)
+                    if (st.shotVideo && st.shotVideoPath.isNotEmpty()) SlotVideo(st.shotVideoPath, Modifier.heightIn(max = 260.dp).widthIn(max = 320.dp).aspectRatio((bmp.width.toFloat() / bmp.height.coerceAtLeast(1)).coerceIn(.4f, 2.4f)).clip(RoundedCornerShape(10.dp)))
                     if (st.shotVideo) {
                         // a video: the play disc breathes and a bar sweeps along the bottom, so it reads as moving
                         val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "pv")
@@ -3036,5 +3039,34 @@ private fun AppsPanel(th: KbTheme, st: KbState, keyH: androidx.compose.ui.unit.D
                 }
             }
         }
+    }
+}
+
+
+/** A muted video in a small window: its first three seconds play again and again (the picture under it stays until the first frame). */
+@Composable
+private fun SlotVideo(path: String, modifier: Modifier) {
+    androidx.compose.runtime.key(path) {
+        androidx.compose.ui.viewinterop.AndroidView(modifier = modifier, factory = { c ->
+            android.view.TextureView(c).apply {
+                isOpaque = false
+                val h = android.os.Handler(android.os.Looper.getMainLooper())
+                var mp: android.media.MediaPlayer? = null
+                val loop = object : Runnable { override fun run() { runCatching { mp?.seekTo(0); mp?.start() }; h.postDelayed(this, 3000) } }
+                surfaceTextureListener = object : android.view.TextureView.SurfaceTextureListener {
+                    override fun onSurfaceTextureAvailable(t: android.graphics.SurfaceTexture, w: Int, hh: Int) {
+                        mp = runCatching { android.media.MediaPlayer().apply {
+                            setDataSource(path); setSurface(android.view.Surface(t)); setVolume(0f, 0f); isLooping = true
+                            setOnPreparedListener { p -> p.start(); h.postDelayed(loop, 3000) }
+                            setOnErrorListener { _, _, _ -> true }
+                            prepareAsync()
+                        } }.getOrNull()
+                    }
+                    override fun onSurfaceTextureSizeChanged(t: android.graphics.SurfaceTexture, w: Int, hh: Int) {}
+                    override fun onSurfaceTextureDestroyed(t: android.graphics.SurfaceTexture): Boolean { h.removeCallbacks(loop); runCatching { mp?.release() }; mp = null; return true }
+                    override fun onSurfaceTextureUpdated(t: android.graphics.SurfaceTexture) {}
+                }
+            }
+        })
     }
 }

@@ -228,9 +228,11 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 withContext(Dispatchers.Main) {
                     st.clipItems = l
                     val newest = l.firstOrNull { it.src == uri.toString() && it.image != null }
+                    val pic = thumb ?: newest?.image?.let { p -> withContext(Dispatchers.IO) { slotPicture(java.io.File(p), -1L) } }
                     if (newest != null) {
                         quickClip = null; shotVideo = null; st.shotVideo = false; st.shotFile = ""; shotItem = newest
-                        shotAt = SystemClock.uptimeMillis(); shotPinned = false; st.quickPinned = false; st.shotThumb = thumb
+                        st.shotVideoPath = ""; st.shotFileName = ""
+                        shotAt = SystemClock.uptimeMillis(); shotPinned = false; st.quickPinned = false; st.shotThumb = pic
                         shotExpiry.removeCallbacks(shotExpire); shotExpiry.postDelayed(shotExpire, 15_000L)
                         updateSuggestions()
                     }
@@ -709,18 +711,38 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         st.shotCount = shotGroup.size
         val mime = when (file.extension.lowercase()) { "png" -> "image/png"; "webp" -> "image/webp"; "gif" -> "image/gif"; "heic", "heif" -> "image/heic"; else -> "image/jpeg" }
         // the newest copy wins the slot: a screenshot takes it from a copied text
-        quickClip = null; shotItem = null; shotVideo = file; shotVideoMime = mime; st.shotVideo = false; shotAt = SystemClock.uptimeMillis(); shotPinned = false; st.quickPinned = false
+        quickClip = null; shotItem = null; shotVideo = file; shotVideoMime = mime; st.shotVideo = false; st.shotVideoPath = ""; st.shotFile = ""; st.shotFileName = ""; shotAt = SystemClock.uptimeMillis(); shotPinned = false; st.quickPinned = false
         // only a screenshot is kept in the clipboard history too; a camera photo or a downloaded picture is offered in the bar for a moment and nothing more
         val isShot = (file.name + "/" + file.path).lowercase(Locale.ROOT).let { both -> listOf("screenshot", "screen_shot", "screen shot", "screen-shot", "screencap", "screen_cap", "ekran g", "ekran_g", "ekrang", "capture", "smartselect", "scrnshot").any { it in both } }
         if (!st.incognito && isShot) scope.launch(Dispatchers.IO) { runCatching { val l = ClipStore.addImage(this@PulseKeyboardService, android.net.Uri.fromFile(file)); withContext(Dispatchers.Main) { st.clipItems = l } } }
-        st.shotThumb = withContext(Dispatchers.IO) { runCatching {
-            val bmp = android.graphics.BitmapFactory.decodeFile(file.path, android.graphics.BitmapFactory.Options().apply { inSampleSize = 8 }) ?: return@runCatching null
-            // the camera stores a portrait photo sideways with an orientation tag: it is turned upright here
-            val deg = when (android.media.ExifInterface(file.path).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1)) { 6 -> 90f; 3 -> 180f; 8 -> 270f; else -> 0f }
-            (if (deg == 0f) bmp else android.graphics.Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, android.graphics.Matrix().apply { postRotate(deg) }, true)).asImageBitmap()
-        }.getOrNull() }
+        st.shotThumb = withContext(Dispatchers.IO) { slotPicture(file, hit.first) }
         shotExpiry.removeCallbacks(shotExpire); shotExpiry.postDelayed(shotExpire, 15_000L)
         updateSuggestions()
+    }
+
+    /**
+     * The small picture of a screenshot or photo for the bar. A file found the moment it is made can still be half written (the decoder gives nothing),
+     * and HEIC is not read by the old decoder: it is tried again for a moment, then through the phone's own decoder and the gallery's thumbnail.
+     * Only when all of that fails is there no picture (the slot then shows the clipboard mark).
+     */
+    private suspend fun slotPicture(file: java.io.File, mediaId: Long): androidx.compose.ui.graphics.ImageBitmap? {
+        for (attempt in 0 until 6) {
+            val b = runCatching {
+                val bmp = android.graphics.BitmapFactory.decodeFile(file.path, android.graphics.BitmapFactory.Options().apply { inSampleSize = 8 })
+                    ?: if (android.os.Build.VERSION.SDK_INT >= 28) android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(file)) { d, info, _ ->
+                        d.setTargetSampleSize(maxOf(1, maxOf(info.size.width, info.size.height) / 480)); d.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE } else null
+                bmp ?: return@runCatching null
+                // the camera stores a portrait photo sideways with an orientation tag: it is turned upright here
+                val deg = when (android.media.ExifInterface(file.path).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1)) { 6 -> 90f; 3 -> 180f; 8 -> 270f; else -> 0f }
+                (if (deg == 0f) bmp else android.graphics.Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, android.graphics.Matrix().apply { postRotate(deg) }, true)).asImageBitmap()
+            }.getOrNull()
+            if (b != null) return b
+            if (mediaId > 0 && android.os.Build.VERSION.SDK_INT >= 29) runCatching {
+                contentResolver.loadThumbnail(android.content.ContentUris.withAppendedId(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, mediaId), android.util.Size(320, 320), null).asImageBitmap()
+            }.getOrNull()?.let { return it }
+            kotlinx.coroutines.delay(250L + attempt * 150L)
+        }
+        return null
     }
 
     /** A video that has just landed in the Download folder (finished in the last minute) goes to the right slot of the bar, as a picture with a play mark. */
@@ -762,7 +784,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         }.getOrNull() }
         quickClip = null; shotItem = null; shotVideo = java.io.File(path); shotVideoMime = mime
         shotAt = SystemClock.uptimeMillis(); shotPinned = false; st.quickPinned = false
-        st.shotThumb = thumb; st.shotVideo = true; st.shotFile = ""
+        st.shotThumb = thumb; st.shotVideo = true; st.shotVideoPath = path; st.shotFile = ""
         shotExpiry.removeCallbacks(shotExpire); shotExpiry.postDelayed(shotExpire, 15_000L)
         updateSuggestions()
     }
