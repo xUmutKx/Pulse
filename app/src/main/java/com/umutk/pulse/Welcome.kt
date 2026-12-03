@@ -275,20 +275,18 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "keyboard" to tr("A longer copy replaces the shorter one it starts with, blocked words are not learned, clips swipe to delete or pin, emoji match whole words, clip previews zoom and play, and HEIC photos paste where the field needs JPEG.",
-        "Daha uzun kopya, onunla başlayan kısa kopyanın yerini alır; engelli kelimeler öğrenilmez; panodaki öğeler kaydırınca silinir veya sabitlenir; emojiler tam kelimeyle eşleşir; önizlemeler yakınlaşır ve oynar; HEIC fotoğraflar gerektiğinde JPEG olarak yapıştırılır."),
-    "keyboard" to tr("Tablets get a numpad and a scientific calculator with graphs beside the keys. The camera cutout gets equal padding, landscape keeps Ctrl/Alt, and the numpad hold icons are gone.",
-        "Tabletlerde tuşların yanında numpad ve grafik çizen bilimsel hesap makinesi var. Kamera deliği iki yanda eşit boşluk alır, yatayda Ctrl/Alt kalır, numpad basılı tutma simgeleri kaldırıldı."),
-    "office" to tr("Landscape bars take at most 20% of the screen with a compact title and phone status icons. Page n/total, a fast scroll bar, cleaner zoom, an icon grid for PDF tools, and no dark squares in dark mode.",
-        "Yatayda çubuklar ekranın en fazla %20'sini kaplar; başlık küçülür, telefon durum simgeleri görünür. Sayfa n/toplam, hızlı kaydırma çubuğu, düzgün duran yakınlaştırma, simgeli PDF araçları ve karanlık modda koyu kareler yok."),
-    "battery" to tr("Unused accessibility services stop on their own, a battery usage card lists Pulse's services and processes, and live lyrics rest while the screen is off.",
-        "Kullanılmayan erişilebilirlik hizmetleri kendiliğinden durur, pil kullanımı kartı Pulse hizmetlerini ve işlemlerini gösterir, ekran kapalıyken canlı şarkı sözleri durur."),
-    "apps" to tr("Several screen covers can share one screen, neofetch shows the real Android logo, and Game hub shows the screen cover after 30 s idle. On the shelf the box turns; the first press opens its case and leaves it alone, the second puts the disc into the console. The shelf background is darker.",
-        "Birden fazla ekran kapağı tek ekranda birlikte görünebilir, neofetch gerçek Android logosunu gösterir, Oyun merkezi 30 sn boşta kalınca ekran kapağını açar. Rafta kutu döner; ilk basışta kutu açılır ve tek o kalır, ikincide disk konsola girer. Raf arka planı daha koyu."),
-    "video" to tr("YTXTube: pull the video down for the mini player, pull the page below it down for the cinema view. Home refresh brings videos related to what you watched last.",
-        "YTXTube: videoyu aşağı çekince mini oynatıcı, altındaki sayfayı aşağı çekince sinema görünümü. Ana sayfa yenilenince son izlediklerine benzer yeni videolar gelir."),
-    "settings" to tr("Dismissing the alarm's awake check no longer starts a new one. Pulse Code and Health have their own glass icons.",
-        "Alarmın uyanık mısın kontrolü kapatılınca yenisi başlamaz. Pulse Code ve Health'in kendi cam simgeleri var."),
+    "video" to tr("YTXTube: the cinema view shows its controls on a tap and slides in, the Nyan Cat bar is centred and slower with the rainbow behind the cat, volume moves smoothly, watch history is on, and the settings are rewritten light with a live preview.",
+        "YTXTube: sinema görünümü dokununca kontrolleri gösterir ve kayarak açılır, Nyan Cat çubuğu ortalı ve yavaş, gökkuşağı kedinin arkasında; ses akıcı değişir, izleme geçmişi açık, ayarlar canlı önizlemeyle hafif biçimde yeniden yazıldı."),
+    "keyboard" to tr("Hold Ctrl+C to copy and pin, quick paste right after a word, matching copies merge, Block Circle to Search only while the keyboard is up, and a Key preview switch in the menu.",
+        "Ctrl+C basılı tutunca kopyalar ve sabitler, kelimeden hemen sonra hızlı yapıştırma, aynı başlayan kopyalar birleşir, Daire çiz ara engeli yalnızca klavye açıkken, menüde Tuş önizleme anahtarı."),
+    "search" to tr("Circle to Search: cookie banners and pop-ups close by themselves, pages are AMOLED black, a Lens-like All tab, drag along text to select it, translations appear at once in your language.",
+        "Daire çiz ara: çerez uyarıları ve açılır pencereler kendiliğinden kapanır, sayfalar AMOLED siyah, Lens benzeri Tümü sekmesi, metnin üstünde sürükleyince seçilir, çeviri seçtiğin dilde hemen görünür."),
+    "office" to tr("Office: each ribbon tab is one scrolling row. Files shows its own icon in other apps.",
+        "Office: her şerit sekmesi tek kaydırılan satır. Files diğer uygulamalarda kendi simgesiyle görünür."),
+    "play" to tr("Game hub: Boxshelf is the default shelf again, its sounds play on the CD shelf, and the disc can be taken out and put into a console to play.",
+        "Oyun merkezi: Boxshelf yine varsayılan raf, sesleri CD rafında da çalar, disk çıkarılıp konsola takılarak oyun başlatılır."),
+    "apps" to tr("Hidden apps can be opened, shown again and uninstalled in the app manager. The screen cover is no longer restarted every few hours.",
+        "Uygulama yöneticisinde gizli uygulamalar açılır, yeniden gösterilir ve kaldırılır. Ekran kapağı birkaç saatte bir yeniden başlamaz."),
 )
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
