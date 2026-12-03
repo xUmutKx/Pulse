@@ -2997,7 +2997,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         kbRoot?.postDelayed({
             if (!KeyboardAssistant.launch(this, act) { isInputViewShown })
                 android.widget.Toast.makeText(this, tr("Turn on Circle to Search in Pulse's Extra apps", "Pulse Ek uygulamalar'dan Circle to Search'ü aç"), android.widget.Toast.LENGTH_LONG).show()
-        }, if (pulse) 180L else 0L)
+        }, if (pulse) 110L else 0L)
     }
 
     override fun modHold(id: String, down: Boolean) {
@@ -3008,7 +3008,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             heldPrev[id] = get(); heldMods[id] = SystemClock.uptimeMillis(); heldUsed.remove(id)
             if (get() == 0) set(1)
             // the Win key held for a moment: Circle to Search, on purpose (it is blocked otherwise while the keyboard is up)
-            if (id == "win" && KeyboardPrefs.winAction != KeyboardAssistant.NONE) { val t0 = heldMods[id]; kbRoot?.postDelayed({ if (heldMods[id] == t0 && id !in heldUsed) { heldUsed.add(id); set(heldPrev[id] ?: 0); winAction() } }, 450) }
+            if (id == "win" && KeyboardPrefs.winAction != KeyboardAssistant.NONE) { val t0 = heldMods[id]; kbRoot?.postDelayed({ if (heldMods[id] == t0 && id !in heldUsed) { heldUsed.add(id); set(heldPrev[id] ?: 0); winAction() } }, WIN_HOLD_MS) }
         } else {
             val prev = heldPrev.remove(id) ?: 0; val t0 = heldMods.remove(id) ?: return
             val used = heldUsed.remove(id)

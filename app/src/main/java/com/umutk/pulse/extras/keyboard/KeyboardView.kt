@@ -1406,7 +1406,16 @@ private fun ExtraCell(th: KbTheme, w: androidx.compose.ui.unit.Dp, h: androidx.c
         }.padding(KeyboardPrefs.gap.dp / 2),
     ) {
         val on = level > 0
-        Box(Modifier.fillMaxSize().keyLook(th, if (on) th.accent else if (down) lerp(th.special, th.text, .2f) else th.special, down, RoundedCornerShape(th.radius.dp)), contentAlignment = Alignment.Center) {
+        // the Win key held: a light rises from the bottom of the key for the short hold that opens Circle to Search
+        val rise = remember { androidx.compose.animation.core.Animatable(0f) }
+        if (d.id == "win") LaunchedEffect(down) {
+            if (down) rise.animateTo(1f, tween(WIN_HOLD_MS.toInt(), easing = androidx.compose.animation.core.LinearEasing)) else rise.animateTo(0f, tween(120))
+        }
+        Box(Modifier.fillMaxSize().keyLook(th, if (on) th.accent else if (down) lerp(th.special, th.text, .2f) else th.special, down, RoundedCornerShape(th.radius.dp))
+            .then(if (d.id == "win") Modifier.drawBehind {
+                val f = rise.value
+                if (f > 0f) drawRect(th.accent.copy(alpha = .55f), Offset(0f, size.height * (1f - f)), Size(size.width, size.height * f))
+            } else Modifier), contentAlignment = Alignment.Center) {
             val ink = if (on) th.onAccent else th.specialText
             if (d.id == "win") androidx.compose.foundation.Canvas(Modifier.size(15.dp)) {
                 val g = size.width * .08f; val q = (size.width - g) / 2
@@ -1416,6 +1425,9 @@ private fun ExtraCell(th: KbTheme, w: androidx.compose.ui.unit.Dp, h: androidx.c
         }
     }
 }
+
+/** How long the Win key is held before Circle to Search opens (short: the quicker the better). */
+internal const val WIN_HOLD_MS = 280L
 
 /** A key of the arrow row: a little special key that repeats while held when [repeat]. */
 @Composable

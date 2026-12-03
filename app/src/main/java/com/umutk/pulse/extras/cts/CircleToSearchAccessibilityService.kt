@@ -447,8 +447,8 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
      * strip are forwarded to the system UI beneath. Devices without a cutout simply
      * have nothing to attach (the system returns no rects).
      */
-    private fun notchTriggerEnabled(): Boolean =
-        prefs.getBoolean("trigger_double_tap_notch", false)
+    // Pulse: nothing is laid over the top of the screen (it kept the quick panel from opening)
+    private fun notchTriggerEnabled(): Boolean = false
 
     /** Display cutout rects + side classification, reported by the OS. */
     private fun notchCutoutRects(): List<Pair<android.graphics.Rect, String>> {

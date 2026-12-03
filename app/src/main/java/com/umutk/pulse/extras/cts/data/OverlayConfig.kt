@@ -187,7 +187,8 @@ private const val KEY_STATUS_BAR_DEDICATED_MIGRATED = "status_bar_dedicated_migr
                         .putString(KEY_CONFIG, gson.toJson(config.copy(segments = sanitizedSegments)))
                         .apply()
                 }
-                return config.copy(segments = sanitizedSegments)
+                val h = appContext.resources.displayMetrics.heightPixels
+                return config.copy(segments = sanitizedSegments.filter { it.yOffset >= h * 0.85f })
             } catch (e: Exception) {
                 // If deep failure, return default
                 return OverlayConfig()
@@ -206,7 +207,13 @@ private const val KEY_STATUS_BAR_DEDICATED_MIGRATED = "status_bar_dedicated_migr
         prefs.edit().remove(KEY_CONFIG).apply()
     }
 
-    fun getBottomEdgeConfig(): BottomEdgeConfig {
+    /**
+     * Pulse: only the middle of the bottom edge listens (hold it: Pulse's Circle to Search). The corner arcs, the strip over the status bar,
+     * the notch and the strips placed elsewhere kept touches from the quick panel and the screen's corners, so none of them is put on the screen.
+     */
+    fun getBottomEdgeConfig(): BottomEdgeConfig = readBottomEdgeConfig().copy(leftEnabled = false, rightEnabled = false, midEnabled = true)
+
+    private fun readBottomEdgeConfig(): BottomEdgeConfig {
         val json = prefs.getString(KEY_BOTTOM_EDGE, null)
             ?: return defaultBottomEdgeConfig(appContext)
         val cfg = try {
@@ -236,7 +243,7 @@ private const val KEY_STATUS_BAR_DEDICATED_MIGRATED = "status_bar_dedicated_migr
         val json = prefs.getString(KEY_STATUS_BAR, null)
             ?: return StatusBarConfig()
         return try {
-            gson.fromJson(json, StatusBarConfig::class.java) ?: StatusBarConfig()
+            (gson.fromJson(json, StatusBarConfig::class.java) ?: StatusBarConfig()).copy(isEnabled = false)
         } catch (e: Exception) {
             StatusBarConfig()
         }
