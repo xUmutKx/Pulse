@@ -1252,6 +1252,19 @@ private fun KeysPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
         Key(th, st, act, KbKey(lang.name, KeyKind.SPACE, 5f), bh)
         Key(th, st, act, KbKey(".", KeyKind.PERIOD, 1f, KeyboardLayouts.popupPeriod), bh)
         Key(th, st, act, KbKey("", KeyKind.ENTER, 1.5f), bh)
+    } else if (th.ios) Column(Modifier.fillMaxWidth()) {
+        // iOS: 123, the space bar, return; under the keys the emoji face (and the globe with more languages) at the left, the microphone at the right
+        Row(Modifier.fillMaxWidth()) {
+            Key(th, st, act, KbKey(if (st.page == 0) "123" else "ABC", KeyKind.MODE, n1 * .21f), bh)
+            Key(th, st, act, KbKey("", KeyKind.SPACE, n1 * .57f), bh)
+            Key(th, st, act, KbKey("", KeyKind.ENTER, n1 * .22f), bh)
+        }
+        Row(Modifier.fillMaxWidth().height(keyH * .78f).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).clip(CircleShape).clickable { act.emojiPanel() }, contentAlignment = Alignment.Center) { Icon(kbIcon(th, "EmojiEmotions"), null, tint = th.text, modifier = Modifier.size(28.dp)) }
+            if (langs.size > 1) Box(Modifier.size(40.dp).clip(CircleShape).clickable { act.lang() }, contentAlignment = Alignment.Center) { Icon(kbIcon(th, "Language"), null, tint = th.text, modifier = Modifier.size(26.dp)) }
+            Box(Modifier.weight(1f))
+            Box(Modifier.size(40.dp).clip(CircleShape).clickable { act.menu("voice") }, contentAlignment = Alignment.Center) { Icon(toolIcon(th, "voice"), null, tint = th.text, modifier = Modifier.size(26.dp)) }
+        }
     } else Row(Modifier.fillMaxWidth()) {
         if (low && st.page == 0) Key(th, st, act, KbKey("", KeyKind.SHIFT, 1f), bh)
         Key(th, st, act, KbKey(if (st.page == 0) "?123" else "abc", KeyKind.MODE, (if (low) 1.0f else 1.2f) * (1f - KeyboardPrefs.modeShrink / 100f)), bh)
@@ -1777,12 +1790,10 @@ private fun Modifier.keyLook(th: KbTheme, color: Color, pressed: Boolean, shape:
 
 private fun Modifier.keyboardBoard(th: KbTheme): Modifier =
     if (!th.ios) background(th.bg)
-    else background(
-        androidx.compose.ui.graphics.Brush.horizontalGradient(
-            if (th.bg.red < .3f) listOf(Color(0xFF263451), Color(0xFF46385F), Color(0xFF354D75))
-            else listOf(Color(0xFFFFD978), Color(0xFFEAF2CF), Color(0xFFCBE8D1)),
-        ),
-    )
+    // iOS: the frosted panel with round top corners and a thin light line along its top edge; what is behind shows through a little
+    else clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)).background(th.bg).drawBehind {
+        drawLine(if (th.bg.red < .3f) Color.White.copy(alpha = .15f) else Color.White.copy(alpha = .7f), Offset(26.dp.toPx(), .5f), Offset(size.width - 26.dp.toPx(), .5f), 1.dp.toPx())
+    }
 
 /** The RGB colour effect of the whole keyboard: a soft rainbow that turns slowly behind the keys. */
 @Composable
