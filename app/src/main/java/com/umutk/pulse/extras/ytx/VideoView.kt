@@ -1688,8 +1688,8 @@ internal object ScrubberStyle {
     var thick by mutableStateOf(p()?.getFloat("thick", 3f) ?: 3f)
     /** "comet": a small comet with a rainbow tail that waves as the video plays (the default); "custom": a picture or GIF of your own; "dot": a plain round knob; "none": no knob */
     var knob by mutableStateOf(migrated()?.getString("knob", "cat") ?: "cat")
-    /** The cat knob's own rainbow along the played part (off by default: the bar keeps its colour). */
-    var catRainbow by mutableStateOf(p()?.getBoolean("catRainbow", false) ?: false)
+    /** The cat knob's own rainbow along the played part (on by default). */
+    var catRainbow by mutableStateOf(p()?.getBoolean("catRainbow", true) ?: true)
     /** Once: the cat becomes the knob and the bar's moving rainbow is turned off (the owner's new defaults). */
     private fun migrated() = p()?.also { sp ->
         if (!sp.getBoolean("cat_v1", false)) sp.edit().putBoolean("cat_v1", true).putString("knob", "cat")
