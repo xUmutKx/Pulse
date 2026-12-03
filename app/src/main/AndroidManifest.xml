@@ -2,6 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <!-- Pulse AI's engines are built for Android 9+; Pulse checks the version before it loads them -->
     <uses-sdk tools:overrideLibrary="com.arm.aichat, com.umutk.pulse.ai.stt" />
+    <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
     <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
     <!-- LocalSend: the multicast announcement of nearby devices -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
@@ -232,7 +233,7 @@
                 <data android:mimeType="*/*" />
             </intent-filter>
         </activity>
-        <activity android:name=".FilesActivity" android:process=":files" android:theme="@style/Theme.Pulse.Files" android:exported="true" android:label="@string/files_name" android:icon="@mipmap/ic_files" android:roundIcon="@mipmap/ic_files" android:launchMode="singleTask" android:taskAffinity="com.umutk.pulse.files" android:configChanges="orientation|screenSize|keyboardHidden|uiMode">
+        <activity android:name=".FilesActivity" android:process=":files" android:theme="@style/Theme.Pulse.Files" android:exported="true" android:label="@string/files_name" android:icon="@mipmap/ic_files" android:roundIcon="@mipmap/ic_files" android:launchMode="singleTask" android:taskAffinity="com.umutk.pulse.files" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode">
                     <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -2416,49 +2417,49 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassCodeLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_pulse_glass" android:roundIcon="@drawable/launch_pulse_glass" android:label="Code">
+        <activity-alias android:name=".GlassCodeLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_code_glass" android:roundIcon="@drawable/launch_code_glass" android:label="Code">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassNavyCodeLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_pulse_glass_navy" android:roundIcon="@drawable/launch_pulse_glass_navy" android:label="Code">
+        <activity-alias android:name=".GlassNavyCodeLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_code_glass_navy" android:roundIcon="@drawable/launch_code_glass_navy" android:label="Code">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassSkyCodeLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_pulse_glass_sky" android:roundIcon="@drawable/launch_pulse_glass_sky" android:label="Code">
+        <activity-alias android:name=".GlassSkyCodeLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_code_glass_sky" android:roundIcon="@drawable/launch_code_glass_sky" android:label="Code">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassPurpleCodeLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_pulse_glass_purple" android:roundIcon="@drawable/launch_pulse_glass_purple" android:label="Code">
+        <activity-alias android:name=".GlassPurpleCodeLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_code_glass_purple" android:roundIcon="@drawable/launch_code_glass_purple" android:label="Code">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassPinkCodeLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_pulse_glass_pink" android:roundIcon="@drawable/launch_pulse_glass_pink" android:label="Code">
+        <activity-alias android:name=".GlassPinkCodeLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_code_glass_pink" android:roundIcon="@drawable/launch_code_glass_pink" android:label="Code">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassCyanCodeLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_pulse_glass_cyan" android:roundIcon="@drawable/launch_pulse_glass_cyan" android:label="Code">
+        <activity-alias android:name=".GlassCyanCodeLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_code_glass_cyan" android:roundIcon="@drawable/launch_code_glass_cyan" android:label="Code">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassGreenCodeLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_pulse_glass_green" android:roundIcon="@drawable/launch_pulse_glass_green" android:label="Code">
+        <activity-alias android:name=".GlassGreenCodeLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_code_glass_green" android:roundIcon="@drawable/launch_code_glass_green" android:label="Code">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassAmberCodeLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_pulse_glass_amber" android:roundIcon="@drawable/launch_pulse_glass_amber" android:label="Code">
+        <activity-alias android:name=".GlassAmberCodeLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_code_glass_amber" android:roundIcon="@drawable/launch_code_glass_amber" android:label="Code">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -3065,49 +3066,49 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassHealthLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_pulse_glass" android:roundIcon="@drawable/launch_pulse_glass" android:label="Health">
+        <activity-alias android:name=".GlassHealthLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_health_glass" android:roundIcon="@drawable/launch_health_glass" android:label="Health">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassNavyHealthLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_pulse_glass_navy" android:roundIcon="@drawable/launch_pulse_glass_navy" android:label="Health">
+        <activity-alias android:name=".GlassNavyHealthLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_health_glass_navy" android:roundIcon="@drawable/launch_health_glass_navy" android:label="Health">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassSkyHealthLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_pulse_glass_sky" android:roundIcon="@drawable/launch_pulse_glass_sky" android:label="Health">
+        <activity-alias android:name=".GlassSkyHealthLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_health_glass_sky" android:roundIcon="@drawable/launch_health_glass_sky" android:label="Health">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassPurpleHealthLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_pulse_glass_purple" android:roundIcon="@drawable/launch_pulse_glass_purple" android:label="Health">
+        <activity-alias android:name=".GlassPurpleHealthLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_health_glass_purple" android:roundIcon="@drawable/launch_health_glass_purple" android:label="Health">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassPinkHealthLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_pulse_glass_pink" android:roundIcon="@drawable/launch_pulse_glass_pink" android:label="Health">
+        <activity-alias android:name=".GlassPinkHealthLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_health_glass_pink" android:roundIcon="@drawable/launch_health_glass_pink" android:label="Health">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassCyanHealthLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_pulse_glass_cyan" android:roundIcon="@drawable/launch_pulse_glass_cyan" android:label="Health">
+        <activity-alias android:name=".GlassCyanHealthLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_health_glass_cyan" android:roundIcon="@drawable/launch_health_glass_cyan" android:label="Health">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassGreenHealthLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_pulse_glass_green" android:roundIcon="@drawable/launch_pulse_glass_green" android:label="Health">
+        <activity-alias android:name=".GlassGreenHealthLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_health_glass_green" android:roundIcon="@drawable/launch_health_glass_green" android:label="Health">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassAmberHealthLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_pulse_glass_amber" android:roundIcon="@drawable/launch_pulse_glass_amber" android:label="Health">
+        <activity-alias android:name=".GlassAmberHealthLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_health_glass_amber" android:roundIcon="@drawable/launch_health_glass_amber" android:label="Health">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -3752,5 +3753,73 @@
         <provider android:name="com.umutk.pulse.features.share.PulseShareProvider" android:authorities="${applicationId}.share" android:exported="true" android:permission="com.umutk.pulse.permission.SHARE_DATA" />
         <!-- the first-start setup of one of Pulse's apps on its own: asks only for what that app needs (see StandaloneSetup.kt) -->
         <activity android:name=".StandaloneSetupActivity" android:exported="false" android:theme="@style/Theme.Pulse" android:configChanges="orientation|screenSize|keyboardHidden|uiMode" />
+        <!-- Circle to Search (ported from AKS-Labs/CircleToSearch, GPL-3.0) -->
+        <activity android:name=".extras.cts.CtsActivity" android:exported="true" android:label="@string/cts_app_name" android:icon="@drawable/cts_logo" android:roundIcon="@drawable/cts_logo" android:theme="@style/Theme.Pulse.Cts" android:launchMode="singleTop" android:taskAffinity="com.umutk.pulse.cts" android:configChanges="orientation|screenSize|keyboardHidden|uiMode" />
+        <activity-alias android:name=".CtsLauncher" android:enabled="false" android:targetActivity=".extras.cts.CtsActivity" android:exported="true" android:icon="@drawable/cts_logo" android:roundIcon="@drawable/cts_logo" android:label="@string/cts_app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity android:name=".extras.cts.AssistEntryActivity" android:exported="true" android:excludeFromRecents="true" android:launchMode="singleTask" android:taskAffinity="com.umutk.pulse.cts.assist" android:theme="@style/Theme.Pulse.Cts.Transparent">
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST" />
+                <category android:name="android.intent.category.ASSIST" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VOICE_COMMAND" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VOICE_ASSIST" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.app.contextualsearch.action.LAUNCH_CONTEXTUAL_SEARCH" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".extras.cts.OverlayActivity" android:exported="false" android:theme="@style/Theme.Pulse.Cts.Transparent" android:excludeFromRecents="true" android:taskAffinity="com.umutk.pulse.cts.overlay" android:launchMode="singleInstance" />
+        <activity android:name=".extras.cts.TileTriggerActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:taskAffinity="" android:launchMode="singleInstance" />
+        <service android:name=".extras.cts.CircleToSearchAccessibilityService" android:exported="true" android:label="@string/cts_app_name" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/cts_accessibility_service" />
+        </service>
+        <service android:name=".extras.cts.CircleToSearchVoiceService" android:exported="true" android:label="@string/cts_app_name" android:permission="android.permission.BIND_VOICE_INTERACTION">
+            <intent-filter>
+                <action android:name="android.service.voice.VoiceInteractionService" />
+            </intent-filter>
+            <meta-data android:name="android.voice_interaction" android:resource="@xml/cts_assist_service" />
+        </service>
+        <service android:name=".extras.cts.AssistSessionService" android:permission="android.permission.BIND_VOICE_INTERACTION" android:exported="true" />
+        <service android:name=".extras.cts.CircleToSearchRecognitionService" android:label="@string/cts_app_name" android:exported="true" android:permission="android.permission.BIND_RECOGNITION_SERVICE">
+            <intent-filter>
+                <action android:name="android.speech.RecognitionService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </service>
+        <service android:name=".extras.cts.CircleToSearchTileService" android:exported="true" android:icon="@drawable/cts_cts1" android:label="@string/cts_qs_tile_label" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service android:name=".extras.cts.TranslateTileService" android:exported="true" android:icon="@drawable/cts_translate_indic_24px" android:label="@string/cts_qs_translate_label" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service android:name=".extras.cts.ScreenTranslateTileService" android:exported="true" android:icon="@drawable/cts_translate_screen" android:label="@string/cts_qs_screen_translate_label" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service android:name=".extras.cts.CameraTileService" android:exported="true" android:icon="@drawable/cts_camera" android:label="@string/cts_qs_camera_label" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

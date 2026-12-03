@@ -52,6 +52,17 @@ object A11yRepair {
             ?.getEnabledAccessibilityServiceList(android.accessibilityservice.AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
             ?.mapNotNull { it.resolveInfo?.serviceInfo?.let { s -> "${s.packageName}/${s.name}" } }?.toSet().orEmpty()
 
+    /** Turns one of Pulse's accessibility services on or off in the system list (needs the grant, root or Shizuku); false when there is no such power. */
+    internal fun setOn(c0: Context, cls: String, on: Boolean): Boolean {
+        val c = c0.applicationContext
+        if (!hasPower(c)) return false
+        val cur = list(current(c)); val id = comp(c, cls)
+        val next = if (on) (cur + id).distinct() else cur.filter { it != id }
+        if (next == cur) return true
+        return write(c, next.joinToString(":"))
+    }
+    internal fun isOn(c: Context, cls: String) = comp(c, cls) in list(current(c))
+
     /** One pass: switch the services on the first time, then put back the ones that are listed but not running. Returns how many were repaired. */
     @Synchronized
     fun run(c0: Context): Int {

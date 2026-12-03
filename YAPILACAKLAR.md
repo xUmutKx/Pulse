@@ -2548,3 +2548,11 @@ Hepsi kodda hazır; hiçbiri cihazda denenmedi. Bir derleme (`derle`) sonrası h
 8. Dosya 3 nokta menüsü: 2 satır x 5 ikon (Open yok; 2. satır: Info, Shortcut, Bookmark, Share, Open with), basılı tutunca etiket
 9. Klavye panosu: basılı tutup öğeyi genişlet; seçili metinde yerinde düzenleme; semboller mevcut kategorilere dağıtılsın + kaydırma animasyonu; e-posta 2 öneri / kelime 3 öneri; çalışmayan tuşlar kalksın (Dict, hesap makinesi, uygulama notları kalsın); SMS OTP 5-6 hane önerisi; SMS'siz Lite sürüm
 10. YTX: bağlantılara tıklanmıyor; Diziler ve Filmler posterleri; her videonun 3 noktasında "Müzik olarak aç"; Spotify OAuth (INVALID_CLIENT) + Aran404/SpotAPI; mini oynatıcıdan normale geçince video sol sütunda kalıyor; mini oynatıcıya kaydırmak kolay olsun; video/öneri bölme oranı ayarı (varsayılan %35/%65); tam ekran oynatıcı: yukarı kaydırınca kanal adı solda, Abone ol sağda, altta öneriler; üstte durum çubuğu ve beyaz ilerleme çubuğu gizli; öngörülü animasyon; PiP altyazı; izlerken indirebildiği kadar önbelleğe al, ekran kapalıyken de devam; tam ekranda sağ-sol ölü bölge; oynat tuşuna menü (Flow kodu); oynatma listelerinde arama; Game Hub oyun açılışında bildirim
+
+## 2026-12-03 (derlenmedi)
+- Klavye öneri çubuğu: emojiler sağdaki tek kutuda (3, ayardan 2), sol ve orta kelime
+- Circle to Search (AKS-Labs, GPL-3) Pulse'a taşındı: extras/cts, kendi başlatıcı simgesi (CtsLauncher), ⋮ Ek uygulamalar, Ayarlar > Ek uygulamalar, mağaza listesi. OCR Pulse'un Ocr'si (Play: ML Kit), çeviri Google Çeviri'ye/web'e verilir; 39 MB çevirmen kütüphanesi ve font alınmadı
+- Ana çubuğu basılı tutma: root/Shizuku ile Pulse asistan olur, telefonun kendi CTS'i kapanır (her değer saklanır, "Telefonu eski haline getir" geri koyar); root yoksa sistem asistan seçicisi
+- Durum çubuğu tetikleyicisi varsayılan kapalı ve aşağı çekince bildirim/hızlı panel açılır (hızlı panel engellenmiyordu)
+- Klavye: Win ve boşluk basılı tutma varsayılan Pulse CTS; Win tuşu için ayrı seçim (Pulse / telefonun / Google / kapalı)
+- Klavye: türünü geç bildiren alan (önce tipsiz, sonra metin/sayı) hemen yeniden dizilir: terminal tuşları kalmaz, sayı alanında sayılar anında gelir

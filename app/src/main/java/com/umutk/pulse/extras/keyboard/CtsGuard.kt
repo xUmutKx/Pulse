@@ -54,11 +54,38 @@ object CtsGuard {
         }
     }
 
-    /** The keyboard went away: the settings come back as they were. */
+    /** The keyboard went away: the settings come back as they were (tried again a few times: root or Shizuku can answer late, and a failed try left the phone's search off). */
     fun restore(context: Context) {
         blockRequested = false
         thread(name = "cts-restore") {
-            synchronized(lock) { restoreLocked(context) }
+            for (i in 0 until 4) {
+                if (blockRequested) return@thread
+                if (synchronized(lock) { restoreLocked(context) }) return@thread
+                Thread.sleep(700L * (i + 1))
+                Privilege.detect()
+            }
+        }
+    }
+
+    /** Something is still kept to be put back (the keyboard was closed while the values were off, or the app was stopped). */
+    fun pending(context: Context) = preferences(context).contains(BACKUP)
+
+    /**
+     * "Block" switched off by hand: whatever is kept goes back, and the phone's own hold-to-search that is still off is turned on again
+     * (an older version could lose its note and leave it off for good). Not while Pulse's own Circle to Search holds the home bar (it turned them off on purpose).
+     */
+    fun repair(context: Context) {
+        blockRequested = false
+        thread(name = "cts-repair") {
+            synchronized(lock) {
+                if (!ready()) return@synchronized
+                restoreLocked(context)
+                if (com.umutk.pulse.extras.cts.CtsSystem.takenOver(context)) return@synchronized
+                val off = KEYS.filter { Privilege.run("settings get secure $it").text.trim() == "0" }
+                if (off.isNotEmpty()) Privilege.run(off.joinToString("; ") { "settings put secure $it 1" })
+                saved = null
+                preferences(context).edit().remove(BACKUP).commit()
+            }
         }
     }
 
@@ -66,7 +93,7 @@ object CtsGuard {
         val s = saved ?: readBackup(context) ?: return true
         if (!ready()) return false
         Privilege.run(s.entries.joinToString("; ") { "settings put secure ${it.key} ${it.value}" })
-        if (s.all { (key, value) -> Privilege.run("settings get secure $key").text.trim() == value }) {
+        if (s.all { (key, value) -> Privilege.run("settings get secure $key").text.trim().let { it == value || it != "0" } }) {
             saved = null
             preferences(context).edit().remove(BACKUP).commit()
             return true

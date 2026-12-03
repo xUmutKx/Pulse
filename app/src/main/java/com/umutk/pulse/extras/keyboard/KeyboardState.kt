@@ -79,6 +79,8 @@ class KbState {
     /** Held on the bar's right slot: the copied text in full (or the picture / video bigger) in a preview above the bar. */
     var previewText by mutableStateOf<String?>(null)
     var previewShot by mutableStateOf(false)
+    /** The file of the held item, read again in full size for the preview (the bar keeps only a small picture). */
+    var previewPath by mutableStateOf("")
     var clips by mutableStateOf(listOf<String>())
     /** The kept clipboard: texts and pictures, pinned first. */
     var clipItems by mutableStateOf(listOf<ClipItem>())
@@ -98,8 +100,12 @@ class KbState {
     /** The small picture of the screenshot just taken: it waits in the right slot of the bar to be pasted. */
     var quickPinned by mutableStateOf(false)
     var shotThumb by mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
+    /** The other pictures of a stack (up to three, newest first), so each one of the stack can be seen in the bar. */
+    var shotThumbs by mutableStateOf<List<androidx.compose.ui.graphics.ImageBitmap>>(emptyList())
     /** the picture in the right slot is a video's (a small play mark is drawn on it) */
     var shotVideo by mutableStateOf(false)
+    /** The file of that video, for the small preview that plays its first seconds in the slot. */
+    var shotVideoPath by mutableStateOf("")
     /** How many pictures wait together in the bar's slot (a stack when more than one). */
     var shotCount by mutableStateOf(0)
     /** A file just downloaded (not a picture or video) waiting in the right slot: its extension, shown on a small page. */
@@ -183,6 +189,7 @@ interface KbActions {
     fun emojiPanel()
     fun lang()
     fun slot(i: Int)
+    fun slotPick(i: Int, text: String) { slot(i) }
     fun arrow(code: Int)
     fun edit(id: String)
     fun moveCursor(delta: Int)

@@ -254,7 +254,8 @@ class LiveLyricsTicker(private val ctx: Context, private val engine: MusicPlayer
                 runCatching { tick() }
                 // a line must reach the notification as it is sung: twice a second while playing, five times a second for the lock screen lyrics
                 val lockLyrics = LiveLyrics.lockScreen(ctx) && engine.state.value.isPlaying && lockedNow()
-                delay(if (lockLyrics) 200L else if (engine.state.value.isPlaying) 500L else 2_000L)
+                // screen off: nobody sees the line, so nothing is redrawn (battery); it catches up at once when the screen comes on
+                delay(if (!pm.isInteractive) 3_000L else if (lockLyrics) 200L else if (engine.state.value.isPlaying) 500L else 2_000L)
             }
         }
     }
@@ -264,6 +265,8 @@ class LiveLyricsTicker(private val ctx: Context, private val engine: MusicPlayer
     private var lockFor: String? = null
 
     private suspend fun tick() {
+        // with the screen off the notification and the lock screen lines are not visible: no lookup, no notify (each notify wakes the system UI)
+        if (!pm.isInteractive) { LockLyricsOverlay.suppressed = false; return }
         if (LiveLyrics.floating(ctx) && !MiniLyrics.running && com.umutk.pulse.Compat.canOverlay(ctx)) MiniLyrics.start(ctx)
         val st = engine.state.value
         // lyrics are looked up only while a notification or the lyrics widget shows them

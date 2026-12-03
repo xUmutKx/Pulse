@@ -231,7 +231,8 @@ fun PlayerScreen(
     fun dragPlayer(delta: Float) {
         if (!pullModeChosen && delta != 0f) {
             pullModeChosen = true
-            pullTargetsCinema = (!state.cinemaMode && delta > 0f) || (state.cinemaMode && delta < 0f)
+            // on the page the video itself pulled down goes small (mini player); in the cinema view a pull either way closes it
+            pullTargetsCinema = state.cinemaMode
         }
         if (pullTargetsCinema) {
             cinemaGestureStarted = true
@@ -257,7 +258,8 @@ fun PlayerScreen(
     }
     val pageConn = remember(morph) {
         object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
-            private fun lower() = downY > listH * 0.35f
+            // the whole lower part (details, comments, more videos) pulled down at its top opens the cinema view; the video above it makes the mini player
+            private fun lower() = true
             override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource) =
                 if (lower()) androidx.compose.ui.geometry.Offset.Zero else morph.nestedScroll.onPreScroll(available, source)
             override fun onPostScroll(consumed: androidx.compose.ui.geometry.Offset, available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
@@ -854,7 +856,7 @@ fun LiquidMiniPlayer(
                         Thumbnail(item.thumbnail, Modifier.fillMaxSize(), radius = 0)
                         if (!AudioOnly.enabled) {
                             Box(Modifier.fillMaxSize().aspectFit(state.stageAspect, cover = true)) {
-                                LocalVideoSurface.current(Modifier.fillMaxSize().aspectFit(state.videoAspect))
+                                if (LocalVideoSurface.current !== NoVideoSurface) MiniVideoSurface(state.controller, Modifier.fillMaxSize().aspectFit(state.videoAspect))
                             }
                         }
                     }
@@ -900,7 +902,7 @@ fun MiniPlayer(
         if (showVideo && !AudioOnly.enabled) {
             Thumbnail(item.thumbnail, Modifier.fillMaxSize(), radius = 0)
             Box(Modifier.fillMaxSize().aspectFit(state.stageAspect, cover = true)) {
-                LocalVideoSurface.current(Modifier.fillMaxSize().aspectFit(state.videoAspect))
+                if (LocalVideoSurface.current !== NoVideoSurface) MiniVideoSurface(state.controller, Modifier.fillMaxSize().aspectFit(state.videoAspect))
             }
         } else {
             Box(

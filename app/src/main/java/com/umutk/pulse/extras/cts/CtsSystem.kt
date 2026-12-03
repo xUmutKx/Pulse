@@ -1,0 +1,130 @@
+package com.umutk.pulse.extras.cts
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.provider.Settings
+import android.service.voice.VoiceInteractionSession
+import com.umutk.pulse.extras.blackout.Privilege
+
+/**
+ * Pulse Circle to Search as the phone's own: holding the home bar (or Home) anywhere opens it.
+ *
+ * With root or Shizuku, [takeOver] makes Pulse the assistant (the role, the voice-interaction service and the recognizer),
+ * switches the phone's own Circle to Search off on the home bar (Pixel, the older long-press-home key, Samsung) so the hold
+ * goes to the assistant, keeps the assistant hold on, and turns Pulse's screenshot service on. Every value it changes is kept
+ * first; [restore] puts them all back as they were, so nothing is left changed on the phone.
+ * Without root or Shizuku the system's own assistant picker is opened instead (the hold then works the same way once Pulse is picked).
+ */
+object CtsSystem {
+    private const val PREFS = "pulse_cts_system"
+    private const val BACKUP = "backup"
+    private const val ROLE = "android.app.role.ASSISTANT"
+
+    /** The phone's search-on-hold settings (switched off) and the assistant-on-hold ones (switched on). */
+    private val SEARCH_KEYS = listOf("search_press_hold_nav_handle_enabled", "search_long_press_home_enabled", "touch_and_hold_to_search")
+    private val ASSIST_KEYS = listOf("assist_long_press_home_enabled", "assist_touch_gesture_enabled")
+    private val OWN_KEYS = listOf("assistant", "voice_interaction_service", "voice_recognition_service", "enabled_accessibility_services", "accessibility_enabled")
+
+    private fun voice(c: Context) = ComponentName(c, CircleToSearchVoiceService::class.java).flattenToString()
+    private fun recognizer(c: Context) = ComponentName(c, CircleToSearchRecognitionService::class.java).flattenToString()
+    private fun a11y(c: Context) = ComponentName(c, CircleToSearchAccessibilityService::class.java).flattenToString()
+
+    fun privileged(): Boolean {
+        if (Privilege.mode == Privilege.Mode.None) Privilege.detect()
+        return Privilege.mode != Privilege.Mode.None
+    }
+
+    /** Pulse is the phone's assistant now (the hold of the home bar comes here). */
+    fun isAssistant(c: Context): Boolean = Settings.Secure.getString(c.contentResolver, "voice_interaction_service") == voice(c)
+
+    fun isA11yOn(c: Context): Boolean =
+        Settings.Secure.getString(c.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty().split(':').any { it.equals(a11y(c), true) }
+
+    /** Something was changed by [takeOver] and is still kept to be put back. */
+    fun takenOver(c: Context): Boolean = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).contains(BACKUP)
+
+    private fun get(key: String): String = Privilege.run("settings get secure $key").text.trim().lineSequence().lastOrNull().orEmpty()
+
+    /** Root / Shizuku: Pulse takes the hold of the home bar. Returns false without root or Shizuku (or when a command was refused). Call off the main thread. */
+    fun takeOver(c: Context): Boolean {
+        if (!privileged()) return false
+        val sp = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        // the values as they were before the first take-over are kept; a second take-over does not overwrite them with Pulse's own
+        if (!sp.contains(BACKUP)) {
+            val keep = (SEARCH_KEYS + ASSIST_KEYS + OWN_KEYS).associateWith { get(it) }
+            val roleHolder = Privilege.run("cmd role get-role-holders $ROLE").text.trim().lineSequence().firstOrNull { '.' in it && ' ' !in it }.orEmpty()
+            val text = keep.entries.joinToString("\n") { "${it.key}=${it.value}" } + "\n__role=$roleHolder"
+            if (!sp.edit().putString(BACKUP, text).commit()) return false
+        }
+        val pkg = c.packageName
+        val services = Settings.Secure.getString(c.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
+            .split(':').filter { it.isNotBlank() && !it.equals(a11y(c), true) } + a11y(c)
+        val script = buildList {
+            add("cmd role add-role-holder $ROLE $pkg 0 2>/dev/null || cmd role add-role-holder --user 0 $ROLE $pkg")
+            add("settings put secure voice_interaction_service ${voice(c)}")
+            add("settings put secure assistant ${voice(c)}")
+            add("settings put secure voice_recognition_service ${recognizer(c)}")
+            SEARCH_KEYS.forEach { add("settings put secure $it 0") }
+            ASSIST_KEYS.forEach { add("settings put secure $it 1") }
+            add("settings put secure enabled_accessibility_services '${services.joinToString(":")}'")
+            add("settings put secure accessibility_enabled 1")
+        }.joinToString("; ")
+        Privilege.run(script)
+        return isAssistant(c)
+    }
+
+    /** Everything [takeOver] changed goes back to how it was. Call off the main thread. */
+    fun restore(c: Context): Boolean {
+        val sp = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val text = sp.getString(BACKUP, null) ?: return true
+        if (!privileged()) return false
+        val kept = text.lineSequence().mapNotNull { l -> l.substringBefore('=', "").takeIf { it.isNotEmpty() }?.let { it to l.substringAfter('=') } }.toMap()
+        val pkg = c.packageName
+        val script = buildList {
+            add("cmd role remove-role-holder $ROLE $pkg 0 2>/dev/null || cmd role remove-role-holder --user 0 $ROLE $pkg")
+            kept["__role"]?.takeIf { it.isNotBlank() && it != pkg }?.let { add("cmd role add-role-holder $ROLE $it 0 2>/dev/null || cmd role add-role-holder --user 0 $ROLE $it") }
+            // the accessibility list is not put back as it was (that turned off services switched on since, like the one the launcher's swipe down uses):
+            // only Pulse's screenshot service leaves it, when it was not on before
+            val before = kept["enabled_accessibility_services"].orEmpty().split(':')
+            if (before.none { it.equals(a11y(c), true) }) {
+                val now = Settings.Secure.getString(c.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty().split(':').filter { it.isNotBlank() && !it.equals(a11y(c), true) }
+                add(if (now.isEmpty()) "settings delete secure enabled_accessibility_services" else "settings put secure enabled_accessibility_services '${now.joinToString(":")}'")
+            }
+            kept.filterKeys { it != "__role" && it != "enabled_accessibility_services" && it != "accessibility_enabled" }.forEach { (k, v) ->
+                // "null": the setting did not exist before, so it is taken away again
+                add(if (v.isBlank() || v == "null") "settings delete secure $k" else "settings put secure $k '${v.replace("'", "")}'")
+            }
+        }.joinToString("; ")
+        Privilege.run(script)
+        sp.edit().remove(BACKUP).commit()
+        return true
+    }
+
+    /** Without root: the system's own "Digital assistant app" picker, where Pulse can be chosen. */
+    fun openAssistantPicker(c: Context) {
+        val tries = listOf(
+            Intent(Settings.ACTION_VOICE_INPUT_SETTINGS),
+            Intent("android.settings.MANAGE_DEFAULT_APPS_SETTINGS"),
+            Intent(Settings.ACTION_SETTINGS),
+        )
+        for (i in tries) if (runCatching { c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) return
+    }
+
+    fun openA11ySettings(c: Context) {
+        runCatching { c.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
+
+    /**
+     * Opens Pulse's Circle to Search now (the keyboard's key, a shortcut, a tile): through the screenshot service when it is on,
+     * else through the assistant session when Pulse is the assistant. False when neither is set up.
+     */
+    fun open(c: Context): Boolean {
+        CircleToSearchAccessibilityService.instance?.let { CircleToSearchAccessibilityService.triggerCapture(); return true }
+        CircleToSearchVoiceService.instance?.let { v ->
+            if (runCatching { v.showSession(Bundle(), VoiceInteractionSession.SHOW_WITH_SCREENSHOT or VoiceInteractionSession.SHOW_WITH_ASSIST) }.isSuccess) return true
+        }
+        return false
+    }
+}

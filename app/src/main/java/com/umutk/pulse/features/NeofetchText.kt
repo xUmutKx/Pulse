@@ -27,21 +27,27 @@ object NeofetchText {
     private val PALETTE = listOf(0xFF000000, 0xFFCD3131, 0xFF0DBC79, 0xFFE5E510, 0xFF2472C8, 0xFFBC3FBC, 0xFF11A8CD, 0xFFE5E5E5,
         0xFF666666, 0xFFF14C4C, 0xFF23D18B, 0xFFF5F543, 0xFF3B8EEA, 0xFFD670D6, 0xFF29B8DB, 0xFFFFFFFF).map { Color(it) }
 
-    /** A compact Android robot drawn entirely with printable ASCII. */
+    /** The Android logo of the real neofetch (the same characters, every line as wide, so the column beside it stays level). */
     @Suppress("UNUSED_PARAMETER")
     private fun logo(api: Int): List<String> = listOf(
-            "       .-\"\"\"\"\"-.",
-            "      /  .--.   \\",
-            "     |  /    \\   |",
-            "     | |  oo  |  |",
-            "     | |      |  |",
-            "     |  \\____/   |",
-            "      \\         /",
-            "      /|       |\\",
-            "     / |_______| \\",
-            "       |  | |  |",
-            "       |  | |  |",
-            "      /___| |___\\",
+        "         -o          o-         ",
+        "          +hydNNNNdyh+          ",
+        "        +mMMMMMMMMMMMMm+        ",
+        "      `dMMm:NMMMMMMN:mMMd`      ",
+        "      hMMMMMMMMMMMMMMMMMMh      ",
+        "  ..  yyyyyyyyyyyyyyyyyyyy  ..  ",
+        ".mMMm`MMMMMMMMMMMMMMMMMMMM`mMMm.",
+        ":MMMM-MMMMMMMMMMMMMMMMMMMM-MMMM:",
+        ":MMMM-MMMMMMMMMMMMMMMMMMMM-MMMM:",
+        ":MMMM-MMMMMMMMMMMMMMMMMMMM-MMMM:",
+        ":MMMM-MMMMMMMMMMMMMMMMMMMM-MMMM:",
+        "-MMMM-MMMMMMMMMMMMMMMMMMMM-MMMM-",
+        " +yy+ MMMMMMMMMMMMMMMMMMMM +yy+ ",
+        "      mMMMMMMMMMMMMMMMMMMm      ",
+        "      `/++MMMMh++hMMMMo++/`     ",
+        "          MMMMo  oMMMMs         ",
+        "          MMMMo  oMMMMs         ",
+        "          oNMm-  -mMNs          ",
     )
 
     private fun uptime(): String {

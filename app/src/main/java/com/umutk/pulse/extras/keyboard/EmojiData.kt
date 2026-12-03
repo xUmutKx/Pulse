@@ -101,9 +101,67 @@ object EmojiData {
         }
         val matching = search(load(c), normalized, 12).asSequence()
             .filter { it.group in 0..8 }
+            // the whole word has to be one of the emoji's words (or its stem, for a long word): "koy" (put) no longer offers the sheep of "koyun"
+            .filter { e -> e.kw.split(';', ' ').any { t -> t == normalized || (normalized.length >= 5 && t.length >= 4 && t == stem(normalized)) } }
             .map { it.e }
             .toList()
-        return chooseSuggestions(query, suggestionEmojis.orEmpty(), direct, matching)
+        val emojis = chooseSuggestions(query, suggestionEmojis.orEmpty(), direct, matching, 3)
+        // a chemistry word gives its sign first (benzen: the ring); symbols that fit the word (✫★✯⁺⋆✦ for a star) stand next to the emoji
+        val chemSign = chem[query.lowercase(Locale.ROOT)] ?: chem[normalized]
+        val syms = symbolsFor(query)
+        return (listOfNotNull(chemSign) + emojis.take(if (syms.isEmpty()) 3 else 1) + syms + emojis.drop(1)).distinct().take(3)
+    }
+
+    /** Symbols offered for a word, like an emoji (the right place of the bar holds three). */
+    fun symbolsFor(word: String): List<String> = symbols[word.lowercase(Locale.ROOT)] ?: symbols[norm(word)] ?: emptyList()
+
+    /** A word the bar knows as a sign or a symbol: it is never "corrected" into another word (benzen stays benzen, not benzin). */
+    fun isTermWord(word: String): Boolean { val l = word.lowercase(Locale.ROOT); return l in chem || l in symbols || norm(l) in symbols }
+
+    private val symbols: Map<String, List<String>> = buildMap {
+        val m = this
+        fun add(list: String, vararg names: String) { val l = list.split(' ').filter { it.isNotEmpty() }; names.forEach { n -> m.put(n, l); m.put(norm(n), l) } }
+        add("✫ ★ ✯ ⁺ ⋆ ✦ ☆ ✪ ✬ ✮", "star", "stars", "yıldız", "yildiz", "yıldızlar")
+        add("✧ ✦ ⋆ ⁺ ✩ ˚", "sparkle", "sparkles", "parıltı", "pırıltı", "ışıltı", "parilti")
+        add("♡ ♥ ❥ ❣ ღ", "heart", "love", "kalp", "aşk", "sevgi")
+        add("✓ ✔ ☑", "check", "tick", "tamam", "onay", "doğru")
+        add("✗ ✘ × ☒", "cross", "wrong", "yanlış", "çarpı")
+        add("→ ➜ ⇒ ➤ ↳", "arrow", "sağa")
+        add("← ⇐ ↞", "sola", "left")
+        add("♪ ♫ ♬ ♩", "music", "song", "müzik", "şarkı", "nota")
+        add("✿ ❀ ❁ ✾ ❃", "flower", "çiçek", "cicek")
+        add("☀ ☼ ☉", "sun", "güneş", "gunes")
+        add("☾ ☽ ◐", "moon", "ayışığı", "hilal")
+        add("❄ ❅ ❆", "snow", "kar", "kış", "winter")
+        add("☁ ☂ ☔", "cloud", "bulut", "yağmur", "rain", "umbrella", "şemsiye")
+        add("∞", "infinity", "sonsuz", "sonsuzluk", "forever")
+        add("° ℃ ℉", "degree", "derece")
+        add("© ® ™", "copyright", "telif")
+        add("• ◦ ∙ ·", "dot", "nokta", "bullet")
+        add("◆ ◇ ♦ ❖", "diamond", "elmas", "karo")
+        add("■ □ ▪ ▫", "square", "kare")
+        add("● ○ ◉ ◎", "circle", "daire", "yuvarlak")
+        add("☺ ☻ ☹", "smile", "gülümse", "gülücük", "mutlu")
+        add("☎ ✆ ☏", "phone", "telefon")
+        add("✉ ✎ ✏", "mail", "zarf", "mektup")
+        add("✎ ✏ ✐", "pen", "pencil", "kalem")
+        add("✂ ✄", "scissors", "makas")
+        add("♔ ♕ ♛ ♚", "crown", "king", "queen", "kral", "kraliçe", "taç")
+        add("♠ ♣ ♥ ♦", "cards", "kart", "iskambil")
+        add("☮ ☯", "peace", "barış", "yinyang")
+        add("⚡ ☇", "lightning", "şimşek", "yıldırım")
+        add("€", "euro", "avro")
+        add("₺", "lira", "tl")
+        add("$ ¢", "dollar", "dolar")
+        add("£", "pound", "sterlin")
+        add("¥", "yen")
+        add("½ ¼ ¾", "half", "yarım", "buçuk")
+        add("± ≈ ≠ ≤ ≥", "math", "matematik")
+        add("√ ∑ ∫ ∆", "formula", "formül")
+        add("♂ ♀ ⚥", "gender", "cinsiyet")
+        add("☠ ☢ ☣", "danger", "tehlike", "skull", "kurukafa")
+        add("⌘ ⌥ ⇧ ⌫ ⏎", "mac", "command", "komut")
+        add("⏰ ⌚ ⌛", "clock", "saat", "zaman", "time")
     }
 
     internal fun isPredictionQuery(query: String): Boolean {
@@ -130,13 +188,14 @@ object EmojiData {
         available: Set<String>,
         direct: String?,
         matching: List<String> = emptyList(),
+        max: Int = 2,
     ): List<String> {
         val normalized = norm(query).trim()
         if (!isPredictionQuery(normalized)) return emptyList()
         val featured = if (normalized == "cool" || normalized == "havali") "😎" else null
         val first = featured?.takeIf { it in available }
             ?: direct?.takeIf { it in available }
-        val remaining = 2 - listOfNotNull(first).size
+        val remaining = max - listOfNotNull(first).size
         return (listOfNotNull(first) + matching.filter { it in available && it != first }.take(remaining))
             .distinct()
     }
@@ -147,16 +206,25 @@ object EmojiData {
         emojiPredictions: Boolean,
     ): Pair<List<String>, Array<String>> {
         val pairs = displayed.zip(words.toList())
+        // the emojis all share the right place of the bar (two or three, Settings); the words keep the left and the middle
         val emojis = pairs.filter { emojiPredictions && isSymbolSuggestion(it.first) }
             .distinctBy { it.first }
-            .takeLast(2)
-        val textPairs = pairs.filterNot { emojiPredictions && isSymbolSuggestion(it.first) }
-            .take(3 - emojis.size)
-        val visible = (textPairs.map { it.first } + emojis.map { it.first }).take(3)
-        val mapped = (textPairs.map { it.second } + emojis.map { it.second }).take(3)
-        return (visible + List(3 - visible.size) { "" }) to
-            (mapped + List(3 - mapped.size) { "" }).toTypedArray()
+            .take(KeyboardPrefs.emojiSlotCount)
+        val textPairs = pairs.filterNot { emojiPredictions && isSymbolSuggestion(it.first) || it.first.startsWith(EMOJI_PACK) }
+            .take(if (emojis.isEmpty()) 3 else 2)
+        val visible = textPairs.map { it.first } + List(3 - textPairs.size) { "" }
+        val mapped = textPairs.map { it.second } + List(3 - textPairs.size) { "" }
+        if (emojis.isEmpty()) return visible to mapped.toTypedArray()
+        val v = visible.take(2) + pack(emojis.map { it.first })
+        val m = mapped.take(2) + emojis.first().second
+        return v to m.toTypedArray()
     }
+
+    /** The right place of the bar holding several emojis: a mark, then the emojis split by [EMOJI_SEP]; each one is its own tap. */
+    const val EMOJI_PACK = "\u0004"
+    const val EMOJI_SEP = "\u001F"
+    fun pack(list: List<String>): String = if (list.size <= 1) list.firstOrNull().orEmpty() else EMOJI_PACK + list.joinToString(EMOJI_SEP)
+    fun unpack(slot: String): List<String> = if (slot.startsWith(EMOJI_PACK)) slot.drop(1).split(EMOJI_SEP).filter { it.isNotEmpty() } else listOf(slot)
 
     fun isSymbolSuggestion(text: String): Boolean {
         if (text.isBlank() || text.any(Char::isLetterOrDigit)) return false
@@ -164,7 +232,7 @@ object EmojiData {
         while (i < text.length) {
             val cp = Character.codePointAt(text, i)
             val type = Character.getType(cp)
-            if (type == Character.OTHER_SYMBOL.toInt() || type == Character.MATH_SYMBOL.toInt() || type == Character.OTHER_PUNCTUATION.toInt()) return true
+            if (type == Character.OTHER_SYMBOL.toInt() || type == Character.MATH_SYMBOL.toInt() || type == Character.OTHER_PUNCTUATION.toInt() || type == Character.CURRENCY_SYMBOL.toInt() || type == Character.MODIFIER_SYMBOL.toInt() || type == Character.MODIFIER_LETTER.toInt()) return true
             i += Character.charCount(cp)
         }
         return false

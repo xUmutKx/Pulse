@@ -354,11 +354,13 @@ private fun PlayerGlassSheet(
         refractionHeight = 18.dp,
         refractionAmount = 24.dp,
     )
+    // landscape (full screen): every sheet is a panel at the right like the settings one; upright it comes from the bottom
+    val land = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     Box(Modifier.fillMaxSize()) {
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.46f))
+                .background(Color.Black.copy(alpha = if (land) 0.22f else 0.46f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -367,10 +369,9 @@ private fun PlayerGlassSheet(
         )
         Column(
             modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .heightIn(max = 620.dp)
-                .liquidGlass(backdrop, spec)
+                .align(if (land) Alignment.CenterEnd else Alignment.BottomCenter)
+                .then(if (land) Modifier.fillMaxHeight().fillMaxWidth(0.5f).padding(8.dp) else Modifier.fillMaxWidth().heightIn(max = 620.dp))
+                .then(if (land) Modifier.clip(RoundedCornerShape(24.dp)).background(Color(0xFF0A0A0A).copy(alpha = 0.80f)) else Modifier.liquidGlass(backdrop, spec))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -427,13 +428,12 @@ fun PlayerBottomGlassSheet(
         Box(
             Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
         )
+        val land = maxWidth > maxHeight
         Column(
             modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .widthIn(max = 420.dp)
-                .fillMaxWidth()
-                .heightIn(max = maxHeight * .56f)
-                .liquidGlass(backdrop, spec)
+                .align(if (land) Alignment.CenterEnd else Alignment.BottomCenter)
+                .then(if (land) Modifier.fillMaxHeight().fillMaxWidth(0.5f).padding(8.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xFF0A0A0A).copy(alpha = 0.80f))
+                    else Modifier.widthIn(max = 420.dp).fillMaxWidth().heightIn(max = maxHeight * .56f).liquidGlass(backdrop, spec))
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {})
                 .padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 12.dp),
         ) {

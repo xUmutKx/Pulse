@@ -55,8 +55,9 @@ object KeyboardThemes {
     fun of(id: String, dark: Boolean): KbTheme = base(id, dark).let { if (id == "gboard" && KeyboardPrefs.gbGlass) it.glassed() else it }
 
     private fun base(id: String, dark: Boolean): KbTheme = when (id) {
-        "ios" -> if (dark) KbTheme(id, c(0xFF263451), c(0xFF565963), c(0xFFF9F9FB), c(0xFF41444E), c(0xFFF9F9FB), c(0xFF8DAAFF), c(0xFF182A4B), c(0xFF263451), c(0xFF68686D), c(0xFFB7B7BC), 14, border = c(0xFF707482), icons = "rounded")
-            else KbTheme(id, c(0xFFE7E8DE), c(0xFFFFFEFC), c(0xFF17171A), c(0xFFD4D7D2), c(0xFF17171A), c(0xFF3868C8), c(0xFFFFFFFF), c(0xFFE7E8DE), c(0xFFFFFFFF), c(0xFF676A70), 14, border = c(0xFFE3E5E3), icons = "rounded")
+        // iOS 26 (as the iOS keyboard for Android draws it): a frosted see-through panel, every key the same pebble (white / graphite), black or white labels
+        "ios" -> if (dark) KbTheme(id, Color(0xF01E1E20), c(0xFF636366), c(0xFFFFFFFF), c(0xFF636366), c(0xFFFFFFFF), c(0xFFF2F2F7), c(0xFF1C1C1E), Color(0xF01E1E20), c(0xFF636366), c(0xFF98989F), 12, icons = "rounded")
+            else KbTheme(id, Color(0xEDE3E5EA), c(0xFFFFFFFF), c(0xFF000000), c(0xFFFFFFFF), c(0xFF000000), c(0xFF1C1C1E), c(0xFFFFFFFF), Color(0xEDE3E5EA), c(0xFFFFFFFF), c(0xFF8A8A8E), 12, icons = "rounded")
         // an old phone's keypad: silver grey keys with a raised edge on a grey body, dark ink, an olive highlight (its small screen)
         "retro" -> KbTheme(id, c(0xFF8D9193), c(0xFFC9CCCE), c(0xFF1C1F21), c(0xFFA9ADB0), c(0xFF1C1F21), c(0xFFB5BE7A), c(0xFF1C1F21), c(0xFF8D9193), c(0xFFDADDDF), c(0xFF3A3F42), 18, bevel = true, border = c(0xFF5E6264), icons = "outlined")
         // new looks (the default stays as it was)

@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -158,6 +159,9 @@ object StandByPrefs {
     fun curtain(c: Context) = p(c).getBoolean("curtain", false)
     fun setCurtain(c: Context, v: Boolean) = p(c).edit().putBoolean("curtain", v).apply()
     fun drift(c: Context) = p(c).getBoolean("drift2", false)
+    /** The chosen covers shown together on one screen (up to four: a row of two or three, a 2×2 grid of four) instead of one at a time. */
+    fun together(c: Context) = p(c).getBoolean("together", false)
+    fun setTogether(c: Context, v: Boolean) = p(c).edit().putBoolean("together", v).apply()
     fun setDrift(c: Context, v: Boolean) = p(c).edit().putBoolean("drift2", v).apply()
     /** Between 22:00 and 06:00 everything goes dim red. */
     // off unless the person turns it on (a new key: the old default was on, and the cover went red at night without being asked)
@@ -298,10 +302,23 @@ private fun StandByUi(ctx: Context, onClose: () -> Unit) {
                 }) { _, d -> acc += d }
             },
     ) {
+        val together = remember { StandByPrefs.together(ctx) } && pages.size > 1
+        if (together) {
+            // several covers at once: two or three in a row (a column when upright), four as a 2×2 grid
+            val shown = pages.take(4)
+            val land = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+            val cell: @Composable (String, Modifier) -> Unit = { id, m -> Box(m.padding(10.dp).clipToBounds()) { PageView(ctx, id, ink, tick) } }
+            Box(Modifier.fillMaxSize().offset(dx.dp, dy.dp).graphicsLayer { alpha = faceAlpha }) {
+                if (shown.size == 4) Column(Modifier.fillMaxSize()) {
+                    shown.chunked(2).forEach { r -> Row(Modifier.weight(1f).fillMaxWidth()) { r.forEach { cell(it, Modifier.weight(1f).fillMaxHeight()) } } }
+                } else if (land) Row(Modifier.fillMaxSize()) { shown.forEach { cell(it, Modifier.weight(1f).fillMaxHeight()) } }
+                else Column(Modifier.fillMaxSize()) { shown.forEach { cell(it, Modifier.weight(1f).fillMaxWidth()) } }
+            }
+        } else
         AnimatedContent(page, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "standby", modifier = Modifier.fillMaxSize().offset(dx.dp, dy.dp).graphicsLayer { alpha = faceAlpha }) { i ->
             Box(Modifier.fillMaxSize().padding(24.dp).then(if (night) Modifier.background(Color.Transparent) else Modifier)) { PageView(ctx, pages[i.coerceIn(0, pages.lastIndex)], ink, tick) }
         }
-        if (pages.size > 1) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (pages.size > 1 && !together) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             pages.indices.forEach { Box(Modifier.size(6.dp).clip(RoundedCornerShape(3.dp)).background(ink.copy(alpha = if (it == page) .8f else .25f))) }
         }
     }
@@ -707,6 +724,8 @@ fun StandBySettings(adv: Boolean, onAdv: (Boolean) -> Unit) {
             com.umutk.pulse.PSlider((StandByPrefs.size(ctx) - 40) / 100f, { StandByPrefs.setSize(ctx, 40 + (it * 100).toInt()); rev++ }, 0f..1f, onDone = {})
             sw(tr("Curtain animation when it opens and closes", "Açılırken ve kapanırken perde animasyonu"), curtain) { curtain = it; StandByPrefs.setCurtain(ctx, it) }
             sw(tr("Move a little to protect the screen", "Ekranı korumak için hafif kay"), drift) { drift = it; StandByPrefs.setDrift(ctx, it) }
+            var together by remember { mutableStateOf(StandByPrefs.together(ctx)) }
+            sw(tr("Chosen covers together on one screen", "Seçilen kapaklar tek ekranda birlikte"), together) { together = it; StandByPrefs.setTogether(ctx, it) }
             sw(tr("Night mode: dim red from 22:00 to 06:00", "Gece modu: 22:00-06:00 arası loş kırmızı"), night) { night = it; StandByPrefs.setNight(ctx, it) }
             Text(tr("Triggers", "Tetikleyiciler"), color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp))
             sw(tr("Start by itself while charging", "Şarjdayken kendiliğinden başla"), auto) { auto = it; StandByPrefs.setAutoCharge(ctx, it) }

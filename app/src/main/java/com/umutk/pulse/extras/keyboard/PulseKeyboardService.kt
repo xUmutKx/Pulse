@@ -197,7 +197,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         val stamp = if (android.os.Build.VERSION.SDK_INT >= 26) clip.description.timestamp else 0L
         val sig = clipSignature(clip)
         if (sig == lastClipSig) return
-        if (onOpen && (stamp == 0L || android.os.SystemClock.elapsedRealtime() - stamp > 120_000)) {
+        // a copy the keyboard had not seen yet comes to the bar at once (a phone that gives no time stamp, or a copy made a few minutes before the keyboard came up, used to go to the list only)
+        if (onOpen && stamp != 0L && android.os.SystemClock.elapsedRealtime() - stamp > 600_000) {
             lastClipSig = sig
             // an older copy the system never told the keyboard about still goes into the clipboard list (not the bar), unless it is there already
             val old = clip.getItemAt(0).takeIf { it.uri == null }?.text?.toString()?.trim().orEmpty()
@@ -228,9 +229,11 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 withContext(Dispatchers.Main) {
                     st.clipItems = l
                     val newest = l.firstOrNull { it.src == uri.toString() && it.image != null }
+                    val pic = thumb ?: newest?.image?.let { p -> withContext(Dispatchers.IO) { slotPicture(java.io.File(p), -1L) } }
                     if (newest != null) {
                         quickClip = null; shotVideo = null; st.shotVideo = false; st.shotFile = ""; shotItem = newest
-                        shotAt = SystemClock.uptimeMillis(); shotPinned = false; st.quickPinned = false; st.shotThumb = thumb
+                        st.shotVideoPath = ""; st.shotFileName = ""
+                        shotAt = SystemClock.uptimeMillis(); shotPinned = false; st.quickPinned = false; st.shotThumb = pic
                         shotExpiry.removeCallbacks(shotExpire); shotExpiry.postDelayed(shotExpire, 15_000L)
                         updateSuggestions()
                     }
@@ -261,7 +264,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             // the newest copy wins the slot: a copied text takes it from a screenshot that is still shown
             // a link copied with trackers (utm_…, fbclid, gclid, si, igshid …): the bar offers it clean, and the clipboard gets the clean one too
             val t = t0?.let { KbLinks.clean(it) }?.also { c -> if (c != t0) { lastClipSig = "clean|" + c.take(200); runCatching { clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("link", c)) } } } ?: t0
-            if (!t.isNullOrEmpty()) { shotItem = null; shotVideo = null; st.shotVideo = false; st.shotFile = ""; st.shotThumb = null; quickClip = t; quickAt = SystemClock.uptimeMillis(); quickLeft = 1; quickPinned = false; st.quickPinned = false; quickExpiry.removeCallbacks(quickExpire); quickExpiry.postDelayed(quickExpire, 120_000L); updateSuggestions()
+            if (!t.isNullOrEmpty()) { if (st.clipItems.none { it.image == null && it.text == t }) st.clipItems = listOf(ClipItem(-System.nanoTime(), t, null, System.currentTimeMillis(), false)) + st.clipItems
+                shotItem = null; shotVideo = null; st.shotVideo = false; st.shotFile = ""; st.shotThumb = null; quickClip = t; quickAt = SystemClock.uptimeMillis(); quickLeft = 1; quickPinned = false; st.quickPinned = false; quickExpiry.removeCallbacks(quickExpire); quickExpiry.postDelayed(quickExpire, 120_000L); updateSuggestions()
                 // the clipboard list is written off the main thread: a long copy (a page, a log) took seconds to save there, or failed, and the bar's quick paste never showed
                 scope.launch(Dispatchers.IO) { runCatching { ClipStore.addText(this@PulseKeyboardService, t) }.getOrNull()?.let { l -> withContext(Dispatchers.Main) { st.clipItems = l } } }
                 if (t.length <= 600) st.clips = (listOf(t) + st.clips.filter { it != t }).take(20) }
@@ -403,9 +407,12 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             android.widget.Toast.makeText(this, com.umutk.pulse.tr("This field takes no pictures", "Bu alan resim kabul etmiyor"), android.widget.Toast.LENGTH_SHORT).show(); return
         }
         runCatching {
-            val f = java.io.File(path)
+            val f0 = java.io.File(path)
+            // a HEIC picture is sent as a JPEG unless the field takes HEIC itself
+            val heicOk = types.any { it == "image/heic" || it == "image/heif" || it == "image/*" || it == "*/*" }
+            val f = if (isHeic(f0, "") && !heicOk) heicToJpeg(f0) ?: f0 else f0
             val u = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.files", f)
-            val mime = if (f.inputStream().use { it.read() } == 0x89) "image/png" else "image/jpeg"
+            val mime = if (isHeic(f, "")) "image/heic" else if (f.inputStream().use { it.read() } == 0x89) "image/png" else "image/jpeg"
             val content = androidx.core.view.inputmethod.InputContentInfoCompat(u, android.content.ClipDescription("clip", arrayOf(mime)), null)
             androidx.core.view.inputmethod.InputConnectionCompat.commitContent(c, info!!, content, androidx.core.view.inputmethod.InputConnectionCompat.INPUT_CONTENT_GRANT_READ_URI_PERMISSION, null)
             st.panel = "keys"
@@ -573,7 +580,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         if ((shotItem != null || shotVideo != null) && !shotPinned) {
             val left = shotLeftMs()
             if (left > 500L) shotExpiry.postDelayed(shotExpire, left)
-            else { shotItem = null; shotVideo = null; shotGroup = emptyList(); st.shotCount = 0; st.shotVideo = false; st.shotFile = ""; st.shotThumb = null; updateSuggestions() }
+            else { shotItem = null; shotVideo = null; shotGroup = emptyList(); st.shotCount = 0; st.shotThumbs = emptyList(); st.shotVideo = false; st.shotFile = ""; st.shotThumb = null; updateSuggestions() }
         }
     }
     /** a video just downloaded, waiting in the same slot (its picture with a play mark): it is not kept in the clipboard, it is pasted from where it is */
@@ -709,18 +716,42 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         st.shotCount = shotGroup.size
         val mime = when (file.extension.lowercase()) { "png" -> "image/png"; "webp" -> "image/webp"; "gif" -> "image/gif"; "heic", "heif" -> "image/heic"; else -> "image/jpeg" }
         // the newest copy wins the slot: a screenshot takes it from a copied text
-        quickClip = null; shotItem = null; shotVideo = file; shotVideoMime = mime; st.shotVideo = false; shotAt = SystemClock.uptimeMillis(); shotPinned = false; st.quickPinned = false
+        quickClip = null; shotItem = null; shotVideo = file; shotVideoMime = mime; st.shotVideo = false; st.shotVideoPath = ""; st.shotFile = ""; st.shotFileName = ""; shotAt = SystemClock.uptimeMillis(); shotPinned = false; st.quickPinned = false
         // only a screenshot is kept in the clipboard history too; a camera photo or a downloaded picture is offered in the bar for a moment and nothing more
         val isShot = (file.name + "/" + file.path).lowercase(Locale.ROOT).let { both -> listOf("screenshot", "screen_shot", "screen shot", "screen-shot", "screencap", "screen_cap", "ekran g", "ekran_g", "ekrang", "capture", "smartselect", "scrnshot").any { it in both } }
         if (!st.incognito && isShot) scope.launch(Dispatchers.IO) { runCatching { val l = ClipStore.addImage(this@PulseKeyboardService, android.net.Uri.fromFile(file)); withContext(Dispatchers.Main) { st.clipItems = l } } }
-        st.shotThumb = withContext(Dispatchers.IO) { runCatching {
-            val bmp = android.graphics.BitmapFactory.decodeFile(file.path, android.graphics.BitmapFactory.Options().apply { inSampleSize = 8 }) ?: return@runCatching null
-            // the camera stores a portrait photo sideways with an orientation tag: it is turned upright here
-            val deg = when (android.media.ExifInterface(file.path).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1)) { 6 -> 90f; 3 -> 180f; 8 -> 270f; else -> 0f }
-            (if (deg == 0f) bmp else android.graphics.Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, android.graphics.Matrix().apply { postRotate(deg) }, true)).asImageBitmap()
-        }.getOrNull() }
+        st.shotThumb = withContext(Dispatchers.IO) { slotPicture(file, hit.first) }
+        // the stack shows its pictures side by side (up to three, each a different one), not one picture repeated behind itself
+        st.shotThumbs = if (shotGroup.size > 1) withContext(Dispatchers.IO) {
+            shotGroup.filter { it.path != file.path }.take(2).mapNotNull { g -> runCatching { slotPicture(g, -1L) }.getOrNull() }
+        } else emptyList()
         shotExpiry.removeCallbacks(shotExpire); shotExpiry.postDelayed(shotExpire, 15_000L)
         updateSuggestions()
+    }
+
+    /**
+     * The small picture of a screenshot or photo for the bar. A file found the moment it is made can still be half written (the decoder gives nothing),
+     * and HEIC is not read by the old decoder: it is tried again for a moment, then through the phone's own decoder and the gallery's thumbnail.
+     * Only when all of that fails is there no picture (the slot then shows the clipboard mark).
+     */
+    private suspend fun slotPicture(file: java.io.File, mediaId: Long): androidx.compose.ui.graphics.ImageBitmap? {
+        for (attempt in 0 until 6) {
+            val b = runCatching {
+                val bmp = android.graphics.BitmapFactory.decodeFile(file.path, android.graphics.BitmapFactory.Options().apply { inSampleSize = 8 })
+                    ?: if (android.os.Build.VERSION.SDK_INT >= 28) android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(file)) { d, info, _ ->
+                        d.setTargetSampleSize(maxOf(1, maxOf(info.size.width, info.size.height) / 480)); d.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE } else null
+                bmp ?: return@runCatching null
+                // the camera stores a portrait photo sideways with an orientation tag: it is turned upright here
+                val deg = when (android.media.ExifInterface(file.path).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1)) { 6 -> 90f; 3 -> 180f; 8 -> 270f; else -> 0f }
+                (if (deg == 0f) bmp else android.graphics.Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, android.graphics.Matrix().apply { postRotate(deg) }, true)).asImageBitmap()
+            }.getOrNull()
+            if (b != null) return b
+            if (mediaId > 0 && android.os.Build.VERSION.SDK_INT >= 29) runCatching {
+                contentResolver.loadThumbnail(android.content.ContentUris.withAppendedId(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, mediaId), android.util.Size(320, 320), null).asImageBitmap()
+            }.getOrNull()?.let { return it }
+            kotlinx.coroutines.delay(250L + attempt * 150L)
+        }
+        return null
     }
 
     /** A video that has just landed in the Download folder (finished in the last minute) goes to the right slot of the bar, as a picture with a play mark. */
@@ -762,7 +793,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         }.getOrNull() }
         quickClip = null; shotItem = null; shotVideo = java.io.File(path); shotVideoMime = mime
         shotAt = SystemClock.uptimeMillis(); shotPinned = false; st.quickPinned = false
-        st.shotThumb = thumb; st.shotVideo = true; st.shotFile = ""
+        st.shotThumb = thumb; st.shotVideo = true; st.shotVideoPath = path; st.shotFile = ""
         shotExpiry.removeCallbacks(shotExpire); shotExpiry.postDelayed(shotExpire, 15_000L)
         updateSuggestions()
     }
@@ -805,11 +836,14 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     }
 
     /** Pastes the video or picture [f] into the field when the field takes that kind (a chat that sends them), straight from where it is, through Pulse's file provider. */
-    private fun pasteVideo(f: java.io.File, mime: String) {
+    private fun pasteVideo(f0: java.io.File, mime0: String) {
         val c = currentInputConnection ?: return
         finishWord("", false)
         val info = currentInputEditorInfo
         val types = if (info != null) androidx.core.view.inputmethod.EditorInfoCompat.getContentMimeTypes(info) else emptyArray()
+        // a HEIC photo goes as a JPEG to a field that does not take HEIC (most chats ask for PNG, JPEG and GIF only)
+        var f = f0; var mime = mime0
+        if (isHeic(f0, mime0) && types.none { it == "image/heic" || it == "image/heif" || it == "image/*" || it == "*/*" }) heicToJpeg(f0)?.let { f = it; mime = "image/jpeg" }
         val kind = mime.substringBefore('/')
         if (types.none { it.startsWith("$kind/") || it == "*/*" }) {
             if (pasteViaClipboard(f, mime)) { st.panel = "keys"; return }
@@ -822,6 +856,21 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             st.panel = "keys"
         }
     }
+
+    /** A HEIC / HEIF picture, by its name or its header ("ftypheic", "ftypmif1" …). */
+    private fun isHeic(f: java.io.File, mime: String): Boolean {
+        if (mime == "image/heic" || mime == "image/heif" || f.extension.lowercase() in setOf("heic", "heif")) return true
+        return runCatching { val b = ByteArray(12); f.inputStream().use { it.read(b) }; String(b, 4, 8, Charsets.US_ASCII).let { it.startsWith("ftyphei") || it.startsWith("ftypmif") || it.startsWith("ftypheix") || it.startsWith("ftyphevc") } }.getOrDefault(false)
+    }
+
+    /** The JPEG copy of a HEIC picture in the cache (kept for the paste, replaced by the next one); null when Android cannot read it. */
+    private fun heicToJpeg(f: java.io.File): java.io.File? = runCatching {
+        val bmp = if (android.os.Build.VERSION.SDK_INT >= 28) android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(f)) { d, _, _ -> d.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE }
+            else android.graphics.BitmapFactory.decodeFile(f.path) ?: return@runCatching null
+        val out = java.io.File(cacheDir, "paste/" + f.nameWithoutExtension + ".jpg").also { it.parentFile?.mkdirs(); it.parentFile?.listFiles()?.forEach { o -> o.delete() } }
+        out.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 92, it) }
+        out
+    }.getOrNull()
 
     override fun onDestroy() {
         runCatching { unregisterReceiver(videoPlaybackReceiver) }
@@ -903,9 +952,12 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             // with "Block Circle to Search": the keys also stay above the home bar's strip (where a long press starts Circle to Search), so the bottom keys can be held
             androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(this) { v, insets ->
                 val c = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.displayCutout())
-                val home = if (KeyboardPrefs.blockCts) maxOf(insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.mandatorySystemGestures()).bottom,
-                    insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars()).bottom) else 0
-                v.setPadding(c.left, 0, c.right, maxOf(c.bottom, home))
+                // the navigation bar (or the home handle) never covers the bottom keys: where the system lets the keyboard draw under it, the keys stay above it
+                val nav = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars()).bottom
+                val home = if (KeyboardPrefs.blockCts) maxOf(insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.mandatorySystemGestures()).bottom, nav) else nav
+                // the camera's side sideways: both sides keep the same room (the keys stay centred), and that room is painted in the keyboard's colour (see paintRoot)
+                val side = maxOf(c.left, c.right)
+                v.setPadding(side, 0, side, maxOf(c.bottom, home))
                 insets
             }
             setViewTreeLifecycleOwner(o); setViewTreeSavedStateRegistryOwner(o)
@@ -915,6 +967,9 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         }
     }
 
+    /** The room left at the sides (the camera's cut-out sideways) and under the keys takes the keyboard's own colour instead of showing through. */
+    internal fun paintRoot(bg: Int?) { kbRoot?.let { r -> if (bg == null) r.background = null else r.setBackgroundColor(bg) } }
+
     override fun onEvaluateInputViewShown(): Boolean = true
 
     /**
@@ -922,6 +977,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
      * being started again: the keyboard opened as the text keys in a number field and turned into the number pad only with the first key. The kind is looked at again
      * at those moments (a new input, a moment after the start, the first selection change) and the number pad follows without a key.
      */
+    /** The input type the keys were last laid out for: a field that changes it later (no type at first, then text or a number) is laid out again at once. */
+    private var kindType = -1
     private fun syncKind(info: EditorInfo?) {
         info ?: return
         if (st.forceLayout != null || st.panel != "keys") return
@@ -985,10 +1042,12 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         // a terminal app asks for no input type at all: its keys stay plain (no open word), the bar of suggestions stays on
         // (an editor that declares no input type at all, a custom text box of an app, is treated the same way: its keys are plain, but the bar opens with the usual words)
         val nTerm = info.inputType == 0
+        val termChanged = nTerm != st.terminal
         st.terminal = nTerm
+        kindType = info.inputType
         // the command words (ls, cd, git ...) only in a real terminal (Termux and the like) or Pulse's own code editor; any other app's box with no input type gets the usual words
         termApp = nTerm && info.packageName.orEmpty().let { p -> p.startsWith("com.termux") || p == packageName || "terminal" in p.lowercase() || "ssh" in p.lowercase() || p.startsWith("jackpal") }
-        val changed = nAuto != noAuto || nPlain != st.plain || nEmail != emailField || nUri != uriField || nName != nameField
+        val changed = termChanged || nAuto != noAuto || nPlain != st.plain || nEmail != emailField || nUri != uriField || nName != nameField
         noAuto = nAuto; st.plain = nPlain; emailField = nEmail; uriField = nUri; nameField = nName
         passwordField = (cls == InputType.TYPE_CLASS_TEXT && v in setOf(InputType.TYPE_TEXT_VARIATION_PASSWORD, InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD)) ||
             (cls == InputType.TYPE_CLASS_NUMBER && v == InputType.TYPE_NUMBER_VARIATION_PASSWORD)
@@ -1054,7 +1113,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
         kbRoot?.let { v -> v.post { st.refreshInsets?.invoke(); v.requestLayout() } }
         // the app may still change the field's kind a moment after the start: it is looked at twice more
-        kbRoot?.let { v -> v.postDelayed({ syncKind(currentInputEditorInfo) }, 120); v.postDelayed({ syncKind(currentInputEditorInfo) }, 450) }
+        kbRoot?.let { v -> v.post { syncKind(currentInputEditorInfo) }; listOf(120L, 300L, 450L, 800L, 1400L).forEach { d -> v.postDelayed({ syncKind(currentInputEditorInfo) }, d) } }
         // the bar never opens empty: when nothing was put on it (the field answered late), the usual words of the language stand there
         kbRoot?.let { v -> v.postDelayed({ fillEmptyBar() }, 250); v.postDelayed({ fillEmptyBar() }, 700) }
     }
@@ -1136,6 +1195,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         // a picture still waiting is looked at again from the moment the keyboard is up
         if ((shotItem != null || shotVideo != null) && !shotPinned) { shotExpiry.removeCallbacks(shotExpire); shotExpiry.postDelayed(shotExpire, 15_000L) }
         super.onWindowShown(); backToKeys()
+        syncKind(currentInputEditorInfo)
         st.floatArmed = false
         // shown again with the same field (back from a screenshot or another window): the bar is made again, it is not left empty
         runCatching { updateSuggestions() }
@@ -1207,7 +1267,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     }
 
     private fun handleSelection(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int) {
-        if (st.numpad != (currentInputEditorInfo?.inputType?.and(InputType.TYPE_MASK_CLASS).let { it == InputType.TYPE_CLASS_NUMBER || it == InputType.TYPE_CLASS_PHONE || it == InputType.TYPE_CLASS_DATETIME })) syncKind(currentInputEditorInfo)
+        currentInputEditorInfo?.let { if (it.inputType != kindType || st.numpad != (it.inputType.and(InputType.TYPE_MASK_CLASS).let { c -> c == InputType.TYPE_CLASS_NUMBER || c == InputType.TYPE_CLASS_PHONE || c == InputType.TYPE_CLASS_DATETIME })) syncKind(it) }
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         selStart = newSelStart; selEnd = newSelEnd
         // the field was emptied by the app (its own send button, not the keyboard's Enter): nothing that was being mended may be written into the empty field afterwards,
@@ -1222,6 +1282,11 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         }
         // the field was emptied (a message was sent: the app clears it after the Enter) or the cursor jumped: the capital letter is worked out again from what is there now
         if (word.isEmpty() && newSelStart == newSelEnd && (newSelStart == 0 || Math.abs(newSelStart - oldSelStart) > 1)) updateCaps()
+        // everything (or the start of the text) is selected, Ctrl+A: what is typed now replaces it, so it starts with a capital as the text did
+        if (word.isEmpty() && newSelStart == 0 && newSelEnd > 0 && KeyboardPrefs.autoCap && !st.plain && st.shift != 2) {
+            val first = currentInputConnection?.getSelectedText(0)?.firstOrNull { !it.isWhitespace() }
+            if (first != null && first.isUpperCase()) { st.shift = 1; autoShift = true } else updateCaps()
+        }
         // the cursor went somewhere else after a correction: backspace must not undo that correction any more
         if (lastCorrection != null && word.isEmpty() && SystemClock.uptimeMillis() - corrAt > 300 && newSelStart != oldSelStart) lastCorrection = null
         // the cursor left the word under way (the user tapped elsewhere): the word is finished as it stands
@@ -2027,7 +2092,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         val w = slotWords.getOrNull(i).orEmpty()
         // the copied item in the right slot: held, a preview opens above the bar (the text in full, the picture bigger, the video playing)
         val sl = st.slots.getOrNull(i).orEmpty()
-        if (sl.startsWith("\u0002")) { st.previewShot = true; return }
+        if (sl.startsWith("\u0002")) { st.previewPath = shotItem?.image ?: shotVideo?.path ?: ""; st.previewShot = true; return }
         if (sl.startsWith("\u0001") && !sl.startsWith("\u0001🔑")) { quickClip?.let { st.previewText = it; return } }
         if (KeyboardPrefs.emojiPredictions && EmojiData.isSymbolSuggestion(w)) {
             val query = word.toString().ifBlank { prevWord.orEmpty() }
@@ -2093,6 +2158,13 @@ class PulseKeyboardService : InputMethodService(), KbActions {
 
     private var calcText: String? = null
 
+    /** One emoji of the right place, when it holds two or three: that one is written. */
+    override fun slotPick(i: Int, text: String) {
+        if (i !in slotWords.indices) return
+        slotWords[i] = text
+        slot(i)
+    }
+
     override fun slot(i: Int) {
         st.banAsk = -1
         calcText?.let { a -> if (i == 1 && st.slots.getOrNull(1) == a.trim()) { finishWord("", false); currentInputConnection?.commitText(a, 1); calcText = null; afterText(); return } }
@@ -2132,12 +2204,12 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                         delay(450)
                     }
                 }
-                shotGroup = emptyList(); st.shotCount = 0
+                shotGroup = emptyList(); st.shotCount = 0; st.shotThumbs = emptyList()
             } else if (v != null) pasteVideo(v, shotVideoMime) else shotItem?.let { pasteClip(it) }
             val pastedSources = (grp.ifEmpty { listOfNotNull(v) }).map { android.net.Uri.fromFile(it).toString() }.toSet()
             if (pastedSources.isNotEmpty()) st.clipItems = ClipStore.deleteSources(this, pastedSources)
             // what was pasted is not offered again: the stack is emptied also when the chip was held (pinned), or the next picture would carry it along
-            shotGroup = emptyList(); st.shotCount = 0
+            shotGroup = emptyList(); st.shotCount = 0; st.shotThumbs = emptyList()
             if (!shotPinned) { shotItem = null; shotVideo = null; st.shotVideo = false; st.shotFile = ""; st.shotThumb = null }; updateSuggestions(); return
         }
         // the one-time code of a notification: typed as it is (no space after it), then gone
@@ -2448,7 +2520,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 }
             }
             "menu" -> st.panel = if (st.panel == "menu") "keys" else "menu"
-            "clip" -> st.panel = if (st.panel == "clip") "keys" else "clip"
+            "clip" -> { st.panel = if (st.panel == "clip") "keys" else "clip"; if (st.panel == "clip") { runCatching { takeClip(false) }; st.clipItems = ClipStore.load(this) } }
             "auth" -> if (st.panel == "auth") st.panel = "keys" else openAuth()
             "vault" -> if (st.panel == "vault") st.panel = "keys" else openAuth { showVault() }
             // the Dictionary: the selected word, else the word before the cursor; its meanings and Wikipedia summary come from the net
@@ -2602,7 +2674,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             // media controls (WM Keyboard's idea): the music or video playing in any app
             "media" -> { val am = getSystemService(AUDIO_SERVICE) as android.media.AudioManager; listOf(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP).forEach { a -> am.dispatchMediaKeyEvent(android.view.KeyEvent(a, android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)) } }
             "mediaNext" -> { val am = getSystemService(AUDIO_SERVICE) as android.media.AudioManager; listOf(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP).forEach { a -> am.dispatchMediaKeyEvent(android.view.KeyEvent(a, android.view.KeyEvent.KEYCODE_MEDIA_NEXT)) } }
-            "onehand" -> { KeyboardPrefs.oneHand = when (KeyboardPrefs.oneHand) { "off" -> "right"; "right" -> "left"; else -> "off" }; KeyboardPrefs.save(this) }
+            // the choice with pictures (full, left, right, split) instead of cycling blind
+            "onehand" -> st.panel = if (st.panel == "layout") "keys" else "layout"
             "arrows" -> { KeyboardPrefs.arrows = !KeyboardPrefs.arrows; KeyboardPrefs.save(this) }
             "keyset" -> st.panel = if (st.panel == "keyset") "keys" else "keyset"
             "layout" -> st.panel = if (st.panel == "layout") "keys" else "layout"
@@ -2949,6 +3022,17 @@ class PulseKeyboardService : InputMethodService(), KbActions {
      * Ctrl, Alt, Win and Shift of the extra row: a finger held on one works as on a real keyboard (the keys pressed meanwhile get the modifier, which goes when the finger lifts);
      * a quick tap without another key still switches it on for the next key (and twice to lock it), as before.
      */
+    /** The Win key held: the action chosen in Settings (Pulse's Circle to Search by default; the keyboard goes down first so it is not in the picture). */
+    private fun winAction() {
+        val act = KeyboardPrefs.winAction
+        val pulse = act == KeyboardAssistant.PULSE
+        if (pulse && com.umutk.pulse.extras.cts.CircleToSearchAccessibilityService.instance != null) requestHideSelf(0)
+        kbRoot?.postDelayed({
+            if (!KeyboardAssistant.launch(this, act) { isInputViewShown })
+                android.widget.Toast.makeText(this, tr("Turn on Circle to Search in Pulse's Extra apps", "Pulse Ek uygulamalar'dan Circle to Search'ü aç"), android.widget.Toast.LENGTH_LONG).show()
+        }, if (pulse) 110L else 0L)
+    }
+
     override fun modHold(id: String, down: Boolean) {
         fun get() = when (id) { "ctrl" -> st.ctrl; "alt" -> st.alt; "win" -> st.win; else -> st.shiftMod }
         fun set(v: Int) { when (id) { "ctrl" -> st.ctrl = v; "alt" -> st.alt = v; "win" -> st.win = v; else -> st.shiftMod = v } }
@@ -2957,7 +3041,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             heldPrev[id] = get(); heldMods[id] = SystemClock.uptimeMillis(); heldUsed.remove(id)
             if (get() == 0) set(1)
             // the Win key held for a moment: Circle to Search, on purpose (it is blocked otherwise while the keyboard is up)
-            if (id == "win" && KeyboardPrefs.blockCts) { val t0 = heldMods[id]; kbRoot?.postDelayed({ if (heldMods[id] == t0 && id !in heldUsed) { heldUsed.add(id); CtsGuard.openNow(this@PulseKeyboardService) { isInputViewShown } } }, 450) }
+            if (id == "win" && KeyboardPrefs.winAction != KeyboardAssistant.NONE) { val t0 = heldMods[id]; kbRoot?.postDelayed({ if (heldMods[id] == t0 && id !in heldUsed) { heldUsed.add(id); set(heldPrev[id] ?: 0); winAction() } }, WIN_HOLD_MS) }
         } else {
             val prev = heldPrev.remove(id) ?: 0; val t0 = heldMods.remove(id) ?: return
             val used = heldUsed.remove(id)
@@ -3730,7 +3814,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         }
         if (lm != null) NeuralLm.took((System.nanoTime() - nnT0) / 1_000_000L)
         // a blocked word is never the correction, whichever of the ways found it
-        val fix = (swapFix ?: split ?: if (lm != null) (learned?.takeIf { it != lower }?.let { KeyboardDictionary.Cand(it, 40f, 0f) } ?: nnFix) else fix0)?.takeIf { !KeyboardDictionary.isBanned(it.word) }
+        val fix = (swapFix ?: split ?: if (lm != null) (learned?.takeIf { it != lower }?.let { KeyboardDictionary.Cand(it, 40f, 0f) } ?: nnFix) else fix0)?.takeIf { !KeyboardDictionary.isBanned(it.word) && !EmojiData.isTermWord(lower) }
         val others = (comp.map { it.word } + corr.map { it.word } + nnScore.keys).distinct().filter { it != lower && it != fix?.word && !KeyboardDictionary.isBanned(it) }
             .let { o -> if (nnScore.isEmpty()) o else o.sortedByKeyOnce { nnScore[it] ?: -1e9f } }
         // a word nothing is near (a slip the rule cannot reach): the bar is not left empty. A wider look for near words, and two words run together ("kşabye": "kısa bye")
@@ -3742,17 +3826,17 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         } else others
         val emojis = if (KeyboardPrefs.emojiPredictions) EmojiData.suggestions(this@PulseKeyboardService, lower) else emptyList()
         val emoji = emojis.firstOrNull()
-        val secondEmoji = emojis.getOrNull(1)
         val mid: String; val left: String; val right: String
         // Shift pressed while the word is open: the middle holds the capital-letter form (the one the correction would give, when there is one), and a tap puts it in
         val loc = lang.locale
         val capital = up && typed.isNotEmpty() && typed[0].isLetter() && typed[0].isLowerCase()
         fun capped(w: String) = if (capital) w.replaceFirstChar { it.titlecase(loc) } else w
-        if (fix != null) { mid = capped(cased(fix.word, typed)); left = secondEmoji ?: "\"$typed\""; right = emoji ?: others2.firstOrNull()?.let { cased(it, typed) }.orEmpty() }
-        else if (capital) { mid = capped(typed); left = secondEmoji ?: "\"$typed\""; right = emoji ?: others2.getOrNull(0)?.let { capped(cased(it, typed)) }.orEmpty() }
-        else { mid = typed; left = secondEmoji ?: others2.getOrNull(0)?.let { cased(it, typed) }.orEmpty(); right = emoji ?: others2.getOrNull(1)?.let { cased(it, typed) }.orEmpty() }
-        val words = if (secondEmoji != null) arrayOf(secondEmoji, mid, right)
-        else arrayOf(if (fix != null || capital) typed else left, mid, right)
+        // the emojis (two or three) all stand together in the right place; the left and the middle stay words
+        val packed = if (emojis.isNotEmpty()) EmojiData.pack(emojis.take(3)) else null
+        if (fix != null) { mid = capped(cased(fix.word, typed)); left = "\"$typed\""; right = packed ?: others2.firstOrNull()?.let { cased(it, typed) }.orEmpty() }
+        else if (capital) { mid = capped(typed); left = "\"$typed\""; right = packed ?: others2.getOrNull(0)?.let { capped(cased(it, typed)) }.orEmpty() }
+        else { mid = typed; left = others2.getOrNull(0)?.let { cased(it, typed) }.orEmpty(); right = packed ?: others2.getOrNull(1)?.let { cased(it, typed) }.orEmpty() }
+        val words = arrayOf(if (fix != null || capital) typed else left, mid, if (packed != null) emoji.orEmpty() else right)
         return Triple(listOf(left, mid, right), words, fix?.let { capped(cased(it.word, typed)) })
     }
 }

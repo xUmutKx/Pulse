@@ -211,6 +211,13 @@ fun StandaloneSetupScreen(id: String, onDone: () -> Unit) {
                 }
             }
         }
+        // the home-screen icon of this app: black AMOLED at first, or glass in a colour
+        com.umutk.pulse.Standalone.ALIAS?.takeIf { it in com.umutk.pulse.extras.store.LauncherGlass.ALIASES }?.let { al ->
+            WelcomeCard(tr("Home screen icon", "Ana ekran ikonu")) {
+                var hl by remember { mutableStateOf(com.umutk.pulse.extras.store.LauncherGlass.lookOf(ctx, al)) }
+                Box(Modifier.padding(top = 8.dp)) { com.umutk.pulse.extras.store.HomeIconLooks(al, hl) { l -> hl = l; com.umutk.pulse.extras.store.LauncherGlass.apply(ctx, al, l) } }
+            }
+        }
         // Pulse is on this phone too: its data for this app (settings, lists, notes ...) can be brought over once (the two apps keep separate copies afterwards)
         if (com.umutk.pulse.features.share.PulseShare.pulseThere(ctx) && com.umutk.pulse.features.share.PulseShareCatalog.specs.containsKey(id)) {
             var note by remember { mutableStateOf("") }

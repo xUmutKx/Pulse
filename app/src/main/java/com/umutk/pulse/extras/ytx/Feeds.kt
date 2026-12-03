@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -45,8 +46,30 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 
+
+/** The ids a feed has shown, with the hour they were shown; forgotten after three days (and only the last 3000 are kept). */
+internal object SeenFeed {
+    private const val KEEP_HOURS = 72L
+    private val prefs by lazy { YTXTubeApplication.appContext.getSharedPreferences("ytx_seen_feed", android.content.Context.MODE_PRIVATE) }
+    private fun now() = System.currentTimeMillis() / 3_600_000L
+    @Synchronized fun load(key: String): HashSet<String> {
+        val cut = now() - KEEP_HOURS
+        return prefs.getString(key, "").orEmpty().lineSequence().mapNotNull { l ->
+            val id = l.substringBefore(':'); val h = l.substringAfter(':', "0").toLongOrNull() ?: 0L
+            id.takeIf { it.isNotBlank() && h >= cut }
+        }.toHashSet()
+    }
+    @Synchronized fun add(key: String, ids: List<String>) {
+        if (ids.isEmpty()) return
+        val cut = now() - KEEP_HOURS; val h = now()
+        val kept = prefs.getString(key, "").orEmpty().lineSequence().filter { l -> (l.substringAfter(':', "0").toLongOrNull() ?: 0L) >= cut && l.substringBefore(':') !in ids }
+        val all = (kept + ids.map { "$it:$h" }).toList().takeLast(3000)
+        prefs.edit().putString(key, all.joinToString("\n")).apply()
+    }
+}
 
 @Stable
 class FeedState(
@@ -76,7 +99,9 @@ class FeedState(
     private var next: String? = null
     private var loaded = false
 
-    private val shown = HashSet<String>()
+    // the videos the feed already showed: kept on the phone for the home feed (a few days), so the next start and every refresh bring new ones
+    private val shown: HashSet<String> = if (freshOnRefresh && cacheKey != null) SeenFeed.load(cacheKey) else HashSet()
+    private fun markShown(ids: List<String>) { shown += ids; if (freshOnRefresh && cacheKey != null) SeenFeed.add(cacheKey, ids) }
     private var job: Job? = null
     val hasMore get() = next != null
     /** Takes out what was just marked "not interested" (or its channel) without loading again. */
@@ -106,7 +131,7 @@ class FeedState(
                     videos = list
                     next = it.next
                     generation++
-                    if (freshOnRefresh) it.videos.forEach { v -> shown += v.id }
+                    if (freshOnRefresh) markShown(it.videos.map { v -> v.id })
                     cacheKey?.let { k -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { FeedCache.write(k, list.take(40)) } }
                 }
                 .onFailure { error = if (videos.isEmpty()) friendly(it) else null }
@@ -123,9 +148,13 @@ class FeedState(
             runCatching { loader(token) }
                 .onSuccess { page ->
                     val seen = videos.mapTo(HashSet()) { it.id }
-                    val added = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { page.videos.filter { seen.add(it.id) && Taste.ok(it) } }
+                    val added = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                        val all = page.videos.filter { seen.add(it.id) && Taste.ok(it) }
+                        // seen at an earlier time: left out, unless that would leave the page empty
+                        if (freshOnRefresh) all.filter { it.id !in shown }.ifEmpty { all } else all
+                    }
                     videos = videos + added
-                    if (freshOnRefresh) added.forEach { v -> shown += v.id }
+                    if (freshOnRefresh) markShown(added.map { v -> v.id })
                     next = page.next
                 }
                 .onFailure { error = friendly(it) }
@@ -137,7 +166,9 @@ class FeedState(
 
 
 
-    private suspend fun loadFresh(): FeedPage {
+    private suspend fun loadFresh(): FeedPage = kotlinx.coroutines.coroutineScope {
+        // as Flow's home: next to the feed, the videos related to the last ones watched (asked at the same time), so a refresh always brings new ones
+        val near = async(kotlinx.coroutines.Dispatchers.IO) { relatedToWatched() }
         val first = loader(null)
         val fresh = LinkedHashMap<String, VideoItem>()
         var token = first.next
@@ -149,8 +180,21 @@ class FeedState(
             token = page.next
             pages++
         }
-        if (fresh.isEmpty()) return first
-        return FeedPage(fresh.values.toList(), token)
+        val watched = WatchedLog.recentIds(200)
+        val extra = near.await().filter { it.id !in shown && it.id !in fresh && it.id !in watched && Taste.ok(it) }
+        // one related video after every two of the feed
+        val mixed = ArrayList<VideoItem>(fresh.size + extra.size)
+        val ex = extra.iterator()
+        fresh.values.forEachIndexed { i, v -> mixed += v; if (i % 2 == 1 && ex.hasNext()) mixed += ex.next() }
+        ex.forEachRemaining { mixed += it }
+        if (mixed.isEmpty()) first else FeedPage(mixed, token)
+    }
+
+    /** The related videos of the three last watched (in parallel; nothing when nothing was watched or the network fails). */
+    private suspend fun relatedToWatched(): List<VideoItem> = kotlinx.coroutines.coroutineScope {
+        if (cacheKey != "home") return@coroutineScope emptyList()
+        WatchedLog.all().take(3).map { v -> async { runCatching { YouTube.details(v.id).related.take(8) }.getOrDefault(emptyList()) } }
+            .flatMap { it.await() }.distinctBy { it.id }.shuffled()
     }
 
     fun reset() {
@@ -161,7 +205,7 @@ class FeedState(
 
     private companion object {
         const val FRESH_TARGET = 16
-        const val FRESH_PAGES = 5
+        const val FRESH_PAGES = 3
     }
 
     private fun friendly(t: Throwable) = when (t) {
@@ -235,6 +279,8 @@ fun FeedList(
     channelAvatarSeed: Map<String, String?> = emptyMap(),
     /** Compact rows (a small picture at the left) instead of the big cards: the playlist page. */
     compact: Boolean = false,
+    /** Home: the card in the upper part of the screen plays muted over its picture (see HomePreview). */
+    preview: Boolean = false,
 ) {
     val c = MaterialTheme.colorScheme
     // "not interested": the video (or its channel) leaves the list at once
@@ -255,12 +301,17 @@ fun FeedList(
         }
     }
     LaunchedEffect(nearEnd, listVideos.size) { if (nearEnd && listVideos.isNotEmpty()) feed.loadMore() }
+    if (preview && !compact) HomePreviewEffects(list, listVideos)
     PullToRefresh(enabled = pullToRefresh, refreshing = feed.refreshing, onRefresh = feed::refresh, topPadding = indicatorTop) {
     LazyColumn(state = list, contentPadding = contentPadding) {
         header()
         // one kind of row, no item animation: the list reuses its rows as it scrolls and nothing is measured twice
         items(listVideos, key = { it.id }, contentType = { "video" }) { video ->
             if (compact) Box(Modifier.padding(horizontal = 16.dp)) { VideoRow(video, onClick = { onOpen(video) }) }
+            else if (preview) Box {
+                VideoCard(video, onClick = { onOpen(video) })
+                HomePreviewSurface(video.id, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+            }
             else VideoCard(
                 video,
                 onClick = { onOpen(video) },

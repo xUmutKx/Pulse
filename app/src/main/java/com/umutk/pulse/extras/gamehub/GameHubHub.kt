@@ -1213,6 +1213,8 @@ fun GameHubHub(onBack: () -> Unit) {
                             if (on) GameMenuService.start(ctx) else GameMenuService.stop(ctx)
                         }
                     }
+                    var coverIdle by remember { mutableStateOf(prefs(ctx).getInt("coverIdle", 30)) }
+                    ChoiceRow(pal, "lock", tr("Screen cover when idle", "Boşta ekran kapağı"), listOf(0 to tr("Off", "Kapalı"), 15 to "15 s", 30 to "30 s", 60 to "1 min", 120 to "2 min", 300 to "5 min"), coverIdle) { k -> coverIdle = k; prefs(ctx).edit().putInt("coverIdle", k).apply() }
                     SectionTitle(pal, tr("Access", "Erişim"))
                     Text(
                         when (mode) {
@@ -1641,6 +1643,7 @@ class GameMenuService : android.app.Service() {
             if (!pm.isInteractive) { h.postDelayed(this, 30_000); return }
             runCatching { check() }
             if (shown != null) lastGameAt = now
+            runCatching { idleCheck(now) }
             // ten minutes with no game on the screen: the service ends (the next game start brings it back)
             if (now - lastGameAt > 10 * 60_000L) { runCatching { stopSelf() }; return }
             h.postDelayed(this, if (shown != null) 2500 else 6000)
@@ -1748,7 +1751,7 @@ class GameMenuService : android.app.Service() {
     private fun handleY() = prefs(this).getInt("menuY", 0)
 
     private fun lp(w: Int, hgt: Int, x: Int = 0, y: Int = 0) = android.view.WindowManager.LayoutParams(w, hgt, android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-        android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, android.graphics.PixelFormat.TRANSLUCENT).apply {
+        android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or android.view.WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH, android.graphics.PixelFormat.TRANSLUCENT).apply {
         gravity = (if (onRight()) android.view.Gravity.END else android.view.Gravity.START) or android.view.Gravity.CENTER_VERTICAL; this.x = x; this.y = y
     }
 
@@ -1771,7 +1774,10 @@ class GameMenuService : android.app.Service() {
         v.setOnTouchListener { view, ev ->
             val l = view.layoutParams as android.view.WindowManager.LayoutParams
             when (ev.actionMasked) {
+                // a touch anywhere in the game (the handle watches outside touches): the game is in use, the idle cover waits
+                android.view.MotionEvent.ACTION_OUTSIDE -> { lastTouchAt = android.os.SystemClock.elapsedRealtime(); false }
                 android.view.MotionEvent.ACTION_DOWN -> {
+                    lastTouchAt = android.os.SystemClock.elapsedRealtime()
                     downX = ev.rawX; downY = ev.rawY; startY = l.y; moved = false
                     // a faded handle: the touch only shows it again
                     revealOnly = view.alpha < .5f
@@ -1829,10 +1835,26 @@ class GameMenuService : android.app.Service() {
     }
 
     private var cover: android.view.View? = null
+    /** The Pulse screen cover was opened by the game menu (so its closing restarts the idle wait). */
+    private var standByOurs = false
+    private var lastTouchAt = android.os.SystemClock.elapsedRealtime()
+
+    /** Seconds without a touch in a game before the screen cover comes up (0: never); 30 at first. */
+    private fun idleSecs() = prefs(this).getInt("coverIdle", 30)
+
+    private fun idleCheck(now: Long) {
+        // the cover was closed (double tap): the wait starts again from now
+        if (standByOurs && !com.umutk.pulse.features.StandBy.showing) { standByOurs = false; lastTouchAt = now }
+        val secs = idleSecs()
+        if (shown == null || secs <= 0 || cover != null || standByOurs || panel != null) { if (shown == null) lastTouchAt = now; return }
+        if (now - lastTouchAt > secs * 1000L) showCover()
+    }
 
     /** The screen cover: the whole screen turns black (saves an OLED screen's power) and ignores touches; a double tap takes it off. */
     private fun showCover() {
-        if (cover != null) return
+        if (cover != null || standByOurs) return
+        // the real Pulse screen cover (clock, music, neofetch … as chosen in Settings > Screen cover); the plain black one only when it cannot open
+        if (prefs(this).getBoolean("coverReal", true) && runCatching { com.umutk.pulse.features.StandBy.show(this) }.getOrDefault(false)) { standByOurs = true; return }
         val d = resources.displayMetrics.density
         val hint = android.widget.TextView(this).apply { text = tr("Double tap to turn the screen back on", "Ekranı geri açmak için çift dokun"); setTextColor(0x55FFFFFF); textSize = 12f; gravity = android.view.Gravity.CENTER }
         val box = android.widget.FrameLayout(this).apply { setBackgroundColor(0xFF000000.toInt()); addView(hint, android.widget.FrameLayout.LayoutParams(-1, -1)) }
@@ -1848,7 +1870,11 @@ class GameMenuService : android.app.Service() {
         handle?.visibility = android.view.View.INVISIBLE
     }
 
-    private fun hideCover() { cover?.let { v -> runCatching { wm.removeView(v) } }; cover = null; handle?.visibility = android.view.View.VISIBLE }
+    private fun hideCover() {
+        cover?.let { v -> runCatching { wm.removeView(v) } }; cover = null; handle?.visibility = android.view.View.VISIBLE
+        if (standByOurs) { runCatching { com.umutk.pulse.features.StandBy.hide(this) }; standByOurs = false }
+        lastTouchAt = android.os.SystemClock.elapsedRealtime()
+    }
 
     private fun openPanel(pkg: String) {
         val d = resources.displayMetrics.density

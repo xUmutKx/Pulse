@@ -170,3 +170,23 @@ pub extern "system" fn Java_com_umutk_pulse_extras_gamehub_NativeShelf_setBox<'l
 pub extern "system" fn Java_com_umutk_pulse_extras_gamehub_NativeShelf_clearBox(_e: JNIEnv, _c: JClass, h: jlong, i: jint) {
     st(h).shelf.clear_box(i.max(0) as usize);
 }
+
+#[no_mangle]
+pub extern "system" fn Java_com_umutk_pulse_extras_gamehub_NativeShelf_rotate(_e: JNIEnv, _c: JClass, h: jlong, d: jfloat) {
+    st(h).shelf.rotate(d);
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_umutk_pulse_extras_gamehub_NativeShelf_openCase(_e: JNIEnv, _c: JClass, h: jlong) {
+    st(h).shelf.open_case();
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_umutk_pulse_extras_gamehub_NativeShelf_closeCase(_e: JNIEnv, _c: JClass, h: jlong) {
+    st(h).shelf.close_case();
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_umutk_pulse_extras_gamehub_NativeShelf_caseOpen(_e: JNIEnv, _c: JClass, h: jlong) -> jboolean {
+    st(h).shelf.case_open() as jboolean
+}

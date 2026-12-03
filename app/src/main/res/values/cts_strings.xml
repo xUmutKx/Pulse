@@ -1,0 +1,484 @@
+﻿
+
+<resources>
+    <string name="cts_app_name">Circle to Search</string>
+    <string name="cts_a11y_description">Pulse Circle to Search: takes a screenshot when you trigger it and draws its trigger strips. Nothing is sent anywhere until you search.</string>
+
+    
+    <string name="cts_settings">Settings</string>
+    <string name="cts_general">General</string>
+    <string name="cts_back">Back</string>
+    <string name="cts_close">Close</string>
+    <string name="cts_cancel">Cancel</string>
+    <string name="cts_grant">Grant</string>
+    <string name="cts_dismiss">Dismiss</string>
+    <string name="cts_reset">Reset</string>
+    <string name="cts_save">Save</string>
+    <string name="cts_copy">Copy</string>
+    <string name="cts_share">Share</string>
+    <string name="cts_search">Search</string>
+    <string name="cts_delete">Delete</string>
+    <string name="cts_pin">Pin</string>
+    <string name="cts_label_selected">Selected</string>
+    <string name="cts_cd_dismiss">Dismiss</string>
+    <string name="cts_cd_selected">Selected</string>
+    <string name="cts_cd_reset">Reset</string>
+    <string name="cts_btn_close">Close</string>
+    <string name="cts_btn_cancel">Cancel</string>
+    <string name="cts_btn_grant">Grant</string>
+    <string name="cts_qr_action_copy">Copy</string>
+    <string name="cts_qr_vcard_fallback_name">Contact</string>
+    <string name="cts_status_on">ON</string>
+    <string name="cts_status_off">OFF</string>
+    <string name="cts_unknown_app">Unknown App</string>
+
+    
+    <string name="cts_header_title">Circle to Search</string>
+    <string name="cts_toast_getting_started">Set up the permissions, then choose your launch triggers.</string>
+    <string name="cts_subtitle_main">Search anything on your screen instantly.</string>
+    <string name="cts_label_required">REQUIRED:</string>
+    <string name="cts_label_accessibility_active">Accessibility Service Active</string>
+    <string name="cts_label_accessibility_active_subtitle">Unlocks every trigger: status bar, bubble &amp; hardware buttons</string>
+    <string name="cts_label_enable_accessibility">Enable Accessibility</string>
+    <string name="cts_label_enable_accessibility_subtitle">To do its job properly, the app needs this permission.</string>
+    <string name="cts_label_optional_assistant">OPTIONAL: For Home Button Trigger</string>
+    <string name="cts_label_default_assistant_set">Default Assistant Set</string>
+    <string name="cts_label_set_default_assistant">Set as Default Assistant</string>
+    <string name="cts_label_set_default_assistant_subtitle">Set app as your default assistant to trigger Circle to Search.</string>
+    <string name="cts_section_customization">CUSTOMIZATION</string>
+    <string name="cts_info_lens_needs_google">Lens needs Google App Installed. But Degoogled friends can stick with the versatile Multi-Search Engine mode.</string>
+    <string name="cts_toast_could_not_open_link">Could not open link</string>
+    <string name="cts_toast_accessibility_settings_error">Could not open Accessibility Settings</string>
+    <string name="cts_label_floating_bubble">Floating Bubble</string>
+    <string name="cts_label_dont_show_again">Don\'t show this again</string>
+    <string name="cts_btn_donate">Donate</string>
+
+    
+    <string name="cts_cd_granted">Granted</string>
+    <string name="cts_cd_active">Active</string>
+    <string name="cts_cd_overlay_settings">Overlay Settings</string>
+    <string name="cts_cd_screenshot">Screenshot</string>
+    <string name="cts_cd_close">Close</string>
+    <string name="cts_cd_google_search">Google Search</string>
+    <string name="cts_cd_menu">Menu</string>
+    <string name="cts_cd_logo">Logo</string>
+    <string name="cts_cd_voice_search">Voice Search</string>
+    <string name="cts_cd_lens">Lens</string>
+    <string name="cts_cd_translate">Translate</string>
+    <string name="cts_cd_github">Github</string>
+    <string name="cts_cd_donate">Donate</string>
+    <string name="cts_cd_telegram">Telegram</string>
+    <string name="cts_cd_privacy">Privacy</string>
+    <string name="cts_cd_move_up">Move Up</string>
+    <string name="cts_cd_move_down">Move Down</string>
+    <string name="cts_cd_back">Back</string>
+    <string name="cts_cd_delete">Delete</string>
+    <string name="cts_cd_search_icon">Search Icon</string>
+
+    
+    <string name="cts_label_smartscan">SmartScan</string>
+    <string name="cts_label_scan_qr">Scan QR</string>
+    <string name="cts_label_fullscreen">Fullscreen</string>
+    <string name="cts_label_gallery">Gallery</string>
+    <string name="cts_label_camera">Camera</string>
+    <string name="cts_label_translate_screen">Screen</string>
+    <string name="cts_toast_image_load_failed">Unable to load that image</string>
+    <string name="cts_picker_title">Add an image</string>
+    <string name="cts_picker_subtitle">Take a new photo, or pick one you already have.</string>
+    <string name="cts_picker_camera_caption">Take a photo</string>
+    <string name="cts_picker_gallery_caption">Choose existing</string>
+    <string name="cts_picker_no_camera">No camera app found</string>
+    <string name="cts_picker_camera_permission_denied">Camera access is needed to take a photo</string>
+    <string name="cts_picker_camera_unavailable">Could not open the camera</string>
+    <string name="cts_label_share">Share</string>
+    <string name="cts_label_extracting_entities">Extracting links &amp; info\u2026</string>
+    <string name="cts_label_open_app">Open: %1$s</string>
+
+    
+    <string name="cts_menu_mobile_mode">Mobile Mode</string>
+    <string name="cts_menu_desktop_mode">Desktop Mode</string>
+    <string name="cts_menu_light_mode">Light Mode</string>
+    <string name="cts_menu_dark_mode">Dark Mode</string>
+    <string name="cts_menu_hide_border">Hide Border</string>
+    <string name="cts_menu_show_border">Show Border</string>
+    <string name="cts_menu_refresh">Refresh</string>
+    <string name="cts_menu_copy_url">Copy URL</string>
+    <string name="cts_menu_open_in_browser">Open in Browser</string>
+    <string name="cts_menu_settings">Settings</string>
+    <string name="cts_menu_select_language_model">Select Language / Model</string>
+    <string name="cts_menu_import_model">Import Model (.traineddata)</string>
+
+    
+    <string name="cts_toast_translate_unavailable">Translation unavailable. Check accessibility service.</string>
+    <string name="cts_label_translating">Translating…</string>
+    <string name="cts_toast_saved_to_gallery">Saved to Gallery</string>
+    <string name="cts_toast_failed_to_save">Failed to save</string>
+    <string name="cts_toast_accessibility_permission_needed">Allow accessibility permission to use this feature</string>
+    <string name="cts_toast_copied">Copied</string>
+    <string name="cts_toast_cannot_open_link">Cannot open link</string>
+    <string name="cts_toast_text_copied">Text copied \u2713</string>
+    <string name="cts_toast_image_not_found">Image file not found</string>
+    <string name="cts_toast_lens_error_preparing">Error preparing image for Google Lens</string>
+    <string name="cts_toast_lens_not_available">Google Lens is not available on this device</string>
+    <string name="cts_toast_lens_launch_error">Error launching Google Lens</string>
+    <string name="cts_toast_split_screen_failed">Split Screen not supported or failed</string>
+    <string name="cts_toast_screen_off_requires_api">Screen Off requires Android 9+</string>
+    <string name="cts_toast_auto_rotate">Auto Rotate: %1$s</string>
+    <string name="cts_toast_auto_rotate_permission">Permission required for Auto Rotate</string>
+    <string name="cts_toast_enable_accessibility_tile">Please enable Circle to Search Accessibility Service</string>
+    <string name="cts_toast_save_failed">Save failed</string>
+
+    
+    <string name="cts_share_chooser_title">Share Selection</string>
+    <string name="cts_share_chooser_text">Share text via</string>
+    <string name="cts_share_chooser_pin">Share Pin</string>
+
+    
+    <string name="cts_entity_type_link">Link</string>
+    <string name="cts_entity_type_email">Email</string>
+    <string name="cts_entity_type_phone">Phone</string>
+    <string name="cts_entity_type_upi">UPI</string>
+
+    
+    <string name="cts_setting_friendly_messages_title">Friendly Messages</string>
+    <string name="cts_setting_friendly_messages_subtitle">Show random greeting messages on trigger</string>
+    <string name="cts_info_lens_mode_note">Lens mode needs the Google App to work its magic! &#x1FA84; Degoogled? Multi-Search mode has your back! &#x1F680;</string>
+    <string name="cts_section_search_engines">Search Engines</string>
+    <string name="cts_hint_tab_sequence">Long-press a search engine and drag to reorder</string>
+    <string name="cts_settings_rearrange_tabs_title">Rearrange tabs</string>
+    <string name="cts_settings_rearrange_tabs_subtitle">Long-press a chip and drag to change tab order</string>
+    <string name="cts_settings_tabs_section_multi">Multi-search</string>
+    <string name="cts_settings_tabs_section_web">Web search</string>
+    <string name="cts_settings_dev_title">AKS Labs</string>
+    <string name="cts_settings_dev_subtitle">Maker of Circle to Search</string>
+    <string name="cts_label_github">GitHub</string>
+    <string name="cts_label_telegram">Telegram</string>
+    <string name="cts_label_more_apps">More apps</string>
+
+    
+    <string name="cts_title_overlay_settings">Overlay Settings</string>
+    <string name="cts_overlay_setting_enable_title">Enable StatusBar Overlay</string>
+    <string name="cts_overlay_setting_enable_subtitle">Show trigger zone over status bar</string>
+    <string name="cts_overlay_setting_landscape_title">Landscape Mode</string>
+    <string name="cts_overlay_setting_landscape_subtitle">Keep overlay active in landscape</string>
+    <string name="cts_overlay_setting_show_title">Show Overlay</string>
+    <string name="cts_overlay_setting_show_subtitle">Show overlay to adjust position</string>
+    <string name="cts_overlay_a11y_off_title">Accessibility service is off</string>
+    <string name="cts_overlay_a11y_off_subtitle">Overlay strips can\'t appear until the accessibility service is enabled</string>
+    <string name="cts_overlay_a11y_off_enable">Enable</string>
+    <string name="cts_section_overlays">Overlays</string>
+    <string name="cts_btn_add_overlay">Add Overlay</string>
+    <string name="cts_label_no_overlays">No overlays added. Click Add Overlay to start.</string>
+    <string name="cts_label_overlay_number">Overlay %1$d</string>
+    <string name="cts_label_x_position">Horizontal Position (X): %1$ddp</string>
+    <string name="cts_label_y_position">Vertical Position (Y): %1$ddp</string>
+    <string name="cts_label_width">Width: %1$ddp</string>
+    <string name="cts_label_height">Height: %1$ddp</string>
+    <string name="cts_section_gestures">Gestures</string>
+    <string name="cts_gestures_subtitle">Configure taps, long press &amp; swipes</string>
+    <string name="cts_title_configure_gestures">Configure Gestures</string>
+    <string name="cts_title_select_action">Select Action</string>
+    <string name="cts_title_select_app">Select App</string>
+    <string name="cts_hint_search_apps">Search apps</string>
+
+    
+    <string name="cts_label_contact">Contact</string>
+    <string name="cts_qr_title_scanning">Scanning\u2026</string>
+    <string name="cts_qr_title_not_found">No QR Found</string>
+    <string name="cts_qr_title_result_of">Result %1$d of %2$d</string>
+    <string name="cts_qr_title_default">QR / Barcode</string>
+    <string name="cts_qr_scanning">Scanning\u2026</string>
+    <string name="cts_qr_not_found">No QR code detected</string>
+    <string name="cts_qr_action_open_link">Open Link</string>
+    <string name="cts_qr_action_copy_pass">Copy Pass</string>
+    <string name="cts_qr_action_call">Call</string>
+    <string name="cts_qr_action_sms">SMS</string>
+    <string name="cts_qr_action_amazon">Amazon</string>
+    <string name="cts_qr_action_google">Google</string>
+    <string name="cts_qr_action_maps">Maps</string>
+    <string name="cts_qr_action_search">Search</string>
+    <string name="cts_qr_action_translate">Translate</string>
+
+    
+    <string name="cts_title_more_apps">More Apps by AKS-Labs</string>
+    <string name="cts_subtitle_explore_projects">Explore our other projects</string>
+    <string name="cts_section_our_apps">OUR APPS</string>
+    <string name="cts_app_name_pixel_screenshots">Screenshots</string>
+    <string name="cts_app_desc_pixel_screenshots">Ever taken a screenshot and forgotten to organize it later? This app solves that in a pretty unique way.</string>
+    <string name="cts_app_name_tulsi_gallery">Tulsi Gallery</string>
+    <string name="cts_app_desc_tulsi_gallery">A sweet looking gallery app with OCR Text Search</string>
+    <string name="cts_app_name_circle_to_search_entry">Circle To Search</string>
+    <string name="cts_app_desc_circle_to_search_entry">Circle To Search with multi search engine support</string>
+    <string name="cts_app_name_chitralaya">Chitralaya Cloudgallery</string>
+    <string name="cts_app_desc_chitralaya">Privacy-focused Unlimited cloud storage</string>
+    <string name="cts_app_name_sandeshvahak">SandeshVahak</string>
+    <string name="cts_app_desc_sandeshvahak">Securely sync messages from your secondary device to your primary device using Telegram</string>
+    <string name="cts_btn_view_in_play_store">View in Play Store</string>
+    <string name="cts_subtitle_view_in_play_store"> </string>
+    <string name="cts_title_support_our_work">Support Our Work</string>
+    <string name="cts_subtitle_support">Your support helps us build better apps</string>
+    <string name="cts_section_choose_payment">CHOOSE PAYMENT METHOD</string>
+    <string name="cts_donate_github_sponsors">GitHub Sponsors</string>
+    <string name="cts_donate_github_sponsors_subtitle">Little to no fees</string>
+    <string name="cts_donate_upi">UPI (India) akslabs@upi</string>
+    <string name="cts_donate_upi_subtitle">Instant \u2022 No fees \u2022 Pay via UPI</string>
+    <string name="cts_donate_paypal">PayPal</string>
+    <string name="cts_donate_paypal_subtitle">Works, but not recommended</string>
+    <string name="cts_donate_paypal_note" formatted="false">PayPal cuts heavy fees on small donations — e.g. $1 sent arrives as about ₹53 ($0.60); roughly 40% is lost to fees &amp; conversion</string>
+    <string name="cts_label_foss">FOSS</string>
+    <string name="cts_label_badge_new">NEW</string>
+    
+    <string name="cts_ocr_lang_button_cd">OCR language</string>
+    <string name="cts_ocr_lang_title">OCR languages</string>
+    <string name="cts_ocr_lang_hint">Circle to Search will only try to detect the languages you check here. Leave Auto-detect checked to try all bundled languages — but note that auto-detect can sometimes fail to identify the language, so check a language manually if detection is unreliable.</string>
+    <string name="cts_ocr_lang_auto">Auto-detect (all languages)</string>
+    <string name="cts_ocr_lang_search">Search languages</string>
+    <string name="cts_ocr_lang_section">LANGUAGES</string>
+    <string name="cts_ocr_lang_auto_subtitle">Detects the script automatically using every bundled pack</string>
+    <string name="cts_ocr_lang_no_results">No languages match \"%1$s\"</string>
+    <string name="cts_ocr_lang_reset">Reset</string>
+    <string name="cts_ocr_lang_done">Done</string>
+
+    
+    <string name="cts_title_privacy">Privacy &amp; data use</string>
+    <string name="cts_privacy_subtitle">How the app handles data</string>
+    <string name="cts_privacy_group_device">Screen capture &amp; search</string>
+    <string name="cts_privacy_a_capture">When CircleToSearch is invoked, it captures the current screen and performs OCR locally on your device. When you draw a circle, the app crops the selected area locally and sends that image to enabled search services. No image is uploaded before you draw a circle.</string>
+    <string name="cts_privacy_a_no_collection">No accounts, analytics, ads, or trackers. The developer operates no backend server and does not receive your screen content or search data.</string>
+    <string name="cts_privacy_a_no_history">The app stores no search history, links, or logs.</string>
+    <string name="cts_privacy_group_control">What is sent, and when</string>
+    <string name="cts_privacy_a_user_action">When you start a search, only the cropped area is uploaded, directly to the selected search engine. The app sends nothing else and passes the image through no other server.</string>
+    <string name="cts_privacy_a_engine_control">All search engines are enabled by default and can be turned off individually in settings. If every engine is off, no search can run and nothing is uploaded.</string>
+    <string name="cts_privacy_reminder_title">What happens after you search</string>
+    <string name="cts_privacy_reminder_body">Once a search runs, the engine receives the image &amp; IP address and may store it on its infrastructure. Avoid searching private documents, or anything sensitive.</string>
+    <string name="cts_privacy_reminder_policies_title">Engines\' own policies apply</string>
+    <string name="cts_privacy_reminder_policies_body">How long a search engine keeps the image &amp; IP address, and how it processes it, is defined by that engine\'s privacy policy. This app is not affiliated with any search engine and cannot influence their handling of your data.</string>
+    <string name="cts_privacy_accept_label">I have read and understood the above</string>
+    <string name="cts_onboarding_skip">Skip</string>
+    <string name="cts_onboarding_back">Back</string>
+    <string name="cts_onboarding_next">Next</string>
+    <string name="cts_onboarding_accept_finish">Accept &amp; Finish</string>
+
+    
+    <string name="cts_title_accessibility_permission">Grant Accessibility Permission</string>
+    <string name="cts_body_accessibility_permission">This permission is required to capture the screen and detect the double tap gesture to trigger Circle to Search or other actions. If the app is used as your default assistant, this permission is optional.</string>
+    <string name="cts_label_accessibility_agree">I understand how this permission will be used and agree to proceed</string>
+
+    
+    <string name="cts_label_scanning_text">Scanning text\u2026</string>
+    <string name="cts_title_select_ocr_model">Select OCR Model</string>
+    <string name="cts_label_no_text_found">No text found on screen.</string>
+    <string name="cts_label_language_detect_failed">Failed to auto-detect language.</string>
+    <string name="cts_toolbar_btn_copy">Copy</string>
+    <string name="cts_toolbar_btn_share">Share</string>
+    <string name="cts_toolbar_btn_translate">Translate</string>
+    <string name="cts_toolbar_btn_all">All</string>
+    <string name="cts_toolbar_btn_cancel">Cancel</string>
+
+    
+    <string name="cts_section_search_method">SEARCH METHOD</string>
+    <string name="cts_search_method_multi">Multi-Search</string>
+    <string name="cts_search_method_lens">Google Lens</string>
+    <string name="cts_search_method_ask">Ask every time</string>
+    <string name="cts_search_method_off">Off</string>
+    <string name="cts_ask_visual_search_prompt">Are you sure you want to search the circled area?</string>
+    <string name="cts_ask_confirm_yes">Yes</string>
+    <string name="cts_ask_confirm_no">No</string>
+    <string name="cts_search_method_ask_desc">Ask before uploading a capture</string>
+    <string name="cts_search_method_off_desc">Visual search disabled — nothing leaves your device</string>
+
+    
+    <string name="cts_chooser_google_lens">Search with Google Lens</string>
+
+    
+    <string name="cts_pinned_btn_share">Share</string>
+    <string name="cts_pinned_btn_delete">Delete</string>
+    <string name="cts_pinned_btn_save">Save</string>
+
+    
+    <string name="cts_tile_label">Circle to Search</string>
+
+    
+    <string name="cts_support_title">Help Keep This Project Alive! \u2764\uFE0F</string>
+    <string name="cts_support_body">If you like CircleToSearch and want to support its development, please consider donating. Your support will help me dedicate more time and resources to this project and help make it even better. Thank you for your support!</string>
+
+    
+
+    
+    <string name="cts_action_none">No Action</string>
+    <string name="cts_action_screenshot">Take Screenshot</string>
+    <string name="cts_action_flashlight">Flashlight</string>
+    <string name="cts_action_home">Go Home</string>
+    <string name="cts_action_back">Go Back</string>
+    <string name="cts_action_recents">Recent Apps</string>
+    <string name="cts_action_lock_screen">Lock Screen</string>
+    <string name="cts_action_open_notifications">Open Notifications</string>
+    <string name="cts_action_quick_settings">Quick Settings</string>
+    <string name="cts_action_cts_auto">Circle to Search</string>
+    <string name="cts_action_cts_lens">Google Lens Search</string>
+    <string name="cts_action_cts_multi">Multi-Search</string>
+    <string name="cts_action_split_screen">Split Screen</string>
+    <string name="cts_action_open_app">Open Application</string>
+    <string name="cts_action_scroll_top">Scroll to Top</string>
+    <string name="cts_action_scroll_bottom">Scroll to Bottom</string>
+    <string name="cts_action_screen_off">Turn Off Screen</string>
+    <string name="cts_action_toggle_auto_rotate">Toggle Auto Rotate</string>
+    <string name="cts_action_media_play_pause">Media Play/Pause</string>
+    <string name="cts_action_media_next">Media Next</string>
+    <string name="cts_action_media_previous">Media Previous</string>
+
+    
+    <string name="cts_gesture_double_tap">Double Tap</string>
+    <string name="cts_gesture_long_press">Long Press</string>
+    <string name="cts_gesture_triple_tap">Triple Tap</string>
+    <string name="cts_gesture_swipe_up">Swipe Up</string>
+    <string name="cts_gesture_swipe_down">Swipe Down</string>
+    <string name="cts_gesture_swipe_left">Swipe Left</string>
+    <string name="cts_gesture_swipe_right">Swipe Right</string>
+
+    
+    <string name="cts_engine_google">Google</string>
+    <string name="cts_engine_bing">Bing</string>
+    <string name="cts_engine_yandex">Yandex</string>
+    <string name="cts_engine_tineye">TinEye</string>
+
+    
+    <string name="cts_settings_preload_title">Preload search engines</string>
+    <string name="cts_settings_preload_subtitle">Choose which engines preload automatically</string>
+    <string name="cts_preload_sub_on">Preloads automatically in multi-search</string>
+    <string name="cts_preload_sub_off">Loads only when you open its tab</string>
+    <string name="cts_preload_off_title">Preloading is off for %1$s</string>
+    <string name="cts_preload_off_note">This tab stays empty until you load it.</string>
+    <string name="cts_preload_on_note">This tab will preload from your next search.</string>
+    <string name="cts_preload_load_now">Load now</string>
+    <string name="cts_preload_turn_on">Turn on preloading</string>
+
+    
+    <string name="cts_engine_duckduckgo">DuckDuckGo</string>
+    <string name="cts_engine_brave">Brave Search</string>
+    <string name="cts_engine_startpage">Startpage</string>
+    <string name="cts_engine_mojeek">Mojeek</string>
+    <string name="cts_engine_duckai">Duck.ai</string>
+    
+    <string name="cts_web_menu_copy_link">Copy link URL</string>
+    <string name="cts_web_menu_open_browser">Open in browser</string>
+    <string name="cts_web_menu_share">Share</string>
+    <string name="cts_web_menu_copy_image">Copy image URL</string>
+    <string name="cts_web_menu_save_image">Save image</string>
+    <string name="cts_web_menu_image_saved">Image saved to Pictures/CircleToSearch</string>
+    <string name="cts_web_menu_copy_link_text">Copy link text</string>
+    <string name="cts_web_menu_open_link">Open link</string>
+    <string name="cts_web_menu_open_image">Open image</string>
+    <string name="cts_engine_braveai">Brave AI</string>
+
+    
+    <string name="cts_qs_tile_label">CTS</string>
+    <string name="cts_qs_translate_label">Translate</string>
+    <string name="cts_qs_screen_translate_label">Screen Translate</string>
+    <string name="cts_qs_camera_label">Camera</string>
+
+    
+    <string name="cts_title_settings">Settings</string>
+    <string name="cts_cd_app_icon">App icon</string>
+    <string name="cts_label_triggers">TRIGGERS</string>
+    <string name="cts_section_triggers">TRIGGERS</string>
+    <string name="cts_section_hardware_buttons">HARDWARE BUTTONS</string>
+    <string name="cts_section_search">SEARCH</string>
+    <string name="cts_section_app">APP</string>
+    <string name="cts_triggers_card_title">Triggers</string>
+
+    
+    <string name="cts_settings_cat_triggers_subtitle">Status bar, bubble &amp; hardware buttons</string>
+    <string name="cts_settings_cat_zones">Custom overlay</string>
+    <string name="cts_settings_cat_zones_subtitle">Position, size &amp; gestures</string>
+    <string name="cts_settings_cat_search">Search</string>
+    <string name="cts_settings_cat_search_subtitle">Lens or Multi-Search launch mode</string>
+    <string name="cts_settings_ai_prompt_title">Set custom prompt</string>
+    <string name="cts_ai_prompt_engine_title">%1$s prompt</string>
+    <string name="cts_ai_prompt_subtitle">Sent with the circled image to Duck.ai and Brave Leo</string>
+    <string name="cts_engine_braveleo">Brave Leo</string>
+    <string name="cts_settings_cat_general_subtitle">Offline translator &amp; app options</string>
+    <string name="cts_settings_cat_about">About</string>
+    <string name="cts_settings_cat_about_subtitle">Version, licenses &amp; credits</string>
+    <string name="cts_section_launch_methods">LAUNCH METHODS</string>
+    <string name="cts_section_behavior">BEHAVIOR</string>
+    <string name="cts_about_version">Version</string>
+    <string name="cts_about_source_code">Source code</string>
+    <string name="cts_about_source_subtitle">github.com/aks-labs</string>
+    <string name="cts_about_donate_subtitle">Support ongoing development</string>
+    <string name="cts_wizard_title">Grant permissions to get started</string>
+    <string name="cts_wizard_hint">Grant any one to continue</string>
+    <string name="cts_wizard_a11y_title">Accessibility</string>
+    <string name="cts_wizard_assistant_title">Assistant</string>
+    <string name="cts_wizard_grant">Grant</string>
+    <string name="cts_wizard_granted">Granted</string>
+    <string name="cts_assistant_sheet_title">Use as your assistant</string>
+    <string name="cts_assistant_sheet_body">Set CircleToSearch as your device\'s assistant. Then the normal way your device opens an assistant — long-press Home, hold the gesture handle, etc. — will open CircleToSearch instead.</string>
+    <string name="cts_assistant_opt_set_title">Set as default assistant</string>
+    <string name="cts_home_running_title">Circle to search</string>
+    <string name="cts_home_running_state">running</string>
+    <string name="cts_home_section_more">More</string>
+    <string name="cts_home_custom_overlay">Custom overlay</string>
+    <string name="cts_home_additional_settings">Additional settings</string>
+    <string name="cts_home_bottom_edge_title">Bottom edge long-press</string>
+    <string name="cts_home_bottom_edge_subtitle">Hold a bottom corner or the centre to start</string>
+    <string name="cts_home_corner_left">Left</string>
+    <string name="cts_home_corner_right">Right</string>
+    <string name="cts_home_bottom_mid_title">Mid</string>
+    <string name="cts_home_corner_size">Corner size</string>
+    <string name="cts_home_mid_size">Mid size</string>
+    <string name="cts_home_assistant_setup_subtitle">Set as default assistant, then long-press the Home button to launch Circle to Search</string>
+    <string name="cts_home_assistant_ready_subtitle">Use as your default assistant to launch Circle to Search</string>
+    <string name="cts_home_ready">Ready</string>
+    <string name="cts_home_set_up">Set up</string>
+    <string name="cts_home_hw_title">Hardware buttons</string>
+    <string name="cts_home_hw_count">%1$d on</string>
+    <string name="cts_home_hw_none">None on</string>
+    <string name="cts_info_screen_title">App Info</string>
+    <string name="cts_section_permissions">PERMISSIONS</string>
+    <string name="cts_info_section_about">ABOUT</string>
+    <string name="cts_info_status_active">Active</string>
+    <string name="cts_info_status_off">Off</string>
+    <string name="cts_info_status_needs_a11y">Needs accessibility</string>
+    <string name="cts_info_permissions_label">Permissions granted</string>
+    <string name="cts_info_triggers_label">Active triggers</string>
+    <string name="cts_info_method_hardware">Hardware buttons</string>
+    <string name="cts_info_package">Package</string>
+    <string name="cts_info_build">Build</string>
+    <string name="cts_info_build_debug">Debug</string>
+    <string name="cts_info_build_release">Release</string>
+    <string name="cts_info_made_by_akslabs">Made by AKS Labs</string>
+    <string name="cts_trigger_name_statusbar">Status bar</string>
+    <string name="cts_trigger_name_bubble">Bubble</string>
+    <string name="cts_trigger_name_assistant">Default assistant</string>
+    <string name="cts_trigger_statusbar_title">Status bar double-tap</string>
+    <string name="cts_trigger_statusbar_subtitle">Double-tap the status bar area to start</string>
+    <string name="cts_trigger_notch_title">Double-tap Notch</string>
+    <string name="cts_label_email">Email</string>
+    <string name="cts_settings_made_by">Made by</string>
+    <string name="cts_label_source_code">Source code</string>
+    <string name="cts_notch_gesture_label">Gesture</string>
+    <string name="cts_notch_gesture_double_tap">Double tap</string>
+    <string name="cts_notch_gesture_long_press">Long press</string>
+    <string name="cts_notch_gesture_triple_tap">Triple tap</string>
+    <string name="cts_notch_hint_double_tap">Double-tap the notch to start</string>
+    <string name="cts_notch_hint_long_press">Long-press the notch to start</string>
+    <string name="cts_notch_hint_triple_tap">Triple-tap the notch to start</string>
+    <string name="cts_home_statusbar_width">Width</string>
+    <string name="cts_home_statusbar_height">Height</string>
+    <string name="cts_home_statusbar_ypos">Vertical position</string>
+    <string name="cts_trigger_bubble_subtitle">Tap floating button to start</string>
+    <string name="cts_trigger_double_vol_up_title">Double-tap Volume Up</string>
+    <string name="cts_trigger_double_vol_down_title">Double-tap Volume Down</string>
+    <string name="cts_trigger_long_vol_up_title">Hold Volume Up</string>
+    <string name="cts_trigger_long_vol_down_title">Hold Volume Down</string>
+    <string name="cts_trigger_vol_up_down_title">Volume Up + Volume Down</string>
+    <string name="cts_trigger_hw_subtitle">Starts Circle to Search</string>
+    <string name="cts_trigger_hw_vol_subtitle">Double-tap starts Circle to Search; a single tap still works normally</string>
+    <string name="cts_trigger_hw_long_subtitle">Hold briefly starts Circle to Search; tapping still works normally</string>
+    <string name="cts_trigger_qs_title">Quick Settings tiles</string>
+    <string name="cts_trigger_qs_subtitle">Add the CTS, Translate, Screen Translate and Camera tiles from the Quick Settings edit screen</string>
+    <string name="cts_trigger_hw_notice">Hardware button triggers need the accessibility service enabled.</string>
+    <string name="cts_label_translator_title">Offline Translator</string>
+    <string name="cts_label_translator_subtitle">Open the translator home screen</string>
+</resources>

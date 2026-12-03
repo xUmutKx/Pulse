@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.LocalFlorist
@@ -128,6 +129,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -249,6 +251,8 @@ fun KeyboardView(st: KbState, act: KbActions, themeId: String = KeyboardPrefs.th
     val sysCtx = androidx.compose.ui.platform.LocalContext.current
     remember(st.dark) { KeyboardThemes.loadSystem(sysCtx); st.dark }   // the phone's colours for the "System colours" tone
     val th = KeyboardThemes.of(themeId, st.dark).tuned()
+    // the window's side room (the camera's cut-out sideways) is the board's colour; the iOS panel is see-through, so it stays clear there
+    if (act is PulseKeyboardService) androidx.compose.runtime.SideEffect { act.paintRoot(if (th.ios) null else th.bg.toArgb()) }
     val hue: androidx.compose.runtime.State<Float>? = if (KeyboardPrefs.rgbNow > 0) androidx.compose.animation.core.rememberInfiniteTransition(label = "rgb").animateFloat(0f, 360f, androidx.compose.animation.core.infiniteRepeatable(tween((14000 * 100 / KeyboardPrefs.rgbSpeed.coerceIn(25, 300)), easing = androidx.compose.animation.core.LinearEasing)), label = "hue") else null
     // the person's own font for the labels (Settings > Keyboard > Look), when one was picked
     val ctx0 = androidx.compose.ui.platform.LocalContext.current
@@ -373,7 +377,7 @@ private fun KeyboardViewBody(th: KbTheme, st: KbState, act: KbActions, modifier:
                 }
                 .clip(RoundedCornerShape(16.dp)).keyboardBoard(th).boardWash(KeyboardPrefs.boardFxNow)
                 else if (one == "off") Modifier.fillMaxWidth() else Modifier.fillMaxWidth(.82f).align(if (one == "left") Alignment.TopStart else Alignment.TopEnd))
-                .padding(horizontal = if (float) 12.dp else if (th.samsung && !phoneLand) 6.dp else if (phoneLand || (KeyboardPrefs.emojiFull && st.panel == "emoji")) 2.dp else (if (KeyboardPrefs.compact) maxOf(KeyboardPrefs.sidePad, cfg.screenWidthDp * (100 - KeyboardPrefs.compactPct) / 200) else KeyboardPrefs.sidePad).coerceAtMost(((cfg.screenWidthDp - 140) / 2).coerceAtLeast(2)).dp).padding(bottom = KeyboardPrefs.bottomPad.dp),
+                .padding(horizontal = if (float) 12.dp else if (th.samsung && !phoneLand) 6.dp else if (phoneLand || (KeyboardPrefs.emojiFull && st.panel == "emoji")) 2.dp else (if (KeyboardPrefs.compact) maxOf(KeyboardPrefs.sidePad, cfg.screenWidthDp * (100 - KeyboardPrefs.compactPct) / 200) else KeyboardPrefs.sidePad).coerceAtMost(((cfg.screenWidthDp - 140) / 2).coerceAtLeast(2)).dp).padding(bottom = (if (phoneLand) KeyboardPrefs.landBottomPad else KeyboardPrefs.bottomPad).dp),
         ) {
             // the floating keyboard is 90 percent wide and moves by its handle anywhere on the screen (the drag itself is read above, on the window)
             // the handle: one line; tapped, its two halves turn into an X (an animation, no icon), which closes the keyboard on a second tap; after three seconds it is a line again
@@ -484,7 +488,18 @@ private fun Panel(p: String, th: KbTheme, st: KbState, act: KbActions, keyH: and
             else -> when {
                 st.forceLayout == "game" -> GamePad(th, act, keyH)
                 st.forceLayout == "numpad" || (st.numpad && st.forceLayout == null) -> NumPad(th, st, act, keyH)
-                else -> KeysPanel(th, st, act, keyH)
+                else -> {
+                    // a wide tablet keyboard: the keys in the middle, a tool at each side (calculator, number pad) in the room that was empty
+                    val cfgS = androidx.compose.ui.platform.LocalConfiguration.current
+                    val wide = cfgS.smallestScreenWidthDp >= 600 && cfgS.screenWidthDp >= 900 && !LocalOverlayKb.current && !KeyboardPrefs.floatNow
+                    val l = KeyboardPrefs.sideLeft.takeIf { wide && it != "none" }; val r = KeyboardPrefs.sideRight.takeIf { wide && it != "none" }
+                    if (l == null && r == null) KeysPanel(th, st, act, keyH)
+                    else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                        if (l != null) KbSideTool(l, th, act, keyH)
+                        Column(Modifier.weight(1f)) { KeysPanel(th, st, act, keyH) }
+                        if (r != null) KbSideTool(r, th, act, keyH)
+                    }
+                }
             }
         }
     }
@@ -531,7 +546,7 @@ private fun LayoutPanel(th: KbTheme, st: KbState, keyH: androidx.compose.ui.unit
         Triple("game", tr("Game controls", "Oyun tuşları"), "SportsEsports"),
         Triple("gamepad", tr("Gamepad", "Gamepad"), "SportsEsports"),
     )
-    Column(Modifier.fillMaxWidth().height(keyH * 4f), verticalArrangement = Arrangement.SpaceEvenly) {
+    Column(Modifier.fillMaxWidth().height(keyH * 4.9f), verticalArrangement = Arrangement.SpaceEvenly) {
         Text(tr("Key layout", "Tuş düzeni"), color = th.sub, fontSize = 12.sp, modifier = Modifier.padding(start = 14.dp))
         options.forEach { (v, label, icon) ->
             // the gamepad is one of the layouts: it opens its own panel
@@ -555,12 +570,49 @@ private fun LayoutPanel(th: KbTheme, st: KbState, keyH: androidx.compose.ui.unit
                 Icon(if (icon == "SportsEsports") Icons.Rounded.SportsEsports else kbIcon(th, icon), null, tint = if (on) th.accent else th.text, modifier = Modifier.size(22.dp))
                 Text(label, color = if (on) th.accent else th.text, fontSize = 16.sp, fontWeight = if (on) FontWeight.Medium else FontWeight.Normal, modifier = Modifier.weight(1f).padding(start = 12.dp))
                 LayoutMiniPreview(th, v, st.lang)
-                if (on) Icon(kbIcon(th, "Check"), null, tint = th.accent, modifier = Modifier.size(20.dp))
+                // the tick keeps its place whether it shows or not, so the picture never moves
+                Box(Modifier.padding(start = 6.dp).size(20.dp)) { if (on) Icon(kbIcon(th, "Check"), null, tint = th.accent, modifier = Modifier.size(20.dp)) }
+            }
+        }
+        // where the keys sit: full width, one hand at the left or right, split in two halves
+        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("off" to tr("Full", "Tam"), "left" to tr("Left", "Sol"), "right" to tr("Right", "Sağ"), "split" to tr("Split", "Bölünmüş")).forEach { (v, label) ->
+                val on = if (v == "split") KeyboardPrefs.split else !KeyboardPrefs.split && KeyboardPrefs.oneHand == v
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).border(2.dp, if (on) th.accent else Color.Transparent, RoundedCornerShape(8.dp)).clickable {
+                        if (v == "split") { KeyboardPrefs.split = true; KeyboardPrefs.oneHand = "off" } else { KeyboardPrefs.split = false; KeyboardPrefs.oneHand = v }
+                        KeyboardPrefs.save(ctx); st.panel = "keys"
+                    }.padding(4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    HandMiniPreview(th, v)
+                    Text(label, color = if (on) th.accent else th.text, fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(top = 2.dp))
+                }
             }
         }
         Row(Modifier.fillMaxWidth().clickable { st.panel = "keyset" }.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(kbIcon(th, "Keyboard"), null, tint = th.text, modifier = Modifier.size(22.dp))
             Text(tr("Key set", "Tuş seti"), color = th.text, fontSize = 16.sp, modifier = Modifier.weight(1f).padding(start = 12.dp))
+        }
+    }
+}
+
+/** A small picture of where the keys sit: [mode] off, left, right or split. */
+@Composable
+private fun HandMiniPreview(th: KbTheme, mode: String) {
+    val rows = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
+    Box(Modifier.fillMaxWidth().height(30.dp).clip(RoundedCornerShape(5.dp)).background(th.bg).padding(2.dp)) {
+        val align = when (mode) { "left" -> Alignment.CenterStart; "right" -> Alignment.CenterEnd; else -> Alignment.Center }
+        Column(Modifier.align(align).fillMaxWidth(if (mode == "left" || mode == "right") .72f else 1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            rows.forEach { r ->
+                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+                    val half = r.length / 2
+                    r.forEachIndexed { i, _ ->
+                        if (mode == "split" && i == half) Box(Modifier.weight(2.5f))
+                        Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(1.5.dp)).background(th.key))
+                    }
+                }
+            }
         }
     }
 }
@@ -643,7 +695,8 @@ private fun kbBarHeight(): androidx.compose.ui.unit.Dp {
     val height = if (KeyboardPrefs.floatNow && !LocalOverlayKb.current) 38.dp
         else if (cfg.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE && cfg.screenWidthDp < 600) 30.dp
         else if (KeyboardPrefs.theme == "samsung") 49.dp else 44.dp
-    return height * if (LocalOverlayKb.current) LocalOverlayScaleY.current else 1f
+    val pct = (if (cfg.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) KeyboardPrefs.landBarPct else KeyboardPrefs.barPct) / 100f
+    return height * pct * if (LocalOverlayKb.current) LocalOverlayScaleY.current else 1f
 }
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
@@ -743,7 +796,8 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
                                 ),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                if (suggestion.isNotBlank()) Text(suggestion, color = th.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (suggestion.startsWith(EmojiData.EMOJI_PACK)) EmojiPackSlot(suggestion, i, 16, act)
+                                else if (suggestion.isNotBlank()) Text(suggestion, color = th.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
@@ -765,16 +819,23 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
                     ), contentAlignment = Alignment.Center) {
                         if ((st.previewText != null || st.previewShot) && i == 2) SlotPreview(st, th)
                         if (st.banAsk == i) Icon(Icons.Rounded.Block, tr("Never suggest", "Bir daha önerme"), tint = th.accent, modifier = Modifier.size(26.dp))
+                        else if (s.startsWith(EmojiData.EMOJI_PACK)) EmojiPackSlot(s, i, 22, act)
                         else if (s.startsWith("\u0002")) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                             // the photo keeps its own shape (a portrait one stands upright), inside a box as tall as the bar allows
                             st.shotThumb?.let { Box(contentAlignment = Alignment.Center) {
-                                // a stack of pictures: two sheets peek out behind the first, and a number says how many
-                                // the sheets behind are the same picture, turned a little each way like a pile that was dropped; the top one is the real picture, whole
-                                if (st.shotCount > 1) {
-                                    Image(it, null, Modifier.height(36.dp).widthIn(max = 54.dp).rotate(-11f).offset((-3).dp, (-1).dp).clip(RoundedCornerShape(5.dp)).border(1.dp, th.bg, RoundedCornerShape(5.dp)), contentScale = ContentScale.Crop, alpha = .75f)
-                                    if (st.shotCount > 2) Image(it, null, Modifier.height(36.dp).widthIn(max = 54.dp).rotate(9f).offset(4.dp, (-2).dp).clip(RoundedCornerShape(5.dp)).border(1.dp, th.bg, RoundedCornerShape(5.dp)), contentScale = ContentScale.Crop, alpha = .85f)
+                                // a stack of pictures: the others of the stack stand fanned out to the left, each a different picture, so every one can be seen
+                                val others = st.shotThumbs
+                                if (st.shotCount > 1 && others.isNotEmpty()) Row(Modifier.padding(end = 2.dp), horizontalArrangement = Arrangement.spacedBy((-14).dp), verticalAlignment = Alignment.CenterVertically) {
+                                    others.asReversed().forEachIndexed { k, o ->
+                                        Image(o, null, Modifier.height(34.dp).width(30.dp).rotate(if (k % 2 == 0) -8f else -4f).clip(RoundedCornerShape(5.dp)).border(1.5.dp, th.bg, RoundedCornerShape(5.dp)), contentScale = ContentScale.Crop)
+                                    }
+                                    Image(it, null, Modifier.height(38.dp).widthIn(max = 44.dp).clip(RoundedCornerShape(5.dp)).border(1.5.dp, th.bg, RoundedCornerShape(5.dp)), contentScale = ContentScale.Crop)
+                                } else {
+                                    if (st.shotCount > 1) Image(it, null, Modifier.height(36.dp).widthIn(max = 54.dp).rotate(-9f).offset((-6).dp, 0.dp).clip(RoundedCornerShape(5.dp)).border(1.dp, th.bg, RoundedCornerShape(5.dp)), contentScale = ContentScale.Crop, alpha = .7f)
+                                    Image(it, null, Modifier.height(38.dp).widthIn(max = 58.dp).clip(RoundedCornerShape(5.dp)).then(if (st.shotCount > 1) Modifier.border(1.dp, th.bg, RoundedCornerShape(5.dp)) else Modifier), contentScale = ContentScale.Fit)
                                 }
-                                Image(it, null, Modifier.height(38.dp).widthIn(max = 58.dp).rotate(if (st.shotCount > 1) -3f else 0f).clip(RoundedCornerShape(5.dp)).then(if (st.shotCount > 1) Modifier.border(1.dp, th.bg, RoundedCornerShape(5.dp)) else Modifier), contentScale = ContentScale.Fit)
+                                // a video plays its first three seconds there, over and over, without sound
+                                if (st.shotVideo && st.shotVideoPath.isNotEmpty()) SlotVideo(st.shotVideoPath, Modifier.height(38.dp).aspectRatio((it.width.toFloat() / it.height.coerceAtLeast(1)).coerceIn(.4f, 2.4f)).clip(RoundedCornerShape(5.dp)))
                                 if (st.shotCount > 1) Text("${st.shotCount}", color = th.onAccent, fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                                     modifier = Modifier.align(Alignment.BottomEnd).background(th.accent, CircleShape).padding(horizontal = 5.dp, vertical = 1.dp))
                                 // a video: a small black disc with a white play mark in the middle, seen on a white picture too
@@ -841,6 +902,19 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/** The right place of the bar holding two or three emojis side by side: each is its own tap, a hold opens the emoji page for the word. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun EmojiPackSlot(s: String, i: Int, size: Int, act: KbActions) {
+    Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+        EmojiData.unpack(s).forEach { e ->
+            Box(Modifier.weight(1f).fillMaxHeight().combinedClickable(onClick = { act.slotPick(i, e) }, onLongClick = { act.longFeedback(); act.slotLong(i) }), contentAlignment = Alignment.Center) {
+                Text(e, fontSize = size.sp, maxLines = 1)
             }
         }
     }
@@ -1060,7 +1134,7 @@ private fun chordHint(st: KbState, ch: Char): String? {
 private fun holdName(key: KbKey, st: KbState): String? {
     val id = when (key.kind) {
         KeyKind.COMMA, KeyKind.PERIOD, KeyKind.MENU, KeyKind.EMOJI, KeyKind.LANG -> holdOf(key.kind).takeIf { it != "none" }
-        KeyKind.CHAR -> if ((st.numpad || st.forceLayout == "numpad") && key.label in listOf("1", "2", "3")) when (key.label) { "1" -> "clip"; "2" -> "auth"; else -> "vault" } else null
+        // (the number pad's 1, 2 and 3 no longer open the clipboard, the authenticator and the passwords when held: they are plain digits)
         else -> null
     } ?: return null
     return cornerName(id)
@@ -1165,9 +1239,13 @@ private fun KeysPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
             val sp = (n1 - rows[1].size) / 2f
             if (sp > 0) Spacer(sp); rows[1].forEachIndexed { i, k -> if (gapW > 0 && i == rows[1].size / 2) Spacer(gapW); Key(th, st, act, k, keyH) }; if (sp > 0) Spacer(sp)
         }
+        // a phone turned sideways: Ctrl and Alt stand beside Shift in the last letter row (Ctrl+A, Ctrl+C … without the extra row); a tablet has its extra row already
+        val cfgM = androidx.compose.ui.platform.LocalConfiguration.current
+        val mods = KeyboardPrefs.landMods && cfgM.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE && cfgM.screenWidthDp < 900 && cfgM.smallestScreenWidthDp < 600 && !(KeyboardPrefs.landProRow)
         Row(Modifier.fillMaxWidth()) {
             val side = ((n1 - rows[2].size) / 2f).coerceIn(1f, 2f)
             val rest = n1 - rows[2].size - 2 * side
+            if (mods) { ModKey(th, "Ctrl", st.ctrl, keyH) { act.extraKey("ctrl") }; ModKey(th, "Alt", st.alt, keyH) { act.extraKey("alt") } }
             Key(th, st, act, KbKey("", KeyKind.SHIFT, side), keyH)
             if (rest > 0) Spacer(rest / 2f)
             rows[2].forEachIndexed { i, k -> if (gapW > 0 && i == rows[2].size / 2) Spacer(gapW); Key(th, st, act, k, keyH) }
@@ -1198,6 +1276,19 @@ private fun KeysPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
         Key(th, st, act, KbKey(lang.name, KeyKind.SPACE, 5f), bh)
         Key(th, st, act, KbKey(".", KeyKind.PERIOD, 1f, KeyboardLayouts.popupPeriod), bh)
         Key(th, st, act, KbKey("", KeyKind.ENTER, 1.5f), bh)
+    } else if (th.ios) Column(Modifier.fillMaxWidth()) {
+        // iOS: 123, the space bar, return; under the keys the emoji face (and the globe with more languages) at the left, the microphone at the right
+        Row(Modifier.fillMaxWidth()) {
+            Key(th, st, act, KbKey(if (st.page == 0) "123" else "ABC", KeyKind.MODE, n1 * .21f), bh)
+            Key(th, st, act, KbKey("", KeyKind.SPACE, n1 * .57f), bh)
+            Key(th, st, act, KbKey("", KeyKind.ENTER, n1 * .22f), bh)
+        }
+        Row(Modifier.fillMaxWidth().height(keyH * .78f).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).clip(CircleShape).clickable { act.emojiPanel() }, contentAlignment = Alignment.Center) { Icon(kbIcon(th, "EmojiEmotions"), null, tint = th.text, modifier = Modifier.size(28.dp)) }
+            if (langs.size > 1) Box(Modifier.size(40.dp).clip(CircleShape).clickable { act.lang() }, contentAlignment = Alignment.Center) { Icon(kbIcon(th, "Language"), null, tint = th.text, modifier = Modifier.size(26.dp)) }
+            Box(Modifier.weight(1f))
+            Box(Modifier.size(40.dp).clip(CircleShape).clickable { act.menu("voice") }, contentAlignment = Alignment.Center) { Icon(toolIcon(th, "voice"), null, tint = th.text, modifier = Modifier.size(26.dp)) }
+        }
     } else Row(Modifier.fillMaxWidth()) {
         if (low && st.page == 0) Key(th, st, act, KbKey("", KeyKind.SHIFT, 1f), bh)
         Key(th, st, act, KbKey(if (st.page == 0) "?123" else "abc", KeyKind.MODE, (if (low) 1.0f else 1.2f) * (1f - KeyboardPrefs.modeShrink / 100f)), bh)
@@ -1215,6 +1306,15 @@ private fun KeysPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
 
 @Composable
 private fun RowScope.Spacer(w: Float) { Box(Modifier.weight(w)) }
+
+/** A modifier key in the letter rows (Ctrl, Alt): one tap holds it for the next key, two lock it; lit while on. */
+@Composable
+private fun RowScope.ModKey(th: KbTheme, label: String, level: Int, keyH: androidx.compose.ui.unit.Dp, onTap: () -> Unit) {
+    Box(Modifier.weight(1f).height(keyH).padding(horizontal = 2.dp, vertical = 3.dp).clip(RoundedCornerShape(8.dp))
+        .background(if (level > 0) th.accent else th.special).clickable(onClick = onTap), contentAlignment = Alignment.Center) {
+        Text(label, color = if (level > 0) th.onAccent else th.text, fontSize = 12.sp, fontWeight = if (level == 2) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+    }
+}
 
 /** A key set of its own, opened from the menu: modifiers, the F keys, the navigation keys and the arrows, in rows the width of the keyboard; "abc" goes back to the letters. */
 @Composable
@@ -1339,7 +1439,16 @@ private fun ExtraCell(th: KbTheme, w: androidx.compose.ui.unit.Dp, h: androidx.c
         }.padding(KeyboardPrefs.gap.dp / 2),
     ) {
         val on = level > 0
-        Box(Modifier.fillMaxSize().keyLook(th, if (on) th.accent else if (down) lerp(th.special, th.text, .2f) else th.special, down, RoundedCornerShape(th.radius.dp)), contentAlignment = Alignment.Center) {
+        // the Win key held: a light rises from the bottom of the key for the short hold that opens Circle to Search
+        val rise = remember { androidx.compose.animation.core.Animatable(0f) }
+        if (d.id == "win") LaunchedEffect(down) {
+            if (down) rise.animateTo(1f, tween(WIN_HOLD_MS.toInt(), easing = androidx.compose.animation.core.LinearEasing)) else rise.animateTo(0f, tween(120))
+        }
+        Box(Modifier.fillMaxSize().keyLook(th, if (on) th.accent else if (down) lerp(th.special, th.text, .2f) else th.special, down, RoundedCornerShape(th.radius.dp))
+            .then(if (d.id == "win") Modifier.drawBehind {
+                val f = rise.value
+                if (f > 0f) drawRect(th.accent.copy(alpha = .55f), Offset(0f, size.height * (1f - f)), Size(size.width, size.height * f))
+            } else Modifier), contentAlignment = Alignment.Center) {
             val ink = if (on) th.onAccent else th.specialText
             if (d.id == "win") androidx.compose.foundation.Canvas(Modifier.size(15.dp)) {
                 val g = size.width * .08f; val q = (size.width - g) / 2
@@ -1349,6 +1458,9 @@ private fun ExtraCell(th: KbTheme, w: androidx.compose.ui.unit.Dp, h: androidx.c
         }
     }
 }
+
+/** How long the Win key is held before Circle to Search opens (short: the quicker the better). */
+internal const val WIN_HOLD_MS = 280L
 
 /** A key of the arrow row: a little special key that repeats while held when [repeat]. */
 @Composable
@@ -1487,9 +1599,6 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                                 else -> if (key.kind == KeyKind.CHAR && (st.numpad || st.forceLayout == "numpad") && (key.label == "4" || key.label == "5")) {
                                     long = true; held = true; st.preview = null; a.feedback(); due = Long.MAX_VALUE / 2
                                     a.type(if (key.label == "4") "," else ".")
-                                } else if (key.kind == KeyKind.CHAR && (st.numpad || st.forceLayout == "numpad") && (key.label == "1" || key.label == "2" || key.label == "3")) {
-                                    long = true; held = true; st.preview = null; a.feedback(); due = Long.MAX_VALUE / 2
-                                    a.menu(when (key.label) { "1" -> "clip"; "2" -> "auth"; else -> "vault" })
                                 } else if (!glide && key.alts.isNotEmpty() && big) {
                                     long = true; sel = 0; due = Long.MAX_VALUE / 2
                                     st.preview = KbPreview(rect, key.label, key.alts, 0); a.feedback()
@@ -1660,7 +1769,7 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                     SpaceDeco()
                     Text(k.label, color = if (th.samsung) th.text else th.sub, fontSize = if (th.samsung) 14.sp else 12.sp, maxLines = 1)
                 }
-                KeyKind.MODE, KeyKind.SYMBOLS2 -> Text(k.label, color = fg, fontSize = if (th.samsung) 18.sp else 15.sp, maxLines = 1)
+                KeyKind.MODE, KeyKind.SYMBOLS2 -> Text(k.label, color = fg, fontSize = ((if (th.samsung) 18f else if (k.label.length >= 4) 12.5f else 15f) / LocalDensity.current.fontScale.coerceAtLeast(1f)).sp, maxLines = 1, softWrap = false, letterSpacing = if (k.label.length >= 4) (-0.3).sp else androidx.compose.ui.unit.TextUnit.Unspecified)
                 KeyKind.MULTI -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(k.label.last().toString(), color = fg, fontSize = (fs.value * .8f).sp, maxLines = 1)
                     Text(k.label.dropLast(1).let { if (st.shift > 0) it.uppercase() else it }, color = th.sub, fontSize = 11.sp, maxLines = 1)
@@ -1679,10 +1788,6 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                         Text(k.alts.first(), color = th.text.copy(alpha = .75f), fontSize = 11.sp, modifier = Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 5.dp))
                     }
                     // the number pad's 1, 2 and 3: a tiny icon in the lower left says what holding the key opens (clipboard, authenticator, passwords)
-                    if (k.kind == KeyKind.CHAR && (st.numpad || st.forceLayout == "numpad") && (k.label == "1" || k.label == "2" || k.label == "3")) {
-                        val hint = when (k.label) { "1" -> kbIcon(th, "ContentPaste"); "2" -> Icons.Rounded.Lock; else -> Icons.Rounded.Key }
-                        Icon(hint, null, tint = th.text.copy(alpha = .45f), modifier = Modifier.align(Alignment.BottomStart).padding(start = 7.dp, bottom = 5.dp).size(13.dp))
-                    }
                     // 4 and 5: what a hold types, small in the lower left (the comma and the decimal point, for amounts with cents)
                     if (k.kind == KeyKind.CHAR && (st.numpad || st.forceLayout == "numpad") && (k.label == "4" || k.label == "5")) {
                         Text(if (k.label == "4") "," else ".", color = th.text.copy(alpha = .55f), fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.BottomStart).padding(start = 9.dp, bottom = 2.dp))
@@ -1723,12 +1828,10 @@ private fun Modifier.keyLook(th: KbTheme, color: Color, pressed: Boolean, shape:
 
 private fun Modifier.keyboardBoard(th: KbTheme): Modifier =
     if (!th.ios) background(th.bg)
-    else background(
-        androidx.compose.ui.graphics.Brush.horizontalGradient(
-            if (th.bg.red < .3f) listOf(Color(0xFF263451), Color(0xFF46385F), Color(0xFF354D75))
-            else listOf(Color(0xFFFFD978), Color(0xFFEAF2CF), Color(0xFFCBE8D1)),
-        ),
-    )
+    // iOS: the frosted panel with round top corners and a thin light line along its top edge; what is behind shows through a little
+    else clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)).background(th.bg).drawBehind {
+        drawLine(if (th.bg.red < .3f) Color.White.copy(alpha = .15f) else Color.White.copy(alpha = .7f), Offset(26.dp.toPx(), .5f), Offset(size.width - 26.dp.toPx(), .5f), 1.dp.toPx())
+    }
 
 /** The RGB colour effect of the whole keyboard: a soft rainbow that turns slowly behind the keys. */
 @Composable
@@ -2430,12 +2533,35 @@ private fun ClipPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
         }
         if (st.clipItems.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { Text(tr("Copied texts and pictures appear here", "Kopyalanan metin ve resimler burada görünür"), color = th.sub, fontSize = 14.sp) }
         else if (KeyboardPrefs.clipLayout != "list") {
+            val grid = KeyboardPrefs.clipLayout == "grid"
             val tile: @Composable (ClipItem) -> Unit = { it2 ->
-                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (it2.id in sel) th.special else th.key)
-                    .combinedClickable(onClick = { if (selecting) sel = if (it2.id in sel) sel - it2.id else sel + it2.id else act.pasteClip(it2) }, onLongClick = { menuFor = it2 })) {
-                    if (it2.image != null) ClipThumb(it2.image, Modifier.fillMaxWidth(), full = true)
-                    else Text(it2.text.take(400), color = th.text, fontSize = 14.sp, maxLines = if (KeyboardPrefs.clipLayout == "photos") 8 else 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(10.dp))
-                    if (it2.pinned) Icon(kbIcon(th, "PushPin"), null, tint = th.accent, modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(14.dp).rotate(45f))
+                // the grid tiles slide like the list rows: to the right deletes (a pinned one asks a second slide), to the left pins or unpins
+                var dx by remember(it2.id) { mutableFloatStateOf(0f) }
+                var armed by remember(it2.id) { mutableStateOf(false) }
+                LaunchedEffect(armed) { if (armed) { kotlinx.coroutines.delay(3000); armed = false } }
+                val threshold = with(LocalDensity.current) { 70.dp.toPx() }
+                // in the grid every tile is the same height (a picture is cropped to it), so no tile leaves an empty part under a shorter one
+                Box(Modifier.fillMaxWidth().then(if (grid) Modifier.height(120.dp) else Modifier)) {
+                    if (dx > 8f) Box(Modifier.matchParentSize().clip(RoundedCornerShape(12.dp)).background(Color(0xFFD32F2F)), contentAlignment = Alignment.CenterStart) { Icon(kbIcon(th, "Delete"), null, tint = Color.White, modifier = Modifier.padding(start = 12.dp).size(22.dp)) }
+                    if (dx < -8f) Box(Modifier.matchParentSize().clip(RoundedCornerShape(12.dp)).background(th.accent), contentAlignment = Alignment.CenterEnd) { Icon(kbIcon(th, "PushPin"), null, tint = Color.White, modifier = Modifier.padding(end = 12.dp).size(22.dp).rotate(45f)) }
+                    Box(Modifier.fillMaxWidth().then(if (grid) Modifier.fillMaxHeight() else Modifier).offset { androidx.compose.ui.unit.IntOffset(dx.roundToInt(), 0) }.clip(RoundedCornerShape(12.dp))
+                        .background(if (it2.id in sel) th.special else th.key)
+                        .then(if (armed) Modifier.border(2.dp, Color(0xFFD32F2F), RoundedCornerShape(12.dp)) else Modifier)
+                        .pointerInput(it2.id, it2.pinned, armed) {
+                            detectHorizontalDragGestures(
+                                onDragEnd = {
+                                    if (dx > threshold) { if (it2.pinned && !armed) armed = true else act.clipDelete(setOf(it2.id)) }
+                                    else if (dx < -threshold) act.clipPin(it2.id)
+                                    dx = 0f
+                                },
+                                onDragCancel = { dx = 0f },
+                            ) { change, drag -> change.consume(); dx += drag }
+                        }
+                        .combinedClickable(onClick = { if (selecting) sel = if (it2.id in sel) sel - it2.id else sel + it2.id else act.pasteClip(it2) }, onLongClick = { menuFor = it2 })) {
+                        if (it2.image != null) ClipThumb(it2.image, if (grid) Modifier.fillMaxSize() else Modifier.fillMaxWidth(), full = true, crop = grid)
+                        else Text(it2.text.take(400), color = th.text, fontSize = 14.sp, maxLines = if (KeyboardPrefs.clipLayout == "photos") 8 else 5, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(10.dp))
+                        if (it2.pinned) Icon(kbIcon(th, "PushPin"), null, tint = th.accent, modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(14.dp).rotate(45f))
+                    }
                 }
             }
             if (KeyboardPrefs.clipLayout == "photos") androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid(
@@ -2452,16 +2578,20 @@ private fun ClipPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
             items(st.clipItems, key = { it.id }) { it2 ->
                 // roomy rows; a swipe to the right deletes the item, a swipe to the left makes a shortcut of it
                 var dx by remember(it2.id) { mutableFloatStateOf(0f) }
+                // a pinned item asks a second slide before it goes (the first one marks it red for three seconds)
+                var armed by remember(it2.id) { mutableStateOf(false) }
+                LaunchedEffect(armed) { if (armed) { kotlinx.coroutines.delay(3000); armed = false } }
                 val threshold = with(LocalDensity.current) { 90.dp.toPx() }
                 Box(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp)) {
                     // what the swipe will do shows behind the row
                     if (dx > 8f) Box(Modifier.matchParentSize().clip(RoundedCornerShape(14.dp)).background(Color(0xFFD32F2F)), contentAlignment = Alignment.CenterStart) { Icon(kbIcon(th, "Close"), null, tint = Color.White, modifier = Modifier.padding(start = 16.dp).size(22.dp)) }
                     if (dx < -8f) Box(Modifier.matchParentSize().clip(RoundedCornerShape(14.dp)).background(th.accent), contentAlignment = Alignment.CenterEnd) { Icon(kbIcon(th, "TouchApp"), null, tint = Color.White, modifier = Modifier.padding(end = 16.dp).size(22.dp)) }
                     Row(Modifier.fillMaxWidth().offset { androidx.compose.ui.unit.IntOffset(dx.roundToInt(), 0) }.clip(RoundedCornerShape(14.dp)).background(if (it2.id in sel) th.special else th.key)
-                        .pointerInput(it2.id) {
+                        .then(if (armed) Modifier.border(2.dp, Color(0xFFD32F2F), RoundedCornerShape(14.dp)) else Modifier)
+                        .pointerInput(it2.id, it2.pinned, armed) {
                             detectHorizontalDragGestures(
                                 onDragEnd = {
-                                    if (dx > threshold) act.clipDelete(setOf(it2.id)) else if (dx < -threshold && it2.image == null) act.clipShortcut(it2.id)
+                                    if (dx > threshold) { if (it2.pinned && !armed) armed = true else act.clipDelete(setOf(it2.id)) } else if (dx < -threshold && it2.image == null) act.clipShortcut(it2.id)
                                     dx = 0f
                                 },
                                 onDragCancel = { dx = 0f },
@@ -2499,7 +2629,7 @@ private fun panelHeight(st: KbState, keyH: androidx.compose.ui.unit.Dp): android
 
 /** A kept picture, shown small. */
 @Composable
-private fun ClipThumb(path: String, modifier: Modifier = Modifier, full: Boolean = false) {
+private fun ClipThumb(path: String, modifier: Modifier = Modifier, full: Boolean = false, crop: Boolean = false) {
     val bmp by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, path) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             runCatching {
@@ -2512,7 +2642,7 @@ private fun ClipThumb(path: String, modifier: Modifier = Modifier, full: Boolean
     }
     val b = bmp
     // in the grid views the picture takes the width of its tile and keeps its own shape (a tall one is tall, a wide one wide)
-    if (b != null) androidx.compose.foundation.Image(b, null, if (full) modifier.fillMaxWidth() else Modifier.height(56.dp).clip(RoundedCornerShape(6.dp)), contentScale = if (full) androidx.compose.ui.layout.ContentScale.FillWidth else androidx.compose.ui.layout.ContentScale.Fit)
+    if (b != null) androidx.compose.foundation.Image(b, null, if (full) modifier.fillMaxWidth() else Modifier.height(56.dp).clip(RoundedCornerShape(6.dp)), contentScale = if (crop) androidx.compose.ui.layout.ContentScale.Crop else if (full) androidx.compose.ui.layout.ContentScale.FillWidth else androidx.compose.ui.layout.ContentScale.Fit)
     else Box((if (full) modifier.height(90.dp) else Modifier.size(56.dp)).clip(RoundedCornerShape(6.dp)).background(Color.Gray.copy(alpha = .3f)))
 }
 
@@ -2965,24 +3095,39 @@ private fun emojiTh(th: KbTheme): KbTheme {
 @Composable
 private fun SlotPreview(st: KbState, th: KbTheme) {
     val close = { st.previewText = null; st.previewShot = false }
+    // the picture in its real size (the bar keeps a small one), up to 1600 px; HEIC and the other formats the phone reads come through the decoder too
+    val path = st.previewPath
+    val big by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, path, st.previewShot) {
+        value = if (path.isEmpty() || st.shotVideo) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                if (android.os.Build.VERSION.SDK_INT >= 28) android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(java.io.File(path))) { d, info, _ ->
+                    val m = maxOf(info.size.width, info.size.height); if (m > 1600) d.setTargetSize(info.size.width * 1600 / m, info.size.height * 1600 / m)
+                    d.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
+                }.asImageBitmap()
+                else {
+                    val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }; android.graphics.BitmapFactory.decodeFile(path, o)
+                    var ss = 1; while (maxOf(o.outWidth, o.outHeight) / ss > 1600) ss *= 2
+                    android.graphics.BitmapFactory.decodeFile(path, android.graphics.BitmapFactory.Options().apply { inSampleSize = ss })?.asImageBitmap()
+                }
+            }.getOrNull()
+        }
+    }
+    // two fingers zoom and move the picture (back to its size when let go of and tapped)
+    var scale by remember(path) { mutableFloatStateOf(1f) }
+    var pan by remember(path) { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
     androidx.compose.ui.window.Popup(alignment = Alignment.BottomCenter, offset = androidx.compose.ui.unit.IntOffset(0, -150), onDismissRequest = close, properties = androidx.compose.ui.window.PopupProperties(focusable = false, clippingEnabled = false)) {
-        Box(Modifier.padding(8.dp).widthIn(max = 340.dp).clip(RoundedCornerShape(16.dp)).background(th.bg).border(1.dp, th.text.copy(alpha = .18f), RoundedCornerShape(16.dp)).clickable { close() }.padding(10.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.padding(8.dp).widthIn(max = 520.dp).clip(RoundedCornerShape(16.dp)).background(th.bg).border(1.dp, th.text.copy(alpha = .18f), RoundedCornerShape(16.dp)).clickable { close() }.padding(10.dp), contentAlignment = Alignment.Center) {
             val txt = st.previewText
             if (txt != null) Text(txt, color = th.text, fontSize = 14.sp, maxLines = 14, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState()))
-            else st.shotThumb?.let { bmp ->
-                Box(contentAlignment = Alignment.Center) {
-                    Image(bmp, null, Modifier.heightIn(max = 260.dp).widthIn(max = 320.dp).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Fit)
-                    if (st.shotVideo) {
-                        // a video: the play disc breathes and a bar sweeps along the bottom, so it reads as moving
-                        val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "pv")
-                        val k by t.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(1800, easing = androidx.compose.animation.core.LinearEasing)), label = "pvk")
-                        Canvas(Modifier.size(44.dp)) {
-                            drawCircle(Color.Black.copy(alpha = .72f), radius = size.minDimension / 2f * (0.9f + 0.1f * kotlin.math.sin(k * 6.2832f)))
-                            val r = size.minDimension / 2f
-                            drawPath(androidx.compose.ui.graphics.Path().apply { moveTo(r * .78f, r * .58f); lineTo(r * 1.42f, r); lineTo(r * .78f, r * 1.42f); close() }, Color.White)
-                        }
-                        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(Color.White.copy(alpha = .25f))) { Box(Modifier.fillMaxWidth(k).height(3.dp).background(th.accent)) }
-                    }
+            else (big ?: st.shotThumb)?.let { bmp ->
+                val ratio = (bmp.width.toFloat() / bmp.height.coerceAtLeast(1)).coerceIn(.3f, 3f)
+                Box(Modifier.heightIn(max = 420.dp).fillMaxWidth().aspectRatio(ratio).clip(RoundedCornerShape(10.dp))
+                    .pointerInput(path) { detectTransformGestures { _, p, z, _ -> scale = (scale * z).coerceIn(1f, 6f); pan = if (scale <= 1f) androidx.compose.ui.geometry.Offset.Zero else pan + p } },
+                    contentAlignment = Alignment.Center) {
+                    val zoom = Modifier.matchParentSize().graphicsLayer { scaleX = scale; scaleY = scale; translationX = pan.x; translationY = pan.y }
+                    Image(bmp, null, zoom, contentScale = ContentScale.Fit)
+                    // a video plays whole, over and over, without sound
+                    if (st.shotVideo && st.shotVideoPath.isNotEmpty()) SlotVideo(st.shotVideoPath, zoom, full = true)
                 }
             }
         }
@@ -3021,5 +3166,34 @@ private fun AppsPanel(th: KbTheme, st: KbState, keyH: androidx.compose.ui.unit.D
                 }
             }
         }
+    }
+}
+
+
+/** A muted video in a small window: its first three seconds play again and again (the picture under it stays until the first frame). */
+@Composable
+private fun SlotVideo(path: String, modifier: Modifier, full: Boolean = false) {
+    androidx.compose.runtime.key(path) {
+        androidx.compose.ui.viewinterop.AndroidView(modifier = modifier, factory = { c ->
+            android.view.TextureView(c).apply {
+                isOpaque = false
+                val h = android.os.Handler(android.os.Looper.getMainLooper())
+                var mp: android.media.MediaPlayer? = null
+                val loop = object : Runnable { override fun run() { runCatching { mp?.seekTo(0); mp?.start() }; h.postDelayed(this, 3000) } }
+                surfaceTextureListener = object : android.view.TextureView.SurfaceTextureListener {
+                    override fun onSurfaceTextureAvailable(t: android.graphics.SurfaceTexture, w: Int, hh: Int) {
+                        mp = runCatching { android.media.MediaPlayer().apply {
+                            setDataSource(path); setSurface(android.view.Surface(t)); setVolume(0f, 0f); isLooping = true
+                            setOnPreparedListener { p -> p.start(); if (!full) h.postDelayed(loop, 3000) }
+                            setOnErrorListener { _, _, _ -> true }
+                            prepareAsync()
+                        } }.getOrNull()
+                    }
+                    override fun onSurfaceTextureSizeChanged(t: android.graphics.SurfaceTexture, w: Int, hh: Int) {}
+                    override fun onSurfaceTextureDestroyed(t: android.graphics.SurfaceTexture): Boolean { h.removeCallbacks(loop); runCatching { mp?.release() }; mp = null; return true }
+                    override fun onSurfaceTextureUpdated(t: android.graphics.SurfaceTexture) {}
+                }
+            }
+        })
     }
 }

@@ -235,5 +235,7 @@ class MusicPlaybackService : MediaSessionService() {
         private var live: MusicPlaybackService? = null
         /** Rebuilds the notification buttons after the settings changed. */
         fun relayout() { live?.refresh() }
+        /** The service janitor's sweep: a player that is not playing ends now (its place is kept), as it would ten minutes after a pause. */
+        fun sweep() { live?.let { s -> s.idleHandler.post(s.idleStop) } }
     }
 }

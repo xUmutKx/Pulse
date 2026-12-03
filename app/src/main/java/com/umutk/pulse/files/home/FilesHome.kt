@@ -62,6 +62,8 @@ import java.io.File
 object FilesHomeNav {
     /** Set by the home page's three lines: the Browse tab opens its side drawer. */
     var openDrawer by mutableStateOf(false)
+    /** The home page's Recent "See all": the Browse tab opens on its Recent list (it opened the plain browser before). */
+    var openRecent by mutableStateOf(false)
     /** A folder picked in the home page's folder list: the Browse tab opens it (the home page stays put until then). */
     var pendingDir by mutableStateOf<String?>(null)
     /** A file held on the home page's Recent row: the Browse tab opens its folder with that file picked. */
@@ -213,7 +215,7 @@ private fun filesSeeThrough(): Boolean =
  * the Windows looks draw it with their own panels and borders.
  */
 @Composable
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 fun FilesHome(onTab: (String) -> Unit, onOpenDir: (String) -> Unit, onOpenFile: (File) -> Unit, onSettings: () -> Unit) {
     val ctx = LocalContext.current
     val mat = T.material
@@ -227,10 +229,25 @@ fun FilesHome(onTab: (String) -> Unit, onOpenDir: (String) -> Unit, onOpenFile: 
     val mono = if (mat) FontFamily.Monospace else FontFamily.Default
     // the last numbers show at once; the fresh ones come in behind them
     var stats by remember { mutableStateOf(StatsCache.get(ctx)) }
-    androidx.compose.runtime.LaunchedEffect(Unit) { val n = withContext(Dispatchers.IO) { loadStats(ctx) }; StatsCache.put(ctx, n); stats = n }
+    // read again when the app comes back from the recent apps or the home screen, and on a pull down from the top
+    var tick by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    var refreshing by remember { mutableStateOf(false) }
+    val life = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(life) {
+        var stopped = false
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) stopped = true
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_START && stopped) { stopped = false; tick++ }
+        }
+        life.lifecycle.addObserver(obs); onDispose { life.lifecycle.removeObserver(obs) }
+    }
+    androidx.compose.runtime.LaunchedEffect(tick) { val n = withContext(Dispatchers.IO) { loadStats(ctx) }; StatsCache.put(ctx, n); stats = n; refreshing = false }
     // the newest files on the phone first (a download shows at once), then the app's own recent list
-    val recentFiles = remember { (newestFiles(ctx) + RecentStore.list(ctx).map { File(it) }.filter { it.isFile }).distinctBy { it.path }.take(12) }
+    val recentFiles by produceState(remember { (RecentStore.list(ctx).map { File(it) }.filter { it.isFile }).take(12) }, tick) {
+        value = withContext(Dispatchers.IO) { (newestFiles(ctx) + RecentStore.list(ctx).map { File(it) }.filter { it.isFile }).distinctBy { it.path }.take(12) }
+    }
     var dirs by remember { mutableStateOf(RecentDirs.list(ctx).filter { File(it).isDirectory }) }
+    androidx.compose.runtime.LaunchedEffect(tick) { if (tick > 0) dirs = RecentDirs.list(ctx).filter { File(it).isDirectory } }
     fun box(m: Modifier): Modifier = if (mat) m.clip(RoundedCornerShape(14.dp)).background(tile) else m.background(tile).frame(T)
 
     @Composable fun Caption(text: String, action: String? = null, onAction: () -> Unit = {}) {
@@ -240,6 +257,7 @@ fun FilesHome(onTab: (String) -> Unit, onOpenDir: (String) -> Unit, onOpenFile: 
         }
     }
 
+    androidx.compose.material3.pulltorefresh.PullToRefreshBox(isRefreshing = refreshing, onRefresh = { refreshing = true; tick++ }, modifier = Modifier.fillMaxSize()) {
     LazyColumn(Modifier.fillMaxSize().background(bg).padding(horizontal = 18.dp)) {
         item {
             Row(Modifier.fillMaxWidth().padding(top = 0.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -299,7 +317,7 @@ fun FilesHome(onTab: (String) -> Unit, onOpenDir: (String) -> Unit, onOpenFile: 
             }
         }
         if (recentFiles.isNotEmpty()) {
-            item { Caption(tr("Recent", "Son"), tr("See all", "Tümü")) { onTab("files") } }
+            item { Caption(tr("Recent", "Son"), tr("See all", "Tümü")) { FilesHomeNav.openRecent = true; onTab("files") } }
             item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(recentFiles, key = { it.path }) { f ->
@@ -342,6 +360,7 @@ fun FilesHome(onTab: (String) -> Unit, onOpenDir: (String) -> Unit, onOpenFile: 
             }
         }
         item { Spacer(Modifier.height(24.dp)) }
+    }
     }
 }
 

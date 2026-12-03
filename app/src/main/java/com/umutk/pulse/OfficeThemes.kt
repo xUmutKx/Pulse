@@ -42,6 +42,8 @@ import androidx.compose.material.icons.outlined.SaveAs
 import androidx.compose.material.icons.outlined.TextSnippet
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.PictureInPictureAlt
+import androidx.compose.material.icons.outlined.ScreenLockRotation
+import androidx.compose.material.icons.outlined.Wifi
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -219,6 +221,8 @@ object OfficePrefs {
     var darkPdf by mutableStateOf(false)
     /** The title bar of every Office look: 0 as the look draws it, 1 the accent colour, 2 the app's own colour (Word blue, PDF red ...), 3 AMOLED black (the tabs, the ribbon and the status bar turn black too). */
     var bars by mutableStateOf(0)
+    /** The phone's time, Wi-Fi and rotation lock at the right of the title bar (on at first). */
+    var statusIcons by mutableStateOf(true)
     /** Dark page colours (ARGB): background and text */
     var pageBg by mutableStateOf(0xFF000000.toInt())
     var pageFg by mutableStateOf(0xFFFFFFFF.toInt())
@@ -236,6 +240,7 @@ object OfficePrefs {
         ClippyPrefs.load(c)
         iconAccent = p.getBoolean("icon_accent", false); darkPages = p.getBoolean("dark_pages", false); darkPdf = if (p.contains("dark_pdf")) p.getBoolean("dark_pdf", false) else p.getBoolean("dark_pages", false)
         bars = p.getInt("bars_v2", 0)
+        statusIcons = p.getBoolean("status_icons", true)
         pageBg = p.getInt("page_bg", 0xFF000000.toInt()); pageFg = p.getInt("page_fg", 0xFFFFFFFF.toInt())
         loadRecent(c)
     }
@@ -243,6 +248,7 @@ object OfficePrefs {
     fun applyAll(c: Context, id: String) { val e = sp(c).edit(); OfKind.values().forEach { themes[it] = id; e.putString("theme_${it.name}", id) }; e.apply() }
     fun setIconAccent(c: Context, on: Boolean) { iconAccent = on; sp(c).edit().putBoolean("icon_accent", on).apply() }
     fun setDarkPages(c: Context, on: Boolean) { darkPages = on; sp(c).edit().putBoolean("dark_pages", on).apply(); if (!sp(c).contains("dark_pdf")) darkPdf = on } // PDF follows until its own switch is touched
+    fun setStatusIcons(c: Context, on: Boolean) { statusIcons = on; sp(c).edit().putBoolean("status_icons", on).apply() }
     fun setBars(c: Context, v: Int) { bars = v; sp(c).edit().putInt("bars_v2", v).apply() }
     fun setDarkPdf(c: Context, on: Boolean) { darkPdf = on; sp(c).edit().putBoolean("dark_pdf", on).apply() }
     fun setPageBg(c: Context, v: Int) { pageBg = v; sp(c).edit().putInt("page_bg", v).apply() }
@@ -355,6 +361,9 @@ fun ofAutoHide(keep: Boolean = false): Pair<Boolean, Modifier> {
 val LocalOfRibbon = compositionLocalOf<Map<String, @Composable () -> Unit>> { emptyMap() }
 val LocalOfficePip = compositionLocalOf { false }
 
+/** The shape (width over height) of what is on screen: a slide, a PDF page. 0: none known, the window's default shape is used. */
+object OfficePipShape { @Volatile var ratio = 0f }
+
 /**
  * The Word-style ribbon of every tab that has captions: the actions of a tab are grouped by [OAct.cap] (in the order they appear), each group a row of icon cells with
  * its label under the icon, a thin line between groups and the group's name under it. Tabs where no action has a caption are left to the plain row.
@@ -415,10 +424,16 @@ class OAct(val label: String, val group: String, val icon: ImageVector, val on: 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 fun OfChromeBasic(t: OfTheme, title: String, screenActs: List<OAct>, status: String, onBack: () -> Unit, tabs: List<String>? = null, content: @Composable BoxScope.() -> Unit) {
     val fileOps = LocalOfFile.current
-    val acts = if (fileOps?.pip != null && screenActs.any { it.group == "View" } &&
+    val withPip = if (fileOps?.pip != null && screenActs.any { it.group == "View" } &&
         screenActs.none { it.label == tr("Picture in picture", "Resim içinde resim") }) {
         screenActs + OAct(tr("Picture in picture", "Resim içinde resim"), "View", Icons.Outlined.PictureInPictureAlt, cap = tr("Display", "Görünüm")) { fileOps.pip.invoke() }
     } else screenActs
+    // no tab holds a single button: such a one joins the View tab (or Home), next to dark pages and picture in picture
+    val acts = run {
+        val home = if (withPip.any { it.group == "View" }) "View" else if (withPip.any { it.group == "Home" }) "Home" else null
+        val lone = withPip.groupBy { it.group }.filter { (g, l) -> l.size == 1 && g != "File" && g != "Quick" && g != home }.keys
+        if (home == null || lone.isEmpty() || tabs != null) withPip else withPip.map { if (it.group in lone) OAct(it.label, home, it.icon, it.on, it.enabled, it.png, it.cap, it.click) else it }
+    }
     if (t.base == "365") { OfChromeM365(t, title, acts, status, onBack, tabs = tabs, content = content); return }
     val pal = t.pal; val view = LocalView.current; val ctx = LocalContext.current
     val is17 = t.base == "2017"; val brand = ofBrand(t); val below = ofBelow(t)
@@ -440,15 +455,21 @@ fun OfChromeBasic(t: OfTheme, title: String, screenActs: List<OAct>, status: Str
     // the arrow in the title bar hides the whole top block by hand; the little handle at the top brings it back
     var manualHid by remember { mutableStateOf(false) }
     val hid = autoHid || manualHid
-    // a tap on the screen (anywhere the page or the background takes it) shows or hides the top block, like the bar does
-    Box(Modifier.fillMaxSize().then(tapWatch).pointerInput(Unit) { detectTapGestures(onTap = { if (!autoOn) manualHid = !manualHid }) }) {
-    Column(Modifier.fillMaxSize().background(if (t.classic) pal.ribbonBg else if (is17) below else pal.titleBg).animateContentSize(tween(330)).then(if (is17) Modifier.navigationBarsPadding() else Modifier.systemBarsPadding())) {
+    // sideways the top block takes at most a fifth of the screen (it scrolls inside), the title is a small box
+    val cfgB = LocalConfiguration.current
+    val landB = cfgB.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    val maxTopB = (cfgB.screenHeightDp * .2f).dp
+    // a tap on the page only brings the hidden top block back; it is put away with its own arrow (a tap while reading no longer hides it)
+    Box(Modifier.fillMaxSize().then(tapWatch).pointerInput(Unit) { detectTapGestures(onTap = { if (!autoOn && manualHid) manualHid = false }) }) {
+    Column(Modifier.fillMaxSize().background(if (t.classic) pal.ribbonBg else if (is17) below else pal.titleBg).then(if (is17) Modifier.navigationBarsPadding() else Modifier.systemBarsPadding())) {
         // title bar
-        if (!hid) if (t.classic) {
+        // the whole top block (its background, title, tabs and icons) comes and goes in one motion
+        androidx.compose.animation.AnimatedVisibility(!hid, enter = androidx.compose.animation.expandVertically(tween(330), Alignment.Top), exit = androidx.compose.animation.shrinkVertically(tween(330), Alignment.Top)) { Column(Modifier.fillMaxWidth().then(if (landB) Modifier.heightIn(max = maxTopB + (if (is17) with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toDp() } else 0.dp)).verticalScroll(rememberScrollState()) else Modifier)) { if (t.classic) {
             val band = if (OfficePrefs.bars != 0) Brush.horizontalGradient(listOf(pal.titleBg, pal.titleBg)) else if (t.base == "95") Brush.horizontalGradient(listOf(Color(0xFF000080), Color(0xFF1084D0))) else Brush.horizontalGradient(listOf(Color(0xFF0058EE), Color(0xFF3A93FF)))
             Row(Modifier.fillMaxWidth().height(30.dp).background(band).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 OfLogo(t.kind, 18.dp); Spacer(Modifier.width(6.dp))
                 Text(title, color = if (OfficePrefs.bars != 0) pal.titleInk else Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                OfStatusIcons(if (OfficePrefs.bars != 0) pal.titleInk else Color.White)
                 Box(Modifier.size(22.dp).then(if (t.base == "95") Modifier.background(Color(0xFFC0C0C0)).bevel(true) else Modifier.clip(RoundedCornerShape(3.dp)).background(Color(0xFFD9543C)).border(1.dp, Color.White, RoundedCornerShape(3.dp))).clickable(onClick = onBack), contentAlignment = Alignment.Center) {
                     Icon(Icons.Outlined.Close, null, Modifier.size(14.dp), if (t.base == "95") Color.Black else Color.White)
                 }
@@ -480,12 +501,14 @@ fun OfChromeBasic(t: OfTheme, title: String, screenActs: List<OAct>, status: Str
             }
         } else {
             val titleInk = if (is17) ofInkOn(ofTop(t)) else pal.titleInk
-            Row(Modifier.fillMaxWidth().then(if (is17) Modifier.background(ofTop(t)).statusBarsPadding() else Modifier).height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().then(if (is17) Modifier.background(ofTop(t)).statusBarsPadding() else Modifier).height(if (landB) 36.dp else 44.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(44.dp).clickable(onClick = onBack), contentAlignment = Alignment.Center) { Icon(Icons.Outlined.ArrowBack, null, Modifier.size(22.dp), titleInk) }
                 OfTile(t.kind, 22.dp, is17); Spacer(Modifier.width(8.dp))
-                OfTitle(title, titleInk)
+                OfTitle(title, titleInk, compact = landB)
+                if (landB) Spacer(Modifier.weight(1f))
                 Box(Modifier.size(40.dp).combinedClickable(onClick = { manualHid = true }, onLongClick = { manualHid = true }), contentAlignment = Alignment.Center) { Box(Modifier.width(26.dp).height(4.dp).clip(RoundedCornerShape(50)).background(titleInk)) }
                 acts.filter { it.group == "Quick" }.forEach { a -> Box(Modifier.size(40.dp).alpha(if (a.enabled) 1f else .4f).clickable(enabled = a.enabled, onClick = a.click), contentAlignment = Alignment.Center) { Icon(a.icon, null, Modifier.size(20.dp), titleInk) } }
+                OfStatusIcons(titleInk)
             }
             Row(Modifier.fillMaxWidth().then(if (is17) Modifier.background(below) else Modifier).horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp)) {
                 groups.forEach { g ->
@@ -541,12 +564,12 @@ fun OfChromeBasic(t: OfTheme, title: String, screenActs: List<OAct>, status: Str
             }
             if (t.base == "365") Box(Modifier.padding(horizontal = 8.dp, vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(pal.ribbonBg)) { ribbon() }
             else Box(Modifier.fillMaxWidth().background(if (is17) below else pal.ribbonBg).then(if (t.base == "2013" || is17) Modifier.border(1.dp, pal.line) else Modifier)) { ribbon() }
-        }
+        } } }
         Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().background(pal.canvas), content = content)
         // status bar
-        if (!hid) Row(Modifier.fillMaxWidth().height(24.dp).background(if (is17) below else pal.statusBg).then(if (t.base == "95") Modifier.bevel(true) else if (t.base == "2003") Modifier.border(1.dp, pal.line) else Modifier).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.animation.AnimatedVisibility(!hid, enter = androidx.compose.animation.expandVertically(tween(330), Alignment.Bottom), exit = androidx.compose.animation.shrinkVertically(tween(330), Alignment.Bottom)) { Row(Modifier.fillMaxWidth().height(24.dp).background(if (is17) below else pal.statusBg).then(if (t.base == "95") Modifier.bevel(true) else if (t.base == "2003") Modifier.border(1.dp, pal.line) else Modifier).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(status, color = if (is17) (if (t.dark) Color(0xFFC8C6C4) else Color(0xFF605E5C)) else pal.statusInk, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+        } }
     }
         if (ClippyPrefs.on && (t.base == "95" || t.base == "2003")) {
         val dirty = fileOps?.dirty?.invoke() == true; var was by remember { mutableStateOf(dirty) }; var saved by remember { mutableStateOf(false) }
@@ -568,8 +591,8 @@ private fun OfMicaBlur(on: Boolean) {
     val view = LocalView.current
     DisposableEffect(on) {
         val w = (view.context as? Activity)?.window
-        if (on && w != null && android.os.Build.VERSION.SDK_INT >= 31) w.setBackgroundBlurRadius(40)
-        onDispose { if (w != null && android.os.Build.VERSION.SDK_INT >= 31) w.setBackgroundBlurRadius(0) }
+        if (on && w != null && android.os.Build.VERSION.SDK_INT >= 31) safeBlur(w, 40)
+        onDispose { if (w != null && android.os.Build.VERSION.SDK_INT >= 31) safeBlur(w, 0) }
     }
 }
 
@@ -611,31 +634,40 @@ fun OfChromeM365(t: OfTheme, title: String, acts: List<OAct>, status: String, on
     var blockH by remember { mutableStateOf(0) }
     val gripDrag = androidx.compose.foundation.gestures.rememberDraggableState { d -> pull = (pull + d / blockH.coerceAtLeast(1)).coerceIn(0f, 1f) }
     val openTarget = if (autoHid) 0f else pull
-    val openP by animateFloatAsState(openTarget, animationSpec = tween(1000), label = "officeTopPanel")
+    val openP by animateFloatAsState(openTarget, animationSpec = tween(380, easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "officeTopPanel")
     val hid = openP < .5f
-    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides ink) {
-    // a tap on the screen (anywhere the page or the background takes it) shows or hides the top block, like the bar does
-    Box(Modifier.fillMaxSize().then(tapWatch).pointerInput(Unit) { detectTapGestures(onTap = { if (!autoOn) pull = if (pull > .5f) 0f else 1f }) }) {
-    Column(Modifier.fillMaxSize().background(below).navigationBarsPadding()) {
-        // the top block shows only the part pulled out; its top edge stays fixed
-        Box(Modifier.fillMaxWidth().height(with(LocalDensity.current) { (blockH * openP).toDp() }).clipToBounds()) {
-        Column(Modifier.animateContentSize(tween(330)).fillMaxWidth().wrapContentHeight(align = Alignment.Top, unbounded = true).onSizeChanged { blockH = it.height }) {
-        Row(Modifier.fillMaxWidth().background(top).statusBarsPadding().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(44.dp).clickable(onClick = onBack), contentAlignment = Alignment.Center) { Icon(Icons.Outlined.ArrowBack, null, Modifier.size(22.dp), topInk) }
-            OfTile(t.kind, 22.dp, true); Spacer(Modifier.width(8.dp))
-            OfTitle(title, topInk)
-            Box(Modifier.size(40.dp).clickable { pull = 0f }, contentAlignment = Alignment.Center) { OfChevron(topInk) }
-            quick.forEach { a -> Box(Modifier.size(40.dp).alpha(if (a.enabled) 1f else .4f).clickable(enabled = a.enabled, onClick = a.click), contentAlignment = Alignment.Center) { Icon(a.icon, null, Modifier.size(20.dp), topInk) } }
-        }
-        Row(Modifier.fillMaxWidth().background(below).horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp)) {
+    // sideways the bars together take at most a fifth of the screen: the title is a small box with the tabs beside it, the rest scrolls
+    val cfgL = LocalConfiguration.current
+    val land = cfgL.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    val maxTop = (cfgL.screenHeightDp * .2f).dp
+    val tabsRow: @Composable (Modifier) -> Unit = { m ->
+        Row(m.horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp)) {
             groups.forEach { g ->
                 val sel = g == tab
-                Box(Modifier.clickable { if (g == "File") fileOpen = true else if (sel) open = !open else { tab = g; open = true } }.padding(horizontal = 12.dp, vertical = 9.dp)) {
-                    Text(g, fontSize = 13.sp, fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal, color = if (sel) tabInk else ink.copy(alpha = .78f))
+                Box(Modifier.clickable { if (g == "File") fileOpen = true else if (sel) open = !open else { tab = g; open = true } }.padding(horizontal = 12.dp, vertical = if (land) 6.dp else 9.dp)) {
+                    Text(g, fontSize = 13.sp, fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal, color = if (sel) tabInk else (if (land) topInk else ink).copy(alpha = .78f))
                     if (sel) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp).background(tabInk))
                 }
             }
         }
+    }
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides ink) {
+    // a tap on the page only brings the hidden top block back; it is put away with its own arrow (a tap while reading no longer hides it)
+    Box(Modifier.fillMaxSize().then(tapWatch).pointerInput(Unit) { detectTapGestures(onTap = { if (!autoOn && pull < .5f) pull = 1f }) }) {
+    Column(Modifier.fillMaxSize().background(below).navigationBarsPadding()) {
+        // the top block shows only the part pulled out; its top edge stays fixed
+        Box(Modifier.fillMaxWidth().height(with(LocalDensity.current) { (blockH * openP).toDp() }).clipToBounds()) {
+        Column(Modifier.fillMaxWidth().wrapContentHeight(align = Alignment.Top, unbounded = true).then(if (land) Modifier.heightIn(max = maxTop + with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toDp() }).verticalScroll(rememberScrollState()) else Modifier).onSizeChanged { blockH = it.height }.graphicsLayer { translationY = -(1f - openP) * blockH }) {
+        Row(Modifier.fillMaxWidth().background(top).statusBarsPadding().height(if (land) 36.dp else 44.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(if (land) 36.dp else 44.dp).clickable(onClick = onBack), contentAlignment = Alignment.Center) { Icon(Icons.Outlined.ArrowBack, null, Modifier.size(22.dp), topInk) }
+            OfTile(t.kind, if (land) 18.dp else 22.dp, true); Spacer(Modifier.width(if (land) 6.dp else 8.dp))
+            OfTitle(title, topInk, compact = land)
+            if (land) tabsRow(Modifier.weight(1f))
+            Box(Modifier.size(40.dp).clickable { pull = 0f }, contentAlignment = Alignment.Center) { OfChevron(topInk) }
+            quick.forEach { a -> Box(Modifier.size(40.dp).alpha(if (a.enabled) 1f else .4f).clickable(enabled = a.enabled, onClick = a.click), contentAlignment = Alignment.Center) { Icon(a.icon, null, Modifier.size(20.dp), topInk) } }
+            OfStatusIcons(topInk)
+        }
+        if (!land) tabsRow(Modifier.fillMaxWidth().background(below))
         val custom = LocalOfRibbon.current[tab]
         val pipAct = acts.firstOrNull { it.label == tr("Picture in picture", "Resim içinde resim") }
         if (open && custom != null) Box(Modifier.fillMaxWidth().background(below).border(1.dp, pal.line)) {
@@ -740,11 +772,46 @@ fun ofBars(t: OfTheme): Pair<Color, Color> {
 
 /** File name (ellipsized) followed by the saved / edited state. */
 @Composable
-private fun RowScope.OfTitle(title: String, ink: Color) {
+private fun RowScope.OfTitle(title: String, ink: Color, compact: Boolean = false) {
     val ops = LocalOfFile.current
+    // sideways: a small boxed item (name over its state), so the tabs fit on the same line
+    if (compact) {
+        Column(Modifier.widthIn(max = 170.dp).clip(RoundedCornerShape(6.dp)).background(ink.copy(alpha = .10f)).padding(horizontal = 8.dp, vertical = 2.dp)) {
+            Text(title, color = ink, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, lineHeight = 13.sp)
+            if (ops != null) Text(if (ops.dirty()) tr("Edited", "Düzenlendi") else tr("Saved", "Kaydedildi"), color = ink.copy(alpha = .7f), fontSize = 9.sp, maxLines = 1, lineHeight = 10.sp)
+        }
+        Spacer(Modifier.width(4.dp))
+        return
+    }
     Row(Modifier.weight(1f).padding(end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, color = ink, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, false))
         if (ops != null) Text(" \u2022 " + if (ops.dirty()) tr("Edited", "Düzenlendi") else tr("Saved", "Kaydedildi"), color = ink.copy(alpha = .8f), fontSize = 12.sp, maxLines = 1)
+    }
+}
+
+/** The phone's time, Wi-Fi and rotation lock at the right of the title bar (Office settings, on at first); read again every few seconds while shown. */
+@Composable
+internal fun OfStatusIcons(ink: Color) {
+    if (!OfficePrefs.statusIcons) return
+    val ctx = LocalContext.current
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    var wifi by remember { mutableStateOf(false) }
+    var rotLock by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = System.currentTimeMillis()
+            wifi = runCatching {
+                val cm = ctx.getSystemService(android.net.ConnectivityManager::class.java)
+                cm.getNetworkCapabilities(cm.activeNetwork)?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true
+            }.getOrDefault(false)
+            rotLock = runCatching { android.provider.Settings.System.getInt(ctx.contentResolver, android.provider.Settings.System.ACCELEROMETER_ROTATION) == 0 }.getOrDefault(false)
+            kotlinx.coroutines.delay(5000)
+        }
+    }
+    Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        if (rotLock) Icon(Icons.Outlined.ScreenLockRotation, null, Modifier.size(15.dp), ink)
+        if (wifi) Icon(Icons.Outlined.Wifi, null, Modifier.size(15.dp), ink)
+        Text(android.text.format.DateFormat.getTimeFormat(ctx).format(java.util.Date(now)), color = ink, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
     }
 }
 
@@ -1019,6 +1086,15 @@ fun OfficeSettings() {
         Text(tr("All apps", "Tüm uygulamalar"), color = T.sub, fontSize = 12.sp)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OF_PICK_IDS.forEach { id -> OfPreview(id, OfKind.WORD, OfKind.values().all { OfficePrefs.themeFor(it) == id }) { OfficePrefs.applyAll(ctx, id) } }
+        }
+    }
+    PCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(tr("Phone status in the title bar", "Başlık çubuğunda telefon durumu"), color = T.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text(tr("Time, Wi-Fi, rotation lock", "Saat, Wi-Fi, döndürme kilidi"), color = T.sub, fontSize = 12.sp)
+            }
+            PSwitch(OfficePrefs.statusIcons, { OfficePrefs.setStatusIcons(ctx, it) })
         }
     }
     PCard {

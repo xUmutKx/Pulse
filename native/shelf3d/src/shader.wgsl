@@ -79,9 +79,9 @@ fn hash21(p: vec2<f32>) -> f32 {
 @fragment
 fn fs_bg(b: BOut) -> @location(0) vec4<f32> {
     let t = g.time.x;
-    let top = vec3<f32>(0.05, 0.34, 0.42);
-    let mid = vec3<f32>(0.03, 0.20, 0.29);
-    let bot = vec3<f32>(0.012, 0.035, 0.06);
+    let top = vec3<f32>(0.006, 0.040, 0.052);
+    let mid = vec3<f32>(0.003, 0.022, 0.032);
+    let bot = vec3<f32>(0.001, 0.004, 0.008);
     let horizon = 0.64;
     var c = mix(top, mid, smoothstep(0.0, 0.55, b.uv.y));
     c = mix(c, bot, smoothstep(horizon - 0.1, 1.0, b.uv.y));
@@ -94,10 +94,10 @@ fn fs_bg(b: BOut) -> @location(0) vec4<f32> {
         let core = smoothstep(0.010, 0.0, d);
         let glow = exp(-d * 38.0) * 0.35;
         let tint = mix(vec3<f32>(0.15, 0.55, 0.62), vec3<f32>(0.30, 0.45, 0.75), fi * 0.5);
-        c = c + tint * (core * 0.55 + glow * 0.5);
+        c = c + tint * (core * 0.35 + glow * 0.28);
     }
     let beam = smoothstep(0.0, 0.5, 1.0 - b.uv.y) * (0.5 + 0.5 * sin(b.uv.x * 9.0 + t * 0.2)) * 0.035;
-    c = c + vec3<f32>(0.2, 0.5, 0.55) * beam;
+    c = c + vec3<f32>(0.2, 0.5, 0.55) * beam * 0.4;
     let cell = floor(vec2<f32>(b.uv.x * 14.0, (b.uv.y + t * 0.015) * 24.0));
     let h = hash21(cell);
     let ctr = vec2<f32>(fract(h * 7.0), fract(h * 13.0));

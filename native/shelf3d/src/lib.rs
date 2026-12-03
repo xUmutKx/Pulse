@@ -1,6 +1,6 @@
 
 use bytemuck::{Pod, Zeroable};
-use glam::{Mat4, Vec3};
+use glam::{Mat4, Quat, Vec3};
 use std::sync::Arc;
 
 #[cfg(target_os = "android")]
@@ -71,6 +71,11 @@ pub struct Shelf {
     intro: f32,
     launch: f32,
     launching: bool,
+    spin: f32,
+    spin_to: f32,
+    open: f32,
+    insert: f32,
+    opened: bool,
 }
 
 fn mip_chain(data: &[u8], w: u32, h: u32) -> Vec<(Vec<u8>, u32, u32)> {
@@ -149,7 +154,7 @@ impl Shelf {
         };
         let mut s = Shelf {
             device, queue, format, w: 0, h: 0, msaa: None, depth: None, globals_buf, globals_bg, tex_layout, sampler, p_bg, p_box, p_ref, vbuf, vcap,
-            boxes: Vec::new(), blank: placeholder, scroll: 0.0, target: 0.0, vel: 0.0, dragging: false, flip: 0.0, flip_to: 0.0, time: 0.0, intro: 0.0, launch: 0.0, launching: false,
+            boxes: Vec::new(), blank: placeholder, scroll: 0.0, target: 0.0, vel: 0.0, dragging: false, flip: 0.0, flip_to: 0.0, time: 0.0, intro: 0.0, launch: 0.0, launching: false, spin: 0.0, spin_to: 0.0, open: 0.0, insert: 0.0, opened: false,
         };
         s.resize(w, h);
         s
@@ -230,13 +235,24 @@ impl Shelf {
     pub fn select(&mut self, i: usize) {
         self.target = (i as f32).clamp(0.0, self.boxes.len().saturating_sub(1) as f32);
         self.flip_to = 0.0;
+        self.close_case();
     }
     pub fn flip(&mut self, back: bool) {
         self.flip_to = if back { 1.0 } else { 0.0 };
     }
-    pub fn start_launch(&mut self) { self.launching = true; self.flip_to = 0.0; }
-    pub fn cancel_launch(&mut self) { self.launching = false; }
-    pub fn launch_done(&self) -> bool { self.launching && self.launch >= 1.0 }
+    pub fn start_launch(&mut self) { self.launching = true; self.opened = true; self.flip_to = 0.0; self.spin_to = 0.0; }
+    pub fn cancel_launch(&mut self) { self.launching = false; self.opened = false; }
+    /** First press: the chosen box comes out alone and its case opens; the next press puts the disc in. */
+    pub fn open_case(&mut self) { self.opened = true; self.flip_to = 0.0; self.spin_to = 0.0; }
+    pub fn close_case(&mut self) { if !self.launching { self.opened = false; } }
+    pub fn case_open(&self) -> bool { self.opened }
+    /** Done once the box has come out, its lid opened and the disc gone into the console. */
+    pub fn launch_done(&self) -> bool { self.launching && self.insert >= 1.0 }
+    /** Turns the middle box about its upright axis by [d] (a drag), the turn stays until the shelf moves. */
+    pub fn rotate(&mut self, d: f32) {
+        if self.launching { return; }
+        self.spin_to += d;
+    }
     pub fn restart_intro(&mut self) { self.intro = 0.0; }
     pub fn flipped(&self) -> bool {
         self.flip_to > 0.5
@@ -248,6 +264,8 @@ impl Shelf {
         self.target = self.scroll;
         self.vel = 0.0;
         self.flip_to = 0.0;
+        self.spin_to = 0.0;
+        self.close_case();
     }
     pub fn release(&mut self, v: f32) {
         self.dragging = false;
@@ -266,7 +284,15 @@ impl Shelf {
             self.scroll += self.vel * dt;
         }
         self.intro = (self.intro + dt * 3.2).min(3.0);
-        if self.launching { self.launch = (self.launch + dt * 6.0).min(1.0); } else { self.launch = (self.launch - dt * 4.0).max(0.0); }
+        if self.opened || self.launching {
+            self.launch = (self.launch + dt * 6.0).min(1.0);
+            if self.launch >= 1.0 { self.open = (self.open + dt * 2.2).min(1.0); }
+        } else {
+            self.launch = (self.launch - dt * 4.0).max(0.0);
+            self.open = (self.open - dt * 3.0).max(0.0);
+        }
+        if self.launching && self.open >= 1.0 { self.insert = (self.insert + dt * 1.4).min(1.0); } else if !self.launching { self.insert = (self.insert - dt * 6.0).max(0.0); }
+        self.spin += (self.spin_to - self.spin) * (1.0 - (-10.0 * dt).exp());
         let kf = 14.0;
         self.flip += (self.flip_to - self.flip) * (1.0 - (-kf * dt).exp());
     }
@@ -286,15 +312,18 @@ impl Shelf {
             for (i, ob) in self.boxes.iter().enumerate() {
                 let (side, ratio) = ob.as_ref().map(|b| (b.side, b.ratio)).unwrap_or(([0.23, 0.25, 0.30], 0.7));
                 let o = i as f32 - self.scroll;
-                if o.abs() > 5.0 {
+                if o.abs() > 5.0 || (self.open > 0.97 && i != self.selected()) {
                     continue;
                 }
-                let m = box_matrix(o, self.flip, ratio, i, self.time, self.intro, self.launch, self.vel);
+                let m = box_matrix(o, self.flip, ratio, i, self.time, self.intro, self.launch, self.vel, self.spin, self.open, i == self.selected());
                 let parts = box_parts(side, if mirrored { floor } else { f32::NAN });
+                let sel = i == self.selected();
                 for (part, mesh) in parts.into_iter().enumerate() {
                     let start = verts.len() as u32;
+                    // the lid (the front picture) of the chosen box swings open on its spine
+                    let lid = if sel && part == 0 && self.open > 0.0 { m * lid_hinge(self.open) } else { m };
                     for v in mesh {
-                        let mut p = m.transform_point3(Vec3::from(v.pos));
+                        let mut p = lid.transform_point3(Vec3::from(v.pos));
                         let mut n = m.transform_vector3(Vec3::from(v.normal)).normalize_or_zero();
                         if mirrored {
                             p.y = 2.0 * floor - p.y;
@@ -303,6 +332,18 @@ impl Shelf {
                         verts.push(Vertex { pos: p.to_array(), normal: n.to_array(), uv: v.uv, tint: v.tint });
                     }
                     draws.push((i, part as u8, start..verts.len() as u32, mirrored));
+                }
+                if sel && self.open > 0.0 {
+                    let start = verts.len() as u32;
+                    for (mm, mesh) in case_extras(m, self.open, self.insert) {
+                        for v in mesh {
+                            let mut p = mm.transform_point3(Vec3::from(v.pos));
+                            let mut n = mm.transform_vector3(Vec3::from(v.normal)).normalize_or_zero();
+                            if mirrored { p.y = 2.0 * floor - p.y; n.y = -n.y; }
+                            verts.push(Vertex { pos: p.to_array(), normal: n.to_array(), uv: v.uv, tint: v.tint });
+                        }
+                    }
+                    draws.push((i, 2, start..verts.len() as u32, mirrored));
                 }
             }
         }
@@ -353,7 +394,7 @@ fn flat(c: [f32; 3], k: f32) -> Vec<u8> {
     (0..4).flat_map(|_| px).collect()
 }
 
-fn box_matrix(o: f32, flip: f32, ratio: f32, index: usize, time: f32, intro: f32, launch: f32, vel: f32) -> Mat4 {
+fn box_matrix(o: f32, flip: f32, ratio: f32, index: usize, time: f32, intro: f32, launch: f32, vel: f32, spin: f32, open: f32, chosen: bool) -> Mat4 {
     let ax = o.abs();
     let sign = if o < 0.0 { -1.0 } else { 1.0 };
     let x = sign * if ax <= 1.0 { ax * 0.8 } else { 0.8 + (ax - 1.0) * 0.4 };
@@ -374,8 +415,15 @@ fn box_matrix(o: f32, flip: f32, ratio: f32, index: usize, time: f32, intro: f32
     let (dx, dy, dz, isc) = ((1.0 - e) * 1.6, (1.0 - e) * -0.5, (1.0 - e) * -1.2, 0.7 + 0.3 * e);
     // launching: the middle box leaves the shelf towards the camera and grows
     let la = launch * launch * (3.0 - 2.0 * launch);
-    let lz = la * 1.5 * centre; let ls = 1.0 + la * 0.45 * centre; let ly = la * 0.1 * centre;
-    Mat4::from_translation(Vec3::new(x + dx, bob + dy + ly, z + dz + lz)) * Mat4::from_rotation_y(yaw + flipa + sway) * Mat4::from_scale(Vec3::splat(sc * isc * ls))
+    // then it rises a little and turns a quarter towards the right so the opened lid and the disc are seen, the console waits below
+    let op = open * open * (3.0 - 2.0 * open);
+    let lz = la * (1.2 - op * 0.9) * centre; let ls = 1.0 + la * 0.2 * centre - op * 0.3 * centre; let ly = (la * 0.1 + op * 0.42) * centre;
+    let lx = op * 0.32 * centre;
+    let turn = -op * 0.5 * centre;
+    // while a case is open the other boxes slide away to the sides and shrink, only the chosen one stays
+    let (hx, hs) = if chosen { (0.0, 1.0) } else { (sign * op * 1.8, 1.0 - op) };
+    let (x, sc) = (x + hx, sc * hs.max(0.001));
+    Mat4::from_translation(Vec3::new(x + dx + lx, bob + dy + ly, z + dz + lz)) * Mat4::from_rotation_y(yaw + flipa + sway + spin * centre + turn) * Mat4::from_scale(Vec3::splat(sc * isc * ls))
 }
 fn box_parts(side: [f32; 3], _mirror_floor: f32) -> [Vec<Vertex>; 3] {
     let (hw, hh, hd) = (0.5f32, 0.7f32, 0.045f32);
@@ -399,3 +447,100 @@ fn box_parts(side: [f32; 3], _mirror_floor: f32) -> [Vec<Vertex>; 3] {
     [front, back, sides]
 }
 
+
+const HW: f32 = 0.5;
+const HH: f32 = 0.7;
+const HD: f32 = 0.045;
+
+/// The lid turns about the spine edge (left, front) by up to ~110 degrees.
+fn lid_hinge(open: f32) -> Mat4 {
+    let a = open * open * (3.0 - 2.0 * open) * 1.95;
+    Mat4::from_translation(Vec3::new(-HW, 0.0, HD)) * Mat4::from_rotation_y(-a) * Mat4::from_translation(Vec3::new(HW, 0.0, -HD))
+}
+
+fn flat_quad(n: [f32; 3], a: [f32; 3], b: [f32; 3], c: [f32; 3], d: [f32; 3], col: [f32; 3]) -> Vec<Vertex> {
+    let v = |p: [f32; 3]| Vertex { pos: p, normal: n, uv: [0.5, 0.5], tint: [col[0], col[1], col[2], 0.0] };
+    vec![v(a), v(b), v(c), v(a), v(c), v(d)]
+}
+
+/// A flat ring (or disc when inner = 0) in the XY plane facing +Z.
+fn ring(r0: f32, r1: f32, z: f32, col: [f32; 3]) -> Vec<Vertex> {
+    let mut out = Vec::new();
+    let segs = 40;
+    let v = |x: f32, y: f32| Vertex { pos: [x, y, z], normal: [0.0, 0.0, 1.0], uv: [0.5, 0.5], tint: [col[0], col[1], col[2], 0.0] };
+    for k in 0..segs {
+        let a0 = k as f32 / segs as f32 * std::f32::consts::TAU;
+        let a1 = (k + 1) as f32 / segs as f32 * std::f32::consts::TAU;
+        let (s0, c0, s1, c1) = (a0.sin(), a0.cos(), a1.sin(), a1.cos());
+        // a slight shimmer across the disc, as light catches the tracks
+        let sh = 0.85 + 0.15 * (a0 * 3.0).sin();
+        let col2 = [col[0] * sh, col[1] * sh, col[2] * sh];
+        let w = |x: f32, y: f32| Vertex { tint: [col2[0], col2[1], col2[2], 0.0], ..v(x, y) };
+        out.extend([w(c0 * r0, s0 * r0), w(c0 * r1, s0 * r1), w(c1 * r1, s1 * r1), w(c0 * r0, s0 * r0), w(c1 * r1, s1 * r1), w(c1 * r0, s1 * r0)]);
+    }
+    out
+}
+
+/// A closed box from (x0,y0,z0) to (x1,y1,z1) with one colour and simple shading per face.
+fn cuboid(lo: [f32; 3], hi: [f32; 3], col: [f32; 3]) -> Vec<Vertex> {
+    let [x0, y0, z0] = lo;
+    let [x1, y1, z1] = hi;
+    let k = |f: f32| [col[0] * f, col[1] * f, col[2] * f];
+    let mut v = Vec::new();
+    v.extend(flat_quad([0.0, 0.0, 1.0], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], k(0.9)));
+    v.extend(flat_quad([0.0, 0.0, -1.0], [x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], k(0.6)));
+    v.extend(flat_quad([-1.0, 0.0, 0.0], [x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], k(0.75)));
+    v.extend(flat_quad([1.0, 0.0, 0.0], [x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], k(0.75)));
+    v.extend(flat_quad([0.0, 1.0, 0.0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], k(1.0)));
+    v.extend(flat_quad([0.0, -1.0, 0.0], [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], k(0.5)));
+    v
+}
+
+/// What is seen once the chosen box opens: the inside of the case and of the lid, the disc, and the console it goes into.
+/// Each mesh comes with its own matrix (box space for the case, world space for the moving disc and the console).
+fn case_extras(m: Mat4, open: f32, insert: f32) -> Vec<(Mat4, Vec<Vertex>)> {
+    let mut out = Vec::new();
+    let tray = [0.025, 0.025, 0.03];
+    // the tray inside the case, just behind where the lid was
+    out.push((m, flat_quad([0.0, 0.0, 1.0], [-HW + 0.02, -HH + 0.02, HD - 0.012], [HW - 0.02, -HH + 0.02, HD - 0.012], [HW - 0.02, HH - 0.02, HD - 0.012], [-HW + 0.02, HH - 0.02, HD - 0.012], tray)));
+    // the inside of the lid (a plain sleeve, not the cover printed backwards)
+    let li = m * lid_hinge(open);
+    out.push((li, flat_quad([0.0, 0.0, -1.0], [HW - 0.02, -HH + 0.02, HD - 0.004], [-HW + 0.02, -HH + 0.02, HD - 0.004], [-HW + 0.02, HH - 0.02, HD - 0.004], [HW - 0.02, HH - 0.02, HD - 0.004], [0.86, 0.86, 0.9])));
+    // the hub that holds the disc
+    out.push((m, ring(0.0, 0.07, HD - 0.010, [0.22, 0.22, 0.25])));
+
+    // the disc: sits on the hub, then leaves the case, lies flat and drops into the console
+    let ins = insert * insert * (3.0 - 2.0 * insert);
+    let home = m * Mat4::from_translation(Vec3::new(0.0, 0.0, HD - 0.006));
+    let console_top = Vec3::new(0.0, -0.53, 1.75);
+    let up = (ins / 0.55).min(1.0);
+    let down = ((ins - 0.55) / 0.45).clamp(0.0, 1.0);
+    let start = home.transform_point3(Vec3::ZERO);
+    let above = console_top + Vec3::new(0.0, 0.32, 0.0);
+    let mut pos = start.lerp(above, up);
+    pos = pos.lerp(console_top - Vec3::new(0.0, 0.08, 0.0), down);
+    let (_, rot, _) = home.to_scale_rotation_translation();
+    let flat = Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2);
+    let spin = Quat::from_rotation_z(ins * 9.0);
+    let q = rot.slerp(flat, up) * spin;
+    let scale = home.to_scale_rotation_translation().0.x * (1.0 - 0.25 * up);
+    let dm = Mat4::from_scale_rotation_translation(Vec3::splat(scale), q, pos);
+    if down < 0.97 {
+    out.push((dm, ring(0.07, 0.40, 0.0, [0.80, 0.82, 0.86])));
+    out.push((dm, ring(0.40, 0.42, 0.0, [0.55, 0.57, 0.62])));
+    out.push((dm, ring(0.0, 0.07, 0.001, [0.15, 0.15, 0.17])));
+    // the same disc seen from below, so a flat disc is not invisible
+    out.push((dm * Mat4::from_rotation_y(std::f32::consts::PI), ring(0.07, 0.42, 0.0, [0.65, 0.67, 0.72])));
+    }
+
+    // the console rises out of the floor under the box
+    let c = (open * 1.4).min(1.0);
+    let c = c * c * (3.0 - 2.0 * c);
+    let cm = Mat4::from_translation(console_top + Vec3::new(0.0, -(1.0 - c) * 0.35, 0.0)) * Mat4::from_scale(Vec3::new(1.0, c.max(0.01), 1.0));
+    out.push((cm, cuboid([-0.62, -0.19, -0.32], [0.62, 0.0, 0.32], [0.04, 0.04, 0.05])));
+    // the slot and the power light (lights up once the disc is in)
+    out.push((cm, flat_quad([0.0, 1.0, 0.0], [-0.30, 0.002, 0.05], [0.30, 0.002, 0.05], [0.30, 0.002, -0.05], [-0.30, 0.002, -0.05], [0.02, 0.02, 0.03])));
+    let lit = if insert >= 0.98 { [0.25, 0.95, 0.55] } else { [0.18, 0.22, 0.2] };
+    out.push((cm, flat_quad([0.0, 0.0, 1.0], [0.42, -0.12, 0.322], [0.54, -0.12, 0.322], [0.54, -0.08, 0.322], [0.42, -0.08, 0.322], lit)));
+    out
+}

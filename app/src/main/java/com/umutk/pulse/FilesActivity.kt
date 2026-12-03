@@ -30,7 +30,7 @@ class FilesActivity : MainActivity() {
     fun setGlass(on: Boolean) {
         if (on == glass) return
         glass = on; FilesGlass.on = on; paint()
-        if (android.os.Build.VERSION.SDK_INT >= 31) window.setBackgroundBlurRadius(if (on && getSystemService(android.view.WindowManager::class.java).isCrossWindowBlurEnabled) 40 else 0)
+        if (android.os.Build.VERSION.SDK_INT >= 31) safeBlur(window, if (on && getSystemService(android.view.WindowManager::class.java).isCrossWindowBlurEnabled) 40 else 0)
     }
 
     /** A zip (or another archive) opened from outside: a file path is used as it is, a content Uri is copied to the cache first. */
@@ -72,12 +72,31 @@ class FilesActivity : MainActivity() {
         FilesPrefs.load(this); glass = FilesLook.theme == "win11" && FilesPrefs.glass; FilesGlass.on = glass
         @Suppress("DEPRECATION") overridePendingTransition(0, 0)
         paint()
-        if (glass && android.os.Build.VERSION.SDK_INT >= 31) window.setBackgroundBlurRadius(40)
+        if (glass && android.os.Build.VERSION.SDK_INT >= 31) safeBlur(window, 40)
     }
 
     // every start path re-applies the Files look before the first frame (Pulse's onCreate / viewers' Cfg.load reset the global Look)
     private fun refresh() { applyLook(); setGlass(FilesLook.theme == "win11" && FilesPrefs.glass); paint() }
     override fun onStart() { refresh(); super.onStart() }
+
+    /**
+     * Turned sideways and back, the window sometimes kept the old size: the page sat in the middle, cut off on the right, until it was opened again.
+     * The window is laid out again for the new size, and if its content still does not fill the screen a moment later the page is built again.
+     */
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val decor = window.decorView
+        runCatching { window.setLayout(android.view.WindowManager.LayoutParams.MATCH_PARENT, android.view.WindowManager.LayoutParams.MATCH_PARENT) }
+        decor.requestLayout()
+        decor.postDelayed({
+            if (isFinishing || isDestroyed) return@postDelayed
+            val content = findViewById<android.view.View>(android.R.id.content) ?: return@postDelayed
+            val want = if (android.os.Build.VERSION.SDK_INT >= 30) windowManager.currentWindowMetrics.bounds.let { it.width() to it.height() }
+                else resources.displayMetrics.let { it.widthPixels to it.heightPixels }
+            // the content is narrower or wider than the window by a lot (status / navigation bars excepted): built again
+            if (kotlin.math.abs(content.width - want.first) > want.first / 6 || kotlin.math.abs(decor.height - want.second) > want.second / 6) recreate()
+        }, 450)
+    }
     override fun onNewIntent(intent: android.content.Intent) { refresh(); archiveFrom(intent); dirFrom(intent); super.onNewIntent(intent) }
     override fun onResume() { refresh(); super.onResume() }
 

@@ -1,0 +1,192 @@
+package com.umutk.pulse.extras.cts
+
+import android.content.Context
+import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.umutk.pulse.AppLookGuard
+import com.umutk.pulse.Cfg
+import com.umutk.pulse.Look
+import com.umutk.pulse.LookFade
+import com.umutk.pulse.LookHost
+import com.umutk.pulse.Opt
+import com.umutk.pulse.PIcon
+import com.umutk.pulse.PSwitch
+import com.umutk.pulse.SetLookDialog
+import com.umutk.pulse.SetRow
+import com.umutk.pulse.SetSection
+import com.umutk.pulse.T
+import com.umutk.pulse.Themes
+import com.umutk.pulse.ownPrefs
+import com.umutk.pulse.paintWindow
+import com.umutk.pulse.tr
+import com.umutk.pulse.extras.cts.ui.OverlaySettingsScreen
+import com.umutk.pulse.extras.cts.ui.theme.CircleToSearchTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Choices of the Circle to Search app (its own look, never Pulse's Cfg / Opt). Material is the default. */
+internal object CtsPrefs {
+    var look by mutableStateOf("material")
+    var amoled by mutableStateOf(false)
+    val looks = listOf("material" to "Material", "oneui" to "Samsung", "coloros" to "ColorOS", "win11" to "Windows 11", "win10" to "Windows 10", "win7" to "Windows 7", "xp" to "Windows XP", "win95" to "Windows 95")
+    private fun sp(c: Context) = ownPrefs(c, "cts_prefs") { it.startsWith("cts_") }
+    fun load(c: Context) { val p = sp(c); look = p.getString("cts_look", "material") ?: "material"; amoled = p.getBoolean("cts_amoled", false) }
+    fun save(c: Context) { sp(c).edit().putString("cts_look", look).putBoolean("cts_amoled", amoled).apply() }
+    fun lookId() = if (amoled && look == "material") "amoled" else look
+    /** Pushes this app's look into the process-wide look while its window is in front. */
+    fun apply() {
+        Look.theme = Themes.firstOrNull { it.id == look } ?: Themes.first { it.id == "material" }
+        Look.mode = if (amoled) "dark" else "system"
+        Look.windowTheme = if (amoled) "amoled" else "win"
+    }
+}
+
+/** "Circle to Search" (ported from AKS-Labs/CircleToSearch, GPL-3.0): its own launcher entry, the set-up and the settings. */
+class CtsActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (com.umutk.pulse.StandaloneSetup.gate(this)) return
+        Cfg.load(this); Opt.load(this)
+        CtsPrefs.load(this); CtsPrefs.apply()
+        @Suppress("DEPRECATION") overridePendingTransition(0, 0) // standalone start: no open animation
+        paint()
+        setContent { LookHost(transparent = false, lookId = CtsPrefs.lookId()) { th -> LookFade { Box(Modifier.fillMaxSize().background(th.bg)) { CtsHome { finish() } } } } }
+    }
+
+    private fun paint() = paintWindow(CtsPrefs.amoled || (Look.mode != "light" && (resources.configuration.uiMode and 0x30) == 0x20), CtsPrefs.amoled, if (CtsPrefs.look != "material") Look.theme else null)
+    private fun enter() = AppLookGuard.enter({ CtsPrefs.apply() }, { paint() })
+    override fun onStart() { enter(); super.onStart() }
+    override fun onResume() { enter(); super.onResume() }
+    override fun onStop() { super.onStop(); AppLookGuard.leave(this) }
+    override fun onDestroy() { super.onDestroy(); AppLookGuard.leave(this) }
+}
+
+@Composable
+private fun CtsHome(close: () -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var page by remember { mutableStateOf<String?>(null) }
+    var dlg by remember { mutableStateOf("") }
+    var rev by remember { mutableIntStateOf(0) }
+    var busy by remember { mutableStateOf(false) }
+    // the states are read again when the window comes back (from the system's settings)
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { rev++; onPauseOrDispose { } }
+    val a11y = remember(rev) { CtsSystem.isA11yOn(ctx) }
+    val assistant = remember(rev) { CtsSystem.isAssistant(ctx) }
+    val taken = remember(rev) { CtsSystem.takenOver(ctx) }
+    var root by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        root = withContext(Dispatchers.IO) { CtsSystem.privileged() }
+        // root / Shizuku: the first opening takes the home bar's hold at once, so holding the bar opens Pulse's search (the phone's own values are kept for "Put the phone back")
+        val sp = ctx.getSharedPreferences("pulse_cts_system", Context.MODE_PRIVATE)
+        if (root && !sp.getBoolean("auto_done", false) && !CtsSystem.isAssistant(ctx)) {
+            sp.edit().putBoolean("auto_done", true).apply()
+            busy = true
+            withContext(Dispatchers.IO) { CtsSystem.takeOver(ctx) }
+            busy = false; rev++
+        }
+    }
+
+    // the original app's own settings pages (triggers, zones, search engines), Material
+    if (page != null) {
+        BackHandler { page = null }
+        CircleToSearchTheme { Surface(Modifier.fillMaxSize(), color = if (CtsPrefs.amoled) androidx.compose.ui.graphics.Color.Black else MaterialTheme.colorScheme.background) {
+            OverlaySettingsScreen(onBack = { page = null }, initialPage = page!!.ifEmpty { null })
+        } }
+        return
+    }
+    BackHandler { close() }
+    fun ic(k: String): @Composable () -> Unit = { PIcon(k, T.text, 22.dp) }
+    fun takeOver() {
+        if (busy) return
+        busy = true
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) { CtsSystem.takeOver(ctx) }
+            busy = false; rev++
+            if (!ok) { Toast.makeText(ctx, tr("Pick Pulse as the assistant app", "Asistan uygulaması olarak Pulse'u seç"), Toast.LENGTH_LONG).show(); CtsSystem.openAssistantPicker(ctx) }
+        }
+    }
+
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+        Row(Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(44.dp).clickable { close() }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 22.dp) }
+            Text("Circle to Search", fontSize = 22.sp, bold = true)
+        }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            SetSection(tr("Start", "Başlat"), ic("search"), startOpen = true) {
+                SetRow(ic("search"), tr("Search the screen now", "Ekranı şimdi ara"), null, {
+                    if (!CtsSystem.open(ctx)) Toast.makeText(ctx, tr("Turn on the screenshot service or the home-bar hold first", "Önce ekran görüntüsü hizmetini ya da ana çubuk tutmayı aç"), Toast.LENGTH_LONG).show()
+                })
+            }
+            SetSection(tr("Hold the home bar", "Ana çubuğu basılı tut"), ic("touch"), startOpen = true) {
+                // root / Shizuku: Pulse takes the hold at once (the phone's own Circle to Search is switched off, every value kept); without: the system's picker
+                SetRow(ic("touch"), tr("Hold anywhere opens Pulse", "Her yerde basılı tutunca Pulse açılır"),
+                    if (assistant) tr("On", "Açık") else if (root) tr("Off · root", "Kapalı · root") else tr("Off", "Kapalı"),
+                    { if (assistant && !taken) CtsSystem.openAssistantPicker(ctx) else if (!assistant) takeOver() }) {
+                    PSwitch(assistant, { on -> if (on) takeOver() else if (taken) scope.launch { withContext(Dispatchers.IO) { CtsSystem.restore(ctx) }; rev++ } else CtsSystem.openAssistantPicker(ctx) })
+                }
+                SetRow(ic("lock"), tr("Screenshot service", "Ekran görüntüsü hizmeti"), if (a11y) tr("On", "Açık") else tr("Off", "Kapalı"), { CtsSystem.openA11ySettings(ctx) }) {
+                    PSwitch(a11y, { CtsSystem.openA11ySettings(ctx) })
+                }
+                if (taken) SetRow(ic("restore"), tr("Put the phone back as it was", "Telefonu eski haline getir"), tr("Assistant, gestures and search hold", "Asistan, hareketler ve arama tutuşu"), {
+                    scope.launch { withContext(Dispatchers.IO) { CtsSystem.restore(ctx) }; rev++ }
+                })
+            }
+            SetSection(tr("Triggers and search", "Tetikleyiciler ve arama"), ic("settings")) {
+                SetRow(ic("touch"), tr("Triggers", "Tetikleyiciler"), tr("Keys, edges, status bar, bubble", "Tuşlar, kenarlar, durum çubuğu, balon"), { page = "triggers" })
+                SetRow(ic("search"), tr("Search engines", "Arama motorları"), null, { page = "search" })
+                SetRow(ic("settings"), tr("All settings", "Tüm ayarlar"), null, { page = "" })
+            }
+            SetSection(tr("Look", "Görünüm"), ic("palette")) {
+                SetRow(ic("palette"), tr("Look", "Görünüm"), CtsPrefs.looks.first { it.first == CtsPrefs.look }.second, { dlg = "look" })
+                SetRow(ic("light"), "AMOLED", null, { CtsPrefs.amoled = !CtsPrefs.amoled; CtsPrefs.save(ctx); CtsPrefs.apply() }) {
+                    PSwitch(CtsPrefs.amoled, { CtsPrefs.amoled = it; CtsPrefs.save(ctx); CtsPrefs.apply() })
+                }
+            }
+            SetSection(tr("About", "Hakkında"), ic("info")) {
+                SetRow(ic("info"), "AKS-Labs/CircleToSearch", "GPL-3.0", null)
+            }
+        }
+    }
+    if (dlg == "look") SetLookDialog(tr("Look", "Görünüm"), CtsPrefs.looks.map { it.first }, CtsPrefs.look, { id -> CtsPrefs.looks.first { it.first == id }.second },
+        { id -> CtsPrefs.look = id; CtsPrefs.save(ctx); CtsPrefs.apply() }) { dlg = "" }
+}
+
+@Composable
+private fun Text(s: String, fontSize: androidx.compose.ui.unit.TextUnit, bold: Boolean = false) =
+    androidx.compose.material3.Text(s, color = T.text, fontSize = fontSize, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.padding(start = 6.dp))

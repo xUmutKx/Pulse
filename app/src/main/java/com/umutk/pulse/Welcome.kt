@@ -275,16 +275,20 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "video" to tr("Video playback now uses one live notification with a moving progress bar, previous/play-next controls and the correct video cover. Edit a video's player title; the full title scrolls in the full-screen and floating players. Full-screen playback uses the camera cutout area, and picture-in-picture subtitles stay centered after rotation. PiP subtitles default to 8 sp. Pulse Video and Music Player are separate apps, not extra Pulse launcher icons.",
-        "Video oynatımı artık hareketli ilerleme çubuğu, önceki/oynat-sonraki kontrolleri ve doğru video kapağı olan tek bir canlı bildirim kullanır. Video başlığını düzenleyebilir, tam başlığı tam ekran ve yüzen oynatıcıda kaydırarak görebilirsiniz. Tam ekran oynatım kamera deliği alanını da kullanır; resim içinde resim altyazıları döndürmeden sonra ortada kalır. PiP altyazıları 8 sp ile başlar. Pulse Video ve Music Player, Pulse içinde ek simgeler değil ayrı uygulamalardır."),
-    "keyboard" to tr("The floating keyboard opens only when requested from Quick Settings, then hides and returns to the app when switched off. Resize it diagonally; its grip matches the keyboard, and the extra Copy/Clear panel is gone. Its optional floating button stays out of the way while the keyboard is open. Visual effects are reduced while video plays to keep typing responsive.",
-        "Yüzen klavye yalnızca Hızlı Ayarlar'dan istendiğinde açılır; kapatılınca gizlenir ve uygulamaya dönülür. Çapraz sürükleyerek boyutlandır; tutamacı klavyeyle aynı görünümdedir ve ek Kopyala/Temizle alanı kaldırıldı. İsteğe bağlı yüzen düğme, klavye açıkken ekranı kapatmaz. Yazmanın akıcı kalması için video oynarken görsel efektler azaltılır."),
-    "emoji" to (tr("Emoji suggestions stay together in the rightmost slot, with no emoji in the left word suggestions; holding either opens emoji search.",
-        "Emoji önerileri en sağdaki alanda yan yana kalır; soldaki kelime önerilerinde emoji görünmez. Basılı tutunca emoji araması açılır.")),
-    "keyboard" to tr("Hold the space bar to open system Circle to Search, Google Lens, or the installed CircleToSearch app. Sliding the space bar still moves the cursor.",
-        "Sistem Circle to Search'ü, Google Lens'i veya yüklü CircleToSearch uygulamasını açmak için boşluk tuşunu basılı tut. Boşluk tuşunu kaydırmak imleci hareket ettirmeye devam eder."),
-    "settings" to tr("The Windows 11 glass look waits for the extra app's decor view before enabling blur, avoiding an Android 16 launch crash.",
-        "Windows 11 cam görünümü bulanıklığı açmadan önce ek uygulamanın decor görünümünü bekler; Android 16'daki açılış çökmesi önlenir."),
+    "keyboard" to tr("A longer copy replaces the shorter one it starts with, blocked words are not learned, clips swipe to delete or pin, emoji match whole words, clip previews zoom and play, and HEIC photos paste where the field needs JPEG.",
+        "Daha uzun kopya, onunla başlayan kısa kopyanın yerini alır; engelli kelimeler öğrenilmez; panodaki öğeler kaydırınca silinir veya sabitlenir; emojiler tam kelimeyle eşleşir; önizlemeler yakınlaşır ve oynar; HEIC fotoğraflar gerektiğinde JPEG olarak yapıştırılır."),
+    "keyboard" to tr("Tablets get a numpad and a scientific calculator with graphs beside the keys. The camera cutout gets equal padding, landscape keeps Ctrl/Alt, and the numpad hold icons are gone.",
+        "Tabletlerde tuşların yanında numpad ve grafik çizen bilimsel hesap makinesi var. Kamera deliği iki yanda eşit boşluk alır, yatayda Ctrl/Alt kalır, numpad basılı tutma simgeleri kaldırıldı."),
+    "office" to tr("Landscape bars take at most 20% of the screen with a compact title and phone status icons. Page n/total, a fast scroll bar, cleaner zoom, an icon grid for PDF tools, and no dark squares in dark mode.",
+        "Yatayda çubuklar ekranın en fazla %20'sini kaplar; başlık küçülür, telefon durum simgeleri görünür. Sayfa n/toplam, hızlı kaydırma çubuğu, düzgün duran yakınlaştırma, simgeli PDF araçları ve karanlık modda koyu kareler yok."),
+    "battery" to tr("Unused accessibility services stop on their own, a battery usage card lists Pulse's services and processes, and live lyrics rest while the screen is off.",
+        "Kullanılmayan erişilebilirlik hizmetleri kendiliğinden durur, pil kullanımı kartı Pulse hizmetlerini ve işlemlerini gösterir, ekran kapalıyken canlı şarkı sözleri durur."),
+    "apps" to tr("Several screen covers can share one screen, neofetch shows the real Android logo, and Game hub shows the screen cover after 30 s idle. On the shelf the box turns; the first press opens its case and leaves it alone, the second puts the disc into the console. The shelf background is darker.",
+        "Birden fazla ekran kapağı tek ekranda birlikte görünebilir, neofetch gerçek Android logosunu gösterir, Oyun merkezi 30 sn boşta kalınca ekran kapağını açar. Rafta kutu döner; ilk basışta kutu açılır ve tek o kalır, ikincide disk konsola girer. Raf arka planı daha koyu."),
+    "video" to tr("YTXTube: pull the video down for the mini player, pull the page below it down for the cinema view. Home refresh brings videos related to what you watched last.",
+        "YTXTube: videoyu aşağı çekince mini oynatıcı, altındaki sayfayı aşağı çekince sinema görünümü. Ana sayfa yenilenince son izlediklerine benzer yeni videolar gelir."),
+    "settings" to tr("Dismissing the alarm's awake check no longer starts a new one. Pulse Code and Health have their own glass icons.",
+        "Alarmın uyanık mısın kontrolü kapatılınca yenisi başlamaz. Pulse Code ve Health'in kendi cam simgeleri var."),
 )
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable

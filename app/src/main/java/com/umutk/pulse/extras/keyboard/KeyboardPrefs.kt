@@ -40,7 +40,9 @@ object KeyboardPrefs {
     /** The keyboard's window is marked secure (hidden from screen capture), so Circle to Search cannot read the screen while the keyboard is up. Off by default. */
     var blockCts by mutableStateOf(false)
     /** Assistant launched by a stationary space-bar hold: system Circle to Search, an installed assistant app, or none. */
-    var spaceAssistant by mutableStateOf("system")
+    var spaceAssistant by mutableStateOf("pulse")
+    /** What holding the Win key opens: a [KeyboardAssistant] id ("pulse" by default) or "none". */
+    var winAction by mutableStateOf("pulse")
     /** Custom theme colours (ARGB): background, key, key text, special key, accent, toolbar menu. */
     var cBg by mutableStateOf(0xFF000000.toInt())
     var cKey by mutableStateOf(0xFF1F1F1F.toInt())
@@ -68,6 +70,16 @@ object KeyboardPrefs {
     var autoLevel by mutableStateOf(1)
     var sidePad by mutableStateOf(2)
     var bottomPad by mutableStateOf(0)
+    /** The suggestion bar's height, upright and turned sideways (percent of its own size). */
+    var barPct by mutableStateOf(100)
+    var landBarPct by mutableStateOf(100)
+    /** The space under the keys when the phone is turned sideways (its own, the upright one is [bottomPad]). */
+    var landBottomPad by mutableStateOf(0)
+    /** Sideways on a phone: Ctrl, Alt and Shift stand in the last letter row (z x c … ç), so Ctrl+A and the others are at hand without the extra row. */
+    var landMods by mutableStateOf(true)
+    /** A wide (tablet) keyboard's empty sides hold a tool each: "calc" (scientific and graphing calculator), "numpad", or "none". */
+    var sideLeft by mutableStateOf("calc")
+    var sideRight by mutableStateOf("numpad")
     var keyGap by mutableStateOf(3)
     /** the compact layout (like a tablet's own keyboard): the keys sit close together and the keyboard takes [compactPct] percent of the width, in the middle */
     var compact by mutableStateOf(false)
@@ -149,6 +161,8 @@ object KeyboardPrefs {
     var cursorSens by mutableStateOf(100)
     var quickDelete by mutableStateOf(true)
     var emojiPredictions by mutableStateOf(true)
+    /** How many emojis the right place of the bar holds together: 3, or 2 (Settings). */
+    var emojiSlotCount by mutableStateOf(3)
     var learn by mutableStateOf(true)
     /** the keyboard remembers numbers typed again and again (on the phone only) and offers them from their first digits */
     var rememberNumbers by mutableStateOf(true)
@@ -318,10 +332,10 @@ object KeyboardPrefs {
         // once: the extra keys (arrows, Ctrl, ...) sit under the space row from now on
         if (p.getInt("ver", 0) < 2) { val fresh = p.all.isEmpty(); p.edit().apply { if (!fresh) putBoolean("proRow", true).putBoolean("proBottom", true) }.putInt("ver", 2).apply() }
         theme = p.getString("theme", theme) ?: theme
-        gbTone = p.getString("gbTone", "system") ?: "system"; gbBorders = p.getBoolean("gbBorders", true); gbGlass = p.getBoolean("gbGlass", false); slipMark = p.getBoolean("slipMark", false); blockCts = p.getBoolean("blockCts", false); spaceAssistant = p.getString("spaceAssistant", "system") ?: "system"
+        gbTone = p.getString("gbTone", "system") ?: "system"; gbBorders = p.getBoolean("gbBorders", true); gbGlass = p.getBoolean("gbGlass", false); slipMark = p.getBoolean("slipMark", false); blockCts = p.getBoolean("blockCts", false); spaceAssistant = p.getString("spaceAssistant", "pulse") ?: "pulse"; winAction = p.getString("winAction", "pulse") ?: "pulse"
         cBg = p.getInt("cBg", cBg); cKey = p.getInt("cKey", cKey); cText = p.getInt("cText", cText); cSpecial = p.getInt("cSpecial", cSpecial)
         cAccent = p.getInt("cAccent", cAccent); cMenu = p.getInt("cMenu", cMenu); cRadius = p.getInt("cRadius", cRadius)
-        heightPct = p.getInt("heightPct", heightPct); landHeightPct = p.getInt("landHeightPct", landHeightPct); landProRow = p.getBoolean("landProRow", landProRow); samProRow = p.getBoolean("samProRow", samProRow); landNumberRow = p.getBoolean("landNumberRow", landNumberRow); autoRatio = p.getInt("autoRatio", autoRatio); autoLevel = p.getInt("autoLevel", autoLevel); sidePad = p.getInt("sidePad", sidePad); bottomPad = p.getInt("bottomPad", bottomPad)
+        heightPct = p.getInt("heightPct", heightPct); barPct = p.getInt("barPct", 100).coerceIn(60, 160); landBarPct = p.getInt("landBarPct", 100).coerceIn(60, 160); landBottomPad = p.getInt("landBottomPad", 0); landMods = p.getBoolean("landMods", true); sideLeft = p.getString("sideLeft", "calc") ?: "calc"; sideRight = p.getString("sideRight", "numpad") ?: "numpad"; landHeightPct = p.getInt("landHeightPct", landHeightPct); landProRow = p.getBoolean("landProRow", landProRow); samProRow = p.getBoolean("samProRow", samProRow); landNumberRow = p.getBoolean("landNumberRow", landNumberRow); autoRatio = p.getInt("autoRatio", autoRatio); autoLevel = p.getInt("autoLevel", autoLevel); sidePad = p.getInt("sidePad", sidePad); bottomPad = p.getInt("bottomPad", bottomPad)
         keyGap = p.getInt("keyGap", keyGap); compact = p.getBoolean("compact", compact); compactPct = p.getInt("compactPct", compactPct); emojiRight = p.getBoolean("emojiRight", emojiRight); emojiFull = p.getBoolean("emojiFull", emojiFull); modeShrink = p.getInt("modeShrink", modeShrink); commaShrink = p.getInt("commaShrink", commaShrink); oneHand = p.getString("oneHand", oneHand) ?: oneHand
         langs = p.getString("langs", langs) ?: langs
         numberRow = p.getBoolean("numberRow", numberRow); floatNumberRow = p.getBoolean("floatNumberRow", false); arrows = p.getBoolean("arrows", arrows); emojiKey = p.getBoolean("emojiKey", emojiKey); bottomKey = p.getString("bottomKey2", null) ?: "emoji"
@@ -331,7 +345,7 @@ object KeyboardPrefs {
         undoOnBackspace = p.getBoolean("undoOnBackspace", undoOnBackspace); undoToKeep = p.getInt("undoToKeep", 2).coerceIn(1, 2); quickPrediction = p.getBoolean("quickPrediction", quickPrediction); quickPinBtn = p.getBoolean("quickPinBtn", quickPinBtn); inlineAutofill = p.getBoolean("inlineAutofill", inlineAutofill); neural = p.getBoolean("neural", neural); smooth = p.getBoolean("smooth", false); cornerHints = p.getBoolean("cornerHints", true); circleGestures = p.getBoolean("circleGestures", false); holdShiftSymbols = p.getBoolean("holdShiftSymbols", true); multiTap = p.getBoolean("multiTap", false); fileSuggest = p.getBoolean("fileSuggest", true); spacePic = p.getString("spacePic", "") ?: ""; spaceWalker = p.getString("spaceWalker", "") ?: ""; spaceWalkerPic = p.getString("spaceWalkerPic", "") ?: ""; spaceFlip = p.getBoolean("spaceFlip", false); capColors = parseInts(p.getString("capColors", "") ?: ""); capPics = parseStrs(p.getString("capPics", "") ?: "")
         quickPeriod = p.getBoolean("quickPeriod", quickPeriod); autoCap = p.getBoolean("autoCap", autoCap); autoSpace = p.getBoolean("autoSpace", autoSpace)
         cursorControl = p.getBoolean("cursorControl", cursorControl); cursorSens = p.getInt("cursorSens", cursorSens).coerceIn(50, 200); quickDelete = p.getBoolean("quickDelete", quickDelete)
-        emojiPredictions = p.getBoolean("emojiPredictions", emojiPredictions); learn = p.getBoolean("learn", learn); rememberNumbers = p.getBoolean("rememberNumbers", rememberNumbers); learnMode = p.getInt("learnMode", if (learn) 3 else 0); autoLang = p.getBoolean("autoLang", true); emailDomain = p.getString("emailDomain", "gmail.com") ?: "gmail.com"; learn = learnMode != 0
+        emojiPredictions = p.getBoolean("emojiPredictions", emojiPredictions); emojiSlotCount = 3; learn = p.getBoolean("learn", learn); rememberNumbers = p.getBoolean("rememberNumbers", rememberNumbers); learnMode = p.getInt("learnMode", if (learn) 3 else 0); autoLang = p.getBoolean("autoLang", true); emailDomain = p.getString("emailDomain", "gmail.com") ?: "gmail.com"; learn = learnMode != 0
         glide = p.getBoolean("glide", glide); flick = p.getBoolean("flick", flick); corners = p.getBoolean("corners", corners); anim = p.getBoolean("anim", anim); proRow = p.getBoolean("proRow", proRow)
         autoSmoothVideo = p.getBoolean("autoSmoothVideo", true)
         numEnter = p.getString("numEnter", numEnter) ?: numEnter
@@ -515,14 +529,14 @@ object KeyboardPrefs {
         c.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
             .putString("theme", theme).putString("gbTone", gbTone).putBoolean("gbBorders", gbBorders).putBoolean("gbGlass", gbGlass).putBoolean("slipMark", slipMark).putBoolean("blockCts", blockCts)
             .putInt("cBg", cBg).putInt("cKey", cKey).putInt("cText", cText).putInt("cSpecial", cSpecial).putInt("cAccent", cAccent).putInt("cMenu", cMenu).putInt("cRadius", cRadius)
-            .putInt("heightPct", heightPct).putInt("landHeightPct", landHeightPct).putBoolean("landProRow", landProRow).putBoolean("samProRow", samProRow).putBoolean("landNumberRow", landNumberRow).putInt("autoRatio", autoRatio).putInt("autoLevel", autoLevel).putInt("sidePad", sidePad).putInt("bottomPad", bottomPad).putInt("keyGap", keyGap).putBoolean("compact", compact).putInt("compactPct", compactPct).putBoolean("emojiRight", emojiRight).putBoolean("emojiFull", emojiFull).putInt("modeShrink", modeShrink).putInt("commaShrink", commaShrink).putString("oneHand", oneHand)
+            .putInt("heightPct", heightPct).putInt("barPct", barPct).putInt("landBarPct", landBarPct).putInt("landBottomPad", landBottomPad).putBoolean("landMods", landMods).putString("sideLeft", sideLeft).putString("sideRight", sideRight).putInt("landHeightPct", landHeightPct).putBoolean("landProRow", landProRow).putBoolean("samProRow", samProRow).putBoolean("landNumberRow", landNumberRow).putInt("autoRatio", autoRatio).putInt("autoLevel", autoLevel).putInt("sidePad", sidePad).putInt("bottomPad", bottomPad).putInt("keyGap", keyGap).putBoolean("compact", compact).putInt("compactPct", compactPct).putBoolean("emojiRight", emojiRight).putBoolean("emojiFull", emojiFull).putInt("modeShrink", modeShrink).putInt("commaShrink", commaShrink).putString("oneHand", oneHand)
             .putString("langs", langs).putInt("barSlots", barSlots).putInt("padScale", padScale).putInt("padDead", padDead).putInt("padLift", padLift).putBoolean("authLock", authLock).putString("commaHold", commaHold).putString("periodHold", periodHold).putString("bottomHold", bottomHold)
             .putBoolean("numberRow", numberRow).putBoolean("floatNumberRow", floatNumberRow).putBoolean("arrows", arrows).putBoolean("emojiKey", emojiKey).putString("bottomKey2", bottomKey).putBoolean("largeText", largeText)
-            .putBoolean("keyPopups", keyPopups).putBoolean("longPressSymbols", longPressSymbols).putBoolean("spaceLabel", spaceLabel).putString("spaceAssistant", spaceAssistant)
+            .putBoolean("keyPopups", keyPopups).putBoolean("longPressSymbols", longPressSymbols).putBoolean("spaceLabel", spaceLabel).putString("spaceAssistant", spaceAssistant).putString("winAction", winAction)
             .putString("keyHoldShortcuts", keyHoldShortcuts.toSortedMap().entries.joinToString("\n") { (k, v) -> "$k\t$v" }).putBoolean("mergeClipPrefixes", mergeClipPrefixes)
             .putBoolean("suggestions", suggestions).putBoolean("barTools", barTools).putString("emojiTheme", emojiTheme).putFloat("floatScale", floatScale).putBoolean("autocorrect", autocorrect).putBoolean("fixFlash", fixFlash).putBoolean("fixSelect2", fixSelect).putBoolean("pauseFix", pauseFix).putString("numCorners", numCorners).putString("cornerShortcuts", cornerShortcuts.toSortedMap().entries.joinToString("\n") { (k, v) -> "$k\t$v" }).putBoolean("calcEquals", calcEquals).putBoolean("otpCodes", otpOn).putBoolean("cleanLinks", cleanLinks).putString("numerals", numerals).putInt("splitGap", splitGap).putInt("keyRadius", keyRadius).putString("keyIcons", keyIcons).putString("gifKey", gifKey).putBoolean("powerSave", powerSave).putBoolean("perAppLang", perAppLang).putBoolean("voiceWhisper", voiceWhisper).putBoolean("hybridFix", hybridFix).putBoolean("undoOnBackspace", undoOnBackspace).putInt("undoToKeep", undoToKeep)
             .putBoolean("quickPrediction", quickPrediction).putBoolean("quickPinBtn", quickPinBtn).putBoolean("inlineAutofill", inlineAutofill).putBoolean("neural", neural).putBoolean("smooth", smooth).putBoolean("autoSmoothVideo", autoSmoothVideo).putBoolean("cornerHints", cornerHints).putBoolean("circleGestures", circleGestures).putBoolean("holdShiftSymbols", holdShiftSymbols).putBoolean("multiTap", multiTap).putBoolean("fileSuggest", fileSuggest).putString("spacePic", spacePic).putString("spaceWalker", spaceWalker).putString("spaceWalkerPic", spaceWalkerPic).putBoolean("spaceFlip", spaceFlip).putString("capColors", capsToText()).putString("capPics", picsToText()).putBoolean("quickPeriod", quickPeriod).putBoolean("autoCap", autoCap).putBoolean("autoSpace", autoSpace)
-            .putBoolean("rememberNumbers", rememberNumbers).putBoolean("cursorControl", cursorControl).putInt("cursorSens", cursorSens).putBoolean("quickDelete", quickDelete).putBoolean("emojiPredictions", emojiPredictions).putBoolean("learn", learn).putInt("learnMode", learnMode).putBoolean("autoLang", autoLang).putString("emailDomain", emailDomain)
+            .putBoolean("rememberNumbers", rememberNumbers).putBoolean("cursorControl", cursorControl).putInt("cursorSens", cursorSens).putBoolean("quickDelete", quickDelete).putBoolean("emojiPredictions", emojiPredictions).putInt("emojiSlotCount", emojiSlotCount).putBoolean("learn", learn).putInt("learnMode", learnMode).putBoolean("autoLang", autoLang).putString("emailDomain", emailDomain)
             .putString("numEnter", numEnter).putBoolean("glide", glide).putBoolean("flick", flick).putBoolean("corners", corners).putBoolean("anim", anim).putBoolean("proRow", proRow).putInt("ver", 2).putString("proKeys", proKeys).putBoolean("proRow2", proRow2).putString("proKeys2", proKeys2).putBoolean("proBottom", proBottom).putBoolean("proIcons", proIcons).putBoolean("split", split).putBoolean("floating", floating).putBoolean("floating_v2", true).putFloat("floatX", floatX).putFloat("floatY", floatY).putString("menuItems", menuItems).putString("toolbarItems", toolbarItems)
             .putBoolean("haptic", haptic).putInt("bright", bright).putInt("bottomBright", bottomBright).putInt("topBright", topBright).putBoolean("bottomShift", bottomShift).putBoolean("dirLayout", dirLayout).putInt("rgb", rgb).putInt("rgbSpeed", rgbSpeed).putInt("clipKeep", clipHours).putBoolean("clipLimitOn", clipLimitOn).putInt("clipLimit", clipLimit).putString("clipLayout", clipLayout).putBoolean("commaSlip2", commaSlip).putInt("keyFx", keyFx).putInt("boardFx", boardFx).putInt("motionFx", motionFx).putInt("pressFx", pressFx).putInt("fxColor", fxColor).putInt("fxCustom", fxCustom).putString("bgPath", bgPath).putInt("bgDim", bgDim).putInt("fxSpeed", fxSpeed).putInt("soundKind", soundKind).putInt("hapticMs", hapticMs).putBoolean("sound", sound)
             .apply()

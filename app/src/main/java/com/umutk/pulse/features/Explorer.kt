@@ -83,6 +83,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.SideEffect
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import kotlinx.coroutines.flow.first
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.alpha
@@ -332,7 +333,7 @@ private fun FilesPageInner() {
         androidx.compose.runtime.SideEffect {
             val win = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window ?: return@SideEffect
             win.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            if (android.os.Build.VERSION.SDK_INT >= 31) win.setBackgroundBlurRadius(if (glass && ctx.getSystemService(android.view.WindowManager::class.java).isCrossWindowBlurEnabled) 40 else 0)
+            if (android.os.Build.VERSION.SDK_INT >= 31) com.umutk.pulse.safeBlur(win, if (glass && ctx.getSystemService(android.view.WindowManager::class.java).isCrossWindowBlurEnabled) 40 else 0)
         }
         val shape = if (windowed) RoundedCornerShape(if (w.tabs) w.radius else if (w.material) 20.dp else 12.dp) else RoundedCornerShape(0.dp)
         ExOpenAnim {
@@ -514,13 +515,20 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     // the plain list shows names only: sizes and dates belong to the Detailed list (the menu switch below turns them on in the plain list too)
     var showSizes by rememberSaveable { mutableStateOf(false) }
     var recentView by rememberSaveable { mutableStateOf(FilesPrefs.openRecent && filePick == null) }
+    LaunchedEffect(com.umutk.pulse.files.home.FilesHomeNav.openRecent) {
+        if (com.umutk.pulse.files.home.FilesHomeNav.openRecent) { com.umutk.pulse.files.home.FilesHomeNav.openRecent = false; recentView = true }
+    }
     // the search page of its own (the whole phone, searched by the Rust walk, with the searches typed before)
     var fsPage by rememberSaveable { mutableStateOf(false) }
     // the Search tab of the bottom bar opens the page
     LaunchedEffect(com.umutk.pulse.files.home.FilesHomeNav.openFsPage) { if (com.umutk.pulse.files.home.FilesHomeNav.openFsPage) { fsPage = true; com.umutk.pulse.files.home.FilesHomeNav.openFsPage = false } }
     var marks by remember { mutableStateOf(exRead(ctx, EX_MARKS)) }
     var recents by remember { mutableStateOf(exRead(ctx, EX_RECENT).filter { java.io.File(it).exists() }) }
-    var undo by remember { mutableStateOf<ExUndo?>(null) }
+    // the last operations can be undone one after the other (newest first); the undo button leaves 15 seconds after the last operation
+    var undoStack by remember { mutableStateOf(listOf<ExUndo>()) }
+    var undoAt by remember { mutableStateOf(0L) }
+    fun pushUndo(u: ExUndo?) { if (u != null) { undoStack = (undoStack + u).takeLast(10); undoAt = System.currentTimeMillis() } }
+    LaunchedEffect(undoAt) { if (undoAt > 0) { delay(15_000); undoStack = emptyList() } }
     var found by remember { mutableStateOf<List<File>?>(null) }
     // files waiting for the delete confirm box; the box calls deleteNow
     var bulk by remember { mutableStateOf<List<File>?>(null) }
@@ -533,7 +541,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         sel = emptySet()
         scope.launch {
             val u = withContext(Dispatchers.IO) { if (Opt.recycle) exTrash(top, files) else { FileJobs.deleteTracked(ctx, files); null } }
-            undo = u
+            pushUndo(u)
             note = if (u == null && Opt.recycle) "Could not delete" else ""
             refresh++
         }
@@ -584,6 +592,17 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
             else exSortList((viaRoot ?: dir.listFiles()?.toList()).orEmpty().filter { showHidden || !it.name.startsWith(".") }, sort, dirSizes)
         }
     }
+    // back from the recent apps or the home screen: the folder is read again (a change inside a sub-folder or a deleted file did not show)
+    val lifeOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifeOwner) {
+        var paused = false
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) paused = true
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_START && paused) { paused = false; AppDataFolders.forget(); refresh++ }
+        }
+        lifeOwner.lifecycle.addObserver(obs)
+        onDispose { lifeOwner.lifecycle.removeObserver(obs) }
+    }
     // a file that came into the folder from another app (a download, a picture taken) shows without leaving the page: the folder's own time is looked at every two seconds (one cheap stat)
     LaunchedEffect(here, arcFile) {
         if (arcFile != null) return@LaunchedEffect
@@ -607,11 +626,12 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     }
     LaunchedEffect(resultsFor, here, showHidden, searchAll) {
         found = null
-        found = resultsFor?.let { q -> withContext(Dispatchers.IO) {
-            val names = if (searchAll) { if (FileIndex.isStale()) FileIndex.build(top); FileIndex.search(q, showHidden) } else exFind(dir, q, showHidden)
-            // then the text inside Word, Excel, PowerPoint, PDF and plain text files, so a word in a document finds the document
-            (names + DocText.contentHits(ctx, if (searchAll) top else dir, q, showHidden)).distinct()
-        } }
+        val q = resultsFor ?: return@LaunchedEffect
+        // the names first, at once (the list used to wait for the text inside every document, seconds in a big folder); the documents whose text holds the words come after
+        val names = withContext(Dispatchers.IO) { if (searchAll) { if (FileIndex.isStale()) FileIndex.build(top); FileIndex.search(q, showHidden) } else exFind(dir, q, showHidden) }
+        found = names
+        val inside = withContext(Dispatchers.IO) { DocText.contentHits(ctx, if (searchAll) top else dir, q, showHidden, budgetMs = 5_000) }
+        if (inside.isNotEmpty()) found = (names + inside).distinct()
     }
     // typing searches this folder and everything under it by itself, a moment after the last key
     LaunchedEffect(query, searchOpen) {
@@ -743,7 +763,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                 val n = c.files.size
                 // status line: a failure note wins, else say what happened (a copy keeps the clipboard, a cut empties it)
                 note = err.ifEmpty { if (c.move) tr("Moved $n items", "$n öğe taşındı") else tr("Pasted $n items", "$n öğe yapıştırıldı") }
-                if (moved.isNotEmpty()) undo = ExUndo(moved)
+                if (moved.isNotEmpty()) pushUndo(ExUndo(moved))
                 // what came out of an archive is a one-time copy: after it lands the paste offer is gone
                 if (clip === c) clip = null
                 refresh++
@@ -894,11 +914,14 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                 DenseSelSquare(T.text, { clip = Clip(picked, false); sel = emptySet(); note = tr("${picked.size} copied", "${picked.size} öğe kopyalandı") }, big = true, onLong = { exCopy(ctx, picked.joinToString("\n") { it.path }); note = tr("Path copied", "Yol kopyalandı") }) { ExIcon("copy", T.text, 24.dp) }
                 if (canPaste) DenseSelSquare(Look.accent, { sel = emptySet(); doPaste() }, big = true) { ExIcon("paste", Look.accent, 24.dp) }
                 // the share button opens the share sheet (files, paths or names); folders in the pick are left out of files and paths
-                if (picked.any { it.isFile }) DenseSelSquare(T.text, { shareSheet = picked }) { ExIcon("share", T.text, 24.dp) }
+                // Delete one place further left than before (asked by the owner), before Share
                 if (!FilesPrefs.selIcons) DenseSelSquare(T.text, { askDelete(picked) }) { ExIcon("delete", T.text, 24.dp) }
+                if (picked.any { it.isFile }) DenseSelSquare(T.text, { shareSheet = picked }) { ExIcon("share", T.text, 24.dp) }
                 // every other action is an icon of its own (the setting in the top ⋮ menu puts them back in a menu of words). The row has the same places for one file and for several:
                 // Rename and Properties stay (dimmed when more than one is picked) and Delete is always the third from the right, so the buttons never move under a finger
                 if (FilesPrefs.selIcons) {
+                    // Delete one place further left: the fourth from the right, before the archive button
+                    DenseSelSquare(T.text, { askDelete(picked) }) { ExIcon("delete", T.text, 24.dp) }
                     Box {
                         DenseSelSquare(T.text, { archiveAction(picked) }) { ExGlyph(Icons.Outlined.FolderZip, "zip", T.text, 24.dp) }
                         ThemedMenu(selArchiveMenu, { selArchiveMenu = false }) {
@@ -918,7 +941,6 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                         }
                     }
                     val one = picked.singleOrNull()
-                    DenseSelSquare(T.text, { askDelete(picked) }) { ExIcon("delete", T.text, 24.dp) }
                     DenseSelSquare(T.text, { if (one != null) { name = one.name; dialog = "rename" to one } else if (picked.size > 1) { bulkBase = ""; bulkFind = ""; bulkRepl = ""; bulkRen = picked } }) { ExGlyph(Icons.Outlined.DriveFileRenameOutline, "rename", T.text, 24.dp) }
                     Box(Modifier.alpha(if (one != null) 1f else .3f)) { DenseSelSquare(T.text, { one?.let { f -> propsOf = f } }) { ExGlyph(Icons.Outlined.Info, "info", T.text, 24.dp) } }
                 } else Box {
@@ -1000,7 +1022,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                     row(tr("Home", "Ana klasör"), Icons.Outlined.Home) { go(top.path) }
                     row(tr("Refresh", "Yenile"), Icons.Outlined.Refresh) { AppDataFolders.forget(); refresh++ }
                     row(tr("Properties", "Özellikler"), Icons.Outlined.Info) { propsOf = dir }
-                    undo?.let { u -> row(tr("Undo", "Geri al"), Icons.Outlined.Undo) { scope.launch { note = withContext(Dispatchers.IO) { exUndo(u) }; undo = null; refresh++ } } }
+                    undoStack.lastOrNull()?.let { u -> row(tr("Undo", "Geri al") + if (undoStack.size > 1) " (${undoStack.size})" else "", Icons.Outlined.Undo) { scope.launch { undoStack = undoStack.dropLast(1); note = withContext(Dispatchers.IO) { exUndo(u) }; refresh++ } } }
                     sep()
                     row(tr("Folder sizes", "Klasör boyutları"), Icons.Outlined.Straighten) { onTab("tree") }
                     row(tr("File types", "Dosya türleri"), Icons.Outlined.Category) { onTab("types") }
@@ -1227,11 +1249,12 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                         if (filt != "all") Box(Modifier.align(Alignment.TopEnd).padding(top = 1.dp, end = 3.dp).size(7.dp).background(Look.accent, CircleShape))
                         sortUi()
                     }
-                    undo?.let { u ->
+                    undoStack.lastOrNull()?.let { u ->
                         ExAct("undo", Look.accent) {
                             scope.launch {
+                                undoStack = undoStack.dropLast(1)
                                 note = withContext(Dispatchers.IO) { exUndo(u) }
-                                undo = null
+                                undoAt = System.currentTimeMillis()
                                 refresh++
                             }
                         }
@@ -1468,9 +1491,20 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                     onClick = { if (sel.isNotEmpty()) toggle(f.path) else if (f.isDirectory) go(f.path) else openFile(f) }), verticalAlignment = Alignment.CenterVertically) {
                     // an app's data folder shows that app's icon; other folders keep the folder icon
                     val thumb = if (f.isDirectory) AppDataFolders.icon(ctx, f.path) else (exThumb(f) ?: exPreview(f))
-                    ExBadged(f, maxOf(isz, 40).dp) {
-                        if (thumb != null) Image(thumb, null, Modifier.size(maxOf(isz, 40).dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop, filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium)
-                        else ExIcon(if (f.isDirectory) "folder" else "filetypes", Look.accent, (isz * 11 / 20).dp)
+                    // held, the picture beside the name grows into a big preview (a folder shows where it is and what is in it); let go, it goes back
+                    var peeking by remember(f.path) { mutableStateOf(false) }
+                    Box(Modifier.pointerInput(f.path, sel.isEmpty()) {
+                        detectTapGestures(
+                            onTap = { if (sel.isNotEmpty()) toggle(f.path) else if (f.isDirectory) go(f.path) else openFile(f) },
+                            onLongPress = { peeking = true },
+                            onPress = { tryAwaitRelease(); peeking = false },
+                        )
+                    }) {
+                        ExBadged(f, maxOf(isz, 40).dp) {
+                            if (thumb != null) Image(thumb, null, Modifier.size(maxOf(isz, 40).dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop, filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium)
+                            else ExIcon(if (f.isDirectory) "folder" else "filetypes", Look.accent, (isz * 11 / 20).dp)
+                        }
+                        if (peeking) ExPeek(f, top)
                     }
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
@@ -1935,6 +1969,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                     if (kind == "rename") f.renameTo(target) else target.mkdirs()
                 }.getOrDefault(false)
                 note = if (ok) "" else "Could not use that name"
+                // a new folder made while files were picked (or a filter typed) showed nowhere: the pick and the filter are let go, so the folder is in the list
+                if (ok && kind != "rename") { sel = emptySet(); query = "" }
                 dialog = null
                 refresh++
             }) { Text("OK") } },
@@ -2273,8 +2309,38 @@ private fun exArchiveList(f: File): List<Pair<String, Long>> = runCatching {
 }.getOrDefault(emptyList())
 
 /** Names containing [q] under [root]; stops after 20 000 entries or 200 hits. Hidden names only when [hidden] is on. */
-private fun exFind(root: File, q: String, hidden: Boolean, limit: Int = 20_000): List<File> =
-    root.walkTopDown().take(limit).filter { it != root && (hidden || !it.name.startsWith(".")) && it.name.contains(q, ignoreCase = true) }.take(200).toList()
+/**
+ * The names under [root] that hold every word of [q], whatever the case, the Turkish letters (ı/i, ş/s, ğ/g …) or the separators ("mito" finds "Mitokondri_sunumu.pptx",
+ * "mito sunu" too). A breadth-first walk over the folder lists only (no stat per file), hidden folders and Android/data left out: the folder itself and the ones near it
+ * answer first. Best matches first: a name that starts with the words, then a word that starts with them, then anywhere.
+ */
+internal fun exFind(root: File, q: String, hidden: Boolean, limit: Int = 60_000): List<File> {
+    fun fold(t: String): String = buildString(t.length) {
+        for (ch in t.lowercase(java.util.Locale.ROOT)) append(when (ch) { 'ı', 'İ', 'î' -> 'i'; 'ş' -> 's'; 'ğ' -> 'g'; 'ü', 'û' -> 'u'; 'ö' -> 'o'; 'ç' -> 'c'; 'â' -> 'a'; '_', '-', '.', '(', ')', '[', ']' -> ' '; else -> ch })
+    }
+    val words = fold(q).split(' ').filter { it.isNotEmpty() }
+    if (words.isEmpty()) return emptyList()
+    val hits = ArrayList<Pair<File, Int>>()
+    val queue = ArrayDeque<File>(); queue.add(root)
+    var seen = 0
+    val until = System.currentTimeMillis() + 6_000
+    while (queue.isNotEmpty() && seen < limit && hits.size < 400 && System.currentTimeMillis() < until) {
+        val d = queue.removeFirst()
+        val names = d.list() ?: continue
+        for (n in names) {
+            seen++
+            if (!hidden && n.startsWith(".")) continue
+            val f = File(d, n)
+            val name = fold(n)
+            if (words.all { name.contains(it) }) {
+                val rank = when { name.startsWith(words[0]) -> 0; name.contains(" " + words[0]) -> 1; else -> 2 }
+                hits += f to rank
+            }
+            if (!(d.name == "Android" && (n == "data" || n == "obb")) && f.isDirectory) queue.add(f)
+        }
+    }
+    return hits.sortedWith(compareBy<Pair<File, Int>> { it.second }.thenBy { it.first.name.length }).map { it.first }.take(300)
+}
 
 /** The Material delete question: a rounded card with a thin edge, a quiet info mark, a bold title, grey text, a soft Cancel and a clear red Delete. */
 @Composable
@@ -3141,5 +3207,59 @@ private fun ExWindowed(count: Int, scroll: androidx.compose.foundation.ScrollSta
             if (gapPx > 0 && i < last) Spacer(Modifier.height(gap))
         }
         Spacer(Modifier.height(with(density) { ((count - 1 - last) * pitch).toDp() }))
+    }
+}
+
+
+/** The big preview of a held thumbnail: it grows out of the row (a picture or a PDF's first page in a larger size; a folder: its place and the first things in it). */
+@Composable
+private fun ExPeek(f: File, top: File) {
+    // the colours of the Files look (T: panel, text, sub)
+    val grow = remember { androidx.compose.animation.core.Animatable(0.4f) }
+    LaunchedEffect(Unit) { grow.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.72f, stiffness = 520f)) }
+    // other files: the small preview Files already makes (a composable, so it is read here, not inside the loader)
+    val small = exPreview(f)
+    val big0 by produceState<ImageBitmap?>(null, f.path) {
+        value = if (f.isDirectory) null else withContext(Dispatchers.IO) {
+            runCatching {
+                when {
+                    f.extension.equals("pdf", true) -> android.os.ParcelFileDescriptor.open(f, android.os.ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
+                        android.graphics.pdf.PdfRenderer(pfd).use { r -> r.openPage(0).use { pg ->
+                            val w = 900; val h = (w * pg.height / pg.width.coerceAtLeast(1)).coerceAtMost(1400)
+                            android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888).also { b -> b.eraseColor(android.graphics.Color.WHITE); pg.render(b, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY) }.asImageBitmap()
+                        } }
+                    }
+                    else -> {
+                        val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }; android.graphics.BitmapFactory.decodeFile(f.path, o)
+                        var ss = 1; while (maxOf(o.outWidth, o.outHeight) / ss > 1400) ss *= 2
+                        android.graphics.BitmapFactory.decodeFile(f.path, android.graphics.BitmapFactory.Options().apply { inSampleSize = ss })?.asImageBitmap()
+                    }
+                }
+            }.getOrNull()
+        }
+    }
+    val big = big0 ?: small
+    val kids = remember(f.path) { if (f.isDirectory) (f.listFiles()?.sortedWith(compareBy<File>({ !it.isDirectory }, { it.name.lowercase() })) ?: emptyList()) else emptyList() }
+    androidx.compose.ui.window.Popup(alignment = Alignment.Center, properties = androidx.compose.ui.window.PopupProperties(focusable = false, clippingEnabled = false)) {
+        Box(Modifier.fillMaxWidth(.92f).graphicsLayer { scaleX = grow.value; scaleY = grow.value; alpha = ((grow.value - .4f) / .6f).coerceIn(0f, 1f) }
+            .clip(RoundedCornerShape(18.dp)).background(T.panel).padding(10.dp)) {
+            if (f.isDirectory) Column {
+                Text((f.path.removePrefix(top.path).ifEmpty { "/" }), color = Look.accent, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text("${kids.size} " + tr("items", "öğe"), color = T.sub, fontSize = 11.sp, modifier = Modifier.padding(bottom = 6.dp))
+                kids.take(14).forEach { k ->
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
+                        ExIcon(if (k.isDirectory) "folder" else "filetypes", Look.accent, 16.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text(k.name, color = T.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                if (kids.size > 14) Text("+${kids.size - 14}", color = T.sub, fontSize = 12.sp)
+            } else {
+                val b = big
+                if (b != null) Image(b, f.name, Modifier.fillMaxWidth().heightIn(max = 520.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Fit)
+                else Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) { ExIcon("filetypes", Look.accent, 48.dp) }
+                Text(f.name, color = T.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.BottomStart).background(T.panel.copy(alpha = .8f)).padding(4.dp))
+            }
+        }
     }
 }

@@ -193,7 +193,21 @@ fun runGesture(ctx: Context, key: String) {
 
 /** Asks Pulse's accessibility service (it lives in the main process, the launcher is a process of its own) to do a system action: lock the screen, open the shade. */
 fun globalAction(ctx: Context, action: Int) {
-    ctx.sendBroadcast(Intent("com.umutk.pulse.action.GLOBAL").setPackage(ctx.packageName).putExtra("g", action))
+    val on = android.provider.Settings.Secure.getString(ctx.contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
+    val cover = android.content.ComponentName(ctx, com.umutk.pulse.features.CoverAccessibilityService::class.java).flattenToString()
+    if (on.split(':').any { it.equals(cover, true) }) {
+        ctx.sendBroadcast(Intent("com.umutk.pulse.action.GLOBAL").setPackage(ctx.packageName).putExtra("g", action))
+        return
+    }
+    // the accessibility service is off (a settings change could turn it off): the shade still comes down, through the status bar itself, or root / Shizuku
+    val notif = action == android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS
+    val quick = action == android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS
+    if (!notif && !quick) { ctx.sendBroadcast(Intent("com.umutk.pulse.action.GLOBAL").setPackage(ctx.packageName).putExtra("g", action)); return }
+    val done = runCatching {
+        @android.annotation.SuppressLint("WrongConstant") val sb = ctx.getSystemService("statusbar")
+        sb!!.javaClass.getMethod(if (notif) "expandNotificationsPanel" else "expandSettingsPanel").invoke(sb); true
+    }.getOrDefault(false)
+    if (!done) kotlin.concurrent.thread { runCatching { com.umutk.pulse.extras.blackout.Privilege.run(if (notif) "cmd statusbar expand-notifications" else "cmd statusbar expand-settings") } }
 }
 
 /** A small menu beside the finger, like a right-click menu: to the right of the press, or to its left when there is no room. */

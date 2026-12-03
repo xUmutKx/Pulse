@@ -31,6 +31,22 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
 
     override fun onCreate() {
         super.onCreate()
+        // the keyboard's "Block Circle to Search" left the phone's search off (the app was stopped while the keyboard was up): it goes back now
+        runCatching { if (com.umutk.pulse.extras.keyboard.CtsGuard.pending(this)) com.umutk.pulse.extras.keyboard.CtsGuard.restore(this) }
+        // once: the keyboard's old "Block Circle to Search" left the phone's search off; it is turned back on (Pulse's own take-over of the home bar is kept)
+        runCatching {
+            val fx = getSharedPreferences("pulse_cts_system", MODE_PRIVATE)
+            if (!fx.getBoolean("root_fix_1", false) && runCatching { Application.getProcessName() == packageName }.getOrDefault(true)) {
+                Thread {
+                    runCatching {
+                        // tried again at the next start while root / Shizuku is not there yet
+                        if (!com.umutk.pulse.extras.cts.CtsSystem.privileged()) return@Thread
+                        fx.edit().putBoolean("root_fix_1", true).apply()
+                        com.umutk.pulse.extras.keyboard.CtsGuard.repair(this)
+                    }
+                }.start()
+            }
+        }
         // before the first unlock only the keyboard runs (its data comes from the device storage, see PulseKeyboardService): the rest waits for the unlock
         if (android.os.Build.VERSION.SDK_INT >= 24 && runCatching { !(getSystemService(USER_SERVICE) as android.os.UserManager).isUserUnlocked }.getOrDefault(false)) return
         // Android lets only one process use a WebView data folder: a second process that opens a WebView while another holds it crashes ("Using WebView from more than one
@@ -41,6 +57,9 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
         }
         // a crash is written to Download/Pulse/crash.txt, so it can be read on the phone
         CrashSaver.install(this)
+        // the player widgets (Poweramp, Winamp, music) redraw when any Pulse app starts, the screen comes on or the phone unlocks, so they never stay blank
+        if ((!BuildConfig.SOLO || BuildConfig.STANDALONE == "music") && runCatching { Application.getProcessName() == packageName }.getOrDefault(true))
+            runCatching { com.umutk.pulse.extras.music.widgets.WidgetWake.install(this) }
         // an app on its own has none of Pulse Core's background work (DNS watching, the App manager list, packs, ads, the update folder ...): a constant, so none of that code is in the app
         if (BuildConfig.SOLO) {
             val main = runCatching { Application.getProcessName() == packageName }.getOrDefault(true)
@@ -83,6 +102,8 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
         if (runCatching { Application.getProcessName() == packageName }.getOrDefault(true)) runCatching { com.umutk.pulse.features.DnsPerNet.start(this) }
         // accessibility services Android marked "Not working" are switched off and on again (with root, Shizuku or the secure-settings grant), and are on by default
         if (runCatching { Application.getProcessName() == packageName }.getOrDefault(true)) runCatching { com.umutk.pulse.features.A11yRepair.schedule(this) }
+        // unused background services stop (01, 06, 12, 18 o'clock, and after 10 unused minutes); Settings > Battery
+        if (runCatching { Application.getProcessName() == packageName }.getOrDefault(true)) runCatching { com.umutk.pulse.features.ServiceJanitor.schedule(this) }
         // the lyrics kept in the app's data and cache move beside their songs, once, in the background
         CoroutineScope(Dispatchers.IO).launch { LyricsMigrate.run(this@PulseApp) }
         // the folders Pulse made in Downloads before are moved under Download/Pulse (once the storage permission is there; nothing happens without it)

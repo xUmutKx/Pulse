@@ -1373,7 +1373,7 @@ private fun createStreamSource(context: Context, stream: Stream, mediaId: String
 }
 
 @OptIn(UnstableApi::class)
-private fun shortsSource(context: Context, info: StreamInfo, mediaId: String): MediaSource? {
+internal fun shortsSource(context: Context, info: StreamInfo, mediaId: String): MediaSource? {
     val picked = StreamSelection.pickShorts(info)
 
     val muxed = picked.muxed

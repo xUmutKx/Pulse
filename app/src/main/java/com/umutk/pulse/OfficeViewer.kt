@@ -208,7 +208,10 @@ class OfficeViewActivity : ComponentActivity() {
                 android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
             ),
         )
-        val ratio = if (resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
+        // the slide's or the page's own shape (the system allows 1:2.39 to 2.39:1), so the window shows only it, without bands above and below
+        val shape = OfficePipShape.ratio.takeIf { it > 0f }?.coerceIn(1f / 2.3f, 2.3f)
+        val ratio = if (shape != null) android.util.Rational((shape * 1000).toInt(), 1000)
+        else if (resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
             android.util.Rational(4, 3)
         } else {
             android.util.Rational(3, 4)

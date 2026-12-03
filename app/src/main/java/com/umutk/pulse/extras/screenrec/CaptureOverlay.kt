@@ -50,15 +50,23 @@ class CaptureOverlay(
     private var tool = prefs.getInt("tool", 0)
     private var color = prefs.getInt("color", 0xFFFF3B30.toInt())
     private var size = prefs.getInt("size", 1)
-    private val colors = intArrayOf(0xFFFF3B30.toInt(), 0xFFFF9500.toInt(), 0xFFFFCC00.toInt(), 0xFF34C759.toInt(), 0xFF32ADE6.toInt(), 0xFF007AFF.toInt(), 0xFFAF52DE.toInt(), Color.WHITE, Color.BLACK)
+    private val colors = intArrayOf(0xFFFF3B30.toInt(), 0xFFFF9500.toInt(), 0xFFFFCC00.toInt(), 0xFF34C759.toInt(), 0xFF32ADE6.toInt(), 0xFF007AFF.toInt(), 0xFFAF52DE.toInt(),
+        0xFFFF2D92.toInt(), 0xFF8E5A2B.toInt(), 0xFF8E8E93.toInt(), Color.WHITE, Color.BLACK)
+    // the tools of the box: pen, marker, highlighter, eraser, dashed pen, glowing (neon) pen
+    private val toolOrder = intArrayOf(0, 1, 2, 4, 5, 3)
+    // the buttons that show on the bar while the pen is on: its box (colour and size), the eraser and undo
+    private val penExtras = ArrayList<View>()
+    private var lastDrawTool = 0
 
     private fun savePen() { prefs.edit().putInt("tool", tool).putInt("color", color).putInt("size", size).apply() }
 
     /** The paint of a new stroke with the chosen tool, colour and size. */
     private fun strokePaint(t: Int = tool, col: Int = color, s: Int = size): Paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
-        val k = when (s) { 0 -> .6f; 2 -> 1.7f; else -> 1f }
+        val k = when (s) { 0 -> .45f; 1 -> 1f; 2 -> 1.7f; 3 -> 2.6f; 4 -> 3.8f; else -> 1f }
         when (t) {
+            4 -> { this.color = col; strokeWidth = 5f * d * k; pathEffect = android.graphics.DashPathEffect(floatArrayOf(14f * d * k.coerceAtLeast(.7f), 10f * d * k.coerceAtLeast(.7f)), 0f) }
+            5 -> { this.color = col; strokeWidth = 5f * d * k; maskFilter = android.graphics.BlurMaskFilter(6f * d * k, android.graphics.BlurMaskFilter.Blur.SOLID) }
             1 -> { this.color = col; strokeWidth = 11f * d * k }
             2 -> { this.color = (col and 0x00FFFFFF) or 0x66000000; strokeWidth = 24f * d * k; strokeCap = Paint.Cap.SQUARE }
             3 -> { this.color = Color.TRANSPARENT; strokeWidth = 26f * d * k; xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) }
@@ -93,6 +101,11 @@ class CaptureOverlay(
             b.setOnLongClickListener { openPalette(); true }
         }
         row.addView(penBtn)
+        // while the pen is on: its box (a dot in the pen's colour), the eraser, undo
+        btn("●", color) { openPalette() }.also { penExtras += it; it.tag = "dot" }
+        btn("⌫", Color.WHITE) { tool = if (tool == 3) lastDrawTool else { lastDrawTool = tool; 3 }; savePen(); tintPen() }.also { penExtras += it; it.tag = "eraser" }
+        btn("↶", Color.WHITE) { penView?.undo() }.also { penExtras += it }
+        penExtras.forEach { it.visibility = View.GONE; row.addView(it) }
         row.addView(btn("◎", Color.WHITE) { onGrab() })
         val ok = runCatching { wm.addView(row, lp) }.isSuccess
         if (ok) bar = row
@@ -118,7 +131,17 @@ class CaptureOverlay(
 
     private fun raise(v: View?) { v ?: return; runCatching { val p = v.layoutParams; wm.removeView(v); wm.addView(v, p) } }
 
-    private fun tintPen() { penBtn?.setTextColor(if (penView == null) Color.WHITE else if (tool == 3) 0xFFB0B0B0.toInt() else color) }
+    private fun tintPen() {
+        penBtn?.setTextColor(if (penView == null) Color.WHITE else if (tool == 3) 0xFFB0B0B0.toInt() else color)
+        penExtras.forEach { v ->
+            v.visibility = if (penView != null) View.VISIBLE else View.GONE
+            (v as? TextView)?.let { tv -> when (tv.tag) {
+                "dot" -> tv.setTextColor(color)
+                // the eraser is lit while it is the tool
+                "eraser" -> { tv.setTextColor(if (tool == 3) 0xFF202020.toInt() else Color.WHITE); tv.background = if (tool == 3) GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = 22 * d } else null }
+            } }
+        }
+    }
 
     private fun togglePen() {
         val on = penView
@@ -148,8 +171,8 @@ class CaptureOverlay(
         }
         // the tools, each drawn as the stroke it makes
         val tools = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL }
-        for (t in 0..3) tools.addView(cell(tool == t, 56, 44, StrokeSample(t)) { tool = t; savePen(); tintPen(); refresh() })
-        box.addView(tools)
+        for (t in toolOrder) tools.addView(cell(tool == t, 48, 44, StrokeSample(t)) { tool = t; if (t != 3) lastDrawTool = t; savePen(); tintPen(); refresh() })
+        box.addView(android.widget.HorizontalScrollView(c).apply { isHorizontalScrollBarEnabled = false; addView(tools) })
         // the colours
         val cols = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, (10 * d).toInt(), 0, 0) }
         colors.forEach { col ->
@@ -161,16 +184,16 @@ class CaptureOverlay(
                 layoutParams = LinearLayout.LayoutParams((30 * d).toInt(), (34 * d).toInt()).apply { marginEnd = (2 * d).toInt() }
             })
         }
-        box.addView(cols)
+        box.addView(android.widget.HorizontalScrollView(c).apply { isHorizontalScrollBarEnabled = false; addView(cols) })
         // the sizes, undo and clear
         val more = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, (10 * d).toInt(), 0, 0) }
-        for (s in 0..2) {
-            val r = (6 + s * 5)
+        for (s in 0..4) {
+            val r = (4 + s * 4)
             val dot = View(c).apply {
                 background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.WHITE) }
                 layoutParams = LinearLayout.LayoutParams((r * d).toInt(), (r * d).toInt())
             }
-            more.addView(cell(size == s, 40, 36, dot) { size = s; savePen(); refresh() })
+            more.addView(cell(size == s, 34, 36, dot) { size = s; savePen(); refresh() })
         }
         fun glyph(t: String) = TextView(c).apply { text = t; setTextColor(Color.WHITE); textSize = 18f; gravity = Gravity.CENTER }
         more.addView(cell(false, 44, 36, glyph("↶")) { penView?.undo() })

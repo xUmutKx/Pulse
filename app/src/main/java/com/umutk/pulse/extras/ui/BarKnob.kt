@@ -3,6 +3,7 @@ package com.umutk.pulse.extras.ui
 import android.content.Context
 import android.graphics.drawable.Drawable
 import android.net.Uri
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -73,5 +74,40 @@ fun DrawScope.drawKnobPicture(d: Drawable, x: Float, y: Float, h: Float, wave: F
     drawIntoCanvas { cv ->
         d.setBounds((x - w / 2f).toInt(), (y - h / 2f).toInt(), (x + w / 2f).toInt(), (y + h / 2f).toInt())
         d.draw(cv.nativeCanvas)
+    }
+}
+
+/** The cat knob: twelve frames side by side in assets/ytx/knob_cat.png (64 x 42 each), one frame every 70 ms. */
+object CatKnob {
+    const val FRAMES = 12
+    const val FRAME_MS = 70L
+    @Volatile private var sheet: androidx.compose.ui.graphics.ImageBitmap? = null
+    fun sheet(c: Context): androidx.compose.ui.graphics.ImageBitmap? = sheet ?: runCatching {
+        c.assets.open("ytx/knob_cat.png").use { android.graphics.BitmapFactory.decodeStream(it) }?.asImageBitmap()
+    }.getOrNull()?.also { sheet = it }
+}
+
+/** One frame of the cat, [h] tall, centred on ([x], [y]); drawn sharp (pixel art). */
+fun DrawScope.drawCat(sheet: androidx.compose.ui.graphics.ImageBitmap, frame: Int, x: Float, y: Float, h: Float) {
+    val fw = sheet.width / CatKnob.FRAMES; val fh = sheet.height
+    val w = h * fw / fh
+    drawImage(sheet, androidx.compose.ui.unit.IntOffset((frame % CatKnob.FRAMES) * fw, 0), androidx.compose.ui.unit.IntSize(fw, fh),
+        androidx.compose.ui.unit.IntOffset((x - w / 2f).toInt(), (y - h / 2f).toInt()), androidx.compose.ui.unit.IntSize(w.toInt(), h.toInt()),
+        filterQuality = androidx.compose.ui.graphics.FilterQuality.None)
+}
+
+/** The cat's own rainbow: six flat bands from [left] to [x], in steps that go up and down as the cat runs ([frame] moves them). */
+fun DrawScope.drawCatRainbow(left: Float, x: Float, y: Float, h: Float, frame: Int) {
+    if (x <= left) return
+    val bands = longArrayOf(0xFFFF0000, 0xFFFF9900, 0xFFFFFF00, 0xFF33FF00, 0xFF0099FF, 0xFF6633FF)
+    val band = h / bands.size
+    val step = (h * .9f).coerceAtLeast(4f)
+    var x1 = x
+    var k = 0
+    while (x1 > left) {
+        val x0 = maxOf(left, x1 - step)
+        val dy = if (((k + frame / 2) and 1) == 0) 0f else band * .5f
+        bands.forEachIndexed { b, col -> drawRect(Color(col), Offset(x0, y - h / 2f + b * band + dy), Size(x1 - x0 + .5f, band + .5f)) }
+        x1 = x0; k++
     }
 }

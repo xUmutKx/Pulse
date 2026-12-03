@@ -116,3 +116,22 @@ fun VideoSurface(player: Player?, modifier: Modifier = Modifier) {
         player?.setVideoSurface(surface)
     }
 }
+
+/**
+ * The mini player's own picture: a TextureView of its own size that the player draws into directly (Media3 fits the frame to it).
+ * The shared stage surface was sized for the open player, so in the small window only its top left quarter showed; the open player takes the picture back when it opens.
+ */
+@Composable
+fun MiniVideoSurface(player: Player?, modifier: Modifier = Modifier) {
+    var view by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<TextureView?>(null) }
+    AndroidView(modifier = modifier, factory = { ctx -> TextureView(ctx).also { view = it } })
+    androidx.compose.runtime.DisposableEffect(player, view) {
+        val v = view; val p = player
+        if (v != null && p != null) runCatching { p.setVideoTextureView(v) }
+        onDispose {
+            if (v != null && p != null) runCatching { p.clearVideoTextureView(v) }
+            // the open player's surface is handed back at once (its effect does not run again when it stayed composed)
+            SharedVideoTexture.surface?.let { s -> if (!(YtxPerf.surfaceView && StageMorph.settled)) runCatching { p?.setVideoSurface(s) } }
+        }
+    }
+}

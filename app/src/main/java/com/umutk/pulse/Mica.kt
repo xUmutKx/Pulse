@@ -165,10 +165,16 @@ fun rememberWindowBlur(corner: Dp): Boolean {
         // the background drawable's outline is the blur's outline
         win.setBackgroundDrawable(android.graphics.drawable.GradientDrawable().apply { setColor(android.graphics.Color.TRANSPARENT); cornerRadius = cornerPx })
         val wm = ctx.getSystemService(android.view.WindowManager::class.java)
-        val l = java.util.function.Consumer<Boolean> { on -> blur = on; win.setBackgroundBlurRadius(if (on) 60 else 0) }
+        val l = java.util.function.Consumer<Boolean> { on -> blur = on; safeBlur(win, if (on) 60 else 0) }
         l.accept(wm.isCrossWindowBlurEnabled)
         wm.addCrossWindowBlurEnabledListener(l)
         onDispose { wm.removeCrossWindowBlurEnabledListener(l) }
     }
     return blur
+}
+
+/** The window's blur behind it. Asked before the window has its decor view, Android threw (a crash on Android 16): the decor view is made first, and a refusal is ignored. */
+fun safeBlur(w: android.view.Window, radius: Int) {
+    if (android.os.Build.VERSION.SDK_INT < 31) return
+    runCatching { w.decorView; w.setBackgroundBlurRadius(radius) }
 }

@@ -23,4 +23,21 @@ object Ocr {
         }
         return kit ?: AiOcr.read(c, bmp)
     }
+
+    /** The words of a picture with their boxes (picture pixels), line by line: Circle to Search's tappable text. Null when nothing could be read. */
+    suspend fun words(c: Context, bmp: Bitmap): List<OcrWordBox>? = suspendCancellableCoroutine { k ->
+        runCatching {
+            rec.process(InputImage.fromBitmap(bmp, 0))
+                .addOnSuccessListener { res ->
+                    val out = ArrayList<OcrWordBox>()
+                    var line = 0
+                    res.textBlocks.forEach { b -> b.lines.forEach { l ->
+                        l.elements.forEach { e -> e.boundingBox?.let { r -> out.add(OcrWordBox(e.text, android.graphics.RectF(r), line)) } }
+                        line++
+                    } }
+                    if (k.isActive) k.resume(out.takeIf { it.isNotEmpty() })
+                }
+                .addOnFailureListener { if (k.isActive) k.resume(null) }
+        }.onFailure { if (k.isActive) k.resume(null) }
+    }
 }
