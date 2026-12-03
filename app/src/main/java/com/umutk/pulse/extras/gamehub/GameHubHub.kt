@@ -1792,8 +1792,8 @@ class GameMenuService : android.app.Service() {
                 android.view.MotionEvent.ACTION_DOWN -> {
                     lastTouchAt = android.os.SystemClock.elapsedRealtime()
                     downX = ev.rawX; downY = ev.rawY; startY = l.y; moved = false
-                    // a faded handle: the touch only shows it again
-                    revealOnly = view.alpha < .5f
+                    // a faded handle opens the menu at once too (a first tap that only showed it again read as "not tappable")
+                    revealOnly = false
                     view.animate().alpha(1f).setDuration(150).start(); scheduleFade(); true
                 }
                 android.view.MotionEvent.ACTION_MOVE -> {
@@ -1815,7 +1815,7 @@ class GameMenuService : android.app.Service() {
                 else -> false
             }
         }
-        if (runCatching { wm.addView(v, lp((14 * d).toInt(), (64 * d).toInt(), 0, handleY())) }.isSuccess) handle = v
+        if (runCatching { wm.addView(v, lp((28 * d).toInt(), (84 * d).toInt(), 0, handleY())) }.isSuccess) handle = v
         if (prefs(this).getBoolean("menuFps", false)) showFps()
     }
 
@@ -2002,15 +2002,30 @@ class GameMenuService : android.app.Service() {
             r.addView(small("+", plus))
             col.addView(r)
         }
-        fun bright(delta: Int) = sh("settings put system screen_brightness_mode 0; cur=\$(settings get system screen_brightness); settings put system screen_brightness \$(( cur + ($delta) < 5 ? 5 : (cur + ($delta) > 255 ? 255 : cur + ($delta)) ))")
+        fun bright(delta: Int) = if (Privilege.mode == Privilege.Mode.None && android.provider.Settings.System.canWrite(this)) runCatching {
+            val cr = contentResolver
+            android.provider.Settings.System.putInt(cr, android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE, 0)
+            val cur = android.provider.Settings.System.getInt(cr, android.provider.Settings.System.SCREEN_BRIGHTNESS, 128)
+            android.provider.Settings.System.putInt(cr, android.provider.Settings.System.SCREEN_BRIGHTNESS, (cur + delta).coerceIn(5, 255)); Unit
+        }.getOrDefault(Unit) else sh("settings put system screen_brightness_mode 0; cur=\$(settings get system screen_brightness); settings put system screen_brightness \$(( cur + ($delta) < 5 ? 5 : (cur + ($delta) > 255 ? 255 : cur + ($delta)) ))")
         pair("light", { bright(-30) }, { bright(30) })
         val am = getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
         pair("volume", { am.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_LOWER, android.media.AudioManager.FLAG_SHOW_UI) }, { am.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_RAISE, android.media.AudioManager.FLAG_SHOW_UI) })
 
         // the cleaning, the handle's side, the game's end
-        val clean = tile("clean", tr("Free memory", "Belleği boşalt")) { sh("am kill-all") { toast(this, tr("Done", "Tamam")); closePanel() } }
+        // without root / Shizuku the tiles still answer: the background apps are ended the normal way, the rest says what it needs
+        val noPriv = { Privilege.mode == Privilege.Mode.None }
+        val clean = tile("clean", tr("Free memory", "Belleği boşalt")) {
+            if (noPriv()) {
+                val amg = getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+                Thread { runCatching { packageManager.getInstalledApplications(0).forEach { a -> if (a.packageName != pkg && a.packageName != packageName) amg.killBackgroundProcesses(a.packageName) } }; h.post { toast(this, tr("Done", "Tamam")); closePanel() } }.start()
+            } else sh("am kill-all") { toast(this, tr("Done", "Tamam")); closePanel() }
+        }
         val side = tile("pin", tr("Other side", "Diğer taraf")) { prefs(this).edit().putBoolean("menuRight", !onRight()).apply(); show(pkg) }
-        val quit = tile("close", tr("Close game", "Oyunu kapat")) { sh("am force-stop $pkg") { closePanel() } }
+        val quit = tile("close", tr("Close game", "Oyunu kapat")) {
+            if (noPriv()) { closePanel(); runCatching { startActivity(android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+            else sh("am force-stop $pkg") { closePanel() }
+        }
         rowOf(clean, side, quit)
 
         // the panel scrolls when the screen is low (landscape)
