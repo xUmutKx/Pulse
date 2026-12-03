@@ -183,38 +183,44 @@ fun KeyboardSettings(back: () -> Unit) {
             Switch(tr("Emoji suggestions", "Emoji önerileri"), tr("A word can offer its emoji", "Kelime kendi emojisini önerebilir"), KeyboardPrefs.emojiPredictions) { KeyboardPrefs.emojiPredictions = it; save() }
             if (KeyboardPrefs.emojiPredictions) Switch(tr("Three emojis", "Üç emoji"), tr("In the right place of the bar; off: two", "Çubuğun sağında; kapalı: iki"), KeyboardPrefs.emojiSlotCount == 3) { KeyboardPrefs.emojiSlotCount = if (it) 3 else 2; save() }
             Switch(tr("Mark a possible slip", "Olası yazım hatasını işaretle"), tr("A small grey dot on a word you typed that looks like a kept mistake", "Yazdığın kelime kalmış bir hataya benziyorsa küçük gri nokta"), KeyboardPrefs.slipMark) { KeyboardPrefs.slipMark = it; save() }
-            Switch(tr("Block Circle to Search", "Circle to Search'ü engelle"), tr("Off while the keyboard is up (root or Shizuku); hold Win to open it", "Klavye açıkken kapalı (root ya da Shizuku); açmak için Win'e basılı tut"), KeyboardPrefs.blockCts) { KeyboardPrefs.blockCts = it; save() }
-            Text(tr("Hold the space bar to open", "Boşluk tuşunu basılı tutunca aç"), color = T.text, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
-            Text(tr("Sliding still moves the cursor. Choose the assistant to launch on a stationary hold.", "Kaydırmak imleci hareket ettirmeye devam eder. Sabit basılı tutmada açılacak asistanı seç."), color = T.sub, fontSize = 12.sp)
+            Switch(tr("Block Circle to Search", "Circle to Search'ü engelle"), tr("The phone's own one is off while the keyboard is up (root or Shizuku)", "Klavye açıkken telefonun kendi aracı kapalı (root ya da Shizuku)"), KeyboardPrefs.blockCts) { KeyboardPrefs.blockCts = it; save() }
             val assistantChoices = remember(ctx.packageManager) {
                 KeyboardAssistant.choices(ctx) + KeyboardAssistant.Choice(KeyboardAssistant.NONE, "Off", null)
             }
-            assistantChoices.forEach { choice ->
-                val selected = KeyboardPrefs.spaceAssistant == choice.id
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                        .background(if (selected) T.accent.copy(alpha = .14f) else Color.Transparent)
-                        .clickable { KeyboardPrefs.spaceAssistant = choice.id; save() }
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (choice.icon != null) {
-                        val icon = remember(choice.id) { runCatching { choice.icon.toBitmap(64, 64).asImageBitmap() }.getOrNull() }
-                        if (icon != null) Image(icon, null, Modifier.size(24.dp))
-                    } else {
-                        PIcon(if (choice.id == KeyboardAssistant.SYSTEM) "search" else "close", if (selected) T.accent else T.sub, 22.dp)
+            // the same choices for the space bar and the Win key (Pulse's own Circle to Search by default)
+            listOf(
+                Triple(tr("Hold the space bar", "Boşluk tuşunu basılı tut"), { KeyboardPrefs.spaceAssistant }, { v: String -> KeyboardPrefs.spaceAssistant = v }),
+                Triple(tr("Hold the Win key", "Win tuşunu basılı tut"), { KeyboardPrefs.winAction }, { v: String -> KeyboardPrefs.winAction = v }),
+            ).forEach { (title, cur, put) ->
+                Text(title, color = T.text, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
+                assistantChoices.forEach { choice ->
+                    val selected = cur() == choice.id
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                            .background(if (selected) T.accent.copy(alpha = .14f) else Color.Transparent)
+                            .clickable { put(choice.id); save() }
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (choice.icon != null) {
+                            val icon = remember(choice.id) { runCatching { choice.icon.toBitmap(64, 64).asImageBitmap() }.getOrNull() }
+                            if (icon != null) Image(icon, null, Modifier.size(24.dp))
+                        } else {
+                            PIcon(if (choice.id == KeyboardAssistant.NONE) "close" else "search", if (selected) T.accent else T.sub, 22.dp)
+                        }
+                        Text(
+                            when (choice.id) {
+                                KeyboardAssistant.PULSE -> "Circle to Search"
+                                KeyboardAssistant.SYSTEM -> tr("The phone's Circle to Search", "Telefonun Circle to Search'ü")
+                                KeyboardAssistant.NONE -> tr("Off", "Kapalı")
+                                else -> choice.label
+                            },
+                            color = if (selected) T.accent else T.text,
+                            fontSize = 14.sp,
+                            modifier = Modifier.weight(1f).padding(start = 10.dp),
+                        )
+                        if (selected) PIcon("check", T.accent, 18.dp)
                     }
-                    Text(
-                        when (choice.id) {
-                            KeyboardAssistant.SYSTEM -> tr("System Circle to Search", "Sistem Circle to Search")
-                            KeyboardAssistant.NONE -> tr("Off", "Kapalı")
-                            else -> choice.label
-                        },
-                        color = if (selected) T.accent else T.text,
-                        fontSize = 14.sp,
-                        modifier = Modifier.weight(1f).padding(start = 10.dp),
-                    )
-                    if (selected) PIcon("check", T.accent, 18.dp)
                 }
             }
             Switch(tr("Number row", "Sayı satırı"), "", KeyboardPrefs.numberRow) { KeyboardPrefs.numberRow = it; save() }

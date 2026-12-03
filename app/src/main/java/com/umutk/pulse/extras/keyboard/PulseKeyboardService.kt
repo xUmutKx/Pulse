@@ -2956,6 +2956,17 @@ class PulseKeyboardService : InputMethodService(), KbActions {
      * Ctrl, Alt, Win and Shift of the extra row: a finger held on one works as on a real keyboard (the keys pressed meanwhile get the modifier, which goes when the finger lifts);
      * a quick tap without another key still switches it on for the next key (and twice to lock it), as before.
      */
+    /** The Win key held: the action chosen in Settings (Pulse's Circle to Search by default; the keyboard goes down first so it is not in the picture). */
+    private fun winAction() {
+        val act = KeyboardPrefs.winAction
+        val pulse = act == KeyboardAssistant.PULSE
+        if (pulse && com.umutk.pulse.extras.cts.CircleToSearchAccessibilityService.instance != null) requestHideSelf(0)
+        kbRoot?.postDelayed({
+            if (!KeyboardAssistant.launch(this, act) { isInputViewShown })
+                android.widget.Toast.makeText(this, tr("Turn on Circle to Search in Pulse's Extra apps", "Pulse Ek uygulamalar'dan Circle to Search'ü aç"), android.widget.Toast.LENGTH_LONG).show()
+        }, if (pulse) 180L else 0L)
+    }
+
     override fun modHold(id: String, down: Boolean) {
         fun get() = when (id) { "ctrl" -> st.ctrl; "alt" -> st.alt; "win" -> st.win; else -> st.shiftMod }
         fun set(v: Int) { when (id) { "ctrl" -> st.ctrl = v; "alt" -> st.alt = v; "win" -> st.win = v; else -> st.shiftMod = v } }
@@ -2964,7 +2975,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             heldPrev[id] = get(); heldMods[id] = SystemClock.uptimeMillis(); heldUsed.remove(id)
             if (get() == 0) set(1)
             // the Win key held for a moment: Circle to Search, on purpose (it is blocked otherwise while the keyboard is up)
-            if (id == "win" && KeyboardPrefs.blockCts) { val t0 = heldMods[id]; kbRoot?.postDelayed({ if (heldMods[id] == t0 && id !in heldUsed) { heldUsed.add(id); CtsGuard.openNow(this@PulseKeyboardService) { isInputViewShown } } }, 450) }
+            if (id == "win" && KeyboardPrefs.winAction != KeyboardAssistant.NONE) { val t0 = heldMods[id]; kbRoot?.postDelayed({ if (heldMods[id] == t0 && id !in heldUsed) { heldUsed.add(id); set(heldPrev[id] ?: 0); winAction() } }, 450) }
         } else {
             val prev = heldPrev.remove(id) ?: 0; val t0 = heldMods.remove(id) ?: return
             val used = heldUsed.remove(id)

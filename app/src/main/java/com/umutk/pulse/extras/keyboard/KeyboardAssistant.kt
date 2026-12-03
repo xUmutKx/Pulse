@@ -7,6 +7,7 @@ import android.net.Uri
 
 /** Installed assistant targets available to the space-bar shortcut. */
 object KeyboardAssistant {
+    const val PULSE = "pulse"
     const val SYSTEM = "system"
     const val NONE = "none"
     const val GOOGLE = "com.google.android.googlequicksearchbox"
@@ -16,6 +17,7 @@ object KeyboardAssistant {
 
     fun choices(context: Context): List<Choice> {
         val pm = context.packageManager
+        val pulse = Choice(PULSE, "Pulse Circle to Search", null)
         val system = Choice(SYSTEM, "System Circle to Search", null)
         val apps = listOf(GOOGLE, CIRCLE_TO_SEARCH).mapNotNull { packageName ->
             val info = try {
@@ -25,17 +27,19 @@ object KeyboardAssistant {
             } ?: return@mapNotNull null
             Choice(packageName, pm.getApplicationLabel(info).toString(), pm.getApplicationIcon(info))
         }
-        return listOf(system) + apps
+        return listOf(pulse, system) + apps
     }
 
     fun shortLabel(context: Context, id: String): String = when (id) {
-        SYSTEM -> "Circle"
+        PULSE, SYSTEM -> "Circle"
         NONE -> ""
         else -> choices(context).firstOrNull { it.id == id }?.label?.take(12).orEmpty()
     }
 
     fun launch(context: Context, id: String, keyboardUp: () -> Boolean): Boolean {
         if (id == NONE) return false
+        // Pulse's own (extras/cts); when its screenshot service and the assistant are both off, the phone's own one
+        if (id == PULSE) return com.umutk.pulse.extras.cts.CtsSystem.open(context) || CtsGuard.openNow(context, keyboardUp)
         if (id == SYSTEM) return CtsGuard.openNow(context, keyboardUp)
         val packageName = id.takeIf { it == GOOGLE || it == CIRCLE_TO_SEARCH } ?: return false
         val intents = buildList {
