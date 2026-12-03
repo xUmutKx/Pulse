@@ -135,7 +135,7 @@ private val AD_HOSTS = setOf(
     "zog.link",
 )
 
-private fun adHost(host: String?): Boolean {
+internal fun adHost(host: String?): Boolean {
     if (host.isNullOrEmpty()) return false
     return AD_HOSTS.any { host == it || host.endsWith(".$it") }
 }

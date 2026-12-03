@@ -113,6 +113,7 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.QrCode
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
@@ -181,6 +182,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.platform.LocalContext
@@ -856,6 +858,8 @@ fun CircleToSearchScreen(
 
     // Track initialized engines for Smart Loading
     val initializedEngines = remember { mutableStateListOf<SearchEngine>() }
+    // four results at once: the first four engines side by side, two over two
+    var gridMode by remember { mutableStateOf(false) }
 
     // Multi-search preloading: engines the user turned off don't auto-load —
     // their tab shows a manual-load placeholder instead. Mirrored in state so
@@ -916,14 +920,7 @@ fun CircleToSearchScreen(
         cm.setPrimaryClip(android.content.ClipData.newPlainText("url", text))
     }
 
-    fun openExternally(url: String) {
-        runCatching {
-            context.startActivity(
-                android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(url))
-                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
-            )
-        }
-    }
+    fun openExternally(url: String) { ctsOpenInBrowser(context, url) }
 
     fun shareUrl(url: String) {
         val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
@@ -1150,38 +1147,7 @@ fun CircleToSearchScreen(
                 // Update WebViewClient for dark mode. AI-chat tabs (aiChatUrl !=
                 // null) never get the invert CSS — they have their own dark theme
                 // and inverting turns it light.
-                if (isDarkMode && engine.aiChatUrl == null) {
-                    wv.webViewClient = object : android.webkit.WebViewClient() {
-                        override fun onPageFinished(view: android.webkit.WebView?, url: String?) {
-                            super.onPageFinished(view, url)
-                            samplePageBackgroundColor(view)
-                            clearRefreshIfDone(view)
-                            maybeFixAiViewport(view, url)
-                            maybeInjectAiAutopost(view, url)
-                            val darkModeCSS = """
-                                (function() {
-                                    var style = document.createElement('style');
-                                    style.innerHTML = `
-                                        html { filter: invert(1) hue-rotate(180deg) !important; background: #000 !important; }
-                                        img, video, [style*="background-image"] { filter: invert(1) hue-rotate(180deg) !important; }
-                                    `;
-                                    document.head.appendChild(style);
-                                })()
-                            """.trimIndent()
-                            view?.evaluateJavascript(darkModeCSS, null)
-                        }
-                    }
-                } else {
-                    wv.webViewClient = object : android.webkit.WebViewClient() {
-                        override fun onPageFinished(view: android.webkit.WebView?, url: String?) {
-                            super.onPageFinished(view, url)
-                            samplePageBackgroundColor(view)
-                            clearRefreshIfDone(view)
-                            maybeFixAiViewport(view, url)
-                            maybeInjectAiAutopost(view, url)
-                        }
-                    }
-                }
+                applyCtsDark(wv, isDarkMode && engine.aiChatUrl == null)
                 wv.reload()
                 android.util.Log.d("CircleToSearch", "Dark mode changed to: $isDarkMode - Reloaded WebViews")
             } catch (e: Exception) {
@@ -1776,6 +1742,8 @@ fun CircleToSearchScreen(
                 
                 // Caching for Speed
                 cacheMode = WebSettings.LOAD_DEFAULT // Was LOAD_CACHE_ELSE_NETWORK - caused refresh issues
+                // the tabs behind the open one draw while hidden, so switching shows a ready page
+                offscreenPreRaster = true
                 
                 // Zoom support
                 setSupportZoom(true)
@@ -1796,7 +1764,8 @@ fun CircleToSearchScreen(
                 // renderers, which froze the automation until the tab was opened.
                 // Keep the renderer at important priority so the script completes
                 // during the preload itself.
-                if (engine.aiChatUrl != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                // every tab loads at full speed in the background (they were throttled while hidden and only finished once opened)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     setRendererPriorityPolicy(
                         WebView.RENDERER_PRIORITY_IMPORTANT,
                         false,
@@ -1926,14 +1895,18 @@ fun CircleToSearchScreen(
                 }
             }
             
+            applyCtsDark(this, isDarkMode && engine.aiChatUrl == null, reload = false)
             webViewClient = object : WebViewClient() {
-                
+
+                // Pulse Browser's ad and tracker list: the result pages load lighter and faster
+                override fun shouldInterceptRequest(view: WebView?, request: android.webkit.WebResourceRequest?): android.webkit.WebResourceResponse? {
+                    if (com.umutk.pulse.extras.browser.adHost(request?.url?.host)) return android.webkit.WebResourceResponse("text/plain", "utf-8", java.io.ByteArrayInputStream(ByteArray(0)))
+                    return super.shouldInterceptRequest(view, request)
+                }
+
                 override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
                     super.onPageStarted(view, url, favicon)
-                    if (url != null && url.contains("google.") && view != null) {
-                        android.util.Log.d("LensDiag", "NAV $url")
-                        installNetDiag(view)
-                    }
+                    if (isDarkMode && engine.aiChatUrl == null) view?.evaluateJavascript(CTS_AMOLED_JS, null)
                 }
                 
                 override fun onReceivedHttpError(
@@ -1964,90 +1937,9 @@ fun CircleToSearchScreen(
                     }
                     maybeFixAiViewport(view, url)
                     maybeInjectAiAutopost(view, url)
-                    // Lens loads its result tabs via async RPCs after page finish.
-                    // Snapshot the network + DOM state so silent failures are visible.
-                    if (url != null && url.contains("google.") && view != null) {
-                        val v = view
-                        installNetDiag(v)
-                        v.postDelayed({
-                            try {
-                                val resJs = """
-                                    (function() {
-                                        try {
-                                            var noise = ['xjs', '/log', 'gen_204', 'client_204', 'folsrch', 'sprites', '.css', '.woff', '.ttf'];
-                                            var r = performance.getEntriesByType('resource')
-                                                .filter(function(e) {
-                                                    var n = e.name;
-                                                    var host = n.indexOf('google') >= 0 || n.indexOf('gstatic') >= 0;
-                                                    var bad = noise.some(function(s) { return n.indexOf(s) >= 0; });
-                                                    return host && !bad;
-                                                })
-                                                .slice(-40)
-                                                .map(function(e) { return (e.responseStatus || '?') + ' ' + e.name.split('?')[0].slice(0, 110); })
-                                                .join(String.fromCharCode(10));
-                                            return r || 'NO_GOOGLE_RESOURCES';
-                                        } catch (err) { return 'SNAP_ERR ' + err; }
-                                    })()
-                                """.trimIndent()
-                                v.evaluateJavascript(resJs) { r ->
-                                    android.util.Log.d("LensDiag", "GOOGLE_RES $r")
-                                }
-                                val envJs = """
-                                    (function() {
-                                        try {
-                                            var d = {
-                                                ua: (navigator.userAgent || '').slice(0, 110),
-                                                brands: navigator.userAgentData ? navigator.userAgentData.brands : 'NO_UADATA',
-                                                mobile: navigator.userAgentData ? navigator.userAgentData.mobile : '?',
-                                                platform: navigator.userAgentData ? navigator.userAgentData.platform : '?',
-                                                chrome: typeof window.chrome === 'undefined' ? 'UNDEFINED' : Object.keys(window.chrome).join(','),
-                                                webdriver: navigator.webdriver,
-                                                cookies: (document.cookie || '').slice(0, 300)
-                                            };
-                                            return JSON.stringify(d);
-                                        } catch (err) { return 'ENV_ERR ' + err; }
-                                    })()
-                                """.trimIndent()
-                                v.evaluateJavascript(envJs) { r ->
-                                    android.util.Log.d("LensDiag", "GOOGLE_ENV $r")
-                                }
-                                val bodyJs = """
-                                    (function() {
-                                        try {
-                                            var txt = (document.body.innerText || '').replace(/\s+/g, ' ').slice(0, 450);
-                                            return location.href.slice(0, 250) + ' >> ' + document.title + ' >> ' + txt;
-                                        } catch (err) { return 'SNAP_ERR ' + err; }
-                                    })()
-                                """.trimIndent()
-                                v.postDelayed({
-                                    try {
-                                        v.evaluateJavascript(bodyJs) { r ->
-                                            android.util.Log.d("LensDiag", "GOOGLE_BODY $r")
-                                        }
-                                        android.util.Log.d("LensDiag", "GOOGLE_COOKIES ${android.webkit.CookieManager.getInstance().getCookie("https://lens.google.com")}")
-                                    } catch (e: Exception) { android.util.Log.e("LensDiag", "snap failed", e) }
-                                }, 3000)
-                            } catch (e: Exception) {
-                                android.util.Log.e("LensDiag", "snapshot failed", e)
-                            }
-                        }, 4000)
-                    }
                     // Inject dark mode CSS if enabled. AI-chat tabs are skipped:
                     // they theme themselves and the invert hack turns them light.
-                    if (isDarkMode && engine.aiChatUrl == null) {
-                        val darkModeCSS = """
-                            (function() {
-                                var style = document.createElement('style');
-                                style.innerHTML = `
-                                    html { filter: invert(1) hue-rotate(180deg) !important; background: #000 !important; }
-                                    img, video, [style*="background-image"] { filter: invert(1) hue-rotate(180deg) !important; }
-                                `;
-                                document.head.appendChild(style);
-                            })()
-                        """.trimIndent()
-                        view?.evaluateJavascript(darkModeCSS, null)
-                        android.util.Log.d("CircleToSearch", "Dark mode CSS injected for: $url")
-                    }
+                    if (isDarkMode && engine.aiChatUrl == null) view?.evaluateJavascript(if (ctsRealDark()) CTS_AMOLED_JS else CTS_INVERT_JS, null)
                 }
             }
             webChromeClient = object : android.webkit.WebChromeClient() {
@@ -2407,7 +2299,8 @@ fun CircleToSearchScreen(
                              (tabHasContent(engine) || webViews.containsKey(engine))
                          ) {
                              val url = preloadedUrls[engine]
-                             val isSelected = (engine == selectedEngine)
+                             val gridIndex = if (gridMode) searchEngines.take(4).indexOf(engine) else -1
+                             val isSelected = (engine == selectedEngine) || gridIndex >= 0
 
                              androidx.compose.runtime.key(engine) {
                                 AndroidView(
@@ -2476,6 +2369,7 @@ fun CircleToSearchScreen(
                                     },
                                     modifier = Modifier
                                         .fillMaxSize()
+                                        .then(if (gridIndex >= 0) Modifier.ctsQuadrant(gridIndex) else Modifier)
                                         .zIndex(if (isSelected) 1f else 0f)
                                         .graphicsLayer { 
                                             alpha = if (isSelected) 1f else 0f 
@@ -3034,27 +2928,23 @@ fun CircleToSearchScreen(
                                 }
                             )
                             androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(if (gridMode) com.umutk.pulse.tr("One result", "Tek sonuç") else com.umutk.pulse.tr("Four results", "Dört sonuç")) },
+                                leadingIcon = { Icon(Icons.Default.GridView, contentDescription = null) },
+                                onClick = {
+                                    gridMode = !gridMode
+                                    // the four engines all load now (preloading off or not)
+                                    if (gridMode) searchEngines.take(4).forEach { e -> if (!initializedEngines.contains(e)) initializedEngines.add(e) }
+                                    showMenu = false
+                                }
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
                                 text = { Text(stringResource(R.string.cts_menu_open_in_browser)) },
                                 leadingIcon = {
                                     Icon(Icons.Default.OpenInNew, contentDescription = null)
                                 },
                                 onClick = {
                                     val currentUrl = webViews[selectedEngine]?.url ?: searchUrl
-                                    if (currentUrl != null) {
-                                        try {
-                                            val intent = android.content.Intent(
-                                                android.content.Intent.ACTION_VIEW,
-                                                android.net.Uri.parse(currentUrl)
-                                            )
-                                            context.startActivity(intent)
-                                        } catch (e: Exception) {
-                                            android.util.Log.e(
-                                                "CircleToSearch",
-                                                "Failed to open browser",
-                                                e
-                                            )
-                                        }
-                                    }
+                                    if (currentUrl != null) ctsOpenInBrowser(context, currentUrl)
                                     showMenu = false
                                 }
                             )
@@ -4187,4 +4077,40 @@ fun ContainedLoadingIndicatorSample() {
     ) {
         androidx.compose.material3.CircularProgressIndicator(Modifier.size(28.dp), color = MaterialTheme.colorScheme.onSecondaryContainer, strokeWidth = 3.dp)
     }
+}
+
+
+/** WebView draws the page's own dark theme (Google, Bing, DuckDuckGo have one); without it the older invert trick stays. */
+internal fun ctsRealDark(): Boolean = androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.ALGORITHMIC_DARKENING)
+
+internal fun applyCtsDark(wv: WebView, dark: Boolean, reload: Boolean = true) {
+    if (ctsRealDark()) runCatching { androidx.webkit.WebSettingsCompat.setAlgorithmicDarkeningAllowed(wv.settings, dark) }
+    if (!reload) return
+}
+
+/** AMOLED: the page's dark greys (Google's #202124 / #1f1f1f surfaces) become pure black, again as the page adds results. */
+internal const val CTS_AMOLED_JS = """(function(){try{
+var d=document;if(!d.getElementById('__pulse_amoled')){var s=d.createElement('style');s.id='__pulse_amoled';s.textContent='html,body{background:#000!important}';(d.head||d.documentElement).appendChild(s);}
+function fix(){var all=d.querySelectorAll('body *');for(var i=0;i<all.length&&i<8000;i++){var e=all[i];var c=getComputedStyle(e).backgroundColor;var m=c&&c.match(/rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)/);if(!m)continue;if(m[4]!==undefined&&parseFloat(m[4])<0.5)continue;var r=+m[1],g=+m[2],b=+m[3];if(r<64&&g<64&&b<64&&Math.max(r,g,b)-Math.min(r,g,b)<18&&(r+g+b)>0)e.style.setProperty('background-color','#000','important');}}
+if(d.body)fix();if(!window.__pulseAmo){window.__pulseAmo=1;d.addEventListener('DOMContentLoaded',fix);var t=0;new MutationObserver(function(){if(t)return;t=setTimeout(function(){t=0;fix();},350);}).observe(d.documentElement,{childList:true,subtree:true});}
+}catch(e){}})()"""
+
+/** Old WebView (no dark theme of the page): the colours are turned over, pictures turned back. */
+internal const val CTS_INVERT_JS = """(function(){if(document.getElementById('__pulse_inv'))return;var s=document.createElement('style');s.id='__pulse_inv';
+s.textContent='html{filter:invert(1) hue-rotate(180deg)!important;background:#000!important}img,video,[style*="background-image"]{filter:invert(1) hue-rotate(180deg)!important}';(document.head||document.documentElement).appendChild(s);})()"""
+
+/** Pulse's own Browser (dark, ad blocking) when this build has it, else the phone's browser. */
+internal fun ctsOpenInBrowser(context: android.content.Context, url: String) {
+    val own = com.umutk.pulse.BuildConfig.APP_BROWSER && runCatching {
+        context.startActivity(android.content.Intent().setClassName(context, "com.umutk.pulse.ExtraToolActivity")
+            .putExtra("route", "browser").putExtra("browser_url", url).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+    }.isSuccess
+    if (!own) runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}
+
+/** One of four places (two over two) of the box: the page is drawn there at a quarter of the size, the rest is left to the others. */
+private fun Modifier.ctsQuadrant(i: Int): Modifier = this.layout { m, c ->
+    val w = c.maxWidth / 2; val h = c.maxHeight / 2
+    val p = m.measure(androidx.compose.ui.unit.Constraints.fixed(w, h))
+    layout(c.maxWidth, c.maxHeight) { p.place((i % 2) * w, (i / 2) * h) }
 }
