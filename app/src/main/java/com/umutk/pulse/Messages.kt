@@ -120,6 +120,9 @@ object MsgPrefs {
     /** A conversation notification can open as a chat bubble. */
     fun bubbles(c: Context) = p(c).getBoolean("bubbles", true)
     fun setBubbles(c: Context, v: Boolean) { p(c).edit().putBoolean("bubbles", v).apply() }
+    /** A tap on a conversation opens it as its own chat bubble (Android 11+) instead of in the list. */
+    fun openAsBubble(c: Context) = p(c).getBoolean("openAsBubble", false)
+    fun setOpenAsBubble(c: Context, v: Boolean) { p(c).edit().putBoolean("openAsBubble", v).apply() }
     fun sound(c: Context) = p(c).getBoolean("sound", true)
     fun setSound(c: Context, v: Boolean) { p(c).edit().putBoolean("sound", v).apply() }
     fun vibrate(c: Context) = p(c).getBoolean("vibrate", true)
@@ -439,6 +442,24 @@ fun MessagesScreen(back: () -> Unit) {
     val pickFile = rememberLauncherForActivityResult(com.umutk.pulse.PulsePick.GetContent()) { uri ->
         if (uri != null && pickFor.isNotEmpty()) attach[pickFor] = uri
     }
+    // the conversation's own picture (also the face in its notification and bubble)
+    var ppFor by remember { mutableStateOf<String?>(null) }
+    var ppMenu by remember { mutableStateOf<String?>(null) }
+    val ppScope = androidx.compose.runtime.rememberCoroutineScope()
+    val pickPp = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        val a = ppFor; ppFor = null
+        if (uri != null && a != null) ppScope.launch(kotlinx.coroutines.Dispatchers.IO) { MsgAvatar.set(ctx, a, uri) }
+    }
+    val inBubble = remember(ctx) {
+        var x: Context? = ctx
+        while (x is android.content.ContextWrapper && x !is android.app.Activity) x = x.baseContext
+        android.os.Build.VERSION.SDK_INT >= 31 && (x as? android.app.Activity)?.isLaunchedFromBubble == true
+    }
+    ppMenu?.let { a ->
+        WinAlert(onDismissRequest = { ppMenu = null }, title = { Text(tr("Picture", "Profil fotoğrafı"), color = T.text) },
+            confirmButton = { PButton(tr("Change", "Değiştir")) { ppMenu = null; ppFor = a; pickPp.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } },
+            dismissButton = { PButton(tr("Remove", "Kaldır")) { ppMenu = null; MsgAvatar.clear(ctx, a) } })
+    }
     val pickWallpaper = rememberLauncherForActivityResult(com.umutk.pulse.PulsePick.OpenDocument()) { uri ->
         if (uri != null) {
             scope.launch {
@@ -544,7 +565,15 @@ fun MessagesScreen(back: () -> Unit) {
                     }))
                 if (t != null && !settings && !newMode) MsgNumberMenu(numMenu != null && numMenu == t.address, { numMenu = null }, t.address, ctx)
             }
+            if (t != null && !settings && !themeEditor && !newMode && t.address.isNotEmpty()) {
+                Box(Modifier.padding(end = 8.dp).clip(CircleShape).clickable {
+                    if (MsgAvatar.hasCustom(ctx, t.address)) ppMenu = t.address else { ppFor = t.address; pickPp.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+                }) { MessagesAvatar(openName ?: t.address, t.address, 34.dp) }
+            }
             if (t != null && !settings && !themeEditor && !newMode) {
+                if (t.address.isNotEmpty() && ChatBubbles.supported && !inBubble) MessagesIcon("open") {
+                    if (com.umutk.pulse.extras.messages.MsgNotifier.popBubble(ctx, t.address, openName ?: t.address, msgs.orEmpty().lastOrNull()?.body)) open = null
+                }
                 if (t.address.isNotEmpty()) MessagesIcon("call") { ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(t.address)))) }
                 if (t.address.isNotEmpty()) MessagesIcon("palette") {
                     appearanceAddress = t.address
@@ -709,12 +738,12 @@ fun MessagesScreen(back: () -> Unit) {
                         PField(query, { query = it }, tr("Search", "Ara"), Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp))
                         if (shown.isEmpty()) MessagesEmpty(Modifier.weight(1f), tr("No matches", "Eşleşme yok"))
                         else if (msn) MsnContactList(shown, picked, pins, Modifier.weight(1f),
-                            onOpen = { th -> if (picked.isEmpty()) open = th else picked = if (th.address in picked) picked - th.address else picked + th.address },
+                            onOpen = { th -> if (picked.isEmpty()) { if (!(MsgPrefs.openAsBubble(ctx) && !inBubble && th.address.isNotEmpty() && com.umutk.pulse.extras.messages.MsgNotifier.popBubble(ctx, th.address, th.name ?: th.address, th.snippet))) open = th } else picked = if (th.address in picked) picked - th.address else picked + th.address },
                             onPick = { th -> picked = if (th.address in picked) picked - th.address else picked + th.address },
                             onNew = { newMode = true; newTo = "" }, onTools = { settings = true },
                             onDial = { runCatching { ctx.startActivity(Intent(Intent.ACTION_DIAL)) } }, onAttach = { newMode = true; newTo = "" })
                         else Box(Modifier.weight(1f).fillMaxWidth()) { LazyColumn(Modifier.fillMaxSize()) {
-                            items(shown, key = { it.id }) { th -> MessagesThreadRow(th, pins, muted, { if (picked.isEmpty()) open = th else picked = if (th.address in picked) picked - th.address else picked + th.address },
+                            items(shown, key = { it.id }) { th -> MessagesThreadRow(th, pins, muted, { if (picked.isEmpty()) { if (!(MsgPrefs.openAsBubble(ctx) && !inBubble && th.address.isNotEmpty() && com.umutk.pulse.extras.messages.MsgNotifier.popBubble(ctx, th.address, th.name ?: th.address, th.snippet))) open = th } else picked = if (th.address in picked) picked - th.address else picked + th.address },
                                 selected = th.address in picked, onPick = { picked = if (th.address in picked) picked - th.address else picked + th.address },
                                 onMute = { muted = if (th.address in muted) muted - th.address else muted + th.address; MsgPrefs.setMuted(ctx, muted) },
                                 onPin = { pins = if (th.address in pins) pins - th.address else pins + th.address; MsgPrefs.setPinned(ctx, pins) },
@@ -904,11 +933,18 @@ private fun MessagesEmpty(modifier: Modifier, text: String, action: @Composable 
 }
 
 @Composable
-private fun MessagesAvatar(label: String) {
+private fun MessagesAvatar(label: String, address: String = "", size: androidx.compose.ui.unit.Dp = 40.dp) {
+    val ctx = LocalContext.current
     val c = label.trim().firstOrNull()
-    Box(Modifier.size(40.dp).clip(CircleShape).background(T.accent), contentAlignment = Alignment.Center) {
-        if (c != null && c.isLetter()) Text(c.uppercase(), color = onAccent(T.accent), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-        else PIcon("person", onAccent(T.accent), 22.dp)
+    val rev = MsgAvatar.rev.intValue
+    val pic by produceState<android.graphics.Bitmap?>(null, address, rev) {
+        value = if (address.isEmpty()) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { MsgAvatar.bitmap(ctx, address) }
+    }
+    Box(Modifier.size(size).clip(CircleShape).background(T.accent), contentAlignment = Alignment.Center) {
+        val b = pic
+        if (b != null) androidx.compose.foundation.Image(b.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+        else if (c != null && c.isLetter()) Text(c.uppercase(), color = onAccent(T.accent), fontSize = (size.value * .4f).sp, fontWeight = FontWeight.SemiBold)
+        else PIcon("person", onAccent(T.accent), size * .55f)
     }
 }
 
@@ -934,7 +970,7 @@ private fun MessagesThreadRow(th: SmsThread, pins: Set<String>, muted: Set<Strin
             }, onDragCancel = { swipeScope.launch { off.animateTo(0f) } }) { change, dx -> change.consume(); swipeScope.launch { off.snapTo((off.value + dx * .85f).coerceIn(-size.width * .7f, size.width * .7f)) } }
         }
         .combinedClickable(onClick = onOpen, onLongClick = onPick).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        MessagesAvatar(label)
+        MessagesAvatar(label, th.address)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1037,6 +1073,14 @@ private fun MessagesSettings(names: Boolean, unreadFirst: Boolean, blocks: Set<S
         MessagesSettingRow("eyeOn", tr("Show message text", "Mesaj metnini göster"), notif[1]) { onNotif(1, it) }
         MessagesSettingRow("copy", tr("Copy verification codes", "Doğrulama kodunu kopyala"), notif[2]) { onNotif(2, it) }
         MessagesSettingRow("chat", tr("Chat bubbles", "Sohbet balonları"), notif[3]) { onNotif(3, it) }
+        if (ChatBubbles.supported) {
+            val bctx = LocalContext.current
+            var asBubble by remember { mutableStateOf(MsgPrefs.openAsBubble(bctx)) }
+            MessagesSettingRow("open", tr("Open chats as bubbles", "Sohbetleri balon olarak aç"), asBubble) {
+                asBubble = it; MsgPrefs.setOpenAsBubble(bctx, it)
+                if (it && !ChatBubbles.allowed(bctx)) ChatBubbles.openSettings(bctx)
+            }
+        }
         Text(tr("Message bubble colours", "Mesaj balonu renkleri"), color = T.sub, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
         Text(tr("Incoming", "Gelen"), color = T.text, fontSize = 14.sp)
         MessageBubbleSwatches(incomingBubbleColor) { onBubbleColor(false, it) }

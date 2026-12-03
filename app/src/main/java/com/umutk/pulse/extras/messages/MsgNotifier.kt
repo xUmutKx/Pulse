@@ -85,7 +85,9 @@ object MsgNotifier {
         val ch = ensureChannel(c)
         val text = if (MsgPrefs.showText(c)) body else tr("New message", "Yeni mesaj")
         val me = Person.Builder().setName(tr("Me", "Ben")).build()
-        val sender = Person.Builder().setName(name).setKey(address).build()
+        val pic = runCatching { com.umutk.pulse.MsgAvatar.bitmap(c, address) }.getOrNull()
+        val face = pic?.let { IconCompat.createWithBitmap(com.umutk.pulse.ChatBubbles.circle(it)) }
+        val sender = Person.Builder().setName(name).setKey(address).also { if (face != null) it.setIcon(face) }.build()
         val style = NotificationCompat.MessagingStyle(me).addMessage(text, System.currentTimeMillis(), sender)
         val open = PendingIntent.getActivity(c, notifId(address), openIntent(c, address), flags(false))
         val b = NotificationCompat.Builder(c, ch)
@@ -94,6 +96,7 @@ object MsgNotifier {
             .setCategory(NotificationCompat.CATEGORY_MESSAGE).setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH).setContentIntent(open)
             .setOnlyAlertOnce(false)
+        pic?.let { b.setLargeIcon(com.umutk.pulse.ChatBubbles.circle(it)) }
         if (Build.VERSION.SDK_INT < 26) {
             var d = 0
             if (MsgPrefs.sound(c)) d = d or NotificationCompat.DEFAULT_SOUND
@@ -106,12 +109,13 @@ object MsgNotifier {
         b.addAction(NotificationCompat.Action.Builder(0, tr("Reply", "Yanıtla"),
             PendingIntent.getBroadcast(c, notifId(address) + 2, action(c, A_REPLY, address), flags(true))).addRemoteInput(remote).setAllowGeneratedReplies(true).build())
         b.addAction(0, tr("Mark as read", "Okundu"), PendingIntent.getBroadcast(c, notifId(address) + 3, action(c, A_READ, address), flags(false)))
-        if (Build.VERSION.SDK_INT >= 30 && MsgPrefs.bubbles(c)) bubble(c, b, address, name, sender)
+        if (Build.VERSION.SDK_INT >= 30 && MsgPrefs.bubbles(c)) bubble(c, b, address, name, sender, face)
         runCatching { NotificationManagerCompat.from(c).notify(notifId(address), b.build()) }
     }
 
     /** A chat bubble needs a long-lived conversation shortcut and an activity that may be embedded. */
-    private fun bubble(c: Context, b: NotificationCompat.Builder, address: String, name: String, person: Person) {
+    private fun bubble(c: Context, b: NotificationCompat.Builder, address: String, name: String, person: Person, face: IconCompat?) {
+        val icon = face ?: IconCompat.createWithResource(c, R.mipmap.ic_ad_messages)
         runCatching {
             val sid = "msg_" + address
             val view = Intent(c, MsgBubbleActivity::class.java).setAction(Intent.ACTION_VIEW).putExtra("msgAddress", address)
@@ -120,11 +124,11 @@ object MsgNotifier {
                 .setShortLabel(name).setLongLived(true).setIntent(view).setPerson(person)
                 // the conversation shortcut is for the bubble and the share sheet only: it must not sit in the long-press menu of Pulse's icon (Android 13+)
                 .setExcludedFromSurfaces(1)
-                .setIcon(IconCompat.createWithResource(c, R.mipmap.ic_ad_messages)).build())
+                .setIcon(icon).build())
             val pi = PendingIntent.getActivity(c, notifId(address) + 4, view, flags(true))
             b.setShortcutId(sid)
             b.addPerson(person)
-            b.setBubbleMetadata(NotificationCompat.BubbleMetadata.Builder(pi, IconCompat.createWithResource(c, R.mipmap.ic_ad_messages))
+            b.setBubbleMetadata(NotificationCompat.BubbleMetadata.Builder(pi, icon)
                 .setDesiredHeight(600).setAutoExpandBubble(false).setSuppressNotification(false).build())
         }
     }
@@ -135,6 +139,13 @@ object MsgNotifier {
         if (p.getBoolean("shortcutsCleared", false)) return
         runCatching { ShortcutManagerCompat.removeAllDynamicShortcuts(c) }
         p.edit().putBoolean("shortcutsCleared", true).apply()
+    }
+
+    /** Opens the conversation with [address] as a chat bubble at once (its picture is the person's). False when bubbles are off. */
+    fun popBubble(c: Context, address: String, name: String, last: String?): Boolean {
+        val view = Intent(c, MsgBubbleActivity::class.java).setAction(Intent.ACTION_VIEW).putExtra("msgAddress", address)
+            .setData(Uri.parse("pulse-msg://" + Uri.encode(address)))
+        return com.umutk.pulse.ChatBubbles.pop(c, "msg_" + address, name, com.umutk.pulse.MsgAvatar.bitmap(c, address), view, last, R.mipmap.ic_ad_messages)
     }
 
     fun cancel(c: Context, address: String) { runCatching { NotificationManagerCompat.from(c).cancel(notifId(address)) } }

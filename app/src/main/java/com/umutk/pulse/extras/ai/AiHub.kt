@@ -93,7 +93,11 @@ fun AiHub(onBack: () -> Unit) {
     if (!welcomed) { AiWelcome { sp.edit().putBoolean("welcomed", true).apply(); welcomed = true }; return }
     // the chats kept on the phone: a drawer (the menu at the top left) lists them; the + at its bottom starts a new one
     val chats = remember { mutableStateListOf<ChatRec>().apply { addAll(chatsOf(c)); if (isEmpty()) add(ChatRec(newChatId(), mutableStateListOf())) } }
-    var cur by rememberSaveable { mutableStateOf(chats.first().id) }
+    // a chat opened as a bubble shows that chat (its id is in the bubble's intent)
+    val act = remember(c) { var x: Context? = c; while (x is android.content.ContextWrapper && x !is android.app.Activity) x = x.baseContext; x as? android.app.Activity }
+    val inBubble = act is AiBubbleActivity
+    val bubbleChat = remember(act) { act?.intent?.getStringExtra("aiChat") }
+    var cur by rememberSaveable { mutableStateOf(bubbleChat?.takeIf { id -> chats.any { it.id == id } } ?: chats.first().id) }
     var models by rememberSaveable { mutableStateOf(false) }
     var mascotOpen by remember { mutableStateOf(false) }
     var settingsOpen by remember { mutableStateOf(false) }
@@ -160,10 +164,17 @@ fun AiHub(onBack: () -> Unit) {
                     Text(if (models) tr("Models", "Modeller") else chat.title.ifEmpty { "Pulse AI" }, color = AiInk, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(if (working) tr("Working…", "Çalışıyor…") else tr("Idle", "Boşta"), color = AiSub, fontSize = 12.sp, maxLines = 1)
                 }
+                // this chat as its own bubble over other apps
+                if (!models && !inBubble && com.umutk.pulse.ChatBubbles.supported) Box(Modifier.size(40.dp).clip(CircleShape).clickable {
+                    saveChats(c, chats)
+                    val i = Intent(c, AiBubbleActivity::class.java).setAction(Intent.ACTION_VIEW).putExtra("aiChat", chat.id).setData(Uri.parse("pulse-ai://chat/" + chat.id))
+                    com.umutk.pulse.ChatBubbles.pop(c, "ai_" + chat.id, chat.title.ifEmpty { "Pulse AI" },
+                        com.umutk.pulse.ChatBubbles.drawableBitmap(c, com.umutk.pulse.R.drawable.launch_ai), i, chat.msgs.lastOrNull()?.text)
+                }, contentAlignment = Alignment.Center) { PIcon("open", AiInk, 22.dp) }
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (models) AiModelsPage()
-                else key(chat.id) { AiChat(chat, onSaved = { saveChats(c, chats) }, onBusy = { working = it; AiLive.set(c, it) }, toModels = { models = true }) }
+                else key(chat.id) { AiChat(chat, onSaved = { saveOne(c, chats, chat) }, onBusy = { working = it; AiLive.set(c, it) }, toModels = { models = true }) }
             }
         }
     }
@@ -320,6 +331,14 @@ private fun chatsOf(c: Context): List<ChatRec> {
     }
     if (out.isEmpty()) runCatching { loadChat(c) }.getOrDefault(emptyList()).takeIf { it.isNotEmpty() }?.let { old -> out += ChatRec(newChatId(), old.toMutableStateList()) }
     return out
+}
+
+/** Saves only [chat] over what is on the phone: a chat in a bubble and the app can be open at once, and neither undoes the other's chats. */
+private fun saveOne(c: Context, mine: List<ChatRec>, chat: ChatRec) {
+    val disk = chatsOf(c).toMutableList()
+    val at = disk.indexOfFirst { it.id == chat.id }
+    if (at >= 0) disk[at] = chat else disk.add(mine.indexOf(chat).coerceIn(0, disk.size), chat)
+    saveChats(c, disk)
 }
 
 private fun saveChats(c: Context, l: List<ChatRec>) {
