@@ -283,8 +283,8 @@ private val WHATS_NEW = listOf(
         "Yatayda çubuklar ekranın en fazla %20'sini kaplar; başlık küçülür, telefon durum simgeleri görünür. Sayfa n/toplam, hızlı kaydırma çubuğu, düzgün duran yakınlaştırma, simgeli PDF araçları ve karanlık modda koyu kareler yok."),
     "battery" to tr("Unused accessibility services stop on their own, a battery usage card lists Pulse's services and processes, and live lyrics rest while the screen is off.",
         "Kullanılmayan erişilebilirlik hizmetleri kendiliğinden durur, pil kullanımı kartı Pulse hizmetlerini ve işlemlerini gösterir, ekran kapalıyken canlı şarkı sözleri durur."),
-    "apps" to tr("Several screen covers can share one screen, neofetch shows the real Android logo, and Game hub shows the screen cover after 30 s idle. On the shelf, turn the box; starting a game opens the case and puts the disc into the console.",
-        "Birden fazla ekran kapağı tek ekranda birlikte görünebilir, neofetch gerçek Android logosunu gösterir, Oyun merkezi 30 sn boşta kalınca ekran kapağını açar. Rafta kutuyu çevir; oyun başlarken kutu açılır, disk konsola girer."),
+    "apps" to tr("Several screen covers can share one screen, neofetch shows the real Android logo, and Game hub shows the screen cover after 30 s idle. On the shelf the box turns; the first press opens its case and leaves it alone, the second puts the disc into the console. The shelf background is darker.",
+        "Birden fazla ekran kapağı tek ekranda birlikte görünebilir, neofetch gerçek Android logosunu gösterir, Oyun merkezi 30 sn boşta kalınca ekran kapağını açar. Rafta kutu döner; ilk basışta kutu açılır ve tek o kalır, ikincide disk konsola girer. Raf arka planı daha koyu."),
     "settings" to tr("Dismissing the alarm's awake check no longer starts a new one. Pulse Code and Health have their own glass icons.",
         "Alarmın uyanık mısın kontrolü kapatılınca yenisi başlamaz. Pulse Code ve Health'in kendi cam simgeleri var."),
 )

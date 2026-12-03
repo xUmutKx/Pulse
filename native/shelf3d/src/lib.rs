@@ -75,6 +75,7 @@ pub struct Shelf {
     spin_to: f32,
     open: f32,
     insert: f32,
+    opened: bool,
 }
 
 fn mip_chain(data: &[u8], w: u32, h: u32) -> Vec<(Vec<u8>, u32, u32)> {
@@ -153,7 +154,7 @@ impl Shelf {
         };
         let mut s = Shelf {
             device, queue, format, w: 0, h: 0, msaa: None, depth: None, globals_buf, globals_bg, tex_layout, sampler, p_bg, p_box, p_ref, vbuf, vcap,
-            boxes: Vec::new(), blank: placeholder, scroll: 0.0, target: 0.0, vel: 0.0, dragging: false, flip: 0.0, flip_to: 0.0, time: 0.0, intro: 0.0, launch: 0.0, launching: false, spin: 0.0, spin_to: 0.0, open: 0.0, insert: 0.0,
+            boxes: Vec::new(), blank: placeholder, scroll: 0.0, target: 0.0, vel: 0.0, dragging: false, flip: 0.0, flip_to: 0.0, time: 0.0, intro: 0.0, launch: 0.0, launching: false, spin: 0.0, spin_to: 0.0, open: 0.0, insert: 0.0, opened: false,
         };
         s.resize(w, h);
         s
@@ -234,12 +235,17 @@ impl Shelf {
     pub fn select(&mut self, i: usize) {
         self.target = (i as f32).clamp(0.0, self.boxes.len().saturating_sub(1) as f32);
         self.flip_to = 0.0;
+        self.close_case();
     }
     pub fn flip(&mut self, back: bool) {
         self.flip_to = if back { 1.0 } else { 0.0 };
     }
-    pub fn start_launch(&mut self) { self.launching = true; self.flip_to = 0.0; self.spin_to = 0.0; }
-    pub fn cancel_launch(&mut self) { self.launching = false; }
+    pub fn start_launch(&mut self) { self.launching = true; self.opened = true; self.flip_to = 0.0; self.spin_to = 0.0; }
+    pub fn cancel_launch(&mut self) { self.launching = false; self.opened = false; }
+    /** First press: the chosen box comes out alone and its case opens; the next press puts the disc in. */
+    pub fn open_case(&mut self) { self.opened = true; self.flip_to = 0.0; self.spin_to = 0.0; }
+    pub fn close_case(&mut self) { if !self.launching { self.opened = false; } }
+    pub fn case_open(&self) -> bool { self.opened }
     /** Done once the box has come out, its lid opened and the disc gone into the console. */
     pub fn launch_done(&self) -> bool { self.launching && self.insert >= 1.0 }
     /** Turns the middle box about its upright axis by [d] (a drag), the turn stays until the shelf moves. */
@@ -259,6 +265,7 @@ impl Shelf {
         self.vel = 0.0;
         self.flip_to = 0.0;
         self.spin_to = 0.0;
+        self.close_case();
     }
     pub fn release(&mut self, v: f32) {
         self.dragging = false;
@@ -277,15 +284,14 @@ impl Shelf {
             self.scroll += self.vel * dt;
         }
         self.intro = (self.intro + dt * 3.2).min(3.0);
-        if self.launching {
+        if self.opened || self.launching {
             self.launch = (self.launch + dt * 6.0).min(1.0);
             if self.launch >= 1.0 { self.open = (self.open + dt * 2.2).min(1.0); }
-            if self.open >= 1.0 { self.insert = (self.insert + dt * 1.4).min(1.0); }
         } else {
             self.launch = (self.launch - dt * 4.0).max(0.0);
-            self.open = (self.open - dt * 5.0).max(0.0);
-            self.insert = (self.insert - dt * 6.0).max(0.0);
+            self.open = (self.open - dt * 3.0).max(0.0);
         }
+        if self.launching && self.open >= 1.0 { self.insert = (self.insert + dt * 1.4).min(1.0); } else if !self.launching { self.insert = (self.insert - dt * 6.0).max(0.0); }
         self.spin += (self.spin_to - self.spin) * (1.0 - (-10.0 * dt).exp());
         let kf = 14.0;
         self.flip += (self.flip_to - self.flip) * (1.0 - (-kf * dt).exp());
@@ -306,10 +312,10 @@ impl Shelf {
             for (i, ob) in self.boxes.iter().enumerate() {
                 let (side, ratio) = ob.as_ref().map(|b| (b.side, b.ratio)).unwrap_or(([0.23, 0.25, 0.30], 0.7));
                 let o = i as f32 - self.scroll;
-                if o.abs() > 5.0 {
+                if o.abs() > 5.0 || (self.open > 0.97 && i != self.selected()) {
                     continue;
                 }
-                let m = box_matrix(o, self.flip, ratio, i, self.time, self.intro, self.launch, self.vel, self.spin, self.open);
+                let m = box_matrix(o, self.flip, ratio, i, self.time, self.intro, self.launch, self.vel, self.spin, self.open, i == self.selected());
                 let parts = box_parts(side, if mirrored { floor } else { f32::NAN });
                 let sel = i == self.selected();
                 for (part, mesh) in parts.into_iter().enumerate() {
@@ -388,7 +394,7 @@ fn flat(c: [f32; 3], k: f32) -> Vec<u8> {
     (0..4).flat_map(|_| px).collect()
 }
 
-fn box_matrix(o: f32, flip: f32, ratio: f32, index: usize, time: f32, intro: f32, launch: f32, vel: f32, spin: f32, open: f32) -> Mat4 {
+fn box_matrix(o: f32, flip: f32, ratio: f32, index: usize, time: f32, intro: f32, launch: f32, vel: f32, spin: f32, open: f32, chosen: bool) -> Mat4 {
     let ax = o.abs();
     let sign = if o < 0.0 { -1.0 } else { 1.0 };
     let x = sign * if ax <= 1.0 { ax * 0.8 } else { 0.8 + (ax - 1.0) * 0.4 };
@@ -414,6 +420,9 @@ fn box_matrix(o: f32, flip: f32, ratio: f32, index: usize, time: f32, intro: f32
     let lz = la * (1.2 - op * 0.9) * centre; let ls = 1.0 + la * 0.2 * centre - op * 0.3 * centre; let ly = (la * 0.1 + op * 0.42) * centre;
     let lx = op * 0.32 * centre;
     let turn = -op * 0.5 * centre;
+    // while a case is open the other boxes slide away to the sides and shrink, only the chosen one stays
+    let (hx, hs) = if chosen { (0.0, 1.0) } else { (sign * op * 1.8, 1.0 - op) };
+    let (x, sc) = (x + hx, sc * hs.max(0.001));
     Mat4::from_translation(Vec3::new(x + dx + lx, bob + dy + ly, z + dz + lz)) * Mat4::from_rotation_y(yaw + flipa + sway + spin * centre + turn) * Mat4::from_scale(Vec3::splat(sc * isc * ls))
 }
 fn box_parts(side: [f32; 3], _mirror_floor: f32) -> [Vec<Vertex>; 3] {
