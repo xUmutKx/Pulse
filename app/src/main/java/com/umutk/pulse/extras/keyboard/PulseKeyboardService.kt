@@ -922,6 +922,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
      * being started again: the keyboard opened as the text keys in a number field and turned into the number pad only with the first key. The kind is looked at again
      * at those moments (a new input, a moment after the start, the first selection change) and the number pad follows without a key.
      */
+    /** The input type the keys were last laid out for: a field that changes it later (no type at first, then text or a number) is laid out again at once. */
+    private var kindType = -1
     private fun syncKind(info: EditorInfo?) {
         info ?: return
         if (st.forceLayout != null || st.panel != "keys") return
@@ -985,10 +987,12 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         // a terminal app asks for no input type at all: its keys stay plain (no open word), the bar of suggestions stays on
         // (an editor that declares no input type at all, a custom text box of an app, is treated the same way: its keys are plain, but the bar opens with the usual words)
         val nTerm = info.inputType == 0
+        val termChanged = nTerm != st.terminal
         st.terminal = nTerm
+        kindType = info.inputType
         // the command words (ls, cd, git ...) only in a real terminal (Termux and the like) or Pulse's own code editor; any other app's box with no input type gets the usual words
         termApp = nTerm && info.packageName.orEmpty().let { p -> p.startsWith("com.termux") || p == packageName || "terminal" in p.lowercase() || "ssh" in p.lowercase() || p.startsWith("jackpal") }
-        val changed = nAuto != noAuto || nPlain != st.plain || nEmail != emailField || nUri != uriField || nName != nameField
+        val changed = termChanged || nAuto != noAuto || nPlain != st.plain || nEmail != emailField || nUri != uriField || nName != nameField
         noAuto = nAuto; st.plain = nPlain; emailField = nEmail; uriField = nUri; nameField = nName
         passwordField = (cls == InputType.TYPE_CLASS_TEXT && v in setOf(InputType.TYPE_TEXT_VARIATION_PASSWORD, InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD)) ||
             (cls == InputType.TYPE_CLASS_NUMBER && v == InputType.TYPE_NUMBER_VARIATION_PASSWORD)
@@ -1054,7 +1058,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
         kbRoot?.let { v -> v.post { st.refreshInsets?.invoke(); v.requestLayout() } }
         // the app may still change the field's kind a moment after the start: it is looked at twice more
-        kbRoot?.let { v -> v.postDelayed({ syncKind(currentInputEditorInfo) }, 120); v.postDelayed({ syncKind(currentInputEditorInfo) }, 450) }
+        kbRoot?.let { v -> v.post { syncKind(currentInputEditorInfo) }; listOf(120L, 300L, 450L, 800L, 1400L).forEach { d -> v.postDelayed({ syncKind(currentInputEditorInfo) }, d) } }
         // the bar never opens empty: when nothing was put on it (the field answered late), the usual words of the language stand there
         kbRoot?.let { v -> v.postDelayed({ fillEmptyBar() }, 250); v.postDelayed({ fillEmptyBar() }, 700) }
     }
@@ -1136,6 +1140,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         // a picture still waiting is looked at again from the moment the keyboard is up
         if ((shotItem != null || shotVideo != null) && !shotPinned) { shotExpiry.removeCallbacks(shotExpire); shotExpiry.postDelayed(shotExpire, 15_000L) }
         super.onWindowShown(); backToKeys()
+        syncKind(currentInputEditorInfo)
         st.floatArmed = false
         // shown again with the same field (back from a screenshot or another window): the bar is made again, it is not left empty
         runCatching { updateSuggestions() }
@@ -1207,7 +1212,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     }
 
     private fun handleSelection(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int) {
-        if (st.numpad != (currentInputEditorInfo?.inputType?.and(InputType.TYPE_MASK_CLASS).let { it == InputType.TYPE_CLASS_NUMBER || it == InputType.TYPE_CLASS_PHONE || it == InputType.TYPE_CLASS_DATETIME })) syncKind(currentInputEditorInfo)
+        currentInputEditorInfo?.let { if (it.inputType != kindType || st.numpad != (it.inputType.and(InputType.TYPE_MASK_CLASS).let { c -> c == InputType.TYPE_CLASS_NUMBER || c == InputType.TYPE_CLASS_PHONE || c == InputType.TYPE_CLASS_DATETIME })) syncKind(it) }
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         selStart = newSelStart; selEnd = newSelEnd
         // the field was emptied by the app (its own send button, not the keyboard's Enter): nothing that was being mended may be written into the empty field afterwards,
