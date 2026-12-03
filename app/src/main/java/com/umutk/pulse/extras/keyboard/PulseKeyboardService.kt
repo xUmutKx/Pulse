@@ -407,9 +407,12 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             android.widget.Toast.makeText(this, com.umutk.pulse.tr("This field takes no pictures", "Bu alan resim kabul etmiyor"), android.widget.Toast.LENGTH_SHORT).show(); return
         }
         runCatching {
-            val f = java.io.File(path)
+            val f0 = java.io.File(path)
+            // a HEIC picture is sent as a JPEG unless the field takes HEIC itself
+            val heicOk = types.any { it == "image/heic" || it == "image/heif" || it == "image/*" || it == "*/*" }
+            val f = if (isHeic(f0, "") && !heicOk) heicToJpeg(f0) ?: f0 else f0
             val u = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.files", f)
-            val mime = if (f.inputStream().use { it.read() } == 0x89) "image/png" else "image/jpeg"
+            val mime = if (isHeic(f, "")) "image/heic" else if (f.inputStream().use { it.read() } == 0x89) "image/png" else "image/jpeg"
             val content = androidx.core.view.inputmethod.InputContentInfoCompat(u, android.content.ClipDescription("clip", arrayOf(mime)), null)
             androidx.core.view.inputmethod.InputConnectionCompat.commitContent(c, info!!, content, androidx.core.view.inputmethod.InputConnectionCompat.INPUT_CONTENT_GRANT_READ_URI_PERMISSION, null)
             st.panel = "keys"
@@ -833,11 +836,14 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     }
 
     /** Pastes the video or picture [f] into the field when the field takes that kind (a chat that sends them), straight from where it is, through Pulse's file provider. */
-    private fun pasteVideo(f: java.io.File, mime: String) {
+    private fun pasteVideo(f0: java.io.File, mime0: String) {
         val c = currentInputConnection ?: return
         finishWord("", false)
         val info = currentInputEditorInfo
         val types = if (info != null) androidx.core.view.inputmethod.EditorInfoCompat.getContentMimeTypes(info) else emptyArray()
+        // a HEIC photo goes as a JPEG to a field that does not take HEIC (most chats ask for PNG, JPEG and GIF only)
+        var f = f0; var mime = mime0
+        if (isHeic(f0, mime0) && types.none { it == "image/heic" || it == "image/heif" || it == "image/*" || it == "*/*" }) heicToJpeg(f0)?.let { f = it; mime = "image/jpeg" }
         val kind = mime.substringBefore('/')
         if (types.none { it.startsWith("$kind/") || it == "*/*" }) {
             if (pasteViaClipboard(f, mime)) { st.panel = "keys"; return }
@@ -850,6 +856,21 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             st.panel = "keys"
         }
     }
+
+    /** A HEIC / HEIF picture, by its name or its header ("ftypheic", "ftypmif1" …). */
+    private fun isHeic(f: java.io.File, mime: String): Boolean {
+        if (mime == "image/heic" || mime == "image/heif" || f.extension.lowercase() in setOf("heic", "heif")) return true
+        return runCatching { val b = ByteArray(12); f.inputStream().use { it.read(b) }; String(b, 4, 8, Charsets.US_ASCII).let { it.startsWith("ftyphei") || it.startsWith("ftypmif") || it.startsWith("ftypheix") || it.startsWith("ftyphevc") } }.getOrDefault(false)
+    }
+
+    /** The JPEG copy of a HEIC picture in the cache (kept for the paste, replaced by the next one); null when Android cannot read it. */
+    private fun heicToJpeg(f: java.io.File): java.io.File? = runCatching {
+        val bmp = if (android.os.Build.VERSION.SDK_INT >= 28) android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(f)) { d, _, _ -> d.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE }
+            else android.graphics.BitmapFactory.decodeFile(f.path) ?: return@runCatching null
+        val out = java.io.File(cacheDir, "paste/" + f.nameWithoutExtension + ".jpg").also { it.parentFile?.mkdirs(); it.parentFile?.listFiles()?.forEach { o -> o.delete() } }
+        out.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 92, it) }
+        out
+    }.getOrNull()
 
     override fun onDestroy() {
         runCatching { unregisterReceiver(videoPlaybackReceiver) }

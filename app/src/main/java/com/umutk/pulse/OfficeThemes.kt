@@ -459,8 +459,8 @@ fun OfChromeBasic(t: OfTheme, title: String, screenActs: List<OAct>, status: Str
     val cfgB = LocalConfiguration.current
     val landB = cfgB.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     val maxTopB = (cfgB.screenHeightDp * .2f).dp
-    // a tap on the screen (anywhere the page or the background takes it) shows or hides the top block, like the bar does
-    Box(Modifier.fillMaxSize().then(tapWatch).pointerInput(Unit) { detectTapGestures(onTap = { if (!autoOn) manualHid = !manualHid }) }) {
+    // a tap on the page only brings the hidden top block back; it is put away with its own arrow (a tap while reading no longer hides it)
+    Box(Modifier.fillMaxSize().then(tapWatch).pointerInput(Unit) { detectTapGestures(onTap = { if (!autoOn && manualHid) manualHid = false }) }) {
     Column(Modifier.fillMaxSize().background(if (t.classic) pal.ribbonBg else if (is17) below else pal.titleBg).then(if (is17) Modifier.navigationBarsPadding() else Modifier.systemBarsPadding())) {
         // title bar
         // the whole top block (its background, title, tabs and icons) comes and goes in one motion
@@ -652,8 +652,8 @@ fun OfChromeM365(t: OfTheme, title: String, acts: List<OAct>, status: String, on
         }
     }
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides ink) {
-    // a tap on the screen (anywhere the page or the background takes it) shows or hides the top block, like the bar does
-    Box(Modifier.fillMaxSize().then(tapWatch).pointerInput(Unit) { detectTapGestures(onTap = { if (!autoOn) pull = if (pull > .5f) 0f else 1f }) }) {
+    // a tap on the page only brings the hidden top block back; it is put away with its own arrow (a tap while reading no longer hides it)
+    Box(Modifier.fillMaxSize().then(tapWatch).pointerInput(Unit) { detectTapGestures(onTap = { if (!autoOn && pull < .5f) pull = 1f }) }) {
     Column(Modifier.fillMaxSize().background(below).navigationBarsPadding()) {
         // the top block shows only the part pulled out; its top edge stays fixed
         Box(Modifier.fillMaxWidth().height(with(LocalDensity.current) { (blockH * openP).toDp() }).clipToBounds()) {
