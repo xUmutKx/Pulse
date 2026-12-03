@@ -1177,8 +1177,10 @@ private fun KeysPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
     val n1 = rows[0].size.toFloat()
     // the direction keyboard: nine swipe keys (letters page only; the symbol pages stay the ordinary ones)
     if (KeyboardPrefs.dirLayout && st.page == 0) { ThumbPanel(th, st, act, keyH); return }
-    val terminalKeys = st.terminal && st.plain && st.termKeys
-    val extraRow = !terminalKeys && (if (th.samsung) KeyboardPrefs.samProRow else KeyboardPrefs.proRowAt(land))
+    // the user's own Esc / Ctrl row (top or bottom) always stays where it is set: the terminal rows never take its place;
+    // they come only in a real terminal app and only when that row is off
+    val extraRow = if (th.samsung) KeyboardPrefs.samProRow else KeyboardPrefs.proRowAt(land)
+    val terminalKeys = st.terminal && st.plain && st.termKeys && !extraRow
     if (extraRow && !KeyboardPrefs.proBottom) ExtraRow(th, st, act, keyH)
     if (terminalKeys) {
         TerminalKeyRow(th, st, act, keyH, listOf("esc", "tab", "ctrl", "alt", "shiftm", "fn"))
