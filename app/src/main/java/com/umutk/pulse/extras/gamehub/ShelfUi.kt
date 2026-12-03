@@ -68,6 +68,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
@@ -678,7 +679,15 @@ internal fun CdShelf(games: List<GameRow>, hidden: Set<String>, pal: Pal, onPlay
     }
     // the top of the page holds the sort chips (Name, Play time, Size, Banners): the rack starts under them
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        if (loaded.isEmpty()) Text(if (list.isEmpty()) tr("No games on the shelf", "Rafta oyun yok") else tr("Loading the covers…", "Kapaklar yükleniyor…"), color = pal.sub, fontSize = 14.sp, modifier = Modifier.align(Alignment.Center))
+        // the opening: a spinning disc while the covers load, then the rack rises and fades in with Boxshelf's shelf sound
+        val appear = remember { androidx.compose.animation.core.Animatable(0f) }
+        androidx.compose.runtime.LaunchedEffect(loaded.isNotEmpty()) {
+            if (loaded.isNotEmpty() && appear.value < 1f) { com.umutk.pulse.extras.gamehub.cdshelf.ShelfSound.shelf(); appear.animateTo(1f, androidx.compose.animation.core.tween(720, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+        }
+        if (loaded.isEmpty()) {
+            if (list.isEmpty()) Text(tr("No games on the shelf", "Rafta oyun yok"), color = pal.sub, fontSize = 14.sp, modifier = Modifier.align(Alignment.Center))
+            else ShelfLoadingDisc(Modifier.align(Alignment.Center))
+        }
         else {
             com.umutk.pulse.extras.gamehub.cdshelf.CdRackScroll(
                 // the disc prints the game's wide art or a screenshot, and the booklet inside opens on its screenshots (as a real case's), the cover stays on the front
@@ -688,7 +697,8 @@ internal fun CdShelf(games: List<GameRow>, hidden: Set<String>, pal: Pal, onPlay
                         manual = { booklet(ctx, g.pkg) })
                 } },
                 // the rack starts under the Games / Web games switch, so the game's name is never under it
-                modifier = Modifier.fillMaxSize().padding(top = if (state.inspecting) 0.dp else 56.dp), background = Color.Black, contentColor = Color(0xFFEDEDF2),
+                modifier = Modifier.fillMaxSize().graphicsLayer { val k = appear.value; alpha = k; scaleX = .9f + .1f * k; scaleY = .9f + .1f * k; translationY = (1f - k) * 90f * density }
+                    .padding(top = if (state.inspecting) 0.dp else 56.dp), background = Color.Black, contentColor = Color(0xFFEDEDF2),
                 inspectLabel = tr("Inspect", "İncele"), backLabel = tr("Back", "Geri"), openLabel = tr("Open", "Aç"), nextLabel = tr("Next", "Sonraki"), exitLabel = tr("Exit", "Çık"),
                 state = state,
             )
@@ -706,6 +716,7 @@ internal fun CdShelf(games: List<GameRow>, hidden: Set<String>, pal: Pal, onPlay
             val cur = loaded.getOrNull(com.umutk.pulse.extras.gamehub.cdshelf.wrapCase(state.slotted, loaded.size))?.first
             if (cur != null) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(tr("Play", "Oyna"), color = Color.Black, fontSize = 15.sp, modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(Color.White).clickable {
+                    com.umutk.pulse.extras.gamehub.cdshelf.ShelfSound.go()
                     if (MegaGames.isMega(cur.pkg)) MegaGames.open(ctx, cur.pkg) else if (HtmlGames.isHtml(cur.pkg)) HtmlGames.open(ctx, cur.pkg) else onPlay(cur) }.padding(horizontal = 22.dp, vertical = 10.dp))
                 if (!CaseCover.isLive(cur.pkg)) Text(tr("Details", "Ayrıntılar"), color = Color.White, fontSize = 15.sp, modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(Color(0x44FFFFFF)).clickable { onDetails(cur) }.padding(horizontal = 22.dp, vertical = 10.dp))
             }
@@ -714,6 +725,25 @@ internal fun CdShelf(games: List<GameRow>, hidden: Set<String>, pal: Pal, onPlay
 }
 
 /** The pictures of the CD shelf kept for the whole session, so the shelf opens at once the next time; [fallback] marks icon covers that a cover found later replaces. */
+/** The CD shelf's loading: a disc that spins, its rings and its shine, on the black of the shelf. */
+@Composable
+private fun ShelfLoadingDisc(modifier: Modifier = Modifier) {
+    val turn by androidx.compose.animation.core.rememberInfiniteTransition(label = "disc").animateFloat(0f, 360f,
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1400, easing = androidx.compose.animation.core.LinearEasing)), label = "turn")
+    androidx.compose.foundation.Canvas(modifier.size(96.dp)) {
+        val r = size.minDimension / 2f
+        drawCircle(Color(0xFF1A1A1E), r)
+        drawCircle(Color(0x33FFFFFF), r, style = androidx.compose.ui.graphics.drawscope.Stroke(1.5f))
+        for (i in 1..4) drawCircle(Color(0x14FFFFFF), r * (.45f + i * .12f), style = androidx.compose.ui.graphics.drawscope.Stroke(1f))
+        rotate(turn) {
+            drawArc(androidx.compose.ui.graphics.Brush.sweepGradient(listOf(Color.Transparent, Color(0x66BFE6FF), Color.Transparent, Color(0x44FFD6F5), Color.Transparent)),
+                0f, 360f, true, topLeft = androidx.compose.ui.geometry.Offset(center.x - r * .96f, center.y - r * .96f), size = androidx.compose.ui.geometry.Size(r * 1.92f, r * 1.92f))
+        }
+        drawCircle(Color.Black, r * .2f)
+        drawCircle(Color(0x55FFFFFF), r * .2f, style = androidx.compose.ui.graphics.drawscope.Stroke(1.5f))
+    }
+}
+
 /** What the CD shelf tells the page around it: a case is out, so the search field and the round buttons are hidden. */
 internal object CdShelfUi { val inspecting = androidx.compose.runtime.mutableStateOf(false) }
 
