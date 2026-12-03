@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -142,26 +143,31 @@ private val MESSAGE_THEME_SEEDS = listOf(
 private fun hsv(hue: Float, saturation: Float, value: Float): Int =
     AndroidColor.HSVToColor(floatArrayOf((hue + 360f) % 360f, saturation.coerceIn(0f, 1f), value.coerceIn(0f, 1f)))
 
+/** A second small thing next to a theme's emoji on its card (none for the plain ones). */
+private val THEME_EXTRA = mapOf(
+    "hearts" to "💕", "heartbeat" to "💗", "bubbles" to "🫧", "petals" to "🌸", "sparkles" to "✨", "stars" to "✨", "space" to "⭐",
+    "snow" to "❄️", "leaves" to "🍁", "rain" to "💧", "music" to "🎵", "confetti" to "🎈", "fireworks" to "🎆", "bats" to "🦇",
+    "fruit" to "🌿", "sports" to "🏆", "fire" to "✨", "lightning" to "⚡", "dream" to "⭐", "crystal" to "✨", "aurora" to "✨",
+)
+internal fun themeExtra(t: MessageThemeStyle): String? = THEME_EXTRA[t.pattern]?.takeIf { it != t.emoji }
+
+// Every theme is AMOLED: a pure black background, the incoming bubble a near-black grey with a touch of the theme's colour,
+// the outgoing bubble and the accent in the theme's one colour (no second colour, no tinted background)
 internal val MESSAGE_THEMES: List<MessageThemeStyle> = MESSAGE_THEME_SEEDS.mapIndexed { index, seed ->
-    val variant = index % 5
-    val hue = seed.hue + variant * 5f
     val isAmoled = seed.name == "Monochrome AMOLED"
-    val romantic = seed.name == "Love"
-    val background = if (isAmoled) AndroidColor.BLACK else hsv(hue, seed.saturation * 0.48f, 0.18f + variant * 0.018f)
-    val incoming = hsv(hue, seed.saturation * 0.43f, 0.24f + variant * 0.018f)
-    val incomingEnd = hsv(hue + 12f, seed.saturation * 0.52f, 0.31f + variant * 0.016f)
-    val outgoing = hsv(if (romantic) 350f + variant * 3f else hue + 154f, seed.saturation * 0.78f, 0.54f + variant * 0.025f)
-    val outgoingEnd = hsv(if (romantic) 330f + variant * 3f else hue + 186f, seed.saturation * 0.9f, 0.68f + variant * 0.022f)
+    val hue = seed.hue
+    val sat = if (isAmoled) 0f else seed.saturation.coerceIn(.55f, .9f)
+    val main = if (isAmoled) AndroidColor.rgb(0xE6, 0xE6, 0xE6) else hsv(hue, sat, .92f)
     MessageThemeStyle(
         id = index,
         name = seed.name,
         emoji = seed.emoji,
-        background = background,
-        incoming = incoming,
-        incomingEnd = incomingEnd,
-        outgoing = outgoing,
-        outgoingEnd = outgoingEnd,
-        accent = hsv(hue + seed.accentOffset, 0.82f, 0.96f),
+        background = AndroidColor.BLACK,
+        incoming = hsv(hue, if (isAmoled) 0f else .22f, .15f),
+        incomingEnd = hsv(hue, if (isAmoled) 0f else .22f, .15f),
+        outgoing = if (isAmoled) AndroidColor.rgb(0x3A, 0x3A, 0x3C) else hsv(hue, sat, .62f),
+        outgoingEnd = if (isAmoled) AndroidColor.rgb(0x3A, 0x3A, 0x3C) else hsv(hue, sat, .62f),
+        accent = main,
         pattern = seed.pattern,
         animated = index % 8 != 7,
     )
@@ -277,25 +283,25 @@ internal fun MessageAppearanceEditor(
 
 @Composable
 private fun MessageThemeChip(theme: MessageThemeStyle, selected: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(12.dp)
+    // like the Weather cards: black, the theme's one colour, its emoji (and one small thing more)
+    val shape = RoundedCornerShape(16.dp)
+    val accent = Color(theme.accent)
     Box(
-        Modifier.width(152.dp).height(62.dp).clip(shape)
-            .background(Color(theme.background ?: 0xFF20232A.toInt()))
-            .border(if (selected) 2.dp else 1.dp, if (selected) Color(theme.accent) else T.sub.copy(alpha = 0.45f), shape)
+        Modifier.width(152.dp).height(70.dp).clip(shape)
+            .background(Color.Black)
+            .border(if (selected) 2.dp else 1.dp, if (selected) accent else Color.White.copy(alpha = 0.12f), shape)
             .clickable(onClick = onClick),
     ) {
-        MessageThemeBackdrop(theme, animated = false, Modifier.fillMaxSize())
-        Column(Modifier.fillMaxSize().padding(horizontal = 7.dp, vertical = 5.dp), verticalArrangement = Arrangement.SpaceBetween) {
+        Box(Modifier.align(Alignment.CenterEnd).padding(end = 10.dp).size(46.dp)) {
+            Text(theme.emoji, fontSize = 28.sp, modifier = Modifier.align(Alignment.Center))
+            themeExtra(theme)?.let { Text(it, fontSize = 13.sp, modifier = Modifier.align(Alignment.TopEnd)) }
+        }
+        Column(Modifier.fillMaxHeight().padding(start = 10.dp, end = 60.dp, top = 9.dp, bottom = 9.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Text(theme.name, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(theme.emoji, fontSize = 14.sp)
+                Box(Modifier.width(22.dp).height(10.dp).clip(RoundedCornerShape(5.dp)).background(Color(theme.incoming)))
                 Spacer(Modifier.width(4.dp))
-                Text(theme.name, color = Color.White, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                Box(Modifier.size(8.dp).clip(CircleShape).background(Color(theme.accent)))
-            }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                ThemeSampleBubble("Hi", theme.incoming, theme.incomingEnd, Modifier)
-                Spacer(Modifier.weight(1f))
-                ThemeSampleBubble("✨", theme.outgoing, theme.outgoingEnd, Modifier)
+                Box(Modifier.width(30.dp).height(10.dp).clip(RoundedCornerShape(5.dp)).background(accent))
             }
         }
     }
@@ -324,70 +330,17 @@ internal fun MessageThemeBackdrop(theme: MessageThemeStyle, animated: Boolean, m
         value
     } else 0f
     BoxWithConstraints(modifier.background(Color(theme.background ?: 0x00000000))) {
-        if (theme.pattern == "rgb") {
-            val hue = phase * 360f
-            Box(
-                Modifier.fillMaxSize().background(
-                    Brush.linearGradient(
-                        listOf(
-                            Color(AndroidColor.HSVToColor(floatArrayOf(hue, .9f, .8f))).copy(alpha = .14f),
-                            Color(AndroidColor.HSVToColor(floatArrayOf((hue + 120f) % 360f, .9f, .8f))).copy(alpha = .14f),
-                            Color(AndroidColor.HSVToColor(floatArrayOf((hue + 240f) % 360f, .9f, .8f))).copy(alpha = .14f),
-                        ),
-                    ),
-                ),
-            )
-        }
+        // black with only two quiet things on it: the theme's emoji in a top corner and one more low on the other side
         if (theme.pattern != "none") {
-            val positions = listOf(0.07f to 0.12f, 0.58f to 0.10f, 0.82f to 0.29f, 0.22f to 0.42f,
-                0.69f to 0.55f, 0.08f to 0.72f, 0.45f to 0.84f, 0.84f to 0.90f)
-            positions.forEachIndexed { index, (x, y) ->
-                val drift = if (animated) ((phase + index * 0.13f) % 1f) else 0f
-                val pulse = if (animated && theme.pattern == "heartbeat") {
-                    1f + 0.15f * abs(sin((phase * 2f + index * 0.13f) * 2f * PI.toFloat()))
-                } else 1f
-                val emoji = when (theme.pattern) {
-                    "hearts", "heartbeat" -> if (index % 2 == 0) "💗" else "♡"
-                    "skull" -> if (index % 3 == 0) "💀" else "✦"
-                    "rgb" -> if (index % 2 == 0) "✦" else "✧"
-                    "petals" -> if (index % 2 == 0) "🌸" else "🌷"
-                    "sports" -> if (index % 2 == 0) "🏀" else "✨"
-                    "bubbles" -> if (index % 2 == 0) "🫧" else "◦"
-                    "stars", "astrology" -> if (index % 2 == 0) "⭐" else "✨"
-                    "leaves" -> if (index % 2 == 0) "🍂" else "🍁"
-                    "rain" -> if (index % 2 == 0) "💧" else "⋰"
-                    "snow" -> if (index % 2 == 0) "❄️" else "✳"
-                    "matrix", "glitch" -> if (index % 2 == 0) "▦" else "01"
-                    "space", "rings", "eclipse" -> if (index % 2 == 0) "🪐" else "🌙"
-                    "fire", "lightning", "laser", "storm" -> if (index % 2 == 0) "⚡" else "✨"
-                    "music" -> if (index % 2 == 0) "♫" else "🎧"
-                    "grid" -> if (index % 2 == 0) "▦" else "🌴"
-                    "disco" -> if (index % 2 == 0) "🪩" else "✦"
-                    "manga", "pop", "graffiti" -> if (index % 2 == 0) "💥" else theme.emoji
-                    "pixels" -> if (index % 2 == 0) "👾" else "♥"
-                    "rainbow" -> if (index % 2 == 0) "🌈" else "✨"
-                    "confetti", "fireworks" -> if (index % 2 == 0) "🎉" else "✦"
-                    "bats" -> if (index % 2 == 0) "🦇" else "🎃"
-                    "fruit" -> if (index % 2 == 0) "🥑" else "🍃"
-                    "icecream" -> if (index % 2 == 0) "🍦" else "🍬"
-                    "steam" -> if (index % 2 == 0) "☕" else "〰"
-                    "crystal" -> if (index % 2 == 0) "💎" else "✧"
-                    "dream" -> if (index % 2 == 0) "☁️" else "🌙"
-                    "chill" -> if (index % 2 == 0) "🍃" else "🌿"
-                    "desert" -> if (index % 2 == 0) "🌵" else "☄️"
-                    "aurora", "sunset", "energy" -> if (index % 2 == 0) theme.emoji else "✦"
-                    else -> if (index % 2 == 0) theme.emoji else "✨"
-                }
+            val extra = themeExtra(theme) ?: theme.emoji
+            listOf(Triple(.74f, .05f, theme.emoji), Triple(.06f, .74f, extra)).forEachIndexed { index, (x, y, emoji) ->
+                val drift = if (animated) sin((phase + index * .5f) * 2f * PI.toFloat()) else 0f
+                val pulse = if (animated && theme.pattern == "heartbeat") 1f + 0.12f * abs(sin((phase * 2f + index * 0.3f) * 2f * PI.toFloat())) else 1f
                 Text(
                     emoji,
-                    fontSize = if (index % 3 == 0) 21.sp else 17.sp,
-                    modifier = Modifier.offset(x = maxWidth * x, y = maxHeight * y + (drift * 15f).dp)
-                        .graphicsLayer {
-                            alpha = 0.13f
-                            rotationZ = sin((phase + index * 0.21f) * 2f * PI.toFloat()) * if (animated) 12f else 0f
-                            scaleX = pulse
-                            scaleY = pulse
-                        }.offset(x = if (animated) (sin((phase + index * 0.23f) * 2f * PI.toFloat()) * 8f).dp else 0.dp),
+                    fontSize = if (index == 0) 40.sp else 30.sp,
+                    modifier = Modifier.offset(x = maxWidth * x, y = maxHeight * y + (drift * 6f).dp)
+                        .graphicsLayer { alpha = 0.16f; rotationZ = drift * 8f; scaleX = pulse; scaleY = pulse },
                 )
             }
         }
