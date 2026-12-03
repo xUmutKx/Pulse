@@ -374,6 +374,11 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
     private fun updateStatusBarOverlay() {
         val wm = windowManager ?: return
         if (!::configManager.isInitialized) return
+        // Pulse: no strip over the status bar any more. It took every pull from the top (the shade then came from a global action:
+        // the expanded panel, or nothing when the system dropped it), so the system's own pull is left alone everywhere.
+        statusBarView?.let { view -> try { wm.removeView(view) } catch (_: Exception) {} }
+        statusBarView = null
+        if (wm === windowManager) return
         val cfg = configManager.getStatusBarConfig()
 
         // Landscape gate: the Custom overlay screen's "Landscape Mode" switch
@@ -563,7 +568,10 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
     }
 
     private fun updateOverlay() {
-        val config = configManager.getConfig()
+        val config0 = configManager.getConfig()
+        // Pulse: a custom strip at the very top would take the status-bar pull the same way: those are left out
+        val topLimit = (48 * resources.displayMetrics.density).toInt()
+        val config = config0.copy(segments = config0.segments.filter { it.yOffset >= topLimit })
 
         // Keep strips alive while their settings dropdown is open (preview), even
         // when the master switch is off, and tint them so slider adjustments are
