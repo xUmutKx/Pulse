@@ -122,6 +122,8 @@ class OfPdf(private val file: File) {
             b
         } finally { pg.close() }
     }
+    /** Width over height of a page (the picture-in-picture window takes this shape). */
+    fun aspect(i: Int): Float = runCatching { synchronized(r) { val pg = r.openPage(i); try { pg.width.toFloat() / pg.height.coerceAtLeast(1) } finally { pg.close() } } }.getOrDefault(0f)
     fun close() { runCatching { synchronized(r) { r.close() } }; runCatching { pfd.close() }; runCatching { textDoc?.close() } }
 
     // the text layer (for selecting and copying): read once per page, by PDFBox
@@ -395,7 +397,7 @@ private fun drawAnn(cv: android.graphics.Canvas, a: PAnn, w: Float, h: Float, pt
 /** PDF window: same chrome as the other apps in the PDF look chosen in Settings. */
 @Composable
 fun PdfChrome(theme: OfTheme, title: String, acts: List<OAct>, status: String, onBack: () -> Unit, content: @Composable BoxScope.() -> Unit) =
-    OfChromeBasic(theme, title, acts, status, onBack, tabs = listOf("View", "Edit", "Zoom", "Pages", "Search", "Display", "Tools"), content = content)
+    OfChromeBasic(theme, title, acts, status, onBack, tabs = listOf("View", "Edit", "Pages", "Tools"), content = content)
 
 @Composable
 fun OfPdfScreen(doc: OfDoc, theme: OfTheme) {
@@ -504,15 +506,15 @@ fun OfPdfScreen(doc: OfDoc, theme: OfTheme) {
     }
     val acts = listOf(
         OAct(tr("Fit width", "Genişliğe sığdır"), "View", Icons.Outlined.FitScreen, cap = tr("Zoom", "Yakınlaştırma"), enabled = zoom != .94f) { zoom = .94f },
-        OAct(tr("Zoom in", "Yakınlaştır"), "Zoom", Icons.Outlined.ZoomIn, cap = tr("Zoom", "Yakınlaştırma")) { zoom = (zoom * 1.25f).coerceAtMost(4f) },
-        OAct(tr("Zoom out", "Uzaklaştır"), "Zoom", Icons.Outlined.ZoomOut, cap = tr("Zoom", "Yakınlaştırma")) { zoom = (zoom / 1.25f).coerceAtLeast(.4f) },
+        OAct(tr("Zoom in", "Yakınlaştır"), "View", Icons.Outlined.ZoomIn, cap = tr("Zoom", "Yakınlaştırma")) { zoom = (zoom * 1.25f).coerceAtMost(4f) },
+        OAct(tr("Zoom out", "Uzaklaştır"), "View", Icons.Outlined.ZoomOut, cap = tr("Zoom", "Yakınlaştırma")) { zoom = (zoom / 1.25f).coerceAtLeast(.4f) },
         OAct(tr("Go to page", "Sayfaya git"), "Pages", Icons.Outlined.FormatListNumbered, cap = tr("Pages", "Sayfalar")) { jumpText = ""; jump = true },
         OAct(tr("First", "İlk"), "Pages", Icons.Outlined.FirstPage, cap = tr("Pages", "Sayfalar"), enabled = here > 0) { goto(0) },
         OAct(tr("Previous", "Önceki"), "Pages", Icons.Outlined.KeyboardArrowUp, cap = tr("Pages", "Sayfalar"), enabled = here > 0) { goto(here - 1) },
         OAct(tr("Next", "Sonraki"), "Pages", Icons.Outlined.KeyboardArrowDown, cap = tr("Pages", "Sayfalar"), enabled = here < p.count - 1) { goto(here + 1) },
         OAct(tr("Last", "Son"), "Pages", Icons.Outlined.LastPage, cap = tr("Pages", "Sayfalar"), enabled = here < p.count - 1) { goto(p.count - 1) },
-        OAct(tr("Find", "Bul"), "Search", Icons.Outlined.Search, on = findOn, cap = tr("Search", "Ara"), png = "search") { findOn = !findOn },
-        OAct(tr("Dark pages", "Koyu sayfalar"), "Display", Icons.Outlined.DarkMode, on = OfficePrefs.darkPdf, cap = tr("Display", "Görünüm")) { OfficePrefs.setDarkPdf(ctx, !OfficePrefs.darkPdf) },
+        OAct(tr("Find", "Bul"), "Tools", Icons.Outlined.Search, on = findOn, cap = tr("Search", "Ara"), png = "search") { findOn = !findOn },
+        OAct(tr("Dark pages", "Koyu sayfalar"), "View", Icons.Outlined.DarkMode, on = OfficePrefs.darkPdf, cap = tr("Display", "Görünüm")) { OfficePrefs.setDarkPdf(ctx, !OfficePrefs.darkPdf) },
         OAct(tr("PDF tools", "PDF araçları"), "Tools", Icons.Outlined.Build, cap = tr("Tools", "Araçlar")) { pdfTools = true },
         OAct(tr("Pen", "Kalem"), "Edit", Icons.Outlined.Edit, on = tool == 1, cap = tr("Mark up", "İşaretle")) { tool = if (tool == 1) 0 else 1 },
         OAct(tr("Highlight", "Vurgu"), "Edit", Icons.Outlined.BorderColor, on = tool == 2, cap = tr("Mark up", "İşaretle")) { tool = if (tool == 2) 0 else 2; if (tool == 2 && ci == 0) ci = 4 },
@@ -545,8 +547,11 @@ fun OfPdfScreen(doc: OfDoc, theme: OfTheme) {
         },
         OAct(tr("Close", "Kapat"), "File", Icons.Outlined.Close) { doc.close() },
     )
+    // the picture-in-picture window takes the shape of the page being read, so only the page shows in it (no white bands)
+    val firstVis = list.firstVisibleItemIndex
+    LaunchedEffect(firstVis, inPip) { if (!inPip) OfficePipShape.ratio = withContext(Dispatchers.IO) { p.aspect(firstVis.coerceIn(0, p.count - 1)) } }
     if (inPip) {
-        BoxWithConstraints(Modifier.fillMaxSize().background(if (OfficePrefs.darkPdf) Color.Black else Color.White), contentAlignment = Alignment.Center) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
             val px = with(LocalDensity.current) { maxWidth.roundToPx() }.coerceAtLeast(300)
             Box(Modifier.fillMaxWidth()) {
                 PdfPage(p, pipPage.coerceIn(0, p.count - 1), px, anns, 0, cols[ci], {}, { _, _, _ -> }, null, {})

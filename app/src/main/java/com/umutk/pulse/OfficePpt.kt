@@ -226,6 +226,7 @@ private fun PptEditor(m: PptModel, doc: OfDoc, theme: OfTheme) {
         OAct(tr("Notes", "Notlar"), "View", Icons.Outlined.Notes, on = notesOn, cap = tr("Show", "Göster")) { notesOn = !notesOn },
     )
     val pal = theme.pal
+    SideEffect { if (!inPip) OfficePipShape.ratio = (m.cx / m.cy).toFloat() }
     if (inPip) BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
         PptSlideView(m, r, minOf(maxWidth, maxHeight * (m.cx / m.cy)), null, false) { }
     } else PptChrome(theme, doc.name, acts, "${tr("Slide", "Slayt")} ${cur + 1} / ${m.slides.size}   $msg", doc.close) {
