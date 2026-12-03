@@ -30,11 +30,12 @@ internal fun YtxSplash(onDone: () -> Unit) {
     val fill = remember { Animatable(0f) }
     val fade = remember { Animatable(1f) }
     LaunchedEffect(Unit) {
-        fill.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
-        fade.animateTo(0f, tween(140))
+        // a steady fill and a soft fade (it ended with a snap before)
+        fill.animateTo(1f, tween(620, easing = androidx.compose.animation.core.CubicBezierEasing(.3f, .1f, .25f, 1f)))
+        fade.animateTo(0f, tween(280, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
         onDone()
     }
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = fade.value }.background(Color(0xFF0F0F0F)), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = fade.value }.background(Color.Black), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(width = 300.dp, height = 40.dp)) {
             val h = size.height
             val mid = h / 2f
@@ -44,7 +45,7 @@ internal fun YtxSplash(onDone: () -> Unit) {
             // the line: grey track, red fill
             val x0 = h * 0.40f + 14.dp.toPx(); val x1 = size.width
             val th = 3.dp.toPx()
-            drawRoundRect(Color(0xFFD5D5D5), Offset(x0, mid - th / 2), Size(x1 - x0, th), CornerRadius(th / 2, th / 2))
+            drawRoundRect(Color(0xFF3A3A3A), Offset(x0, mid - th / 2), Size(x1 - x0, th), CornerRadius(th / 2, th / 2))
             drawRoundRect(Color(0xFFFF0033), Offset(x0, mid - th / 2), Size((x1 - x0) * fill.value, th), CornerRadius(th / 2, th / 2))
         }
     }

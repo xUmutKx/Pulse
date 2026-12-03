@@ -226,7 +226,7 @@ fun PlayerScreen(
         pullTargetsCinema = false
         pullDim = 0f
         viewFade.snapTo(0f)
-        viewFade.animateTo(1f, androidx.compose.animation.core.tween(260))
+        viewFade.animateTo(1f, androidx.compose.animation.core.tween(360, easing = androidx.compose.animation.core.FastOutSlowInEasing))
     }
     fun dragPlayer(delta: Float) {
         if (!pullModeChosen && delta != 0f) {
@@ -387,8 +387,17 @@ fun PlayerScreen(
                 }
             }
         } else if (state.cinemaMode && state.expanded) {
-        Box(Modifier.fillMaxSize().background(Color.Black).graphicsLayer { alpha = viewFade.value }, contentAlignment = Alignment.Center) {
-            Box(Modifier.zIndex(2f).fillMaxSize()) {
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = viewFade.value)), contentAlignment = Alignment.Center) {
+            // the picture moves from its place at the top of the page down to the middle (and grows to the width), like the mini player's morph
+            Box(Modifier.zIndex(2f).fillMaxSize().graphicsLayer {
+                val k = viewFade.value
+                val e = 1f - (1f - k) * (1f - k) * (1f - k)
+                val stageH = size.width * 9f / 16f
+                val from = top.toPx() + stageH / 2f - size.height / 2f
+                translationY = from * (1f - e)
+                val sc = 0.94f + 0.06f * e
+                scaleX = sc; scaleY = sc
+            }) {
                 VideoStage(
                     state,
                     morph,
@@ -551,7 +560,8 @@ private fun VideoStage(
             spotShadowColor = Color.Black.copy(alpha = 0.35f)
         }
 
-    val controlsAlpha = { if (fill) 0f else ramp(morph.progress.value, 0.7f) * if (state.videoControlsVisible || TvMode.isTv) 1f else 0f }
+    // the cinema view keeps the controls: a tap on the picture shows them like on the page
+    val controlsAlpha = { (if (fill) 1f else ramp(morph.progress.value, 0.7f)) * if (state.videoControlsVisible || TvMode.isTv) 1f else 0f }
     if (AudioOnly.enabled) {
         AudioOnlyStage(
             state = state,
@@ -565,7 +575,7 @@ private fun VideoStage(
         VideoContent(
             state = state,
             fullscreen = false,
-            interactive = interactive && !fill,
+            interactive = interactive,
             onInactiveTap = { state.expanded = true },
             onCollapse = onCollapse,
             onToggleFullscreen = onFullscreen,

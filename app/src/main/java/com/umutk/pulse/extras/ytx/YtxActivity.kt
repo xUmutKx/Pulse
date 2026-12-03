@@ -346,6 +346,8 @@ fun YtxTubeApp() {
     var tab by remember { mutableStateOf(Tab.Home) }
     LaunchedEffect(YtxEntry.backHome) {
         if (YtxEntry.backHome > 0 && !player.expanded) { tab = Tab.Home; openPlaylist = null; openChannel = null; openSearch = false; openSettings = false; openAllSubscriptions = false }
+        // back from the recent apps after a while: a home page left with only a few videos (or an error) loads again by itself
+        if (YtxEntry.backHome > 0 && (lib.home.videos.size < 6 || lib.home.error != null) && !lib.home.loading) lib.home.refresh()
     }
     var isShortsCommentsOpen by remember { mutableStateOf(false) }
 

@@ -80,7 +80,7 @@ fun DrawScope.drawKnobPicture(d: Drawable, x: Float, y: Float, h: Float, wave: F
 /** The cat knob: twelve frames side by side in assets/ytx/knob_cat.png (64 x 42 each), one frame every 70 ms. */
 object CatKnob {
     const val FRAMES = 12
-    const val FRAME_MS = 70L
+    const val FRAME_MS = 120L
     @Volatile private var sheet: androidx.compose.ui.graphics.ImageBitmap? = null
     fun sheet(c: Context): androidx.compose.ui.graphics.ImageBitmap? = sheet ?: runCatching {
         c.assets.open("ytx/knob_cat.png").use { android.graphics.BitmapFactory.decodeStream(it) }?.asImageBitmap()

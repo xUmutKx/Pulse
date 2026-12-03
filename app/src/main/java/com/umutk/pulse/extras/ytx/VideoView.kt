@@ -397,10 +397,14 @@ fun VideoContent(
                         val curV = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
                         if (volStart < 0f) { volStart = curV.toFloat(); volAnchorY = downY }
                         val target = (volStart + (volAnchorY - change.position.y) / (size.height * .6f) * maxV).coerceIn(0f, maxV.toFloat())
-                        val nv = kotlin.math.round(target).toInt()
+                        // continuous: the phone's step above the level, and the player's own volume for the part in between (no jumps of one step, 20 → 26 %)
+                        val nv = kotlin.math.ceil(target - 0.001f).toInt().coerceIn(0, maxV)
                         if (nv != curV) audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, nv, 0)
-                        val icon = if (nv == 0) Icons.AutoMirrored.Rounded.VolumeMute else Icons.AutoMirrored.Rounded.VolumeUp
-                        gestureHud = Pair(icon, Pair("Volume", nv.toFloat() / maxV.toFloat()))
+                        val fine = if (nv == 0) 0f else (target / nv).coerceIn(0f, 1f)
+                        state.fineVolume = if (nv == 0) 1f else fine
+                        state.controller?.volume = if (nv == 0) 0f else fine
+                        val icon = if (target < 0.01f) Icons.AutoMirrored.Rounded.VolumeMute else Icons.AutoMirrored.Rounded.VolumeUp
+                        gestureHud = Pair(icon, Pair("Volume", target / maxV.toFloat()))
                     }
                     lastY = change.position.y
                 }
@@ -1825,14 +1829,21 @@ private fun Scrubber(
         drawRoundRect(track, Offset(left, y), Size(trackW, trackH), r)
         drawRoundRect(buffered, Offset(left, y), Size(trackW * bufferedFraction, trackH), r)
         val phase = if (ScrubberStyle.animate) hueTurn else 0f
-        when (ScrubberStyle.fill) {
+        // with the cat the bar keeps its plain colour: the rainbow is only the cat's tail
+        when (if (kind0 == "cat" && ScrubberStyle.catRainbow) "solid" else ScrubberStyle.fill) {
             // every colour along the whole bar (the played part shows as far as it goes), flowing along it
             "rainbow" -> drawRoundRect(androidx.compose.ui.graphics.Brush.horizontalGradient(List(7) { Color.hsv(((it * 60f + phase * 360f) % 360f + 360f) % 360f, .85f, 1f) }, left, left + trackW),
                 Offset(left, y), Size(trackW * playedFraction.coerceAtLeast(0f), trackH), r)
             "hue" -> drawRoundRect(Color.hsv((phase * 360f) % 360f, .8f, 1f), Offset(left, y), Size(trackW * playedFraction.coerceAtLeast(0f), trackH), r)
             else -> drawRoundRect(playedColor, Offset(left, y), Size(trackW * playedFraction.coerceAtLeast(0f), trackH), r)
         }
-        if (kind0 == "cat" && ScrubberStyle.catRainbow) drawCatRainbow(left, left + trackW * playedFraction.coerceIn(0f, 1f), centerY, maxOf(trackH * 1.6f, knobRadius.toPx() * 1.4f), catFrame)
+        if (kind0 == "cat" && ScrubberStyle.catRainbow) {
+            // the tail behind the cat only (not the whole played part), on the cat's own line, so all six colours show whole (under the video it was cut by the edge)
+            val catHalf = knobRadius.toPx() * .8f * 2.45f
+            val cx = (left + trackW * playedFraction).coerceIn(left + catHalf, left + trackW - catHalf)
+            val th = maxOf(trackH * 1.6f, knobRadius.toPx() * 1.4f)
+            drawCatRainbow(maxOf(left, cx - catHalf - th * 9f), cx - catHalf * .55f, knobY, th, catFrame)
+        }
         segments.forEach { seg ->
             val x0 = left + trackW * (seg.startMs.toFloat() / duration).coerceIn(0f, 1f)
             val x1 = left + trackW * (seg.endMs.toFloat() / duration).coerceIn(0f, 1f)

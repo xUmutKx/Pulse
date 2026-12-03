@@ -51,6 +51,8 @@ class PlayerState(private val scope: CoroutineScope) {
     /** The old video is still playing while the new one loads; it fades out right before the new one starts. */
     private var holdOld = false
     var controller by mutableStateOf<MediaController?>(null)
+    /** The part of the volume between two of the phone's volume steps (the volume swipe is continuous): the player's own level. */
+    var fineVolume = 1f
         internal set
 
 
@@ -375,7 +377,7 @@ class PlayerState(private val scope: CoroutineScope) {
             override fun run() {
                 val p = controller ?: return
                 val t = ((android.os.SystemClock.uptimeMillis() - start).toFloat() / ms).coerceIn(0f, 1f)
-                p.volume = from + (to - from) * t
+                p.volume = (from + (to - from) * t) * (if (to >= from) fineVolume else 1f).coerceIn(0f, 1f)
                 if (t < 1f) fadeHandler.postDelayed(this, 16)
             }
         }
@@ -1118,7 +1120,7 @@ class PlayerState(private val scope: CoroutineScope) {
         if (isMusicMode && player.isPlaying && !fadeInNext) {
             val dur = player.duration; val left = dur - player.currentPosition
             if (dur > 8000 && left in 0..2000) player.volume = (left / 2000f).coerceIn(0f, 1f)
-            else if (player.volume < 1f && left > 2500) player.volume = 1f
+            else if (player.volume < fineVolume && left > 2500) player.volume = fineVolume
         }
 
         isBuffering = player.playbackState == Player.STATE_BUFFERING || StreamRecovery.recovering == current?.id

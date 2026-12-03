@@ -220,7 +220,15 @@ class LibraryData(scope: CoroutineScope) {
 
     val home = FeedState(scope, freshOnRefresh = true, cacheKey = "home") { InnerTube.homeFeed(it) }
     val subscriptions = FeedState(scope) { InnerTube.subscriptionsFeed(it) }
-    val history = FeedState(scope) { if (Account.signedIn) InnerTube.history(it) else FeedPage(WatchedLog.all(), null) }
+    // what is watched here is always kept (on the phone) and shown first; signed in, the account's history follows (YouTube may not record plays from here)
+    val history = FeedState(scope) { next ->
+        if (!Account.signedIn) FeedPage(WatchedLog.all(), null)
+        else {
+            val acc = runCatching { InnerTube.history(next) }.getOrNull()
+            if (next != null) acc ?: FeedPage(emptyList(), null)
+            else { val local = WatchedLog.all(); val ids = local.mapTo(HashSet()) { it.id }; FeedPage(local + acc?.videos.orEmpty().filter { it.id !in ids }, acc?.next) }
+        }
+    }
     var channels by mutableStateOf<List<ChannelRef>>(emptyList())
         private set
     var playlists by mutableStateOf<List<PlaylistRef>>(emptyList())
