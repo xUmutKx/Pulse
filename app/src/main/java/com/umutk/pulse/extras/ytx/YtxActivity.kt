@@ -147,6 +147,8 @@ class YtxActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         YTXTubeApplication.init(this)
         YtxPerf.load(this)
+        // the home of the last time is read from the disk while the window is made (it shows on the first frame; the new feed replaces it)
+        FeedCache.prefetch("home")
         super.onCreate(savedInstanceState)
         if (com.umutk.pulse.StandaloneSetup.gate(this)) return
         enableEdgeToEdge()

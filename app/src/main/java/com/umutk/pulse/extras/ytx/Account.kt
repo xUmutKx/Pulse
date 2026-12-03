@@ -688,7 +688,12 @@ object InnerTube {
             .put("racyCheckOk", true),
     )
 
-    internal fun post(endpoint: String, body: JSONObject, anonymous: Boolean = false): JSONObject {
+    internal fun post(endpoint: String, body: JSONObject, anonymous: Boolean = false): JSONObject = JSONObject(postText(endpoint, body, anonymous))
+
+    /** A feed page (home, subscriptions, a browse page): cut down in Rust to the video entries before it is read (the same videos, read faster). */
+    internal fun postFeed(endpoint: String, body: JSONObject, anonymous: Boolean = false): JSONObject = JSONObject(YtFeedNative.trim(postText(endpoint, body, anonymous)))
+
+    private fun postText(endpoint: String, body: JSONObject, anonymous: Boolean): String {
         val auth = if (anonymous) null else Account.authorization() ?: throw NotSignedInException()
         body.put(
             "context",
@@ -726,7 +731,7 @@ object InnerTube {
             val text = r.body?.string().orEmpty()
             if (r.code == 401 || r.code == 403) throw IOException("YouTube rejected the session (${r.code}). Try signing in again.")
             if (!r.isSuccessful) throw IOException("YouTube returned ${r.code}")
-            return JSONObject(text)
+            return text
         }
     }
 
@@ -1600,7 +1605,7 @@ object InnerTube {
 
     suspend fun browse(browseId: String, continuation: String? = null): FeedPage = withContext(Dispatchers.IO) {
         val body = if (continuation != null) JSONObject().put("continuation", continuation) else JSONObject().put("browseId", browseId)
-        parseFeed(post("browse", body))
+        parseFeed(postFeed("browse", body))
     }
 
     suspend fun home(next: String? = null) = browse("FEwhat_to_watch", next)
@@ -1643,7 +1648,7 @@ object InnerTube {
         if (Account.signedIn && (next == null || !next.startsWith("anon_feed:"))) {
             val body = if (next != null) JSONObject().put("continuation", next)
                        else JSONObject().put("browseId", "FEwhat_to_watch")
-            val personal = runCatching { parseFeed(post("browse", body)) }.getOrNull()
+            val personal = runCatching { parseFeed(postFeed("browse", body)) }.getOrNull()
             if (personal != null && (personal.videos.isNotEmpty() || personal.next != null)) {
                 return@withContext personal
             }

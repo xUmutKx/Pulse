@@ -110,6 +110,7 @@ class FeedState(
     fun ensureLoaded() {
         if (loaded || loading) return
         // the feed of the last time shows at once (read off the main thread); the new one replaces it when it is in
+        if (cacheKey != null && videos.isEmpty()) FeedCache.ready(cacheKey)?.filter(Taste::ok)?.takeIf { it.size >= 6 }?.let { videos = it; generation++ }
         if (cacheKey != null && videos.isEmpty()) scope.launch {
             val cached = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { FeedCache.read(cacheKey) }.filter(Taste::ok)
             if (videos.isEmpty() && cached.size >= 6) { videos = cached; generation++ }
@@ -218,7 +219,8 @@ class FeedState(
 @Stable
 class LibraryData(scope: CoroutineScope) {
 
-    val home = FeedState(scope, freshOnRefresh = true, cacheKey = "home") { InnerTube.homeFeed(it) }
+    // the home asks for the new feed as soon as the data is made, not after the first frame is drawn
+    val home = FeedState(scope, freshOnRefresh = true, cacheKey = "home") { InnerTube.homeFeed(it) }.also { it.ensureLoaded() }
     val subscriptions = FeedState(scope) { InnerTube.subscriptionsFeed(it) }
     // what is watched here is always kept (on the phone) and shown first; signed in, the account's history follows (YouTube may not record plays from here)
     val history = FeedState(scope) { next ->
@@ -375,7 +377,21 @@ fun PullToRefresh(enabled: Boolean, refreshing: Boolean, onRefresh: () -> Unit, 
 internal object FeedCache {
     private fun file(key: String) = java.io.File(YTXTubeApplication.appContext.filesDir, "ytx_feed_$key.json")
 
-    fun read(key: String): List<VideoItem> = runCatching {
+    private val early = java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.FutureTask<List<VideoItem>>>()
+
+    /** Starts reading the feed of the last time while the activity is still being made, so the home has it for its first frame. */
+    fun prefetch(key: String) {
+        if (early.containsKey(key)) return
+        val t = java.util.concurrent.FutureTask { readFile(key) }
+        if (early.putIfAbsent(key, t) == null) Thread(t, "ytx-feed-cache").apply { priority = Thread.MAX_PRIORITY }.start()
+    }
+
+    fun read(key: String): List<VideoItem> = early.remove(key)?.let { runCatching { it.get(2, java.util.concurrent.TimeUnit.SECONDS) }.getOrNull() } ?: readFile(key)
+
+    /** The early read when it is already done (no waiting on the main thread), else null. */
+    fun ready(key: String): List<VideoItem>? = early[key]?.takeIf { it.isDone }?.let { early.remove(key); runCatching { it.get() }.getOrNull() }
+
+    private fun readFile(key: String): List<VideoItem> = runCatching {
         val a = org.json.JSONArray(file(key).readText())
         (0 until a.length()).mapNotNull { i ->
             val o = a.optJSONObject(i) ?: return@mapNotNull null

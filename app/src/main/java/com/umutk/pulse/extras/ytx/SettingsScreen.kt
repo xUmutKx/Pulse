@@ -122,6 +122,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
+/**
+ * YTX's settings, written again from the start: one page. The account and a live preview at the top, then every group as a section that
+ * opens in place under its own row (a chevron turns): only an open section's rows are drawn, so the page stays light. No floating windows,
+ * no dim, no cross-fade; the sign-out question is a small dialog.
+ */
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
@@ -133,316 +138,90 @@ fun SettingsScreen(
 ) {
     val c = MaterialTheme.colorScheme
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val profile = Account.profile
-    val scrollState = rememberScrollState()
-
-    var cacheMessage by remember { mutableStateOf<String?>(null) }
-    var activeFloatingSection by remember { mutableStateOf<SettingsFloatingSection?>(null) }
+    var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var showSignOutConfirm by remember { mutableStateOf(false) }
     var showTaste by remember { mutableStateOf(false) }
-    var checkingUpdate by remember { mutableStateOf(false) }
-    var updateFeedback by remember { mutableStateOf<String?>(null) }
-
-    val isOverlayOpen = activeFloatingSection != null || showSignOutConfirm || checkingUpdate || updateFeedback != null
-    // (the page behind a window was blurred live: the whole page was drawn again through a blur on every frame, which made the settings stutter; it is dimmed only)
+    var cacheMessage by remember { mutableStateOf<String?>(null) }
 
     if (showTaste) { YourTasteScreen(onBack = { showTaste = false }, contentPadding = contentPadding); return }
-    // Rewritten light: one page at a time. The start page is a short list of categories (icon, name, what is set) under a live preview;
-    // a category opens as a page of its own in place of the list (no floating window over a dimmed page, no cross-fade of two pages),
-    // so only the rows of that one category are ever drawn.
-    val section = activeFloatingSection
-    if (section != null) {
-        BackHandler { activeFloatingSection = null }
-        val (title, sub, icon) = when (section) {
-            SettingsFloatingSection.APPEARANCE -> Triple(I18n.t("appearance_theme", "Appearance & Theme"), I18n.t("appearance_sub", "Theme mode, color palette & UI style"), "palette")
-            SettingsFloatingSection.PROGRESS -> Triple(com.umutk.pulse.tr("Progress bar", "İlerleme çubuğu"), com.umutk.pulse.tr("Under the video and in the player", "Videonun altında ve oynatıcıda"), "sizes")
-            SettingsFloatingSection.GENERAL_MODS -> Triple(I18n.t("general_modification", "General Modification"), I18n.t("general_modification_sub", "Font, gestures, quality & downloads"), "settings")
-            SettingsFloatingSection.STORAGE_USAGE -> Triple(I18n.t("storage_usage", "Storage Usage"), I18n.t("storage_sub", "Device memory & YTXTube data"), "storage")
-            SettingsFloatingSection.LANGUAGE -> Triple(I18n.t("language", "Language"), I18n.t("language_sub", "Choose application language"), "globe")
-        }
-        Column(Modifier.fillMaxSize().background(c.surface)) {
-            BackScreenHeader(onBack = { activeFloatingSection = null }) {
-                com.umutk.pulse.PIcon(icon, c.primary, 22.dp)
-                Spacer(Modifier.width(10.dp))
-                Column {
-                    Text(title, fontFamily = RoundedHeavy, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = c.onSurface, maxLines = 1)
-                    Text(sub, fontSize = 11.5.sp, color = c.onSurfaceVariant, maxLines = 1)
-                }
-            }
-            Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)
-                    .padding(bottom = contentPadding.calculateBottomPadding() + 24.dp)
+    BackHandler(enabled = open.isNotEmpty()) { open = "" }
+
+    @Composable
+    fun Section(id: String, icon: String, title: String, value: String, content: @Composable () -> Unit) {
+        val on = open == id
+        val turn by androidx.compose.animation.core.animateFloatAsState(if (on) 0f else -90f, androidx.compose.animation.core.tween(180), label = "chev")
+        Column(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(18.dp)).background(if (on) c.surfaceContainerHigh else Color.Transparent)) {
+            Row(
+                Modifier.fillMaxWidth().clickable { open = if (on) "" else id }.padding(horizontal = 10.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                when (section) {
-                    SettingsFloatingSection.APPEARANCE -> AppearanceThemeContent(context = context)
-                    SettingsFloatingSection.PROGRESS -> ProgressBarContent()
-                    SettingsFloatingSection.GENERAL_MODS -> GeneralModificationContent(context = context)
-                    SettingsFloatingSection.STORAGE_USAGE -> StorageUsageContent(context = context) { cacheMessage = I18n.t("cache_cleared", "Cache cleared successfully") }
-                    SettingsFloatingSection.LANGUAGE -> LanguageContent(context = context) { activeFloatingSection = null }
+                Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(c.primary.copy(alpha = .14f)), contentAlignment = Alignment.Center) {
+                    com.umutk.pulse.PIcon(icon, c.primary, 20.dp)
                 }
+                Text(title, color = c.onSurface, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(start = 14.dp))
+                if (value.isNotEmpty() && !on) Text(value, color = c.onSurfaceVariant, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 130.dp))
+                com.umutk.pulse.PIcon("chevron", c.onSurfaceVariant, 16.dp, Modifier.padding(start = 6.dp).graphicsLayer { rotationZ = turn })
             }
+            if (on) Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 12.dp)) { content() }
         }
-        return
     }
-    Box(modifier = Modifier.fillMaxSize()) {
+
+    Column(Modifier.fillMaxSize().background(c.surface)) {
+        BackScreenHeader(onBack = onBack) {
+            Text(I18n.t("settings", "Settings"), fontFamily = RoundedHeavy, fontWeight = FontWeight.Bold, fontSize = 22.sp, letterSpacing = (-0.5).sp, color = c.onSurface)
+        }
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(c.surface)
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)
+                .padding(bottom = contentPadding.calculateBottomPadding() + 24.dp)
         ) {
-            BackScreenHeader(onBack = onBack) {
-                Text(
-                    text = I18n.t("settings", "Settings"),
-                    fontFamily = RoundedHeavy,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 22.sp,
-                    letterSpacing = (-0.5).sp,
-                    color = c.onSurface,
-                )
+            Spacer(Modifier.height(2.dp))
+            SettingsProfileCard(profile = Account.profile, onSignIn = onSignIn, onRequestSignOut = { showSignOutConfirm = true }, onAccountSwitched = onAccountSwitched)
+            Spacer(Modifier.height(12.dp))
+            SettingsLivePreview()
+            Spacer(Modifier.height(8.dp))
+            Section("look", "palette", I18n.t("appearance_theme", "Appearance & Theme"), if (GlassSettings.enabled) "Glass" else "Material") { AppearanceThemeContent(context) }
+            Section("bar", "sizes", com.umutk.pulse.tr("Progress bar", "İlerleme çubuğu"), ScrubberStyle.fill) { ProgressBarContent() }
+            Section("play", "play", com.umutk.pulse.tr("Player & downloads", "Oynatıcı ve indirmeler"), QualityPreference.videoQualityDisplay) { GeneralModificationContent(context) }
+            Section("lang", "globe", I18n.t("language", "Language"), LanguageSettings.currentDisplay()) { LanguageContent(context) { open = "" } }
+            Section("store", "storage", I18n.t("storage_usage", "Storage"), "") {
+                StorageUsageContent(context) { cacheMessage = I18n.t("cache_cleared", "Cache cleared successfully") }
+                cacheMessage?.let { Text(it, color = c.primary, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)) }
             }
-
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(scrollState)
-                    .padding(horizontal = 16.dp)
-                    .padding(bottom = contentPadding.calculateBottomPadding() + 24.dp)
+            // the taste page is a page of its own (a long list of topics and channels)
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(18.dp)).clickable { showTaste = true }.padding(horizontal = 10.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Spacer(Modifier.height(2.dp))
-                SettingsProfileCard(
-                    profile = profile,
-                    onSignIn = onSignIn,
-                    onRequestSignOut = { showSignOutConfirm = true },
-                    onAccountSwitched = onAccountSwitched,
-                )
-                Spacer(Modifier.height(12.dp))
-                SettingsLivePreview()
-                Spacer(Modifier.height(8.dp))
-                @Composable fun cat(icon: String, title: String, value: String, onClick: () -> Unit) {
-                    Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(c.primary.copy(alpha = .14f)), contentAlignment = Alignment.Center) {
-                            com.umutk.pulse.PIcon(icon, c.primary, 20.dp)
-                        }
-                        Text(title, color = c.onSurface, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 14.dp), maxLines = 1)
-                        if (value.isNotEmpty()) Text(value, color = c.onSurfaceVariant, fontSize = 12.5.sp, maxLines = 1, modifier = Modifier.widthIn(max = 140.dp))
-                        com.umutk.pulse.PIcon("chevron", c.onSurfaceVariant, 16.dp, Modifier.padding(start = 6.dp).graphicsLayer { rotationZ = -90f })
-                    }
+                Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(c.primary.copy(alpha = .14f)), contentAlignment = Alignment.Center) {
+                    com.umutk.pulse.PIcon("heart", c.primary, 20.dp)
                 }
-                cat("palette", I18n.t("appearance_theme", "Appearance & Theme"), if (GlassSettings.enabled) "Glass" else "Material") { activeFloatingSection = SettingsFloatingSection.APPEARANCE }
-                cat("sizes", com.umutk.pulse.tr("Progress bar", "İlerleme çubuğu"), ScrubberStyle.fill) { activeFloatingSection = SettingsFloatingSection.PROGRESS }
-                cat("play", I18n.t("general_modification", "Player & downloads"), "") { activeFloatingSection = SettingsFloatingSection.GENERAL_MODS }
-                cat("heart", com.umutk.pulse.tr("Your taste", "Zevkin"), "") { showTaste = true }
-                cat("globe", I18n.t("language", "Language"), LanguageSettings.currentDisplay()) { activeFloatingSection = SettingsFloatingSection.LANGUAGE }
-                cat("storage", I18n.t("storage_usage", "Storage Usage"), "") { activeFloatingSection = SettingsFloatingSection.STORAGE_USAGE }
+                Text(com.umutk.pulse.tr("Your taste", "Zevkin"), color = c.onSurface, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 14.dp))
+                com.umutk.pulse.PIcon("chevron", c.onSurfaceVariant, 16.dp, Modifier.padding(start = 6.dp).graphicsLayer { rotationZ = -90f })
             }
-        }
-
-        if (isOverlayOpen) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.28f))
-            )
-        }
-
-        AnimatedVisibility(
-            visible = showSignOutConfirm,
-            enter = scaleIn(spring(dampingRatio = 0.8f, stiffness = 400f), initialScale = 0.88f) + fadeIn(tween(160)),
-            exit = scaleOut(tween(120), targetScale = 0.92f) + fadeOut(tween(120)),
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = { showSignOutConfirm = false },
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Column(
-                    modifier = Modifier
-                        .padding(horizontal = 24.dp)
-                        .widthIn(max = 350.dp)
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(c.surfaceContainerHighest)
-                        .border(1.dp, c.onSurface.copy(alpha = 0.12f), RoundedCornerShape(24.dp))
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                        ) { }
-                        .padding(22.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .background(c.error.copy(alpha = 0.14f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Rounded.Logout,
-                            contentDescription = null,
-                            tint = c.error,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
-                    Spacer(Modifier.height(14.dp))
-                    Text(
-                        text = "Sign out?",
-                        fontFamily = RoundedHeavy,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 19.sp,
-                        color = c.onSurface,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = "Are you sure you want to sign out from ${Account.profile?.name ?: "this account"}?",
-                        fontSize = 13.sp,
-                        lineHeight = 18.sp,
-                        color = c.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                    )
-                    Spacer(Modifier.height(20.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(c.surfaceContainerHigh)
-                                .pressable { showSignOutConfirm = false }
-                                .padding(vertical = 11.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text("Cancel", fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, color = c.onSurface)
-                        }
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(c.error)
-                                .pressable {
-                                    showSignOutConfirm = false
-                                    Account.signOut()
-                                    onSignedOut()
-                                }
-                                .padding(vertical = 11.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text("Sign out", fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, color = c.onError)
-                        }
-                    }
-                }
-            }
-        }
-
-        AnimatedVisibility(
-            visible = checkingUpdate || updateFeedback != null,
-            enter = scaleIn(spring(dampingRatio = 0.8f, stiffness = 400f), initialScale = 0.88f) + fadeIn(tween(160)),
-            exit = scaleOut(tween(120), targetScale = 0.92f) + fadeOut(tween(120)),
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {
-                            if (!checkingUpdate) updateFeedback = null
-                        },
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Column(
-                    modifier = Modifier
-                        .padding(horizontal = 24.dp)
-                        .widthIn(max = 350.dp)
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(c.surfaceContainerHighest)
-                        .border(1.dp, c.onSurface.copy(alpha = 0.12f), RoundedCornerShape(24.dp))
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                        ) { }
-                        .padding(22.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    if (checkingUpdate) {
-                        CircularProgressIndicator(
-                            color = c.primary,
-                            strokeWidth = 3.5.dp,
-                            modifier = Modifier.size(40.dp),
-                        )
-                        Spacer(Modifier.height(16.dp))
-                        Text(
-                            text = "Checking for updates…",
-                            fontFamily = RoundedHeavy,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 17.sp,
-                            color = c.onSurface,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = "Connecting to GitHub releases…",
-                            fontSize = 12.sp,
-                            color = c.onSurfaceVariant,
-                        )
-                    } else if (updateFeedback != null) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFF132818)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                Icons.Rounded.Check,
-                                contentDescription = null,
-                                tint = Color(0xFF2ECC71),
-                                modifier = Modifier.size(22.dp),
-                            )
-                        }
-                        Spacer(Modifier.height(14.dp))
-                        Text(
-                            text = "Up to date",
-                            fontFamily = RoundedHeavy,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 18.sp,
-                            color = c.onSurface,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = updateFeedback.orEmpty(),
-                            fontSize = 12.sp,
-                            color = c.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                        )
-                        Spacer(Modifier.height(16.dp))
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(c.primary)
-                                .pressable { updateFeedback = null }
-                                .padding(horizontal = 22.dp, vertical = 8.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text("OK", color = c.onPrimary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                        }
-                    }
+            Section("about", "info", com.umutk.pulse.tr("About", "Hakkında"), com.umutk.pulse.BuildConfig.VERSION_NAME) {
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onCheckUpdate() }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    com.umutk.pulse.PIcon("refresh", c.onSurface, 20.dp)
+                    Text(com.umutk.pulse.tr("Check for updates", "Güncellemeleri denetle"), color = c.onSurface, fontSize = 14.sp, modifier = Modifier.weight(1f).padding(start = 12.dp))
+                    Text(com.umutk.pulse.BuildConfig.VERSION_NAME, color = c.onSurfaceVariant, fontSize = 12.sp)
                 }
             }
         }
     }
+
+    if (showSignOutConfirm) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { showSignOutConfirm = false },
+        icon = { com.umutk.pulse.PIcon("signout", c.error, 24.dp) },
+        title = { Text(com.umutk.pulse.tr("Sign out?", "Çıkış yapılsın mı?"), fontFamily = RoundedHeavy, fontWeight = FontWeight.Bold) },
+        text = { Text(Account.profile?.name ?: "", color = c.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) },
+        confirmButton = {
+            androidx.compose.material3.TextButton({ showSignOutConfirm = false; Account.signOut(); onSignedOut() }) {
+                Text(com.umutk.pulse.tr("Sign out", "Çıkış yap"), color = c.error, fontWeight = FontWeight.SemiBold)
+            }
+        },
+        dismissButton = { androidx.compose.material3.TextButton({ showSignOutConfirm = false }) { Text(com.umutk.pulse.tr("Cancel", "Vazgeç")) } },
+        containerColor = c.surfaceContainerHighest,
+    )
 }
 
 /** The start page's preview: a video card as the feed draws it, with the progress bar as it is set and the theme's colours, so a change shows at once. */
@@ -478,13 +257,6 @@ private fun SettingsLivePreview() {
     }
 }
 
-private enum class SettingsFloatingSection {
-    APPEARANCE,
-    PROGRESS,
-    GENERAL_MODS,
-    STORAGE_USAGE,
-    LANGUAGE,
-}
 
 @Composable
 private fun SettingsSectionHeader(title: String) {
@@ -571,111 +343,6 @@ private fun SettingsRow(
                 tint = c.onSurfaceVariant.copy(alpha = 0.5f),
                 modifier = Modifier.size(18.dp),
             )
-        }
-    }
-}
-
-@Composable
-private fun SettingsFloatingDialog(
-    title: String,
-    subtitle: String,
-    onDismiss: () -> Unit,
-    content: @Composable () -> Unit,
-) {
-    val c = MaterialTheme.colorScheme
-    BackHandler(onBack = onDismiss)
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onDismiss,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            modifier = Modifier
-                .padding(horizontal = 16.dp, vertical = 20.dp)
-                .widthIn(max = 410.dp)
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp))
-                .background(c.surfaceContainerHighest)
-                .border(1.dp, c.onSurface.copy(alpha = 0.12f), RoundedCornerShape(24.dp))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                ) { }
-                .padding(18.dp),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(c.surfaceContainerHigh)
-                        .pressable(onClick = onDismiss),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Back",
-                        tint = c.onSurface,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = title,
-                        fontFamily = RoundedHeavy,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 17.sp,
-                        color = c.onSurface,
-                    )
-                    Spacer(Modifier.height(1.dp))
-                    Text(
-                        text = subtitle,
-                        fontSize = 11.5.sp,
-                        color = c.onSurfaceVariant,
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(c.surfaceContainerHigh)
-                        .pressable(onClick = onDismiss),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Icons.Rounded.Close,
-                        contentDescription = "Close",
-                        tint = c.onSurfaceVariant,
-                        modifier = Modifier.size(17.dp),
-                    )
-                }
-            }
-
-            HorizontalDivider(
-                color = c.onSurface.copy(alpha = 0.08f),
-                modifier = Modifier.padding(bottom = 6.dp),
-            )
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 460.dp)
-                    .verticalScroll(rememberScrollState()),
-            ) {
-                content()
-            }
         }
     }
 }

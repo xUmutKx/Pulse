@@ -78,7 +78,7 @@ android {
         if (skipAssets.isNotEmpty()) android.androidResources.ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~" + cjkMaps.joinToString("") { ":!$it" } + skipAssets.joinToString("") { ":!$it" }
         // the code editor's regular expressions (joni's character tables, 3 MB of Java resources) only in Pulse Code
         if (pulseApp != "code") packaging.resources.excludes += "tables/**"
-        val libOwners = mapOf("libpulse_shelf.so" to listOf("gamehub"), "libtensorflowlite_jni.so" to listOf("photos"), "libpulse_lm.so" to listOf("keyboard"), "libpulse_search.so" to listOf("files", "launcher"))
+        val libOwners = mapOf("libpulse_shelf.so" to listOf("gamehub"), "libtensorflowlite_jni.so" to listOf("photos"), "libpulse_lm.so" to listOf("keyboard"), "libpulse_search.so" to listOf("files", "launcher"), "libpulse_ytfeed.so" to listOf("ytx"))
         libOwners.filter { pulseApp !in it.value }.keys.forEach { packaging.jniLibs.excludes += "**/$it" }
         // lite for every app; Pulse AI is built from the full flavour (it needs the AI engines)
         for (fl in listOf("lite", "full")) {
