@@ -226,7 +226,20 @@ class OfPdf(private val file: File) {
         flush()
         return out
     }
-    private val darkCache = android.util.LruCache<String, Bitmap>(6)
+    // the pages on screen, kept by bytes (a sixth of the app's memory, at most 96 MB): a page scrolled back to shows at once instead of
+    // going white and being drawn again, which made scrolling up and down stutter. Display only: export and the dark copy render their own.
+    private val showCache = object : android.util.LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 6).coerceAtMost(96L * 1024 * 1024).toInt()) {
+        override fun sizeOf(key: String, value: Bitmap) = value.byteCount
+    }
+    /** The page as shown ([dark]: the dark copy), from memory when it was drawn before at this width; null when it was not. */
+    fun peek(i: Int, w: Int, dark: Boolean): Bitmap? = if (dark) darkCache.get("$i:$w") else showCache.get("$i:$w")
+    fun renderShow(i: Int, w: Int): Bitmap? {
+        val key = "$i:$w"; showCache.get(key)?.let { return it }
+        return render(i, w)?.also { showCache.put(key, it) }
+    }
+    private val darkCache = object : android.util.LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 10).coerceAtMost(48L * 1024 * 1024).toInt()) {
+        override fun sizeOf(key: String, value: Bitmap) = value.byteCount
+    }
     /** Display-only dark copy of a page (never used for saving); cached per page and width. */
     fun renderDark(i: Int, w: Int): Bitmap? {
         val key = "$i:$w"; darkCache.get(key)?.let { return it }
@@ -710,9 +723,11 @@ fun OfPdfScreen(doc: OfDoc, theme: OfTheme) {
 private fun PdfPage(p: OfPdf, i: Int, px: Int, anns: List<PAnn>, tool: Int, color: Int, onAdd: (PAnn) -> Unit, onText: (Float, Float, PAnn?) -> Unit, sel: PSel?, onSel: (PSel?) -> Unit, found: List<Pair<PHit, Boolean>> = emptyList()) {
     val pdfScope = androidx.compose.runtime.rememberCoroutineScope()
     val dark = OfficePrefs.darkPdf
-    val bmp by produceState<ImageBitmap?>(null, i, px, dark) {
-        if (!dark) { value = withContext(Dispatchers.IO) { runCatching { p.render(i, px)?.asImageBitmap() }.getOrNull() }; return@produceState }
-        if (value == null) value = withContext(Dispatchers.IO) { runCatching { p.render(i, px)?.asImageBitmap() }.getOrNull() } // original first, dark swaps in
+    // a page drawn before shows at once (from memory); a new width keeps the old picture until the sharper one is ready
+    val bmp by produceState<ImageBitmap?>(remember(i) { p.peek(i, px, dark)?.asImageBitmap() }, i, px, dark) {
+        p.peek(i, px, dark)?.let { value = it.asImageBitmap(); return@produceState }
+        if (!dark) { value = withContext(Dispatchers.IO) { runCatching { p.renderShow(i, px)?.asImageBitmap() }.getOrNull() } ?: value; return@produceState }
+        if (value == null) value = withContext(Dispatchers.IO) { runCatching { p.renderShow(i, px)?.asImageBitmap() }.getOrNull() } // original first, dark swaps in
         value = withContext(Dispatchers.IO) { runCatching { p.renderDark(i, px)?.asImageBitmap() }.getOrNull() } ?: value
     }
     val bg = if (dark) Color.Black else Color.White
