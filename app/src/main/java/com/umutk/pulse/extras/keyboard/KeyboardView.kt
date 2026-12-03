@@ -531,7 +531,7 @@ private fun LayoutPanel(th: KbTheme, st: KbState, keyH: androidx.compose.ui.unit
         Triple("game", tr("Game controls", "Oyun tuşları"), "SportsEsports"),
         Triple("gamepad", tr("Gamepad", "Gamepad"), "SportsEsports"),
     )
-    Column(Modifier.fillMaxWidth().height(keyH * 4f), verticalArrangement = Arrangement.SpaceEvenly) {
+    Column(Modifier.fillMaxWidth().height(keyH * 4.9f), verticalArrangement = Arrangement.SpaceEvenly) {
         Text(tr("Key layout", "Tuş düzeni"), color = th.sub, fontSize = 12.sp, modifier = Modifier.padding(start = 14.dp))
         options.forEach { (v, label, icon) ->
             // the gamepad is one of the layouts: it opens its own panel
@@ -555,12 +555,49 @@ private fun LayoutPanel(th: KbTheme, st: KbState, keyH: androidx.compose.ui.unit
                 Icon(if (icon == "SportsEsports") Icons.Rounded.SportsEsports else kbIcon(th, icon), null, tint = if (on) th.accent else th.text, modifier = Modifier.size(22.dp))
                 Text(label, color = if (on) th.accent else th.text, fontSize = 16.sp, fontWeight = if (on) FontWeight.Medium else FontWeight.Normal, modifier = Modifier.weight(1f).padding(start = 12.dp))
                 LayoutMiniPreview(th, v, st.lang)
-                if (on) Icon(kbIcon(th, "Check"), null, tint = th.accent, modifier = Modifier.size(20.dp))
+                // the tick keeps its place whether it shows or not, so the picture never moves
+                Box(Modifier.padding(start = 6.dp).size(20.dp)) { if (on) Icon(kbIcon(th, "Check"), null, tint = th.accent, modifier = Modifier.size(20.dp)) }
+            }
+        }
+        // where the keys sit: full width, one hand at the left or right, split in two halves
+        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("off" to tr("Full", "Tam"), "left" to tr("Left", "Sol"), "right" to tr("Right", "Sağ"), "split" to tr("Split", "Bölünmüş")).forEach { (v, label) ->
+                val on = if (v == "split") KeyboardPrefs.split else !KeyboardPrefs.split && KeyboardPrefs.oneHand == v
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).border(2.dp, if (on) th.accent else Color.Transparent, RoundedCornerShape(8.dp)).clickable {
+                        if (v == "split") { KeyboardPrefs.split = true; KeyboardPrefs.oneHand = "off" } else { KeyboardPrefs.split = false; KeyboardPrefs.oneHand = v }
+                        KeyboardPrefs.save(ctx); st.panel = "keys"
+                    }.padding(4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    HandMiniPreview(th, v)
+                    Text(label, color = if (on) th.accent else th.text, fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(top = 2.dp))
+                }
             }
         }
         Row(Modifier.fillMaxWidth().clickable { st.panel = "keyset" }.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(kbIcon(th, "Keyboard"), null, tint = th.text, modifier = Modifier.size(22.dp))
             Text(tr("Key set", "Tuş seti"), color = th.text, fontSize = 16.sp, modifier = Modifier.weight(1f).padding(start = 12.dp))
+        }
+    }
+}
+
+/** A small picture of where the keys sit: [mode] off, left, right or split. */
+@Composable
+private fun HandMiniPreview(th: KbTheme, mode: String) {
+    val rows = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
+    Box(Modifier.fillMaxWidth().height(30.dp).clip(RoundedCornerShape(5.dp)).background(th.bg).padding(2.dp)) {
+        val align = when (mode) { "left" -> Alignment.CenterStart; "right" -> Alignment.CenterEnd; else -> Alignment.Center }
+        Column(Modifier.align(align).fillMaxWidth(if (mode == "left" || mode == "right") .72f else 1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            rows.forEach { r ->
+                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+                    val half = r.length / 2
+                    r.forEachIndexed { i, _ ->
+                        if (mode == "split" && i == half) Box(Modifier.weight(2.5f))
+                        Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(1.5.dp)).background(th.key))
+                    }
+                }
+            }
         }
     }
 }

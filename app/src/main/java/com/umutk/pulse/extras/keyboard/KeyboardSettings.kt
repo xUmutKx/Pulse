@@ -1303,7 +1303,7 @@ private fun ThemeTile(id: String, dark: Boolean, picked: Boolean, onClick: () ->
     Column(Modifier.width(150.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick).padding(2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(Modifier.fillMaxWidth().height(92.dp).clip(RoundedCornerShape(8.dp))
             .then(background)
-            .border(if (picked) 2.dp else 1.dp, if (picked) T.text else T.sub.copy(alpha = .4f), RoundedCornerShape(8.dp)).padding(4.dp),
+            .border(2.dp, if (picked) T.text else T.sub.copy(alpha = .25f), RoundedCornerShape(8.dp)).padding(4.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp)) {
             if (th.ios) {
                 Row(Modifier.fillMaxWidth().height(11.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
@@ -1351,7 +1351,7 @@ private fun LayoutPreviewTile(
     Column(
         Modifier.width(126.dp).clip(shape)
             .background(T.panel)
-            .border(if (selected) 2.dp else 1.dp, if (selected) T.accent else T.sub.copy(alpha = .3f), shape)
+            .border(2.dp, if (selected) T.accent else T.sub.copy(alpha = .2f), shape)
             .clickable(onClick = onClick).padding(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

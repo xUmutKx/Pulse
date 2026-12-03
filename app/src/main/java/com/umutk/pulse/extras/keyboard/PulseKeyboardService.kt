@@ -1249,6 +1249,11 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         }
         // the field was emptied (a message was sent: the app clears it after the Enter) or the cursor jumped: the capital letter is worked out again from what is there now
         if (word.isEmpty() && newSelStart == newSelEnd && (newSelStart == 0 || Math.abs(newSelStart - oldSelStart) > 1)) updateCaps()
+        // everything (or the start of the text) is selected, Ctrl+A: what is typed now replaces it, so it starts with a capital as the text did
+        if (word.isEmpty() && newSelStart == 0 && newSelEnd > 0 && KeyboardPrefs.autoCap && !st.plain && st.shift != 2) {
+            val first = currentInputConnection?.getSelectedText(0)?.firstOrNull { !it.isWhitespace() }
+            if (first != null && first.isUpperCase()) { st.shift = 1; autoShift = true } else updateCaps()
+        }
         // the cursor went somewhere else after a correction: backspace must not undo that correction any more
         if (lastCorrection != null && word.isEmpty() && SystemClock.uptimeMillis() - corrAt > 300 && newSelStart != oldSelStart) lastCorrection = null
         // the cursor left the word under way (the user tapped elsewhere): the word is finished as it stands
@@ -2636,7 +2641,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             // media controls (WM Keyboard's idea): the music or video playing in any app
             "media" -> { val am = getSystemService(AUDIO_SERVICE) as android.media.AudioManager; listOf(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP).forEach { a -> am.dispatchMediaKeyEvent(android.view.KeyEvent(a, android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)) } }
             "mediaNext" -> { val am = getSystemService(AUDIO_SERVICE) as android.media.AudioManager; listOf(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP).forEach { a -> am.dispatchMediaKeyEvent(android.view.KeyEvent(a, android.view.KeyEvent.KEYCODE_MEDIA_NEXT)) } }
-            "onehand" -> { KeyboardPrefs.oneHand = when (KeyboardPrefs.oneHand) { "off" -> "right"; "right" -> "left"; else -> "off" }; KeyboardPrefs.save(this) }
+            // the choice with pictures (full, left, right, split) instead of cycling blind
+            "onehand" -> st.panel = if (st.panel == "layout") "keys" else "layout"
             "arrows" -> { KeyboardPrefs.arrows = !KeyboardPrefs.arrows; KeyboardPrefs.save(this) }
             "keyset" -> st.panel = if (st.panel == "keyset") "keys" else "keyset"
             "layout" -> st.panel = if (st.panel == "layout") "keys" else "layout"
