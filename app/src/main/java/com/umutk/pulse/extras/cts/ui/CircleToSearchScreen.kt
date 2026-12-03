@@ -2097,13 +2097,11 @@ fun CircleToSearchScreen(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 // Tabs - Polished UI
-                ScrollableTabRow(
-                    selectedTabIndex = if (gridMode) 0 else searchEngines.indexOf(selectedEngine) + 1,
-                    edgePadding = 16.dp,
-                    containerColor = Color.Transparent,
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                    divider = {},
-                    indicator = {}
+                // the logos sit close together (a tab row keeps each tab at least 90dp wide, which spread them out)
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(0.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     // first tab: the four results in one view
                     Tab(
@@ -4182,11 +4180,21 @@ internal fun ctsOpenInBrowser(context: android.content.Context, url: String) {
     runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 
-/** One of four places (two over two) of the box: the page is drawn there at a quarter of the size, the rest is left to the others. */
+/**
+ * The "All" tab laid out like Lens: the first engine (the image results, about six pictures in view) across the top, the second one (the web search)
+ * full width under it, and the last two (the AI answers) side by side at the bottom.
+ */
 private fun Modifier.ctsQuadrant(i: Int): Modifier = this.layout { m, c ->
-    val w = c.maxWidth / 2; val h = c.maxHeight / 2
+    val W = c.maxWidth; val H = c.maxHeight
+    val h0 = (H * .40f).toInt(); val h1 = (H * .30f).toInt(); val h2 = H - h0 - h1
+    val (x, y, w, h) = when (i) {
+        0 -> listOf(0, 0, W, h0)
+        1 -> listOf(0, h0, W, h1)
+        2 -> listOf(0, h0 + h1, W / 2, h2)
+        else -> listOf(W / 2, h0 + h1, W - W / 2, h2)
+    }
     val p = m.measure(androidx.compose.ui.unit.Constraints.fixed(w, h))
-    layout(c.maxWidth, c.maxHeight) { p.place((i % 2) * w, (i / 2) * h) }
+    layout(W, H) { p.place(x, y) }
 }
 
 /** The "All" tab's logo: a four-pointed star that glows, the light behind it turning through the engines' colours. */
