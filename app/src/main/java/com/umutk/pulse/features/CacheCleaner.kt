@@ -87,19 +87,31 @@ private fun CacheCleanerContent(onBack: () -> Unit) {
     val chosen = list.filter { key(tab, it) in selected }
     val chosenBytes = chosen.sumOf { it.shownSize }
 
+    // without root or Shizuku the other apps' folders cannot be touched (the list came from the system's numbers): the system's own "clear all app caches" asks the person and does it
+    val clearAll = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { scan() }
     fun deleteChosen() {
         val targets = chosen.flatMap { it.items }
         val rows = chosen.size
         val t = tab
         confirm = false
         scope.launch {
-            var freed = 0L
+            val privileged = withContext(Dispatchers.IO) { Shell.root == true || Shell.shizukuOk() }
+            val free0 = withContext(Dispatchers.IO) { android.os.Environment.getDataDirectory().usableSpace }
             targets.forEachIndexed { i, f ->
                 progress = i to targets.size
-                freed += withContext(Dispatchers.IO) { runCatching { CleanerRules.delete(ctx, f) }.getOrDefault(0L) }
+                withContext(Dispatchers.IO) { runCatching { CleanerRules.delete(ctx, f) } }
             }
+            // the caches the system keeps for the apps (the part a folder delete cannot reach while an app holds it) are trimmed too
+            if (privileged && t == 0) withContext(Dispatchers.IO) { runCatching { Shell.run("pm trim-caches 999G") } }
             progress = null
-            result = "Freed ${Guard.gb(freed)} from $rows items"
+            // the space really freed is measured, not the sum of the list (the list said 2.5 GB was freed while nothing had changed)
+            val freed = (withContext(Dispatchers.IO) { android.os.Environment.getDataDirectory().usableSpace } - free0).coerceAtLeast(0L)
+            result = com.umutk.pulse.tr("Freed ${Guard.gb(freed)} from $rows items", "$rows öğeden ${Guard.gb(freed)} boşaltıldı")
+            if (!privileged && t == 0 && android.os.Build.VERSION.SDK_INT >= 30) {
+                runCatching { clearAll.launch(android.content.Intent(android.os.storage.StorageManager.ACTION_CLEAR_APP_CACHE)) }
+                    .onFailure { result += com.umutk.pulse.tr(" · the other apps' caches need root, Shizuku or all-files access", " · diğer uygulamaların önbelleği için root, Shizuku ya da tüm dosyalara erişim gerekir") }
+                return@launch
+            }
             scan()
             tab = t
         }
