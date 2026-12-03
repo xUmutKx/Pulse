@@ -17,16 +17,28 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BrandingWatermark
+import androidx.compose.material.icons.outlined.Collections
+import androidx.compose.material.icons.outlined.Compress
 import androidx.compose.material.icons.outlined.ContentCut
+import androidx.compose.material.icons.outlined.DeleteSweep
+import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.LockOpen
+import androidx.compose.material.icons.outlined.RotateRight
+import androidx.compose.material.icons.outlined.TextSnippet
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.MergeType
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -325,15 +337,35 @@ fun PdfToolsPage(onBack: () -> Unit) {
                 "Sayfalar resim olarak yeniden çizilir: taramaları ve çıktıları birleştirmek için uygun, metin seçilebilir sonuç vermez."),
                 color = T.sub, fontSize = 12.sp)
         }
-        PButton(tr("Merge PDFs", "PDF'leri birleştir"), Modifier.fillMaxWidth(), icon = Icons.Outlined.MergeType) { pickPdfs.launch("application/pdf") }
-        PButton(tr("Split / extract pages", "Böl / sayfa çıkar"), Modifier.fillMaxWidth(), icon = Icons.Outlined.ContentCut) { pickPdfOne.launch("application/pdf") }
-        PButton(tr("Images to PDF", "Resimleri PDF yap"), Modifier.fillMaxWidth(), icon = Icons.Outlined.Image) { pickImages.launch("image/*") }
-        // one PDF each: the file is picked, then the tool asks for what it needs
-        listOf(
-            PdfJob.DELETE to tr("Delete pages", "Sayfa sil"), PdfJob.ROTATE to tr("Rotate pages", "Sayfa döndür"), PdfJob.TEXT to tr("Extract text", "Metni çıkar"),
-            PdfJob.TOIMG to tr("PDF to images", "PDF'den resme"), PdfJob.LOCK to tr("Lock PDF (password)", "PDF'i kilitle (şifre)"), PdfJob.UNLOCK to tr("Unlock PDF", "PDF'in kilidini aç"),
-            PdfJob.WATERMARK to tr("Watermark", "Filigran"), PdfJob.COMPRESS to tr("Compress PDF", "PDF'i küçült"), PdfJob.FLATTEN to tr("Flatten PDF (forms)", "PDF'i düzleştir (formlar)"),
-        ).forEach { (j, label) -> PButton(label, Modifier.fillMaxWidth(), compact = true) { pendingJob = j; pickPdfOne.launch("application/pdf") } }
+        // every tool as an icon tile under the header, three in a row
+        val tools: List<Triple<String, androidx.compose.ui.graphics.vector.ImageVector, () -> Unit>> = listOf(
+            Triple(tr("Merge", "Birleştir"), Icons.Outlined.MergeType) { pickPdfs.launch("application/pdf") },
+            Triple(tr("Split", "Böl"), Icons.Outlined.ContentCut) { pendingJob = PdfJob.SPLIT; pickPdfOne.launch("application/pdf") },
+            Triple(tr("Images to PDF", "Resimden PDF"), Icons.Outlined.Image) { pickImages.launch("image/*") },
+        ) + listOf(
+            Triple(PdfJob.DELETE, tr("Delete pages", "Sayfa sil"), Icons.Outlined.DeleteSweep),
+            Triple(PdfJob.ROTATE, tr("Rotate", "Döndür"), Icons.Outlined.RotateRight),
+            Triple(PdfJob.TEXT, tr("Text", "Metin"), Icons.Outlined.TextSnippet),
+            Triple(PdfJob.TOIMG, tr("To images", "Resme"), Icons.Outlined.Collections),
+            Triple(PdfJob.LOCK, tr("Lock", "Kilitle"), Icons.Outlined.Lock),
+            Triple(PdfJob.UNLOCK, tr("Unlock", "Kilidi aç"), Icons.Outlined.LockOpen),
+            Triple(PdfJob.WATERMARK, tr("Watermark", "Filigran"), Icons.Outlined.BrandingWatermark),
+            Triple(PdfJob.COMPRESS, tr("Compress", "Küçült"), Icons.Outlined.Compress),
+            Triple(PdfJob.FLATTEN, tr("Flatten", "Düzleştir"), Icons.Outlined.Layers),
+        ).map { (j, label, ic) -> Triple(label, ic) { pendingJob = j; pickPdfOne.launch("application/pdf") } }
+        tools.chunked(3).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { (label, ic, go) ->
+                    // each tile is the look's own card (bevelled in 95, glass in 11 ...)
+                    PCard(Modifier.weight(1f).clickable(enabled = !busy) { go() }) { Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(ic, null, Modifier.size(26.dp), T.accent)
+                        Spacer(Modifier.height(6.dp))
+                        Text(label, color = T.text, fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    } }
+                }
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
     }
 
     job?.let { j ->
