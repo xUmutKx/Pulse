@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 
 
@@ -165,7 +166,9 @@ class FeedState(
 
 
 
-    private suspend fun loadFresh(): FeedPage {
+    private suspend fun loadFresh(): FeedPage = kotlinx.coroutines.coroutineScope {
+        // as Flow's home: next to the feed, the videos related to the last ones watched (asked at the same time), so a refresh always brings new ones
+        val near = async(kotlinx.coroutines.Dispatchers.IO) { relatedToWatched() }
         val first = loader(null)
         val fresh = LinkedHashMap<String, VideoItem>()
         var token = first.next
@@ -177,8 +180,21 @@ class FeedState(
             token = page.next
             pages++
         }
-        if (fresh.isEmpty()) return first
-        return FeedPage(fresh.values.toList(), token)
+        val watched = WatchedLog.recentIds(200)
+        val extra = near.await().filter { it.id !in shown && it.id !in fresh && it.id !in watched && Taste.ok(it) }
+        // one related video after every two of the feed
+        val mixed = ArrayList<VideoItem>(fresh.size + extra.size)
+        val ex = extra.iterator()
+        fresh.values.forEachIndexed { i, v -> mixed += v; if (i % 2 == 1 && ex.hasNext()) mixed += ex.next() }
+        ex.forEachRemaining { mixed += it }
+        if (mixed.isEmpty()) first else FeedPage(mixed, token)
+    }
+
+    /** The related videos of the three last watched (in parallel; nothing when nothing was watched or the network fails). */
+    private suspend fun relatedToWatched(): List<VideoItem> = kotlinx.coroutines.coroutineScope {
+        if (cacheKey != "home") return@coroutineScope emptyList()
+        WatchedLog.all().take(3).map { v -> async { runCatching { YouTube.details(v.id).related.take(8) }.getOrDefault(emptyList()) } }
+            .flatMap { it.await() }.distinctBy { it.id }.shuffled()
     }
 
     fun reset() {
@@ -189,7 +205,7 @@ class FeedState(
 
     private companion object {
         const val FRESH_TARGET = 16
-        const val FRESH_PAGES = 5
+        const val FRESH_PAGES = 3
     }
 
     private fun friendly(t: Throwable) = when (t) {
