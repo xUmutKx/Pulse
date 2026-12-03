@@ -39,6 +39,22 @@ import java.io.FileInputStream
 
 private const val HOST = "boxshelf.pulse.local"
 
+/**
+ * Boxshelf's web pages are a pack now (4 MB less in every APK): read from the APK when an older build still has them, else from the downloaded pack.
+ * Game Hub's native shelf is the default; the pack comes the first time the web shelf is wanted.
+ */
+internal object BoxshelfPack {
+    const val ID = "boxshelf-web"
+    private fun inApk(c: Context) = runCatching { c.assets.open("boxshelf/index.html").close(); true }.getOrDefault(false)
+    fun ready(c: Context) = inApk(c) || com.umutk.pulse.extras.store.PackAuto.installed(c, ID)
+    fun ensure(c: Context) { if (!ready(c)) com.umutk.pulse.extras.store.PackAuto.ensure(c, ID) }
+    fun open(c: Context, rel: String): java.io.InputStream {
+        require(!rel.split('/').any { it == ".." })
+        if (inApk(c)) return c.assets.open("boxshelf/$rel")
+        return java.io.FileInputStream(java.io.File(com.umutk.pulse.extras.store.StoreInstaller.dataDir(c, ID), rel))
+    }
+}
+
 /** The app's own pictures and pages for the page: /app/<file> (the assets), /icon/<package> (a PNG), /cover/<package> (the cover picture). */
 private fun serve(c: Context, url: android.net.Uri): WebResourceResponse? {
     if (url.host != HOST) return null
@@ -48,7 +64,7 @@ private fun serve(c: Context, url: android.net.Uri): WebResourceResponse? {
         when (kind) {
             "app" -> {
                 val rel = parts.drop(1).joinToString("/").ifEmpty { "index.html" }
-                val ins = c.assets.open("boxshelf/$rel")
+                val ins = BoxshelfPack.open(c, rel)
                 val mime = when (rel.substringAfterLast('.', "").lowercase()) {
                     "html" -> "text/html"; "js" -> "text/javascript"; "css" -> "text/css"; "json" -> "application/json"; "png" -> "image/png"; "jpg", "jpeg" -> "image/jpeg"
                     "svg" -> "image/svg+xml"; "woff2" -> "font/woff2"; "woff" -> "font/woff"; "webp" -> "image/webp"; "glb" -> "model/gltf-binary"; else -> "application/octet-stream"

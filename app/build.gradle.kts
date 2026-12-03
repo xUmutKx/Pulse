@@ -70,7 +70,7 @@ android {
     if (pulseApp != null) {
         defaultConfig.applicationIdSuffix = ".$pulseApp"
         // what an app does not use stays out of its APK: the assets and the native libraries of the other apps (the packs a look or an app needs are downloaded when it is used)
-        val assetOwners = mapOf("boxshelf" to listOf("gamehub"), "cases" to listOf("gamehub"), "mega" to listOf("gamehub"), "megacovers" to listOf("gamehub"), "kb" to listOf("keyboard"), "kbd" to listOf("keyboard"),
+        val assetOwners = mapOf("boxshelf" to listOf<String>(), "cases" to listOf("gamehub"), "mega" to listOf("gamehub"), "megacovers" to listOf("gamehub"), "kb" to listOf("keyboard"), "kbd" to listOf("keyboard"),
             "artcraft" to listOf<String>(), "textmate" to listOf("code"), "wmskins" to listOf("music"), "skins" to listOf("music"), "photoai" to listOf("photos"),
             "debloat" to listOf("core", "launcher"), "guide" to listOf("core", "launcher"))
         // (tom_roush: PDFBox's fonts and character maps, 4.6 MB, only for the apps that read PDFs)
@@ -118,7 +118,8 @@ android {
     packaging { jniLibs { useLegacyPackaging = true; excludes += "**/libggml-cpu-android_armv8.2_1.so" } }
     // PDFBox's character maps for Chinese, Japanese and Korean fonts (about 2.5 MB): a PDF that uses one of those fonts shows no text from that font in the book reader; every other PDF reads as before.
     // They are assets of pdfbox-android (not Java resources), so they are left out by name with the assets pattern
-    if (pulseApp == null) android.androidResources.ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~" + cjkMaps.joinToString("") { ":!$it" }
+    // Boxshelf's web pages are a downloaded pack (extras/packs/boxshelf-web.zip): Game Hub's native shelf is the default
+    if (pulseApp == null) android.androidResources.ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~" + cjkMaps.joinToString("") { ":!$it" } + ":!boxshelf"
     packaging { resources.excludes += listOf("/META-INF/{AL2.0,LGPL2.1}", "META-INF/versions/9/OSGI-INF/MANIFEST.MF", "META-INF/versions/9/module-info.class", "org/bouncycastle/pqc/crypto/picnic/**") } // (Picnic: a post-quantum signature never used here, 1 MB of tables) // the last two: BouncyCastle ships them in several jars
 }
 

@@ -135,6 +135,9 @@ object HdWalls {
             "wallpapers-hd-win11" -> listOf("Windows 11 wallpapers in 4K", "Windows 11 duvar kağıtları 4K", "7237071", "3c3efafcf9336f6e048050c965726760f46e9f3e6f69734a8f5733a798fe6dd4")
             "wallpapers-hd-win10" -> listOf("Windows 10 wallpapers in full size", "Windows 10 duvar kağıtları tam boyut", "4660019", "e36b679376d646b862b66ac5d58c25b307220ebba70cd0ff13d15bc816631614")
             "wallpapers-hd-win7" -> listOf("Windows 7 wallpapers in 1920 x 1200", "Windows 7 duvar kağıtları 1920 x 1200", "2996082", "0fdeef97c04323dadbd4c432f7defa11130aea249f12aab0299555e599ee7ee3")
+            // Boxshelf's web shelf (the shelf drawn in a page): Game Hub's native shelf is the default, so the page comes only when it is wanted
+            "boxshelf-web" -> return ExtraModule(id, "Boxshelf web shelf", "Boxshelf web rafı", "veri", "oyun", 1531011L, "1.0.0", "https://raw.githubusercontent.com/xUmutKx/Pulse/main/extras/packs/$id.zip",
+                "2b57af4455633e35ca3cd797de476ec5a4a4cac479710f9dfa13571514dc49b4", null, null, null, null, "GPL-3.0-only", null, null, "Boxshelf web shelf", "Boxshelf web rafı", 120L, "2026-12-03T00:00:00Z")
             else -> return null
         }
         return ExtraModule(id, en, tr, "veri", "gorsel", size.toLong(), "1.1.0", "https://raw.githubusercontent.com/xUmutKx/Pulse/main/extras/packs/$id.zip", sha, null, null, null, null,

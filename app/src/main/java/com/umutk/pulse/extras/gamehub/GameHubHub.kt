@@ -57,6 +57,7 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -934,7 +935,10 @@ fun GameHubHub(onBack: () -> Unit) {
     // the views follow one another from the grid button of each: Boxshelf's shelf -> the CD rack -> the classic grid -> Boxshelf's shelf
     fun setLook(k: String) { ghLook = k; prefs(ctx).edit().putString("ghLook", k).apply() }
     LaunchedEffect(ShelfAsk.look.value) { ShelfAsk.look.value?.let { setLook(it); ShelfAsk.look.value = null } }
-    val webShelfOk = remember { runCatching { android.webkit.WebView.getCurrentWebViewPackage() != null }.getOrDefault(false) }
+    // the web shelf needs a WebView and its pages (a pack, downloaded the first time it is wanted: the native shelf is the default)
+    val webViewOk = remember { runCatching { android.webkit.WebView.getCurrentWebViewPackage() != null }.getOrDefault(false) }
+    val packRev by com.umutk.pulse.extras.store.StoreInstaller.rev.collectAsState()
+    val webShelfOk = remember(packRev) { webViewOk && BoxshelfPack.ready(ctx) }
     // the setup: by itself the first time Game Hub is ever used (nothing saved yet), and from Settings at any time
     var setupOpen by remember { mutableStateOf(firstUse) }
     var times by remember { mutableStateOf(GameHubState.times ?: emptyMap()) }
@@ -1023,8 +1027,11 @@ fun GameHubHub(onBack: () -> Unit) {
 
     // Game Hub is the shelf: its old pages (the welcome page, the old settings page with its side menu, the other looks) are not opened any more;
     // everything they held is in the shelf's own settings
-    val boxOn = webShelfOk && ghLook == "boxshelf"
-    if (webShelfOk) { if (theme != "shelf") theme = "shelf"; if (boxOn) { if (page == 0) page = 1; if (page == 1 && filter != 0) filter = 0 } else if (page == 0) page = 1 }
+    // the native shelf (wgpu) or the web one: either is "the shelf"; the web pages are fetched only when the native one cannot be used
+    val shelfOk = webShelfOk || (nativeShelf && NativeShelf.AVAILABLE)
+    androidx.compose.runtime.LaunchedEffect(nativeShelf, ghLook, webViewOk) { if (webViewOk && ghLook == "boxshelf" && !(nativeShelf && NativeShelf.AVAILABLE)) BoxshelfPack.ensure(ctx) }
+    val boxOn = shelfOk && ghLook == "boxshelf"
+    if (shelfOk) { if (theme != "shelf") theme = "shelf"; if (boxOn) { if (page == 0) page = 1; if (page == 1 && filter != 0) filter = 0 } else if (page == 0) page = 1 }
     ModalNavigationDrawer(
         drawerState = drawer,
         // the shelf's own swipes (between the games, turning a case) are not taken by the side menu
