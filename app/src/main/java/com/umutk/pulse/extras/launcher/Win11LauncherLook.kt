@@ -110,9 +110,10 @@ class Win11LauncherLook : LauncherLook {
         // the edge padding keeps the clock out of the rounded screen corners
         // Windows 11: the taskbar is acrylic, the desktop's picture blurred behind a light tint, and its buttons start at the left
         AcrylicBox("win11", Color(0x8A141B2A), modifier.fillMaxWidth().height(taskbarHeight).padding(0.dp), androidx.compose.ui.graphics.RectangleShape, 30.dp) {
-          Box(Modifier.fillMaxSize().padding(horizontal = edge), contentAlignment = Alignment.CenterStart) {
-            // the buttons stop short of the tray (the connection icons and the clock) and scroll when there are more of them: they used to run underneath it
-            Row(Modifier.padding(start = 10.dp, end = 190.dp).horizontalScroll(androidx.compose.foundation.rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Start) {
+          Row(Modifier.fillMaxSize().padding(horizontal = edge), verticalAlignment = Alignment.CenterVertically) {
+            // the buttons take all the room the tray (the connection icons and the clock) leaves, and scroll when there are more of them
+            // (a fixed 190 dp kept for the tray left room for only one app on a phone)
+            Row(Modifier.weight(1f).padding(start = 10.dp, end = 4.dp).horizontalScroll(androidx.compose.foundation.rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Start) {
                 Box(Modifier.size(40.dp).clip(shape).pointerInput(Unit) { detectTapGestures(onTap = { LauncherSession.startOpen = true }, onLongPress = { LauncherSession.winXOpen = true }) }, contentAlignment = Alignment.Center) {
                     StartGlyph(fg)
                     if (open) Indicator(accent, Modifier.align(Alignment.BottomCenter))
@@ -128,8 +129,8 @@ class Win11LauncherLook : LauncherLook {
                 TaskbarWindows("11", fg, 36.dp)
             }
             // the tray: the connection, the sound and the battery in one button that opens the quick settings (tiles, volume), then the clock, as in Windows 11
-            Row(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Row(Modifier.clip(shape).clickable { LauncherSession.quickOpen = !LauncherSession.quickOpen; LauncherSession.clockOpen = false; LauncherSession.w11SearchOpen = false }.padding(horizontal = 8.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.clip(shape).clickable { LauncherSession.quickOpen = !LauncherSession.quickOpen; LauncherSession.clockOpen = false; LauncherSession.w11SearchOpen = false }.padding(horizontal = 6.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     // on Wi-Fi the connection shows the Wi-Fi arcs; the globe is for no connection or another kind (as Windows 11 does)
                     val trayCtx = androidx.compose.ui.platform.LocalContext.current
                     var onWifi by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }

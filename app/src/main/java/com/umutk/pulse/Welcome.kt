@@ -285,6 +285,8 @@ private val WHATS_NEW = listOf(
         "Sohbet baloncukları: her Mesajlar ya da Pulse AI sohbeti kendi baloncuğunda açılabilir. Mesajlar: her sohbete istediğin profil fotoğrafı, bildirimde ve baloncukta da."),
     "video" to tr("YTX: a faster home (the feed is read in Rust and shows at once) and settings written again as one page.",
         "YTX: daha hızlı ana sayfa (akış Rust ile okunuyor, anında geliyor) ve baştan yazılmış tek sayfa ayarlar."),
+    "home" to tr("Launcher: Material and AMOLED are now Supernova (AMOLED black); in the Windows looks a touch brings a window to the front and the Windows 11 taskbar fits more apps.",
+        "Başlatıcı: Material ve AMOLED artık Supernova (AMOLED siyah); Windows görünümlerinde dokunulan pencere öne gelir, Windows 11 görev çubuğuna daha çok uygulama sığar."),
     "music" to tr("Music: songs without a cover get one found online or drawn; no more radio picture in the notification.",
         "Müzik: kapağı olmayan şarkıya internetten bulunan ya da çizilen kapak; bildirimde radyo resmi yok."),
     "play" to tr("Game hub: the native shelf is the default and the web shelf is a small download when needed.",
