@@ -33,6 +33,21 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
         super.onCreate()
         // the keyboard's "Block Circle to Search" left the phone's search off (the app was stopped while the keyboard was up): it goes back now
         runCatching { if (com.umutk.pulse.extras.keyboard.CtsGuard.pending(this)) com.umutk.pulse.extras.keyboard.CtsGuard.restore(this) }
+        // once: what root changed for Circle to Search goes back (the automatic take-over and an old "Block" left the phone's own search off)
+        runCatching {
+            val fx = getSharedPreferences("pulse_cts_system", MODE_PRIVATE)
+            if (!fx.getBoolean("root_fix_1", false) && runCatching { Application.getProcessName() == packageName }.getOrDefault(true)) {
+                Thread {
+                    runCatching {
+                        // tried again at the next start while root / Shizuku is not there yet
+                        if (!com.umutk.pulse.extras.cts.CtsSystem.privileged()) return@Thread
+                        fx.edit().putBoolean("root_fix_1", true).apply()
+                        if (fx.getBoolean("auto_done", false) && com.umutk.pulse.extras.cts.CtsSystem.takenOver(this)) com.umutk.pulse.extras.cts.CtsSystem.restore(this)
+                        com.umutk.pulse.extras.keyboard.CtsGuard.repair(this)
+                    }
+                }.start()
+            }
+        }
         // before the first unlock only the keyboard runs (its data comes from the device storage, see PulseKeyboardService): the rest waits for the unlock
         if (android.os.Build.VERSION.SDK_INT >= 24 && runCatching { !(getSystemService(USER_SERVICE) as android.os.UserManager).isUserUnlocked }.getOrDefault(false)) return
         // Android lets only one process use a WebView data folder: a second process that opens a WebView while another holds it crashes ("Using WebView from more than one

@@ -270,6 +270,8 @@ private const val CAPTURE_WAIT_MS = 120_000L
 private class FitMapping(val scale: Float, val offsetX: Float, val offsetY: Float) {
     fun unmapX(x: Float) = (x - offsetX) / scale
     fun unmapY(y: Float) = (y - offsetY) / scale
+    fun mapX(x: Float) = offsetX + x * scale
+    fun mapY(y: Float) = offsetY + y * scale
 }
 
 private fun fitMapping(viewW: Float, viewH: Float, imageW: Float, imageH: Float): FitMapping {
@@ -859,7 +861,8 @@ fun CircleToSearchScreen(
     // Track initialized engines for Smart Loading
     val initializedEngines = remember { mutableStateListOf<SearchEngine>() }
     // four results at once: the first four engines side by side, two over two
-    var gridMode by remember { mutableStateOf(false) }
+    // it is the first tab ("All") and opens first; picking an engine's tab shows that one alone
+    var gridMode by remember { mutableStateOf(true) }
 
     // Multi-search preloading: engines the user turned off don't auto-load —
     // their tab shows a manual-load placeholder instead. Mirrored in state so
@@ -1209,6 +1212,13 @@ fun CircleToSearchScreen(
     // A degenerate stroke (long-press drift, flat line) mapped into image space: handed to
     // the word overlay to select the words under it instead of cropping a useless image.
     var pendingWordSelectRegion by remember { mutableStateOf<android.graphics.Rect?>(null) }
+    // things on the capture that one tap picks (pictures, icons, cards), in the capture's pixels; marked over the screen like the phone's own search
+    var objectBoxes by remember { mutableStateOf<List<android.graphics.Rect>>(emptyList()) }
+    LaunchedEffect(screenshot, instantWords) {
+        val shot = screenshot ?: run { objectBoxes = emptyList(); return@LaunchedEffect }
+        val text = instantWords?.sourceWords?.map { w -> android.graphics.Rect(w.bounds.left.toInt(), w.bounds.top.toInt(), w.bounds.right.toInt(), w.bounds.bottom.toInt()) }.orEmpty()
+        objectBoxes = withContext(Dispatchers.Default) { com.umutk.pulse.extras.cts.utils.ObjectRegions.detect(shot, text) }
+    }
 
     // Live "already extracted this capture" marker so the SmartScan pass below runs
     // once per canvas image, not on every recomposition.
@@ -1336,6 +1346,32 @@ fun CircleToSearchScreen(
                 currentPathPoints.add(change.position)
             }
         }
+    }
+
+    /** One tap on a thing of the capture selects it (its box, a little wider) and searches it. */
+    fun selectObjectAt(o: Offset): Boolean {
+        val bmp = screenshot ?: return false
+        val viewW = if (canvasSizePx.width > 0) canvasSizePx.width else bmp.width
+        val viewH = if (canvasSizePx.height > 0) canvasSizePx.height else bmp.height
+        val t = fitMapping(viewW.toFloat(), viewH.toFloat(), bmp.width.toFloat(), bmp.height.toFloat())
+        val ix = t.unmapX(o.x); val iy = t.unmapY(o.y)
+        // a tap on a word stays the word's (text selection)
+        if (instantWords?.sourceWords?.any { w -> ix >= w.bounds.left && ix <= w.bounds.right && iy >= w.bounds.top && iy <= w.bounds.bottom } == true) return false
+        val box = com.umutk.pulse.extras.cts.utils.ObjectRegions.at(objectBoxes, ix.toInt(), iy.toInt()) ?: return false
+        val pad = 14
+        selectionRect = Rect(
+            (t.mapX(box.left.toFloat()) - pad).toInt().coerceAtLeast(0), (t.mapY(box.top.toFloat()) - pad).toInt().coerceAtLeast(0),
+            (t.mapX(box.right.toFloat()) + pad).toInt().coerceAtMost(viewW), (t.mapY(box.bottom.toFloat()) + pad).toInt().coerceAtMost(viewH),
+        )
+        currentPathPoints.clear()
+        if (wordSelected) wordSelectionClearSignal++
+        selectedBitmap = ImageUtils.cropBitmap(bmp, box)
+        scope.launch {
+            selectionAnim.snapTo(0f)
+            selectionAnim.animateTo(1f, tween(600))
+            isSearching = true
+        }
+        return true
     }
 
     fun endCircleDrag() {
@@ -1603,6 +1639,8 @@ fun CircleToSearchScreen(
                 if (selectedEngine in autoLoadEngines && !initializedEngines.contains(selectedEngine)) {
                     initializedEngines.add(selectedEngine)
                 }
+                // "All": the four engines of the first tab load at once
+                if (gridMode) searchEngines.take(4).forEach { e -> if (!initializedEngines.contains(e)) initializedEngines.add(e) }
 
                 isLoading = false
 
@@ -2049,15 +2087,34 @@ fun CircleToSearchScreen(
 
                 // Tabs - Polished UI
                 ScrollableTabRow(
-                    selectedTabIndex = searchEngines.indexOf(selectedEngine),
+                    selectedTabIndex = if (gridMode) 0 else searchEngines.indexOf(selectedEngine) + 1,
                     edgePadding = 16.dp,
                     containerColor = Color.Transparent,
                     contentColor = MaterialTheme.colorScheme.onSurface,
                     divider = {},
                     indicator = {}
                 ) {
+                    // first tab: the four results in one view
+                    Tab(
+                        selected = gridMode,
+                        onClick = {
+                            gridMode = true
+                            searchEngines.take(4).forEach { e -> if (!initializedEngines.contains(e)) initializedEngines.add(e) }
+                        },
+                        text = {
+                            Text(
+                                com.umutk.pulse.tr("All", "Hepsi"),
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = if (gridMode) FontWeight.Bold else FontWeight.Medium),
+                                modifier = Modifier
+                                    .background(pageBackgroundColor, RoundedCornerShape(16.dp))
+                                    .border(1.dp, if (gridMode) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f) else Color.Transparent, RoundedCornerShape(16.dp))
+                                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                                color = if (gridMode) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    )
                     searchEngines.forEach { engine ->
-                        val selected = selectedEngine == engine
+                        val selected = !gridMode && selectedEngine == engine
                         val transition = androidx.compose.animation.core.updateTransition(targetState = selected, label = "TabSelect")
                         val scale by transition.animateFloat(label = "Scale") { if (it) 1.05f else 1f }
                         val alpha by transition.animateFloat(label = "Alpha") { if (it) 1f else 0.7f }
@@ -2066,7 +2123,7 @@ fun CircleToSearchScreen(
 
                         Tab(
                             selected = selected,
-                            onClick = { selectedEngine = engine },
+                            onClick = { gridMode = false; selectedEngine = engine },
                             modifier = Modifier.graphicsLayer {
                                 scaleX = scale
                                 scaleY = scale
@@ -2300,7 +2357,7 @@ fun CircleToSearchScreen(
                          ) {
                              val url = preloadedUrls[engine]
                              val gridIndex = if (gridMode) searchEngines.take(4).indexOf(engine) else -1
-                             val isSelected = (engine == selectedEngine) || gridIndex >= 0
+                             val isSelected = if (gridMode) gridIndex >= 0 else engine == selectedEngine
 
                              androidx.compose.runtime.key(engine) {
                                 AndroidView(
@@ -2740,7 +2797,25 @@ fun CircleToSearchScreen(
                                 onDragEnd = { endCircleDrag() },
                             )
                         }
+                        // a tap on a picture, icon or card picks it at once (words keep their own tap)
+                        .pointerInput(Unit) { detectTapGestures { selectObjectAt(it) } }
                 ) {
+                    // the things a tap can pick, softly marked while nothing is selected
+                    if (screenshot != null && selectionRect == null && !wordSelected && !isEntityExtractMode && objectBoxes.isNotEmpty()) {
+                        val glow = rememberInfiniteTransition(label = "objGlow")
+                        val a by glow.animateFloat(0.25f, 0.7f, androidx.compose.animation.core.infiniteRepeatable(tween(1100), androidx.compose.animation.core.RepeatMode.Reverse), label = "objA")
+                        val shot = screenshot!!
+                        Canvas(Modifier.fillMaxSize()) {
+                            val t = fitMapping(size.width, size.height, shot.width.toFloat(), shot.height.toFloat())
+                            val r = 14.dp.toPx()
+                            objectBoxes.forEach { b ->
+                                val l = t.mapX(b.left.toFloat()); val tp = t.mapY(b.top.toFloat())
+                                val w = t.mapX(b.right.toFloat()) - l; val hh = t.mapY(b.bottom.toFloat()) - tp
+                                drawRoundRect(Color.White.copy(alpha = a * 0.18f), Offset(l, tp), androidx.compose.ui.geometry.Size(w, hh), CornerRadius(r))
+                                drawRoundRect(Color.White.copy(alpha = a), Offset(l, tp), androidx.compose.ui.geometry.Size(w, hh), CornerRadius(r), style = Stroke(width = 2.dp.toPx()))
+                            }
+                        }
+                    }
                     if (screenshot != null && !isEntityExtractMode) {
                         val words = instantWords
                         if (words != null) {
@@ -4101,11 +4176,7 @@ s.textContent='html{filter:invert(1) hue-rotate(180deg)!important;background:#00
 
 /** Pulse's own Browser (dark, ad blocking) when this build has it, else the phone's browser. */
 internal fun ctsOpenInBrowser(context: android.content.Context, url: String) {
-    val own = com.umutk.pulse.BuildConfig.APP_BROWSER && runCatching {
-        context.startActivity(android.content.Intent().setClassName(context, "com.umutk.pulse.ExtraToolActivity")
-            .putExtra("route", "browser").putExtra("browser_url", url).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-    }.isSuccess
-    if (!own) runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 
 /** One of four places (two over two) of the box: the page is drawn there at a quarter of the size, the rest is left to the others. */
