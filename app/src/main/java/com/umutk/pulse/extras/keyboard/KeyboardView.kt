@@ -487,7 +487,18 @@ private fun Panel(p: String, th: KbTheme, st: KbState, act: KbActions, keyH: and
             else -> when {
                 st.forceLayout == "game" -> GamePad(th, act, keyH)
                 st.forceLayout == "numpad" || (st.numpad && st.forceLayout == null) -> NumPad(th, st, act, keyH)
-                else -> KeysPanel(th, st, act, keyH)
+                else -> {
+                    // a wide tablet keyboard: the keys in the middle, a tool at each side (calculator, number pad) in the room that was empty
+                    val cfgS = androidx.compose.ui.platform.LocalConfiguration.current
+                    val wide = cfgS.smallestScreenWidthDp >= 600 && cfgS.screenWidthDp >= 900 && !LocalOverlayKb.current && !KeyboardPrefs.floatNow
+                    val l = KeyboardPrefs.sideLeft.takeIf { wide && it != "none" }; val r = KeyboardPrefs.sideRight.takeIf { wide && it != "none" }
+                    if (l == null && r == null) KeysPanel(th, st, act, keyH)
+                    else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                        if (l != null) KbSideTool(l, th, act, keyH)
+                        Column(Modifier.weight(1f)) { KeysPanel(th, st, act, keyH) }
+                        if (r != null) KbSideTool(r, th, act, keyH)
+                    }
+                }
             }
         }
     }

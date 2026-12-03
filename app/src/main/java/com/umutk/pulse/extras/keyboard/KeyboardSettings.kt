@@ -571,6 +571,12 @@ fun KeyboardSettings(back: () -> Unit) {
             Switch(tr("Ctrl, Alt, Shift in the last row", "Son satırda Ctrl, Alt, Shift"), "", KeyboardPrefs.landMods) { KeyboardPrefs.landMods = it; save() }
             Switch(tr("Extra key row", "Ek tuş satırı"), tr("Esc, Tab, Ctrl, Alt, Win, arrows, F-keys", "Esc, Tab, Ctrl, Alt, Win, oklar, F tuşları"), KeyboardPrefs.landProRow) { KeyboardPrefs.landProRow = it; save() }
             Switch(tr("Number row", "Sayı satırı"), "", KeyboardPrefs.landNumberRow) { KeyboardPrefs.landNumberRow = it; save() }
+            // a tablet's wide keyboard: a tool at each side of the keys
+            if (androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp >= 600) {
+                val sides = listOf("calc" to tr("Calculator", "Hesap makinesi"), "numpad" to tr("Number pad", "Sayı tuşları"), "none" to tr("None", "Yok"))
+                SideToolRow(tr("Left side", "Sol taraf"), sides, KeyboardPrefs.sideLeft) { KeyboardPrefs.sideLeft = it; save() }
+                SideToolRow(tr("Right side", "Sağ taraf"), sides, KeyboardPrefs.sideRight) { KeyboardPrefs.sideRight = it; save() }
+            }
         }
 
         // size
@@ -1270,6 +1276,22 @@ private fun GlideTypingGuide() {
 
 /** True inside a section whose own name matches the search: all its settings show, not only the matching ones. */
 private val LocalKbSectionHit = androidx.compose.runtime.compositionLocalOf { false }
+
+@Composable
+private fun SideToolRow(title: String, options: List<Pair<String, String>>, current: String, onPick: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().clickable { open = true }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, color = T.text, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        Text(options.firstOrNull { it.first == current }?.second.orEmpty(), color = T.sub, fontSize = 13.sp)
+    }
+    if (open) com.umutk.pulse.WinAlert(onDismissRequest = { open = false }, title = { Text(title) }, text = {
+        Column { options.forEach { (k, name) ->
+            Row(Modifier.fillMaxWidth().clickable { onPick(k); open = false }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                com.umutk.pulse.PRadio(k == current, { onPick(k); open = false }); Text(name, color = T.text, modifier = Modifier.padding(start = 8.dp))
+            }
+        } }
+    }, confirmButton = {})
+}
 
 @Composable
 private fun Title(text: String) {
