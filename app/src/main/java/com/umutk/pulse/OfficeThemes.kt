@@ -446,7 +446,7 @@ fun OfChromeBasic(t: OfTheme, title: String, screenActs: List<OAct>, status: Str
     // sideways the top block takes at most a fifth of the screen (it scrolls inside), the title is a small box
     val cfgB = LocalConfiguration.current
     val landB = cfgB.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-    val maxTopB = (cfgB.screenHeightDp * .2f).dp
+    val maxTopB = (cfgB.screenHeightDp * .34f).dp
     // a tap on the page only brings the hidden top block back; it is put away with its own arrow (a tap while reading no longer hides it)
     Box(Modifier.fillMaxSize().then(tapWatch).pointerInput(Unit) { detectTapGestures(onTap = { if (!autoOn && manualHid) manualHid = false }) }) {
     Column(Modifier.fillMaxSize().background(if (t.classic) pal.ribbonBg else if (is17) below else pal.titleBg).then(if (is17) Modifier.navigationBarsPadding() else Modifier.systemBarsPadding())) {
@@ -604,10 +604,11 @@ fun OfChromeM365(t: OfTheme, title: String, acts: List<OAct>, status: String, on
     val openTarget = if (autoHid) 0f else pull
     val openP by animateFloatAsState(openTarget, animationSpec = tween(380, easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "officeTopPanel")
     val hid = openP < .5f
-    // sideways the bars together take at most a fifth of the screen: the title is a small box with the tabs beside it, the rest scrolls
+    // sideways the bars together take at most a third of the screen: the title is a small box with the tabs beside it, the rest scrolls
     val cfgL = LocalConfiguration.current
     val land = cfgL.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-    val maxTop = (cfgL.screenHeightDp * .2f).dp
+    // a third of a turned screen: the title row and a whole ribbon with its labels (a fifth cut the ribbon in half)
+    val maxTop = (cfgL.screenHeightDp * .34f).dp
     val tabsRow: @Composable (Modifier) -> Unit = { m ->
         Row(m.horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp)) {
             groups.forEach { g ->
@@ -625,7 +626,9 @@ fun OfChromeM365(t: OfTheme, title: String, acts: List<OAct>, status: String, on
     Column(Modifier.fillMaxSize().background(below).navigationBarsPadding()) {
         // the top block shows only the part pulled out; its top edge stays fixed
         Box(Modifier.fillMaxWidth().height(with(LocalDensity.current) { (blockH * openP).toDp() }).clipToBounds()) {
-        Column(Modifier.fillMaxWidth().wrapContentHeight(align = Alignment.Top, unbounded = true).then(if (land) Modifier.heightIn(max = maxTop + with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toDp() }).verticalScroll(rememberScrollState()) else Modifier).onSizeChanged { blockH = it.height }.graphicsLayer { translationY = -(1f - openP) * blockH }) {
+        // the size is read outside the height limit and the scroll: read inside them it was the whole unclipped block, so sideways the
+        // block kept an empty strip of its full height under the part that showed
+        Column(Modifier.fillMaxWidth().wrapContentHeight(align = Alignment.Top, unbounded = true).onSizeChanged { blockH = it.height }.graphicsLayer { translationY = -(1f - openP) * blockH }.then(if (land) Modifier.heightIn(max = maxTop + with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toDp() }).verticalScroll(rememberScrollState()) else Modifier)) {
         Row(Modifier.fillMaxWidth().background(top).statusBarsPadding().height(if (land) 36.dp else 44.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(if (land) 36.dp else 44.dp).clickable(onClick = onBack), contentAlignment = Alignment.Center) { Icon(Icons.Outlined.ArrowBack, null, Modifier.size(22.dp), topInk) }
             OfTile(t.kind, if (land) 18.dp else 22.dp, true); Spacer(Modifier.width(if (land) 6.dp else 8.dp))
