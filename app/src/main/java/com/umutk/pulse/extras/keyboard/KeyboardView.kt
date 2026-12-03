@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.LocalFlorist
@@ -251,7 +252,7 @@ fun KeyboardView(st: KbState, act: KbActions, themeId: String = KeyboardPrefs.th
     remember(st.dark) { KeyboardThemes.loadSystem(sysCtx); st.dark }   // the phone's colours for the "System colours" tone
     val th = KeyboardThemes.of(themeId, st.dark).tuned()
     // the window's side room (the camera's cut-out sideways) is the board's colour; the iOS panel is see-through, so it stays clear there
-    if (act is PulseKeyboardService) androidx.compose.runtime.SideEffect { act.paintRoot(if (th.ios) null else androidx.compose.ui.graphics.toArgb(th.bg)) }
+    if (act is PulseKeyboardService) androidx.compose.runtime.SideEffect { act.paintRoot(if (th.ios) null else th.bg.toArgb()) }
     val hue: androidx.compose.runtime.State<Float>? = if (KeyboardPrefs.rgbNow > 0) androidx.compose.animation.core.rememberInfiniteTransition(label = "rgb").animateFloat(0f, 360f, androidx.compose.animation.core.infiniteRepeatable(tween((14000 * 100 / KeyboardPrefs.rgbSpeed.coerceIn(25, 300)), easing = androidx.compose.animation.core.LinearEasing)), label = "hue") else null
     // the person's own font for the labels (Settings > Keyboard > Look), when one was picked
     val ctx0 = androidx.compose.ui.platform.LocalContext.current
