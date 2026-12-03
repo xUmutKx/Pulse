@@ -48,6 +48,8 @@ fn render_png() {
     shelf.select(1);
     for _ in 0..120 { shelf.update(0.016); }
     }
+    if let Ok(n) = std::env::var("LAUNCH") { shelf.start_launch(); for _ in 0..n.parse::<i32>().unwrap() { shelf.update(0.016); } }
+    if let Ok(d) = std::env::var("SPIN") { shelf.rotate(d.parse().unwrap()); for _ in 0..60 { shelf.update(0.016); } }
     let tex = dev.create_texture(&wgpu::TextureDescriptor { label: None, size: wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 }, mip_level_count: 1, sample_count: 1, dimension: wgpu::TextureDimension::D2, format: fmt, usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC, view_formats: &[] });
     let view = tex.create_view(&Default::default());
     shelf.render(&view);
@@ -60,5 +62,5 @@ fn render_png() {
     slice.map_async(wgpu::MapMode::Read, |_| {});
     dev.poll(wgpu::PollType::Wait).unwrap();
     let data = slice.get_mapped_range().to_vec();
-    image::save_buffer("/tmp/shelf.png", &data, w, h, image::ColorType::Rgba8).unwrap();
+    image::save_buffer(&std::env::var("OUT").unwrap_or("/tmp/shelf.png".into()), &data, w, h, image::ColorType::Rgba8).unwrap();
 }

@@ -68,6 +68,7 @@ internal object NativeShelf {
     @JvmStatic external fun cancelLaunch(h: Long)
     @JvmStatic external fun launchDone(h: Long): Boolean
     @JvmStatic external fun restartIntro(h: Long)
+    @JvmStatic external fun rotate(h: Long, d: Float)
 }
 
 private const val ART_W = 256
@@ -148,13 +149,23 @@ internal class NativeShelfView(c: Context, private val onSelected: (Int) -> Unit
     private var sw = 1; private var sh = 1
     private val ui = Handler(Looper.getMainLooper())
     private var flung = false
+    private var turning: Boolean? = null
     @Volatile private var launchCb: (() -> Unit)? = null
     private val unit get() = width * .42f
 
     private val detector = GestureDetector(c, object : GestureDetector.SimpleOnGestureListener() {
-        override fun onDown(e: MotionEvent) = true
-        override fun onScroll(e1: MotionEvent?, e2: MotionEvent, dx: Float, dy: Float): Boolean { post2 { NativeShelf.drag(it, -dx / unit) }; return true }
-        override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean { flung = true; post2 { NativeShelf.release(it, vx / unit) }; return true }
+        override fun onDown(e: MotionEvent): Boolean { turning = null; return true }
+        override fun onScroll(e1: MotionEvent?, e2: MotionEvent, dx: Float, dy: Float): Boolean {
+            // the gesture's first move decides: up/down on the middle box turns it round, sideways moves the shelf
+            val t = turning ?: run {
+                val x0 = (e1?.x ?: e2.x) / width
+                val tx = kotlin.math.abs(e2.x - (e1?.x ?: e2.x)); val ty = kotlin.math.abs(e2.y - (e1?.y ?: e2.y))
+                (ty > tx * 1.3f && x0 in .22f..(.78f)).also { turning = it }
+            }
+            if (t) post2 { NativeShelf.rotate(it, (dy - dx) / unit * 2.2f) } else post2 { NativeShelf.drag(it, -dx / unit) }
+            return true
+        }
+        override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean { flung = true; val v = if (turning == true) 0f else vx / unit; post2 { NativeShelf.release(it, v) }; return true }
         override fun onSingleTapUp(e: MotionEvent): Boolean {
             val x = e.x / width
             when {
