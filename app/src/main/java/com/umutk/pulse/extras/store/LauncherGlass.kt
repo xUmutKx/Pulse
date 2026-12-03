@@ -55,7 +55,8 @@ object LauncherGlass {
 
     /** The look of an app's home-screen icon: the person's choice ([LINE] or a colour id), else blue glass on a tablet and the line icon on a phone. */
     fun lookOf(c: Context, alias: String): String =
-        sp(c).getString("look_$alias", null)?.takeIf { it == LINE || TONES.any { t -> t.id == it } } ?: if (isTablet(c)) "blue" else LINE
+        // an app on its own (its own APK) starts with its black AMOLED line icon on every phone and tablet; glass is the person's choice
+        sp(c).getString("look_$alias", null)?.takeIf { it == LINE || TONES.any { t -> t.id == it } } ?: if (isTablet(c) && !com.umutk.pulse.Standalone.on) "blue" else LINE
 
     private fun cn(c: Context, a: String) = ComponentName(c, "com.umutk.pulse.$a")
 
@@ -65,9 +66,9 @@ object LauncherGlass {
         st == PackageManager.COMPONENT_ENABLED_STATE_ENABLED || (st == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && (a == "IconDefault" || a == COMPOSE))
     }.getOrDefault(false)
 
-    private fun set(c: Context, a: String, on: Boolean) {
-        // a standalone app: Pulse's icons stay off, and its own icon is never switched off
-        if (com.umutk.pulse.Standalone.on && (a.startsWith("Icon") || (!on && a == com.umutk.pulse.Standalone.ALIAS))) return
+    private fun set(c: Context, a: String, on: Boolean, swap: Boolean = false) {
+        // a standalone app: Pulse's icons stay off, and its own icon is never switched off, except for its own glass twin that is already on in its place ([swap])
+        if (com.umutk.pulse.Standalone.on && (a.startsWith("Icon") || (!on && a == com.umutk.pulse.Standalone.ALIAS && !swap))) return
         if (enabled(c, a) == on) return
         runCatching {
             c.packageManager.setComponentEnabledSetting(
@@ -78,7 +79,8 @@ object LauncherGlass {
     /** Switches [want] on first and the others of the app off after it, so the app always has an icon. */
     private fun only(c: Context, alias: String, want: String) {
         set(c, want, true)
-        variants(alias).filter { it != want }.forEach { set(c, it, false) }
+        val wantOn = enabled(c, want)
+        variants(alias).filter { it != want }.forEach { set(c, it, false, swap = wantOn) }
     }
 
     /** Whether the app has an icon on the home screen: its line icon or one of its glass ones. */
