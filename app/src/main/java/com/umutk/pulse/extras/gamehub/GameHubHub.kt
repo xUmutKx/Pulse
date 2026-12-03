@@ -785,7 +785,9 @@ private fun Chip(pal: Pal, label: String, onClick: () -> Unit) {
 
 /** The apps that open, and the hidden ones: a switch on an app hides it at once (it leaves every launcher and moves to the hidden list at the top), a switch on a hidden app shows it again. One scrolling list, so the hidden list never runs off the dialog. */
 @Composable
-private fun AddGamesDialog(pal: Pal, onClose: () -> Unit, onChanged: () -> Unit) {
+private fun AddGamesDialog(pal0: Pal, onClose: () -> Unit, onChanged: () -> Unit) {
+    // the menu is AMOLED black with light text, whatever the look of the shelf
+    val pal = remember(pal0) { Pal(Color.Black, Color(0xFF0E0E0E), Color.White, Color(0xFFA8A8A8), pal0.accent, pal0.radius, true) }
     val ctx = LocalContext.current
     var tick by remember { mutableStateOf(0) }
     var hiddenPkgs by remember { mutableStateOf(hiddenSet(ctx)) }
@@ -818,7 +820,8 @@ private fun AddGamesDialog(pal: Pal, onClose: () -> Unit, onChanged: () -> Unit)
     val visible = apps.filter { it.pkg !in hiddenPkgs && it.name.contains(query, true) }
     fun changed() { hiddenPkgs = hiddenSet(ctx); tick++; onChanged() }
     Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-        LazyColumn(Modifier.fillMaxWidth().fillMaxHeight(0.85f).clip(RoundedCornerShape(20.dp)).background(pal.card).padding(16.dp)) {
+        // AMOLED black with a thin line, as the + button
+        LazyColumn(Modifier.fillMaxWidth().fillMaxHeight(0.85f).padding(horizontal = 12.dp).clip(RoundedCornerShape(20.dp)).background(Color.Black).border(1.dp, Color.White.copy(alpha = .3f), RoundedCornerShape(20.dp)).padding(16.dp)) {
             item { Text(tr("Add to the library", "Kütüphaneye ekle"), color = pal.text, fontSize = 18.sp) }
             item {
                 Row(Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(12.dp)).background(pal.bg).clickable { hiddenOpen = !hiddenOpen }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1156,20 +1159,26 @@ fun GameHubHub(onBack: () -> Unit) {
                     val caseOut = ghLook == "cdrack" && CdShelfUi.inspecting.value
                     if (libSearch && !webShelf && !caseOut) PField(libQuery, { libQuery = it }, tr("Search games", "Oyun ara"),
                         Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 56.dp).focusRequester(libFocus))
+                    // AMOLED black round buttons with a thin line and line icons
+                    val lineFab = androidx.compose.foundation.shape.CircleShape
                     if (!webShelf && !caseOut) FloatingActionButton(
                         onClick = { libSearch = !libSearch; if (!libSearch) libQuery = "" },
-                        containerColor = pal.card,
-                        contentColor = pal.text,
-                        modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 20.dp, bottom = 96.dp),
-                    ) { FluentIcon("search", pal.text, 22.dp) }
+                        containerColor = Color.Black,
+                        contentColor = Color.White,
+                        shape = lineFab,
+                        elevation = androidx.compose.material3.FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp),
+                        modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 20.dp, bottom = 96.dp).border(1.dp, Color.White.copy(alpha = .45f), lineFab),
+                    ) { FluentIcon("search", Color.White, 22.dp) }
                     // the + waits for Boxshelf's opening animation to end (it is not drawn over the animation)
                     // (the shelf has no button of Pulse's over it: "Add a game" is in the shelf's own settings and asks for the same list)
                     if (!webShelf && !caseOut) FloatingActionButton(
                         onClick = { addOpen = true },
-                        containerColor = pal.accent,
-                        contentColor = pal.bg,
-                        modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(20.dp),
-                    ) { FluentIcon("add", pal.bg, 24.dp) }
+                        containerColor = Color.Black,
+                        contentColor = Color.White,
+                        shape = lineFab,
+                        elevation = androidx.compose.material3.FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp),
+                        modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(20.dp).border(1.dp, Color.White.copy(alpha = .45f), lineFab),
+                    ) { FluentIcon("add", Color.White, 24.dp) }
                 }
                 else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
                     // every setting is a row with its icon, its name and its value; a list of choices opens as a dialog of radio rows (no rows of pills)
