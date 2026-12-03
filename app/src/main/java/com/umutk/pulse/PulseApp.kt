@@ -43,6 +43,9 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
         }
         // a crash is written to Download/Pulse/crash.txt, so it can be read on the phone
         CrashSaver.install(this)
+        // the player widgets (Poweramp, Winamp, music) redraw when any Pulse app starts, the screen comes on or the phone unlocks, so they never stay blank
+        if ((!BuildConfig.SOLO || BuildConfig.STANDALONE == "music") && runCatching { Application.getProcessName() == packageName }.getOrDefault(true))
+            runCatching { com.umutk.pulse.extras.music.widgets.WidgetWake.install(this) }
         // an app on its own has none of Pulse Core's background work (DNS watching, the App manager list, packs, ads, the update folder ...): a constant, so none of that code is in the app
         if (BuildConfig.SOLO) {
             val main = runCatching { Application.getProcessName() == packageName }.getOrDefault(true)
