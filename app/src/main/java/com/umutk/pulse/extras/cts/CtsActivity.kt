@@ -188,11 +188,18 @@ private fun CtsHome(close: () -> Unit) {
                     PSwitch(CtsPrefs.amoled, { CtsPrefs.amoled = it; CtsPrefs.save(ctx); CtsPrefs.apply() })
                 }
             }
+            SetSection(tr("Translate", "Çeviri"), ic("globe")) {
+                var lang by remember { mutableStateOf(CtsTranslate.target(ctx)) }
+                if (dlg == "") lang = CtsTranslate.target(ctx)
+                SetRow(ic("globe"), tr("Translate to", "Çevrilecek dil"), CtsTranslate.LANGS.firstOrNull { it.first == lang }?.second ?: lang, { dlg = "lang" })
+            }
             SetSection(tr("About", "Hakkında"), ic("info")) {
                 SetRow(ic("info"), "AKS-Labs/CircleToSearch", "GPL-3.0", null)
             }
         }
     }
+    if (dlg == "lang") SetLookDialog(tr("Translate to", "Çevrilecek dil"), CtsTranslate.LANGS.map { it.first }, CtsTranslate.target(ctx), { id -> CtsTranslate.LANGS.first { it.first == id }.second },
+        { id -> CtsTranslate.setTarget(ctx, id) }) { dlg = "" }
     if (dlg == "look") SetLookDialog(tr("Look", "Görünüm"), CtsPrefs.looks.map { it.first }, CtsPrefs.look, { id -> CtsPrefs.looks.first { it.first == id }.second },
         { id -> CtsPrefs.look = id; CtsPrefs.save(ctx); CtsPrefs.apply() }) { dlg = "" }
 }

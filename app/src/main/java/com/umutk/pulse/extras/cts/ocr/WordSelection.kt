@@ -255,7 +255,17 @@ fun WordSelectionOverlay(
                 while (true) {
                     val ch = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
                     if (!ch.pressed) break
-                    if (!moved && (ch.position - down.position).getDistance() > slop) moved = true
+                    if (!moved && (ch.position - down.position).getDistance() > slop) {
+                        moved = true
+                        // a finger drawn along a line of text (sideways, starting on a word) selects that text at once, as a highlighter does;
+                        // drags that start off the text or go up and down still draw the circle
+                        val d = ch.position - down.position
+                        if (!anchored && downWord != null && kotlin.math.abs(d.x) > kotlin.math.abs(d.y) * 1.6f) {
+                            anchored = true; dragging = true
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            selStart = downWord; selEnd = downWord; recompute()
+                        }
+                    }
                     if (!anchored && longPressDrag && !moved && downWord != null && ch.uptimeMillis - down.uptimeMillis >= android.view.ViewConfiguration.getLongPressTimeout()) {
                         anchored = true; dragging = true
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
