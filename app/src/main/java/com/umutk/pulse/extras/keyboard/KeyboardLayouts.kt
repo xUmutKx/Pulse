@@ -68,16 +68,17 @@ object KeyboardLayouts {
     fun cap(s: String, l: Lang, upper: Boolean) = if (upper) s.uppercase(l.locale) else s
 
     /** The symbol pages: the first with digits and the common signs, the second with the rest. Rows of single characters. */
-    val symbols1 = listOf("1234567890", "@#$&_-()=%", "\"*':/!?+")
+    // the degree sign and the semicolon on the first page too (they were only on the second), the dollar beside the degree
+    val symbols1 = listOf("1234567890", "@#°$&_-()=%", "\"*';:/!?+")
     val symbols2 = listOf("~`|•√π÷×¶∆", "£¢€¥^°={}\\", "%©®™✓[]<>")
 
     val popupPeriod = listOf(",", "?", "!", ":", ";", "-", "'", "\"", "@", "/", "…")
     val popupComma = listOf(";", ":", "'", "\"")
     val symbolAlts = mapOf(
         '-' to listOf("–", "—", "•"), '\'' to listOf("‘", "’"), '"' to listOf("“", "”", "«", "»"), '?' to listOf("¿"), '!' to listOf("¡"),
-        '$' to listOf("€", "£", "¥"), '€' to listOf("$", "£", "¥"), '0' to listOf("°", "⁰", ")"), '(' to listOf("[", "{", "<"), ')' to listOf("]", "}", ">"),
+        '$' to listOf("€", "£", "¥", "₺"), '€' to listOf("$", "£", "¥"), '0' to listOf("°", "⁰", ")"), '(' to listOf("[", "{", "<"), ')' to listOf("]", "}", ">"),
         '1' to listOf("¹", "!", "½"), '2' to listOf("²", "@", "⅔"), '3' to listOf("³", "#", "¾"), '4' to listOf(".", "⁴", "$", "¼"), '5' to listOf(",", "⁵", "%"), '6' to listOf(",", ".", "⁶", "^"), '7' to listOf("⁷", "&"), '8' to listOf("⁸", "*"), '9' to listOf("⁹", "("),
-        '&' to listOf("§"), '%' to listOf("‰", "€", "$", "£", "¥"), '=' to listOf("≠", "≈"), '+' to listOf("±"), '/' to listOf("\\"), '*' to listOf("†", "‡"),
+        '&' to listOf("§"), '°' to listOf("℃", "℉", "′", "″"), '%' to listOf("‰", "€", "$", "£", "¥"), '=' to listOf("≠", "≈"), '+' to listOf("±"), '/' to listOf("\\"), '*' to listOf("†", "‡"),
     )
 
     /** Emoji panel groups: the first character group is the emoji of the group's tab. */
