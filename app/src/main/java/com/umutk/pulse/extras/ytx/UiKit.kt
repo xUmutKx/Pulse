@@ -394,8 +394,9 @@ fun VideoCard(video: VideoItem, onClick: () -> Unit, modifier: Modifier = Modifi
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(4.dp))
+                val meta = remember(video.id, video.views, video.uploaded) { metaLine(video.channel, video.views, video.uploaded, video.isLive) }
                 Text(
-                    metaLine(video.channel, video.views, video.uploaded, video.isLive),
+                    meta,
                     color = c.onSurfaceVariant,
                     fontSize = 12.sp,
                     lineHeight = 16.sp,

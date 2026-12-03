@@ -205,11 +205,11 @@ fun HomeScreen(
             HomeFilter.Subscribed -> {
                 val channelNames = lib.channels.map { it.name.trim().lowercase() }.filter { it.isNotBlank() }.toSet()
                 val channelIds = lib.channels.map { it.id.trim() }.filter { it.isNotBlank() }.toSet()
+                // the quick id / name sets first; the slower channel match only for what they missed
                 lib.home.videos.filter { video ->
                     val vidId = video.channelId()
-                    val author = video.channel.trim().lowercase()
                     (vidId != null && channelIds.contains(vidId)) ||
-                        channelNames.contains(author) ||
+                        channelNames.contains(video.channel.trim().lowercase()) ||
                         lib.channels.any { video.fromChannel(it) }
                 }
             }
