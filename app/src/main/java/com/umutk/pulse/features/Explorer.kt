@@ -514,6 +514,9 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     // the plain list shows names only: sizes and dates belong to the Detailed list (the menu switch below turns them on in the plain list too)
     var showSizes by rememberSaveable { mutableStateOf(false) }
     var recentView by rememberSaveable { mutableStateOf(FilesPrefs.openRecent && filePick == null) }
+    LaunchedEffect(com.umutk.pulse.files.home.FilesHomeNav.openRecent) {
+        if (com.umutk.pulse.files.home.FilesHomeNav.openRecent) { com.umutk.pulse.files.home.FilesHomeNav.openRecent = false; recentView = true }
+    }
     // the search page of its own (the whole phone, searched by the Rust walk, with the searches typed before)
     var fsPage by rememberSaveable { mutableStateOf(false) }
     // the Search tab of the bottom bar opens the page
@@ -584,6 +587,17 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
             else exSortList((viaRoot ?: dir.listFiles()?.toList()).orEmpty().filter { showHidden || !it.name.startsWith(".") }, sort, dirSizes)
         }
     }
+    // back from the recent apps or the home screen: the folder is read again (a change inside a sub-folder or a deleted file did not show)
+    val lifeOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifeOwner) {
+        var paused = false
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) paused = true
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_START && paused) { paused = false; AppDataFolders.forget(); refresh++ }
+        }
+        lifeOwner.lifecycle.addObserver(obs)
+        onDispose { lifeOwner.lifecycle.removeObserver(obs) }
+    }
     // a file that came into the folder from another app (a download, a picture taken) shows without leaving the page: the folder's own time is looked at every two seconds (one cheap stat)
     LaunchedEffect(here, arcFile) {
         if (arcFile != null) return@LaunchedEffect
@@ -607,11 +621,12 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     }
     LaunchedEffect(resultsFor, here, showHidden, searchAll) {
         found = null
-        found = resultsFor?.let { q -> withContext(Dispatchers.IO) {
-            val names = if (searchAll) { if (FileIndex.isStale()) FileIndex.build(top); FileIndex.search(q, showHidden) } else exFind(dir, q, showHidden)
-            // then the text inside Word, Excel, PowerPoint, PDF and plain text files, so a word in a document finds the document
-            (names + DocText.contentHits(ctx, if (searchAll) top else dir, q, showHidden)).distinct()
-        } }
+        val q = resultsFor ?: return@LaunchedEffect
+        // the names first, at once (the list used to wait for the text inside every document, seconds in a big folder); the documents whose text holds the words come after
+        val names = withContext(Dispatchers.IO) { if (searchAll) { if (FileIndex.isStale()) FileIndex.build(top); FileIndex.search(q, showHidden) } else exFind(dir, q, showHidden) }
+        found = names
+        val inside = withContext(Dispatchers.IO) { DocText.contentHits(ctx, if (searchAll) top else dir, q, showHidden, budgetMs = 5_000) }
+        if (inside.isNotEmpty()) found = (names + inside).distinct()
     }
     // typing searches this folder and everything under it by itself, a moment after the last key
     LaunchedEffect(query, searchOpen) {
@@ -2273,8 +2288,38 @@ private fun exArchiveList(f: File): List<Pair<String, Long>> = runCatching {
 }.getOrDefault(emptyList())
 
 /** Names containing [q] under [root]; stops after 20 000 entries or 200 hits. Hidden names only when [hidden] is on. */
-private fun exFind(root: File, q: String, hidden: Boolean, limit: Int = 20_000): List<File> =
-    root.walkTopDown().take(limit).filter { it != root && (hidden || !it.name.startsWith(".")) && it.name.contains(q, ignoreCase = true) }.take(200).toList()
+/**
+ * The names under [root] that hold every word of [q], whatever the case, the Turkish letters (ı/i, ş/s, ğ/g …) or the separators ("mito" finds "Mitokondri_sunumu.pptx",
+ * "mito sunu" too). A breadth-first walk over the folder lists only (no stat per file), hidden folders and Android/data left out: the folder itself and the ones near it
+ * answer first. Best matches first: a name that starts with the words, then a word that starts with them, then anywhere.
+ */
+internal fun exFind(root: File, q: String, hidden: Boolean, limit: Int = 60_000): List<File> {
+    fun fold(t: String): String = buildString(t.length) {
+        for (ch in t.lowercase(java.util.Locale.ROOT)) append(when (ch) { 'ı', 'İ', 'î' -> 'i'; 'ş' -> 's'; 'ğ' -> 'g'; 'ü', 'û' -> 'u'; 'ö' -> 'o'; 'ç' -> 'c'; 'â' -> 'a'; '_', '-', '.', '(', ')', '[', ']' -> ' '; else -> ch })
+    }
+    val words = fold(q).split(' ').filter { it.isNotEmpty() }
+    if (words.isEmpty()) return emptyList()
+    val hits = ArrayList<Pair<File, Int>>()
+    val queue = ArrayDeque<File>(); queue.add(root)
+    var seen = 0
+    val until = System.currentTimeMillis() + 6_000
+    while (queue.isNotEmpty() && seen < limit && hits.size < 400 && System.currentTimeMillis() < until) {
+        val d = queue.removeFirst()
+        val names = d.list() ?: continue
+        for (n in names) {
+            seen++
+            if (!hidden && n.startsWith(".")) continue
+            val f = File(d, n)
+            val name = fold(n)
+            if (words.all { name.contains(it) }) {
+                val rank = when { name.startsWith(words[0]) -> 0; name.contains(" " + words[0]) -> 1; else -> 2 }
+                hits += f to rank
+            }
+            if (!(d.name == "Android" && (n == "data" || n == "obb")) && f.isDirectory) queue.add(f)
+        }
+    }
+    return hits.sortedWith(compareBy<Pair<File, Int>> { it.second }.thenBy { it.first.name.length }).map { it.first }.take(300)
+}
 
 /** The Material delete question: a rounded card with a thin edge, a quiet info mark, a bold title, grey text, a soft Cancel and a clear red Delete. */
 @Composable

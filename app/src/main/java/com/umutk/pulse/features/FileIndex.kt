@@ -41,9 +41,14 @@ object FileIndex {
     fun search(q: String, hidden: Boolean, limit: Int = 300): List<File> {
         val needle = q.trim()
         if (needle.isEmpty()) return emptyList()
+        // every word, whatever the case, the Turkish letters or the separators ("mito sunu" finds "Mitokondri_sunumu.pptx")
+        fun fold(t: String): String = buildString(t.length) {
+            for (ch in t.lowercase(java.util.Locale.ROOT)) append(when (ch) { 'ı', 'İ', 'î' -> 'i'; 'ş' -> 's'; 'ğ' -> 'g'; 'ü', 'û' -> 'u'; 'ö' -> 'o'; 'ç' -> 'c'; 'â' -> 'a'; '_', '-', '.', '(', ')', '[', ']' -> ' '; else -> ch })
+        }
+        val words = fold(needle).split(' ').filter { it.isNotEmpty() }
         return files.asSequence()
             .filter { hidden || !it.name.startsWith(".") }
-            .filter { it.name.contains(needle, ignoreCase = true) }
+            .filter { f -> val n = fold(f.name); words.all { n.contains(it) } }
             .take(limit).toList()
     }
 }
