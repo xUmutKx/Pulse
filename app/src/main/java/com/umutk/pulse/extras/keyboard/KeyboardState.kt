@@ -98,6 +98,8 @@ class KbState {
     /** The small picture of the screenshot just taken: it waits in the right slot of the bar to be pasted. */
     var quickPinned by mutableStateOf(false)
     var shotThumb by mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
+    /** The other pictures of a stack (up to three, newest first), so each one of the stack can be seen in the bar. */
+    var shotThumbs by mutableStateOf<List<androidx.compose.ui.graphics.ImageBitmap>>(emptyList())
     /** the picture in the right slot is a video's (a small play mark is drawn on it) */
     var shotVideo by mutableStateOf(false)
     /** The file of that video, for the small preview that plays its first seconds in the slot. */

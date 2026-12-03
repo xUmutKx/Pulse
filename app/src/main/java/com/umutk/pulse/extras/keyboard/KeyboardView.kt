@@ -807,13 +807,17 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
                         else if (s.startsWith("\u0002")) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                             // the photo keeps its own shape (a portrait one stands upright), inside a box as tall as the bar allows
                             st.shotThumb?.let { Box(contentAlignment = Alignment.Center) {
-                                // a stack of pictures: two sheets peek out behind the first, and a number says how many
-                                // the sheets behind are the same picture, turned a little each way like a pile that was dropped; the top one is the real picture, whole
-                                if (st.shotCount > 1) {
-                                    Image(it, null, Modifier.height(36.dp).widthIn(max = 54.dp).rotate(-11f).offset((-3).dp, (-1).dp).clip(RoundedCornerShape(5.dp)).border(1.dp, th.bg, RoundedCornerShape(5.dp)), contentScale = ContentScale.Crop, alpha = .75f)
-                                    if (st.shotCount > 2) Image(it, null, Modifier.height(36.dp).widthIn(max = 54.dp).rotate(9f).offset(4.dp, (-2).dp).clip(RoundedCornerShape(5.dp)).border(1.dp, th.bg, RoundedCornerShape(5.dp)), contentScale = ContentScale.Crop, alpha = .85f)
+                                // a stack of pictures: the others of the stack stand fanned out to the left, each a different picture, so every one can be seen
+                                val others = st.shotThumbs
+                                if (st.shotCount > 1 && others.isNotEmpty()) Row(Modifier.padding(end = 2.dp), horizontalArrangement = Arrangement.spacedBy((-14).dp), verticalAlignment = Alignment.CenterVertically) {
+                                    others.asReversed().forEachIndexed { k, o ->
+                                        Image(o, null, Modifier.height(34.dp).width(30.dp).rotate(if (k % 2 == 0) -8f else -4f).clip(RoundedCornerShape(5.dp)).border(1.5.dp, th.bg, RoundedCornerShape(5.dp)), contentScale = ContentScale.Crop)
+                                    }
+                                    Image(it, null, Modifier.height(38.dp).widthIn(max = 44.dp).clip(RoundedCornerShape(5.dp)).border(1.5.dp, th.bg, RoundedCornerShape(5.dp)), contentScale = ContentScale.Crop)
+                                } else {
+                                    if (st.shotCount > 1) Image(it, null, Modifier.height(36.dp).widthIn(max = 54.dp).rotate(-9f).offset((-6).dp, 0.dp).clip(RoundedCornerShape(5.dp)).border(1.dp, th.bg, RoundedCornerShape(5.dp)), contentScale = ContentScale.Crop, alpha = .7f)
+                                    Image(it, null, Modifier.height(38.dp).widthIn(max = 58.dp).clip(RoundedCornerShape(5.dp)).then(if (st.shotCount > 1) Modifier.border(1.dp, th.bg, RoundedCornerShape(5.dp)) else Modifier), contentScale = ContentScale.Fit)
                                 }
-                                Image(it, null, Modifier.height(38.dp).widthIn(max = 58.dp).rotate(if (st.shotCount > 1) -3f else 0f).clip(RoundedCornerShape(5.dp)).then(if (st.shotCount > 1) Modifier.border(1.dp, th.bg, RoundedCornerShape(5.dp)) else Modifier), contentScale = ContentScale.Fit)
                                 // a video plays its first three seconds there, over and over, without sound
                                 if (st.shotVideo && st.shotVideoPath.isNotEmpty()) SlotVideo(st.shotVideoPath, Modifier.height(38.dp).aspectRatio((it.width.toFloat() / it.height.coerceAtLeast(1)).coerceIn(.4f, 2.4f)).clip(RoundedCornerShape(5.dp)))
                                 if (st.shotCount > 1) Text("${st.shotCount}", color = th.onAccent, fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,

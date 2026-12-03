@@ -197,7 +197,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         val stamp = if (android.os.Build.VERSION.SDK_INT >= 26) clip.description.timestamp else 0L
         val sig = clipSignature(clip)
         if (sig == lastClipSig) return
-        if (onOpen && (stamp == 0L || android.os.SystemClock.elapsedRealtime() - stamp > 120_000)) {
+        // a copy the keyboard had not seen yet comes to the bar at once (a phone that gives no time stamp, or a copy made a few minutes before the keyboard came up, used to go to the list only)
+        if (onOpen && stamp != 0L && android.os.SystemClock.elapsedRealtime() - stamp > 600_000) {
             lastClipSig = sig
             // an older copy the system never told the keyboard about still goes into the clipboard list (not the bar), unless it is there already
             val old = clip.getItemAt(0).takeIf { it.uri == null }?.text?.toString()?.trim().orEmpty()
@@ -263,7 +264,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             // the newest copy wins the slot: a copied text takes it from a screenshot that is still shown
             // a link copied with trackers (utm_…, fbclid, gclid, si, igshid …): the bar offers it clean, and the clipboard gets the clean one too
             val t = t0?.let { KbLinks.clean(it) }?.also { c -> if (c != t0) { lastClipSig = "clean|" + c.take(200); runCatching { clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("link", c)) } } } ?: t0
-            if (!t.isNullOrEmpty()) { shotItem = null; shotVideo = null; st.shotVideo = false; st.shotFile = ""; st.shotThumb = null; quickClip = t; quickAt = SystemClock.uptimeMillis(); quickLeft = 1; quickPinned = false; st.quickPinned = false; quickExpiry.removeCallbacks(quickExpire); quickExpiry.postDelayed(quickExpire, 120_000L); updateSuggestions()
+            if (!t.isNullOrEmpty()) { if (st.clipItems.none { it.image == null && it.text == t }) st.clipItems = listOf(ClipItem(-System.nanoTime(), t, null, System.currentTimeMillis(), false)) + st.clipItems
+                shotItem = null; shotVideo = null; st.shotVideo = false; st.shotFile = ""; st.shotThumb = null; quickClip = t; quickAt = SystemClock.uptimeMillis(); quickLeft = 1; quickPinned = false; st.quickPinned = false; quickExpiry.removeCallbacks(quickExpire); quickExpiry.postDelayed(quickExpire, 120_000L); updateSuggestions()
                 // the clipboard list is written off the main thread: a long copy (a page, a log) took seconds to save there, or failed, and the bar's quick paste never showed
                 scope.launch(Dispatchers.IO) { runCatching { ClipStore.addText(this@PulseKeyboardService, t) }.getOrNull()?.let { l -> withContext(Dispatchers.Main) { st.clipItems = l } } }
                 if (t.length <= 600) st.clips = (listOf(t) + st.clips.filter { it != t }).take(20) }
@@ -575,7 +577,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         if ((shotItem != null || shotVideo != null) && !shotPinned) {
             val left = shotLeftMs()
             if (left > 500L) shotExpiry.postDelayed(shotExpire, left)
-            else { shotItem = null; shotVideo = null; shotGroup = emptyList(); st.shotCount = 0; st.shotVideo = false; st.shotFile = ""; st.shotThumb = null; updateSuggestions() }
+            else { shotItem = null; shotVideo = null; shotGroup = emptyList(); st.shotCount = 0; st.shotThumbs = emptyList(); st.shotVideo = false; st.shotFile = ""; st.shotThumb = null; updateSuggestions() }
         }
     }
     /** a video just downloaded, waiting in the same slot (its picture with a play mark): it is not kept in the clipboard, it is pasted from where it is */
@@ -716,6 +718,10 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         val isShot = (file.name + "/" + file.path).lowercase(Locale.ROOT).let { both -> listOf("screenshot", "screen_shot", "screen shot", "screen-shot", "screencap", "screen_cap", "ekran g", "ekran_g", "ekrang", "capture", "smartselect", "scrnshot").any { it in both } }
         if (!st.incognito && isShot) scope.launch(Dispatchers.IO) { runCatching { val l = ClipStore.addImage(this@PulseKeyboardService, android.net.Uri.fromFile(file)); withContext(Dispatchers.Main) { st.clipItems = l } } }
         st.shotThumb = withContext(Dispatchers.IO) { slotPicture(file, hit.first) }
+        // the stack shows its pictures side by side (up to three, each a different one), not one picture repeated behind itself
+        st.shotThumbs = if (shotGroup.size > 1) withContext(Dispatchers.IO) {
+            shotGroup.filter { it.path != file.path }.take(2).mapNotNull { g -> runCatching { slotPicture(g, -1L) }.getOrNull() }
+        } else emptyList()
         shotExpiry.removeCallbacks(shotExpire); shotExpiry.postDelayed(shotExpire, 15_000L)
         updateSuggestions()
     }
@@ -2171,12 +2177,12 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                         delay(450)
                     }
                 }
-                shotGroup = emptyList(); st.shotCount = 0
+                shotGroup = emptyList(); st.shotCount = 0; st.shotThumbs = emptyList()
             } else if (v != null) pasteVideo(v, shotVideoMime) else shotItem?.let { pasteClip(it) }
             val pastedSources = (grp.ifEmpty { listOfNotNull(v) }).map { android.net.Uri.fromFile(it).toString() }.toSet()
             if (pastedSources.isNotEmpty()) st.clipItems = ClipStore.deleteSources(this, pastedSources)
             // what was pasted is not offered again: the stack is emptied also when the chip was held (pinned), or the next picture would carry it along
-            shotGroup = emptyList(); st.shotCount = 0
+            shotGroup = emptyList(); st.shotCount = 0; st.shotThumbs = emptyList()
             if (!shotPinned) { shotItem = null; shotVideo = null; st.shotVideo = false; st.shotFile = ""; st.shotThumb = null }; updateSuggestions(); return
         }
         // the one-time code of a notification: typed as it is (no space after it), then gone
@@ -2487,7 +2493,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 }
             }
             "menu" -> st.panel = if (st.panel == "menu") "keys" else "menu"
-            "clip" -> st.panel = if (st.panel == "clip") "keys" else "clip"
+            "clip" -> { st.panel = if (st.panel == "clip") "keys" else "clip"; if (st.panel == "clip") { runCatching { takeClip(false) }; st.clipItems = ClipStore.load(this) } }
             "auth" -> if (st.panel == "auth") st.panel = "keys" else openAuth()
             "vault" -> if (st.panel == "vault") st.panel = "keys" else openAuth { showVault() }
             // the Dictionary: the selected word, else the word before the cursor; its meanings and Wikipedia summary come from the net
