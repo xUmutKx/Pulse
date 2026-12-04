@@ -169,9 +169,17 @@
             android:name="com.supernova.launcher.PinRequestActivity"
             android:process=":launcher"
             android:excludeFromRecents="true"
-            android:exported="false"
+            android:exported="true"
             android:launchMode="singleTop"
-            android:theme="@style/Theme.Supernova.Transparent" />
+            android:theme="@style/Theme.Supernova.Transparent">
+            <!-- "Add to home screen" from other apps (a widget or a shortcut): the system asks the default launcher through these -->
+            <intent-filter>
+                <action android:name="android.content.pm.action.CONFIRM_PIN_APPWIDGET" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.content.pm.action.CONFIRM_PIN_SHORTCUT" />
+            </intent-filter>
+        </activity>
     </application>
 
 </manifest>
