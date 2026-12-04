@@ -2673,6 +2673,14 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             "clip" -> { st.panel = if (st.panel == "clip") "keys" else "clip"; if (st.panel == "clip") { runCatching { takeClip(false) }; st.clipItems = ClipStore.load(this) } }
             "auth" -> if (st.panel == "auth") st.panel = "keys" else openAuth()
             "vault" -> if (st.panel == "vault") st.panel = "keys" else openAuth { showVault() }
+            // the file search, on demand only: the word before the cursor names the file, offered at the right of the bar
+            "findFile" -> {
+                val before = currentInputConnection?.getTextBeforeCursor(40, 0)?.toString().orEmpty()
+                val term = before.trimEnd().takeLastWhile { !it.isWhitespace() }
+                st.panel = "keys"
+                if (term.length >= 2) withFiles(term, force = true)
+                else android.widget.Toast.makeText(this, tr("Type part of the file's name first", "Önce dosya adının bir kısmını yaz"), android.widget.Toast.LENGTH_SHORT).show()
+            }
             // the Dictionary: the selected word, else the word before the cursor; its meanings and Wikipedia summary come from the net
             "dict" -> {
                 val c = currentInputConnection
@@ -3732,12 +3740,12 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     private var fileHit: java.io.File? = null
     private var fileJob: kotlinx.coroutines.Job? = null
 
-    private fun withFiles(typed: String) {
+    private fun withFiles(typed: String, force: Boolean = false) {
         fileJob?.cancel()
-        if (!KeyboardPrefs.fileSuggest || typed.length < 5 || typed.any { it.isWhitespace() } || st.incognito || st.plain || passwordField) { fileHit = null; return }
+        if (!force && (!KeyboardPrefs.fileSuggest || typed.length < 5)) { fileHit = null; return }
+        if (typed.any { it.isWhitespace() } || st.incognito || st.plain || passwordField) { fileHit = null; return }
         fileJob = scope.launch {
-            delay(250)
-            if (word.toString() != typed) return@launch
+            if (!force) { delay(250); if (word.toString() != typed) return@launch }
             val hit = withContext(Dispatchers.IO) {
                 runCatching {
                     val root = android.os.Environment.getExternalStorageDirectory()
@@ -3747,7 +3755,10 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                         .maxByOrNull { it.lastModified() }
                 }.getOrNull()
             }
-            if (word.toString() != typed || hit == null) { if (hit == null) fileHit = null; return@launch }
+            if ((!force && word.toString() != typed) || hit == null) {
+                if (hit == null) { fileHit = null; if (force) android.widget.Toast.makeText(this@PulseKeyboardService, tr("No file named \"$typed\"", "\"$typed\" adında dosya yok"), android.widget.Toast.LENGTH_SHORT).show() }
+                return@launch
+            }
             fileHit = hit
             st.fileThumb = null
             val s = st.slots.toMutableList(); if (s.size > 2) { s[2] = "\u0003" + hit.name; st.slots = s }
