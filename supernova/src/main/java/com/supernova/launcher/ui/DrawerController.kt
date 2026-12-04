@@ -108,6 +108,10 @@ class DrawerController(
     private var reorderApp: LaunchableApp? = null
     // Pulse: an app lifted in the drawer and put down at the bottom of the screen goes on the home screen (above that it only moves in the list)
     var onDropToHome: ((LaunchableApp) -> Unit)? = null
+    // Pulse: the app's (or folder's) menu opens while it is still held; moving it closes the menu and the drag goes on
+    var onAppMenu: ((View, LaunchableApp) -> SupernovaPopupMenu?)? = null
+    var onFolderMenu: ((View, DrawerGroup, List<LaunchableApp>) -> SupernovaPopupMenu?)? = null
+    private var heldMenu: SupernovaPopupMenu? = null
     private var reorderCenterY = 0f
     private var reorderFolder: AppDrawerAdapter.FolderEntry? = null
     private val reorderHelper = ItemTouchHelper(object : ItemTouchHelper.Callback() {
@@ -141,6 +145,7 @@ class DrawerController(
         ) {
             super.onChildDraw(c, recyclerView, viewHolder, dX, dY, actionState, isCurrentlyActive)
             if (isCurrentlyActive) {
+                if (heldMenu != null && kotlin.math.hypot(dX, dY) > 12 * context.resources.displayMetrics.density) { runCatching { heldMenu?.dismiss() }; heldMenu = null }
                 val at = IntArray(2)
                 viewHolder.itemView.getLocationOnScreen(at)
                 reorderCenterY = at[1] + viewHolder.itemView.height / 2f
@@ -163,16 +168,20 @@ class DrawerController(
             reorderCenterY = 0f
             val folder = reorderFolder
             reorderFolder = null
+            // the menu opened at the hold stays when the item was put down where it was
+            val menuUp = heldMenu?.isShowing == true
+            heldMenu = null
             if (folder != null) {
                 if (moved) viewModel.setGroupOrder(com.supernova.launcher.data.DrawerGroupType.FOLDER, adapter.folderIds())
-                else onFolderLongPress(viewHolder.itemView, folder.group, folder.members)
+                else if (!menuUp) { if (onFolderMenu?.invoke(viewHolder.itemView, folder.group, folder.members) == null) onFolderLongPress(viewHolder.itemView, folder.group, folder.members) }
             } else if (toHome) {
                 onDropToHome?.invoke(app!!)
             } else if (moved) {
                 viewModel.setDrawerCustomOrder(adapter.appKeys())
                 if (viewModel.state.value.prefs.drawerSort != DrawerSort.CUSTOM) viewModel.set(com.supernova.launcher.data.Pref.drawerSort, DrawerSort.CUSTOM)
-            } else if (app != null) {
-                onAppLongPress(viewHolder.itemView, app)
+            } else if (app != null && !menuUp) {
+                // opened straight away (onAppLongPress only armed a second hold, so the menu needed two long presses)
+                if (onAppMenu?.invoke(viewHolder.itemView, app) == null) onAppLongPress(viewHolder.itemView, app)
             }
         }
     })
@@ -196,6 +205,7 @@ class DrawerController(
                 reorderApp = app
                 holder.itemView.parent?.requestDisallowInterceptTouchEvent(true)
                 reorderHelper.startDrag(holder)
+                heldMenu = runCatching { onAppMenu?.invoke(holder.itemView, app) }.getOrNull()
                 true
             }
         }
@@ -209,6 +219,7 @@ class DrawerController(
                 reorderFolder = folder
                 holder.itemView.parent?.requestDisallowInterceptTouchEvent(true)
                 reorderHelper.startDrag(holder)
+                heldMenu = runCatching { onFolderMenu?.invoke(holder.itemView, folder.group, folder.members) }.getOrNull()
                 true
             }
         }
