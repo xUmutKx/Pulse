@@ -697,7 +697,7 @@ private fun CtDetailScreen(id: Long, groups: List<CtGroup>, onBack: () -> Unit, 
     var pickGroup by remember { mutableStateOf(false) }
     val binAngle = remember { androidx.compose.animation.core.Animatable(0f) }
     var deleting by remember { mutableStateOf(false) }
-    fun go(i: Intent) { runCatching { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+    fun go(i: Intent) { runCatching { ctx.startActivity(ctDialerFirst(ctx, i).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
     val c = d
     if (c == null) { CtTopBar("", onBack); return }
     val name = CtContact(c.id, c.display, c.given, c.family, c.starred, c.photo, "", c.prefix, c.middle, c.suffix).label()
@@ -753,6 +753,12 @@ private fun CtDetailScreen(id: Long, groups: List<CtGroup>, onBack: () -> Unit, 
                     CtAction(Icons.Outlined.Sms) { go(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(p.value)))) }
                 }
                 if (m != null) CtAction(Icons.Outlined.Email) { go(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + m.value))) }
+                // the chat apps on the phone, straight to this contact (WhatsApp's chat; Beeper with the number)
+                if (p != null) {
+                    val wa = remember { listOf("com.whatsapp", "com.whatsapp.w4b").firstOrNull { ctInstalled(ctx, it) } }
+                    if (wa != null) CtAction(Icons.Outlined.Chat) { go(Intent(Intent.ACTION_VIEW, Uri.parse("https://api.whatsapp.com/send?phone=" + p.value.filter { it.isDigit() })).setPackage(wa)) }
+                    if (remember { ctInstalled(ctx, "com.beeper.android") }) CtAction(Icons.Outlined.Forum) { go(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(p.value))).setPackage("com.beeper.android")) }
+                }
                 if (groups.isNotEmpty() && c.raws.isNotEmpty()) CtAction(Icons.Outlined.Group) { pickGroup = true }
             }
         }
@@ -1213,7 +1219,7 @@ private fun rememberCtCaller(): (String) -> Unit {
     var pending by remember { mutableStateOf("") }
     fun dial(n: String) {
         val granted = ContextCompat.checkSelfPermission(ctx, Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED
-        runCatching { ctx.startActivity(Intent(if (granted) Intent.ACTION_CALL else Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(n))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        runCatching { ctx.startActivity(ctDialerFirst(ctx, Intent(if (granted) Intent.ACTION_CALL else Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(n)))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { dial(pending) }
     return { n ->
@@ -1330,3 +1336,16 @@ private fun CtRecents(contacts: List<CtContact>, onOpen: (Long) -> Unit, q: Stri
         }
     }
 }
+
+internal fun ctInstalled(ctx: android.content.Context, pkg: String) = runCatching { ctx.packageManager.getPackageInfo(pkg, 0); true }.getOrDefault(false)
+
+/** A call or dial goes to the phone's dialer, never back into Pulse Contacts (which also answers "dial"): the switch between the two apps works both ways. */
+internal fun ctDialerFirst(ctx: android.content.Context, i: Intent): Intent {
+    if (i.action != Intent.ACTION_DIAL) return i
+    if (i.`package` != null || i.component != null) return i
+    val d = runCatching { (ctx.getSystemService(android.content.Context.TELECOM_SERVICE) as android.telecom.TelecomManager).defaultDialerPackage }.getOrNull()
+    val pick = d?.takeIf { it != ctx.packageName }
+        ?: ctx.packageManager.queryIntentActivities(Intent(Intent.ACTION_DIAL, Uri.parse("tel:")), 0).map { it.activityInfo.packageName }.firstOrNull { it != ctx.packageName }
+    return if (pick != null) i.setPackage(pick) else i
+}
+

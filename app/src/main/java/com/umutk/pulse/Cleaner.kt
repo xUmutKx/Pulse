@@ -69,12 +69,13 @@ object Cleaner {
         return out.lineSequence().mapNotNull { line ->
             val kb = line.substringBefore('\t').trim().toLongOrNull() ?: return@mapNotNull null
             Junk(File(line.substringAfter('\t').trim()), kb * 1024, "app cache")
-        }.filter { it.size > 0 }.sortedByDescending { it.size }.toList()
+        }.filter { it.size > 0 && !keepCache(it.file.parentFile?.name.orEmpty()) }.sortedByDescending { it.size }.toList()
     }
 
     /** A cache folder of one app where cleaning is allowed: /data/user/<id>/<pkg>/ or Android/data/<pkg>/. */
     private fun isCacheDir(dir: File): Boolean {
         if (dir.name != "cache" && dir.name != "code_cache") return false
+        if (keepCache(dir.parentFile?.name.orEmpty())) return false
         val base = dir.parentFile?.parentFile ?: return false
         return base.parentFile?.path == "/data/user" || (base.name == "data" && base.parentFile?.name == "Android")
     }
@@ -170,3 +171,15 @@ fun IconAction(icon: ImageVector, label: String, danger: Boolean = false, onClic
         Text(label, color = T.sub, fontSize = 11.sp, maxLines = 1)
     }
 }
+
+/**
+ * Apps whose "cache" holds what is not rebuilt by itself: the contacts' pictures (the contacts provider, the phone and contacts apps, the chat apps that
+ * put their profile pictures on the contacts), messages and calls. Their caches are never emptied by the cleaners (the contacts lost their photos).
+ */
+internal fun keepCache(pkg: String): Boolean {
+    val p = pkg.lowercase()
+    return "contacts" in p || "telephony" in p || "dialer" in p || "providers" in p || "messaging" in p || ".mms" in p || "incallui" in p ||
+        p.startsWith("com.whatsapp") || p.startsWith("com.beeper") || p.startsWith("org.telegram") || p.startsWith("org.thoughtcrime") ||
+        p == "com.google.android.gms" || p == "com.google.android.gsf" || p.startsWith("com.samsung.android.app.contacts") || p.startsWith("com.samsung.android.dialer")
+}
+

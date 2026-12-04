@@ -253,7 +253,7 @@ private fun humanSize(b: Long): String = when {
 internal fun clearAppCaches(pkgs: List<String>): String {
     if (pkgs.isEmpty()) return ""
     if (com.umutk.pulse.Shell.root == true) {
-        pkgs.forEach { p ->
+        pkgs.filterNot { com.umutk.pulse.keepCache(it) }.forEach { p ->
             com.umutk.pulse.Shell.runRoot("rm -rf /data/data/$p/cache/* /data/data/$p/code_cache/* /data/user_de/0/$p/cache/* /data/user_de/0/$p/code_cache/* /sdcard/Android/data/$p/cache/* /storage/emulated/0/Android/data/$p/cache/* 2>/dev/null")
         }
         return com.umutk.pulse.tr("Caches emptied for ${pkgs.size} apps", "${pkgs.size} uygulamanın önbelleği boşaltıldı")
