@@ -29,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import coil.compose.AsyncImage
 import androidx.compose.runtime.Composable
@@ -71,6 +72,16 @@ internal object SeenFeed {
     }
 }
 
+/** Home leaves out what was already watched here (the history kept on the phone, and videos with a saved place), so new ones come up. On by default. */
+object HideWatched {
+    private val prefs by lazy { YTXTubeApplication.appContext.getSharedPreferences("ytx_home_feed", android.content.Context.MODE_PRIVATE) }
+    var on by mutableStateOf(runCatching { prefs.getBoolean("hide_watched", true) }.getOrDefault(true))
+        private set
+    fun set(v: Boolean) { on = v; prefs.edit().putBoolean("hide_watched", v).apply() }
+    /** The watched ids (read on the main thread: the resume places are Compose state). */
+    fun ids(): Set<String> = if (!on) emptySet() else HashSet<String>(WatchedLog.recentIds(200)).apply { addAll(ResumeStore.positions.keys) }
+}
+
 @Stable
 class FeedState(
     private val scope: CoroutineScope,
@@ -107,12 +118,16 @@ class FeedState(
     /** Takes out what was just marked "not interested" (or its channel) without loading again. */
     fun dropHidden() { videos = videos.filter(Taste::ok) }
 
+    /** Home: the watched ids to leave out (empty for the other feeds, or with the setting off). */
+    private fun watched(): Set<String> = if (cacheKey == "home") HideWatched.ids() else emptySet()
+
     fun ensureLoaded() {
         if (loaded || loading) return
+        val skip = watched()
         // the feed of the last time shows at once (read off the main thread); the new one replaces it when it is in
-        if (cacheKey != null && videos.isEmpty()) FeedCache.ready(cacheKey)?.filter(Taste::ok)?.takeIf { it.size >= 6 }?.let { videos = it; generation++ }
+        if (cacheKey != null && videos.isEmpty()) FeedCache.ready(cacheKey)?.filter { Taste.ok(it) && it.id !in skip }?.takeIf { it.size >= 6 }?.let { videos = it; generation++ }
         if (cacheKey != null && videos.isEmpty()) scope.launch {
-            val cached = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { FeedCache.read(cacheKey) }.filter(Taste::ok)
+            val cached = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { FeedCache.read(cacheKey) }.filter { Taste.ok(it) && it.id !in skip }
             if (videos.isEmpty() && cached.size >= 6) { videos = cached; generation++ }
         }
         refresh()
@@ -124,11 +139,15 @@ class FeedState(
         refreshing = videos.isNotEmpty()
         error = null
         job?.cancel()
+        val skip = watched()
         job = scope.launch {
-            runCatching { if (freshOnRefresh && shown.isNotEmpty()) loadFresh() else loader(null) }
+            runCatching { if (freshOnRefresh && (shown.isNotEmpty() || skip.isNotEmpty())) loadFresh(skip) else loader(null) }
                 .onSuccess {
                     // the ranking by taste is work for the processor: done off the main thread, so the list does not stutter while the page arrives
-                    val list = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { if (freshOnRefresh) Taste.rank(it.videos) else it.videos.filter(Taste::ok) }
+                    val list = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                        val kept = if (skip.isEmpty()) it.videos else it.videos.filter { v -> v.id !in skip }.ifEmpty { it.videos }
+                        if (freshOnRefresh) Taste.rank(kept) else kept.filter(Taste::ok)
+                    }
                     videos = list
                     next = it.next
                     generation++
@@ -145,12 +164,13 @@ class FeedState(
         val token = next ?: return
         if (loading) return
         loading = true
+        val skip = watched()
         job = scope.launch {
             runCatching { loader(token) }
                 .onSuccess { page ->
                     val seen = videos.mapTo(HashSet()) { it.id }
                     val added = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                        val all = page.videos.filter { seen.add(it.id) && Taste.ok(it) }
+                        val all = page.videos.filter { seen.add(it.id) && Taste.ok(it) && it.id !in skip }
                         // seen at an earlier time: left out, unless that would leave the page empty
                         if (freshOnRefresh) all.filter { it.id !in shown }.ifEmpty { all } else all
                     }
@@ -167,22 +187,22 @@ class FeedState(
 
 
 
-    private suspend fun loadFresh(): FeedPage = kotlinx.coroutines.coroutineScope {
+    private suspend fun loadFresh(skip: Set<String> = emptySet()): FeedPage = kotlinx.coroutines.coroutineScope {
         // as Flow's home: next to the feed, the videos related to the last ones watched (asked at the same time), so a refresh always brings new ones
         val near = async(kotlinx.coroutines.Dispatchers.IO) { relatedToWatched() }
         val first = loader(null)
         val fresh = LinkedHashMap<String, VideoItem>()
         var token = first.next
-        first.videos.filter { it.id !in shown }.forEach { fresh[it.id] = it }
+        first.videos.filter { it.id !in shown && it.id !in skip }.forEach { fresh[it.id] = it }
         var pages = 1
         while (fresh.size < FRESH_TARGET && token != null && pages < FRESH_PAGES) {
             val page = loader(token)
-            page.videos.filter { it.id !in shown }.forEach { fresh.putIfAbsent(it.id, it) }
+            page.videos.filter { it.id !in shown && it.id !in skip }.forEach { fresh.putIfAbsent(it.id, it) }
             token = page.next
             pages++
         }
         val watched = WatchedLog.recentIds(200)
-        val extra = near.await().filter { it.id !in shown && it.id !in fresh && it.id !in watched && Taste.ok(it) }
+        val extra = near.await().filter { it.id !in shown && it.id !in fresh && it.id !in watched && it.id !in skip && Taste.ok(it) }
         // one related video after every two of the feed
         val mixed = ArrayList<VideoItem>(fresh.size + extra.size)
         val ex = extra.iterator()
@@ -292,7 +312,6 @@ fun FeedList(
     /** Home: the card in the upper part of the screen plays muted over its picture (see HomePreview). */
     preview: Boolean = false,
 ) {
-    val c = MaterialTheme.colorScheme
     // "not interested": the video (or its channel) leaves the list at once
     LaunchedEffect(Taste.rev) { if (Taste.rev > 0) feed.dropHidden() }
     // the filter of what the person gave up runs when the list or the choices change, not on every redraw of the screen
@@ -302,49 +321,77 @@ fun FeedList(
         ChannelAvatars.resolve(scope, listVideos, channelAvatarSeed)
     }
     val list = rememberScrollToTop(scrollToTop)
+    // one click handler for every row (the rows get the same lambda each time, so they skip when nothing of theirs changed)
+    val openNow by androidx.compose.runtime.rememberUpdatedState(onOpen)
+    val open = remember { { v: VideoItem -> openNow(v) } }
 
-    LaunchedEffect(feed.generation, filterScrollKey) { list.scrollToItem(0) }
+    // a new feed: the list goes to its top, and the new first cards come down into place at once (a short slide, no jump)
+    val arrive = remember { androidx.compose.animation.core.Animatable(0f) }
+    val slidePx = with(androidx.compose.ui.platform.LocalDensity.current) { 28.dp.toPx() }
+    val firstRun = remember { booleanArrayOf(true) }
+    LaunchedEffect(feed.generation, filterScrollKey) {
+        if (list.firstVisibleItemIndex != 0 || list.firstVisibleItemScrollOffset != 0) list.scrollToItem(0)
+        // not on the first show of the page (no opening animation), only when a new feed or filter replaces what was there
+        if (firstRun[0]) firstRun[0] = false else if (!list.isScrollInProgress) {
+            arrive.snapTo(1f)
+            arrive.animateTo(0f, androidx.compose.animation.core.tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+        }
+    }
     val nearEnd by remember {
         derivedStateOf {
-            val last = list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            last >= list.layoutInfo.totalItemsCount - 4
+            val info = list.layoutInfo
+            val last = info.visibleItemsInfo.lastOrNull()?.index ?: 0
+            last >= info.totalItemsCount - 4
         }
     }
     LaunchedEffect(nearEnd, listVideos.size) { if (nearEnd && listVideos.isNotEmpty()) feed.loadMore() }
     if (preview && !compact) HomePreviewEffects(list, listVideos)
     PullToRefresh(enabled = pullToRefresh, refreshing = feed.refreshing, onRefresh = feed::refresh, topPadding = indicatorTop) {
-    LazyColumn(state = list, contentPadding = contentPadding) {
+    LazyColumn(
+        state = list,
+        contentPadding = contentPadding,
+        modifier = Modifier.graphicsLayer {
+            val t = arrive.value
+            translationY = -slidePx * t
+            alpha = 1f - .35f * t
+        },
+    ) {
         header()
-        // one kind of row, no item animation: the list reuses its rows as it scrolls and nothing is measured twice
-        items(listVideos, key = { it.id }, contentType = { "video" }) { video ->
-            if (compact) Box(Modifier.padding(horizontal = 16.dp)) { VideoRow(video, onClick = { onOpen(video) }) }
-            else if (preview) Box {
-                VideoCard(video, onClick = { onOpen(video) })
-                HomePreviewSurface(video.id, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
-            }
-            else VideoCard(
-                video,
-                onClick = { onOpen(video) },
-            )
+        // one kind of row per list, stable keys, no item animation: the list reuses its rows as it scrolls and nothing is measured twice
+        if (compact) items(listVideos, key = { it.id }, contentType = { "row" }) { video ->
+            Box(Modifier.padding(horizontal = 16.dp)) { VideoRow(video, onClick = { open(video) }) }
+        } else items(listVideos, key = { it.id }, contentType = { "card" }) { video ->
+            if (preview) FeedCardWithPreview(video, open) else VideoCard(video, onClick = { open(video) })
         }
+        val error = feed.error
         when {
-
-
-            feed.error != null && listVideos.isEmpty() -> item {
+            error != null && listVideos.isEmpty() -> item(key = "feed_error", contentType = "state") {
                 EmptyState(
                     icon = Icons.Rounded.CloudOff,
                     title = "Couldn't load this",
-                    body = feed.error.orEmpty(),
+                    body = error,
                     action = { PillButton("Try again", { feed.refresh() }) },
                 )
             }
-            feed.loading || feed.hasMore -> item {
-                Box(Modifier.fillMaxWidth().padding(28.dp), Alignment.Center) {
-                    CircularProgressIndicator(color = c.primary, strokeWidth = 4.dp, modifier = Modifier.size(32.dp))
-                }
-            }
+            feed.loading || feed.hasMore -> item(key = "feed_more", contentType = "state") { FeedSpinner() }
         }
     }
+    }
+}
+
+/** A home card: the picture, and the muted preview over it only while this card is the one playing (read in its own small scope). */
+@Composable
+private fun FeedCardWithPreview(video: VideoItem, open: (VideoItem) -> Unit) {
+    Box {
+        VideoCard(video, onClick = { open(video) })
+        if (HomePreview.active == video.id) HomePreviewSurface(video.id, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+    }
+}
+
+@Composable
+private fun FeedSpinner() {
+    Box(Modifier.fillMaxWidth().padding(28.dp), Alignment.Center) {
+        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary, strokeWidth = 4.dp, modifier = Modifier.size(32.dp))
     }
 }
 

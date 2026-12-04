@@ -44,6 +44,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -252,11 +254,14 @@ fun Thumbnail(url: String?, modifier: Modifier = Modifier, radius: Int = 22, vid
         val id = videoId ?: url?.let(::ytVideoIdFromThumbUrl)
         if (id != null) sharpenFeedThumbnail(url, id) else url
     }
-    // the full-width feed pictures are decoded at 640 x 360 at most, and they appear without a fade (each fade is a repaint of the
-    // row while the list scrolls); the other pictures keep the layout's own size
+    // the full-width feed pictures are decoded at the size they are shown (the screen's width, 16:9), worked out once and not measured per row,
+    // and they appear without a fade (each fade is a repaint of the row while the list scrolls); the other pictures keep the layout's own size
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    val request = remember(model, radius) {
-        coil.request.ImageRequest.Builder(ctx).data(model).crossfade(false).apply { if (radius == 0) size(coil.size.Size(640, 360)) }.build()
+    val shownW = if (radius == 0) feedPictureWidthPx() else 0
+    val request = remember(model, radius, shownW) {
+        coil.request.ImageRequest.Builder(ctx).data(model).crossfade(false)
+            .apply { if (shownW > 0) size(coil.size.Size(shownW, shownW * 9 / 16)) }
+            .build()
     }
     AsyncImage(
         model = request,
@@ -267,6 +272,14 @@ fun Thumbnail(url: String?, modifier: Modifier = Modifier, radius: Int = 22, vid
             .then(if (radius > 0) Modifier.clip(RoundedCornerShape(radius.dp)) else Modifier)
             .background(MaterialTheme.colorScheme.surfaceContainerHighest),
     )
+}
+
+/** The width in pixels a full-width feed picture is drawn at (the window's width), capped at 1280 so a tablet does not decode huge pictures. */
+@Composable
+fun feedPictureWidthPx(): Int {
+    val cfg = androidx.compose.ui.platform.LocalConfiguration.current
+    val d = LocalDensity.current.density
+    return remember(cfg.screenWidthDp, d) { (cfg.screenWidthDp * d).roundToInt().coerceIn(320, 1280) }
 }
 
 @Composable
@@ -301,7 +314,7 @@ fun DurationPill(seconds: Long, modifier: Modifier = Modifier, small: Boolean = 
             .padding(horizontal = if (small) 5.dp else 6.dp, vertical = if (small) 1.dp else 2.dp),
     ) {
         Text(
-            formatDuration(seconds * 1000),
+            remember(seconds) { formatDuration(seconds * 1000) },
             color = Color.White,
             fontSize = fontSize,
             lineHeight = fontSize,
@@ -410,12 +423,7 @@ fun VideoCard(video: VideoItem, onClick: () -> Unit, modifier: Modifier = Modifi
                     .pressable(pressedScale = 1f, onClick = { menu(video) }),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    Icons.Rounded.MoreVert,
-                    contentDescription = "Options",
-                    tint = c.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
-                )
+                com.umutk.pulse.PIcon("more", c.onSurfaceVariant, 20.dp)
             }
         }
     }
@@ -463,11 +471,15 @@ fun VideoRow(video: VideoItem, onClick: () -> Unit, trailing: (@Composable () ->
 
 @Composable
 fun ResumeBar(videoId: String, modifier: Modifier = Modifier) {
-    val progress = ResumeStore.progress(videoId) ?: return
-    val c = MaterialTheme.colorScheme
-    Box(modifier.fillMaxWidth().height(3.dp).background(Color.White.copy(alpha = 0.45f))) {
-        Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(c.primary))
-    }
+    // read through derived state: the saved places change every few seconds while something plays, and only a card whose own place
+    // changed is drawn again (a plain read of the map redrew every card on the screen)
+    val progress by remember(videoId) { androidx.compose.runtime.derivedStateOf { ResumeStore.progress(videoId) } }
+    val p = progress ?: return
+    val played = MaterialTheme.colorScheme.primary
+    Spacer(modifier.fillMaxWidth().height(3.dp).drawBehind {
+        drawRect(Color.White.copy(alpha = 0.45f))
+        drawRect(played, size = androidx.compose.ui.geometry.Size(size.width * p, size.height))
+    })
 }
 
 

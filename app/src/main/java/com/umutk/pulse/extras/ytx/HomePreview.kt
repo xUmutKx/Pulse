@@ -147,6 +147,8 @@ internal fun HomePreviewEffects(list: LazyListState, videos: List<VideoItem>) {
     LaunchedEffect(list, previewable, open) {
         if (!open || !HomePreview.unmetered(ctx)) { HomePreview.stop(); return@LaunchedEffect }
         snapshotFlow {
+            // while the list moves and nothing plays there is nothing to pick: no work per frame of the scroll
+            if (list.isScrollInProgress && HomePreview.active == null) return@snapshotFlow null
             val info = list.layoutInfo
             HomePreviewSelection.select(
                 slots = info.visibleItemsInfo.map { PreviewSlot(it.key, it.offset, it.size) },

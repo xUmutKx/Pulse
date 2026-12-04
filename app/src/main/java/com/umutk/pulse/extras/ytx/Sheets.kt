@@ -70,67 +70,78 @@ import androidx.compose.ui.unit.sp
 fun VideoOptionsSheet(video: VideoItem, player: PlayerState, onDismiss: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val context = LocalContext.current
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = c.surfaceContainerLow,
-    ) {
-        Row(Modifier.padding(horizontal = 20.dp).padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Thumbnail(video.thumbnail, Modifier.width(112.dp).aspectRatio(16f / 9f), radius = 14)
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(video.title, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(video.channel, color = c.onSurfaceVariant, fontSize = 13.sp, maxLines = 1)
-            }
-        }
-        OptionRow(Icons.AutoMirrored.Rounded.PlaylistPlay, "Play next") { player.playNext(video); onDismiss() }
-        OptionRow(Icons.AutoMirrored.Rounded.PlaylistAdd, "Add to queue") { player.addToQueue(video); onDismiss() }
-        OptionRow(Icons.Rounded.MusicNote, "Open as Music") {
+    // a grid of icons with short names (not a column of long rows): the sheet is only as tall as the few rows of icons
+    val actions = buildList<SheetAction> {
+        add(SheetAction("forward", com.umutk.pulse.tr("Play next", "Sıradaki")) { player.playNext(video); onDismiss() })
+        add(SheetAction("add", com.umutk.pulse.tr("Queue", "Kuyruğa ekle")) { player.addToQueue(video); onDismiss() })
+        add(SheetAction("music", com.umutk.pulse.tr("As music", "Müzik olarak")) {
             // the song plays in Pulse's music player (that lives in the main process): the video is handed over in a broadcast
             runCatching { context.sendBroadcast(Intent(com.umutk.pulse.extras.music.OpenAsMusicReceiver.ACTION).setPackage(context.packageName)
                 .setClassName(context.packageName, "com.umutk.pulse.extras.music.OpenAsMusicReceiver").putExtra("id", video.id).putExtra("title", video.title).putExtra("channel", video.channel).putExtra("thumb", video.thumbnail)) }
             player.actionMessage = "Playing in the music player"
             onDismiss()
-        }
-        OptionRow(Icons.Rounded.Download, if (player.isMusicMode) "Download audio" else "Download video") {
+        })
+        add(SheetAction("download", com.umutk.pulse.tr("Download", "İndir")) {
             if (player.isMusicMode) {
                 val queued = Downloads.enqueueMusic(video)
-                player.actionMessage = if (queued) {
-                    "Downloading audio: ${video.title}"
-                } else {
-                    "Already queued or downloaded"
-                }
+                player.actionMessage = if (queued) "Downloading audio: ${video.title}" else "Already queued or downloaded"
             } else {
                 player.downloadFor = video
             }
             onDismiss()
-        }
-        if (Account.signedIn) {
-            OptionRow(Icons.Rounded.WatchLater, "Save to Watch later") { player.saveToWatchLater(video); onDismiss() }
-        }
-        OptionRow(Icons.Rounded.Block, "Not interested") { Taste.notInterested(video); player.actionMessage = "You won't see this video again"; onDismiss() }
-        OptionRow(Icons.Rounded.PersonOff, "Don't recommend this channel") { Taste.hideChannel(video); player.actionMessage = "${video.channel} is hidden"; onDismiss() }
-        OptionRow(Icons.Rounded.Share, "Share") {
+        })
+        if (Account.signedIn) add(SheetAction("clock", com.umutk.pulse.tr("Watch later", "Sonra izle")) { player.saveToWatchLater(video); onDismiss() })
+        add(SheetAction("share", com.umutk.pulse.tr("Share", "Paylaş")) {
             val send = Intent(Intent.ACTION_SEND).setType("text/plain")
                 .putExtra(Intent.EXTRA_TEXT, "https://youtu.be/${video.id}")
                 .putExtra(Intent.EXTRA_SUBJECT, video.title)
             context.startActivity(Intent.createChooser(send, null))
             onDismiss()
+        })
+        add(SheetAction("eyeOff", com.umutk.pulse.tr("Not interested", "İlgilenmiyorum")) { Taste.notInterested(video); player.actionMessage = "You won't see this video again"; onDismiss() })
+        add(SheetAction("person", com.umutk.pulse.tr("Hide channel", "Kanalı gizle")) { Taste.hideChannel(video); player.actionMessage = "${video.channel} is hidden"; onDismiss() })
+    }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = c.surfaceContainerLow,
+    ) {
+        Row(Modifier.padding(horizontal = 16.dp).padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Thumbnail(video.thumbnail, Modifier.width(80.dp).aspectRatio(16f / 9f), radius = 10)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(video.title, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, lineHeight = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(video.channel, color = c.onSurfaceVariant, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
-        Spacer(Modifier.height(24.dp))
+        Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            actions.chunked(4).forEach { row ->
+                Row(Modifier.fillMaxWidth()) {
+                    row.forEach { a -> OptionTile(a.icon, a.label, Modifier.weight(1f), a.run) }
+                    repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
     }
 }
 
+private class SheetAction(val icon: String, val label: String, val run: () -> Unit)
+
+/** One action of the video's sheet: its Fluent icon in a small round well, and a short name under it. */
 @Composable
-private fun OptionRow(icon: ImageVector, label: String, onClick: () -> Unit) {
+private fun OptionTile(icon: String, label: String, modifier: Modifier, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
-    Row(
-        Modifier.fillMaxWidth().pressable(pressedScale = 0.98f, onClick = onClick).padding(horizontal = 24.dp, vertical = 15.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    Column(
+        modifier.clip(RoundedCornerShape(12.dp)).pressable(pressedScale = 0.94f, onClick = onClick).padding(vertical = 8.dp, horizontal = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(icon, null, tint = c.onSurface)
-        Spacer(Modifier.width(18.dp))
-        Text(label, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+        val well = if (YtxLook.windows) RoundedCornerShape(YtxLook.pTheme().radius) else CircleShape
+        Box(Modifier.size(40.dp).clip(well).background(c.surfaceContainerHighest), contentAlignment = Alignment.Center) {
+            com.umutk.pulse.PIcon(icon, c.onSurface, 20.dp)
+        }
+        Spacer(Modifier.height(5.dp))
+        Text(label, color = c.onSurface, fontSize = 11.sp, lineHeight = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 

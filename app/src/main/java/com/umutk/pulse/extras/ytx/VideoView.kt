@@ -1692,6 +1692,10 @@ internal object ScrubberStyle {
     var thick by mutableStateOf(p()?.getFloat("thick", 3f) ?: 3f)
     /** "comet": a small comet with a rainbow tail that waves as the video plays (the default); "custom": a picture or GIF of your own; "dot": a plain round knob; "none": no knob */
     var knob by mutableStateOf(migrated()?.getString("knob", "cat") ?: "cat")
+    /** Once more: the rainbow is the bar's default colour again (the cat runs on it). */
+    private val rainbowDefault = p()?.also { sp ->
+        if (!sp.getBoolean("rainbow_v2", false)) sp.edit().putBoolean("rainbow_v2", true).putString("fill", "rainbow").commit()
+    }
     /** The cat knob's own rainbow along the played part (on by default). */
     var catRainbow by mutableStateOf(p()?.getBoolean("catRainbow", true) ?: true)
     /** Once: the cat becomes the knob and the bar's moving rainbow is turned off (the owner's new defaults). */
@@ -1700,14 +1704,37 @@ internal object ScrubberStyle {
             .apply { if (sp.getString("fill", "rainbow") == "rainbow") putString("fill", "solid") }.commit()
     }
     /** The played part of the bar: "rainbow" (all the colours along it, the default), "solid" ([color]) or "hue" (one colour going round the colour wheel). */
-    var fill by mutableStateOf(p()?.getString("fill", "solid") ?: "solid")
+    var fill by mutableStateOf(p()?.getString("fill", "rainbow")?.takeIf { it in setOf("rainbow", "solid", "hue") } ?: "rainbow")
     /** The rainbow flows along the bar, the hue goes round; off: they stand still. */
     var animate by mutableStateOf(p()?.getBoolean("animate", true) ?: true)
     fun save() { p()?.edit()?.putLong("color", color)?.putFloat("thick", thick)?.putString("knob", knob)?.putString("fill", fill)?.putBoolean("animate", animate)?.putBoolean("catRainbow", catRainbow)?.apply() }
 }
 
+/**
+ * A live sample of the progress bar as it is set (colours, movement, thickness, knob, the cat and its rainbow): the real bar, running by itself.
+ * [onVideo]: drawn as under a video (white track, on the picture's bottom edge); else as in the full player.
+ */
 @Composable
-private fun Scrubber(
+internal fun ScrubberPreview(modifier: Modifier = Modifier, onVideo: Boolean = false) {
+    val run by androidx.compose.animation.core.rememberInfiniteTransition(label = "barPreview").animateFloat(0.04f, 0.96f,
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(9000, easing = androidx.compose.animation.core.LinearEasing)), label = "barRun")
+    val c = MaterialTheme.colorScheme
+    Isolated {
+        if (onVideo) Scrubber(
+            segments = emptyList(), positionMs = (run * 100_000).toLong(), bufferedMs = 100_000L * 3 / 4 + (run * 25_000).toLong(), durationMs = 100_000L,
+            enabled = false, onPreview = {}, onSeek = {}, active = true, edgeToEdge = true, edgeTouchPadAbove = EdgeScrubTouchPadAbove,
+            touchHeight = EdgeScrubTouchPadAbove + 4.dp, modifier = modifier,
+        ) else Scrubber(
+            segments = emptyList(), positionMs = (run * 100_000).toLong(), bufferedMs = 100_000L * 3 / 4 + (run * 25_000).toLong(), durationMs = 100_000L,
+            enabled = false, onPreview = {}, onSeek = {}, active = true,
+            track = c.surfaceContainerHighest, buffered = c.primary.copy(alpha = 0.3f), played = c.primary,
+            trackHeight = 6.dp, touchHeight = 40.dp, knob = 8.dp, knobDragging = 10.dp, modifier = modifier,
+        )
+    }
+}
+
+@Composable
+internal fun Scrubber(
     segments: List<SponsorBlock.Segment>,
     positionMs: Long,
     bufferedMs: Long,
@@ -1817,10 +1844,17 @@ private fun Scrubber(
         // the bar under the video lies wholly inside the video, raised by the knob's half, so the knob sits on the middle of the bar (it stood above the bar
         // when the video was upright) and neither is cut by the page under the video
         val kind0 = if ((ScrubberStyle.knob == "custom" && knobPic == null) || (ScrubberStyle.knob == "cat" && catSheet == null)) "comet" else ScrubberStyle.knob
-        val knobHalf = if (kind0 == "none") 0f else if (kind0 == "custom" || kind0 == "cat") knobRadius.toPx() * 1.6f else knobRadius.toPx()
+        // the knob's radius as it is drawn (smaller while the controls are away), so its place below is worked out from its real size
+        val knobDrawR = knobRadius.toPx() * (if (kind0 != "dot" && !chromeActive) .8f else 1f)
+        val knobHalf = if (kind0 == "none") 0f else if (kind0 == "custom" || kind0 == "cat") knobDrawR * 1.6f else knobDrawR
         // under the video the bar lies on the video's very bottom edge; the knob stands on it, whole, inside the video
         val centerY = if (edgeToEdge) edgeTouchPadAbove.toPx() - trackH / 2f else size.height / 2f
-        val knobY = if (edgeToEdge) edgeTouchPadAbove.toPx() - maxOf(trackH / 2f, knobHalf) else centerY
+        val knobY = when {
+            // the cat sits on the bar: its feet (the bottom of the picture) on the bar's lower edge, wherever the bar is
+            kind0 == "cat" -> centerY + trackH / 2f - knobHalf
+            edgeToEdge -> edgeTouchPadAbove.toPx() - maxOf(trackH / 2f, knobHalf)
+            else -> centerY
+        }
         val y = centerY - trackH / 2f
         val r = CornerRadius(trackH / 2f)
         val endInset = if (insetEnds) trackH / 2f else 0f
@@ -1829,20 +1863,23 @@ private fun Scrubber(
         drawRoundRect(track, Offset(left, y), Size(trackW, trackH), r)
         drawRoundRect(buffered, Offset(left, y), Size(trackW * bufferedFraction, trackH), r)
         val phase = if (ScrubberStyle.animate) hueTurn else 0f
-        // with the cat the bar keeps its plain colour: the rainbow is only the cat's tail
-        when (if (kind0 == "cat" && ScrubberStyle.catRainbow) "solid" else ScrubberStyle.fill) {
-            // every colour along the whole bar (the played part shows as far as it goes), flowing along it
-            "rainbow" -> drawRoundRect(androidx.compose.ui.graphics.Brush.horizontalGradient(List(7) { Color.hsv(((it * 60f + phase * 360f) % 360f + 360f) % 360f, .85f, 1f) }, left, left + trackW),
-                Offset(left, y), Size(trackW * playedFraction.coerceAtLeast(0f), trackH), r)
-            "hue" -> drawRoundRect(Color.hsv((phase * 360f) % 360f, .8f, 1f), Offset(left, y), Size(trackW * playedFraction.coerceAtLeast(0f), trackH), r)
-            else -> drawRoundRect(playedColor, Offset(left, y), Size(trackW * playedFraction.coerceAtLeast(0f), trackH), r)
+        // the played part in the chosen colours (the cat runs on top of any of them); never thinner than a pixel, so it cannot vanish
+        val playedW = (trackW * playedFraction.coerceIn(0f, 1f)).coerceAtLeast(if (playedFraction > 0f) 1f else 0f)
+        if (playedW > 0f) when (ScrubberStyle.fill) {
+            // every colour along the played part (all of them show however far the video is), flowing along it
+            "rainbow" -> {
+                val hues = List(7) { Color.hsv(((it * 60f + phase * 360f) % 360f + 360f) % 360f, .85f, 1f) }
+                drawRoundRect(androidx.compose.ui.graphics.Brush.horizontalGradient(hues, left, left + maxOf(playedW, 2f)), Offset(left, y), Size(playedW, trackH), r)
+            }
+            "hue" -> drawRoundRect(Color.hsv(((phase * 360f) % 360f + 360f) % 360f, .8f, 1f), Offset(left, y), Size(playedW, trackH), r)
+            else -> drawRoundRect(playedColor, Offset(left, y), Size(playedW, trackH), r)
         }
         if (kind0 == "cat" && ScrubberStyle.catRainbow) {
-            // the tail behind the cat only (not the whole played part), on the cat's own line, so all six colours show whole (under the video it was cut by the edge)
-            val catHalf = knobRadius.toPx() * .8f * 2.45f
+            // the tail behind the cat only (not the whole played part), at the height of the cat's body, 5/8 of its old height
+            val catHalf = knobDrawR * 2.45f
             val cx = (left + trackW * playedFraction).coerceIn(left + catHalf, left + trackW - catHalf)
-            val th = maxOf(trackH * 1.6f, knobRadius.toPx() * 1.4f)
-            drawCatRainbow(maxOf(left, cx - catHalf - th * 9f), cx - catHalf * .55f, knobY, th, catFrame)
+            val th = maxOf(trackH * 1.6f, knobRadius.toPx() * 1.4f) * 5f / 8f
+            drawCatRainbow(maxOf(left, cx - catHalf - th * 14f), cx - catHalf * .55f, knobY, th, catFrame)
         }
         segments.forEach { seg ->
             val x0 = left + trackW * (seg.startMs.toFloat() / duration).coerceIn(0f, 1f)
@@ -1851,7 +1888,7 @@ private fun Scrubber(
         }
         val kind = kind0
         if (kind == "comet" || kind == "custom" || kind == "cat" || (chromeActive && kind == "dot")) {
-            val knobR = knobRadius.toPx() * (if (kind != "dot" && !chromeActive) .8f else 1f)
+            val knobR = knobDrawR
             // the cat is wider than tall: it stays whole at both ends
             val halfW = if (kind == "cat") knobR * 2.45f else knobR
             val knobX = (left + trackW * playedFraction).coerceIn(left + halfW, left + trackW - halfW)

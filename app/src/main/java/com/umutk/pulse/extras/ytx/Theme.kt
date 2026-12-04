@@ -27,6 +27,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
@@ -455,14 +456,15 @@ object ThemeSettings {
 
     fun init(context: Context) {
         val p = context.getSharedPreferences("appearance", Context.MODE_PRIVATE).also { prefs = it }
-        seed = p.getString("seed", null) ?: SEED_YOUTUBE
+        // the default is black and white (AMOLED); "" stands for the wallpaper colours (null cannot be told apart from "never chosen")
+        seed = when (val v = p.getString("seed", null)) { null -> SEED_MONO; "" -> null; else -> v }
         mode = p.getString("mode", "amoled") ?: "amoled"
         useSystemFont = p.getBoolean("use_system_font", false)
     }
 
     fun choose(seedHex: String?) {
         seed = seedHex
-        prefs?.edit()?.putString("seed", seedHex)?.apply()
+        prefs?.edit()?.putString("seed", seedHex ?: "")?.apply()
     }
 
     fun chooseMode(value: String) {
@@ -508,12 +510,107 @@ private fun youTubeScheme(dark: Boolean): ColorScheme = if (!dark) lightColorSch
 )
 
 
-val YTX_THEMES = listOf(ThemeChoice("YouTube", SEED_YOUTUBE)) + THEME_CHOICES
+/** Black and white only: white marks on pure black (AMOLED / dark), black on white (light). YTX's default. */
+const val SEED_MONO = "#000001"
+
+private fun monoScheme(dark: Boolean): ColorScheme = if (dark) darkColorScheme(
+    primary = Color.White, onPrimary = Color.Black,
+    primaryContainer = Color(0xFF2A2A2A), onPrimaryContainer = Color.White,
+    secondary = Color(0xFFBDBDBD), onSecondary = Color.Black,
+    secondaryContainer = Color(0xFF2A2A2A), onSecondaryContainer = Color.White,
+    tertiary = Color.White, onTertiary = Color.Black,
+    tertiaryContainer = Color(0xFF1E1E1E), onTertiaryContainer = Color.White,
+    background = Color(0xFF0F0F0F), onBackground = Color(0xFFF5F5F5),
+    surface = Color(0xFF0F0F0F), onSurface = Color(0xFFF5F5F5),
+    surfaceVariant = Color(0xFF262626), onSurfaceVariant = Color(0xFFAAAAAA),
+    surfaceContainerLowest = Color(0xFF0A0A0A), surfaceContainerLow = Color(0xFF161616),
+    surfaceContainer = Color(0xFF1C1C1C), surfaceContainerHigh = Color(0xFF262626),
+    surfaceContainerHighest = Color(0xFF333333),
+    outline = Color(0xFF757575), outlineVariant = Color(0xFF2E2E2E),
+) else lightColorScheme(
+    primary = Color.Black, onPrimary = Color.White,
+    primaryContainer = Color(0xFFE6E6E6), onPrimaryContainer = Color.Black,
+    secondary = Color(0xFF5C5C5C), onSecondary = Color.White,
+    secondaryContainer = Color(0xFFE6E6E6), onSecondaryContainer = Color.Black,
+    tertiary = Color.Black, onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFF0F0F0), onTertiaryContainer = Color.Black,
+    background = Color.White, onBackground = Color(0xFF0F0F0F),
+    surface = Color.White, onSurface = Color(0xFF0F0F0F),
+    surfaceVariant = Color(0xFFE8E8E8), onSurfaceVariant = Color(0xFF5C5C5C),
+    surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFF7F7F7),
+    surfaceContainer = Color(0xFFF0F0F0), surfaceContainerHigh = Color(0xFFE8E8E8),
+    surfaceContainerHighest = Color(0xFFDDDDDD),
+    outline = Color(0xFF8C8C8C), outlineVariant = Color(0xFFE0E0E0),
+)
+
+val YTX_THEMES = listOf(ThemeChoice("Black & white", SEED_MONO), ThemeChoice("YouTube", SEED_YOUTUBE)) + THEME_CHOICES
+
+/**
+ * YTX's own look (separate from Pulse's, kept in its own preferences): "material" is YTX's Material design with the mode and colours of
+ * Settings > Appearance (AMOLED black and white by default); the Windows looks draw the app in that Windows version's colours, corners and icons.
+ */
+object YtxLook {
+    val ids = listOf("material", "win11", "win10", "win7", "xp", "win95")
+    var id by mutableStateOf("material")
+        private set
+    private fun sp(c: Context) = c.getSharedPreferences("ytx_look", Context.MODE_PRIVATE)
+    fun load(c: Context) { id = sp(c).getString("look", "material")?.takeIf { it in ids } ?: "material" }
+    fun choose(c: Context, v: String) { id = v; sp(c).edit().putString("look", v).apply(); apply() }
+    val windows get() = id != "material"
+    fun name(v: String) = when (v) {
+        "win11" -> "Windows 11"; "win10" -> "Windows 10"; "win7" -> "Windows 7"; "xp" -> "Windows XP"; "win95" -> "Windows 95"
+        else -> "Material"
+    }
+    /** The Pulse look the icons and the per-look controls (PIcon, PSwitch, PRadio) are drawn in. */
+    fun pTheme(): com.umutk.pulse.PTheme = if (windows) com.umutk.pulse.Themes.first { it.id == id }
+        else com.umutk.pulse.Themes.first { it.id == if (ThemeSettings.mode == "amoled") "amoled" else "material" }
+    /** YTX runs in its own process: its look is the process's look (set before the first frame and on every change). */
+    fun apply() {
+        com.umutk.pulse.Look.theme = pTheme()
+        com.umutk.pulse.Look.resolved = null
+        com.umutk.pulse.Look.accentIdx = -1
+    }
+}
+
+/** The colours of a Windows look as a Material scheme (flat, opaque: no gradient, no glass). */
+private fun windowsScheme(t: com.umutk.pulse.PTheme): ColorScheme {
+    val acc = t.accent.copy(alpha = 1f)
+    val onAcc = com.umutk.pulse.onAccent(acc)
+    fun mix(a: Color, b: Color, f: Float) = androidx.compose.ui.graphics.lerp(a, b, f)
+    val page = t.bg
+    val card = if (t.dark) mix(t.bg, Color.White, .08f) else t.panel
+    return if (t.dark) darkColorScheme(
+        primary = acc, onPrimary = onAcc, primaryContainer = mix(page, acc, .35f), onPrimaryContainer = t.text,
+        secondary = t.sub, onSecondary = page, secondaryContainer = mix(page, t.text, .14f), onSecondaryContainer = t.text,
+        tertiary = acc, onTertiary = onAcc, tertiaryContainer = mix(page, t.text, .10f), onTertiaryContainer = t.text,
+        background = page, onBackground = t.text, surface = page, onSurface = t.text,
+        surfaceVariant = card, onSurfaceVariant = t.sub,
+        surfaceContainerLowest = page, surfaceContainerLow = mix(page, Color.White, .04f), surfaceContainer = mix(page, Color.White, .06f),
+        surfaceContainerHigh = card, surfaceContainerHighest = mix(page, Color.White, .14f),
+        outline = t.line, outlineVariant = t.line,
+    ) else lightColorScheme(
+        primary = acc, onPrimary = onAcc, primaryContainer = mix(Color.White, acc, .22f), onPrimaryContainer = Color.Black,
+        secondary = t.sub, onSecondary = Color.White, secondaryContainer = mix(page, t.line, .35f), onSecondaryContainer = t.text,
+        tertiary = acc, onTertiary = onAcc, tertiaryContainer = mix(page, t.line, .25f), onTertiaryContainer = t.text,
+        background = page, onBackground = t.text, surface = page, onSurface = t.text,
+        surfaceVariant = mix(page, t.line, .3f), onSurfaceVariant = t.sub,
+        surfaceContainerLowest = t.panel, surfaceContainerLow = mix(page, t.panel, .5f), surfaceContainer = mix(page, t.line, .15f),
+        surfaceContainerHigh = mix(page, t.line, .28f), surfaceContainerHighest = mix(page, t.line, .4f),
+        outline = t.line, outlineVariant = t.line,
+    )
+}
+
+private fun windowsShapes(t: com.umutk.pulse.PTheme): Shapes {
+    val r = RoundedCornerShape(t.radius)
+    return Shapes(extraSmall = r, small = r, medium = r, large = r, extraLarge = r)
+}
 
 
 fun schemeFor(context: Context, seedHex: String?, dark: Boolean): ColorScheme =
     if (seedHex == null && ThemeSettings.wallpaperAvailable) {
         if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    } else if (seedHex.equals(SEED_MONO, ignoreCase = true)) {
+        monoScheme(dark)
     } else if (seedHex.equals(SEED_YOUTUBE, ignoreCase = true)) {
         youTubeScheme(dark)
     } else {
@@ -522,7 +619,7 @@ fun schemeFor(context: Context, seedHex: String?, dark: Boolean): ColorScheme =
     }
 
 @Composable
-fun isDarkTheme(): Boolean = when (ThemeSettings.mode) {
+fun isDarkTheme(): Boolean = if (YtxLook.windows) YtxLook.pTheme().dark else when (ThemeSettings.mode) {
     "dark", "amoled" -> true
     "light" -> false
     else -> isSystemInDarkTheme()
@@ -532,9 +629,14 @@ fun isDarkTheme(): Boolean = when (ThemeSettings.mode) {
 @Composable
 fun YtxTubeTheme(content: @Composable () -> Unit) {
     val dark = isDarkTheme()
-    val isAmoled = ThemeSettings.mode == "amoled"
+    val look = YtxLook.id
+    val win = YtxLook.windows
+    val isAmoled = !win && ThemeSettings.mode == "amoled"
     val context = LocalContext.current
-    val baseScheme = schemeFor(context, ThemeSettings.seed, dark)
+    // the icons and controls follow YTX's look at once (Look.theme is state: everything that reads it is drawn again)
+    val pt = remember(look, ThemeSettings.mode) { YtxLook.pTheme() }
+    SideEffect { if (com.umutk.pulse.Look.theme !== pt || com.umutk.pulse.Look.resolved != null) YtxLook.apply() }
+    val baseScheme = if (win) remember(pt) { windowsScheme(pt) } else schemeFor(context, ThemeSettings.seed, dark)
     val scheme = if (isAmoled) {
         baseScheme.copy(
             background = Color.Black,
@@ -552,8 +654,9 @@ fun YtxTubeTheme(content: @Composable () -> Unit) {
     } else baseScheme
 
     SystemBars(dark, scheme.surface)
-    MaterialTheme(colorScheme = scheme, shapes = ExpressiveShapes, typography = Typography()) {
+    MaterialTheme(colorScheme = scheme, shapes = if (win) remember(pt) { windowsShapes(pt) } else ExpressiveShapes, typography = Typography()) {
         CompositionLocalProvider(
+            com.umutk.pulse.LocalWindowLook provides pt,
 
             LocalRippleConfiguration provides null,
 

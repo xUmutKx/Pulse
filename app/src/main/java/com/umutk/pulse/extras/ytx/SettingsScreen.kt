@@ -143,16 +143,22 @@ fun SettingsScreen(
     var showTaste by remember { mutableStateOf(false) }
     var cacheMessage by remember { mutableStateOf<String?>(null) }
 
-    if (showTaste) { YourTasteScreen(onBack = { showTaste = false }, contentPadding = contentPadding); return }
-    BackHandler(enabled = open.isNotEmpty()) { open = "" }
+    var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    val q = query.trim()
 
+    if (showTaste) { YourTasteScreen(onBack = { showTaste = false }, contentPadding = contentPadding); return }
+    BackHandler(enabled = open.isNotEmpty() || q.isNotEmpty()) { if (q.isNotEmpty()) query = "" else open = "" }
+
+    /** A section; while searching it shows (opened) only when its title or one of its rows' titles ([keys]) has the words, and then only those rows. */
     @Composable
-    fun Section(id: String, icon: String, title: String, value: String, content: @Composable () -> Unit) {
-        val on = open == id
+    fun Section(id: String, icon: String, title: String, value: String, keys: List<String> = emptyList(), content: @Composable () -> Unit) {
+        val titleHit = q.isNotEmpty() && title.contains(q, ignoreCase = true)
+        if (q.isNotEmpty() && !titleHit && keys.none { it.contains(q, ignoreCase = true) }) return
+        val on = open == id || q.isNotEmpty()
         val turn by androidx.compose.animation.core.animateFloatAsState(if (on) 0f else -90f, androidx.compose.animation.core.tween(180), label = "chev")
         Column(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(18.dp)).background(if (on) c.surfaceContainerHigh else Color.Transparent)) {
             Row(
-                Modifier.fillMaxWidth().clickable { open = if (on) "" else id }.padding(horizontal = 10.dp, vertical = 12.dp),
+                Modifier.fillMaxWidth().clickable(enabled = q.isEmpty()) { open = if (on) "" else id }.padding(horizontal = 10.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(c.primary.copy(alpha = .14f)), contentAlignment = Alignment.Center) {
@@ -163,7 +169,9 @@ fun SettingsScreen(
                 if (value.isNotEmpty() && !on) Text(value, color = c.onSurfaceVariant, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 130.dp))
                 com.umutk.pulse.PIcon("chevron", c.onSurfaceVariant, 16.dp, Modifier.padding(start = 6.dp).graphicsLayer { rotationZ = turn })
             }
-            if (on) Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 12.dp)) { content() }
+            if (on) Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 12.dp)) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalSettingsQuery provides if (titleHit) "" else q) { content() }
+            }
         }
     }
 
@@ -176,20 +184,24 @@ fun SettingsScreen(
                 .padding(bottom = contentPadding.calculateBottomPadding() + 24.dp)
         ) {
             Spacer(Modifier.height(2.dp))
-            SettingsProfileCard(profile = Account.profile, onSignIn = onSignIn, onRequestSignOut = { showSignOutConfirm = true }, onAccountSwitched = onAccountSwitched)
-            Spacer(Modifier.height(12.dp))
-            SettingsLivePreview()
-            Spacer(Modifier.height(8.dp))
-            Section("look", "palette", I18n.t("appearance_theme", "Appearance & Theme"), if (GlassSettings.enabled) "Glass" else "Material") { AppearanceThemeContent(context) }
-            Section("bar", "sizes", com.umutk.pulse.tr("Progress bar", "İlerleme çubuğu"), ScrubberStyle.fill) { ProgressBarContent() }
-            Section("play", "play", com.umutk.pulse.tr("Player & downloads", "Oynatıcı ve indirmeler"), QualityPreference.videoQualityDisplay) { GeneralModificationContent(context) }
+            SettingsSearchField(query) { query = it }
+            Spacer(Modifier.height(10.dp))
+            if (q.isEmpty()) {
+                SettingsProfileCard(profile = Account.profile, onSignIn = onSignIn, onRequestSignOut = { showSignOutConfirm = true }, onAccountSwitched = onAccountSwitched)
+                Spacer(Modifier.height(12.dp))
+                SettingsLivePreview()
+                Spacer(Modifier.height(8.dp))
+            }
+            Section("look", "palette", I18n.t("appearance_theme", "Appearance & Theme"), YtxLook.name(YtxLook.id), appearanceKeys()) { AppearanceThemeContent(context) }
+            Section("bar", "sizes", com.umutk.pulse.tr("Progress bar", "İlerleme çubuğu"), fillName(ScrubberStyle.fill), progressKeys()) { ProgressBarContent() }
+            Section("play", "play", com.umutk.pulse.tr("Player & downloads", "Oynatıcı ve indirmeler"), QualityPreference.videoQualityDisplay, playerKeys()) { GeneralModificationContent(context) }
             Section("lang", "globe", I18n.t("language", "Language"), LanguageSettings.currentDisplay()) { LanguageContent(context) { open = "" } }
-            Section("store", "storage", I18n.t("storage_usage", "Storage"), "") {
+            Section("store", "storage", I18n.t("storage_usage", "Storage"), "", listOf(I18n.t("cache_cleared", "Cache"), com.umutk.pulse.tr("Cache", "Önbellek"))) {
                 StorageUsageContent(context) { cacheMessage = I18n.t("cache_cleared", "Cache cleared successfully") }
                 cacheMessage?.let { Text(it, color = c.primary, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)) }
             }
             // the taste page is a page of its own (a long list of topics and channels)
-            Row(
+            if (q.isEmpty() || com.umutk.pulse.tr("Your taste", "Zevkin").contains(q, ignoreCase = true)) Row(
                 Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(18.dp)).clickable { showTaste = true }.padding(horizontal = 10.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -199,7 +211,7 @@ fun SettingsScreen(
                 Text(com.umutk.pulse.tr("Your taste", "Zevkin"), color = c.onSurface, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 14.dp))
                 com.umutk.pulse.PIcon("chevron", c.onSurfaceVariant, 16.dp, Modifier.padding(start = 6.dp).graphicsLayer { rotationZ = -90f })
             }
-            Section("about", "info", com.umutk.pulse.tr("About", "Hakkında"), com.umutk.pulse.BuildConfig.VERSION_NAME) {
+            Section("about", "info", com.umutk.pulse.tr("About", "Hakkında"), com.umutk.pulse.BuildConfig.VERSION_NAME, listOf(com.umutk.pulse.tr("Check for updates", "Güncellemeleri denetle"))) {
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onCheckUpdate() }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     com.umutk.pulse.PIcon("refresh", c.onSurface, 20.dp)
                     Text(com.umutk.pulse.tr("Check for updates", "Güncellemeleri denetle"), color = c.onSurface, fontSize = 14.sp, modifier = Modifier.weight(1f).padding(start = 12.dp))
@@ -228,23 +240,12 @@ fun SettingsScreen(
 @Composable
 private fun SettingsLivePreview() {
     val c = MaterialTheme.colorScheme
-    val turn by androidx.compose.animation.core.rememberInfiniteTransition(label = "spv").animateFloat(0f, 1f,
-        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(6000, easing = androidx.compose.animation.core.LinearEasing)), label = "spvT")
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surfaceContainerHigh).padding(12.dp)) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(14.dp))
             .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(c.primary.copy(alpha = .55f), c.tertiary.copy(alpha = .45f), Color.Black))), contentAlignment = Alignment.Center) {
             Box(Modifier.size(46.dp).clip(CircleShape).background(Color.Black.copy(alpha = .45f)), contentAlignment = Alignment.Center) { com.umutk.pulse.PIcon("play", Color.White, 22.dp) }
-            androidx.compose.foundation.Canvas(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(14.dp)) {
-                val ph = if (ScrubberStyle.animate) turn else 0f
-                val h = ScrubberStyle.thick.dp.toPx(); val y = size.height - h; val w = size.width * (.25f + .5f * turn)
-                drawRect(Color.White.copy(alpha = .25f), androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Size(size.width, h))
-                val o = androidx.compose.ui.geometry.Offset(0f, y); val sz = androidx.compose.ui.geometry.Size(w, h)
-                when (ScrubberStyle.fill) {
-                    "rainbow" -> drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(List(7) { Color.hsv(((it * 60f + ph * 360f) % 360f + 360f) % 360f, .85f, 1f) }, 0f, size.width), o, sz)
-                    "hue" -> drawRect(Color.hsv((ph * 360f) % 360f, .8f, 1f), o, sz)
-                    else -> drawRect(Color(ScrubberStyle.color), o, sz)
-                }
-            }
+            // the progress bar exactly as the player draws it under a video (the cat and its rainbow too)
+            ScrubberPreview(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), onVideo = true)
         }
         Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(30.dp).clip(CircleShape).background(c.primary))
@@ -355,6 +356,14 @@ private fun AppearanceThemeContent(context: Context) {
             .fillMaxWidth()
             .padding(vertical = 4.dp)
     ) {
+        var lookDialog by remember { mutableStateOf(false) }
+        var modeDialog by remember { mutableStateOf(false) }
+        SettingsValueRow("palette", com.umutk.pulse.tr("Look", "Görünüm"), YtxLook.name(YtxLook.id)) { lookDialog = true }
+        if (!YtxLook.windows) SettingsValueRow("light", I18n.t("theme_mode", "Theme mode"), modeName(ThemeSettings.mode)) { modeDialog = true }
+        if (lookDialog) SettingsRadioDialog(com.umutk.pulse.tr("Look", "Görünüm"), YtxLook.ids.map { it to YtxLook.name(it) }, YtxLook.id,
+            onPick = { YtxLook.choose(context, it); lookDialog = false }, onDismiss = { lookDialog = false })
+        if (modeDialog) SettingsRadioDialog(I18n.t("theme_mode", "Theme mode"), listOf("amoled", "dark", "light", "system").map { it to modeName(it) }, ThemeSettings.mode,
+            onPick = { ThemeSettings.chooseMode(it); YtxLook.apply(); modeDialog = false }, onDismiss = { modeDialog = false })
         SettingsSwitchRow(
             title = I18n.t("liquid_glass", "Liquid Glass"),
             subtitle = if (GlassSettings.enabled) {
@@ -403,7 +412,13 @@ private fun AppearanceThemeContent(context: Context) {
             checked = HomePreview.enabled,
             onCheckedChange = { HomePreview.setEnabled(navCtx, it) },
         )
-        Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        SettingsSwitchRow(
+            title = com.umutk.pulse.tr("Hide watched videos on Home", "İzlenenleri ana sayfada gizle"),
+            subtitle = com.umutk.pulse.tr("New recommendations in their place", "Yerlerine yeni öneriler"),
+            checked = HideWatched.on,
+            onCheckedChange = { HideWatched.set(it) },
+        )
+        if (settingsMatch(com.umutk.pulse.tr("Video / videos split", "Video / video listesi oranı"))) Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
             Text(com.umutk.pulse.tr("Video / videos split", "Video / video listesi oranı") + "  " + NavSettings.splitPct + " / " + (100 - NavSettings.splitPct), fontWeight = FontWeight.Medium, fontSize = 14.sp)
             androidx.compose.material3.Slider(
                 value = NavSettings.splitPct.toFloat(), onValueChange = { NavSettings.updateSplit(navCtx, it.toInt()) },
@@ -411,58 +426,12 @@ private fun AppearanceThemeContent(context: Context) {
             )
         }
 
-        HorizontalDivider(color = c.onSurface.copy(alpha = 0.08f), modifier = Modifier.padding(vertical = 4.dp))
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 8.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(I18n.t("theme_mode", "Theme mode"), fontWeight = FontWeight.Medium, fontSize = 14.sp)
-                    Text(I18n.t("theme_mode_sub", "Choose how the app looks"), color = c.onSurfaceVariant, fontSize = 12.sp)
-                }
-            }
-            Spacer(Modifier.height(10.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-            listOf(
-                "system" to I18n.t("theme_system", "System"),
-                "dark" to I18n.t("theme_dark", "Dark"),
-                "light" to I18n.t("theme_light", "Light"),
-                "amoled" to I18n.t("theme_amoled", "AMOLED"),
-            ).forEach { (mode, label) ->
-                val on = ThemeSettings.mode == mode
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .pressable { ThemeSettings.chooseMode(mode) }
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(if (on) c.primary else c.surfaceContainerHigh)
-                        .padding(vertical = 10.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        label,
-                        color = if (on) c.onPrimary else c.onSurfaceVariant,
-                        fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
-                        fontSize = 12.sp
-                    )
-                }
-            }
-            }
-        }
-
-        HorizontalDivider(color = c.onSurface.copy(alpha = 0.08f))
-
-        Column(
+        if (!YtxLook.windows && settingsMatch(I18n.t("color_palette", "Color palette"))) Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(vertical = 12.dp)
         ) {
+            HorizontalDivider(color = c.onSurface.copy(alpha = 0.08f), modifier = Modifier.padding(bottom = 12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(I18n.t("color_palette", "Color palette"), fontWeight = FontWeight.Medium, fontSize = 14.sp)
@@ -505,7 +474,7 @@ private fun AppearanceThemeContent(context: Context) {
                             contentAlignment = Alignment.Center,
                         ) {
                             if (selected) {
-                                Icon(Icons.Rounded.Check, "Selected", tint = scheme.onPrimary, modifier = Modifier.size(18.dp))
+                                com.umutk.pulse.PIcon("check", scheme.onPrimary, 18.dp)
                             }
                         }
                         Spacer(Modifier.height(5.dp))
@@ -529,6 +498,7 @@ private fun SettingsClickRow(
     subtitle: String,
     onClick: () -> Unit,
 ) {
+    if (!settingsMatch(title)) return
     val c = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
@@ -559,12 +529,7 @@ private fun SettingsClickRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Icon(
-            Icons.AutoMirrored.Rounded.NavigateNext,
-            contentDescription = null,
-            tint = c.onSurfaceVariant.copy(alpha = 0.6f),
-            modifier = Modifier.size(20.dp),
-        )
+        com.umutk.pulse.PIcon("chevron", c.onSurfaceVariant.copy(alpha = 0.6f), 16.dp, Modifier.graphicsLayer { rotationZ = -90f })
     }
 }
 
@@ -1797,6 +1762,7 @@ private fun SettingsSwitchRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
+    if (!settingsMatch(title)) return
     val c = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
@@ -1816,20 +1782,19 @@ private fun SettingsSwitchRow(
                 fontSize = 14.sp,
                 color = c.onSurface,
             )
-            Spacer(Modifier.height(1.dp))
-            Text(
-                text = subtitle,
-                color = c.onSurfaceVariant,
-                fontSize = 11.5.sp,
-                lineHeight = 15.sp,
-            )
+            if (subtitle.isNotEmpty()) {
+                Spacer(Modifier.height(1.dp))
+                Text(
+                    text = subtitle,
+                    color = c.onSurfaceVariant,
+                    fontSize = 11.5.sp,
+                    lineHeight = 15.sp,
+                )
+            }
         }
         Spacer(Modifier.width(6.dp))
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(checkedTrackColor = c.primary),
-        )
+        // the switch of YTX's look (Material, AMOLED outline, or the Windows toggle / check box)
+        com.umutk.pulse.PSwitch(checked, onCheckedChange)
     }
 }
 
@@ -1837,28 +1802,14 @@ private fun SettingsSwitchRow(
 @Composable
 private fun ProgressBarContent() {
     val c = MaterialTheme.colorScheme
-    @Composable fun chips(items: List<Pair<String, String>>, sel: String, on: (String) -> Unit) =
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items.forEach { (k, n) -> androidx.compose.material3.FilterChip(selected = sel == k, onClick = { on(k) }, label = { Text(n) }) }
-        }
-    // a live sample of the bar as it is set
-    val turn by androidx.compose.animation.core.rememberInfiniteTransition(label = "pv").animateFloat(0f, 1f,
-        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(6000, easing = androidx.compose.animation.core.LinearEasing)), label = "pvTurn")
-    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(28.dp).padding(vertical = 8.dp)) {
-        val ph = if (ScrubberStyle.animate) turn else 0f
-        val h = ScrubberStyle.thick.dp.toPx(); val y = size.height / 2 - h / 2; val w = size.width * .62f
-        drawRoundRect(c.onSurface.copy(alpha = .15f), androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Size(size.width, h), androidx.compose.ui.geometry.CornerRadius(h / 2))
-        val sz = androidx.compose.ui.geometry.Size(w, h); val o = androidx.compose.ui.geometry.Offset(0f, y); val cr = androidx.compose.ui.geometry.CornerRadius(h / 2)
-        when (ScrubberStyle.fill) {
-            "rainbow" -> drawRoundRect(androidx.compose.ui.graphics.Brush.horizontalGradient(List(7) { Color.hsv(((it * 60f + ph * 360f) % 360f + 360f) % 360f, .85f, 1f) }, 0f, size.width), o, sz, cr)
-            "hue" -> drawRoundRect(Color.hsv((ph * 360f) % 360f, .8f, 1f), o, sz, cr)
-            else -> drawRoundRect(Color(ScrubberStyle.color), o, sz, cr)
-        }
-        if (ScrubberStyle.knob != "none") drawCircle(if (ScrubberStyle.fill == "solid") Color(ScrubberStyle.color) else Color.White, h * 1.6f, androidx.compose.ui.geometry.Offset(w, size.height / 2))
+    var fillDialog by remember { mutableStateOf(false) }
+    var knobDialog by remember { mutableStateOf(false) }
+    // a live sample of the bar as it is set: the real bar of the player, running by itself (the cat and its rainbow too)
+    if (LocalSettingsQuery.current.isEmpty()) Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(14.dp)).background(c.surfaceContainerHighest.copy(alpha = .5f)).padding(horizontal = 10.dp)) {
+        ScrubberPreview(Modifier.fillMaxWidth())
     }
-    Text(com.umutk.pulse.tr("Colours", "Renkler"), fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = c.onSurface)
-    chips(listOf("rainbow" to com.umutk.pulse.tr("Rainbow", "Gökkuşağı"), "solid" to com.umutk.pulse.tr("One colour", "Tek renk"), "hue" to com.umutk.pulse.tr("Colour cycle", "Renk döngüsü")), ScrubberStyle.fill) { ScrubberStyle.fill = it; ScrubberStyle.save() }
-    if (ScrubberStyle.fill == "solid") Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    SettingsValueRow("palette", com.umutk.pulse.tr("Colours", "Renkler"), fillName(ScrubberStyle.fill)) { fillDialog = true }
+    if (ScrubberStyle.fill == "solid" && settingsMatch(com.umutk.pulse.tr("Colours", "Renkler"))) Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         ScrubberStyle.colors.forEach { col ->
             Box(Modifier.size(30.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(col))
                 .then(if (ScrubberStyle.color == col) Modifier.border(3.dp, c.onSurface, androidx.compose.foundation.shape.CircleShape) else Modifier)
@@ -1866,17 +1817,129 @@ private fun ProgressBarContent() {
         }
     }
     if (ScrubberStyle.fill != "solid") SettingsSwitchRow(title = com.umutk.pulse.tr("Moving colours", "Hareketli renkler"), subtitle = "", checked = ScrubberStyle.animate, onCheckedChange = { ScrubberStyle.animate = it; ScrubberStyle.save() })
-    Text(com.umutk.pulse.tr("Thickness", "Kalınlık") + ": " + "%.0f".format(ScrubberStyle.thick), fontSize = 13.sp, color = c.onSurfaceVariant)
-    androidx.compose.material3.Slider(ScrubberStyle.thick, { ScrubberStyle.thick = it }, valueRange = 2f..8f, steps = 5, onValueChangeFinished = { ScrubberStyle.save() })
-    Text(com.umutk.pulse.tr("Knob", "Topuz"), fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = c.onSurface)
+    if (settingsMatch(com.umutk.pulse.tr("Thickness", "Kalınlık"))) {
+        Text(com.umutk.pulse.tr("Thickness", "Kalınlık") + ": " + "%.0f".format(ScrubberStyle.thick), fontSize = 13.sp, color = c.onSurfaceVariant)
+        androidx.compose.material3.Slider(ScrubberStyle.thick, { ScrubberStyle.thick = it }, valueRange = 2f..8f, steps = 5, onValueChangeFinished = { ScrubberStyle.save() })
+    }
     // your own picture or GIF as the knob: chosen once, it moves on the bar (the video player can use the same one)
     val ctx0 = androidx.compose.ui.platform.LocalContext.current
     val pickKnob = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { u ->
         if (u != null && com.umutk.pulse.extras.ui.BarKnob.choose(ctx0, u)) { ScrubberStyle.knob = "custom"; ScrubberStyle.save() }
     }
-    chips(listOf("cat" to com.umutk.pulse.tr("Cat", "Kedi"), "comet" to I18n.t("knob_comet", "Comet"), "custom" to I18n.t("knob_custom", "Picture / GIF"), "dot" to I18n.t("knob_dot", "Dot"), "none" to I18n.t("knob_none", "None")), ScrubberStyle.knob) { k ->
-        if (k == "custom") pickKnob.launch("image/*") else { ScrubberStyle.knob = k; ScrubberStyle.save() }
-    }
+    SettingsValueRow("star", com.umutk.pulse.tr("Knob", "Topuz"), knobName(ScrubberStyle.knob)) { knobDialog = true }
     if (ScrubberStyle.knob == "cat") SettingsSwitchRow(title = com.umutk.pulse.tr("Cat's rainbow", "Kedinin gökkuşağı"), subtitle = "", checked = ScrubberStyle.catRainbow, onCheckedChange = { ScrubberStyle.catRainbow = it; ScrubberStyle.save() })
-    if (ScrubberStyle.knob == "custom") Text(com.umutk.pulse.tr("Choose another", "Başkasını seç"), color = c.primary, fontSize = 13.sp, modifier = Modifier.clickable { pickKnob.launch("image/*") }.padding(vertical = 8.dp))
+    if (ScrubberStyle.knob == "custom") SettingsValueRow("image", com.umutk.pulse.tr("Picture / GIF", "Resim / GIF"), "") { pickKnob.launch("image/*") }
+    if (fillDialog) SettingsRadioDialog(com.umutk.pulse.tr("Colours", "Renkler"), listOf("rainbow", "solid", "hue").map { it to fillName(it) }, ScrubberStyle.fill,
+        onPick = { ScrubberStyle.fill = it; ScrubberStyle.save(); fillDialog = false }, onDismiss = { fillDialog = false })
+    if (knobDialog) SettingsRadioDialog(com.umutk.pulse.tr("Knob", "Topuz"), listOf("cat", "comet", "custom", "dot", "none").map { it to knobName(it) }, ScrubberStyle.knob,
+        onPick = { k -> knobDialog = false; if (k == "custom") pickKnob.launch("image/*") else { ScrubberStyle.knob = k; ScrubberStyle.save() } }, onDismiss = { knobDialog = false })
+}
+
+private fun fillName(v: String) = when (v) {
+    "solid" -> com.umutk.pulse.tr("One colour", "Tek renk"); "hue" -> com.umutk.pulse.tr("Colour cycle", "Renk döngüsü")
+    else -> com.umutk.pulse.tr("Rainbow", "Gökkuşağı")
+}
+
+private fun knobName(v: String) = when (v) {
+    "cat" -> com.umutk.pulse.tr("Cat", "Kedi"); "comet" -> I18n.t("knob_comet", "Comet"); "custom" -> I18n.t("knob_custom", "Picture / GIF")
+    "dot" -> I18n.t("knob_dot", "Dot"); else -> I18n.t("knob_none", "None")
+}
+
+private fun modeName(v: String) = when (v) {
+    "amoled" -> I18n.t("theme_amoled", "AMOLED"); "dark" -> I18n.t("theme_dark", "Dark"); "light" -> I18n.t("theme_light", "Light")
+    else -> I18n.t("theme_system", "System")
+}
+
+/** The row titles of each section: what the search at the top looks in. */
+private fun appearanceKeys() = listOf(
+    com.umutk.pulse.tr("Look", "Görünüm"), I18n.t("theme_mode", "Theme mode"), I18n.t("liquid_glass", "Liquid Glass"),
+    com.umutk.pulse.tr("Fast video", "Hızlı video"), com.umutk.pulse.tr("Keep playing until the next is ready", "Sonraki hazır olana kadar çalmaya devam et"),
+    I18n.t("nav_shorts", "Shorts in the bottom bar"), com.umutk.pulse.tr("Music in the bottom bar", "Alt çubukta Müzik"),
+    com.umutk.pulse.tr("Video preview on Home", "Ana sayfada video önizleme"), com.umutk.pulse.tr("Hide watched videos on Home", "İzlenenleri ana sayfada gizle"),
+    com.umutk.pulse.tr("Video / videos split", "Video / video listesi oranı"),
+    I18n.t("color_palette", "Color palette"), "Windows", "AMOLED", "Material",
+)
+
+private fun progressKeys() = listOf(
+    com.umutk.pulse.tr("Colours", "Renkler"), com.umutk.pulse.tr("Rainbow", "Gökkuşağı"), com.umutk.pulse.tr("Moving colours", "Hareketli renkler"),
+    com.umutk.pulse.tr("Thickness", "Kalınlık"), com.umutk.pulse.tr("Knob", "Topuz"), com.umutk.pulse.tr("Cat's rainbow", "Kedinin gökkuşağı"),
+)
+
+private fun playerKeys() = listOf(
+    I18n.t("use_system_font", "Use System Font"), I18n.t("liquid_glass", "Liquid Glass"), I18n.t("video_gestures", "Video gestures"),
+    I18n.t("quick_player_controls", "Player speed & quality buttons"), I18n.t("enable_pip", "Picture-in-Picture (PiP)"),
+    I18n.t("enable_liquid_mini_player", "Enable Liquid Mini Player"), I18n.t("sponsorblock", "SponsorBlock"), I18n.t("auto_skip_segments", "Automatically skip segments"),
+    I18n.t("video_quality", "Video Quality"), I18n.t("shorts_quality", "Shorts Quality"),
+    com.umutk.pulse.tr("Video download folder", "Video indirme klasörü"), com.umutk.pulse.tr("Audio download folder", "Ses indirme klasörü"),
+)
+
+/** What the search field at the top of Settings holds inside a section ("" = every row shows). */
+private val LocalSettingsQuery = androidx.compose.runtime.compositionLocalOf { "" }
+
+/** True when a row with this title shows under the current search. */
+@Composable
+private fun settingsMatch(title: String): Boolean = LocalSettingsQuery.current.let { it.isEmpty() || title.contains(it, ignoreCase = true) }
+
+/** The search field at the top of Settings: it keeps only the rows whose title has the words. */
+@Composable
+private fun SettingsSearchField(value: String, onChange: (String) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(if (YtxLook.windows) YtxLook.pTheme().radius else 24.dp)
+    Row(
+        Modifier.fillMaxWidth().height(46.dp).clip(shape).background(c.surfaceContainerHigh)
+            .then(if (YtxLook.windows) Modifier.border(1.dp, c.outline, shape) else Modifier).padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        com.umutk.pulse.PIcon("search", c.onSurfaceVariant, 18.dp)
+        Box(Modifier.weight(1f).padding(horizontal = 10.dp), contentAlignment = Alignment.CenterStart) {
+            if (value.isEmpty()) Text(com.umutk.pulse.tr("Search settings", "Ayarlarda ara"), color = c.onSurfaceVariant, fontSize = 14.sp, maxLines = 1)
+            BasicTextField(value, onChange, singleLine = true, textStyle = TextStyle(color = c.onSurface, fontSize = 14.sp),
+                cursorBrush = SolidColor(c.primary), modifier = Modifier.fillMaxWidth())
+        }
+        if (value.isNotEmpty()) Box(Modifier.size(32.dp).clip(CircleShape).clickable { onChange("") }, contentAlignment = Alignment.Center) {
+            com.umutk.pulse.PIcon("close", c.onSurfaceVariant, 16.dp)
+        }
+    }
+}
+
+/** A full-width row: icon, title and the value at the right; it opens a choice. */
+@Composable
+private fun SettingsValueRow(icon: String, title: String, value: String, onClick: () -> Unit) {
+    val hit = settingsMatch(title) || (value.isNotEmpty() && settingsMatch(value)) || (icon == "palette" && LocalSettingsQuery.current.let { q -> YtxLook.ids.any { YtxLook.name(it).contains(q, ignoreCase = true) } })
+    if (!hit) return
+    val c = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).pressable(pressedScale = 1f, onClick = onClick).padding(vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        com.umutk.pulse.PIcon(icon, c.onSurfaceVariant, 20.dp)
+        Text(title, color = c.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(start = 14.dp))
+        if (value.isNotEmpty()) Text(value, color = c.onSurfaceVariant, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 150.dp))
+        com.umutk.pulse.PIcon("chevron", c.onSurfaceVariant, 16.dp, Modifier.padding(start = 6.dp).graphicsLayer { rotationZ = -90f })
+    }
+}
+
+/** A choice of one: radio rows in YTX's look (the radio of each Windows look, or Material's). */
+@Composable
+private fun SettingsRadioDialog(title: String, options: List<Pair<String, String>>, selected: String, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title, fontWeight = FontWeight.Bold, fontSize = 18.sp) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                options.forEach { (k, label) ->
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { onPick(k) }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        com.umutk.pulse.PRadio(k == selected) { onPick(k) }
+                        Text(label, color = c.onSurface, fontSize = 15.sp, modifier = Modifier.padding(start = 6.dp))
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { androidx.compose.material3.TextButton(onDismiss) { Text(com.umutk.pulse.tr("Cancel", "Vazgeç"), color = c.primary) } },
+        containerColor = c.surfaceContainerHighest,
+        shape = MaterialTheme.shapes.extraLarge,
+    )
 }

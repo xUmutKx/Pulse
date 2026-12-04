@@ -147,6 +147,9 @@ class YtxActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         YTXTubeApplication.init(this)
         YtxPerf.load(this)
+        // YTX's own look (AMOLED black and white by default, or a Windows look) is in place before the first frame
+        YtxLook.load(this)
+        com.umutk.pulse.AppLookGuard.enter({ YtxLook.apply() }, {})
         // the home of the last time is read from the disk while the window is made (it shows on the first frame; the new feed replaces it)
         FeedCache.prefetch("home")
         super.onCreate(savedInstanceState)
@@ -171,6 +174,11 @@ class YtxActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        YtxLook.apply()
     }
 
     override fun onResume() {
