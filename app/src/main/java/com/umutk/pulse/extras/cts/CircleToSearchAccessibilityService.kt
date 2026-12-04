@@ -182,8 +182,17 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
             android.accessibilityservice.AccessibilityServiceInfo.FLAG_REQUEST_ENHANCED_WEB_ACCESSIBILITY or
             android.accessibilityservice.AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS or
             // Route volume/power keys through onKeyEvent so hardware triggers work
-            android.accessibilityservice.AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
+            android.accessibilityservice.AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS or
+            // Pulse: the accessibility button / shortcut (both volume keys held) opens the search too: a way in when the home-bar hold is taken (Samsung)
+            android.accessibilityservice.AccessibilityServiceInfo.FLAG_REQUEST_ACCESSIBILITY_BUTTON
         serviceInfo = info
+        runCatching {
+            accessibilityButtonController.registerAccessibilityButtonCallback(object : android.accessibilityservice.AccessibilityButtonController.AccessibilityButtonCallback() {
+                override fun onClicked(controller: android.accessibilityservice.AccessibilityButtonController) { performCapture(null) }
+            })
+        }
+        // Pulse: holding volume down opens the search by default (once; it can be switched off), so there is always a way that works
+        if (!prefs.contains(KEY_TRIGGER_LONG_VOL_DOWN)) prefs.edit().putBoolean(KEY_TRIGGER_LONG_VOL_DOWN, true).apply()
         
         prefs.registerOnSharedPreferenceChangeListener(prefsListener)
         overlayPrefs.registerOnSharedPreferenceChangeListener(overlayPrefsListener)

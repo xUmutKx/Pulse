@@ -136,6 +136,25 @@ object CtsSystem {
             ASSIST_KEYS.forEach { k -> if (get(k) == "0") add("settings put secure $k 1") }
         }
         if (fix.isNotEmpty()) Privilege.run(fix.joinToString("; "))
+        fallbacks(c)
+    }
+
+    /**
+     * Ways in besides the home-bar hold (Samsung's own hold can still win): the accessibility shortcut (both volume keys held) goes to
+     * Pulse's service, which opens the search instead of switching itself off, and the hold keys are also set where some phones keep them
+     * (the global table). Only where nothing else was chosen; root / Shizuku.
+     */
+    private fun fallbacks(c: Context) {
+        val cmds = buildList {
+            val sc = get("accessibility_shortcut_target_service")
+            if (sc.isEmpty() || sc == "null") {
+                add("settings put secure accessibility_shortcut_target_service ${a11y(c)}")
+                add("settings put secure accessibility_shortcut_dialog_shown 1")
+            }
+            (SEARCH_KEYS).forEach { k -> if (Privilege.run("settings get global $k").text.trim() == "1") add("settings put global $k 0") }
+            ASSIST_KEYS.forEach { k -> if (Privilege.run("settings get global $k").text.trim() == "0") add("settings put global $k 1") }
+        }
+        if (cmds.isNotEmpty()) Privilege.run(cmds.joinToString("; "))
     }
 
     /**
