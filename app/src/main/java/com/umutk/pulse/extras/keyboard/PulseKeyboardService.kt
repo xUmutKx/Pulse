@@ -1290,6 +1290,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         if (quickClip != null && !quickPinned) { if (SystemClock.uptimeMillis() - quickAt > 60_000L) { quickClip = null; quickDeadline = 0L } else armQuick() }
         applyCtsBlock()
         startShotWatch()
+        // a screenshot taken in another app while this keyboard was away is offered the moment it comes back
+        scope.launch { runCatching { checkShot(fromStart = true) } }
         kbOpenAt = SystemClock.uptimeMillis()
         // a picture still waiting is looked at again from the moment the keyboard is up
         if ((shotItem != null || shotVideo != null) && !shotPinned) { shotExpiry.removeCallbacks(shotExpire); shotExpiry.postDelayed(shotExpire, 15_000L) }

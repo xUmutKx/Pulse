@@ -576,6 +576,13 @@ private fun LayoutPanel(th: KbTheme, st: KbState, keyH: androidx.compose.ui.unit
                 Box(Modifier.padding(start = 6.dp).size(20.dp)) { if (on) Icon(kbIcon(th, "Check"), null, tint = th.accent, modifier = Modifier.size(20.dp)) }
             }
         }
+        // the key set (F keys, Shift, Ctrl, arrows ...) sits with the layouts, with a picture like theirs
+        Row(Modifier.fillMaxWidth().clickable { st.panel = "keyset" }.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(kbIcon(th, "Keyboard"), null, tint = th.text, modifier = Modifier.size(22.dp))
+            Text(tr("Key set", "Tuş seti"), color = th.text, fontSize = 16.sp, modifier = Modifier.weight(1f).padding(start = 12.dp))
+            KeySetMiniPreview(th)
+            Spacer(Modifier.width(26.dp))
+        }
         // where the keys sit: full width, one hand at the left or right, split in two halves
         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("off" to tr("Full", "Tam"), "left" to tr("Left", "Sol"), "right" to tr("Right", "Sağ"), "split" to tr("Split", "Bölünmüş")).forEach { (v, label) ->
@@ -592,9 +599,20 @@ private fun LayoutPanel(th: KbTheme, st: KbState, keyH: androidx.compose.ui.unit
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().clickable { st.panel = "keyset" }.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(kbIcon(th, "Keyboard"), null, tint = th.text, modifier = Modifier.size(22.dp))
-            Text(tr("Key set", "Tuş seti"), color = th.text, fontSize = 16.sp, modifier = Modifier.weight(1f).padding(start = 12.dp))
+    }
+}
+
+/** A small picture of the key set: Esc, Tab, Ctrl, Alt, the F keys and the arrows. */
+@Composable
+private fun KeySetMiniPreview(th: KbTheme) {
+    val rows = listOf(listOf("Esc", "Tab", "Ctrl", "Alt"), listOf("F1", "F2", "F3", "F4"), listOf("←", "↑", "↓", "→"))
+    Box(Modifier.width(72.dp).height(30.dp).clip(RoundedCornerShape(5.dp)).background(th.bg).padding(2.dp)) {
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            rows.forEach { row ->
+                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+                    row.forEach { label -> Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(th.key), contentAlignment = Alignment.Center) { Text(label, color = th.text, fontSize = 4.5.sp, maxLines = 1) } }
+                }
+            }
         }
     }
 }
