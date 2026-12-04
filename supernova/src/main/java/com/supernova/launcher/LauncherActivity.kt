@@ -1058,6 +1058,19 @@ class LauncherActivity :
             return
         }
         PulseBridge.refreshGames(this)
+        // Pulse: this activity was made again (the system let it go behind an app): it opens on the page that was left, not the first
+        if (!stoppedOnce && keptPage >= 0 && !viewModel.state.value.prefs.homeReturnToDefaultPage) {
+            val page = keptPage
+            binding.workspacePager.postDelayed({
+                val count = workspaceAdapter.realPageCount
+                if (count > 0) {
+                    val p = page.coerceIn(0, count - 1)
+                    binding.workspacePager.setCurrentItem(workspaceAdapter.centerPosition(p), false)
+                    viewModel.setCurrentPage(p)
+                    binding.pageIndicator.onPageScrolled(p, 0f)
+                }
+            }, 120)
+        }
         // Pulse: the home screen is clean by default (no page bar sliding at the bottom, no swipe arrow); an older saved choice is cleared once
         getSharedPreferences("pulse_home", MODE_PRIVATE).let { sp ->
             if (!sp.getBoolean("clean1", false)) {
@@ -1085,6 +1098,11 @@ class LauncherActivity :
             if (!sp.getBoolean("dock15", false) && resources.configuration.smallestScreenWidthDp < 600) {
                 sp.edit().putBoolean("dock15", true).apply()
                 viewModel.set(com.supernova.launcher.data.Pref.dockLift, 15)
+            }
+            // back from an app (by Back or Home) the home stays on the page it was left on; a home press on the home screen still goes to the first page
+            if (!sp.getBoolean("keepPage", false)) {
+                sp.edit().putBoolean("keepPage", true).apply()
+                viewModel.set(com.supernova.launcher.data.Pref.homeReturnToDefaultPage, false)
             }
             // long app names wrap under the icon (up to three lines) instead of being cut on one line
             if (!sp.getBoolean("lines3", false)) {
@@ -1131,6 +1149,7 @@ class LauncherActivity :
     private var stoppedLocked = false
 
     override fun onStop() {
+        keptPage = viewModel.state.value.currentPage
         stoppedLocked = com.supernova.launcher.ui.BlackFade.locked(this)
         stoppedOnce = true
         // The launched app covers the launcher now: its circle can go, and
@@ -5720,6 +5739,8 @@ class LauncherActivity :
         private const val DOCK_SLOT_TIGHT_EXTRA_DP = 8
 
         private const val WALLPAPER_ZOOM_MS = 250L
+        // Pulse: the page in view when the launcher last went behind an app, for an activity made again
+        @Volatile private var keptPage = -1
     }
 
     // Pulse: the dock's lift above the bottom, in percent of the screen height; upright and on a phone only (sideways and on a tablet it stays down)

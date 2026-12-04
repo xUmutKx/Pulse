@@ -285,6 +285,7 @@ private val WHATS_NEW = listOf(
     "home" to tr("Launcher: home icons a tenth closer, long app names wrap to three lines, no remove bar while dragging, drawer and folder menus are one row of icons.",
         "Başlatıcı: ana ekran ikonları %10 daha yakın, uzun uygulama adları üç satıra iner, sürüklerken kaldırma çubuğu çıkmaz, çekmece ve klasör menüleri tek satır ikon."),
     "video" to tr("YTX: a new, lighter home feed for smooth scrolling.", "YTX: akıcı kaydırma için yeni, hafif ana sayfa akışı."),
+    "home" to tr("Back from an app opened on page 2, the home stays on page 2.", "2. sayfadan açılan uygulamadan dönünce ana ekran 2. sayfada kalır."),
     "home" to tr("Dock and apps: their places are set over the real home screen, live (Settings > Positions); the dock sits higher when the phone is upright. Windows desktop widgets resize like Supernova's: drag any edge, in whole cells.",
         "Dock ve uygulamalar: yerleri gerçek ana ekranın üstünde canlı ayarlanır (Ayarlar > Konumlar); telefon dikeyken dock daha yukarıda. Windows masaüstü widget'ları Supernova gibi boyutlanır: herhangi bir kenarı sürükle, tam hücrelerle."),
     "home" to tr("Launcher sideways: the home grid fixed (no icons over each other, centred), empty dock places show recent apps, home icons a little lower; the narrower sizes are for phones only.",
