@@ -447,6 +447,10 @@ fun DebloatScreen(onBack: () -> Unit) {
                             Text(labels[pkg] ?: pkg, color = T.text, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                             Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 LevelBadge(level)
+                                // how much space the app takes (its app files, plus its data when usage access is given)
+                                val size by androidx.compose.runtime.produceState(-1L, pkg) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { appSizeOf(ctx, pkg) } }
+                                if (size > 0) Text(sizeText(size), color = T.text, fontSize = 10.sp, maxLines = 1, softWrap = false,
+                                    modifier = Modifier.border(1.dp, T.line, RoundedCornerShape(50)).padding(horizontal = 6.dp, vertical = 1.dp))
                                 if (!info?.list.isNullOrBlank()) Text(info!!.list, color = T.sub, fontSize = 9.sp, maxLines = 1, softWrap = false,
                                     modifier = Modifier.border(1.dp, T.line, RoundedCornerShape(50)).padding(horizontal = 6.dp, vertical = 1.dp))
                             }
@@ -498,3 +502,23 @@ private fun FilterPill(label: String, dot: Color, on: Boolean, onClick: () -> Un
 /** The search box: an empty query shows everything, otherwise the name or the package must contain it. */
 private fun matchesQuery(pkg: String, labels: Map<String, String>, query: String): Boolean =
     query.isBlank() || (labels[pkg] ?: pkg).contains(query, ignoreCase = true) || pkg.contains(query, ignoreCase = true)
+
+/** The space [pkg] takes: app + data + cache from the system's storage stats when usage access is given, else the size of its app files (APK and splits). */
+internal fun appSizeOf(ctx: Context, pkg: String): Long {
+    if (android.os.Build.VERSION.SDK_INT >= 26) runCatching {
+        val ssm = ctx.getSystemService(Context.STORAGE_STATS_SERVICE) as android.app.usage.StorageStatsManager
+        val st = ssm.queryStatsForPackage(android.os.storage.StorageManager.UUID_DEFAULT, pkg, android.os.Process.myUserHandle())
+        return st.appBytes + st.dataBytes + st.cacheBytes
+    }
+    return runCatching {
+        val ai = ctx.packageManager.getApplicationInfo(pkg, 0)
+        (listOfNotNull(ai.sourceDir) + ai.splitSourceDirs.orEmpty()).sumOf { File(it).length() }
+    }.getOrDefault(0L)
+}
+
+private fun sizeText(b: Long): String = when {
+    b >= 1L shl 30 -> "%.1f GB".format(b / 1073741824.0)
+    b >= 1L shl 20 -> "%.0f MB".format(b / 1048576.0)
+    else -> "%d KB".format((b / 1024).coerceAtLeast(1))
+}
+
