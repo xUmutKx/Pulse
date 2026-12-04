@@ -194,6 +194,10 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
         updateBottomEdgeOverlays()
         updateStatusBarOverlay()
         updateNotchOverlay()
+        // the text model is loaded now, so the first capture's words appear at once
+        InstantOcrScanner.warmUp()
+        // Pulse picked as the assistant: the navigation bar's hold is made Pulse's (root / Shizuku), keyboard or not
+        keepHomeBarHold()
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -788,9 +792,11 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
             )
         }
         if (cfg.midEnabled) {
+            // with the keyboard up the strip covers only the navigation bar itself: a held space bar stays the keyboard's and never opens the search
+            val h = if (imeVisible) navBarHeightPx().coerceIn((12 * density).toInt(), midSizePx) else midSizePx
             addView(
                 BottomEdgeOverlayView(this, BottomEdgeShape.SEMICIRCLE, cfg.previewVisible, accent),
-                midSizePx * 2, midSizePx, (screenW - midSizePx * 2) / 2, bottomBase - midSizePx,
+                midSizePx * 2, h, (screenW - midSizePx * 2) / 2, bottomBase - h,
             )
         }
     }
@@ -2021,7 +2027,45 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
      */
     private var sessionActive = false
 
+    /** The keyboard (an input-method window) is on the screen: the hold strip at the bottom then shrinks to the navigation bar, off the space bar. */
+    private var imeVisible = false
+    private var lastHoldCheck = 0L
+
+    private fun checkIme() {
+        val vis = runCatching { windows.any { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD } }.getOrDefault(false)
+        if (vis == imeVisible) return
+        imeVisible = vis
+        if (::configManager.isInitialized && configManager.bottomHold) updateBottomEdgeOverlays()
+        // the keyboard went: whatever it switched back (its "block" guard) must not take the navigation bar's hold from Pulse
+        if (!vis) keepHomeBarHold()
+    }
+
+    /** Pulse is the assistant: the navigation bar's hold stays Pulse's (root / Shizuku re-asserts it; nothing happens without them). */
+    private fun keepHomeBarHold() {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - lastHoldCheck < 5000L) return
+        lastHoldCheck = now
+        val app = applicationContext
+        // after the keyboard's own guard has finished putting its values back
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            kotlin.concurrent.thread(name = "cts-hold") { runCatching { CtsSystem.ensureHold(app) } }
+        }, 6000L)
+    }
+
+    /** The navigation bar's height in pixels (the thin hold strip while the keyboard is up). */
+    private fun navBarHeightPx(): Int {
+        val wm = windowManager
+        if (wm != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val b = runCatching { wm.maximumWindowMetrics.windowInsets.getInsets(android.view.WindowInsets.Type.navigationBars()).bottom }.getOrDefault(0)
+            if (b > 0) return b
+        }
+        @Suppress("DiscouragedApi", "InternalInsetResource")
+        val id = resources.getIdentifier("navigation_bar_height", "dimen", "android")
+        return if (id > 0) resources.getDimensionPixelSize(id) else (24 * resources.displayMetrics.density).toInt()
+    }
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event != null && event.eventType == android.view.accessibility.AccessibilityEvent.TYPE_WINDOWS_CHANGED) checkIme()
         if (event != null &&
             event.eventType == android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
         ) {

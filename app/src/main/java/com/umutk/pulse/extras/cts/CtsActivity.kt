@@ -72,8 +72,10 @@ internal object CtsPrefs {
     fun apply() {
         Look.theme = Themes.firstOrNull { it.id == look } ?: Themes.first { it.id == "material" }
         Look.mode = if (amoled) "dark" else "system"
-        Look.windowTheme = if (amoled) "amoled" else "win"
+        Look.windowTheme = windowTheme()
     }
+    /** AMOLED black dialogs only with the Material look: a Windows look keeps its own windows (an XP dialog stays an XP dialog, readable). */
+    fun windowTheme() = if (amoled && look == "material") "amoled" else "win"
 }
 
 /** "Circle to Search" (ported from AKS-Labs/CircleToSearch, GPL-3.0): its own launcher entry, the set-up and the settings. */
@@ -91,10 +93,26 @@ class CtsActivity : ComponentActivity() {
             LaunchedEffect(Unit) {
                 androidx.compose.runtime.snapshotFlow { Look.theme.id to Look.windowTheme }.collect { (id, w) ->
                     val want = Themes.firstOrNull { it.id == CtsPrefs.look }?.id ?: "material"
-                    if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) && (id != want || w != (if (CtsPrefs.amoled) "amoled" else "win"))) { CtsPrefs.apply(); paint() }
+                    if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) && (id != want || w != CtsPrefs.windowTheme())) { CtsPrefs.apply(); paint() }
                 }
             }
-            LookHost(transparent = false, lookId = CtsPrefs.lookId()) { th -> LookFade { Box(Modifier.fillMaxSize().background(th.bg)) { CtsHome { finish() } } } }
+            LookHost(transparent = false, lookId = CtsPrefs.lookId()) { th -> LookFade { Box(Modifier.fillMaxSize().background(if (CtsPrefs.amoled) androidx.compose.ui.graphics.Color.Black else th.bg)) {
+                // opened as an app: the camera and the recent photos (like Lens); the gear opens the settings
+                var settings by remember { mutableStateOf(intent?.getBooleanExtra("settings", false) == true) }
+                // root / Shizuku: the first opening of the app takes the navigation bar's hold for Pulse (as the settings page did), and it is kept Pulse's
+                LaunchedEffect(Unit) {
+                    withContext(Dispatchers.IO) {
+                        val sp = getSharedPreferences("pulse_cts_system", Context.MODE_PRIVATE)
+                        if (CtsSystem.privileged() && !sp.getBoolean("auto_done", false) && !CtsSystem.isAssistant(this@CtsActivity)) {
+                            sp.edit().putBoolean("auto_done", true).apply()
+                            CtsSystem.takeOver(this@CtsActivity)
+                        }
+                        runCatching { CtsSystem.ensureHold(this@CtsActivity) }
+                    }
+                }
+                if (settings) CtsHome { settings = false }
+                else { BackHandler { finish() }; com.umutk.pulse.extras.cts.ui.CtsLensHome(CtsPrefs.amoled, onSettings = { settings = true }, onClose = { finish() }) }
+            } } }
         }
     }
 
@@ -135,7 +153,7 @@ private fun CtsHome(close: () -> Unit) {
     // the original app's own settings pages (triggers, zones, search engines), Material
     if (page != null) {
         BackHandler { page = null }
-        CircleToSearchTheme { Surface(Modifier.fillMaxSize(), color = if (CtsPrefs.amoled) androidx.compose.ui.graphics.Color.Black else MaterialTheme.colorScheme.background) {
+        CircleToSearchTheme(darkTheme = CtsPrefs.amoled || androidx.compose.foundation.isSystemInDarkTheme()) { Surface(Modifier.fillMaxSize(), color = if (CtsPrefs.amoled) androidx.compose.ui.graphics.Color.Black else MaterialTheme.colorScheme.background) {
             OverlaySettingsScreen(onBack = { page = null }, initialPage = page!!.ifEmpty { null })
         } }
         return
@@ -200,10 +218,35 @@ private fun CtsHome(close: () -> Unit) {
     }
     if (dlg == "lang") SetLookDialog(tr("Translate to", "Çevrilecek dil"), CtsTranslate.LANGS.map { it.first }, CtsTranslate.target(ctx), { id -> CtsTranslate.LANGS.first { it.first == id }.second },
         { id -> CtsTranslate.setTarget(ctx, id) }) { dlg = "" }
-    if (dlg == "look") SetLookDialog(tr("Look", "Görünüm"), CtsPrefs.looks.map { it.first }, CtsPrefs.look, { id -> CtsPrefs.looks.first { it.first == id }.second },
-        { id -> CtsPrefs.look = id; CtsPrefs.save(ctx); CtsPrefs.apply() }) { dlg = "" }
+    if (dlg == "look") CtsLookDialog(CtsPrefs.look, { id -> CtsPrefs.look = id; CtsPrefs.save(ctx); CtsPrefs.apply() }) { dlg = "" }
 }
 
 @Composable
 private fun Text(s: String, fontSize: androidx.compose.ui.unit.TextUnit, bold: Boolean = false) =
     androidx.compose.material3.Text(s, color = T.text, fontSize = fontSize, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.padding(start = 6.dp))
+
+/**
+ * The look chooser of Circle to Search. Every row is drawn in a colour read against the dialog's own body: the classic Windows message boxes
+ * (95 grey, XP beige, 7 white) always get black text, whatever dark mode or AMOLED made the page's text; the other dialogs use their window's text colour.
+ */
+@Composable
+private fun CtsLookDialog(cur: String, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+    val w = com.umutk.pulse.LocalWindowLook.current
+    val lightBody = w.id in setOf("win95", "xp", "win7")
+    val ink = if (lightBody) androidx.compose.ui.graphics.Color.Black else w.text
+    val titleInk = if (w.id == "win7") androidx.compose.ui.graphics.Color.Black else null
+    com.umutk.pulse.WinAlert(onDismissRequest = onDismiss,
+        title = { androidx.compose.material3.Text(tr("Look", "Görünüm"), color = titleInk ?: androidx.compose.ui.graphics.Color.Unspecified) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                CtsPrefs.looks.forEach { (id, name) ->
+                    Row(Modifier.fillMaxWidth().clickable { onPick(id); onDismiss() }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        com.umutk.pulse.PRadio(id == cur) { onPick(id); onDismiss() }
+                        com.umutk.pulse.Themes.firstOrNull { it.id == id }?.let { com.umutk.pulse.LookThumb(it) }
+                        androidx.compose.material3.Text(name, color = ink, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(start = 10.dp))
+                    }
+                }
+            }
+        },
+        confirmButton = { androidx.compose.material3.TextButton(onDismiss) { PIcon("check", if (lightBody) androidx.compose.ui.graphics.Color.Black else com.umutk.pulse.Look.accent, 20.dp) } })
+}

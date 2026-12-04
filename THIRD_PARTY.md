@@ -90,3 +90,34 @@ package (`com.supernova.launcher`); the changes for Pulse are: no Application cl
 first use), no HOME filter or drawer icon (Pulse's launcher holds the home role and hands the screen over), its own FileProvider class,
 three resource names prefixed `sn_`, an AMOLED-black dark palette and dark theme by default, and a Settings row back to Pulse's looks.
 Under GPL-3.0 section 13 the combined work is distributed with the module's AGPL-3.0 terms intact; its source is this repository.
+
+## TextGrab (Circle to Search text selection)
+
+The text selection of Pulse's Circle to Search (`extras/cts/ocr/LineIndex.kt`, `WordSelection.kt`, the clean-up in `utils/InstantOcr.kt`) follows
+[TextGrab](https://github.com/AhmetCanArslan/TextGrab): its line index, the reading-order builder and noise rules of `OcrEngine`, and the
+selection model of `SelectableOcrView`. Ported under the MIT licence:
+
+```
+MIT License
+
+Copyright (c) 2026 Noah (notune)
+Copyright (c) 2026 AhmetCanArslan
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

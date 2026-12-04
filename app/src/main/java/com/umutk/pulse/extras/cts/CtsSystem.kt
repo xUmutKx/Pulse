@@ -102,6 +102,23 @@ object CtsSystem {
         return true
     }
 
+    /** Pulse holds the home bar: taken over with root / Shizuku, or picked as the assistant by hand. */
+    fun ownsHold(c: Context): Boolean = takenOver(c) || isAssistant(c)
+
+    /**
+     * Pulse is the assistant: the hold of the navigation bar must come to it everywhere, with or without the keyboard. Something that put the phone's own
+     * search-on-hold back on (a keyboard guard, an update of the phone's search app) is switched off again and the assistant hold kept on. Root / Shizuku only;
+     * call off the main thread.
+     */
+    fun ensureHold(c: Context) {
+        if (!isAssistant(c) || !privileged()) return
+        val fix = buildList {
+            SEARCH_KEYS.forEach { k -> if (get(k) == "1") add("settings put secure $k 0") }
+            ASSIST_KEYS.forEach { k -> if (get(k) == "0") add("settings put secure $k 1") }
+        }
+        if (fix.isNotEmpty()) Privilege.run(fix.joinToString("; "))
+    }
+
     /** Without root: the system's own "Digital assistant app" picker, where Pulse can be chosen. */
     fun openAssistantPicker(c: Context) {
         val tries = listOf(

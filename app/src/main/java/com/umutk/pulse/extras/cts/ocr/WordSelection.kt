@@ -2,6 +2,7 @@
  * Pulse Circle to Search: the tappable words over the capture. Replaces the offline translator
  * module's Rust selection (a 39 MB native library) with plain Kotlin over the phone's own text
  * reading (com.umutk.pulse.ai.Ocr), so Pulse ships no extra native code for it. GPL-3.0.
+ * The selection model (line index, drag from a word, handles, underline instead of boxes) follows TextGrab's SelectableOcrView (MIT, see THIRD_PARTY.md).
  */
 package com.umutk.pulse.extras.cts.ocr
 
@@ -38,6 +39,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -58,8 +60,8 @@ data class OcrBox(val cx: Float, val cy: Float, val width: Float, val height: Fl
     val bottom get() = cy + height / 2f
 }
 
-/** One recognised word, in reading order, with the number of its line. */
-data class OcrWord(val text: String, val bounds: OcrBox, val lineIndex: Int)
+/** One recognised word, in reading order, with the number of its line and of its row (lines side by side share a row). */
+data class OcrWord(val text: String, val bounds: OcrBox, val lineIndex: Int, val row: Int = lineIndex)
 
 /** The words of one capture, in the picture's pixel space. */
 data class ImageWordSelection(val imageWidth: Int, val imageHeight: Int, val sourceWords: List<OcrWord>)
@@ -81,44 +83,38 @@ internal fun fitTransform(w: Float, h: Float, iw: Int, ih: Int): FitTransform {
     return FitTransform(s, (w - iw * s) / 2f, (h - ih * s) / 2f)
 }
 
-private fun wordAt(words: List<OcrWord>, x: Float, y: Float): Int? {
-    val pad = 6f
-    words.forEachIndexed { i, w -> val b = w.bounds; if (x >= b.left - pad && x <= b.right + pad && y >= b.top - pad && y <= b.bottom + pad) return i }
-    return null
-}
-
-/** The word nearest to a point: the line under it first, then the nearest word on that line. */
-private fun nearestWord(words: List<OcrWord>, x: Float, y: Float): Int? {
-    if (words.isEmpty()) return null
-    var best = -1; var bestD = Float.MAX_VALUE
-    words.forEachIndexed { i, w ->
-        val b = w.bounds
-        val dy = if (y < b.top) b.top - y else if (y > b.bottom) y - b.bottom else 0f
-        val dx = if (x < b.left) b.left - x else if (x > b.right) x - b.right else 0f
-        val d = dy * 4f + dx
-        if (d < bestD) { bestD = d; best = i }
-    }
-    return best.takeIf { it >= 0 }
-}
-
 private fun selectionText(words: List<OcrWord>, s: Int, e: Int): String {
     val sb = StringBuilder()
-    var line = -1
+    var row = -1
     for (i in s..e) {
         val w = words.getOrNull(i) ?: continue
-        if (sb.isNotEmpty()) sb.append(if (w.lineIndex != line) "\n" else " ")
-        sb.append(w.text); line = w.lineIndex
+        if (sb.isNotEmpty()) sb.append(if (w.row != row) "\n" else " ")
+        sb.append(w.text); row = w.row
     }
     return sb.toString()
 }
 
 /** The selected words merged into one box per line. */
 private fun selectionPills(words: List<OcrWord>, s: Int, e: Int): List<OcrBox> =
-    (s..e).mapNotNull { words.getOrNull(it) }.groupBy { it.lineIndex }.values.map { ws ->
-        val l = ws.minOf { it.bounds.left }; val r = ws.maxOf { it.bounds.right }
-        val t = ws.minOf { it.bounds.top }; val b = ws.maxOf { it.bounds.bottom }
-        OcrBox((l + r) / 2f, (t + b) / 2f, r - l, b - t)
-    }
+    (s..e).mapNotNull { words.getOrNull(it) }.groupBy { it.lineIndex }.values.map { ws -> unionBox(ws) }
+
+private fun unionBox(ws: List<OcrWord>): OcrBox {
+    val l = ws.minOf { it.bounds.left }; val r = ws.maxOf { it.bounds.right }
+    val t = ws.minOf { it.bounds.top }; val b = ws.maxOf { it.bounds.bottom }
+    return OcrBox((l + r) / 2f, (t + b) / 2f, r - l, b - t)
+}
+
+/** Each recognised line as one box (for the selectable-text underline). */
+internal fun lineBoxes(words: List<OcrWord>): List<OcrBox> = words.groupBy { it.lineIndex }.values.map { unionBox(it) }
+
+/** Puts [text] on the clipboard as ONE entry; the same text twice in a row is not added again. */
+internal fun copyOnce(context: Context, text: String) {
+    if (text.isBlank()) return
+    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    val now = runCatching { cm.primaryClip?.takeIf { it.itemCount == 1 }?.getItemAt(0)?.text?.toString() }.getOrNull()
+    if (now == text) return
+    runCatching { cm.setPrimaryClip(ClipData.newPlainText("text", text)) }
+}
 
 private class SelectionCallback(
     private val context: Context,
@@ -140,7 +136,7 @@ private class SelectionCallback(
     override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean {
         val t = text()
         when (item.itemId) {
-            1 -> (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("text", t))
+            1 -> copyOnce(context, t)
             2 -> { selectAll(); return true }
             3 -> runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, t), null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             4 -> webSearch?.invoke(t) ?: runCatching { context.startActivity(Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, t).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
@@ -152,9 +148,19 @@ private class SelectionCallback(
     override fun onGetContentRect(mode: ActionMode, view: View, outRect: android.graphics.Rect) { outRect.set(rect()) }
 }
 
+/** The subtle mark under recognised text and things a tap can pick: a soft dark edge with a light line on it, readable on light and dark captures. */
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.selectableUnderline(x0: Float, x1: Float, y: Float, alpha: Float) {
+    if (x1 - x0 < 2f || alpha <= 0f) return
+    val w = 1.5.dp.toPx()
+    drawLine(Color.Black.copy(alpha = .30f * alpha), Offset(x0, y + w * .6f), Offset(x1, y + w * .6f), w * 2.2f, StrokeCap.Round)
+    drawLine(Color.White.copy(alpha = .70f * alpha), Offset(x0, y), Offset(x1, y), w, StrokeCap.Round)
+}
+
 /**
- * Lens-style text selection over the capture: a tap picks a word, a hold anchors and a drag extends it, the two ends have handles,
- * and the system's floating text bar offers Copy, Select all, Share and Search. A plain drag is left to the screen (circle drawing).
+ * Lens-style text selection over the capture, after TextGrab's SelectableOcrView: no boxes around words, only a thin underline under the
+ * recognised lines. A tap picks a word (a second tap on it, its line); a drag that starts on text selects from that word at once, word by word
+ * and line by line; the two ends have handles, and the system's text bar offers Copy (one clipboard entry), Select all, Share and Search.
+ * A drag that starts off the text is left to the screen (circle drawing).
  */
 @Composable
 fun WordSelectionOverlay(
@@ -176,6 +182,8 @@ fun WordSelectionOverlay(
     val magnifier = remember(view) { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) Magnifier(view) else null }
     DisposableEffect(magnifier) { onDispose { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) magnifier?.dismiss() } }
 
+    val index = remember(words) { LineIndex(words) }
+    val lines = remember(words) { lineBoxes(words) }
     var selStart by remember(words) { mutableStateOf<Int?>(null) }
     var selEnd by remember(words) { mutableStateOf<Int?>(null) }
     var dragging by remember { mutableStateOf(false) }
@@ -187,6 +195,9 @@ fun WordSelectionOverlay(
     LaunchedEffect(clearSelectionSignal) { if (clearSelectionSignal != 0) { selStart = null; selEnd = null } }
     val textNow = rememberUpdatedState(if (has) selectionText(words, selStart!!, selEnd!!) else "")
     val rectNow = rememberUpdatedState(contentRect)
+    // the underline comes in quickly with the words (no scan wait)
+    val shown = remember(words) { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(words) { shown.animateTo(1f, tween(140)) }
 
     fun recompute() {
         val s = selStart ?: return; val e = selEnd ?: return; val c = coords ?: return
@@ -226,6 +237,14 @@ fun WordSelectionOverlay(
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) m.show(root.x, root.y, root.x, root.y - m.height.toFloat()) else m.show(root.x, root.y)
         }
         fun handleOf(i: Int, end: Boolean): Offset { val b = words[i].bounds; val tt = t(); return Offset(tt.mapX(if (end) b.right else b.left), tt.mapY(b.bottom)) }
+        fun nearest(p: Offset): Int? { val tt = t(); return index.nearestWord(tt.unmapX(p.x), tt.unmapY(p.y)).takeIf { it >= 0 } }
+        fun setSel(a: Int, b: Int) {
+            val s = min(a, b); val e = max(a, b)
+            if (s != selStart || e != selEnd) {
+                if (selStart != null) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                selStart = s; selEnd = e; recompute()
+            }
+        }
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
             val s0 = selStart; val e0 = selEnd
@@ -242,25 +261,24 @@ fun WordSelectionOverlay(
                     val ch = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
                     if (!ch.pressed) break
                     ch.consume(); dragging = true
-                    val tt = t()
-                    nearestWord(words, tt.unmapX(ch.position.x), tt.unmapY(ch.position.y))?.let { selStart = min(fixed, it); selEnd = max(fixed, it) }
-                    recompute(); loupe(ch.position)
+                    nearest(ch.position)?.let { setSel(fixed, it) }
+                    loupe(ch.position)
                 }
                 dragging = false
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) magnifier?.dismiss()
             } else {
                 val tt0 = t()
-                val downWord = wordAt(words, tt0.unmapX(down.position.x), tt0.unmapY(down.position.y))
+                val hitSlop = 8.dp.toPx() / tt0.scale
+                val downWord = index.wordAt(tt0.unmapX(down.position.x), tt0.unmapY(down.position.y), hitSlop).takeIf { it >= 0 }
                 var moved = false; var anchored = false
                 while (true) {
                     val ch = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
                     if (!ch.pressed) break
                     if (!moved && (ch.position - down.position).getDistance() > slop) {
                         moved = true
-                        // a finger drawn along a line of text (sideways, starting on a word) selects that text at once, as a highlighter does;
-                        // drags that start off the text or go up and down still draw the circle
-                        val d = ch.position - down.position
-                        if (!anchored && downWord != null && kotlin.math.abs(d.x) > kotlin.math.abs(d.y) * 1.6f) {
+                        // a drag that starts on text selects that text at once (any direction, word by word, line by line), as Lens does;
+                        // a drag that starts off the text still draws the circle
+                        if (downWord != null) {
                             anchored = true; dragging = true
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             selStart = downWord; selEnd = downWord; recompute()
@@ -273,20 +291,30 @@ fun WordSelectionOverlay(
                     }
                     if (!anchored) continue
                     ch.consume()
-                    val tt = t()
-                    nearestWord(words, tt.unmapX(ch.position.x), tt.unmapY(ch.position.y))?.let { selStart = min(downWord!!, it); selEnd = max(downWord, it); recompute() }
+                    nearest(ch.position)?.let { setSel(downWord!!, it) }
                     loupe(ch.position)
                 }
                 if (anchored) { dragging = false; if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) magnifier?.dismiss() }
-                else if (!moved) { selStart = downWord; selEnd = downWord; if (downWord != null) recompute() }
+                else if (!moved) {
+                    if (downWord == null) { selStart = null; selEnd = null }
+                    else if (s0 == downWord && e0 == downWord) {
+                        // a second tap on the picked word takes its whole line
+                        val ln = index.lineOf(downWord); selStart = ln.first; selEnd = ln.last; recompute()
+                    } else { selStart = downWord; selEnd = downWord; recompute() }
+                }
             }
         }
     }) {
-        val s = selStart ?: return@Canvas; val e = selEnd ?: return@Canvas
         val t = fitTransform(size.width, size.height, imageWidth, imageHeight)
+        // selectable text: one thin underline per recognised line, no boxes
+        val gap = 2.dp.toPx()
+        val ua = shown.value * (if (has) .55f else 1f)
+        lines.forEach { b -> selectableUnderline(t.mapX(b.left), t.mapX(b.right), t.mapY(b.bottom) + gap, ua) }
+        val s = selStart ?: return@Canvas; val e = selEnd ?: return@Canvas
+        // only the selection is highlighted
         selectionPills(words, s, e).forEach { p ->
             val pad = 3.dp.toPx()
-            drawRoundRect(Color(0x553B82F6), Offset(t.mapX(p.left) - pad, t.mapY(p.top) - pad), Size(p.width * t.scale + pad * 2, p.height * t.scale + pad * 2), CornerRadius(6.dp.toPx()))
+            drawRoundRect(Color(0x663B82F6), Offset(t.mapX(p.left) - pad, t.mapY(p.top) - pad), Size(p.width * t.scale + pad * 2, p.height * t.scale + pad * 2), CornerRadius(6.dp.toPx()))
         }
         val r = 9.dp.toPx() / scale
         val a = words[s].bounds; val b = words[e].bounds
@@ -298,14 +326,13 @@ fun WordSelectionOverlay(
     }
 }
 
-/** While the text is being read: the boxes found so far shimmer softly. */
+/** While the text is being read: the words found so far get a softly breathing underline (no boxes). */
 @Composable
 fun ScanAnimationOverlay(regions: DetectedRegions, modifier: Modifier = Modifier) {
-    val pulse by rememberInfiniteTransition(label = "scan").animateFloat(.15f, .45f, infiniteRepeatable(tween(700, easing = LinearEasing), RepeatMode.Reverse), label = "a")
+    val pulse by rememberInfiniteTransition(label = "scan").animateFloat(.35f, 1f, infiniteRepeatable(tween(700, easing = LinearEasing), RepeatMode.Reverse), label = "a")
     Canvas(modifier) {
         val t = fitTransform(size.width, size.height, regions.imageWidth, regions.imageHeight)
-        regions.boxes.forEach { b ->
-            drawRoundRect(Color.White.copy(alpha = pulse), Offset(t.mapX(b.left), t.mapY(b.top)), Size(b.width * t.scale, b.height * t.scale), CornerRadius(4.dp.toPx()))
-        }
+        val gap = 2.dp.toPx()
+        regions.boxes.forEach { b -> selectableUnderline(t.mapX(b.left), t.mapX(b.right), t.mapY(b.bottom) + gap, pulse) }
     }
 }

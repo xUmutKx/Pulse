@@ -24,6 +24,14 @@ object Ocr {
         return kit ?: AiOcr.read(c, bmp)
     }
 
+    /** Loads the text model ahead of the first capture (a tiny blank picture), so Circle to Search's words appear at once. */
+    fun warmUp() {
+        runCatching {
+            val b = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888)
+            rec.process(InputImage.fromBitmap(b, 0)).addOnCompleteListener { b.recycle() }
+        }
+    }
+
     /** The words of a picture with their boxes (picture pixels), line by line: Circle to Search's tappable text. Null when nothing could be read. */
     suspend fun words(c: Context, bmp: Bitmap): List<OcrWordBox>? = suspendCancellableCoroutine { k ->
         runCatching {
@@ -32,7 +40,7 @@ object Ocr {
                     val out = ArrayList<OcrWordBox>()
                     var line = 0
                     res.textBlocks.forEach { b -> b.lines.forEach { l ->
-                        l.elements.forEach { e -> e.boundingBox?.let { r -> out.add(OcrWordBox(e.text, android.graphics.RectF(r), line)) } }
+                        l.elements.forEach { e -> e.boundingBox?.let { r -> out.add(OcrWordBox(e.text, android.graphics.RectF(r), line, e.confidence)) } }
                         line++
                     } }
                     if (k.isActive) k.resume(out.takeIf { it.isNotEmpty() })

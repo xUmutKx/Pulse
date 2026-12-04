@@ -226,6 +226,7 @@ import com.umutk.pulse.extras.cts.ocr.DetectedRegions
 import com.umutk.pulse.extras.cts.ocr.ImageWordSelection
 import com.umutk.pulse.extras.cts.ocr.ScanAnimationOverlay
 import com.umutk.pulse.extras.cts.ocr.WordSelectionOverlay
+import com.umutk.pulse.extras.cts.ocr.selectableUnderline
 import android.net.Uri
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
@@ -1359,9 +1360,16 @@ fun CircleToSearchScreen(
         val viewH = if (canvasSizePx.height > 0) canvasSizePx.height else bmp.height
         val t = fitMapping(viewW.toFloat(), viewH.toFloat(), bmp.width.toFloat(), bmp.height.toFloat())
         val ix = t.unmapX(o.x); val iy = t.unmapY(o.y)
-        // a tap on a word stays the word's (text selection)
-        if (instantWords?.sourceWords?.any { w -> ix >= w.bounds.left && ix <= w.bounds.right && iy >= w.bounds.top && iy <= w.bounds.bottom } == true) return false
+        // a tap on or near text stays the text's (text selection): a picture is never picked by accident while selecting words
+        val near = with(density) { 20.dp.toPx() } / t.scale
+        val words = instantWords?.sourceWords.orEmpty()
+        if (words.any { w -> ix >= w.bounds.left - near && ix <= w.bounds.right + near && iy >= w.bounds.top - near && iy <= w.bounds.bottom + near }) return false
         val box = com.umutk.pulse.extras.cts.utils.ObjectRegions.at(objectBoxes, ix.toInt(), iy.toInt()) ?: return false
+        // a "thing" that is mostly text (a card of words, a text button) is selected as text, not picked as a picture
+        val boxArea = (box.width().toLong() * box.height()).coerceAtLeast(1L)
+        val textArea = words.filter { w -> w.bounds.left >= box.left && w.bounds.right <= box.right && w.bounds.top >= box.top && w.bounds.bottom <= box.bottom }
+            .sumOf { w -> (w.bounds.width * w.bounds.height).toLong() }
+        if (textArea * 3 > boxArea) return false
         val pad = 14
         selectionRect = Rect(
             (t.mapX(box.left.toFloat()) - pad).toInt().coerceAtLeast(0), (t.mapY(box.top.toFloat()) - pad).toInt().coerceAtLeast(0),
@@ -1758,7 +1766,7 @@ fun CircleToSearchScreen(
                     if (isDarkMode) view?.evaluateJavascript(CTS_AMOLED_JS, null)
                 }
             }
-            android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
+            com.umutk.pulse.extras.cts.CtsCookies.attach(this)
         }
     }
 
@@ -1829,7 +1837,7 @@ fun CircleToSearchScreen(
             isHorizontalScrollBarEnabled = false
 
             // Enable Third-Party Cookies
-            android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+            com.umutk.pulse.extras.cts.CtsCookies.attach(this)
 
             // Browser-style long-press menu on links and images, mirroring the privacy
             // webviews. Plain text falls through for the page's own selection handling.
@@ -1989,6 +1997,8 @@ fun CircleToSearchScreen(
                     // they theme themselves and the invert hack turns them light.
                     if (engine.aiChatUrl == null) view?.evaluateJavascript(CTS_AMOLED_JS, null)
                     view?.evaluateJavascript(CTS_ANNOY_JS, null)
+                    // an answered banner / check is kept on disk at once
+                    com.umutk.pulse.extras.cts.CtsCookies.flush()
                 }
             }
             webChromeClient = object : android.webkit.WebChromeClient() {
@@ -2347,6 +2357,29 @@ fun CircleToSearchScreen(
                         }
                     }
 
+                    // "All": each result is a mini website card of the same size (its engine's name on top; the title opens it alone)
+                    if (gridMode) {
+                        val gridEngines = searchEngines.take(4)
+                        gridEngines.forEachIndexed { gi, engine ->
+                            val cardBg = if (isDarkMode) Color(0xFF0E0E0E) else Color(0xFFF2F2F2)
+                            val cardInk = if (isDarkMode) Color.White else Color.Black
+                            Box(
+                                Modifier.fillMaxSize().ctsCard(gi, gridEngines.size, body = false).zIndex(0.5f)
+                                    .clip(RoundedCornerShape(12.dp)).background(cardBg)
+                                    .border(1.dp, cardInk.copy(alpha = .14f), RoundedCornerShape(12.dp))
+                            ) {
+                                Row(
+                                    Modifier.fillMaxWidth().height(26.dp).clickable { gridMode = false; selectedEngine = engine }.padding(horizontal = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Image(painterResource(engine.iconRes), null, Modifier.size(14.dp))
+                                    Text(engine.getDisplayName(context), color = cardInk, fontSize = 12.sp, maxLines = 1,
+                                        modifier = Modifier.padding(start = 6.dp))
+                                }
+                            }
+                        }
+                    }
+
                     // Render WebViews
                     searchEngines.forEach { engine ->
                          // Logic: Render if it's in the initialized set (Smart Loading)
@@ -2429,7 +2462,7 @@ fun CircleToSearchScreen(
                                     },
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .then(if (gridIndex >= 0) Modifier.ctsQuadrant(gridIndex) else Modifier)
+                                        .then(if (gridIndex >= 0) Modifier.ctsCard(gridIndex, searchEngines.take(4).size, body = true).clip(RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp)) else Modifier)
                                         .zIndex(if (isSelected) 1f else 0f)
                                         .graphicsLayer { 
                                             alpha = if (isSelected) 1f else 0f 
@@ -2803,19 +2836,15 @@ fun CircleToSearchScreen(
                         // a tap on a picture, icon or card picks it at once (words keep their own tap)
                         .pointerInput(Unit) { detectTapGestures { selectObjectAt(it) } }
                 ) {
-                    // the things a tap can pick, softly marked while nothing is selected
+                    // the things a tap can pick: only a thin underline under each (no boxes), like the recognised text
                     if (screenshot != null && selectionRect == null && !wordSelected && !isEntityExtractMode && objectBoxes.isNotEmpty()) {
-                        val glow = rememberInfiniteTransition(label = "objGlow")
-                        val a by glow.animateFloat(0.25f, 0.7f, androidx.compose.animation.core.infiniteRepeatable(tween(1100), androidx.compose.animation.core.RepeatMode.Reverse), label = "objA")
                         val shot = screenshot!!
                         Canvas(Modifier.fillMaxSize()) {
                             val t = fitMapping(size.width, size.height, shot.width.toFloat(), shot.height.toFloat())
-                            val r = 14.dp.toPx()
+                            val inset = 8.dp.toPx()
                             objectBoxes.forEach { b ->
-                                val l = t.mapX(b.left.toFloat()); val tp = t.mapY(b.top.toFloat())
-                                val w = t.mapX(b.right.toFloat()) - l; val hh = t.mapY(b.bottom.toFloat()) - tp
-                                drawRoundRect(Color.White.copy(alpha = a * 0.18f), Offset(l, tp), androidx.compose.ui.geometry.Size(w, hh), CornerRadius(r))
-                                drawRoundRect(Color.White.copy(alpha = a), Offset(l, tp), androidx.compose.ui.geometry.Size(w, hh), CornerRadius(r), style = Stroke(width = 2.dp.toPx()))
+                                val l = t.mapX(b.left.toFloat()) + inset; val r = t.mapX(b.right.toFloat()) - inset
+                                selectableUnderline(l, r, t.mapY(b.bottom.toFloat()) + 3.dp.toPx(), .8f)
                             }
                         }
                     }
@@ -4162,7 +4191,7 @@ if(d.body)fix();d.addEventListener('DOMContentLoaded',fix);var t=0;new MutationO
  */
 internal const val CTS_ANNOY_JS = """(function(){try{
 var d=document;if(window.__pulseAnnoy)return;window.__pulseAnnoy=1;
-var css='#onetrust-consent-sdk,#onetrust-banner-sdk,.onetrust-pc-dark-filter,#didomi-host,.didomi-popup-backdrop,#qc-cmp2-container,.qc-cmp2-container,#CybotCookiebotDialog,#CybotCookiebotDialogBodyUnderlay,#usercentrics-root,#truste-consent-track,.truste_overlay,.truste_box_overlay,[id^=sp_message_container],.sp_veil,#cmpbox,#cmpbox2,.cmpboxBG,.osano-cm-window,.cmplz-cookiebanner,#iubenda-cs-banner,.cc-window,.cc-banner,#cookie-law-info-bar,.cookie-notice,#cookie-notice,#cookieConsent,#cookie-consent,.cookie-consent,.cookie-banner,#cookie-banner,.cookiebanner,#gdpr-banner,.gdpr-banner,.fc-consent-root,.fc-dialog-overlay,#moove_gdpr_cookie_info_bar,.js-consent-banner,[aria-label*="cookie" i][role=dialog],[class*="newsletter-popup"],[class*="NewsletterPopup"],[id*="newsletter-popup"],.modal-backdrop.show[data-cookie],#credential_picker_container,#credential_picker_iframe{display:none!important;visibility:hidden!important}html,body{overflow:auto!important;position:static!important}';
+var css='[id*=cookie-banner],[class*=cookie-banner],[id*=cookieBanner],[class*=CookieBanner],[id*=cookie_banner],[id*=cookie-notice],[id*=cookie_notice],[id*=cookie][class*=banner],[id*=cookie][role=dialog],[id*=consent-banner],[class*=consent-banner],[class*=ConsentBanner],.fc-consent-root,.fc-ab-root,#onetrust-consent-sdk,#onetrust-banner-sdk,.onetrust-pc-dark-filter,#didomi-host,.didomi-popup-backdrop,#qc-cmp2-container,.qc-cmp2-container,#CybotCookiebotDialog,#CybotCookiebotDialogBodyUnderlay,#usercentrics-root,#truste-consent-track,.truste_overlay,.truste_box_overlay,[id^=sp_message_container],.sp_veil,#cmpbox,#cmpbox2,.cmpboxBG,.osano-cm-window,.cmplz-cookiebanner,#iubenda-cs-banner,.cc-window,.cc-banner,#cookie-law-info-bar,.cookie-notice,#cookie-notice,#cookieConsent,#cookie-consent,.cookie-consent,.cookie-banner,#cookie-banner,.cookiebanner,#gdpr-banner,.gdpr-banner,.fc-consent-root,.fc-dialog-overlay,#moove_gdpr_cookie_info_bar,.js-consent-banner,[aria-label*="cookie" i][role=dialog],[class*="newsletter-popup"],[class*="NewsletterPopup"],[id*="newsletter-popup"],.modal-backdrop.show[data-cookie],#credential_picker_container,#credential_picker_iframe{display:none!important;visibility:hidden!important}html,body{overflow:auto!important;position:static!important}';
 var s=d.createElement('style');s.textContent=css;(d.head||d.documentElement).appendChild(s);
 var rej=/^(reject all|reject|decline|decline all|refuse|refuse all|deny|only necessary|necessary only|use necessary cookies only|continue without accepting|tümünü reddet|reddet|yalnızca gerekli|sadece gerekli|alle ablehnen|ablehnen|tout refuser|refuser|rechazar todo|rechazar|rifiuta tutto|rifiuta)$/i;
 var acc=/^(accept all|accept|i agree|agree|got it|ok|allow all|tümünü kabul et|kabul et|kabul ediyorum|anladım|tamam|alle akzeptieren|akzeptieren|tout accepter|accepter|aceptar todo|aceptar|accetta tutto|accetta)$/i;
@@ -4180,21 +4209,25 @@ internal fun ctsOpenInBrowser(context: android.content.Context, url: String) {
     runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 
-/**
- * The "All" tab laid out like Lens: the first engine (the image results, about six pictures in view) across the top, the second one (the web search)
- * full width under it, and the last two (the AI answers) side by side at the bottom.
- */
-private fun Modifier.ctsQuadrant(i: Int): Modifier = this.layout { m, c ->
+/** One card of the "All" tab: equal cards (two per row, a last odd one full width), so every engine (Google too) gets one slot of the same size. */
+private fun ctsCardRect(i: Int, n: Int, W: Int, H: Int, gap: Int): IntArray {
+    val count = n.coerceAtLeast(1)
+    val rows = (count + 1) / 2
+    val row = i / 2; val col = i % 2
+    val rowH = H / rows
+    val full = count % 2 == 1 && i == count - 1
+    val x = if (full) 0 else col * (W / 2)
+    val w = if (full) W else if (col == 0) W / 2 else W - W / 2
+    return intArrayOf(x + gap, row * rowH + gap, (w - 2 * gap).coerceAtLeast(1), (rowH - 2 * gap).coerceAtLeast(1))
+}
+
+/** Places a result as a mini website card: [body] = the page under the card's title strip, else the whole card (its frame and title). */
+private fun Modifier.ctsCard(i: Int, n: Int, body: Boolean): Modifier = this.layout { m, c ->
     val W = c.maxWidth; val H = c.maxHeight
-    val h0 = (H * .40f).toInt(); val h1 = (H * .30f).toInt(); val h2 = H - h0 - h1
-    val (x, y, w, h) = when (i) {
-        0 -> listOf(0, 0, W, h0)
-        1 -> listOf(0, h0, W, h1)
-        2 -> listOf(0, h0 + h1, W / 2, h2)
-        else -> listOf(W / 2, h0 + h1, W - W / 2, h2)
-    }
-    val p = m.measure(androidx.compose.ui.unit.Constraints.fixed(w, h))
-    layout(W, H) { p.place(x, y) }
+    val r = ctsCardRect(i, n, W, H, 5.dp.roundToPx())
+    val top = if (body) 26.dp.roundToPx() else 0
+    val p = m.measure(androidx.compose.ui.unit.Constraints.fixed(r[2], (r[3] - top).coerceAtLeast(1)))
+    layout(W, H) { p.place(r[0], r[1] + top) }
 }
 
 /** The "All" tab's logo: a four-pointed star that glows, the light behind it turning through the engines' colours. */

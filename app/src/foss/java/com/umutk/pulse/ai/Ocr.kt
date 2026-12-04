@@ -11,4 +11,7 @@ object Ocr {
     /** No word boxes without a text-reading model: Circle to Search reads the circled part with [read] instead. */
     @Suppress("UNUSED_PARAMETER")
     suspend fun words(c: Context, bmp: Bitmap): List<OcrWordBox>? = null
+
+    /** Nothing to load ahead in the FOSS build. */
+    fun warmUp() {}
 }

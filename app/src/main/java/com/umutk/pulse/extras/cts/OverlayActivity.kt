@@ -60,33 +60,11 @@ class OverlayActivity : ComponentActivity() {
             android.webkit.WebView.setWebContentsDebuggingEnabled(true)
         }
 
-        // Fresh cookie jar each session (Incognito-equivalent): Google cookies
-        // accumulated across challenged/failed sessions may be trust-flagged,
-        // which breaks Lens ("image not associated with your account") while a
-        // clean Incognito profile loads the same URL fine.
-        try {
-            val cm = android.webkit.CookieManager.getInstance()
-            // Bing phase guide §3.5: preserve Bing's consent cookies (BCP/MSCC)
-            // so its banner doesn't reappear every session; everything else is
-            // wiped exactly as before — Google's accumulated cookies stay gone.
-            val consentCookies = cm.getCookie("https://www.bing.com/")
-                ?.split(';')
-                ?.map { it.trim() }
-                ?.filter { it.startsWith("BCP=") || it.startsWith("MSCC=") }
-                .orEmpty()
-            cm.removeAllCookies { cm.flush() }
-            consentCookies.forEach { pair ->
-                cm.setCookie(
-                    "https://www.bing.com/",
-                    "$pair; Path=/; Max-Age=31536000; Secure",
-                )
-            }
-            cm.flush()
-            android.util.Log.d("LensDiag", "COOKIES_CLEARED (bing consent kept: ${consentCookies.size})")
-        } catch (e: Exception) {
-            android.util.Log.e("LensDiag", "cookie clear failed: $e")
-        }
-        
+        // The result pages' cookies are kept between searches (an answered cookie banner or "verify you are human" check is not asked again);
+        // only Google's own session cookies are dropped (a trust-flagged Google jar broke Lens) and Google's consent is set.
+        // off the main thread: the capture shows at once, the jar is ready long before a result page loads
+        kotlin.concurrent.thread(name = "cts-cookies") { CtsCookies.prepare() }
+
         // Ensure the activity can receive touches and focus properly
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL)
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
@@ -96,8 +74,11 @@ class OverlayActivity : ComponentActivity() {
         loadScreenshot()
         updateOverride(intent)
 
+        // the search's own dark mode (on by default) or the app's AMOLED: the sheets and the bars are black, never Material white
+        CtsPrefs.load(this)
+        val darkUi = CtsPrefs.amoled || runCatching { com.umutk.pulse.extras.cts.utils.UIPreferences(this).isDarkMode() }.getOrDefault(true)
         setContent {
-            CircleToSearchTheme {
+            CircleToSearchTheme(darkTheme = darkUi || androidx.compose.foundation.isSystemInDarkTheme()) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = Color.Transparent,
@@ -180,6 +161,7 @@ class OverlayActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        CtsCookies.flush()
         // Overlay left the foreground (closed or backgrounded): bring the triggers
         // back so they work again over regular apps.
         com.umutk.pulse.extras.cts.CircleToSearchAccessibilityService.instance
