@@ -275,24 +275,17 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "dice" to tr("Toolkit: a wheel of names, a Magic 8 ball, rock paper scissors, glasses of water, a counter and a sound meter, with Quick panel tiles; Spin the bottle turns visibly and keeps its direction.",
-        "Araç kutusu: isim çarkı, sihirli 8 topu, taş kâğıt makas, su bardağı sayacı, sayaç ve ses ölçer; hızlı panel kutucuklarıyla. Şişe çevirme artık görünür dönüyor ve yönünü koruyor."),
-    "flash" to tr("Flashlight: SOS, strobe and a screen light in any colour.",
-        "El feneri: SOS, çakar ve istediğin renkte ekran ışığı."),
-    "messages" to tr("Messages: chat themes are AMOLED black with one colour and one or two emoji.",
-        "Mesajlar: sohbet temaları AMOLED siyah, tek renk ve bir iki emoji."),
-    "chat" to tr("Chat bubbles: every Messages or Pulse AI chat can open as its own bubble. Messages: a picture of your choice for each chat, also in the notification and the bubble.",
-        "Sohbet baloncukları: her Mesajlar ya da Pulse AI sohbeti kendi baloncuğunda açılabilir. Mesajlar: her sohbete istediğin profil fotoğrafı, bildirimde ve baloncukta da."),
-    "video" to tr("YTX: a faster home (the feed is read in Rust and shows at once) and settings written again as one page.",
-        "YTX: daha hızlı ana sayfa (akış Rust ile okunuyor, anında geliyor) ve baştan yazılmış tek sayfa ayarlar."),
-    "home" to tr("Launcher: Material and AMOLED are now Supernova (AMOLED black); in the Windows looks a touch brings a window to the front and the Windows 11 taskbar fits more apps.",
-        "Başlatıcı: Material ve AMOLED artık Supernova (AMOLED siyah); Windows görünümlerinde dokunulan pencere öne gelir, Windows 11 görev çubuğuna daha çok uygulama sığar."),
-    "music" to tr("Music: songs without a cover get one found online or drawn; no more radio picture in the notification.",
-        "Müzik: kapağı olmayan şarkıya internetten bulunan ya da çizilen kapak; bildirimde radyo resmi yok."),
-    "play" to tr("Game hub: the native shelf is the default and the web shelf is a small download when needed.",
-        "Oyun merkezi: yerel raf varsayılan, web rafı gerekince küçük bir indirme."),
-    "search" to tr("Pulling down the status bar opens the normal panel again everywhere. The keyboard menu has left and right arrows and its Esc row no longer flashes in search boxes; Office PDF scrolls back instantly.",
-        "Durum çubuğunu çekmek her yerde yine normal paneli açar. Klavye menüsünde sol ve sağ oklar var, Esc satırı arama kutularında artık anlık çıkmıyor; Office PDF geri kaydırınca anında gelir."),
+    "search" to tr("Circle to Search: instant text selection with a thin underline, kept cookies, a Lens-style camera page. Keyboard: a cleaned word list, safer autocorrect, landscape Ctrl and Alt, clipboard keeps screenshots.",
+        "Aramaya Çember: anında metin seçimi ve ince alt çizgi, saklanan çerezler, Lens benzeri kamera sayfası. Klavye: temizlenmiş kelime listesi, daha güvenli otomatik düzeltme, yatayda Ctrl ve Alt, pano ekran görüntülerini saklar."),
+    "chat" to tr("Messages: chats open as real bubbles with a close button, picture and profile menu at the top left, gradient themes with animated backgrounds, fixed the file picker crash.",
+        "Mesajlar: sohbetler kapatma düğmeli gerçek baloncuklarda açılır, sol üstte resim ve profil menüsü, animasyonlu arka planlı gradyan temalar, dosya seçici çökmesi giderildi."),
+    "video" to tr("YTX: Windows looks, search in settings, a faster home, watched videos hidden, working rainbow and Nyan cat bars.",
+        "YTX: Windows görünümleri, ayarlarda arama, daha hızlı ana sayfa, izlenen videolar gizli, çalışan gökkuşağı ve Nyan cat çubukları."),
+    "folder" to tr("Files: back returns to Files home, streaming search with folder paths and indexing, previews stay on screen. Office: the top panel opens only from its arrow, one dialog per PDF tool. App lock lists locked apps first.",
+        "Dosyalar: geri Dosyalar ana sayfasına döner, klasör yollu ve indeksli akan arama, önizleme ekranda kalır. Office: üst panel yalnız okla açılır, her PDF aracı ayrı pencere. Uygulama kilidi kilitli uygulamaları öne alır."),
+    "dice" to tr("Toolkit: Fluent icons, a real bottle, rock paper scissors for two, a QR scanner, song search. Weather widgets no longer freeze the app. Music: list shuffle and a yearly Recap.",
+        "Araç kutusu: Fluent ikonlar, gerçek şişe, iki kişilik taş kâğıt makas, QR tarayıcı, şarkı arama. Hava durumu widget'ları artık uygulamayı dondurmuyor. Müzik: liste karıştırma ve yıllık Özet."),
+
 )
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
