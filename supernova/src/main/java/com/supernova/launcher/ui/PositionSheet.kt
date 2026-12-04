@@ -69,11 +69,25 @@ object PositionSheet {
         row(R.string.desktop_offset_h, -48, 48, prefs.desktopOffsetH, dpUnit) { viewModel.set(Pref.desktopOffsetH, it) }
         row(R.string.desktop_padding_v, 0, 48, prefs.desktopPaddingV, dpUnit) { viewModel.setDesktopPadding(viewModel.state.value.prefs.desktopPaddingH, it) }
         row(R.string.desktop_padding_h, 0, 48, prefs.desktopPaddingH, dpUnit) { viewModel.setDesktopPadding(it, viewModel.state.value.prefs.desktopPaddingV) }
+        // the rest of the home screen, live too
+        val pct = { v: Int -> "%$v" }
+        row(R.string.dock_padding_h, 0, 48, prefs.dockPaddingH, dpUnit) { viewModel.set(Pref.dockPaddingH, it) }
+        row(R.string.icon_size, 70, 200, (prefs.iconScale * 100f).toInt(), pct) { viewModel.set(Pref.iconScale, it / 100f) }
+        row(R.string.dock_icon_scale, 70, 200, (prefs.dockIconScale * 100f).toInt(), pct) { viewModel.set(Pref.dockIconScale, it / 100f) }
+        row(R.string.label_size, 9, 18, prefs.labelSize, { "$it sp" }) { viewModel.set(Pref.labelSize, it) }
+        row(R.string.widget_padding, 0, 24, prefs.widgetPadding, dpUnit) { viewModel.set(Pref.widgetPadding, it) }
 
         val dialog = BottomSheetDialog(a)
         OpenDialogs.track(dialog)
-        dialog.setContentView(box)
-        (box.parent as? android.view.View)?.setBackgroundColor(Color.TRANSPARENT)
+        // the rows scroll inside a sheet that keeps most of the home screen in view
+        val scroll = android.widget.ScrollView(a).apply {
+            addView(box)
+            layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (a.resources.displayMetrics.heightPixels * 0.42f).toInt())
+        }
+        box.background = null
+        scroll.background = GradientDrawable().apply { setColor(bg); cornerRadii = floatArrayOf(dp(20).toFloat(), dp(20).toFloat(), dp(20).toFloat(), dp(20).toFloat(), 0f, 0f, 0f, 0f) }
+        dialog.setContentView(scroll)
+        (scroll.parent as? android.view.View)?.setBackgroundColor(Color.TRANSPARENT)
         dialog.window?.setDimAmount(0f)
         // closed: back to the settings, on the same page and at the Positions row
         dialog.setOnDismissListener {
