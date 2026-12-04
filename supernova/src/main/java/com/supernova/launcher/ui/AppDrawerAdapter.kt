@@ -107,6 +107,20 @@ class AppDrawerAdapter(
     // long-pressed app is handed to this to be dragged to a new place (true
     // when it took the press), instead of opening its menu at once.
     var reorderStart: ((RecyclerView.ViewHolder, LaunchableApp) -> Boolean)? = null
+    // Pulse: the drawer's folders move among themselves the same way (held, then dragged)
+    var folderReorderStart: ((RecyclerView.ViewHolder, FolderEntry) -> Boolean)? = null
+
+    fun canReorderFolderAt(position: Int): Boolean = query.isBlank() && displayItems.getOrNull(position) is FolderEntry
+
+    fun moveFolder(from: Int, to: Int): Boolean {
+        if (!canReorderFolderAt(from) || !canReorderFolderAt(to)) return false
+        val moving = displayItems.removeAt(from)
+        displayItems.add(to, moving)
+        notifyItemMoved(from, to)
+        return true
+    }
+
+    fun folderIds(): List<String> = displayItems.filterIsInstance<FolderEntry>().map { it.group.id }
 
     // Extra top padding of a folder tile, in px (Pref.drawerFolderTop).
     var folderTopPx = 0
@@ -697,7 +711,7 @@ class AppDrawerAdapter(
                 ?: binding.root.paddingTop.also { binding.root.setTag(R.id.folder_base_top, it) }
             binding.root.setPadding(binding.root.paddingLeft, base + folderTopPx, binding.root.paddingRight, binding.root.paddingBottom)
             binding.root.setOnLongClickListener {
-                onFolderLongPress(it, folder)
+                if (folderReorderStart?.invoke(this, folder) != true) onFolderLongPress(it, folder)
                 true
             }
         }

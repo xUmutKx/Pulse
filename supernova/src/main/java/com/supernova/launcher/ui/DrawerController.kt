@@ -109,11 +109,13 @@ class DrawerController(
     // Pulse: an app lifted in the drawer and put down at the bottom of the screen goes on the home screen (above that it only moves in the list)
     var onDropToHome: ((LaunchableApp) -> Unit)? = null
     private var reorderCenterY = 0f
+    private var reorderFolder: AppDrawerAdapter.FolderEntry? = null
     private val reorderHelper = ItemTouchHelper(object : ItemTouchHelper.Callback() {
         override fun isLongPressDragEnabled() = false
         override fun isItemViewSwipeEnabled() = false
         override fun getMovementFlags(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder): Int {
-            val dirs = if (adapter.canReorderAt(viewHolder.bindingAdapterPosition)) {
+            val p = viewHolder.bindingAdapterPosition
+            val dirs = if (adapter.canReorderAt(p) || adapter.canReorderFolderAt(p)) {
                 ItemTouchHelper.UP or ItemTouchHelper.DOWN or ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT
             } else 0
             return makeMovementFlags(dirs, 0)
@@ -124,7 +126,9 @@ class DrawerController(
             viewHolder: RecyclerView.ViewHolder,
             target: RecyclerView.ViewHolder
         ): Boolean {
-            val moved = adapter.moveEntry(viewHolder.bindingAdapterPosition, target.bindingAdapterPosition)
+            val from = viewHolder.bindingAdapterPosition
+            val moved = if (adapter.canReorderFolderAt(from)) adapter.moveFolder(from, target.bindingAdapterPosition)
+            else adapter.moveEntry(from, target.bindingAdapterPosition)
             if (moved) reorderMoved = true
             return moved
         }
@@ -157,7 +161,12 @@ class DrawerController(
             reorderApp = null
             val toHome = app != null && reorderCenterY > context.resources.displayMetrics.heightPixels * 0.86f
             reorderCenterY = 0f
-            if (toHome) {
+            val folder = reorderFolder
+            reorderFolder = null
+            if (folder != null) {
+                if (moved) viewModel.setGroupOrder(com.supernova.launcher.data.DrawerGroupType.FOLDER, adapter.folderIds())
+                else onFolderLongPress(viewHolder.itemView, folder.group, folder.members)
+            } else if (toHome) {
                 onDropToHome?.invoke(app!!)
             } else if (moved) {
                 viewModel.setDrawerCustomOrder(adapter.appKeys())
@@ -191,6 +200,18 @@ class DrawerController(
             }
         }
         adapter.reorderStart = start
+        adapter.folderReorderStart = { holder, folder ->
+            if (!adapter.canReorderFolderAt(holder.bindingAdapterPosition)) {
+                false
+            } else {
+                reorderMoved = false
+                reorderApp = null
+                reorderFolder = folder
+                holder.itemView.parent?.requestDisallowInterceptTouchEvent(true)
+                reorderHelper.startDrag(holder)
+                true
+            }
+        }
     }
 
     // The search field's background; mutated in place by applyStyle so the

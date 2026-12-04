@@ -443,8 +443,9 @@ object WeatherFmt {
     fun deg(t: Double): String {
         if (t.isNaN()) return "--"
         // one digit after the point for every value (4.3°, -0.4°), not only near zero
-        val one = "%.1f".format(java.util.Locale.US, t)
-        return if (one == "-0.0") "0.0°" else "$one°"
+        val one = "%.1f".format(java.util.Locale.US, t).let { if (it == "-0.0") "0.0" else it }
+        // a whole degree drops its ".0" (3°, but 3.1°)
+        return one.removeSuffix(".0") + "°"
     }
 
     fun wind(v: Double, f: Boolean): String = if (f) "%.0f mph".format(v * 0.621371) else "%.0f km/h".format(v)

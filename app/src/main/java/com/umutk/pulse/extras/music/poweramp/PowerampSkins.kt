@@ -53,5 +53,6 @@ object PowerampPrefs {
 /** Poweramp look with the fixed skin applied. */
 @Composable
 fun PowerampPlayer(engine: MusicPlayerEngine, library: List<Track>, art: (Track) -> ImageBitmap?, modifier: Modifier = Modifier, onSettings: (() -> Unit)? = null) {
-    PowerampApp(engine, library, powerampSkin(SKIN_ID).build(NeutralAccent, Color.Black), art, modifier, onSettings = onSettings)
+    // the player keeps its own icons: the Windows 11 coloured pack (taken when Pulse's look is Windows 11) never replaces them
+    androidx.compose.runtime.CompositionLocalProvider(com.umutk.pulse.LocalFluentIcons provides false) { PowerampApp(engine, library, powerampSkin(SKIN_ID).build(NeutralAccent, Color.Black), art, modifier, onSettings = onSettings) }
 }
