@@ -89,6 +89,11 @@ android {
             if (pulseApp !in setOf("core", "launcher")) sourceSets.getByName(fl).res.srcDir("src/standalone_walls/res")
             // the screen covers' clock fonts in full only where the covers are (Core, the launcher, the clock, Game hub); the other apps keep a small static Latin copy of each
             if (pulseApp !in setOf("core", "launcher", "clock", "gamehub")) sourceSets.getByName(fl).res.srcDir("src/standalone_fonts/res")
+            // small copies of the pictures an app on its own does not show at full size (widget previews, wallpapers, login and splash pictures, launcher icons,
+            // clock dials, Winamp skin previews): made by scripts/gen_slim_res.py; the app that owns a group keeps the originals
+            val slimOwners = mapOf("widgets" to listOf<String>(), "walls" to listOf<String>(), "launch" to listOf<String>(), "clock" to listOf("clock", "gamehub"),
+                "skins" to listOf("music"), "cts" to listOf<String>())
+            if (pulseApp !in setOf("core", "launcher")) for ((g, owners) in slimOwners) if (pulseApp !in owners) sourceSets.getByName(fl).res.srcDir("src/standalone_slim/$g/res")
         }
     }
     // Pulse itself (full, lite, mini, 32-bit): the stock wallpapers that have a full-size pack hold only a small picture too; the pack comes on the first start

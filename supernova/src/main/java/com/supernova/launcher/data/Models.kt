@@ -299,7 +299,7 @@ data class LauncherPrefs(
     // The buttons inside the drawer search field (comma-joined
     // SearchBarChip names, see SearchBarButtons); "" = none. Play Store
     // until changed.
-    val drawerActionButtons: String = "PLAY_STORE",
+    val drawerActionButtons: String = "",
     // Apps living in TAB-type drawer groups leave the All tab (tab
     // isolation); folder-type groups always did.
     val drawerIsolateTabs: Boolean = false,

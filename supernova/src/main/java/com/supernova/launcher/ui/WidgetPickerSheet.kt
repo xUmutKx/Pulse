@@ -46,11 +46,13 @@ object WidgetPickerSheet {
         // match so the sheet appears to run under it. Opaque, whatever the
         // drawer's transparency: the home screen showing through made the
         // list unreadable.
-        val surface = androidx.core.graphics.ColorUtils.setAlphaComponent(
+        val surface0 = androidx.core.graphics.ColorUtils.setAlphaComponent(
             com.supernova.launcher.ui.theme.Styles.resolve(activity, prefs)
                 .of(com.supernova.launcher.ui.theme.SurfaceId.DRAWER).surface,
             OPAQUE
         )
+        // Pulse: a dark sheet is AMOLED black
+        val surface = if (androidx.core.graphics.ColorUtils.calculateLuminance(surface0) < 0.12) android.graphics.Color.BLACK else surface0
         (binding.root.background?.mutate() as? android.graphics.drawable.GradientDrawable)?.setColor(surface)
         dialog.window?.let { window ->
             // Contrast scrim control is Android 10+; Android 9 keeps its default.

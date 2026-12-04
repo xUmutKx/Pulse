@@ -28,7 +28,7 @@ object SearchBarButtons {
 
     // How both bars' settings pages list them.
     val ROWS = listOf(
-        SearchBarChip.DATE, SearchBarChip.ASSISTANT, SearchBarChip.PLAY_STORE,
+        SearchBarChip.DATE, SearchBarChip.ASSISTANT,
         SearchBarChip.VOICE, SearchBarChip.SETTINGS
     )
 
@@ -65,7 +65,7 @@ object SearchBarButtons {
 
     // The drawer's stored list ("PLAY_STORE,SETTINGS"); unknown names drop.
     fun decode(raw: String): List<SearchBarChip> =
-        raw.split(',').mapNotNull { SearchBarChip.fromName(it.trim()) }.distinct()
+        raw.split(',').mapNotNull { SearchBarChip.fromName(it.trim()) }.filter { it != SearchBarChip.PLAY_STORE }.distinct()
 
     fun encode(chips: List<SearchBarChip>): String = chips.joinToString(",") { it.name }
 

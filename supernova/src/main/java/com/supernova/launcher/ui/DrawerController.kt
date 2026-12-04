@@ -142,6 +142,7 @@ class DrawerController(
             reorderApp = null
             if (moved) {
                 viewModel.setDrawerCustomOrder(adapter.appKeys())
+                if (viewModel.state.value.prefs.drawerSort != DrawerSort.CUSTOM) viewModel.set(com.supernova.launcher.data.Pref.drawerSort, DrawerSort.CUSTOM)
             } else if (app != null) {
                 onAppLongPress(viewHolder.itemView, app)
             }
@@ -170,7 +171,7 @@ class DrawerController(
                 true
             }
         }
-        adapter.reorderStart = if (prefs.drawerSort == DrawerSort.CUSTOM) start else null
+        adapter.reorderStart = start
     }
 
     // The search field's background; mutated in place by applyStyle so the
@@ -2024,8 +2025,8 @@ class DrawerController(
 
     // Shown unless the system hides the locked space's entry point.
     private fun privateTabActive(): Boolean {
-        val space = viewModel.privateSpace() ?: return false
-        return !(space.locked && space.hiddenWhenLocked)
+        // Pulse: the drawer shows no Private space header or tab (its apps stay in the system's own Private space)
+        return false
     }
 
     // With no other tabs to show (the bar off, or no group or work tabs),

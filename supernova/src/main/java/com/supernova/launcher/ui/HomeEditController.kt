@@ -251,11 +251,13 @@ class HomeEditController(
         // normal nav color comes back on exit. Opaque, whatever the drawer's
         // transparency: the home screen showing through the list made it
         // unreadable.
-        val surface = androidx.core.graphics.ColorUtils.setAlphaComponent(
+        val surface0 = androidx.core.graphics.ColorUtils.setAlphaComponent(
             com.supernova.launcher.ui.theme.Styles.resolve(activity, prefs)
                 .of(com.supernova.launcher.ui.theme.SurfaceId.DRAWER).surface,
             OPAQUE
         )
+        // Pulse: a dark sheet is AMOLED black
+        val surface = if (androidx.core.graphics.ColorUtils.calculateLuminance(surface0) < 0.12) android.graphics.Color.BLACK else surface0
         (binding.editWidgetSheet.background?.mutate() as? android.graphics.drawable.GradientDrawable)
             ?.setColor(surface)
         // Contrast scrim control is Android 10+; Android 9 keeps its default.

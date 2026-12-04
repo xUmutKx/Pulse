@@ -145,7 +145,7 @@ class FolderIconDrawable(
             return
         }
         when (style) {
-            FolderPreviewStyle.GRID -> drawGrid(canvas)
+            FolderPreviewStyle.GRID -> if (members.size > 4) drawGrid3x3(canvas) else drawGrid(canvas)
             FolderPreviewStyle.STACK -> drawStack(canvas)
             FolderPreviewStyle.FAN -> drawFan(canvas)
             FolderPreviewStyle.LINE -> drawLine(canvas)
