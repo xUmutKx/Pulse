@@ -412,6 +412,14 @@ object SettingsCatalogue {
             R.string.settings_section_home,
             listOfNotNull(
                 SettingItem.Preview(PreviewKind.HOME),
+                // Pulse: the Windows looks one tap away on the home screen's page too (the Style tab's row was hard to find)
+                SettingItem.Row(
+                    R.string.style_pulse_looks,
+                    subtitle = { context.getString(R.string.style_pulse_looks_sub) },
+                    onClick = { com.supernova.launcher.PulseBridge.openLauncherLooks(context) },
+                    visibleIf = { com.supernova.launcher.PulseBridge.present },
+                    look = SettingItem.RowLook(R.drawable.ic_tab_style)
+                ).searchableBy(R.string.style_pulse_looks_keywords),
                 SettingItem.Header(R.string.group_layout),
                 // The Home screen's Layout group opens with the desktop's
                 // icon size and its Label card. The dock, drawer and folders
@@ -582,14 +590,6 @@ object SettingsCatalogue {
                     get = { it.desktopPaddingV },
                     set = { viewModel.setDesktopPadding(viewModel.state.value.prefs.desktopPaddingH, it) },
                     display = { context.getString(R.string.padding_dp_value, it) }
-                ),
-                // Pulse: the Windows looks one tap away on the home screen's page too (the Style tab's row was hard to find)
-                SettingItem.Row(
-                    R.string.style_pulse_looks,
-                    subtitle = { context.getString(R.string.style_pulse_looks_sub) },
-                    onClick = { com.supernova.launcher.PulseBridge.openLauncherLooks(context) },
-                    visibleIf = { com.supernova.launcher.PulseBridge.present },
-                    look = SettingItem.RowLook(R.drawable.ic_tab_style)
                 ),
                 // Pulse: the dock and the apps placed over the real home screen, live
                 SettingItem.Row(
@@ -2119,7 +2119,7 @@ object SettingsCatalogue {
                 onClick = { com.supernova.launcher.PulseBridge.openLauncherLooks(context) },
                 visibleIf = { com.supernova.launcher.PulseBridge.present },
                 look = SettingItem.RowLook(R.drawable.ic_tab_style)
-            ),
+            ).searchableBy(R.string.style_pulse_looks_keywords),
             SettingItem.Header(R.string.style_group_surfaces),
             SettingItem.StyleTarget(
                 R.string.settings_section_home, SurfaceId.HOME, { actions.openStylePicker(SurfaceId.HOME) }

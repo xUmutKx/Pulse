@@ -45,7 +45,7 @@ internal val WIN11_SETTINGS: List<WGroup> = listOf(
     WGroup("personalization", "palette", "Personalization", "Kişiselleştirme", listOf(
         w("settings", "Background", "Arka plan", "Wallpaper, picture, slideshow", "Duvar kâğıdı, resim, slayt gösterisi", "win:lsettings:look"),
         w("palette", "Colors", "Renkler", "Accent color, transparency effects, theme", "Vurgu rengi, saydamlık efektleri, tema", "win:lsettings:feel"),
-        w("palette", "Themes", "Temalar", "Windows looks: 95, XP, 7, 10, 11, Material", "Windows görünümleri: 95, XP, 7, 10, 11, Material", "win:lsettings:look"),
+        w("palette", "Themes", "Temalar", "Windows looks: 95, XP, 7, 10, 11, Material", "Windows görünümleri: 95, XP, 7, 10, 11, Material", "win:lsettings:looks"),
         w("menu", "Start", "Başlat", "Layout, recently added apps, folders", "Düzen, son eklenen uygulamalar, klasörler", "win:lsettings:apps"),
         w("menu", "Taskbar", "Görev çubuğu", "Taskbar items, alignment, auto-hide", "Görev çubuğu öğeleri, hizalama, otomatik gizleme", "win:lsettings:dock"),
         w("notifications", "Taskbar corner icons", "Görev çubuğu köşe simgeleri", "Which icons show in the tray", "Tepsi'de hangi simgeler görünsün", "trayicons"),

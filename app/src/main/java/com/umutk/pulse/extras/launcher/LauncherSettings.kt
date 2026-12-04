@@ -76,7 +76,12 @@ import androidx.core.graphics.drawable.toBitmap
 @Composable
 fun LauncherSettings(back: () -> Unit, fromLauncher: Boolean = false, startCat: String = "") {
     // Windows 11: the list of categories is gone; its pages are the settings of Personalization in the Windows 11 Settings, each opening its own page
-    var picked by remember { mutableStateOf(startCat) }
+    var picked by remember { mutableStateOf(if (startCat == "looks") "" else startCat) }
+    // "looks": the list of looks opens at once, over the page it was picked from
+    var looks by remember { mutableStateOf(startCat == "looks") }
+    if (looks) LauncherLookDialog { looks = false; if (startCat == "looks") back() }
+    if (picked == "looks") { picked = ""; looks = true }
+    if (startCat == "looks") return
     if (T.id == "win11" && picked.isEmpty()) {
         BackHandler { back() }
         val c11 = LocalContext.current
