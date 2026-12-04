@@ -208,8 +208,9 @@ private fun MusicHubBody(onBack: () -> Unit) {
         // one layer: the blurred cover itself, dimmed by its alpha
         // Poweramp draws its own backdrop on the now-playing page, so this one is for the other looks only
         if (artBg && cover != null && look != MusicLook.POWERAMP) Image(cover, null, Modifier.fillMaxSize().blur(40.dp).alpha(.45f), contentScale = ContentScale.Crop)
-        // the Material now-playing screen and Poweramp take the whole window: no header, no inset
-        val fullNow = look == MusicLook.POWERAMP || (nowPlaying && look == MusicLook.MATERIAL) || (look == MusicLook.WMP && prefs(ctx).getBoolean("wmp12", true))
+        // the Material look (its library and its player sheet) and Poweramp take the whole window: no inset, so the library seen under the
+        // player while it is pulled down is the same one that stays when it closes (it used to jump in by the inset and lose the cover)
+        val fullNow = look == MusicLook.POWERAMP || look == MusicLook.MATERIAL || (look == MusicLook.WMP && prefs(ctx).getBoolean("wmp12", true))
         Column(Modifier.fillMaxSize().padding(horizontal = if (fullNow) 0.dp else 12.dp, vertical = if (fullNow) 0.dp else 8.dp)) {
             // the Winamp look has no bar: its window starts at the top and its SET button sits in the window
             Box(Modifier.weight(1f).fillMaxWidth()) {
