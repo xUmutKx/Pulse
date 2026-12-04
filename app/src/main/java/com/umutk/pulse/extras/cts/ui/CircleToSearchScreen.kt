@@ -247,6 +247,8 @@ import android.util.Log
 import android.widget.Toast
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.ViewQuilt
+import androidx.compose.material.icons.filled.Star
 
 /** Lets the Circle to Search UI finish closing before the translator overlay draws. */
 private const val TRANSLATE_TRIGGER_DELAY_MS = 400L
@@ -810,8 +812,13 @@ fun CircleToSearchScreen(
             ordered
         }
     }
-    // Pulse: Google is always the first result (the wide one on top of the "All" view)
-    val searchEngines = remember(preferredOrder) { listOf<SearchEngine>(SearchEngine.Google) + preferredOrder.filter { it != SearchEngine.Google } }
+    // Pulse: the main result (Google unless another was picked) is always first: the wide one on top of the "All" view
+    var mainEngineName by remember { mutableStateOf(uiPreferences.getMainEngine()) }
+    LaunchedEffect(Unit) { ctsGridClassic = uiPreferences.getGridLayout() == "grid" }
+    val searchEngines = remember(preferredOrder, mainEngineName) {
+        val main = preferredOrder.firstOrNull { it.name == mainEngineName } ?: SearchEngine.Google
+        listOf(main) + preferredOrder.filter { it != main }
+    }
     
     // Support Settings Sheet
     var showSettingsScreen by remember { mutableStateOf(false) }
@@ -1446,7 +1453,20 @@ fun CircleToSearchScreen(
                     (maxY + border).toInt().coerceAtMost(viewH)
                 )
 
-                if (rect.width() > 10 && rect.height() > 10) {
+                // Pulse: an area with text in it is a text search (its words are picked and searched, the copy menu stays), not a picture search
+                val wordsIn = if (bmp != null && rect.width() > 10 && rect.height() > 10) instantWords?.let { iw ->
+                    val t = fitMapping(viewW.toFloat(), viewH.toFloat(), bmp.width.toFloat(), bmp.height.toFloat())
+                    val l = t.unmapX(rect.left.toFloat()); val r = t.unmapX(rect.right.toFloat())
+                    val tp = t.unmapY(rect.top.toFloat()); val bt = t.unmapY(rect.bottom.toFloat())
+                    iw.sourceWords.filter { w -> w.bounds.cx in l..r && w.bounds.cy in tp..bt }
+                }.orEmpty() else emptyList()
+                if (wordsIn.sumOf { it.text.count { ch -> ch.isLetterOrDigit() } } >= 2) {
+                    currentPathPoints.clear()
+                    pendingWordSelectRegion = android.graphics.Rect(
+                        wordsIn.minOf { it.bounds.left }.toInt(), wordsIn.minOf { it.bounds.top }.toInt(),
+                        wordsIn.maxOf { it.bounds.right }.toInt(), wordsIn.maxOf { it.bounds.bottom }.toInt(),
+                    )
+                } else if (rect.width() > 10 && rect.height() > 10) {
                     selectionRect = rect
                     currentPathPoints.clear() // Hide the drawn circle
                     if (bmp != null) {
@@ -3076,6 +3096,25 @@ fun CircleToSearchScreen(
                                 }
                             )
                             androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(if (ctsGridClassic) com.umutk.pulse.tr("Main result on top", "Ana sonuç üstte") else com.umutk.pulse.tr("Classic 2×2", "Klasik 2×2")) },
+                                leadingIcon = { Icon(Icons.Default.ViewQuilt, contentDescription = null) },
+                                onClick = {
+                                    ctsGridClassic = !ctsGridClassic
+                                    uiPreferences.setGridLayout(if (ctsGridClassic) "grid" else "main")
+                                    showMenu = false
+                                }
+                            )
+                            // the main result: the engine shown now becomes the first (wide) one
+                            if (!gridMode && searchEngines.firstOrNull() != selectedEngine && selectedEngine.aiChatUrl == null) androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(com.umutk.pulse.tr("Make main result", "Ana sonuç yap")) },
+                                leadingIcon = { Icon(Icons.Default.Star, contentDescription = null) },
+                                onClick = {
+                                    mainEngineName = selectedEngine.name
+                                    uiPreferences.setMainEngine(selectedEngine.name)
+                                    showMenu = false
+                                }
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
                                 text = { Text(stringResource(R.string.cts_menu_open_in_browser)) },
                                 leadingIcon = {
                                     Icon(Icons.Default.OpenInNew, contentDescription = null)
@@ -4294,9 +4333,21 @@ internal fun ctsOpenInBrowser(context: android.content.Context, url: String) {
 }
 
 /** One card of the "All" tab: equal cards (two per row, a last odd one full width), so every engine (Google too) gets one slot of the same size. */
+/** The classic 2x2 "All" view instead of the main result on top. */
+internal var ctsGridClassic by androidx.compose.runtime.mutableStateOf(false)
+
 private fun ctsCardRect(i: Int, n: Int, W: Int, H: Int, gap: Int): IntArray {
     val count = n.coerceAtLeast(1)
     // Pulse: the first result (Google) fills the whole width on top; the others share one row under it
+    if (ctsGridClassic) {
+        val rows = (count + 1) / 2
+        val row = i / 2; val col = i % 2
+        val rowH = H / rows
+        val full = count % 2 == 1 && i == count - 1
+        val x = if (full) 0 else col * (W / 2)
+        val w = if (full) W else if (col == 0) W / 2 else W - W / 2
+        return intArrayOf(x + gap, row * rowH + gap, (w - 2 * gap).coerceAtLeast(1), (rowH - 2 * gap).coerceAtLeast(1))
+    }
     if (count == 1) return intArrayOf(gap, gap, (W - 2 * gap).coerceAtLeast(1), (H - 2 * gap).coerceAtLeast(1))
     val topH = (H * 0.6f).toInt()
     if (i == 0) return intArrayOf(gap, gap, (W - 2 * gap).coerceAtLeast(1), (topH - 2 * gap).coerceAtLeast(1))

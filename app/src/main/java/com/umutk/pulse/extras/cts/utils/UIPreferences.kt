@@ -142,6 +142,12 @@ class UIPreferences(context: Context) {
             .commit()
     }
     
+    // Pulse: the "All" view's layout ("main": one wide result on top, the others in a row under it; "grid": the classic 2x2) and its main result
+    fun getGridLayout(): String = prefs.getString("grid_layout", "main") ?: "main"
+    fun setGridLayout(v: String) { prefs.edit().putString("grid_layout", v).apply() }
+    fun getMainEngine(): String = prefs.getString("main_engine", "Google") ?: "Google"
+    fun setMainEngine(v: String) { prefs.edit().putString("main_engine", v).apply() }
+
     fun isDesktopMode(): Boolean {
         return prefs.getBoolean(KEY_DESKTOP_MODE, false)
     }

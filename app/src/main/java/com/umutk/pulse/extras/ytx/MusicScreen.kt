@@ -1027,7 +1027,10 @@ private fun DedicatedMusicSearchView(
     val keyboardController = LocalSoftwareKeyboardController.current
 
     LaunchedEffect(Unit) {
-        focusRequester.requestFocus()
+        // the keyboard comes up with the field (a focus alone left it down on some phones)
+        kotlinx.coroutines.delay(120)
+        runCatching { focusRequester.requestFocus() }
+        keyboardController?.show()
     }
 
     Column(
