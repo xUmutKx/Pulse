@@ -52,6 +52,7 @@ private class QrCamera(ctx: Context, private val preview: Surface, private val s
     private var session: CameraCaptureSession? = null
     private var reader: ImageReader? = null
     @Volatile private var done = false
+    private var frameNo = 0
     private val zx = MultiFormatReader().apply { setHints(mapOf(DecodeHintType.POSSIBLE_FORMATS to BARCODE_FORMATS, DecodeHintType.TRY_HARDER to true)) }
 
     fun start(id: String) = bg.post {
@@ -96,6 +97,14 @@ private class QrCamera(ctx: Context, private val preview: Surface, private val s
             zx.reset()
             // light-on-dark codes (inverted) are tried when the normal read finds nothing
             if (text == null) { text = runCatching { zx.decodeWithState(BinaryBitmap(HybridBinarizer(src.invert()))).text }.getOrNull(); zx.reset() }
+            // a barcode held across the screen lies upright in the camera's (landscape) picture: every other frame is read turned a quarter
+            if (text == null && (++frameNo and 1) == 0) {
+                val w = img.width; val h = img.height; val rs = p.rowStride
+                val rot = ByteArray(w * h)
+                for (y in 0 until h) { val row = y * rs; for (x in 0 until w) rot[x * h + (h - 1 - y)] = data[row + x] }
+                val rsrc = PlanarYUVLuminanceSource(rot, h, w, 0, 0, h, w, false)
+                text = runCatching { zx.decodeWithState(BinaryBitmap(HybridBinarizer(rsrc))).text }.getOrNull(); zx.reset()
+            }
             val found = text
             if (found != null) { done = true; main.post { onText(found) } }
         } finally { img.close() }

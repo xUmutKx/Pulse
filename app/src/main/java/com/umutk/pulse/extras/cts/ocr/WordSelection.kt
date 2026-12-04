@@ -117,6 +117,29 @@ internal fun copyOnce(context: Context, text: String) {
     runCatching { cm.setPrimaryClip(ClipData.newPlainText("text", text)) }
 }
 
+/** Reads a selected text aloud with the phone's own voice (Turkish for a Turkish text, else English); one engine, made when first needed. */
+internal object CtsSpeech {
+    private var tts: android.speech.tts.TextToSpeech? = null
+    private var ready = false
+    private var pending: String? = null
+    fun say(context: Context, text: String) {
+        if (text.isBlank()) return
+        val t = tts
+        if (t != null && ready) { speak(t, text); return }
+        pending = text
+        if (t == null) tts = android.speech.tts.TextToSpeech(context.applicationContext) { status ->
+            ready = status == android.speech.tts.TextToSpeech.SUCCESS
+            val p = pending; pending = null
+            if (ready && p != null) tts?.let { speak(it, p) }
+        }
+    }
+    private fun speak(t: android.speech.tts.TextToSpeech, text: String) {
+        t.language = if (com.umutk.pulse.extras.cts.data.looksTurkish(text)) java.util.Locale("tr", "TR") else java.util.Locale.US
+        t.speak(text.take(3900), android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "cts")
+    }
+    fun stop() { runCatching { tts?.stop() } }
+}
+
 private class SelectionCallback(
     private val context: Context,
     private val text: () -> String,
@@ -131,6 +154,7 @@ private class SelectionCallback(
         menu.add(0, 2, 1, android.R.string.selectAll)
         menu.add(0, 3, 2, tr("Share", "Paylaş"))
         menu.add(0, 4, 3, tr("Search", "Ara"))
+        menu.add(0, 5, 4, tr("Listen", "Dinle"))
         return true
     }
     override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean { menu.findItem(2)?.isVisible = canSelectAll(); return true }
@@ -141,6 +165,7 @@ private class SelectionCallback(
             2 -> { selectAll(); return true }
             3 -> runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, t), null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             4 -> webSearch?.invoke(t) ?: runCatching { context.startActivity(Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, t).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            5 -> CtsSpeech.say(context, t)
             else -> return false
         }
         mode.finish(); return true

@@ -2874,10 +2874,14 @@ fun CircleToSearchScreen(
                                 // In-app privacy web search instead of the system chooser:
                                 // the query first, then the compact engine dock. Any open
                                 // results sheet closes — the dock sits above the screen.
+                                // Pulse: no engine dock in between: the text opens at once in one source (Google for Turkish, DuckDuckGo otherwise,
+                                // both with their AI answer on top); the other sources stay as tabs of the same sheet
                                 onWebSearch = { query ->
                                     webSearchQuery = query
-                                    webSearchEngine = null
-                                    showWebSearchPicker = true
+                                    val first = com.umutk.pulse.extras.cts.data.privacyEngineForText(query)
+                                    if (!webSearchInitialized.contains(first)) webSearchInitialized.add(first)
+                                    showWebSearchPicker = false
+                                    webSearchEngine = first
                                 },
                             )
                         } else if (!instantOcrDone) {
@@ -3672,6 +3676,32 @@ fun CircleToSearchScreen(
                                 )
                             }
                         }
+                    }
+                }
+            }
+        }
+
+        // Pulse: every code found on the screen also stands in a row at the top, readable at once (a link opens with one tap, anything else opens its sheet)
+        if (screenshot != null && !isTranslatorMode && detectedQrCodes.isNotEmpty()) {
+            Row(
+                Modifier.fillMaxWidth().statusBarsPadding().padding(top = 56.dp, start = 12.dp, end = 12.dp).zIndex(2600f)
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            ) {
+                detectedQrCodes.forEach { qr ->
+                    val url = (qr.result as? QrResult.Url)?.url
+                    Row(
+                        Modifier.clip(RoundedCornerShape(18.dp)).background(Color.Black).border(1.dp, Color.White.copy(alpha = .35f), RoundedCornerShape(18.dp))
+                            .clickable {
+                                if (url != null) runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                                else { selectedQrResult = qr; qrScanBitmap = null; showQrSheet = true }
+                            }
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Default.QrCode, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                        Text(qrResultShortLabel(qr.result, context).ifEmpty { qr.rawText }, color = Color.White, fontSize = 13.sp, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp).widthIn(max = 240.dp))
                     }
                 }
             }

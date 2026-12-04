@@ -36,7 +36,10 @@ object QrScanner {
 
     private val HINTS = mapOf(
         DecodeHintType.TRY_HARDER to true,
-        DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE)
+        // every kind of code: a product barcode (EAN/UPC), Code 128/39/93, ITF, Codabar, Data Matrix, Aztec, PDF417 (QR alone found no barcode at all)
+        DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE, BarcodeFormat.DATA_MATRIX, BarcodeFormat.AZTEC, BarcodeFormat.PDF_417, BarcodeFormat.EAN_13,
+            BarcodeFormat.EAN_8, BarcodeFormat.UPC_A, BarcodeFormat.UPC_E, BarcodeFormat.CODE_128, BarcodeFormat.CODE_39, BarcodeFormat.CODE_93, BarcodeFormat.ITF,
+            BarcodeFormat.CODABAR, BarcodeFormat.RSS_14, BarcodeFormat.RSS_EXPANDED)
     )
 
     /** Scan for all barcodes / QR codes in the given bitmap. Returns empty list when none found. */
@@ -90,8 +93,9 @@ object QrScanner {
                 }
             }
 
-            // Execute all 14 passes
+            // the whole picture first; the closer looks (2x2, then 3x3) only while nothing was found, so a screen with a code is read in one pass
             tileRegions.forEachIndexed { index, rect ->
+                if (allResults.isNotEmpty() && (index == 1 || index == 5)) return allResults
                 try {
                     val subSource = baseSource.crop(rect.left, rect.top, rect.width(), rect.height())
                     val results = scanLuminanceSource(subSource)
@@ -148,6 +152,13 @@ object QrScanner {
 
         return results
     }
+
+    /** One quick look (the whole picture, plain and inverted, no tiles): for live camera frames. */
+    fun scanFast(bitmap: Bitmap): List<QrResultWithBounds> = runCatching {
+        val w = bitmap.width; val h = bitmap.height
+        val px = IntArray(w * h).also { bitmap.getPixels(it, 0, w, 0, 0, w, h) }
+        scanLuminanceSource(RGBLuminanceSource(w, h, px)).map { QrResultWithBounds(parseResult(it.text), it.text, computeBounds(it.resultPoints)) }
+    }.getOrDefault(emptyList())
 
     /** Compatibility single-result scan (kept for backward compat). */
     fun scanBitmap(bitmap: Bitmap): QrResult? = scanBitmapAll(bitmap).firstOrNull()?.result

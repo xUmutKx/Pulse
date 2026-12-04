@@ -28,6 +28,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -238,37 +242,103 @@ internal fun CtsLensHome(amoled: Boolean, onSettings: () -> Unit, onClose: () ->
             androidx.compose.material3.Text("Circle to Search", color = T.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 6.dp))
             Box(Modifier.size(44.dp).clip(CircleShape).clickable { onSettings() }, contentAlignment = Alignment.Center) { PIcon("settings", T.text, 22.dp) }
         }
-        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
-            val camH = maxHeight * 0.5f
-            Column(Modifier.fillMaxSize()) {
-                // the live camera, the 3:4 picture filling the box (its middle shown)
-                Box(Modifier.fillMaxWidth().height(camH).padding(horizontal = 12.dp).clip(shape()).background(Color.Black).clipToBounds(), contentAlignment = Alignment.Center) {
-                    var tv by remember { mutableStateOf<TextureView?>(null) }
-                    if (camOk) CameraPreview(Modifier.fillMaxWidth().wrapContentHeight(unbounded = true).aspectRatio(3f / 4f)) { tv = it }
-                    else Box(Modifier.size(64.dp).clip(CircleShape).background(Color.White.copy(alpha = .12f)).clickable {
-                        runCatching { askPerms.launch(arrayOf(Manifest.permission.CAMERA, photoPerm)) }
-                    }, contentAlignment = Alignment.Center) { PIcon("eyeOff", Color.White, 28.dp) }
-                    // the photo picker (any photo, also without the photos permission)
-                    Box(Modifier.align(Alignment.BottomStart).padding(16.dp).size(48.dp).clip(CircleShape).background(Color.Black.copy(alpha = .45f))
-                        .clickable { runCatching { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } },
-                        contentAlignment = Alignment.Center) { PIcon("image", Color.White, 24.dp) }
-                    // the shutter: the frame on screen is searched
-                    if (camOk) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp).size(72.dp).clip(CircleShape).border(4.dp, Color.White, CircleShape).padding(7.dp)
-                        .clip(CircleShape).background(if (busy) Color.White.copy(alpha = .5f) else Color.White).clickable {
-                            val frame = runCatching { tv?.bitmap }.getOrNull()
-                            if (frame != null) search { frame }
-                        })
+        // the photos take a row and a half under the camera; a tap on their handle opens all of them (and gives the camera's room to them)
+        var photosOpen by remember { mutableStateOf(false) }
+        // the codes the camera sees, read live from the preview (QR and every barcode): each one stands over the picture, a tap opens it
+        var tvRef by remember { mutableStateOf<TextureView?>(null) }
+        var codes by remember { mutableStateOf<List<com.umutk.pulse.extras.cts.utils.QrResultWithBounds>>(emptyList()) }
+        LaunchedEffect(camOk, photosOpen) {
+            var misses = 0
+            if (!camOk || photosOpen) { codes = emptyList(); return@LaunchedEffect }
+            while (true) {
+                kotlinx.coroutines.delay(450)
+                val v = tvRef ?: continue
+                if (!v.isAvailable) continue
+                val frame = runCatching { v.getBitmap(720, 960) }.getOrNull() ?: continue
+                val found = withContext(Dispatchers.Default) { runCatching { com.umutk.pulse.extras.cts.utils.QrScanner.scanFast(frame) }.getOrDefault(emptyList()) }
+                // a code stays a moment after it leaves the picture (a shaky hand loses it for a frame or two)
+                if (found.isNotEmpty()) { codes = found; misses = 0 } else if (codes.isNotEmpty() && ++misses >= 5) codes = emptyList()
+            }
+        }
+        Column(Modifier.fillMaxWidth().weight(1f)) {
+            if (!photosOpen) Box(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp).clip(shape()).background(Color.Black).clipToBounds(), contentAlignment = Alignment.Center) {
+                if (camOk) CameraPreview(Modifier.fillMaxWidth().wrapContentHeight(unbounded = true).aspectRatio(3f / 4f)) { tvRef = it }
+                else Box(Modifier.size(64.dp).clip(CircleShape).background(Color.White.copy(alpha = .12f)).clickable {
+                    runCatching { askPerms.launch(arrayOf(Manifest.permission.CAMERA, photoPerm)) }
+                }, contentAlignment = Alignment.Center) { PIcon("eyeOff", Color.White, 28.dp) }
+                // the codes seen, at the top of the picture
+                if (codes.isNotEmpty()) Column(Modifier.align(Alignment.TopCenter).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    codes.take(3).forEach { qr ->
+                        val url = (qr.result as? com.umutk.pulse.extras.cts.utils.QrResult.Url)?.url
+                        Row(Modifier.clip(RoundedCornerShape(18.dp)).background(Color.Black.copy(alpha = .78f)).clickable {
+                            if (url != null) runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                            else {
+                                (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("code", qr.rawText))
+                                android.widget.Toast.makeText(ctx, com.umutk.pulse.tr("Copied", "Kopyalandı"), android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        }.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            PIcon("qr", Color.White, 18.dp)
+                            androidx.compose.material3.Text(qr.rawText, color = Color.White, fontSize = 13.sp, maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp).widthIn(max = 260.dp))
+                            Spacer(Modifier.width(8.dp))
+                            PIcon(if (url != null) "send" else "copy", Color.White, 16.dp)
+                        }
+                    }
                 }
-                if (photos.isNotEmpty()) LazyVerticalGrid(GridCells.Adaptive(96.dp), Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                // the photo picker (any photo, also without the photos permission)
+                Box(Modifier.align(Alignment.BottomStart).padding(16.dp).size(48.dp).clip(CircleShape).background(Color.Black.copy(alpha = .45f))
+                    .clickable { runCatching { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } },
+                    contentAlignment = Alignment.Center) { PIcon("image", Color.White, 24.dp) }
+                // the shutter: the frame on screen is searched
+                if (camOk) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp).size(72.dp).clip(CircleShape).border(4.dp, Color.White, CircleShape).padding(7.dp)
+                    .clip(CircleShape).background(if (busy) Color.White.copy(alpha = .5f) else Color.White).clickable {
+                        val frame = runCatching { tvRef?.bitmap }.getOrNull()
+                        if (frame != null) search { frame }
+                    })
+            }
+            // the handle of the photos: a tap opens or closes them
+            Box(Modifier.fillMaxWidth().height(28.dp).clickable { photosOpen = !photosOpen }, contentAlignment = Alignment.Center) {
+                PIcon("chevron", T.sub, 18.dp, Modifier.graphicsLayer { rotationZ = if (photosOpen) 90f else -90f })
+            }
+            BoxWithConstraints(Modifier.fillMaxWidth().then(if (photosOpen) Modifier.weight(1f) else Modifier)) {
+                // a row and a half of photos (the half row shows there are more)
+                val cols = maxOf(1, ((maxWidth - 24.dp) / 100.dp).toInt())
+                val cell = (maxWidth - 24.dp - 4.dp * (cols - 1)) / cols
+                val shortH = cell * 1.5f + 4.dp + 12.dp
+                val gridMod = if (photosOpen) Modifier.fillMaxSize() else Modifier.fillMaxWidth().height(shortH)
+                if (photos.isNotEmpty()) LazyVerticalGrid(GridCells.Fixed(cols), gridMod, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 0.dp, bottom = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp), userScrollEnabled = photosOpen) {
                     items(photos, key = { it.toString() }) { uri -> PhotoCell(uri, panel) { search { ImageUtils.loadImageUri(ctx, uri, 6_000_000) } } }
                 }
-                else Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                else Box(Modifier.fillMaxWidth().height(if (photosOpen) 200.dp else 96.dp), contentAlignment = Alignment.Center) {
                     Box(Modifier.size(64.dp).clip(CircleShape).background(panel).clickable {
                         if (!photosOk) runCatching { askPerms.launch(arrayOf(photoPerm)) }
                         else runCatching { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
                     }, contentAlignment = Alignment.Center) { PIcon("image", T.sub, 28.dp) }
                 }
+                // a tap anywhere on the short strip opens all the photos first (a second tap on a photo searches it)
+                if (!photosOpen && photos.isNotEmpty()) Box(Modifier.matchParentSize().clickable(interactionSource = null, indication = null) { photosOpen = true })
+            }
+            // a line to type a search in: Google for a Turkish text, DuckDuckGo otherwise (both with their AI answer)
+            var q by remember { mutableStateOf("") }
+            fun go() {
+                val t = q.trim(); if (t.isEmpty()) return
+                val url = com.umutk.pulse.extras.cts.data.privacyEngineForText(t).searchUrl(t)
+                runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).height(48.dp).clip(RoundedCornerShape(24.dp)).background(panel).padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                PIcon("search", T.sub, 20.dp)
+                Box(Modifier.weight(1f).padding(horizontal = 10.dp), contentAlignment = Alignment.CenterStart) {
+                    if (q.isEmpty()) androidx.compose.material3.Text(com.umutk.pulse.tr("Search", "Ara"), color = T.sub, fontSize = 16.sp)
+                    androidx.compose.foundation.text.BasicTextField(q, { q = it }, singleLine = true,
+                        textStyle = androidx.compose.ui.text.TextStyle(color = T.text, fontSize = 16.sp),
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(T.text),
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+                        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { go() }),
+                        modifier = Modifier.fillMaxWidth())
+                }
+                if (q.isNotBlank()) Box(Modifier.size(36.dp).clip(CircleShape).clickable { go() }, contentAlignment = Alignment.Center) { PIcon("send", T.text, 20.dp) }
             }
         }
     }

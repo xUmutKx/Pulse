@@ -34,6 +34,8 @@ sealed class PrivacySearchEngine(
     @StringRes val displayNameRes: Int,
     @DrawableRes val iconRes: Int,
 ) {
+    /** Google web results (with its AI answer at the top): the first source for a Turkish text. */
+    object Google : PrivacySearchEngine(R.string.cts_engine_google, R.drawable.cts_ic_engine_google)
     object DuckDuckGo : PrivacySearchEngine(R.string.cts_engine_duckduckgo, R.drawable.cts_ic_engine_ddg)
     object Brave : PrivacySearchEngine(R.string.cts_engine_brave, R.drawable.cts_ic_engine_brave)
     object Startpage : PrivacySearchEngine(R.string.cts_engine_startpage, R.drawable.cts_ic_engine_startpage)
@@ -47,11 +49,12 @@ sealed class PrivacySearchEngine(
     object BraveAI : PrivacySearchEngine(R.string.cts_engine_braveai, R.drawable.cts_ic_engine_brave)
 
     companion object {
-        fun values(): List<PrivacySearchEngine> = listOf(DuckDuckGo, Brave, Startpage, Mojeek, DuckAI, BraveAI)
+        fun values(): List<PrivacySearchEngine> = listOf(Google, DuckDuckGo, Brave, Startpage, Mojeek, DuckAI, BraveAI)
     }
 
     val name: String
         get() = when (this) {
+            is Google -> "Google"
             is DuckDuckGo -> "DuckDuckGo"
             is Brave -> "Brave Search"
             is Startpage -> "Startpage"
@@ -68,7 +71,9 @@ sealed class PrivacySearchEngine(
     fun searchUrl(query: String): String {
         val q = URLEncoder.encode(query, "UTF-8")
         return when (this) {
-            is DuckDuckGo -> "https://duckduckgo.com/?q=$q"
+            is Google -> "https://www.google.com/search?q=$q"
+            // DuckDuckGo's own AI answer (Search Assist) is asked for with the results
+            is DuckDuckGo -> "https://duckduckgo.com/?q=$q&assist=true"
             is Brave -> "https://search.brave.com/search?q=$q"
             is Startpage -> "https://www.startpage.com/sp/search?query=$q"
             is Mojeek -> "https://www.mojeek.com/search?q=$q"
@@ -77,3 +82,10 @@ sealed class PrivacySearchEngine(
         }
     }
 }
+
+/** The source a text is searched with first: Google for a Turkish text, DuckDuckGo for anything else. */
+fun privacyEngineForText(text: String): PrivacySearchEngine = if (looksTurkish(text)) PrivacySearchEngine.Google else PrivacySearchEngine.DuckDuckGo
+
+private val TR_WORDS = setOf("ve", "bir", "bu", "ne", "için", "ile", "da", "de", "mi", "çok", "nasıl", "nedir", "neden", "var", "yok", "gibi", "ama", "daha", "olan", "en")
+fun looksTurkish(text: String): Boolean =
+    text.any { it in "çğıöşüÇĞİÖŞÜ" } || text.lowercase(java.util.Locale.ROOT).split(Regex("\\W+")).count { it in TR_WORDS } >= 1
