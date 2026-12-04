@@ -47,14 +47,16 @@ object KeyboardLayouts {
     }
 
     /** The letter rows of [code] as keys; [upper] gives capital letters. Without the number row the top letters carry their digit on long press. */
-    fun letterRows(code: String, upper: Boolean, digitsOnPress: Boolean, customAlts: Map<String, String> = emptyMap()): List<List<KbKey>> {
+    fun letterRows(code: String, upper: Boolean, digitsOnPress: Boolean, customAlts: Map<String, String> = emptyMap(), digitFirst: Boolean = false): List<List<KbKey>> {
         val l = lang(code)
         return l.rows.mapIndexed { r, row ->
             row.mapIndexed { i, ch ->
                 val alts = buildList {
                     customAlts[ch.toString().lowercase(l.locale)]?.takeIf { it.isNotEmpty() }?.let { add(it) }
+                    // sideways the digit comes first on a hold (q gives 1, not @); upright the @ of q stays first
+                    if (digitFirst && digitsOnPress && r == 0 && i < DIGITS.length) add(DIGITS[i].toString())
                     l.alts[ch]?.takeIf { '@' in it }?.forEach { add(it.toString()) }
-                    if (digitsOnPress && r == 0 && i < DIGITS.length) add(DIGITS[i].toString())
+                    if (!digitFirst && digitsOnPress && r == 0 && i < DIGITS.length) add(DIGITS[i].toString())
                     l.alts[ch]?.filterNot { it == '@' }?.forEach { add(it.toString()) }
                 }
                 KbKey(cap(ch.toString(), l, upper), KeyKind.CHAR, 1f, if (upper) alts.map { cap(it, l, true) } else alts)

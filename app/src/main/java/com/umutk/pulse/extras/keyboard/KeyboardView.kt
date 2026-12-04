@@ -1192,7 +1192,7 @@ private fun KeysPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
     val digits = !numRow && KeyboardPrefs.longPressSymbols
     val langs = KeyboardPrefs.langList()
     val lang = KeyboardLayouts.lang(if (st.lang in langs) st.lang else langs.first())
-    val rows = run { KeyboardPrefs.layoutRev; KeyboardLayouts.letterRows(lang.code, up, digits, KeyboardPrefs.keyHoldShortcuts) }
+    val rows = run { KeyboardPrefs.layoutRev; KeyboardLayouts.letterRows(lang.code, up, digits, KeyboardPrefs.keyHoldShortcuts, digitFirst = land) }
     val n1 = rows[0].size.toFloat()
     // the direction keyboard: nine swipe keys (letters page only; the symbol pages stay the ordinary ones)
     if (KeyboardPrefs.dirLayout && st.page == 0) { ThumbPanel(th, st, act, keyH); return }
@@ -1290,7 +1290,8 @@ private fun KeysPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
     }
     // the optional compact bottom row: lower keys and a Shift key at the left
     val low = KeyboardPrefs.bottomShift
-    val bh = if (low) keyH * .8f else keyH
+    // sideways the space row is a tenth lower
+    val bh = (if (low) keyH * .8f else keyH) * (if (land) .9f else 1f)
     Box {
     if (th.samsung) Row(Modifier.fillMaxWidth()) {
         // the Samsung bottom row: !#1, comma, the space bar with the language's name, period, the action key (the emoji live in the toolbar)

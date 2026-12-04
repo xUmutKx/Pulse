@@ -1067,6 +1067,12 @@ class LauncherActivity :
                     com.supernova.launcher.data.PrefWrite(com.supernova.launcher.data.Pref.drawerSwipeIndicator, false)
                 ))
             }
+            // the home icons (not the dock) a tenth closer together: about 20 dp more room at each side of the pages, once
+            if (!sp.getBoolean("closer10", false)) {
+                sp.edit().putBoolean("closer10", true).apply()
+                val cur = viewModel.state.value.prefs.desktopPaddingH
+                viewModel.set(com.supernova.launcher.data.Pref.desktopPaddingH, (cur + 20).coerceAtMost(48))
+            }
             // long app names wrap under the icon (up to three lines) instead of being cut on one line
             if (!sp.getBoolean("lines3", false)) {
                 sp.edit().putBoolean("lines3", true).apply()

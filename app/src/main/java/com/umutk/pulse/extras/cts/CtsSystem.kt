@@ -112,6 +112,7 @@ object CtsSystem {
      * call off the main thread.
      */
     fun ensureHold(c: Context) {
+        ensureA11y(c)
         if (!privileged()) return
         // root / Shizuku and Pulse is not the assistant (the phone was reset, an update put its own search back, or the first take-over never ran): it is taken again,
         // unless the person put the phone back by hand ("Put the phone back")
@@ -121,6 +122,26 @@ object CtsSystem {
             ASSIST_KEYS.forEach { k -> if (get(k) == "0") add("settings put secure $k 1") }
         }
         if (fix.isNotEmpty()) Privilege.run(fix.joinToString("; "))
+    }
+
+    /**
+     * Pulse's screenshot service was switched on once (by hand or by the take-over): when the phone turns it off again (a crash, a battery saver, an update),
+     * it is put back with root / Shizuku, without asking. At most once a minute; call off the main thread.
+     */
+    @Volatile private var lastA11y = 0L
+    fun ensureA11y(c: Context) {
+        val sp = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (isA11yOn(c)) { if (!sp.getBoolean("a11y_wanted", false)) sp.edit().putBoolean("a11y_wanted", true).apply(); return }
+        if (!sp.getBoolean("a11y_wanted", false) && !takenOver(c)) return
+        if (sp.getBoolean("restored", false)) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - lastA11y < 60_000L) return
+        lastA11y = now
+        if (!privileged()) return
+        val id = a11y(c)
+        Privilege.run("ID='$id'; CUR=\"\$(settings get secure enabled_accessibility_services)\"; " +
+            "case \":\$CUR:\" in *\":\$ID:\"*) ;; null|\"\") settings put secure enabled_accessibility_services \"\$ID\" ;; " +
+            "*) settings put secure enabled_accessibility_services \"\$CUR:\$ID\" ;; esac; settings put secure accessibility_enabled 1")
     }
 
     /** Without root: the system's own "Digital assistant app" picker, where Pulse can be chosen. */

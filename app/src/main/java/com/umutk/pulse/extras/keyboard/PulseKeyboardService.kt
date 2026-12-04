@@ -983,6 +983,15 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         val o = owner ?: StandByOwner().also { it.start(); owner = it }
         // Compose finds its lifecycle on the root of the window, which for a keyboard is the window's decor view
         window.window?.decorView?.let { it.setViewTreeLifecycleOwner(o); it.setViewTreeSavedStateRegistryOwner(o) }
+        // sideways the window reaches under the camera's cut-out too: the system no longer leaves its own grey strip at that side (the board's colour fills both sides,
+        // and the keys get the same room at the left and the right)
+        if (android.os.Build.VERSION.SDK_INT >= 28) runCatching {
+            window.window?.let { w ->
+                val a = w.attributes
+                val mode = if (android.os.Build.VERSION.SDK_INT >= 30) android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS else android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                if (a.layoutInDisplayCutoutMode != mode) { a.layoutInDisplayCutoutMode = mode; w.attributes = a }
+            }
+        }
         return ComposeView(this).apply {
             kbRoot = this
             // the floating keyboard moved: the system is asked again which part of the window takes touches
@@ -1291,6 +1300,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         // the copied text: away for over a minute, it is gone; otherwise it stays ten more seconds with the keyboard up
         if (quickClip != null && !quickPinned) { if (SystemClock.uptimeMillis() - quickAt > 180_000L) { quickClip = null; quickDeadline = 0L } else armQuick() }
         applyCtsBlock()
+        // Circle to Search's service turned off by the phone: put back with root (at most once a minute, off the main thread)
+        kotlin.concurrent.thread(name = "cts-a11y", isDaemon = true) { runCatching { com.umutk.pulse.extras.cts.CtsSystem.ensureA11y(applicationContext) } }
         startShotWatch()
         // a screenshot taken in another app while this keyboard was away is offered the moment it comes back
         scope.launch { runCatching { checkShot(fromStart = true) } }

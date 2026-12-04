@@ -72,7 +72,7 @@ object KeyboardPrefs {
     var autoLevel by mutableStateOf(1)
     var sidePad by mutableStateOf(0)
     /** The room at each side when the phone is sideways (dp), apart from the portrait one: a turn never shows the other one for a moment. */
-    var landSidePad by mutableStateOf(48)
+    var landSidePad by mutableStateOf(36)
     /** How much of the camera cut-out's room is kept at both sides sideways (percent: lower is narrower). */
     var landCutPct by mutableStateOf(100)
     /** The colour of the switches in the keyboard's settings (Material and AMOLED looks): white by default, 0 follows the look's accent. */
@@ -371,6 +371,12 @@ object KeyboardPrefs {
             if (sidePad == 2) sidePad = 0
             if (heightPct == 110) heightPct = 104
             p.edit().putInt("sidePad", sidePad).putInt("heightPct", heightPct).putInt("sideVer", 1).apply()
+        }
+        // sideways: 36 dp at the sides (was 48) and the suggestion bar a fifth lower, once for those who kept the old values
+        if (p.getInt("sideVer", 0) < 2) {
+            if (landSidePad == 48) landSidePad = 36
+            if (landBarPct == 100) landBarPct = 80
+            p.edit().putInt("landSidePad", landSidePad).putInt("landBarPct", landBarPct).putInt("sideVer", 2).apply()
         }
         if (p.getInt("proVer", 0) < 1) { if (proKeys == ExtraKeys.OLD_DEFAULT) proKeys = ExtraKeys.DEFAULT; p.edit().putInt("proVer", 1).apply() }
         // the menu and bar of older versions held cut / copy / paste / undo: they are replaced by the new default once

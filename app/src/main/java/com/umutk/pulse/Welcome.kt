@@ -280,8 +280,10 @@ private val WHATS_NEW = listOf(
     "search" to tr("Circle to Search: barcodes as well as QR codes, codes shown in a row at the top, live code reading in the camera page, photos in a row and a half, a search line, text search opens Google (Turkish) or DuckDuckGo at once, Listen reads the selection.",
         "Aramaya Çember: QR'ın yanında barkodlar da okunur, kodlar üstte bir satırda, kamera sayfasında canlı kod okuma, fotoğraflar 1,5 satır, arama satırı, metin araması Google (Türkçe) ya da DuckDuckGo ile hemen açılır, Dinle seçimi sesli okur."),
     "qr" to tr("QR reader: barcodes held across the screen are read too.", "QR okuyucu: yatay tutulan barkodlar da okunur."),
-    "home" to tr("Launcher: long app names wrap to three lines, no remove bar while dragging, drawer and folder menus are one row of icons.",
-        "Başlatıcı: uzun uygulama adları üç satıra iner, sürüklerken kaldırma çubuğu çıkmaz, çekmece ve klasör menüleri tek satır ikon."),
+    "keyboard" to tr("Keyboard sideways: narrower sides, equal room at both sides with the camera cut-out, lower suggestion bar and space row, holding q gives 1.",
+        "Yatay klavye: daha dar yanlar, kamera kesiğinde iki yanda eşit boşluk, daha alçak öneri çubuğu ve boşluk satırı, q basılı tutunca 1."),
+    "home" to tr("Launcher: home icons a tenth closer, long app names wrap to three lines, no remove bar while dragging, drawer and folder menus are one row of icons.",
+        "Başlatıcı: ana ekran ikonları %10 daha yakın, uzun uygulama adları üç satıra iner, sürüklerken kaldırma çubuğu çıkmaz, çekmece ve klasör menüleri tek satır ikon."),
     "video" to tr("YTX: a new, lighter home feed for smooth scrolling.", "YTX: akıcı kaydırma için yeni, hafif ana sayfa akışı."),
 
 )
