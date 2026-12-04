@@ -275,14 +275,13 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "home" to tr("Launcher: the Pulse app opens Pulse again, no empty card in recents, the move outline shows where an icon lands, the drawer reorders and sends to the home screen only at the bottom.",
-        "Başlatıcı: Pulse uygulaması yine Pulse'u açar, son uygulamalarda boş kart yok, taşıma çerçevesi ikonun ineceği yeri gösterir, çekmecede sıralama ve yalnızca en altta ana ekrana gönderme."),
-    "palette" to tr("Looks: the Windows looks listed open; the looks row on Supernova's home screen settings page.", "Görünümler: Windows görünümleri açık listede; Supernova ana ekran ayarlarında görünüm satırı."),
-    "keyboard" to tr("Clipboard: the same text or picture shows once.", "Pano: aynı metin ya da resim tek gösterilir."),
-    "search" to tr("Circle to Search: black while opening, the hold checked with root.", "Aramaya Çember: açılırken siyah, basılı tutma root ile denetlenir."),
-    "music" to tr("Music: artist instead of plain folder names, YT Music plays new suggestions instead of repeating.", "Müzik: sade klasör adları yerine sanatçı, YT Music tekrar yerine yeni öneriler çalar."),
-    "weather" to tr("Weather: one digit after the point for every temperature.", "Hava: her sıcaklıkta noktadan sonra bir basamak."),
-
+    "palette" to tr("Looks: Themes opens the Windows looks; the looks row tops Supernova's home screen page.", "Görünümler: Temalar Windows görünümlerini açar; görünüm satırı Supernova ana ekran sayfasının başında."),
+    "search" to tr("Circle to Search: text selection with copy, object pick, always dark, better QR, black AI tabs, more ways to open.", "Aramaya Çember: kopyalı metin seçimi, nesne seçimi, hep koyu, daha iyi QR, siyah AI sekmeleri, daha çok açılış yolu."),
+    "home" to tr("Supernova: gesture icons, more live positions; search at the bottom with WhatsApp and Beeper on contacts.", "Supernova: hareket ikonları, daha çok canlı konum; arama altta, kişilerde WhatsApp ve Beeper."),
+    "keyboard" to tr("Keyboard: file suggestions off, Find file in the menu.", "Klavye: dosya önerileri kapalı, menüde Dosya bul."),
+    "music" to tr("Music: faster YouTube, the song's radio follows, covers kept, video canvas.", "Müzik: daha hızlı YouTube, şarkının radyosu devam eder, kapaklar kalır, video kanvas."),
+    "users" to tr("Contacts and cleaner: profile photos safe, dialer and Beeper linked.", "Kişiler ve temizleyici: profil fotoğrafları güvende, arama ve Beeper bağlı."),
+    "apps" to tr("Debloat: app sizes and a scroll bar; faster bottle tile.", "Debloat: uygulama boyutları ve kaydırma çubuğu; daha hızlı şişe kutucuğu."),
 )
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
