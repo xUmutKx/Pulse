@@ -1047,18 +1047,24 @@ fun GameHubHub(onBack: () -> Unit) {
         // the shelf's own swipes (between the games, turning a case) are not taken by the side menu
         gesturesEnabled = !(page == 1 && theme == "shelf" && ghLook == "boxshelf" && (webShelfOk || (nativeShelf && NativeShelf.AVAILABLE))) || drawer.isOpen,
         drawerContent = {
-            ModalDrawerSheet(drawerContainerColor = pal.card, drawerContentColor = pal.text) {
+            // a dark look's side menu is AMOLED black (no grey sheet), the picked row a soft tint of the accent
+            val dark = pal.bg.red + pal.bg.green + pal.bg.blue < 1.2f
+            val sheetBg = if (dark) Color.Black else pal.card
+            val itemColors = androidx.compose.material3.NavigationDrawerItemDefaults.colors(
+                selectedContainerColor = pal.accent.copy(alpha = if (dark) .22f else .18f), unselectedContainerColor = Color.Transparent,
+                selectedTextColor = pal.text, unselectedTextColor = pal.text.copy(alpha = .8f))
+            ModalDrawerSheet(drawerContainerColor = sheetBg, drawerContentColor = pal.text, drawerShape = RoundedCornerShape(topEnd = 20.dp, bottomEnd = 20.dp)) {
                 Text("Game Hub", color = pal.text, fontSize = 20.sp, modifier = Modifier.padding(start = 24.dp, top = 24.dp, bottom = 12.dp))
                 NavigationDrawerItem(label = { Text(tr("Home", "Ana sayfa")) }, selected = page == 0, onClick = { go(0) },
-                    icon = { FluentIcon("home", pal.text, 22.dp) }, modifier = Modifier.padding(horizontal = 12.dp))
+                    icon = { FluentIcon("home", pal.text, 22.dp) }, colors = itemColors, modifier = Modifier.padding(horizontal = 12.dp))
                 NavigationDrawerItem(label = { Text(tr("All games", "Tüm oyunlar")) }, selected = page == 1 && filter == 0,
-                    onClick = { filter = 0; go(1) }, icon = { FluentIcon("play", pal.text, 22.dp) }, modifier = Modifier.padding(horizontal = 12.dp))
+                    onClick = { filter = 0; go(1) }, icon = { FluentIcon("play", pal.text, 22.dp) }, colors = itemColors, modifier = Modifier.padding(horizontal = 12.dp))
                 NavigationDrawerItem(label = { Text(tr("Installed", "Yüklü")) }, selected = page == 1 && filter == 1,
-                    onClick = { filter = 1; go(1) }, icon = { FluentIcon("download", pal.text, 22.dp) }, modifier = Modifier.padding(horizontal = 12.dp))
+                    onClick = { filter = 1; go(1) }, icon = { FluentIcon("download", pal.text, 22.dp) }, colors = itemColors, modifier = Modifier.padding(horizontal = 12.dp))
                 NavigationDrawerItem(label = { Text(tr("Hidden", "Gizli")) }, selected = page == 1 && filter == 2,
-                    onClick = { filter = 2; go(1) }, icon = { FluentIcon("eyeOff", pal.text, 22.dp) }, modifier = Modifier.padding(horizontal = 12.dp))
+                    onClick = { filter = 2; go(1) }, icon = { FluentIcon("eyeOff", pal.text, 22.dp) }, colors = itemColors, modifier = Modifier.padding(horizontal = 12.dp))
                 NavigationDrawerItem(label = { Text(tr("Settings", "Ayarlar")) }, selected = page == 2, onClick = { go(2) },
-                    icon = { FluentIcon("settings", pal.text, 22.dp) }, modifier = Modifier.padding(horizontal = 12.dp))
+                    icon = { FluentIcon("settings", pal.text, 22.dp) }, colors = itemColors, modifier = Modifier.padding(horizontal = 12.dp))
             }
         },
     ) {

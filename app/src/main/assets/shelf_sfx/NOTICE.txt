@@ -1,0 +1,2 @@
+These sounds are Boxshelf's interface cues (assets/boxshelf/sound.js, GPL-3.0, https://github.com/sassiestrhihno/boxshelf-source),
+rendered offline with its own synthesis code into WAV files so the CD shelf sounds the same.

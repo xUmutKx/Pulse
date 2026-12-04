@@ -14,6 +14,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.ui.zIndex
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -216,7 +217,8 @@ private fun DesktopWindowFrame(w: DWin, skin: WinSkin, lookId: String, areaW: Dp
                 // a double tap or a long press on the title bar switches between the window and the full screen, as on Windows
                 .pointerInput(w.id) { detectTapGestures(onPress = { DesktopWindows.front(w) }, onDoubleTap = { w.max = !w.max }, onLongPress = { w.max = !w.max }) }
                 .pointerInput(w.id, areaW, areaH) {
-                    detectDragGestures(onDragEnd = {
+                    // a snapped window dragged by its title comes off the side at the size it had before
+                    detectDragGestures(onDragStart = { if (!w.max && w.restore != null) { val r = w.restore!!; w.wDp = r[2]; w.hDp = r[3]; w.restore = null } }, onDragEnd = {
                         // let go at an edge of the screen: the window snaps to that half (the top edge makes it full screen), as in Windows
                         if (!w.max && LauncherPrefs.dragSnap) {
                             if (w.x < -fw.value * .3f) DesktopWindows.snap(w, -1, areaW.value)
@@ -263,6 +265,23 @@ private fun DesktopWindowFrame(w: DWin, skin: WinSkin, lookId: String, areaW: Dp
                         }
                     }
                 }
+            }
+            // the side edges widen or narrow the window (the left one moves its left side), as on Windows; the caption's maximise button or a double tap brings back the size it had
+            if (!w.max) {
+                Box(Modifier.align(Alignment.CenterEnd).width(14.dp).fillMaxHeight(.86f).pointerInput(w.id, areaW, areaH) {
+                    detectDragGestures(onDragStart = { if (w.wDp <= 0f) { w.wDp = fw.value; w.hDp = fh.value } }) { c, drag ->
+                        c.consume()
+                        w.wDp = (w.wDp + drag.x / d).coerceIn(160f, areaW.value)
+                    }
+                })
+                Box(Modifier.align(Alignment.CenterStart).width(14.dp).fillMaxHeight(.86f).pointerInput(w.id, areaW, areaH) {
+                    detectDragGestures(onDragStart = { if (w.wDp <= 0f) { w.wDp = fw.value; w.hDp = fh.value } }) { c, drag ->
+                        c.consume()
+                        val dx = drag.x / d
+                        val nw = (w.wDp - dx).coerceIn(160f, areaW.value)
+                        w.x += w.wDp - nw; w.wDp = nw
+                    }
+                })
             }
             // the grip at the bottom right resizes the window
             if (!w.max) Box(Modifier.align(Alignment.BottomEnd).size(28.dp).pointerInput(w.id, areaW, areaH) {

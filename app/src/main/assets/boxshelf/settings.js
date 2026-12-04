@@ -96,6 +96,7 @@ const ghv=(key,def)=>{const conv=v=>typeof def==="number"?Number(v):typeof def==
   return {path:"gh."+key,d:def,get:()=>{const v=api.ghGet?api.ghGet(key):"";return v===""||v==null?def:conv(v)},set:v=>{if(api.ghSet)api.ghSet(key,typeof v==="boolean"?String(v):v)}}};
 const GHC=(label,key,opts,def,info,x={})=>({t:"choice",label,opts,info,...ghv(key,def),...x});
 const GHT=(label,key,def,info,x={})=>({t:"toggle",label,info,...ghv(key,def),...x});
+const GHS=(label,key,def,min,max,step,fmt,info,x={})=>({t:"slider",label,min,max,step,fmt,info,...ghv(key,def),...x});
 const GHX=(label,key,info,x={})=>({t:"text",label,info,...ghv(key,""),d:undefined,...x});
 // a sub-page inside a section (the rarely-used rows, so each page stays short): the row opens {kind:"more",id}, B comes
 // back to it. MORE is rebuilt with SECTIONS (build()); search and the deep links look inside these pages too.
@@ -407,6 +408,7 @@ function build(){
     H("Look"),
     GHC("Shelf","ghLook",[["boxshelf","Boxshelf 3D (wgpu)"],["cdrack","CD shelf"],["classic","Classic grid"]],"boxshelf","Boxshelf's 3D shelf, or Game Hub's CD shelf or grid instead."),
     GHT("Shelf sounds on the CD shelf","shelfSounds",true,"Boxshelf's sounds when moving, opening and closing cases on the CD shelf."),
+    GHS("CD shelf sound level","shelfVolume",50,0,100,5,v=>v+"%","How loud the CD shelf's sounds play (half by default)."),
     GHT("AMOLED black background","amoledShelf",false,"A pure black background behind the shelf and the settings, for AMOLED screens. The shelf is built again when this changes."),
     H("Library"),
     A("Select games","Open","Choose which games are shown on the shelves: switch a game off to hide it from every shelf.",()=>{if(window.__pulseSelectGames)window.__pulseSelectGames()},{keys:"select games hide show library choose"}),

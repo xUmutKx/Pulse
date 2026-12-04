@@ -488,6 +488,12 @@ class LauncherViewModel(
         if (userSerial != 0L) return
         viewModelScope.launch(Dispatchers.Default) {
             val prefs = preferences.flow.first()
+            // Pulse: new apps stay off the home screen by default; a switch turned on before this rule is turned off once (it can be turned on again)
+            val sp = getApplication<Application>().getSharedPreferences("supernova_once", android.content.Context.MODE_PRIVATE)
+            if (!sp.getBoolean("auto_add_off_v1", false)) {
+                sp.edit().putBoolean("auto_add_off_v1", true).apply()
+                if (prefs.autoAddApps) { set(Pref.autoAddApps, false); return@launch }
+            }
             if (!prefs.autoAddApps) return@launch
             val app = catalog.mainActivityFor(packageName, userSerial) ?: return@launch
             repository.autoAddApp(app, prefs.gridCols, prefs.gridRows)

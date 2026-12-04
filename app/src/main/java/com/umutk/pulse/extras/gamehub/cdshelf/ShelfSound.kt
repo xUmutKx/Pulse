@@ -19,6 +19,9 @@ import kotlin.math.sin
  */
 object ShelfSound {
     @Volatile var enabled = true
+    /** The level of the shelf sounds, 0..1 (Game Hub settings; half by default). */
+    @Volatile var volume = .5f
+    fun loadVolume(ctx: Context) { volume = ctx.getSharedPreferences("gamehub", Context.MODE_PRIVATE).getInt("shelfVolume", 50).coerceIn(0, 100) / 100f }
     private const val RATE = 44100
     private var pool: SoundPool? = null
     private val ids = HashMap<String, Int>()
@@ -31,6 +34,7 @@ object ShelfSound {
 
     /** Builds the sounds in the background (once per process). */
     fun init(ctx: Context) {
+        loadVolume(ctx)
         if (pool != null) return
         val app = ctx.applicationContext
         val p = SoundPool.Builder().setMaxStreams(6)
@@ -39,8 +43,18 @@ object ShelfSound {
         pool = p
         Thread {
             runCatching {
+                // Boxshelf's own sounds (its sound.js rendered once, offline, into assets/shelf_sfx): the shelf sounds exactly as Boxshelf does
+                val own = File(app.cacheDir, "shelf_sfx_bs1").apply { mkdirs() }
+                val names = runCatching { app.assets.list("shelf_sfx")?.toList() }.getOrNull().orEmpty().filter { it.endsWith(".wav") }
+                for (n in names) {
+                    val f = File(own, n)
+                    if (!f.isFile || f.length() < 64) app.assets.open("shelf_sfx/$n").use { i -> f.outputStream().use { o -> i.copyTo(o) } }
+                    synchronized(ids) { ids[n.removeSuffix(".wav")] = p.load(f.path, 1) }
+                }
+                // anything the assets lack is made here, as before
                 val dir = File(app.cacheDir, "shelf_sfx_v1").apply { mkdirs() }
                 for ((name, pcm) in cues()) {
+                    if (synchronized(ids) { name in ids }) continue
                     val f = File(dir, "$name.wav")
                     if (!f.isFile || f.length() < 64) writeWav(f, pcm)
                     synchronized(ids) { ids[name] = p.load(f.path, 1) }
@@ -53,7 +67,9 @@ object ShelfSound {
     private fun play(name: String, vol: Float = 1f) {
         if (!enabled || !ready) return
         val id = synchronized(ids) { ids[name] } ?: return
-        pool?.play(id, vol, vol, 1, 0, 1f)
+        val v = (vol * volume).coerceIn(0f, 1f)
+        if (v <= 0f) return
+        pool?.play(id, v, v, 1, 0, 1f)
     }
 
     /** One box past the slot; [dir] +1 on, -1 back. Quick steps climb the figure, a pause brings it home. */

@@ -122,6 +122,7 @@ private fun LauncherSettingsPages(back: () -> Unit, fromLauncher: Boolean, start
     val widgetHost = LauncherWidgetHost.get(ctx)
     DisposableEffect(widgetHost) { widgetHost.startListening(); onDispose { widgetHost.stopListening() } }
     var askReset by remember { mutableStateOf(false) }
+    var pickHome by remember { mutableStateOf(false) }
     fun save() = LauncherPrefs.save(ctx)
     val cur = LauncherLooks.byId(LauncherPrefs.look)
     val isHome = isDefaultHome(ctx)
@@ -460,6 +461,11 @@ private fun LauncherSettingsPages(back: () -> Unit, fromLauncher: Boolean, start
             ValueRow("home", tr("Default home app", "Varsayılan ana ekran"), if (isHome) tr("Yes", "Evet") else tr("No", "Hayır")) {
                 ctx.startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
             }
+            // try a launcher without making it the home app: Pulse's own, or any other home app on the phone
+            ValueRow("play", tr("Open Pulse launcher", "Pulse ana ekranını aç"), tr("Test", "Dene")) {
+                runCatching { ctx.startActivity(Intent(ctx, LauncherActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }
+            ValueRow("apps", tr("Open another launcher", "Başka ana ekranı aç"), "") { pickHome = true }
         }
         if (cat == "backup") Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             ValueRow("save", tr("Export launcher settings", "Ana ekran ayarlarını dışa aktar"), "Download/PulseLauncher.properties") {
@@ -472,6 +478,7 @@ private fun LauncherSettingsPages(back: () -> Unit, fromLauncher: Boolean, start
         }
     }
     if (pickLook) LauncherLookDialog { pickLook = false }
+    if (pickHome) HomeAppsDialog { pickHome = false }
     if (pickPack) IconPackPicker(LauncherPrefs.iconPack, onPick = { LauncherPrefs.iconPack = it; save(); pickPack = false }, onDismiss = { pickPack = false })
     if (pickWidget) WidgetPickDialog(onPick = { adGate { addWidget(it) } }, onDismiss = { pickWidget = false })
     if (showNews) NewsDialog { showNews = false }
@@ -533,6 +540,36 @@ private fun sortLabel(s: String): String = when (s) {
     "opened" -> tr("Last opened", "Son açılan")
     "category" -> tr("By category", "Kategoriye göre")
     else -> tr("A to Z", "A'dan Z'ye")
+}
+
+/** Every home app on the phone (launchers), to open one straight away without making it the default. */
+@Composable
+private fun HomeAppsDialog(onDismiss: () -> Unit) {
+    val ctx = LocalContext.current
+    val homes = remember {
+        runCatching {
+            ctx.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)
+                .filter { it.activityInfo.packageName != "com.android.settings" && !it.activityInfo.name.endsWith("FallbackHome") }
+                .map { Triple(it.loadLabel(ctx.packageManager).toString(), android.content.ComponentName(it.activityInfo.packageName, it.activityInfo.name), it.loadIcon(ctx.packageManager)) }
+                .sortedBy { it.first.lowercase() }
+        }.getOrDefault(emptyList())
+    }
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(T.panel).padding(vertical = 12.dp)) {
+            Text(tr("Open a launcher", "Ana ekran aç"), color = T.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+            homes.forEach { (label, cn, icon) ->
+                Row(Modifier.fillMaxWidth().clickable {
+                    runCatching { ctx.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setComponent(cn).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    onDismiss()
+                }.padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val bmp = remember(cn) { runCatching { icon.toBitmap(96, 96).asImageBitmap() }.getOrNull() }
+                    if (bmp != null) androidx.compose.foundation.Image(bmp, null, Modifier.size(32.dp)) else PIcon("apps", T.text, 28.dp)
+                    Spacer(Modifier.width(14.dp))
+                    Text(label, color = T.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
 }
 
 /** Whether this app is the phone's home app right now. */

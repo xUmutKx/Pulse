@@ -143,6 +143,16 @@ class CdRackScrollState internal constructor(intro: Int) {
         if (intro != 0) aim(intro, 0f)
     }
 
+    /** Puts tape [index] in the slot at once, with no slide (coming back to the shelf where it was left). */
+    fun jumpTo(index: Int) {
+        if (dragging || !racked) return
+        moving = false
+        position = index.toFloat()
+        target = index
+        slotted = index
+        tick++
+    }
+
     /** Slides tape [index] into the slot. Unwrapped, so it can go either way round. */
     fun scrollTo(index: Int) {
         if (dragging || !racked) return

@@ -234,6 +234,8 @@ fun WordSelectionOverlay(
         contentRect = android.graphics.Rect(a.x.toInt(), a.y.toInt(), b.x.toInt(), b.y.toInt())
     }
 
+    // Pulse: text picked by a drag is searched at once (Google on top); the copy menu stays over the words
+    var autoSearch by remember { mutableStateOf(0) }
     LaunchedEffect(pendingSelectRegion) {
         val r = pendingSelectRegion ?: return@LaunchedEffect
         var first: Int? = null; var last: Int? = null
@@ -243,8 +245,6 @@ fun WordSelectionOverlay(
         onSelectRegionHandled()
     }
 
-    // Pulse: text picked by a drag is searched at once (Google on top); the copy menu stays over the words
-    var autoSearch by remember { mutableStateOf(0) }
     LaunchedEffect(autoSearch) {
         if (autoSearch == 0) return@LaunchedEffect
         kotlinx.coroutines.delay(300)

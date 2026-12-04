@@ -659,6 +659,18 @@ internal fun CdShelf(games: List<GameRow>, hidden: Set<String>, pal: Pal, onPlay
         }
     }
     val state = com.umutk.pulse.extras.gamehub.cdshelf.rememberCdRackScrollState()
+    // back on the shelf (from a game, the settings, another page or a new start) it is where it was left, not at the start
+    val restored = remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(loaded.size) {
+        if (restored.value || loaded.isEmpty()) return@LaunchedEffect
+        val saved = prefs(ctx).getInt("cdrackAt", -1)
+        if (saved >= 0) state.jumpTo(saved % loaded.size)
+        restored.value = true
+    }
+    androidx.compose.runtime.LaunchedEffect(state.slotted) {
+        val n = loaded.size
+        if (restored.value && n > 0) prefs(ctx).edit().putInt("cdrackAt", ((state.slotted % n) + n) % n).apply()
+    }
     // while a case is out (inspected) the page's search and buttons step aside
     androidx.compose.runtime.LaunchedEffect(state.inspecting) { CdShelfUi.inspecting.value = state.inspecting }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { CdShelfUi.inspecting.value = false } }
