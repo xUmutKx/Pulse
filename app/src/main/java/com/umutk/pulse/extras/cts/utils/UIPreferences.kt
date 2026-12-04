@@ -150,11 +150,9 @@ class UIPreferences(context: Context) {
         prefs.edit().putBoolean(KEY_DESKTOP_MODE, isEnabled).apply()
     }
     
-    fun isDarkMode(): Boolean {
-        // every result page AMOLED black by default (once turned on for everyone; it can be turned off again)
-        if (!prefs.getBoolean("dark_amoled_v2", false)) prefs.edit().putBoolean(KEY_DARK_MODE, true).putBoolean("dark_amoled_v2", true).apply()
-        return prefs.getBoolean(KEY_DARK_MODE, true)
-    }
+    // Pulse: results are always AMOLED black (the session toggle on the results screen still works for that one search)
+    fun isDarkMode(): Boolean = true
+
     
     fun setDarkMode(isEnabled: Boolean) {
         prefs.edit().putBoolean(KEY_DARK_MODE, isEnabled).apply()

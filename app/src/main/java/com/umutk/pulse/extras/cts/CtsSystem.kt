@@ -113,7 +113,9 @@ object CtsSystem {
      */
     @Volatile private var lastHold = 0L
 
-    fun ensureHold(c: Context) {
+    fun ensureHold(c: Context, force: Boolean = false) {
+        // opening Circle to Search itself means the hold is wanted: an earlier "Put the phone back" no longer stops the take-over
+        if (force) { c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("restored").apply(); lastHold = 0L }
         ensureA11y(c)
         // checked at most once a minute (the keyboard and the service ask often)
         val now = android.os.SystemClock.elapsedRealtime()
@@ -123,7 +125,13 @@ object CtsSystem {
         // root / Shizuku and Pulse is not the assistant (the phone was reset, an update put its own search back, or the first take-over never ran): it is taken again,
         // unless the person put the phone back by hand ("Put the phone back")
         if (!isAssistant(c)) { if (!c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("restored", false)) takeOver(c); return }
+        val pkg = c.packageName
+        val holder = Privilege.run("cmd role get-role-holders $ROLE").text
         val fix = buildList {
+            // the assistant role went to another app (the hold then opens that one) while the settings still name Pulse
+            if (!holder.contains(pkg)) add("cmd role add-role-holder $ROLE $pkg 0 2>/dev/null || cmd role add-role-holder --user 0 $ROLE $pkg")
+            if (get("assistant") != voice(c)) add("settings put secure assistant ${voice(c)}")
+            if (get("voice_recognition_service") != recognizer(c)) add("settings put secure voice_recognition_service ${recognizer(c)}")
             SEARCH_KEYS.forEach { k -> if (get(k) == "1") add("settings put secure $k 0") }
             ASSIST_KEYS.forEach { k -> if (get(k) == "0") add("settings put secure $k 1") }
         }

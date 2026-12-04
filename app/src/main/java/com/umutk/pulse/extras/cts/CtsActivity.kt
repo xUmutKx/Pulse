@@ -107,7 +107,7 @@ class CtsActivity : ComponentActivity() {
                             sp.edit().putBoolean("auto_done", true).apply()
                             CtsSystem.takeOver(this@CtsActivity)
                         }
-                        runCatching { CtsSystem.ensureHold(this@CtsActivity) }
+                        runCatching { CtsSystem.ensureHold(this@CtsActivity, force = true) }
                     }
                 }
                 if (settings) CtsHome { settings = false }

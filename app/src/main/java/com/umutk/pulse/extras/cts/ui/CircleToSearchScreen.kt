@@ -1360,16 +1360,12 @@ fun CircleToSearchScreen(
         val viewH = if (canvasSizePx.height > 0) canvasSizePx.height else bmp.height
         val t = fitMapping(viewW.toFloat(), viewH.toFloat(), bmp.width.toFloat(), bmp.height.toFloat())
         val ix = t.unmapX(o.x); val iy = t.unmapY(o.y)
-        // a tap on or near text stays the text's (text selection): a picture is never picked by accident while selecting words
-        val near = with(density) { 20.dp.toPx() } / t.scale
-        val words = instantWords?.sourceWords.orEmpty()
-        if (words.any { w -> ix >= w.bounds.left - near && ix <= w.bounds.right + near && iy >= w.bounds.top - near && iy <= w.bounds.bottom + near }) return false
-        val box = com.umutk.pulse.extras.cts.utils.ObjectRegions.at(objectBoxes, ix.toInt(), iy.toInt()) ?: return false
-        // a "thing" that is mostly text (a card of words, a text button) is selected as text, not picked as a picture
-        val boxArea = (box.width().toLong() * box.height()).coerceAtLeast(1L)
-        val textArea = words.filter { w -> w.bounds.left >= box.left && w.bounds.right <= box.right && w.bounds.top >= box.top && w.bounds.bottom <= box.bottom }
-            .sumOf { w -> (w.bounds.width * w.bounds.height).toLong() }
-        if (textArea * 3 > boxArea) return false
+        // Pulse: a tap always picks a picture (words are picked only by a long press): the thing under the finger, else a square around it
+        val half = (with(density) { 70.dp.toPx() } / t.scale).toInt()
+        val box = com.umutk.pulse.extras.cts.utils.ObjectRegions.at(objectBoxes, ix.toInt(), iy.toInt())
+            ?: android.graphics.Rect((ix.toInt() - half).coerceAtLeast(0), (iy.toInt() - half).coerceAtLeast(0),
+                (ix.toInt() + half).coerceAtMost(bmp.width), (iy.toInt() + half).coerceAtMost(bmp.height))
+        if (box.width() < 4 || box.height() < 4) return false
         val pad = 14
         selectionRect = Rect(
             (t.mapX(box.left.toFloat()) - pad).toInt().coerceAtLeast(0), (t.mapY(box.top.toFloat()) - pad).toInt().coerceAtLeast(0),
