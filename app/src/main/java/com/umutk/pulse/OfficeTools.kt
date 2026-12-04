@@ -86,7 +86,7 @@ fun OfficeToolsPage(onBack: () -> Unit) {
     var sub by remember { mutableIntStateOf(0) }   // 0 hub, 1 scan, 2 PDF tools, 3 convert files
     BackHandler { if (sub != 0) sub = 0 else onBack() }
     if (sub == 1) { DocScanPage { sub = 0 }; return }
-    if (sub == 2) { PdfToolsPage { sub = 0 }; return }
+    if (sub == 2) { PdfToolsPage(onBack = { sub = 0 }); return }
     if (sub == 3) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

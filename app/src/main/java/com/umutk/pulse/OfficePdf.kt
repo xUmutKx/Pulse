@@ -632,7 +632,7 @@ fun OfPdfScreen(doc: OfDoc, theme: OfTheme) {
       Column(Modifier.fillMaxSize()) {
         pdfToolOnly?.let { id -> PdfToolsPage(onBack = { pdfToolOnly = null }, only = id) }
         if (pdfTools) androidx.compose.ui.window.Dialog(onDismissRequest = { pdfTools = false }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-            Box(Modifier.fillMaxSize().background(com.umutk.pulse.T.bg)) { PdfToolsPage { pdfTools = false } }
+            Box(Modifier.fillMaxSize().background(com.umutk.pulse.T.bg)) { PdfToolsPage(onBack = { pdfTools = false }) }
         }
         // the pen's panel while the pen or the highlighter is on: the eight quick colours in two rows and the thickness
         if (tool == 1 || tool == 2) Row(Modifier.fillMaxWidth().background(theme.pal.ribbonBg).padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {

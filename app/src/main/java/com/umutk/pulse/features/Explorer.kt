@@ -302,7 +302,7 @@ private fun FilesPageInner() {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
                 FilesSettings()
             }
-        } else
+        } else {
         // Material / AMOLED in the dark: the page is pure black (#000000), never a dark grey
         val pageBg = if (wl.material && wl.dark) Color.Black else wl.bg
         Column(Modifier.fillMaxSize().then(if (standalone && glassId) Modifier.background(wl.bg.copy(alpha = wl.glassA)) else if (standalone || picker != null) Modifier.background(pageBg) else Modifier)) {
@@ -330,6 +330,7 @@ private fun FilesPageInner() {
             if (standalone) {
                 com.umutk.pulse.files.home.FilesNavBar(tab, { tab = it }) { tab = "share" }
             }
+        }
         }
         }
     } }

@@ -506,7 +506,7 @@ fun OfficePage() {
     if (settings) { OfficeSettingsPage { settings = false }; return }
     if (scan) { DocScanPage { scan = false }; return }
     if (tools) { OfficeToolsPage { tools = false }; return }
-    if (pdfTools) { PdfToolsPage { pdfTools = false }; return }
+    if (pdfTools) { PdfToolsPage(onBack = { pdfTools = false }); return }
     if (browse) {
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.size(40.dp).clickable { browse = false }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 22.dp) }
