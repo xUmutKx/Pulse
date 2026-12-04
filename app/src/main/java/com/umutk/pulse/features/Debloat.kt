@@ -306,17 +306,16 @@ fun DebloatScreen(onBack: () -> Unit) {
         WinAlert(
             onDismissRequest = { detail = null },
             title = {
+                // the icon fits the dialog's title bar (it stood out over its top-left edge at 40 dp); the package name moves to the body
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    AppIcon(pkg, 40.dp)
-                    Spacer(Modifier.width(10.dp))
-                    Column {
-                        Text(labels[pkg] ?: pkg, color = T.text, fontSize = 16.sp)
-                        Text(pkg, color = T.sub, fontSize = 11.sp)
-                    }
+                    AppIcon(pkg, 26.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Text(labels[pkg] ?: pkg, color = T.text, fontSize = 16.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
             },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(pkg, color = T.sub, fontSize = 11.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         LevelBadge(level)
                         if (!info?.list.isNullOrBlank()) Text(info!!.list, color = T.sub, fontSize = 11.sp)
