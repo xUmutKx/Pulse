@@ -1067,6 +1067,13 @@ class LauncherActivity :
                     com.supernova.launcher.data.PrefWrite(com.supernova.launcher.data.Pref.drawerSwipeIndicator, false)
                 ))
             }
+            // long app names wrap under the icon (up to three lines) instead of being cut on one line
+            if (!sp.getBoolean("lines3", false)) {
+                sp.edit().putBoolean("lines3", true).apply()
+                viewModel.set(com.supernova.launcher.data.Pref.labelSingleLine, false)
+                // and no Remove / Uninstall bar over the top while an icon is moved: a drag that ends near the top no longer takes an app away (the menu of the icon still does)
+                viewModel.set(com.supernova.launcher.data.Pref.dropTargets, false)
+            }
         }
         if (stoppedLocked && stoppedOnce && !com.supernova.launcher.ui.BlackFade.locked(this)) {
             stoppedLocked = false

@@ -27,7 +27,8 @@
         android:layout_height="wrap_content"
         android:paddingHorizontal="@dimen/space_xxs"
         android:gravity="center"
-        android:maxLines="2"
+        android:maxLines="3"
+        android:ellipsize="end"
         android:textColor="@color/onWallpaper"
         android:textSize="@dimen/text_caption" />
 </LinearLayout>

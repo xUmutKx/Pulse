@@ -29,7 +29,8 @@
         android:layout_marginTop="@dimen/space_sm"
         android:paddingHorizontal="@dimen/space_xxs"
         android:gravity="center"
-        android:maxLines="2"
+        android:maxLines="3"
+        android:ellipsize="end"
         android:textColor="@color/textPrimary"
         android:textSize="@dimen/text_secondary" />
 </LinearLayout>
