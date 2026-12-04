@@ -50,6 +50,7 @@ class OverlayActivity : ComponentActivity() {
     private val finishWhenHidden = Runnable { finish() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        alive = true
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0))
         // the bars are always dark with light icons (the capture and the results are dark), whatever the phone's theme: the clock and battery were sometimes dark on dark
         enableEdgeToEdge(
@@ -192,6 +193,7 @@ class OverlayActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        alive = false
         killHandler.removeCallbacks(finishWhenHidden)
         if (isFinishing) {
              com.umutk.pulse.extras.cts.data.BitmapRepository.clear()
@@ -201,6 +203,8 @@ class OverlayActivity : ComponentActivity() {
     }
 
     companion object {
+        /** The search screen is up (the assistant's root fallback starts it only when nothing else did). */
+        @Volatile @JvmStatic var alive = false
         /** Grace after being hidden before the parked task is finished, so the
          *  kill never lands mid task-transition. */
         private const val KILL_AFTER_HIDE_DELAY_MS = 500L

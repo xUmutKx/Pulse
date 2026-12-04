@@ -200,12 +200,18 @@ class AssistSessionService : VoiceInteractionSessionService() {
                 putExtra("triggered_by", "assistant")
             }
             
-            try {
-                // Using startActivity as an assistant session is allowed to start activities
-                context.startActivity(intent)
-            } catch (e: Exception) {
-                android.util.Log.e("AssistSessionService", "Failed to launch OverlayActivity", e)
+            // Android 14+ blocks a plain startActivity from the session (background start): the assistant's own start is used, then
+            // root / Shizuku "am start" when even that is refused, so the hold of the home bar always opens the search
+            val ok = runCatching { startAssistantActivity(intent); true }.getOrElse {
+                android.util.Log.e("AssistSessionService", "startAssistantActivity failed", it)
+                runCatching { context.startActivity(intent); true }.getOrDefault(false)
             }
+            sessionHandler.postDelayed({
+                if (OverlayActivity.alive) return@postDelayed
+                if (!ok || com.umutk.pulse.extras.cts.CtsSystem.privileged()) kotlin.concurrent.thread {
+                    runCatching { com.umutk.pulse.extras.blackout.Privilege.run("am start -n ${context.packageName}/${OverlayActivity::class.java.name} --es triggered_by assistant -f 0x10010000") }
+                }
+            }, 700L)
         }
     }
 }
