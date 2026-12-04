@@ -1073,6 +1073,7 @@ fun KeyboardSettings(back: () -> Unit) {
 
         // statistics: what the keyboard has learned and where the fingers land
         KbSection("speed", tr("Speed test", "Hız testi")) { KbSpeedTest() }
+        KbSection("tune", tr("Battery and performance", "Pil ve performans")) { KbPerfCard() }
         KbSection("tune", tr("Statistics", "İstatistik")) {
             remember { KeyboardDictionary.ensureUser(ctx) }
             val st2 = remember(learned, rev) { KeyboardDictionary.stats().toMap() }
@@ -1824,4 +1825,34 @@ private fun LayoutsBlock(save: () -> Unit) {
         }
     }
     if (note.isNotEmpty()) Text(note, color = T.sub, fontSize = 12.sp)
+}
+
+/** What the keyboard costs: memory, processor time, how long the suggestion bar and a field opening take, and the battery lines Android keeps. */
+@Composable
+private fun KbPerfCard() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var tick by remember { mutableIntStateOf(0) }
+    var rows by remember { mutableStateOf<List<KbPerf.Row>>(emptyList()) }
+    var battery by remember { mutableStateOf<String?>(null) }
+    var mem by remember { mutableIntStateOf(0) }
+    var cpu by remember { mutableStateOf(0f) }
+    LaunchedEffect(tick) {
+        rows = KbPerf.rows(ctx); mem = KbPerf.memoryMb(); cpu = KbPerf.cpuSeconds()
+        battery = withContext(Dispatchers.IO) { KbPerf.batteryLines(ctx) }
+    }
+    val names = mapOf("bar" to tr("Suggestion bar", "Öneri çubuğu"), "open" to tr("Field opens", "Alan açılışı"))
+    @Composable fun line(a: String, b: String) = Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+        Text(a, color = T.sub, fontSize = 13.sp, modifier = Modifier.weight(1f)); Text(b, color = T.text, fontSize = 13.sp)
+    }
+    line(tr("Memory", "Bellek"), "$mem MB")
+    line(tr("Processor time", "İşlemci süresi"), "%.1f s".format(java.util.Locale.US, cpu))
+    rows.forEach { r ->
+        line(names[r.what] ?: r.what, "%.1f ms  ·  max %d  ·  >16 ms: %d/%d".format(java.util.Locale.US, r.avg, r.worst, r.slow, r.n))
+    }
+    Text(battery ?: tr("Battery lines need root or Shizuku", "Pil satırları için root veya Shizuku gerekir"), color = T.sub, fontSize = 11.sp,
+        fontFamily = if (battery != null) androidx.compose.ui.text.font.FontFamily.Monospace else null, modifier = Modifier.padding(top = 6.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+        PButton(tr("Refresh", "Yenile")) { tick++ }
+        PButton(tr("Reset", "Sıfırla")) { KbPerf.reset(ctx); tick++ }
+    }
 }

@@ -1155,6 +1155,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     private var shownAt = 0L
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
+        val perfT0 = SystemClock.elapsedRealtime()
         KeyboardPrefs.videoPlaying = KeyboardPrefs.readVideoPlayback(this)
         if (!restarting) shownAt = android.os.SystemClock.uptimeMillis()
         // the phone's colours again (a new wallpaper changes them) for the "System colours" tone
@@ -1206,6 +1207,10 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         kbRoot?.let { v -> v.post { syncKind(currentInputEditorInfo) }; listOf(120L, 300L, 450L, 800L, 1400L).forEach { d -> v.postDelayed({ syncKind(currentInputEditorInfo) }, d) } }
         // the bar never opens empty: when nothing was put on it (the field answered late), the usual words of the language stand there
         kbRoot?.let { v -> v.postDelayed({ fillEmptyBar() }, 250); v.postDelayed({ fillEmptyBar() }, 700) }
+        KbPerf.record(this, "open", SystemClock.elapsedRealtime() - perfT0)
+        // the keyboard was closed and opened again with the cursor at the end of a word: that word opens again with its own suggestions (it is not lost with the close)
+        val s0 = info.initialSelStart; val e0 = info.initialSelEnd
+        if (s0 > 0 && s0 == e0) kbRoot?.let { v -> v.postDelayed({ if (word.isEmpty()) runCatching { reopenWordAtCursor(-1, s0, e0) } }, 300) }
     }
 
     private fun fillEmptyBar() {
@@ -3518,7 +3523,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
 
     private fun updateSuggestions() {
 
-        updateSuggestions0()
+        KbPerf.time(this, "bar") { updateSuggestions0() }
 
         // the copied text (quick paste) waits at the right in the middle of a text too: whatever filled the bar, an empty right slot takes it
 
