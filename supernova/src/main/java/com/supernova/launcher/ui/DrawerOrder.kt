@@ -8,7 +8,9 @@ import com.supernova.launcher.data.LaunchableApp
 class AppUsage(
     val launchCounts: Map<String, Int>,
     val recent: List<String>,
-    val keyOf: (LaunchableApp) -> String
+    val keyOf: (LaunchableApp) -> String,
+    // App keys in the order the user dragged them into (DrawerSort.CUSTOM).
+    val customOrder: List<String> = emptyList()
 ) {
     fun count(app: LaunchableApp): Int = launchCounts[keyOf(app)] ?: 0
 }
@@ -25,6 +27,11 @@ object DrawerOrder {
             DrawerSort.INSTALL_DATE -> byName(apps).sortedByDescending { it.installTime }
             DrawerSort.MOST_USED -> byName(apps).sortedByDescending(usage::count)
             DrawerSort.RECENTLY_USED -> recentlyUsed(apps, usage)
+            DrawerSort.CUSTOM -> {
+                val rank = usage.customOrder.withIndex().associate { (index, key) -> key to index }
+                // Apps never placed (new installs) follow, by name.
+                byName(apps).sortedBy { rank[usage.keyOf(it)] ?: Int.MAX_VALUE }
+            }
         }
 
     // Up to `limit` apps for the row over the list: the apps opened most

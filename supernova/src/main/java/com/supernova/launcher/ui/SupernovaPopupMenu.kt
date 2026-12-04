@@ -118,6 +118,10 @@ class SupernovaPopupMenu(
     // before any row is added.
     var actionIcons: Boolean = false
 
+    // A colour for the row icons when they differ from the text (the home
+    // menu: white text, accent icons); null = the text colour.
+    var iconColor: Int? = null
+
     private val surfaceColor = surface.surface
     private val grouped = groupShortcuts && style.canGroup
 
@@ -328,7 +332,7 @@ class SupernovaPopupMenu(
         }
         val button = ImageView(context).apply {
             setImageResource(icon)
-            imageTintList = ColorStateList.valueOf(textColor)
+            imageTintList = ColorStateList.valueOf(iconColor ?: textColor)
             val pad = context.dp(ACTION_ICON_PAD_DP)
             setPadding(pad, pad, pad, pad)
             foreground = rippleDrawable()
@@ -558,7 +562,7 @@ class SupernovaPopupMenu(
     private fun iconView(@DrawableRes icon: Int, sizePx: Int): ImageView =
         ImageView(context).apply {
             setImageResource(icon)
-            imageTintList = ColorStateList.valueOf(textColor)
+            imageTintList = ColorStateList.valueOf(iconColor ?: textColor)
             layoutParams = LinearLayout.LayoutParams(sizePx, sizePx).apply {
                 marginEnd = labelGap(sizePx)
             }

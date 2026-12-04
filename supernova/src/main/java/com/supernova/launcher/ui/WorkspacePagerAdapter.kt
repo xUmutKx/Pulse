@@ -367,7 +367,7 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
             }
         val prefs = state.prefs
         return "$items|$stack|${prefs.gridRows}x${prefs.gridCols}|${prefs.iconScale}|" +
-            "${prefs.showLabels}|${prefs.subgrid}|${prefs.desktopPaddingH},${prefs.desktopPaddingV}|" +
+            "${prefs.showLabels}|${prefs.subgrid}|${prefs.desktopPaddingH},${prefs.desktopPaddingV},${prefs.desktopOffsetH},${prefs.desktopOffsetV}|" +
             "${prefs.widgetPadding},${prefs.widgetCornerRadius}|" +
             "${prefs.labelSize},${prefs.labelColor},${prefs.labelShadow},${prefs.labelFont},${prefs.labelSingleLine}|" +
             "${prefs.iconSwipeIndicator}|" +
@@ -487,10 +487,16 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
             // canvas span the whole page, so the sparkles on the grid's outer
             // edge are not clipped at the padding.
             val margins = canvas.layoutParams as ViewGroup.MarginLayoutParams
-            if (margins.leftMargin != padH || margins.topMargin != padV ||
-                margins.rightMargin != padH || margins.bottomMargin != padV
+            val shiftH = (state.prefs.desktopOffsetH * density).toInt()
+            val shiftV = (state.prefs.desktopOffsetV * density).toInt()
+            val left = max(0, padH + shiftH)
+            val right = max(0, padH - shiftH)
+            val top = max(0, padV + shiftV)
+            val bottom = max(0, padV - shiftV)
+            if (margins.leftMargin != left || margins.topMargin != top ||
+                margins.rightMargin != right || margins.bottomMargin != bottom
             ) {
-                margins.setMargins(padH, padV, padH, padV)
+                margins.setMargins(left, top, right, bottom)
                 canvas.layoutParams = margins
             }
 

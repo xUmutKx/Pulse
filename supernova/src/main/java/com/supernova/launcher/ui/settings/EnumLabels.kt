@@ -51,6 +51,10 @@ object EnumLabels {
         Gesture.TWO_FINGER_SWIPE_DOWN -> R.string.gesture_two_finger_swipe_down
         Gesture.SWIPE_LEFT -> R.string.gesture_swipe_left
         Gesture.SWIPE_RIGHT -> R.string.gesture_swipe_right
+        Gesture.SWIPE_UP_LEFT -> R.string.gesture_swipe_up_left
+        Gesture.SWIPE_UP_RIGHT -> R.string.gesture_swipe_up_right
+        Gesture.SWIPE_DOWN_LEFT -> R.string.gesture_swipe_down_left
+        Gesture.SWIPE_DOWN_RIGHT -> R.string.gesture_swipe_down_right
         Gesture.DOUBLE_TAP_SWIPE_UP -> R.string.gesture_double_tap_swipe_up
         Gesture.DOUBLE_TAP_SWIPE_DOWN -> R.string.gesture_double_tap_swipe_down
         Gesture.TWO_FINGER_ROTATE_CW -> R.string.gesture_rotate_cw
@@ -290,6 +294,7 @@ object EnumLabels {
         DrawerSort.INSTALL_DATE -> R.string.sort_install
         DrawerSort.MOST_USED -> R.string.sort_most_used
         DrawerSort.RECENTLY_USED -> R.string.sort_recently_used
+        DrawerSort.CUSTOM -> R.string.sort_custom
     }
 
     @StringRes

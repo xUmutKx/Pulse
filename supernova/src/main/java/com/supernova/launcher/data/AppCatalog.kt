@@ -192,11 +192,17 @@ class AppCatalog(
     // `own` is a placed copy's icon edit, which stands in for the app's.
     // `large`: the copy a Large icon (2x2) draws, at its own resolution.
     private fun renderIcon(
-        app: LaunchableApp,
+        app0: LaunchableApp,
         own: AppOverride?,
         cachedOnly: Boolean = false,
         large: Boolean = false
     ): Drawable? {
+        // A shortcut put in the drawer wears its app's icon.
+        val app = if (DrawerShortcuts.isShortcut(app0)) {
+            val main = runCatching { pm.getLaunchIntentForPackage(app0.packageName)?.component?.className }.getOrNull()
+                ?: return null
+            app0.copy(className = main)
+        } else app0
         val appKey = "${app.userSerial}/${app.packageName}/${app.className}"
         val baseKey = (if (own == null) appKey else "$appKey#${own.hashCode()}") + if (large) LARGE_KEY else ""
         // A cached icon is found before anything asks the system: every

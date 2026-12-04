@@ -23,18 +23,21 @@
         android:textAppearance="@style/TextAppearance.Supernova.DrawerTab"
         android:textColor="@color/textPrimary" />
 
-    <TextView
+    <ImageView
         android:id="@+id/privateSectionInstall"
-        style="@style/DrawerPrivateButton"
-        android:text="@string/private_space_install" />
+        style="@style/DrawerPrivateIcon"
+        android:contentDescription="@string/private_space_install"
+        android:src="@drawable/ic_menu_add" />
 
-    <TextView
+    <ImageView
         android:id="@+id/privateSectionSettings"
-        style="@style/DrawerPrivateButton"
-        android:text="@string/private_space_settings" />
+        style="@style/DrawerPrivateIcon"
+        android:contentDescription="@string/private_space_settings"
+        android:src="@drawable/ic_menu_gear" />
 
-    <TextView
+    <ImageView
         android:id="@+id/privateSectionLock"
-        style="@style/DrawerPrivateButton"
-        android:text="@string/private_space_lock" />
+        style="@style/DrawerPrivateIcon"
+        android:contentDescription="@string/private_space_lock"
+        android:src="@drawable/ic_menu_lock" />
 </LinearLayout>

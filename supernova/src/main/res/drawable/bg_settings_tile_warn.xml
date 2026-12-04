@@ -2,5 +2,5 @@
 <!-- The icon tile of a settings row that warns (a card that needs access). -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <corners android:radius="12dp" />
-    <solid android:color="@color/settingsWarnTile" />
+    <solid android:color="@android:color/transparent" />
 </shape>

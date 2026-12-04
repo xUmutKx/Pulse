@@ -243,20 +243,23 @@
                 android:textColor="@color/textSecondary"
                 android:textSize="@dimen/text_secondary" />
 
-            <TextView
+            <ImageView
                 android:id="@+id/drawerPrivateInstall"
-                style="@style/DrawerPrivateButton"
-                android:text="@string/private_space_install" />
+                style="@style/DrawerPrivateIcon"
+                android:contentDescription="@string/private_space_install"
+                android:src="@drawable/ic_menu_add" />
 
-            <TextView
+            <ImageView
                 android:id="@+id/drawerPrivateSettings"
-                style="@style/DrawerPrivateButton"
-                android:text="@string/private_space_settings" />
+                style="@style/DrawerPrivateIcon"
+                android:contentDescription="@string/private_space_settings"
+                android:src="@drawable/ic_menu_gear" />
 
-            <TextView
+            <ImageView
                 android:id="@+id/drawerPrivateLock"
-                style="@style/DrawerPrivateButton"
-                android:text="@string/private_space_lock" />
+                style="@style/DrawerPrivateIcon"
+                android:contentDescription="@string/private_space_lock"
+                android:src="@drawable/ic_menu_lock" />
         </LinearLayout>
 
         <!-- The Work tab's pause button while work apps are on;

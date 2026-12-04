@@ -30,7 +30,9 @@ class HomeGestureDetector(
     private val pressOnItem: (rawX: Float, rawY: Float) -> Boolean = { _, _ -> false },
     // Whether the pager scrolled under the current stream's finger: that
     // stream is a page swipe, not a swipe up or down as well.
-    private val pageTookSwipe: () -> Boolean = { false }
+    private val pageTookSwipe: () -> Boolean = { false },
+    // Whether any diagonal swipe has an action bound.
+    private val diagonalsBound: () -> Boolean = { false }
 ) {
 
     // How far a finger travels before a press reads as a swipe.
@@ -274,7 +276,7 @@ class HomeGestureDetector(
         val dy = event.y - swipeDownY
         val up = dy < 0
         val swiped = moveSwipesAllowed && swipeTracking && event.pointerCount == 1 && !doubleTapActive &&
-            abs(dy) >= minSwipeDistance && abs(dy) > abs(dx) * DIRECTION_BIAS &&
+            abs(dy) >= minSwipeDistance && abs(dy) > abs(dx) * (if (diagonalsBound()) HomeSwipeClassifier.DIAGONAL_RATIO else DIRECTION_BIAS) &&
             !(if (up) suppressUp else suppressDown) && !pageOwnsLift(dx)
         if (!swiped) return false
         swipeTracking = false
@@ -292,11 +294,14 @@ class HomeGestureDetector(
             dy = event.y - swipeDownY,
             minDistance = minSwipeDistance.toFloat(),
             bias = DIRECTION_BIAS,
-            canScroll = canScroll
+            canScroll = canScroll,
+            diagonals = diagonalsBound()
         ) ?: return
         val claimed = when (gesture) {
             Gesture.SWIPE_UP -> suppressUp || pageOwnsLift(dx)
             Gesture.SWIPE_DOWN -> suppressDown || pageOwnsLift(dx)
+            Gesture.SWIPE_UP_LEFT, Gesture.SWIPE_UP_RIGHT -> suppressUp || suppressSideways
+            Gesture.SWIPE_DOWN_LEFT, Gesture.SWIPE_DOWN_RIGHT -> suppressDown || suppressSideways
             else -> suppressSideways
         }
         if (!claimed) onGesture(gesture)

@@ -197,6 +197,9 @@ data class LauncherPrefs(
     // columns span the whole width, 216px apiece on a 1080px phone.
     val desktopPaddingH: Int = 0,
     val desktopPaddingV: Int = 12,
+    // Where the icon area sits inside its padding, in dp: positive moves it right / down. The page keeps its size.
+    val desktopOffsetH: Int = 0,
+    val desktopOffsetV: Int = 0,
     val desktopLocked: Boolean = false,
     val dockEnabled: Boolean = true,
     // Dock rank space is page * dockCount + slot; extra pages swipe in place.
@@ -302,6 +305,16 @@ data class LauncherPrefs(
     val drawerIsolateTabs: Boolean = false,
     val drawerSort: DrawerSort = DrawerSort.ALPHA,
     // The sort button at the top of the drawer's list. Off by default.
+    // The keys of the apps in the order the user dragged them into, one per
+    // line (DrawerSort.CUSTOM).
+    val drawerCustomOrder: String = "",
+    // Shortcuts put in the app drawer: "serial\u001Fpackage\u001Fid\u001Flabel" (see DrawerShortcuts).
+    val drawerShortcuts: Set<String> = emptySet(),
+    // Extra space over a drawer folder's tile, in dp: folders sit lower.
+    val drawerFolderTop: Int = 0,
+    // Which entry the private-space bar opens: "" (the system's private
+    // space, else Samsung Secure Folder), "ANDROID" or "SECURE_FOLDER".
+    val privateSpaceEntry: String = "",
     val drawerSortButtons: Boolean = false,
     // On by default; it only shows with a work profile.
     val drawerWorkTab: Boolean = true,

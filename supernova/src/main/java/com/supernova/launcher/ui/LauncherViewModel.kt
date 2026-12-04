@@ -343,6 +343,7 @@ class LauncherViewModel(
                     viewModelScope.launch { repository.removeItemsForPackage(change.packageName, change.userSerial) }
                 }
                 is AppChange.Added -> {
+                    persist { preferences.clearHiddenFor(change.packageName, change.userSerial) }
                     maybeAutoAddToHome(change.packageName, change.userSerial)
                     // New installs slot into their smart folder while enabled.
                     if (state.value.prefs.smartFolders) {
@@ -1113,12 +1114,16 @@ class LauncherViewModel(
         // Pulse: the games Game Hub holds live there, not in the drawer (PulseBridge.games is empty without Game Hub's entry)
         val games = com.supernova.launcher.PulseBridge.games
         val inputs = listOf(
-            current.apps, hidden, current.model.appOverrides, sort,
+            current.apps, hidden, current.model.appOverrides, sort, current.prefs.drawerCustomOrder, current.prefs.drawerShortcuts,
             launchCounts.takeIf { byUsage }, recentLaunches.takeIf { byUsage },
             java.util.Locale.getDefault(), games
         )
         visibleAppsMemo?.takeIf { it.matches(inputs) }?.let { return it.value.first }
-        val apps = sortedApps(withOverrides(current.apps.filterNot { it.privateSpace || hiddenKey(it) in hidden || it.packageName in games }))
+        val shortcuts = com.supernova.launcher.data.DrawerShortcuts.apps(current.prefs.drawerShortcuts)
+            .filter { app -> current.apps.any { it.packageName == app.packageName && it.userSerial == app.userSerial } }
+        val apps = sortedApps(withOverrides(
+            current.apps.filterNot { it.privateSpace || hiddenKey(it) in hidden || it.packageName in games } + shortcuts
+        ))
         visibleAppsMemo = Memo(inputs, apps to apps.map(::hiddenKey))
         return apps
     }
@@ -1266,7 +1271,36 @@ class LauncherViewModel(
     private fun sortedApps(apps: List<LaunchableApp>): List<LaunchableApp> =
         DrawerOrder.sorted(apps, state.value.prefs.drawerSort, usage())
 
-    private fun usage(): AppUsage = AppUsage(launchCounts, recentLaunches, ::hiddenKey)
+    // Apps of a drawer folder put in a new order: they take the places the
+    // folder's apps held, in the new order, and the drawer goes on in the
+    // user's own order (seeded with the order it had, so nothing else moves).
+    fun reorderDrawerFolderApps(keys: List<String>) {
+        if (keys.size < 2) return
+        val current = visibleApps().map(::hiddenKey)
+        val inList = keys.filter { it in current }
+        val slots = current.indices.filter { current[it] in inList.toSet() }
+        val result = current.toMutableList()
+        slots.zip(inList).forEach { (slot, key) -> result[slot] = key }
+        val tail = customOrderKeys().filterNot { it in result.toSet() }
+        setAll(
+            listOf(
+                com.supernova.launcher.data.PrefWrite(Pref.drawerSort, com.supernova.launcher.ui.DrawerSort.CUSTOM),
+                com.supernova.launcher.data.PrefWrite(Pref.drawerCustomOrder, (result + tail).joinToString("\n"))
+            )
+        )
+    }
+
+    private fun customOrderKeys(): List<String> =
+        state.value.prefs.drawerCustomOrder.split('\n').filter { it.isNotEmpty() }
+
+    // The drawer's order after a drag: the dragged list leads, what other
+    // tabs held keeps its place behind it.
+    fun setDrawerCustomOrder(keys: List<String>) {
+        val rest = customOrderKeys().filterNot { it in keys.toSet() }
+        set(Pref.drawerCustomOrder, (keys + rest).joinToString("\n"))
+    }
+
+    private fun usage(): AppUsage = AppUsage(launchCounts, recentLaunches, ::hiddenKey, customOrderKeys())
 
     // The apps opened most recently (search's row of them, and the drawer's
     // top row). Until there is any recency to go on, the most-launched stand

@@ -141,6 +141,17 @@ class LauncherPreferences(private val context: Context) {
         }
     }
 
+    // A package installed again is a new app: a hidden mark left by its earlier
+    // install must not keep it out of the drawer.
+    suspend fun clearHiddenFor(packageName: String, userSerial: Long) {
+        val prefix = "$userSerial/$packageName/"
+        context.supernovaStore.edit { prefs ->
+            val current = prefs[Pref.hiddenApps.key].orEmpty()
+            val kept = current.filterNot { it.startsWith(prefix) }.toSet()
+            if (kept.size != current.size) prefs[Pref.hiddenApps.key] = kept
+        }
+    }
+
     suspend fun setDesktopPadding(horizontal: Int, vertical: Int) {
         context.supernovaStore.edit {
             it[Pref.desktopPaddingH.key] = Pref.desktopPaddingH.clamped(horizontal)

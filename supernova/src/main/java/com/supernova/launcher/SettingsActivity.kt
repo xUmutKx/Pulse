@@ -641,7 +641,10 @@ class SettingsActivity : AppCompatActivity() {
         renderedFeedCards = viewModel.state.value.model.feedCards
         // A recreate (a theme or accent change) stays on the same page. The
         // tab bar restores its own selection, and the list has to agree.
-        savedInstanceState?.let { state ->
+        // Only a recreate in place (rotation, theme change) keeps the page; a return to the
+        // settings after leaving them always opens the main page.
+        val keptState = savedInstanceState?.takeIf { it.getBoolean(STATE_KEEP) }
+        keptState?.let { state ->
             currentTab = if (state.getString(STATE_TAB) == Tab.STYLE.name) Tab.STYLE else Tab.SETTINGS
             val sectionTitle = state.getInt(STATE_SECTION, 0)
             currentSection = sections.firstOrNull { it.title == sectionTitle && sectionTitle != 0 }
@@ -655,7 +658,7 @@ class SettingsActivity : AppCompatActivity() {
             state.getIntArray(STATE_OPEN_ACCORDIONS)?.let { adapter.openAccordions = it }
         }
         // A fresh open brings back the sections left open last time (#254).
-        if (savedInstanceState == null) adapter.openAccordions = loadOpenAccordions()
+        if (keptState == null) adapter.openAccordions = loadOpenAccordions()
 
         binding.settingsRecycler.layoutManager = LinearLayoutManager(this)
         binding.settingsRecycler.adapter = adapter
@@ -849,14 +852,29 @@ class SettingsActivity : AppCompatActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_KEEP, isChangingConfigurations && !recreatingInPlace)
         outState.putString(STATE_TAB, currentTab.name)
         currentSection?.let { outState.putInt(STATE_SECTION, it.title) }
         groupsPane?.editing?.let { outState.putString(STATE_GROUP, it) }
         outState.putIntArray(STATE_OPEN_ACCORDIONS, adapter.openAccordions)
     }
 
+    // Set while the settings rebuild themselves to return to the main page (that rebuild keeps nothing).
+    private var recreatingInPlace = false
+    private var leftSettings = false
+
+    override fun onStart() {
+        super.onStart()
+        // Came back after leaving the settings (back or home): start on the main page.
+        if (leftSettings) {
+            leftSettings = false
+            if (currentSection != null) { recreatingInPlace = true; recreate() }
+        }
+    }
+
     override fun onStop() {
         super.onStop()
+        if (!isChangingConfigurations && !isFinishing) leftSettings = true
         saveOpenAccordions()
     }
 
@@ -2563,6 +2581,7 @@ class SettingsActivity : AppCompatActivity() {
             R.string.permissions to (R.drawable.ic_settings_permissions to R.string.section_permissions_subtitle)
         )
 
+        private const val STATE_KEEP = "keep_page"
         private const val STATE_TAB = "settings_tab"
 
         // Grouped pages' cards on a styled Settings surface: how far toward

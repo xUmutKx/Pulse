@@ -12,6 +12,11 @@ enum class Gesture {
     // infinite scroll off) so page swipes keep working.
     SWIPE_LEFT,
     SWIPE_RIGHT,
+    // Diagonal travel: both axes past the swipe distance, neither far ahead.
+    SWIPE_UP_LEFT,
+    SWIPE_UP_RIGHT,
+    SWIPE_DOWN_LEFT,
+    SWIPE_DOWN_RIGHT,
     // A second tap that turns into a swipe within the double-tap window.
     DOUBLE_TAP_SWIPE_UP,
     DOUBLE_TAP_SWIPE_DOWN,
@@ -115,6 +120,10 @@ object GestureDefaults {
         Gesture.TWO_FINGER_SWIPE_DOWN to GestureBinding(GestureAction.NONE),
         Gesture.SWIPE_LEFT to GestureBinding(GestureAction.NONE),
         Gesture.SWIPE_RIGHT to GestureBinding(GestureAction.NONE),
+        Gesture.SWIPE_UP_LEFT to GestureBinding(GestureAction.NONE),
+        Gesture.SWIPE_UP_RIGHT to GestureBinding(GestureAction.NONE),
+        Gesture.SWIPE_DOWN_LEFT to GestureBinding(GestureAction.NONE),
+        Gesture.SWIPE_DOWN_RIGHT to GestureBinding(GestureAction.NONE),
         Gesture.DOUBLE_TAP_SWIPE_UP to GestureBinding(GestureAction.NONE),
         Gesture.DOUBLE_TAP_SWIPE_DOWN to GestureBinding(GestureAction.NONE),
         Gesture.TWO_FINGER_ROTATE_CW to GestureBinding(GestureAction.NONE),

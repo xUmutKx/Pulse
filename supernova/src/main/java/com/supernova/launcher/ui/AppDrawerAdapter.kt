@@ -103,6 +103,39 @@ class AppDrawerAdapter(
     // Where the section's header sits in the list; -1 without one.
     fun privateSectionPosition(): Int = displayItems.indexOf(PrivateHeaderItem)
 
+    // Set while the drawer is in the user's own order and not filtering: a
+    // long-pressed app is handed to this to be dragged to a new place (true
+    // when it took the press), instead of opening its menu at once.
+    var reorderStart: ((RecyclerView.ViewHolder, LaunchableApp) -> Boolean)? = null
+
+    // Extra top padding of a folder tile, in px (Pref.drawerFolderTop).
+    var folderTopPx = 0
+
+    fun canReorderAt(position: Int): Boolean =
+        query.isBlank() && displayItems.getOrNull(position) is Entry &&
+            privateSectionPosition().let { it < 0 || position < it }
+
+    // The app dragged from `from` now rests at `to`; false when either is not an app of the list.
+    fun moveEntry(from: Int, to: Int): Boolean {
+        if (!canReorderAt(from) || !canReorderAt(to)) return false
+        val moving = displayItems[from] as Entry
+        val target = displayItems[to] as Entry
+        val i = allEntries.indexOf(moving)
+        val j = allEntries.indexOf(target)
+        if (i < 0 || j < 0) return false
+        allEntries.removeAt(i)
+        allEntries.add(j, moving)
+        displayItems.removeAt(from)
+        displayItems.add(to, moving)
+        notifyItemMoved(from, to)
+        return true
+    }
+
+    // The apps' keys as the list now stands.
+    fun appKeys(): List<String> = allEntries.map { it.key }
+
+    fun appAt(position: Int): LaunchableApp? = (displayItems.getOrNull(position) as? Entry)?.app
+
     private val allEntries = mutableListOf<Entry>()
     private val folderEntries = mutableListOf<FolderEntry>()
     private var foldersFirst = true
@@ -617,7 +650,7 @@ class AppDrawerAdapter(
             bindIcon(binding.appIcon, app)
             binding.root.setOnClickListener { onClick(it, app) }
             binding.root.setOnLongClickListener {
-                onLongPress(it, app)
+                if (reorderStart?.invoke(this, app) != true) onLongPress(it, app)
                 true
             }
         }
@@ -638,7 +671,7 @@ class AppDrawerAdapter(
             bindIcon(binding.appIcon, app)
             binding.root.setOnClickListener { onClick(it, app) }
             binding.root.setOnLongClickListener {
-                onLongPress(it, app)
+                if (reorderStart?.invoke(this, app) != true) onLongPress(it, app)
                 true
             }
         }
@@ -660,6 +693,9 @@ class AppDrawerAdapter(
             TileHighlight.attach(binding.root, binding.appIcon, binding.appLabel)
             binding.appIcon.setImageDrawable(decorateFolderIcon(folder.icon, folder))
             binding.root.setOnClickListener { onFolderClick(it, folder) }
+            val base = (binding.root.getTag(R.id.folder_base_top) as? Int)
+                ?: binding.root.paddingTop.also { binding.root.setTag(R.id.folder_base_top, it) }
+            binding.root.setPadding(binding.root.paddingLeft, base + folderTopPx, binding.root.paddingRight, binding.root.paddingBottom)
             binding.root.setOnLongClickListener {
                 onFolderLongPress(it, folder)
                 true

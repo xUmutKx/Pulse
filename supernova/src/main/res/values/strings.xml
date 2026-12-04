@@ -194,6 +194,16 @@
     <string name="sort_install">Newest installed</string>
     <string name="sort_most_used">Most opened</string>
     <string name="sort_recently_used">Recently used</string>
+    <string name="drawer_folder_top">Folders lower</string>
+    <string name="private_space_entry">Private space entry</string>
+    <string name="private_entry_auto">Automatic</string>
+    <string name="private_entry_android">Android private space</string>
+    <string name="private_entry_secure_folder">Secure Folder</string>
+    <string name="add_to_drawer">Add to app drawer</string>
+    <string name="added_to_drawer">Added to the app drawer</string>
+    <string name="desktop_offset_h">Icon area: left / right</string>
+    <string name="desktop_offset_v">Icon area: up / down</string>
+    <string name="sort_custom">My order</string>
     <string name="drawer_work_tab">Separate Work tab</string>
     <string name="drawer_default_tab">Default tab</string>
     <string name="drawer_hide_all_tab">Hide the All tab</string>
@@ -553,10 +563,10 @@
     <string name="about_device_details">Supernova %1$s, Android %2$s (API %3$d), %4$s</string>
     <string name="about_no_browser">No app here opens links</string>
     <string name="about_source">Source code</string>
-    <string name="about_source_url" translatable="false">https://github.com/tanujnotes/Supernova</string>
+    <string name="about_source_url" translatable="false">https://github.com/xUmutKx/Pulse</string>
     <string name="about_privacy">Privacy policy</string>
     <string name="about_privacy_summary">No data collected; nothing leaves this phone</string>
-    <string name="about_privacy_url" translatable="false">https://github.com/tanujnotes/Supernova/blob/main/PRIVACY.md</string>
+    <string name="about_privacy_url" translatable="false">https://github.com/xUmutKx/Pulse</string>
     <string name="crash_log">Crash log</string>
     <string name="crash_log_none">No crashes recorded</string>
     <plurals name="crash_log_count">
@@ -574,7 +584,7 @@
     <string name="crash_log_clear">Clear</string>
     <string name="crash_log_subject">Supernova crash log</string>
     <string name="crash_log_share_failed">Couldn\'t share the crash log: %1$s</string>
-    <string name="about_license_text">Supernova is free software, released under the GNU Affero General Public License v3.0. You may redistribute and modify it under the terms of that license; it comes with no warranty. The full text ships in the LICENSE file of the source repository.</string>
+    <string name="about_license_text">Supernova, originally by tanujnotes (github.com/tanujnotes/Supernova), is free software, released under the GNU Affero General Public License v3.0. You may redistribute and modify it under the terms of that license; it comes with no warranty. The full text ships in the LICENSE file of the source repository.</string>
     <string name="section_home_subtitle">Grid, icons, labels and pages</string>
     <string name="section_dock_subtitle">Icons, background and pages</string>
     <string name="section_drawer_subtitle">Layout, style and groups</string>
@@ -875,6 +885,10 @@
     <!-- Phase 6: gestures -->
     <string name="gesture_swipe_left">Swipe left</string>
     <string name="gesture_swipe_right">Swipe right</string>
+    <string name="gesture_swipe_up_left">Swipe up-left</string>
+    <string name="gesture_swipe_up_right">Swipe up-right</string>
+    <string name="gesture_swipe_down_left">Swipe down-left</string>
+    <string name="gesture_swipe_down_right">Swipe down-right</string>
     <string name="gesture_left_right_conflict">Swipe left/right</string>
     <string name="gesture_left_right_conflict_summary">Don\'t work while infinite scroll is on</string>
     <string name="gesture_double_tap_swipe_up">Double tap &amp; swipe up</string>

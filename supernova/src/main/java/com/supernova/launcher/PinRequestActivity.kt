@@ -137,6 +137,20 @@ class PinRequestActivity : AppCompatActivity() {
                     finish()
                 }
             }
+            .setNeutralButton(R.string.add_to_drawer) { _, _ ->
+                if (request.accept()) {
+                    val serial = getSystemService(UserManager::class.java)?.getSerialNumberForUser(shortcut.userHandle) ?: 0L
+                    val entry = com.supernova.launcher.data.DrawerShortcuts.encode(serial, shortcut.`package`, shortcut.id, label.toString())
+                    lifecycleScope.launch {
+                        preferences.set(com.supernova.launcher.data.Pref.drawerShortcuts, preferences.flow.first().drawerShortcuts + entry)
+                        say(getString(R.string.added_to_drawer))
+                        finish()
+                    }
+                } else {
+                    say(getString(R.string.shortcut_unusable))
+                    finish()
+                }
+            }
             .setNegativeButton(R.string.cancel) { _, _ -> finish() }
             .setOnCancelListener { finish() }
             .show()

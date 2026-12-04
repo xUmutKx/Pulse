@@ -16,6 +16,7 @@ import androidx.core.graphics.createBitmap
 import androidx.core.view.doOnLayout
 import androidx.core.view.isGone
 import androidx.core.widget.doAfterTextChanged
+import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomsheet.BottomSheetBehavior
@@ -98,6 +99,79 @@ class DrawerController(
         onFolderClick = { view, folder -> onFolderClick(view, folder.group, folder.members) },
         onFolderLongPress = { view, folder -> onFolderLongPress(view, folder.group, folder.members) }
     )
+
+    // Drag-to-reorder of the apps in the user's own order (DrawerSort.CUSTOM):
+    // a long press lifts the app, the list scrolls itself at its edges, and
+    // the order is stored when the app is put down. Put down where it was
+    // lifted, the press opens the app's menu as before.
+    private var reorderMoved = false
+    private var reorderApp: LaunchableApp? = null
+    private val reorderHelper = ItemTouchHelper(object : ItemTouchHelper.Callback() {
+        override fun isLongPressDragEnabled() = false
+        override fun isItemViewSwipeEnabled() = false
+        override fun getMovementFlags(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder): Int {
+            val dirs = if (adapter.canReorderAt(viewHolder.bindingAdapterPosition)) {
+                ItemTouchHelper.UP or ItemTouchHelper.DOWN or ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT
+            } else 0
+            return makeMovementFlags(dirs, 0)
+        }
+
+        override fun onMove(
+            recyclerView: RecyclerView,
+            viewHolder: RecyclerView.ViewHolder,
+            target: RecyclerView.ViewHolder
+        ): Boolean {
+            val moved = adapter.moveEntry(viewHolder.bindingAdapterPosition, target.bindingAdapterPosition)
+            if (moved) reorderMoved = true
+            return moved
+        }
+
+        override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) = Unit
+
+        override fun onSelectedChanged(viewHolder: RecyclerView.ViewHolder?, actionState: Int) {
+            super.onSelectedChanged(viewHolder, actionState)
+            if (viewHolder != null) viewHolder.itemView.animate().scaleX(DRAG_SCALE).scaleY(DRAG_SCALE).setDuration(DRAG_LIFT_MS).start()
+        }
+
+        override fun clearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
+            super.clearView(recyclerView, viewHolder)
+            viewHolder.itemView.animate().scaleX(1f).scaleY(1f).setDuration(DRAG_LIFT_MS).start()
+            val moved = reorderMoved
+            val app = reorderApp
+            reorderMoved = false
+            reorderApp = null
+            if (moved) {
+                viewModel.setDrawerCustomOrder(adapter.appKeys())
+            } else if (app != null) {
+                onAppLongPress(viewHolder.itemView, app)
+            }
+        }
+    })
+
+    // The private-space bar's buttons open Samsung's Secure Folder when that
+    // is the entry the user chose (Pref.privateSpaceEntry); true when it did.
+    private fun openSecureFolderIfChosen(): Boolean {
+        if (viewModel.state.value.prefs.privateSpaceEntry != "SECURE_FOLDER") return false
+        val intent = context.packageManager.getLaunchIntentForPackage("com.samsung.knox.securefolder") ?: return false
+        return runCatching { context.startActivity(intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); true }
+            .getOrDefault(false)
+    }
+
+    private fun updateReorder(prefs: LauncherPrefs) {
+        adapter.folderTopPx = context.dp(prefs.drawerFolderTop)
+        val start: (RecyclerView.ViewHolder, LaunchableApp) -> Boolean = { holder, app ->
+            if (!adapter.canReorderAt(holder.bindingAdapterPosition)) {
+                false
+            } else {
+                reorderMoved = false
+                reorderApp = app
+                holder.itemView.parent?.requestDisallowInterceptTouchEvent(true)
+                reorderHelper.startDrag(holder)
+                true
+            }
+        }
+        adapter.reorderStart = if (prefs.drawerSort == DrawerSort.CUSTOM) start else null
+    }
 
     // The search field's background; mutated in place by applyStyle so the
     // config's radius/fill survive re-styles.
@@ -819,6 +893,7 @@ class DrawerController(
             insets
         }
         binding.drawerRecycler.adapter = adapter
+        reorderHelper.attachToRecyclerView(binding.drawerRecycler)
         // Full-list rebinds shouldn't cross-fade every tile. The view cache
         // stays at its default: a cached tile serves only its own position
         // again, so a deep one (24) held the tiles a fling scrolled away
@@ -1058,24 +1133,30 @@ class DrawerController(
             }
         })
         binding.drawerPrivateLock.setOnClickListener {
+            if (openSecureFolderIfChosen()) return@setOnClickListener
             viewModel.privateSpace()?.let { viewModel.setPrivateSpaceLocked(!it.locked) }
         }
         binding.drawerPrivateSettings.setOnClickListener {
+            if (openSecureFolderIfChosen()) return@setOnClickListener
             startSender(viewModel.appCatalog().privateSpaceSettings())
         }
         binding.drawerPrivateInstall.setOnClickListener {
+            if (openSecureFolderIfChosen()) return@setOnClickListener
             startSender(viewModel.appCatalog().privateSpaceInstall())
         }
         privateSection.privateSectionLock.setOnClickListener {
+            if (openSecureFolderIfChosen()) return@setOnClickListener
             viewModel.privateSpace()?.let { space ->
                 revealPrivateSection = space.locked
                 viewModel.setPrivateSpaceLocked(!space.locked)
             }
         }
         privateSection.privateSectionSettings.setOnClickListener {
+            if (openSecureFolderIfChosen()) return@setOnClickListener
             startSender(viewModel.appCatalog().privateSpaceSettings())
         }
         privateSection.privateSectionInstall.setOnClickListener {
+            if (openSecureFolderIfChosen()) return@setOnClickListener
             startSender(viewModel.appCatalog().privateSpaceInstall())
         }
         binding.drawerWorkTurnOff.setOnClickListener { viewModel.setWorkPaused(true) }
@@ -1962,7 +2043,10 @@ class DrawerController(
         privateSection.privateSectionInstall.visibility = if (space.locked) View.GONE else View.VISIBLE
         privateSection.privateSectionSettings.visibility =
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.BAKLAVA) View.VISIBLE else View.GONE
-        privateSection.privateSectionLock.setText(
+        privateSection.privateSectionLock.setImageResource(
+            if (space.locked) R.drawable.ic_menu_unlock else R.drawable.ic_menu_lock
+        )
+        privateSection.privateSectionLock.contentDescription = binding.root.context.getString(
             if (space.locked) R.string.private_space_unlock else R.string.private_space_lock
         )
     }
@@ -1993,13 +2077,14 @@ class DrawerController(
             return
         }
         bar.visibility = View.VISIBLE
-        binding.drawerPrivateStatus.setText(
-            if (space.locked) R.string.private_space_locked else R.string.private_space_unlocked
-        )
+        binding.drawerPrivateStatus.text = ""
         binding.drawerPrivateInstall.visibility = if (space.locked) View.GONE else View.VISIBLE
         binding.drawerPrivateSettings.visibility =
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.BAKLAVA) View.VISIBLE else View.GONE
-        binding.drawerPrivateLock.setText(
+        binding.drawerPrivateLock.setImageResource(
+            if (space.locked) R.drawable.ic_menu_unlock else R.drawable.ic_menu_lock
+        )
+        binding.drawerPrivateLock.contentDescription = binding.root.context.getString(
             if (space.locked) R.string.private_space_unlock else R.string.private_space_lock
         )
     }
@@ -2060,6 +2145,7 @@ class DrawerController(
             if (section) privateSection.root else null,
             if (section) viewModel.privateApps() else emptyList()
         )
+        updateReorder(prefs)
         adapter.submit(content.apps, content.folders, prefs.drawerFoldersFirst, listOrder(prefs), replace)
         revealPrivateSectionIfDue()
         // The first apps make a tile measurable.
@@ -2132,7 +2218,7 @@ class DrawerController(
             DrawerSort.ALPHA_REVERSE -> AppDrawerAdapter.Order.Z_A
             // Already in order, and no letters to scroll by.
             DrawerSort.INSTALL_DATE, DrawerSort.MOST_USED,
-            DrawerSort.RECENTLY_USED -> AppDrawerAdapter.Order.UNSORTED
+            DrawerSort.RECENTLY_USED, DrawerSort.CUSTOM -> AppDrawerAdapter.Order.UNSORTED
         }
 
     // The top row above the list: All tab only, hidden while a query
@@ -2566,14 +2652,14 @@ class DrawerController(
         binding.drawerWorkPausedBody.setTextColor(withAlpha(resolvedForBar.text, TAB_TEXT_ALPHA))
         binding.drawerWorkTurnOff.setTextColor(resolvedForBar.text)
         privateSection.privateSectionTitle.setTextColor(resolvedForBar.text)
-        privateSection.privateSectionInstall.setTextColor(resolvedForBar.text)
-        privateSection.privateSectionSettings.setTextColor(resolvedForBar.text)
-        privateSection.privateSectionLock.setTextColor(resolvedForBar.text)
+        privateSection.privateSectionInstall.setColorFilter(resolvedForBar.text)
+        privateSection.privateSectionSettings.setColorFilter(resolvedForBar.text)
+        privateSection.privateSectionLock.setColorFilter(resolvedForBar.text)
         // The Private tab's own bar, as the tab-less section above.
         binding.drawerPrivateStatus.setTextColor(withAlpha(resolvedForBar.text, TAB_TEXT_ALPHA))
-        binding.drawerPrivateInstall.setTextColor(resolvedForBar.text)
-        binding.drawerPrivateSettings.setTextColor(resolvedForBar.text)
-        binding.drawerPrivateLock.setTextColor(resolvedForBar.text)
+        binding.drawerPrivateInstall.setColorFilter(resolvedForBar.text)
+        binding.drawerPrivateSettings.setColorFilter(resolvedForBar.text)
+        binding.drawerPrivateLock.setColorFilter(resolvedForBar.text)
         if (prefs.drawerTabStyle == DrawerTabStyle.BUBBLE) {
             val pill = GradientDrawable().apply {
                 cornerRadius = TAB_BUBBLE_RADIUS_DP * density
@@ -3095,6 +3181,8 @@ class DrawerController(
         // all), and how long after the ask a window that gets focus (back)
         // asks again.
         const val KEYBOARD_TRIES = 10
+        const val DRAG_SCALE = 1.12f
+        const val DRAG_LIFT_MS = 120L
         const val KEYBOARD_RETRY_MS = 50L
         const val KEYBOARD_FOCUS_WAIT_MS = 1500L
         // verifyKeyboard: how long after an accepted request the insets are

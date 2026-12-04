@@ -186,7 +186,12 @@ class LauncherActivity :
             { actions.runGesture(it) },
             ::workspaceCanScroll,
             ::pressOnItem,
-            pageTookSwipe = { pageSwipeGuard.pageTookStream }
+            pageTookSwipe = { pageSwipeGuard.pageTookStream },
+            diagonalsBound = {
+                val b = GestureDefaults.decode(viewModel.state.value.prefs.gestureBindings)
+                listOf(Gesture.SWIPE_UP_LEFT, Gesture.SWIPE_UP_RIGHT, Gesture.SWIPE_DOWN_LEFT, Gesture.SWIPE_DOWN_RIGHT)
+                    .any { (b[it]?.action ?: GestureAction.NONE) != GestureAction.NONE }
+            }
         )
     }
 
@@ -669,6 +674,8 @@ class LauncherActivity :
         ThemeEngine.applyAccent(this, viewModel.state.value.prefs)
         binding = ActivityLauncherBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        // Out of black when the launcher opens fresh (not on a rotation or other recreate).
+        if (savedInstanceState == null) com.supernova.launcher.ui.BlackFade.run(this, com.supernova.launcher.ui.BlackFade.OPEN_MS)
         rememberConfiguration(resources.configuration)
         setUpEdgeToEdge()
         // A theme flip recreates this activity with no pref changing.
@@ -1051,6 +1058,17 @@ class LauncherActivity :
             return
         }
         PulseBridge.refreshGames(this)
+        if (stoppedLocked && stoppedOnce && !com.supernova.launcher.ui.BlackFade.locked(this)) {
+            stoppedLocked = false
+            com.supernova.launcher.ui.BlackFade.run(this, com.supernova.launcher.ui.BlackFade.UNLOCK_MS)
+        }
+        // Back from an app the drawer's icons are drawn from the cache, not
+        // rendered on the first bind: warm them off the main thread first.
+        runCatching {
+            val warm = viewModel.visibleApps()
+            val catalog = viewModel.appCatalog()
+            Thread({ runCatching { catalog.warmIcons(warm) } }, "drawer-warm").apply { isDaemon = true; priority = Thread.MIN_PRIORITY; start() }
+        }
         newIntentSinceStart = false
         MainStallWatch.start()
         startedSinceResume = true
@@ -1073,7 +1091,11 @@ class LauncherActivity :
         }
     }
 
+    // The lock screen was up when the launcher stopped: a short blend when it comes back.
+    private var stoppedLocked = false
+
     override fun onStop() {
+        stoppedLocked = com.supernova.launcher.ui.BlackFade.locked(this)
         stoppedOnce = true
         // The launched app covers the launcher now: its circle can go, and
         // the lifted icon comes back.
@@ -2953,6 +2975,11 @@ class LauncherActivity :
     }
 
     private fun launchApp(app: LaunchableApp, anchor: View? = null) {
+        // A shortcut put in the drawer opens as a shortcut.
+        if (com.supernova.launcher.data.DrawerShortcuts.isShortcut(app)) {
+            launchShortcut(app.packageName, com.supernova.launcher.data.DrawerShortcuts.idOf(app), app.userSerial, anchor)
+            return
+        }
         // A hidden app (found by search) opens only past Pulse's lock; with no lock set it opens as before.
         if (viewModel.isAppHidden(app) && PulseBridge.lockReady(this)) {
             PulseBridge.unlock(this, app.packageName) { launchAppNow(app, null) }
@@ -4568,6 +4595,8 @@ class LauncherActivity :
         val held = HashMap<String, DrawerGroup>()
         val items = drawerFolderItems(group, members, held)
         var popup: android.widget.PopupWindow? = null
+        // The drag that puts the card's apps in a new order (the drawer's own order).
+        var reorder: FolderReorderDrag? = null
         // An app's menu open over the card, if any: it closes with the card.
         var memberMenu: SupernovaPopupMenu? = null
         // The group's name as of now: a rename typed into the title is saved
@@ -4604,6 +4633,7 @@ class LauncherActivity :
                     drag.arm(memberView, DragPayload.DrawerApp(app), window = popup) {
                         showDrawerItemMenu(memberView, app, source = popup).also { memberMenu = it }
                     }
+                    reorder?.let(drag::armWindowDrag)
                 }
             }
         )
@@ -4666,6 +4696,14 @@ class LauncherActivity :
         // app held there, the drag it becomes, and the press that closes its
         // menu once modal (without also launching the app it lands on).
         popup?.let { window -> window.setTouchInterceptor { _, ev -> drag.routeGesture(ev, window) } }
+        reorder = (popup?.contentView as? ViewGroup)?.let { content ->
+            FolderReorderDrag(content, adapter, { viewModel.state.value.prefs }) { order ->
+                viewModel.reorderDrawerFolderApps(
+                    order.filter { it.startsWith("drawer-folder/") && !it.startsWith("drawer-folder/folder/") }
+                        .map { it.removePrefix("drawer-folder/") }
+                )
+            }
+        }
         activeFolderPopup = popup
         activeFolderAdapter = adapter
     }
@@ -5279,7 +5317,18 @@ class LauncherActivity :
 
     private fun showHomeMenu() {
         drag.activeItemPopup?.dismiss()
-        val menu = newItemPopup()
+        // Pure black, white text and accent icons, whatever the popup style.
+        val base = popupSurface()
+        val menu = SupernovaPopupMenu(
+            this,
+            com.supernova.launcher.ui.theme.ResolvedSurface(0xFF000000.toInt(), 0xFFFFFFFF.toInt(), base.accent, base.cornerRadiiDp),
+            Animations.enabled(viewModel.state.value.prefs),
+            cardBackground = viewModel.state.value.prefs.popupCardBg,
+            style = viewModel.state.value.prefs.popupStyle,
+            groupShortcuts = false
+        )
+        menu.iconColor = base.accent
+        menu.setOnDismissListener { if (drag.activeItemPopup === menu) drag.activeItemPopup = null }
         menu.addRow(getString(R.string.sn_home_widgets), R.drawable.ic_menu_widgets) { widgets.showPicker() }
         menu.addRow(getString(R.string.sn_home_wallpapers), R.drawable.ic_wallpaper) { showWallpaperSources() }
         menu.addRow(getString(R.string.sn_home_edit), R.drawable.ic_edit_home) { if (::editMode.isInitialized) editMode.enter() }

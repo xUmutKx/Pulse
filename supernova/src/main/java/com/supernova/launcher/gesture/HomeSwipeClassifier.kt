@@ -11,6 +11,9 @@ import kotlin.math.abs
 // Kept free of MotionEvent so the rules can be unit-tested directly.
 object HomeSwipeClassifier {
 
+    // Travel ratio below which a swipe counts as diagonal (when diagonals are bound).
+    const val DIAGONAL_RATIO = 1.8f
+
     // dx/dy are lift-minus-press, in pixels, screen axes (dy < 0 is upward).
     // canScroll answers whether the workspace pager can still scroll that way
     // (+1 = towards the next page): horizontal swipes belong to the pager
@@ -20,8 +23,20 @@ object HomeSwipeClassifier {
         dy: Float,
         minDistance: Float,
         bias: Float,
-        canScroll: (direction: Int) -> Boolean
+        canScroll: (direction: Int) -> Boolean,
+        // True when any diagonal gesture is bound: the ambiguous band between
+        // up/down and left/right then belongs to the diagonals.
+        diagonals: Boolean = false
     ): Gesture? {
+        if (diagonals && abs(dx) >= minDistance && abs(dy) >= minDistance &&
+            abs(dy) < abs(dx) * DIAGONAL_RATIO && abs(dx) < abs(dy) * DIAGONAL_RATIO
+        ) {
+            return if (dy < 0) {
+                if (dx < 0) Gesture.SWIPE_UP_LEFT else Gesture.SWIPE_UP_RIGHT
+            } else {
+                if (dx < 0) Gesture.SWIPE_DOWN_LEFT else Gesture.SWIPE_DOWN_RIGHT
+            }
+        }
         // Vertical swipes take priority, mirroring the original detector.
         if (abs(dy) >= minDistance && abs(dy) >= abs(dx) * bias) {
             return if (dy < 0) Gesture.SWIPE_UP else Gesture.SWIPE_DOWN

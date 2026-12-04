@@ -32,7 +32,7 @@ import com.umutk.pulse.T
 
 /** Commands offered while typing, after the favourites and the history (a short list of what is used on a phone shell). */
 private val TERM_COMMON = listOf("ls", "ls -la", "cd ", "pwd", "cat ", "cp ", "mv ", "rm ", "mkdir ", "echo ", "grep ", "find ", "chmod ", "df -h", "du -sh *", "ps -A", "top -n 1", "ping -c 4 ", "curl -I ",
-    "getprop ", "pm list packages", "dumpsys battery", "dumpsys deviceidle", "dumpsys batterystats", "logcat -d", "settings get ", "am start ", "cmd package ", "wm size", "wm density", "uname -a", "date", "id", "whoami", "neofetch")
+    "adb devices", "adb shell ", "adb install ", "shizuku", "getprop ", "pm list packages", "dumpsys battery", "dumpsys deviceidle", "dumpsys batterystats", "logcat -d", "settings get ", "am start ", "cmd package ", "wm size", "wm density", "uname -a", "date", "id", "whoami", "neofetch")
 
 /** The last 50 commands, newest first: kept in memory and on the phone (the terminal reads them back after a restart). */
 private val termHistory = mutableStateListOf<String>()
@@ -42,21 +42,36 @@ private object TermSession {
     var text by mutableStateOf("")
     var cwd by mutableStateOf("")
     var asRoot by mutableStateOf(false)
+    /** The shell runs as the Shizuku shell user (what `adb shell` is): pm, am, settings, dumpsys and cmd work as they do over adb. */
+    var asShizuku by mutableStateOf(false)
     private var proc: Process? = null
     private var pid = -1L
     /** When the shell was last used (a command sent or output received): a session left alone is ended, so its wake lock never runs all night. */
     @Volatile var lastActive = android.os.SystemClock.elapsedRealtime()
     private val mark = Regex("\u0001([^\u0001]*)\u0001\n?")
 
-    @Synchronized fun start(home: String, root: Boolean) {
-        stop(); asRoot = root; cwd = home
+    /** The environment every shell gets, as Termux sets one: a home, a terminal type that allows colours, a bin directory of its own first on PATH. */
+    private fun envFor(home: String): Map<String, String> {
+        val bin = java.io.File(home, "bin").apply { mkdirs() }.absolutePath
+        return mapOf("HOME" to home, "TERM" to "xterm-256color", "COLORTERM" to "truecolor", "LANG" to "en_US.UTF-8", "TMPDIR" to home,
+            "PATH" to "$bin:/system/bin:/system/xbin:/vendor/bin:/product/bin:/apex/com.android.runtime/bin")
+    }
+
+    @Synchronized fun start(home: String, root: Boolean, shizuku: Boolean = false) {
+        stop(); asRoot = root && !shizuku; asShizuku = shizuku; cwd = home
+        val env = envFor(home)
         // shortcut: no pty, so full-screen programs (vim, top) and Ctrl-C of the shell itself are unsupported
-        val p = try { ProcessBuilder(if (root && com.umutk.pulse.BuildConfig.ROOT_ALLOWED) listOf("su") else listOf("/system/bin/sh")).directory(java.io.File(home)).redirectErrorStream(true)
-            .apply { environment()["HOME"] = home }.start() } catch (e: Exception) { text += "Cannot start shell: ${e.message}\n"; return }
+        val p = try {
+            if (shizuku) rikka.shizuku.Shizuku.newProcess(arrayOf("sh"), env.map { "${it.key}=${it.value}" }.toTypedArray(), null)
+            else ProcessBuilder(if (root && com.umutk.pulse.BuildConfig.ROOT_ALLOWED) listOf("su") else listOf("/system/bin/sh")).directory(java.io.File(home)).redirectErrorStream(true)
+                .apply { environment().putAll(env) }.start()
+        } catch (e: Throwable) { text += "Cannot start shell: ${e.message}\n"; asShizuku = false; return }
         proc = p
-        pid = runCatching { p.javaClass.getDeclaredField("pid").apply { isAccessible = true }.getLong(p) }.getOrDefault(-1L)
+        pid = if (shizuku) -1L else runCatching { p.javaClass.getDeclaredField("pid").apply { isAccessible = true }.getLong(p) }.getOrDefault(-1L)
         Thread {
             val r = p.inputStream.bufferedReader(); val buf = CharArray(4096)
+            // a Shizuku shell has its error stream apart: it is folded into the output
+            if (shizuku) Thread { runCatching { val e = p.errorStream.bufferedReader(); val b = CharArray(2048); while (true) { val n = e.read(b); if (n < 0) break; append(String(b, 0, n)) } } }.start()
             while (true) { val n = try { r.read(buf) } catch (e: Exception) { -1 }; if (n < 0) break; append(String(buf, 0, n)) }
             append("\n[shell closed]\n")
         }.start()
@@ -70,6 +85,9 @@ private object TermSession {
         if (t.length > 60000) t = t.takeLast(40000)
         text = t
     }
+    /** Output of a command run beside the shell (through Shizuku or root), added to the screen. */
+    fun appendOut(s: String) { append(if (s.endsWith("\n") || s.isEmpty()) s else s + "\n") }
+
     /** Text shown: anything after an unfinished cwd marker is held back. */
     val shown get() = text.substringBefore('\u0001')
 
@@ -81,12 +99,81 @@ private object TermSession {
     }
     /** Ctrl-C: interrupt the shell's running children. */
     fun interrupt() {
+        // a Shizuku shell has no process id to signal: it is started again where it was
+        if (asShizuku) { val d = cwd; text += "^C\n"; start(d, false, true); return }
         if (pid <= 0) return
         Thread { runCatching { ProcessBuilder(if (asRoot) listOf("su", "-c", "pkill -2 -P $pid") else listOf("sh", "-c", "pkill -2 -P $pid")).start().waitFor() } }.start()
         text += "^C\n"
     }
     fun stop() { proc?.destroy(); proc = null }
     val alive get() = proc?.let { runCatching { it.exitValue(); false }.getOrDefault(true) } == true
+}
+
+/**
+ * Commands the terminal answers itself, so a phone without Termux's tools still has them:
+ *  - `adb ...`: the phone's own privileged shell stands in for adb (Shizuku's shell user, else root): `adb devices`, `adb shell [cmd]`, `adb install/uninstall`,
+ *    `adb logcat`, `adb push/pull` (local copies), `adb reboot`. There is no adb client inside Pulse, so wireless pairing (`adb pair/connect/tcpip`) is not offered:
+ *    Shizuku (started once over wireless debugging) is the link, and this uses it.
+ *  - `pm`, `am`, `settings`, `cmd`, `dumpsys`, `wm`, `appops`, `svc`, `input`, `content`, `logcat` ...: run through Shizuku (or root) when the shell itself is an ordinary app shell.
+ *  - `shizuku`: opens the shell as the Shizuku shell user (what `adb shell` is), where every one of those works natively.
+ */
+private object TermTools {
+    private val TOOLS = setOf("pm", "am", "settings", "cmd", "dumpsys", "wm", "appops", "svc", "input", "content", "monkey", "bmgr", "dpm", "logcat", "getprop", "setprop", "screencap", "screenrecord", "uiautomator")
+    private fun privileged() = com.umutk.pulse.Shell.shizukuOk() || com.umutk.pulse.Shell.root == true
+    private val NEEDS = "No privileged shell: start Shizuku (it is started once over wireless debugging) and allow Pulse in it, or use root."
+
+    private fun runAsync(cmd: String) {
+        Thread { TermSession.appendOut(runCatching { com.umutk.pulse.Shell.run(cmd).trimEnd('\n') }.getOrElse { "error: ${it.message}" }) }.start()
+    }
+
+    /** True when the line was handled here. [home] is where a shell opens. */
+    fun handle(c: String, home: String): Boolean {
+        val tokens = Regex("\\S+").findAll(c).toList()
+        val first = tokens.firstOrNull()?.value ?: return false
+        if (first == "shizuku") { TermSession.text += "$ $c\n"; openShizukuShell(home); return true }
+        if (first == "adb") { TermSession.text += "$ $c\n"; adb(c, tokens.map { it.value }, tokens.map { it.range }, home); return true }
+        if (first in TOOLS && !TermSession.asShizuku && !TermSession.asRoot && com.umutk.pulse.Shell.shizukuOk()) {
+            TermSession.text += "$ $c\n"; runAsync(c); return true
+        }
+        return false
+    }
+
+    private fun openShizukuShell(home: String) {
+        when {
+            com.umutk.pulse.Shell.shizukuOk() -> { TermSession.start(TermSession.cwd.ifEmpty { home }, false, true); TermSession.appendOut("Shizuku shell (shell user): pm, am, settings, dumpsys, cmd work here.") }
+            com.umutk.pulse.Shell.root == true -> { TermSession.start(TermSession.cwd.ifEmpty { home }, true); TermSession.appendOut("Shizuku is not running; opened the root shell instead.") }
+            else -> TermSession.appendOut(NEEDS)
+        }
+    }
+
+    private fun adb(line: String, words: List<String>, ranges: List<IntRange>, home: String) {
+        // options before the command (-s serial, -d, -e) mean nothing for the one device that is this phone
+        var i = 1
+        while (i < words.size && words[i].startsWith("-")) { i += if (words[i] == "-s" || words[i] == "-t") 2 else 1 }
+        val sub = words.getOrNull(i)
+        val rest = if (i + 1 < words.size) line.substring(ranges[i + 1].first) else ""
+        val who = if (com.umutk.pulse.Shell.shizukuOk()) "shizuku" else if (com.umutk.pulse.Shell.root == true) "root" else ""
+        when (sub) {
+            null, "help", "--help", "-h" -> TermSession.appendOut("adb (Pulse): devices | shell [cmd] | install [-r] <apk> | uninstall <pkg> | logcat [opts] | push/pull <src> <dst> | reboot | version\nIt runs through Shizuku (or root) on this phone; no other device is reachable.")
+            "version" -> TermSession.appendOut("Android Debug Bridge (Pulse bridge) over " + (who.ifEmpty { "no privileged shell" }))
+            "devices" -> TermSession.appendOut("List of devices attached" + if (who.isEmpty()) "\n($NEEDS)" else "\nthis-phone\tdevice  ($who)")
+            "start-server", "kill-server", "wait-for-device", "get-state", "usb" -> TermSession.appendOut(if (who.isEmpty()) NEEDS else if (sub == "get-state") "device" else "")
+            "connect", "disconnect", "pair", "tcpip", "forward", "reverse" -> TermSession.appendOut("adb $sub: Pulse has no adb client of its own. Start wireless debugging in Shizuku once; this terminal then uses it for 'adb shell', 'adb install' and the rest.")
+            else -> {
+                if (who.isEmpty()) { TermSession.appendOut(NEEDS); return }
+                when (sub) {
+                    "shell" -> if (rest.isBlank()) openShizukuShell(home) else runAsync(rest)
+                    "install", "install-multiple" -> runAsync("pm install $rest")
+                    "uninstall" -> runAsync("pm uninstall $rest")
+                    "logcat" -> runAsync("logcat " + if (rest.split(Regex("\\s+")).contains("-d")) rest else "-d $rest")
+                    "push", "pull" -> runAsync("cp -r $rest")
+                    "reboot" -> runAsync("reboot $rest")
+                    "root", "unroot", "remount" -> TermSession.appendOut("adb $sub: not possible here.")
+                    else -> TermSession.appendOut("adb: unknown command $sub")
+                }
+            }
+        }
+    }
 }
 
 /** Colours of the 16 ANSI codes (the Ubuntu-like palette of a terminal). */
@@ -164,7 +251,9 @@ fun TerminalPage(windows: Boolean = false) {
         termHistory.remove(c); termHistory.add(0, c); hi = -1
         while (termHistory.size > 50) termHistory.removeAt(termHistory.lastIndex)
         tp.edit().putString("hist", termHistory.joinToString("\n")).apply()
-        if (!TermSession.alive) TermSession.start(TermSession.cwd.ifEmpty { home }, TermSession.asRoot)
+        if (!TermSession.alive) TermSession.start(TermSession.cwd.ifEmpty { home }, TermSession.asRoot, TermSession.asShizuku)
+        // adb, shizuku and the privileged tools (pm, am, settings ...) are answered by the terminal itself
+        if (TermTools.handle(c, home)) { cmd = ""; return }
         // neofetch is part of the terminal, as if it were installed
         if (c == "neofetch" || c.startsWith("neofetch ")) { TermSession.text += "$ $c\n" + neofetchOut(ctx, if (windows) com.umutk.pulse.T.id else null); cmd = ""; return }
         if (c == "clear") { TermSession.text = ""; cmd = ""; return }
@@ -190,7 +279,7 @@ fun TerminalPage(windows: Boolean = false) {
     Column(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (glass) .36f else .62f)).imePadding().padding(horizontal = 10.dp, vertical = 8.dp)) {
         // the window's title line and its few buttons
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text("pulse@phone" + if (TermSession.asRoot) " (root)" else "", color = green, fontSize = 12.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f), maxLines = 1)
+            Text("pulse@phone" + if (TermSession.asRoot) " (root)" else if (TermSession.asShizuku) " (shizuku)" else "", color = green, fontSize = 12.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f), maxLines = 1)
             // copy the whole output, paste into the command line, and the text size (the output itself can be selected by holding a word)
             Text("copy", color = fg, fontSize = 13.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.clickable { cm.setPrimaryClip(android.content.ClipData.newPlainText("terminal", TermSession.shown)); android.widget.Toast.makeText(ctx, "Copied", android.widget.Toast.LENGTH_SHORT).show() }.padding(4.dp))
             Text("paste", color = fg, fontSize = 13.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.clickable { cmd += cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(ctx)?.toString().orEmpty().replace('\n', ' ') }.padding(4.dp))
@@ -203,6 +292,7 @@ fun TerminalPage(windows: Boolean = false) {
             Text("A+", color = fg, fontSize = 13.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.clickable { size = (size + 1).coerceAtMost(24) }.padding(4.dp))
             Text("^C", color = fg, fontSize = 13.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.clickable { TermSession.interrupt() }.padding(4.dp))
             Text("clear", color = fg, fontSize = 13.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.clickable { TermSession.text = "" }.padding(4.dp))
+            if (com.umutk.pulse.BuildConfig.ROOT_ALLOWED && Shell.shizuku == 2) Text(if (TermSession.asShizuku) "sh" else "shz", color = fg, fontSize = 13.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.clickable { TermSession.start(TermSession.cwd.ifEmpty { home }, false, !TermSession.asShizuku) }.padding(4.dp))
             if (Shell.root == true) Text(if (TermSession.asRoot) "sh" else "su", color = fg, fontSize = 13.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.clickable { TermSession.start(TermSession.cwd.ifEmpty { home }, !TermSession.asRoot) }.padding(4.dp))
         }
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(top = 6.dp)) {

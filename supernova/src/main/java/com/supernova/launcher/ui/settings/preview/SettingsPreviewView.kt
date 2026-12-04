@@ -170,6 +170,7 @@ class SettingsPreviewView @JvmOverloads constructor(
             PreviewKind.SEARCH -> buildSearch(prefs, viewModel)
             PreviewKind.SEARCH_BAR -> buildSearchBar(prefs)
             PreviewKind.DRAWER_SEARCH_BAR -> buildDrawerField(prefs)
+            PreviewKind.THEME -> buildTheme(prefs)
         }
         tick(prefs)
     }
@@ -199,6 +200,7 @@ class SettingsPreviewView @JvmOverloads constructor(
                 searchBar?.apply(config, surface)
             }
             PreviewKind.DRAWER_SEARCH_BAR -> styleDrawerField(prefs)
+            PreviewKind.THEME -> Unit
             null -> Unit
         }
     }
@@ -442,6 +444,90 @@ class SettingsPreviewView @JvmOverloads constructor(
             LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, ICON_ROW_POPUP_WEIGHT)
         )
         addView(row, stripParams())
+    }
+
+    // The Style page's live card: the theme's surface with a title, a switch, a
+    // card inside, a button, an icon and the accent, all drawn from the
+    // resolved colours, so a theme or accent change shows here at once.
+    private fun buildTheme(prefs: LauncherPrefs) {
+        val resolved = Styles.resolve(context, prefs).of(SurfaceId.POPUP)
+        val accent = resolved.accent
+        val text = resolved.text
+        val soft = (0x66 shl 24) or (text and 0xFFFFFF)
+        val faint = (0x1F shl 24) or (text and 0xFFFFFF)
+        fun round(color: Int, radius: Int) = android.graphics.drawable.GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(radius).toFloat()
+        }
+        val card = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            background = round(resolved.surface, 20)
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+        }
+        val head = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        head.addView(
+            ImageView(context).apply {
+                setImageResource(R.drawable.ic_tab_style)
+                imageTintList = android.content.res.ColorStateList.valueOf(accent)
+            },
+            LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(12) }
+        )
+        head.addView(
+            android.widget.TextView(context).apply {
+                setText(R.string.style_group_theme)
+                setTextColor(text)
+                textSize = 16f
+            },
+            LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
+        )
+        head.addView(
+            androidx.appcompat.widget.SwitchCompat(context).apply {
+                isChecked = true
+                isClickable = false
+                thumbTintList = android.content.res.ColorStateList.valueOf(accent)
+                trackTintList = android.content.res.ColorStateList.valueOf((0x66 shl 24) or (accent and 0xFFFFFF))
+            }
+        )
+        card.addView(head, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        val inner = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = round(faint, 14)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+        }
+        inner.addView(
+            android.widget.TextView(context).apply {
+                setText(R.string.color_palette)
+                setTextColor(soft)
+                textSize = 14f
+            },
+            LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
+        )
+        inner.addView(
+            android.view.View(context).apply { background = round(accent, 12) },
+            LinearLayout.LayoutParams(dp(24), dp(24))
+        )
+        card.addView(
+            inner,
+            LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) }
+        )
+        // Text on the accent: dark on a light accent, light on a dark one.
+        val onAccent = if (androidx.core.graphics.ColorUtils.calculateLuminance(accent) > 0.5) 0xFF000000.toInt() else 0xFFFFFFFF.toInt()
+        card.addView(
+            android.widget.TextView(context).apply {
+                setText(R.string.style_tab)
+                gravity = Gravity.CENTER
+                setTextColor(onAccent)
+                textSize = 14f
+                background = round(accent, 20)
+                setPadding(dp(20), dp(10), dp(20), dp(10))
+            },
+            LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) }
+        )
+        addView(card, stripParams())
     }
 
     // The long-press menu as the popup settings build it; inert.

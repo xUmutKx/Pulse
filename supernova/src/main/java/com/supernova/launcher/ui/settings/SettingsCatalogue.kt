@@ -583,6 +583,20 @@ object SettingsCatalogue {
                     set = { viewModel.setDesktopPadding(viewModel.state.value.prefs.desktopPaddingH, it) },
                     display = { context.getString(R.string.padding_dp_value, it) }
                 ),
+                SettingItem.Slider(
+                    R.string.desktop_offset_h,
+                    min = -48, max = 48,
+                    get = { it.desktopOffsetH },
+                    set = { viewModel.set(Pref.desktopOffsetH, it) },
+                    display = { context.getString(R.string.padding_dp_value, it) }
+                ),
+                SettingItem.Slider(
+                    R.string.desktop_offset_v,
+                    min = -48, max = 48,
+                    get = { it.desktopOffsetV },
+                    set = { viewModel.set(Pref.desktopOffsetV, it) },
+                    display = { context.getString(R.string.padding_dp_value, it) }
+                ),
                 // Moving and removing things on the home screen.
                 SettingItem.Header(R.string.group_editing),
                 SettingItem.Toggle(
@@ -1045,6 +1059,46 @@ object SettingsCatalogue {
                     get = { it.smartFolders },
                     set = { viewModel.setSmartFolders(it) },
                     subtitle = R.string.smart_folders_summary
+                ),
+                SettingItem.Row(
+                    R.string.drawer_folder_top,
+                    subtitle = { prefs -> "${prefs.drawerFolderTop} dp" },
+                    onClick = {
+                        val steps = listOf(0, 8, 16, 24, 32, 48, 64, 96)
+                        rows.pick(
+                            R.string.drawer_folder_top, steps,
+                            steps.indexOf(viewModel.state.value.prefs.drawerFolderTop).coerceAtLeast(0),
+                            { "$it dp" }
+                        ) { viewModel.set(Pref.drawerFolderTop, it) }
+                    }
+                ),
+                SettingItem.Row(
+                    R.string.private_space_entry,
+                    subtitle = { prefs ->
+                        context.getString(
+                            when (prefs.privateSpaceEntry) {
+                                "ANDROID" -> R.string.private_entry_android
+                                "SECURE_FOLDER" -> R.string.private_entry_secure_folder
+                                else -> R.string.private_entry_auto
+                            }
+                        )
+                    },
+                    onClick = {
+                        val ids = listOf("", "ANDROID", "SECURE_FOLDER")
+                        rows.pick(
+                            R.string.private_space_entry, ids,
+                            ids.indexOf(viewModel.state.value.prefs.privateSpaceEntry).coerceAtLeast(0),
+                            {
+                                context.getString(
+                                    when (it) {
+                                        "ANDROID" -> R.string.private_entry_android
+                                        "SECURE_FOLDER" -> R.string.private_entry_secure_folder
+                                        else -> R.string.private_entry_auto
+                                    }
+                                )
+                            }
+                        ) { viewModel.set(Pref.privateSpaceEntry, it) }
+                    }
                 ),
                 SettingItem.Toggle(
                     R.string.drawer_folders_first,
@@ -1777,6 +1831,10 @@ object SettingsCatalogue {
                 // rows (#122). Their bindings stay for when it's off.
                 rows.gestureRow(Gesture.SWIPE_LEFT).hiddenWhen(infiniteScrollHidden),
                 rows.gestureRow(Gesture.SWIPE_RIGHT).hiddenWhen(infiniteScrollHidden),
+                rows.gestureRow(Gesture.SWIPE_UP_LEFT),
+                rows.gestureRow(Gesture.SWIPE_UP_RIGHT),
+                rows.gestureRow(Gesture.SWIPE_DOWN_LEFT),
+                rows.gestureRow(Gesture.SWIPE_DOWN_RIGHT),
                 SettingItem.Row(
                     0,
                     subtitle = { context.getString(R.string.gesture_left_right_conflict_summary) },
@@ -2001,6 +2059,7 @@ object SettingsCatalogue {
         return SettingsSection(
         R.string.style_tab,
         listOf(
+            SettingItem.Preview(PreviewKind.THEME),
             // A grouped page: Theme and Surfaces cards, each under its label.
             SettingItem.Header(R.string.style_group_theme),
             SettingItem.Row(
