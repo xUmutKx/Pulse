@@ -72,8 +72,21 @@ import java.io.File
 object PulsePick {
     const val FLAG = "pulse_pick"
 
-    private fun intent(c: Context, mode: String, mimes: Array<String>, name: String = ""): Intent =
-        Intent(c, PulsePickActivity::class.java).putExtra(FLAG, true).putExtra("mode", mode).putExtra("mimes", mimes).putExtra("name", name)
+    private fun intent(c: Context, mode: String, mimes: Array<String>, name: String = ""): Intent {
+        val own = Intent(c, PulsePickActivity::class.java).putExtra(FLAG, true).putExtra("mode", mode).putExtra("mimes", mimes).putExtra("name", name)
+        // A standalone app (Messages, AI, ...) may be built without Pulse's picker: hand the job to the system's picker then.
+        if (runCatching { c.packageManager.resolveActivity(own, 0) }.getOrNull() != null) return own
+        val types = mimes.filter { it.isNotBlank() }.ifEmpty { listOf("*/*") }
+        return when (mode) {
+            "folder" -> Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+            "save" -> Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(types.first()).putExtra(Intent.EXTRA_TITLE, name)
+            else -> Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(if (types.size == 1) types.first() else "*/*")
+                .putExtra(Intent.EXTRA_MIME_TYPES, types.toTypedArray()).putExtra(Intent.EXTRA_ALLOW_MULTIPLE, mode == "multi")
+        }
+    }
+
+    /** The picked address: Pulse's picker marks its answer; the system picker's answer is taken as it is. */
+    private fun picked(resultCode: Int, intent: Intent?): Uri? = if (resultCode == Activity.RESULT_OK) intent?.data else null
 
     /** The address a picked file is handed on with: a FileProvider address (names and sizes can be asked for, and it reads and writes like any document). */
     fun uriOf(c: Context, f: File): Uri = runCatching { FileProvider.getUriForFile(c, c.packageName + ".files", f) }.getOrElse { Uri.fromFile(f) }
@@ -81,20 +94,19 @@ object PulsePick {
     class OpenDocument : ActivityResultContract<Array<String>, Uri?>() {
         override fun createIntent(context: Context, input: Array<String>): Intent = intent(context, "open", input)
         override fun parseResult(resultCode: Int, intent: Intent?): Uri? =
-            if (intent?.getBooleanExtra(FLAG, false) == true && resultCode == Activity.RESULT_OK) intent.data else null
+            picked(resultCode, intent)
     }
 
     class GetContent : ActivityResultContract<String, Uri?>() {
         override fun createIntent(context: Context, input: String): Intent = intent(context, "open", arrayOf(input))
         override fun parseResult(resultCode: Int, intent: Intent?): Uri? =
-            if (intent?.getBooleanExtra(FLAG, false) == true && resultCode == Activity.RESULT_OK) intent.data else null
+            picked(resultCode, intent)
     }
 
     class OpenMultipleDocuments : ActivityResultContract<Array<String>, List<Uri>>() {
         override fun createIntent(context: Context, input: Array<String>): Intent = intent(context, "multi", input)
         override fun parseResult(resultCode: Int, intent: Intent?): List<Uri> {
-            if (intent?.getBooleanExtra(FLAG, false) != true) return emptyList()
-            if (resultCode != Activity.RESULT_OK) return emptyList()
+            if (intent == null || resultCode != Activity.RESULT_OK) return emptyList()
             val clip = intent.clipData ?: return listOfNotNull(intent.data)
             return (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri }
         }
@@ -111,19 +123,28 @@ object PulsePick {
             return intent(context, "open", mimes)
         }
         override fun parseResult(resultCode: Int, intent: Intent?): Uri? =
-            if (intent?.getBooleanExtra(FLAG, false) == true && resultCode == Activity.RESULT_OK) intent.data else null
+            picked(resultCode, intent)
     }
 
     class CreateDocument(private val mime: String) : ActivityResultContract<String, Uri?>() {
         override fun createIntent(context: Context, input: String): Intent = intent(context, "save", arrayOf(mime), input)
         override fun parseResult(resultCode: Int, intent: Intent?): Uri? =
-            if (intent?.getBooleanExtra(FLAG, false) == true && resultCode == Activity.RESULT_OK) intent.data else null
+            picked(resultCode, intent)
     }
 
     /** A folder of the phone: the path comes back as text (no system picker has a folder path to fall back to, so this one is always Pulse's own). */
     class PickFolder : ActivityResultContract<Unit, String?>() {
         override fun createIntent(context: Context, input: Unit): Intent = intent(context, "folder", emptyArray())
-        override fun parseResult(resultCode: Int, intent: Intent?): String? = if (resultCode == Activity.RESULT_OK) intent?.getStringExtra("path") else null
+        override fun parseResult(resultCode: Int, intent: Intent?): String? {
+            if (resultCode != Activity.RESULT_OK) return null
+            intent?.getStringExtra("path")?.let { return it }
+            // The system's folder picker answers with a tree address: "primary:Music" is /storage/emulated/0/Music.
+            val tree = intent?.data ?: return null
+            val id = runCatching { android.provider.DocumentsContract.getTreeDocumentId(tree) }.getOrNull() ?: return null
+            val vol = id.substringBefore(':'); val rel = id.substringAfter(':', "")
+            val root = if (vol == "primary") "/storage/emulated/0" else "/storage/$vol"
+            return if (rel.isEmpty()) root else "$root/$rel"
+        }
     }
 
     /** True when [name] fits the wanted types ("image/*", "audio/mpeg", "*/*"); an unknown type is let through so a file is never hidden by mistake. */
