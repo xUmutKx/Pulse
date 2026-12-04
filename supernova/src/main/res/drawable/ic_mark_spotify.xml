@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Search-with mark, used when the provider's app is not installed. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+  <path android:fillColor="#FF1DB954" android:pathData="M24,0a24,24 0 1,0 0.01,0z"/>
+  <path android:strokeColor="#FF000000" android:strokeWidth="3" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M14,19.5 C21,17 29,17.5 35,21"/>
+  <path android:strokeColor="#FF000000" android:strokeWidth="2.6" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M15.5,25.5 C21,23.8 27.5,24.3 32.5,27"/>
+  <path android:strokeColor="#FF000000" android:strokeWidth="2.2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M17,31 C21.5,29.8 26,30.2 30,32"/>
+</vector>

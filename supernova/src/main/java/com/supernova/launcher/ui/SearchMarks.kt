@@ -86,6 +86,8 @@ object SearchMarks {
             }
         }
         if (installed != null) return installed
+        // Pulse: the provider's own mark, bundled, when its app is not installed (no letters in circles)
+        bundledMark(chip)?.let { res -> context.getDrawable(res)?.let { return it } }
         val label = context.getString(labelOf(chip))
         return MonogramDrawable(
             label.take(1).uppercase(),
@@ -100,4 +102,15 @@ object SearchMarks {
         (if (chip == SearchChip.PULSE_STORE) context.packageName else chip.iconPackage)
             ?.let { pkg -> runCatching { context.packageManager.getApplicationIcon(pkg) }.getOrNull() }
             ?.let { renderer.render(it, shape = IconShape.CIRCLE) }
+
+    private fun bundledMark(chip: SearchChip): Int? = when (chip) {
+        SearchChip.GOOGLE -> R.drawable.ic_mark_google
+        SearchChip.MAPS -> R.drawable.ic_mark_maps
+        SearchChip.YOUTUBE -> R.drawable.ic_mark_youtube
+        SearchChip.WIKIPEDIA -> R.drawable.ic_mark_wikipedia
+        SearchChip.SPOTIFY -> R.drawable.ic_mark_spotify
+        SearchChip.FDROID -> R.drawable.ic_mark_fdroid
+        SearchChip.PLAY_STORE -> R.drawable.ic_mark_play_store
+        SearchChip.PULSE_STORE -> null
+    }
 }

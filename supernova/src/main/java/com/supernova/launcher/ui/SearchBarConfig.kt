@@ -112,7 +112,8 @@ enum class DrawerBarPlacement {
     companion object {
         fun fromConfig(config: DrawerSearchBarConfig): DrawerBarPlacement {
             entries.firstOrNull { it.name.equals(config.placement, ignoreCase = true) }?.let { return it }
-            return if (config.enabled) TOP else HIDDEN
+            // Pulse: the field sits at the bottom by default (in reach of the thumb)
+            return if (config.enabled) BOTTOM else HIDDEN
         }
     }
 }

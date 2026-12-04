@@ -585,19 +585,33 @@ class SearchResultsAdapter(
                 addActionButton(R.drawable.ic_action_message, R.string.contact_message) {
                     callbacks.onContactMessage(number)
                 }
+                // Pulse: the chat apps on the phone, in their own colours
+                val c = binding.root.context
+                ChatActions.whatsapp(c)?.let { wa ->
+                    addActionButton(R.drawable.ic_mark_whatsapp, R.string.contact_message, tint = false) { ChatActions.waMessage(c, wa, number) }
+                    ChatActions.waCallRow(c, contact.contactId)?.let { row ->
+                        addActionButton(R.drawable.ic_mark_whatsapp_call, R.string.contact_call, tint = false) { ChatActions.waCall(c, wa, row) }
+                    }
+                }
+                if (ChatActions.installed(c, ChatActions.BEEPER)) {
+                    addActionButton(R.drawable.ic_mark_beeper, R.string.contact_message, tint = false) { ChatActions.beeperMessage(c, number) }
+                }
             }
         }
 
         // Appends a tinted, borderless action to the row's end; reset() must
         // remove these before the holder is reused.
-        private fun addActionButton(iconRes: Int, labelRes: Int, onClick: () -> Unit) {
+        private fun addActionButton(iconRes: Int, labelRes: Int, tint: Boolean = true, onClick: () -> Unit) {
             val context = binding.root.context
             val button = android.widget.ImageButton(context).apply {
                 tag = ACTION_TAG
                 setImageResource(iconRes)
                 background = null
                 contentDescription = context.getString(labelRes)
-                imageTintList = ColorStateList.valueOf(accentColor)
+                if (tint) imageTintList = ColorStateList.valueOf(accentColor) else {
+                    scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+                    val p = (8 * context.resources.displayMetrics.density).toInt(); setPadding(p, p, p, p)
+                }
                 setOnClickListener { onClick() }
             }
             val size = (40 * context.resources.displayMetrics.density).toInt()

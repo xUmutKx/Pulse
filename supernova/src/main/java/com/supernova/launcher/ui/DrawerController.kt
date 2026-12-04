@@ -793,8 +793,8 @@ class DrawerController(
     }
 
     private fun liftSearchRow() {
-        val lifted = searchAtBottom && binding.drawerSearch.hasFocus() &&
-            android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R
+        // Pulse: the field rests at the bottom and goes up to the top while typing (the keyboard opens under it), on every Android
+        val lifted = searchAtBottom && binding.drawerSearch.hasFocus()
         if (lifted == searchRowLifted) return
         searchRowLifted = lifted
         applyInsetPadding()
