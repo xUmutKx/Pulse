@@ -26,6 +26,8 @@ SHARED_PATHS = {
     "app/src/main/java/com/umutk/pulse/PTheme.kt",
 }
 
+BUILD_PATHS = {"build.gradle.kts", "settings.gradle.kts", "gradle.properties", "app/build.gradle.kts", "lean/build.gradle.kts"}
+
 VERSION_ONLY_PATTERNS = {
     "app/build.gradle.kts": (
         r"val standaloneVersionName = .*",
@@ -135,11 +137,12 @@ def affected_apps(paths, apps):
     for path in paths:
         if ignored(path):
             continue
-        if path in SHARED_PATHS or path.startswith(
-            ("app/src/main/res/", "app/src/main/assets/", "app/src/main/jniLibs/",
-             "app/src/main/java/com/umutk/pulse/leanshared/", "gradle/")
-        ):
+        # only the build itself and the standalone apps' own shared library rebuild every app; Pulse's shared UI,
+        # resources and assets do not (an app none of whose own files changed is not built again)
+        if path in BUILD_PATHS or path.startswith(("app/src/main/java/com/umutk/pulse/leanshared/", "gradle/", "lean/src/main/")):
             shared_change = True
+            continue
+        if path in SHARED_PATHS or path.startswith(("app/src/main/res/", "app/src/main/assets/", "app/src/main/jniLibs/")):
             continue
         owned_app = APP_OWNED_ROOT_FILES.get(path)
         if owned_app in app_ids:
@@ -158,7 +161,7 @@ def affected_apps(paths, apps):
         }
         if matches:
             affected.update(matches)
-        else:
+        elif path.startswith("lean/") and path.endswith(".gradle.kts"):
             shared_change = True
 
     return sorted(app_ids if shared_change else affected)

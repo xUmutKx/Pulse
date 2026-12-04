@@ -30,6 +30,18 @@ if os.path.isdir('.github/notes'):
             entries.append(text)
 print(f'## Pulse {cur_s}\n')
 print('\n'.join(entries) if entries else 'Fixes and small changes.')
+import re
+latest_apk = {}
+if os.path.isfile('last_apps.tsv'):
+    for row in open('last_apps.tsv', encoding='utf-8'):
+        cols = row.rstrip('\n').split('\t')
+        if len(cols) < 3:
+            continue
+        m = re.fullmatch(r'Pulse-([a-z0-9]+)-[0-9.]+\.apk', cols[0])
+        if not m:
+            continue
+        if m.group(1) not in latest_apk or cols[2] > latest_apk[m.group(1)][2]:
+            latest_apk[m.group(1)] = (cols[0], cols[1], cols[2])
 apps = []
 if os.path.isfile('scripts/standalone_apps.txt'):
     for line in open('scripts/standalone_apps.txt', encoding='utf-8'):
@@ -41,9 +53,9 @@ if os.path.isfile('scripts/standalone_apps.txt'):
             download = f"https://github.com/xUmutKx/Pulse/releases/download/v{cur_s}/{apk}"
             file_cell = f"[`{apk}`]({download})"
         else:
-            existing_apk = f"Pulse-{i}-{prev_s}.apk"
-            download = f"https://github.com/xUmutKx/Pulse/releases/download/v{prev_s}/{existing_apk}"
-            file_cell = f"[`{existing_apk}`]({download})"
+            # not built this time: the newest file of this app among the earlier releases (its name carries the run number)
+            last = latest_apk.get(i)
+            file_cell = f"[`{last[0]}`]({last[1]})" if last else "—"
         apps.append(f"| {name} | {file_cell} | [{repo}](https://github.com/xUmutKx/{repo}) |")
 print(f"""
 ### Which file: Pulse, all in one

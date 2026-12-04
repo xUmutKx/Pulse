@@ -102,6 +102,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
@@ -584,6 +585,7 @@ object Downloads {
         t.cancelled = false
         t.paused = false
         t.error.value = ""
+        markParked(t, false)
         t.state.value = DlState.RUNNING
         persist()
         DownloadService.start(c)
@@ -593,6 +595,27 @@ object Downloads {
     }
 
     fun activeCount() = tasks.value.count { it.state.value == DlState.RUNNING }
+
+    /** The downloads that stopped after their tries (their paths), kept across restarts. */
+    internal fun markParked(t: DlTask, on: Boolean) {
+        val p = app?.getSharedPreferences("p", Context.MODE_PRIVATE) ?: return
+        val set = p.getStringSet("dl_parked", emptySet()).orEmpty().toMutableSet()
+        if (on) set += t.file.path else set -= t.file.path
+        p.edit().putStringSet("dl_parked", set).apply()
+    }
+
+    /** Pulse was opened: the downloads that stopped after their tries go on, now if there is internet, else once it comes back. */
+    fun wakeParked(ctx: Context) {
+        load(ctx)
+        val p = ctx.getSharedPreferences("p", Context.MODE_PRIVATE)
+        val set = p.getStringSet("dl_parked", emptySet()).orEmpty()
+        if (set.isEmpty()) return
+        scope.launch {
+            online.first { it }
+            p.edit().remove("dl_parked").apply()
+            withContext(Dispatchers.Main) { tasks.value.filter { it.file.path in set && it.state.value == DlState.PAUSED }.forEach { resume(it) } }
+        }
+    }
 
     /** The speed of each running download since the last call. */
     fun tick() {
@@ -976,8 +999,8 @@ private suspend fun DlTask.transferHls(): Boolean {
     return true
 }
 
-/** Errors without progress in a row before a download fails. Time offline does not count. */
-private const val RETRIES = 8
+/** Tries without progress in a row before a download stops and waits for the user to open Pulse with internet (a minute offline counts as a try). */
+private const val RETRIES = 7
 
 /** The server did not answer a range request, so a split cannot go on. */
 private class NoRange(msg: String) : IOException(msg)
@@ -1052,15 +1075,15 @@ private suspend fun DlTask.fetch() {
             if (done.value > before) tries = 0
             // the network callback can lag behind the broken socket
             delay(1500)
-            if (!Downloads.online.value) { waitForNetwork(); continue }
             tries++
-            // a refusal from the server (404, 403, 410...) is final; a network error never is: it keeps retrying once a minute
-            val refused = Regex("HTTP 4\\d\\d").matches(e.message.orEmpty()) && e.message != "HTTP 408" && e.message != "HTTP 429"
-            if (tries >= RETRIES && !refused) {
-                error.value = "retrying: ${e.message ?: e.javaClass.simpleName}"
-                delay(60_000L)
-                continue
+            // offline: a minute's wait for the network is one try (it waited for days before and ate the battery)
+            if (!Downloads.online.value) {
+                if (tries >= RETRIES) { park(); return }
+                waitForNetwork(60_000L); continue
             }
+            // a refusal from the server (404, 403, 410...) is final; a network error is not, but after seven tries it stops until Pulse is opened with internet
+            val refused = Regex("HTTP 4\\d\\d").matches(e.message.orEmpty()) && e.message != "HTTP 408" && e.message != "HTTP 429"
+            if (tries >= RETRIES && !refused) { park(); return }
             if (tries >= RETRIES) {
                 error.value = e.message ?: e.javaClass.simpleName
                 state.value = DlState.FAILED
@@ -1073,10 +1096,20 @@ private suspend fun DlTask.fetch() {
     }
 }
 
-private suspend fun DlTask.waitForNetwork() {
+/** Stops after [RETRIES] tries: paused and remembered, so it goes on by itself the next time Pulse is opened with internet ([Downloads.wakeParked]). */
+private fun DlTask.park() {
+    paused = true
+    error.value = "stopped after $RETRIES tries; goes on when Pulse is opened with internet"
+    state.value = DlState.PAUSED
+    Downloads.markParked(this, true)
+    Downloads.persist()
+}
+
+private suspend fun DlTask.waitForNetwork(max: Long = Long.MAX_VALUE) {
     waiting = true
     error.value = "waiting for network"
-    while (!Downloads.online.value && !cancelled && !paused) delay(1000)
+    val until = SystemClock.elapsedRealtime() + max.coerceAtMost(Long.MAX_VALUE / 2)
+    while (!Downloads.online.value && !cancelled && !paused && SystemClock.elapsedRealtime() < until) delay(1000)
     waiting = false
     error.value = ""
 }

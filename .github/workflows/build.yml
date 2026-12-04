@@ -319,6 +319,8 @@ jobs:
             gh release create "watch-v$WV-$GITHUB_RUN_NUMBER" files/PulseWatch.apk --target "$GITHUB_SHA" --latest=false --title "Pulse Watch $WV" --notes "Pulse Watch (Wear OS)."
             exit 0
           fi
+          # the newest file of each app that is not built this time (the table links it, instead of a file that does not exist)
+          for pg in 1 2 3; do gh api "repos/xUmutKx/Pulse/releases?per_page=100&page=$pg" --jq '.[] | .assets[] | [.name, .browser_download_url, .created_at] | @tsv' || true; done > last_apps.tsv
           python3 -I .github/release_notes.py "$VER" "$PREV" "$BASELINE" "$APP_VER" "$BUILT_APP_IDS" > RELEASE_NOTES.md
           # the full APK first (an older app's updater takes the first one it finds), then the lite one
           ASSETS=("files/Pulse-$VER.apk" "files/Pulse-$VER-lite.apk")

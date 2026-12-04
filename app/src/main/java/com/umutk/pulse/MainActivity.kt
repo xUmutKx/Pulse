@@ -134,6 +134,8 @@ open class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // downloads that stopped after their tries go on now that Pulse is open (when there is internet)
+        if (this !is FilesActivity) runCatching { com.umutk.pulse.features.Downloads.wakeParked(this) }
         resumedOnce = true
         // Pulse always comes back in its own saved look (Files, same process, swaps colours / language in while it is open)
         if (this !is FilesActivity) { Cfg.load(this); Opt.load(this) }
