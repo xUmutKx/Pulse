@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.Color
 import androidx.core.graphics.drawable.toBitmap
 import com.umutk.pulse.PIcon
 import com.umutk.pulse.T
@@ -129,6 +130,11 @@ fun InstalledAppsScreen(onBack: () -> Unit) {
     BackHandler { if (open != null) open = null else if (picked.isNotEmpty()) picked = emptySet() else onBack() }
     open?.let { AppDetailsScreen(it) { open = null; reload++ }; return }
     val selecting = picked.isNotEmpty()
+    // root or Shizuku: system apps can be picked and removed too (for this user, or switched off when the system refuses)
+    val P = com.umutk.pulse.extras.blackout.Privilege
+    var power by remember { mutableStateOf(P.mode != com.umutk.pulse.extras.blackout.Privilege.Mode.None) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { power = withContext(Dispatchers.IO) { if (P.mode == com.umutk.pulse.extras.blackout.Privilege.Mode.None) runCatching { P.detect() }; P.mode != com.umutk.pulse.extras.blackout.Privilege.Mode.None } }
+    fun pickable(a: AppEntry) = !a.system || power
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             if (selecting) {
@@ -143,7 +149,9 @@ fun InstalledAppsScreen(onBack: () -> Unit) {
                         reload++
                     }
                 }, contentAlignment = Alignment.Center) { PIcon("clean", T.text, 24.dp) }
-                Box(Modifier.size(44.dp).clickable { ask = true }, contentAlignment = Alignment.Center) { PIcon("delete", T.text, 24.dp) }
+                // a little gap, then the bin alone at the right end (apart from the other actions, so it is not hit by mistake)
+                Spacer(Modifier.width(12.dp))
+                Box(Modifier.size(44.dp).clickable { ask = true }, contentAlignment = Alignment.Center) { PIcon("delete", Color(0xFFE5484D), 24.dp) }
             } else {
                 Box(Modifier.size(44.dp).clickable { onBack() }, contentAlignment = Alignment.Center) { PIcon("chevron", T.text, 22.dp, Modifier.rotate(180f)) }
                 Text(tr("Apps", "Uygulamalar") + (apps?.let { " · ${it.size}" } ?: ""), color = T.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
@@ -164,8 +172,8 @@ fun InstalledAppsScreen(onBack: () -> Unit) {
                 Row(
                     Modifier.fillMaxWidth().background(if (on) T.accent.copy(alpha = .18f) else androidx.compose.ui.graphics.Color.Transparent)
                         .combinedClickable(
-                            onClick = { if (selecting) { if (!a.system) picked = if (on) picked - a.pkg else picked + a.pkg } else open = a.pkg },
-                            onLongClick = { if (!a.system) picked = if (on) picked - a.pkg else picked + a.pkg },
+                            onClick = { if (selecting) { if (pickable(a)) picked = if (on) picked - a.pkg else picked + a.pkg } else open = a.pkg },
+                            onLongClick = { if (pickable(a)) picked = if (on) picked - a.pkg else picked + a.pkg },
                         ).padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -176,40 +184,59 @@ fun InstalledAppsScreen(onBack: () -> Unit) {
                     }
                     if (a.hidden) Box(Modifier.padding(end = 8.dp)) { PIcon("lock", T.accent, 16.dp) }
                     Text(humanSize(a.bytes), color = T.text, fontSize = 14.sp)
-                    if (selecting && !a.system) Box(Modifier.padding(start = 8.dp)) { com.umutk.pulse.PCheck(on, { picked = if (on) picked - a.pkg else picked + a.pkg }) }
+                    if (selecting && pickable(a)) Box(Modifier.padding(start = 8.dp)) { com.umutk.pulse.PCheck(on, { picked = if (on) picked - a.pkg else picked + a.pkg }) }
                 }
             }
         }
     }
     if (ask) {
         val names = apps.orEmpty().filter { it.pkg in picked }
+        val anySystem = names.any { it.system }
+        // 0 uninstall (a system app: for this user), 1 uninstall for this user only (pm uninstall --user 0), 2 disable (pm disable-user)
+        fun go(mode: Int) {
+            ask = false
+            val pkgs = names.map { it.pkg }
+            val hiddenSet = names.filter { it.hidden }.map { it.pkg }.toSet()
+            val sysSet = names.filter { it.system }.map { it.pkg }.toSet()
+            picked = emptySet()
+            scope.launch {
+                val power = withContext(Dispatchers.IO) { if (P.mode == com.umutk.pulse.extras.blackout.Privilege.Mode.None) runCatching { P.detect() }; P.mode != com.umutk.pulse.extras.blackout.Privilege.Mode.None }
+                if (!power) { note = ""; queue = pkgs.filter { it !in sysSet }; return@launch }
+                note = if (mode == 2) tr("Disabling…", "Devre dışı bırakılıyor…") else tr("Uninstalling…", "Kaldırılıyor…")
+                val res = withContext(Dispatchers.IO) {
+                    pkgs.map { pkg -> pkg to when (mode) {
+                        1 -> AppUninstall.removeForUser(pkg, pkg in hiddenSet)
+                        2 -> AppUninstall.disable(pkg)
+                        else -> AppUninstall.forceRemove(pkg, pkg in hiddenSet)
+                    } }
+                }
+                val gone = res.count { it.second == AppUninstall.Result.REMOVED }
+                val user = res.count { it.second == AppUninstall.Result.REMOVED_FOR_USER }
+                val off = res.count { it.second == AppUninstall.Result.DISABLED }
+                val failed = res.filter { it.second == AppUninstall.Result.FAILED }.map { (p, _) -> names.firstOrNull { it.pkg == p }?.name ?: p }
+                note = listOfNotNull(
+                    if (gone > 0) tr("$gone uninstalled", "$gone tanesi kaldırıldı") else null,
+                    if (user > 0) tr("$user removed for this user", "$user tanesi bu kullanıcıdan kaldırıldı") else null,
+                    if (off > 0) tr("$off disabled", "$off tanesi devre dışı") else null,
+                    if (failed.isNotEmpty()) tr("failed: ", "olmadı: ") + failed.joinToString(", ") else null,
+                ).joinToString(" · ")
+                reload++
+            }
+        }
         com.umutk.pulse.WinAlert(
             onDismissRequest = { ask = false },
             title = { Text(tr("Uninstall ${names.size} apps?", "${names.size} uygulama kaldırılsın mı?"), fontSize = 16.sp) },
-            text = { Text(names.take(8).joinToString("\n") { it.name } + if (names.size > 8) "\n…" else "", fontSize = 13.sp) },
-            confirmButton = {
-                com.umutk.pulse.PButton(tr("Uninstall", "Kaldır")) {
-                    ask = false
-                    val pkgs = names.map { it.pkg }
-                    val hiddenSet = names.filter { it.hidden }.map { it.pkg }.toSet()
-                    picked = emptySet()
-                    scope.launch {
-                        val P = com.umutk.pulse.extras.blackout.Privilege
-                        val power = withContext(Dispatchers.IO) { if (P.mode == com.umutk.pulse.extras.blackout.Privilege.Mode.None) runCatching { P.detect() }; P.mode != com.umutk.pulse.extras.blackout.Privilege.Mode.None }
-                        if (power) {
-                            note = tr("Uninstalling…", "Kaldırılıyor…")
-                            val done = withContext(Dispatchers.IO) {
-                                pkgs.count { pkg ->
-                                    if (pkg in hiddenSet) P.run("pm unhide $pkg")
-                                    P.run("pm uninstall $pkg").text.contains("Success", true)
-                                }
-                            }
-                            note = tr("$done of ${pkgs.size} uninstalled", "${pkgs.size} uygulamadan $done tanesi kaldırıldı")
-                            reload++
-                        } else { note = ""; queue = pkgs }
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(names.take(8).joinToString("\n") { it.name + if (it.system) " · " + tr("system", "sistem") else "" } + if (names.size > 8) "\n…" else "", fontSize = 13.sp)
+                    // system apps: removing them for this user or switching them off are two separate choices
+                    if (anySystem && power) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        com.umutk.pulse.PButton(tr("Uninstall for this user", "Bu kullanıcı için kaldır"), Modifier.weight(1f), compact = true) { go(1) }
+                        com.umutk.pulse.PButton(tr("Disable", "Devre dışı bırak"), Modifier.weight(1f), compact = true) { go(2) }
                     }
                 }
             },
+            confirmButton = { com.umutk.pulse.PButton(tr("Uninstall", "Kaldır"), danger = true) { go(0) } },
             dismissButton = { com.umutk.pulse.PButton(tr("Cancel", "İptal")) { ask = false } },
         )
     }

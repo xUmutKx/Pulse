@@ -15,6 +15,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -108,6 +109,30 @@ class PHit(val page: Int, val a: Int, val b: Int)
 /** One word of a page's text layer: its text and its box as fractions of the page (top-left origin). */
 class PWord(val text: String, val x: Float, val y: Float, val w: Float, val h: Float)
 
+/**
+ * A double tap near the left or right edge turns one page back or forward ([onPage] gets -1 or 1). It only watches (nothing is taken from the pages' own touches),
+ * and a drag, a pinch or a tap in the middle does nothing.
+ */
+private fun Modifier.ofEdgeDoubleTap(onPage: (Int) -> Unit): Modifier = pointerInput(Unit) {
+    var lastUp = 0L; var lastSide = 0
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+        var moved = false; var upAt = -1L
+        while (true) {
+            val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+            if (e.changes.size > 1) moved = true
+            val c = e.changes.firstOrNull { it.id == down.id } ?: break
+            if ((c.position - down.position).getDistance() > viewConfiguration.touchSlop) moved = true
+            if (!c.pressed) { upAt = c.uptimeMillis; break }
+        }
+        if (moved || upAt < 0) { lastUp = 0L; return@awaitEachGesture }
+        val w = size.width; val x = down.position.x
+        val side = if (x < w * .22f) -1 else if (x > w * .78f) 1 else 0
+        if (side != 0 && side == lastSide && lastUp > 0L && upAt - lastUp < viewConfiguration.doubleTapTimeoutMillis) { onPage(side); lastUp = 0L }
+        else { lastUp = if (side != 0) upAt else 0L; lastSide = side }
+    }
+}
+
 class OfPdf(private val file: File) {
     private val pfd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
     private val r = PdfRenderer(pfd)
@@ -144,6 +169,15 @@ class OfPdf(private val file: File) {
             val fontFile = listOf("NotoSans-Regular.ttf", "Roboto-Regular.ttf", "DroidSans.ttf", "NotoSerif-Regular.ttf").map { File("/system/fonts/$it") }.firstOrNull { it.isFile }
             val needFont = anns.any { it.kind >= 2 && it.text.isNotBlank() }
             val font = if (needFont) fontFile?.let { f -> f.inputStream().use { com.tom_roush.pdfbox.pdmodel.font.PDType0Font.load(pd, it) } } ?: return@runCatching false else null
+            // letters the main font lacks (arrows →, symbols, maths) are written in the first system font that has them; they used to be dropped
+            val fallbacks = if (!needFont) emptyList() else listOf("NotoSansSymbols-Regular-Subsetted.ttf", "NotoSansSymbols-Regular-Subsetted2.ttf", "NotoSansSymbols2-Regular.ttf",
+                "NotoSansMath-Regular.ttf", "DejaVuSans.ttf", "DroidSansFallback.ttf", "DroidSansFallbackFull.ttf").map { File("/system/fonts/$it") }.filter { it.isFile }
+                .mapNotNull { f -> runCatching { f.inputStream().use { com.tom_roush.pdfbox.pdmodel.font.PDType0Font.load(pd, it) } }.getOrNull() }
+            val fonts = listOfNotNull(font) + fallbacks
+            val fontOf = HashMap<String, com.tom_roush.pdfbox.pdmodel.font.PDFont?>()
+            fun fontFor(ch: String) = fontOf.getOrPut(ch) { fonts.firstOrNull { f -> runCatching { f.encode(ch); true }.getOrDefault(false) } }
+            fun chars(l: String): List<String> { val out = ArrayList<String>(); var i = 0; while (i < l.length) { val cp = l.codePointAt(i); out += String(Character.toChars(cp)); i += Character.charCount(cp) }; return out }
+            fun width(l: String, size: Float) = chars(l).sumOf { ch -> (fontFor(ch)?.let { it.getStringWidth(ch) / 1000f * size } ?: 0f).toDouble() }.toFloat()
             for (i in 0 until pd.numberOfPages) {
                 val here = anns.filter { it.page == i }; if (here.isEmpty()) continue
                 val pg = pd.getPage(i)
@@ -167,15 +201,19 @@ class OfPdf(private val file: File) {
                             } else {
                                 left = a.pts[0].x * W; base = a.pts[0].y * H
                                 if (a.kind == 3) { // a patch from a single tap (no dragged box): behind the text, as drawn on the screen
-                                    val tw = lines.maxOf { font!!.getStringWidth(it) / 1000f * size }
+                                    val tw = lines.maxOf { width(it, size) }
                                     cs.setNonStrokingColor(1f, 1f, 1f); cs.addRect(box.lowerLeftX + left - size * .15f, box.lowerLeftY + H - (base + size * .3f), tw + size * .3f, size * 1.3f + (n - 1) * size * 1.2f); cs.fill()
                                 }
                             }
                             cs.setNonStrokingColor(col[0], col[1], col[2])
                             lines.forEachIndexed { k, l ->
                                 if (l.isEmpty()) return@forEachIndexed
-                                val safe = l.filter { ch -> runCatching { font!!.encode(ch.toString()); true }.getOrDefault(false) }
-                                cs.beginText(); cs.setFont(font!!, size); cs.newLineAtOffset(box.lowerLeftX + left, box.lowerLeftY + H - (base + k * size * 1.2f)); cs.showText(safe); cs.endText()
+                                cs.beginText(); cs.newLineAtOffset(box.lowerLeftX + left, box.lowerLeftY + H - (base + k * size * 1.2f))
+                                // runs of letters that share a font, each written in its own
+                                var cur: com.tom_roush.pdfbox.pdmodel.font.PDFont? = null; val run = StringBuilder()
+                                fun flush() { val f = cur; if (f != null && run.isNotEmpty()) { cs.setFont(f, size); cs.showText(run.toString()) }; run.setLength(0) }
+                                for (ch in chars(l)) { val f = fontFor(ch) ?: continue; if (f !== cur) { flush(); cur = f }; run.append(ch) }
+                                flush(); cs.endText()
                             }
                         } else if (a.pts.isNotEmpty()) {
                             val gs = com.tom_roush.pdfbox.pdmodel.graphics.state.PDExtendedGraphicsState()
@@ -456,6 +494,7 @@ fun OfPdfScreen(doc: OfDoc, theme: OfTheme) {
     var ci by remember { mutableIntStateOf(0) }
     // the PDF tools (merge, split, pages, compress ...) open over the viewer
     var pdfTools by remember { mutableStateOf(false) }
+    var pdfToolOnly by remember { mutableStateOf<String?>(null) }
     // the quick colours of the pen, two rows of four as in Notes: black first (the default), then red, blue, green, yellow, orange, purple and white
     val cols = intArrayOf(0xFF000000.toInt(), 0xFFD32F2F.toInt(), 0xFF1976D2.toInt(), 0xFF388E3C.toInt(), 0xFFFFEB3B.toInt(), 0xFFFF9800.toInt(), 0xFF8E24AA.toInt(), 0xFFFFFFFF.toInt())
     var textAt by remember { mutableStateOf<Triple<Int, Float, Float>?>(null) }; var editing by remember { mutableStateOf<PAnn?>(null) }; var textVal by remember { mutableStateOf("") }
@@ -546,7 +585,8 @@ fun OfPdfScreen(doc: OfDoc, theme: OfTheme) {
         OAct(tr("Last", "Son"), "Pages", Icons.Outlined.LastPage, cap = tr("Pages", "Sayfalar"), enabled = here < p.count - 1) { goto(p.count - 1) },
         OAct(tr("Find", "Bul"), "Tools", Icons.Outlined.Search, on = findOn, cap = tr("Search", "Ara"), png = "search") { findOn = !findOn },
         OAct(tr("Dark pages", "Koyu sayfalar"), "View", Icons.Outlined.DarkMode, on = OfficePrefs.darkPdf, cap = tr("Display", "Görünüm")) { OfficePrefs.setDarkPdf(ctx, !OfficePrefs.darkPdf) },
-        OAct(tr("PDF tools", "PDF araçları"), "Tools", Icons.Outlined.Build, cap = tr("Tools", "Araçlar")) { pdfTools = true },
+        // every PDF tool is its own button, and each opens its own dialog straight away
+        *pdfToolIds().map { (id, label) -> OAct(label, "Tools", Icons.Outlined.Build, cap = tr("Tools", "Araçlar")) { pdfToolOnly = id } }.toTypedArray(),
         OAct(tr("Pen", "Kalem"), "Edit", Icons.Outlined.Edit, on = tool == 1, cap = tr("Mark up", "İşaretle")) { tool = if (tool == 1) 0 else 1 },
         OAct(tr("Highlight", "Vurgu"), "Edit", Icons.Outlined.BorderColor, on = tool == 2, cap = tr("Mark up", "İşaretle")) { tool = if (tool == 2) 0 else 2; if (tool == 2 && ci == 0) ci = 4 },
         OAct(tr("Add text", "Yazı ekle"), "Edit", Icons.Outlined.TextFields, on = tool == 3, cap = tr("Text", "Yazı")) { tool = if (tool == 3) 0 else 3 },
@@ -590,6 +630,7 @@ fun OfPdfScreen(doc: OfDoc, theme: OfTheme) {
         }
     } else CompositionLocalProvider(LocalOfRibbon provides ofCaptionRibbons(theme, acts, compactPhone = true)) { PdfChrome(theme, doc.name, acts, "${tr("Page", "Sayfa")} ${list.firstVisibleItemIndex + 1} / ${p.count}   ${(zoom * 100).toInt()}%", doc.close) {
       Column(Modifier.fillMaxSize()) {
+        pdfToolOnly?.let { id -> PdfToolsPage(onBack = { pdfToolOnly = null }, only = id) }
         if (pdfTools) androidx.compose.ui.window.Dialog(onDismissRequest = { pdfTools = false }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
             Box(Modifier.fillMaxSize().background(com.umutk.pulse.T.bg)) { PdfToolsPage { pdfTools = false } }
         }
@@ -620,7 +661,7 @@ fun OfPdfScreen(doc: OfDoc, theme: OfTheme) {
             Icon(Icons.Outlined.Close, null, Modifier.size(32.dp).clickable { findOn = false }.padding(4.dp), theme.pal.ink)
         }
         // behind the pages: pure black in the AMOLED look (as the other office apps) and with dark pages, the look's own canvas otherwise (it was see-through)
-        Box(Modifier.weight(1f).fillMaxWidth().background(if (OfficePrefs.darkPdf || theme.rid == "amoled") Color.Black else theme.pal.canvas).ofPinchAt { f, c ->
+        Box(Modifier.weight(1f).fillMaxWidth().background(if (OfficePrefs.darkPdf || theme.rid == "amoled") Color.Black else theme.pal.canvas).ofEdgeDoubleTap { d -> goto(list.firstVisibleItemIndex + d) }.ofPinchAt { f, c ->
             scope.launch {
                 zoomMutex.withLock {
                     val oldZoom = zoom
@@ -680,8 +721,9 @@ fun OfPdfScreen(doc: OfDoc, theme: OfTheme) {
                         sel?.takeIf { it.page == i }, { s -> sel = s },
                         if (findOn) hits.withIndex().filter { it.value.page == i }.map { it.value to (it.index == curHit) } else emptyList())
                         // every page says which it is, at its lower right: page / pages
-                        Text("${i + 1}/${p.count}", color = Color.White, fontSize = 11.sp, modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp)
-                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(6.dp)).background(Color.Black.copy(alpha = .55f)).padding(horizontal = 6.dp, vertical = 2.dp))
+                        // half the old size and see-through, so it does not cover the page
+                        Text("${i + 1} / ${p.count}", color = Color.White.copy(alpha = .75f), fontSize = 5.5.sp, lineHeight = 7.sp, modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp).alpha(.7f)
+                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).background(Color.Black.copy(alpha = .35f)).padding(horizontal = 4.dp, vertical = 1.dp))
                     } }
                 }
                 }
@@ -691,14 +733,21 @@ fun OfPdfScreen(doc: OfDoc, theme: OfTheme) {
                 val trackH = constraints.maxHeight.toFloat()
                 val thumbH = with(LocalDensity.current) { 44.dp.toPx() }
                 var dragging by remember { mutableStateOf(false) }
-                val frac = (list.firstVisibleItemIndex.toFloat() / (p.count - 1).coerceAtLeast(1)).coerceIn(0f, 1f)
-                fun jumpTo(y: Float) { val f = ((y - thumbH / 2) / (trackH - thumbH)).coerceIn(0f, 1f); scope.launch { list.scrollToItem((f * (p.count - 1)).roundToInt()) } }
+                // smooth: the thumb follows the exact place in the page, and a drag moves the list continuously (it used to jump a whole page at a time)
+                val firstSize = list.layoutInfo.visibleItemsInfo.firstOrNull()?.size?.coerceAtLeast(1) ?: 1
+                val frac = ((list.firstVisibleItemIndex + list.firstVisibleItemScrollOffset.toFloat() / firstSize) / (p.count - 1).coerceAtLeast(1)).coerceIn(0f, 1f)
+                fun jumpTo(y: Float) {
+                    val f = ((y - thumbH / 2) / (trackH - thumbH)).coerceIn(0f, 1f)
+                    val pos = f * (p.count - 1); val idx = pos.toInt().coerceIn(0, p.count - 1)
+                    val h = list.layoutInfo.visibleItemsInfo.firstOrNull()?.size ?: 0
+                    scope.launch { list.scrollToItem(idx, ((pos - idx) * h).roundToInt()) }
+                }
                 Box(Modifier.fillMaxSize().pointerInput(p.count) {
                     detectVerticalDragGestures(onDragStart = { o -> dragging = true; jumpTo(o.y) }, onDragEnd = { dragging = false }, onDragCancel = { dragging = false }) { ch, _ -> ch.consume(); jumpTo(ch.position.y) }
                 }) {
                     Box(Modifier.align(Alignment.TopEnd).offset { androidx.compose.ui.unit.IntOffset(0, (frac * (trackH - thumbH)).roundToInt()) }
                         .padding(end = 3.dp).width(if (dragging) 8.dp else 5.dp).height(44.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp))
-                        .background(theme.pal.accent.copy(alpha = if (dragging) 1f else .7f)))
+                        .background(Color.White.copy(alpha = if (dragging) 1f else .8f)).border(.5.dp, Color.Black.copy(alpha = .25f), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)))
                 }
             }
         }

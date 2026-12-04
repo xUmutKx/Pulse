@@ -84,6 +84,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.SideEffect
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import kotlinx.coroutines.flow.first
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.alpha
@@ -222,7 +225,8 @@ fun pickMatches(mime: String?, f: File): Boolean {
 @Composable
 fun FilesPage() {
     // the Files look override belongs to the standalone Files app; inside Pulse the page follows the global look
-    val fl = if (LocalContext.current is com.umutk.pulse.FilesActivity) filesLook() else null
+    // the picker other apps open (FilePickActivity) is Pulse Files too: the same Files look
+    val fl = LocalContext.current.let { c -> if (c is com.umutk.pulse.FilesActivity || c is com.umutk.pulse.FilePickActivity) filesLook() else null }
     FilesPrefs.load(LocalContext.current)
     // The file manager's own look: T reads Look.current (= Look.resolved ?: Look.theme, a global), so the chosen look is swapped into Look.resolved
     // while this page is on screen (the same trick LookHost uses for the Material look) and the old value is put back when it leaves.
@@ -245,12 +249,20 @@ private fun FilesPageInner() {
     // a tool opened from the Files home (Storage analyze, file types...) or from More goes back where it was opened, not to Browse
     var toolFrom by rememberSaveable { mutableStateOf("") }
     val back: () -> Unit = { tab = toolFrom.ifEmpty { "files" }; toolFrom = "" }
-    // Back from any other tab of the standalone app goes to the home page first
-    androidx.activity.compose.BackHandler(enabled = standalone && tab != "home") { if (tab in setOf("tree", "types", "cache", "apps") && toolFrom.isNotEmpty()) back() else tab = "home" }
-    // a tool page (Folder sizes, File types, Clean cache, Apps) always steps back to the page it was opened from, never out of the app
-    androidx.activity.compose.BackHandler(enabled = !standalone && tab in setOf("tree", "types", "cache", "apps")) { back() }
+    // the tab back steps are registered inside [body] (below): the full-screen window is a Dialog, and a back handler outside it never saw the
+    // back press, so the Dialog closed and the whole app shut (a type opened from Home, then back)
+    val tabBack: @Composable () -> Unit = {
+        // Back from any other tab of the standalone app goes to the home page first
+        // (a tool tab also registers with the shared back arrow at the top of the window, which used to close the app from a type list)
+        com.umutk.pulse.InnerBackStep(standalone && tab != "home" && tab != "files") { if (tab in setOf("tree", "types", "cache", "apps") && toolFrom.isNotEmpty()) back() else tab = "home" }
+        androidx.activity.compose.BackHandler(enabled = standalone && tab == "files") { tab = "home" }
+        // a tool page (Folder sizes, File types, Clean cache, Apps) always steps back to the page it was opened from, never out of the app
+        androidx.activity.compose.BackHandler(enabled = !standalone && tab in setOf("tree", "types", "cache", "apps")) { back() }
+    }
     // the full-screen window is the standalone app's; embedded in Pulse the page stays a page
-    var full by rememberSaveable { mutableStateOf(standalone && (Opt.filesFull || FilesLaunch.full)) }
+    // the picker other apps open is always the full window (it opened half-way, and back left it half-closed)
+    val picker = ctx as? com.umutk.pulse.FilePickActivity
+    var full by rememberSaveable { mutableStateOf((standalone && (Opt.filesFull || FilesLaunch.full)) || picker != null) }
     LaunchedEffect(FilesLaunch.full) { if (FilesLaunch.full && standalone) { full = true; FilesLaunch.full = false } }
     // an archive opened from another app shows in the browser at once, not on the home page
     // it goes the way a file tapped on the home page goes (that way opens the archive inside the browser): the browser tab, and the file handed over as the pending one
@@ -282,6 +294,7 @@ private fun FilesPageInner() {
         }
     }
     val body: @Composable () -> Unit = { com.umutk.pulse.LookFade(FilesLook.theme) {
+        tabBack()
         // full screen is a Dialog that covers the app, so the settings screen opens inside it (the app's sub screen would sit behind)
         androidx.compose.runtime.CompositionLocalProvider(com.umutk.pulse.LocalOpenTool provides { id -> if (full && id == "files_settings") settings = true else openTool(id) }) {
         if (settings && full) {
@@ -290,7 +303,9 @@ private fun FilesPageInner() {
                 FilesSettings()
             }
         } else
-        Column(Modifier.fillMaxSize().then(if (standalone && glassId) Modifier.background(wl.bg.copy(alpha = wl.glassA)) else if (standalone) Modifier.background(wl.bg) else Modifier)) {
+        // Material / AMOLED in the dark: the page is pure black (#000000), never a dark grey
+        val pageBg = if (wl.material && wl.dark) Color.Black else wl.bg
+        Column(Modifier.fillMaxSize().then(if (standalone && glassId) Modifier.background(wl.bg.copy(alpha = wl.glassA)) else if (standalone || picker != null) Modifier.background(pageBg) else Modifier)) {
             com.umutk.pulse.StorageAccessCard()
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (tab) {
@@ -321,8 +336,8 @@ private fun FilesPageInner() {
     if (!full) { ExOpenAnim { body() }; return }
     // close leaves the page (Pulse Files: finishes the activity), minimise sends the task to the back (embedded: gives the window back to the app),
     // maximise toggles between the full-screen window and an inset, rounded one
-    val close: () -> Unit = { if (standalone) (ctx as android.app.Activity).finish() else { full = false; com.umutk.pulse.widgets.WidgetOpen.page = Opt.startPage } }
-    val minimise: () -> Unit = { if (standalone) (ctx as android.app.Activity).moveTaskToBack(true) else { full = false } }
+    val close: () -> Unit = { if (picker != null) picker.cancel() else if (standalone) (ctx as android.app.Activity).finish() else { full = false; com.umutk.pulse.widgets.WidgetOpen.page = Opt.startPage } }
+    val minimise: () -> Unit = { if (picker != null) picker.cancel() else if (standalone) (ctx as android.app.Activity).moveTaskToBack(true) else { full = false } }
     val w = LocalWindowLook.current
     val classic = w.tabs && w.title != null
     val ink = if (classic) w.titleText else w.text
@@ -338,7 +353,7 @@ private fun FilesPageInner() {
         val shape = if (windowed) RoundedCornerShape(if (w.tabs) w.radius else if (w.material) 20.dp else 12.dp) else RoundedCornerShape(0.dp)
         ExOpenAnim {
         Column(Modifier.fillMaxSize().then(if (windowed) Modifier.padding(horizontal = 14.dp, vertical = 30.dp) else Modifier).clip(shape)
-            .background(if (glass) w.bg.copy(alpha = if (FilesPrefs.glassAmt >= 0) 1f - FilesPrefs.glassAmt / 100f else w.glassA) else w.bg).statusBarsPadding().navigationBarsPadding()
+            .background(if (glass) w.bg.copy(alpha = if (FilesPrefs.glassAmt >= 0) 1f - FilesPrefs.glassAmt / 100f else w.glassA) else if (w.material && w.dark) Color.Black else w.bg).statusBarsPadding().navigationBarsPadding()
             .then(if (w.id == "win95") Modifier.bevel(true) else Modifier)) {
             Row(Modifier.fillMaxWidth().height(if (w.id == "win95") 22.dp else 34.dp)
                 .then(if (classic) Modifier.background(w.title!!) else if (w.material) Modifier.background(if (glass) w.panel.copy(alpha = .4f) else w.panel) else Modifier)
@@ -624,12 +639,18 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
             withContext(Dispatchers.IO) { if (FileIndex.isStale()) FileIndex.build(top) }
         }
     }
+    var finding by remember { mutableStateOf(false) }
     LaunchedEffect(resultsFor, here, showHidden, searchAll) {
-        found = null
+        found = null; finding = false
         val q = resultsFor ?: return@LaunchedEffect
-        // the names first, at once (the list used to wait for the text inside every document, seconds in a big folder); the documents whose text holds the words come after
-        val names = withContext(Dispatchers.IO) { if (searchAll) { if (FileIndex.isStale()) FileIndex.build(top); FileIndex.search(q, showHidden) } else exFind(dir, q, showHidden) }
-        found = names
+        // the names come in as they are found (media index first, then the walk); a new text cancels this search at once (the old one used to block until its walk ended)
+        // the floating search looks in this folder and under it only; the whole phone is the top search (FilesSearchPage)
+        finding = true
+        var names: List<File> = emptyList()
+        FileSearch.stream(ctx, if (searchAll) top else dir, q, showHidden).collect { names = it.files; found = it.files }
+        finding = false
+        if (found == null) found = emptyList()
+        // then the documents whose text holds the words
         val inside = withContext(Dispatchers.IO) { DocText.contentHits(ctx, if (searchAll) top else dir, q, showHidden, budgetMs = 5_000) }
         if (inside.isNotEmpty()) found = (names + inside).distinct()
     }
@@ -996,7 +1017,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
             }
             // a wide screen: the way back to the columns (the list view's own button; it is also in the menu)
             if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 840 && !FilesPrefs.columns) Box(Modifier.size(40.dp).clickable { FilesPrefs.columns = true; FilesPrefs.save(ctx) }, contentAlignment = Alignment.Center) { ExGlyph(Icons.Outlined.ViewColumn, "columns", T.text, 22.dp) }
-            Box(Modifier.size(40.dp).clickable { searchOpen = true }, contentAlignment = Alignment.Center) { ExGlyph(Icons.Outlined.Search, "search", T.text, 22.dp) }
+            // the search at the top looks through the whole phone (its own page, the field at the very top); the round button at the bottom left searches this folder
+            Box(Modifier.size(40.dp).clickable { fsPage = true }, contentAlignment = Alignment.Center) { ExGlyph(Icons.Outlined.Search, "search", T.text, 22.dp) }
             Box {
                 Box(Modifier.size(40.dp).clickable { ovf = true }, contentAlignment = Alignment.Center) { ExGlyph(Icons.Outlined.MoreVert, "more", T.text, 22.dp) }
                 val openTool = com.umutk.pulse.LocalOpenTool.current
@@ -1042,6 +1064,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
             // tap: the folder sizes of the whole storage; hold: the same tree, opened in the folder you are in
             if (FilesPrefs.analysis) ExToolbar({ onTab(it) }) { k -> if (k == "tree") openTreeAt(dir); onTab(k) }
             val openTool = com.umutk.pulse.LocalOpenTool.current
+            Box(Modifier.size(36.dp).clickable { fsPage = true }, contentAlignment = Alignment.Center) { ExGlyph(Icons.Outlined.Search, "search", T.text, 22.dp) }
             if (!full) Box(Modifier.size(36.dp).clickable(onClick = onToggleFull), contentAlignment = Alignment.Center) { Icon(Icons.Outlined.OpenInFull, null, Modifier.size(20.dp), T.sub) }
             }
         }
@@ -1493,18 +1516,34 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                     val thumb = if (f.isDirectory) AppDataFolders.icon(ctx, f.path) else (exThumb(f) ?: exPreview(f))
                     // held, the picture beside the name grows into a big preview (a folder shows where it is and what is in it); let go, it goes back
                     var peeking by remember(f.path) { mutableStateOf(false) }
+                    // a hold only shows the preview (it never picks the row: the list's hold-and-slide picker sees ExPeekHold and stays out); letting go closes it
                     Box(Modifier.pointerInput(f.path, sel.isEmpty()) {
-                        detectTapGestures(
-                            onTap = { if (sel.isNotEmpty()) toggle(f.path) else if (f.isDirectory) go(f.path) else openFile(f) },
-                            onLongPress = { peeking = true },
-                            onPress = { tryAwaitRelease(); peeking = false },
-                        )
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false)
+                            var timedOut = true
+                            val up = withTimeoutOrNull(ExPeekHold.DELAY) { waitForUpOrCancellation().also { timedOut = false } }
+                            if (!timedOut) {
+                                if (up != null) { up.consume(); if (sel.isNotEmpty()) toggle(f.path) else if (f.isDirectory) go(f.path) else openFile(f) }
+                                return@awaitEachGesture
+                            }
+                            // one preview at a time: a new one takes the place of any other
+                            ExPeekHold.on = true; ExPeekHold.path = f.path; peeking = true
+                            // a held folder is also indexed in the background, so a search inside it answers from memory
+                            if (f.isDirectory) exIndexFolder(ctx, f)
+                            try {
+                                do { val e = awaitPointerEvent(); e.changes.forEach { it.consume() } } while (e.changes.any { it.pressed })
+                            } finally { peeking = false; ExPeekHold.on = false; if (ExPeekHold.path == f.path) ExPeekHold.path = null }
+                        }
                     }) {
                         ExBadged(f, maxOf(isz, 40).dp) {
                             if (thumb != null) Image(thumb, null, Modifier.size(maxOf(isz, 40).dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop, filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium)
                             else ExIcon(if (f.isDirectory) "folder" else "filetypes", Look.accent, (isz * 11 / 20).dp)
                         }
-                        if (peeking) ExPeek(f, top)
+                        if (peeking && ExPeekHold.path == f.path) {
+                            // Back closes the preview
+                            androidx.activity.compose.BackHandler { peeking = false; ExPeekHold.path = null }
+                            ExPeek(f, top)
+                        }
                     }
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
@@ -1594,10 +1633,11 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
             }
             detectDragGesturesAfterLongPress(
                 // the first long press picks the row and goes straight on into the slide (the row itself has no long press of its own any more, so nothing has to be picked first)
-                onDragStart = { p -> last = hitAt(p); anchor = last; if (last >= 0) { longPick(shownNow[last].path); base = sel } },
+                onDragStart = { p -> if (ExPeekHold.on) { last = -1; anchor = -1 } else { last = hitAt(p); anchor = last; if (last >= 0) { longPick(shownNow[last].path); base = sel; shownNow[last].takeIf { it.isDirectory }?.let { exIndexFolder(ctx, it) } } } },
                 onDragEnd = { last = -1; anchor = -1 }, onDragCancel = { last = -1; anchor = -1 },
                 onDrag = { change, _ ->
                     change.consume()
+                    if (anchor < 0) return@detectDragGesturesAfterLongPress
                     val i = hitAt(change.position)
                     if (i >= 0 && anchor >= 0) {
                         sel = base + (minOf(anchor, i)..maxOf(anchor, i)).map { shownNow[it].path }
@@ -1668,25 +1708,18 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                 Text(q, Modifier.weight(1f), color = T.text, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             val hits = found
-            if (hits == null) Text(tr("Searching…", "Aranıyor…"), Modifier.padding(16.dp), color = T.sub, fontSize = 13.sp)
-            else if (hits.isEmpty()) Text(tr("Nothing found", "Bulunamadı"), Modifier.padding(16.dp), color = T.sub, fontSize = 13.sp)
-            else androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 4.dp)) {
-                items(hits.size) { i ->
+            Box(Modifier.fillMaxWidth().height(3.dp)) { if (finding) com.umutk.pulse.Busy(modifier = Modifier.fillMaxWidth()) }
+            if (hits.isNullOrEmpty()) Text(if (finding || hits == null) tr("Searching…", "Aranıyor…") else tr("Nothing found", "Bulunamadı"), Modifier.padding(16.dp), color = T.sub, fontSize = 13.sp)
+            else androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 96.dp)) {
+                items(hits.size, key = { hits[it].path }) { i ->
                     val f = hits[i]
-                    Row(Modifier.fillMaxWidth().clickable { if (f.isDirectory) { resultsFor = null; searchOpen = false; go(f.path) } else openFile(f) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        ExIcon(if (f.isDirectory) "folder" else "filetypes", Look.accent, 22.dp)
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(f.name, color = T.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(exRel(f, top), color = T.sub, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        Box(Modifier.size(40.dp).clickable { resultsFor = null; searchOpen = false; go(if (f.isDirectory) f.path else f.parentFile?.path ?: top.path) }, contentAlignment = Alignment.Center) { ExIcon("openFolder", T.sub, 20.dp) }
-                    }
+                    SearchHitRow(f, top, { if (f.isDirectory) { resultsFor = null; searchOpen = false; go(f.path) } else openFile(f) },
+                        { resultsFor = null; searchOpen = false; go(if (f.isDirectory) f.path else f.parentFile?.path ?: top.path) })
                 }
             }
         }
     }
-    if (arcFile == null) ExSearchBar(standalone, searchOpen, { searchOpen = true }, query, { query = it }, { if (query.isNotBlank()) resultsFor = query.trim() }, { searchOpen = false; query = ""; resultsFor = null; searchAll = false }, searchAll) { searchAll = !searchAll; if (query.trim().length >= 2) resultsFor = query.trim() }
+    if (arcFile == null && !fsPage) ExSearchBar(false, searchOpen, { searchAll = false; searchOpen = true }, query, { query = it }, { if (query.isNotBlank()) resultsFor = query.trim() }, { searchOpen = false; query = ""; resultsFor = null; searchAll = false }, searchAll) { searchAll = !searchAll; if (query.trim().length >= 2) resultsFor = query.trim() }
     if (recentView) RecentScreen({ openFile(it) }, { recentView = false }, { f -> f.parentFile?.let { d -> com.umutk.pulse.files.home.FilesHomeNav.pendingDir = d.path; com.umutk.pulse.files.home.FilesHomeNav.pendingSelect = f.path; recentView = false } })
     ExMiniPlayer()
     if (fsPage) FilesSearchPage(top, showHidden, onOpen = { f -> fsPage = false; if (f.isDirectory) go(f.path) else { f.parentFile?.let { go(it.path) }; openFile(f) } }, onClose = { fsPage = false })
@@ -2975,8 +3008,8 @@ private fun androidx.compose.foundation.layout.BoxScope.ExSearchBar(top: Boolean
         if (!open) Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) { ExIcon("search", T.text, 24.dp) }
         else {
             Box(Modifier.size(44.dp).clickable(onClick = onClose), contentAlignment = Alignment.Center) { ExIcon("back", T.text, 20.dp) }
-            PField(query, onQuery, tr("Search", "Ara"), Modifier.weight(1f).focusRequester(fr), onSearch)
-            Box(Modifier.size(44.dp).clickable(onClick = onAll), contentAlignment = Alignment.Center) { ExGlyph(Icons.Outlined.Public, "globe", if (all) Look.accent else T.sub, 22.dp) }
+            // this folder only (the whole phone is the search at the top)
+            PField(query, onQuery, tr("Search this folder", "Bu klasörde ara"), Modifier.weight(1f).focusRequester(fr), onSearch)
             if (query.isNotEmpty()) Box(Modifier.size(44.dp).clickable { onQuery("") }, contentAlignment = Alignment.Center) { ExIcon("close", T.sub, 20.dp) }
         }
     }
@@ -3211,6 +3244,21 @@ private fun ExWindowed(count: Int, scroll: androidx.compose.foundation.ScrollSta
 }
 
 
+/** A long press on a folder: its names are indexed in the background (see [FileIndex.indexFolder]); a short note says when it is done. */
+private fun exIndexFolder(ctx: android.content.Context, dir: File) {
+    val main = android.os.Handler(android.os.Looper.getMainLooper())
+    FileIndex.indexFolder(dir) { n -> main.post { android.widget.Toast.makeText(ctx, tr("${dir.name}: $n items indexed", "${dir.name}: $n öğe dizinlendi"), android.widget.Toast.LENGTH_SHORT).show() } }
+}
+
+/** Set while a thumbnail is held for its preview: the list's hold-and-slide picker leaves the row alone. */
+private object ExPeekHold {
+    @Volatile var on = false
+    /** The one file whose preview is open. */
+    var path by mutableStateOf<String?>(null)
+    /** Shorter than the system's long press, so the preview wins over the picker. */
+    const val DELAY = 300L
+}
+
 /** The big preview of a held thumbnail: it grows out of the row (a picture or a PDF's first page in a larger size; a folder: its place and the first things in it). */
 @Composable
 private fun ExPeek(f: File, top: File) {
@@ -3240,8 +3288,16 @@ private fun ExPeek(f: File, top: File) {
     }
     val big = big0 ?: small
     val kids = remember(f.path) { if (f.isDirectory) (f.listFiles()?.sortedWith(compareBy<File>({ !it.isDirectory }, { it.name.lowercase() })) ?: emptyList()) else emptyList() }
-    androidx.compose.ui.window.Popup(alignment = Alignment.Center, properties = androidx.compose.ui.window.PopupProperties(focusable = false, clippingEnabled = false)) {
-        Box(Modifier.fillMaxWidth(.92f).graphicsLayer { scaleX = grow.value; scaleY = grow.value; alpha = ((grow.value - .4f) / .6f).coerceIn(0f, 1f) }
+    // placed in the middle of the window, whatever row it grows out of (it was centred on the small picture at the left edge, half off the screen), and never larger than the screen
+    val maxH = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .8f).dp
+    val centre = remember {
+        object : androidx.compose.ui.window.PopupPositionProvider {
+            override fun calculatePosition(anchorBounds: androidx.compose.ui.unit.IntRect, windowSize: androidx.compose.ui.unit.IntSize, layoutDirection: androidx.compose.ui.unit.LayoutDirection, popupContentSize: androidx.compose.ui.unit.IntSize) =
+                androidx.compose.ui.unit.IntOffset(((windowSize.width - popupContentSize.width) / 2).coerceAtLeast(0), ((windowSize.height - popupContentSize.height) / 2).coerceAtLeast(0))
+        }
+    }
+    androidx.compose.ui.window.Popup(popupPositionProvider = centre, properties = androidx.compose.ui.window.PopupProperties(focusable = false, clippingEnabled = true)) {
+        Box(Modifier.fillMaxWidth(.92f).heightIn(max = maxH).graphicsLayer { scaleX = grow.value; scaleY = grow.value; alpha = ((grow.value - .4f) / .6f).coerceIn(0f, 1f) }
             .clip(RoundedCornerShape(18.dp)).background(T.panel).padding(10.dp)) {
             if (f.isDirectory) Column {
                 Text((f.path.removePrefix(top.path).ifEmpty { "/" }), color = Look.accent, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -3256,7 +3312,7 @@ private fun ExPeek(f: File, top: File) {
                 if (kids.size > 14) Text("+${kids.size - 14}", color = T.sub, fontSize = 12.sp)
             } else {
                 val b = big
-                if (b != null) Image(b, f.name, Modifier.fillMaxWidth().heightIn(max = 520.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Fit)
+                if (b != null) Image(b, f.name, Modifier.fillMaxWidth().heightIn(max = minOf(520.dp, maxH - 20.dp)).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Fit)
                 else Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) { ExIcon("filetypes", Look.accent, 48.dp) }
                 Text(f.name, color = T.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.BottomStart).background(T.panel.copy(alpha = .8f)).padding(4.dp))
             }

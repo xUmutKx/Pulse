@@ -17,8 +17,13 @@ class FilePickActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Cfg.load(this); Opt.load(this)
+        // the picker is Pulse Files: it wears the Files look (AMOLED pure black included), set before the first frame
+        com.umutk.pulse.features.FilesLook.load(this)
+        val look = com.umutk.pulse.features.FilesLook.theme
+        val night = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        paintWindow(look == "amoled" || Look.mode == "dark" || (Look.mode != "light" && night), look == "amoled", Themes.firstOrNull { it.id == look })
         setContent {
-            LookHost(transparent = false) {
+            LookHost(transparent = false, lookId = look.takeIf { it != "app" }) {
                 CompositionLocalProvider(
                     com.umutk.pulse.features.LocalFilePick provides { f: File -> deliver(f) },
                     com.umutk.pulse.features.LocalPickAny provides true,
@@ -28,6 +33,11 @@ class FilePickActivity : ComponentActivity() {
             }
         }
     }
+
+    /** Closing the picker (back at the top, or the window's close button) gives the asking app "nothing picked", never a half-closed window. */
+    fun cancel() { setResult(RESULT_CANCELED); finish() }
+
+    override fun onStop() { super.onStop(); AppLookGuard.leave(this) }
 
     private fun deliver(f: File) {
         val uri = runCatching { FileProvider.getUriForFile(this, "$packageName.files", f) }.getOrNull() ?: return

@@ -294,8 +294,9 @@ private enum class PdfJob { MERGE, SPLIT, IMAGES, DELETE, ROTATE, TEXT, TOIMG, L
 
 /** PDF Tools: merge, split/extract pages, and images-to-PDF — reached from the Office hub. */
 @Composable
-fun PdfToolsPage(onBack: () -> Unit) {
-    BackHandler(onBack = onBack)
+fun PdfToolsPage(onBack: () -> Unit, only: String? = null) {
+    // [only]: one tool (its PdfJob name), opened straight as its own dialog over the document; no page of tiles behind it
+    if (only == null) BackHandler(onBack = onBack)
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
@@ -304,7 +305,7 @@ fun PdfToolsPage(onBack: () -> Unit) {
     var nameText by remember { mutableStateOf("") }
     var rangeText by remember { mutableStateOf("") }
     var secretText by remember { mutableStateOf("") }
-    var pendingJob by remember { mutableStateOf(PdfJob.SPLIT) }
+    var pickedNames by remember { mutableStateOf<List<String>>(emptyList()) }
 
     fun doJob(block: () -> File) {
         busy = true
@@ -315,18 +316,42 @@ fun PdfToolsPage(onBack: () -> Unit) {
         }
     }
 
+    // each tool opens its own dialog: the file(s) are chosen inside it, then its own fields, the name and Create
+    fun opened(us: List<Uri>) {
+        pickedUris = us
+        val n = ctx.contentResolver.let { cr -> us.firstOrNull()?.let { u -> runCatching { cr.query(u, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null } }.getOrNull() } }
+        pickedNames = us.mapIndexed { i, u -> if (i == 0 && n != null) n else u.lastPathSegment.orEmpty().substringAfterLast('/') }
+    }
     val pickPdfs = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { us ->
-        if (us.size >= 2) { pickedUris = us; nameText = OtPrefs.prefix(ctx).ifEmpty { "Merged" }; job = PdfJob.MERGE }
+        if (us.size >= 2) opened(us)
         else if (us.isNotEmpty()) Toast.makeText(ctx, tr("Pick two or more PDFs", "İki veya daha fazla PDF seç"), Toast.LENGTH_SHORT).show()
     }
-    val pickPdfOne = rememberLauncherForActivityResult(com.umutk.pulse.PulsePick.GetContent()) { u ->
-        if (u != null) { pickedUris = listOf(u); nameText = OtPrefs.prefix(ctx).ifEmpty { "Split" }; rangeText = ""; secretText = ""; job = pendingJob }
-    }
-    val pickImages = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { us ->
-        if (us.isNotEmpty()) { pickedUris = us; nameText = OtPrefs.prefix(ctx).ifEmpty { "Images" }; job = PdfJob.IMAGES }
-    }
+    val pickPdfOne = rememberLauncherForActivityResult(com.umutk.pulse.PulsePick.GetContent()) { u -> if (u != null) opened(listOf(u)) }
+    val pickImages = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { us -> if (us.isNotEmpty()) opened(us) }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    class Tool(val job: PdfJob, val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val defName: String)
+    val tools = listOf(
+        Tool(PdfJob.MERGE, tr("Merge", "Birleştir"), Icons.Outlined.MergeType, "Merged"),
+        Tool(PdfJob.SPLIT, tr("Split", "Böl"), Icons.Outlined.ContentCut, "Split"),
+        Tool(PdfJob.IMAGES, tr("Images to PDF", "Resimden PDF"), Icons.Outlined.Image, "Images"),
+        Tool(PdfJob.DELETE, tr("Delete pages", "Sayfa sil"), Icons.Outlined.DeleteSweep, "Pages"),
+        Tool(PdfJob.ROTATE, tr("Rotate", "Döndür"), Icons.Outlined.RotateRight, "Rotated"),
+        Tool(PdfJob.TEXT, tr("Text", "Metin"), Icons.Outlined.TextSnippet, "Text"),
+        Tool(PdfJob.TOIMG, tr("To images", "Resme"), Icons.Outlined.Collections, "Images"),
+        Tool(PdfJob.LOCK, tr("Lock", "Kilitle"), Icons.Outlined.Lock, "Locked"),
+        Tool(PdfJob.UNLOCK, tr("Unlock", "Kilidi aç"), Icons.Outlined.LockOpen, "Unlocked"),
+        Tool(PdfJob.WATERMARK, tr("Watermark", "Filigran"), Icons.Outlined.BrandingWatermark, "Watermarked"),
+        Tool(PdfJob.COMPRESS, tr("Compress", "Küçült"), Icons.Outlined.Compress, "Compressed"),
+        Tool(PdfJob.FLATTEN, tr("Flatten", "Düzleştir"), Icons.Outlined.Layers, "Flat"),
+    )
+    val toolInk = if (T.dark) androidx.compose.ui.graphics.Color.White else T.text
+    var opened0 by remember { mutableStateOf(false) }
+    // a single tool: when its dialog is gone (cancelled, or the file made) the tool is closed
+    androidx.compose.runtime.LaunchedEffect(job, busy) { if (only != null) { if (job != null) opened0 = true else if (opened0 && !busy) onBack() } }
+    fun openTool(t: Tool) { pickedUris = emptyList(); pickedNames = emptyList(); rangeText = ""; secretText = ""; nameText = OtPrefs.prefix(ctx).ifEmpty { t.defName }; job = t.job }
+    androidx.compose.runtime.LaunchedEffect(only) { if (only != null) tools.firstOrNull { it.job.name == only }?.let { openTool(it) } }
+
+    if (only == null) Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).clickable { onBack() }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 22.dp) }
             PIcon("convert", T.accent, 24.dp)
@@ -337,30 +362,16 @@ fun PdfToolsPage(onBack: () -> Unit) {
                 "Sayfalar resim olarak yeniden çizilir: taramaları ve çıktıları birleştirmek için uygun, metin seçilebilir sonuç vermez."),
                 color = T.sub, fontSize = 12.sp)
         }
-        // every tool as an icon tile under the header, three in a row
-        val tools: List<Triple<String, androidx.compose.ui.graphics.vector.ImageVector, () -> Unit>> = listOf(
-            Triple(tr("Merge", "Birleştir"), Icons.Outlined.MergeType) { pickPdfs.launch("application/pdf") },
-            Triple(tr("Split", "Böl"), Icons.Outlined.ContentCut) { pendingJob = PdfJob.SPLIT; pickPdfOne.launch("application/pdf") },
-            Triple(tr("Images to PDF", "Resimden PDF"), Icons.Outlined.Image) { pickImages.launch("image/*") },
-        ) + listOf(
-            Triple(PdfJob.DELETE, tr("Delete pages", "Sayfa sil"), Icons.Outlined.DeleteSweep),
-            Triple(PdfJob.ROTATE, tr("Rotate", "Döndür"), Icons.Outlined.RotateRight),
-            Triple(PdfJob.TEXT, tr("Text", "Metin"), Icons.Outlined.TextSnippet),
-            Triple(PdfJob.TOIMG, tr("To images", "Resme"), Icons.Outlined.Collections),
-            Triple(PdfJob.LOCK, tr("Lock", "Kilitle"), Icons.Outlined.Lock),
-            Triple(PdfJob.UNLOCK, tr("Unlock", "Kilidi aç"), Icons.Outlined.LockOpen),
-            Triple(PdfJob.WATERMARK, tr("Watermark", "Filigran"), Icons.Outlined.BrandingWatermark),
-            Triple(PdfJob.COMPRESS, tr("Compress", "Küçült"), Icons.Outlined.Compress),
-            Triple(PdfJob.FLATTEN, tr("Flatten", "Düzleştir"), Icons.Outlined.Layers),
-        ).map { (j, label, ic) -> Triple(label, ic) { pendingJob = j; pickPdfOne.launch("application/pdf") } }
+        // every tool as an icon tile under the header, three in a row; each opens its own dialog
         tools.chunked(3).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { (label, ic, go) ->
+                row.forEach { t ->
                     // each tile is the look's own card (bevelled in 95, glass in 11 ...)
-                    PCard(Modifier.weight(1f).clickable(enabled = !busy) { go() }) { Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(ic, null, Modifier.size(26.dp), T.accent)
+                    PCard(Modifier.weight(1f).clickable(enabled = !busy) { openTool(t) }) { Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        // plain white line icons on the dark looks (the look's text colour on a light one)
+                        Icon(t.icon, null, Modifier.size(26.dp), toolInk)
                         Spacer(Modifier.height(6.dp))
-                        Text(label, color = T.text, fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        Text(t.label, color = T.text, fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     } }
                 }
                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
@@ -369,12 +380,28 @@ fun PdfToolsPage(onBack: () -> Unit) {
     }
 
     job?.let { j ->
+        val t = tools.first { it.job == j }
+        val multi = j == PdfJob.MERGE || j == PdfJob.IMAGES
+        val ready = if (j == PdfJob.MERGE) pickedUris.size >= 2 else pickedUris.isNotEmpty()
         WinAlert(onDismissRequest = { job = null },
-            title = { Text(when (j) { PdfJob.DELETE, PdfJob.ROTATE, PdfJob.TEXT, PdfJob.TOIMG, PdfJob.LOCK, PdfJob.UNLOCK, PdfJob.WATERMARK, PdfJob.COMPRESS, PdfJob.FLATTEN -> tr("PDF tools", "PDF araçları"); PdfJob.MERGE -> tr("Merge PDFs", "PDF'leri birleştir"); PdfJob.SPLIT -> tr("Split / extract pages", "Böl / sayfa çıkar"); PdfJob.IMAGES -> tr("Images to PDF", "Resimleri PDF yap") }) },
+            title = { Row(verticalAlignment = Alignment.CenterVertically) { Icon(t.icon, null, Modifier.size(22.dp), toolInk); Text(t.label, Modifier.padding(start = 8.dp)) } },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (j == PdfJob.MERGE) Text(tr("${pickedUris.size} files, in the order picked", "${pickedUris.size} dosya, seçilen sırayla"), color = T.sub, fontSize = 12.sp)
-                    if (j == PdfJob.IMAGES) Text(tr("${pickedUris.size} images", "${pickedUris.size} resim"), color = T.sub, fontSize = 12.sp)
+                    // the file(s) this tool works on, chosen here: a row with the file icon and the names picked so far
+                    Row(Modifier.fillMaxWidth().clickable {
+                        when (j) { PdfJob.MERGE -> pickPdfs.launch("application/pdf"); PdfJob.IMAGES -> pickImages.launch("image/*"); else -> pickPdfOne.launch("application/pdf") }
+                    }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        PIcon(if (j == PdfJob.IMAGES) "image" else "document", T.accent, 24.dp)
+                        Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                            Text(when {
+                                pickedNames.isEmpty() -> if (multi) tr("Choose files", "Dosyaları seç") else tr("Choose a PDF", "PDF seç")
+                                pickedNames.size == 1 -> pickedNames.first()
+                                else -> tr("${pickedNames.size} files", "${pickedNames.size} dosya")
+                            }, color = if (pickedNames.isEmpty()) T.accent else T.text, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            if (pickedNames.size > 1) Text(pickedNames.joinToString(", "), color = T.sub, fontSize = 11.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        }
+                        PIcon("folder", T.sub, 20.dp)
+                    }
                     if (j == PdfJob.SPLIT) PField(rangeText, { rangeText = it }, tr("Pages (e.g. 1-3,5) — blank = all", "Sayfalar (örn. 1-3,5) — boş = hepsi"))
                     if (j == PdfJob.DELETE) PField(rangeText, { rangeText = it }, tr("Pages to delete (e.g. 2,4-5)", "Silinecek sayfalar (örn. 2,4-5)"))
                     if (j == PdfJob.ROTATE) PField(rangeText, { rangeText = it }, tr("Pages to turn 90° (blank = all)", "90° döndürülecek sayfalar (boş = hepsi)"))
@@ -383,7 +410,7 @@ fun PdfToolsPage(onBack: () -> Unit) {
                     PField(nameText, { nameText = it }, tr("File name", "Dosya adı"))
                 }
             },
-            confirmButton = { TextButton({
+            confirmButton = { TextButton(enabled = ready, onClick = {
                 val n = nameText.ifBlank { "PDF" }; val us = pickedUris; val rg = rangeText
                 job = null
                 val sec = secretText
@@ -399,5 +426,13 @@ fun PdfToolsPage(onBack: () -> Unit) {
             dismissButton = { TextButton({ job = null }) { Text(tr("Cancel", "İptal")) } })
     }
 
-    if (busy) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+    if (busy) { if (only != null) androidx.compose.ui.window.Dialog(onDismissRequest = {}) { CircularProgressIndicator() } else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
 }
+
+
+/** The PDF tools for the viewer's Tools tab: (id for [PdfToolsPage]'s only, label). Each opens its own dialog. */
+fun pdfToolIds(): List<Pair<String, String>> = listOf(
+    "MERGE" to tr("Merge", "Birleştir"), "SPLIT" to tr("Split", "Böl"), "IMAGES" to tr("Images to PDF", "Resimden PDF"), "DELETE" to tr("Delete pages", "Sayfa sil"),
+    "ROTATE" to tr("Rotate", "Döndür"), "TEXT" to tr("Text", "Metin"), "TOIMG" to tr("To images", "Resme"), "LOCK" to tr("Lock", "Kilitle"), "UNLOCK" to tr("Unlock", "Kilidi aç"),
+    "WATERMARK" to tr("Watermark", "Filigran"), "COMPRESS" to tr("Compress", "Küçült"), "FLATTEN" to tr("Flatten", "Düzleştir"),
+)

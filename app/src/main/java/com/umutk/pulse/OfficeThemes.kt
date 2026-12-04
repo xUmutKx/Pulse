@@ -43,6 +43,8 @@ import androidx.compose.material.icons.outlined.TextSnippet
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.PictureInPictureAlt
 import androidx.compose.material.icons.outlined.ScreenLockRotation
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.ScreenRotation
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.DropdownMenu
@@ -223,6 +225,8 @@ object OfficePrefs {
     var bars by mutableStateOf(0)
     /** The phone's time, Wi-Fi and rotation lock at the right of the title bar (on at first). */
     var statusIcons by mutableStateOf(true)
+    /** The ribbon and title bar icons: plain outline lines in the bar's ink colour (default), or the Fluent pictures of the Windows 11 look. */
+    var fluentIcons by mutableStateOf(false)
     /** Dark page colours (ARGB): background and text */
     var pageBg by mutableStateOf(0xFF000000.toInt())
     var pageFg by mutableStateOf(0xFFFFFFFF.toInt())
@@ -241,6 +245,7 @@ object OfficePrefs {
         iconAccent = p.getBoolean("icon_accent", false); darkPages = p.getBoolean("dark_pages", false); darkPdf = if (p.contains("dark_pdf")) p.getBoolean("dark_pdf", false) else p.getBoolean("dark_pages", false)
         bars = p.getInt("bars_v2", 0)
         statusIcons = p.getBoolean("status_icons", true)
+        fluentIcons = p.getBoolean("fluent_icons", false)
         pageBg = p.getInt("page_bg", 0xFF000000.toInt()); pageFg = p.getInt("page_fg", 0xFFFFFFFF.toInt())
         loadRecent(c)
     }
@@ -248,6 +253,7 @@ object OfficePrefs {
     fun applyAll(c: Context, id: String) { val e = sp(c).edit(); OfKind.values().forEach { themes[it] = id; e.putString("theme_${it.name}", id) }; e.apply() }
     fun setIconAccent(c: Context, on: Boolean) { iconAccent = on; sp(c).edit().putBoolean("icon_accent", on).apply() }
     fun setDarkPages(c: Context, on: Boolean) { darkPages = on; sp(c).edit().putBoolean("dark_pages", on).apply(); if (!sp(c).contains("dark_pdf")) darkPdf = on } // PDF follows until its own switch is touched
+    fun setFluentIcons(c: Context, on: Boolean) { fluentIcons = on; sp(c).edit().putBoolean("fluent_icons", on).apply() }
     fun setStatusIcons(c: Context, on: Boolean) { statusIcons = on; sp(c).edit().putBoolean("status_icons", on).apply() }
     fun setBars(c: Context, v: Int) { bars = v; sp(c).edit().putInt("bars_v2", v).apply() }
     fun setDarkPdf(c: Context, on: Boolean) { darkPdf = on; sp(c).edit().putBoolean("dark_pdf", on).apply() }
@@ -411,6 +417,11 @@ class OAct(val label: String, val group: String, val icon: ImageVector, val on: 
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 fun OfChromeBasic(t: OfTheme, title: String, screenActs: List<OAct>, status: String, onBack: () -> Unit, tabs: List<String>? = null, content: @Composable BoxScope.() -> Unit) {
+    // inside Office the icons are plain outline lines unless Fluent is chosen in Office settings
+    if (LocalFluentIcons.current != OfficePrefs.fluentIcons) {
+        CompositionLocalProvider(LocalFluentIcons provides OfficePrefs.fluentIcons) { OfChromeBasic(t, title, screenActs, status, onBack, tabs, content) }
+        return
+    }
     val fileOps = LocalOfFile.current
     val withPip = if (fileOps?.pip != null && screenActs.any { it.group == "View" } &&
         screenActs.none { it.label == tr("Picture in picture", "Resim içinde resim") }) {
@@ -442,13 +453,15 @@ fun OfChromeBasic(t: OfTheme, title: String, screenActs: List<OAct>, status: Str
     val autoOn = tapWatch !== Modifier
     // the arrow in the title bar hides the whole top block by hand; the little handle at the top brings it back
     var manualHid by remember { mutableStateOf(false) }
-    val hid = autoHid || manualHid
+    // sideways auto-hide puts the block away like its arrow does; only the arrow (the handle at the top) brings it back, never a tap on the page
+    LaunchedEffect(autoHid) { if (autoHid) manualHid = true }
+    val hid = manualHid
     // sideways the top block takes at most a fifth of the screen (it scrolls inside), the title is a small box
     val cfgB = LocalConfiguration.current
     val landB = cfgB.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     val maxTopB = (cfgB.screenHeightDp * .34f).dp
     // a tap on the page only brings the hidden top block back; it is put away with its own arrow (a tap while reading no longer hides it)
-    Box(Modifier.fillMaxSize().then(tapWatch).pointerInput(Unit) { detectTapGestures(onTap = { if (!autoOn && manualHid) manualHid = false }) }) {
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(if (t.classic) pal.ribbonBg else if (is17) below else pal.titleBg).then(if (is17) Modifier.navigationBarsPadding() else Modifier.systemBarsPadding())) {
         // title bar
         // the whole top block (its background, title, tabs and icons) comes and goes in one motion
@@ -545,8 +558,9 @@ fun OfChromeBasic(t: OfTheme, title: String, screenActs: List<OAct>, status: Str
         ClippyView(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 6.dp, bottom = 34.dp), saved)
     }
     if (manualHid) Box(Modifier.fillMaxSize()) {
+        OfReaderStatus(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 2.dp, end = 8.dp))
         Box(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 2.dp).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = .55f)).clickable { manualHid = false }.padding(horizontal = 16.dp, vertical = 2.dp)) {
-            Box(Modifier.width(26.dp).height(4.dp).clip(RoundedCornerShape(50)).background(Color.White))
+            OfChevron(Color.White)
         }
     }
     OfFileLayer(t, fileItems, fileOpen, { fileOpen = false }, info) { info = false }
@@ -574,6 +588,10 @@ val OfKind.brand: Color get() = when (this) { OfKind.WORD -> Color(0xFF2B579A); 
  */
 @Composable
 fun OfChromeM365(t: OfTheme, title: String, acts: List<OAct>, status: String, onBack: () -> Unit, tabs: List<String>? = null, extra: (@Composable () -> Unit)? = null, content: @Composable BoxScope.() -> Unit) {
+    if (LocalFluentIcons.current != OfficePrefs.fluentIcons) {
+        CompositionLocalProvider(LocalFluentIcons provides OfficePrefs.fluentIcons) { OfChromeM365(t, title, acts, status, onBack, tabs, extra, content) }
+        return
+    }
     val pal = t.pal; val view = LocalView.current; val brand = ofBrand(t); val top = ofTop(t); val topInk = ofInkOn(top)
     SideEffect {
         val w = (view.context as Activity).window
@@ -601,7 +619,9 @@ fun OfChromeM365(t: OfTheme, title: String, acts: List<OAct>, status: String, on
     var pull by remember { mutableStateOf(1f) }
     var blockH by remember { mutableStateOf(0) }
     val gripDrag = androidx.compose.foundation.gestures.rememberDraggableState { d -> pull = (pull + d / blockH.coerceAtLeast(1)).coerceIn(0f, 1f) }
-    val openTarget = if (autoHid) 0f else pull
+    // sideways auto-hide closes the block like its arrow; only the arrow opens it again (a tap on the page no longer does)
+    LaunchedEffect(autoHid) { if (autoHid) pull = 0f }
+    val openTarget = pull
     val openP by animateFloatAsState(openTarget, animationSpec = tween(380, easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "officeTopPanel")
     val hid = openP < .5f
     // sideways the bars together take at most a third of the screen: the title is a small box with the tabs beside it, the rest scrolls
@@ -622,7 +642,7 @@ fun OfChromeM365(t: OfTheme, title: String, acts: List<OAct>, status: String, on
     }
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides ink) {
     // a tap on the page only brings the hidden top block back; it is put away with its own arrow (a tap while reading no longer hides it)
-    Box(Modifier.fillMaxSize().then(tapWatch).pointerInput(Unit) { detectTapGestures(onTap = { if (!autoOn && pull < .5f) pull = 1f }) }) {
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(below).navigationBarsPadding()) {
         // the top block shows only the part pulled out; its top edge stays fixed
         Box(Modifier.fillMaxWidth().height(with(LocalDensity.current) { (blockH * openP).toDp() }).clipToBounds()) {
@@ -659,13 +679,15 @@ fun OfChromeM365(t: OfTheme, title: String, acts: List<OAct>, status: String, on
         // the grip: a thin line under the top block, pulled down from its middle to open it and pushed up to close it
         // closed: the bar is gone and only this line stays where the arrow was
         if (openP == 0f) Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars))
-        Box(Modifier.fillMaxWidth().height(14.dp).background(if (openP == 0f) Color.Transparent else below)
-            .draggable(orientation = androidx.compose.foundation.gestures.Orientation.Vertical, state = gripDrag, onDragStopped = { pull = if (pull > .5f) 1f else 0f })
-            .clickable { pull = if (pull > .5f) 0f else 1f }, contentAlignment = Alignment.Center) {
-            // open: only the thin line (the arrow in the title bar closes it); the arrow here shows only when the block is closed, as the way back
-            if (hid) OfChevron(ink.copy(alpha = .6f))
+        // the block opens and closes only with its arrows: the one in the title bar closes it, this one (shown while it is closed) opens it
+        Box(Modifier.fillMaxWidth().height(if (hid) 22.dp else 4.dp).background(if (openP == 0f) Color.Transparent else below), contentAlignment = Alignment.Center) {
+            if (hid) Box(Modifier.size(44.dp, 22.dp).clickable { pull = 1f }, contentAlignment = Alignment.Center) { OfChevron(ink.copy(alpha = .6f)) }
         }
-        Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().background(pal.canvas), content = content)
+        Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().background(pal.canvas)) {
+            content()
+            // full screen (the top block put away): a small battery and clock at the top right, as in a reader
+            if (hid) OfReaderStatus(Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 8.dp))
+        }
         if (!hid) Row(Modifier.fillMaxWidth().height(24.dp).background(below).border(1.dp, pal.line).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(status, color = ink.copy(alpha = .75f), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -744,7 +766,7 @@ private fun RowScope.OfTitle(title: String, ink: Color, compact: Boolean = false
 /** The phone's time, Wi-Fi and rotation lock at the right of the title bar (Office settings, on at first); read again every few seconds while shown. */
 @Composable
 internal fun OfStatusIcons(ink: Color) {
-    if (!OfficePrefs.statusIcons) return
+    if (!OfficePrefs.statusIcons) { OfSettingsButton(ink); return }
     val ctx = LocalContext.current
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     var wifi by remember { mutableStateOf(false) }
@@ -760,8 +782,15 @@ internal fun OfStatusIcons(ink: Color) {
             kotlinx.coroutines.delay(5000)
         }
     }
+    val act = ctx as? Activity
     Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        if (rotLock) Icon(Icons.Outlined.ScreenLockRotation, null, Modifier.size(15.dp), ink)
+        // the rotate button turns the screen at once (portrait <-> landscape), whatever the rotation lock says
+        if (act != null) Box(Modifier.size(28.dp).clickable {
+            val land = act.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+            act.requestedOrientation = if (land) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        }, contentAlignment = Alignment.Center) { Icon(if (rotLock) Icons.Outlined.ScreenLockRotation else Icons.Outlined.ScreenRotation, null, Modifier.size(16.dp), ink) }
+        // Office settings, right inside the document
+        OfSettingsButton(ink)
         if (wifi) Icon(Icons.Outlined.Wifi, null, Modifier.size(15.dp), ink)
         Text(android.text.format.DateFormat.getTimeFormat(ctx).format(java.util.Date(now)), color = ink, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
     }
@@ -791,6 +820,15 @@ private fun ofFileItems(acts: List<OAct>, onBack: () -> Unit, showInfo: () -> Un
 /** Full-height File panel (365 / 2017 / other modern looks) and the properties dialog. */
 @Composable
 private fun OfFileLayer(t: OfTheme, items: List<OAct>, backstage: Boolean, onClose: () -> Unit, info: Boolean, onInfoClose: () -> Unit) {
+    if (OfSettingsOpen.on) androidx.compose.ui.window.Dialog(onDismissRequest = { OfSettingsOpen.on = false }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.fillMaxSize().background(if (T.dark) Color.Black else T.bg).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(40.dp).clickable { OfSettingsOpen.on = false }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 22.dp) }
+                Text(tr("Office settings", "Office ayarları"), color = T.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            }
+            OfficeSettings()
+        }
+    }
     val ops = LocalOfFile.current ?: return
     val pal = t.pal
     if (backstage) {
@@ -1038,11 +1076,20 @@ fun OfficeSettings() {
         }
     }
     PCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(tr("Fluent icons", "Fluent simgeler"), color = T.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text(tr("Off: plain outline icons", "Kapalı: düz çizgi simgeler"), color = T.sub, fontSize = 12.sp)
+            }
+            PSwitch(OfficePrefs.fluentIcons, { OfficePrefs.setFluentIcons(ctx, it) })
+        }
+    }
+    PCard {
         var auto by remember { mutableStateOf(ctx.getSharedPreferences("p", android.content.Context.MODE_PRIVATE).getBoolean("of_autohide", true)) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(tr("Hide the bars sideways", "Yan çevirince çubukları gizle"), color = T.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Text(tr("A tap shows them for 2 seconds", "Dokununca 2 saniye görünür"), color = T.sub, fontSize = 12.sp)
+                Text(tr("The arrow brings them back", "Ok geri getirir"), color = T.sub, fontSize = 12.sp)
             }
             PSwitch(auto, { auto = it; ctx.getSharedPreferences("p", android.content.Context.MODE_PRIVATE).edit().putBoolean("of_autohide", it).apply() })
         }
@@ -1141,3 +1188,31 @@ private fun OfDefaultAppCard() {
 
 /** Readable text colour on [bg]: white on dark, near-black on light. */
 fun ofInkOn(bg: Color): Color = if (bg.luminance() < .5f) Color(0xFFF3F2F1) else Color(0xFF201F1E)
+
+
+/** Opens the Office settings over the document (the gear in the title bar). */
+object OfSettingsOpen { var on by mutableStateOf(false) }
+
+@Composable
+private fun OfSettingsButton(ink: Color) {
+    Box(Modifier.size(28.dp).clickable { OfSettingsOpen.on = true }, contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Settings, null, Modifier.size(16.dp), ink) }
+}
+
+/** The small status of a full-screen reader: battery level and the time, light on a soft dark pill. */
+@Composable
+internal fun OfReaderStatus(modifier: Modifier = Modifier) {
+    val ctx = LocalContext.current
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    var batt by remember { mutableStateOf(-1) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = System.currentTimeMillis()
+            batt = runCatching { ctx.getSystemService(android.os.BatteryManager::class.java).getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY) }.getOrDefault(-1)
+            kotlinx.coroutines.delay(30_000)
+        }
+    }
+    Row(modifier.clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = .45f)).padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (batt in 0..100) Text("$batt%  ", color = Color.White.copy(alpha = .85f), fontSize = 10.sp, maxLines = 1)
+        Text(android.text.format.DateFormat.getTimeFormat(ctx).format(java.util.Date(now)), color = Color.White.copy(alpha = .85f), fontSize = 10.sp, maxLines = 1)
+    }
+}

@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.focusRequester
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -282,15 +283,37 @@ fun AppLockPage() {
         value = withContext(Dispatchers.IO) { AppLock.installedApps(ctx) }
     }
     var query by remember { mutableStateOf("") }
+    // the search opened full screen: the field at the very top with the keyboard up, the long list of apps under it; back returns to the page
+    var searchFull by remember { mutableStateOf(false) }
     var pinMode by remember { mutableStateOf("") }   // "" closed, "pin" or "pass"
     var s1 by remember { mutableStateOf("") }
     var s2 by remember { mutableStateOf("") }
     var patternNote by remember { mutableStateOf("") }
     val list = rememberLazyListState()
     var appCount by remember { mutableIntStateOf(0) }
-    // typing keeps the search at the top of the view, so the results sit right under it and above the keyboard
-    LaunchedEffect(query) { if (query.isNotEmpty()) list.scrollToItem((list.layoutInfo.totalItemsCount - appCount - 1).coerceAtLeast(0)) }
     val scope = rememberCoroutineScope()
+    // the locked apps come first, then the rest by name (the list it comes from is already by name)
+    fun ordered(l: List<AppRow>): List<AppRow> { val lk = AppLock.locked; return l.filter { it.pkg in lk } + l.filter { it.pkg !in lk } }
+
+    if (searchFull) {
+        androidx.activity.compose.BackHandler { searchFull = false; query = "" }
+        val fr = remember { androidx.compose.ui.focus.FocusRequester() }
+        val kb = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+        LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { fr.requestFocus(); kb?.show() } }
+        val q = AppLock.fold(query.trim())
+        val shown = ordered(if (q.isEmpty()) apps else apps.filter { it.folded.contains(q) || it.pkg.contains(q, ignoreCase = true) })
+        Column(Modifier.fillMaxSize().background(t.bg).imePadding()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.foundation.layout.Box(Modifier.size(40.dp).clickable { searchFull = false; query = "" }, contentAlignment = Alignment.Center) { com.umutk.pulse.PIcon("back", t.text, 22.dp) }
+                com.umutk.pulse.PField(query, { query = it }, tr("Search apps", "Uygulama ara"), Modifier.weight(1f).focusRequester(fr)) { kb?.hide() }
+                if (query.isNotEmpty()) androidx.compose.foundation.layout.Box(Modifier.size(40.dp).clickable { query = "" }, contentAlignment = Alignment.Center) { com.umutk.pulse.PIcon("close", t.sub, 20.dp) }
+            }
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = pageGutter, vertical = 4.dp)) {
+                items(shown, key = { it.pkg }) { a -> AppLockRow(a, Modifier.animateItem()) }
+            }
+        }
+        return
+    }
 
     LazyColumn(
         state = list,
@@ -414,38 +437,37 @@ fun AppLockPage() {
                 }
             }
         }
-        // the search stays pinned at the top while the apps scroll under it; tapping it brings it to the top at once
+        // the search stays pinned at the top while the apps scroll under it; tapping it opens the search full screen
         stickyHeader(key = "search") {
             androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().background(t.bg).padding(vertical = 4.dp)) {
-                val kb = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-                OutlinedTextField(value = query, onValueChange = { query = it }, singleLine = true,
-                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
-                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { kb?.hide() }),
-                    modifier = Modifier.fillMaxWidth().onFocusChanged { f ->
-                        if (f.isFocused) scope.launch { list.animateScrollToItem((list.layoutInfo.totalItemsCount - appCount - 1).coerceAtLeast(0)) }
-                    },
-                    label = { Text(tr("Search apps", "Uygulama ara"), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    trailingIcon = if (query.isNotEmpty()) ({
-                        Icon(Icons.Outlined.Close, null, tint = t.sub, modifier = Modifier.clickable { query = "" })
-                    }) else null)
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(if (t.material) 24.dp else 0.dp)).background(t.panel).border(1.dp, t.line, RoundedCornerShape(if (t.material) 24.dp else 0.dp))
+                    .clickable { searchFull = true }.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    com.umutk.pulse.PIcon("search", t.sub, 20.dp)
+                    Text(tr("Search apps", "Uygulama ara"), color = t.sub, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp))
+                }
             }
         }
-        val q = AppLock.fold(query.trim())
-        val shown = if (q.isEmpty()) apps else apps.filter { it.folded.contains(q) || it.pkg.contains(q, ignoreCase = true) }
+        val shown = ordered(apps)
         appCount = shown.size
         if (apps.isEmpty()) item { Text(tr("Loading apps…", "Uygulamalar yükleniyor…"), color = t.sub, fontSize = 13.sp, modifier = Modifier.padding(8.dp)) }
-        items(shown, key = { it.pkg }) { a ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                com.umutk.pulse.AppIcon(a.pkg, 36.dp)
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(a.label, color = t.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(a.pkg, color = t.sub, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                PSwitch(on = a.pkg in AppLock.locked, enabled = AppLock.hasSecret,
-                    onChange = { AppLock.setLocked(ctx, a.pkg, it) })
-            }
+        items(shown, key = { it.pkg }) { a -> AppLockRow(a, Modifier.animateItem()) }
+    }
+}
+
+/** One app of the lock list: its icon, name and package, and the switch that locks it. */
+@Composable
+private fun AppLockRow(a: AppRow, modifier: Modifier = Modifier) {
+    val ctx = LocalContext.current
+    val t = T
+    Row(modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        com.umutk.pulse.AppIcon(a.pkg, 36.dp)
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(a.label, color = t.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(a.pkg, color = t.sub, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        PSwitch(on = a.pkg in AppLock.locked, enabled = AppLock.hasSecret,
+            onChange = { AppLock.setLocked(ctx, a.pkg, it) })
     }
 }
 

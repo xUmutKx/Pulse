@@ -400,7 +400,10 @@ fun FilesNavBar(tab: String, onTab: (String) -> Unit, onShare: () -> Unit) {
             }, horizontalAlignment = Alignment.CenterHorizontally) {
                 Box {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        PIcon(iconLabel.first, if (on) accent else fg, 26.dp)
+                        // the chosen tab: a soft accent pill on the black bar (Material / AMOLED), a flat square in the Windows looks; never a grey or tinted panel
+                        Box(Modifier.clip(RoundedCornerShape(if (mat) 16.dp else 0.dp)).background(if (on) accent.copy(alpha = if (mat) .18f else .22f) else Color.Transparent).padding(horizontal = 16.dp, vertical = 3.dp)) {
+                            PIcon(iconLabel.first, if (on) accent else fg, 26.dp)
+                        }
                         Text(iconLabel.second, color = if (on) accent else fg, fontSize = 12.sp, fontWeight = if (on) FontWeight.Medium else FontWeight.Normal, maxLines = 1)
                     }
                     if (id == "more") com.umutk.pulse.ThemedMenu(menu, { menu = false }) {

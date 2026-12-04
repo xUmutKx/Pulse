@@ -161,12 +161,14 @@ private fun ShareUi(url: String, look: String, stream: Boolean = false, close: (
     if (look.startsWith("win")) {
         // the Windows looks get a Windows dialog box
         val finishedWin = task?.state?.value == DlState.DONE
-        WinAlert(onDismissRequest = close, title = { Text(tr("Download", "İndir")) }, text = { body(); progressBlock() },
+        WinAlert(onDismissRequest = close, title = { Text(tr("Download", "İndir")) }, text = { body(); progressBlock() }, containerColor = if (T.dark) androidx.compose.ui.graphics.Color.Black else null,
             confirmButton = { if (finishedWin) PButton(tr("Open", "Aç")) { openPulse() } else PButton(tr("Download", "İndir")) { if (started == null) download() } },
             dismissButton = { Row { PButton(tr("Open Pulse", "Pulse'u aç")) { openPulse() }; Spacer(Modifier.padding(4.dp)); PButton(tr("Cancel", "İptal")) { if (task?.state?.value == DlState.RUNNING || task?.state?.value == DlState.PAUSED) askCancel = true else close() } } })
     } else {
         Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = .35f)).clickable(onClick = close), contentAlignment = Alignment.BottomCenter) {
-            Column(Modifier.fillMaxWidth().clip26().background(T.bg).clickable(enabled = false) {}.navigationBarsPadding().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // AMOLED and every dark look: the sheet is pure black (#000000); the buttons keep their dark grey fill
+            val sheet = if (look == "amoled" || T.dark) androidx.compose.ui.graphics.Color.Black else T.bg
+            Column(Modifier.fillMaxWidth().clip26().background(sheet).clickable(enabled = false) {}.navigationBarsPadding().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(tr("Download", "İndir"), color = T.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 }
