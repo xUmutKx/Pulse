@@ -130,6 +130,9 @@ object MusicSettings {
     /** Poweramp: art as a full-width square. */
     /** Lyrics over the whole player page (cover, title and artist across the top) instead of only over the cover square. */
     fun lyricsFull(c: Context) = sp(c).getBoolean("lyricsFull", false)
+    /** An online song's video behind the now-playing page (its canvas); on by default. */
+    fun videoCanvas(c: Context) = sp(c).getBoolean("videoCanvas", true)
+    fun setVideoCanvas(c: Context, v: Boolean) = sp(c).edit().putBoolean("videoCanvas", v).apply()
     fun setLyricsFull(c: Context, on: Boolean) = sp(c).edit().putBoolean("lyricsFull", on).apply()
     fun lyricsFont(c: Context) = sp(c).getInt("lyricsFont", 18)
     fun setLyricsFont(c: Context, v: Int) = sp(c).edit().putInt("lyricsFont", v.coerceIn(12, 30)).apply()

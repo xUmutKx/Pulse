@@ -44,6 +44,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -212,6 +213,22 @@ fun PowerampApp(
                 Box(Modifier.size(width = 44.dp, height = 5.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color.White.copy(alpha = .65f)))
             }
         } else if (artBg && PowerampPrefs.artPage(ctx, pageKey)) cover?.let { Image(it, null, Modifier.fillMaxSize().blur(40.dp), contentScale = ContentScale.Crop) }
+        // the video of an online song behind the now-playing page (its canvas), in step with the music
+        val videoFront = androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+        val onlineNow = st.current?.path?.let { com.umutk.pulse.extras.music.OnlineMusic.ofUrl(it) } != null
+        if (tab == null && onlineNow && com.umutk.pulse.extras.music.MusicSettings.videoCanvas(ctx) && !videoFront.value)
+            com.umutk.pulse.extras.music.VideoCanvasLayer(st.current?.path, st.isPlaying, { engine.positionMs }, front = false,
+                modifier = Modifier.graphicsLayer { translationY = pullOffset })
+        // the video whole, in the middle (a tap anywhere puts it back behind the page)
+        if (tab == null && onlineNow && videoFront.value)
+            com.umutk.pulse.extras.music.VideoCanvasLayer(st.current?.path, st.isPlaying, { engine.positionMs }, front = true,
+                modifier = Modifier.zIndex(60f), onClose = { videoFront.value = false })
+        if (tab == null && onlineNow && !videoFront.value && pullOffset < 1f) Box(Modifier.zIndex(59f).fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.TopStart) {
+            Box(Modifier.padding(start = 12.dp, top = 52.dp).size(34.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color.Black.copy(alpha = .45f))
+                .clickable { videoFront.value = true }, contentAlignment = Alignment.Center) {
+                com.umutk.pulse.PIcon("video", Color.White, 18.dp)
+            }
+        }
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             Box(Modifier.weight(1f)) {
                 // while the now playing page is pulled down, the screen it came from shows underneath

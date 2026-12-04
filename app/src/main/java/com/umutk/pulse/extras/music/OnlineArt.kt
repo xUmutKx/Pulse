@@ -17,15 +17,28 @@ object OnlineArt {
     private val urls = java.util.concurrent.ConcurrentHashMap<String, String>()
     @Volatile private var purged = false
 
-    fun put(path: String, thumb: String?) { if (!thumb.isNullOrBlank()) urls[path] = thumb }
+    /** Set by the first caller with a context: the covers' addresses are kept on disk too, so a song's cover is still there after the player was left and the app came back. */
+    @Volatile var app: Context? = null
+    private fun store(c: Context) = c.getSharedPreferences("online_art", Context.MODE_PRIVATE)
 
-    fun has(path: String) = urls.containsKey(path)
+    fun put(path: String, thumb: String?) {
+        if (thumb.isNullOrBlank()) return
+        urls[path] = thumb
+        app?.let { c -> runCatching { val sp = store(c); val e = sp.edit().putString(path, thumb); if (sp.all.size > 400) sp.all.keys.take(100).forEach { e.remove(it) }; e.apply() } }
+    }
+
+    private fun known(ctx: Context, path: String): String? {
+        if (app == null) app = ctx.applicationContext
+        return urls[path] ?: runCatching { store(ctx).getString(path, null) }.getOrNull()?.also { urls[path] = it }
+    }
+
+    fun has(path: String) = urls.containsKey(path) || (app?.let { runCatching { store(it).contains(path) }.getOrDefault(false) } ?: false)
 
     fun isOnline(path: String) = path.startsWith("http://") || path.startsWith("https://")
 
     /** The cover of the stream [path] (blocking: call off the main thread), or null when none was remembered or it could not be fetched. */
     fun load(ctx: Context, path: String): ImageBitmap? {
-        val u = bigger(urls[path] ?: return null)
+        val u = bigger(known(ctx, path) ?: return null)
         val dir = File(ctx.cacheDir, "online_art").also { it.mkdirs() }
         if (!purged) { purged = true; val now = System.currentTimeMillis(); dir.listFiles()?.forEach { if (now - it.lastModified() > DAY) it.delete() } }
         val f = File(dir, Integer.toHexString(u.hashCode()) + ".jpg")

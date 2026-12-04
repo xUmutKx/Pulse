@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import com.umutk.pulse.extras.music.poweramp.displayName
 
@@ -20,7 +21,9 @@ object OnlineMusic {
 
     private fun norm(s: String) = s.lowercase().replace(Regex("\\(.*?\\)|\\[.*?\\]|official|audio|video|lyrics|- topic"), "").replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
 
-    private suspend fun ytInit(ctx: Context) = withContext(Dispatchers.Main) { runCatching { com.umutk.pulse.extras.ytx.YTXTubeApplication.init(ctx) } }
+    private suspend fun ytInit(ctx: Context) = withContext(Dispatchers.Main) {
+        if (OnlineArt.app == null) OnlineArt.app = ctx.applicationContext
+        runCatching { com.umutk.pulse.extras.ytx.YTXTubeApplication.init(ctx) } }
 
     suspend fun youtube(ctx: Context, q: String): List<Hit> {
         ytInit(ctx)
@@ -84,18 +87,27 @@ object OnlineMusic {
         val all = com.umutk.pulse.extras.ytx.Neuro.rank(com.umutk.pulse.extras.ytx.MusicRadio.after(seed).filter { it.id !in played && it.id !in queued && !ListenLog.disliked(ctx, it.id, it.channel) })
         if (radioAnchors.isEmpty() && all.isNotEmpty()) { radioAnchors = (listOf(seed) + all.map { it.id }).distinct().take(8); usedAnchors.clear(); usedAnchors.add(seed) }
         val added = HashSet<String>()
+        // the songs are picked first (no network), then all their audio addresses are found at the same time: the queue fills at once, in order,
+        // instead of one song every second or two
         suspend fun append(candidates: List<Hit>) {
+            val pick = ArrayList<Pair<Hit, String>>()
+            val c2 = HashMap(counts)
             for (hit in candidates) {
-                if (added.size >= 8) break
+                if (added.size + pick.size >= 8) break
                 val id = hit.ytId ?: continue
-                if (id in played || id in queued || id in added || ListenLog.disliked(ctx, id, hit.artist)) continue
+                if (id in played || id in queued || id in added || pick.any { it.second == id } || ListenLog.disliked(ctx, id, hit.artist)) continue
                 val artist = artistKey(hit.artist)
-                if (artist.isNotEmpty() && counts.getOrDefault(artist, 0) >= MAX_PER_ARTIST) continue
-                val url = withContext(Dispatchers.IO) { streamUrl(id) } ?: continue
+                if (artist.isNotEmpty() && c2.getOrDefault(artist, 0) >= MAX_PER_ARTIST) continue
+                if (artist.isNotEmpty()) c2.merge(artist, 1, Int::plus)
+                pick += hit to id
+            }
+            val urls = kotlinx.coroutines.coroutineScope { pick.map { (_, id) -> async(Dispatchers.IO) { streamUrl(id) } }.map { it.await() } }
+            pick.forEachIndexed { i, (hit, id) ->
+                val url = urls[i] ?: return@forEachIndexed
                 withContext(Dispatchers.Main) { engine.addToQueue(track(hit, url, id)) }
                 added += id
                 queued += id
-                if (artist.isNotEmpty()) counts.merge(artist, 1, Int::plus)
+                artistKey(hit.artist).takeIf { it.isNotEmpty() }?.let { counts.merge(it, 1, Int::plus) }
             }
         }
         append(all.map(::hitOf))
@@ -184,12 +196,12 @@ object OnlineMusic {
         withContext(Dispatchers.Main) { engine.playQueue(listOf(track(h, first, seedId)), 0) }
         // the radio runs from the first song on (it fills the queue behind the rest of the list and goes on for as long as online songs play)
         startRadio(ctx, engine, seedId)
+        // the rest of the list is found at the same time (a few at once), then joins the queue in its order
         val rest = list.drop(index + 1).take(max)
-        for (n in rest) {
-            val id = withContext(Dispatchers.IO) { idOf(ctx, n) } ?: continue
-            val u = withContext(Dispatchers.IO) { streamUrl(id) } ?: continue
-            withContext(Dispatchers.Main) { engine.addToQueue(track(n, u, id)) }
+        val found = kotlinx.coroutines.coroutineScope {
+            rest.map { n -> async(Dispatchers.IO) { idOf(ctx, n)?.let { id -> streamUrl(id)?.let { u -> Triple(n, u, id) } } } }.map { it.await() }
         }
+        for (f in found) { val (n, u, id) = f ?: continue; withContext(Dispatchers.Main) { engine.addToQueue(track(n, u, id)) } }
         return true
     }
 

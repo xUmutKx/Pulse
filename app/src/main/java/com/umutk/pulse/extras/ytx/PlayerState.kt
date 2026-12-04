@@ -327,6 +327,7 @@ class PlayerState(private val scope: CoroutineScope) {
         isMusicMode = true
         applyVideoTrack()
         musicQueue = MusicDislikes.clean(items.drop(index + 1).filter { it.id != item.id })
+        topUpRadio(item)
         if (expand) expanded = true
         if (current?.id == item.id && current?.localUri == item.localUri && error == null) return
         known[item.id] = item
@@ -611,6 +612,31 @@ class PlayerState(private val scope: CoroutineScope) {
         views = -1,
         uploaded = null,
     ).also { known[media.mediaId] = it }
+
+    // YouTube Music's own continuation of a song (its automix), fetched as soon as the song opens: the queue shows what follows at once,
+    // not one song and then one or two a while later. Kept per song, so going back to it is instant.
+    private var radioJob: kotlinx.coroutines.Job? = null
+    private var radioSeed = ""
+    private val radioCache = object : LinkedHashMap<String, List<VideoItem>>(16, .75f, true) {
+        override fun removeEldestEntry(e: MutableMap.MutableEntry<String, List<VideoItem>>?) = size > 30
+    }
+
+    private fun topUpRadio(seed: VideoItem) {
+        if (musicQueue.size >= 5 || seed.id.length != 11) return
+        radioJob?.cancel()
+        radioSeed = seed.id
+        fun apply(list: List<VideoItem>) {
+            if (radioSeed != seed.id) return
+            val have = musicQueue.map { it.id }.toHashSet() + seed.id
+            val add = list.filter { it.id !in have && notRecent(it.id) && !MusicDislikes.has(it.id) }
+            if (add.isNotEmpty()) { musicQueue = musicQueue + add; add.forEach { known[it.id] = it } }
+        }
+        radioCache[seed.id]?.let { apply(it); return }
+        radioJob = scope.launch {
+            val list = runCatching { MusicRadio.after(seed.id) }.getOrDefault(emptyList())
+            if (list.isNotEmpty()) { radioCache[seed.id] = list; apply(list) }
+        }
+    }
 
     // the songs played lately: the next song after the end is never one of them (A, B, A, B ... over and over before)
     private val musicPlayed = ArrayDeque<String>()

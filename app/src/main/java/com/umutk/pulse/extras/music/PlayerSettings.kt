@@ -313,6 +313,7 @@ fun MusicSettingsSections(engine: MusicPlayerEngine, which: SettingsFor, onResca
         }
         if (cat == "library") SwitchRow(tr("Count plays", "Çalmaları say"), stats) { stats = it; MusicSettings.setCountStats(c, it) }
         if (cat == "look") { var lf by remember { mutableStateOf(MusicSettings.lyricsFull(c)) }; SwitchRow(tr("Full screen lyrics", "Tam ekran sözler"), lf) { lf = it; MusicSettings.setLyricsFull(c, it) } }
+        if (cat == "look") { var vc by remember { mutableStateOf(MusicSettings.videoCanvas(c)) }; SwitchRow(tr("Video canvas", "Video tuvali"), vc) { vc = it; MusicSettings.setVideoCanvas(c, it) } }
         if (cat == "look") SliderRow("${tr("Lyrics size in the player", "Oynatıcıdaki söz boyutu")}  $lyricsFont", lyricsFont.toFloat(), 12f..30f) { lyricsFont = it.toInt(); MusicSettings.setLyricsFont(c, lyricsFont) }
         if (cat == "look") { var lk by remember { mutableStateOf(com.umutk.pulse.extras.lyrics.LiveLyrics.lockFont(c)) }
             SwitchRow(tr("Own size for the lock screen lyrics", "Kilit ekranı sözleri için ayrı boyut"), lk > 0) { lk = if (it) lyricsFont.coerceIn(12, 44) else 0; com.umutk.pulse.extras.lyrics.LiveLyrics.setLockFont(c, lk) }
