@@ -1827,11 +1827,15 @@ private fun ProgressBarContent() {
         if (u != null && com.umutk.pulse.extras.ui.BarKnob.choose(ctx0, u)) { ScrubberStyle.knob = "custom"; ScrubberStyle.save() }
     }
     SettingsValueRow("star", com.umutk.pulse.tr("Knob", "Topuz"), knobName(ScrubberStyle.knob)) { knobDialog = true }
-    if (ScrubberStyle.knob == "cat") SettingsSwitchRow(title = com.umutk.pulse.tr("Cat's rainbow", "Kedinin gökkuşağı"), subtitle = "", checked = ScrubberStyle.catRainbow, onCheckedChange = { ScrubberStyle.catRainbow = it; ScrubberStyle.save() })
+    if (ScrubberStyle.knob == "cat" || ScrubberStyle.knob in com.umutk.pulse.extras.ui.MASCOTS) SettingsSwitchRow(title = com.umutk.pulse.tr("Cat's rainbow", "Kedinin gökkuşağı"), subtitle = "", checked = ScrubberStyle.catRainbow, onCheckedChange = { ScrubberStyle.catRainbow = it; ScrubberStyle.save() })
+    if (ScrubberStyle.knob != "none" && settingsMatch(com.umutk.pulse.tr("Knob size", "Topuz boyutu"))) {
+        Text(com.umutk.pulse.tr("Knob size", "Topuz boyutu") + ": " + "%.1f".format(java.util.Locale.US, ScrubberStyle.knobScale) + "x", fontSize = 13.sp, color = c.onSurfaceVariant)
+        androidx.compose.material3.Slider(ScrubberStyle.knobScale, { ScrubberStyle.knobScale = it }, valueRange = 0.6f..2f, onValueChangeFinished = { ScrubberStyle.save() })
+    }
     if (ScrubberStyle.knob == "custom") SettingsValueRow("image", com.umutk.pulse.tr("Picture / GIF", "Resim / GIF"), "") { pickKnob.launch("image/*") }
     if (fillDialog) SettingsRadioDialog(com.umutk.pulse.tr("Colours", "Renkler"), listOf("rainbow", "solid", "hue").map { it to fillName(it) }, ScrubberStyle.fill,
         onPick = { ScrubberStyle.fill = it; ScrubberStyle.save(); fillDialog = false }, onDismiss = { fillDialog = false })
-    if (knobDialog) SettingsRadioDialog(com.umutk.pulse.tr("Knob", "Topuz"), listOf("cat", "comet", "custom", "dot", "none").map { it to knobName(it) }, ScrubberStyle.knob,
+    if (knobDialog) SettingsRadioDialog(com.umutk.pulse.tr("Knob", "Topuz"), listOf("cat", "comet") .plus(com.umutk.pulse.extras.ui.MASCOTS).plus(listOf("custom", "dot", "none")).map { it to knobName(it) }, ScrubberStyle.knob,
         onPick = { k -> knobDialog = false; if (k == "custom") pickKnob.launch("image/*") else { ScrubberStyle.knob = k; ScrubberStyle.save() } }, onDismiss = { knobDialog = false })
 }
 
@@ -1841,7 +1845,8 @@ private fun fillName(v: String) = when (v) {
 }
 
 private fun knobName(v: String) = when (v) {
-    "cat" -> com.umutk.pulse.tr("Cat", "Kedi"); "comet" -> I18n.t("knob_comet", "Comet"); "custom" -> I18n.t("knob_custom", "Picture / GIF")
+    "cat" -> com.umutk.pulse.tr("Cat", "Kedi"); "rocket" -> com.umutk.pulse.tr("Rocket", "Roket"); "star" -> com.umutk.pulse.tr("Star", "Yıldız"); "heart" -> com.umutk.pulse.tr("Heart", "Kalp")
+    "ghost" -> com.umutk.pulse.tr("Ghost", "Hayalet"); "fish" -> com.umutk.pulse.tr("Fish", "Balık"); "bolt" -> com.umutk.pulse.tr("Bolt", "Şimşek"); "comet" -> I18n.t("knob_comet", "Comet"); "custom" -> I18n.t("knob_custom", "Picture / GIF")
     "dot" -> I18n.t("knob_dot", "Dot"); else -> I18n.t("knob_none", "None")
 }
 
@@ -1862,7 +1867,7 @@ private fun appearanceKeys() = listOf(
 
 private fun progressKeys() = listOf(
     com.umutk.pulse.tr("Colours", "Renkler"), com.umutk.pulse.tr("Rainbow", "Gökkuşağı"), com.umutk.pulse.tr("Moving colours", "Hareketli renkler"),
-    com.umutk.pulse.tr("Thickness", "Kalınlık"), com.umutk.pulse.tr("Knob", "Topuz"), com.umutk.pulse.tr("Cat's rainbow", "Kedinin gökkuşağı"),
+    com.umutk.pulse.tr("Thickness", "Kalınlık"), com.umutk.pulse.tr("Knob", "Topuz"), com.umutk.pulse.tr("Knob size", "Topuz boyutu"), com.umutk.pulse.tr("Cat's rainbow", "Kedinin gökkuşağı"),
 )
 
 private fun playerKeys() = listOf(

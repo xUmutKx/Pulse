@@ -1707,7 +1707,9 @@ internal object ScrubberStyle {
     var fill by mutableStateOf(p()?.getString("fill", "rainbow")?.takeIf { it in setOf("rainbow", "solid", "hue") } ?: "rainbow")
     /** The rainbow flows along the bar, the hue goes round; off: they stand still. */
     var animate by mutableStateOf(p()?.getBoolean("animate", true) ?: true)
-    fun save() { p()?.edit()?.putLong("color", color)?.putFloat("thick", thick)?.putString("knob", knob)?.putString("fill", fill)?.putBoolean("animate", animate)?.putBoolean("catRainbow", catRainbow)?.apply() }
+    /** The size of the knob (the cat and the other figures too): 0.6 to 2 times. */
+    var knobScale by mutableStateOf(p()?.getFloat("knobScale", 1f) ?: 1f)
+    fun save() { p()?.edit()?.putLong("color", color)?.putFloat("thick", thick)?.putString("knob", knob)?.putString("fill", fill)?.putBoolean("animate", animate)?.putBoolean("catRainbow", catRainbow)?.putFloat("knobScale", knobScale)?.apply() }
 }
 
 /**
@@ -1717,7 +1719,7 @@ internal object ScrubberStyle {
 @Composable
 internal fun ScrubberPreview(modifier: Modifier = Modifier, onVideo: Boolean = false) {
     val run by androidx.compose.animation.core.rememberInfiniteTransition(label = "barPreview").animateFloat(0.04f, 0.96f,
-        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(9000, easing = androidx.compose.animation.core.LinearEasing)), label = "barRun")
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(16000, easing = androidx.compose.animation.core.LinearEasing)), label = "barRun")
     val c = MaterialTheme.colorScheme
     Isolated {
         if (onVideo) Scrubber(
@@ -1775,8 +1777,9 @@ internal fun Scrubber(
     val knobPic = if (ScrubberStyle.knob == "custom") com.umutk.pulse.extras.ui.BarKnob.rememberDrawable() else null
     val catCtx = androidx.compose.ui.platform.LocalContext.current
     val catSheet = if (ScrubberStyle.knob == "cat") androidx.compose.runtime.remember { com.umutk.pulse.extras.ui.CatKnob.sheet(catCtx) } else null
+    val mascot = ScrubberStyle.knob in com.umutk.pulse.extras.ui.MASCOTS
     var catFrame by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
-    if (catSheet != null) androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(com.umutk.pulse.extras.ui.CatKnob.FRAME_MS); catFrame++ } }
+    if (catSheet != null || mascot) androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(com.umutk.pulse.extras.ui.CatKnob.FRAME_MS); catFrame++ } }
     // the rainbow tail of the comet waves on its own
     val wave by androidx.compose.animation.core.rememberInfiniteTransition(label = "comet").animateFloat(0f, 1f,
         androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.LinearEasing)), label = "wave")
@@ -1845,13 +1848,16 @@ internal fun Scrubber(
         // when the video was upright) and neither is cut by the page under the video
         val kind0 = if ((ScrubberStyle.knob == "custom" && knobPic == null) || (ScrubberStyle.knob == "cat" && catSheet == null)) "comet" else ScrubberStyle.knob
         // the knob's radius as it is drawn (smaller while the controls are away), so its place below is worked out from its real size
-        val knobDrawR = knobRadius.toPx() * (if (kind0 != "dot" && !chromeActive) .8f else 1f)
-        val knobHalf = if (kind0 == "none") 0f else if (kind0 == "custom" || kind0 == "cat") knobDrawR * 1.6f else knobDrawR
+        val knobDrawR = knobRadius.toPx() * (if (kind0 != "dot" && !chromeActive) .8f else 1f) * ScrubberStyle.knobScale
+        val catLike = kind0 == "cat" || mascot
+        val knobHalf = if (kind0 == "none") 0f else if (kind0 == "custom" || catLike) knobDrawR * 1.6f else knobDrawR
+        // the cat (and the figures) stand wider than tall and stay whole at both ends: the bar's played part ends under them, the same place on the whole bar
+        val catHalf0 = knobDrawR * 2.45f
         // under the video the bar lies on the video's very bottom edge; the knob stands on it, whole, inside the video
         val centerY = if (edgeToEdge) edgeTouchPadAbove.toPx() - trackH / 2f else size.height / 2f
         val knobY = when {
             // the cat sits on the bar: its feet (the bottom of the picture) on the bar's lower edge, wherever the bar is
-            kind0 == "cat" -> centerY + trackH / 2f - knobHalf
+            catLike -> centerY + trackH / 2f - knobHalf
             edgeToEdge -> edgeTouchPadAbove.toPx() - maxOf(trackH / 2f, knobHalf)
             else -> centerY
         }
@@ -1864,7 +1870,9 @@ internal fun Scrubber(
         drawRoundRect(buffered, Offset(left, y), Size(trackW * bufferedFraction, trackH), r)
         val phase = if (ScrubberStyle.animate) hueTurn else 0f
         // the played part in the chosen colours (the cat runs on top of any of them); never thinner than a pixel, so it cannot vanish
-        val playedW = (trackW * playedFraction.coerceIn(0f, 1f)).coerceAtLeast(if (playedFraction > 0f) 1f else 0f)
+        val pf = playedFraction.coerceIn(0f, 1f)
+        val catX = left + catHalf0 + (trackW - 2f * catHalf0).coerceAtLeast(0f) * pf
+        val playedW = (if (catLike) (catX - left) else trackW * pf).coerceAtLeast(if (playedFraction > 0f) 1f else 0f)
         if (playedW > 0f) when (ScrubberStyle.fill) {
             // every colour along the played part (all of them show however far the video is), flowing along it
             "rainbow" -> {
@@ -1874,10 +1882,10 @@ internal fun Scrubber(
             "hue" -> drawRoundRect(Color.hsv(((phase * 360f) % 360f + 360f) % 360f, .8f, 1f), Offset(left, y), Size(playedW, trackH), r)
             else -> drawRoundRect(playedColor, Offset(left, y), Size(playedW, trackH), r)
         }
-        if (kind0 == "cat" && ScrubberStyle.catRainbow) {
+        if (catLike && ScrubberStyle.catRainbow) {
             // the tail behind the cat only (not the whole played part), at the height of the cat's body, 5/8 of its old height
-            val catHalf = knobDrawR * 2.45f
-            val cx = (left + trackW * playedFraction).coerceIn(left + catHalf, left + trackW - catHalf)
+            val catHalf = catHalf0
+            val cx = catX
             val th = maxOf(trackH * 1.6f, knobRadius.toPx() * 1.4f) * 5f / 8f
             drawCatRainbow(maxOf(left, cx - catHalf - th * 14f), cx - catHalf * .55f, knobY, th, catFrame)
         }
@@ -1887,18 +1895,18 @@ internal fun Scrubber(
             if (x1 > x0) drawRoundRect(seg.category.color, Offset(x0, y), Size(x1 - x0, trackH), r)
         }
         val kind = kind0
-        if (kind == "comet" || kind == "custom" || kind == "cat" || (chromeActive && kind == "dot")) {
+        if (kind == "comet" || kind == "custom" || kind == "cat" || mascot || (chromeActive && kind == "dot")) {
             val knobR = knobDrawR
             // the cat is wider than tall: it stays whole at both ends
-            val halfW = if (kind == "cat") knobR * 2.45f else knobR
-            val knobX = (left + trackW * playedFraction).coerceIn(left + halfW, left + trackW - halfW)
+            val halfW = if (kind == "cat" || mascot) knobR * 2.45f else knobR
+            val knobX = if (kind == "cat" || mascot) catX else (left + trackW * playedFraction).coerceIn(left + halfW, left + trackW - halfW)
             // under the video the knob stands above the edge, so it is never cut
             val ky = knobY
             when (kind) {
                 "comet" -> drawComet(knobX, ky, knobR, Color(ScrubberStyle.color), wave, left)
                 "custom" -> { val ph = knobR * 3.2f; drawKnobPicture(knobPic!!, knobX, ky, ph, wave) }
                 "cat" -> drawCat(catSheet!!, catFrame, knobX, ky, knobR * 3.2f)
-                else -> drawCircle(playedColor, radius = knobR, center = Offset(knobX, ky))
+                else -> if (mascot) com.umutk.pulse.extras.ui.drawMascot(kind, knobX, ky, knobR * 3.2f, catFrame) else drawCircle(playedColor, radius = knobR, center = Offset(knobX, ky))
             }
         }
     }

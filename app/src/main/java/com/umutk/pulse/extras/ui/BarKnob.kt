@@ -111,3 +111,48 @@ fun DrawScope.drawCatRainbow(left: Float, x: Float, y: Float, h: Float, frame: I
         x1 = x0; k++
     }
 }
+
+/** The figures that can be the knob besides the cat; each is drawn in code (no picture files), one frame of its small motion per [frame]. */
+val MASCOTS = listOf("rocket", "star", "heart", "ghost", "fish", "bolt")
+
+/** One figure of [MASCOTS], [h] tall, centred on ([x], [y]). */
+fun DrawScope.drawMascot(kind: String, x: Float, y: Float, h: Float, frame: Int) {
+    val u = h / 10f
+    val bob = if (frame % 2 == 0) 0f else u * .5f
+    fun P(build: androidx.compose.ui.graphics.Path.() -> Unit, c: Color) = drawPath(androidx.compose.ui.graphics.Path().apply(build), c)
+    val cy = y - bob
+    when (kind) {
+        "rocket" -> {
+            // a flame, a body, a window and two fins; the flame flickers
+            val fl = if (frame % 2 == 0) 3f else 2.2f
+            P({ moveTo(x - 4 * u, cy - u); lineTo(x - (4 + fl) * u, cy); lineTo(x - 4 * u, cy + u); close() }, Color(0xFFFFB300))
+            P({ moveTo(x - 4 * u, cy - 2.2f * u); quadraticTo(x + 4 * u, cy - 2.6f * u, x + 6 * u, cy); quadraticTo(x + 4 * u, cy + 2.6f * u, x - 4 * u, cy + 2.2f * u); close() }, Color(0xFFEDEDED))
+            P({ moveTo(x - 3 * u, cy - 2f * u); lineTo(x - 4.5f * u, cy - 4.2f * u); lineTo(x - u, cy - 2.4f * u); close() }, Color(0xFFE53935))
+            P({ moveTo(x - 3 * u, cy + 2f * u); lineTo(x - 4.5f * u, cy + 4.2f * u); lineTo(x - u, cy + 2.4f * u); close() }, Color(0xFFE53935))
+            drawCircle(Color(0xFF42A5F5), u * 1.1f, Offset(x + u, cy))
+        }
+        "star" -> {
+            val pts = (0 until 10).map { i -> val a = (-90 + i * 36 + (if (frame % 2 == 0) 0 else 6)) * Math.PI / 180.0; val r = if (i % 2 == 0) 5f * u else 2.1f * u; Offset(x + (r * kotlin.math.cos(a)).toFloat(), cy + (r * kotlin.math.sin(a)).toFloat()) }
+            P({ moveTo(pts[0].x, pts[0].y); pts.drop(1).forEach { lineTo(it.x, it.y) }; close() }, Color(0xFFFFD54F))
+        }
+        "heart" -> {
+            val s = if (frame % 2 == 0) 1f else 1.1f
+            P({ moveTo(x, cy + 4.2f * u * s); cubicTo(x - 7 * u * s, cy - u * s, x - 3 * u * s, cy - 5 * u * s, x, cy - 2 * u * s); cubicTo(x + 3 * u * s, cy - 5 * u * s, x + 7 * u * s, cy - u * s, x, cy + 4.2f * u * s); close() }, Color(0xFFFF4F7B))
+        }
+        "ghost" -> {
+            P({ moveTo(x - 3.5f * u, cy + 4 * u); lineTo(x - 3.5f * u, cy - u); quadraticTo(x - 3.5f * u, cy - 4.5f * u, x, cy - 4.5f * u); quadraticTo(x + 3.5f * u, cy - 4.5f * u, x + 3.5f * u, cy - u); lineTo(x + 3.5f * u, cy + 4 * u)
+                lineTo(x + 1.75f * u, cy + (if (frame % 2 == 0) 2.6f else 3.4f) * u); lineTo(x, cy + 4 * u); lineTo(x - 1.75f * u, cy + (if (frame % 2 == 0) 3.4f else 2.6f) * u); close() }, Color(0xFFF5F5F5))
+            drawCircle(Color(0xFF212121), u * .6f, Offset(x - 1.3f * u, cy - u)); drawCircle(Color(0xFF212121), u * .6f, Offset(x + 1.3f * u, cy - u))
+        }
+        "fish" -> {
+            val t = if (frame % 2 == 0) 1f else .75f
+            P({ moveTo(x - 2 * u, cy); lineTo(x - 5 * u, cy - 2.6f * u * t); lineTo(x - 5 * u, cy + 2.6f * u * t); close() }, Color(0xFFFF8A65))
+            P({ moveTo(x - 3 * u, cy); quadraticTo(x, cy - 4 * u, x + 5 * u, cy); quadraticTo(x, cy + 4 * u, x - 3 * u, cy); close() }, Color(0xFFFFB74D))
+            drawCircle(Color(0xFF212121), u * .55f, Offset(x + 2.8f * u, cy - .6f * u))
+        }
+        else -> { // bolt
+            val g = if (frame % 2 == 0) 1f else 1.12f
+            P({ moveTo(x + u * g, cy - 5 * u * g); lineTo(x - 3 * u * g, cy + .6f * u); lineTo(x - .2f * u, cy + .6f * u); lineTo(x - u * g, cy + 5 * u * g); lineTo(x + 3 * u * g, cy - .8f * u); lineTo(x + .2f * u, cy - .8f * u); close() }, Color(0xFFFFEB3B))
+        }
+    }
+}
