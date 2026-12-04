@@ -1064,7 +1064,7 @@ class LauncherActivity :
                 sp.edit().putBoolean("clean1", true).apply()
                 viewModel.setAll(listOf(
                     com.supernova.launcher.data.PrefWrite(com.supernova.launcher.data.Pref.pageIndicatorStyle, IndicatorStyle.NONE),
-                    com.supernova.launcher.data.PrefWrite(Pref.drawerSwipeIndicator, false)
+                    com.supernova.launcher.data.PrefWrite(com.supernova.launcher.data.Pref.drawerSwipeIndicator, false)
                 ))
             }
         }
