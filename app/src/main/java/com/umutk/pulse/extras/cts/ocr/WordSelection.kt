@@ -49,6 +49,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import com.umutk.pulse.tr
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.max
 import kotlin.math.min
 
@@ -271,8 +272,18 @@ fun WordSelectionOverlay(
                 val hitSlop = 8.dp.toPx() / tt0.scale
                 val downWord = index.wordAt(tt0.unmapX(down.position.x), tt0.unmapY(down.position.y), hitSlop).takeIf { it >= 0 }
                 var moved = false; var anchored = false
+                val lpMs = android.view.ViewConfiguration.getLongPressTimeout().toLong()
                 while (true) {
-                    val ch = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                    // a finger held still sends no event: the long press is waited for with a timeout, not only noticed on the next move
+                    val waitLp = !anchored && longPressDrag && !moved && downWord != null
+                    val ev = if (waitLp) withTimeoutOrNull((lpMs - (android.os.SystemClock.uptimeMillis() - down.uptimeMillis)).coerceAtLeast(1L)) { awaitPointerEvent() } else awaitPointerEvent()
+                    if (ev == null) {
+                        anchored = true; dragging = true
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        selStart = downWord; selEnd = downWord; recompute()
+                        continue
+                    }
+                    val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
                     if (!ch.pressed) break
                     if (!moved && (ch.position - down.position).getDistance() > slop) {
                         moved = true
