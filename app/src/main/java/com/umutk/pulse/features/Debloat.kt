@@ -389,7 +389,8 @@ fun DebloatScreen(onBack: () -> Unit) {
 
     val filtered = scope0 != "User" || levels.isNotEmpty() || flags.isNotEmpty()
     Box(Modifier.fillMaxSize()) {
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp), state = listState, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = T.text) }
@@ -478,6 +479,8 @@ fun DebloatScreen(onBack: () -> Unit) {
         }
         item { Spacer(Modifier.size(88.dp)) }
     }
+    // the fast scroll thumb on the right edge: drag it to run through a long list at once
+    FastScroller(listState, Look.accent, Modifier.align(Alignment.CenterEnd))
     if (picked.isNotEmpty() && tab == "uninstall") {
         val fab = Look.accent
         Row(Modifier.align(Alignment.BottomEnd).padding(16.dp).background(fab, RoundedCornerShape(50)).clickable { askBatch = true }.padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
