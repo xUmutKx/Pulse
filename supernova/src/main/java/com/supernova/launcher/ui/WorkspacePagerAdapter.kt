@@ -481,7 +481,12 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
             // landscape has width to spare.
             val landscape = itemView.resources.configuration.orientation ==
                 Configuration.ORIENTATION_LANDSCAPE
-            val padH = (state.prefs.desktopPaddingH * density).toInt()
+            // Pulse: a phone turned sideways keeps its home grid in the middle, about as wide as it is tall times 1.7, instead of stretching the columns
+            // across the whole width (the icons stood far apart); a tablet keeps the full width
+            val dm = itemView.resources.displayMetrics
+            val phone = itemView.resources.configuration.smallestScreenWidthDp < 600
+            val landInset = if (landscape && phone) ((dm.widthPixels - dm.heightPixels * 1.7f) / 2f).toInt().coerceAtLeast(0) else 0
+            val padH = maxOf((state.prefs.desktopPaddingH * density).toInt(), landInset)
             val padV = pagePaddingVPx(state.prefs.desktopPaddingV, density, landscape)
             // Margins, not page padding: the drag grid's views around the
             // canvas span the whole page, so the sparkles on the grid's outer
@@ -493,6 +498,8 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
             val right = max(0, padH - shiftH)
             val top = max(0, padV + shiftV)
             val bottom = max(0, padV - shiftV)
+            // Pulse: a shift down past the bottom padding moves the whole grid (only the top grew before, so the icons hardly moved)
+            canvas.translationY = max(0, shiftV - padV).toFloat()
             if (margins.leftMargin != left || margins.topMargin != top ||
                 margins.rightMargin != right || margins.bottomMargin != bottom
             ) {

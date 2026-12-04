@@ -715,7 +715,8 @@ private fun kbBarHeight(): androidx.compose.ui.unit.Dp {
     val height = if (KeyboardPrefs.floatNow && !LocalOverlayKb.current) 38.dp
         else if (cfg.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE && cfg.screenWidthDp < 600) 30.dp
         else if (KeyboardPrefs.theme == "samsung") 49.dp else 44.dp
-    val pct = (if (cfg.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) KeyboardPrefs.landBarPct else KeyboardPrefs.barPct) / 100f
+    // (the sideways bar height is a phone's: a tablet keeps the upright one)
+    val pct = (if (cfg.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE && cfg.smallestScreenWidthDp < 600) KeyboardPrefs.landBarPct else KeyboardPrefs.barPct) / 100f
     return height * pct * if (LocalOverlayKb.current) LocalOverlayScaleY.current else 1f
 }
 
@@ -1291,7 +1292,7 @@ private fun KeysPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
     // the optional compact bottom row: lower keys and a Shift key at the left
     val low = KeyboardPrefs.bottomShift
     // sideways the space row is a tenth lower
-    val bh = (if (low) keyH * .8f else keyH) * (if (land) .9f else 1f)
+    val bh = (if (low) keyH * .8f else keyH) * (if (land && androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp < 600) .9f else 1f)
     Box {
     if (th.samsung) Row(Modifier.fillMaxWidth()) {
         // the Samsung bottom row: !#1, comma, the space bar with the language's name, period, the action key (the emoji live in the toolbar)

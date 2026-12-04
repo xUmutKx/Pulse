@@ -285,6 +285,8 @@ private val WHATS_NEW = listOf(
     "home" to tr("Launcher: home icons a tenth closer, long app names wrap to three lines, no remove bar while dragging, drawer and folder menus are one row of icons.",
         "Başlatıcı: ana ekran ikonları %10 daha yakın, uzun uygulama adları üç satıra iner, sürüklerken kaldırma çubuğu çıkmaz, çekmece ve klasör menüleri tek satır ikon."),
     "video" to tr("YTX: a new, lighter home feed for smooth scrolling.", "YTX: akıcı kaydırma için yeni, hafif ana sayfa akışı."),
+    "home" to tr("Launcher sideways: the home grid fixed (no icons over each other, centred), empty dock places show recent apps, home icons a little lower; the narrower sizes are for phones only.",
+        "Yatay başlatıcı: ana ekran ızgarası düzeldi (ikonlar üst üste binmez, ortalı), dock'taki boş yerlerde son uygulamalar, ana ekran ikonları biraz daha aşağıda; daraltmalar yalnızca telefonda."),
 
 )
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */

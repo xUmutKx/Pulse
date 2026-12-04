@@ -1068,10 +1068,18 @@ class LauncherActivity :
                 ))
             }
             // the home icons (not the dock) a tenth closer together: about 20 dp more room at each side of the pages, once
-            if (!sp.getBoolean("closer10", false)) {
+            if (!sp.getBoolean("closer10", false) && resources.configuration.smallestScreenWidthDp < 600) {
                 sp.edit().putBoolean("closer10", true).apply()
                 val cur = viewModel.state.value.prefs.desktopPaddingH
                 viewModel.set(com.supernova.launcher.data.Pref.desktopPaddingH, (cur + 20).coerceAtMost(48))
+            }
+            // and a twentieth of the screen lower (the dock stays where it is), once, on a phone
+            if (!sp.getBoolean("lower5", false) && resources.configuration.smallestScreenWidthDp < 600) {
+                sp.edit().putBoolean("lower5", true).apply()
+                val dm = resources.displayMetrics
+                val down = (dm.heightPixels * 0.05f / dm.density).toInt()
+                val cur = viewModel.state.value.prefs.desktopOffsetV
+                viewModel.set(com.supernova.launcher.data.Pref.desktopOffsetV, (cur + down).coerceIn(-48, 48))
             }
             // long app names wrap under the icon (up to three lines) instead of being cut on one line
             if (!sp.getBoolean("lines3", false)) {
@@ -2242,6 +2250,16 @@ class LauncherActivity :
         return wanted && binding.dockBar.isShown && !drag.isActive
     }
 
+    // The recently used apps that the dock's empty slots show (those already in the dock are skipped).
+    private fun dockRecents(state: LauncherUiState): List<LaunchableApp> {
+        if (!state.prefs.dockEnabled) return emptyList()
+        val inDock = viewModel.dockItems().mapNotNull { it.packageName }.toSet()
+        val empty = state.prefs.dockCount - viewModel.dockItems().count { it.rank < state.prefs.dockCount }
+        if (empty <= 0) return emptyList()
+        return runCatching { viewModel.recentApps(state.prefs.dockCount * 3) }.getOrDefault(emptyList())
+            .filter { it.packageName !in inDock && it.packageName != packageName }.take(empty)
+    }
+
     private fun renderDock(state: LauncherUiState, force: Boolean = false, slide: Int = 0) {
         val key = dockSignature(state)
         if (!force && renderedDock == key) return
@@ -2270,6 +2288,7 @@ class LauncherActivity :
         binding.dockBar.minimumHeight = drawnDockIconBox +
             dp(DOCK_ITEM_PADDING_V_DP * 2 + DOCK_SLOT_PADDING_V_DP * 2)
 
+        val recentsLeft = if (dockPage == 0) dockRecents(state).toMutableList() else mutableListOf()
         repeat(prefs.dockCount) { slotIndex ->
             val rank = rankBase + slotIndex
             val slot = FrameLayout(this).apply {
@@ -2300,6 +2319,18 @@ class LauncherActivity :
                     itemView,
                     FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                 )
+            }
+
+            // Pulse: a slot left empty shows a recently used app (not kept in the dock; a tap opens it)
+            if (dockByRank[rank] == null) recentsLeft.removeFirstOrNull()?.let { app ->
+                val icon = android.widget.ImageView(this).apply {
+                    setImageDrawable(runCatching { viewModel.appCatalog().iconFor(app) }.getOrNull())
+                    contentDescription = app.label
+                    scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+                    alpha = .85f
+                    setOnClickListener { launchApp(app, it) }
+                }
+                slot.addView(icon, FrameLayout.LayoutParams(drawnDockIconBox, drawnDockIconBox, android.view.Gravity.CENTER))
             }
 
             binding.dockBar.addView(
@@ -2341,6 +2372,7 @@ class LauncherActivity :
                 }
         }
         return listOf(
+            dockRecents(state).joinToString(",") { it.packageName + "/" + it.className },
             state.prefs,
             state.iconGeneration,
             dockPage,

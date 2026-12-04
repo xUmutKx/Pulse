@@ -53,7 +53,9 @@ internal fun cellSize(extent: Int, count: Int): Int = max(1, extent / max(1, cou
 // labels (#383).
 internal fun fittedIconPx(cellW: Int, cellH: Int, boxPx: Int, padPx: Int): Int {
     if (min(cellW, cellH) <= 0 || boxPx <= 0) return boxPx
-    return minOf(boxPx, cellW - padPx * 2, cellH - padPx * 2).coerceAtLeast(1)
+    // Pulse: a wide, low cell (a phone turned sideways) keeps a third of its height for the label, so a row's names never run into the next row's icons
+    val labelKeep = if (cellW > cellH * 1.25f) (cellH * 0.36f).toInt() else 0
+    return minOf(boxPx, cellW - padPx * 2, cellH - padPx * 2 - labelKeep).coerceAtLeast(1)
 }
 
 // A large icon's box, `span` cells a side: it fills its block rather than
