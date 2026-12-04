@@ -309,6 +309,18 @@ class LauncherPreferences(private val context: Context) {
         }
     }
 
+    // Pulse: once, an older install's blue accent and wallpaper palette become the black and white look (white accent, neutral palette).
+    suspend fun applyPulseLookOnce() {
+        val done = androidx.datastore.preferences.core.booleanPreferencesKey("pulse_black_look_v1")
+        context.supernovaStore.edit { values ->
+            if (values[done] == true) return@edit
+            val accent = values[Pref.accentColor.key]
+            if (accent == null || accent == "BLUE") values[Pref.accentColor.key] = "WHITE"
+            values[Pref.paletteSource.key] = "SYSTEM"
+            values[done] = true
+        }
+    }
+
     // Onboarding gate twin of homePromptShown: device-local, never backed up.
     suspend fun onboardingDone(): Boolean {
         return context.supernovaStore.data.first()[StoreKeys.onboardingDone] ?: false

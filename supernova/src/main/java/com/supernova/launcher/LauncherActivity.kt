@@ -1678,7 +1678,7 @@ class LauncherActivity :
             },
             onFolderLongPress = { view, folder ->
                 viewModel.drawerFolderGroups().firstOrNull { it.id == folder.groupId }?.let { group ->
-                    longPressDrawerFolder(view, group, viewModel.drawerFolderApps(group))
+                    longPressDrawerFolder(view, group, viewModel.drawerFolderAppsDeep(group))
                 }
             },
             privateSpaceLabel = ::privateSpaceSearchLabel,
@@ -2136,12 +2136,8 @@ class LauncherActivity :
     // a portrait pin on large screens anyway). The forced axes use the
     // sensor variants so the 180-degree flip still works.
     private fun homeOrientationRequest(prefs: LauncherPrefs): Int = when (HomeOrientation.fromPrefs(prefs)) {
-        HomeOrientation.DEFAULT ->
-            if (com.supernova.launcher.data.DeviceProfile.isWide(this)) {
-                ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-            } else {
-                ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-            }
+        // follows the sensor (and the system's auto-rotate) by default: a turned phone gets the landscape layout
+        HomeOrientation.DEFAULT -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         HomeOrientation.AUTO_ROTATE -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         HomeOrientation.PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
         HomeOrientation.LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
@@ -4598,7 +4594,7 @@ class LauncherActivity :
                 // A folder inside: the drawer folder's menu, and a drag of
                 // its apps to the home screen.
                 held[item.id]?.let { child ->
-                    val apps = viewModel.drawerFolderApps(child)
+                    val apps = viewModel.drawerFolderAppsDeep(child)
                     val payload = DragPayload.DrawerFolder(child, apps)
                     drag.arm(memberView, payload, window = popup, draggable = apps.isNotEmpty()) {
                         showDrawerFolderMenu(memberView, child, apps).also { memberMenu = it }

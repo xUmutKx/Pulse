@@ -730,7 +730,7 @@
     <string name="style_group_surfaces">Surfaces</string>
     <string name="style_tab">Style</string>
     <string name="color_palette">Color palette</string>
-    <string name="palette_system">System</string>
+    <string name="palette_system">Black and white</string>
     <string name="palette_wallpaper">Wallpaper</string>
     <string name="palette_custom">Custom</string>
     <string name="palette_seed_title">Custom palette color</string>

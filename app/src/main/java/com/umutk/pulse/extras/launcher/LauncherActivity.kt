@@ -188,7 +188,7 @@ class LauncherActivity : ComponentActivity() {
     private fun enter() {
         LauncherPrefs.load(this)
         AppLookGuard.enter({ LauncherPrefs.apply() }, { })
-        requestedOrientation = if (LauncherPrefs.lockPortrait) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        requestedOrientation = if (LauncherPrefs.lockPortrait && !SupernovaHome.on(LauncherPrefs.look)) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         WindowInsetsControllerCompat(window, window.decorView).apply {
             // shortcut: BEHAVIOR_SHOW_TRANSIENT_BY_SWIPE (2) written out, the constant is missing from this compile SDK's stubs
             systemBarsBehavior = 2

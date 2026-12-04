@@ -140,7 +140,10 @@ class SupernovaPopupMenu(
                     surface.surface,
                     null,
                     context.dp(if (style == PopupMenuStyle.ANDROID12) 28 else 20).toFloat()
-                )
+                ).also { d ->
+                    // Pulse: a black menu gets a thin light outline so it reads against the black home
+                    if ((surface.surface and 0xFFFFFF) == 0 && (surface.surface ushr 24) == 0xFF) (d as? GradientDrawable)?.setStroke(context.dp(1), 0x33FFFFFF)
+                }
                 clipToOutline = true
             }
         }

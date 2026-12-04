@@ -138,6 +138,7 @@ fun GeneralSettings() {
             }
         }
     }
+    PCard { com.umutk.pulse.extras.launcher.LauncherLookRow() }
     PermissionKeepCard()
     DataBackupCard()
     ExtraAppsCard()

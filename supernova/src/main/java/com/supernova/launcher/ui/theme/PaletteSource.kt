@@ -71,12 +71,18 @@ object PaletteFactory {
     // wallpapers) and CUSTOM (unparseable seed) so resolution never fails.
     fun resolve(context: Context, mode: PaletteSourceMode, seedHex: String, fallbackSeed: Int): TonalPalette =
         when (mode) {
-            PaletteSourceMode.SYSTEM ->
-                if (Build.VERSION.SDK_INT >= 31) fromSystem(context)
-                else fromSeed(wallpaperSeed(context) ?: fallbackSeed)
+            // Pulse: System is the neutral black and white palette (no wallpaper or Monet tint); Wallpaper and Custom stay as choices
+            PaletteSourceMode.SYSTEM -> blackAndWhite()
             PaletteSourceMode.WALLPAPER -> fromSeed(wallpaperSeed(context) ?: fallbackSeed)
             PaletteSourceMode.CUSTOM -> fromSeed(parseSeed(seedHex) ?: fallbackSeed)
         }
+
+    // Neutral greys whose darkest stops (tone 10 and below, where the dark surfaces sit) are pure #000000: AMOLED black, no grey cards.
+    private fun blackAndWhite(): TonalPalette {
+        val base = fromSeed(0xFFFFFFFF.toInt())
+        fun black(ramp: IntArray) = ramp.copyOf().also { r -> ToneRamp.TONES.forEachIndexed { i, t -> if (t <= 10) r[i] = 0xFF000000.toInt() } }
+        return TonalPalette(base.primary, black(base.neutral), black(base.neutralVariant))
+    }
 
     private fun fromSystem(context: Context): TonalPalette = TonalPalette(
         primary = IntArray(accentShadeIds.size) { context.getColor(accentShadeIds[it]) },

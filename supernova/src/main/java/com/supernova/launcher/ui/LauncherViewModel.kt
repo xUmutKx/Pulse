@@ -1495,6 +1495,18 @@ class LauncherViewModel(
         return if (workTabActive()) apps.filterNot { it.work } else apps
     }
 
+    // Pulse: a folder's apps and, inside it, those of the folders it holds, so a folder dragged to the home screen keeps its children.
+    fun drawerFolderAppsDeep(group: DrawerGroup): List<LaunchableApp> {
+        val seen = mutableSetOf(group.id)
+        val out = LinkedHashMap<String, LaunchableApp>()
+        fun walk(g: DrawerGroup) {
+            drawerFolderApps(g).forEach { out.putIfAbsent(hiddenKey(it), it) }
+            drawerFolderFolders(g).forEach { if (seen.add(it.id)) walk(it) }
+        }
+        walk(group)
+        return out.values.toList()
+    }
+
     // A checklist's Save: every changed tick in one write. Picking a smart
     // folder's apps makes it the user's, as a retype does.
     fun setGroupMembership(groupId: String, changes: Map<GroupPick, Boolean>) {

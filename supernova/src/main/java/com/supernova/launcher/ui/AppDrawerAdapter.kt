@@ -613,6 +613,7 @@ class AppDrawerAdapter(
             binding.root.contentDescription = app.label
             binding.appIcon.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             applyTileFit(binding, baseIconPx)
+            TileHighlight.attach(binding.root, binding.appIcon, binding.appLabel)
             bindIcon(binding.appIcon, app)
             binding.root.setOnClickListener { onClick(it, app) }
             binding.root.setOnLongClickListener {
@@ -656,6 +657,7 @@ class AppDrawerAdapter(
                 binding.root.context.getString(R.string.folder_desc, folder.group.name)
             binding.appIcon.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             applyTileFit(binding, baseIconPx)
+            TileHighlight.attach(binding.root, binding.appIcon, binding.appLabel)
             binding.appIcon.setImageDrawable(decorateFolderIcon(folder.icon, folder))
             binding.root.setOnClickListener { onFolderClick(it, folder) }
             binding.root.setOnLongClickListener {

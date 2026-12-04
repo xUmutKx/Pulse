@@ -44,6 +44,7 @@ class SupernovaApp private constructor(private val app: Application) {
             val preferences = graph.preferences
             val prefs = runBlocking {
                 preferences.applyDeviceProfileOnce(DeviceProfile.forDevice(app))
+                preferences.applyPulseLookOnce()
                 com.supernova.launcher.data.StoreRecovery.recover(
                     app, graph.repository, preferences, graph.catalog
                 )

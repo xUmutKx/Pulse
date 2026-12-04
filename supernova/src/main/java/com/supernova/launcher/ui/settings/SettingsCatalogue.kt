@@ -408,22 +408,6 @@ object SettingsCatalogue {
         }
         val fitHint = IconFitHint(context)
         return listOf(
-        // Pulse: the way back to Pulse's other launcher looks (Windows 11, 10, 7, XP, 95 ...); the Material and AMOLED looks are this launcher
-        SettingsSection(
-            R.string.sn_pulse,
-            listOf(
-                SettingItem.Row(
-                    R.string.sn_pulse_looks,
-                    subtitle = { context.getString(R.string.sn_pulse_looks_sub) },
-                    onClick = {
-                        runCatching {
-                            context.startActivity(android.content.Intent().setClassName(context.packageName, "com.umutk.pulse.extras.launcher.LauncherSettingsActivity")
-                                .putExtra("page", "look").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-                        }
-                    }
-                )
-            )
-        ),
         SettingsSection(
             R.string.settings_section_home,
             listOfNotNull(

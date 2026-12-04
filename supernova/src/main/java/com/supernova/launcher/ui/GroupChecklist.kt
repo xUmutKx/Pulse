@@ -18,7 +18,12 @@ class GroupChecklist(
 ) {
     // name: the title to show, when a rename just typed may not be stored yet.
     fun show(group: DrawerGroup, apps: List<LaunchableApp>, name: String? = null) {
-        val picks = viewModel.groupPicks(group, apps)
+        val allPicks = viewModel.groupPicks(group, apps)
+        // Pulse: a folder's picker leaves out the apps that already sit in another folder (the ones ticked here stay)
+        val otherFolders = viewModel.drawerGroups().filter { it.id != group.id && it.type == com.supernova.launcher.data.DrawerGroupType.FOLDER }
+        val picks = if (group.type != com.supernova.launcher.data.DrawerGroupType.FOLDER) allPicks else allPicks.filter { pick ->
+            pick !is GroupPick.App || viewModel.isPicked(pick, group) || otherFolders.none { viewModel.isPicked(pick, it) }
+        }
         if (picks.isEmpty()) return
         val checked = picks.map { viewModel.isPicked(it, group) }.toBooleanArray()
         val folderIcons = HashMap<String, Drawable>()
