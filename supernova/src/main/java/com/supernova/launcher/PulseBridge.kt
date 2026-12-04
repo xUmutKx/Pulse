@@ -47,6 +47,8 @@ object PulseBridge {
 
     fun openGameHub(c: Context): Boolean = call("openGameHub", arrayOf(CTX), c) as? Boolean ?: false
 
+    fun openLauncherLooks(c: Context): Boolean = call("openLauncherLooks", arrayOf(CTX), c) as? Boolean ?: false
+
     fun openLauncherSettings(c: Context): Boolean = call("openLauncherSettings", arrayOf(CTX), c) as? Boolean ?: false
 
     // The games Game Hub holds, which the drawer leaves out. Read off the main thread and kept; the set object changes only when

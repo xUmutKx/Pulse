@@ -84,6 +84,11 @@ object SupernovaBridge {
     }.getOrDefault(false)
 
     /** Pulse's launcher settings (the look choice: Supernova or a Windows look). */
+    /** The look choice (Supernova or a Windows look) over the launcher's settings. */
+    fun openLauncherLooks(c: Context): Boolean = runCatching {
+        c.startActivity(Intent(c, LauncherSettingsActivity::class.java).putExtra("looks", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true
+    }.getOrDefault(false)
+
     fun openLauncherSettings(c: Context): Boolean = runCatching {
         c.startActivity(Intent(c, LauncherSettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true
     }.getOrDefault(false)

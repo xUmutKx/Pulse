@@ -484,11 +484,10 @@ class SettingsPreviewView @JvmOverloads constructor(
             LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
         )
         head.addView(
-            androidx.appcompat.widget.SwitchCompat(context).apply {
+            // the same Material 3 switch as the rows of the settings (the preview used the older flat one)
+            com.google.android.material.materialswitch.MaterialSwitch(context).apply {
                 isChecked = true
                 isClickable = false
-                thumbTintList = android.content.res.ColorStateList.valueOf(accent)
-                trackTintList = android.content.res.ColorStateList.valueOf((0x66 shl 24) or (accent and 0xFFFFFF))
             }
         )
         card.addView(head, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))

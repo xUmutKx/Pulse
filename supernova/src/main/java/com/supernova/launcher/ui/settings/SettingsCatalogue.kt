@@ -2086,6 +2086,14 @@ object SettingsCatalogue {
                 look = SettingItem.RowLook(R.drawable.ic_style_schedule)
             ).hiddenWhen { dependsOn(R.string.theme_mode, it.themeMode != ThemeMode.SCHEDULE) },
             accentRow(context, viewModel, actions),
+            // Pulse: its own looks (Windows 95, XP, 7, 10, 11 ...) next to the theme choice; picking one hands the home screen to Pulse's launcher
+            SettingItem.Row(
+                R.string.style_pulse_looks,
+                subtitle = { context.getString(R.string.style_pulse_looks_sub) },
+                onClick = { com.supernova.launcher.PulseBridge.openLauncherLooks(context) },
+                visibleIf = { com.supernova.launcher.PulseBridge.present },
+                look = SettingItem.RowLook(R.drawable.ic_tab_style)
+            ),
             SettingItem.Header(R.string.style_group_surfaces),
             SettingItem.StyleTarget(
                 R.string.settings_section_home, SurfaceId.HOME, { actions.openStylePicker(SurfaceId.HOME) }

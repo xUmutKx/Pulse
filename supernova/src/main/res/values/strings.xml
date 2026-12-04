@@ -737,6 +737,8 @@
     <string name="settings_group_customize">Customize</string>
     <string name="settings_group_app">Supernova</string>
     <string name="style_group_theme">Theme</string>
+    <string name="style_pulse_looks">Windows looks</string>
+    <string name="style_pulse_looks_sub">95, XP, 7, 10, 11 and more</string>
     <string name="style_group_surfaces">Surfaces</string>
     <string name="style_tab">Style</string>
     <string name="color_palette">Color palette</string>
