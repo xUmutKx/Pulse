@@ -1419,9 +1419,15 @@ fun CircleToSearchScreen(
             val rawW = maxX - minX
             val rawH = maxY - minY
             val minDim = with(density) { 16.dp.toPx() }
-            val degenerate =
-                bmp != null && instantWords != null && (rawH < minDim || rawW < minDim)
-            if (degenerate) {
+            // Pulse: a drag always picks a picture (never words): a thin stroke is grown into a square around it
+            val degenerate = false
+            if (rawW < minDim * 4 || rawH < minDim * 4) {
+                val grow = minDim * 4
+                val cx = (minX + maxX) / 2f; val cy = (minY + maxY) / 2f
+                val hw = kotlin.math.max(rawW, grow) / 2f; val hh = kotlin.math.max(rawH, grow) / 2f
+                minX = cx - hw; maxX = cx + hw; minY = cy - hh; maxY = cy + hh
+            }
+            if (degenerate && bmp != null) {
                 currentPathPoints.clear() // Hide the drawn stroke
                 val t = fitMapping(viewW.toFloat(), viewH.toFloat(), bmp.width.toFloat(), bmp.height.toFloat())
                 val pad = with(density) { 8.dp.toPx() }
@@ -1498,6 +1504,21 @@ fun CircleToSearchScreen(
         } else {
             detectedQrCodes = emptyList()
         }
+    }
+
+    // Pulse: the part that was picked is read for a code too, enlarged when small (a code too small on the whole screen is found here)
+    LaunchedEffect(selectedBitmap) {
+        val crop = selectedBitmap ?: return@LaunchedEffect
+        val found = withContext(Dispatchers.Default) {
+            runCatching {
+                val k = if (crop.width < 900) (900f / crop.width).coerceAtMost(4f) else 1f
+                val src = if (k > 1f) android.graphics.Bitmap.createScaledBitmap(crop, (crop.width * k).toInt(), (crop.height * k).toInt(), true) else crop
+                QrScanner.scanBitmapAll(src).map { it.copy(bounds = null) }
+            }.getOrDefault(emptyList())
+        }
+        val known = detectedQrCodes.map { it.rawText }.toSet()
+        val fresh = found.filter { it.rawText !in known }
+        if (fresh.isNotEmpty()) detectedQrCodes = detectedQrCodes + fresh
     }
 
     // Instant OCR: recognize the screenshot's words as soon as it arrives (module
