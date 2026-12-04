@@ -51,6 +51,7 @@ object CtsSystem {
     fun takeOver(c: Context): Boolean {
         if (!privileged()) return false
         val sp = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        sp.edit().remove("restored").apply()
         // the values as they were before the first take-over are kept; a second take-over does not overwrite them with Pulse's own
         if (!sp.contains(BACKUP)) {
             val keep = (SEARCH_KEYS + ASSIST_KEYS + OWN_KEYS).associateWith { get(it) }
@@ -98,7 +99,7 @@ object CtsSystem {
             }
         }.joinToString("; ")
         Privilege.run(script)
-        sp.edit().remove(BACKUP).commit()
+        sp.edit().remove(BACKUP).putBoolean("restored", true).commit()
         return true
     }
 
@@ -111,7 +112,10 @@ object CtsSystem {
      * call off the main thread.
      */
     fun ensureHold(c: Context) {
-        if (!isAssistant(c) || !privileged()) return
+        if (!privileged()) return
+        // root / Shizuku and Pulse is not the assistant (the phone was reset, an update put its own search back, or the first take-over never ran): it is taken again,
+        // unless the person put the phone back by hand ("Put the phone back")
+        if (!isAssistant(c)) { if (!c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("restored", false)) takeOver(c); return }
         val fix = buildList {
             SEARCH_KEYS.forEach { k -> if (get(k) == "1") add("settings put secure $k 0") }
             ASSIST_KEYS.forEach { k -> if (get(k) == "0") add("settings put secure $k 1") }

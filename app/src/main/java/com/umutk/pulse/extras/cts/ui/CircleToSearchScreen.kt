@@ -4201,7 +4201,7 @@ function act(){var n=0;for(var i=0;i<ids.length;i++){var b=d.querySelector(ids[i
 if(n)return;var bs=d.querySelectorAll('button,[role=button],a.button,input[type=button],input[type=submit]');var a=null;
 for(var j=0;j<bs.length&&j<400;j++){var t=txt(bs[j]);if(!t||t.length>40)continue;var box=bs[j].closest('[class*=cookie],[id*=cookie],[class*=consent],[id*=consent],[class*=gdpr],[id*=gdpr],[role=dialog],[aria-modal=true],form[action*=consent]');if(!box&&location.host.indexOf('consent.')!==0)continue;
 if(rej.test(t)){bs[j].click();return;}if(!a&&acc.test(t))a=bs[j];}if(a)a.click();}
-act();var k=0,iv=setInterval(function(){act();if(++k>12)clearInterval(iv);},700);
+act();var k=0,iv=setInterval(function(){act();if(++k>12)clearInterval(iv);},700);var mt=0,mk=0;try{new MutationObserver(function(){if(mt||++mk>40)return;mt=setTimeout(function(){mt=0;act();},400);}).observe(d.documentElement,{childList:true,subtree:true});}catch(e){}
 }catch(e){}})()"""
 
 /** Pulse's own Browser (dark, ad blocking) when this build has it, else the phone's browser. */

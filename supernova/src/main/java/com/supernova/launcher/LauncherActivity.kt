@@ -3296,7 +3296,7 @@ class LauncherActivity :
             style = viewModel.state.value.prefs.popupStyle,
             groupShortcuts = viewModel.state.value.prefs.popupGroupShortcuts
         )
-        menu.actionIcons = forItem && viewModel.state.value.prefs.popupActionIcons
+        menu.actionIcons = forItem // Pulse: an item menu is always one row of icons
         // Same dismiss contract PopupMenu had; the armed-drag interplay
         // (activeItemPopup dismissal in routeItemGesture) relies on it.
         menu.setOnDismissListener { if (drag.activeItemPopup === menu) drag.activeItemPopup = null }
