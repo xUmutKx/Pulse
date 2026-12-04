@@ -95,3 +95,4 @@
 -dontwarn org.eclipse.tm4e.**
 -dontwarn org.snakeyaml.**
 -dontwarn org.joni.**
+-keep class com.umutk.pulse.ai.MlKitOcr { <init>(); *; }

@@ -4,14 +4,19 @@ import android.content.Context
 import android.graphics.Bitmap
 import com.umutk.pulse.extras.ai.AiOcr
 
-/** The FOSS build has no text-reading model of its own: Pulse AI's vision model (the full build, when one is chosen in the Models tab) reads the picture instead. */
+/**
+ * The FOSS builds: the full one brings ML Kit's bundled text model (the fast reader TextGrab uses, nothing sent anywhere) as [OcrEngine];
+ * lite and mini have none, and Pulse AI's vision model reads the picture instead.
+ */
 object Ocr {
-    suspend fun read(c: Context, bmp: Bitmap): String? = AiOcr.read(c, bmp)
+    private val engine: OcrEngine? by lazy {
+        runCatching { Class.forName("com.umutk.pulse.ai.MlKitOcr").getDeclaredConstructor().newInstance() as OcrEngine }.getOrNull()
+    }
 
-    /** No word boxes without a text-reading model: Circle to Search reads the circled part with [read] instead. */
-    @Suppress("UNUSED_PARAMETER")
-    suspend fun words(c: Context, bmp: Bitmap): List<OcrWordBox>? = null
+    suspend fun read(c: Context, bmp: Bitmap): String? = engine?.read(c, bmp) ?: AiOcr.read(c, bmp)
 
-    /** Nothing to load ahead in the FOSS build. */
-    fun warmUp() {}
+    /** Word boxes for Circle to Search's tappable text; null without a text model. */
+    suspend fun words(c: Context, bmp: Bitmap): List<OcrWordBox>? = engine?.words(c, bmp)
+
+    fun warmUp() { engine?.warmUp() }
 }

@@ -142,6 +142,8 @@ dependencies {
     // (the foss+full configuration is created by the Android plugin after this block, so it is filled in when it appears)
     configurations.matching { it.name == "fossFullImplementation" }.configureEach {
         project.dependencies.add(name, "org.libtorrent4j:libtorrent4j:2.1.0-38")
+        // Circle to Search's instant words (and every "read the text" of the app): ML Kit's bundled Latin model, the fast reader TextGrab uses, on the phone
+        project.dependencies.add(name, "com.google.mlkit:text-recognition:16.0.1")
         // (its native part, libtorrent4j-android-arm64, is not built in: the engine fetches it on first use, see TorrentEngine.ensureLib)
     }
     implementation("org.tensorflow:tensorflow-lite:2.16.1") // the gallery search names what is in a picture (EfficientNet-Lite0, assets/photoai), on the phone; Apache 2.0
