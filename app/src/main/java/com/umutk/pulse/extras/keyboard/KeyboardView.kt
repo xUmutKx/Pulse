@@ -888,9 +888,7 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
                                     moveTo(center.x - r * .32f, center.y - r * .45f); lineTo(center.x + r * .5f, center.y); lineTo(center.x - r * .32f, center.y + r * .45f); close()
                                 }, Color.White)
                             }
-                            if (st.shotThumb == null && !st.shotVideo && st.shotFile.isEmpty()) {
-                                Icon(kbIcon(th, "ContentPaste"), null, tint = th.sub, modifier = Modifier.size(24.dp))
-                            }
+                            // (no clipboard mark while the picture is not ready or just pasted: it flashed for a moment after every paste)
                         }
                         else if (s.startsWith("\u0003")) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                             // a file named by what is being typed: its picture when it has one (a photo, a page, a cover), else a small tile of its kind (the colour and glyph of Files), and its name
@@ -2542,7 +2540,23 @@ private fun ClipPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
         }
         return
     }
-    Column(Modifier.fillMaxWidth().then(if (st.clipName != null) Modifier else Modifier.height(panelHeight(st, keyH))).background(th.menu)) {
+    // the search closes with the panel
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { st.clipQuery = null } }
+    val query = st.clipQuery
+    val searching = query != null
+    // the clipboard search: what holds the words typed (texts only; a picture never matches a word)
+    val shown = remember(st.clipItems, query) {
+        val q = query?.trim().orEmpty()
+        if (q.isEmpty()) st.clipItems else st.clipItems.filter { it.image == null && it.text.contains(q, ignoreCase = true) }
+    }
+    Column(Modifier.fillMaxWidth().then(if (st.clipName != null || searching) Modifier else Modifier.height(panelHeight(st, keyH))).background(th.menu)) {
+        val listMod = if (searching) Modifier.height(keyH * 2.4f) else Modifier.weight(1f)
+        if (query != null) Row(Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 8.dp, vertical = 4.dp).clip(RoundedCornerShape(12.dp)).background(th.special).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(kbIcon(th, "Search"), null, tint = th.sub, modifier = Modifier.size(20.dp))
+            Text(if (query.isEmpty()) "\u258F" + tr("Search clipboard", "Panoda ara") else query + "\u258F", color = if (query.isEmpty()) th.sub else th.text, fontSize = 16.sp, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 8.dp))
+            Box(Modifier.size(36.dp).clickable { st.clipQuery = null }, contentAlignment = Alignment.Center) { Icon(kbIcon(th, "Close"), null, tint = th.text, modifier = Modifier.size(20.dp)) }
+        } else
         // the head: how many are kept, and either the clear / select-all buttons or the delete of the picked ones
         Row(Modifier.fillMaxWidth().height(40.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(if (selecting) "${sel.size} " + tr("selected", "seçili") else tr("Clipboard", "Pano") + " · ${st.clipItems.size}", color = th.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
@@ -2555,6 +2569,8 @@ private fun ClipPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
                 Text(when (KeyboardPrefs.clipLayout) { "grid" -> "▦"; "photos" -> "▥"; else -> "☰" }, color = th.text, fontSize = 18.sp,
                     modifier = Modifier.clickable { KeyboardPrefs.clipLayout = when (KeyboardPrefs.clipLayout) { "list" -> "grid"; "grid" -> "photos"; else -> "list" }; KeyboardPrefs.save(ctxForClip) }.padding(8.dp))
                 if (st.clipItems.any { !it.pinned }) Text(tr("Clear unpinned", "Sabitlenmeyenleri temizle"), color = th.accent, fontSize = 14.sp, modifier = Modifier.clickable { act.clipClear() }.padding(8.dp))
+                // the search, at the right end: a tap opens its box and the keys under the list
+                Box(Modifier.size(40.dp).clickable { st.clipQuery = "" }, contentAlignment = Alignment.Center) { Icon(kbIcon(th, "Search"), null, tint = th.text, modifier = Modifier.size(22.dp)) }
             }
         }
         menuFor?.let { m ->
@@ -2569,7 +2585,8 @@ private fun ClipPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
                 Text("✕", color = th.sub, fontSize = 16.sp, modifier = Modifier.clickable { menuFor = null }.padding(10.dp))
             }
         }
-        if (st.clipItems.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { Text(tr("Copied texts and pictures appear here", "Kopyalanan metin ve resimler burada görünür"), color = th.sub, fontSize = 14.sp) }
+        if (shown.isEmpty() && searching) Box(listMod.fillMaxWidth(), contentAlignment = Alignment.Center) { Text("—", color = th.sub, fontSize = 18.sp) }
+        else if (st.clipItems.isEmpty()) Box(listMod.fillMaxWidth(), contentAlignment = Alignment.Center) { Text(tr("Copied texts and pictures appear here", "Kopyalanan metin ve resimler burada görünür"), color = th.sub, fontSize = 14.sp) }
         else if (KeyboardPrefs.clipLayout != "list") {
             val grid = KeyboardPrefs.clipLayout == "grid"
             val tile: @Composable (ClipItem) -> Unit = { it2 ->
@@ -2606,17 +2623,17 @@ private fun ClipPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
                 }
             }
             if (KeyboardPrefs.clipLayout == "photos") androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid(
-                androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells.Fixed(2), Modifier.weight(1f).fillMaxWidth().padding(horizontal = 6.dp),
+                androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells.Fixed(2), listMod.fillMaxWidth().padding(horizontal = 6.dp),
                 verticalItemSpacing = 6.dp, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(st.clipItems, key = { it.id }) { tile(it) }
+                items(shown, key = { it.id }) { tile(it) }
             } else androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-                androidx.compose.foundation.lazy.grid.GridCells.Fixed(2), Modifier.weight(1f).fillMaxWidth().padding(horizontal = 6.dp),
+                androidx.compose.foundation.lazy.grid.GridCells.Fixed(2), listMod.fillMaxWidth().padding(horizontal = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(st.clipItems, key = { it.id }) { tile(it) }
+                items(shown, key = { it.id }) { tile(it) }
             }
         }
-        else LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-            items(st.clipItems, key = { it.id }) { it2 ->
+        else LazyColumn(listMod.fillMaxWidth()) {
+            items(shown, key = { it.id }) { it2 ->
                 // roomy rows; a swipe to the right deletes the item, a swipe to the left makes a shortcut of it
                 var dx by remember(it2.id) { mutableFloatStateOf(0f) }
                 // a pinned item asks a second slide before it goes (the first one marks it red for three seconds)
@@ -2653,7 +2670,8 @@ private fun ClipPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
                 }
             }
         }
-        Row(Modifier.fillMaxWidth()) { Key(th, st, act, KbKey("ABC", KeyKind.MODE, 2f), keyH * .85f); Spacer(5f); Key(th, st, act, KbKey("", KeyKind.DELETE, 2f), keyH * .85f) }
+        if (searching) KeysPanel(th, st, act, keyH)
+        else Row(Modifier.fillMaxWidth()) { Key(th, st, act, KbKey("ABC", KeyKind.MODE, 2f), keyH * .85f); Spacer(5f); Key(th, st, act, KbKey("", KeyKind.DELETE, 2f), keyH * .85f) }
     }
 }
 

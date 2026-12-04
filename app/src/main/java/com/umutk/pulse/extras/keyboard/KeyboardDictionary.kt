@@ -499,7 +499,7 @@ object KeyboardDictionary {
     /** How often a word that no list holds must be typed before it counts as a word (twice made a slip such as "napçaz" a word after two mistakes; an explicit keep or an added word is counted three or more at once). */
     private const val LEARNED_AT = 3
     /** A near miss of a listed word ("dğzelt" for "düzelt") must be kept this many times before it counts: it looks like a slip. */
-    private const val LEARNED_NEAR = 8
+    private const val LEARNED_NEAR = 30
 
     /** Words the person took out of the learned words: never learned again by typing. */
     private val forgot: MutableSet<String> = ConcurrentHashMap.newKeySet()
@@ -531,7 +531,9 @@ object KeyboardDictionary {
             runCatching {
                 val near = (lexes.keys.toList()).flatMap { lang -> correctAll(lang, w, 2.1f, null) }.filter { it.word != w }
                 val best = near.maxOfOrNull { likeness(w, it.word) } ?: 0
-                nearClass[w] = if (best >= KeyboardPrefs.dictMatch || best < 55) 1 else 2
+                // only a word that is like no listed word is a word of its own (a name, a new word); one that is close to a listed word is a slip of it
+                // (a close one counted at once as "a form of the word" before, so the person's slips were learned the third time they were typed)
+                nearClass[w] = if (best < 55) 1 else 2
                 File(c.filesDir, "kbd_near.txt").writeText(nearClass.entries.take(6000).joinToString("\n") { "${it.key} ${it.value}" })
             }
         }
@@ -551,6 +553,40 @@ object KeyboardDictionary {
      * (an older version learned every slip typed three times: "aöık", "dğxelt"). They come back only by being kept again.
      */
     private fun cleanLearnedOnce(c: Context) {
+        cleanV2(c)
+        cleanSlipsOnce(c)
+    }
+
+    /**
+     * Once more, with this version: every learned word no list holds that is one or two letters from a listed word is a kept slip ("keşime", "kırma" mistyped) and goes,
+     * however often it was typed; names and words like no listed word stay, and so do the names kept with their capital and the abbreviations.
+     */
+    private fun cleanSlipsOnce(c: Context) {
+        if (lexes["tr"] == null || File(c.filesDir, "kbd_clean_v3").exists()) return
+        if (!KeyboardPrefs.langList().map { KeyboardLayouts.dict(it) }.all { lexes.containsKey(it) }) return
+        if (!userLoaded) loadUser(c)
+        File(c.filesDir, "kbd_clean_v3").writeText("0")
+        saver.execute {
+            runCatching {
+                uncancelled {
+                    val langs = lexes.keys.toList()
+                    val gone = user.keys.filter { w ->
+                        !inAnyLexicon(w) && !forms.containsKey(w) && w !in abbrWords && w !in properNouns && w !in seedWords && w !in commonNames && w.length >= 3 &&
+                            langs.any { lang -> correctAll(lang, w, 2.1f, null).any { it.word != w && likeness(w, it.word) >= 55 } }
+                    }
+                    gone.forEach { user.remove(it); nearClass[it] = 2 }
+                    pairs.values.forEach { m -> gone.forEach { m.remove(it) } }
+                    typos.entries.removeAll { (_, t) -> !inAnyLexicon(t) }
+                    File(c.filesDir, "kbd_typos.txt").writeText(typos.entries.take(4000).joinToString("\n") { "${it.key} ${it.value}" })
+                    File(c.filesDir, "kbd_near.txt").writeText(nearClass.entries.take(6000).joinToString("\n") { "${it.key} ${it.value}" })
+                    File(c.filesDir, "kbd_clean_v3").writeText("${gone.size}")
+                    dirty = 1; writeUser(c)
+                }
+            }
+        }
+    }
+
+    private fun cleanV2(c: Context) {
         // only once every language's list is in (an English word must not go for want of the English list)
         if (lexes["tr"] == null || File(c.filesDir, "kbd_clean_v2").exists()) return
         if (!KeyboardPrefs.langList().map { KeyboardLayouts.dict(it) }.all { lexes.containsKey(it) }) return
@@ -644,6 +680,60 @@ object KeyboardDictionary {
     }
 
     private val stemCache = ConcurrentHashMap<String, Pair<Long, List<Cand>>>()
+
+    /**
+     * Words whose beginning is near what was typed (a slip in the first letters of a longer word: "keşime" for "kelimeler"): the typed letters are matched against the
+     * beginning of each listed word that starts like them, the rest of the word is free. Without it a word with a slip had no completion at all until the person deleted
+     * back to the slip, and then the right word was there at once. Only listed words (never a learned slip).
+     */
+    fun fuzzyComplete(code: String, typed: String, maxCost: Float, n: Int): List<Cand> {
+        val lang = d(code)
+        val lx = lexes[lang] ?: return emptyList()
+        val t = typed.lowercase(Locale.ROOT)
+        if (t.length < 4 || t.length > 24) return emptyList()
+        val key = "fz|$lang|$t|$maxCost"
+        val now = System.currentTimeMillis()
+        stemCache[key]?.let { (at, list) -> if (now - at < 4000L) return list.take(n) }
+        val f0 = foldc(t[0])
+        val m = t.length
+        val prev = FloatArray(m + 3); val cur = FloatArray(m + 3)
+        val out = ArrayList<Cand>()
+        var count = 0
+        for (ch in "abcdefghijklmnopqrstuvwxyzçğıöşü") {
+            if (foldc(ch) != f0) continue
+            val pre = ch.toString()
+            var lo = 0; var hi = lx.sorted.size
+            while (lo < hi) { val mid = (lo + hi) ushr 1; if (lx.words[lx.sorted[mid]] < pre) lo = mid + 1 else hi = mid }
+            var i = lo
+            while (i < lx.sorted.size) {
+                val idx = lx.sorted[i]; val w = lx.words[idx]; i++
+                if (w.isEmpty() || w[0] != ch) break
+                if ((++count and 1023) == 0 && cancelled()) return emptyList()
+                if (w.length < m || w == t || isBanned(w)) continue
+                // edit cost of the typed letters against the first m-1..m+1 letters of the word (rows: the word's letters, columns: the typed ones)
+                val cols = minOf(w.length, m + 1)
+                for (j in 0..m) prev[j] = j.toFloat()
+                var bestEnd = if (m <= 0) 0f else Float.MAX_VALUE
+                var dead = false
+                for (r in 1..cols) {
+                    cur[0] = r.toFloat()
+                    var rowMin = cur[0]
+                    for (j in 1..m) {
+                        val v = minOf(prev[j] + 1f, cur[j - 1] + 1f, prev[j - 1] + sub(t[j - 1], w[r - 1]))
+                        cur[j] = v; if (v < rowMin) rowMin = v
+                    }
+                    if (r >= m - 1 && cur[m] < bestEnd) bestEnd = cur[m]
+                    if (rowMin > maxCost) { dead = true; break }
+                    System.arraycopy(cur, 0, prev, 0, m + 1)
+                }
+                if (dead || bestEnd > maxCost || bestEnd <= 0f) continue
+                out += Cand(w, lx.score[idx] - 4f * bestEnd - 0.2f * (w.length - m), bestEnd)
+            }
+        }
+        val res = out.sortedByDescending { it.score }.distinctBy { it.word }.take(8)
+        if (!cancelled()) { if (stemCache.size > 96) stemCache.clear(); stemCache[key] = now to res }
+        return res.take(n)
+    }
 
     /** Every word within [maxCost] of [typed], the likeliest first (one pass over the list: a caller that needs a near and a wider reach reads both from it). */
     fun correctAll(code: String, typed: String, maxCost: Float, tc: TouchCtx? = null): List<Cand> {

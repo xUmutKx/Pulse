@@ -49,6 +49,8 @@ class KbState {
     // naming a shortcut for a clipboard item: the keys type into the name
     var clipName by mutableStateOf<String?>(null)
     var clipNameFor by mutableStateOf(0L)
+    // the clipboard search: the keys type into it while it is open (null = closed)
+    var clipQuery by mutableStateOf<String?>(null)
     var transFrom by mutableStateOf("tr")
     var transTo by mutableStateOf("en")
     var transOut by mutableStateOf("")

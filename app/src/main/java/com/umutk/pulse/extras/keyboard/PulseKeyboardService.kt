@@ -129,7 +129,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     // the copied text leaves the bar after two minutes even when nothing is typed: the bar is refreshed then (it only refreshed on a key before)
     private val quickExpiry = android.os.Handler(android.os.Looper.getMainLooper())
     private val quickExpire = Runnable { if (quickClip != null && !quickPinned && quickDeadline > 0L && SystemClock.uptimeMillis() >= quickDeadline) { quickClip = null; quickDeadline = 0L; updateSuggestions() } }
-    private fun armQuick() { quickExpiry.removeCallbacks(quickExpire); if (kbUp) { quickDeadline = SystemClock.uptimeMillis() + 10_000L; quickExpiry.postDelayed(quickExpire, 10_050L) } else quickDeadline = 0L }
+    private fun armQuick() { quickExpiry.removeCallbacks(quickExpire); if (kbUp) { quickDeadline = SystemClock.uptimeMillis() + 60_000L; quickExpiry.postDelayed(quickExpire, 60_050L) } else quickDeadline = 0L }
     private var lastEmail: String? = null
     private class Correction(val original: String, val corrected: String, val sep: String)
     private var lastCorrection: Correction? = null
@@ -629,10 +629,12 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             job?.cancel()
             job = scope.launch {
                 // (a burst of changes, e.g. while the notification panel is open and apps write their files, is looked at once after it calms down)
-                delay(600)
+                delay(150)
+                checkShot()
+                delay(250)
                 refreshClipItems()
                 checkShot(); checkVideo(); checkFile()
-                delay(900); checkShot(); checkVideo(); checkFile()
+                delay(700); checkShot(); checkVideo(); checkFile()
                 delay(2500); checkShot(); checkVideo(); checkFile()
                 delay(5000); checkShot(); checkVideo(); checkFile()
             }
@@ -1287,7 +1289,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     override fun onWindowShown() {
         kbUp = true
         // the copied text: away for over a minute, it is gone; otherwise it stays ten more seconds with the keyboard up
-        if (quickClip != null && !quickPinned) { if (SystemClock.uptimeMillis() - quickAt > 60_000L) { quickClip = null; quickDeadline = 0L } else armQuick() }
+        if (quickClip != null && !quickPinned) { if (SystemClock.uptimeMillis() - quickAt > 180_000L) { quickClip = null; quickDeadline = 0L } else armQuick() }
         applyCtsBlock()
         startShotWatch()
         // a screenshot taken in another app while this keyboard was away is offered the moment it comes back
@@ -1532,6 +1534,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         // the emoji search is open: the keys type into its box
         st.emojiQuery?.let { if (st.panel == "emoji") { st.emojiQuery = it + s; return } }
         st.clipName?.let { if (st.panel == "clip") { if (s.all { ch -> ch.isLetterOrDigit() }) st.clipName = it + s; return } }
+        st.clipQuery?.let { if (st.panel == "clip") { st.clipQuery = it + s; return } }
         if (st.panel == "vault") { if (s.all { ch -> ch.isLetterOrDigit() || ch in "@.-_ " }) { st.vaultQuery += s; refreshVault() }; return }
         if (st.trans) { st.transIn += s; scheduleTrans(); return }
         if (st.artOn) { st.artIn += s; return }
@@ -1998,6 +2001,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         captureEmail(c); commitNumber()
         st.emojiQuery?.let { if (st.panel == "emoji") { if (it.isNotEmpty() && !it.endsWith(" ")) st.emojiQuery = "$it "; return } }
         if (st.clipName != null && st.panel == "clip") return
+        st.clipQuery?.let { if (st.panel == "clip") { if (it.isNotEmpty() && !it.endsWith(" ")) st.clipQuery = "$it "; return } }
         if (st.panel == "vault") return
         if (st.trans) { if (st.transIn.isNotEmpty() && !st.transIn.endsWith(" ")) st.transIn += " "; return }
         if (st.artOn) { st.artIn += " "; return }
@@ -2030,6 +2034,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         val c = currentInputConnection ?: return
         termKey('\n')
         if (st.clipName != null && st.panel == "clip") { clipShortcutSave(); return }
+        if (st.clipQuery != null && st.panel == "clip") return
         if (st.panel == "vault") return
         if (st.trans) { transOp("apply"); return }
         captureEmail(c); commitNumber()
@@ -2051,6 +2056,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         termKey('\b')
         st.emojiQuery?.let { if (st.panel == "emoji") { st.emojiQuery = it.dropLast(1); return } }
         st.clipName?.let { if (st.panel == "clip") { st.clipName = it.dropLast(1); return } }
+        st.clipQuery?.let { if (st.panel == "clip") { st.clipQuery = it.dropLast(1); return } }
         if (st.panel == "vault") { st.vaultQuery = st.vaultQuery.dropLast(1); refreshVault(); return }
         if (st.trans && st.transIn.isNotEmpty()) { st.transIn = st.transIn.dropLast(1); scheduleTrans(); return }
         if (st.artOn) { if (st.artIn.isNotEmpty()) st.artIn = st.artIn.dropLast(1); return }
@@ -2315,7 +2321,10 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             // (a picture pasted from here stays in the clipboard list: it is kept there for its days like any other copy)
             // what was pasted is not offered again: the stack is emptied also when the chip was held (pinned), or the next picture would carry it along
             shotGroup = emptyList(); st.shotCount = 0; st.shotThumbs = emptyList()
-            if (!shotPinned) { shotItem = null; shotVideo = null; st.shotVideo = false; st.shotFile = ""; st.shotThumb = null }; updateSuggestions(); return
+            if (!shotPinned) { shotItem = null; shotVideo = null; st.shotVideo = false; st.shotFile = ""; st.shotThumb = null
+                // the slot empties in this same frame (the bar is worked out a moment later)
+                slotWords = arrayOf(slotWords.getOrElse(0) { "" }, slotWords.getOrElse(1) { "" }, ""); st.slots = listOf(st.slots.getOrElse(0) { "" }, st.slots.getOrElse(1) { "" }, "") }
+            updateSuggestions(); return
         }
         // the one-time code of a notification: typed as it is (no space after it), then gone
         if (i == 2 && st.slots.getOrNull(2)?.startsWith("\u0001🔑") == true) {
@@ -2461,6 +2470,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 val sel = c.getSelectedText(0)?.toString()?.trim()
                 c.performContextMenuAction(if (id == "cut") android.R.id.cut else android.R.id.copy)
                 if (!sel.isNullOrEmpty() && !st.incognito && !st.plain) st.clipItems = ClipStore.addText(this, sel)
+                // a cut or a copy made here waits in the bar's right slot too (the system listener can come late or not at all)
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ takeClip(false) }, 120L)
             }
             "paste" -> c.performContextMenuAction(android.R.id.paste)
             "undo" -> undoRedo(c, false)
@@ -3984,8 +3995,24 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         // a suggestion is the typed word carried on, or a word within a letter or two of it (marks folded): never one with nothing in common ("mm" never offers "ya")
         val others = (comp.map { it.word } + corr.map { it.word } + nnScore.keys).distinct().filter { it != lower && it != fix?.word && !KeyboardDictionary.isBanned(it) && plausible(lower, it) }
             .let { o -> if (nnScore.isEmpty()) o else o.sortedByKeyOnce { nnScore[it] ?: -1e9f } }
-            // the real words (a word of the list, or a learned one) stand before anything else
-            .let { o -> val (real, rest) = o.partition { w -> codes.any { KeyboardDictionary.isWord(it, w) } }; real + rest }
+            // the words of the dictionary first, then the learned ones; a word no list holds and nothing learned is not offered at all (only two words split by a space)
+            .let { o ->
+                val (listed, rest0) = o.partition { w -> codes.any { KeyboardDictionary.inLexicon(it, w) } }
+                val (learnedW, rest) = rest0.partition { w -> codes.any { KeyboardDictionary.isWord(it, w) } }
+                listed + learnedW + rest.filter { w -> w.contains(' ') && w.split(' ').all { p -> codes.any { KeyboardDictionary.isWord(it, p) } } }
+            }
+            // a slip in the first letters of a longer word: no word starts like it, so the words whose beginning is near it come first
+            // (before, the right word only came once the slip was deleted)
+            .let { o ->
+                if (fast || valid || comp.isNotEmpty() || lower.length < 4 || stretched || keepCase) o
+                else {
+                    val fz = candCodes.flatMap { KeyboardDictionary.fuzzyComplete(it, lower, if (lower.length >= 7) 1.6f else 1.05f, 4) }
+                        .sortedByKeyOnce { it.score + KeyboardDictionary.pairBoost(prev, it.word, prev2) }.map { it.word }
+                        .filter { it != lower && it != fix?.word && !KeyboardDictionary.isBanned(it) }
+                    val near1 = o.filter { w -> corr.any { it.word == w && it.cost <= .7f } }
+                    (near1 + fz + o).distinct()
+                }
+            }
         // a word nothing is near (a slip the rule cannot reach): the bar is not left empty. A wider look for near words, and two words run together ("kşabye": "kısa bye")
         val others2 = if (!fast && fix == null && others.size < 2 && lower.length >= 3 && !stretched && !keepCase) {
             val wide = candCodes.flatMap { KeyboardDictionary.correct(it, lower, limit + 1.6f, tc) }.filter { it.word != lower && !KeyboardDictionary.isBanned(it.word) }
