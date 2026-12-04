@@ -16,8 +16,10 @@ import java.util.concurrent.TimeUnit
 /** Every 30 minutes, in the background: the forecast of the saved place is read again, so the page and the widgets open with fresh numbers. */
 class WeatherRefreshWorker(private val app: Context, params: WorkerParameters) : CoroutineWorker(app, params) {
     override suspend fun doWork(): androidx.work.ListenableWorker.Result = withContext(Dispatchers.IO) {
-        val place = WeatherStore.savedPlace(app) ?: return@withContext androidx.work.ListenableWorker.Result.success()
-        runCatching {
+        // a widget asking only for the transparent clock-weather widget's places (its minute alarm) skips the main forecast
+        val clearOnly = inputData.getBoolean(CLEAR_ONLY, false)
+        val place = WeatherStore.savedPlace(app)
+        if (!clearOnly && place != null) runCatching {
             val raw = WeatherApi.forecast(place.lat, place.lon)
             val aqi = WeatherApi.airQuality(place.lat, place.lon)
             WeatherStore.saveCache(app, place.name, raw, aqi, WeatherApi.extras(place.lat, place.lon, WeatherStore.source(app) == "mgm", WeatherStore.combine(app)))
@@ -30,8 +32,22 @@ class WeatherRefreshWorker(private val app: Context, params: WorkerParameters) :
     }
 }
 
+internal const val CLEAR_ONLY = "clear_only"
+
 object WeatherAuto {
     private const val NAME = "weather_refresh"
+
+    /**
+     * One fetch as soon as the network allows, for a widget whose saved copy is old. Widgets call this from their broadcast instead of fetching there, so an
+     * update broadcast never waits on the network; a fetch already queued or running is kept (no pile-up from the minute alarm).
+     */
+    fun fetchNow(c: Context, clearOnly: Boolean = false) {
+        val req = androidx.work.OneTimeWorkRequestBuilder<WeatherRefreshWorker>()
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .setInputData(androidx.work.workDataOf(CLEAR_ONLY to clearOnly))
+            .build()
+        WorkManager.getInstance(c).enqueueUniqueWork(if (clearOnly) "weather_now_clear" else "weather_now", androidx.work.ExistingWorkPolicy.KEEP, req)
+    }
 
     /** Queues the periodic refresh once (an existing one is kept). */
     fun ensure(c: Context) {

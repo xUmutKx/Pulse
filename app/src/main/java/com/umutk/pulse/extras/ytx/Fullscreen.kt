@@ -176,14 +176,19 @@ class PipController(private val activity: ComponentActivity) {
     }
 
     /** The window is open: its buttons are drawn again (the middle one follows play and pause). */
+    private var shownPlaying: Boolean? = null
     fun refresh() {
         if (!supported) return
+        // the buttons are set again only when play / pause really changed: setting the same ones over and over made them flicker
+        if (shownPlaying == playing) return
+        shownPlaying = playing
         runCatching { activity.setPictureInPictureParams(PictureInPictureParams.Builder().setActions(remoteActions()).build()) }
     }
 
 
     fun enter(videoAspect: Float): Boolean {
         if (!supported) return false
+        shownPlaying = playing
 
         val ratio = videoAspect.coerceIn(0.42f, 2.38f)
         val params = PictureInPictureParams.Builder()
@@ -198,6 +203,7 @@ class PipController(private val activity: ComponentActivity) {
 
     fun updateAutoPip(enabled: Boolean, videoAspect: Float = 16f / 9f) {
         if (!supported) return
+        shownPlaying = playing
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
             val builder = PictureInPictureParams.Builder()
                 .setAutoEnterEnabled(enabled)

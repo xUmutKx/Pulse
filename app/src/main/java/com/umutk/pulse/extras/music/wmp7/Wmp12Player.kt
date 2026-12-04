@@ -308,7 +308,7 @@ private fun WmpLibrary(
         // the toolbar: Play all, Shuffle all, and how many songs there are
         Row(Modifier.fillMaxWidth().background(Color(0x22FFFFFF)).padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(tr("Play all", "Tümünü çal") + " ▾", color = W_TEXT, fontSize = 12.sp, modifier = Modifier.clickable { if (flat.isNotEmpty()) onPlay(flat, 0) })
-            Text(tr("Shuffle all", "Tümünü karıştır") + " ▾", color = W_TEXT, fontSize = 12.sp, modifier = Modifier.clickable { if (flat.isNotEmpty()) onPlay(flat.shuffled(), 0) })
+            Text(tr("Shuffle all", "Tümünü karıştır") + " ▾", color = W_TEXT, fontSize = 12.sp, modifier = Modifier.clickable { if (flat.isNotEmpty()) { com.umutk.pulse.extras.music.PlayModes.shuffleListNext(); onPlay(flat.shuffled(), 0) } })
             Spacer(Modifier.weight(1f))
             Text(tr("${flat.size} songs", "${flat.size} şarkı"), color = W_SUB, fontSize = 11.sp)
         }

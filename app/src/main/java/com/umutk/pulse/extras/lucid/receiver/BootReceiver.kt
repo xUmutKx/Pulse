@@ -15,22 +15,23 @@ class BootReceiver : BroadcastReceiver() {
             intent.action == Intent.ACTION_LOCKED_BOOT_COMPLETED ||
             intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
 
-            Log.d("BootReceiver", "Boot completed. Rescheduling alarms.")
+            Log.d("BootReceiver", "${intent.action}: rescheduling alarms in the background.")
 
-            val app = AlarmApplication.of(context)
-            val repository = app.repository
-
+            // nothing on the main thread: the database (and the app object that opens it) is reached on the IO thread, and the broadcast ends when that is done
+            val pending = goAsync()
+            val appCtx = context.applicationContext
             CoroutineScope(Dispatchers.IO).launch {
-                val activeAlarms = repository.getActiveAlarmsSync()
-                for (alarm in activeAlarms) {
-                    runCatching { AlarmScheduler.scheduleAlarm(context, alarm) }
-                        .onFailure { e ->
-                            Log.e(
-                                "BootReceiver",
-                                "Unable to reschedule alarm ${alarm.id} after boot",
-                                e
-                            )
-                        }
+                try {
+                    val repository = AlarmApplication.of(appCtx).repository
+                    val activeAlarms = repository.getActiveAlarmsSync()
+                    for (alarm in activeAlarms) {
+                        runCatching { AlarmScheduler.scheduleAlarm(appCtx, alarm) }
+                            .onFailure { e -> Log.e("BootReceiver", "Unable to reschedule alarm ${alarm.id}", e) }
+                    }
+                } catch (e: Exception) {
+                    Log.e("BootReceiver", "Rescheduling failed", e)
+                } finally {
+                    pending.finish()
                 }
             }
         }

@@ -125,13 +125,21 @@ private class QrCamera(ctx: Context, private val preview: Surface, private val s
 
 /** Full-screen camera finder; [onText] gets the first QR code read, then the window closes. Needs the camera permission. */
 @Composable
-fun QrScanDialog(onText: (String) -> Unit, onClose: () -> Unit) {
+fun QrScanDialog(onText: (String) -> Unit, onPhoto: (() -> Unit)? = null, onClose: () -> Unit) {
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) { QrFinder(onText, onPhoto, onClose) }
+}
+
+/**
+ * The camera finder drawn in place (the scanner activity shows it over its page, no extra window): the back camera's picture, the frame, Cancel, and — when the
+ * camera cannot start, or for a code that does not read live — [onPhoto], which takes a still picture with the camera app and reads the code in it.
+ */
+@Composable
+fun QrFinder(onText: (String) -> Unit, onPhoto: (() -> Unit)? = null, onClose: () -> Unit) {
     var cam by remember { mutableStateOf<QrCamera?>(null) }
     // a camera that cannot give the first size (some phones refuse 16:9 with a second stream) is opened again at 640 x 480; what failed is shown, never a black screen
     var err by remember { mutableStateOf<String?>(null) }
     DisposableEffect(Unit) { onDispose { cam?.stop() } }
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
             AndroidView(factory = { c ->
                 TextureView(c).apply {
                     var tries = 0
@@ -157,7 +165,29 @@ fun QrScanDialog(onText: (String) -> Unit, onClose: () -> Unit) {
             }, modifier = Modifier.fillMaxWidth().aspectRatio(9f / 16f))   // the phone is upright: the 16:9 picture stands as 9:16
             Box(Modifier.size(240.dp).clip(RoundedCornerShape(16.dp)).border(3.dp, Look.accent, RoundedCornerShape(16.dp)))
             err?.let { androidx.compose.material3.Text(it, color = Color.White, modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(24.dp)) }
-            Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(24.dp)) { PButton(tr("Cancel", "İptal")) { onClose() } }
+        Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (onPhoto != null) PButton(tr("Photo", "Fotoğraf")) { cam?.stop(); cam = null; onPhoto() }
+            PButton(tr("Cancel", "İptal")) { onClose() }
         }
     }
 }
+
+/**
+ * Reads a code from a picture (a photo taken by the camera app, or one picked from the gallery): scaled down to about 1600 pixels, then ZXing tries it as it is,
+ * inverted, and turned a quarter (a barcode lying across the photo). Runs on the calling thread: call it off the main thread.
+ */
+fun decodeQrImage(ctx: Context, uri: android.net.Uri): String? = runCatching {
+    val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    ctx.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, o) }
+    var sample = 1
+    while (o.outWidth / sample > 1600 || o.outHeight / sample > 1600) sample *= 2
+    val bmp = ctx.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }) } ?: return null
+    val zx = MultiFormatReader().apply { setHints(mapOf(DecodeHintType.POSSIBLE_FORMATS to BARCODE_FORMATS, DecodeHintType.TRY_HARDER to true)) }
+    fun read(b: android.graphics.Bitmap): String? {
+        val px = IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }
+        val src = com.google.zxing.RGBLuminanceSource(b.width, b.height, px)
+        return runCatching { zx.decodeWithState(BinaryBitmap(HybridBinarizer(src))).text }.getOrNull().also { zx.reset() }
+            ?: runCatching { zx.decodeWithState(BinaryBitmap(HybridBinarizer(src.invert()))).text }.getOrNull().also { zx.reset() }
+    }
+    read(bmp) ?: read(android.graphics.Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, android.graphics.Matrix().apply { postRotate(90f) }, true))
+}.getOrNull()

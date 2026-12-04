@@ -15,11 +15,22 @@ import com.umutk.pulse.tr
 
 /** Redraws the weather widgets from the saved forecast; a fetch goes through [WeatherWidgetBase.onUpdate]. */
 object WeatherWidgets {
+    /** [PulseWidget.contentFor] for [id], or the plain fallback when drawing fails (the launcher then never shows "Can't load widget"). */
+    fun safe(w: PulseWidget, c: Context, id: Int): RemoteViews = try {
+        w.contentFor(c, id, WidgetStyles.of(c, id))
+    } catch (e: Exception) {
+        android.util.Log.e("WeatherWidgets", "${w.javaClass.simpleName} ($id) could not be drawn", e)
+        RemoteViews(c.packageName, R.layout.widget_fallback)
+    }
+
+    /** Redraws the weather widgets on the widget thread (safe to call from the main thread). */
+    fun refreshAllAsync(c: Context) { val app = c.applicationContext; WidgetAsync.post { refreshAll(app) } }
+
     fun refreshAll(c: Context) {
         val mgr = AppWidgetManager.getInstance(c)
         listOf(WeatherWidget(), WeatherWideWidget(), WeatherDetailWidget(), WeatherClearWidget(), WeatherSceneWidget(), WeatherDailyWidget(), WeatherHourlyWidget(), WeatherNowDailyWidget(), WeatherNowHourlyWidget(), WeatherDailyHourlyWidget(), WeatherAllWidget()).forEach { w ->
             mgr.getAppWidgetIds(ComponentName(c, w.javaClass)).forEach { id ->
-                mgr.updateAppWidget(id, w.contentFor(c, id, WidgetStyles.of(c, id)))
+                mgr.updateAppWidget(id, safe(w, c, id))
             }
         }
     }
@@ -67,26 +78,25 @@ abstract class WeatherWidgetBase(private val wide: Boolean, private val detail: 
         }
     }
 
+    // everything runs on the widget thread (no drawing, file or network work on the main thread: an update broadcast that waits times out as an ANR)
     override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
-        super.onUpdate(ctx, mgr, ids)
-        com.umutk.pulse.extras.weather.WeatherAuto.ensure(ctx)
-        val place = WeatherStore.savedPlace(ctx) ?: return
-        val old = WeatherStore.cached(ctx)
-        // a copy from before midnight is read again at once (its first day is yesterday), even when it is under an hour old
-        val sameDay = old != null && java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).let { it.format(java.util.Date(old.at)) == it.format(java.util.Date()) }
-        if (old != null && sameDay && System.currentTimeMillis() - old.at < MAX_AGE_MS) return
-        val pending = goAsync()
-        Thread {
-            try {
-                val raw = WeatherApi.forecast(place.lat, place.lon)
-                WeatherStore.saveCache(ctx, place.name, raw, old?.aqi ?: -1, WeatherApi.extras(place.lat, place.lon, WeatherStore.source(ctx) == "mgm", WeatherStore.combine(ctx)))
-                WeatherWidgets.refreshAll(ctx)
-            } catch (e: Exception) {
-                // keep the saved copy on screen; the next update tries again
-            } finally {
-                pending.finish()
-            }
-        }.start()
+        val app = ctx.applicationContext
+        WidgetAsync.run(this) {
+            ids.forEach { mgr.updateAppWidget(it, WeatherWidgets.safe(this, app, it)) }
+            com.umutk.pulse.extras.weather.WeatherAuto.ensure(app)
+            if (WeatherStore.savedPlace(app) == null) return@run
+            val old = WeatherStore.cached(app)
+            // a copy from before midnight is read again at once (its first day is yesterday), even when it is under an hour old
+            val sameDay = old != null && java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).let { it.format(java.util.Date(old.at)) == it.format(java.util.Date()) }
+            if (old != null && sameDay && System.currentTimeMillis() - old.at < MAX_AGE_MS) return@run
+            // the fetch is queued, never made inside the broadcast; the job redraws every weather widget when it is done
+            com.umutk.pulse.extras.weather.WeatherAuto.fetchNow(app)
+        }
+    }
+
+    override fun onAppWidgetOptionsChanged(ctx: Context, mgr: AppWidgetManager, id: Int, o: android.os.Bundle?) {
+        val app = ctx.applicationContext
+        WidgetAsync.run(this) { mgr.updateAppWidget(id, WeatherWidgets.safe(this, app, id)) }
     }
 
     private fun openWeather(c: Context, id: Int): PendingIntent {

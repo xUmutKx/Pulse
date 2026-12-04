@@ -105,10 +105,11 @@ private fun prefs(c: Context) = c.getSharedPreferences("music_hub", Context.MODE
 private fun ExtraPlayerFrame(onSettings: () -> Unit, content: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize()) {
         content()
-        Box(
-            Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp).size(44.dp).clip(CircleShape).background(Color.Black.copy(alpha = .38f)).clickable(onClick = onSettings),
-            contentAlignment = Alignment.Center,
-        ) { PIcon("settings", Color.White, 22.dp) }
+        Row(Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // the year in music (the recap stories), then the settings
+            Box(Modifier.size(44.dp).clip(CircleShape).background(Color.Black.copy(alpha = .38f)).clickable { MusicNav.yearRecap = true }, contentAlignment = Alignment.Center) { PIcon("star", Color.White, 22.dp) }
+            Box(Modifier.size(44.dp).clip(CircleShape).background(Color.Black.copy(alpha = .38f)).clickable(onClick = onSettings), contentAlignment = Alignment.Center) { PIcon("settings", Color.White, 22.dp) }
+        }
     }
 }
 
@@ -123,6 +124,8 @@ object MusicNav {
     var artist by androidx.compose.runtime.mutableStateOf<String?>(null)
     /** An album whose page the library opens (the search page asks for it). */
     var album by androidx.compose.runtime.mutableStateOf<String?>(null)
+    /** The year in music stories are asked for (from a player's menu or the settings); the music screen opens them. */
+    var yearRecap by androidx.compose.runtime.mutableStateOf(false)
     /** The search text, kept while the search page is left for an artist or album page. */
     var searchQuery by androidx.compose.runtime.mutableStateOf("")
     /** True while the artist or album page was opened from the search: Back returns to the search. */
@@ -234,6 +237,8 @@ private fun MusicHubBody(onBack: () -> Unit) {
         // radio and the music recap open from the player, in its own dark look
         if (radioOpen) Box(Modifier.fillMaxSize().background(Color.Black)) { com.umutk.pulse.extras.radio.RadioScreen({ radioOpen = false }, ink = Color.White, sub = Color.White.copy(alpha = .6f), accent = Color(0xFFC6FF3D)) }
         if (recapOpen) Box(Modifier.fillMaxSize()) { com.umutk.pulse.extras.music.stats.RecapScreen { recapOpen = false } }
+        // the year in music: story pages over every look of the player
+        if (MusicNav.yearRecap) Box(Modifier.fillMaxSize()) { com.umutk.pulse.extras.music.stats.YearRecapStory { MusicNav.yearRecap = false } }
         if (onlineOpen) Box(Modifier.fillMaxSize().background(com.umutk.pulse.pageBg)) { WebMusicHub { onlineOpen = false } }
         if (browseOpen) OnlineBrowse { browseOpen = false }
         if (spotifyOpen) Box(Modifier.fillMaxSize().background(com.umutk.pulse.pageBg)) { com.umutk.pulse.extras.spotify.SpotifyHub.Screen { spotifyOpen = false } }
@@ -254,6 +259,9 @@ private fun MusicHubBody(onBack: () -> Unit) {
                     Box(Modifier.size(40.dp).clickable { settingsOpen = false; rev++ }, contentAlignment = Alignment.Center) { PIcon("back", ink, 22.dp) }
                     Text(tr("Player settings", "Oynatıcı ayarları"), color = ink, fontSize = 18.sp, modifier = Modifier.padding(start = 8.dp))
                 }
+                }
+                if (!inCat) Row(Modifier.fillMaxWidth().clickable { settingsOpen = false; MusicNav.yearRecap = true }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PIcon("star", ink, 22.dp); Text(tr("Your year in music", "Müzikle geçen yılın"), color = ink, fontSize = 16.sp, modifier = Modifier.padding(start = 12.dp))
                 }
                 if (!inCat) Spacer(Modifier.height(12.dp))
                 MusicSettingsSections(

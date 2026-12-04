@@ -700,11 +700,12 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
             // (five where it takes five; with three, a series keeps previous / play / next and the 10 seconds go to a single video)
             val many = items.size > 1
             val room = runCatching { act?.maxNumPictureInPictureActions ?: 3 }.getOrDefault(3)
-            val playBtn = if (player.isPlaying) ra("pause", android.R.drawable.ic_media_pause, "Pause", 2) else ra("play", android.R.drawable.ic_media_play, "Play", 3)
-            val prev = ra("prev", android.R.drawable.ic_media_previous, "Previous", 5)
-            val next = ra("next", android.R.drawable.ic_media_next, "Next", 6)
-            val back = ra("back", android.R.drawable.ic_media_rew, "-10", 1)
-            val fwd = ra("fwd", android.R.drawable.ic_media_ff, "+10", 4)
+            // Pulse's own flat white glyphs: the old framework media pictures carried a pressed / focused shade of their own (the "highlight" on the window's buttons)
+            val playBtn = if (player.isPlaying) ra("pause", com.umutk.pulse.R.drawable.ic_notif_pause, "Pause", 2) else ra("play", com.umutk.pulse.R.drawable.ic_notif_play, "Play", 3)
+            val prev = ra("prev", com.umutk.pulse.R.drawable.ic_notif_prev, "Previous", 5)
+            val next = ra("next", com.umutk.pulse.R.drawable.ic_notif_next, "Next", 6)
+            val back = ra("back", com.umutk.pulse.R.drawable.ic_notif_rew, "-10", 1)
+            val fwd = ra("fwd", com.umutk.pulse.R.drawable.ic_notif_fwd, "+10", 4)
             b.setActions(when {
                 many && room >= 5 -> listOf(prev, back, playBtn, fwd, next)
                 many -> listOf(prev, playBtn, next)
@@ -712,6 +713,15 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
             })
         }
         return b.build()
+    }
+    // the window's buttons are set once per real change (play / pause, the size of the video, the list, the auto-enter rule), never again for the same state:
+    // setting the same buttons over and over made them flicker and swap a moment after the window opened
+    val pipSig = remember { arrayOf("") }
+    fun pushPip(force: Boolean = false) {
+        val sig = listOf(player.isPlaying, playing, bg, prefs.autoPip, vsize.width, vsize.height, items.size > 1).joinToString("|")
+        if (!force && sig == pipSig[0]) return
+        pipSig[0] = sig
+        pipParams()?.let { runCatching { act?.setPictureInPictureParams(it) } }
     }
     DisposableEffect(player) {
         val rc = object : android.content.BroadcastReceiver() {
@@ -724,7 +734,7 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
                     "prev" -> player.seekToPreviousMediaItem()
                     "next" -> player.seekToNextMediaItem()
                 }
-                pipParams()?.let { runCatching { act?.setPictureInPictureParams(it) } }
+                pushPip()
             }
         }
         val f = android.content.IntentFilter("com.umutk.pulse.PIP_CTL")
@@ -736,7 +746,7 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
         var last = player.isPlaying
         while (true) {
             delay(400)
-            if (player.isPlaying != last) { last = player.isPlaying; if (inPip) pipParams()?.let { runCatching { act?.setPictureInPictureParams(it) } } }
+            if (player.isPlaying != last) { last = player.isPlaying; pushPip() }
         }
     }
 
@@ -766,7 +776,7 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
         "sleep" -> sleepAt > 0 || sleepEnd
         else -> false
     }
-    LaunchedEffect(playing, vsize, bg, rev) { pipParams()?.let { pp -> runCatching { act?.setPictureInPictureParams(pp) } } }
+    LaunchedEffect(playing, vsize, bg, rev) { pushPip() }
 
     val audio = remember { ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     val maxVol = remember { audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1) }

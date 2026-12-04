@@ -433,8 +433,19 @@ object WeatherApi {
 object WeatherFmt {
     fun imperial(c: Context) = WeatherStore.units(c) == "f"
 
-    /** Temperature in the chosen unit, rounded, with the degree sign. */
-    fun temp(v: Double, f: Boolean): String = "%.0f°".format(if (f) v * 9 / 5 + 32 else v)
+    /**
+     * Temperature in the chosen unit with the degree sign: whole degrees, except near zero, where a rounded "-0" or "0" would hide the sign and the size,
+     * so it shows two decimals (-0.11°, 0.32°).
+     */
+    fun temp(v: Double, f: Boolean): String = deg(if (f) v * 9 / 5 + 32 else v)
+
+    /** [temp] for a value already in its unit. */
+    fun deg(t: Double): String {
+        if (t.isNaN()) return "--"
+        if (kotlin.math.abs(t) >= 0.5) return "%.0f°".format(java.util.Locale.US, t)
+        val two = "%.2f".format(java.util.Locale.US, t)
+        return if (two == "0.00" || two == "-0.00") "0°" else "$two°"
+    }
 
     fun wind(v: Double, f: Boolean): String = if (f) "%.0f mph".format(v * 0.621371) else "%.0f km/h".format(v)
 

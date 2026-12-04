@@ -253,7 +253,7 @@ fun MaterialPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Mo
     fun playPicked(list: List<Track>, index: Int, shuffled: Boolean) {
         com.umutk.pulse.extras.music.PlayModes.setShuffle(ctx, com.umutk.pulse.extras.music.ShuffleKind.OFF)
         modesPrefs.edit().putBoolean("queue_shuffled", shuffled).apply(); shuffle = shuffled
-        if (shuffled) engine.playQueue(list.shuffled()) else engine.playQueue(list, index)
+        if (shuffled) { com.umutk.pulse.extras.music.PlayModes.shuffleListNext(); engine.playQueue(list.shuffled()) } else engine.playQueue(list, index)
     }
     var repeat by remember { mutableIntStateOf(engine.player.repeatMode) }
     LaunchedEffect(st.isPlaying, st.current) {

@@ -23,6 +23,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.ui.zIndex
+import androidx.activity.compose.setContent
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -44,7 +49,6 @@ import com.umutk.pulse.PHead
 import com.umutk.pulse.PIcon
 import com.umutk.pulse.PSwitch
 import com.umutk.pulse.T
-import com.umutk.pulse.ToolOpenActivity
 import com.umutk.pulse.pageBg
 import com.umutk.pulse.tr
 import org.json.JSONArray
@@ -88,9 +92,33 @@ object QrHistory {
     }.getOrDefault(false)
 }
 
-/** Starts the QR reader page at once (a Toolkit tile and the Quick Settings tile both use it). */
+/** Starts the QR reader at once, in its own scanner window (a Toolkit tile and the Quick Settings tile both use it). */
 fun startQrReader(c: Context) {
-    c.startActivity(Intent(c, ToolOpenActivity::class.java).putExtra("route", "qr").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    c.startActivity(qrIntent(c))
+}
+
+internal fun qrIntent(c: Context) = Intent(c, QrScanActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+
+/**
+ * The QR reader's own window: the camera finder opens with it (no trampoline, no second window over the page), the result, the history and the setting under it.
+ * It wears the look of the extra tools and gives Pulse's own look back when it stops.
+ */
+class QrScanActivity : androidx.activity.ComponentActivity() {
+    private var ownResolved: com.umutk.pulse.PTheme? = null
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        super.onCreate(savedInstanceState)
+        com.umutk.pulse.Cfg.load(this); com.umutk.pulse.Opt.load(this)
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+        val look = com.umutk.pulse.ExtraToolLook.get(this)
+        setContent {
+            com.umutk.pulse.LookHost(lookId = look) { th ->
+                Box(Modifier.fillMaxSize().background(th.bg).statusBarsPadding().navigationBarsPadding()) { QrPage { finish() } }
+            }
+        }
+    }
+    override fun onPause() { super.onPause(); ownResolved = com.umutk.pulse.Look.resolved }
+    override fun onResume() { super.onResume(); ownResolved?.let { com.umutk.pulse.Look.resolved = it } }
+    override fun onStop() { super.onStop(); com.umutk.pulse.AppLookGuard.leave(this) }
 }
 
 /**
@@ -112,11 +140,35 @@ fun QrPage(back: () -> Unit) {
     var history by remember { mutableStateOf(QrHistory.list(ctx)) }
     var auto by remember { mutableStateOf(QrHistory.autoOpen(ctx)) }
     LaunchedEffect(Unit) { if (!granted) ask.launch(Manifest.permission.CAMERA) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var none by remember { mutableStateOf(false) }
     fun got(t: String) {
-        QrHistory.add(ctx, t); history = QrHistory.list(ctx); last = t
+        QrHistory.add(ctx, t); history = QrHistory.list(ctx); last = t; none = false
         if (auto) QrHistory.link(t)?.let { QrHistory.open(ctx, it) }
     }
-    if (scanning && granted) { QrScanDialog({ got(it) }) { scanning = false; if (last == null) back() } }
+    // a picture (from the camera app or the gallery) is read off the main thread
+    fun readPicture(u: Uri) {
+        scope.launch {
+            val t = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { decodeQrImage(ctx, u) }
+            if (t != null) got(t) else none = true
+        }
+    }
+    // the fallback when the live camera cannot start or read: a still photo by the camera app, written to a file of Pulse's cache, then read
+    val shotUri = remember { mutableStateOf<Uri?>(null) }
+    val shoot = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok -> val u = shotUri.value; if (ok && u != null) readPicture(u) }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { u -> if (u != null) readPicture(u) }
+    fun photo() {
+        scanning = false
+        val f = java.io.File(ctx.cacheDir, "qr/shot.jpg").also { it.parentFile?.mkdirs(); it.delete() }
+        val u = runCatching { androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f) }.getOrNull()
+        shotUri.value = u
+        if (u == null || runCatching { shoot.launch(u) }.isFailure) runCatching { pick.launch("image/*") }
+    }
+    if (scanning && granted) {
+        // drawn over the page in this window (not a separate dialog window): the camera picture, Cancel and Photo
+        Box(Modifier.fillMaxSize().zIndex(10f)) { QrFinder(onText = { got(it) }, onPhoto = { photo() }, onClose = { scanning = false; if (last == null && !none) back() }) }
+        return
+    }
     Column(Modifier.fillMaxSize().background(pageBg).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         PHead(tr("QR reader", "QR okuyucu"))
         if (!granted) PCard {
@@ -139,7 +191,12 @@ fun QrPage(back: () -> Unit) {
                 }
             }
         }
-        if (granted) PButton(tr("Scan", "Tara"), Modifier.fillMaxWidth()) { scanning = true }
+        if (none) PCard { Text(tr("No code found in the picture", "Resimde kod bulunamadı"), color = T.text, fontSize = 14.sp) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (granted) PButton(tr("Scan", "Tara"), Modifier.weight(1f)) { none = false; scanning = true }
+            PButton(tr("Photo", "Fotoğraf"), Modifier.weight(1f)) { photo() }
+            PButton(tr("Picture", "Resim"), Modifier.weight(1f)) { runCatching { pick.launch("image/*") } }
+        }
         PCard {
             Row(Modifier.fillMaxWidth().clickable { auto = !auto; QrHistory.setAutoOpen(ctx, auto) }, verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -170,7 +227,8 @@ class QrTile : TileService() {
         qsTile?.apply { label = tr("QR reader", "QR okuyucu"); state = Tile.STATE_INACTIVE; updateTile() }
     }
     override fun onClick() {
-        val i = Intent(this, ToolOpenActivity::class.java).putExtra("route", "qr").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        // straight to the scanner window (no trampoline activity in between: a start from one could be dropped)
+        val i = qrIntent(this)
         if (android.os.Build.VERSION.SDK_INT >= 34) startActivityAndCollapse(PendingIntent.getActivity(this, 7301, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         else @Suppress("DEPRECATION") startActivityAndCollapse(i)
         // startActivityAndCollapse already closes the panel: a second start here cancelled the reader

@@ -51,25 +51,28 @@ class WeatherClearWidget : PulseWidget() {
     }
 
     override fun onReceive(ctx: Context, intent: Intent) {
+        val app = ctx.applicationContext
         if (intent.action == ACTION_MINUTE) {
-            // the clock moves with the minute: the widgets are drawn again from the saved forecast (no network)
-            val mgr = AppWidgetManager.getInstance(ctx)
-            val ids = mgr.getAppWidgetIds(ComponentName(ctx, WeatherClearWidget::class.java))
-            if (ids.isEmpty()) ctx.getSystemService(AlarmManager::class.java)?.cancel(minutePending(ctx))
-            else {
-                ids.forEach { mgr.updateAppWidget(it, contentFor(ctx, it, WidgetStyles.of(ctx, it))) }
-                // and the numbers are read again every minute (a minute-old copy is kept as it is)
-                refresh(ctx, goAsync())
+            // the clock moves with the minute: the widgets are drawn again from the saved forecast on the widget thread (no network, nothing on the main thread)
+            WidgetAsync.run(this) {
+                val mgr = AppWidgetManager.getInstance(app)
+                val ids = mgr.getAppWidgetIds(ComponentName(app, WeatherClearWidget::class.java))
+                if (ids.isEmpty()) app.getSystemService(AlarmManager::class.java)?.cancel(minutePending(app))
+                else {
+                    ids.forEach { mgr.updateAppWidget(it, WeatherWidgets.safe(this, app, it)) }
+                    // and the numbers are read again when a copy is old (a queued job; the broadcast never waits on the network)
+                    refresh(app, ids)
+                }
             }
             return
         }
         if (intent.action == ACTION_NEXT) {
             val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0)
-            if (id != 0) {
-                val n = placesOf(ctx).size
-                prefs(ctx).edit().putInt("idx_$id", (indexOf(ctx, id) + 1) % n).apply()
-                AppWidgetManager.getInstance(ctx).updateAppWidget(id, contentFor(ctx, id, WidgetStyles.of(ctx, id)))
-                refresh(ctx, goAsync())
+            if (id != 0) WidgetAsync.run(this) {
+                val n = placesOf(app).size
+                prefs(app).edit().putInt("idx_$id", (indexOf(app, id) + 1) % n).apply()
+                AppWidgetManager.getInstance(app).updateAppWidget(id, WeatherWidgets.safe(this, app, id))
+                refresh(app, intArrayOf(id))
             }
             return
         }
@@ -77,9 +80,18 @@ class WeatherClearWidget : PulseWidget() {
     }
 
     override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
-        super.onUpdate(ctx, mgr, ids)
-        refresh(ctx, goAsync())
-        scheduleMinute(ctx)
+        val app = ctx.applicationContext
+        WidgetAsync.run(this) {
+            ids.forEach { mgr.updateAppWidget(it, WeatherWidgets.safe(this, app, it)) }
+            com.umutk.pulse.extras.weather.WeatherAuto.ensure(app)
+            refresh(app, ids)
+            scheduleMinute(app)
+        }
+    }
+
+    override fun onAppWidgetOptionsChanged(ctx: Context, mgr: AppWidgetManager, id: Int, o: android.os.Bundle?) {
+        val app = ctx.applicationContext
+        WidgetAsync.run(this) { mgr.updateAppWidget(id, WeatherWidgets.safe(this, app, id)) }
     }
 
     private fun minutePending(ctx: Context) = PendingIntent.getBroadcast(ctx, 9500,
@@ -92,10 +104,13 @@ class WeatherClearWidget : PulseWidget() {
         am.setRepeating(AlarmManager.RTC, next, 60_000L, minutePending(ctx))
     }
 
-    /** Fetches the places the placed widgets show when their saved copy is over a minute old (the minute alarm asks), then redraws them. */
-    private fun refresh(ctx: Context, pending: android.content.BroadcastReceiver.PendingResult) {
-        com.umutk.pulse.extras.weather.WeatherAuto.ensure(ctx)
-        Thread { try { fetchAll(ctx) } finally { pending.finish() } }.start()
+    /** Queues a fetch of the places [ids] show when one of their saved copies is over a minute old; the job runs [fetchAll] and redraws them. */
+    private fun refresh(ctx: Context, ids: IntArray) {
+        val places = placesOf(ctx)
+        val stale = ids.map { places[indexOf(ctx, it).coerceIn(0, places.lastIndex)] }.distinct().any { pl ->
+            System.currentTimeMillis() - prefs(ctx).getLong("at_" + key(pl), 0L) >= 55_000L || prefs(ctx).getString("raw_" + key(pl), null) == null
+        }
+        if (stale) com.umutk.pulse.extras.weather.WeatherAuto.fetchNow(ctx, clearOnly = true)
     }
 
     /** The same on the calling thread; the background refresh of the weather page calls it too, so the widgets stay fresh without the page being opened. */

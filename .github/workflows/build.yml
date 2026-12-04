@@ -74,10 +74,35 @@ jobs:
       PULSE_STORE_PASSWORD: ${{ secrets.PULSE_STORE_PASSWORD }}
       PULSE_KEY_PASSWORD: ${{ secrets.PULSE_KEY_PASSWORD }}
     steps:
+      # a standalone app needs the history (the last release tag) to tell whether its own files changed
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: ${{ startsWith(matrix.variant, 'app-') && '0' || '1' }}
+      # a standalone app (app-*) whose owned files did not change since the last release tag is not built again: the steps below are skipped, the job
+      # still succeeds (full, lite and the other Pulse builds always build)
+      - name: Did this app change since the last release?
+        id: chg
+        shell: bash
+        run: |
+          SKIP=false
+          case "${{ matrix.variant }}" in
+            app-*)
+              ID="${{ matrix.variant }}"; ID="${ID#app-}"
+              BASE=$(git for-each-ref --sort=-creatordate --format='%(refname:short)' refs/tags | grep -E '^(v|apps-v)[0-9]' | head -1 || true)
+              if [ -n "$BASE" ]; then
+                CHANGED=$(python3 -I scripts/changed_standalone_apps.py "$BASE" "$GITHUB_SHA" || echo ERR)
+                if [ "$CHANGED" != "ERR" ] && ! python3 -I -c 'import json,sys; sys.exit(0 if sys.argv[2] in json.loads(sys.argv[1]) else 1)' "$CHANGED" "$ID"; then
+                  SKIP=true
+                  echo "::notice::$ID: none of its files changed since $BASE; build skipped"
+                fi
+              fi ;;
+          esac
+          echo "skip=$SKIP" >> "$GITHUB_OUTPUT"
       - name: Calls that older Androids do not have (NoSuchMethodError), missing imports
+        if: steps.chg.outputs.skip != 'true'
         run: python3 -I scripts/check_api.py && python3 -I scripts/check_imports.py
       - name: Release key from the secrets (written to a temporary file, never in the repo)
+        if: steps.chg.outputs.skip != 'true'
         shell: bash
         env:
           PULSE_KEYSTORE_B64: ${{ secrets.PULSE_KEYSTORE_B64 }}
@@ -86,19 +111,20 @@ jobs:
           echo "$PULSE_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/pulse.keystore"
           echo "PULSE_KEYSTORE=$RUNNER_TEMP/pulse.keystore" >> "$GITHUB_ENV"
       - uses: actions/setup-java@v5
+        if: steps.chg.outputs.skip != 'true'
         with:
           distribution: temurin
           # Pulse Watch is a project of its own on the newer Android Gradle Plugin (9.5)
           java-version: ${{ (matrix.variant == 'watch') && '21' || '17' }}
       - name: Install SDK packages
-        if: matrix.variant != 'watch'
+        if: steps.chg.outputs.skip != 'true' && matrix.variant != 'watch'
         run: |
           SDKMANAGER=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin | tail -1)/sdkmanager
           yes | "$SDKMANAGER" --licenses > /dev/null
           "$SDKMANAGER" "platforms;android-34" "platforms;android-36" "build-tools;34.0.0" "ndk;29.0.13113456" "cmake;3.31.6" > /dev/null
       # Pulse AI's engines: llama.cpp and whisper.cpp at the commits their JNI was written against (built into the app for arm64)
       - name: llama.cpp and whisper.cpp sources
-        if: matrix.variant != 'watch'
+        if: steps.chg.outputs.skip != 'true' && matrix.variant != 'watch'
         env:
           LLAMA_COMMIT: a691b2345844ce1b430201fc5fd404ce062e05f2
           WHISPER_COMMIT: f92e1e4d1056700c39d4e86c1140f0a088fe1ab6
@@ -116,7 +142,7 @@ jobs:
           test "$(grep -c 'ggml_add_cpu_backend_variant(android_' "$f")" -eq 3
       # The keyboard's language model in Rust (native/kbdlm): about four times faster than the Java one. Optional: when this step fails the APK holds no libpulse_lm.so and the keyboard uses its Java code.
       - name: Rust keyboard model
-        if: matrix.variant != 'watch'
+        if: steps.chg.outputs.skip != 'true' && matrix.variant != 'watch'
         continue-on-error: true
         shell: bash
         run: |
@@ -147,11 +173,13 @@ jobs:
           cp target/aarch64-linux-android/release/libpulse_lm.so ../../app/src/main/jniLibs/arm64-v8a/
           cp target/armv7-linux-androideabi/release/libpulse_lm.so ../../app/src/main/jniLibs/armeabi-v7a/
       - uses: gradle/actions/setup-gradle@v5
+        if: steps.chg.outputs.skip != 'true'
         with:
           gradle-version: ${{ (matrix.variant == 'watch') && '9.6.0' || '8.9' }}
           # a branch run also saves the downloaded libraries for the next run (the default is to only read them there)
           cache-read-only: false
       - name: Build
+        if: steps.chg.outputs.skip != 'true'
         shell: bash
         env:
           VARIANT: ${{ matrix.variant }}
@@ -222,12 +250,14 @@ jobs:
         run: |
           grep -E '^e: |What went wrong|error:|AAPT|FAILED|Execution failed|Manifest merger' -A3 build.log | grep -v '^--$' | head -45 | while IFS= read -r line; do echo "::error::${line}"; done
       - uses: actions/upload-artifact@v5
+        if: steps.chg.outputs.skip != 'true'
         with:
           name: pulse-${{ matrix.variant }}
           path: out/*
           if-no-files-found: error
       # the R8 name map of this build: a crash report of a release shows letters (Q5.dl), this file turns them back into names
       - uses: actions/upload-artifact@v5
+        if: steps.chg.outputs.skip != 'true'
         with:
           name: mapping-${{ matrix.variant }}
           path: app/build/outputs/mapping/**/mapping.txt

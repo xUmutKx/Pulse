@@ -56,12 +56,12 @@ object WeatherReport {
             val warn = if (rainDue) tr("Rain likely at ${clock(rainSoon!!.time)} (${rainSoon.rain}%)", "Yağmur bekleniyor, ${clock(rainSoon.time)} (%${rainSoon.rain})") else ""
             val body = SpannableStringBuilder()
             // now: the big figure in bold, the sky's word after it
-            bold(body, "%.0f°".format(f.temp))
+            bold(body, WeatherFmt.deg(f.temp))
             body.append("  ").append(WeatherApi.condition(f.code))
             // the next hours, one under the other: time, icon, bold temperature, chance of rain
             f.hours.drop(1).take(HOURS_SHOWN).forEach { h ->
                 body.append("\n").append("${clock(h.time)}  ${sign(h.code, h.time)}  ")
-                bold(body, "%.0f°".format(h.temp))
+                bold(body, WeatherFmt.deg(h.temp))
                 body.append("   ${h.rain}%")
             }
             if (warn.isNotEmpty()) body.append("\n").append(warn)
@@ -74,8 +74,8 @@ object WeatherReport {
             f.days.take(DAYS_SHOWN).forEachIndexed { i, d ->
                 if (i > 0) body.append("\n")
                 body.append("${dayName(d.date)}  ${sign(d.code, "")}  ")
-                bold(body, "%.0f°".format(d.max))
-                body.append(" / %.0f°   %d%%".format(d.min, d.rain))
+                bold(body, WeatherFmt.deg(d.max))
+                body.append(" / " + WeatherFmt.deg(d.min) + "   %d%%".format(d.rain))
             }
             post(c, ID_DAYS, tr("5-day forecast", "5 günlük tahmin"), body, WeatherApi.drawable(f.days.first().code))
             sp.edit().putLong("days", now).apply()

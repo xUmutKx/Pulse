@@ -256,49 +256,108 @@ internal fun EightBallTool() {
     }
 }
 
-/** Rock paper scissors against the phone: three icon buttons, the phone's hand turns through the three, then the result and the score. */
+/** One hand of rock paper scissors in a round frame; [shake] moves it up and down during the count, [hidden] shows a ready mark instead of the hand. */
+@Composable
+private fun RpsHand(pick: Int, shake: Float, hidden: Boolean, win: Boolean?, flip: Boolean = false) {
+    val ring = when (win) { true -> Color(0xFF2EA043); false -> Color(0xFFE53935); else -> T.line }
+    Box(Modifier.size(92.dp).graphicsLayer { translationY = shake; rotationZ = if (flip) 180f else 0f }.clip(CircleShape).background(T.line.copy(alpha = .3f))
+        .border(3.dp, ring, CircleShape), contentAlignment = Alignment.Center) {
+        when {
+            hidden -> PIcon("check", Look.accent, 40.dp)
+            pick >= 0 -> PIcon(FunTools.RPS_KEYS[pick], T.text, 52.dp)
+            else -> PIcon("question", T.sub, 36.dp)
+        }
+    }
+}
+
+/** The three hands as buttons for one player; [flip] turns the row for the player across the table. */
+@Composable
+private fun RpsPicker(chosen: Int, enabled: Boolean, flip: Boolean = false, onPick: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().graphicsLayer { rotationZ = if (flip) 180f else 0f }, horizontalArrangement = Arrangement.SpaceEvenly) {
+        FunTools.RPS_KEYS.forEachIndexed { i, k ->
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                RoundIcon(k, 60, on = chosen == i) { if (enabled) onPick(i) }
+                Text(FunTools.rpsName(i), color = T.sub, fontSize = 12.sp)
+            }
+        }
+    }
+}
+
+/**
+ * Rock paper scissors in two modes. Against the phone: you pick, both hands shake through "rock, paper, scissors, shoot" and open together, the round goes into the
+ * row of the last rounds and the score. Two players on one phone: each picks on their own half (the top half is turned for the player across), the picks stay hidden
+ * until both are in, then the same count and reveal.
+ */
 @Composable
 internal fun RpsTool() {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var you by remember { mutableIntStateOf(-1) }
-    var phone by remember { mutableIntStateOf(FunTools.rpsLast(ctx)) }
-    var shown by remember { mutableIntStateOf(phone) }
-    var busy by remember { mutableStateOf(false) }
+    var pvp by remember { mutableStateOf(false) }
+    // the two hands of this round (in PvE the second is the phone's), and the count step: -1 idle, 0..3 the words, 4 open
+    var a by remember { mutableIntStateOf(-1) }
+    var b by remember { mutableIntStateOf(-1) }
+    var step by remember { mutableIntStateOf(-1) }
     var score by remember { mutableStateOf(FunTools.rpsScore(ctx)) }
-    val bump = remember { Animatable(1f) }
-    fun play(pick: Int) {
-        if (busy) return
+    var duel by remember { mutableStateOf(0 to 0) }
+    val rounds = remember { mutableStateListOf<Triple<Int, Int, Int>>() }
+    val shake = remember { Animatable(0f) }
+    val busy = step in 0..3
+    fun reveal() {
         scope.launch {
-            busy = true; you = pick
-            repeat(9) { k -> shown = k % 3; delay(70L + k * 12L) }
-            phone = FunTools.throwRps(ctx); shown = phone
-            val r = FunTools.rpsResult(you, phone)
-            FunTools.addRpsScore(ctx, r); score = FunTools.rpsScore(ctx)
-            bump.snapTo(1.25f); bump.animateTo(1f, tween(260))
-            busy = false
+            step = 0
+            for (k in 0..3) {
+                step = k
+                shake.animateTo(-26f, tween(120)); shake.animateTo(0f, tween(150))
+            }
+            if (!pvp) b = FunTools.throwRps(ctx)
+            step = 4
+            val r = FunTools.rpsResult(a, b)
+            rounds.add(0, Triple(a, b, r)); if (rounds.size > 8) rounds.removeAt(rounds.lastIndex)
+            if (pvp) { if (r > 0) duel = duel.first + 1 to duel.second else if (r < 0) duel = duel.first to duel.second + 1 }
+            else { FunTools.addRpsScore(ctx, r); score = FunTools.rpsScore(ctx) }
         }
     }
+    fun newRound() { a = -1; b = -1; step = -1 }
+    val words = listOf(tr("Rock", "Taş"), tr("Paper", "Kâğıt"), tr("Scissors", "Makas"), tr("Shoot!", "Hadi!"))
+    val r = if (step == 4 && a >= 0 && b >= 0) FunTools.rpsResult(a, b) else null
+    val names = if (pvp) tr("Player 1", "Oyuncu 1") to tr("Player 2", "Oyuncu 2") else tr("You", "Sen") to tr("Phone", "Telefon")
     PCard {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box(Modifier.weight(1f)) { PChip(!pvp, tr("Vs phone", "Telefona karşı")) { if (!busy) { pvp = false; newRound(); rounds.clear() } } }
+            Box(Modifier.weight(1f)) { PChip(pvp, tr("Two players", "İki oyuncu")) { if (!busy) { pvp = true; newRound(); rounds.clear() } } }
+        }
+        // player 2 sits across the table: their buttons are on top, turned to face them
+        if (pvp) RpsPicker(b, !busy && step != 4 && b < 0, flip = true) { b = it; if (a >= 0) reveal() }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.size(84.dp).clip(CircleShape).background(T.line.copy(alpha = .3f)), contentAlignment = Alignment.Center) { if (you >= 0) PIcon(FunTools.RPS_KEYS[you], Look.accent, 48.dp) }
-                Text(tr("You", "Sen"), color = T.sub, fontSize = 12.sp)
+                RpsHand(if (step == 4) a else -1, shake.value, hidden = step < 4 && a >= 0 && pvp, win = r?.let { if (it == 0) null else it > 0 })
+                Text(names.first, color = T.sub, fontSize = 12.sp)
             }
-            Text("${score.first} : ${score.second}", color = T.text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { FunTools.resetRpsScore(ctx); score = 0 to 0 })
+            val sc = if (pvp) duel else score
+            Text("${sc.first} : ${sc.second}", color = T.text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.clickable { if (pvp) duel = 0 to 0 else { FunTools.resetRpsScore(ctx); score = 0 to 0 }; rounds.clear() })
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.size(84.dp).graphicsLayer { scaleX = bump.value; scaleY = bump.value }.clip(CircleShape).background(T.line.copy(alpha = .3f)), contentAlignment = Alignment.Center) { if (shown >= 0) PIcon(FunTools.RPS_KEYS[shown], T.text, 48.dp) }
-                Text(tr("Phone", "Telefon"), color = T.sub, fontSize = 12.sp)
+                RpsHand(if (step == 4) b else -1, shake.value, hidden = step < 4 && b >= 0, win = r?.let { if (it == 0) null else it < 0 }, flip = pvp)
+                Text(names.second, color = T.sub, fontSize = 12.sp)
             }
         }
-        val r = if (you >= 0 && phone >= 0 && !busy) FunTools.rpsResult(you, phone) else null
-        Note(when (r) { 1 -> tr("You win", "Kazandın"); 0 -> tr("Draw", "Berabere"); -1 -> tr("Phone wins", "Telefon kazandı"); else -> if (busy) "…" else "" },
-            when (r) { 1 -> Color(0xFF2EA043); -1 -> Color(0xFFE53935); else -> T.text })
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            FunTools.RPS_KEYS.forEachIndexed { i, k ->
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    RoundIcon(k, 64, on = you == i) { play(i) }
-                    Text(FunTools.rpsName(i), color = T.sub, fontSize = 12.sp)
+        Note(when {
+            busy -> words[step]
+            r == 1 -> tr("${names.first} wins", "${names.first} kazandı")
+            r == -1 -> tr("${names.second} wins", "${names.second} kazandı")
+            r == 0 -> tr("Draw", "Berabere")
+            else -> ""
+        }, when (r) { 1 -> Color(0xFF2EA043); -1 -> Color(0xFFE53935); else -> T.text })
+        // against the phone a new pick starts the next round at once; two players press Next round so neither sees the other pick early
+        RpsPicker(a, !busy && (!pvp || (step != 4 && a < 0))) { if (step == 4) newRound(); a = it; if (!pvp || b >= 0) reveal() }
+        if (step == 4 && pvp) PButton(tr("Next round", "Sonraki tur"), Modifier.fillMaxWidth()) { newRound() }
+        // the last rounds, newest first: both hands and who took it
+        if (rounds.isNotEmpty()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
+            rounds.forEach { (x, y, w) ->
+                Column(Modifier.clip(RoundedCornerShape(T.radius)).background(when (w) { 1 -> Color(0x332EA043); -1 -> Color(0x33E53935); else -> T.line.copy(alpha = .25f) }).padding(4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    PIcon(FunTools.RPS_KEYS[x], T.text, 16.dp)
+                    PIcon(FunTools.RPS_KEYS[y], T.sub, 16.dp)
                 }
             }
         }

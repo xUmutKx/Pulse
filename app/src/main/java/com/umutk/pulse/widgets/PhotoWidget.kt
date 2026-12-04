@@ -19,7 +19,8 @@ import java.io.File
 
 /** A photo frame on the home screen: one photo per widget, drawn as a square tile (the Windows tile shape) with rounded corners and an optional border. A tap reopens the settings. */
 class PhotoWidget : AppWidgetProvider() {
-    override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) { ids.forEach { mgr.updateAppWidget(it, build(ctx, it)) } }
+    // the photo is read from a file and drawn: on the widget thread, never on the main thread (an update broadcast that waits times out as an ANR)
+    override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) { val app = ctx.applicationContext; WidgetAsync.run(this) { ids.forEach { mgr.updateAppWidget(it, build(app, it)) } } }
     override fun onDeleted(ctx: Context, ids: IntArray) = ids.forEach { File(ctx.filesDir, "photo_widget/$it.src").delete(); prefs(ctx).edit().remove("c$it").remove("r$it").remove("b$it").remove("f$it").remove("s$it").apply() }
 
     companion object {

@@ -129,8 +129,12 @@ open class MainActivity : ComponentActivity() {
     private var pulseResolved: PTheme? = null
     override fun onPause() { super.onPause(); pulseResolved = Look.resolved; Thread { runCatching { AutoBackup.maybeRun(applicationContext) } }.start() }
 
+    /** True once this activity has been on screen: a tile long press that only resets the counter then leaves it open. */
+    private var resumedOnce = false
+
     override fun onResume() {
         super.onResume()
+        resumedOnce = true
         // Pulse always comes back in its own saved look (Files, same process, swaps colours / language in while it is open)
         if (this !is FilesActivity) { Cfg.load(this); Opt.load(this) }
         // the look is worked out again from Pulse's own saved choices (a look kept from before the pause could be another app's, or out of date,
@@ -218,7 +222,11 @@ open class MainActivity : ComponentActivity() {
                 if (it.className.endsWith(".CounterTile")) {
                     com.umutk.pulse.features.FunTools.setCount(this, 0)
                     runCatching { android.service.quicksettings.TileService.requestListeningState(this, it) }
-                    finish(); return
+                    // the system folded the panel up to open this: it is opened again, so the reset tile stays in view and Back does not leave it
+                    com.umutk.pulse.features.FunTools.reopenQuickPanel(this)
+                    // Pulse already open (a new intent on the running page) stays as it was; a start made only for this closes again
+                    if (!resumedOnce) finish()
+                    return
                 }
                 if (it.className.endsWith("ScreenRecTile")) {
                     // long press on the screenshot / record tile: the video recorder

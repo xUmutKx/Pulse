@@ -313,6 +313,12 @@ fun RecapScreen(back: () -> Unit) {
                         0 -> {
                             Text(label.uppercase(), color = PINK, fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                             Text(tr("Your music recap", "Müzik özetin"), color = SOFT, fontSize = 40.sp, fontWeight = FontWeight.Black, lineHeight = 44.sp)
+                            // the year in music as story pages (gradients, one page after the other)
+                            Row(Modifier.padding(top = 14.dp).clip(RoundedCornerShape(50)).background(Brush.horizontalGradient(listOf(Color(0xFF7C4DFF), Color(0xFFFF4081))))
+                                .clickable { com.umutk.pulse.extras.music.MusicNav.yearRecap = true }.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                PIcon("star", Color.White, 18.dp)
+                                Text(tr("Your year in music", "Müzikle geçen yılın"), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
+                            }
                             Spacer(Modifier.height(14.dp))
                             Text(if (r.minutes == 0L) tr("Nothing noted yet. From now on every song you listen to is written down, and this page fills in.", "Henüz kayıt yok. Bundan sonra dinlediğin her şarkı yazılır ve bu sayfa dolar.")
                                 else tr("Swipe to see what you listened to.", "Dinlediklerini görmek için kaydır."), color = SOFT.copy(alpha = .8f), fontSize = 16.sp)

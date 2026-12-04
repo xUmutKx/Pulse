@@ -438,7 +438,7 @@ private val CLOCK_FONTS: List<ClockFont> by lazy {
         ClockFont("jersey", "Jersey", "Jersey", res(com.umutk.pulse.R.font.sb_jersey10), FontWeight.Normal, .45f),
         ClockFont("hachi", "Hachicro", "Hachicro", res(com.umutk.pulse.R.font.sb_hachicro), FontWeight.Normal, .5f),
         ClockFont("super", "Super power", "Super power", res(com.umutk.pulse.R.font.sb_super_power), FontWeight.Normal, .55f),
-        ClockFont("tilt", "Tilt neon", "Tilt neon", res(com.umutk.pulse.R.font.sb_tilt_neon), FontWeight.Normal, .6f),
+        ClockFont("tilt", "Tilt neon", "Tilt neon", com.umutk.pulse.OnDemandFonts.family("tilt_neon", FontFamily.SansSerif), FontWeight.Normal, .6f),
         ClockFont("neon", "Neonderthaw", "Neonderthaw", res(com.umutk.pulse.R.font.sb_neonderthaw), FontWeight.Normal, .4f),
         ClockFont("playfair", "Playfair", "Playfair", res(com.umutk.pulse.R.font.sb_playfair_display), FontWeight.Normal, .55f),
         ClockFont("bodoni", "Bodoni", "Bodoni", res(com.umutk.pulse.R.font.sb_bodoni_moda), FontWeight.Normal, .55f),

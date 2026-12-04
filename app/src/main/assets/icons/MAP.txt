@@ -353,3 +353,11 @@ win7	tray_bt	389.png	windows-7-icons.zip (user-supplied)
 win7	tray_update	062.png	windows-7-icons.zip (user-supplied)
 win7	tray_msn	397.png	windows-7-icons.zip (user-supplied)
 win7	tray_usb	459.png	windows-7-icons.zip (user-supplied)
+win11	wheel	(drawn for Pulse, Fluent colour style)	-
+win11	ball8	(drawn for Pulse, Fluent colour style)	-
+win11	scissors	(drawn for Pulse, Fluent colour style)	-
+win11	water	(drawn for Pulse, Fluent colour style)	-
+win11	tally	(drawn for Pulse, Fluent colour style)	-
+win11	decibel	(drawn for Pulse, Fluent colour style)	-
+win11	rock	(drawn for Pulse, Fluent colour style)	-
+win11	paper	(drawn for Pulse, Fluent colour style)	-

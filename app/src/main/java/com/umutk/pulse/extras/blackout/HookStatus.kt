@@ -57,9 +57,28 @@ class HookReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         if (i.action != Reporter.ACTION) return
         val pkg = i.getStringExtra("pkg")?.takeIf { it.length < 200 && it.all { ch -> ch.isLetterOrDigit() || ch == '.' || ch == '_' } } ?: return
-        val v = listOf(System.currentTimeMillis(), i.getIntExtra("keys", -1), i.getBooleanExtra("fd", false), i.getBooleanExtra("smart", false), i.getBooleanExtra("pages", false),
+        val body = listOf(i.getIntExtra("keys", -1), i.getBooleanExtra("fd", false), i.getBooleanExtra("smart", false), i.getBooleanExtra("pages", false),
             i.getIntExtra("forced", 0), i.getIntExtra("fills", 0), i.getIntExtra("texts", 0), i.getIntExtra("greys", 0), i.getIntExtra("sdk", 0), i.getStringExtra("api") ?: "?").joinToString("|")
-        c.getSharedPreferences("hookstatus", Context.MODE_PRIVATE).edit().putString(pkg, v).apply()
+        // after an update every hooked app starts again and reports at once: the same report from the same app within a minute is dropped here,
+        // before any work, and the rest is written on a background thread (no preferences file is read on the main thread)
+        val now = android.os.SystemClock.elapsedRealtime()
+        synchronized(seen) {
+            val last = seen[pkg]
+            if (last != null && last.first == body && now - last.second < 60_000L) return
+            seen[pkg] = body to now
+        }
+        val app = c.applicationContext
+        val pending = goAsync()
+        io.execute {
+            try { app.getSharedPreferences("hookstatus", Context.MODE_PRIVATE).edit().putString(pkg, "${System.currentTimeMillis()}|$body").apply() }
+            catch (e: Exception) { android.util.Log.w("HookReceiver", "report of $pkg not kept", e) }
+            finally { pending.finish() }
+        }
+    }
+
+    private companion object {
+        val seen = HashMap<String, Pair<String, Long>>()
+        val io: java.util.concurrent.ExecutorService = java.util.concurrent.Executors.newSingleThreadExecutor()
     }
 }
 

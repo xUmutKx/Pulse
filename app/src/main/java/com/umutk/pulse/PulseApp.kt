@@ -31,6 +31,8 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
 
     override fun onCreate() {
         super.onCreate()
+        // the decorative fonts fetched on first use are kept here (BundledFonts.kt)
+        OnDemandFonts.dir = java.io.File(filesDir, "fonts")
         // the keyboard's "Block Circle to Search" left the phone's search off (the app was stopped while the keyboard was up): it goes back now
         runCatching { if (com.umutk.pulse.extras.keyboard.CtsGuard.pending(this)) com.umutk.pulse.extras.keyboard.CtsGuard.restore(this) }
         // once: the keyboard's old "Block Circle to Search" left the phone's search off; it is turned back on (Pulse's own take-over of the home bar is kept)

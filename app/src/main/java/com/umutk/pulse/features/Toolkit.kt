@@ -141,6 +141,8 @@ private val tools = listOf(
     Tool("Water", "Su", "water") { WaterTool() },
     Tool("Counter", "Sayaç", "tally") { CounterTool() },
     Tool("Sound meter", "Ses ölçer", "decibel") { SoundMeterTool() },
+    // what is this song: a recognition app when one is installed, else the microphone with the user's own service key, else the words heard
+    Tool("Song search", "Şarkı bul", "music") { SongIdTool() },
     Tool("Clipboard", "Pano", "clipboard") { ClipboardTool() },
     Tool("Screenshot", "Ekran görüntüsü", "screenshot") { ScreenshotTool() },
     Tool("Sensors off", "Sensörler kapalı", "sensors") { SensorsOffTool() },
@@ -535,7 +537,7 @@ private fun Dice() {
                 val e = launch { repeat(9) { shown = Random.nextInt(1, 7); delay(80) }; shown = next }
                 a.join(); b.join(); c.join(); d.join(); e.join()
                 face = next
-                prefs(ctx).edit().putInt("dice_last", face).apply()
+                prefs(ctx).edit().putInt("dice_last", face).apply(); FunTools.poke(ctx, "DiceTile")
                 rolling = false
             }
         }
@@ -575,7 +577,7 @@ private fun CoinFlip() {
                 val b = launch { lift.animateTo(0f, keyframes { durationMillis = 750; 0f at 0; 110f at 350 using FastOutSlowInEasing; 0f at 750 }) }
                 a.join(); b.join()
                 heads = result
-                prefs(ctx).edit().putString("coin_last", if (result) "Heads" else "Tails").apply()
+                prefs(ctx).edit().putString("coin_last", if (result) "Heads" else "Tails").apply(); FunTools.poke(ctx, "CoinTile")
                 flipping = false
             }
         }
@@ -591,16 +593,44 @@ private fun SpinBottle() {
     val startAngle = prefs(ctx).getInt("bottle_last", 0).toFloat()
     val turn = remember { Animatable(startAngle) }
     val ink = Look.accent
+    val markC = T.line
     PCard {
         androidx.compose.foundation.Canvas(Modifier.align(Alignment.CenterHorizontally).padding(8.dp).size(200.dp)) {
             val c = center
             val h = size.minDimension * .46f
-            // the bottle lies along its axis, the neck toward the angle it points at (0 degrees is up)
+            // a ring of marks round the table, the one the neck points at lights up when the bottle stops
+            val ringR = size.minDimension * .48f
+            val pointed = ((((turn.value % 360f) + 360f) % 360f) / 30f).roundToInt() % 12
+            for (m in 0 until 12) {
+                val a = Math.toRadians(m * 30.0 - 90.0)
+                val p = Offset(c.x + ringR * kotlin.math.cos(a).toFloat(), c.y + ringR * kotlin.math.sin(a).toFloat())
+                drawCircle(if (!spinning && m == pointed) ink else markC, if (!spinning && m == pointed) h * .07f else h * .04f, p)
+            }
+            // the bottle lies along its axis, the neck toward the angle it points at (0 degrees is up): a glass body with shoulders, a neck, a cap and a label
             rotate(turn.value, c) {
-                val body = androidx.compose.ui.geometry.Size(h * .62f, h * 1.05f)
-                drawRoundRect(ink, androidx.compose.ui.geometry.Offset(c.x - body.width / 2, c.y - body.height * .15f), body, androidx.compose.ui.geometry.CornerRadius(h * .16f))
-                drawRoundRect(ink, androidx.compose.ui.geometry.Offset(c.x - h * .13f, c.y - h * .95f), androidx.compose.ui.geometry.Size(h * .26f, h * .9f), androidx.compose.ui.geometry.CornerRadius(h * .08f))
-                drawRect(Color.White.copy(alpha = .55f), androidx.compose.ui.geometry.Offset(c.x - h * .13f, c.y - h * .95f), androidx.compose.ui.geometry.Size(h * .26f, h * .1f))
+                val glass = Color(0xFF2E9E5B); val dark = Color(0xFF1E6E3F)
+                val bw = h * .56f; val top = c.y - h * .18f; val bottom = c.y + h * .86f
+                val bottle = Path().apply {
+                    moveTo(c.x - h * .1f, c.y - h * .86f)
+                    lineTo(c.x + h * .1f, c.y - h * .86f)
+                    lineTo(c.x + h * .1f, c.y - h * .5f)
+                    cubicTo(c.x + h * .1f, c.y - h * .34f, c.x + bw / 2, c.y - h * .3f, c.x + bw / 2, top)
+                    lineTo(c.x + bw / 2, bottom - h * .1f)
+                    quadraticBezierTo(c.x + bw / 2, bottom, c.x + bw / 2 - h * .1f, bottom)
+                    lineTo(c.x - bw / 2 + h * .1f, bottom)
+                    quadraticBezierTo(c.x - bw / 2, bottom, c.x - bw / 2, bottom - h * .1f)
+                    lineTo(c.x - bw / 2, top)
+                    cubicTo(c.x - bw / 2, c.y - h * .3f, c.x - h * .1f, c.y - h * .34f, c.x - h * .1f, c.y - h * .5f)
+                    close()
+                }
+                drawPath(bottle, glass)
+                drawPath(bottle, dark, style = Stroke(h * .025f))
+                // the cap, the label with two stripes and a light shine down one side
+                drawRoundRect(Color(0xFFB07A3A), Offset(c.x - h * .12f, c.y - h * .96f), Size(h * .24f, h * .14f), CornerRadius(h * .03f))
+                drawRect(Color(0xFFF3EFE6), Offset(c.x - bw / 2, c.y + h * .2f), Size(bw, h * .3f))
+                drawRect(Color(0xFFD13438), Offset(c.x - bw / 2, c.y + h * .26f), Size(bw, h * .04f))
+                drawRect(Color(0xFFD13438), Offset(c.x - bw / 2, c.y + h * .4f), Size(bw, h * .04f))
+                drawRoundRect(Color.White.copy(alpha = .35f), Offset(c.x - bw / 2 + h * .07f, top + h * .04f), Size(h * .06f, h * .9f), CornerRadius(h * .03f))
             }
         }
         ToolNote(if (spinning) "…" else "${(((turn.value % 360f) + 360f) % 360f).toInt()}°", T.text)
@@ -609,7 +639,7 @@ private fun SpinBottle() {
                 spinning = true
                 val target = turn.value + 360f * Random.nextInt(4, 9) + Random.nextInt(0, 360)
                 turn.animateTo(target, tween(2600, easing = LinearOutSlowInEasing))
-                prefs(ctx).edit().putInt("bottle_last", (((target % 360f) + 360f) % 360f).toInt()).apply()
+                prefs(ctx).edit().putInt("bottle_last", (((target % 360f) + 360f) % 360f).toInt()).apply(); FunTools.poke(ctx, "BottleTile")
                 spinning = false
             }
         }

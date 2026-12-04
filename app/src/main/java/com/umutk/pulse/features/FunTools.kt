@@ -14,6 +14,24 @@ import java.util.Calendar
 object FunTools {
     private fun p(c: Context) = c.getSharedPreferences("p", Context.MODE_PRIVATE)
 
+    /**
+     * Asks the quick panel to call the tiles in [names] again, so a change made in the Toolkit page (or by the tile itself, after its panel was folded)
+     * is on the tile the next time it is seen: its picture and its line, not the old ones.
+     */
+    fun poke(c: Context, vararg names: String) {
+        if (android.os.Build.VERSION.SDK_INT < 24) return
+        names.forEach { n -> runCatching { android.service.quicksettings.TileService.requestListeningState(c, android.content.ComponentName(c.packageName, "com.umutk.pulse.$n")) } }
+    }
+
+    /** Opens the quick settings panel again (the system folds it up when a tile's long press starts an activity). */
+    fun reopenQuickPanel(c: Context) {
+        val done = runCatching {
+            @android.annotation.SuppressLint("WrongConstant") val sb = c.getSystemService("statusbar")
+            sb!!.javaClass.getMethod("expandSettingsPanel").invoke(sb); true
+        }.getOrDefault(false)
+        if (!done) android.util.Log.w("FunTools", "the quick panel could not be opened again")
+    }
+
     // ---- wheel of names --------------------------------------------------------------------------------
     /** Every name typed in (the wheel is filled again from these). */
     fun wheelAll(c: Context): List<String> = p(c).getString("wheel_all", "").orEmpty().split('\n').filter { it.isNotBlank() }
@@ -21,6 +39,7 @@ object FunTools {
     fun wheelNames(c: Context): List<String> = p(c).getString("wheel_names", null)?.split('\n')?.filter { it.isNotBlank() } ?: wheelAll(c)
     fun setWheel(c: Context, all: List<String>, left: List<String> = all) {
         p(c).edit().putString("wheel_all", all.joinToString("\n")).putString("wheel_names", left.joinToString("\n")).apply()
+        poke(c, "WheelTile")
     }
     fun wheelElim(c: Context) = p(c).getBoolean("wheel_elim", false)
     fun setWheelElim(c: Context, on: Boolean) = p(c).edit().putBoolean("wheel_elim", on).apply()
@@ -35,9 +54,10 @@ object FunTools {
         val w = names.getOrNull(index) ?: return null
         val left = if (wheelElim(c)) names.toMutableList().apply { removeAt(index) }.ifEmpty { wheelAll(c) } else names
         p(c).edit().putString("wheel_last", w).putString("wheel_names", left.joinToString("\n")).apply()
+        poke(c, "WheelTile")
         return w
     }
-    fun refillWheel(c: Context) = p(c).edit().putString("wheel_names", wheelAll(c).joinToString("\n")).apply()
+    fun refillWheel(c: Context) { p(c).edit().putString("wheel_names", wheelAll(c).joinToString("\n")).apply(); poke(c, "WheelTile") }
 
     // ---- Magic 8 ball ----------------------------------------------------------------------------------
     val ANSWERS = listOf(
@@ -51,14 +71,14 @@ object FunTools {
     /** 0 yes, 1 maybe, 2 no: the colour of the answer. */
     fun ballMood(i: Int) = when { i < 9 -> 0; i < 14 -> 1; else -> 2 }
     fun ballLast(c: Context): Int = p(c).getInt("ball8_last", -1)
-    fun shakeBall(c: Context): Int = ANSWERS.indices.random().also { p(c).edit().putInt("ball8_last", it).apply() }
+    fun shakeBall(c: Context): Int = ANSWERS.indices.random().also { p(c).edit().putInt("ball8_last", it).apply(); poke(c, "EightBallTile") }
     fun ballText(i: Int): String? = ANSWERS.getOrNull(i)?.let { tr(it.first, it.second) }
 
     // ---- rock paper scissors -----------------------------------------------------------------------------
     val RPS_KEYS = listOf("rock", "paper", "scissors")
     fun rpsName(i: Int) = when (i) { 0 -> tr("Rock", "Taş"); 1 -> tr("Paper", "Kâğıt"); else -> tr("Scissors", "Makas") }
     fun rpsLast(c: Context): Int = p(c).getInt("rps_last", -1)
-    fun throwRps(c: Context): Int = (0..2).random().also { p(c).edit().putInt("rps_last", it).apply() }
+    fun throwRps(c: Context): Int = (0..2).random().also { p(c).edit().putInt("rps_last", it).apply(); poke(c, "RpsTile") }
     /** 1 the player wins, 0 a draw, -1 the phone wins. */
     fun rpsResult(you: Int, phone: Int) = when ((you - phone + 3) % 3) { 0 -> 0; 1 -> 1; else -> -1 }
     fun rpsScore(c: Context): Pair<Int, Int> = p(c).getInt("rps_you", 0) to p(c).getInt("rps_phone", 0)
@@ -68,16 +88,16 @@ object FunTools {
     // ---- glasses of water (today's, starts again at midnight) ---------------------------------------------
     private fun today(): Int = Calendar.getInstance().let { it.get(Calendar.YEAR) * 1000 + it.get(Calendar.DAY_OF_YEAR) }
     fun water(c: Context): Int = if (p(c).getInt("water_day", 0) == today()) p(c).getInt("water_n", 0) else 0
-    fun setWater(c: Context, n: Int) = p(c).edit().putInt("water_day", today()).putInt("water_n", n.coerceIn(0, 99)).apply()
+    fun setWater(c: Context, n: Int) { p(c).edit().putInt("water_day", today()).putInt("water_n", n.coerceIn(0, 99)).apply(); poke(c, "WaterTile") }
     fun waterGoal(c: Context): Int = p(c).getInt("water_goal", 8)
-    fun setWaterGoal(c: Context, n: Int) = p(c).edit().putInt("water_goal", n.coerceIn(1, 30)).apply()
+    fun setWaterGoal(c: Context, n: Int) { p(c).edit().putInt("water_goal", n.coerceIn(1, 30)).apply(); poke(c, "WaterTile") }
     /** Millilitres in one glass. */
     fun glassMl(c: Context): Int = p(c).getInt("water_ml", 250)
     fun setGlassMl(c: Context, n: Int) = p(c).edit().putInt("water_ml", n.coerceIn(100, 1000)).apply()
 
     // ---- counter -------------------------------------------------------------------------------------
     fun count(c: Context): Int = p(c).getInt("tally_n", 0)
-    fun setCount(c: Context, n: Int) = p(c).edit().putInt("tally_n", n.coerceAtLeast(0)).apply()
+    fun setCount(c: Context, n: Int) { p(c).edit().putInt("tally_n", n.coerceAtLeast(0)).apply(); poke(c, "CounterTile") }
 
     // ---- pictures of the tiles --------------------------------------------------------------------------
     /** A glass filled to [frac] (0..1), white, for the water tile. */

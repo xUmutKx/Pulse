@@ -280,8 +280,14 @@ open class ToolkitTile : TileService() {
         Opt.load(this) // the language for tr()
         listening = true; paint(); listen()
         main.removeCallbacks(tick); if (refreshMs > 0) main.postDelayed(tick, refreshMs)
+        // SystemUI can merge away the update sent right as the panel opens: the saved state (the last roll, the count, the picked name) is sent once more
+        main.removeCallbacks(resend); main.postDelayed(resend, 220L)
     }
-    override fun onStopListening() { listening = false; listen(); main.removeCallbacks(tick); stopFrames() }
+    override fun onStopListening() { listening = false; listen(); main.removeCallbacks(tick); main.removeCallbacks(resend); stopFrames() }
+
+    /** Paints the tile from its saved state again; a tile with its own picture of the state (the glass, the number) draws that too. */
+    protected open fun repaint() = paint()
+    private val resend = Runnable { if (listening && !flashing && framesRun == null) repaint() }
     /** How the tile's own icon moves after a tap when it has no pictures of its own ([flicker]): spin, wobble, shake, bounce, pulse or pop. */
     open val motion: String get() = "toolkit"
 

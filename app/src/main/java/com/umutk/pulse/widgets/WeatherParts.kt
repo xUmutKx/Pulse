@@ -136,35 +136,36 @@ abstract class WeatherPartsWidget(private val parts: Set<WeatherPart>, private v
 
     override fun onReceive(ctx: Context, intent: Intent) {
         if (intent.action == ACTION_MINUTE) {
-            // the clock moves with the minute: redrawn from the saved forecast, no network
-            val mgr = AppWidgetManager.getInstance(ctx)
-            val ids = mgr.getAppWidgetIds(ComponentName(ctx, javaClass))
-            if (ids.isEmpty()) ctx.getSystemService(AlarmManager::class.java)?.cancel(minutePending(ctx))
-            else ids.forEach { mgr.updateAppWidget(it, contentFor(ctx, it, WidgetStyles.of(ctx, it))) }
+            // the clock moves with the minute: redrawn from the saved forecast on the widget thread, no network, no work on the main thread
+            val app = ctx.applicationContext
+            WidgetAsync.run(this) {
+                val mgr = AppWidgetManager.getInstance(app)
+                val ids = mgr.getAppWidgetIds(ComponentName(app, javaClass))
+                if (ids.isEmpty()) app.getSystemService(AlarmManager::class.java)?.cancel(minutePending(app))
+                else ids.forEach { mgr.updateAppWidget(it, WeatherWidgets.safe(this, app, it)) }
+            }
             return
         }
         super.onReceive(ctx, intent)
     }
 
     override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
-        super.onUpdate(ctx, mgr, ids)
-        if (WeatherPart.NOW in parts) scheduleMinute(ctx)
-        com.umutk.pulse.extras.weather.WeatherAuto.ensure(ctx)
-        val place = WeatherStore.savedPlace(ctx) ?: return
-        val old = WeatherStore.cached(ctx)
-        if (old != null && System.currentTimeMillis() - old.at < MAX_AGE_MS) return
-        val pending = goAsync()
-        Thread {
-            try {
-                val raw = com.umutk.pulse.extras.weather.WeatherApi.forecast(place.lat, place.lon)
-                WeatherStore.saveCache(ctx, place.name, raw, old?.aqi ?: -1, com.umutk.pulse.extras.weather.WeatherApi.extras(place.lat, place.lon, WeatherStore.source(ctx) == "mgm", WeatherStore.combine(ctx)))
-                WeatherWidgets.refreshAll(ctx)
-            } catch (e: Exception) {
-                // keep the saved copy on screen; the next update tries again
-            } finally {
-                pending.finish()
-            }
-        }.start()
+        val app = ctx.applicationContext
+        WidgetAsync.run(this) {
+            ids.forEach { mgr.updateAppWidget(it, WeatherWidgets.safe(this, app, it)) }
+            if (WeatherPart.NOW in parts) scheduleMinute(app)
+            com.umutk.pulse.extras.weather.WeatherAuto.ensure(app)
+            if (WeatherStore.savedPlace(app) == null) return@run
+            val old = WeatherStore.cached(app)
+            if (old != null && System.currentTimeMillis() - old.at < MAX_AGE_MS) return@run
+            // queued, not fetched here: the job redraws every weather widget when the new forecast is in
+            com.umutk.pulse.extras.weather.WeatherAuto.fetchNow(app)
+        }
+    }
+
+    override fun onAppWidgetOptionsChanged(ctx: Context, mgr: AppWidgetManager, id: Int, o: android.os.Bundle?) {
+        val app = ctx.applicationContext
+        WidgetAsync.run(this) { mgr.updateAppWidget(id, WeatherWidgets.safe(this, app, id)) }
     }
 
     private fun minutePending(ctx: Context) = PendingIntent.getBroadcast(ctx, 9600 + mask,

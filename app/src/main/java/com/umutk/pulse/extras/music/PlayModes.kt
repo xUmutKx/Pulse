@@ -98,10 +98,24 @@ object PlayModes {
     }
 
     /** A new queue was set while shuffle is on: it is shuffled from its first song on, and that is the order to go back to. */
+    /** Set by a "Shuffle play" button just before it plays its list: the next queue is that list's songs only, never filled up from the whole library. */
+    @Volatile private var listOnlyAt = 0L
+
+    /** Call right before playing an already shuffled list (an album, a playlist, the search results). */
+    fun shuffleListNext() { listOnlyAt = android.os.SystemClock.uptimeMillis() }
+
     fun onQueueSet(c: Context) {
         load(c)
         original = null
-        if (shuffle == ShuffleKind.OFF) return
+        if (shuffle == ShuffleKind.OFF) { listOnlyAt = 0L; return }
+        // a shuffle play of one list: it is already in a random order and stays those songs, whatever kind of shuffle is on (all songs / albums would swap in the library)
+        if (android.os.SystemClock.uptimeMillis() - listOnlyAt < 3000L) {
+            listOnlyAt = 0L
+            val p = MusicPlayerEngine.get(c).player
+            p.shuffleModeEnabled = false
+            original = List(p.mediaItemCount) { p.getMediaItemAt(it) }
+            return
+        }
         val p = MusicPlayerEngine.get(c).player
         p.shuffleModeEnabled = false
         original = List(p.mediaItemCount) { p.getMediaItemAt(it) }

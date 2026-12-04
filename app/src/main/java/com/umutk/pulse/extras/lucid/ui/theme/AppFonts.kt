@@ -29,7 +29,8 @@ fun appFontFamilyOf(style: AppFontStyle): FontFamily? = when (style) {
     AppFontStyle.LEAGUE_GOTHIC -> FontFamily(Font(R.font.sb_league_gothic))
     AppFontStyle.TOURNEY -> FontFamily(Font(R.font.sb_tourney_regular))
     AppFontStyle.SUPER_POWER -> FontFamily(Font(R.font.sb_super_power))
-    AppFontStyle.TILT_NEON -> FontFamily(Font(R.font.sb_tilt_neon))
+    // fetched on first use (not inside the app); a plain sans-serif until it is here
+    AppFontStyle.TILT_NEON -> com.umutk.pulse.OnDemandFonts.family("tilt_neon", FontFamily.SansSerif)
     AppFontStyle.STICK -> FontFamily(Font(R.font.sb_stick_no_bills))
     AppFontStyle.SEGMENTS -> FontFamily(Font(R.font.sb_segments_7_bold))
     AppFontStyle.CUSTOM_FILE -> null

@@ -116,6 +116,7 @@ class WaterTile : ToolkitTile() {
     private fun frac(n: Int) = n / FunTools.waterGoal(this).toFloat()
     private fun show() { qsTile?.apply { icon = Icon.createWithBitmap(FunTools.glassBitmap(frac(FunTools.water(this@WaterTile)))); subtitleCompat = subtitleFor(null); updateTile() } }
     override fun onStartListening() { super.onStartListening(); if (!animating) show() }
+    override fun repaint() { paint(); show() }
     override fun onClick() {
         val from = FunTools.water(this)
         FunTools.setWater(this, from + 1)
@@ -138,6 +139,7 @@ class CounterTile : ToolkitTile() {
         }
     }
     override fun onStartListening() { super.onStartListening(); if (!animating) show() }
+    override fun repaint() { paint(); show() }
     override fun onClick() {
         val n = FunTools.count(this) + 1
         FunTools.setCount(this, n)
