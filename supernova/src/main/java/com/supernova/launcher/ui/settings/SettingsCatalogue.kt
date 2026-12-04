@@ -217,7 +217,8 @@ object SettingsCatalogue {
                     ?: GestureBinding(GestureAction.NONE)
                 bindingLabel(context, binding)
             },
-            onClick = { actions.editGesture(gesture) }
+            onClick = { actions.editGesture(gesture) },
+            look = SettingItem.RowLook(gestureIcon(gesture))
         )
 
         // Every row on a search bar's page edits one field of its slice of
@@ -1888,7 +1889,8 @@ object SettingsCatalogue {
                     subtitle = {
                         bindingLabel(context, HomeButtonAction.effective(it.homeButtonAction, it.homeSearch))
                     },
-                    onClick = { actions.editHomeButton() }
+                    onClick = { actions.editHomeButton() },
+                    look = SettingItem.RowLook(R.drawable.ic_settings_home)
                 ),
                 SettingItem.Toggle(
                     R.string.home_button_main_page_only,
@@ -1914,7 +1916,8 @@ object SettingsCatalogue {
                             else R.string.lock_method_accessibility
                         )
                     },
-                    onClick = actions.pickLockMethod
+                    onClick = actions.pickLockMethod,
+                    look = SettingItem.RowLook(R.drawable.ic_menu_lock)
                 ),
                 warningRow(
                     context,
@@ -2379,3 +2382,24 @@ internal object SearchBarPrefs {
 // The app, shortcut or page a binding opens, else its action.
 private fun bindingLabel(context: Context, binding: GestureBinding): CharSequence =
     binding.label ?: context.getString(EnumLabels.of(binding.action))
+
+// Pulse: each gesture row shows its motion
+private fun gestureIcon(g: com.supernova.launcher.gesture.Gesture): Int = when (g) {
+    com.supernova.launcher.gesture.Gesture.SWIPE_UP -> R.drawable.ic_gesture_swipe_up
+    com.supernova.launcher.gesture.Gesture.SWIPE_DOWN -> R.drawable.ic_gesture_swipe_down
+    com.supernova.launcher.gesture.Gesture.SWIPE_LEFT -> R.drawable.ic_gesture_swipe_left
+    com.supernova.launcher.gesture.Gesture.SWIPE_RIGHT -> R.drawable.ic_gesture_swipe_right
+    com.supernova.launcher.gesture.Gesture.SWIPE_UP_LEFT -> R.drawable.ic_gesture_swipe_up_left
+    com.supernova.launcher.gesture.Gesture.SWIPE_UP_RIGHT -> R.drawable.ic_gesture_swipe_up_right
+    com.supernova.launcher.gesture.Gesture.SWIPE_DOWN_LEFT -> R.drawable.ic_gesture_swipe_down_left
+    com.supernova.launcher.gesture.Gesture.SWIPE_DOWN_RIGHT -> R.drawable.ic_gesture_swipe_down_right
+    com.supernova.launcher.gesture.Gesture.DOUBLE_TAP -> R.drawable.ic_gesture_double_tap
+    com.supernova.launcher.gesture.Gesture.DOUBLE_TAP_SWIPE_UP -> R.drawable.ic_gesture_double_tap_swipe_up
+    com.supernova.launcher.gesture.Gesture.DOUBLE_TAP_SWIPE_DOWN -> R.drawable.ic_gesture_double_tap_swipe_down
+    com.supernova.launcher.gesture.Gesture.PINCH_IN -> R.drawable.ic_gesture_pinch_in
+    com.supernova.launcher.gesture.Gesture.PINCH_OUT -> R.drawable.ic_gesture_pinch_out
+    com.supernova.launcher.gesture.Gesture.TWO_FINGER_SWIPE_UP -> R.drawable.ic_gesture_two_finger_swipe_up
+    com.supernova.launcher.gesture.Gesture.TWO_FINGER_SWIPE_DOWN -> R.drawable.ic_gesture_two_finger_swipe_down
+    com.supernova.launcher.gesture.Gesture.TWO_FINGER_ROTATE_CW -> R.drawable.ic_gesture_rotate_cw
+    com.supernova.launcher.gesture.Gesture.TWO_FINGER_ROTATE_CCW -> R.drawable.ic_gesture_rotate_ccw
+}
