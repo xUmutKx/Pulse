@@ -481,25 +481,27 @@ class BottleTile : ToolkitTile() {
         val start = prefs.getInt("bottle_last", -1).takeIf { it >= 0 } ?: 0
         val target = (0..359).random()
         prefs.edit().putInt("bottle_last", target).apply()
-        val frames = 16
+        // one turn and a bit, at an even pace a little above what SystemUI shows (~100 ms a frame): about a second, with no slow tail;
+        // a frame that came out empty (no tile yet) is sent again on the next step instead of leaving the tile blank
+        val frames = 10
         val delta = ((target - start + 540) % 360) - 180
-        val travel = 720f + delta
+        val travel = 360f + delta
         var i = 0
         val step = object : Runnable {
             override fun run() {
                 if (i >= frames) {
                     spinStep = null
                     showAngle(target)
-                    for (ms in longArrayOf(250L, 700L, 1500L)) Runnable { if (spinStep == null) showAngle(target) }.also { settle += it; main.postDelayed(it, ms) }
+                    for (ms in longArrayOf(150L, 450L)) Runnable { if (spinStep == null) showAngle(target) }.also { settle += it; main.postDelayed(it, ms) }
                     return
                 }
-                val progress = i / frames.toFloat()
-                val eased = 1f - (1f - progress) * (1f - progress) * (1f - progress)
+                val progress = (i + 1) / frames.toFloat()
+                val eased = 1f - (1f - progress) * (1f - progress)
+                val tile = qsTile
                 val bmp = frame(start + travel * eased)
-                if (bmp != null) qsTile?.apply { state = Tile.STATE_ACTIVE; icon = Icon.createWithBitmap(bmp); subtitleCompat = null; updateTile() }
-                i++
-                // slower towards the end, like a bottle losing speed
-                main.postDelayed(this, (95L + 80L * progress * progress).toLong())
+                if (bmp != null && tile != null) { tile.state = Tile.STATE_ACTIVE; tile.icon = Icon.createWithBitmap(bmp); tile.subtitleCompat = null; tile.updateTile(); i++ }
+                else if (tile == null) i++
+                main.postDelayed(this, 105L)
             }
         }
         spinStep = step
