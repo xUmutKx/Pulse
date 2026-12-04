@@ -29,7 +29,9 @@ data class QrResultWithBounds(
     val result: QrResult,
     val rawText: String,
     /** Bounds in bitmap pixel coords (may be null if position unavailable) */
-    val bounds: RectF?
+    val bounds: RectF?,
+    /** The kind of code (a 1D barcode read from a whole screen of text is often a false one) */
+    val format: BarcodeFormat? = null
 )
 
 object QrScanner {
@@ -38,8 +40,8 @@ object QrScanner {
         DecodeHintType.TRY_HARDER to true,
         // every kind of code: a product barcode (EAN/UPC), Code 128/39/93, ITF, Codabar, Data Matrix, Aztec, PDF417 (QR alone found no barcode at all)
         DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE, BarcodeFormat.DATA_MATRIX, BarcodeFormat.AZTEC, BarcodeFormat.PDF_417, BarcodeFormat.EAN_13,
-            BarcodeFormat.EAN_8, BarcodeFormat.UPC_A, BarcodeFormat.UPC_E, BarcodeFormat.CODE_128, BarcodeFormat.CODE_39, BarcodeFormat.CODE_93, BarcodeFormat.ITF,
-            BarcodeFormat.CODABAR, BarcodeFormat.RSS_14, BarcodeFormat.RSS_EXPANDED)
+            BarcodeFormat.EAN_8, BarcodeFormat.UPC_A, BarcodeFormat.UPC_E, BarcodeFormat.CODE_128, BarcodeFormat.CODE_39, BarcodeFormat.CODE_93,
+            BarcodeFormat.RSS_14, BarcodeFormat.RSS_EXPANDED)
     )
 
     /** Scan for all barcodes / QR codes in the given bitmap. Returns empty list when none found. */
@@ -54,7 +56,7 @@ object QrScanner {
                     val globalBounds = computeBounds(raw.resultPoints)?.let { b ->
                         android.graphics.RectF(b.left + xOffset, b.top + yOffset, b.right + xOffset, b.bottom + yOffset)
                     }
-                    allResults.add(QrResultWithBounds(parseResult(raw.text), raw.text, globalBounds))
+                    allResults.add(QrResultWithBounds(parseResult(raw.text), raw.text, globalBounds, raw.barcodeFormat))
                 }
             }
         }

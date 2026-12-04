@@ -1495,7 +1495,13 @@ fun CircleToSearchScreen(
         if (screenshot != null) {
             val found = withContext(Dispatchers.Default) {
                 android.util.Log.d("CircleToSearch", "Auto-scan starting...")
-                val res = QrScanner.scanBitmapAll(screenshot!!)
+                // a whole screen of text gives false 1D barcodes ("00854283" from lines of text): there only 2D codes and long product codes count;
+                // a part picked by hand is read for every kind
+                val res = QrScanner.scanBitmapAll(screenshot!!).filter { r ->
+                    r.format == null || r.format in setOf(com.google.zxing.BarcodeFormat.QR_CODE, com.google.zxing.BarcodeFormat.DATA_MATRIX,
+                        com.google.zxing.BarcodeFormat.AZTEC, com.google.zxing.BarcodeFormat.PDF_417) ||
+                        (r.format in setOf(com.google.zxing.BarcodeFormat.EAN_13, com.google.zxing.BarcodeFormat.UPC_A) && r.rawText.length >= 12)
+                }
                 android.util.Log.d("CircleToSearch", "Auto-scan finished: found ${res.size} codes")
                 res
             }
@@ -1981,7 +1987,7 @@ fun CircleToSearchScreen(
 
                 override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
                     super.onPageStarted(view, url, favicon)
-                    if (engine.aiChatUrl == null) view?.evaluateJavascript(CTS_AMOLED_JS, null)
+                    if (engine.aiChatUrl == null) view?.evaluateJavascript(CTS_AMOLED_JS, null) else view?.evaluateJavascript(CTS_AI_JS, null)
                     view?.evaluateJavascript(CTS_ANNOY_JS, null)
                 }
                 
@@ -2015,7 +2021,7 @@ fun CircleToSearchScreen(
                     maybeInjectAiAutopost(view, url)
                     // Inject dark mode CSS if enabled. AI-chat tabs are skipped:
                     // they theme themselves and the invert hack turns them light.
-                    if (engine.aiChatUrl == null) view?.evaluateJavascript(CTS_AMOLED_JS, null)
+                    if (engine.aiChatUrl == null) view?.evaluateJavascript(CTS_AMOLED_JS, null) else view?.evaluateJavascript(CTS_AI_JS, null)
                     view?.evaluateJavascript(CTS_ANNOY_JS, null)
                     // an answered banner / check is kept on disk at once
                     com.umutk.pulse.extras.cts.CtsCookies.flush()
@@ -4232,6 +4238,26 @@ s.textContent=mode==1?'html,body{background:#000!important}':'html{filter:invert
 (d.head||d.documentElement).appendChild(s);}
 function fix(){decide();if(mode!=1)return;var all=d.querySelectorAll('body *');for(var i=0;i<all.length&&i<8000;i++){var e=all[i];var c=rgb(e);if(!c)continue;var r=c[0],g=c[1],b=c[2];if(r<64&&g<64&&b<64&&Math.max(r,g,b)-Math.min(r,g,b)<18&&(r+g+b)>0)e.style.setProperty('background-color','#000','important');}}
 if(d.body)fix();d.addEventListener('DOMContentLoaded',fix);var t=0;new MutationObserver(function(){if(t)return;t=setTimeout(function(){t=0;fix();},350);}).observe(d.documentElement,{childList:true,subtree:true});
+}catch(e){}})()"""
+
+/**
+ * AI-chat tabs (Duck.ai, Brave Leo …): their own dark greys go AMOLED black (never inverted, they theme themselves), and once the picture was sent
+ * the reply box folds away so the answer fills the card; a small pen brings it back.
+ */
+internal const val CTS_AI_JS = """(function(){try{
+var d=document;if(window.__pulseAi)return;window.__pulseAi=1;var sent=0;
+var ol=console.log;console.log=function(){try{var m=Array.prototype.join.call(arguments,' ');if(m.indexOf('AIPOST[')>=0&&m.indexOf('] sent')>0)sent=Date.now();}catch(e){}return ol.apply(console,arguments);};
+function rgb(e){var c=getComputedStyle(e).backgroundColor;var m=c&&c.match(/rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)/);if(!m||(m[4]!==undefined&&parseFloat(m[4])<0.1))return null;return [+m[1],+m[2],+m[3]];}
+function dark(){var c=(d.body&&rgb(d.body))||rgb(d.documentElement);return c&&c[0]+c[1]+c[2]<200;}
+function black(){if(!d.body||!dark())return;d.documentElement.style.setProperty('background','#000','important');d.body.style.setProperty('background','#000','important');
+var all=d.querySelectorAll('body *');for(var i=0;i<all.length&&i<6000;i++){var e=all[i];if(e.querySelector&&(e.tagName=='TEXTAREA'||e.isContentEditable))continue;var c=rgb(e);if(!c)continue;var r=c[0],g=c[1],b=c[2];if(r<70&&g<70&&b<70&&Math.max(r,g,b)-Math.min(r,g,b)<20&&(r+g+b)>0)e.style.setProperty('background-color','#000','important');}}
+var box=null,pen=null;
+function composer(){var t=d.querySelector('textarea,[contenteditable=true],[role=textbox]');if(!t)return null;var b=t,vh=innerHeight;for(var k=0;k<8&&b.parentElement&&b.parentElement!=d.body;k++){var p=b.parentElement;if(p.getBoundingClientRect().height>vh*0.45)break;b=p;if(p.tagName=='FORM')break;}return b;}
+function fold(){if(!sent||Date.now()-sent<2500||box)return;var t=d.querySelector('textarea,[contenteditable=true],[role=textbox]');if(t&&d.activeElement==t)return;box=composer();if(!box)return;box.style.setProperty('display','none','important');
+pen=d.createElement('div');pen.textContent='\u270E';pen.style.cssText='position:fixed;right:10px;bottom:10px;width:34px;height:34px;border-radius:17px;background:#222;color:#fff;font:18px sans-serif;display:flex;align-items:center;justify-content:center;z-index:2147483647;opacity:.85';
+pen.onclick=function(){box.style.removeProperty('display');pen.remove();var t=d.querySelector('textarea,[contenteditable=true],[role=textbox]');if(t)t.focus();};d.body.appendChild(pen);}
+function tick(){black();fold();}
+if(d.body)tick();d.addEventListener('DOMContentLoaded',tick);var t=0;new MutationObserver(function(){if(t)return;t=setTimeout(function(){t=0;tick();},400);}).observe(d.documentElement,{childList:true,subtree:true});setInterval(fold,1000);
 }catch(e){}})()"""
 
 /**
