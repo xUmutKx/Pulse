@@ -139,7 +139,9 @@ fun YearRecapStory(back: () -> Unit) {
     var year by remember { mutableStateOf<Int?>(null) }
     var data by remember { mutableStateOf<YearRecap?>(null) }
     LaunchedEffect(year) { data = withContext(Dispatchers.Default) { makeYearRecap(ctx, year) } }
-    val pal = paletteOf(T.id)
+    // a new art style every time the story opens (the look decides what is allowed: Windows 10 flat, AMOLED black)
+    val art = remember { pickArt(ctx, T.id) }
+    val ink = art.ink
     val r = data ?: run { Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) { Text("…", color = Color.White, fontSize = 28.sp) }; return }
     var page by remember(r) { mutableIntStateOf(0) }
     var paused by remember { mutableStateOf(false) }
@@ -149,46 +151,34 @@ fun YearRecapStory(back: () -> Unit) {
         progress.animateTo(1f, tween(((1f - progress.value) * PAGE_MS).toInt().coerceAtLeast(1), easing = LinearEasing))
         if (page < PAGES - 1) page++
     }
-    val cols = pal.pages[page % pal.pages.size]
     // the ground slowly drifts, so a page is never a still picture
     val drift by rememberInfiniteTransition(label = "drift").animateFloat(0f, 1f, infiniteRepeatable(tween(9000, easing = LinearEasing), RepeatMode.Reverse), label = "d")
-    val bg: Modifier = when {
-        pal.black -> Modifier.background(Color.Black)
-        pal.flat || cols.size == 1 -> Modifier.background(cols.first())
-        else -> Modifier.background(Brush.linearGradient(cols, Offset(0f, 1400f * drift), Offset(1200f, 2400f - 1400f * drift)))
-    }
-    Box(Modifier.fillMaxSize().then(bg).pointerInput(r) {
+    Box(Modifier.fillMaxSize().background(art.ground).pointerInput(r) {
         detectTapGestures(
             onPress = { paused = true; tryAwaitRelease(); paused = false },
             onTap = { o -> if (o.x < size.width * .3f) { if (page > 0) page-- } else if (page < PAGES - 1) page++ else back() },
         )
     }) {
-        // AMOLED: a lit ring of the page's colours on the black ground
-        if (pal.black) Canvas(Modifier.fillMaxSize()) {
-            drawCircle(Brush.radialGradient(listOf(cols.first().copy(alpha = .55f), Color.Transparent), Offset(size.width * (.2f + .6f * drift), size.height * .3f), size.width * .7f),
-                size.width * .7f, Offset(size.width * (.2f + .6f * drift), size.height * .3f))
-            drawCircle(Brush.radialGradient(listOf(cols.last().copy(alpha = .45f), Color.Transparent), Offset(size.width * (.8f - .5f * drift), size.height * .8f), size.width * .6f),
-                size.width * .6f, Offset(size.width * (.8f - .5f * drift), size.height * .8f))
-        }
+        ArtGround(art, drift)
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 repeat(PAGES) { i ->
-                    Box(Modifier.weight(1f).height(3.dp).clip(RoundedCornerShape(2.dp)).background(pal.ink.copy(alpha = .3f))) {
-                        Box(Modifier.fillMaxHeight().fillMaxWidth(when { i < page -> 1f; i == page -> progress.value; else -> 0f }).background(pal.ink))
+                    Box(Modifier.weight(1f).height(3.dp).clip(RoundedCornerShape(2.dp)).background(ink.copy(alpha = .3f))) {
+                        Box(Modifier.fillMaxHeight().fillMaxWidth(when { i < page -> 1f; i == page -> progress.value; else -> 0f }).background(ink))
                     }
                 }
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("Your year in music", "Müzikle geçen yılın") + " · ${r.year}", color = pal.ink.copy(alpha = .85f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                Text(tr("Your year in music", "Müzikle geçen yılın") + " · ${r.year}", color = ink.copy(alpha = .85f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f).padding(start = 8.dp))
                 if (r.years.size > 1) r.years.take(4).forEach { y ->
-                    Text("$y", color = if (y == r.year) Color.Black else pal.ink, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(start = 4.dp).clip(RoundedCornerShape(10.dp)).background(if (y == r.year) pal.ink else pal.ink.copy(alpha = .15f))
+                    Text("$y", color = if (y == r.year) Color.Black else ink, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(start = 4.dp).clip(RoundedCornerShape(10.dp)).background(if (y == r.year) ink else ink.copy(alpha = .15f))
                             .clickable { year = y }.padding(horizontal = 8.dp, vertical = 3.dp))
                 }
-                Box(Modifier.size(44.dp).clickable { back() }, contentAlignment = Alignment.Center) { PIcon("close", pal.ink, 22.dp) }
+                Box(Modifier.size(44.dp).clickable { back() }, contentAlignment = Alignment.Center) { PIcon("close", ink, 22.dp) }
             }
-            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 28.dp, vertical = 12.dp)) { StoryPage(r, page, pal.ink) }
+            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = if (art.style == ArtStyle.POSTER) 30.dp else 24.dp, vertical = 12.dp)) { StoryPage(r, page, art, drift) }
         }
     }
 }
@@ -215,9 +205,42 @@ private fun Cover(path: String?, size: androidx.compose.ui.unit.Dp, page: Int) {
 }
 
 @Composable
-private fun StoryPage(r: YearRecap, page: Int, ink: Color) {
+private fun StoryPage(r: YearRecap, page: Int, art: Art, drift: Float) {
+    val ink = art.ink
     val sub = ink.copy(alpha = .75f)
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
+    // the closing page and the styled pages are drawn in the art's own form
+    if (page == PAGES - 1) { ArtSummary(r, art, page, drift); return }
+    if (page == 2 && art.style == ArtStyle.CARD) {
+        val top = r.artists.firstOrNull()
+        val share = if (r.minutes > 0 && top != null) "%${(top.second / 60_000f / r.minutes * 100f).let { if (it < 10f) "%.1f".format(it) else "%.0f".format(it) }}" else "—"
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
+            ArtTradingCard(art, page, drift, artistPath(r, top?.first), top?.first ?: "—", tr("Your top artist", "En çok dinlediğin sanatçı"), "#1 " + tr("ARTIST", "SANATÇI") + " · ${r.year}",
+                listOf(tr("Minutes", "Dakika") to "${(top?.second ?: 0L) / 60_000L}", tr("Of your year", "Yılının") to share))
+            ArtFoot(art)
+        }
+        return
+    }
+    if (page == 2 && art.style == ArtStyle.POSTER) {
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { ArtCover(artistPath(r, r.artists.firstOrNull()?.first), 220.dp, page, RoundedCornerShape(2.dp)) }
+            Spacer(Modifier.height(22.dp))
+            ArtNumbered(art, tr("Top artists", "En çok dinlediğin sanatçılar"), r.artists.map { it.first }, big = true)
+            ArtFoot(art)
+        }
+        return
+    }
+    if (page == 3 && (art.style == ArtStyle.LIQUID || art.style == ArtStyle.COLLAGE)) {
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
+            Text(tr("Your top songs", "En çok dinlediğin şarkılar"), color = art.accent, fontSize = 24.sp, fontWeight = FontWeight.Black)
+            ArtCollage(r.songPaths.take(5), page, 260.dp)
+            Spacer(Modifier.height(14.dp))
+            ArtNumbered(art, tr("Plays", "Çalma"), r.songs.map { "${it.first}  ·  ${it.third}" })
+            ArtFoot(art)
+        }
+        return
+    }
+    // liquid: the colour runs over the top, so the words sit in the lower half
+    Column(Modifier.fillMaxSize(), verticalArrangement = if (art.style == ArtStyle.LIQUID) Arrangement.Bottom else Arrangement.Center) {
         when (page) {
             0 -> {
                 Rise(page, 0) { Text("${r.year}", color = ink, fontSize = 96.sp, fontWeight = FontWeight.Black, lineHeight = 96.sp) }

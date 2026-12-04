@@ -280,7 +280,7 @@ private val WHATS_NEW = listOf(
     "search" to tr("Circle to Search: a dragged text is searched at once (copy stays), Google wide on top, AMOLED black pages, better QR, more ways to open.", "Aramaya Çember: sürüklenen metin hemen aranır (kopyalama kalır), Google üstte geniş, AMOLED siyah sayfalar, daha iyi QR, daha çok açılış yolu."),
     "home" to tr("Supernova: gesture icons, more live positions; search at the bottom with WhatsApp and Beeper on contacts.", "Supernova: hareket ikonları, daha çok canlı konum; arama altta, kişilerde WhatsApp ve Beeper."),
     "keyboard" to tr("Keyboard: file suggestions off, Find file in the menu.", "Klavye: dosya önerileri kapalı, menüde Dosya bul."),
-    "music" to tr("Music: faster YouTube, the song's radio follows, covers kept, video canvas.", "Müzik: daha hızlı YouTube, şarkının radyosu devam eder, kapaklar kalır, video kanvas."),
+    "music" to tr("Music: faster YouTube, the song's radio follows, covers kept, video canvas, a new art style for the year story every time.", "Müzik: daha hızlı YouTube, şarkının radyosu devam eder, kapaklar kalır, video kanvas, yıl özeti her açılışta yeni bir sanat tarzında."),
     "users" to tr("Contacts and cleaner: profile photos safe, dialer and Beeper linked.", "Kişiler ve temizleyici: profil fotoğrafları güvende, arama ve Beeper bağlı."),
     "apps" to tr("Debloat: app sizes and a scroll bar; faster bottle tile.", "Debloat: uygulama boyutları ve kaydırma çubuğu; daha hızlı şişe kutucuğu."),
 )
