@@ -255,7 +255,7 @@ class LauncherActivity :
 
                 override fun showMenu(anchor: View, rows: (SupernovaPopupMenu) -> Unit) {
                     drag.activeItemPopup?.dismiss()
-                    val menu = newItemPopup()
+                    val menu = newItemPopup(forItem = true)
                     rows(menu)
                     drag.activeItemPopup = menu
                     menu.show(anchor)
@@ -3552,7 +3552,7 @@ class LauncherActivity :
     // An app shortcut long-pressed in search:
     // Add to Home and its app's App info. A drag pins it where it lands.
     private fun showShortcutItemMenu(anchor: View, shortcut: DragPayload.DrawerShortcut): SupernovaPopupMenu {
-        val menu = newItemPopup()
+        val menu = newItemPopup(forItem = true)
         if (!desktopLocked && !viewModel.isPrivateSerial(shortcut.userSerial)) {
             menu.addRow(getString(R.string.add_to_home), R.drawable.ic_menu_add) {
                 placeTapped(viewModel.state.value.currentPage) { spot ->
@@ -3579,7 +3579,7 @@ class LauncherActivity :
     // apps; Edit opens its page in Settings > Drawer groups, and Group
     // settings that list.
     private fun showDrawerFolderMenu(anchor: View, group: DrawerGroup, apps: List<LaunchableApp>): SupernovaPopupMenu {
-        val menu = newItemPopup()
+        val menu = newItemPopup(forItem = true)
         if (!desktopLocked && apps.isNotEmpty()) {
             menu.addRow(getString(R.string.add_to_home), R.drawable.ic_menu_add) {
                 placeTapped(viewModel.state.value.currentPage) { spot ->

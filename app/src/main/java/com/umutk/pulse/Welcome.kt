@@ -275,18 +275,14 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "home" to tr("Launcher: Supernova (AMOLED black, Material 3 switches, white accent with your own colour, a widget picker with every widget, hide several apps, Pulse lock) next to a collapsed group of Windows looks. Game hub opens as a shelf.",
-        "Başlatıcı: Supernova (AMOLED siyah, Material 3 anahtarlar, beyaz vurgu ve kendi rengin, tüm widget'ları listeleyen seçici, birden çok uygulamayı gizleme, Pulse kilidi) ve kapalı bir Windows görünümleri grubu. Oyun merkezi raf olarak açılır."),
-    "search" to tr("Circle to Search: instant text selection with a thin underline, kept cookies, a Lens-style camera page. Keyboard: a cleaned word list, safer autocorrect, landscape Ctrl and Alt, clipboard keeps screenshots.",
-        "Aramaya Çember: anında metin seçimi ve ince alt çizgi, saklanan çerezler, Lens benzeri kamera sayfası. Klavye: temizlenmiş kelime listesi, daha güvenli otomatik düzeltme, yatayda Ctrl ve Alt, pano ekran görüntülerini saklar."),
-    "chat" to tr("Messages: chats open as real bubbles with a close button, picture and profile menu at the top left, gradient themes with animated backgrounds, fixed the file picker crash.",
-        "Mesajlar: sohbetler kapatma düğmeli gerçek baloncuklarda açılır, sol üstte resim ve profil menüsü, animasyonlu arka planlı gradyan temalar, dosya seçici çökmesi giderildi."),
-    "video" to tr("YTX: Windows looks, search in settings, a faster home, watched videos hidden, working rainbow and Nyan cat bars.",
-        "YTX: Windows görünümleri, ayarlarda arama, daha hızlı ana sayfa, izlenen videolar gizli, çalışan gökkuşağı ve Nyan cat çubukları."),
-    "folder" to tr("Files: back returns to Files home, streaming search with folder paths and indexing, previews stay on screen. Office: the top panel opens only from its arrow, one dialog per PDF tool. App lock lists locked apps first.",
-        "Dosyalar: geri Dosyalar ana sayfasına döner, klasör yollu ve indeksli akan arama, önizleme ekranda kalır. Office: üst panel yalnız okla açılır, her PDF aracı ayrı pencere. Uygulama kilidi kilitli uygulamaları öne alır."),
-    "dice" to tr("Toolkit: Fluent icons, a real bottle, rock paper scissors for two, a QR scanner, song search. Weather widgets no longer freeze the app. Music: list shuffle and a yearly Recap.",
-        "Araç kutusu: Fluent ikonlar, gerçek şişe, iki kişilik taş kâğıt makas, QR tarayıcı, şarkı arama. Hava durumu widget'ları artık uygulamayı dondurmuyor. Müzik: liste karıştırma ve yıllık Özet."),
+    "keyboard" to tr("Keyboard: clipboard search, cut text and screenshots offered at once, no clipboard flash after a picture paste, dictionary words first, the right word even with a slip in its first letters, learned typos cleaned once.",
+        "Klavye: pano araması, kesilen metin ve ekran görüntüsü anında önerilir, resim yapıştırınca pano işareti çıkmaz, önce sözlük kelimeleri, baştaki harf hatasında da doğru kelime, öğrenilmiş yazım hataları bir kez temizlenir."),
+    "search" to tr("Circle to Search: barcodes as well as QR codes, codes shown in a row at the top, live code reading in the camera page, photos in a row and a half, a search line, text search opens Google (Turkish) or DuckDuckGo at once, Listen reads the selection.",
+        "Aramaya Çember: QR'ın yanında barkodlar da okunur, kodlar üstte bir satırda, kamera sayfasında canlı kod okuma, fotoğraflar 1,5 satır, arama satırı, metin araması Google (Türkçe) ya da DuckDuckGo ile hemen açılır, Dinle seçimi sesli okur."),
+    "qr" to tr("QR reader: barcodes held across the screen are read too.", "QR okuyucu: yatay tutulan barkodlar da okunur."),
+    "home" to tr("Launcher: long app names wrap to three lines, no remove bar while dragging, drawer and folder menus are one row of icons.",
+        "Başlatıcı: uzun uygulama adları üç satıra iner, sürüklerken kaldırma çubuğu çıkmaz, çekmece ve klasör menüleri tek satır ikon."),
+    "video" to tr("YTX: a new, lighter home feed for smooth scrolling.", "YTX: akıcı kaydırma için yeni, hafif ana sayfa akışı."),
 
 )
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
