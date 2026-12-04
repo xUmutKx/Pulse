@@ -1260,6 +1260,8 @@ fun GameHubHub(onBack: () -> Unit) {
                     }
                     var coverIdle by remember { mutableStateOf(prefs(ctx).getInt("coverIdle2", 0)) }
                     ChoiceRow(pal, "lock", tr("Screen cover when idle", "Boşta ekran kapağı"), listOf(0 to tr("Off", "Kapalı"), 15 to "15 s", 30 to "30 s", 60 to "1 min", 120 to "2 min", 300 to "5 min"), coverIdle) { k -> coverIdle = k; prefs(ctx).edit().putInt("coverIdle2", k).apply() }
+                    var coverHold by remember { mutableStateOf(prefs(ctx).getInt("coverHoldMs", 800)) }
+                    ChoiceRow(pal, "extraBlackOut", tr("Screen cover on hold", "Basılı tutunca ekran perdesi"), listOf(0 to tr("Off", "Kapalı"), 500 to "0.5 s", 800 to "0.8 s", 1500 to "1.5 s", 3000 to "3 s"), coverHold) { k -> coverHold = k; prefs(ctx).edit().putInt("coverHoldMs", k).apply() }
                     SectionTitle(pal, tr("Access", "Erişim"))
                     Text(
                         when (mode) {
@@ -1662,9 +1664,16 @@ private fun daysPlayed(c: Context, pkg: String, days: Int): Int = runCatching {
  * do not disturb, the performance mode, a screenshot and closing the background apps. It looks at the foreground app every few seconds (usage access) and draws over
  * other apps; the actions use root or Shizuku.
  */
+/** After a restart or an update the in-game menu waits for games again, so its button is over the first game without opening Game Hub. */
+class GameMenuBoot : android.content.BroadcastReceiver() {
+    override fun onReceive(c: Context, i: android.content.Intent?) {
+        if (GameMenuService.enabled(c) && Compat.canOverlay(c) && usageAllowed(c)) GameMenuService.start(c)
+    }
+}
+
 class GameMenuService : android.app.Service() {
     companion object {
-        private const val CHANNEL = "game_menu2"
+        private const val CHANNEL = "game_menu3"
         private const val ACTION_MENU = "com.umutk.pulse.gamehub.MENU"
         fun enabled(c: Context) = prefs(c).getBoolean("menu", true)
         fun start(c: Context) { runCatching { val i = android.content.Intent(c, GameMenuService::class.java); if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i) } }
@@ -1691,9 +1700,8 @@ class GameMenuService : android.app.Service() {
             runCatching { check() }
             if (shown != null) lastGameAt = now
             runCatching { idleCheck(now) }
-            // ten minutes with no game on the screen: the service ends (the next game start brings it back)
-            if (now - lastGameAt > 10 * 60_000L) { runCatching { stopSelf() }; return }
-            h.postDelayed(this, if (shown != null) 2500 else 6000)
+            // no game on the screen: it keeps waiting (slower), so the button comes up by itself when a game opens
+            h.postDelayed(this, if (shown != null) 2500 else if (now - lastGameAt > 10 * 60_000L) 8000 else 4000)
         }
     }
     // the frame counter, the recording and the warnings
@@ -1763,7 +1771,8 @@ class GameMenuService : android.app.Service() {
         super.onCreate()
         val nm = getSystemService(android.app.NotificationManager::class.java)
         // a visible notification (the old channel was "minimum", which most phones fold away so it looked like none): the game's name and a Menu button
-        if (Build.VERSION.SDK_INT >= 26) { runCatching { nm.deleteNotificationChannel("game_menu") }; nm.createNotificationChannel(com.umutk.pulse.QuietChannel(CHANNEL, "Game Hub", android.app.NotificationManager.IMPORTANCE_LOW)) }
+        // the menu is the button over the game; the notification Android asks for is kept folded away (minimum importance)
+        if (Build.VERSION.SDK_INT >= 26) { runCatching { nm.deleteNotificationChannel("game_menu"); nm.deleteNotificationChannel("game_menu2") }; nm.createNotificationChannel(com.umutk.pulse.QuietChannel(CHANNEL, "Game Hub", android.app.NotificationManager.IMPORTANCE_MIN)) }
         runCatching { if (Build.VERSION.SDK_INT >= 34) startForeground(22, note(null), android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(22, note(null)) }
         if (!Compat.canOverlay(this)) { stopSelf(); return }
         wm = getSystemService(android.view.WindowManager::class.java)
@@ -1778,17 +1787,10 @@ class GameMenuService : android.app.Service() {
     }
 
     private fun note(pkg: String?): android.app.Notification {
-        val name = pkg?.let { runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(it, 0)).toString() }.getOrNull() }
-        val flags = android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
-        val menu = android.app.PendingIntent.getService(this, 1, android.content.Intent(this, GameMenuService::class.java).setAction(ACTION_MENU), flags)
-        val b = androidx.core.app.NotificationCompat.Builder(this, CHANNEL).setSmallIcon(android.R.drawable.stat_notify_sync)
-            .setContentTitle(name ?: "Game Hub").setContentText(if (name != null) tr("Game menu", "Oyun menüsü") else tr("Waiting for a game", "Oyun bekleniyor"))
-            .setOngoing(true).setSilent(true).setShowWhen(false).setPriority(androidx.core.app.NotificationCompat.PRIORITY_LOW)
-        if (pkg != null) b.setContentIntent(menu).addAction(0, tr("Menu", "Menü"), menu)
-        return b.build()
+        return androidx.core.app.NotificationCompat.Builder(this, CHANNEL).setSmallIcon(android.R.drawable.stat_notify_sync)
+            .setContentTitle("Game Hub").setContentText(tr("In-game menu", "Oyun içi menü"))
+            .setOngoing(true).setSilent(true).setShowWhen(false).setPriority(androidx.core.app.NotificationCompat.PRIORITY_MIN).build()
     }
-
-    private fun renote(pkg: String?) { runCatching { getSystemService(android.app.NotificationManager::class.java).notify(22, note(pkg)) } }
 
     override fun onDestroy() { h.removeCallbacksAndMessages(null); hide(); super.onDestroy() }
 
@@ -1819,46 +1821,63 @@ class GameMenuService : android.app.Service() {
         gravity = (if (onRight()) android.view.Gravity.END else android.view.Gravity.START) or android.view.Gravity.CENTER_VERTICAL; this.x = x; this.y = y
     }
 
+    /** How long the button is held before the screen cover comes up, in ms (0: holding does nothing). */
+    private fun holdMs() = prefs(this).getInt("coverHoldMs", 800)
+
     private fun show(pkg: String) {
         hide()
         shown = pkg
-        renote(pkg)
         val d = resources.displayMetrics.density
-        // the handle: a thin line on the edge (a wider strip around it takes the touch); it fades out after 10 seconds untouched and a touch brings it back
-        val line = android.view.View(this).apply {
-            background = android.graphics.drawable.GradientDrawable().apply { setColor(0xCCFFFFFF.toInt()); cornerRadius = 3 * d; setStroke((1 * d).toInt(), 0x55000000) }
-        }
+        val size = (46 * d).toInt()
+        // the button: round and black over the game from the first frame; it dims (never hides) after a few seconds untouched
+        val icon = GlyphView(this, "extraGameHub", 0xFFFFFFFF.toInt())
         val v = android.widget.FrameLayout(this).apply {
-            addView(line, android.widget.FrameLayout.LayoutParams((4 * d).toInt(), (46 * d).toInt(), (if (onRight()) android.view.Gravity.END else android.view.Gravity.START) or android.view.Gravity.CENTER_VERTICAL).apply { marginEnd = (3 * d).toInt(); marginStart = (3 * d).toInt() })
+            background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(0xFF000000.toInt()); setStroke((1.5f * d).toInt(), 0x55FFFFFF) }
+            elevation = 6 * d
+            addView(icon, android.widget.FrameLayout.LayoutParams((24 * d).toInt(), (24 * d).toInt(), android.view.Gravity.CENTER))
         }
-        fun scheduleFade() { h.removeCallbacks(fadeOut); h.postDelayed(fadeOut, 10_000L) }
-        fadeOut = Runnable { if (panel == null) v.animate().alpha(0f).setDuration(450).start() }
+        fadeOut = Runnable { if (panel == null) v.animate().alpha(.5f).setDuration(450).start() }
+        fun scheduleFade() { h.removeCallbacks(fadeOut); h.postDelayed(fadeOut, 4_000L) }
         scheduleFade()
-        // a tap opens the menu; a drag moves the handle anywhere along the screen's sides and it settles on the nearer side
-        var downX = 0f; var downY = 0f; var startY = 0; var moved = false
+        // a tap opens the menu; a drag moves it anywhere and it settles on the nearer side; held, the screen cover comes up
+        var downX = 0f; var downY = 0f; var startY = 0; var moved = false; var held = false
+        val hold = Runnable {
+            if (!moved) {
+                held = true
+                runCatching { (getSystemService(Context.VIBRATOR_SERVICE) as? android.os.Vibrator)?.let { vb -> if (Build.VERSION.SDK_INT >= 26) vb.vibrate(android.os.VibrationEffect.createOneShot(30, 120)) } }
+                closePanel(); showCover()
+            }
+        }
         v.setOnTouchListener { view, ev ->
             val l = view.layoutParams as android.view.WindowManager.LayoutParams
+            val w = resources.displayMetrics.widthPixels
             when (ev.actionMasked) {
-                // a touch anywhere in the game (the handle watches outside touches): the game is in use, the idle cover waits
+                // a touch anywhere in the game (the button watches outside touches): the game is in use, the idle cover waits
                 android.view.MotionEvent.ACTION_OUTSIDE -> { lastTouchAt = android.os.SystemClock.elapsedRealtime(); false }
                 android.view.MotionEvent.ACTION_DOWN -> {
                     lastTouchAt = android.os.SystemClock.elapsedRealtime()
-                    downX = ev.rawX; downY = ev.rawY; startY = l.y; moved = false
-                    // a faded handle opens the menu at once too (a first tap that only showed it again read as "not tappable")
-                    revealOnly = false
-                    view.animate().alpha(1f).setDuration(150).start(); scheduleFade(); true
+                    downX = ev.rawX; downY = ev.rawY; startY = l.y; moved = false; held = false
+                    h.removeCallbacks(hold); if (holdMs() > 0) h.postDelayed(hold, holdMs().toLong())
+                    view.animate().alpha(1f).scaleX(.92f).scaleY(.92f).setDuration(120).start(); scheduleFade(); true
                 }
                 android.view.MotionEvent.ACTION_MOVE -> {
-                    if (Math.abs(ev.rawX - downX) > 12 * d || Math.abs(ev.rawY - downY) > 12 * d) moved = true
-                    if (moved) { closePanel(); l.y = startY + (ev.rawY - downY).toInt(); runCatching { wm.updateViewLayout(view, l) } }
+                    if (Math.abs(ev.rawX - downX) > 10 * d || Math.abs(ev.rawY - downY) > 10 * d) { if (!moved) { moved = true; h.removeCallbacks(hold); closePanel() } }
+                    if (moved && !held) {
+                        l.y = startY + (ev.rawY - downY).toInt()
+                        // the distance from the side it sits on, so it follows the finger across the screen
+                        l.x = (if (onRight()) w - ev.rawX - size / 2f else ev.rawX - size / 2f).toInt().coerceIn(0, w - size)
+                        runCatching { wm.updateViewLayout(view, l) }
+                    }
                     true
                 }
-                android.view.MotionEvent.ACTION_UP -> {
-                    if (!moved && !revealOnly) runCatching { togglePanel(pkg) }.onFailure { android.util.Log.e("GameMenu", "panel", it); closePanel() }
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                    h.removeCallbacks(hold)
+                    view.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
+                    if (held) { /* the cover is up */ }
+                    else if (!moved) { if (ev.actionMasked == android.view.MotionEvent.ACTION_UP) runCatching { togglePanel(pkg) }.onFailure { android.util.Log.e("GameMenu", "panel", it); closePanel() } }
                     else {
-                        val w = resources.displayMetrics.widthPixels
                         val right = ev.rawX > w / 2f
-                        val half = resources.displayMetrics.heightPixels / 2 - (32 * d).toInt()
+                        val half = resources.displayMetrics.heightPixels / 2 - size
                         prefs(this).edit().putBoolean("menuRight", right).putInt("menuY", l.y.coerceIn(-half, half)).apply()
                         show(pkg)
                     }
@@ -1867,14 +1886,13 @@ class GameMenuService : android.app.Service() {
                 else -> false
             }
         }
-        if (runCatching { wm.addView(v, lp((28 * d).toInt(), (84 * d).toInt(), 0, handleY())) }.isSuccess) handle = v
+        if (runCatching { wm.addView(v, lp(size, size, (6 * d).toInt(), handleY())) }.isSuccess) handle = v
         if (prefs(this).getBoolean("menuFps", false)) showFps()
     }
 
     private fun hide() {
         closePanel(); hideFps(); hideCover()
         handle?.let { v -> runCatching { wm.removeView(v) } }
-        if (shown != null) renote(null)
         handle = null; shown = null
     }
 
@@ -1883,7 +1901,6 @@ class GameMenuService : android.app.Service() {
     private var panelClosedAt = 0L
     /** Fades the handle out (set in show for the handle of the moment). */
     private var fadeOut: Runnable = Runnable {}
-    private var revealOnly = false
 
     private fun togglePanel(pkg: String) { if (panel != null) closePanel() else if (android.os.SystemClock.uptimeMillis() - panelClosedAt > 400) openPanel(pkg) }
 
@@ -2046,27 +2063,41 @@ class GameMenuService : android.app.Service() {
         val cov = tile("extraBlackOut", tr("Screen cover", "Ekran perdesi")) { closePanel(); showCover() }
         rowOf(cov, shot, recT)
 
-        // the brightness and the volume: an icon between "−" and "+"
-        fun pair(key: String, minus: () -> Unit, plus: () -> Unit) {
-            val r = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL; layoutParams = android.widget.LinearLayout.LayoutParams(-1, -2).apply { setMargins(px(3), px(3), px(3), px(3)) }; background = round(tile) }
-            fun small(t: String, on: () -> Unit) = android.widget.TextView(this).apply {
-                text = t; textSize = 20f; setTextColor(white); gravity = android.view.Gravity.CENTER
-                setPadding(px(22), px(8), px(22), px(8)); setOnClickListener { on() }
+        // the brightness and the volume: an icon, a slider at the real level and its percentage
+        fun slider(key: String, max: Int, now: Int, live: (Int) -> Unit, done: (Int) -> Unit) {
+            val r = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL; setPadding(px(12), px(6), px(10), px(6)); layoutParams = android.widget.LinearLayout.LayoutParams(-1, -2).apply { setMargins(px(3), px(3), px(3), px(3)) }; background = round(tile) }
+            val pctOf = { p: Int -> "${Math.round(100f * p / max.coerceAtLeast(1))}%" }
+            val value = label(pctOf(now), 12f, dim).apply { gravity = android.view.Gravity.END; minWidth = px(38) }
+            val bar = android.widget.SeekBar(this).apply {
+                this.max = max; progress = now.coerceIn(0, max)
+                progressTintList = android.content.res.ColorStateList.valueOf(accent); thumbTintList = android.content.res.ColorStateList.valueOf(white)
+                progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0xFF4A4A4E.toInt())
+                layoutParams = android.widget.LinearLayout.LayoutParams(0, -2, 1f)
+                setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(sb: android.widget.SeekBar, p: Int, user: Boolean) { value.text = pctOf(p); if (user) live(p) }
+                    override fun onStartTrackingTouch(sb: android.widget.SeekBar) {}
+                    override fun onStopTrackingTouch(sb: android.widget.SeekBar) { done(sb.progress) }
+                })
             }
-            r.addView(small("\u2212", minus))
-            r.addView(GlyphView(this, key, dim).apply { layoutParams = android.widget.LinearLayout.LayoutParams(0, px(24), 1f) })
-            r.addView(small("+", plus))
+            r.addView(GlyphView(this, key, white).apply { layoutParams = android.widget.LinearLayout.LayoutParams(px(22), px(22)) })
+            r.addView(bar); r.addView(value)
             col.addView(r)
         }
-        fun bright(delta: Int) = if (Privilege.mode == Privilege.Mode.None && android.provider.Settings.System.canWrite(this)) runCatching {
-            val cr = contentResolver
-            android.provider.Settings.System.putInt(cr, android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE, 0)
-            val cur = android.provider.Settings.System.getInt(cr, android.provider.Settings.System.SCREEN_BRIGHTNESS, 128)
-            android.provider.Settings.System.putInt(cr, android.provider.Settings.System.SCREEN_BRIGHTNESS, (cur + delta).coerceIn(5, 255)); Unit
-        }.getOrDefault(Unit) else sh("settings put system screen_brightness_mode 0; cur=\$(settings get system screen_brightness); settings put system screen_brightness \$(( cur + ($delta) < 5 ? 5 : (cur + ($delta) > 255 ? 255 : cur + ($delta)) ))")
-        pair("light", { bright(-30) }, { bright(30) })
+        val cr = contentResolver
+        val canWrite = android.provider.Settings.System.canWrite(this)
+        val bNow = android.provider.Settings.System.getInt(cr, android.provider.Settings.System.SCREEN_BRIGHTNESS, 128)
+        fun putBright(v: Int, final: Boolean) {
+            val b = v.coerceIn(5, 255)
+            if (canWrite) runCatching {
+                android.provider.Settings.System.putInt(cr, android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE, 0)
+                android.provider.Settings.System.putInt(cr, android.provider.Settings.System.SCREEN_BRIGHTNESS, b)
+            } else if (final) sh("settings put system screen_brightness_mode 0; settings put system screen_brightness $b")
+        }
+        slider("light", 255, bNow, { putBright(it, false) }, { putBright(it, true) })
         val am = getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
-        pair("volume", { am.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_LOWER, android.media.AudioManager.FLAG_SHOW_UI) }, { am.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_RAISE, android.media.AudioManager.FLAG_SHOW_UI) })
+        val vMax = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)
+        val setVol = { v: Int -> runCatching { am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, v.coerceIn(0, vMax), 0) }; Unit }
+        slider("volume", vMax, am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC), setVol, setVol)
 
         // the cleaning, the handle's side, the game's end
         // without root / Shizuku the tiles still answer: the background apps are ended the normal way, the rest says what it needs
@@ -2088,7 +2119,7 @@ class GameMenuService : android.app.Service() {
         val scroll = android.widget.ScrollView(this).apply { addView(col); isVerticalScrollBarEnabled = false }
         val maxH = (resources.displayMetrics.heightPixels * 0.9f).toInt()
         val wPanel = px(300)
-        val lpPanel = lp(wPanel, -2, px(34), handleY())
+        val lpPanel = lp(wPanel, -2, px(58), handleY())
         col.measure(android.view.View.MeasureSpec.makeMeasureSpec(wPanel, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.UNSPECIFIED)
         if (col.measuredHeight > maxH) lpPanel.height = maxH
         scroll.setOnTouchListener { _, ev -> if (ev.actionMasked == android.view.MotionEvent.ACTION_OUTSIDE) { closePanel(); true } else false }

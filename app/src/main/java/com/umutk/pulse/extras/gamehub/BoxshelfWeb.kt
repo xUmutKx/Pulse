@@ -310,6 +310,8 @@ private class PulseHost(val c: Context, val onLaunch: (String) -> Unit, val onDe
             "shelfVolume" -> p.getInt(key, 50).toString()
             "boxStyle" -> CaseCover.style(c)
             "menu" -> GameMenuService.enabled(c).toString()
+            "coverHoldMs" -> p.getInt(key, 800).toString()
+            "coverIdle2" -> p.getInt(key, 0).toString()
             "coversRunning" -> CoverJob.running.value.toString()
             "theme" -> p.getString(key, "shelf") ?: "shelf"
             "ghLook" -> p.getString(key, "boxshelf") ?: "boxshelf"
@@ -324,6 +326,7 @@ private class PulseHost(val c: Context, val onLaunch: (String) -> Unit, val onDe
             return
         }
         if (key == "menu") { setMenu(value == "true"); return }
+        if (key == "coverHoldMs" || key == "coverIdle2") { prefs(c).edit().putInt(key, value.toFloatOrNull()?.toInt() ?: 0).apply(); return }
         // the black background: the page is built again, so the colours start from it
         if (key == "amoledShelf") { prefs(c).edit().putBoolean(key, value == "true").apply(); ShelfSync.bump(); return }
         // the built-in games go on or off the shelf, which reads its games again

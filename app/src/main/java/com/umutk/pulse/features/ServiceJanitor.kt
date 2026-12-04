@@ -55,7 +55,7 @@ object ServiceJanitor {
         if (runCatching { StandByPrefs.idleSec(c) > 0 }.getOrDefault(false)) return true
         // Game Hub's in-game menu brings the real cover up when a game sits untouched
         val gh = c.getSharedPreferences("gamehub", Context.MODE_PRIVATE)
-        if (gh.getBoolean("menu", false) && gh.getBoolean("coverReal", true) && gh.getInt("coverIdle", 30) > 0) return true
+        if (gh.getBoolean("menu", false) && gh.getBoolean("coverReal", true) && (gh.getInt("coverIdle2", 0) > 0 || gh.getInt("coverHoldMs", 800) > 0)) return true
         // Pulse's launcher uses it for its swipe down and lock gestures
         val home = runCatching { c.packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)?.activityInfo?.packageName }.getOrNull()
         return home == c.packageName

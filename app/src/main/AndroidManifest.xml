@@ -1293,6 +1293,9 @@
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
         </service>
         <!-- Island (extras/island): a pill at the top of the screen that shows the song, notifications, charger, headset, volume, torch, removed apps and screenshots -->
+        <receiver android:name="com.umutk.pulse.extras.gamehub.GameMenuBoot" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter>
+        </receiver>
         <service android:name="com.umutk.pulse.extras.gamehub.GameMenuService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="a small menu over a game" />
         </service>

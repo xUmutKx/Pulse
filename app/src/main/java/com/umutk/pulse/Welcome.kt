@@ -282,6 +282,7 @@ private val WHATS_NEW = listOf(
     "keyboard" to tr("Keyboard: file suggestions off, Find file in the menu.", "Klavye: dosya önerileri kapalı, menüde Dosya bul."),
     "music" to tr("Music: faster YouTube, the song's radio follows, covers kept, video canvas, a new art style for the year story every time.", "Müzik: daha hızlı YouTube, şarkının radyosu devam eder, kapaklar kalır, video kanvas, yıl özeti her açılışta yeni bir sanat tarzında."),
     "users" to tr("Contacts and cleaner: profile photos safe, dialer and Beeper linked.", "Kişiler ve temizleyici: profil fotoğrafları güvende, arama ve Beeper bağlı."),
+    "extraGameHub" to tr("Game Hub: a black, movable in-game button, real brightness and volume sliders, hold for the screen cover.", "Game Hub: oyunda siyah, taşınabilir buton, gerçek parlaklık ve ses kaydırıcıları, basılı tutunca ekran perdesi."),
     "apps" to tr("Debloat: app sizes and a scroll bar; faster bottle tile.", "Debloat: uygulama boyutları ve kaydırma çubuğu; daha hızlı şişe kutucuğu."),
 )
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
