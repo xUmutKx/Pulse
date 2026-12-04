@@ -306,16 +306,18 @@ fun smartInvert(b: Bitmap) {
     val bs = 16; val bw = (w + bs - 1) / bs; val bh = (h + bs - 1) / bs
     val cand = BooleanArray(bw * bh)
     for (by in 0 until bh) for (bx in 0 until bw) {
-        var mid = 0; var sat = 0; var white = 0; var n = 0
+        var mid = 0; var sat = 0; var white = 0; var n = 0; var bins = 0
         for (y in by * bs until minOf(h, by * bs + bs) step 2) for (x in bx * bs until minOf(w, bx * bs + bs) step 2) {
             val c = px[y * w + x]; val r = c shr 16 and 255; val g = c shr 8 and 255; val bl = c and 255
             val l = (r * 77 + g * 151 + bl * 28) shr 8
             if (l in 50..205) mid++
             if (l > 200) white++
+            bins = bins or (1 shl (l shr 3))
             if (maxOf(r, g, bl) - minOf(r, g, bl) > 60) sat++
             n++
         }
-        cand[by * bw + bx] = n > 0 && white * 10 <= n * 4 && (sat * 4 > n || mid * 2 > n)
+        // a high-contrast black and white photo has few mid-tones per block but a wide spread of lightness levels, which text (ink, paper, a few anti-aliased greys) does not
+        cand[by * bw + bx] = n > 0 && ((white * 10 <= n * 4 && (sat * 4 > n || mid * 2 > n)) || Integer.bitCount(bins) >= 15)
     }
     val img = BooleanArray(bw * bh); val seen = BooleanArray(bw * bh); val stack = IntArray(bw * bh)
     for (s0 in 0 until bw * bh) if (cand[s0] && !seen[s0]) {
