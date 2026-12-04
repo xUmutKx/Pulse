@@ -45,6 +45,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -250,10 +252,15 @@ val LocalVideoMenu = staticCompositionLocalOf<(VideoItem) -> Unit> { {} }
 
 @Composable
 fun Thumbnail(url: String?, modifier: Modifier = Modifier, radius: Int = 22, videoId: String? = null) {
-    val model = remember(url, videoId) {
+    // the picture to try, then the ones that are always there: the 720 picture is missing for many older videos (404) and a signed address from an
+    // older feed can have run out, so a failed load goes on to the plain 480 picture of the video and then to the address the feed gave
+    val tries = remember(url, videoId) {
         val id = videoId ?: url?.let(::ytVideoIdFromThumbUrl)
-        if (id != null) sharpenFeedThumbnail(url, id) else url
+        if (id != null) listOfNotNull(sharpenFeedThumbnail(url, id), "https://i.ytimg.com/vi/$id/hqdefault.jpg", "https://i.ytimg.com/vi/$id/mqdefault.jpg", url).distinct()
+        else listOfNotNull(url)
     }
+    var attempt by remember(tries) { mutableStateOf(0) }
+    val model = tries.getOrNull(attempt)
     // the full-width feed pictures are decoded at the size they are shown (the screen's width, 16:9), worked out once and not measured per row,
     // and they appear without a fade (each fade is a repaint of the row while the list scrolls); the other pictures keep the layout's own size
     val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -267,6 +274,7 @@ fun Thumbnail(url: String?, modifier: Modifier = Modifier, radius: Int = 22, vid
         model = request,
         contentDescription = null,
         contentScale = ContentScale.Crop,
+        onError = { if (attempt < tries.size - 1) attempt++ },
         // no clip at all for the square-cornered feed pictures (a clip on every row costs a layer while scrolling)
         modifier = modifier
             .then(if (radius > 0) Modifier.clip(RoundedCornerShape(radius.dp)) else Modifier)
