@@ -72,7 +72,7 @@ fun DesktopWidgetLayer() {
         if (WidgetEdit.id != null) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { WidgetEdit.id = null } })
         placedWidgets().forEachIndexed { i, w ->
             val info = mgr.getAppWidgetInfo(w.id) ?: return@forEachIndexed
-            key(w.id) { DesktopWidget(w, i, info, cell) }
+            key(w.id) { DesktopWidget(w, i, info, cell, (maxWidth.value / gridCols.coerceAtLeast(1)) to (maxHeight.value / gridRows.coerceAtLeast(1))) }
         }
     }
 }
@@ -164,8 +164,13 @@ private fun WidgetOptions(w: Float, h: Float, onSize: (Float, Float) -> Unit, on
         confirmButton = { PButton(tr("Close", "Kapat"), onClick = onClose) })
 }
 
+/**
+ * The resize frame of a held widget, as Supernova's (Launcher3's): an outline with a round handle on each side. A drag that starts near an edge
+ * (on either side of it, no small dot to find) moves that edge, near a corner both of its edges; the widget follows in whole grid cells, at least
+ * one, the left and top edges moving the widget so the opposite edge stays where it is. A drag from the middle moves the whole widget.
+ */
 @Composable
-private fun DesktopWidget(w: PlacedWidget, index: Int, info: android.appwidget.AppWidgetProviderInfo, cell: Pair<Float, Float>?) {
+private fun DesktopWidget(w: PlacedWidget, index: Int, info: android.appwidget.AppWidgetProviderInfo, cell: Pair<Float, Float>?, grid: Pair<Float, Float>) {
     val ctx = LocalContext.current
     val host = LauncherWidgetHost.get(ctx)
     val d = LocalDensity.current.density
@@ -176,26 +181,76 @@ private fun DesktopWidget(w: PlacedWidget, index: Int, info: android.appwidget.A
     fun settle() { val q = cur(); put(snapTo(q[0], cell?.first), snapTo(q[1], cell?.second), snapTo(q[2], cell?.first, cell?.first ?: 0f), snapTo(q[3], cell?.second, cell?.second ?: 0f)); LauncherPrefs.save(ctx) }
     val editing = WidgetEdit.id == w.id && !LauncherPrefs.lockLayout
     var options by remember { mutableStateOf(false) }
-    Box(Modifier.offset(p[0].dp, p[1].dp).size(p[2].dp, p[3].dp)
+    // each step of a resize glides to its new cells instead of jumping
+    val spec = androidx.compose.animation.core.tween<Float>(110)
+    val ax by androidx.compose.animation.core.animateFloatAsState(p[0], spec, label = "wx")
+    val ay by androidx.compose.animation.core.animateFloatAsState(p[1], spec, label = "wy")
+    val aw by androidx.compose.animation.core.animateFloatAsState(p[2], spec, label = "ww")
+    val ah by androidx.compose.animation.core.animateFloatAsState(p[3], spec, label = "wh")
+    var moving by remember { mutableStateOf(false) }
+    val x = if (moving) p[0] else ax; val y = if (moving) p[1] else ay
+    Box(Modifier.offset(x.dp, y.dp).size(aw.dp, ah.dp)
         // hold the widget, then drag it: it needs no grip; a plain tap still reaches the widget (its own app opens)
-        .longPressMove(w.id, !LauncherPrefs.lockLayout, { WidgetEdit.id = w.id }, { step -> val q = cur(); put((q[0] + step.x / d).coerceAtLeast(0f), (q[1] + step.y / d).coerceAtLeast(0f), q[2], q[3]) }, { settle() })) {
+        .longPressMove(w.id, !LauncherPrefs.lockLayout && !editing, { WidgetEdit.id = w.id; moving = true }, { step -> val q = cur(); put((q[0] + step.x / d).coerceAtLeast(0f), (q[1] + step.y / d).coerceAtLeast(0f), q[2], q[3]) }, { moving = false; settle() })) {
         AndroidView(
             factory = { c -> host.createView(c, w.id, info) },
             update = { it.setAppWidget(w.id, info); it.updateAppWidgetSize(null, p[2].toInt(), p[3].toInt(), p[2].toInt(), p[3].toInt()) },
             modifier = Modifier.fillMaxSize(),
         )
-        // the controls exist only while the widget is in edit mode
         if (editing) {
-            Box(Modifier.matchParentSize().border(2.dp, Color(0xCCFFFFFF)))
-            EditDot("gridView", Modifier.align(Alignment.TopStart).pointerInput(w.id) {
-                detectDragGestures(onDragEnd = { settle() }) { c, drag -> c.consume(); val q = cur(); put(q[0] + drag.x / d, (q[1] + drag.y / d).coerceAtLeast(0f), q[2], q[3]) }
-            })
-            EditDot("close", Modifier.align(Alignment.TopEnd)) { WidgetEdit.id = null; removeWidget(ctx, w.id) }
-            EditDot("check", Modifier.align(Alignment.TopCenter)) { WidgetEdit.id = null }
-            EditDot("settings", Modifier.align(Alignment.BottomStart)) { options = true }
-            EditDot("scale", Modifier.align(Alignment.BottomEnd).pointerInput(w.id) {
-                detectDragGestures(onDragEnd = { settle() }) { c, drag -> c.consume(); val q = cur(); put(q[0], q[1], (q[2] + drag.x / d).coerceAtLeast(60f), (q[3] + drag.y / d).coerceAtLeast(60f)) }
-            })
+            val (gw, gh) = grid
+            Box(Modifier.matchParentSize().pointerInput(w.id, gw, gh) {
+                val band = 28.dp.toPx()
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    down.consume()
+                    val pw = size.width.toFloat(); val ph = size.height.toFloat()
+                    val bx = minOf(band, pw / 3f); val by = minOf(band, ph / 3f)
+                    val l = down.position.x < bx; val r = down.position.x > pw - bx
+                    val t = down.position.y < by; val b = down.position.y > ph - by
+                    val edge = l || r || t || b
+                    val s = cur()
+                    var total = androidx.compose.ui.geometry.Offset.Zero
+                    var moved = false
+                    if (!edge) moving = true
+                    while (true) {
+                        val e = awaitPointerEvent()
+                        val c = e.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!c.pressed) { c.consume(); break }
+                        val step = c.positionChange()
+                        if (step == androidx.compose.ui.geometry.Offset.Zero) continue
+                        c.consume(); moved = true
+                        total += step
+                        val dx = total.x / d; val dy = total.y / d
+                        if (!edge) { put((s[0] + dx).coerceAtLeast(0f), (s[1] + dy).coerceAtLeast(0f), s[2], s[3]); continue }
+                        // the moved edges land on whole cells; the size never goes under one cell
+                        var nx = s[0]; var ny = s[1]; var nw = s[2]; var nh = s[3]
+                        if (r) nw = maxOf(gw, Math.round((s[2] + dx) / gw) * gw)
+                        if (b) nh = maxOf(gh, Math.round((s[3] + dy) / gh) * gh)
+                        if (l) { val right = s[0] + s[2]; nx = minOf(right - gw, maxOf(0f, Math.round((s[0] + dx) / gw) * gw)); nw = right - nx }
+                        if (t) { val bottom = s[1] + s[3]; ny = minOf(bottom - gh, maxOf(0f, Math.round((s[1] + dy) / gh) * gh)); nh = bottom - ny }
+                        if (nx != cur()[0] || ny != cur()[1] || nw != cur()[2] || nh != cur()[3]) put(nx, ny, nw, nh)
+                    }
+                    moving = false
+                    if (moved) settle() else if (!edge) WidgetEdit.id = null
+                }
+            }) {
+                androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
+                    val sw = 2.dp.toPx(); val rad = 7.dp.toPx(); val col = Color(0xFFFFFFFF)
+                    drawRoundRect(col, topLeft = androidx.compose.ui.geometry.Offset(sw, sw), size = androidx.compose.ui.geometry.Size(size.width - sw * 2, size.height - sw * 2),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(8.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(sw))
+                    listOf(androidx.compose.ui.geometry.Offset(sw, size.height / 2), androidx.compose.ui.geometry.Offset(size.width - sw, size.height / 2),
+                        androidx.compose.ui.geometry.Offset(size.width / 2, sw), androidx.compose.ui.geometry.Offset(size.width / 2, size.height - sw)).forEach {
+                        drawCircle(Color(0x66000000), rad + 1.dp.toPx(), it); drawCircle(col, rad, it)
+                    }
+                }
+            }
+            // remove and options sit above the frame, out of the edges' way
+            androidx.compose.foundation.layout.Row(Modifier.align(Alignment.TopCenter).offset(y = (-34).dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                EditDot("settings", Modifier) { options = true }
+                EditDot("delete", Modifier) { WidgetEdit.id = null; removeWidget(ctx, w.id) }
+                EditDot("check", Modifier) { WidgetEdit.id = null }
+            }
         }
     }
     if (options) WidgetOptions(p[2], p[3], { nw, nh -> put(p[0], p[1], nw, nh); LauncherPrefs.save(ctx) },

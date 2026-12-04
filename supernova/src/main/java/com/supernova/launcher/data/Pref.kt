@@ -302,6 +302,7 @@ object Pref {
     val dockRememberPosition = bool("dock_remember_position")
     val dockPaddingH = int("dock_padding_h")
     val dockPaddingV = int("dock_padding_v")
+    val dockLift = int("dock_lift", 0..30)
     val searchWebProvider = choice("search_web_provider", WebProvider.entries)
     val searchWebCustomUrl = text("search_web_custom_url")
     val searchContacts = bool("search_contacts")

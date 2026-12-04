@@ -453,6 +453,8 @@ data class LauncherPrefs(
     // Extra padding inside the dock bar, in dp per axis.
     val dockPaddingH: Int = 0,
     val dockPaddingV: Int = 0,
+    // Pulse: how far the dock sits above the bottom when the phone is held upright, in percent of the screen height.
+    val dockLift: Int = 0,
     // Global search: web engine (WebProvider name) and per-provider toggles.
     val searchWebProvider: WebProvider = WebProvider.GOOGLE,
     // The search URL for the Custom engine, %s where the query goes.

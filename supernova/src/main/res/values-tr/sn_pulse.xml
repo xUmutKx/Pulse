@@ -13,4 +13,5 @@
     <string name="sn_home_settings">Ayarlar</string>
     <string name="sn_lock_app">Kilitle</string>
     <string name="sn_unlock_app">Kilidi aç</string>
+    <string name="dock_lift">Alttan yükseklik (dikey)</string>
 </resources>

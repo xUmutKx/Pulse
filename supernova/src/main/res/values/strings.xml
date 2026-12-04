@@ -633,6 +633,7 @@
     <string name="custom_color_title">Custom color</string>
     <string name="dock_padding_h">Horizontal padding</string>
     <string name="dock_padding_v">Vertical padding</string>
+    <string name="dock_lift">Height above the bottom (upright)</string>
     <string name="drawer_padding_h">Horizontal padding</string>
     <string name="drawer_padding_v">Vertical padding</string>
     <string name="desktop_padding_h">Horizontal page padding</string>

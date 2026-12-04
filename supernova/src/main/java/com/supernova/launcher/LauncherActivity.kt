@@ -1081,6 +1081,11 @@ class LauncherActivity :
                 val cur = viewModel.state.value.prefs.desktopOffsetV
                 viewModel.set(com.supernova.launcher.data.Pref.desktopOffsetV, (cur + down).coerceIn(-48, 48))
             }
+            // the dock a little above the bottom when the phone is held upright (a setting under Dock), once, on a phone
+            if (!sp.getBoolean("dock15", false) && resources.configuration.smallestScreenWidthDp < 600) {
+                sp.edit().putBoolean("dock15", true).apply()
+                viewModel.set(com.supernova.launcher.data.Pref.dockLift, 15)
+            }
             // long app names wrap under the icon (up to three lines) instead of being cut on one line
             if (!sp.getBoolean("lines3", false)) {
                 sp.edit().putBoolean("lines3", true).apply()
@@ -2640,7 +2645,7 @@ class LauncherActivity :
             dp(prefs.dockPaddingH) + if (dockBehindNav) systemInsets.left else 0,
             dp(prefs.dockPaddingV) + bgPadV,
             dp(prefs.dockPaddingH) + if (dockBehindNav) systemInsets.right else 0,
-            dp(prefs.dockPaddingV) + bgPadV + if (dockBehindNav) systemInsets.bottom else 0
+            dp(prefs.dockPaddingV) + bgPadV + (if (dockBehindNav) systemInsets.bottom else 0) + dockLiftPx(prefs)
         )
         val density = resources.displayMetrics.density
         val arrowWanted = swipeArrowWanted(prefs)
@@ -5709,4 +5714,11 @@ class LauncherActivity :
 
         private const val WALLPAPER_ZOOM_MS = 250L
     }
+
+    // Pulse: the dock's lift above the bottom, in percent of the screen height; upright and on a phone only (sideways and on a tablet it stays down)
+    private fun dockLiftPx(prefs: com.supernova.launcher.data.LauncherPrefs): Int {
+        if (prefs.dockLift <= 0 || isLandscape || resources.configuration.smallestScreenWidthDp >= 600) return 0
+        return (resources.displayMetrics.heightPixels * prefs.dockLift / 100f).toInt()
+    }
+
 }

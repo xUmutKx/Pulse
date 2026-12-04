@@ -20,7 +20,7 @@ object SupernovaHome {
     private var lastOpen = 0L
 
     /** This look is drawn by Supernova here. */
-    fun on(look: String): Boolean = (look == "material" || look == "amoled") && Build.VERSION.SDK_INT >= 28 && present
+    fun on(look: String): Boolean = (look == "material" || look == "amoled" || (look in WINDOWS_LOOKS && LauncherPrefs.novaWin)) && Build.VERSION.SDK_INT >= 28 && present
 
     /** Brings Supernova's home to the front (no animation, same task). True when it was opened. */
     fun open(a: Activity): Boolean {
