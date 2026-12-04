@@ -2933,6 +2933,13 @@ class LauncherActivity :
         newIntentSinceStart = true
         // Settings' Add card chose a widget: the feed opens and the picker
         // comes up over it (only the launcher can bind one).
+        // Pulse: the settings page's Positions row: the live sheet over the home screen
+        if (intent.getBooleanExtra(com.supernova.launcher.ui.PositionSheet.EXTRA, false)) {
+            intent.removeExtra(com.supernova.launcher.ui.PositionSheet.EXTRA)
+            com.supernova.launcher.ui.OpenDialogs.dismissAll(this)
+            window.decorView.post { com.supernova.launcher.ui.PositionSheet.show(this, viewModel) }
+            return
+        }
         if (intent.getBooleanExtra(EXTRA_ADD_FEED_WIDGET, false)) {
             intent.removeExtra(EXTRA_ADD_FEED_WIDGET)
             com.supernova.launcher.ui.OpenDialogs.dismissAll(this)

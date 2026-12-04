@@ -297,8 +297,6 @@ private fun LauncherSettingsPages(back: () -> Unit, fromLauncher: Boolean, start
             if (cur.id in setOf("win11", "win10", "win7", "xp", "win95")) ValueRow("notes", tr("Add a sticky note", "Yapışkan not ekle"), "") { stickyNoteProvider(ctx)?.let(addWidget) }
             SwitchLine("clock", tr("Clock and date", "Saat ve tarih"), LauncherPrefs.clock) { LauncherPrefs.clock = it; save() }
             SwitchLine("apps", tr("Apps on the home screen", "Ana ekranda uygulamalar"), LauncherPrefs.homeApps) { LauncherPrefs.homeApps = it; save() }
-            // the Windows looks can use the Material home's grid, dock and drawer (Supernova) instead of their desktop
-            if (cur.id in WINDOWS_LOOKS && android.os.Build.VERSION.SDK_INT >= 28) SwitchLine("home", tr("Supernova home screen", "Supernova ana ekranı"), LauncherPrefs.novaWin) { LauncherPrefs.novaWin = it; save() }
             SwitchLine("gridView", tr("Open apps in windows", "Uygulamaları pencerede aç"), LauncherPrefs.windowed) { LauncherPrefs.windowed = it; save() }
             SwitchLine("gridView", tr("Vertical scrolling", "Dikey kaydırma"), LauncherPrefs.vertical) { LauncherPrefs.vertical = it; save() }
             SwitchLine("rotate", tr("Lock to portrait", "Dikey ekranda kilitle"), LauncherPrefs.lockPortrait) { LauncherPrefs.lockPortrait = it; save() }

@@ -285,8 +285,8 @@ private val WHATS_NEW = listOf(
     "home" to tr("Launcher: home icons a tenth closer, long app names wrap to three lines, no remove bar while dragging, drawer and folder menus are one row of icons.",
         "Başlatıcı: ana ekran ikonları %10 daha yakın, uzun uygulama adları üç satıra iner, sürüklerken kaldırma çubuğu çıkmaz, çekmece ve klasör menüleri tek satır ikon."),
     "video" to tr("YTX: a new, lighter home feed for smooth scrolling.", "YTX: akıcı kaydırma için yeni, hafif ana sayfa akışı."),
-    "home" to tr("Dock: higher above the bottom when the phone is upright (15%, a setting under Dock). Windows looks can use the Supernova home screen (off by default). Desktop widgets resize like Supernova's: drag any edge, in whole cells.",
-        "Dock: telefon dikeyken alttan daha yukarıda (%15, Dock altında ayar). Windows temaları isteğe bağlı Supernova ana ekranını kullanabilir (varsayılan kapalı). Masaüstü widget'ları Supernova gibi boyutlanır: herhangi bir kenarı sürükle, tam hücrelerle."),
+    "home" to tr("Dock and apps: their places are set over the real home screen, live (Settings > Positions); the dock sits higher when the phone is upright. Windows desktop widgets resize like Supernova's: drag any edge, in whole cells.",
+        "Dock ve uygulamalar: yerleri gerçek ana ekranın üstünde canlı ayarlanır (Ayarlar > Konumlar); telefon dikeyken dock daha yukarıda. Windows masaüstü widget'ları Supernova gibi boyutlanır: herhangi bir kenarı sürükle, tam hücrelerle."),
     "home" to tr("Launcher sideways: the home grid fixed (no icons over each other, centred), empty dock places show recent apps, home icons a little lower; the narrower sizes are for phones only.",
         "Yatay başlatıcı: ana ekran ızgarası düzeldi (ikonlar üst üste binmez, ortalı), dock'taki boş yerlerde son uygulamalar, ana ekran ikonları biraz daha aşağıda; daraltmalar yalnızca telefonda."),
 

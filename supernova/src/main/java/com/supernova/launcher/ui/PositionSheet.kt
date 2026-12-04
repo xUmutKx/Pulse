@@ -1,0 +1,77 @@
+package com.supernova.launcher.ui
+
+import android.app.Activity
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.view.ViewGroup
+import android.widget.LinearLayout
+import android.widget.SeekBar
+import android.widget.TextView
+import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.supernova.launcher.R
+import com.supernova.launcher.data.Pref
+
+/**
+ * Pulse: the places of the dock and of the home's apps, set over the real home screen. Each slider writes its setting as it moves, so
+ * the home under the sheet moves with it (no dimming, the sheet stays low); the settings page's sliders are the same values.
+ */
+object PositionSheet {
+    const val EXTRA = "pulse_positions"
+
+    /** From the settings page: back to the home screen with the sheet open over it. */
+    fun openFrom(a: Activity) {
+        a.startActivity(Intent().setClassName(a.packageName, "com.supernova.launcher.LauncherActivity")
+            .putExtra(EXTRA, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+        a.finish()
+    }
+
+    fun show(a: Activity, viewModel: LauncherViewModel) {
+        val d = a.resources.displayMetrics.density
+        fun dp(v: Int) = (v * d).toInt()
+        val prefs = viewModel.state.value.prefs
+        val dark = (a.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val bg = if (dark) Color.BLACK else Color.WHITE
+        val fg = if (dark) Color.WHITE else Color.BLACK
+        val box = LinearLayout(a).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(12), dp(20), dp(20))
+            background = GradientDrawable().apply { setColor(bg); cornerRadii = floatArrayOf(dp(20).toFloat(), dp(20).toFloat(), dp(20).toFloat(), dp(20).toFloat(), 0f, 0f, 0f, 0f) }
+        }
+        box.addView(android.view.View(a).apply {
+            background = GradientDrawable().apply { setColor(Color.argb(90, Color.red(fg), Color.green(fg), Color.blue(fg))); cornerRadius = dp(2).toFloat() }
+        }, LinearLayout.LayoutParams(dp(36), dp(4)).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dp(12) })
+
+        fun row(title: Int, min: Int, max: Int, start: Int, unit: (Int) -> String, set: (Int) -> Unit) {
+            val label = TextView(a).apply { setTextColor(fg); textSize = 14f }
+            fun say(v: Int) { label.text = "${a.getString(title)}  ${unit(v)}" }
+            say(start)
+            box.addView(label, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+            box.addView(SeekBar(a).apply {
+                this.max = max - min
+                progress = start - min
+                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(s: SeekBar, p: Int, fromUser: Boolean) { if (fromUser) { say(p + min); set(p + min) } }
+                    override fun onStartTrackingTouch(s: SeekBar) {}
+                    override fun onStopTrackingTouch(s: SeekBar) {}
+                })
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40)))
+        }
+        val dpUnit = { v: Int -> "$v dp" }
+        row(R.string.dock_lift, 0, 30, prefs.dockLift, { "%$it" }) { viewModel.set(Pref.dockLift, it) }
+        row(R.string.dock_padding_v, 0, 48, prefs.dockPaddingV, dpUnit) { viewModel.set(Pref.dockPaddingV, it) }
+        row(R.string.desktop_offset_v, -48, 48, prefs.desktopOffsetV, dpUnit) { viewModel.set(Pref.desktopOffsetV, it) }
+        row(R.string.desktop_offset_h, -48, 48, prefs.desktopOffsetH, dpUnit) { viewModel.set(Pref.desktopOffsetH, it) }
+        row(R.string.desktop_padding_v, 0, 48, prefs.desktopPaddingV, dpUnit) { viewModel.setDesktopPadding(viewModel.state.value.prefs.desktopPaddingH, it) }
+        row(R.string.desktop_padding_h, 0, 48, prefs.desktopPaddingH, dpUnit) { viewModel.setDesktopPadding(it, viewModel.state.value.prefs.desktopPaddingV) }
+
+        val dialog = BottomSheetDialog(a)
+        OpenDialogs.track(dialog)
+        dialog.setContentView(box)
+        (box.parent as? android.view.View)?.setBackgroundColor(Color.TRANSPARENT)
+        dialog.window?.setDimAmount(0f)
+        dialog.window?.navigationBarColor = bg
+        dialog.show()
+    }
+}

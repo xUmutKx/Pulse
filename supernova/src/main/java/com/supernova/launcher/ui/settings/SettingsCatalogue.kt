@@ -583,6 +583,11 @@ object SettingsCatalogue {
                     set = { viewModel.setDesktopPadding(viewModel.state.value.prefs.desktopPaddingH, it) },
                     display = { context.getString(R.string.padding_dp_value, it) }
                 ),
+                // Pulse: the dock and the apps placed over the real home screen, live
+                SettingItem.Row(
+                    R.string.positions_live,
+                    onClick = { (context as? android.app.Activity)?.let { com.supernova.launcher.ui.PositionSheet.openFrom(it) } }
+                ),
                 SettingItem.Slider(
                     R.string.desktop_offset_h,
                     min = -48, max = 48,
@@ -756,6 +761,11 @@ object SettingsCatalogue {
                     set = { viewModel.set(Pref.dockPaddingV, it) },
                     display = { context.getString(R.string.padding_dp_value, it) }
                 ).waitsOn(R.string.dock_enabled, dockOff),
+                // Pulse: the dock and the apps placed over the real home screen, live
+                SettingItem.Row(
+                    R.string.positions_live,
+                    onClick = { (context as? android.app.Activity)?.let { com.supernova.launcher.ui.PositionSheet.openFrom(it) } }
+                ),
                 SettingItem.Slider(
                     R.string.dock_lift,
                     min = 0, max = 30,
