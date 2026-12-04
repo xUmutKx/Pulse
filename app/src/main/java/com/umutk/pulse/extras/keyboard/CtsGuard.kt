@@ -83,7 +83,7 @@ object CtsGuard {
             synchronized(lock) {
                 if (!ready()) return@synchronized
                 restoreLocked(context)
-                if (com.umutk.pulse.extras.cts.CtsSystem.takenOver(context)) return@synchronized
+                if (com.umutk.pulse.extras.cts.CtsSystem.ownsHold(context)) return@synchronized
                 val off = KEYS.filter { Privilege.run("settings get secure $it").text.trim() == "0" }
                 if (off.isNotEmpty()) Privilege.run(off.joinToString("; ") { "settings put secure $it 1" })
                 saved = null
@@ -98,7 +98,7 @@ object CtsGuard {
      */
     private fun ensureOnLocked(context: Context): Boolean {
         if (blockRequested || !ready()) return true
-        if (com.umutk.pulse.extras.cts.CtsSystem.takenOver(context)) return true
+        if (com.umutk.pulse.extras.cts.CtsSystem.ownsHold(context)) return true
         val known = preferences(context).getStringSet("known_on", emptySet()).orEmpty()
         val off = KEYS.filter { it in known && Privilege.run("settings get secure $it").text.trim() == "0" }
         if (off.isNotEmpty() && !blockRequested) Privilege.run(off.joinToString("; ") { "settings put secure $it 1" })

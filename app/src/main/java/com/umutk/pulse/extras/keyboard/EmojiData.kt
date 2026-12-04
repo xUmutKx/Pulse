@@ -91,9 +91,37 @@ object EmojiData {
         return candidate.takeIf { it in allowed }
     }
 
+    /**
+     * Words with a family of emojis (kalp: about twenty hearts): each new word offers another few of them, so the bar does not always show the same three;
+     * the same word typed on (the next letter, the second pass) keeps the pick it had.
+     */
+    private val varied: Map<String, List<String>> = buildMap {
+        val hearts = listOf("❤️", "🧡", "💛", "💚", "💙", "💜", "🤎", "🖤", "🤍", "🩷", "🩵", "🩶", "💖", "💗", "💓", "💞", "💕", "💘", "💝", "❣️", "💟", "❤️‍🔥", "😍", "🥰", "♥️")
+        listOf("kalp", "kalbim", "kalpler", "kalpli", "heart", "hearts", "love", "aşk", "aşkım", "sevgi", "sevgilim", "seviyorum").forEach { put(norm(it), hearts) }
+        val shields = listOf("🛡️", "⛨")
+        listOf("kalkan", "kalkanı", "shield", "koruma", "savunma").forEach { put(norm(it), shields) }
+    }
+    @Volatile private var variedFor = ""
+    @Volatile private var variedPick: List<String> = emptyList()
+    @Volatile private var variedTurn = 0
+
+    private fun variedFor(normalized: String): List<String>? {
+        val pool = varied[normalized] ?: return null
+        if (pool.size <= 3) return pool
+        if (normalized != variedFor) {
+            // a fresh word: the next three of a shuffled turn through the family (never the same three twice in a row)
+            variedTurn++
+            val shuffled = pool.shuffled(java.util.Random(variedTurn * 7919L + System.currentTimeMillis() / 60_000L))
+            variedPick = shuffled.take(3)
+            variedFor = normalized
+        }
+        return variedPick
+    }
+
     fun suggestions(c: Context, query: String): List<String> {
         val normalized = norm(query).trim()
         if (!isPredictionQuery(normalized)) return emptyList()
+        variedFor(normalized)?.let { return it }
         val indexed = index(c)
         val direct = when (normalized) {
             "cool", "havali" -> "😎"

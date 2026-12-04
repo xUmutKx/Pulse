@@ -1,5 +1,8 @@
 package com.umutk.pulse.extras.keyboard
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 
 /**
@@ -15,8 +18,8 @@ class KbTheme(
     /** The Samsung look: its own bottom row (!#1, comma, the space bar with the language, period, the action key in the accent colour), the number row, round toolbar buttons. */
     val samsung: Boolean get() = id == "samsung"
 
-    /** The iOS-style look uses raised, softly rounded keycaps and the familiar grey function keys. */
-    val ios: Boolean get() = id == "ios"
+    /** The old iOS look was removed (it did not look like iOS); kept false so the drawing code that asked for it takes the common path. */
+    val ios: Boolean get() = false
 
     /** The Google Keyboard look: rounded keys (not pills), tight gaps, letter keys in one colour, the action key a pill in the accent colour (as Gboard draws it). */
     val gboard: Boolean get() = id == "gboard"
@@ -34,30 +37,39 @@ class KbTheme(
 
 object KeyboardThemes {
     /** The phone's own (Material You) colours, read once by the keyboard view (Android 12+); null before that and on older phones. */
-    @Volatile var sysLight: androidx.compose.material3.ColorScheme? = null
-    @Volatile var sysDark: androidx.compose.material3.ColorScheme? = null
+    // state: a theme drawn before the colours were read (the settings' tiles, the first frame) is drawn again with them
+    var sysLight by mutableStateOf<androidx.compose.material3.ColorScheme?>(null)
+    var sysDark by mutableStateOf<androidx.compose.material3.ColorScheme?>(null)
+    /** Reads the phone's colours (again: a new wallpaper changes them); only a real change is written, so nothing is redrawn for nothing. */
     fun loadSystem(ctx: android.content.Context) {
         if (android.os.Build.VERSION.SDK_INT < 31) return
-        runCatching { sysLight = androidx.compose.material3.dynamicLightColorScheme(ctx); sysDark = androidx.compose.material3.dynamicDarkColorScheme(ctx) }
+        runCatching {
+            val l = androidx.compose.material3.dynamicLightColorScheme(ctx); val d = androidx.compose.material3.dynamicDarkColorScheme(ctx)
+            if (sysLight?.primary != l.primary || sysLight?.surfaceContainer != l.surfaceContainer) sysLight = l
+            if (sysDark?.primary != d.primary || sysDark?.surfaceContainer != d.surfaceContainer) sysDark = d
+        }
     }
+    /** The phone's own colours for the Google Keyboard and Material looks, when the "System colours" tone is picked (Android 12+). */
+    fun dynamicOn(): Boolean = KeyboardPrefs.gbTone == "system" && android.os.Build.VERSION.SDK_INT >= 31
 
     /** The picker's order. */
-    val ids = listOf("amoled", "samsung", "gboard", "ios", "material", "win11", "win10", "win7", "xp", "win95", "retro", "midnight", "forest", "rose", "sunset", "contrast", "cvd", "custom")
+    val ids = listOf("amoled", "samsung", "gboard", "material", "win11", "win10", "win7", "xp", "win95", "retro", "midnight", "forest", "rose", "sunset", "contrast", "cvd", "custom")
 
     fun name(id: String) = when (id) {
-        "ios" -> "iOS"; "amoled" -> "SwiftKey"; "gboard" -> "Google Keyboard"; "material" -> "Material"; "samsung" -> "Samsung"; "win11" -> "Windows 11"; "win10" -> "Windows 10"; "win7" -> "Windows 7"
+        "amoled" -> "SwiftKey"; "gboard" -> "Google Keyboard"; "material" -> "Material"; "samsung" -> "Samsung"; "win11" -> "Windows 11"; "win10" -> "Windows 10"; "win7" -> "Windows 7"
         "xp" -> "Windows XP"; "win95" -> "Windows 95"; "retro" -> "Old phone"; "midnight" -> "Midnight"; "forest" -> "Forest"; "rose" -> "Rosé"; "sunset" -> "Sunset"; "contrast" -> "High contrast"; "cvd" -> "Colour-blind safe"; else -> "Custom"
     }
 
     private fun c(v: Long) = Color(v)
 
     /** The theme for [id]; [dark] is the phone's dark mode (Material, Windows 10 and Windows 11 follow it). */
-    fun of(id: String, dark: Boolean): KbTheme = base(id, dark).let { if (id == "gboard" && KeyboardPrefs.gbGlass) it.glassed() else it }
+    fun of(id0: String, dark: Boolean): KbTheme = migrate(id0).let { id -> base(id, dark).let { t -> if (id == "gboard" && KeyboardPrefs.gbGlass) t.glassed() else t } }
+
+    /** A theme id saved by an older version that no longer exists ("ios") becomes the default look. */
+    fun migrate(id: String): String = if (id == "ios") "gboard" else id
+
 
     private fun base(id: String, dark: Boolean): KbTheme = when (id) {
-        // iOS 26 (as the iOS keyboard for Android draws it): a frosted see-through panel, every key the same pebble (white / graphite), black or white labels
-        "ios" -> if (dark) KbTheme(id, Color(0xF01E1E20), c(0xFF636366), c(0xFFFFFFFF), c(0xFF636366), c(0xFFFFFFFF), c(0xFFF2F2F7), c(0xFF1C1C1E), Color(0xF01E1E20), c(0xFF636366), c(0xFF98989F), 12, icons = "rounded")
-            else KbTheme(id, Color(0xEDE3E5EA), c(0xFFFFFFFF), c(0xFF000000), c(0xFFFFFFFF), c(0xFF000000), c(0xFF1C1C1E), c(0xFFFFFFFF), Color(0xEDE3E5EA), c(0xFFFFFFFF), c(0xFF8A8A8E), 12, icons = "rounded")
         // an old phone's keypad: silver grey keys with a raised edge on a grey body, dark ink, an olive highlight (its small screen)
         "retro" -> KbTheme(id, c(0xFF8D9193), c(0xFFC9CCCE), c(0xFF1C1F21), c(0xFFA9ADB0), c(0xFF1C1F21), c(0xFFB5BE7A), c(0xFF1C1F21), c(0xFF8D9193), c(0xFFDADDDF), c(0xFF3A3F42), 18, bevel = true, border = c(0xFF5E6264), icons = "outlined")
         // new looks (the default stays as it was)
@@ -88,7 +100,10 @@ object KeyboardThemes {
             }
         }
         "amoled" -> KbTheme(id, c(0xFF000000), c(0xFF1F1F1F), c(0xFFFFFFFF), c(0xFF141414), c(0xFFFFFFFF), c(0xFFFFFFFF), c(0xFF000000), c(0xFF000000), c(0xFF2B2B2B), c(0xFF9A9A9A), 10, icons = "outlined")
-        "material" -> if (dark) KbTheme(id, c(0xFF1C1B1F), c(0xFF36343B), c(0xFFE6E1E5), c(0xFF2B2930), c(0xFFE6E1E5), c(0xFFD0BCFF), c(0xFF381E72), c(0xFF2B2930), c(0xFF49454F), c(0xFFCAC4D0), 12, icons = "rounded")
+        "material" -> (if (KeyboardPrefs.gbTone == "system") (if (dark) sysDark else sysLight) else null)?.let { sys ->
+            // Material You: the board, keys and action key in the phone's own colours (the "System colours" tone)
+            KbTheme(id, sys.surfaceContainer, sys.surfaceContainerHighest, sys.onSurface, sys.secondaryContainer, sys.onSecondaryContainer, sys.primary, sys.onPrimary, sys.surfaceContainerHigh, sys.surfaceContainerHighest, sys.onSurfaceVariant, 12, icons = "rounded")
+        } ?: if (dark) KbTheme(id, c(0xFF1C1B1F), c(0xFF36343B), c(0xFFE6E1E5), c(0xFF2B2930), c(0xFFE6E1E5), c(0xFFD0BCFF), c(0xFF381E72), c(0xFF2B2930), c(0xFF49454F), c(0xFFCAC4D0), 12, icons = "rounded")
         else KbTheme(id, c(0xFFFEF7FF), c(0xFFFFFFFF), c(0xFF1D1B20), c(0xFFE7E0EC), c(0xFF1D1B20), c(0xFF6750A4), c(0xFFFFFFFF), c(0xFFF3EDF7), c(0xFFE6E0E9), c(0xFF49454F), 12, icons = "rounded")
         // the Samsung keyboard's own greys: black board, lighter letter keys, darker function keys, the blue of its action key
         "samsung" -> if (dark) KbTheme(id, c(0xFF010101), c(0xFF3A3A3C), c(0xFFFFFFFF), c(0xFF171719), c(0xFFFFFFFF), c(0xFF4A8FFF), c(0xFFFFFFFF), c(0xFF171719), c(0xFF4C4C4E), c(0xFFB9B9BE), 7, icons = "outlined")

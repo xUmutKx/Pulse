@@ -42,6 +42,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
@@ -82,8 +86,11 @@ fun KeyboardSettings(back: () -> Unit) {
     val ctx = LocalContext.current
     // each section is a page of its own: back leaves the page first, then the settings
     BackHandler { if (KbPage.cur != null) KbPage.cur = null else back() }
-    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { KbPage.cur = null } }
-    KeyboardPrefs.load(ctx)
+    // the settings start fresh every time they are opened: no section left open and no old search text from the last visit
+    remember { KbPage.cur = null; KbFind.q = ""; 0 }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { KbPage.cur = null; KbFind.q = "" } }
+    // read once when the page opens: read again on every redraw it put back what a slider was just moved to (and the preview and tones did not follow)
+    remember { KeyboardPrefs.load(ctx); KeyboardThemes.loadSystem(ctx); 0 }
     val save = { KeyboardPrefs.save(ctx) }
     val st = remember { KbState().also { it.slots = listOf("to", "the", "that") } }
     var test by remember { mutableStateOf("") }
@@ -158,7 +165,7 @@ fun KeyboardSettings(back: () -> Unit) {
                     Text(tr("Keep Pulse as the keyboard", "Pulse'u klavye olarak tut"), color = T.text, fontSize = 15.sp)
                     Text(tr("Needs root or Shizuku", "Root ya da Shizuku gerekir"), color = T.sub, fontSize = 12.sp)
                 }
-                PSwitch(keepDefault, { on ->
+                KbSwitch(keepDefault, { on ->
                     keepDefault = on
                     KeyboardDefault.setKeep(ctx, on)
                     if (on) Thread { runCatching { KeyboardDefault.restore(ctx.applicationContext) } }.start()
@@ -233,11 +240,17 @@ fun KeyboardSettings(back: () -> Unit) {
                 KeyboardThemes.ids.forEach { id -> ThemeTile(id, dark, KeyboardPrefs.theme == id) { KeyboardPrefs.theme = id; save() } }
             }
             // Google Keyboard: its tone and the key borders
+            // the colour of these settings' switches (Material and AMOLED looks)
+            SwitchColorRow(save)
+            // Material: the phone's own (wallpaper) colours, Android 12+
+            if (KeyboardPrefs.theme == "material" && android.os.Build.VERSION.SDK_INT >= 31) {
+                Switch(tr("Dynamic colour", "Dinamik renk"), "", KeyboardPrefs.gbTone == "system") { KeyboardPrefs.gbTone = if (it) "system" else "material"; KeyboardThemes.loadSystem(ctx); save() }
+            }
             if (KeyboardPrefs.theme == "gboard") {
                 Text(tr("Tone", "Ton"), color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("system" to tr("System colours", "Sistem renkleri"), "teal" to tr("Teal grey", "Yeşilimsi gri"), "smoke" to tr("Smoke", "Duman"), "black" to tr("Black", "Siyah"), "material" to "Material").forEach { (k, n) ->
-                        PChip(KeyboardPrefs.gbTone == k, n) { KeyboardPrefs.gbTone = k; save() }
+                        PChip(KeyboardPrefs.gbTone == k, n) { KeyboardPrefs.gbTone = k; if (k == "system") KeyboardThemes.loadSystem(ctx); save() }
                     }
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -395,6 +408,7 @@ fun KeyboardSettings(back: () -> Unit) {
 
         // swipes, extra keys and the toolbar
         KbSection("numpad", tr("Number pad", "Sayı paneli")) {
+            Switch(tr("Clipboard, quick auth and passwords on 1 2 3", "1 2 3 tuşlarında pano, hızlı doğrulama ve şifreler"), "", KeyboardPrefs.numPadTools) { KeyboardPrefs.numPadTools = it; save() }
             Title(tr("Bottom right key", "Sağ alt tuş"))
             val opts = listOf("enter", "=", ",", "/", "%", "-", "*")
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -568,7 +582,7 @@ fun KeyboardSettings(back: () -> Unit) {
             PSlider((KeyboardPrefs.landBarPct - 60) / 100f, { KeyboardPrefs.landBarPct = 60 + (it * 100).roundToInt() }, 0f..1f, onDone = { save() })
             Text("${tr("Bottom space", "Alt boşluk")}: ${KeyboardPrefs.landBottomPad} dp", color = T.sub, fontSize = 12.sp)
             PSlider(KeyboardPrefs.landBottomPad / 60f, { KeyboardPrefs.landBottomPad = (it * 60).roundToInt() }, 0f..1f, onDone = { save() })
-            Switch(tr("Ctrl, Alt, Shift in the last row", "Son satırda Ctrl, Alt, Shift"), "", KeyboardPrefs.landMods) { KeyboardPrefs.landMods = it; save() }
+            Switch(tr("Ctrl and Alt beside the middle row", "Orta satırın yanında Ctrl ve Alt"), "", KeyboardPrefs.landMods) { KeyboardPrefs.landMods = it; save() }
             Switch(tr("Extra key row", "Ek tuş satırı"), tr("Esc, Tab, Ctrl, Alt, Win, arrows, F-keys", "Esc, Tab, Ctrl, Alt, Win, oklar, F tuşları"), KeyboardPrefs.landProRow) { KeyboardPrefs.landProRow = it; save() }
             Switch(tr("Number row", "Sayı satırı"), "", KeyboardPrefs.landNumberRow) { KeyboardPrefs.landNumberRow = it; save() }
             // a tablet's wide keyboard: a tool at each side of the keys
@@ -593,8 +607,12 @@ fun KeyboardSettings(back: () -> Unit) {
             PSlider((KeyboardPrefs.padDead - 5) / 45f, { KeyboardPrefs.padDead = 5 + (it * 45).roundToInt() }, 0f..1f, onDone = { save() })
             Text("${tr("Gamepad sticks height", "Gamepad joystick yüksekliği")}: ${KeyboardPrefs.padLift}", color = T.sub, fontSize = 12.sp)
             PSlider(KeyboardPrefs.padLift / 40f, { KeyboardPrefs.padLift = (it * 40).roundToInt() }, 0f..1f, onDone = { save() })
-            Text("${tr("Side space", "Yan boşluk")}: ${KeyboardPrefs.sidePad} dp", color = T.sub, fontSize = 12.sp)
+            Text("${tr("Side space, portrait", "Yan boşluk, dikey")}: ${KeyboardPrefs.sidePad} dp", color = T.sub, fontSize = 12.sp)
             PSlider(KeyboardPrefs.sidePad / 400f, { KeyboardPrefs.sidePad = (it * 400).roundToInt() }, 0f..1f, onDone = { save() })
+            Text("${tr("Side space, landscape", "Yan boşluk, yatay")}: ${KeyboardPrefs.landSidePad} dp", color = T.sub, fontSize = 12.sp)
+            PSlider(KeyboardPrefs.landSidePad / 200f, { KeyboardPrefs.landSidePad = (it * 200).roundToInt() }, 0f..1f, onDone = { save() })
+            Text("${tr("Camera cut-out room, landscape", "Kamera çentiği payı, yatay")}: ${KeyboardPrefs.landCutPct}%", color = T.sub, fontSize = 12.sp)
+            PSlider(KeyboardPrefs.landCutPct / 100f, { KeyboardPrefs.landCutPct = (it * 100).roundToInt() }, 0f..1f, onDone = { save() })
             Switch(tr("Compact layout", "Derli toplu düzen"), tr("Keys close together, the keyboard narrower and in the middle, like a tablet's own keyboard", "Tuşlar bitişik, klavye daha dar ve ortada (tabletin kendi klavyesi gibi)"), KeyboardPrefs.compact) { KeyboardPrefs.compact = it; save() }
             if (KeyboardPrefs.compact) {
                 Text("${tr("Keyboard width", "Klavye genişliği")}: ${KeyboardPrefs.compactPct}%", color = T.sub, fontSize = 12.sp)
@@ -662,7 +680,9 @@ fun KeyboardSettings(back: () -> Unit) {
             Text("${tr("Strength", "Güç")}: " + listOf(tr("Modest", "Ölçülü"), tr("Normal", "Normal"), tr("Aggressive", "Sert"), tr("Very aggressive", "Çok sert"))[KeyboardPrefs.autoLevel.coerceIn(0, 3)], color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
             PSlider(KeyboardPrefs.autoLevel / 3f, { KeyboardPrefs.autoLevel = (it * 3).roundToInt() }, 0f..1f, onDone = { save() })
             Text("${tr("Correct on its own from", "Kendiliğinden düzelt, benzerlik")}: ${KeyboardPrefs.autoRatio}%", color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
-            PSlider((KeyboardPrefs.autoRatio - 70) / 30f, { KeyboardPrefs.autoRatio = 70 + (it * 30).roundToInt() }, 0f..1f, onDone = { save() })
+            PSlider((KeyboardPrefs.autoRatio - 50) / 50f, { KeyboardPrefs.autoRatio = 50 + (it * 50).roundToInt() }, 0f..1f, onDone = { save() })
+            Text("${tr("Dictionary match", "Sözlük eşleşmesi")}: ${KeyboardPrefs.dictMatch}%", color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+            PSlider((KeyboardPrefs.dictMatch - 50) / 50f, { KeyboardPrefs.dictMatch = 50 + (it * 50).roundToInt() }, 0f..1f, onDone = { save() })
             Switch(tr("Comma inside a word is a slip", "Kelime içindeki virgül hatadır"), tr("A comma typed straight before a letter is taken out and the word goes on", "Harften hemen önce yazılan virgül silinir, kelime devam eder"), KeyboardPrefs.commaSlip) { KeyboardPrefs.commaSlip = it; save() }
             Text(tr("Keep clipboard items for", "Pano öğeleri şu kadar saklansın"), color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
             Switch(tr("Update longer copied text", "Daha uzun kopyalanan metni güncelle"),
@@ -1025,7 +1045,7 @@ fun KeyboardSettings(back: () -> Unit) {
                     Text(tr("A number of 7 or more digits typed twice is offered from its first two digits. Kept on the phone only, sealed with the phone's key; never from password fields, never card numbers.",
                         "7 ve üzeri haneli bir sayı iki kez yazılınca ilk iki hanesinden önerilir. Yalnızca telefonda, şifreli tutulur; şifre alanlarından ve kart numaralarından asla."), color = T.sub, fontSize = 12.sp)
                 }
-                com.umutk.pulse.PSwitch(on, { on = it; KeyboardPrefs.rememberNumbers = it; save() })
+                KbSwitch(on, { on = it; KeyboardPrefs.rememberNumbers = it; save() })
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 PField(addN, { addN = it.filter { c -> c.isDigit() }.take(19) }, tr("Add a number", "Sayı ekle"), Modifier.weight(1f))
@@ -1232,12 +1252,30 @@ internal object KbPage { var cur by androidx.compose.runtime.mutableStateOf<Stri
 private fun KbSection(icon: String, title: String, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     val q = KbFind.q.trim()
     when {
-        q.isNotEmpty() -> PCard(Modifier.padding(vertical = 5.dp)) {
-            Row(Modifier.fillMaxWidth().clickable { KbFind.q = ""; KbPage.cur = title }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                PIcon(icon, T.accent, 22.dp)
-                Text(title, color = T.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
+        q.isNotEmpty() -> {
+            // the section is composed out of sight: its switches whose title matches the search report themselves, and only those are shown
+            val hits = ArrayList<KbSearchHit>()
+            androidx.compose.runtime.CompositionLocalProvider(LocalKbSearchHits provides hits) {
+                Box(Modifier.size(0.dp).clipToBounds()) { Column(Modifier.requiredWidth(360.dp)) { content() } }
             }
-            androidx.compose.runtime.CompositionLocalProvider(LocalKbSectionHit provides title.contains(q, true)) { content() }
+            val titleHit = title.contains(q, true)
+            if (titleHit || hits.isNotEmpty()) PCard(Modifier.padding(vertical = 5.dp)) {
+                Row(Modifier.fillMaxWidth().clickable { KbFind.q = ""; KbPage.cur = title }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PIcon(icon, T.accent, 22.dp)
+                    Text(title, color = T.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
+                    PIcon("chevron", T.sub, 18.dp, Modifier.graphicsLayer { rotationZ = -90f })
+                }
+                hits.distinctBy { it.title }.forEach { h ->
+                    var v by remember(h.title) { mutableStateOf(h.on) }
+                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text(h.title, color = T.text, fontSize = 15.sp)
+                            if (h.sub.isNotEmpty()) Text(h.sub, color = T.sub, fontSize = 12.sp)
+                        }
+                        KbSwitch(v, { v = it; h.onChange(it) })
+                    }
+                }
+            }
         }
         KbPage.cur == title -> Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) { content() }
         KbPage.cur != null -> {}
@@ -1277,6 +1315,10 @@ private fun GlideTypingGuide() {
 /** True inside a section whose own name matches the search: all its settings show, not only the matching ones. */
 private val LocalKbSectionHit = androidx.compose.runtime.compositionLocalOf { false }
 
+/** A switch whose title matches the settings search, collected while its section is composed out of sight. */
+private class KbSearchHit(val title: String, val sub: String, val on: Boolean, val onChange: (Boolean) -> Unit)
+private val LocalKbSearchHits = androidx.compose.runtime.compositionLocalOf<ArrayList<KbSearchHit>?> { null }
+
 @Composable
 private fun SideToolRow(title: String, options: List<Pair<String, String>>, current: String, onPick: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
@@ -1301,13 +1343,56 @@ private fun Title(text: String) {
 @Composable
 private fun Switch(title: String, sub: String, on: Boolean, onChange: (Boolean) -> Unit) {
     val q = KbFind.q.trim()
-    if (q.isNotEmpty() && !LocalKbSectionHit.current && !title.contains(q, true) && !sub.contains(q, true)) return
+    // while searching, a switch only reports itself when its own title matches (the section shows the matches); nothing is drawn here
+    LocalKbSearchHits.current?.let { hits -> if (q.isNotEmpty() && title.contains(q, true) && hits.none { it.title == title }) hits += KbSearchHit(title, sub, on, onChange); return }
+    if (q.isNotEmpty() && !title.contains(q, true)) return
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 8.dp)) {
             Text(title, color = T.text, fontSize = 15.sp)
             if (sub.isNotEmpty()) Text(sub, color = T.sub, fontSize = 12.sp)
         }
-        PSwitch(on, onChange)
+        KbSwitch(on, onChange)
+    }
+}
+
+/**
+ * The switches of these settings. Material and AMOLED: a full Material 3 switch (its own track, outline and thumb, never squeezed) in the chosen switch colour,
+ * white by default; the Windows and other looks keep their own toggle.
+ */
+@Composable
+private fun KbSwitch(on: Boolean, onChange: (Boolean) -> Unit) {
+    val t = T
+    if (!(t.material || t.id == "amoled")) { PSwitch(on, onChange); return }
+    val acc = if (KeyboardPrefs.switchAccent == 0) Look.accent.copy(alpha = 1f) else Color(KeyboardPrefs.switchAccent)
+    val light = acc.luminance() > .6f
+    val bgDark = t.bg.luminance() < .5f
+    androidx.compose.material3.Switch(
+        checked = on, onCheckedChange = onChange,
+        modifier = Modifier.padding(start = 4.dp).requiredSize(52.dp, 32.dp),
+        colors = androidx.compose.material3.SwitchDefaults.colors(
+            checkedTrackColor = acc, checkedThumbColor = if (light) Color.Black else Color.White, checkedIconColor = acc,
+            // a white track on a light page gets a thin outline, so it is still seen
+            checkedBorderColor = if (light && !bgDark) t.sub else acc,
+            uncheckedTrackColor = if (bgDark) Color.Black else t.bg, uncheckedThumbColor = t.sub, uncheckedBorderColor = t.sub,
+        ),
+    )
+}
+
+/** The colour of the switches above: white, the look's accent, or one of a few colours. */
+@Composable
+private fun SwitchColorRow(save: () -> Unit) {
+    if (!(T.material || T.id == "amoled")) return
+    Text(tr("Switch colour", "Anahtar rengi"), color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        listOf(0xFFFFFFFF.toInt(), 0, 0xFF4A8FFF.toInt(), 0xFF34C759.toInt(), 0xFFB388FF.toInt(), 0xFFFF9F0A.toInt(), 0xFFFF5C8A.toInt()).forEach { v ->
+            val c = if (v == 0) Look.accent.copy(alpha = 1f) else Color(v)
+            val picked = KeyboardPrefs.switchAccent == v
+            Box(Modifier.size(32.dp).clip(CircleShape).background(c).border(if (picked) 3.dp else 1.dp, if (picked) T.text else T.sub.copy(alpha = .5f), CircleShape)
+                .clickable { KeyboardPrefs.switchAccent = v; save() }, contentAlignment = Alignment.Center) {
+                if (v == 0) PIcon("palette", if (c.luminance() > .6f) Color.Black else Color.White, 16.dp)
+                else if (picked) PIcon("check", if (c.luminance() > .6f) Color.Black else Color.White, 16.dp)
+            }
+        }
     }
 }
 

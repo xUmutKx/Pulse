@@ -2,6 +2,7 @@ package com.umutk.pulse.extras.keyboard
 
 import android.content.Context
 import android.net.Uri
+import androidx.compose.ui.graphics.asImageBitmap
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -46,19 +47,23 @@ object ClipStore {
     @Synchronized fun load(c: Context, forceSourceCheck: Boolean = false): List<ClipItem> {
         read(c)
         // 0 hours = for ever; otherwise the unpinned ones older than that go
+        // texts stay the chosen time (a week by default); pictures and screenshots at most four days (they are big), unless "never delete" was chosen
         val hours = KeyboardPrefs.clipHours
         val limit = if (hours <= 0) Long.MIN_VALUE else System.currentTimeMillis() - hours * 3_600_000L
+        val imgLimit = if (hours <= 0) Long.MIN_VALUE else System.currentTimeMillis() - minOf(hours, IMAGE_HOURS) * 3_600_000L
         val nowMs = System.currentTimeMillis()
         val checkGone = forceSourceCheck || nowMs - lastGoneCheck > 20_000L
         if (checkGone) lastGoneCheck = nowMs
         // a picture whose original was deleted elsewhere (the gallery, Files) leaves the clipboard too
         // a picture whose own copy is gone (the app's storage was cleared, a cleaner took it) would stay as an empty tile: it leaves the list, pinned or not
-        val keep = items.filter { (it.pinned || it.time >= limit) && !(checkGone && it.src != null && originalGone(c, it.src)) && (it.image == null || File(it.image).let { f -> f.isFile && f.length() > 0 }) }
+        val keep = items.filter { (it.pinned || it.time >= (if (it.image != null) imgLimit else limit)) && !(checkGone && it.src != null && originalGone(c, it.src)) && (it.image == null || File(it.image).let { f -> f.isFile && f.length() > 0 }) }
         if (keep.size != items.size) { drop(c, items - keep.toSet()); items = keep; write(c) }
         return sorted(items)
     }
 
     private var lastGoneCheck = 0L
+    /** How long an unpinned picture stays at most (four days). */
+    const val IMAGE_HOURS = 96
 
     /** True when the file or media item the picture was copied from no longer exists. A source that cannot be asked about counts as there. */
     private fun originalGone(c: Context, src: String): Boolean = runCatching {
@@ -90,6 +95,15 @@ object ClipStore {
             val o = squash(old.text); val n = squash(text)
             old.text == text || o == n || (KeyboardPrefs.mergeClipPrefixes && o.length >= 4 && o.length < n.length &&
                 (n.startsWith(o) || (now - old.time < 10 * 60_000L && n.contains(o))))
+        }
+        // the same thing copied twice in a row (Circle to Search copies the text and then the text once more, a part of it or with a line around it): a text of the last
+        // two minutes that already holds the new one whole stays the one item (it only moves to the top), so one copy makes one item
+        val nsq = squash(text)
+        val holder = items.filter { it.image == null && it.id !in gone.map { g -> g.id } && now - it.time < 120_000L }.maxByOrNull { it.time }
+            ?.takeIf { KeyboardPrefs.mergeClipPrefixes && nsq.length >= 2 && squash(it.text).let { o -> o.length > nsq.length && o.contains(nsq) } }
+        if (holder != null) {
+            items = items.filter { it !in gone }.map { if (it.id == holder.id) ClipItem(it.id, it.text, null, now, it.pinned || gone.any { g -> g.pinned }, it.src) else it }
+            write(c); return load(c)
         }
         val keepPin = gone.any { it.pinned }
         items = items.filter { it !in gone } + ClipItem(now, text, null, now, keepPin)
@@ -179,4 +193,32 @@ object KeyShortcuts {
     fun put(c: Context, name: String, text: String) { sp(c).edit().putString(name, text).apply() }
     fun all(c: Context): Map<String, String> = sp(c).all.mapNotNull { (k, v) -> (v as? String)?.let { k to it } }.toMap()
     fun remove(c: Context, name: String) { sp(c).edit().remove(name).apply() }
+}
+
+/**
+ * Small pictures of the clipboard and the quick-paste slot, decoded once off the main thread at a small size (the longest side about [max] pixels) and kept
+ * (the list scrolled and the bar redrawn decoded every picture again, from the full screenshot, which made the keyboard lag).
+ */
+object KbThumbs {
+    private val cache = android.util.LruCache<String, androidx.compose.ui.graphics.ImageBitmap>(48)
+
+    fun cached(path: String, max: Int = 320): androidx.compose.ui.graphics.ImageBitmap? = cache.get("$max|$path")
+
+    /** Blocking: call off the main thread. */
+    fun load(path: String, max: Int = 320): androidx.compose.ui.graphics.ImageBitmap? {
+        val key = "$max|$path"
+        cache.get(key)?.let { return it }
+        val bmp = runCatching {
+            val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            android.graphics.BitmapFactory.decodeFile(path, o)
+            var ss = 1
+            while (maxOf(o.outWidth, o.outHeight) / (ss * 2) >= max) ss *= 2
+            android.graphics.BitmapFactory.decodeFile(path, android.graphics.BitmapFactory.Options().apply { inSampleSize = ss; inPreferredConfig = android.graphics.Bitmap.Config.RGB_565 })
+                ?: if (android.os.Build.VERSION.SDK_INT >= 28) android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(File(path))) { d, info, _ ->
+                    d.setTargetSampleSize(maxOf(1, maxOf(info.size.width, info.size.height) / max)); d.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE } else null
+        }.getOrNull() ?: return null
+        val img = bmp.asImageBitmap()
+        cache.put(key, img)
+        return img
+    }
 }

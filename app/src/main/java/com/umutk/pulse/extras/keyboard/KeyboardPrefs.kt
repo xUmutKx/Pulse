@@ -39,8 +39,8 @@ object KeyboardPrefs {
     var slipMark by mutableStateOf(false)
     /** The keyboard's window is marked secure (hidden from screen capture), so Circle to Search cannot read the screen while the keyboard is up. Off by default. */
     var blockCts by mutableStateOf(false)
-    /** Assistant launched by a stationary space-bar hold: system Circle to Search, an installed assistant app, or none. */
-    var spaceAssistant by mutableStateOf("pulse")
+    /** Assistant launched by a stationary space-bar hold: system Circle to Search, an installed assistant app, or none (the default: a held space bar never opens Circle to Search unless picked here). */
+    var spaceAssistant by mutableStateOf("none")
     /** What holding the Win key opens: a [KeyboardAssistant] id ("pulse" by default) or "none". */
     var winAction by mutableStateOf("pulse")
     /** Custom theme colours (ARGB): background, key, key text, special key, accent, toolbar menu. */
@@ -53,7 +53,7 @@ object KeyboardPrefs {
     var cRadius by mutableStateOf(10)
 
     // size
-    var heightPct by mutableStateOf(110)
+    var heightPct by mutableStateOf(104)
     // turned sideways the keyboard has its own settings: its height, and whether the extra key row and the number row show (both off there until asked for:
     // the screen is low, and every row less makes the keys taller)
     var landHeightPct by mutableStateOf(120)
@@ -65,10 +65,19 @@ object KeyboardPrefs {
     fun proRowAt(land: Boolean) = if (land) landProRow else proRow
     fun numberRowAt(land: Boolean) = if (land) landNumberRow else numberRow
     /** A typed word this much like a known word (percent, letters that match) is corrected on its own. */
-    var autoRatio by mutableStateOf(80)
+    var autoRatio by mutableStateOf(70)
+    /** A typed word at least this much like a word of the dictionary (percent) is taken as a form of that word (a known word) when it is learned; below it, a near miss is a slip. */
+    var dictMatch by mutableStateOf(85)
     /** How far an automatic correction may reach: 0 modest, 1 normal, 2 aggressive, 3 very aggressive. */
     var autoLevel by mutableStateOf(1)
-    var sidePad by mutableStateOf(2)
+    var sidePad by mutableStateOf(0)
+    /** The room at each side when the phone is sideways (dp), apart from the portrait one: a turn never shows the other one for a moment. */
+    var landSidePad by mutableStateOf(48)
+    /** How much of the camera cut-out's room is kept at both sides sideways (percent: lower is narrower). */
+    var landCutPct by mutableStateOf(100)
+    /** The colour of the switches in the keyboard's settings (Material and AMOLED looks): white by default, 0 follows the look's accent. */
+    var switchAccent by mutableStateOf(0xFFFFFFFF.toInt())
+    fun sideAt(land: Boolean) = if (land) landSidePad else sidePad
     var bottomPad by mutableStateOf(0)
     /** The suggestion bar's height, upright and turned sideways (percent of its own size). */
     var barPct by mutableStateOf(100)
@@ -106,7 +115,8 @@ object KeyboardPrefs {
     /** The key beside ?123: "menu" (the three-dot menu), "emoji" or "none". */
     var bottomKey by mutableStateOf("emoji")
     var largeText by mutableStateOf(false)
-    var keyPopups by mutableStateOf(true)
+    /** The bubble over a pressed key (off by default; the long-press characters still open). */
+    var keyPopups by mutableStateOf(false)
     var longPressSymbols by mutableStateOf(true)
     var keyFx by mutableStateOf(0)
     var boardFx by mutableStateOf(0)
@@ -261,6 +271,8 @@ object KeyboardPrefs {
     var proIcons by mutableStateOf(true)
     /** The bottom right key of the number pad: "enter" (the field's own action) or a character the key types. */
     var numEnter by mutableStateOf("enter")
+    /** The number pad's 1, 2 and 3 carry a small clipboard, quick-auth and password icon, and holding them opens those (on by default). */
+    var numPadTools by mutableStateOf(true)
     /** A gap in the middle of the letter rows, so each thumb has its half (tablets, landscape). */
     var split by mutableStateOf(false)
     /** Floating: a narrower keyboard (70 percent of the width) that slides sideways by a handle on top; [floatX] is its place, 0 left to 1 right. */
@@ -331,27 +343,35 @@ object KeyboardPrefs {
         val p = c.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         // once: the extra keys (arrows, Ctrl, ...) sit under the space row from now on
         if (p.getInt("ver", 0) < 2) { val fresh = p.all.isEmpty(); p.edit().apply { if (!fresh) putBoolean("proRow", true).putBoolean("proBottom", true) }.putInt("ver", 2).apply() }
-        theme = p.getString("theme", theme) ?: theme
-        gbTone = p.getString("gbTone", "system") ?: "system"; gbBorders = p.getBoolean("gbBorders", true); gbGlass = p.getBoolean("gbGlass", false); slipMark = p.getBoolean("slipMark", false); blockCts = p.getBoolean("blockCts", false); spaceAssistant = p.getString("spaceAssistant", "pulse") ?: "pulse"; winAction = p.getString("winAction", "pulse") ?: "pulse"
+        theme = KeyboardThemes.migrate(p.getString("theme", theme) ?: theme)
+        gbTone = p.getString("gbTone", "system") ?: "system"; gbBorders = p.getBoolean("gbBorders", true); gbGlass = p.getBoolean("gbGlass", false); slipMark = p.getBoolean("slipMark", false); blockCts = p.getBoolean("blockCts", false); spaceAssistant = (p.getString("spaceAssistant", "none") ?: "none").let { v -> if (v == "pulse" && !p.getBoolean("spaceCtsOff", false)) { p.edit().putBoolean("spaceCtsOff", true).putString("spaceAssistant", "none").apply(); "none" } else v }; winAction = p.getString("winAction", "pulse") ?: "pulse"
         cBg = p.getInt("cBg", cBg); cKey = p.getInt("cKey", cKey); cText = p.getInt("cText", cText); cSpecial = p.getInt("cSpecial", cSpecial)
         cAccent = p.getInt("cAccent", cAccent); cMenu = p.getInt("cMenu", cMenu); cRadius = p.getInt("cRadius", cRadius)
-        heightPct = p.getInt("heightPct", heightPct); barPct = p.getInt("barPct", 100).coerceIn(60, 160); landBarPct = p.getInt("landBarPct", 100).coerceIn(60, 160); landBottomPad = p.getInt("landBottomPad", 0); landMods = p.getBoolean("landMods", true); sideLeft = p.getString("sideLeft", "calc") ?: "calc"; sideRight = p.getString("sideRight", "numpad") ?: "numpad"; landHeightPct = p.getInt("landHeightPct", landHeightPct); landProRow = p.getBoolean("landProRow", landProRow); samProRow = p.getBoolean("samProRow", samProRow); landNumberRow = p.getBoolean("landNumberRow", landNumberRow); autoRatio = p.getInt("autoRatio", autoRatio); autoLevel = p.getInt("autoLevel", autoLevel); sidePad = p.getInt("sidePad", sidePad); bottomPad = p.getInt("bottomPad", bottomPad)
+        heightPct = p.getInt("heightPct", heightPct); barPct = p.getInt("barPct", 100).coerceIn(60, 160); landBarPct = p.getInt("landBarPct", 100).coerceIn(60, 160); landBottomPad = p.getInt("landBottomPad", 0); landMods = p.getBoolean("landMods", true); sideLeft = p.getString("sideLeft", "calc") ?: "calc"; sideRight = p.getString("sideRight", "numpad") ?: "numpad"; landHeightPct = p.getInt("landHeightPct", landHeightPct); landProRow = p.getBoolean("landProRow", landProRow); samProRow = p.getBoolean("samProRow", samProRow); landNumberRow = p.getBoolean("landNumberRow", landNumberRow); autoRatio = p.getInt("autoRatio", autoRatio).coerceIn(50, 100); dictMatch = p.getInt("dictMatch", dictMatch).coerceIn(50, 100); autoLevel = p.getInt("autoLevel", autoLevel); sidePad = p.getInt("sidePad", sidePad); landSidePad = p.getInt("landSidePad", landSidePad).coerceIn(0, 200); landCutPct = p.getInt("landCutPct", landCutPct).coerceIn(0, 100); switchAccent = p.getInt("switchAccent", switchAccent); bottomPad = p.getInt("bottomPad", bottomPad)
         keyGap = p.getInt("keyGap", keyGap); compact = p.getBoolean("compact", compact); compactPct = p.getInt("compactPct", compactPct); emojiRight = p.getBoolean("emojiRight", emojiRight); emojiFull = p.getBoolean("emojiFull", emojiFull); modeShrink = p.getInt("modeShrink", modeShrink); commaShrink = p.getInt("commaShrink", commaShrink); oneHand = p.getString("oneHand", oneHand) ?: oneHand
         langs = p.getString("langs", langs) ?: langs
         numberRow = p.getBoolean("numberRow", numberRow); floatNumberRow = p.getBoolean("floatNumberRow", false); arrows = p.getBoolean("arrows", arrows); emojiKey = p.getBoolean("emojiKey", emojiKey); bottomKey = p.getString("bottomKey2", null) ?: "emoji"
         largeText = p.getBoolean("largeText", largeText); keyPopups = p.getBoolean("keyPopups", keyPopups)
         longPressSymbols = p.getBoolean("longPressSymbols", longPressSymbols); spaceLabel = p.getBoolean("spaceLabel", spaceLabel)
-        suggestions = p.getBoolean("suggestions", suggestions); barTools = p.getBoolean("barTools", barTools); emojiTheme = p.getString("emojiTheme", "same") ?: "same"; floatScale = p.getFloat("floatScale", .76f).coerceIn(.55f, 1f); autocorrect = p.getBoolean("autocorrect", autocorrect); fixFlash = p.getBoolean("fixFlash", fixFlash); fixSelect = p.getBoolean("fixSelect2", true); pauseFix = p.getBoolean("pauseFix", false) && p.getBoolean("pauseOff13", false)
+        suggestions = p.getBoolean("suggestions", suggestions); barTools = p.getBoolean("barTools", barTools); emojiTheme = KeyboardThemes.migrate(p.getString("emojiTheme", "same") ?: "same"); floatScale = p.getFloat("floatScale", .76f).coerceIn(.55f, 1f); autocorrect = p.getBoolean("autocorrect", autocorrect); fixFlash = p.getBoolean("fixFlash", fixFlash); fixSelect = p.getBoolean("fixSelect2", true); pauseFix = p.getBoolean("pauseFix", false) && p.getBoolean("pauseOff13", false)
         undoOnBackspace = p.getBoolean("undoOnBackspace", undoOnBackspace); undoToKeep = p.getInt("undoToKeep", 2).coerceIn(1, 2); quickPrediction = p.getBoolean("quickPrediction", quickPrediction); quickPinBtn = p.getBoolean("quickPinBtn", quickPinBtn); inlineAutofill = p.getBoolean("inlineAutofill", inlineAutofill); neural = p.getBoolean("neural", neural); smooth = p.getBoolean("smooth", false); cornerHints = p.getBoolean("cornerHints", true); circleGestures = p.getBoolean("circleGestures", false); holdShiftSymbols = p.getBoolean("holdShiftSymbols", true); multiTap = p.getBoolean("multiTap", false); fileSuggest = p.getBoolean("fileSuggest", true); spacePic = p.getString("spacePic", "") ?: ""; spaceWalker = p.getString("spaceWalker", "") ?: ""; spaceWalkerPic = p.getString("spaceWalkerPic", "") ?: ""; spaceFlip = p.getBoolean("spaceFlip", false); capColors = parseInts(p.getString("capColors", "") ?: ""); capPics = parseStrs(p.getString("capPics", "") ?: "")
         quickPeriod = p.getBoolean("quickPeriod", quickPeriod); autoCap = p.getBoolean("autoCap", autoCap); autoSpace = p.getBoolean("autoSpace", autoSpace)
         cursorControl = p.getBoolean("cursorControl", cursorControl); cursorSens = p.getInt("cursorSens", cursorSens).coerceIn(50, 200); quickDelete = p.getBoolean("quickDelete", quickDelete)
         emojiPredictions = p.getBoolean("emojiPredictions", emojiPredictions); emojiSlotCount = 3; learn = p.getBoolean("learn", learn); rememberNumbers = p.getBoolean("rememberNumbers", rememberNumbers); learnMode = p.getInt("learnMode", if (learn) 3 else 0); autoLang = p.getBoolean("autoLang", true); emailDomain = p.getString("emailDomain", "gmail.com") ?: "gmail.com"; learn = learnMode != 0
         glide = p.getBoolean("glide", glide); flick = p.getBoolean("flick", flick); corners = p.getBoolean("corners", corners); anim = p.getBoolean("anim", anim); proRow = p.getBoolean("proRow", proRow)
         autoSmoothVideo = p.getBoolean("autoSmoothVideo", true)
-        numEnter = p.getString("numEnter", numEnter) ?: numEnter
+        numEnter = p.getString("numEnter", numEnter) ?: numEnter; numPadTools = p.getBoolean("numPadTools", true)
         proKeys = p.getString("proKeys", proKeys) ?: proKeys; proRow2 = p.getBoolean("proRow2", proRow2); proKeys2 = p.getString("proKeys2", proKeys2) ?: proKeys2; proBottom = p.getBoolean("proBottom", proBottom); proIcons = p.getBoolean("proIcons", proIcons); split = p.getBoolean("split", split); floating = false; if (p.getBoolean("floating", false)) p.edit().putBoolean("floating", false).apply(); floatX = .5f; floatY = 0f; appCtx = c.applicationContext; menuItems = p.getString("menuItems", menuItems) ?: menuItems; toolbarItems = p.getString("toolbarItems", toolbarItems) ?: toolbarItems
         // once: Shift joins the default extra keys (only for those who never changed the row)
         if (p.getInt("ratioVer", 0) < 1) { autoRatio = 80; p.edit().putInt("autoRatio", 80).putInt("ratioVer", 1).apply() }
+        // the strength is 70% by default now (it was 80%, and the slider could not go under 70); a value the person chose stays
+        if (p.getInt("ratioVer", 0) < 2) { if (autoRatio == 80) autoRatio = 70; p.edit().putInt("autoRatio", autoRatio).putInt("ratioVer", 2).apply() }
+        // the side room: portrait 0 and sideways 48 dp by default (one value served both before); the keyboard a little lower by default
+        if (p.getInt("sideVer", 0) < 1) {
+            if (sidePad == 2) sidePad = 0
+            if (heightPct == 110) heightPct = 104
+            p.edit().putInt("sidePad", sidePad).putInt("heightPct", heightPct).putInt("sideVer", 1).apply()
+        }
         if (p.getInt("proVer", 0) < 1) { if (proKeys == ExtraKeys.OLD_DEFAULT) proKeys = ExtraKeys.DEFAULT; p.edit().putInt("proVer", 1).apply() }
         // the menu and bar of older versions held cut / copy / paste / undo: they are replaced by the new default once
         // the menu gets the separate "Extra keys" row switch and the "Key set" panel (F keys, Shift, ...) once, whatever it held
@@ -438,6 +458,15 @@ object KeyboardPrefs {
             val at = items.indexOf("keyPreview").let { if (it >= 0) it + 1 else items.size }
             listOf("cursorRight", "cursorLeft").forEach { if (it !in items) items.add(at, it) }
             menuItems = items.joinToString(","); p.edit().putInt("menuVer", 14).putString("menuItems", menuItems).apply()
+        }
+        // the key preview is off by default now (once, for every install), the cursor arrows are in the three-dot menu, and One-handed leaves the menu (the key layout page holds it)
+        if (p.getInt("menuVer", 0) < 15) {
+            keyPopups = false
+            val items = menuItems.split(',').filter { it.isNotBlank() && it != "onehand" }.distinct().toMutableList()
+            listOf("keyPreview", "cursorLeft", "cursorRight").forEach { if (it !in items) items.add(it) }
+            menuItems = items.joinToString(",")
+            toolbarItems = toolbarItems.split(',').filter { it.isNotBlank() && it != "cursorLeft" && it != "cursorRight" }.joinToString(",")
+            p.edit().putInt("menuVer", 15).putBoolean("keyPopups", false).putString("menuItems", menuItems).putString("toolbarItems", toolbarItems).apply()
         }
         // Gamepad, Emoji, AI fix and Key layout leave the menu; Quick auth (the password manager) is an icon of the top bar (or the menu row, see authPlace)
         if (!p.getBoolean("menuClean12", false)) {
@@ -544,7 +573,7 @@ object KeyboardPrefs {
         c.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
             .putString("theme", theme).putString("gbTone", gbTone).putBoolean("gbBorders", gbBorders).putBoolean("gbGlass", gbGlass).putBoolean("slipMark", slipMark).putBoolean("blockCts", blockCts)
             .putInt("cBg", cBg).putInt("cKey", cKey).putInt("cText", cText).putInt("cSpecial", cSpecial).putInt("cAccent", cAccent).putInt("cMenu", cMenu).putInt("cRadius", cRadius)
-            .putInt("heightPct", heightPct).putInt("barPct", barPct).putInt("landBarPct", landBarPct).putInt("landBottomPad", landBottomPad).putBoolean("landMods", landMods).putString("sideLeft", sideLeft).putString("sideRight", sideRight).putInt("landHeightPct", landHeightPct).putBoolean("landProRow", landProRow).putBoolean("samProRow", samProRow).putBoolean("landNumberRow", landNumberRow).putInt("autoRatio", autoRatio).putInt("autoLevel", autoLevel).putInt("sidePad", sidePad).putInt("bottomPad", bottomPad).putInt("keyGap", keyGap).putBoolean("compact", compact).putInt("compactPct", compactPct).putBoolean("emojiRight", emojiRight).putBoolean("emojiFull", emojiFull).putInt("modeShrink", modeShrink).putInt("commaShrink", commaShrink).putString("oneHand", oneHand)
+            .putInt("heightPct", heightPct).putInt("barPct", barPct).putInt("landBarPct", landBarPct).putInt("landBottomPad", landBottomPad).putBoolean("landMods", landMods).putString("sideLeft", sideLeft).putString("sideRight", sideRight).putInt("landHeightPct", landHeightPct).putBoolean("landProRow", landProRow).putBoolean("samProRow", samProRow).putBoolean("landNumberRow", landNumberRow).putInt("autoRatio", autoRatio).putInt("dictMatch", dictMatch).putInt("autoLevel", autoLevel).putInt("sidePad", sidePad).putInt("landSidePad", landSidePad).putInt("landCutPct", landCutPct).putInt("switchAccent", switchAccent).putInt("bottomPad", bottomPad).putInt("keyGap", keyGap).putBoolean("compact", compact).putInt("compactPct", compactPct).putBoolean("emojiRight", emojiRight).putBoolean("emojiFull", emojiFull).putInt("modeShrink", modeShrink).putInt("commaShrink", commaShrink).putString("oneHand", oneHand)
             .putString("langs", langs).putInt("barSlots", barSlots).putInt("padScale", padScale).putInt("padDead", padDead).putInt("padLift", padLift).putBoolean("authLock", authLock).putString("commaHold", commaHold).putString("periodHold", periodHold).putString("bottomHold", bottomHold)
             .putBoolean("numberRow", numberRow).putBoolean("floatNumberRow", floatNumberRow).putBoolean("arrows", arrows).putBoolean("emojiKey", emojiKey).putString("bottomKey2", bottomKey).putBoolean("largeText", largeText)
             .putBoolean("keyPopups", keyPopups).putBoolean("longPressSymbols", longPressSymbols).putBoolean("spaceLabel", spaceLabel).putString("spaceAssistant", spaceAssistant).putString("winAction", winAction)
@@ -552,7 +581,7 @@ object KeyboardPrefs {
             .putBoolean("suggestions", suggestions).putBoolean("barTools", barTools).putString("emojiTheme", emojiTheme).putFloat("floatScale", floatScale).putBoolean("autocorrect", autocorrect).putBoolean("fixFlash", fixFlash).putBoolean("fixSelect2", fixSelect).putBoolean("pauseFix", pauseFix).putString("numCorners", numCorners).putString("cornerShortcuts", cornerShortcuts.toSortedMap().entries.joinToString("\n") { (k, v) -> "$k\t$v" }).putBoolean("calcEquals", calcEquals).putBoolean("otpCodes", otpOn).putBoolean("cleanLinks", cleanLinks).putString("numerals", numerals).putInt("splitGap", splitGap).putInt("keyRadius", keyRadius).putString("keyIcons", keyIcons).putString("gifKey", gifKey).putBoolean("powerSave", powerSave).putBoolean("perAppLang", perAppLang).putBoolean("voiceWhisper", voiceWhisper).putBoolean("hybridFix", hybridFix).putBoolean("undoOnBackspace", undoOnBackspace).putInt("undoToKeep", undoToKeep)
             .putBoolean("quickPrediction", quickPrediction).putBoolean("quickPinBtn", quickPinBtn).putBoolean("inlineAutofill", inlineAutofill).putBoolean("neural", neural).putBoolean("smooth", smooth).putBoolean("autoSmoothVideo", autoSmoothVideo).putBoolean("cornerHints", cornerHints).putBoolean("circleGestures", circleGestures).putBoolean("holdShiftSymbols", holdShiftSymbols).putBoolean("multiTap", multiTap).putBoolean("fileSuggest", fileSuggest).putString("spacePic", spacePic).putString("spaceWalker", spaceWalker).putString("spaceWalkerPic", spaceWalkerPic).putBoolean("spaceFlip", spaceFlip).putString("capColors", capsToText()).putString("capPics", picsToText()).putBoolean("quickPeriod", quickPeriod).putBoolean("autoCap", autoCap).putBoolean("autoSpace", autoSpace)
             .putBoolean("rememberNumbers", rememberNumbers).putBoolean("cursorControl", cursorControl).putInt("cursorSens", cursorSens).putBoolean("quickDelete", quickDelete).putBoolean("emojiPredictions", emojiPredictions).putInt("emojiSlotCount", emojiSlotCount).putBoolean("learn", learn).putInt("learnMode", learnMode).putBoolean("autoLang", autoLang).putString("emailDomain", emailDomain)
-            .putString("numEnter", numEnter).putBoolean("glide", glide).putBoolean("flick", flick).putBoolean("corners", corners).putBoolean("anim", anim).putBoolean("proRow", proRow).putInt("ver", 2).putString("proKeys", proKeys).putBoolean("proRow2", proRow2).putString("proKeys2", proKeys2).putBoolean("proBottom", proBottom).putBoolean("proIcons", proIcons).putBoolean("split", split).putBoolean("floating", floating).putBoolean("floating_v2", true).putFloat("floatX", floatX).putFloat("floatY", floatY).putString("menuItems", menuItems).putString("toolbarItems", toolbarItems)
+            .putString("numEnter", numEnter).putBoolean("numPadTools", numPadTools).putBoolean("glide", glide).putBoolean("flick", flick).putBoolean("corners", corners).putBoolean("anim", anim).putBoolean("proRow", proRow).putInt("ver", 2).putString("proKeys", proKeys).putBoolean("proRow2", proRow2).putString("proKeys2", proKeys2).putBoolean("proBottom", proBottom).putBoolean("proIcons", proIcons).putBoolean("split", split).putBoolean("floating", floating).putBoolean("floating_v2", true).putFloat("floatX", floatX).putFloat("floatY", floatY).putString("menuItems", menuItems).putString("toolbarItems", toolbarItems)
             .putBoolean("haptic", haptic).putInt("bright", bright).putInt("bottomBright", bottomBright).putInt("topBright", topBright).putBoolean("bottomShift", bottomShift).putBoolean("dirLayout", dirLayout).putInt("rgb", rgb).putInt("rgbSpeed", rgbSpeed).putInt("clipKeep", clipHours).putBoolean("clipLimitOn", clipLimitOn).putInt("clipLimit", clipLimit).putString("clipLayout", clipLayout).putBoolean("commaSlip2", commaSlip).putInt("keyFx", keyFx).putInt("boardFx", boardFx).putInt("motionFx", motionFx).putInt("pressFx", pressFx).putInt("fxColor", fxColor).putInt("fxCustom", fxCustom).putString("bgPath", bgPath).putInt("bgDim", bgDim).putInt("fxSpeed", fxSpeed).putInt("soundKind", soundKind).putInt("hapticMs", hapticMs).putBoolean("sound", sound)
             .apply()
     }
@@ -568,10 +597,10 @@ object KeyboardPrefs {
     fun factoryReset(c: Context) {
         c.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().clear().apply()
         loaded = false
-        theme = "gboard"; gbTone = "system"; gbBorders = true; gbGlass = false; proRow = false; proRow2 = false; heightPct = 110; landHeightPct = 120; landProRow = false; samProRow = false; landNumberRow = false; autoRatio = 80; autoLevel = 1; sidePad = 2; bottomPad = 0; keyGap = 3; compact = false; compactPct = 66; emojiRight = false; emojiFull = true; modeShrink = 15; commaShrink = 10; oneHand = "off"; langs = "tr,en"
-        numberRow = false; arrows = false; emojiKey = true; bottomKey = "emoji"; largeText = false; keyPopups = true; longPressSymbols = true; spaceLabel = true; keyHoldShortcuts = emptyMap(); mergeClipPrefixes = true
+        theme = "gboard"; gbTone = "system"; gbBorders = true; gbGlass = false; proRow = false; proRow2 = false; heightPct = 104; landHeightPct = 120; landProRow = false; samProRow = false; landNumberRow = false; autoRatio = 70; dictMatch = 85; autoLevel = 1; sidePad = 0; landSidePad = 48; landCutPct = 100; switchAccent = 0xFFFFFFFF.toInt(); bottomPad = 0; keyGap = 3; compact = false; compactPct = 66; emojiRight = false; emojiFull = true; modeShrink = 15; commaShrink = 10; oneHand = "off"; langs = "tr,en"
+        numberRow = false; arrows = false; emojiKey = true; bottomKey = "emoji"; largeText = false; keyPopups = false; longPressSymbols = true; spaceLabel = true; keyHoldShortcuts = emptyMap(); mergeClipPrefixes = true
         suggestions = true; autocorrect = true; undoOnBackspace = true; quickPrediction = false; quickPeriod = true; autoCap = true; autoSpace = true
-        numEnter = "enter"; cursorControl = true; cursorSens = 100; quickDelete = true; emojiPredictions = true; learn = true; learnMode = 3; autoLang = true; glide = true; flick = true; corners = false; cornerShortcuts = emptyMap(); anim = true; smooth = false; autoSmoothVideo = true; videoPlaying = false; cornerHints = true; circleGestures = false; multiTap = false; fileSuggest = true; proRow = true; proKeys = ExtraKeys.DEFAULT; proBottom = true; proIcons = true; split = false; floating = false; floatX = .5f; floatY = 0f; menuItems = ExtraKeys.DEFAULT_MENU; toolbarItems = ExtraKeys.DEFAULT_TOOLBAR; haptic = true; bright = 100; bottomBright = 100; topBright = 100; bottomShift = false; dirLayout = false; keyFx = 0; boardFx = 0; motionFx = 0; pressFx = 0; fxColor = 0; fxSpeed = 100; soundKind = 0; rgb = 0; hapticMs = 8; sound = false
+        numEnter = "enter"; numPadTools = true; cursorControl = true; cursorSens = 100; quickDelete = true; emojiPredictions = true; learn = true; learnMode = 3; autoLang = true; glide = true; flick = true; corners = false; cornerShortcuts = emptyMap(); anim = true; smooth = false; autoSmoothVideo = true; videoPlaying = false; cornerHints = true; circleGestures = false; multiTap = false; fileSuggest = true; proRow = true; proKeys = ExtraKeys.DEFAULT; proBottom = true; proIcons = true; split = false; floating = false; floatX = .5f; floatY = 0f; menuItems = ExtraKeys.DEFAULT_MENU; toolbarItems = ExtraKeys.DEFAULT_TOOLBAR; haptic = true; bright = 100; bottomBright = 100; topBright = 100; bottomShift = false; dirLayout = false; keyFx = 0; boardFx = 0; motionFx = 0; pressFx = 0; fxColor = 0; fxSpeed = 100; soundKind = 0; rgb = 0; hapticMs = 8; sound = false
         resetTheme(c)
         KeyboardDictionary.forgetUser(c)
         loaded = true

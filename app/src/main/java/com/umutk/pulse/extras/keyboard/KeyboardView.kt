@@ -3,6 +3,7 @@ package com.umutk.pulse.extras.keyboard
 import androidx.compose.foundation.layout.Spacer
 
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.FlashlightOn
@@ -377,7 +378,7 @@ private fun KeyboardViewBody(th: KbTheme, st: KbState, act: KbActions, modifier:
                 }
                 .clip(RoundedCornerShape(16.dp)).keyboardBoard(th).boardWash(KeyboardPrefs.boardFxNow)
                 else if (one == "off") Modifier.fillMaxWidth() else Modifier.fillMaxWidth(.82f).align(if (one == "left") Alignment.TopStart else Alignment.TopEnd))
-                .padding(horizontal = if (float) 12.dp else if (th.samsung && !phoneLand) 6.dp else if (phoneLand || (KeyboardPrefs.emojiFull && st.panel == "emoji")) 2.dp else (if (KeyboardPrefs.compact) maxOf(KeyboardPrefs.sidePad, cfg.screenWidthDp * (100 - KeyboardPrefs.compactPct) / 200) else KeyboardPrefs.sidePad).coerceAtMost(((cfg.screenWidthDp - 140) / 2).coerceAtLeast(2)).dp).padding(bottom = (if (phoneLand) KeyboardPrefs.landBottomPad else KeyboardPrefs.bottomPad).dp),
+                .padding(horizontal = if (float) 12.dp else if (th.samsung && !land) 6.dp else if (KeyboardPrefs.emojiFull && st.panel == "emoji") 2.dp else if (land && !KeyboardPrefs.compact) KeyboardPrefs.landSidePad.coerceAtMost(((cfg.screenWidthDp - 260) / 2).coerceAtLeast(2)).dp else (if (KeyboardPrefs.compact) maxOf(KeyboardPrefs.sideAt(land), cfg.screenWidthDp * (100 - KeyboardPrefs.compactPct) / 200) else KeyboardPrefs.sidePad).coerceAtMost(((cfg.screenWidthDp - 140) / 2).coerceAtLeast(2)).dp).padding(bottom = (if (phoneLand) KeyboardPrefs.landBottomPad else KeyboardPrefs.bottomPad).dp),
         ) {
             // the floating keyboard is 90 percent wide and moves by its handle anywhere on the screen (the drag itself is read above, on the window)
             // the handle: one line; tapped, its two halves turn into an X (an animation, no icon), which closes the keyboard on a second tap; after three seconds it is a line again
@@ -569,7 +570,8 @@ private fun LayoutPanel(th: KbTheme, st: KbState, keyH: androidx.compose.ui.unit
             ) {
                 Icon(if (icon == "SportsEsports") Icons.Rounded.SportsEsports else kbIcon(th, icon), null, tint = if (on) th.accent else th.text, modifier = Modifier.size(22.dp))
                 Text(label, color = if (on) th.accent else th.text, fontSize = 16.sp, fontWeight = if (on) FontWeight.Medium else FontWeight.Normal, modifier = Modifier.weight(1f).padding(start = 12.dp))
-                LayoutMiniPreview(th, v, st.lang)
+                // (the gamepad has no picture: its arrow and button signs showed as emojis)
+                if (v != "gamepad") LayoutMiniPreview(th, v, st.lang) else Spacer(Modifier.width(72.dp))
                 // the tick keeps its place whether it shows or not, so the picture never moves
                 Box(Modifier.padding(start = 6.dp).size(20.dp)) { if (on) Icon(kbIcon(th, "Check"), null, tint = th.accent, modifier = Modifier.size(20.dp)) }
             }
@@ -1135,7 +1137,8 @@ private fun chordHint(st: KbState, ch: Char): String? {
 private fun holdName(key: KbKey, st: KbState): String? {
     val id = when (key.kind) {
         KeyKind.COMMA, KeyKind.PERIOD, KeyKind.MENU, KeyKind.EMOJI, KeyKind.LANG -> holdOf(key.kind).takeIf { it != "none" }
-        // (the number pad's 1, 2 and 3 no longer open the clipboard, the authenticator and the passwords when held: they are plain digits)
+        // the number pad's 1, 2 and 3 held: the clipboard, the authenticator (quick auth) and the passwords (on by default, Settings > Keyboard > Number pad)
+        KeyKind.CHAR -> if (KeyboardPrefs.numPadTools && (st.numpad || st.forceLayout == "numpad") && key.label in listOf("1", "2", "3")) when (key.label) { "1" -> "clip"; "2" -> "auth"; else -> "vault" } else null
         else -> null
     } ?: return null
     return cornerName(id)
@@ -1238,17 +1241,19 @@ private fun KeysPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
         // the keys are split only when the "Split keys" setting is on, tablet or phone: so the screen matches the setting (joined by default)
         val gapW = if (KeyboardPrefs.split) KeyboardPrefs.splitGap / 10f else 0f
         Row(Modifier.fillMaxWidth()) { rows[0].forEachIndexed { i, k -> if (gapW > 0 && i == rows[0].size / 2) Spacer(gapW); Key(th, st, act, k, keyH) } }
-        Row(Modifier.fillMaxWidth()) {
-            val sp = (n1 - rows[1].size) / 2f
-            if (sp > 0) Spacer(sp); rows[1].forEachIndexed { i, k -> if (gapW > 0 && i == rows[1].size / 2) Spacer(gapW); Key(th, st, act, k, keyH) }; if (sp > 0) Spacer(sp)
-        }
-        // a phone turned sideways: Ctrl and Alt stand beside Shift in the last letter row (Ctrl+A, Ctrl+C … without the extra row); a tablet has its extra row already
+        // a phone turned sideways: Ctrl and Alt stand in the free places of the home row, left of the first key and right of the last, as on a laptop
+        // (Ctrl+A, Ctrl+C … without the extra row; the last letter row keeps its own place); a tablet has its extra row already
         val cfgM = androidx.compose.ui.platform.LocalConfiguration.current
         val mods = KeyboardPrefs.landMods && cfgM.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE && cfgM.screenWidthDp < 900 && cfgM.smallestScreenWidthDp < 600 && !(KeyboardPrefs.landProRow)
         Row(Modifier.fillMaxWidth()) {
+            val sp = (n1 - rows[1].size) / 2f
+            if (mods) ModKey(th, "Ctrl", st.ctrl, keyH, maxOf(sp, .75f)) { act.extraKey("ctrl") } else if (sp > 0) Spacer(sp)
+            rows[1].forEachIndexed { i, k -> if (gapW > 0 && i == rows[1].size / 2) Spacer(gapW); Key(th, st, act, k, keyH) }
+            if (mods) ModKey(th, "Alt", st.alt, keyH, maxOf(sp, .75f)) { act.extraKey("alt") } else if (sp > 0) Spacer(sp)
+        }
+        Row(Modifier.fillMaxWidth()) {
             val side = ((n1 - rows[2].size) / 2f).coerceIn(1f, 2f)
             val rest = n1 - rows[2].size - 2 * side
-            if (mods) { ModKey(th, "Ctrl", st.ctrl, keyH) { act.extraKey("ctrl") }; ModKey(th, "Alt", st.alt, keyH) { act.extraKey("alt") } }
             Key(th, st, act, KbKey("", KeyKind.SHIFT, side), keyH)
             if (rest > 0) Spacer(rest / 2f)
             rows[2].forEachIndexed { i, k -> if (gapW > 0 && i == rows[2].size / 2) Spacer(gapW); Key(th, st, act, k, keyH) }
@@ -1312,10 +1317,10 @@ private fun RowScope.Spacer(w: Float) { Box(Modifier.weight(w)) }
 
 /** A modifier key in the letter rows (Ctrl, Alt): one tap holds it for the next key, two lock it; lit while on. */
 @Composable
-private fun RowScope.ModKey(th: KbTheme, label: String, level: Int, keyH: androidx.compose.ui.unit.Dp, onTap: () -> Unit) {
-    Box(Modifier.weight(1f).height(keyH).padding(horizontal = 2.dp, vertical = 3.dp).clip(RoundedCornerShape(8.dp))
+private fun RowScope.ModKey(th: KbTheme, label: String, level: Int, keyH: androidx.compose.ui.unit.Dp, w: Float = 1f, onTap: () -> Unit) {
+    Box(Modifier.weight(w).height(keyH).padding(horizontal = 2.dp, vertical = 3.dp).clip(RoundedCornerShape(8.dp))
         .background(if (level > 0) th.accent else th.special).clickable(onClick = onTap), contentAlignment = Alignment.Center) {
-        Text(label, color = if (level > 0) th.onAccent else th.text, fontSize = 12.sp, fontWeight = if (level == 2) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+        Text(label, color = if (level > 0) th.onAccent else th.text, fontSize = if (w < 1f) 11.sp else 12.sp, fontWeight = if (level == 2) FontWeight.Bold else FontWeight.Medium, maxLines = 1, softWrap = false)
     }
 }
 
@@ -1606,6 +1611,9 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                                 } else if (key.kind == KeyKind.CHAR && (st.numpad || st.forceLayout == "numpad") && (key.label == "4" || key.label == "5")) {
                                     long = true; held = true; st.preview = null; a.feedback(); due = Long.MAX_VALUE / 2
                                     a.type(if (key.label == "4") "," else ".")
+                                } else if (KeyboardPrefs.numPadTools && key.kind == KeyKind.CHAR && (st.numpad || st.forceLayout == "numpad") && (key.label == "1" || key.label == "2" || key.label == "3")) {
+                                    long = true; held = true; st.preview = null; a.feedback(); due = Long.MAX_VALUE / 2
+                                    a.menu(when (key.label) { "1" -> "clip"; "2" -> "auth"; else -> "vault" })
                                 } else if (!glide && key.alts.isNotEmpty() && big) {
                                     long = true; sel = 0; due = Long.MAX_VALUE / 2
                                     st.preview = KbPreview(rect, key.label, key.alts, 0); a.feedback()
@@ -1709,19 +1717,20 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                             // sliding along the space key moves the cursor, held first or not
                             key.kind == KeyKind.SPACE && KeyboardPrefs.cursorControl && !spaceDragged && (abs(dx) > 18.dp.toPx() || abs(c.position.y - startY) > 18.dp.toPx()) -> { spaceDragged = true; assistantHold = false; st.cursorDrag = true; long = true; startX = c.position.x; startY = c.position.y; lastStep = 0; lastLine = 0; a.feedback() }
                             spaceDragged && key.kind == KeyKind.SPACE -> {
-                                // across: exactly a letter per unit of slide for the first six letters (it stops where the finger is, it never runs past a letter), and only after that the slide
-                                // speeds up, gently, so a long swipe still crosses a line of text; and the cursor never takes more than four letters in one step: it follows the finger
-                                val unit = 12.dp.toPx() * 100f / KeyboardPrefs.cursorSens
+                                // across: the cursor follows the finger in proportion to the slide (a letter per 9 dp at first), and a longer slide goes faster (the distance squared adds on),
+                                // so a short slide is precise and a long one crosses a whole line at once; every move of the finger is applied whole (no cap of a few letters a step)
+                                val unit = 9.dp.toPx() * 100f / KeyboardPrefs.cursorSens
                                 val n = dx / unit
                                 val an = kotlin.math.abs(n)
-                                val chars = (if (an <= 6f) n else kotlin.math.sign(n) * (6f + (an - 6f) * (1f + (an - 6f) / 24f))).toInt()
-                                val stepNow = (chars - lastStep).coerceIn(-4, 4)
+                                val chars = (kotlin.math.sign(n) * (an + an * an / 18f)).toInt()
+                                val stepNow = (chars - lastStep).coerceIn(-80, 80)
                                 if (stepNow != 0) { a.moveCursor(stepNow); lastStep += stepNow }
-                                // up and down: the cursor goes to the line above or below, at the same column
-                                val lineUnit = 20.dp.toPx() * 100f / KeyboardPrefs.cursorSens
+                                // up and down: the cursor goes to the line above or below, a line per 14 dp, faster on a long slide
+                                val lineUnit = 14.dp.toPx() * 100f / KeyboardPrefs.cursorSens
                                 // only a slide that goes more up or down than across changes the line (a sideways slide that wobbles stays on its line)
                                 val dyNow = c.position.y - startY
-                                val lines = if (abs(dyNow) > abs(dx) * .8f) (dyNow / lineUnit).toInt() else lastLine
+                                val ly = abs(dyNow) / lineUnit
+                                val lines = if (abs(dyNow) > abs(dx) * .8f) (kotlin.math.sign(dyNow) * (ly + ly * ly / 12f)).toInt() else lastLine
                                 if (lines != lastLine) { a.moveLine(lines - lastLine); lastLine = lines }
                             }
                             long && !held && key.alts.isNotEmpty() -> {
@@ -1795,6 +1804,10 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                         Text(k.alts.first(), color = th.text.copy(alpha = .75f), fontSize = 11.sp, modifier = Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 5.dp))
                     }
                     // the number pad's 1, 2 and 3: a tiny icon in the lower left says what holding the key opens (clipboard, authenticator, passwords)
+                    if (KeyboardPrefs.numPadTools && k.kind == KeyKind.CHAR && (st.numpad || st.forceLayout == "numpad") && (k.label == "1" || k.label == "2" || k.label == "3")) {
+                        val hint = toolIcon(th, when (k.label) { "1" -> "clip"; "2" -> "auth"; else -> "vault" })
+                        Icon(hint, null, tint = th.text.copy(alpha = .45f), modifier = Modifier.align(Alignment.BottomStart).padding(start = 7.dp, bottom = 5.dp).size(13.dp))
+                    }
                     // 4 and 5: what a hold types, small in the lower left (the comma and the decimal point, for amounts with cents)
                     if (k.kind == KeyKind.CHAR && (st.numpad || st.forceLayout == "numpad") && (k.label == "4" || k.label == "5")) {
                         Text(if (k.label == "4") "," else ".", color = th.text.copy(alpha = .55f), fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.BottomStart).padding(start = 9.dp, bottom = 2.dp))
@@ -2167,7 +2180,7 @@ private fun familyIcon(id: String): ImageVector = when (id) {
     "Cute" -> Icons.Rounded.EmojiEmotions; "Moon and sky" -> Icons.Rounded.NightsStay; "Lines" -> Icons.Rounded.HorizontalRule; "Brackets" -> Icons.Rounded.DataArray
     "Arrows" -> Icons.Rounded.NorthEast; "Shapes" -> Icons.Rounded.Category; "Music" -> Icons.Rounded.MusicNote; "Symbols" -> Icons.Rounded.EmojiSymbols
     "Numbers" -> Icons.Rounded.Pin; "Punctuation" -> Icons.Rounded.FormatQuote; "Currency" -> Icons.Rounded.AttachMoney; "Math" -> Icons.Rounded.Functions
-    "Cuneiform" -> Icons.Rounded.Edit; "Hieroglyphs" -> Icons.Rounded.Visibility; "Special" -> Icons.Rounded.Stars
+    "Cuneiform" -> Icons.Rounded.Edit; "Hieroglyphs" -> Icons.Rounded.Visibility; "Special" -> Icons.Rounded.Stars; "TextArt" -> Icons.Rounded.TextFields
     else -> Icons.Rounded.Apps
 }
 
@@ -2299,8 +2312,8 @@ private fun SymbolPage(th: KbTheme, act: KbActions, st: KbState, fams: List<Keyb
             }
         }
         // the presets vary in length: each one takes just its own width, so two or three share a line
-        val wide = fam?.id == "Patterns"
-        val textArt = wide && subs.getOrNull(sub)?.first == "Text and art"
+        val textArt = fam?.id == "TextArt" || (fam?.id == "Patterns" && subs.getOrNull(sub)?.first == "Text and art")
+        val wide = fam?.id == "Patterns" || textArt
         // the text and art page: your own text in every style, the picture-to-ASCII tool, then the ASCII pictures
         // the keys type into the text box only while this page is the one on screen (a neighbouring page is composed too)
         androidx.compose.runtime.DisposableEffect(textArt, st.emojiTab, st.panel) {
@@ -2566,7 +2579,10 @@ private fun ClipPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
                         }
                         .combinedClickable(onClick = { if (selecting) sel = if (it2.id in sel) sel - it2.id else sel + it2.id else act.pasteClip(it2) }, onLongClick = { menuFor = it2 })) {
                         if (it2.image != null) ClipThumb(it2.image, if (grid) Modifier.fillMaxSize() else Modifier.fillMaxWidth(), full = true, crop = grid)
-                        else Text(it2.text.take(400), color = th.text, fontSize = 14.sp, maxLines = if (KeyboardPrefs.clipLayout == "photos") 8 else 5, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(10.dp))
+                        else Text(it2.text.take(400), color = th.text, fontSize = 14.sp, maxLines = if (KeyboardPrefs.clipLayout == "photos") 8 else 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 22.dp))
+                        // the date and time it was copied, at the foot of the tile
+                        Text(clipStamp(it2.time), color = if (it2.image != null) Color.White else th.sub, fontSize = 10.sp, maxLines = 1,
+                            modifier = Modifier.align(Alignment.BottomStart).then(if (it2.image != null) Modifier.background(Color.Black.copy(alpha = .55f), RoundedCornerShape(topEnd = 6.dp)) else Modifier).padding(horizontal = 8.dp, vertical = 3.dp))
                         if (it2.pinned) Icon(kbIcon(th, "PushPin"), null, tint = th.accent, modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(14.dp).rotate(45f))
                     }
                 }
@@ -2609,8 +2625,11 @@ private fun ClipPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
                         Box(Modifier.size(34.dp).clickable { act.clipPin(it2.id) }, contentAlignment = Alignment.Center) {
                             Icon(kbIcon(th, "PushPin"), null, tint = if (it2.pinned) th.accent else th.sub.copy(alpha = .5f), modifier = Modifier.size(18.dp).rotate(45f))
                         }
-                        if (it2.image != null) ClipThumb(it2.image) else Text(it2.text.take(240), color = th.text, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        if (it2.image != null) androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                        // the item, and under it the date and time it was copied
+                        Column(Modifier.weight(1f)) {
+                            if (it2.image != null) ClipThumb(it2.image) else Text(it2.text.take(240), color = th.text, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(clipStamp(it2.time), color = th.sub, fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(top = 3.dp))
+                        }
                         Text(ago(now - it2.time), color = th.sub, fontSize = 11.sp, modifier = Modifier.padding(start = 8.dp))
                     }
                 }
@@ -2619,6 +2638,12 @@ private fun ClipPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
         Row(Modifier.fillMaxWidth()) { Key(th, st, act, KbKey("ABC", KeyKind.MODE, 2f), keyH * .85f); Spacer(5f); Key(th, st, act, KbKey("", KeyKind.DELETE, 2f), keyH * .85f) }
     }
 }
+
+/** The date and time a clipboard item was copied (the phone's language and clock style). */
+private fun clipStamp(t: Long): String = runCatching {
+    val d = java.util.Date(t)
+    java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(d) + " · " + java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(d)
+}.getOrDefault("")
 
 private fun ago(ms: Long): String = when {
     ms < 90_000L -> tr("now", "şimdi")
@@ -2637,15 +2662,9 @@ private fun panelHeight(st: KbState, keyH: androidx.compose.ui.unit.Dp): android
 /** A kept picture, shown small. */
 @Composable
 private fun ClipThumb(path: String, modifier: Modifier = Modifier, full: Boolean = false, crop: Boolean = false) {
-    val bmp by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, path) {
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching {
-                val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                android.graphics.BitmapFactory.decodeFile(path, o)
-                var ss = 1; while (o.outWidth / ss > 300) ss *= 2
-                android.graphics.BitmapFactory.decodeFile(path, android.graphics.BitmapFactory.Options().apply { inSampleSize = ss })?.asImageBitmap()
-            }.getOrNull()
-        }
+    // decoded once at a small size off the main thread and kept (KbThumbs): scrolling the list no longer decodes the pictures again
+    val bmp by androidx.compose.runtime.produceState(KbThumbs.cached(path), path) {
+        if (value == null) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { KbThumbs.load(path) }
     }
     val b = bmp
     // in the grid views the picture takes the width of its tile and keeps its own shape (a tall one is tall, a wide one wide)
@@ -2661,7 +2680,8 @@ private fun ResizePanel(th: KbTheme, st: KbState, keyH: androidx.compose.ui.unit
     val land = kbLand()
     var h by remember(land) { mutableFloatStateOf(KeyboardPrefs.heightAt(land).toFloat()) }
     var b by remember { mutableFloatStateOf(KeyboardPrefs.bottomPad.toFloat()) }
-    var sd by remember { mutableFloatStateOf(KeyboardPrefs.sidePad.toFloat()) }
+    var sd by remember(land) { mutableFloatStateOf(KeyboardPrefs.sideAt(land).toFloat()) }
+    fun side(v: Float) { sd = v.coerceIn(0f, if (land) 200f else 400f); if (land) KeyboardPrefs.landSidePad = sd.roundToInt() else KeyboardPrefs.sidePad = sd.roundToInt() }
     val bar = Modifier.clip(RoundedCornerShape(3.dp)).background(th.accent)
     Box(Modifier.fillMaxWidth().border(2.dp, th.accent, RoundedCornerShape(6.dp))) {
         Column { KeysPanel(th, st, NoKbActions, keyH) }
@@ -2669,8 +2689,8 @@ private fun ResizePanel(th: KbTheme, st: KbState, keyH: androidx.compose.ui.unit
         Box(Modifier.matchParentSize()) {
         Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(30.dp).pointerInput(land) { detectVerticalDragGestures { _, dy -> h = (h - dy / dens / 2.2f).coerceIn(70f, 250f); if (land) KeyboardPrefs.landHeightPct = h.roundToInt() else KeyboardPrefs.heightPct = h.roundToInt() } }, contentAlignment = Alignment.Center) { Box(bar.width(56.dp).height(5.dp)) }
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(30.dp).pointerInput(Unit) { detectVerticalDragGestures { _, dy -> b = (b - dy / dens).coerceIn(0f, 60f); KeyboardPrefs.bottomPad = b.roundToInt() } }, contentAlignment = Alignment.Center) { Box(bar.width(56.dp).height(5.dp)) }
-        Box(Modifier.align(Alignment.CenterStart).fillMaxHeight().width(28.dp).pointerInput(Unit) { detectHorizontalDragGestures { _, dx -> sd = (sd + dx / dens).coerceIn(0f, 400f); KeyboardPrefs.sidePad = sd.roundToInt() } }, contentAlignment = Alignment.Center) { Box(bar.width(5.dp).height(56.dp)) }
-        Box(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(28.dp).pointerInput(Unit) { detectHorizontalDragGestures { _, dx -> sd = (sd - dx / dens).coerceIn(0f, 400f); KeyboardPrefs.sidePad = sd.roundToInt() } }, contentAlignment = Alignment.Center) { Box(bar.width(5.dp).height(56.dp)) }
+        Box(Modifier.align(Alignment.CenterStart).fillMaxHeight().width(28.dp).pointerInput(land) { detectHorizontalDragGestures { _, dx -> side(sd + dx / dens) } }, contentAlignment = Alignment.Center) { Box(bar.width(5.dp).height(56.dp)) }
+        Box(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(28.dp).pointerInput(land) { detectHorizontalDragGestures { _, dx -> side(sd - dx / dens) } }, contentAlignment = Alignment.Center) { Box(bar.width(5.dp).height(56.dp)) }
         Box(Modifier.align(Alignment.Center).clip(RoundedCornerShape(24.dp)).background(th.accent).clickable { KeyboardPrefs.save(ctx); st.panel = "keys" }.padding(horizontal = 26.dp, vertical = 12.dp)) {
             Icon(kbIcon(th, "Check"), null, tint = th.onAccent, modifier = Modifier.size(24.dp))
         }

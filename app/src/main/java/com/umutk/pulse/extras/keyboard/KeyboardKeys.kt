@@ -44,6 +44,6 @@ object ExtraKeys {
         "passgen" to "Password generator", "case" to "Change case", "lineStart" to "Line start", "lineEnd" to "Line end",
         "apps" to "Open an app", "emojimix" to "Emoji mix", "torch" to "Flashlight", "websearch" to "Search the web", "alarm" to "Set an alarm",
     )
-    const val DEFAULT_MENU = "theme,languages,resize,incognito,onehand,arrows,proRow,keyset,numbers,dict,notes,aiWrite"
+    const val DEFAULT_MENU = "theme,languages,resize,incognito,keyPreview,cursorLeft,cursorRight,arrows,proRow,keyset,numbers,dict,notes,aiWrite"
     const val DEFAULT_TOOLBAR = "layout,clip,auth,menu,translate,settings"
 }

@@ -225,11 +225,35 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 getSharedPreferences("pulse_kb_emails", MODE_PRIVATE).let { sp -> sp.edit().putString("list", (listOf(low) + emailsSaved().filter { it != low }).take(8).joinToString("\n")).apply() }
             }
         }
-        if (uri != null && clip.description.hasMimeType("image/*")) {
+        // the type of what the address points to: a gallery's copy can say only "text/uri-list" (or a plain address) for a video or a picture
+        val uriType = if (uri != null) runCatching { contentResolver.getType(uri) }.getOrNull().orEmpty() else ""
+        if (uri != null && (uriType.startsWith("video/") || (clip.description.hasMimeType("video/*") && !clip.description.hasMimeType("image/*")))) {
+            // a copied video waits in the bar's right slot like a downloaded one (its picture with the play mark), from a copy in the app's cache
+            val mime = uriType.ifEmpty { clip.description.getMimeType(0) ?: "video/mp4" }
+            scope.launch(Dispatchers.IO) {
+                val f = runCatching {
+                    val name = contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null } ?: "video.mp4"
+                    val dir = java.io.File(cacheDir, "clipvideo").apply { deleteRecursively(); mkdirs() }
+                    java.io.File(dir, name.replace(Regex("[\\\\/:*?\"<>|]"), "_")).also { out -> contentResolver.openInputStream(uri)?.use { ins -> out.outputStream().use { ins.copyTo(it) } } }
+                }.getOrNull()?.takeIf { it.isFile && it.length() > 0 }
+                val thumb = f?.let { vf -> runCatching {
+                    val r = android.media.MediaMetadataRetriever()
+                    try { r.setDataSource(vf.path); r.getFrameAtTime(0)?.let { b -> android.graphics.Bitmap.createScaledBitmap(b, 240, maxOf(1, 240 * b.height / maxOf(1, b.width)), true).asImageBitmap() } } finally { runCatching { r.release() } }
+                }.getOrNull() }
+                if (f != null) withContext(Dispatchers.Main) {
+                    quickClip = null; shotItem = null; shotGroup = emptyList(); st.shotCount = 0; st.shotThumbs = emptyList(); shotVideo = f; shotVideoMime = mime
+                    shotAt = SystemClock.uptimeMillis(); shotPinned = false; st.quickPinned = false
+                    st.shotThumb = thumb; st.shotVideo = true; st.shotVideoPath = f.path; st.shotFile = ""; st.shotFileName = ""
+                    shotExpiry.removeCallbacks(shotExpire); shotExpiry.postDelayed(shotExpire, 60_000L)
+                    updateSuggestions()
+                }
+            }
+        } else if (uri != null && (clip.description.hasMimeType("image/*") || uriType.startsWith("image/"))) {
             scope.launch(Dispatchers.IO) {
                 val l = ClipStore.addImage(this@PulseKeyboardService, uri)
                 // a screenshot or a picture just copied takes the bar's right slot from an older copied text (a phone that puts its screenshot on the clipboard showed the old text)
-                val thumb = runCatching { contentResolver.openInputStream(uri)?.use { ins -> android.graphics.BitmapFactory.decodeStream(ins, null, android.graphics.BitmapFactory.Options().apply { inSampleSize = 8 })?.asImageBitmap() } }.getOrNull()
+                val thumb = l.firstOrNull { it.src == uri.toString() && it.image != null }?.image?.let { p -> KbThumbs.load(p, 240) }
+                    ?: runCatching { contentResolver.openInputStream(uri)?.use { ins -> android.graphics.BitmapFactory.decodeStream(ins, null, android.graphics.BitmapFactory.Options().apply { inSampleSize = 8 })?.asImageBitmap() } }.getOrNull()
                 withContext(Dispatchers.Main) {
                     st.clipItems = l
                     val newest = l.firstOrNull { it.src == uri.toString() && it.image != null }
@@ -243,7 +267,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                     }
                 }
             }
-        } else if (uri != null && !clip.description.hasMimeType("text/*")) {
+        } else if (uri != null && (!clip.description.hasMimeType("text/*") || (uriType.isNotEmpty() && !uriType.startsWith("text/")))) {
             // a copied file (music, video, an APK, a document): it waits in the bar's right slot to be pasted into a chat, from a copy in the app's cache (not saved anywhere else)
             val mime = clip.description.getMimeType(0) ?: "application/octet-stream"
             scope.launch(Dispatchers.IO) {
@@ -604,7 +628,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         override fun onChange(selfChange: Boolean) {
             job?.cancel()
             job = scope.launch {
-                delay(250)
+                // (a burst of changes, e.g. while the notification panel is open and apps write their files, is looked at once after it calms down)
+                delay(600)
                 refreshClipItems()
                 checkShot(); checkVideo(); checkFile()
                 delay(900); checkShot(); checkVideo(); checkFile()
@@ -616,9 +641,11 @@ class PulseKeyboardService : InputMethodService(), KbActions {
 
     private fun refreshClipItems() {
         scope.launch(Dispatchers.IO) {
-            val items = ClipStore.load(this@PulseKeyboardService, forceSourceCheck = true)
+            // the sources of the pictures are asked about at most every twenty seconds (each one is a query); the list is only handed over when it really changed,
+            // so the keyboard is not drawn again for nothing at every change of a file somewhere on the phone
+            val items = ClipStore.load(this@PulseKeyboardService)
             withContext(Dispatchers.Main) {
-                st.clipItems = items
+                if (items.size != st.clipItems.size || items.indices.any { items[it].id != st.clipItems[it].id || items[it].pinned != st.clipItems[it].pinned || items[it].time != st.clipItems[it].time }) st.clipItems = items
                 val validGroup = shotGroup.filter { it.isFile && it.length() > 0L }
                 if (validGroup.size != shotGroup.size) {
                     shotGroup = validGroup
@@ -743,7 +770,11 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     private suspend fun slotPicture(file: java.io.File, mediaId: Long): androidx.compose.ui.graphics.ImageBitmap? {
         for (attempt in 0 until 6) {
             val b = runCatching {
-                val bmp = android.graphics.BitmapFactory.decodeFile(file.path, android.graphics.BitmapFactory.Options().apply { inSampleSize = 8 })
+                // decoded small (the longest side about 240 px): the bar shows it 38 dp high, a bigger picture only cost time and memory
+                val bo = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                android.graphics.BitmapFactory.decodeFile(file.path, bo)
+                var ss = 1; while (maxOf(bo.outWidth, bo.outHeight) / (ss * 2) >= 240) ss *= 2
+                val bmp = android.graphics.BitmapFactory.decodeFile(file.path, android.graphics.BitmapFactory.Options().apply { inSampleSize = ss })
                     ?: if (android.os.Build.VERSION.SDK_INT >= 28) android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(file)) { d, info, _ ->
                         d.setTargetSampleSize(maxOf(1, maxOf(info.size.width, info.size.height) / 480)); d.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE } else null
                 bmp ?: return@runCatching null
@@ -961,8 +992,9 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 // the navigation bar (or the home handle) never covers the bottom keys: where the system lets the keyboard draw under it, the keys stay above it
                 val nav = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars()).bottom
                 val home = if (KeyboardPrefs.blockCts) maxOf(insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.mandatorySystemGestures()).bottom, nav) else nav
-                // the camera's side sideways: both sides keep the same room (the keys stay centred), and that room is painted in the keyboard's colour (see paintRoot)
-                val side = maxOf(c.left, c.right)
+                // the camera's side sideways: both sides keep the same room (the keys stay centred), and that room is painted in the keyboard's colour (see paintRoot);
+                // the room comes from the display's cut-out for the screen's turn, so it is right from the first frame and does not drop while the keyboard opens or closes
+                val side = cutoutSide(maxOf(c.left, c.right))
                 v.setPadding(side, 0, side, maxOf(c.bottom, home))
                 insets
             }
@@ -973,8 +1005,55 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         }
     }
 
+    /** The widest cut-out room at a side seen for each turn of the screen (0, 90, 180, 270): kept, so the keys never move while the window's insets come and go. */
+    private val cutSides = IntArray(4)
+
+    /**
+     * The room at both sides for the camera's cut-out in the screen's present turn (px, the same at the left and the right), scaled by the "camera room" setting.
+     * Read from the display itself (Android 10+), so it is known before the window's insets arrive; [fromInsets] is what the insets said.
+     */
+    internal fun cutoutSide(fromInsets: Int = 0): Int {
+        val raw = runCatching {
+            @Suppress("DEPRECATION") val d = (getSystemService(WINDOW_SERVICE) as android.view.WindowManager).defaultDisplay
+            val rot = d.rotation.coerceIn(0, 3)
+            // upright (or upside down) the cut-out is at the top or the bottom: no side room
+            if (rot == android.view.Surface.ROTATION_0 || rot == android.view.Surface.ROTATION_180) return@runCatching 0
+            val direct = if (android.os.Build.VERSION.SDK_INT >= 29) d.cutout?.let { maxOf(it.safeInsetLeft, it.safeInsetRight) } ?: 0 else 0
+            cutSides[rot] = maxOf(cutSides[rot], direct, fromInsets)
+            cutSides[rot]
+        }.getOrDefault(fromInsets)
+        return raw * KeyboardPrefs.landCutPct.coerceIn(0, 100) / 100
+    }
+
+    /** The side room set on the keyboard's root at once (a new turn of the screen, the keyboard coming up), not only when the insets arrive. */
+    private fun applyCutout() {
+        val r = kbRoot ?: return
+        val side = cutoutSide()
+        if (r.paddingLeft != side || r.paddingRight != side) r.setPadding(side, 0, side, r.paddingBottom)
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        applyCutout()
+    }
+
     /** The room left at the sides (the camera's cut-out sideways) and under the keys takes the keyboard's own colour instead of showing through. */
-    internal fun paintRoot(bg: Int?) { kbRoot?.let { r -> if (bg == null) r.background = null else r.setBackgroundColor(bg) } }
+    internal fun paintRoot(bg: Int?) {
+        kbRoot?.let { r -> if (bg == null) r.background = null else r.setBackgroundColor(bg) }
+        // the system's own strip under the keys (the navigation bar of the keyboard's window) takes the board's colour too, fully opaque: in AMOLED it is pure black,
+        // not the grey scrim the system lays over a see-through bar
+        if (bg != null && bg != lastNavPaint) runCatching {
+            lastNavPaint = bg
+            val w = window.window ?: return@runCatching
+            val solid = bg or 0xFF000000.toInt()
+            @Suppress("DEPRECATION") w.navigationBarColor = solid
+            if (android.os.Build.VERSION.SDK_INT >= 28) w.navigationBarDividerColor = solid
+            if (android.os.Build.VERSION.SDK_INT >= 29) w.isNavigationBarContrastEnforced = false
+            val light = (android.graphics.Color.red(solid) * 299 + android.graphics.Color.green(solid) * 587 + android.graphics.Color.blue(solid) * 114) / 1000 > 150
+            androidx.core.view.WindowCompat.getInsetsController(w, w.decorView).isAppearanceLightNavigationBars = light
+        }
+    }
+    private var lastNavPaint = 0
 
     override fun onEvaluateInputViewShown(): Boolean = true
 
@@ -1078,11 +1157,14 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         KeyboardPrefs.videoPlaying = KeyboardPrefs.readVideoPlayback(this)
         if (!restarting) shownAt = android.os.SystemClock.uptimeMillis()
+        // the phone's colours again (a new wallpaper changes them) for the "System colours" tone
+        if (!restarting && KeyboardThemes.dynamicOn()) KeyboardThemes.loadSystem(this)
         runCatching { KeyboardPrefs.saverOn = (getSystemService(POWER_SERVICE) as android.os.PowerManager).isPowerSaveMode }
         runCatching { takeClip(true) }
         // a screenshot or download made a moment before the keyboard came up is offered too
         scope.launch { runCatching { checkShot(fromStart = true) } }
         super.onStartInputView(info, restarting)
+        applyCutout()
         // a hardware keyboard: the screen keyboard still comes up, as its suggestion bar only
         st.hardware = hardwareAttached()
         st.hwOpen = false
@@ -2086,11 +2168,15 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         list.forEachIndexed { i, sug ->
             sug.inflate(this, size, main) { v ->
                 views[i] = v
-                if (--left == 0) st.inline = views.filterNotNull()
+                if (--left == 0) { st.inline = views.filterNotNull(); armInlineHide() }
             }
         }
         return true
     }
+
+    // the autofill chips (an address, a card, a login) leave the bar when none was tapped within ten seconds; the words come back in their place
+    private val inlineHide = Runnable { if (st.inline.isNotEmpty()) { st.inline = emptyList(); runCatching { updateSuggestions() } } }
+    private fun armInlineHide() { quickExpiry.removeCallbacks(inlineHide); if (st.inline.isNotEmpty()) quickExpiry.postDelayed(inlineHide, 10_000L) }
 
     override fun longFeedback() {
         if (!KeyboardPrefs.haptic) return
@@ -2219,8 +2305,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 }
                 shotGroup = emptyList(); st.shotCount = 0; st.shotThumbs = emptyList()
             } else if (v != null) pasteVideo(v, shotVideoMime) else shotItem?.let { pasteClip(it) }
-            val pastedSources = (grp.ifEmpty { listOfNotNull(v) }).map { android.net.Uri.fromFile(it).toString() }.toSet()
-            if (pastedSources.isNotEmpty()) st.clipItems = ClipStore.deleteSources(this, pastedSources)
+            // (a picture pasted from here stays in the clipboard list: it is kept there for its days like any other copy)
             // what was pasted is not offered again: the stack is emptied also when the chip was held (pinned), or the next picture would carry it along
             shotGroup = emptyList(); st.shotCount = 0; st.shotThumbs = emptyList()
             if (!shotPinned) { shotItem = null; shotVideo = null; st.shotVideo = false; st.shotFile = ""; st.shotThumb = null }; updateSuggestions(); return
@@ -2344,7 +2429,13 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         }
         finishWord("", false)
         when (id) {
-            "selectAll" -> c.performContextMenuAction(android.R.id.selectAll)
+            "selectAll" -> {
+                // the whole text is selected with its anchor at the start and the cursor at the end (the system's select-all left the cursor at the start in some fields)
+                val len = runCatching { c.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)?.text?.length }.getOrNull()
+                if (len != null && len > 0) { c.setSelection(0, len); selStart = 0; selEnd = len } else c.performContextMenuAction(android.R.id.selectAll)
+                // typing over the selection is not a new sentence: no capital is forced
+                if (autoShift && st.shift == 1) { st.shift = 0; autoShift = false }
+            }
             // Ctrl+C held: copy, then the copy is pinned in the keyboard's clipboard (it comes over a moment later)
             "copyPin" -> {
                 c.performContextMenuAction(android.R.id.copy); st.ctrl = 0
@@ -2396,7 +2487,9 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     override fun moveCursor(delta: Int) {
         val c = currentInputConnection ?: return
         finishWord("", false)
-        val pos = (selStart + delta).coerceAtLeast(0)
+        // (the field's length bounds the move: a fast slide past the end stops at the end instead of being refused)
+        val total = selStart + (c.getTextAfterCursor(10_000, 0)?.length ?: Int.MAX_VALUE / 2)
+        val pos = (selStart + delta).coerceIn(0, maxOf(0, total))
         c.setSelection(pos, pos); selStart = pos; selEnd = pos
     }
 
@@ -2412,7 +2505,9 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         val multi = (currentInputEditorInfo?.inputType ?: 0) and android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE != 0 || (before + after).contains('\n')
         // one line only, or already on the first / last line: the cursor stays where it is (it never jumps to the start or the end of the text)
         if (!multi) return
-        val room = if (delta < 0) before.count { it == '\n' } else after.count { it == '\n' }
+        // the lines in that direction: the line breaks, and the wrapped lines of a long paragraph (about one per 24 letters on a phone), which the editor moves through itself
+        val side = if (delta < 0) before else after
+        val room = maxOf(side.count { it == '\n' }, side.length / 24)
         val steps = minOf(Math.abs(delta), room)
         if (steps == 0) return
         val code = if (delta < 0) android.view.KeyEvent.KEYCODE_DPAD_UP else android.view.KeyEvent.KEYCODE_DPAD_DOWN
@@ -2451,7 +2546,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         while (n < before.length && (before[before.length - 1 - n].isLetterOrDigit() || before[before.length - 1 - n] == '\'')) n++
         if (n == wordStart) n++   // punctuation: one mark
         // the word that was deleted is remembered: if a different but alike word is typed in its place, the first was a slip of the second
-        before.takeLast(n).trim().takeIf { it.length >= 3 && it.all { ch -> ch.isLetter() || ch == '\'' } }?.let { deletedWord = it.lowercase(lang.locale); deletedAt = SystemClock.uptimeMillis() }
+        before.takeLast(n).trim().takeIf { it.length >= 3 && it.all { ch -> ch.isLetter() || ch == '\'' } }?.let { deletedWord = it.lowercase(lang.locale); deletedAt = SystemClock.uptimeMillis(); KeyboardDictionary.unlearn(deletedWord!!) }
         c.deleteSurroundingText(n, 0)
         afterText()
     }
@@ -3199,6 +3294,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         if (info.inputType and InputType.TYPE_MASK_CLASS != InputType.TYPE_CLASS_TEXT) return
         // the field's own flag first; many fields (browsers, chat boxes) set none, so the sentence start is read from the text itself
         val before = c.getTextBeforeCursor(8, 0)?.toString().orEmpty()
+        // a selection (Ctrl+A, select all) is typed over: the text before it decides alone, and an empty start is not a reason for a capital
+        if (selStart != selEnd && before.isEmpty()) { if (autoShift && st.shift == 1) st.shift = 0; autoShift = false; return }
         val own = before.trimEnd(' ').let { t -> before.isEmpty() || before.endsWith("\n") || (before.endsWith(" ") && (t.endsWith(".") || t.endsWith("!") || t.endsWith("?") || t.endsWith("…"))) }
         // a field with nothing in it always starts with a capital (search boxes and address bars that ask for no autocorrect included), except passwords, e-mail and web addresses
         val untouched = before.isEmpty() && c.getTextAfterCursor(1, 0).isNullOrEmpty() && !emailField && !urlNow() &&
@@ -3732,6 +3829,21 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     }
 
     /** The three slots of the bar (shown and as words), and the word the space key would correct [typed] to. */
+    /** A word that may stand for [typed]: its continuation, or within 1 (3 letters or fewer), 2 (up to 6) or 3 edits of it, the marks folded (ı i, ş s ...). */
+    private fun plausible(typed: String, w: String): Boolean {
+        if (w.startsWith(typed)) return true
+        val a = typed.map { KeyboardDictionary.fold(it) }; val b = w.map { KeyboardDictionary.fold(it) }
+        val k = if (a.size <= 3) 1 else if (a.size <= 6) 2 else 3
+        if (kotlin.math.abs(a.size - b.size) > k) return false
+        var prev = IntArray(b.size + 1) { it }; var cur = IntArray(b.size + 1)
+        for (i in 1..a.size) {
+            cur[0] = i
+            for (j in 1..b.size) cur[j] = minOf(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1)
+            val t = prev; prev = cur; cur = t
+        }
+        return prev[b.size] <= k
+    }
+
     private fun compute(code: String, loc: Locale, typed: String, prev: String?, up: Boolean, prev2: String? = null, tc: KeyboardDictionary.TouchCtx? = null, fast: Boolean = false, ctxText: String? = null): Triple<List<String>, Array<String>, String?> {
         KeyboardDictionary.begin()
         if (typed.isEmpty()) {
@@ -3856,12 +3968,15 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         if (lm != null) NeuralLm.took((System.nanoTime() - nnT0) / 1_000_000L)
         // a blocked word is never the correction, whichever of the ways found it
         val fix = (swapFix ?: split ?: if (lm != null) (learned?.takeIf { it != lower }?.let { KeyboardDictionary.Cand(it, 40f, 0f) } ?: nnFix) else fix0)?.takeIf { !KeyboardDictionary.isBanned(it.word) && !EmojiData.isTermWord(lower) }
-        val others = (comp.map { it.word } + corr.map { it.word } + nnScore.keys).distinct().filter { it != lower && it != fix?.word && !KeyboardDictionary.isBanned(it) }
+        // a suggestion is the typed word carried on, or a word within a letter or two of it (marks folded): never one with nothing in common ("mm" never offers "ya")
+        val others = (comp.map { it.word } + corr.map { it.word } + nnScore.keys).distinct().filter { it != lower && it != fix?.word && !KeyboardDictionary.isBanned(it) && plausible(lower, it) }
             .let { o -> if (nnScore.isEmpty()) o else o.sortedByKeyOnce { nnScore[it] ?: -1e9f } }
+            // the real words (a word of the list, or a learned one) stand before anything else
+            .let { o -> val (real, rest) = o.partition { w -> codes.any { KeyboardDictionary.isWord(it, w) } }; real + rest }
         // a word nothing is near (a slip the rule cannot reach): the bar is not left empty. A wider look for near words, and two words run together ("kşabye": "kısa bye")
         val others2 = if (!fast && fix == null && others.size < 2 && lower.length >= 3 && !stretched && !keepCase) {
             val wide = candCodes.flatMap { KeyboardDictionary.correct(it, lower, limit + 1.6f, tc) }.filter { it.word != lower && !KeyboardDictionary.isBanned(it.word) }
-                .sortedBy { it.cost }.distinctBy { it.word }.map { it.word }.take(3)
+                .sortedBy { it.cost }.distinctBy { it.word }.map { it.word }.filter { plausible(lower, it) }.take(3)
             val pair = if (lower.length in 5..16) candCodes.firstNotNullOfOrNull { c0 -> looseSplit(c0, lower) } else null
             (others + listOfNotNull(pair) + wide).distinct().filter { it != lower }
         } else others

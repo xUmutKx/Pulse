@@ -118,13 +118,22 @@ object KeyboardDictionary {
         val ws = ArrayList<String>(); val sc = ArrayList<Float>()
         // a list downloaded in the settings first, else the one inside the app
         val file = File(c.filesDir, "kbd/$lang.txt")
+        // the slips and accent-less doubles a subtitle list holds (dd, vr, tğm, cok ...) are left out, so they are never taken for words nor offered
+        val junk = HashSet<String>()
+        runCatching { c.assets.open("kbd/junk_$lang.txt").bufferedReader().useLines { ls -> ls.forEach { l -> val w = l.trim(); if (w.isNotEmpty() && !w.startsWith("#")) junk += w } } }
         runCatching {
             (if (file.exists()) file.inputStream() else c.assets.open("kbd/$lang.txt")).bufferedReader().useLines { lines ->
-                lines.forEach { line -> val i = line.indexOf(' '); if (i > 0) { ws += line.substring(0, i); sc += ln((line.substring(i + 1).toDoubleOrNull() ?: 1.0) + 1.0).toFloat() } }
+                lines.forEach { line -> val i = line.indexOf(' '); if (i > 0) { val w = line.substring(0, i); if (w !in junk) { ws += w; sc += ln((line.substring(i + 1).toDoubleOrNull() ?: 1.0) + 1.0).toFloat() } } }
             }
+        }
+        // the cleaned everyday words (assets/kbd/base_<lang>.txt: real words of everyday writing, phone and app words): known from the start, with a middling score
+        runCatching {
+            val have = HashSet<String>(ws)
+            c.assets.open("kbd/base_$lang.txt").bufferedReader().useLines { ls -> ls.forEach { l -> val w = l.trim(); if (w.isNotEmpty() && !w.startsWith("#") && w !in junk && have.add(w)) { ws += w; sc += 7f } } }
         }
         if (ws.isNotEmpty()) lexes[lang] = Lex(ws.toTypedArray(), sc.toFloatArray())
         if (lang == "tr") learnAllBlocked(c)
+        cleanLearnedOnce(c)
         // the word pairs of real sentences (treebanks, CC BY-SA): what follows what before the person has written anything
         runCatching {
             c.assets.open("kbd/bi_$lang.txt").bufferedReader().useLines { lines ->
@@ -195,6 +204,9 @@ object KeyboardDictionary {
         runCatching { File(c.filesDir, "kbd_keys.txt").forEachLine { l -> val p = l.split(' '); if (p.size == 2 && p[0].length == 1) keyCounts[p[0][0]] = p[1].toIntOrNull() ?: 0 } }
         runCatching { File(c.filesDir, "kbd_rejects.txt").forEachLine { l -> val p = l.split(' '); if (p.size == 2) rejects[p[0]] = p[1].toIntOrNull() ?: 1 } }
         runCatching { File(c.filesDir, "kbd_banned.txt").forEachLine { l -> if (l.isNotBlank()) banned += l.trim() } }
+        runCatching { File(c.filesDir, "kbd_forgot.txt").forEachLine { l -> if (l.isNotBlank()) forgot += l.trim() } }
+        runCatching { File(c.filesDir, "kbd_near.txt").forEachLine { l -> val p = l.split(' '); if (p.size == 2) nearClass[p[0]] = p[1].toIntOrNull() ?: 0 } }
+        forgot.forEach { user.remove(it) }
         // blocked words that were learned anyway (an older version let them back in) leave the learned words
         banned.forEach { b -> if (user.remove(b) != null) dirty = 1 }
         // the slips of one person's everyday writing that no near-word rule mends (two or three letters wrong in the same word): a small list inside the app, under what is learned
@@ -261,12 +273,12 @@ object KeyboardDictionary {
     }
 
     /** The words that count as learned: typed three times or more (or added by hand); a word seen once or twice is only a candidate and is not counted (the count used to be every word ever typed, up to the 8000 kept). */
-    fun learnedCount() = user.count { it.value >= LEARNED_AT }
+    fun learnedCount() = user.keys.count { learned(it) }
 
     /** Words taken from another keyboard: each becomes a known word (counted three times, so it is not "corrected" away). */
     fun importUser(c: Context, words: List<String>) {
         if (!userLoaded) loadUser(c)
-        words.forEach { w -> val l = w.lowercase(Locale.ROOT); if (l !in banned && (user[l] ?: 0) < 3) user[l] = 3 }
+        words.forEach { w -> val l = w.lowercase(Locale.ROOT); if (l !in banned && l !in forgot && (user[l] ?: 0) < 3) { user[l] = 3; nearClass[l] = 1 } }
         dirty = 1; saveUser(c)
     }
 
@@ -290,7 +302,7 @@ object KeyboardDictionary {
     fun learn(c: Context, prev: String?, word: String) {
         val w = word.lowercase(Locale.ROOT)
         // a blocked word is never learned again (it came back as a learned word after being typed a few times)
-        if (w.length < 2 || w.any { it.isDigit() } || w in banned) return
+        if (w.length < 2 || w.any { it.isDigit() } || w in banned || w in forgot) return
         // behind another word and still capitalised: a name, so the suggestions give it its capital again
         // (a capital that comes back: one shift left on by mistake must not capitalise the word for ever)
         if (!prev.isNullOrEmpty() && word[0].isUpperCase() && word.drop(1).none { it.isUpperCase() } && w !in commonNames) {
@@ -299,13 +311,18 @@ object KeyboardDictionary {
             if (n >= 3) forms[w] = word
         }
         // the learning mode: words (the vocabulary and the names), sentences (which word follows which), both, or nothing
-        if (KeyboardPrefs.learnWords || (user[w] ?: 0) > 0) user[w] = (user[w] ?: 0) + 1
+        if (KeyboardPrefs.learnWords || (user[w] ?: 0) > 0) {
+            val n = (user[w] ?: 0) + 1
+            user[w] = n
+            // a word no list holds, kept the third time: whether it is a form of a known word or a near miss of one is worked out once, off the typing path
+            if (n >= LEARNED_AT && !nearClass.containsKey(w) && !inAnyLexicon(w)) classify(c, w)
+        }
         if (KeyboardPrefs.learnPairs && !prev.isNullOrEmpty()) { val m = pairs.getOrPut(prev.lowercase(Locale.ROOT)) { ConcurrentHashMap() }; m[w] = (m[w] ?: 0) + 1 }
         if (++dirty >= 25) saveUser(c)
     }
 
     /** The words kept for the person, the most used first (the "Learned words" list of the settings). */
-    fun userWords(): List<Pair<String, Int>> = user.entries.filter { it.value >= LEARNED_AT }.map { it.key to it.value }.sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first })
+    fun userWords(): List<Pair<String, Int>> = user.entries.filter { learned(it.key) }.map { it.key to it.value }.sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first })
 
     /** One learned word forgotten (and the pairs that lead to it). */
     fun removeUser(c: Context, w: String) {
@@ -313,6 +330,8 @@ object KeyboardDictionary {
         val k = w.lowercase(Locale.ROOT)
         user.remove(k); forms.remove(k); typos.entries.removeAll { it.value == k }
         pairs.values.forEach { it.remove(k) }
+        // a word taken out of the learned words is never learned again by typing it (it can still be added by hand)
+        forgot += k; runCatching { File(c.filesDir, "kbd_forgot.txt").writeText(forgot.joinToString("\n")) }
         dirty = 1; saveUser(c)
     }
 
@@ -321,7 +340,8 @@ object KeyboardDictionary {
         val k = w.trim().lowercase(Locale.ROOT)
         if (k.length < 2 || k.any { it.isDigit() || it.isWhitespace() }) return
         if (!userLoaded) loadUser(c)
-        user[k] = maxOf(user[k] ?: 0, 3)
+        if (forgot.remove(k)) runCatching { File(c.filesDir, "kbd_forgot.txt").writeText(forgot.joinToString("\n")) }
+        user[k] = maxOf(user[k] ?: 0, 3); nearClass[k] = 1
         if (w.trim()[0].isUpperCase()) forms[k] = w.trim()
         dirty = 1; saveUser(c)
     }
@@ -336,8 +356,10 @@ object KeyboardDictionary {
     /** A word the person is known to use (a contact name, a word of the phone's dictionary): counted [times] times. */
     fun learnWord(word: String, times: Int) {
         val w = word.lowercase(Locale.ROOT)
-        if (w.length < 2 || w.any { it.isDigit() } || w in banned) return
+        if (w.length < 2 || w.any { it.isDigit() } || w in banned || w in forgot) return
         user[w] = maxOf(user[w] ?: 0, times)
+        // a word given on purpose (a contact, the phone's dictionary, a correction undone twice) is a word: no near-miss check
+        if (times >= LEARNED_AT) nearClass[w] = 1
         dirty++
     }
 
@@ -347,7 +369,7 @@ object KeyboardDictionary {
         var prev: String? = null
         for (raw in text.lowercase(Locale.ROOT).split(Regex("[^\\p{L}'’]+"))) {
             val w = raw.trim('\'', '’')
-            if (w.length < 2 || w.length > 24 || w in banned) { prev = null; continue }
+            if (w.length < 2 || w.length > 24 || w in banned || w in forgot) { prev = null; continue }
             user[w] = (user[w] ?: 0) + 1
             val p = prev
             if (p != null) { val m = pairs.getOrPut(p) { ConcurrentHashMap() }; m[w] = (m[w] ?: 0) + 1 }
@@ -383,11 +405,15 @@ object KeyboardDictionary {
 
     /** Two words typed without the space between them ("birdahaki"): the split whose two parts are known words and likeliest together, or null. */
     fun splitWords(code: String, w: String, own: Float = 0f): String? {
-        if (w.length < 5 || w.length > 24) return null
+        if (w.length < 8 || w.length > 24) return null
+        // a word of the list, an inflected form of one, or a learned word is never split
+        if (own > 0f || isWord(code, w)) return null
         var best: String? = null; var bestScore = -1f
         fun pair(a: String, b: String) {
             // every part is a word of three letters or more, and the last one is not an ending (siz, den, nin...): "dikkatsiz" and "olandan" are one word
-            if (a.length < 3 || b.length < 3 || b in chainSet) return
+            // never a part shorter than four letters ("sıfırlayınca" is not "sıfır layınca"), and both parts real words of the list (a learned word does not count)
+            if (a.length < 4 || b.length < 4 || b in chainSet) return
+            if (!inLexicon(code, a) || !inLexicon(code, b)) return
             // both parts must be common words (a brand or a rare word that happens to split is left alone). The cheap look-up goes first: a word of the list scores
             // at once, and only then is the (slow) check of inflected Turkish forms asked, so a long run-together word no longer takes a long time
             if (score(code, a) < 8f || score(code, b) < 8f) return
@@ -403,10 +429,10 @@ object KeyboardDictionary {
         for (i in 3 until w.length - 2) if (w[i] in "zxcvbnm") pair(w.substring(0, i), w.substring(i + 1))
         if (best != null) return best
         // three words run together ("bugünhavaçok"): each part a common word of three letters or more (or one of the short ones)
-        if (w.length < 8) return null
-        fun ok(x: String) = x.length >= 3 && score(code, x) >= 9f && isWord(code, x)
+        if (w.length < 12) return null
+        fun ok(x: String) = x.length >= 4 && score(code, x) >= 9f && inLexicon(code, x)
         var bestSc = -1f
-        for (i in 2 until w.length - 3) for (j in i + 2 until w.length - 1) {
+        for (i in 4 until w.length - 7) for (j in i + 4 until w.length - 3) {
             val a = w.substring(0, i); val b = w.substring(i, j); val c = w.substring(j)
             if (!ok(a) || !ok(b) || !ok(c) || c in chainSet) continue
             val sc = minOf(score(code, a), score(code, b), score(code, c))
@@ -462,7 +488,7 @@ object KeyboardDictionary {
     fun lexScore(code: String, w: String): Float { val lx = lexes[d(code)] ?: return 0f; return lx.index[w.lowercase(Locale.ROOT)]?.let { lx.score[it] } ?: 0f }
 
     /** How often the person wrote [w] (the learned words; typos left uncorrected are learned too, so this is a hint, not proof of a word). */
-    fun userCount(w: String): Int = user[w.lowercase(Locale.ROOT)] ?: 0
+    fun userCount(w: String): Int { val l = w.lowercase(Locale.ROOT); return if (inAnyLexicon(l) || learned(l)) user[l] ?: 0 else 0 }
 
     /** A word of the built-in list (or, in Turkish, a listed base with its endings): learned words do not count here. */
     fun inLexicon(code: String, w: String): Boolean {
@@ -472,13 +498,81 @@ object KeyboardDictionary {
 
     /** How often a word that no list holds must be typed before it counts as a word (twice made a slip such as "napçaz" a word after two mistakes; an explicit keep or an added word is counted three or more at once). */
     private const val LEARNED_AT = 3
+    /** A near miss of a listed word ("dğzelt" for "düzelt") must be kept this many times before it counts: it looks like a slip. */
+    private const val LEARNED_NEAR = 8
+
+    /** Words the person took out of the learned words: never learned again by typing. */
+    private val forgot: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    /** Unlisted words kept three times: 1 a word of its own (a name, a new word, a form of a listed word), 2 a near miss of a listed word (likely a slip). */
+    private val nearClass = ConcurrentHashMap<String, Int>()
+
+    /** A word the person's typing made a word: a listed word typed, or an unlisted one kept three times (eight when it is a near miss of a listed word). */
+    fun learned(w: String): Boolean {
+        val n = user[w] ?: return false
+        if (n < LEARNED_AT || w in banned) return false
+        return when (nearClass[w]) { 1 -> true; 2 -> n >= LEARNED_NEAR; else -> inAnyLexicon(w) || n >= LEARNED_NEAR }
+    }
+
+    private fun inAnyLexicon(w: String): Boolean = lexes.values.any { it.index.containsKey(w) } || (lexes["tr"] != null && trKnown(w))
+
+    /** The edit likeness of two words, 0..100 (letters that need no change, of the longer word). */
+    private fun likeness(a: String, b: String): Int {
+        val d = distance(a, b, 3f, FloatArray(32), FloatArray(32), FloatArray(32))
+        return (100f * (1f - d / maxOf(a.length, b.length).toFloat())).toInt().coerceIn(0, 100)
+    }
+
+    /**
+     * Sorts a word kept three times that no list holds: at least the "dictionary match" share (85% by default) like a listed word, it is a form of that word and counts at once;
+     * nearer than that but still close (a letter or two off), it is a near miss and must be kept more often; nothing near, it is a new word (a name) and counts at once.
+     */
+    private fun classify(c: Context, w: String) {
+        if (w.length < 3 || w.length > 30) { nearClass[w] = 1; return }
+        saver.execute {
+            runCatching {
+                val near = (lexes.keys.toList()).flatMap { lang -> correctAll(lang, w, 2.1f, null) }.filter { it.word != w }
+                val best = near.maxOfOrNull { likeness(w, it.word) } ?: 0
+                nearClass[w] = if (best >= KeyboardPrefs.dictMatch || best < 55) 1 else 2
+                File(c.filesDir, "kbd_near.txt").writeText(nearClass.entries.take(6000).joinToString("\n") { "${it.key} ${it.value}" })
+            }
+        }
+    }
+
+    /** A word just written was taken back (deleted, or opened again and changed): one keeping less. A listed word is left alone. */
+    fun unlearn(w0: String) {
+        val w = w0.lowercase(Locale.ROOT)
+        if (w.length < 2 || inAnyLexicon(w)) return
+        val n = (user[w] ?: return) - 1
+        if (n <= 0) user.remove(w) else user[w] = n
+        dirty++
+    }
+
+    /**
+     * Once: the learned words that are neither a word of the lists (with the cleaned base list and the Turkish endings) nor a name kept with its capital are dropped
+     * (an older version learned every slip typed three times: "aöık", "dğxelt"). They come back only by being kept again.
+     */
+    private fun cleanLearnedOnce(c: Context) {
+        // only once every language's list is in (an English word must not go for want of the English list)
+        if (lexes["tr"] == null || File(c.filesDir, "kbd_clean_v2").exists()) return
+        if (!KeyboardPrefs.langList().map { KeyboardLayouts.dict(it) }.all { lexes.containsKey(it) }) return
+        if (!userLoaded) loadUser(c)
+        runCatching {
+            // a word kept ten times or more (a name, a word of the person's own) stays
+            val gone = user.keys.filter { w -> (user[w] ?: 0) < 10 && !inAnyLexicon(w) && !forms.containsKey(w) && w !in abbrWords && w !in properNouns && w !in seedWords }
+            gone.forEach { user.remove(it) }
+            // the learned slips that lead to no word go too
+            typos.entries.removeAll { (_, t) -> !inAnyLexicon(t) }
+            File(c.filesDir, "kbd_typos.txt").writeText(typos.entries.take(4000).joinToString("\n") { "${it.key} ${it.value}" })
+            File(c.filesDir, "kbd_clean_v2").writeText("${gone.size}")
+            dirty = 1; saveUser(c)
+        }
+    }
 
     fun isWord(code: String, w: String): Boolean {
         val lang = d(code)
         val l = w.lowercase(Locale.ROOT)
         // a word the person blocked is a slip of theirs, never a word: it is corrected like any other typo
         if (l in banned) return false
-        return lexes[lang]?.index?.containsKey(l) == true || (user[l] ?: 0) >= LEARNED_AT || (lang == "tr" && trKnown(l)) || l in abbrWords
+        return lexes[lang]?.index?.containsKey(l) == true || learned(l) || (lang == "tr" && trKnown(l)) || l in abbrWords
     }
 
     /** A word the keyboard learned from the person that no word list of the language holds (and no ending explains): it may be a slip that was kept, so the bar marks it. */
@@ -499,8 +593,9 @@ object KeyboardDictionary {
         val lang = d(code)
         val lx = lexes[lang]
         val base = lx?.index?.get(w)?.let { lx.score[it] } ?: 0f
-        val u = user[w] ?: 0
-        // the words this person wrote weigh more than the language's own list: the bar is theirs first
+        // the words this person wrote weigh more than the language's own list, but only a real word (a listed one) or a learned one: a word typed once or twice
+        // that no list knows is most often a slip, and it must not stand before the real words
+        val u = if (base > 0f || learned(w)) (user[w] ?: 0) else 0
         return maxOf(base, if (u > 0) 9f + ln(1f + u) * 2.2f else 0f) + if (u > 0) 1.5f else 0f
     }
 
@@ -519,7 +614,7 @@ object KeyboardDictionary {
                 out += Cand(w, lx.score[lx.sorted[i]] - 0.35f * (w.length - prefix.length), 0f); i++; seen++
             }
         }
-        user.forEach { (w, _) -> if (w.startsWith(prefix) && out.none { it.word == w }) out += Cand(w, score(lang, w) - 0.35f * (w.length - prefix.length), 0f) }
+        user.forEach { (w, _) -> if (w.startsWith(prefix) && learned(w) && out.none { it.word == w }) out += Cand(w, score(lang, w) - 0.35f * (w.length - prefix.length), 0f) }
         // a blocked word is gone from every list, not only from the ones that remembered to ask
         return out.filter { !isBanned(it.word) }.sortedByDescending { it.score }.take(n)
     }
@@ -536,10 +631,10 @@ object KeyboardDictionary {
         // the space bar missed: a letter just above it (c, v, b, n) typed where a space was meant joins two words into one ("açılanvekran" for "açılan ekran");
         // when the typed word is none and both sides of such a letter are words, the two words are offered (and mended to) with the space back in
         val tl = typed.lowercase(Locale.ROOT)
-        if (tl.length >= 5 && !isWord(code, tl) && (out.isEmpty() || out.first().cost > .35f)) {
-            val splits = (2..tl.length - 3).filter { tl[it] in "cvbn" }.mapNotNull { i ->
+        if (tl.length >= 9 && !isWord(code, tl) && (out.isEmpty() || out.first().cost > .35f)) {
+            val splits = (4..tl.length - 5).filter { tl[it] in "cvbn" }.mapNotNull { i ->
                 val a = tl.substring(0, i); val b = tl.substring(i + 1)
-                if (isWord(code, a) && isWord(code, b)) Cand("$a $b", minOf(score(code, a), score(code, b)), .25f) else null
+                if (a.length >= 4 && b.length >= 4 && inLexicon(code, a) && inLexicon(code, b)) Cand("$a $b", minOf(score(code, a), score(code, b)), .25f) else null
             }
             if (splits.isNotEmpty()) out = (splits.sortedByDescending { it.score } + out).take(maxOf(out.size, 1) + splits.size)
         }
@@ -581,7 +676,7 @@ object KeyboardDictionary {
             lx.bySecond[len][f0]?.let { ids -> for (i in ids) { if (foldc(lx.words[i][0]) in firsts) continue; if ((++n and 1023) == 0 && cancelled()) return emptyList(); consider(lx.words[i], lx.score[i]) } }
         }
         // the person's own words that the list does not hold (a listed word was read above)
-        user.forEach { (w, _) -> if (w.isNotEmpty() && !lx.index.containsKey(w)) consider(w, score(lang, w)) }
+        user.forEach { (w, _) -> if (w.isNotEmpty() && !lx.index.containsKey(w) && learned(w)) consider(w, score(lang, w)) }
         return best.sortedByDescending { it.score }
     }
 
@@ -597,7 +692,7 @@ object KeyboardDictionary {
         "ları", "leri", "larım", "lerim", "ımız", "imiz", "dım", "dim", "tım", "tim", "dık", "dik", "tık", "tik", "sa", "se", "mı", "mi", "mu", "mü", "bil", "ebil", "abil", "madı", "medi",
         // more of the ordinary endings: the person and the copula (-yım, -sınız, -ydı, -ymış, -ysa), the tenses, the participles and the links between clauses
         "yım", "yim", "yum", "yüm", "yız", "yiz", "yuz", "yüz", "sınız", "siniz", "sunuz", "sünüz", "ydı", "ydi", "ydu", "ydü", "ymış", "ymiş", "ymuş", "ymüş", "ysa", "yse",
-        "ır", "ir", "ur", "ür", "ar", "er", "maz", "mez", "ınca", "ince", "unca", "ünce", "arak", "erek", "ıp", "ip", "up", "üp", "dığı", "diği", "duğu", "düğü", "tığı", "tiği",
+        "ır", "ir", "ur", "ür", "ar", "er", "maz", "mez", "ınca", "ince", "unca", "ünce", "yınca", "yince", "yunca", "yünce", "yıp", "yip", "yup", "yüp", "yarak", "yerek", "arak", "erek", "ıp", "ip", "up", "üp", "dığı", "diği", "duğu", "düğü", "tığı", "tiği",
         "acağ", "eceğ", "ayım", "eyim", "alım", "elim", "daki", "deki", "taki", "teki", "mıştı", "mişti", "muştu", "müştü", "mıştır", "miştir", "ıyordu", "iyordu", "uyordu", "üyordu",
         "dığım", "diğim", "ası", "esi", "ışı", "işi", "uşu", "üşü", "ıcı", "ici", "ucu", "ücü", "gın", "gin", "gun", "gün", "ğı", "ği", "ğu", "ğü",
         // the spoken forms of everyday writing: yapıyom, geliyon, gidiyoz, yapıcam, gitçem, görüşmicem
@@ -633,7 +728,7 @@ object KeyboardDictionary {
         return tail.none { if (back) frontVowel(it) else backVowel(it) }
     }
 
-    private fun trBaseWord(lx: Lex, w: String): Boolean = lx.index.containsKey(w) || (user[w] ?: 0) >= LEARNED_AT
+    private fun trBaseWord(lx: Lex, w: String): Boolean = lx.index.containsKey(w) || learned(w)
 
     /** A base word and a chain of endings: the word is a real (inflected) Turkish word. */
     fun trKnown(w: String): Boolean {
@@ -772,7 +867,11 @@ object KeyboardDictionary {
     }
 
     /** The word this exact typo was turned into before (by tapping the suggestion), or null. */
-    fun typoFix(c: Context, typed: String): String? { if (!userLoaded) loadUser(c); return typos[typed] }
+    fun typoFix(c: Context, typed: String): String? {
+        if (!userLoaded) loadUser(c)
+        // a learned slip only leads to a real word (a junk target such as "uae" for "uar", learned from an accident, is never offered)
+        return typos[typed]?.takeIf { t -> t !in banned && (inAnyLexicon(t) || learned(t)) }
+    }
 
     // how often a pair was seen as "typed>word": a typed word that is itself a real word needs three sightings before it counts as a slip of the finger, a non-word one
     private val typoSeen = ConcurrentHashMap<String, Int>()
@@ -828,7 +927,7 @@ object KeyboardDictionary {
             out += Cand(w, base + .9f * len - .35f * (seq.length - len), 0f)
         }
         if (lx != null) for (k in lx.words.indices) consider(lx.words[k], lx.score[k])
-        user.forEach { (w, _) -> consider(w, score(lang, w)) }
+        user.forEach { (w, _) -> if (learned(w)) consider(w, score(lang, w)) }
         return out.sortedByDescending { it.score }.map { it.word }.distinct().take(n)
     }
 
@@ -839,7 +938,7 @@ object KeyboardDictionary {
         // what the person wrote after these two words, then after the last one, then the words they write most; only then the language's own pairs
         if (!prev.isNullOrEmpty() && !prev2.isNullOrEmpty()) pairs[prev2.lowercase(Locale.ROOT) + "_" + prev.lowercase(Locale.ROOT)]?.byValueDesc()?.forEach { if (out.size < n && it.key !in out) out += it.key }
         if (!prev.isNullOrEmpty()) pairs[prev.lowercase(Locale.ROOT)]?.byValueDesc()?.forEach { if (out.size < n && it.key !in out) out += it.key }
-        user.entries.filter { it.value >= 3 && it.key.length >= 2 }.sortedByDescending { it.value }.take(6).forEach { if (out.size < n && it.key !in out) out += it.key }
+        user.entries.filter { learned(it.key) && it.key.length >= 2 }.sortedByDescending { it.value }.take(6).forEach { if (out.size < n && it.key !in out) out += it.key }
         if (!prev.isNullOrEmpty() && out.size < n) basePairs[prev.lowercase(Locale.ROOT)]?.byValueDesc()?.forEach { if (out.size < n && it.key !in out) out += it.key }
         val seed = if (lang == "tr") listOf("bir", "bu", "ben", "ve", "ne", "çok") else listOf("I", "the", "you", "it", "to", "a")
         seed.forEach { if (out.size < n && it !in out) out += it }

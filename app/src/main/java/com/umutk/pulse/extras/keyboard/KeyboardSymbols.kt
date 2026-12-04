@@ -61,8 +61,17 @@ object KeyboardSymbols {
             if (f.id == "Patterns" || android.os.Build.VERSION.SDK_INT < 23) f
             else Family(f.id, f.en, f.tr, f.subs.map { (n, l) -> n to l.filter { paint.hasGlyph(it.ch) } }.filter { it.second.isNotEmpty() })
         }.filter { it.subs.isNotEmpty() }
-        cache = res
-        return res
+        // one level only: the sub-categories of a family are put together into the family itself (a category under a category under a category was too deep);
+        // the "Text and art" tool of the presets becomes a family of its own beside them
+        val flat = ArrayList<Family>()
+        for (f in res) {
+            val art = f.subs.filter { it.first == "Text and art" }
+            val rest = f.subs.filter { it.first != "Text and art" }
+            if (rest.isNotEmpty()) flat += Family(f.id, f.en, f.tr, listOf("" to rest.flatMap { it.second }.distinctBy { it.ch }))
+            if (art.isNotEmpty()) flat += Family("TextArt", "Text and art", "Yazı ve sanat", listOf("Text and art" to art.flatMap { it.second }))
+        }
+        cache = flat
+        return flat
     }
 
     private val plain = setOf("black", "white", "heavy", "light", "bold", "small", "large", "medium", "rightwards", "leftwards", "upwards", "downwards", "left", "right", "up", "down", "outlined", "open", "negative", "squared", "circled", "ornament", "ornamental", "very", "double", "triple", "north", "south", "east", "west", "northeast", "northwest", "southeast", "southwest")
