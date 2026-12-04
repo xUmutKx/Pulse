@@ -52,7 +52,10 @@ object ShotBar {
     private val hideRun = Runnable { dismiss() }
     private val lookRun = Runnable { Thread { findNew()?.let { (id, path) -> main.post { show(id, path) } } }.start() }
 
-    fun enabled(c: Context) = c.getSharedPreferences("app_prefs", Context.MODE_PRIVATE).getBoolean(PREF, true)
+    /** Samsung's own capture toolbar (Smart capture) is there: Pulse's bar is off by default then, so the two do not stack. */
+    fun samsungCapture(c: Context) = runCatching { c.packageManager.getPackageInfo("com.samsung.android.app.smartcapture", 0); true }.getOrDefault(false)
+
+    fun enabled(c: Context) = c.getSharedPreferences("app_prefs", Context.MODE_PRIVATE).getBoolean(PREF, !samsungCapture(c))
 
     fun attach(s: AccessibilityService) {
         svc = s

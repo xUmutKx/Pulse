@@ -43,6 +43,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.border
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.geometry.Offset
@@ -651,7 +653,7 @@ private fun TriggersSettingsScreen(
                 onCheckedChange = { state.setTrigger("trigger_vol_up_down", it) }
             )
             SettingsGroupDivider()
-            var shotBar by remember { mutableStateOf(context.getSharedPreferences("app_prefs", android.content.Context.MODE_PRIVATE).getBoolean(com.umutk.pulse.extras.cts.ShotBar.PREF, true)) }
+            var shotBar by remember { mutableStateOf(context.getSharedPreferences("app_prefs", android.content.Context.MODE_PRIVATE).let { com.umutk.pulse.extras.cts.ShotBar.enabled(context) }) }
             SettingsToggleItem(
                 title = com.umutk.pulse.tr("Screenshot toolbar", "Ekran görüntüsü çubuğu"),
                 subtitle = com.umutk.pulse.tr("Long capture, edit, share, delete", "Uzun yakalama, düzenle, paylaş, sil"),
@@ -659,6 +661,7 @@ private fun TriggersSettingsScreen(
                 checked = shotBar,
                 onCheckedChange = { shotBar = it; context.getSharedPreferences("app_prefs", android.content.Context.MODE_PRIVATE).edit().putBoolean(com.umutk.pulse.extras.cts.ShotBar.PREF, it).apply() }
             )
+            ShotBarPreview(shotBar)
         }
         Spacer(modifier = Modifier.height(24.dp))
     }
@@ -1595,6 +1598,27 @@ fun rememberOverlayPalette(context: Context): List<Color> {
                 Color.Yellow,
                 Color.Magenta
             )
+        }
+    }
+}
+
+/** What the screenshot toolbar looks like, drawn as it is shown at the bottom of the screen (dimmed while it is off). */
+@Composable
+private fun ShotBarPreview(on: Boolean) {
+    Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+        Row(
+            Modifier.alpha(if (on) 1f else 0.45f)
+                .background(androidx.compose.ui.graphics.Color.Black, androidx.compose.foundation.shape.RoundedCornerShape(26.dp))
+                .border(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.2f), androidx.compose.foundation.shape.RoundedCornerShape(26.dp))
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(Modifier.padding(end = 6.dp).size(34.dp, 44.dp).background(androidx.compose.ui.graphics.Color(0xFF2A2A2A), androidx.compose.foundation.shape.RoundedCornerShape(8.dp)))
+            listOf(R.drawable.ic_shot_scroll, R.drawable.ic_shot_edit, R.drawable.ic_shot_share, R.drawable.ic_shot_delete, R.drawable.ic_shot_close).forEach {
+                Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                    androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(it), null, Modifier.size(24.dp))
+                }
+            }
         }
     }
 }
