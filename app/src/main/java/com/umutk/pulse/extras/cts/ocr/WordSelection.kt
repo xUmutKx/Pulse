@@ -239,10 +239,18 @@ fun WordSelectionOverlay(
         var first: Int? = null; var last: Int? = null
         words.forEachIndexed { i, w -> val b = w.bounds; if (b.right >= r.left && b.left <= r.right && b.bottom >= r.top && b.top <= r.bottom) { if (first == null) first = i; last = i } }
         selStart = first; selEnd = last
-        if (first != null) recompute()
+        if (first != null) { recompute(); autoSearch++ }
         onSelectRegionHandled()
     }
 
+    // Pulse: text picked by a drag is searched at once (Google on top); the copy menu stays over the words
+    var autoSearch by remember { mutableStateOf(0) }
+    LaunchedEffect(autoSearch) {
+        if (autoSearch == 0) return@LaunchedEffect
+        kotlinx.coroutines.delay(300)
+        val q = textNow.value
+        if (q.isNotBlank() && !dragging) onWebSearch?.invoke(q)
+    }
     var mode by remember { mutableStateOf<ActionMode?>(null) }
     LaunchedEffect(has, dragging, selStart, selEnd) {
         if (has && !dragging) {
@@ -291,6 +299,7 @@ fun WordSelectionOverlay(
                     loupe(ch.position)
                 }
                 dragging = false
+                autoSearch++
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) magnifier?.dismiss()
             } else {
                 val tt0 = t()
@@ -330,7 +339,7 @@ fun WordSelectionOverlay(
                     nearest(ch.position)?.let { setSel(downWord!!, it) }
                     loupe(ch.position)
                 }
-                if (anchored) { dragging = false; if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) magnifier?.dismiss() }
+                if (anchored) { dragging = false; if (moved) autoSearch++; if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) magnifier?.dismiss() }
                 else if (!moved) {
                     if (downWord == null) { selStart = null; selEnd = null }
                     else if (s0 == downWord && e0 == downWord) {

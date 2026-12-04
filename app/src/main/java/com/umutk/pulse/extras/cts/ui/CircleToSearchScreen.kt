@@ -810,7 +810,8 @@ fun CircleToSearchScreen(
             ordered
         }
     }
-    val searchEngines = preferredOrder
+    // Pulse: Google is always the first result (the wide one on top of the "All" view)
+    val searchEngines = remember(preferredOrder) { listOf<SearchEngine>(SearchEngine.Google) + preferredOrder.filter { it != SearchEngine.Google } }
     
     // Support Settings Sheet
     var showSettingsScreen by remember { mutableStateOf(false) }
@@ -4229,15 +4230,22 @@ internal fun applyCtsDark(wv: WebView, dark: Boolean, reload: Boolean = true) {
 
 /** AMOLED: the page's dark greys (Google's #202124 / #1f1f1f surfaces) become pure black, again as the page adds results. */
 internal const val CTS_AMOLED_JS = """(function(){try{
-var d=document;if(window.__pulseAmo)return;window.__pulseAmo=1;
-function rgb(e){var c=getComputedStyle(e).backgroundColor;var m=c&&c.match(/rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)/);if(!m||(m[4]!==undefined&&parseFloat(m[4])<0.1))return null;return [+m[1],+m[2],+m[3]];}
-function light(){var c=(d.body&&rgb(d.body))||rgb(d.documentElement);return !c||c[0]+c[1]+c[2]>480;}
-var mode=0;
-function decide(){if(mode||!d.body)return;mode=light()?2:1;var s=d.createElement('style');s.id='__pulse_amoled';
-s.textContent=mode==1?'html,body{background:#000!important}':'html{filter:invert(1) hue-rotate(180deg)!important;background:#fff!important}img,video,picture,canvas,iframe,[style*="background-image"]{filter:invert(1) hue-rotate(180deg)!important}';
-(d.head||d.documentElement).appendChild(s);}
-function fix(){decide();if(mode!=1)return;var all=d.querySelectorAll('body *');for(var i=0;i<all.length&&i<8000;i++){var e=all[i];var c=rgb(e);if(!c)continue;var r=c[0],g=c[1],b=c[2];if(r<64&&g<64&&b<64&&Math.max(r,g,b)-Math.min(r,g,b)<18&&(r+g+b)>0)e.style.setProperty('background-color','#000','important');}}
-if(d.body)fix();d.addEventListener('DOMContentLoaded',fix);var t=0;new MutationObserver(function(){if(t)return;t=setTimeout(function(){t=0;fix();},350);}).observe(d.documentElement,{childList:true,subtree:true});
+var d=document;if(window.__pulseAmo){window.__pulseAmo();return;}
+function rgb(e){if(!e)return null;var c=getComputedStyle(e).backgroundColor;var m=c&&c.match(/rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)/);if(!m||(m[4]!==undefined&&parseFloat(m[4])<0.1))return null;return [+m[1],+m[2],+m[3]];}
+function pageC(){return rgb(d.body)||rgb(d.documentElement)||rgb(d.querySelector('#main,main,[role=main],#rcnt,c-wiz'));}
+function light(){var c=pageC();return !c||c[0]+c[1]+c[2]>480;}
+var INV='html{filter:invert(1) hue-rotate(180deg)!important;background:#fff!important}img,video,picture,canvas,iframe,svg image,[style*="background-image"]{filter:invert(1) hue-rotate(180deg)!important}';
+var BLK='html,body{background:#000!important}';
+var st=null,inv=false;
+function style(css){if(!st){st=d.createElement('style');st.id='__pulse_amoled';}if(st.textContent!=css)st.textContent=css;if(!st.parentNode)(d.head||d.documentElement).appendChild(st);}
+function blacken(){var all=d.querySelectorAll('body *');for(var i=0;i<all.length&&i<8000;i++){var e=all[i];var c=rgb(e);if(!c)continue;var r=c[0],g=c[1],b=c[2];if(r<64&&g<64&&b<64&&Math.max(r,g,b)-Math.min(r,g,b)<18&&(r+g+b)>0)e.style.setProperty('background-color','#000','important');}}
+function fix(){if(!d.body)return;
+if(st&&st.parentNode)st.parentNode.removeChild(st);
+var l=light();
+if(l&&d.readyState=='loading'&&!inv)return;
+if(l){inv=true;style(INV);}else{inv=false;style(BLK);blacken();}}
+window.__pulseAmo=fix;
+if(d.body)fix();d.addEventListener('DOMContentLoaded',fix);addEventListener('load',fix);var t=0;new MutationObserver(function(){if(t)return;t=setTimeout(function(){t=0;fix();},350);}).observe(d.documentElement,{childList:true,subtree:true});
 }catch(e){}})()"""
 
 /**
@@ -4288,13 +4296,15 @@ internal fun ctsOpenInBrowser(context: android.content.Context, url: String) {
 /** One card of the "All" tab: equal cards (two per row, a last odd one full width), so every engine (Google too) gets one slot of the same size. */
 private fun ctsCardRect(i: Int, n: Int, W: Int, H: Int, gap: Int): IntArray {
     val count = n.coerceAtLeast(1)
-    val rows = (count + 1) / 2
-    val row = i / 2; val col = i % 2
-    val rowH = H / rows
-    val full = count % 2 == 1 && i == count - 1
-    val x = if (full) 0 else col * (W / 2)
-    val w = if (full) W else if (col == 0) W / 2 else W - W / 2
-    return intArrayOf(x + gap, row * rowH + gap, (w - 2 * gap).coerceAtLeast(1), (rowH - 2 * gap).coerceAtLeast(1))
+    // Pulse: the first result (Google) fills the whole width on top; the others share one row under it
+    if (count == 1) return intArrayOf(gap, gap, (W - 2 * gap).coerceAtLeast(1), (H - 2 * gap).coerceAtLeast(1))
+    val topH = (H * 0.6f).toInt()
+    if (i == 0) return intArrayOf(gap, gap, (W - 2 * gap).coerceAtLeast(1), (topH - 2 * gap).coerceAtLeast(1))
+    val rest = count - 1
+    val k = i - 1
+    val x = W * k / rest
+    val w = W * (k + 1) / rest - x
+    return intArrayOf(x + gap, topH + gap, (w - 2 * gap).coerceAtLeast(1), (H - topH - 2 * gap).coerceAtLeast(1))
 }
 
 /** Places a result as a mini website card: [body] = the page under the card's title strip, else the whole card (its frame and title). */

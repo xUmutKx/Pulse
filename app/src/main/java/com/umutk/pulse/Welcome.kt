@@ -277,7 +277,7 @@ private fun PermissionsCard() {
 private val WHATS_NEW = listOf(
     "screenshot" to tr("Screenshot toolbar: long capture, edit, share, delete.", "Ekran görüntüsü çubuğu: uzun yakalama, düzenle, paylaş, sil."),
     "palette" to tr("Looks: Themes opens the Windows looks; the looks row tops Supernova's home screen page.", "Görünümler: Temalar Windows görünümlerini açar; görünüm satırı Supernova ana ekran sayfasının başında."),
-    "search" to tr("Circle to Search: text selection with copy, object pick, always dark, better QR, black AI tabs, more ways to open.", "Aramaya Çember: kopyalı metin seçimi, nesne seçimi, hep koyu, daha iyi QR, siyah AI sekmeleri, daha çok açılış yolu."),
+    "search" to tr("Circle to Search: a dragged text is searched at once (copy stays), Google wide on top, AMOLED black pages, better QR, more ways to open.", "Aramaya Çember: sürüklenen metin hemen aranır (kopyalama kalır), Google üstte geniş, AMOLED siyah sayfalar, daha iyi QR, daha çok açılış yolu."),
     "home" to tr("Supernova: gesture icons, more live positions; search at the bottom with WhatsApp and Beeper on contacts.", "Supernova: hareket ikonları, daha çok canlı konum; arama altta, kişilerde WhatsApp ve Beeper."),
     "keyboard" to tr("Keyboard: file suggestions off, Find file in the menu.", "Klavye: dosya önerileri kapalı, menüde Dosya bul."),
     "music" to tr("Music: faster YouTube, the song's radio follows, covers kept, video canvas.", "Müzik: daha hızlı YouTube, şarkının radyosu devam eder, kapaklar kalır, video kanvas."),

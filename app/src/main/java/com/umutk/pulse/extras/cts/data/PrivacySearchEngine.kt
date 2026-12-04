@@ -84,7 +84,8 @@ sealed class PrivacySearchEngine(
 }
 
 /** The source a text is searched with first: Google for a Turkish text, DuckDuckGo for anything else. */
-fun privacyEngineForText(text: String): PrivacySearchEngine = if (looksTurkish(text)) PrivacySearchEngine.Google else PrivacySearchEngine.DuckDuckGo
+// Pulse: Google first for any text (its AI answer on top); the other sources stay as tabs
+fun privacyEngineForText(@Suppress("UNUSED_PARAMETER") text: String): PrivacySearchEngine = PrivacySearchEngine.Google
 
 private val TR_WORDS = setOf("ve", "bir", "bu", "ne", "için", "ile", "da", "de", "mi", "çok", "nasıl", "nedir", "neden", "var", "yok", "gibi", "ama", "daha", "olan", "en")
 fun looksTurkish(text: String): Boolean =
