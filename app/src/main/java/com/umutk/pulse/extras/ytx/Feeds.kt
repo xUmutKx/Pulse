@@ -325,17 +325,9 @@ fun FeedList(
     val openNow by androidx.compose.runtime.rememberUpdatedState(onOpen)
     val open = remember { { v: VideoItem -> openNow(v) } }
 
-    // a new feed: the list goes to its top, and the new first cards come down into place at once (a short slide, no jump)
-    val arrive = remember { androidx.compose.animation.core.Animatable(0f) }
-    val slidePx = with(androidx.compose.ui.platform.LocalDensity.current) { 28.dp.toPx() }
-    val firstRun = remember { booleanArrayOf(true) }
+    // a new feed or filter: the list goes to its top (no slide: a layer over the whole list cost every frame of the scroll)
     LaunchedEffect(feed.generation, filterScrollKey) {
         if (list.firstVisibleItemIndex != 0 || list.firstVisibleItemScrollOffset != 0) list.scrollToItem(0)
-        // not on the first show of the page (no opening animation), only when a new feed or filter replaces what was there
-        if (firstRun[0]) firstRun[0] = false else if (!list.isScrollInProgress) {
-            arrive.snapTo(1f)
-            arrive.animateTo(0f, androidx.compose.animation.core.tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing))
-        }
     }
     val nearEnd by remember {
         derivedStateOf {
@@ -350,18 +342,13 @@ fun FeedList(
     LazyColumn(
         state = list,
         contentPadding = contentPadding,
-        modifier = Modifier.graphicsLayer {
-            val t = arrive.value
-            translationY = -slidePx * t
-            alpha = 1f - .35f * t
-        },
     ) {
         header()
         // one kind of row per list, stable keys, no item animation: the list reuses its rows as it scrolls and nothing is measured twice
         if (compact) items(listVideos, key = { it.id }, contentType = { "row" }) { video ->
             Box(Modifier.padding(horizontal = 16.dp)) { VideoRow(video, onClick = { open(video) }) }
         } else items(listVideos, key = { it.id }, contentType = { "card" }) { video ->
-            if (preview) FeedCardWithPreview(video, open) else VideoCard(video, onClick = { open(video) })
+            FastFeedCard(video, open, preview)
         }
         val error = feed.error
         when {
@@ -376,15 +363,6 @@ fun FeedList(
             feed.loading || feed.hasMore -> item(key = "feed_more", contentType = "state") { FeedSpinner() }
         }
     }
-    }
-}
-
-/** A home card: the picture, and the muted preview over it only while this card is the one playing (read in its own small scope). */
-@Composable
-private fun FeedCardWithPreview(video: VideoItem, open: (VideoItem) -> Unit) {
-    Box {
-        VideoCard(video, onClick = { open(video) })
-        if (HomePreview.active == video.id) HomePreviewSurface(video.id, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
     }
 }
 
