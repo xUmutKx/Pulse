@@ -657,7 +657,8 @@ fun LauncherLookDialog(onClose: () -> Unit) {
             // Supernova (the Material and AMOLED looks in one) first; the Windows looks (and the Terminal) wait in a folded group.
             // One UI and ColorOS are not listed: they stay reachable from Pulse's terminal ("launcher look oneui").
             val winIds = setOf("win11", "win10", "win7", "winphone", "xp", "win95", "terminal")
-            var otherOpen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(LauncherPrefs.look in winIds) }
+            // the Windows looks are listed open (a folded group was hard to find)
+            var otherOpen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(true) }
             val winLooks = LauncherLooks.all.filter { it.id in winIds }
             @Composable
             fun Card(id: String, en: String, trName: String, sel: Boolean, pickId: String) {

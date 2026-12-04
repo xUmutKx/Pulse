@@ -1665,6 +1665,13 @@ class LauncherActivity :
             },
             onSearchBarLongPress = ::showDrawerSearchBarMenu
         )
+        // Pulse: an app put down at the bottom of the screen while it was moved in the drawer goes on the home screen
+        drawer.onDropToHome = { app ->
+            if (!desktopLocked && !app.privateSpace) placeTapped(viewModel.state.value.currentPage) { spot ->
+                viewModel.addAppToWorkspace(app, spot.page, spot.cellX, spot.cellY)
+                closeItemSources()
+            }
+        }
         // Covers every close path (back, close button, drag-dismiss); opening
         // is also triggered directly from openDrawer for immediacy.
         drawer.onOpenStateChanged = { open ->

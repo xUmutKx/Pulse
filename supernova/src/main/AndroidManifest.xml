@@ -110,6 +110,7 @@
         <activity
             android:name="com.supernova.launcher.LauncherActivity"
             android:process=":launcher"
+            android:taskAffinity="com.umutk.pulse.launcher"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation"
             android:windowSoftInputMode="adjustNothing"
             android:exported="false"

@@ -612,9 +612,14 @@ class PlayerState(private val scope: CoroutineScope) {
         uploaded = null,
     ).also { known[media.mediaId] = it }
 
+    // the songs played lately: the next song after the end is never one of them (A, B, A, B ... over and over before)
+    private val musicPlayed = ArrayDeque<String>()
+    private fun notRecent(id: String) = id !in musicPlayed
+
     private fun autoPlayNext() {
         val curr = current ?: return
         val currId = curr.id
+        if (isMusicMode) { musicPlayed.remove(currId); musicPlayed.addLast(currId); while (musicPlayed.size > 40) musicPlayed.removeFirst() }
 
         if (isMusicMode && musicQueue.isNotEmpty()) {
             skipNext()
@@ -625,7 +630,7 @@ class PlayerState(private val scope: CoroutineScope) {
             .filter { it.id != currId && !(isMusicMode && MusicDislikes.has(it.id)) }
 
         val next = if (isMusicMode) {
-            relList.firstOrNull { isMusicTrack(it) } ?: relList.firstOrNull()
+            relList.firstOrNull { isMusicTrack(it) && notRecent(it.id) } ?: relList.firstOrNull { notRecent(it.id) } ?: relList.firstOrNull()
         } else {
             relList.firstOrNull { it.channel.equals(curr.channel, ignoreCase = true) } ?: relList.firstOrNull()
         }
@@ -638,7 +643,7 @@ class PlayerState(private val scope: CoroutineScope) {
                         val source = if (isMusicMode) d.related else freshRecommendations(currId, d.related, WatchedLog.recentIds())
                         val list = source.filter { it.id != currId && !(isMusicMode && MusicDislikes.has(it.id)) }
                         val rel = if (isMusicMode) {
-                            list.firstOrNull { isMusicTrack(it) } ?: list.firstOrNull()
+                            list.firstOrNull { isMusicTrack(it) && notRecent(it.id) } ?: list.firstOrNull { notRecent(it.id) } ?: list.firstOrNull()
                         } else {
                             list.firstOrNull { it.channel.equals(curr.channel, ignoreCase = true) } ?: list.firstOrNull()
                         }

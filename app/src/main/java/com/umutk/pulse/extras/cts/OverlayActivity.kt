@@ -82,7 +82,7 @@ class OverlayActivity : ComponentActivity() {
         CtsPrefs.load(this)
         val darkUi = CtsPrefs.amoled || runCatching { com.umutk.pulse.extras.cts.utils.UIPreferences(this).isDarkMode() }.getOrDefault(true)
         setContent {
-            CircleToSearchTheme(darkTheme = darkUi || androidx.compose.foundation.isSystemInDarkTheme()) {
+            CircleToSearchTheme(darkTheme = true) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = Color.Transparent,

@@ -106,6 +106,9 @@ class DrawerController(
     // lifted, the press opens the app's menu as before.
     private var reorderMoved = false
     private var reorderApp: LaunchableApp? = null
+    // Pulse: an app lifted in the drawer and put down at the bottom of the screen goes on the home screen (above that it only moves in the list)
+    var onDropToHome: ((LaunchableApp) -> Unit)? = null
+    private var reorderCenterY = 0f
     private val reorderHelper = ItemTouchHelper(object : ItemTouchHelper.Callback() {
         override fun isLongPressDragEnabled() = false
         override fun isItemViewSwipeEnabled() = false
@@ -128,6 +131,18 @@ class DrawerController(
 
         override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) = Unit
 
+        override fun onChildDraw(
+            c: android.graphics.Canvas, recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder,
+            dX: Float, dY: Float, actionState: Int, isCurrentlyActive: Boolean
+        ) {
+            super.onChildDraw(c, recyclerView, viewHolder, dX, dY, actionState, isCurrentlyActive)
+            if (isCurrentlyActive) {
+                val at = IntArray(2)
+                viewHolder.itemView.getLocationOnScreen(at)
+                reorderCenterY = at[1] + viewHolder.itemView.height / 2f
+            }
+        }
+
         override fun onSelectedChanged(viewHolder: RecyclerView.ViewHolder?, actionState: Int) {
             super.onSelectedChanged(viewHolder, actionState)
             if (viewHolder != null) viewHolder.itemView.animate().scaleX(DRAG_SCALE).scaleY(DRAG_SCALE).setDuration(DRAG_LIFT_MS).start()
@@ -140,7 +155,11 @@ class DrawerController(
             val app = reorderApp
             reorderMoved = false
             reorderApp = null
-            if (moved) {
+            val toHome = app != null && reorderCenterY > context.resources.displayMetrics.heightPixels * 0.86f
+            reorderCenterY = 0f
+            if (toHome) {
+                onDropToHome?.invoke(app!!)
+            } else if (moved) {
                 viewModel.setDrawerCustomOrder(adapter.appKeys())
                 if (viewModel.state.value.prefs.drawerSort != DrawerSort.CUSTOM) viewModel.set(com.supernova.launcher.data.Pref.drawerSort, DrawerSort.CUSTOM)
             } else if (app != null) {

@@ -1301,7 +1301,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         if (quickClip != null && !quickPinned) { if (SystemClock.uptimeMillis() - quickAt > 180_000L) { quickClip = null; quickDeadline = 0L } else armQuick() }
         applyCtsBlock()
         // Circle to Search's service turned off by the phone: put back with root (at most once a minute, off the main thread)
-        kotlin.concurrent.thread(name = "cts-a11y", isDaemon = true) { runCatching { com.umutk.pulse.extras.cts.CtsSystem.ensureA11y(applicationContext) } }
+        kotlin.concurrent.thread(name = "cts-a11y", isDaemon = true) { runCatching { com.umutk.pulse.extras.cts.CtsSystem.ensureHold(applicationContext) } }
         startShotWatch()
         // a screenshot taken in another app while this keyboard was away is offered the moment it comes back
         scope.launch { runCatching { checkShot(fromStart = true) } }

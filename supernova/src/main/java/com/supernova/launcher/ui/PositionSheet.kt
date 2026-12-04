@@ -21,7 +21,11 @@ object PositionSheet {
     const val EXTRA = "pulse_positions"
 
     /** From the settings page: back to the home screen with the sheet open over it. */
+    // the settings page the sheet was opened from: it comes back there when the sheet closes
+    private var backSection = 0
+
     fun openFrom(a: Activity) {
+        backSection = (a as? com.supernova.launcher.SettingsActivity)?.openSectionTitle ?: 0
         a.startActivity(Intent().setClassName(a.packageName, "com.supernova.launcher.LauncherActivity")
             .putExtra(EXTRA, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
         a.finish()
@@ -71,6 +75,14 @@ object PositionSheet {
         dialog.setContentView(box)
         (box.parent as? android.view.View)?.setBackgroundColor(Color.TRANSPARENT)
         dialog.window?.setDimAmount(0f)
+        // closed: back to the settings, on the same page and at the Positions row
+        dialog.setOnDismissListener {
+            runCatching {
+                a.startActivity(Intent(a, com.supernova.launcher.SettingsActivity::class.java)
+                    .putExtra(com.supernova.launcher.SettingsActivity.EXTRA_SECTION_TITLE_RES, backSection)
+                    .putExtra(com.supernova.launcher.SettingsActivity.EXTRA_HIGHLIGHT_TITLE_RES, R.string.positions_live))
+            }
+        }
         dialog.window?.navigationBarColor = bg
         dialog.show()
     }

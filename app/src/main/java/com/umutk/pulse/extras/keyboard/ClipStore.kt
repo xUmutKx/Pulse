@@ -58,8 +58,20 @@ object ClipStore {
         // a picture whose own copy is gone (the app's storage was cleared, a cleaner took it) would stay as an empty tile: it leaves the list, pinned or not
         val keep = items.filter { (it.pinned || it.time >= (if (it.image != null) imgLimit else limit)) && !(checkGone && it.src != null && originalGone(c, it.src)) && (it.image == null || File(it.image).let { f -> f.isFile && f.length() > 0 }) }
         if (keep.size != items.size) { drop(c, items - keep.toSet()); items = keep; write(c) }
-        return sorted(items)
+        // the same text or the same picture copied again shows once (the newest), even when it came from another app or file
+        return sorted(items).distinctBy { sameKey(it) }
     }
+
+    private val headKeys = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private fun sameKey(it: ClipItem): String = it.image?.let { path ->
+        headKeys.getOrPut(path) {
+            runCatching {
+                val f = File(path)
+                val b = ByteArray(8192); val n = f.inputStream().use { s -> s.read(b) }
+                "img:${f.length()}:${b.copyOf(maxOf(0, n)).contentHashCode()}"
+            }.getOrDefault("img:$path")
+        }
+    } ?: "txt:${squash(it.text)}"
 
     private var lastGoneCheck = 0L
     /** How long an unpinned picture stays at most (four days). */

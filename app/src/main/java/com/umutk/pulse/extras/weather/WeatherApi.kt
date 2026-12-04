@@ -442,9 +442,9 @@ object WeatherFmt {
     /** [temp] for a value already in its unit. */
     fun deg(t: Double): String {
         if (t.isNaN()) return "--"
-        if (kotlin.math.abs(t) >= 0.5) return "%.0f°".format(java.util.Locale.US, t)
-        val two = "%.2f".format(java.util.Locale.US, t)
-        return if (two == "0.00" || two == "-0.00") "0°" else "$two°"
+        // one digit after the point for every value (4.3°, -0.4°), not only near zero
+        val one = "%.1f".format(java.util.Locale.US, t)
+        return if (one == "-0.0") "0.0°" else "$one°"
     }
 
     fun wind(v: Double, f: Boolean): String = if (f) "%.0f mph".format(v * 0.621371) else "%.0f km/h".format(v)

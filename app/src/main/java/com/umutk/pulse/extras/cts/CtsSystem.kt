@@ -111,8 +111,14 @@ object CtsSystem {
      * search-on-hold back on (a keyboard guard, an update of the phone's search app) is switched off again and the assistant hold kept on. Root / Shizuku only;
      * call off the main thread.
      */
+    @Volatile private var lastHold = 0L
+
     fun ensureHold(c: Context) {
         ensureA11y(c)
+        // checked at most once a minute (the keyboard and the service ask often)
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - lastHold < 60_000L) return
+        lastHold = now
         if (!privileged()) return
         // root / Shizuku and Pulse is not the assistant (the phone was reset, an update put its own search back, or the first take-over never ran): it is taken again,
         // unless the person put the phone back by hand ("Put the phone back")

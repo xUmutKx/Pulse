@@ -496,10 +496,12 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
             val shiftV = (state.prefs.desktopOffsetV * density).toInt()
             val left = max(0, padH + shiftH)
             val right = max(0, padH - shiftH)
+            // Pulse: a shift past the padding moves the whole grid, in the layout (a negative margin) and not drawn moved: the drop outline and
+            // the drop place read the canvas's laid-out place, so a drawn-only move put the outline above where the icon landed
+            // never past the page's bottom either (the last row was cut by the dock): there the grid gets shorter instead
             val top = max(0, padV + shiftV)
             val bottom = max(0, padV - shiftV)
-            // Pulse: a shift down past the bottom padding moves the whole grid (only the top grew before, so the icons hardly moved)
-            canvas.translationY = max(0, shiftV - padV).toFloat()
+            canvas.translationY = 0f
             if (margins.leftMargin != left || margins.topMargin != top ||
                 margins.rightMargin != right || margins.bottomMargin != bottom
             ) {

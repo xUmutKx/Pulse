@@ -79,7 +79,14 @@ fun formatMs(ms: Int): String {
 fun Track.displayName(): String = title ?: path.substringAfterLast('/').substringBeforeLast('.')
 
 /** Name of the folder that holds the file, shown as the folder chip. */
-fun Track.folderName(): String = if (OnlineArt.isOnline(path)) "" else path.substringBeforeLast('/', "").substringAfterLast('/')
+fun Track.folderName(): String {
+    if (OnlineArt.isOnline(path)) return ""
+    val dir = path.substringBeforeLast('/', "").substringAfterLast('/')
+    // a storage folder with a plain name ("audio", "Music", "Download", a cache) says nothing about the song: its artist is shown instead
+    return if (dir.lowercase().trimStart('.') in GENERIC_DIRS) artist?.takeIf { it.isNotBlank() && !it.equals("<unknown>", true) } ?: dir else dir
+}
+
+private val GENERIC_DIRS = setOf("audio", "audios", "music", "musics", "media", "download", "downloads", "files", "cache", "songs", "tracks", "sounds", "ytmusic", "yt", "offline")
 
 /**
  * The artist: the tag, or, when the tag is blank, the part of the file name before " - " ("Artist - Title.mp3").

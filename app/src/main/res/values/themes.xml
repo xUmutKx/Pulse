@@ -31,6 +31,8 @@
     </style>
     <!-- Circle to Search (extras/cts): the settings window stays opaque; the search overlay is see-through over the frozen screen -->
     <style name="Theme.Pulse.Cts" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:colorBackground">@android:color/black</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>

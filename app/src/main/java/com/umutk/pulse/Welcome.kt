@@ -275,21 +275,13 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "keyboard" to tr("Keyboard: clipboard search, cut text and screenshots offered at once, no clipboard flash after a picture paste, dictionary words first, the right word even with a slip in its first letters, learned typos cleaned once.",
-        "Klavye: pano araması, kesilen metin ve ekran görüntüsü anında önerilir, resim yapıştırınca pano işareti çıkmaz, önce sözlük kelimeleri, baştaki harf hatasında da doğru kelime, öğrenilmiş yazım hataları bir kez temizlenir."),
-    "search" to tr("Circle to Search: barcodes as well as QR codes, codes shown in a row at the top, live code reading in the camera page, photos in a row and a half, a search line, text search opens Google (Turkish) or DuckDuckGo at once, Listen reads the selection.",
-        "Aramaya Çember: QR'ın yanında barkodlar da okunur, kodlar üstte bir satırda, kamera sayfasında canlı kod okuma, fotoğraflar 1,5 satır, arama satırı, metin araması Google (Türkçe) ya da DuckDuckGo ile hemen açılır, Dinle seçimi sesli okur."),
-    "qr" to tr("QR reader: barcodes held across the screen are read too.", "QR okuyucu: yatay tutulan barkodlar da okunur."),
-    "keyboard" to tr("Keyboard sideways: narrower sides, equal room at both sides with the camera cut-out, lower suggestion bar and space row, holding q gives 1.",
-        "Yatay klavye: daha dar yanlar, kamera kesiğinde iki yanda eşit boşluk, daha alçak öneri çubuğu ve boşluk satırı, q basılı tutunca 1."),
-    "home" to tr("Launcher: home icons a tenth closer, long app names wrap to three lines, no remove bar while dragging, drawer and folder menus are one row of icons.",
-        "Başlatıcı: ana ekran ikonları %10 daha yakın, uzun uygulama adları üç satıra iner, sürüklerken kaldırma çubuğu çıkmaz, çekmece ve klasör menüleri tek satır ikon."),
-    "video" to tr("YTX: a new, lighter home feed for smooth scrolling.", "YTX: akıcı kaydırma için yeni, hafif ana sayfa akışı."),
-    "home" to tr("Back from an app opened on page 2, the home stays on page 2.", "2. sayfadan açılan uygulamadan dönünce ana ekran 2. sayfada kalır."),
-    "home" to tr("Dock and apps: their places are set over the real home screen, live (Settings > Positions); the dock sits higher when the phone is upright. Windows desktop widgets resize like Supernova's: drag any edge, in whole cells.",
-        "Dock ve uygulamalar: yerleri gerçek ana ekranın üstünde canlı ayarlanır (Ayarlar > Konumlar); telefon dikeyken dock daha yukarıda. Windows masaüstü widget'ları Supernova gibi boyutlanır: herhangi bir kenarı sürükle, tam hücrelerle."),
-    "home" to tr("Launcher sideways: the home grid fixed (no icons over each other, centred), empty dock places show recent apps, home icons a little lower; the narrower sizes are for phones only.",
-        "Yatay başlatıcı: ana ekran ızgarası düzeldi (ikonlar üst üste binmez, ortalı), dock'taki boş yerlerde son uygulamalar, ana ekran ikonları biraz daha aşağıda; daraltmalar yalnızca telefonda."),
+    "home" to tr("Launcher: the Pulse app opens Pulse again, no empty card in recents, the move outline shows where an icon lands, the drawer reorders and sends to the home screen only at the bottom.",
+        "Başlatıcı: Pulse uygulaması yine Pulse'u açar, son uygulamalarda boş kart yok, taşıma çerçevesi ikonun ineceği yeri gösterir, çekmecede sıralama ve yalnızca en altta ana ekrana gönderme."),
+    "palette" to tr("Looks: the Windows looks listed open; the looks row on Supernova's home screen settings page.", "Görünümler: Windows görünümleri açık listede; Supernova ana ekran ayarlarında görünüm satırı."),
+    "keyboard" to tr("Clipboard: the same text or picture shows once.", "Pano: aynı metin ya da resim tek gösterilir."),
+    "search" to tr("Circle to Search: black while opening, the hold checked with root.", "Aramaya Çember: açılırken siyah, basılı tutma root ile denetlenir."),
+    "music" to tr("Music: artist instead of plain folder names, YT Music plays new suggestions instead of repeating.", "Müzik: sade klasör adları yerine sanatçı, YT Music tekrar yerine yeni öneriler çalar."),
+    "weather" to tr("Weather: one digit after the point for every temperature.", "Hava: her sıcaklıkta noktadan sonra bir basamak."),
 
 )
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */

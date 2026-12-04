@@ -583,6 +583,14 @@ object SettingsCatalogue {
                     set = { viewModel.setDesktopPadding(viewModel.state.value.prefs.desktopPaddingH, it) },
                     display = { context.getString(R.string.padding_dp_value, it) }
                 ),
+                // Pulse: the Windows looks one tap away on the home screen's page too (the Style tab's row was hard to find)
+                SettingItem.Row(
+                    R.string.style_pulse_looks,
+                    subtitle = { context.getString(R.string.style_pulse_looks_sub) },
+                    onClick = { com.supernova.launcher.PulseBridge.openLauncherLooks(context) },
+                    visibleIf = { com.supernova.launcher.PulseBridge.present },
+                    look = SettingItem.RowLook(R.drawable.ic_tab_style)
+                ),
                 // Pulse: the dock and the apps placed over the real home screen, live
                 SettingItem.Row(
                     R.string.positions_live,

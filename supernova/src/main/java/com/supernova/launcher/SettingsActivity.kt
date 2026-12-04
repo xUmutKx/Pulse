@@ -138,6 +138,8 @@ class SettingsActivity : AppCompatActivity() {
 
     // null = the section list; non-null = inside that section.
     private var currentSection: SettingsSection? = null
+    // Pulse: the open page, so the live Positions sheet can bring the settings back to it
+    val openSectionTitle: Int get() = currentSection?.title ?: 0
     private lateinit var previews: PreviewController
     // The one view living in previewPane; created on first use.
     private var paneView: com.supernova.launcher.ui.settings.preview.SettingsPreviewView? = null
