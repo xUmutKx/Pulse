@@ -1360,8 +1360,11 @@ fun CircleToSearchScreen(
         val viewH = if (canvasSizePx.height > 0) canvasSizePx.height else bmp.height
         val t = fitMapping(viewW.toFloat(), viewH.toFloat(), bmp.width.toFloat(), bmp.height.toFloat())
         val ix = t.unmapX(o.x); val iy = t.unmapY(o.y)
-        // Pulse: a tap always picks a picture (words are picked only by a long press): the thing under the finger, else a square around it
+        // Pulse: a tap off the text picks a picture: the thing under the finger, else a square around it
         val half = (with(density) { 70.dp.toPx() } / t.scale).toInt()
+        // a tap on or near text stays the text's (it selects the word, with copy and the other text actions)
+        val near = with(density) { 20.dp.toPx() } / t.scale
+        if (instantWords?.sourceWords.orEmpty().any { w -> ix >= w.bounds.left - near && ix <= w.bounds.right + near && iy >= w.bounds.top - near && iy <= w.bounds.bottom + near }) return false
         val box = com.umutk.pulse.extras.cts.utils.ObjectRegions.at(objectBoxes, ix.toInt(), iy.toInt())
             ?: android.graphics.Rect((ix.toInt() - half).coerceAtLeast(0), (iy.toInt() - half).coerceAtLeast(0),
                 (ix.toInt() + half).coerceAtMost(bmp.width), (iy.toInt() + half).coerceAtMost(bmp.height))
@@ -1415,9 +1418,9 @@ fun CircleToSearchScreen(
             val rawW = maxX - minX
             val rawH = maxY - minY
             val minDim = with(density) { 16.dp.toPx() }
-            // Pulse: a drag always picks a picture (never words): a thin stroke is grown into a square around it
-            val degenerate = false
-            if (rawW < minDim * 4 || rawH < minDim * 4) {
+            // a thin stroke over text selects that text; any other small stroke is grown into a square picture around it
+            val degenerate = bmp != null && instantWords != null && (rawH < minDim || rawW < minDim)
+            if (!degenerate && (rawW < minDim * 4 || rawH < minDim * 4)) {
                 val grow = minDim * 4
                 val cx = (minX + maxX) / 2f; val cy = (minY + maxY) / 2f
                 val hw = kotlin.math.max(rawW, grow) / 2f; val hh = kotlin.math.max(rawH, grow) / 2f

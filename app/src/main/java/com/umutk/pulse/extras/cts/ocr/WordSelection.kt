@@ -314,8 +314,7 @@ fun WordSelectionOverlay(
                         moved = true
                         // a drag that starts on text selects that text at once (any direction, word by word, line by line), as Lens does;
                         // a drag that starts off the text still draws the circle
-                        // Pulse: with longPressDrag the drag draws (picks a picture); words wait for the long press
-                        if (downWord != null && !longPressDrag) {
+                        if (downWord != null) {
                             anchored = true; dragging = true
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             selStart = downWord; selEnd = downWord; recompute()
@@ -333,7 +332,7 @@ fun WordSelectionOverlay(
                 }
                 if (anchored) { dragging = false; if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) magnifier?.dismiss() }
                 else if (!moved) {
-                    if (downWord == null || longPressDrag) { selStart = null; selEnd = null }
+                    if (downWord == null) { selStart = null; selEnd = null }
                     else if (s0 == downWord && e0 == downWord) {
                         // a second tap on the picked word takes its whole line
                         val ln = index.lineOf(downWord); selStart = ln.first; selEnd = ln.last; recompute()
