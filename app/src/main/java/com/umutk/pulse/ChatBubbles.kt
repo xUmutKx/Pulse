@@ -18,6 +18,20 @@ import androidx.core.app.Person
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.unit.dp
 
 /**
  * A chat opened as a floating bubble (Android 11+), the system's own chat heads: used by Messages (one bubble per conversation) and Pulse AI
@@ -69,6 +83,42 @@ object ChatBubbles {
         return out
     }
 
+    /**
+     * The picture of a bubble: [bmp] as a circle in the middle of an adaptive bitmap (the system masks the outer third away), on its own
+     * average colour, so it is never cut or squashed. Bubbles refuse plain bitmap icons (TYPE_BITMAP throws), so this is what they get.
+     */
+    fun adaptive(bmp: Bitmap): IconCompat {
+        val size = 216
+        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val cv = Canvas(out)
+        val avg = runCatching { Bitmap.createScaledBitmap(bmp, 1, 1, true).getPixel(0, 0) }.getOrDefault(0xFF303030.toInt())
+        cv.drawColor(avg or 0xFF000000.toInt())
+        val inner = 148
+        cv.drawBitmap(circle(bmp, inner), ((size - inner) / 2).toFloat(), ((size - inner) / 2).toFloat(), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+        return IconCompat.createWithAdaptiveBitmap(out)
+    }
+
+    /** A letter on a coloured circle (the colour follows the name), for a person without a picture. */
+    fun letter(name: String, size: Int = 192): Bitmap {
+        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val cv = Canvas(out)
+        val hue = ((name.hashCode() and 0x7fffffff) % 360).toFloat()
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.color = android.graphics.Color.HSVToColor(floatArrayOf(hue, .55f, .78f))
+        cv.drawOval(RectF(0f, 0f, size.toFloat(), size.toFloat()), p)
+        val ch = name.trim().firstOrNull { it.isLetterOrDigit() }?.uppercaseChar()?.toString() ?: "?"
+        p.color = android.graphics.Color.WHITE; p.textSize = size * .46f; p.textAlign = Paint.Align.CENTER
+        p.typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+        cv.drawText(ch, size / 2f, size / 2f - (p.descent() + p.ascent()) / 2f, p)
+        return out
+    }
+
+    /** The notification id of the bubble of [key] (see [pop]). */
+    fun idOf(key: String) = 9100 + (key.hashCode() and 0xFFFF)
+
+    /** Closes the bubble of [key]: its notification goes, and with it the bubble. */
+    fun dismiss(c: Context, key: String) { runCatching { NotificationManagerCompat.from(c).cancel(idOf(key)) } }
+
     /** A drawable resource as a square bitmap (the bubble's picture must be a bitmap or an adaptive icon). */
     fun drawableBitmap(c: Context, res: Int, size: Int = 192): Bitmap? {
         val d = androidx.core.content.ContextCompat.getDrawable(c, res) ?: return null
@@ -80,17 +130,20 @@ object ChatBubbles {
      * Opens [intent] (an activity allowed to be embedded) as a bubble for the conversation [key], named [title], with [picture].
      * [last] is the line the conversation shows under the bubble. False when bubbles are not possible (the settings page opened instead).
      */
-    fun pop(c: Context, key: String, title: String, picture: Bitmap?, intent: Intent, last: String?, fallbackIcon: Int = R.mipmap.ic_launcher): Boolean {
+    @Suppress("UNUSED_PARAMETER")
+    fun pop(c: Context, key: String, title: String, picture: Bitmap?, intent: Intent, last: String?, fallbackIcon: Int = R.mipmap.ic_launcher, ask: Boolean = true): Boolean {
         if (!supported) return false
-        if (!allowed(c)) { openSettings(c); return false }
+        if (!allowed(c)) { if (ask) openSettings(c); return false }
         return runCatching {
-            val icon = picture?.let { IconCompat.createWithBitmap(circle(it)) } ?: IconCompat.createWithResource(c, fallbackIcon)
-            val person = Person.Builder().setName(title).setKey(key).setIcon(icon).setImportant(true).build()
+            // the face: the picture (or a letter) as an adaptive bitmap; a plain bitmap or a mipmap made the bubble's icon break or the bubble fail
+            val pic = picture ?: letter(title)
+            val icon = adaptive(pic)
+            val person = Person.Builder().setName(title).setKey(key).setIcon(IconCompat.createWithBitmap(circle(pic))).setImportant(true).build()
             val sid = "bubble_$key"
             ShortcutManagerCompat.pushDynamicShortcut(c, ShortcutInfoCompat.Builder(c, sid)
                 .setShortLabel(title).setLongLived(true).setIntent(intent.setAction(intent.action ?: Intent.ACTION_VIEW)).setPerson(person)
                 .setExcludedFromSurfaces(1).setIcon(icon).build())
-            val id = 9100 + (key.hashCode() and 0xFFFF)
+            val id = idOf(key)
             var f = PendingIntent.FLAG_UPDATE_CURRENT; if (Build.VERSION.SDK_INT >= 31) f = f or PendingIntent.FLAG_MUTABLE
             val pi = PendingIntent.getActivity(c, id, intent, f)
             val me = Person.Builder().setName(tr("Me", "Ben")).build()
@@ -105,5 +158,42 @@ object ChatBubbles {
             NotificationManagerCompat.from(c).notify(id, n)
             true
         }.getOrDefault(false)
+    }
+}
+
+/**
+ * The window of a chat bubble (Messages, Pulse AI): see-through with a tint of the look's colour over its page colour (pure black in AMOLED),
+ * and, when [closeOnTop], a close (X) at the top right that ends the bubble. Called after [ExtraToolActivity]'s own setContent, it takes its place.
+ */
+fun androidx.activity.ComponentActivity.showAsBubble(lookId: String, closeOnTop: Boolean, onClose: () -> Unit, content: @androidx.compose.runtime.Composable () -> Unit) {
+    window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0))
+    setContent {
+        LookHost(transparent = true, lookId = lookId) { th ->
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides th.text) {
+                Box(Modifier.fillMaxSize().background(bubbleTint(th))) {
+                    Box(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) { content() }
+                    if (closeOnTop) BubbleCloseButton(th.text, Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 8.dp, end = 8.dp), onClose)
+                }
+            }
+        }
+    }
+}
+
+/** The bubble's see-through page: the look's page colour at 80 % with its accent laid over it, a little stronger at the top. */
+internal fun bubbleTint(th: PTheme): androidx.compose.ui.graphics.Brush {
+    val base = if (th.dark) androidx.compose.ui.graphics.Color.Black else th.bg
+    val acc = th.accent
+    return androidx.compose.ui.graphics.Brush.verticalGradient(listOf(
+        androidx.compose.ui.graphics.lerp(base, acc, .22f).copy(alpha = .84f),
+        androidx.compose.ui.graphics.lerp(base, acc, .10f).copy(alpha = .78f),
+        androidx.compose.ui.graphics.lerp(base, acc, .16f).copy(alpha = .84f)))
+}
+
+/** The close (X) of a bubble, drawn in the look's icon set. */
+@androidx.compose.runtime.Composable
+fun BubbleCloseButton(tint: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier, onClose: () -> Unit) {
+    Box(modifier.size(36.dp).clip(androidx.compose.foundation.shape.CircleShape)
+        .background(tint.copy(alpha = .12f)).clickable(onClick = onClose), contentAlignment = Alignment.Center) {
+        PIcon("close", tint, 18.dp)
     }
 }

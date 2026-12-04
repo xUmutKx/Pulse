@@ -77,6 +77,8 @@ object MsgNotifier {
 
     /** An incoming message from [address]: copies its code when the setting is on and shows the notification. */
     fun incoming(c: Context, address: String, body: String) {
+        // the user's own text coming back (a text to their own number, or the phone echoing a sent one): never a notification
+        if (isOwnEcho(c, address, body)) return
         val code = if (MsgPrefs.autoCopy(c)) MsgCore.otp(body) else null
         val muted = address in MsgPrefs.muted(c)
         if (code != null) copy(c, code)
@@ -85,9 +87,10 @@ object MsgNotifier {
         val ch = ensureChannel(c)
         val text = if (MsgPrefs.showText(c)) body else tr("New message", "Yeni mesaj")
         val me = Person.Builder().setName(tr("Me", "Ben")).build()
-        val pic = runCatching { com.umutk.pulse.MsgAvatar.bitmap(c, address) }.getOrNull()
-        val face = pic?.let { IconCompat.createWithBitmap(com.umutk.pulse.ChatBubbles.circle(it)) }
-        val sender = Person.Builder().setName(name).setKey(address).also { if (face != null) it.setIcon(face) }.build()
+        // the contact's (or the chosen) picture, else a letter on a colour: the same face in the notification, the shortcut and the bubble
+        val pic = runCatching { com.umutk.pulse.MsgAvatar.bitmap(c, address) }.getOrNull() ?: com.umutk.pulse.ChatBubbles.letter(name)
+        val face = IconCompat.createWithBitmap(com.umutk.pulse.ChatBubbles.circle(pic))
+        val sender = Person.Builder().setName(name).setKey(address).setIcon(face).setImportant(true).build()
         val style = NotificationCompat.MessagingStyle(me).addMessage(text, System.currentTimeMillis(), sender)
         val open = PendingIntent.getActivity(c, notifId(address), openIntent(c, address), flags(false))
         val b = NotificationCompat.Builder(c, ch)
@@ -96,7 +99,7 @@ object MsgNotifier {
             .setCategory(NotificationCompat.CATEGORY_MESSAGE).setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH).setContentIntent(open)
             .setOnlyAlertOnce(false)
-        pic?.let { b.setLargeIcon(com.umutk.pulse.ChatBubbles.circle(it)) }
+        b.setLargeIcon(com.umutk.pulse.ChatBubbles.circle(pic))
         if (Build.VERSION.SDK_INT < 26) {
             var d = 0
             if (MsgPrefs.sound(c)) d = d or NotificationCompat.DEFAULT_SOUND
@@ -109,14 +112,15 @@ object MsgNotifier {
         b.addAction(NotificationCompat.Action.Builder(0, tr("Reply", "Yanıtla"),
             PendingIntent.getBroadcast(c, notifId(address) + 2, action(c, A_REPLY, address), flags(true))).addRemoteInput(remote).setAllowGeneratedReplies(true).build())
         b.addAction(0, tr("Mark as read", "Okundu"), PendingIntent.getBroadcast(c, notifId(address) + 3, action(c, A_READ, address), flags(false)))
-        if (Build.VERSION.SDK_INT >= 30 && MsgPrefs.bubbles(c)) bubble(c, b, address, name, sender, face)
+        if (Build.VERSION.SDK_INT >= 30 && MsgPrefs.bubbles(c)) bubble(c, b, address, name, sender, pic)
         runCatching { NotificationManagerCompat.from(c).notify(notifId(address), b.build()) }
     }
 
     /** A chat bubble needs a long-lived conversation shortcut and an activity that may be embedded. */
-    private fun bubble(c: Context, b: NotificationCompat.Builder, address: String, name: String, person: Person, face: IconCompat?) {
-        val icon = face ?: IconCompat.createWithResource(c, R.mipmap.ic_ad_messages)
+    private fun bubble(c: Context, b: NotificationCompat.Builder, address: String, name: String, person: Person, pic: android.graphics.Bitmap) {
         runCatching {
+            // a bubble refuses a plain bitmap icon (it threw here, so the notification never became a bubble): an adaptive one, the face in its middle
+            val icon = com.umutk.pulse.ChatBubbles.adaptive(pic)
             val sid = "msg_" + address
             val view = Intent(c, MsgBubbleActivity::class.java).setAction(Intent.ACTION_VIEW).putExtra("msgAddress", address)
                 .setData(Uri.parse("pulse-msg://" + Uri.encode(address)))
@@ -142,23 +146,42 @@ object MsgNotifier {
     }
 
     /** Opens the conversation with [address] as a chat bubble at once (its picture is the person's). False when bubbles are off. */
-    fun popBubble(c: Context, address: String, name: String, last: String?): Boolean {
+    fun popBubble(c: Context, address: String, name: String, last: String?, ask: Boolean = true): Boolean {
         val view = Intent(c, MsgBubbleActivity::class.java).setAction(Intent.ACTION_VIEW).putExtra("msgAddress", address)
             .setData(Uri.parse("pulse-msg://" + Uri.encode(address)))
-        return com.umutk.pulse.ChatBubbles.pop(c, "msg_" + address, name, com.umutk.pulse.MsgAvatar.bitmap(c, address), view, last, R.mipmap.ic_ad_messages)
+        val pic = runCatching { com.umutk.pulse.MsgAvatar.bitmap(c, address) }.getOrNull()
+        return com.umutk.pulse.ChatBubbles.pop(c, "msg_" + address, name, pic, view, last, R.mipmap.ic_ad_messages, ask)
     }
 
     fun cancel(c: Context, address: String) { runCatching { NotificationManagerCompat.from(c).cancel(notifId(address)) } }
 
-    /** Shows the sent reply under the notification so the reply spinner stops. */
-    fun repliedTo(c: Context, address: String, text: String) {
-        if (!canPost(c)) return
-        val ch = ensureChannel(c)
-        val me = Person.Builder().setName(tr("Me", "Ben")).build()
-        val b = NotificationCompat.Builder(c, ch).setSmallIcon(android.R.drawable.stat_notify_chat)
-            .setStyle(NotificationCompat.MessagingStyle(me).addMessage(text, System.currentTimeMillis(), me))
-            .setOnlyAlertOnce(true).setTimeoutAfter(4000)
-            .setContentIntent(PendingIntent.getActivity(c, notifId(address), openIntent(c, address), flags(false)))
-        runCatching { NotificationManagerCompat.from(c).notify(notifId(address), b.build()) }
+    /** The close (X) of a conversation's bubble: both notifications that can carry its bubble go, and the bubble with them. */
+    fun closeBubble(c: Context, address: String) {
+        cancel(c, address)
+        com.umutk.pulse.ChatBubbles.dismiss(c, "msg_" + address)
+    }
+
+    /** A reply sent from the notification: the notification goes (the reply spinner stops), and the user's own text is not shown as a new one. */
+    @Suppress("UNUSED_PARAMETER")
+    fun repliedTo(c: Context, address: String, text: String) { cancel(c, address) }
+
+    // the texts sent in the last minutes (time, number's last digits, text): one that comes back in is the user's own, not a new message
+    private val recent = ArrayDeque<Triple<Long, String, String>>()
+    private fun tail(n: String) = n.filter { it.isDigit() }.takeLast(9)
+
+    /** Called for every text sent from Pulse. */
+    fun noteSent(to: String, body: String) {
+        synchronized(recent) {
+            recent.addLast(Triple(System.currentTimeMillis(), tail(to), body.trim()))
+            while (recent.size > 20) recent.removeFirst()
+        }
+    }
+
+    private fun isOwnEcho(c: Context, address: String, body: String): Boolean {
+        val now = System.currentTimeMillis(); val t = tail(address); val b = body.trim()
+        val mine = synchronized(recent) { recent.any { now - it.first < 90_000 && it.second == t && t.isNotEmpty() && it.third == b } }
+        if (mine) return true
+        // the outbox of the last minutes (also texts sent before the process was restarted)
+        return runCatching { com.umutk.pulse.Outbox.latestPerAddress(c).any { (a, ob, time) -> now - time < 90_000 && tail(a) == t && t.isNotEmpty() && ob.trim() == b } }.getOrDefault(false)
     }
 }

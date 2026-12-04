@@ -15,6 +15,7 @@ import com.umutk.pulse.ExtraToolActivity
 import com.umutk.pulse.MsgPrefs
 import com.umutk.pulse.Outbox
 import com.umutk.pulse.sendSms
+import com.umutk.pulse.showAsBubble
 import com.umutk.pulse.tr
 
 /** An unwanted message makes no notification; its number is listed as suspicious, and the person confirms any block (nothing is blocked on its own). */
@@ -81,6 +82,7 @@ class MsgActionReceiver : BroadcastReceiver() {
             MsgNotifier.A_REPLY -> {
                 val text = RemoteInput.getResultsFromIntent(i)?.getCharSequence(MsgNotifier.KEY_REPLY)?.toString()?.trim().orEmpty()
                 if (text.isEmpty() || addr.isEmpty()) return
+                // the reply goes and the notification with it: the user's own text never comes back as a notification
                 if (sendSms(c, addr, text)) { MsgCore.markRead(c, addr); MsgNotifier.repliedTo(c, addr, text) }
                 else Toast.makeText(c, tr("Not sent", "Gönderilemedi"), Toast.LENGTH_SHORT).show()
             }
@@ -103,8 +105,14 @@ class MsgRespondService : Service() {
 /** The "new message" and share targets of other apps; also what the system asks for when choosing the default SMS app. */
 class MsgComposeActivity : ExtraToolActivity()
 
-/** The conversation shown as a chat bubble above other apps. */
-class MsgBubbleActivity : ExtraToolActivity()
+/** The conversation shown as a chat bubble above other apps: a see-through page tinted with the look's colour; the close (X) sits in the chat's own header. */
+class MsgBubbleActivity : ExtraToolActivity() {
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (isFinishing) return
+        showAsBubble(com.umutk.pulse.ExtraToolLook.get(this), closeOnTop = false, onClose = { finish() }) { com.umutk.pulse.MessagesScreen(back = { finish() }) }
+    }
+}
 
 /** Report of one SMS part: a refused part removes the text from the thread and says so; once the last part went out the text is stored (when Pulse is the default app). */
 class MsgSentReceiver : BroadcastReceiver() {

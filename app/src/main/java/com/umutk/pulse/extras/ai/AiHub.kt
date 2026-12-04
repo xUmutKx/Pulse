@@ -150,7 +150,7 @@ fun AiHub(onBack: () -> Unit) {
         var look by remember { mutableStateOf(MascotStyle.load(c)) }
         if (mascotOpen) MascotSheet(look, { look = it; MascotStyle.save(c, it); AiBuddyService.live?.refresh() }) { mascotOpen = false }
         // the screen is AMOLED black, as in the Claude chat
-        Column(Modifier.fillMaxSize().background(AiBg).statusBarsPadding()) {
+        Column(Modifier.fillMaxSize().background(if (inBubble) Color.Transparent else AiBg).statusBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(40.dp).clickable { scope.launch { drawer.open() } }, contentAlignment = Alignment.Center) { PIcon("menu", AiInk, 22.dp) }
                 // the mascot: a tap opens its sheet (the look, the scene); it dances only while the model works
