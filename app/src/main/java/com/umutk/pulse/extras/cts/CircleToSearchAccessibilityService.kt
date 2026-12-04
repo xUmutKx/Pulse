@@ -207,6 +207,8 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
         InstantOcrScanner.warmUp()
         // Pulse picked as the assistant: the navigation bar's hold is made Pulse's (root / Shizuku), keyboard or not
         keepHomeBarHold()
+        // Pulse: the screenshot toolbar (long capture, edit, share, delete) after every screenshot
+        ShotBar.attach(this)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -2595,6 +2597,7 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        ShotBar.detach()
         super.onDestroy()
         instance = null
         runCatching { application.unregisterActivityLifecycleCallbacks(ownActivityTracker) }

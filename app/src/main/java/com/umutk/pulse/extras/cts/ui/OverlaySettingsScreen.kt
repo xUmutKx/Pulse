@@ -36,6 +36,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.automirrored.filled.*
+import androidx.compose.material.icons.outlined.Screenshot
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -568,6 +569,7 @@ private fun TriggersSettingsScreen(
     onBack: () -> Unit
 ) {
     val config = state.config
+    val context = LocalContext.current
     SettingsDetailScaffold(
         title = stringResource(R.string.cts_triggers_card_title),
         onBack = onBack
@@ -647,6 +649,15 @@ private fun TriggersSettingsScreen(
                 icon = Icons.Default.Add,
                 checked = state.hwTriggers["trigger_vol_up_down"] ?: false,
                 onCheckedChange = { state.setTrigger("trigger_vol_up_down", it) }
+            )
+            SettingsGroupDivider()
+            var shotBar by remember { mutableStateOf(context.getSharedPreferences("app_prefs", android.content.Context.MODE_PRIVATE).getBoolean(com.umutk.pulse.extras.cts.ShotBar.PREF, true)) }
+            SettingsToggleItem(
+                title = com.umutk.pulse.tr("Screenshot toolbar", "Ekran görüntüsü çubuğu"),
+                subtitle = com.umutk.pulse.tr("Long capture, edit, share, delete", "Uzun yakalama, düzenle, paylaş, sil"),
+                icon = Icons.Outlined.Screenshot,
+                checked = shotBar,
+                onCheckedChange = { shotBar = it; context.getSharedPreferences("app_prefs", android.content.Context.MODE_PRIVATE).edit().putBoolean(com.umutk.pulse.extras.cts.ShotBar.PREF, it).apply() }
             )
         }
         Spacer(modifier = Modifier.height(24.dp))
