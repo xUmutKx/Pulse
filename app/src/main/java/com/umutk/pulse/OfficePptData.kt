@@ -51,6 +51,24 @@ fun pptResolve(base: String, t: String): String {
 }
 fun pptRelsPath(part: String) = part.substringBeforeLast('/', "") + "/_rels/" + part.substringAfterLast('/') + ".rels"
 
+/** Wingdings / Symbol private-use code points (U+F0xx) as real Unicode; a code point without a glyph is dropped instead of showing a box. */
+private val PPT_SYM = mapOf(
+    0xF0E0 to '\u2192', 0xF0E8 to '\u2192', 0xF0D8 to '\u27A2', 0xF0A7 to '\u25AA', 0xF0B7 to '\u2022', 0xF0FC to '\u2713', 0xF0FB to '\u2717', 0xF0FE to '\u2611',
+    0xF0A8 to '\u25FB', 0xF0A1 to '\u25CB', 0xF06C to '\u25CF', 0xF06E to '\u25A0', 0xF071 to '\u2751', 0xF076 to '\u2756', 0xF0D9 to '\u27A2', 0xF0DA to '\u27A2',
+    0xF0DF to '\u2190', 0xF0E7 to '\u2190', 0xF0E1 to '\u2191', 0xF0E2 to '\u2193', 0xF0AE to '\u2192', 0xF0AC to '\u2190', 0xF0AD to '\u2191', 0xF0AF to '\u2193',
+    0xF0B1 to '\u00B1', 0xF0B0 to '\u00B0', 0xF0A5 to '\u221E', 0xF0B9 to '\u2260', 0xF0A3 to '\u2264', 0xF0B3 to '\u2265', 0xF0B4 to '\u00D7', 0xF0B8 to '\u00F7',
+    0xF0AB to '\u2194', 0xF0DE to '\u21D2', 0xF0DC to '\u21D0', 0xF0D6 to '\u221A', 0xF0A0 to ' ', 0xF020 to ' ')
+fun pptSymbolText(t: String): String {
+    if (t.none { it.code in 0xF000..0xF0FF }) return t
+    val sb = StringBuilder(t.length)
+    for (ch in t) {
+        val c = ch.code
+        if (c !in 0xF000..0xF0FF) { sb.append(ch); continue }
+        val m = PPT_SYM[c]
+        if (m != null) sb.append(m) else if (c in 0xF021..0xF07E) sb.append((c - 0xF000).toChar()) // no known glyph: the plain character, else nothing
+    }
+    return sb.toString()
+}
 class PRun(val text: String, val bold: Boolean, val italic: Boolean, val under: Boolean, val sizePt: Float, val color: Int, val hl: Int? = null)
 class PPara(val runs: List<PRun>, val align: Int, val bullet: Boolean)
 class PCell(val paras: List<PPara>, val fill: Int?)
@@ -265,7 +283,7 @@ class PptModel(val file: File) {
             val b = rp?.getAttribute("b")?.ifEmpty { null } ?: defs.firstNotNullOfOrNull { it.getAttribute("b").ifEmpty { null } }
             val ital = rp?.getAttribute("i")?.ifEmpty { null } ?: defs.firstNotNullOfOrNull { it.getAttribute("i").ifEmpty { null } }
             val col = clr(c, rp?.k("solidFill")) ?: defs.firstNotNullOfOrNull { clr(c, it.k("solidFill")) } ?: c.colors[c.map["tx1"]] ?: 0xFF000000.toInt()
-            runs.add(PRun(text, b == "1" || b == "true", ital == "1" || ital == "true", rp?.getAttribute("u")?.let { u -> u.isNotEmpty() && u != "none" } ?: false, sz, col, clr(c, rp?.k("highlight"))))
+            runs.add(PRun(pptSymbolText(text), b == "1" || b == "true", ital == "1" || ital == "true", rp?.getAttribute("u")?.let { u -> u.isNotEmpty() && u != "none" } ?: false, sz, col, clr(c, rp?.k("highlight"))))
         }
         return PPara(runs, when (algn) { "ctr" -> 1; "r" -> 2; else -> 0 }, bullet)
     }
