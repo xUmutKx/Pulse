@@ -21,6 +21,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -113,7 +114,17 @@ fun BatteryUsageCard() {
         if (procs.isEmpty()) Text("—", color = T.sub, fontSize = 12.sp)
     }
     PCard {
-        Text(tr("Battery since the last charge", "Son şarjdan beri pil"), color = T.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        Text(stats ?: tr("Needs root or Shizuku", "Root veya Shizuku gerekir"), color = T.sub, fontSize = 11.sp, fontFamily = if (stats != null) FontFamily.Monospace else null)
+        // folded by default (the report is long); the chevron opens it, the copy button puts the whole report on the clipboard
+        var open by remember { mutableStateOf(false) }
+        Row(Modifier.fillMaxWidth().clickable { open = !open }, verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("Battery since the last charge", "Son şarjdan beri pil"), color = T.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            if (stats != null) androidx.compose.foundation.layout.Box(Modifier.padding(horizontal = 6.dp).clickable {
+                val cm = ctx.getSystemService(android.content.ClipboardManager::class.java)
+                cm?.setPrimaryClip(android.content.ClipData.newPlainText("battery", stats))
+                android.widget.Toast.makeText(ctx, tr("Copied", "Kopyalandı"), android.widget.Toast.LENGTH_SHORT).show()
+            }.padding(6.dp)) { PIcon("copy", T.sub, 20.dp) }
+            PIcon("chevron", T.sub, 20.dp, Modifier.rotate(if (open) 180f else 0f))
+        }
+        if (open) Text(stats ?: tr("Needs root or Shizuku", "Root veya Shizuku gerekir"), color = T.sub, fontSize = 11.sp, fontFamily = if (stats != null) FontFamily.Monospace else null)
     }
 }
