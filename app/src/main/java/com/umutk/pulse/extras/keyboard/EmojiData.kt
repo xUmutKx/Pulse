@@ -120,6 +120,12 @@ object EmojiData {
 
     fun suggestions(c: Context, query: String): List<String> {
         val normalized = norm(query).trim()
+        val math = mathFor(normalized)
+        if (math.isNotEmpty()) return if (isPredictionQuery(normalized)) (math + suggestionsRest(c, query, normalized)).distinct().take(3) else math
+        return suggestionsRest(c, query, normalized)
+    }
+
+    private fun suggestionsRest(c: Context, query: String, normalized: String): List<String> {
         if (!isPredictionQuery(normalized)) return emptyList()
         variedFor(normalized)?.let { return it }
         val indexed = index(c)
@@ -144,7 +150,7 @@ object EmojiData {
     fun symbolsFor(word: String): List<String> = symbols[word.lowercase(Locale.ROOT)] ?: symbols[norm(word)] ?: emptyList()
 
     /** A word the bar knows as a sign or a symbol: it is never "corrected" into another word (benzen stays benzen, not benzin). */
-    fun isTermWord(word: String): Boolean { val l = word.lowercase(Locale.ROOT); return l in chem || l in symbols || norm(l) in symbols }
+    fun isTermWord(word: String): Boolean { val l = word.lowercase(Locale.ROOT); return l in chem || l in symbols || norm(l) in symbols || norm(l) in mathWordIndex }
 
     private val symbols: Map<String, List<String>> = buildMap {
         val m = this
@@ -190,6 +196,104 @@ object EmojiData {
         add("☠ ☢ ☣", "danger", "tehlike", "skull", "kurukafa")
         add("⌘ ⌥ ⇧ ⌫ ⏎", "mac", "command", "komut")
         add("⏰ ⌚ ⌛", "clock", "saat", "zaman", "time")
+    }
+
+    /** Math signs with their words (English and Turkish): offered on the bar like an emoji ("integral" -> ∫) and found by the emoji / symbol panel's search. */
+    private val mathTable: List<Pair<String, String>> = listOf(
+        "∫" to "integral; integrate; integration; belirli integral; antiderivative",
+        "∬" to "double integral; cift integral",
+        "∮" to "contour integral; line integral; kontur integral",
+        "∑" to "sum; sigma; summation; total; toplam; toplama; sigma toplam; seri",
+        "∏" to "product; pi product; carpim; carpma; capraz",
+        "√" to "root; square root; sqrt; radical; karekok; kok; karekök; kare kok",
+        "∛" to "cube root; kupkok; kup kok; küp kök",
+        "π" to "pi; pi sayisi; 3.14; circle constant",
+        "∞" to "infinity; infinite; sonsuz; sonsuzluk; limit",
+        "≈" to "approx; approximately; approximate; about; almost equal; yaklasik; yaklasik olarak; takriben; yaklasik esit",
+        "≠" to "not equal; unequal; different; esit degil; esit degildir; farkli",
+        "≤" to "less or equal; less than or equal; kucuk esit; kucuk veya esit; en fazla; at most",
+        "≥" to "greater or equal; greater than or equal; buyuk esit; buyuk veya esit; en az; at least",
+        "±" to "plus minus; plusminus; arti eksi; arti-eksi",
+        "×" to "times; multiply; multiplication; multiplied; carpi; carpma; carp; carpim",
+        "÷" to "divide; division; divided; bolu; bolme; bol",
+        "∂" to "partial; partial derivative; turev; kismi turev; kismi; derivative; diferansiyel",
+        "∆" to "delta; increment; change; fark; degisim; delta fark",
+        "∇" to "nabla; del; gradient; gradyan",
+        "°" to "degree; degrees; derece; aci; angle; sicaklik",
+        "∈" to "element of; belongs; member; elemani; ait; icinde",
+        "∉" to "not element; not member; elemani degil",
+        "⊂" to "subset; alt kume; altkume",
+        "∪" to "union; birlesim; kume birlesimi",
+        "∩" to "intersection; kesisim; kume kesisimi",
+        "∅" to "empty set; bos kume; null set; bos",
+        "∀" to "for all; forall; her; herhangi; evrensel",
+        "∃" to "exists; there exists; var; vardir; mevcut",
+        "¬" to "not; negation; degil; olumsuz",
+        "∧" to "and; logical and; ve; mantiksal ve",
+        "∨" to "or; logical or; veya; mantiksal veya",
+        "⇒" to "implies; implication; therefore; gerektirir; ise; icerir",
+        "⇔" to "iff; if and only if; equivalent; esdeger; ancak ve ancak",
+        "∴" to "therefore; dolayisiyla; bu nedenle; o halde",
+        "∵" to "because; since; cunku; madem",
+        "≡" to "identical; congruent; equivalent; ozdes; denk",
+        "∝" to "proportional; orantili; dogru orantili",
+        "∠" to "angle; aci; acisi",
+        "⊥" to "perpendicular; dik; diklik",
+        "∥" to "parallel; paralel",
+        "‰" to "per mille; permille; promil; binde",
+        "%" to "percent; percentage; yuzde",
+        "µ" to "micro; mikro; mu",
+        "Ω" to "omega; ohm; direnc",
+        "θ" to "theta; teta",
+        "λ" to "lambda; dalga boyu; wavelength",
+        "α" to "alpha; alfa",
+        "β" to "beta",
+        "γ" to "gamma",
+        "σ" to "standard deviation; standart sapma",
+        "²" to "squared; square; kare; karesi; ussu 2",
+        "³" to "cubed; cube; kup; kupu; ussu 3",
+        "ⁿ" to "power; exponent; us; ussu; kuvvet",
+        "½" to "half; yarim; yarisi; buçuk; bucuk",
+        "¼" to "quarter; ceyrek; ceyregi",
+        "¾" to "three quarters; ucte dort",
+        "ℝ" to "real numbers; reel sayilar; gercek sayilar",
+        "ℕ" to "natural numbers; dogal sayilar",
+        "ℤ" to "integers; tam sayilar",
+        "ℚ" to "rational numbers; rasyonel sayilar",
+        "ℂ" to "complex numbers; karmasik sayilar",
+        "⌊" to "floor; taban; tam deger",
+        "⌈" to "ceiling; ceil; tavan",
+        "′" to "prime; asal; turev isareti; dakika",
+        "∼" to "tilde; similar; benzer",
+        "→" to "tends to; maps to; yaklasir; limit oku"
+    ).map { (sym, kws) -> sym to kws.split(';').map { norm(it.trim()) }.filter { it.isNotEmpty() }.joinToString(";") }
+
+    private val mathItems: List<EmojiItem> by lazy { mathTable.map { (s, k) -> EmojiItem(s, 11, k) } }
+    private val mathWordIndex: Map<String, List<String>> by lazy {
+        val m = LinkedHashMap<String, MutableList<String>>()
+        mathTable.forEach { (s, k) -> k.split(';').forEach { w -> if (w.isNotEmpty()) m.getOrPut(w) { ArrayList() }.let { if (s !in it) it += s } } }
+        m
+    }
+
+    /** Everyday words that are also keywords of a sign: found by the panel's search, but never pushed onto the bar while typing. */
+    private val mathPlain: Set<String> = setOf("and", "or", "not", "ve", "veya", "her", "var", "ise", "us", "about", "bos", "kok", "kare", "kup", "fark", "ait", "icinde", "angle", "change", "total",
+        "since", "because", "cunku", "madem", "half", "power", "different", "farkli", "degil", "sum", "root", "del", "mu", "yarim", "bol", "carp", "aci", "dik", "limit", "ceil", "floor", "taban", "tavan",
+        "prime", "asal", "dakika", "beta", "gamma", "olumsuz", "denk", "kuvvet", "benzer", "similar", "equivalent", "product", "square", "cube", "micro", "mikro").mapTo(HashSet()) { norm(it) }
+
+    /** Math signs for a typed word: a whole keyword (or its Turkish stem), up to three. */
+    fun mathFor(word: String): List<String> {
+        val w = norm(word).trim()
+        if (w.length < 2 || !w.all(Char::isLetter) || w in mathPlain) return emptyList()
+        return (mathWordIndex[w] ?: mathWordIndex[stem(w)] ?: emptyList()).take(3)
+    }
+
+    /** Math signs whose words fit every word of [q] (whole word, or the start of a word of three letters or more). */
+    private fun mathSearch(q: List<String>): List<EmojiItem> {
+        if (q.isEmpty()) return emptyList()
+        return mathItems.filter { it0 ->
+            val toks = it0.kw.split(';', ' ').filter { t -> t.isNotEmpty() }
+            q.all { w -> val s = stem(w); toks.any { t -> t == w || t == s || (w.length >= 3 && t.startsWith(w)) } }
+        }
     }
 
     internal fun isPredictionQuery(query: String): Boolean {
@@ -255,6 +359,7 @@ object EmojiData {
     fun unpack(slot: String): List<String> = if (slot.startsWith(EMOJI_PACK)) slot.drop(1).split(EMOJI_SEP).filter { it.isNotEmpty() } else listOf(slot)
 
     fun isSymbolSuggestion(text: String): Boolean {
+        if (text in mathLetters) return true
         if (text.isBlank() || text.any(Char::isLetterOrDigit)) return false
         var i = 0
         while (i < text.length) {
@@ -300,6 +405,16 @@ object EmojiData {
     fun search(all: List<EmojiItem>, query: String, max: Int = 150): List<EmojiItem> {
         val q = norm(query).split(' ').filter { it.isNotEmpty() }
         if (q.isEmpty()) return emptyList()
+        // math signs (∫ ∑ √ π …) that fit the words come first
+        val math = mathSearch(q)
+        if (math.isEmpty()) return searchEmoji(all, q, max)
+        val mset = math.map { it.e }.toSet()
+        return (math + searchEmoji(all, q, max).filter { it.e !in mset }).take(max)
+    }
+
+    private val mathLetters = setOf("π", "Ω", "θ", "λ", "α", "β", "γ", "σ", "µ")
+
+    private fun searchEmoji(all: List<EmojiItem>, q: List<String>, max: Int): List<EmojiItem> {
         // the fast path: every word is in the keywords as it is
         val plain = all.asSequence().filter { it.kw.isNotEmpty() && q.all { w -> it.kw.contains(w) } }.take(max).toList()
         if (plain.size >= 12) return plain

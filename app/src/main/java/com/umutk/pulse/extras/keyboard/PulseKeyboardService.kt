@@ -3557,7 +3557,13 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         if (!st.plain) runCatching {
             val bt = currentInputConnection?.getTextBeforeCursor(60, 0)?.toString().orEmpty()
             val ans = KbCalc.answerFor(bt) ?: currencyAnswer(bt)
-            if (ans != null) { calcText = ans; slotWords = arrayOf("", "", ""); st.slots = listOf("", ans.trim(), ""); target = null; return }
+            if (ans != null) {
+                // the answer takes the middle; the left and the right keep the usual words (the recent ones, then the common ones), so the bar is never half empty
+                calcText = ans
+                val side = commonNext(st.lang, st.shift > 0)
+                val l0 = side.getOrElse(0) { "" }; val r0 = side.getOrElse(1) { "" }
+                slotWords = arrayOf(l0, "", r0); st.slots = listOf(l0, ans.trim(), r0); target = null; return
+            }
         }
         detectLang()
         val typed = word.toString(); val code = st.lang; val l = lang; val prev = prevWord; val prev2 = prevWord2; val up = st.shift > 0
