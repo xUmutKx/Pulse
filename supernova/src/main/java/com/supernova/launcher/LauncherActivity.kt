@@ -1058,6 +1058,16 @@ class LauncherActivity :
             return
         }
         PulseBridge.refreshGames(this)
+        // Pulse: the home screen is clean by default (no page bar sliding at the bottom, no swipe arrow); an older saved choice is cleared once
+        getSharedPreferences("pulse_home", MODE_PRIVATE).let { sp ->
+            if (!sp.getBoolean("clean1", false)) {
+                sp.edit().putBoolean("clean1", true).apply()
+                viewModel.setAll(listOf(
+                    com.supernova.launcher.data.PrefWrite(com.supernova.launcher.data.Pref.pageIndicatorStyle, IndicatorStyle.NONE),
+                    com.supernova.launcher.data.PrefWrite(Pref.drawerSwipeIndicator, false)
+                ))
+            }
+        }
         if (stoppedLocked && stoppedOnce && !com.supernova.launcher.ui.BlackFade.locked(this)) {
             stoppedLocked = false
             com.supernova.launcher.ui.BlackFade.run(this, com.supernova.launcher.ui.BlackFade.UNLOCK_MS)
