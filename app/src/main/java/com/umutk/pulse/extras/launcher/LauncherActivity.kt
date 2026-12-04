@@ -91,6 +91,9 @@ class LauncherActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (com.umutk.pulse.StandaloneSetup.gate(this)) return
         Cfg.load(this); Opt.load(this)
+        // Supernova's home (Material / AMOLED) goes on top of this activity at once, in this same home task, before this window draws a frame
+        LauncherPrefs.load(this)
+        SupernovaHome.open(this)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         // rounded corners are not part of the Compose insets, so the side inset is read from the window insets here
         ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { v, insets -> sideInsetPx = insetPx(insets); ViewCompat.onApplyWindowInsets(v, insets) }

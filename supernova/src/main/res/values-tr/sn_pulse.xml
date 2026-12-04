@@ -3,4 +3,14 @@
     <string name="sn_pulse">Pulse</string>
     <string name="sn_pulse_looks">Başlatıcı görünümü</string>
     <string name="sn_pulse_looks_sub">Windows 11, 10, 7, XP, 95, Windows Phone ve diğer Pulse görünümleri</string>
+    <string name="accent_white">Beyaz</string>
+    <string name="accent_custom">Özel</string>
+    <string name="chip_pulse_store">Pulse mağaza</string>
+    <string name="chip_fdroid">F-Droid</string>
+    <string name="sn_home_widgets">Widget\'lar</string>
+    <string name="sn_home_wallpapers">Duvar kâğıtları</string>
+    <string name="sn_home_edit">Ana ekranı düzenle</string>
+    <string name="sn_home_settings">Ayarlar</string>
+    <string name="sn_lock_app">Kilitle</string>
+    <string name="sn_unlock_app">Kilidi aç</string>
 </resources>

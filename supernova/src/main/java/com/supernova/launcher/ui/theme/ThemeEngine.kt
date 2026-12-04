@@ -30,6 +30,9 @@ enum class ThemeMode {
 // ThemeOverlay defined in themes.xml.
 @kotlinx.serialization.Serializable(with = AccentColor.Names::class)
 enum class AccentColor(val colorRes: Int, val overlayRes: Int) {
+    // Pulse: white is the default accent (highlights only; the surfaces stay AMOLED black), and any colour (CUSTOM, accentCustomColor)
+    WHITE(R.color.accentWhite, R.style.ThemeOverlay_Supernova_White),
+    CUSTOM(R.color.accentCustom, R.style.ThemeOverlay_Supernova_Custom),
     BLUE(R.color.accentBlue, R.style.ThemeOverlay_Supernova_Blue),
     INDIGO(R.color.accentIndigo, R.style.ThemeOverlay_Supernova_Indigo),
     PURPLE(R.color.accentPurple, R.style.ThemeOverlay_Supernova_Purple),
@@ -42,7 +45,7 @@ enum class AccentColor(val colorRes: Int, val overlayRes: Int) {
     CYAN(R.color.accentCyan, R.style.ThemeOverlay_Supernova_Cyan);
 
     // Its name in the store and in a backup, read back leniently.
-    object Names : SettingEnumSerializer<AccentColor>("AccentColor", entries, BLUE)
+    object Names : SettingEnumSerializer<AccentColor>("AccentColor", entries, WHITE)
 
     companion object {
         fun fromName(name: String): AccentColor = Names.parse(name)
@@ -134,8 +137,26 @@ object ThemeEngine {
         activity.theme.applyStyle(accent.overlayRes, true)
     }
 
+    // The accent with the custom colour: CUSTOM rewrites the Custom overlay's colours first (Android 11+), else the nearest curated one.
+    fun applyAccent(activity: Activity, prefs: com.supernova.launcher.data.LauncherPrefs) {
+        if (prefs.accentColor != AccentColor.CUSTOM) { applyAccent(activity, prefs.accentColor); return }
+        val custom = customAccent(prefs)
+        if (overrideColors(activity, CustomAccent.accentColors(activity, custom))) {
+            activity.theme.applyStyle(R.style.ThemeOverlay_Supernova_Custom, true)
+        } else {
+            activity.theme.applyStyle(CustomAccent.nearest(activity, custom).overlayRes, true)
+        }
+    }
+
+    // The custom accent colour (accentCustomColor, "#RRGGBB"), opaque; white when it does not read.
+    fun customAccent(prefs: com.supernova.launcher.data.LauncherPrefs): Int =
+        runCatching { android.graphics.Color.parseColor(prefs.accentCustomColor.trim()) or 0xFF000000.toInt() }.getOrDefault(android.graphics.Color.WHITE)
+
     fun accentColor(context: Context, accent: AccentColor): Int =
         context.getColor(accent.colorRes)
+
+    fun accentColor(context: Context, prefs: com.supernova.launcher.data.LauncherPrefs): Int =
+        if (prefs.accentColor == AccentColor.CUSTOM) customAccent(prefs) else context.getColor(prefs.accentColor.colorRes)
 
     // The settings screens' accent: the Settings style's own Accent when one
     // is picked (any colour, #233), else the curated Accent color. Returns the
@@ -147,8 +168,8 @@ object ThemeEngine {
         val text = CustomAccent.textColors(activity, CustomAccent.settingsText(activity, prefs))
         if (custom == null) {
             overrideColors(activity, text)
-            applyAccent(activity, prefs.accentColor)
-            return accentColor(activity, prefs.accentColor)
+            applyAccent(activity, prefs)
+            return accentColor(activity, prefs)
         }
         val overlay = if (overrideColors(activity, text + CustomAccent.accentColors(activity, custom))) {
             R.style.ThemeOverlay_Supernova_Custom

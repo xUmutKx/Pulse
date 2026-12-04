@@ -136,7 +136,7 @@ class OnboardingActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        ThemeEngine.applyAccent(this, viewModel.state.value.prefs.accentColor)
+        ThemeEngine.applyAccent(this, viewModel.state.value.prefs)
         binding = ActivityOnboardingBinding.inflate(layoutInflater)
         setContentView(binding.root)
         step = savedInstanceState?.getInt(KEY_STEP, STEP_WELCOME) ?: STEP_WELCOME
@@ -605,7 +605,7 @@ class OnboardingActivity : AppCompatActivity() {
     private fun buildShapes(): View {
         setTexts(R.string.onboarding_shape_title, "")
         liveText = binding.onboardingSubtitle to { prefs -> getString(EnumLabels.of(prefs.iconShape)) }
-        val accent = ThemeEngine.accentColor(this, prefs.accentColor)
+        val accent = ThemeEngine.accentColor(this, prefs)
         val views = OnboardingChoices.SHAPES.map { shape ->
             val swatch = ShapeSwatchView(this)
             swatch.shape = shape
@@ -631,7 +631,7 @@ class OnboardingActivity : AppCompatActivity() {
         val renderer = IconRenderer(this)
         val current = prefs
         val custom = CustomShapeSpec.decode(current.iconShapeCustom)
-        val accent = ThemeEngine.accentColor(this, current.accentColor)
+        val accent = ThemeEngine.accentColor(this, current)
         val views = OnboardingChoices.Finish.entries.map { finish ->
             val image = ImageView(this)
             if (source != null) {

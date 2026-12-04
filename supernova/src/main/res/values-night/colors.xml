@@ -1,11 +1,14 @@
 <resources>
     <!-- Pulse: the dark palette is AMOLED black (pure #000000 page and drawer). -->
     <color name="background">#000000</color>
-    <color name="surface">#121212</color>
+    <color name="surface">#000000</color>
+    <!-- Pulse: black on black, so cards, sheets and dialogs carry a hairline edge. -->
+    <color name="surfaceOutline">#2EFFFFFF</color>
     <color name="drawerBackground">#000000</color>
     <color name="textPrimary">#FFFFFF</color>
     <color name="textSecondary">#B3FFFFFF</color>
-    <color name="raised">#1C1C1C</color>
+    <color name="raised">#000000</color>
+    <color name="accentWhiteText">#FFFFFF</color>
     <color name="accentBlueText">#82B8FF</color>
     <color name="accentIndigoText">#9DA6D9</color>
     <color name="accentPurpleText">#BB7CCC</color>
@@ -24,7 +27,7 @@
     <color name="settingsBox">#8CFFFFFF</color>
     <color name="settingsStepBg">#1AFFFFFF</color>
     <color name="settingsPickerTile">#0FFFFFFF</color>
-    <color name="settingsBand">#0A0A0A</color>
+    <color name="settingsBand">#000000</color>
     <color name="settingsWarn">#FFB077</color>
     <color name="settingsWarnTile">#29FFB077</color>
     <color name="settingsOk">#5FD3A6</color>

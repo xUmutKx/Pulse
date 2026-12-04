@@ -59,7 +59,7 @@
         android:visibility="gone" />
 
     <!-- The id stays so the adapter's CompoundButton handling is untouched. -->
-    <androidx.appcompat.widget.SwitchCompat
+    <com.google.android.material.materialswitch.MaterialSwitch
         android:id="@+id/settingSwitch"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"

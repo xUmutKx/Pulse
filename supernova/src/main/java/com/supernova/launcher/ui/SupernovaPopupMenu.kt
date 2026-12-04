@@ -280,14 +280,25 @@ class SupernovaPopupMenu(
     private var actionStrip: LinearLayout? = null
     private val actionStrips = mutableListOf<LinearLayout>()
 
-    // The icons shared out evenly over the rows they fill, so six actions
-    // sit three and three rather than five over a lone one (#237).
+    // Every action icon in ONE row, no labels: when they do not all fit the screen at 48dp each, every button shrinks
+    // evenly (down to 36dp) so the row still fits.
     private fun balanceActionStrips() {
-        if (actionStrips.size < 2) return
+        if (actionStrips.isEmpty()) return
         val buttons = actionStrips.flatMap { strip -> List(strip.childCount) { strip.getChildAt(it) } }
-        val perRow = (buttons.size + actionStrips.size - 1) / actionStrips.size
+        if (buttons.isEmpty()) return
         actionStrips.forEach { it.removeAllViews() }
-        buttons.forEachIndexed { index, button -> actionStrips[index / perRow].addView(button) }
+        val first = actionStrips.first()
+        actionStrips.drop(1).forEach { (it.parent as? android.view.ViewGroup)?.removeView(it) }
+        actionStrips.retainAll(listOf(first))
+        actionStrip = first
+        val screen = context.resources.displayMetrics.widthPixels - context.dp(SHADOW_PAD_DP * 2 + 16)
+        val size = (screen / buttons.size).coerceIn(context.dp(36), context.dp(ACTION_ICON_DP))
+        val pad = (size * ACTION_ICON_PAD_DP / ACTION_ICON_DP)
+        buttons.forEach { b ->
+            b.layoutParams = LinearLayout.LayoutParams(size, size)
+            b.setPadding(pad, pad, pad, pad)
+            first.addView(b)
+        }
     }
 
     // An action as an icon alone: its name is its tooltip (held) and what a
@@ -443,7 +454,7 @@ class SupernovaPopupMenu(
         return popup.contentView
     }
 
-    fun show(anchor: View, touchX: Float? = null): SupernovaPopupMenu {
+    fun show(anchor: View, touchX: Float? = null, touchY: Float? = null): SupernovaPopupMenu {
         // Before measuring: a menu long-pressed out of the drawer or the
         // search overlay opens with the keyboard up otherwise.
         anchor.hideKeyboardForWindow()
@@ -468,6 +479,9 @@ class SupernovaPopupMenu(
 
         val location = IntArray(2)
         anchor.getLocationInWindow(location)
+        // A point (the home screen's long-press): the menu opens at the finger, below it or above when there is no room.
+        val anchorHeight = if (touchY != null) 0 else anchor.height
+        if (touchY != null) location[1] = touchY.toInt()
         // Positions are the popup window's, and the window is the menu plus
         // its shadow gutter on every side - so what is clamped to the screen is
         // the menu, and the offsets handed to the window are the menu's minus
@@ -485,10 +499,10 @@ class SupernovaPopupMenu(
         // bottom tab bar) had its last row under them.
         val navBar = androidx.core.view.ViewCompat.getRootWindowInsets(anchor)
             ?.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
-        val spaceBelow = window.height - navBar - (location[1] + anchor.height)
+        val spaceBelow = window.height - navBar - (location[1] + anchorHeight)
         val cardTop =
             if (spaceBelow < cardHeight + gap) location[1] - cardHeight - gap
-            else location[1] + anchor.height + gap
+            else location[1] + anchorHeight + gap
         // The application window's token, never the anchor's own: a folder
         // card is itself a panel window, and the window manager refuses a
         // panel whose parent is another panel (BadTokenException on a member
@@ -634,10 +648,10 @@ class SupernovaPopupMenu(
         // gutter is transparent and may hang off the screen.
         private const val ELEVATION_DP = 8
         private const val SHADOW_PAD_DP = 22
-        // The action icons: a 48dp touch target round a 20dp glyph, five a row.
+        // The action icons: a 48dp touch target round a 20dp glyph, all in one row.
         private const val ACTION_ICON_DP = 48
         private const val ACTION_ICON_PAD_DP = 14
-        private const val ACTION_ICONS_PER_ROW = 5
+        private const val ACTION_ICONS_PER_ROW = 32
         // Row geometry from the menu's edge: the icons' centre line, the
         // labels' start, and how far the shortcut card and tile groups sit in.
         private const val ICON_CENTER_DP = 28

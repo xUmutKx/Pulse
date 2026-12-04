@@ -193,7 +193,7 @@ internal object OnboardingChoices {
         accents: Map<AccentColor, Int>,
         random: Random
     ): List<PrefWrite<*>> {
-        val accent = AccentColor.entries.random(random)
+        val accent = AccentColor.entries.filter { it != AccentColor.CUSTOM }.random(random)
         return compose(
             prefs, profile, night,
             SHAPES.drop(1).random(random),
@@ -226,7 +226,7 @@ internal object OnboardingChoices {
     // them for the controls.
     fun wallpaperWrites(wallpaperColor: Int?, accents: Map<AccentColor, Int>): List<PrefWrite<*>> = listOf(
         PrefWrite(Pref.paletteSource, PaletteSourceMode.WALLPAPER),
-        PrefWrite(Pref.accentColor, wallpaperColor?.let { nearestAccent(it, accents) } ?: AccentColor.BLUE)
+        PrefWrite(Pref.accentColor, wallpaperColor?.let { nearestAccent(it, accents) } ?: AccentColor.WHITE)
     )
 
     // The colour step's pick: an accent when the palette is seeded with one
@@ -240,9 +240,9 @@ internal object OnboardingChoices {
     fun nearestAccent(color: Int, accents: Map<AccentColor, Int>): AccentColor {
         val hsv = FloatArray(HSV)
         Color.colorToHSV(color, hsv)
-        if (hsv[1] < GREY_SATURATION) return AccentColor.BLUE
+        if (hsv[1] < GREY_SATURATION) return AccentColor.WHITE
         val hue = hsv[0]
-        return accents.minBy { (_, value) ->
+        return accents.filterKeys { it != AccentColor.WHITE && it != AccentColor.CUSTOM }.minBy { (_, value) ->
             val other = FloatArray(HSV)
             Color.colorToHSV(value, other)
             val apart = abs(other[0] - hue)

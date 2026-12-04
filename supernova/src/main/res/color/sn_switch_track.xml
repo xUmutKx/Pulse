@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pulse: the track. On: the accent; off: black (the outline draws its edge). -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:alpha="0.38" android:color="?attr/colorAccent" android:state_enabled="false" android:state_checked="true" />
+    <item android:color="#1FFFFFFF" android:state_enabled="false" />
+    <item android:color="?attr/colorAccent" android:state_checked="true" />
+    <item android:color="#FF000000" />
+</selector>

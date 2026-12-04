@@ -275,6 +275,8 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
+    "home" to tr("Launcher: Supernova (AMOLED black, Material 3 switches, white accent with your own colour, a widget picker with every widget, hide several apps, Pulse lock) next to a collapsed group of Windows looks. Game hub opens as a shelf.",
+        "Başlatıcı: Supernova (AMOLED siyah, Material 3 anahtarlar, beyaz vurgu ve kendi rengin, tüm widget'ları listeleyen seçici, birden çok uygulamayı gizleme, Pulse kilidi) ve kapalı bir Windows görünümleri grubu. Oyun merkezi raf olarak açılır."),
     "search" to tr("Circle to Search: instant text selection with a thin underline, kept cookies, a Lens-style camera page. Keyboard: a cleaned word list, safer autocorrect, landscape Ctrl and Alt, clipboard keeps screenshots.",
         "Aramaya Çember: anında metin seçimi ve ince alt çizgi, saklanan çerezler, Lens benzeri kamera sayfası. Klavye: temizlenmiş kelime listesi, daha güvenli otomatik düzeltme, yatayda Ctrl ve Alt, pano ekran görüntülerini saklar."),
     "chat" to tr("Messages: chats open as real bubbles with a close button, picture and profile menu at the top left, gradient themes with animated backgrounds, fixed the file picker crash.",

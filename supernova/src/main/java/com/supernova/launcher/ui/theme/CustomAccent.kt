@@ -96,8 +96,8 @@ object CustomAccent {
     fun nearest(context: Context, accent: Int): AccentColor {
         val hsv = FloatArray(HSV_SIZE)
         Color.colorToHSV(accent, hsv)
-        if (hsv[1] < GREY_SATURATION) return AccentColor.BLUE
-        return AccentColor.entries.minBy { entry ->
+        if (hsv[1] < GREY_SATURATION) return AccentColor.WHITE
+        return AccentColor.entries.filter { it != AccentColor.WHITE && it != AccentColor.CUSTOM }.minBy { entry ->
             val other = FloatArray(HSV_SIZE)
             Color.colorToHSV(context.getColor(entry.colorRes), other)
             val gap = kotlin.math.abs(other[0] - hsv[0])

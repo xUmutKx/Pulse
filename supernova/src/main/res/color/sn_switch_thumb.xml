@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pulse: the Material 3 switch's knob. On: the colour on the accent (black on the white accent); off: grey on black. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:color="#61FFFFFF" android:state_enabled="false" />
+    <item android:color="?attr/colorOnPrimary" android:state_checked="true" />
+    <item android:color="#FF9E9E9E" />
+</selector>

@@ -393,7 +393,8 @@ class LauncherActivity :
     private data class PendingApk(val sourceDir: String, val split: Boolean)
     private var pendingApk: PendingApk? = null
 
-    private var appliedAccent: AccentColor = AccentColor.BLUE
+    private var appliedAccent: AccentColor = AccentColor.WHITE
+    private var appliedCustomAccent: String = ""
     private var lastRenderedState: LauncherUiState? = null
     // What the dock currently shows; see dockSignature. Null forces a rebuild.
     private var renderedDock: List<Any?>? = null
@@ -615,7 +616,7 @@ class LauncherActivity :
             override fun defaultPage(): Int = viewModel.state.value.model.defaultPage
             override fun pageViewFor(page: Int): View? = attachedPageView(page)
             override fun accentColor(): Int =
-                ThemeEngine.accentColor(this@LauncherActivity, viewModel.state.value.prefs.accentColor)
+                ThemeEngine.accentColor(this@LauncherActivity, viewModel.state.value.prefs)
             override fun jumpToPage(page: Int) {
                 binding.workspacePager.setCurrentItem(
                     workspaceAdapter.centerPosition(page), Animations.scrollPages(viewModel.state.value.prefs)
@@ -664,7 +665,8 @@ class LauncherActivity :
         window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
         viewModel.onDisplayDensity(resources.displayMetrics.densityDpi)
         appliedAccent = viewModel.state.value.prefs.accentColor
-        ThemeEngine.applyAccent(this, appliedAccent)
+        appliedCustomAccent = viewModel.state.value.prefs.accentCustomColor
+        ThemeEngine.applyAccent(this, viewModel.state.value.prefs)
         binding = ActivityLauncherBinding.inflate(layoutInflater)
         setContentView(binding.root)
         rememberConfiguration(resources.configuration)
@@ -726,6 +728,13 @@ class LauncherActivity :
             this, screenOffReceiver,
             android.content.IntentFilter(Intent.ACTION_SCREEN_OFF),
             androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        // Pulse: the Home key (see homeKeyReceiver); a system broadcast, so it reaches a receiver that is not exported
+        @Suppress("DEPRECATION")
+        androidx.core.content.ContextCompat.registerReceiver(
+            this, homeKeyReceiver,
+            android.content.IntentFilter(Intent.ACTION_CLOSE_SYSTEM_DIALOGS),
+            androidx.core.content.ContextCompat.RECEIVER_EXPORTED
         )
     }
 
@@ -967,6 +976,7 @@ class LauncherActivity :
         if (::feed.isInitialized) feed.release()
         WallpaperManager.getInstance(this).removeOnColorsChangedListener(wallpaperColorsListener)
         runCatching { unregisterReceiver(screenOffReceiver) }
+        runCatching { unregisterReceiver(homeKeyReceiver) }
         // It takes itself off once the dock has settled; a destroy can come
         // first, and the window it is on may be handed to the next instance.
         if (::binding.isInitialized) binding.root.viewTreeObserver.removeOnPreDrawListener(dockChromeWatch)
@@ -1011,8 +1021,37 @@ class LauncherActivity :
         }
     }
 
+    // Pulse: a home press while an app is in front brings Pulse's home task (with this activity on top) back without any intent for
+    // this activity, and one made on the home screen itself sends nothing at all. The system's "homekey" close-dialogs broadcast
+    // marks both, and they are handled as the home intent a singleTask launcher would get (homePressed).
+    private var newIntentSinceStart = false
+    private var stoppedOnce = false
+    private var homeKeyAt = 0L
+    private val homeKeyReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context, intent: Intent) {
+            if (intent.getStringExtra("reason") != "homekey") return
+            homeKeyAt = SystemClock.uptimeMillis()
+            // on the home screen itself: the press is the launcher's (closes the drawer, goes to the default page ...)
+            if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) && !startedSinceResume) homePressed(fromApp = false)
+        }
+    }
+
+    private fun homePressed(fromApp: Boolean) {
+        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        if (fromApp) home.addFlags(Intent.FLAG_ACTIVITY_BROUGHT_TO_FRONT)
+        runCatching { onNewIntent(home) }
+    }
+
     override fun onStart() {
         super.onStart()
+        // Pulse's launcher look is no longer Supernova's (a Windows look was picked): Pulse's own home under this one shows
+        if (!PulseBridge.stillHome(this)) {
+            finish()
+            @Suppress("DEPRECATION") overridePendingTransition(0, 0)
+            return
+        }
+        PulseBridge.refreshGames(this)
+        newIntentSinceStart = false
         MainStallWatch.start()
         startedSinceResume = true
         widgets.startListening()
@@ -1035,6 +1074,7 @@ class LauncherActivity :
     }
 
     override fun onStop() {
+        stoppedOnce = true
         // The launched app covers the launcher now: its circle can go, and
         // the lifted icon comes back.
         launchPrelude.clear()
@@ -1048,6 +1088,15 @@ class LauncherActivity :
 
     override fun onResume() {
         super.onResume()
+        // Back from an app by Home: the home task came up with no intent for this activity; the press is handled as one
+        if (startedSinceResume && stoppedOnce && !newIntentSinceStart && SystemClock.uptimeMillis() - homeKeyAt < HOME_KEY_WINDOW_MS) homePressed(fromApp = true)
+        // Settings' Add card → Widget (left by Settings, which cannot send an intent here)
+        if (pendingAddFeedWidget) {
+            pendingAddFeedWidget = false
+            com.supernova.launcher.ui.OpenDialogs.dismissAll(this)
+            if (viewModel.state.value.prefs.feedEnabled) feed.open()
+            cards.addWidget()
+        }
         // Cleared after onNewIntent, which runs first on the way back in.
         startedSinceResume = false
         // The launcher is what the user is looking at again, so a drawer still
@@ -1073,7 +1122,11 @@ class LauncherActivity :
         if (::binding.isInitialized) pageSwipeGuard.onTouch(ev)
         // A press on the home screen: a home press after it is the user's
         // own, not the close of an unlock prompt that just went (#135).
-        if (ev.actionMasked == MotionEvent.ACTION_DOWN) privateSpaceCard.prompt.onHomeTouched()
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            privateSpaceCard.prompt.onHomeTouched()
+            downRawX = ev.rawX
+            downRawY = ev.rawY
+        }
         if (::pageDrag.isInitialized && pageDrag.isActive) {
             pageDrag.onTouch(ev)
             return true
@@ -1513,7 +1566,8 @@ class LauncherActivity :
                 if (openUri(engine.searchUrl(query))) hideDrawer()
             },
             onChipSearch = { chip, query ->
-                if (openUri(chip.url(query), chip.fallbackUrl(query))) hideDrawer()
+                if (chip == com.supernova.launcher.search.SearchChip.PULSE_STORE && PulseBridge.openStore(this, query)) hideDrawer()
+                else if (openUri(chip.url(query), chip.fallbackUrl(query))) hideDrawer()
             },
             // Deferred: `search` is initialized right after the drawer, and
             // this only runs on a user tap.
@@ -1911,8 +1965,11 @@ class LauncherActivity :
                     if (!state.loaded) return@collect
                     widgets.rebindRestoredWidgets(state.model)
                     ThemeEngine.applyMode(this@LauncherActivity, state.prefs)
-                    if (state.prefs.accentColor != appliedAccent) {
+                    if (state.prefs.accentColor != appliedAccent ||
+                        (state.prefs.accentColor == AccentColor.CUSTOM && state.prefs.accentCustomColor != appliedCustomAccent)
+                    ) {
                         appliedAccent = state.prefs.accentColor
+                        appliedCustomAccent = state.prefs.accentCustomColor
                         recreate()
                         return@collect
                     }
@@ -2795,6 +2852,7 @@ class LauncherActivity :
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        newIntentSinceStart = true
         // Settings' Add card chose a widget: the feed opens and the picker
         // comes up over it (only the launcher can bind one).
         if (intent.getBooleanExtra(EXTRA_ADD_FEED_WIDGET, false)) {
@@ -2899,6 +2957,15 @@ class LauncherActivity :
     }
 
     private fun launchApp(app: LaunchableApp, anchor: View? = null) {
+        // A hidden app (found by search) opens only past Pulse's lock; with no lock set it opens as before.
+        if (viewModel.isAppHidden(app) && PulseBridge.lockReady(this)) {
+            PulseBridge.unlock(this, app.packageName) { launchAppNow(app, null) }
+            return
+        }
+        launchAppNow(app, anchor)
+    }
+
+    private fun launchAppNow(app: LaunchableApp, anchor: View?) {
         launchWithAnimation(anchor) { bounds, options ->
             runLogged("launch app") {
                 viewModel.appCatalog().launch(app, bounds, options)
@@ -3227,6 +3294,17 @@ class LauncherActivity :
         }
     }
 
+    // Pulse's app lock for this app (Pulse's lock screen guards it when it opens); only with Pulse present.
+    private fun addLockRow(menu: SupernovaPopupMenu, packageName: String?) {
+        packageName ?: return
+        if (!PulseBridge.present || packageName == this.packageName) return
+        val locked = PulseBridge.isLocked(this, packageName)
+        menu.addRow(getString(if (locked) R.string.sn_unlock_app else R.string.sn_lock_app), R.drawable.ic_menu_lock) {
+            if (locked) PulseBridge.unlock(this, packageName) { PulseBridge.setLocked(this, packageName, false) }
+            else PulseBridge.setLocked(this, packageName, true)
+        }
+    }
+
     // The configurable extra rows (popupItemsHome/popupItemsDrawer). HIDE is
     // added by the drawer menu itself so it keeps its historical position.
     private fun addExtraRows(menu: SupernovaPopupMenu, extras: Set<PopupExtraRow>, app: LaunchableApp) {
@@ -3389,16 +3467,9 @@ class LauncherActivity :
             menu.addRow(getString(R.string.hide_app), R.drawable.ic_menu_hide) {
                 viewModel.setAppHidden(app, true)
                 source?.dismiss()
-                // Where it went, and the way back.
-                // Raised over the drawer and the search window it was hidden
-                // from: at its own elevation it drew under them, and a tap
-                // on Undo opened the app beneath (#137).
-                Snackbar.make(binding.root, getString(R.string.app_hidden, app.label), Snackbar.LENGTH_LONG)
-                    .setAction(R.string.undo) { viewModel.setAppHidden(app, false) }
-                    .apply { view.elevation = dp(OVER_OVERLAYS_ELEVATION_DP) }
-                    .show()
             }
         }
+        addLockRow(menu, app.packageName)
         addExtraRows(menu, extras, app)
 
         // Drawer semantics: tapping a shortcut pins it to the workspace. A
@@ -3667,6 +3738,7 @@ class LauncherActivity :
                         ),
                         app
                     )
+                    addLockRow(menu, app.packageName)
                 }
                 addExportPngRow(menu, anchor, item.label)
                 // Workspace semantics: tapping a shortcut launches it.
@@ -4182,6 +4254,7 @@ class LauncherActivity :
                 PopupRows.decode(viewModel.state.value.prefs.popupItemsHome, PopupRows.homeDefaults),
                 app
             )
+            addLockRow(menu, app.packageName)
         }
         addExportPngRow(menu, memberView, member.label)
         member.packageName?.let { pkg ->
@@ -4620,7 +4693,7 @@ class LauncherActivity :
             if (drawer.hiddenAppsShown) {
                 menu.addRow(getString(R.string.hide_hidden_apps), R.drawable.ic_menu_hide) { drawer.toggleHiddenApps() }
             } else {
-                menu.addRow(getString(R.string.show_hidden_apps), R.drawable.ic_menu_show) { drawer.toggleHiddenApps() }
+                menu.addRow(getString(R.string.show_hidden_apps), R.drawable.ic_menu_show) { PulseBridge.unlock(this, "") { drawer.toggleHiddenApps() } }
             }
             menu.addRow(getString(R.string.hide_apps), R.drawable.ic_menu_hide) { showHiddenAppsChecklist() }
         } else {
@@ -4647,6 +4720,10 @@ class LauncherActivity :
 
     // Settings' Hidden apps picker, from the All tab's menu.
     private fun showHiddenAppsChecklist() {
+        PulseBridge.unlock(this, "") { showHiddenAppsChecklistNow() }
+    }
+
+    private fun showHiddenAppsChecklistNow() {
         val apps = viewModel.state.value.apps
         val checked = apps.map { viewModel.isAppHidden(it) }.toBooleanArray()
         val checklist = com.supernova.launcher.ui.AppChecklist(
@@ -5193,41 +5270,35 @@ class LauncherActivity :
     // (DESKTOP_PREVIEWS); backup lives in Settings.
     // Empty-space long-press: edit mode (zoomed page, home marker,
     // Wallpapers/Settings chips, peeking add sheet).
+    // Where the last press went down: the home menu opens there.
+    private var downRawX = 0f
+    private var downRawY = 0f
+
+    // A hold on empty home: the home menu at the finger (widgets, wallpapers, edit, hidden apps, settings). A hold never lifts
+    // the page any more; edit mode (from this menu) still moves pages from its own previews.
     override fun onCanvasLongPress() {
-        if (editMode.isOpen) {
-            startPageDrag()
-            return
-        }
-        editMode.enter()
+        if (::editMode.isInitialized && editMode.isOpen) return
+        showHomeMenu()
     }
 
-    // A long-press on a page in edit mode: the rest of the stream moves the
-    // page, so the pager and the canvas let it go.
-    private fun startPageDrag() {
-        if (com.supernova.launcher.ui.DesktopLock.refused(this, viewModel) || !pageDrag.start()) return
-        val now = android.os.SystemClock.uptimeMillis()
-        val cancel = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, 0f, 0f, 0)
-        super.dispatchTouchEvent(cancel)
-        cancel.recycle()
+    private fun showHomeMenu() {
+        drag.activeItemPopup?.dismiss()
+        val menu = newItemPopup()
+        menu.addRow(getString(R.string.sn_home_widgets), R.drawable.ic_menu_widgets) { widgets.showPicker() }
+        menu.addRow(getString(R.string.sn_home_wallpapers), R.drawable.ic_wallpaper) { showWallpaperSources() }
+        menu.addRow(getString(R.string.sn_home_edit), R.drawable.ic_edit_home) { if (::editMode.isInitialized) editMode.enter() }
+        menu.addRow(getString(R.string.hide_apps), R.drawable.ic_menu_hide) { showHiddenAppsChecklist() }
+        menu.addRow(getString(R.string.sn_home_settings), R.drawable.ic_tab_settings) {
+            startActivity(Intent(this, SettingsActivity::class.java))
+        }
+        drag.activeItemPopup = menu
+        menu.show(binding.root, downRawX, downRawY)
+        menu.makeModal()
     }
 
-    // In edit mode a long-press on an icon, folder or widget lifts its page
-    // like one on empty space: a page full of icons (an imported layout, say)
-    // has no empty spot to hold. True when edit mode took the press.
-    private fun liftPageFromItem(view: View, item: LauncherItem): Boolean {
-        val taken = ::editMode.isInitialized && editMode.isOpen && !desktopLocked &&
-            item.container == ContainerType.WORKSPACE
-        // An item on a neighbouring page peeking at the edge doesn't lift the
-        // page in view.
-        if (taken && item.page == workspaceAdapter.realPage(binding.workspacePager.currentItem)) {
-            // The page's picture is drawn as it lifts: without the press
-            // highlight still on the held item.
-            view.isPressed = false
-            view.jumpDrawablesToCurrentState()
-            startPageDrag()
-        }
-        return taken
-    }
+    // A hold on an item never lifts its page any more (the page drag on hold is gone): the item gets its own menu and drag.
+    @Suppress("UNUSED_PARAMETER")
+    private fun liftPageFromItem(view: View, item: LauncherItem): Boolean = false
 
     // The live view rendering this page, when the pager still has one: with
     // infinite scroll, the copy nearest the one in view.
@@ -5450,6 +5521,8 @@ class LauncherActivity :
 
     companion object {
         private const val LISTENER_REBIND_CHECK_MS = 5000L
+        // How long after the "homekey" broadcast a return to the home counts as made by Home.
+        private const val HOME_KEY_WINDOW_MS = 3000L
 
         // Every live launcher activity, for closeOtherLaunchers. Main thread
         // only.
@@ -5457,6 +5530,18 @@ class LauncherActivity :
 
         // Settings' Add card → Widget: pick and bind one onto a new feed card.
         const val EXTRA_ADD_FEED_WIDGET = "extra_add_feed_widget"
+
+        // Pulse: this activity lives in Pulse's home task (started by Pulse's home activity, never with a task of its own), so
+        // another screen cannot hand it an intent; it leaves its request here and brings the home task up (goHome).
+        @Volatile var pendingAddFeedWidget = false
+
+        // Brings the home (Pulse's home task, with this activity on top) to the front.
+        fun goHome(c: android.content.Context) {
+            runCatching {
+                c.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(c.packageName)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
+            }
+        }
 
         // Same vertical bias the gesture detector uses for swipe-up/down.
         private const val DRAWER_PULL_BIAS = 1.2f

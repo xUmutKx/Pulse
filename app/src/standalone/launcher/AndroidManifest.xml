@@ -615,7 +615,7 @@
         <provider android:name="com.umutk.pulse.extras.palette.PaletteIconProvider" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.IconDefault" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.PulseLauncherIcon" android:targetActivity="com.umutk.pulse.extras.launcher.LauncherActivity" android:exported="true"
-            android:label="Launcher" android:icon="@mipmap/ic_ti_11" android:roundIcon="@mipmap/ic_ti_11">
+            android:label="Launcher" android:icon="@mipmap/ic_launcher_amoled" android:roundIcon="@mipmap/ic_launcher_amoled">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
         </activity-alias>
     </application>

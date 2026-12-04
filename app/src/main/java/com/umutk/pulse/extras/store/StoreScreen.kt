@@ -112,8 +112,10 @@ fun ExtraStoreScreen(onBack: () -> Unit = {}) {
     var modules by remember { mutableStateOf(StoreCatalog.load(ctx)) }
     var offline by remember { mutableStateOf(false) }
     var tab by rememberSaveable { mutableStateOf(StoreTab.STORE) }
-    var searching by rememberSaveable { mutableStateOf(false) }
-    var query by rememberSaveable { mutableStateOf("") }
+    // a search handed over by the launcher's app drawer ("Search in Pulse Store"): the store opens on it
+    val askedQuery = remember { (ctx as? android.app.Activity)?.intent?.getStringExtra("store_query").orEmpty() }
+    var searching by rememberSaveable { mutableStateOf(askedQuery.isNotBlank()) }
+    var query by rememberSaveable { mutableStateOf(askedQuery) }
     var category by rememberSaveable { mutableStateOf<String?>(null) }
     var openKey by rememberSaveable { mutableStateOf<String?>(null) }
     var askRemove by remember { mutableStateOf<ExtraModule?>(null) }

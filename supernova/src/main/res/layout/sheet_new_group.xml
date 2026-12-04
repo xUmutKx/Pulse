@@ -80,7 +80,7 @@
         android:textColor="@color/textSecondary"
         android:textSize="@dimen/text_secondary" />
 
-    <androidx.appcompat.widget.SwitchCompat
+    <com.google.android.material.materialswitch.MaterialSwitch
         android:id="@+id/newGroupKeep"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

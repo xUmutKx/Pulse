@@ -104,19 +104,21 @@
                 android:resource="@xml/accessibility_service_config" />
         </service>
 
-        <!-- Pulse's launcher hands the home screen to this activity (no HOME filter of its own; Pulse keeps that role) -->
+        <!-- Pulse's launcher hands the home screen to this activity (no HOME filter of its own; Pulse keeps that role). It is started
+             inside Pulse's home task, on top of Pulse's home activity (singleTop, no task of its own): Home brings it back already
+             drawn, and it never shows in recents as an app of its own. -->
         <activity
             android:name="com.supernova.launcher.LauncherActivity"
             android:process=":launcher"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation"
             android:windowSoftInputMode="adjustNothing"
             android:exported="false"
-            android:launchMode="singleTask"
+            android:launchMode="singleTop"
             android:resumeWhilePausing="true"
             android:stateNotNeeded="true"
             android:excludeFromRecents="true"
-            android:theme="@style/Theme.Supernova"
-            android:taskAffinity="" />
+            android:screenOrientation="unspecified"
+            android:theme="@style/Theme.Supernova" />
 
         <receiver
             android:name="com.supernova.launcher.widget.WidgetHostRestoredReceiver"

@@ -168,6 +168,10 @@ fun TerminalPage(windows: Boolean = false) {
         // neofetch is part of the terminal, as if it were installed
         if (c == "neofetch" || c.startsWith("neofetch ")) { TermSession.text += "$ $c\n" + neofetchOut(ctx, if (windows) com.umutk.pulse.T.id else null); cmd = ""; return }
         if (c == "clear") { TermSession.text = ""; cmd = ""; return }
+        // the launcher looks the settings no longer list (One UI, ColorOS ...): "launcher look <id>", "launcher look" alone lists them
+        if (c == "launcher look" || c.startsWith("launcher look ")) {
+            TermSession.text += "$ $c\n" + com.umutk.pulse.extras.launcher.LauncherPrefs.lookCommand(ctx, c.removePrefix("launcher look").trim()) + "\n"; cmd = ""; return
+        }
         TermSession.send(c); cmd = ""
     }
     // Windows 11: the terminal window is see-through (the desktop shows behind the text), as Settings is

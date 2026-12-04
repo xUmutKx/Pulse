@@ -231,7 +231,7 @@ data class LauncherPrefs(
     val drawerRows: Int = 0,
     // Opening the drawer focuses search and shows the IME; the keyboard goes
     // back down with the sheet on close.
-    val drawerAutoKeyboard: Boolean = true,
+    val drawerAutoKeyboard: Boolean = false,
     // Paged drawer style only, the Horizontal Scroll group:
     // wrap past the last page, and the effect used between pages.
     val drawerInfiniteScroll: Boolean = false,
@@ -252,7 +252,7 @@ data class LauncherPrefs(
     val drawerTabsNoSwipe: Boolean = false,
     val drawerTabsLoop: Boolean = false,
     // The top row over the drawer list: the recently opened apps.
-    val drawerFrequentRow: Boolean = true,
+    val drawerFrequentRow: Boolean = false,
     // Keep the scroll position across close/reopen instead of resetting to top.
     val drawerRememberPosition: Boolean = false,
     // Hide the drawer when an app is launched from it; false keeps it open
@@ -276,7 +276,8 @@ data class LauncherPrefs(
     // When on, the drawer follows iconScale and its scale slider hides. On
     // by default.
     val drawerMatchDesktop: Boolean = true,
-    val drawerBgOpacity: Float = 1f,
+    // Pulse: semi-transparent black by default, the wallpaper showing through
+    val drawerBgOpacity: Float = 0.6f,
     // On by default.
     val drawerFastScroller: Boolean = true,
     // Overscrolling past the bottom of the drawer list opens global search.
@@ -395,7 +396,10 @@ data class LauncherPrefs(
     // past midnight (defaults: 19:00-07:00).
     val themeScheduleStart: Int = 1140,
     val themeScheduleEnd: Int = 420,
-    val accentColor: AccentColor = AccentColor.BLUE,
+    // Pulse: white by default (highlights only; backgrounds stay black)
+    val accentColor: AccentColor = AccentColor.WHITE,
+    // The CUSTOM accent, "#RRGGBB" (colour picker and hex field in Look > Accent colour).
+    val accentCustomColor: String = "#FFFFFF",
     // "" = follow the theme; else #AARRGGBB.
     val drawerBgColor: String = "",
     val folderBgColor: String = "",
@@ -410,7 +414,8 @@ data class LauncherPrefs(
     val showScrims: Boolean = false,
     val wallpaperZoom: Boolean = true,
     // New installs go on the home screen. On by default.
-    val autoAddApps: Boolean = true,
+    // Pulse: off by default (new apps go to the drawer only)
+    val autoAddApps: Boolean = false,
     val labelFont: LabelFont = LabelFont.DEFAULT,
     // One line everywhere by default: a wrapped name reads as a
     // broken word ("OpenWeathe" over "r"). Per-surface overrides in
@@ -502,7 +507,8 @@ data class LauncherPrefs(
     val popupGroupShortcuts: Boolean = false,
     // The menu's own actions (Remove, Widgets, App info...) as one row of
     // icons, named by their tooltips, instead of a labelled row each.
-    val popupActionIcons: Boolean = false,
+    // Pulse: one row of icons by default
+    val popupActionIcons: Boolean = true,
     // Long-press menu layout (ui/PopupMenuStyle name): BLOCK/PILLS/ANDROID12.
     val popupStyle: PopupMenuStyle = PopupMenuStyle.BLOCK,
     // Optional popup rows (ui/SupernovaPopupMenu PopupRows tokens, comma

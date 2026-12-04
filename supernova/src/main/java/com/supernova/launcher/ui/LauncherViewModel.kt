@@ -684,7 +684,7 @@ class LauncherViewModel(
             app,
             prefs.paletteSource,
             prefs.paletteSeed,
-            fallbackSeed = com.supernova.launcher.ui.theme.ThemeEngine.accentColor(app, prefs.accentColor)
+            fallbackSeed = com.supernova.launcher.ui.theme.ThemeEngine.accentColor(app, prefs)
         )
         val night = isNightMode(prefs)
         val bg = palette.tone(
@@ -1110,13 +1110,15 @@ class LauncherViewModel(
         val sort = current.prefs.drawerSort
         val byUsage = sort == com.supernova.launcher.ui.DrawerSort.MOST_USED ||
             sort == com.supernova.launcher.ui.DrawerSort.RECENTLY_USED
+        // Pulse: the games Game Hub holds live there, not in the drawer (PulseBridge.games is empty without Game Hub's entry)
+        val games = com.supernova.launcher.PulseBridge.games
         val inputs = listOf(
             current.apps, hidden, current.model.appOverrides, sort,
             launchCounts.takeIf { byUsage }, recentLaunches.takeIf { byUsage },
-            java.util.Locale.getDefault()
+            java.util.Locale.getDefault(), games
         )
         visibleAppsMemo?.takeIf { it.matches(inputs) }?.let { return it.value.first }
-        val apps = sortedApps(withOverrides(current.apps.filterNot { it.privateSpace || hiddenKey(it) in hidden }))
+        val apps = sortedApps(withOverrides(current.apps.filterNot { it.privateSpace || hiddenKey(it) in hidden || it.packageName in games }))
         visibleAppsMemo = Memo(inputs, apps to apps.map(::hiddenKey))
         return apps
     }
@@ -1146,8 +1148,13 @@ class LauncherViewModel(
 
     // The apps search matches: the drawer's and the unlocked private
     // space's, plus the hidden ones when the user wants them found.
-    fun searchableApps(): List<LaunchableApp> =
-        (if (state.value.prefs.searchHiddenApps) appsForPicking() else visibleApps()) + privateApps()
+    fun searchableApps(): List<LaunchableApp> {
+        val games = com.supernova.launcher.PulseBridge.games
+        // the games Game Hub holds are out of the drawer, but search still finds them
+        val gameApps = if (games.isEmpty() || state.value.prefs.searchHiddenApps) emptyList()
+        else withOverrides(state.value.apps.filter { !it.privateSpace && it.packageName in games && hiddenKey(it) !in state.value.prefs.hiddenApps })
+        return (if (state.value.prefs.searchHiddenApps) appsForPicking() else visibleApps()) + gameApps + privateApps()
+    }
 
     // Every app, hidden ones too, under the names the user gave them: what a
     // gesture or icon swipe can open.

@@ -26,6 +26,8 @@ object SearchMarks {
         SearchChip.WIKIPEDIA -> R.string.chip_wikipedia
         SearchChip.SPOTIFY -> R.string.chip_spotify
         SearchChip.GOOGLE -> R.string.chip_google
+        SearchChip.PULSE_STORE -> R.string.chip_pulse_store
+        SearchChip.FDROID -> R.string.chip_fdroid
     }
 
     // False with every provider unticked: there is no "Search with" to show.
@@ -41,6 +43,7 @@ object SearchMarks {
             else -> null
         }
         return (listOfNotNull(engine) + configured).distinct()
+            .filter { it != SearchChip.PULSE_STORE || com.supernova.launcher.PulseBridge.present }
     }
 
     fun entries(
@@ -94,7 +97,7 @@ object SearchMarks {
     // Circles regardless of the icon-shape pref: these read as buttons in a
     // row of their own, not as launcher icons.
     private fun renderInstalled(context: Context, chip: SearchChip, renderer: IconRenderer): Drawable? =
-        chip.iconPackage
+        (if (chip == SearchChip.PULSE_STORE) context.packageName else chip.iconPackage)
             ?.let { pkg -> runCatching { context.packageManager.getApplicationIcon(pkg) }.getOrNull() }
             ?.let { renderer.render(it, shape = IconShape.CIRCLE) }
 }

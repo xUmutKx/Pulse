@@ -152,7 +152,7 @@ object WidgetPickerGroups {
             val appLabel = runCatching {
                 pm.getApplicationLabel(pm.getApplicationInfo(packageName, 0)).toString()
             }.getOrNull() ?: return@mapNotNull null
-            val icon = icons.app(packageName, mySerial)
+            val icon = runCatching { icons.app(packageName, mySerial) }.getOrNull()
                 ?: runCatching { pm.getApplicationIcon(packageName) }.getOrNull()
             val infos = widgetsByPackage[packageName].orEmpty()
             val resolves = shortcutsByPackage[packageName].orEmpty()
@@ -221,7 +221,7 @@ object WidgetPickerGroups {
                     val app = runCatching { launcherApps.getApplicationInfo(packageName, 0, user) }.getOrNull()
                         ?: return@mapNotNull null
                     val appLabel = pm.getUserBadgedLabel(app.loadLabel(pm), user).toString()
-                    val icon = icons.app(packageName, serial)
+                    val icon = runCatching { icons.app(packageName, serial) }.getOrNull()
                         ?: runCatching { pm.getUserBadgedIcon(app.loadIcon(pm), user) }.getOrNull()
                     WidgetPickerGroup("$serial/$packageName", appLabel, icon, infos.size, 0) {
                         WidgetPickerContents(widgetEntries(context, infos, appLabel, icon, grid), emptyList())

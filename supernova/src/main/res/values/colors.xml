@@ -2,6 +2,7 @@
     <!-- Light palette; values-night carries the dark one. -->
     <color name="background">#F4F5F7</color>
     <color name="surface">#FFFFFF</color>
+    <color name="surfaceOutline">#00000000</color>
     <color name="accent">#2E89FF</color>
     <color name="drawerBackground">#FFFFFF</color>
     <color name="textPrimary">#11161D</color>
@@ -19,6 +20,10 @@
     <color name="onWallpaper">#FFFFFFFF</color>
 
     <!-- Accent swatches for the theme picker. -->
+    <!-- Pulse: white, the default accent; black text and icons on it. -->
+    <color name="accentWhite">#FFFFFF</color>
+    <color name="accentWhiteText">#11161D</color>
+    <color name="onAccentWhite">#FF000000</color>
     <color name="accentBlue">#2E89FF</color>
     <color name="accentIndigo">#5C6BC0</color>
     <color name="accentPurple">#8E24AA</color>

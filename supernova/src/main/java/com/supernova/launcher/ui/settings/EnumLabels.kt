@@ -127,6 +127,8 @@ object EnumLabels {
         com.supernova.launcher.search.SearchChip.WIKIPEDIA -> R.string.chip_wikipedia
         com.supernova.launcher.search.SearchChip.SPOTIFY -> R.string.chip_spotify
         com.supernova.launcher.search.SearchChip.GOOGLE -> R.string.chip_google
+        com.supernova.launcher.search.SearchChip.PULSE_STORE -> R.string.chip_pulse_store
+        com.supernova.launcher.search.SearchChip.FDROID -> R.string.chip_fdroid
     }
 
     @StringRes
@@ -185,6 +187,8 @@ object EnumLabels {
 
     @StringRes
     fun of(accent: AccentColor): Int = when (accent) {
+        AccentColor.WHITE -> R.string.accent_white
+        AccentColor.CUSTOM -> R.string.accent_custom
         AccentColor.BLUE -> R.string.accent_blue
         AccentColor.INDIGO -> R.string.accent_indigo
         AccentColor.PURPLE -> R.string.accent_purple

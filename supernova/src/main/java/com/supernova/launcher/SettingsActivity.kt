@@ -509,7 +509,7 @@ class SettingsActivity : AppCompatActivity() {
                 val prefs = viewModel.state.value.prefs
                 val palette = com.supernova.launcher.ui.theme.PaletteFactory.resolve(
                     this, prefs.paletteSource, prefs.paletteSeed,
-                    com.supernova.launcher.ui.theme.ThemeEngine.accentColor(this, prefs.accentColor)
+                    com.supernova.launcher.ui.theme.ThemeEngine.accentColor(this, prefs)
                 )
                 ColorSheet(this, palette, default).show(title, current, onPick)
             },
@@ -622,11 +622,9 @@ class SettingsActivity : AppCompatActivity() {
                 com.supernova.launcher.ui.FeedAddSheet.show(
                     this, viewModel,
                     onWidget = {
-                        startActivity(
-                            Intent(this, LauncherActivity::class.java)
-                                .putExtra(LauncherActivity.EXTRA_ADD_FEED_WIDGET, true)
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        )
+                        // the launcher sits in Pulse's home task: the request waits for it there, and Home brings it up
+                        LauncherActivity.pendingAddFeedWidget = true
+                        LauncherActivity.goHome(this)
                     },
                     onShortcuts = {
                         com.supernova.launcher.ui.CustomCardEditorSheet
@@ -765,7 +763,7 @@ class SettingsActivity : AppCompatActivity() {
     private fun recreateForAccent(prefs: LauncherPrefs) {
         if (stylePickerOpen) return
         val accent = com.supernova.launcher.ui.theme.CustomAccent.settingsAccent(this, prefs)
-            ?: ThemeEngine.accentColor(this, prefs.accentColor)
+            ?: ThemeEngine.accentColor(this, prefs)
         val text = com.supernova.launcher.ui.theme.CustomAccent.settingsText(this, prefs)
         if (accent != appliedAccent || text != appliedText) {
             appliedAccent = accent
@@ -1790,7 +1788,7 @@ class SettingsActivity : AppCompatActivity() {
         dialogBinding.colorRow.setOnClickListener {
             val palette = com.supernova.launcher.ui.theme.PaletteFactory.resolve(
                 this, prefs.paletteSource, prefs.paletteSeed,
-                com.supernova.launcher.ui.theme.ThemeEngine.accentColor(this, prefs.accentColor)
+                com.supernova.launcher.ui.theme.ThemeEngine.accentColor(this, prefs)
             )
             ColorSheet(this, palette, com.supernova.launcher.ui.FolderIconDrawable.DEFAULT_PLATE_COLOR)
                 .show(R.string.folder_plate_color, plateColor) { plateColor = it; refresh() }
@@ -2120,10 +2118,11 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun restartLauncher() {
         runLogged("restart launcher") {
-            val intent = Intent(this, LauncherActivity::class.java)
-                .setAction(Intent.ACTION_MAIN)
+            // Pulse's home activity (it holds the HOME role and puts this launcher on top of itself again)
+            val intent = Intent(Intent.ACTION_MAIN)
                 .addCategory(Intent.CATEGORY_HOME)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                .setPackage(packageName)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             val pending = android.app.PendingIntent.getActivity(
                 applicationContext,
                 0,

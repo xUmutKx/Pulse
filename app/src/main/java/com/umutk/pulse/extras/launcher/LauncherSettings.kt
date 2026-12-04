@@ -143,7 +143,7 @@ private fun LauncherSettingsPages(back: () -> Unit, fromLauncher: Boolean, start
             }
         }
         if (cat == "look") Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            ValueRow("palette", tr("Look", "Görünüm"), tr(cur.nameEn, cur.nameTr)) { pickLook = true }
+            ValueRow("palette", tr("Look", "Görünüm"), if (cur.id == "material" || cur.id == "amoled") "Supernova" else tr(cur.nameEn, cur.nameTr)) { pickLook = true }
             // the same stock pictures as Pulse's settings for this look; the choice is kept in the launcher
             val walls = wallsFor(cur.id)
             ValueRow("image", tr("Wallpaper", "Duvar kağıdı"), if (walls.isEmpty()) "-" else "${(LauncherPrefs.wallIndex(cur.id) + 1).coerceAtMost(walls.size)}/${walls.size}") {
@@ -475,27 +475,35 @@ private fun LauncherSettingsPages(back: () -> Unit, fromLauncher: Boolean, start
             // the width of a card comes from the dialog's measured width (a width taken from the screen made the third card of every row squeeze); capped so an unbounded width cannot blow it up
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
             val itemW = ((maxWidth - 16.dp) / 3).coerceIn(56.dp, 110.dp)
-            // the Windows looks first; the others (One UI, ColorOS, Terminal, Material, AMOLED) wait in a small folded line, open only when one of them is the look in use
-            val winIds = setOf("win11", "win10", "win7", "winphone", "xp", "win95")
-            var otherOpen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(LauncherPrefs.look !in winIds) }
-            val shownLooks = if (otherOpen) LauncherLooks.all else LauncherLooks.all.filter { it.id in winIds }
+            // Supernova (the Material and AMOLED looks in one) first; the Windows looks (and the Terminal) wait in a folded group.
+            // One UI and ColorOS are not listed: they stay reachable from Pulse's terminal ("launcher look oneui").
+            val winIds = setOf("win11", "win10", "win7", "winphone", "xp", "win95", "terminal")
+            var otherOpen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(LauncherPrefs.look in winIds) }
+            val winLooks = LauncherLooks.all.filter { it.id in winIds }
+            @Composable
+            fun Card(id: String, en: String, trName: String, sel: Boolean, pickId: String) {
+                Column(Modifier.width(itemW).clickable { LauncherPrefs.look = pickId; save(); pickLook = false }
+                    .border(if (sel) 2.dp else 1.dp, if (sel) com.umutk.pulse.Look.accent else T.line, RoundedCornerShape(8.dp)).padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    LookPicture(id, Modifier.fillMaxWidth().aspectRatio(.62f))
+                    Text(tr(en, trName), color = T.text, fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(top = 3.dp))
+                }
+            }
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                shownLooks.chunked(3).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        row.forEach { l ->
-                            val sel = l.id == LauncherPrefs.look
-                            Column(Modifier.width(itemW).clickable { LauncherPrefs.look = l.id; save(); pickLook = false }
-                                .border(if (sel) 2.dp else 1.dp, if (sel) com.umutk.pulse.Look.accent else T.line, RoundedCornerShape(8.dp)).padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                LookPicture(l.id, Modifier.fillMaxWidth().aspectRatio(.62f))
-                                Text(tr(l.nameEn, l.nameTr), color = T.text, fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(top = 3.dp))
-                            }
-                        }
-                        repeat(3 - row.size) { Spacer(Modifier.width(itemW)) }
-                    }
+                val nova = LauncherPrefs.look == "material" || LauncherPrefs.look == "amoled"
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Card("amoled", "Supernova", "Supernova", nova, if (nova) LauncherPrefs.look else "amoled")
                 }
                 Row(Modifier.fillMaxWidth().clickable { otherOpen = !otherOpen }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(tr("Other looks", "Diğer görünümler"), color = T.sub, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    com.umutk.pulse.PIcon("apps", T.sub, 16.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Text(tr("Windows looks", "Windows görünümleri"), color = T.sub, fontSize = 12.sp, modifier = Modifier.weight(1f))
                     com.umutk.pulse.PIcon(if (otherOpen) "up" else "down", T.sub, 16.dp)
+                }
+                if (otherOpen) winLooks.chunked(3).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { l -> Card(l.id, l.nameEn, l.nameTr, l.id == LauncherPrefs.look, l.id) }
+                        repeat(3 - row.size) { Spacer(Modifier.width(itemW)) }
+                    }
                 }
             }
             }

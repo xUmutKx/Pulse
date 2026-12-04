@@ -623,7 +623,8 @@ class SearchController(
             surface.dismiss()
         },
         onChip = { chip, query ->
-            if (onOpenUri(chip.url(query), chip.fallbackUrl(query))) surface.dismiss()
+            if (chip == SearchChip.PULSE_STORE && com.supernova.launcher.PulseBridge.openStore(binding.root.context, query)) surface.dismiss()
+            else if (onOpenUri(chip.url(query), chip.fallbackUrl(query))) surface.dismiss()
         },
         onWeb = { web ->
             if (onOpenUri(web.provider.searchUrl(web.query), null)) surface.dismiss()

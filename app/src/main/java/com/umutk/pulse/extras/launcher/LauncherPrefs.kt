@@ -436,6 +436,17 @@ object LauncherPrefs {
 
     private var savedPulse: Triple<Int, String, String>? = null
 
+    /**
+     * The terminal's "launcher look <id>": every launcher look by id, the ones the settings no longer list (One UI, ColorOS) too.
+     * An empty or unknown id lists them. Returns the line the terminal prints.
+     */
+    fun lookCommand(c: Context, id: String): String {
+        val ids = LauncherLooks.all.map { it.id }
+        if (id.isBlank() || id !in ids) return (if (id.isBlank()) "" else "launcher: no look '$id'\n") + "looks: " + ids.joinToString(" ") + "\ncurrent: $look"
+        load(c); look = id; save(c)
+        return "launcher look: $id"
+    }
+
     /** Gives Pulse back its own accent, light/dark and pop-up style, taken aside by [apply]. */
     fun restorePulse() {
         savedPulse?.let { (accent, mode, win) -> Look.accentIdx = accent; Look.mode = mode; Look.windowTheme = win }

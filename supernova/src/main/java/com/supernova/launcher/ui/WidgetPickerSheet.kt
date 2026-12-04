@@ -93,9 +93,10 @@ object WidgetPickerSheet {
             else withContext(Dispatchers.Default) { WidgetPickerGroups.launcherGroup(activity, icons) }
             own?.let { adapter.submit(listOf(it), expandAll = false) }
             val groups = withContext(Dispatchers.Default) {
-                listOfNotNull(own) + WidgetPickerGroups.build(
-                    activity, cellWidthPx, cellHeightPx, cols, rows, filterPackage, filter, icons
-                )
+                // One provider that throws (a bad label or preview) must not leave the picker empty.
+                listOfNotNull(own) + runCatching {
+                    WidgetPickerGroups.build(activity, cellWidthPx, cellHeightPx, cols, rows, filterPackage, filter, icons)
+                }.onFailure { android.util.Log.w("Supernova", "widget picker", it) }.getOrDefault(emptyList())
             }
             if (groups.isEmpty()) {
                 binding.widgetPickerEmpty.visibility = View.VISIBLE

@@ -94,7 +94,10 @@ enum class SearchChip {
     YOUTUBE,
     WIKIPEDIA,
     SPOTIFY,
-    GOOGLE;
+    GOOGLE,
+    // Pulse's own store (opened through PulseBridge, not a link) and F-Droid's search
+    PULSE_STORE,
+    FDROID;
 
     // The app whose launcher icon stands for this provider in the no-results
     // row. Null or not installed falls back to a lettered circle.
@@ -106,6 +109,8 @@ enum class SearchChip {
             WIKIPEDIA -> "org.wikipedia"
             SPOTIFY -> "com.spotify.music"
             GOOGLE -> "com.google.android.googlequicksearchbox"
+            PULSE_STORE -> null
+            FDROID -> "org.fdroid.fdroid"
         }
 
     fun url(query: String): String = when (this) {
@@ -115,6 +120,8 @@ enum class SearchChip {
         WIKIPEDIA -> "https://en.wikipedia.org/wiki/Special:Search?search=${encodeQuery(query)}"
         SPOTIFY -> "https://open.spotify.com/search/${encodeQuery(query)}"
         GOOGLE -> "https://www.google.com/search?q=${encodeQuery(query)}"
+        PULSE_STORE -> "https://search.f-droid.org/?q=${encodeQuery(query)}"
+        FDROID -> "https://search.f-droid.org/?q=${encodeQuery(query)}"
     }
 
     // The web page for a chip whose own link needs an app (market:, geo:),
@@ -131,7 +138,7 @@ enum class SearchChip {
         const val NONE_TOKEN = "NONE"
 
         // What the row drew before it was configurable.
-        val defaults = listOf(PLAY_STORE, MAPS, YOUTUBE, WIKIPEDIA)
+        val defaults = listOf(PULSE_STORE, FDROID, PLAY_STORE, MAPS, YOUTUBE, WIKIPEDIA)
 
         fun decode(raw: String): List<SearchChip> = when {
             raw.isEmpty() -> defaults

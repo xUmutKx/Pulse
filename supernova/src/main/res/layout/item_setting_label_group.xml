@@ -71,7 +71,7 @@
             android:layout_height="32dp"
             android:background="@color/settingsPageDivider" />
 
-        <androidx.appcompat.widget.SwitchCompat
+        <com.google.android.material.materialswitch.MaterialSwitch
             android:id="@+id/labelSwitch"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -233,7 +233,7 @@
                 android:textColor="@color/settingsText"
                 android:textSize="@dimen/text_body" />
 
-            <androidx.appcompat.widget.SwitchCompat
+            <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/labelShadowCheck"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -269,7 +269,7 @@
                 android:textColor="@color/settingsText"
                 android:textSize="@dimen/text_body" />
 
-            <androidx.appcompat.widget.SwitchCompat
+            <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/labelSingleLineCheck"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"

@@ -146,6 +146,7 @@
 
                 <SeekBar
                     android:id="@+id/opacitySeek"
+            style="@style/Widget.Supernova.SeekBar"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
@@ -224,6 +225,7 @@
 
                 <SeekBar
                     android:id="@+id/contrastSeek"
+            style="@style/Widget.Supernova.SeekBar"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"

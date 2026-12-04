@@ -255,6 +255,14 @@ internal fun loadGames(c: Context): List<GameRow> {
     return (installed + hiddenRows + added).distinctBy { it.pkg }.sortedBy { it.name.lowercase() }
 }
 
+/** The games Game Hub lists, read quickly (no shell): the launcher's drawer leaves them out, they are in Game Hub. */
+fun gameHubPackages(c: Context): Set<String> = runCatching {
+    val pm = c.packageManager
+    val sys = pm.getInstalledApplications(0).filter { ai -> ai.packageName != c.packageName && ai.packageName !in NEVER_HIDE &&
+        (ai.packageName in ALWAYS_GAMES || (Build.VERSION.SDK_INT >= 26 && ai.category == ApplicationInfo.CATEGORY_GAME)) }.map { it.packageName }
+    (sys + customSet(c)).filter { it !in NEVER_HIDE }.toSet()
+}.getOrDefault(emptySet())
+
 /** The cover a person picked for a game (at most 3 MB). */
 private const val COVER_MAX = 3L * 1024 * 1024
 internal fun playCoverFile(c: Context, pkg: String) = java.io.File(c.filesDir, "gamehub/play_" + pkg.replace('.', '_') + ".jpg")
@@ -895,6 +903,8 @@ fun GameHubHub(onBack: () -> Unit) {
     var theme by remember {
         val p = prefs(ctx)
         if (!p.getBoolean("shelfDefault", false)) p.edit().putString("theme", "shelf").putBoolean("shelfDefault", true).apply()
+        // the shelf is the default view (once for everyone: the shelf look, the library as the start page, the shelf's covers rather than banners)
+        if (!p.getBoolean("shelfView_v2", false)) p.edit().putString("theme", "shelf").putString("ghLook", "boxshelf").putInt("start", 1).putInt("view", 0).putBoolean("shelfView_v2", true).apply()
         mutableStateOf(p.getString("theme", "shelf") ?: "shelf")
     }
     var themeOpen by remember { mutableStateOf(false) }
@@ -1242,8 +1252,8 @@ fun GameHubHub(onBack: () -> Unit) {
                             if (on) GameMenuService.start(ctx) else GameMenuService.stop(ctx)
                         }
                     }
-                    var coverIdle by remember { mutableStateOf(prefs(ctx).getInt("coverIdle", 30)) }
-                    ChoiceRow(pal, "lock", tr("Screen cover when idle", "Boşta ekran kapağı"), listOf(0 to tr("Off", "Kapalı"), 15 to "15 s", 30 to "30 s", 60 to "1 min", 120 to "2 min", 300 to "5 min"), coverIdle) { k -> coverIdle = k; prefs(ctx).edit().putInt("coverIdle", k).apply() }
+                    var coverIdle by remember { mutableStateOf(prefs(ctx).getInt("coverIdle2", 0)) }
+                    ChoiceRow(pal, "lock", tr("Screen cover when idle", "Boşta ekran kapağı"), listOf(0 to tr("Off", "Kapalı"), 15 to "15 s", 30 to "30 s", 60 to "1 min", 120 to "2 min", 300 to "5 min"), coverIdle) { k -> coverIdle = k; prefs(ctx).edit().putInt("coverIdle2", k).apply() }
                     SectionTitle(pal, tr("Access", "Erişim"))
                     Text(
                         when (mode) {
@@ -1648,6 +1658,8 @@ private fun daysPlayed(c: Context, pkg: String, days: Int): Int = runCatching {
  */
 class GameMenuService : android.app.Service() {
     companion object {
+        private const val CHANNEL = "game_menu2"
+        private const val ACTION_MENU = "com.umutk.pulse.gamehub.MENU"
         fun enabled(c: Context) = prefs(c).getBoolean("menu", true)
         fun start(c: Context) { runCatching { val i = android.content.Intent(c, GameMenuService::class.java); if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i) } }
         fun stop(c: Context) { c.stopService(android.content.Intent(c, GameMenuService::class.java)) }
@@ -1744,16 +1756,33 @@ class GameMenuService : android.app.Service() {
     override fun onCreate() {
         super.onCreate()
         val nm = getSystemService(android.app.NotificationManager::class.java)
-        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(com.umutk.pulse.QuietChannel("game_menu", "Game Hub", android.app.NotificationManager.IMPORTANCE_MIN))
-        val n = androidx.core.app.NotificationCompat.Builder(this, "game_menu").setSmallIcon(android.R.drawable.stat_notify_sync).setContentTitle("Game Hub").setOngoing(true).setSilent(true).build()
-        runCatching { if (Build.VERSION.SDK_INT >= 34) startForeground(22, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(22, n) }
+        // a visible notification (the old channel was "minimum", which most phones fold away so it looked like none): the game's name and a Menu button
+        if (Build.VERSION.SDK_INT >= 26) { runCatching { nm.deleteNotificationChannel("game_menu") }; nm.createNotificationChannel(com.umutk.pulse.QuietChannel(CHANNEL, "Game Hub", android.app.NotificationManager.IMPORTANCE_LOW)) }
+        runCatching { if (Build.VERSION.SDK_INT >= 34) startForeground(22, note(null), android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(22, note(null)) }
         if (!Compat.canOverlay(this)) { stopSelf(); return }
         wm = getSystemService(android.view.WindowManager::class.java)
         Thread { if (Privilege.mode == Privilege.Mode.None) runCatching { Privilege.detect() } }.start()
         h.post(poll)
     }
 
-    override fun onStartCommand(i: android.content.Intent?, f: Int, id: Int): Int = START_STICKY
+    override fun onStartCommand(i: android.content.Intent?, f: Int, id: Int): Int {
+        // the notification's Menu button: the panel opens over the game on the screen (or closes when it is open)
+        if (i?.action == ACTION_MENU) h.post { shown?.let { pkg -> runCatching { togglePanel(pkg) }.onFailure { android.util.Log.e("GameMenu", "panel", it) } } }
+        return START_STICKY
+    }
+
+    private fun note(pkg: String?): android.app.Notification {
+        val name = pkg?.let { runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(it, 0)).toString() }.getOrNull() }
+        val flags = android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+        val menu = android.app.PendingIntent.getService(this, 1, android.content.Intent(this, GameMenuService::class.java).setAction(ACTION_MENU), flags)
+        val b = androidx.core.app.NotificationCompat.Builder(this, CHANNEL).setSmallIcon(android.R.drawable.stat_notify_sync)
+            .setContentTitle(name ?: "Game Hub").setContentText(if (name != null) tr("Game menu", "Oyun menüsü") else tr("Waiting for a game", "Oyun bekleniyor"))
+            .setOngoing(true).setSilent(true).setShowWhen(false).setPriority(androidx.core.app.NotificationCompat.PRIORITY_LOW)
+        if (pkg != null) b.setContentIntent(menu).addAction(0, tr("Menu", "Menü"), menu)
+        return b.build()
+    }
+
+    private fun renote(pkg: String?) { runCatching { getSystemService(android.app.NotificationManager::class.java).notify(22, note(pkg)) } }
 
     override fun onDestroy() { h.removeCallbacksAndMessages(null); hide(); super.onDestroy() }
 
@@ -1787,6 +1816,7 @@ class GameMenuService : android.app.Service() {
     private fun show(pkg: String) {
         hide()
         shown = pkg
+        renote(pkg)
         val d = resources.displayMetrics.density
         // the handle: a thin line on the edge (a wider strip around it takes the touch); it fades out after 10 seconds untouched and a touch brings it back
         val line = android.view.View(this).apply {
@@ -1818,7 +1848,7 @@ class GameMenuService : android.app.Service() {
                     true
                 }
                 android.view.MotionEvent.ACTION_UP -> {
-                    if (!moved && !revealOnly) togglePanel(pkg)
+                    if (!moved && !revealOnly) runCatching { togglePanel(pkg) }.onFailure { android.util.Log.e("GameMenu", "panel", it); closePanel() }
                     else {
                         val w = resources.displayMetrics.widthPixels
                         val right = ev.rawX > w / 2f
@@ -1838,15 +1868,18 @@ class GameMenuService : android.app.Service() {
     private fun hide() {
         closePanel(); hideFps(); hideCover()
         handle?.let { v -> runCatching { wm.removeView(v) } }
+        if (shown != null) renote(null)
         handle = null; shown = null
     }
 
-    private fun closePanel() { panel?.let { v -> runCatching { wm.removeView(v) } }; panel = null; h.removeCallbacks(fadeOut); h.postDelayed(fadeOut, 10_000L) }
+    private fun closePanel() { panel?.let { v -> runCatching { wm.removeView(v) }; panelClosedAt = android.os.SystemClock.uptimeMillis() }; panel = null; h.removeCallbacks(fadeOut); h.postDelayed(fadeOut, 10_000L) }
+    /** When the panel last closed: a tap on the line closes it through the panel's outside touch first, and must not open it again at once. */
+    private var panelClosedAt = 0L
     /** Fades the handle out (set in show for the handle of the moment). */
     private var fadeOut: Runnable = Runnable {}
     private var revealOnly = false
 
-    private fun togglePanel(pkg: String) { if (panel != null) closePanel() else openPanel(pkg) }
+    private fun togglePanel(pkg: String) { if (panel != null) closePanel() else if (android.os.SystemClock.uptimeMillis() - panelClosedAt > 400) openPanel(pkg) }
 
     private fun sh(cmd: String, done: (Privilege.Out) -> Unit = {}) { Thread { val o = Privilege.run(cmd); h.post { done(o) } }.start() }
 
@@ -1868,8 +1901,9 @@ class GameMenuService : android.app.Service() {
     private var standByOurs = false
     private var lastTouchAt = android.os.SystemClock.elapsedRealtime()
 
-    /** Seconds without a touch in a game before the screen cover comes up (0: never); 30 at first. */
-    private fun idleSecs() = prefs(this).getInt("coverIdle", 30)
+    /** Seconds without a touch in a game before the screen cover comes up (0: never, the default: a touch in the game is not always seen
+     *  by the overlay, so the cover came up by itself in the middle of a game). */
+    private fun idleSecs() = prefs(this).getInt("coverIdle2", 0)
 
     private fun idleCheck(now: Long) {
         // the cover was closed (double tap): the wait starts again from now
@@ -2051,7 +2085,10 @@ class GameMenuService : android.app.Service() {
         val lpPanel = lp(wPanel, -2, px(34), handleY())
         col.measure(android.view.View.MeasureSpec.makeMeasureSpec(wPanel, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.UNSPECIFIED)
         if (col.measuredHeight > maxH) lpPanel.height = maxH
-        if (runCatching { wm.addView(scroll, lpPanel) }.isSuccess) panel = scroll
+        scroll.setOnTouchListener { _, ev -> if (ev.actionMasked == android.view.MotionEvent.ACTION_OUTSIDE) { closePanel(); true } else false }
+        lastTouchAt = android.os.SystemClock.elapsedRealtime()
+        val added = runCatching { wm.addView(scroll, lpPanel) }
+        if (added.isSuccess) panel = scroll else android.util.Log.e("GameMenu", "panel window", added.exceptionOrNull())
     }
 }
 

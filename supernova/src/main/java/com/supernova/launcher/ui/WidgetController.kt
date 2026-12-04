@@ -800,6 +800,18 @@ class WidgetController(
         )
     }
 
+    // The home menu's "Widgets": every provider (Pulse's own included), grouped by app and searchable.
+    fun showPicker() {
+        val prefs = viewModel.state.value.prefs
+        val (cellWidth, cellHeight) = host.currentCellSizePx()
+        WidgetPickerSheet.show(
+            activity, cellWidth, cellHeight, prefs.gridCols, prefs.gridRows,
+            prefs = prefs, onPicked = ::onWidgetPicked,
+            onPickShortcut = host::pickShortcutTarget,
+            icons = WidgetPickerIcons.of(viewModel.appCatalog())
+        )
+    }
+
     // A widget picked for the current page: bound at its first free area.
     fun onWidgetPicked(info: AppWidgetProviderInfo) {
         val prefs = viewModel.state.value.prefs

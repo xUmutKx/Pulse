@@ -256,23 +256,40 @@ object SettingsCatalogue {
     }
 
     // The accent: its dot on the row, and every option's dot in the menu.
+    // Pulse: white (the default), the presets, and Custom: any colour from the picker or a hex code.
     private fun accentRow(context: Context, viewModel: LauncherViewModel, actions: Actions): SettingItem.Row {
-        val accents = AccentColor.entries
+        val presets = listOf(AccentColor.WHITE, AccentColor.BLUE, AccentColor.PURPLE, AccentColor.RED, AccentColor.GREEN, AccentColor.ORANGE)
+        fun listed(current: AccentColor) = (presets + (if (current !in presets && current != AccentColor.CUSTOM) listOf(current) else emptyList()) + AccentColor.CUSTOM)
+        fun swatchOf(prefs: LauncherPrefs, accent: AccentColor) =
+            if (accent == AccentColor.CUSTOM) com.supernova.launcher.ui.theme.ThemeEngine.customAccent(prefs) else context.getColor(accent.colorRes)
         return SettingItem.Row(
             R.string.accent_color,
-            subtitle = { context.getString(EnumLabels.of(it.accentColor)) },
+            subtitle = {
+                if (it.accentColor == AccentColor.CUSTOM) it.accentCustomColor.uppercase() else context.getString(EnumLabels.of(it.accentColor))
+            },
             onClick = {
+                val prefs = viewModel.state.value.prefs
+                val accents = listed(prefs.accentColor)
                 actions.pickChoice(
                     Choice(
                         R.string.accent_color, accents.map { context.getString(EnumLabels.of(it)) },
-                        accents.indexOf(viewModel.state.value.prefs.accentColor),
-                        { viewModel.set(Pref.accentColor, accents[it]) },
-                        swatches = accents.map { context.getColor(it.colorRes) }
+                        accents.indexOf(prefs.accentColor),
+                        { i ->
+                            val pick = accents[i]
+                            if (pick == AccentColor.CUSTOM) {
+                                AccentPicker.show(context, com.supernova.launcher.ui.theme.ThemeEngine.customAccent(prefs)) { hex ->
+                                    viewModel.setAll(listOf(com.supernova.launcher.data.PrefWrite(Pref.accentCustomColor, hex), com.supernova.launcher.data.PrefWrite(Pref.accentColor, AccentColor.CUSTOM)))
+                                }
+                            } else {
+                                viewModel.set(Pref.accentColor, pick)
+                            }
+                        },
+                        swatches = accents.map { swatchOf(prefs, it) }
                     )
                 )
             },
             look = SettingItem.RowLook(
-                R.drawable.ic_style_accent, swatch = { context.getColor(it.accentColor.colorRes) }
+                R.drawable.ic_style_accent, swatch = { swatchOf(it, it.accentColor) }
             )
         )
     }

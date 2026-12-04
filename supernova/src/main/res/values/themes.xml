@@ -18,6 +18,7 @@
         <item name="checkboxStyle">@style/Widget.Supernova.CheckBox</item>
         <item name="radioButtonStyle">@style/Widget.Supernova.RadioButton</item>
         <item name="switchStyle">@style/Widget.Supernova.Switch</item>
+        <item name="materialSwitchStyle">@style/Widget.Supernova.MaterialSwitch</item>
         <item name="textInputStyle">@style/Widget.Supernova.TextInput</item>
         <item name="android:textColorPrimary">@color/textPrimary</item>
         <item name="android:textColorSecondary">@color/textSecondary</item>
@@ -51,6 +52,7 @@
         <item name="checkboxStyle">@style/Widget.Supernova.CheckBox</item>
         <item name="radioButtonStyle">@style/Widget.Supernova.RadioButton</item>
         <item name="switchStyle">@style/Widget.Supernova.Switch</item>
+        <item name="materialSwitchStyle">@style/Widget.Supernova.MaterialSwitch</item>
         <item name="textInputStyle">@style/Widget.Supernova.TextInput</item>
         <item name="android:textColorPrimary">@color/textPrimary</item>
         <item name="android:textColorSecondary">@color/textSecondary</item>
@@ -88,6 +90,15 @@
         <item name="android:textColor">@color/textPrimary</item>
     </style>
 
+
+    <style name="ThemeOverlay.Supernova.White" parent="">
+        <item name="colorPrimary">@color/accentWhite</item>
+        <item name="colorSecondary">@color/accentWhite</item>
+        <item name="colorAccent">@color/accentWhite</item>
+        <item name="colorAccentOnRaised">@color/accentWhiteText</item>
+        <item name="colorOnPrimary">@color/onAccentWhite</item>
+        <item name="colorOnSecondary">@color/onAccentWhite</item>
+    </style>
 
     <style name="ThemeOverlay.Supernova.Blue" parent="">
         <item name="colorPrimary">@color/accentBlue</item>
@@ -264,6 +275,7 @@
         <item name="checkboxStyle">@style/Widget.Supernova.CheckBox</item>
         <item name="radioButtonStyle">@style/Widget.Supernova.RadioButton</item>
         <item name="switchStyle">@style/Widget.Supernova.Switch</item>
+        <item name="materialSwitchStyle">@style/Widget.Supernova.MaterialSwitch</item>
         <item name="textInputStyle">@style/Widget.Supernova.TextInput</item>
     </style>
 
@@ -407,6 +419,26 @@
 
     <style name="Widget.Supernova.Switch" parent="Widget.MaterialComponents.CompoundButton.Switch">
         <item name="android:textColor">@color/textPrimary</item>
+    </style>
+
+    <!-- Pulse: every switch is the Material 3 one (MaterialSwitch), its colours set here so it draws the same under this
+         MaterialComponents theme: the accent track when on, a grey knob in an outlined black track when off. -->
+    <!-- Pulse: the settings sliders drawn as Material 3 sliders (rounded accent track, round handle). -->
+    <style name="Widget.Supernova.SeekBar" parent="Widget.AppCompat.SeekBar">
+        <item name="android:progressDrawable">@drawable/sn_m3_slider_track</item>
+        <item name="android:thumb">@drawable/sn_m3_slider_thumb</item>
+        <item name="android:splitTrack">false</item>
+        <item name="android:minHeight">24dp</item>
+        <item name="android:maxHeight">24dp</item>
+    </style>
+
+    <style name="Widget.Supernova.MaterialSwitch" parent="Widget.Material3.CompoundButton.MaterialSwitch">
+        <item name="android:textColor">@color/textPrimary</item>
+        <item name="thumbTint">@color/sn_switch_thumb</item>
+        <item name="trackTint">@color/sn_switch_track</item>
+        <item name="trackDecorationTint">@color/sn_switch_track_decor</item>
+        <item name="thumbIconTint">?attr/colorAccent</item>
+        <item name="android:minHeight">48dp</item>
     </style>
 
     <!-- Text fields: outlined, rounded to match the plates they sit on. -->
