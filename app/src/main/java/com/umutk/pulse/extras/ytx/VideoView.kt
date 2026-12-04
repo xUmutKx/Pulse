@@ -158,6 +158,7 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import com.umutk.pulse.extras.ui.drawMascot
 
 
 
@@ -1906,7 +1907,7 @@ internal fun Scrubber(
                 "comet" -> drawComet(knobX, ky, knobR, Color(ScrubberStyle.color), wave, left)
                 "custom" -> { val ph = knobR * 3.2f; drawKnobPicture(knobPic!!, knobX, ky, ph, wave) }
                 "cat" -> drawCat(catSheet!!, catFrame, knobX, ky, knobR * 3.2f)
-                else -> if (mascot) com.umutk.pulse.extras.ui.drawMascot(kind, knobX, ky, knobR * 3.2f, catFrame) else drawCircle(playedColor, radius = knobR, center = Offset(knobX, ky))
+                else -> if (mascot) drawMascot(kind, knobX, ky, knobR * 3.2f, catFrame) else drawCircle(playedColor, radius = knobR, center = Offset(knobX, ky))
             }
         }
     }

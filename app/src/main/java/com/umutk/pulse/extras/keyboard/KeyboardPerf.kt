@@ -48,8 +48,8 @@ object KbPerf {
     /** What Android counted for the keyboard since the last charge (needs root or Shizuku). */
     fun batteryLines(c: Context): String? {
         val P = com.umutk.pulse.extras.blackout.Privilege
-        if (P.mode == P.Mode.None) runCatching { P.detect() }
-        if (P.mode == P.Mode.None) return null
+        if (P.mode == com.umutk.pulse.extras.blackout.Privilege.Mode.None) runCatching { P.detect() }
+        if (P.mode == com.umutk.pulse.extras.blackout.Privilege.Mode.None) return null
         return runCatching { P.run("dumpsys batterystats --charged ${c.packageName} | grep -iE 'Estimated power|Uid u0a|Wake lock|Foreground service|Cpu:' | head -20").text }.getOrNull()
             ?.lines()?.map { it.trim() }?.filter { it.isNotBlank() }?.joinToString("\n")?.ifBlank { null }
     }
