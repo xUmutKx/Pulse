@@ -178,11 +178,26 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
                     if (dial.isNotEmpty()) item(key = "sdial") {
                         SpotiQuickGrid(dial.take(8).mapIndexed { i, h -> SpotiItem("d$i", h.title, h.artist, { scope.launch { if (!OnlineMusic.playHere(ctx, dial, i)) OnlineMusic.play(ctx, h) } }) { m -> coil.compose.AsyncImage(h.thumb, null, m.background(androidx.compose.ui.graphics.Color(0xFF333333)), contentScale = ContentScale.Crop) } })
                     }
+                    // "Made for you": daily mixes cut from the suggested songs, each with the first song's cover and its mix name on it
+                    val mixSrc = (dial.drop(8) + list).distinctBy { it.title + it.artist }
+                    if (mixSrc.size >= 6) item(key = "smix") {
+                        val mixes = mixSrc.chunked(12).filter { it.size >= 4 }.take(4)
+                        SpotiShelfBlock(SpotiShelfData(tr("Made for you", "Senin için"), mixes.mapIndexed { i, l ->
+                            SpotiItem("m$i", tr("Daily Mix ${i + 1}", "Günlük Mix ${i + 1}"), l.map { it.artist }.filter { it.isNotBlank() }.distinct().take(3).joinToString(", "),
+                                { scope.launch { if (!OnlineMusic.playHere(ctx, l, 0)) OnlineMusic.play(ctx, l.first()) } }) { m ->
+                                Box(m.background(androidx.compose.ui.graphics.Color(0xFF333333))) {
+                                    coil.compose.AsyncImage(l.first().thumb, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.Transparent, androidx.compose.ui.graphics.Color(0xCC000000)))))
+                                    Text(tr("Daily Mix 0${i + 1}", "Günlük Mix 0${i + 1}"), color = androidx.compose.ui.graphics.Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.BottomStart).padding(8.dp))
+                                }
+                            }
+                        }))
+                    }
                     if (lists.isNotEmpty()) item(key = "slists") {
                         SpotiShelfBlock(SpotiShelfData(tr("Suggestions", "Öneriler"), lists.mapIndexed { i, al -> SpotiItem("l$i", al.title, al.artist, { show(al.title) { OnlineArtists.albumSongs(ctx, al) } }) { m -> coil.compose.AsyncImage(al.thumb, null, m.background(androidx.compose.ui.graphics.Color(0xFF333333)), contentScale = ContentScale.Crop) } }))
                     }
                     if (recent.isNotEmpty()) item(key = "srecent") {
-                        SpotiShelfBlock(SpotiShelfData(tr("History", "Geçmiş"), recent.mapIndexed { i, h -> SpotiItem("r$i", h.title, h.artist, { scope.launch { if (!OnlineMusic.playHere(ctx, recent, i)) OnlineMusic.play(ctx, h) } }) { m -> coil.compose.AsyncImage(h.thumb, null, m.background(androidx.compose.ui.graphics.Color(0xFF333333)), contentScale = ContentScale.Crop) } }))
+                        SpotiShelfBlock(SpotiShelfData(tr("Jump back in", "Kaldığın yerden"), recent.mapIndexed { i, h -> SpotiItem("r$i", h.title, h.artist, { scope.launch { if (!OnlineMusic.playHere(ctx, recent, i)) OnlineMusic.play(ctx, h) } }) { m -> coil.compose.AsyncImage(h.thumb, null, m.background(androidx.compose.ui.graphics.Color(0xFF333333)), contentScale = ContentScale.Crop) } }))
                     }
                 }
                 // the speed dial: nine suggested songs, three by three

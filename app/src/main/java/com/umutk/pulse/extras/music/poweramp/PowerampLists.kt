@@ -316,7 +316,22 @@ fun LibraryScreen(
                     Triple(Icons.Rounded.PlayArrow, Color(0xFFFF0033), Lib.Online(0) to "YouTube Music"),
                     Triple(Icons.Rounded.GraphicEq, Color(0xFF1DB954), Lib.Online(1) to "Spotify"),
                 ).filter { spotifyRow || (it.third.first as? Lib.Online)?.tab != 1 }
-                itemsIndexed(cats) { _, (ic, col, p) -> CatRow(ic, col, p.second, style) { node = p.first } }
+                itemsIndexed(cats) { _, (ic, col, p) ->
+                    val yt = (p.first as? Lib.Online)?.tab == 0
+                    var menu by remember { mutableStateOf(false) }
+                    var spoti by remember { mutableStateOf(com.umutk.pulse.extras.music.MusicSettings.spotiOnline(ctx)) }
+                    Box {
+                        CatRow(ic, col, p.second, style, onLong = if (yt) ({ menu = true }) else null) { node = p.first }
+                        // hold YouTube Music: its look (the Spotify UI) is a switch right here
+                        if (yt) androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.background(Color.Black)) {
+                            androidx.compose.material3.DropdownMenuItem(
+                                leadingIcon = { Icon(Icons.Rounded.GraphicEq, null, tint = Color(0xFF1DB954)) },
+                                text = { Text((if (spoti) "✓  " else "    ") + "Spotify UI", color = Color.White) },
+                                onClick = { spoti = !spoti; com.umutk.pulse.extras.music.MusicSettings.setSpotiOnline(ctx, spoti); menu = false },
+                            )
+                        }
+                    }
+                }
             }
             // the suggestions and the mix maker open from the list: two taps, and the library list itself stays light
             Lib.Suggestions -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 8.dp)) {
@@ -606,9 +621,10 @@ private fun ListAction(icon: ImageVector, label: String, style: PowerampStyle, o
 }
 
 @Composable
-private fun CatRow(icon: ImageVector, color: Color, label: String, style: PowerampStyle, count: Int = -1, art: Track? = null, open: Boolean = false, artist: String? = null, onClick: () -> Unit) {
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private fun CatRow(icon: ImageVector, color: Color, label: String, style: PowerampStyle, count: Int = -1, art: Track? = null, open: Boolean = false, artist: String? = null, onLong: (() -> Unit)? = null, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLong).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val ctxA = androidx.compose.ui.platform.LocalContext.current
