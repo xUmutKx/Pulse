@@ -10,7 +10,7 @@ import kotlin.math.tanh
  * On held-out words, at the 0.6 threshold it kept 81 % of the right fixes and stopped 83 % of the wrong ones.
  */
 object CorrectionGate {
-    const val THRESHOLD = 0.6f
+    const val THRESHOLD = 0.5f
     private val MEAN = floatArrayOf(9.67931f, 8.20798f, 1.94820f, 1.28853f, 1.83435f, 0.87920f, 0.05536f, 6.99112f, -0.37016f)
     private val SD = floatArrayOf(2.50849f, 3.68978f, 1.68225f, 0.45308f, 0.61629f, 0.32590f, 0.22869f, 2.39583f, 0.72917f)
     private val W1 = arrayOf(

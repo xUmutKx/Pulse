@@ -588,13 +588,13 @@ class SearchResultsAdapter(
                 // Pulse: the chat apps on the phone, in their own colours
                 val c = binding.root.context
                 ChatActions.whatsapp(c)?.let { wa ->
-                    addActionButton(R.drawable.ic_mark_whatsapp, R.string.contact_message, tint = false) { ChatActions.waMessage(c, wa, number) }
+                    addActionButton(R.drawable.ic_line_whatsapp, R.string.contact_message) { ChatActions.waMessage(c, wa, number) }
                     ChatActions.waCallRow(c, contact.contactId)?.let { row ->
-                        addActionButton(R.drawable.ic_mark_whatsapp_call, R.string.contact_call, tint = false) { ChatActions.waCall(c, wa, row) }
+                        addActionButton(R.drawable.ic_line_whatsapp_call, R.string.contact_call) { ChatActions.waCall(c, wa, row) }
                     }
                 }
                 if (ChatActions.installed(c, ChatActions.BEEPER)) {
-                    addActionButton(R.drawable.ic_mark_beeper, R.string.contact_message, tint = false) { ChatActions.beeperMessage(c, number) }
+                    addActionButton(R.drawable.ic_line_message, R.string.contact_message) { ChatActions.beeperMessage(c, number) }
                 }
             }
         }

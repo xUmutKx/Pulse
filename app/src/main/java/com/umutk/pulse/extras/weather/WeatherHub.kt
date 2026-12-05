@@ -121,7 +121,7 @@ fun WeatherHub(onBack: () -> Unit) {
             // the place is on the screen at once from the short-lived copy, so a switch costs nothing; only a copy older than ten minutes asks the services again
             val quick = if (p.device) WeatherStore.lastDevice(ctx)?.let { Place(p.name, it.first, it.second, true) } else p
             var fresh = false
-            quick?.let { q -> WeatherStore.cachedFor(ctx, q.lat, q.lon)?.let { (f, at) -> fc = f; place = q; WeatherStore.setPlace(ctx, q); WeatherStore.makeLast(ctx, q.lat, q.lon); WeatherWidgets.refreshAllAsync(ctx); fresh = System.currentTimeMillis() - at < 10 * 60_000L } }
+            quick?.let { q -> WeatherStore.cachedFor(ctx, q.lat, q.lon)?.let { (f, at) -> fc = f; place = q; WeatherStore.setPlace(ctx, q); WeatherStore.makeLast(ctx, q.lat, q.lon); WeatherWidgets.refreshAllAsync(ctx); fresh = System.currentTimeMillis() - at < 60_000L } }
             if (fresh) return@launch
             busy = true
             val spot = if (p.device) deviceLocation(ctx)?.let { Place(p.name, it.latitude, it.longitude, true) } else p
@@ -145,6 +145,8 @@ fun WeatherHub(onBack: () -> Unit) {
                     fc = it; place = spot; WeatherStore.setPlace(ctx, spot)
                     if (spot.device) WeatherStore.setLastDevice(ctx, spot.lat, spot.lon)
                     WeatherWidgets.refreshAllAsync(ctx)
+                    // one place refreshed: the saved cities are read again too, so none of them is left behind
+                    scope.launch { cities.forEach { c0 -> if (!(c0.lat == spot.lat && c0.lon == spot.lon)) runCatching { fetchPlace(ctx, c0, source, false) } } }
                 }.onFailure {
                     // when no source answers, the copy saved for this place is shown with its own time, never an empty screen
                     val saved = WeatherStore.cachedFor(ctx, spot.lat, spot.lon)?.first ?: WeatherStore.cached(ctx) ?: fc

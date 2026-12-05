@@ -121,7 +121,7 @@ object MsgPrefs {
     fun bubbles(c: Context) = p(c).getBoolean("bubbles", true)
     fun setBubbles(c: Context, v: Boolean) { p(c).edit().putBoolean("bubbles", v).apply() }
     /** A tap on a conversation opens it as its own chat bubble (Android 11+) instead of in the list. */
-    fun openAsBubble(c: Context) = p(c).getBoolean("openAsBubble", true)
+    fun openAsBubble(c: Context) = p(c).getBoolean("openAsBubble", false)
     fun setOpenAsBubble(c: Context, v: Boolean) { p(c).edit().putBoolean("openAsBubble", v).apply() }
     fun sound(c: Context) = p(c).getBoolean("sound", true)
     fun setSound(c: Context, v: Boolean) { p(c).edit().putBoolean("sound", v).apply() }
@@ -641,10 +641,6 @@ fun MessagesScreen(back: () -> Unit) {
                 }, onBubbles = { numMenu = null; bubblePickerFor = t.address })
             }
             if (t != null && !settings && !themeEditor && !newMode) {
-                if (t.address.isNotEmpty() && ChatBubbles.supported && !inBubble) MessagesIcon("open") {
-                    val keep = t
-                    if (com.umutk.pulse.extras.messages.MsgNotifier.popBubble(ctx, t.address, openName ?: t.address, msgs.orEmpty().lastOrNull()?.body) { open = keep }) open = null
-                }
                 if (t.address.isNotEmpty()) MessagesIcon("call") { ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(t.address)))) }
                 if (t.address.isNotEmpty()) MessagesIcon("palette") {
                     appearanceAddress = t.address

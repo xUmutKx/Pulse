@@ -201,7 +201,27 @@ object WeatherApi {
             elev = j.optDouble("elevation", Double.NaN),
         )
         val withMgm = ex?.optJSONObject("mgm")?.let { runCatching { applyMgm(base, it) }.getOrNull() } ?: base
-        return ex?.optJSONObject("ens")?.let { runCatching { applyEnsemble(withMgm, it) }.getOrNull() } ?: withMgm
+        val merged = ex?.optJSONObject("ens")?.let { runCatching { applyEnsemble(withMgm, it) }.getOrNull() } ?: withMgm
+        return alignDays(merged)
+    }
+
+    /**
+     * One source for the hours and the days: a day the hourly list covers takes its sky and its chance of rain from those hours (the sky most hours of the
+     * day agree on, the worse one when a rain or storm lasts three hours or more), so the day row and the hour row never disagree.
+     */
+    private fun alignDays(f: Forecast): Forecast {
+        if (f.hours48.isEmpty() || f.days.isEmpty()) return f
+        val byDay = f.hours48.groupBy { it.time.take(10) }
+        val days = f.days.map { d ->
+            val hrs = byDay[d.date]?.filter { it.time.length >= 13 && it.time.substring(11, 13).toIntOrNull()?.let { h -> h in 7..22 } == true }.orEmpty()
+            if (hrs.size < 6) d else {
+                val counts = hrs.groupingBy { it.code }.eachCount()
+                val heavy = counts.filter { skyRank(it.key) >= 3 && it.value >= 3 }.keys.maxByOrNull { skyRank(it) * 100 + counts.getValue(it) }
+                val code = heavy ?: counts.maxByOrNull { it.value }?.key ?: d.code
+                d.copy(code = code, rain = maxOf(d.rain.coerceAtMost(100).let { if (heavy == null) minOf(it, hrs.maxOf { h -> h.rain } + 10) else it }, hrs.maxOf { it.rain }))
+            }
+        }
+        return f.copy(days = days)
     }
 
     // ---- Several forecasts for the next 24 hours -------------------------------------------------------------------------------------------------

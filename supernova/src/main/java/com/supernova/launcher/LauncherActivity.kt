@@ -2322,7 +2322,11 @@ class LauncherActivity :
         binding.dockBar.minimumHeight = drawnDockIconBox +
             dp(DOCK_ITEM_PADDING_V_DP * 2 + DOCK_SLOT_PADDING_V_DP * 2)
 
-        val recentsLeft = if (dockPage == 0) dockRecents(state).toMutableList() else mutableListOf()
+        // Pulse: the recently used apps sit in the empty slots at the far right (the newest in the corner), after a thin divider
+        val recentsShown = if (dockPage == 0) dockRecents(state) else emptyList()
+        val emptyIdx = (0 until prefs.dockCount).filter { dockByRank[rankBase + it] == null }
+        val recentAt = emptyIdx.takeLast(recentsShown.size).zip(recentsShown.take(emptyIdx.size).reversed()).toMap()
+        val firstRecent = recentAt.keys.minOrNull()
         repeat(prefs.dockCount) { slotIndex ->
             val rank = rankBase + slotIndex
             val slot = FrameLayout(this).apply {
@@ -2356,7 +2360,7 @@ class LauncherActivity :
             }
 
             // Pulse: a slot left empty shows a recently used app (not kept in the dock; a tap opens it)
-            if (dockByRank[rank] == null) recentsLeft.removeFirstOrNull()?.let { app ->
+            if (dockByRank[rank] == null) recentAt[slotIndex]?.let { app ->
                 val icon = android.widget.ImageView(this).apply {
                     setImageDrawable(runCatching { viewModel.appCatalog().iconFor(app) }.getOrNull())
                     contentDescription = app.label
@@ -2365,6 +2369,11 @@ class LauncherActivity :
                     setOnClickListener { launchApp(app, it) }
                 }
                 slot.addView(icon, FrameLayout.LayoutParams(drawnDockIconBox, drawnDockIconBox, android.view.Gravity.CENTER))
+                if (slotIndex == firstRecent && slotIndex > 0) {
+                    // the divider between the dock's own icons and the suggestions
+                    val bar = View(this).apply { setBackgroundColor(0x66FFFFFF); alpha = .6f }
+                    slot.addView(bar, FrameLayout.LayoutParams(dp(1), (drawnDockIconBox * .7f).toInt(), android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL))
+                }
             }
 
             binding.dockBar.addView(

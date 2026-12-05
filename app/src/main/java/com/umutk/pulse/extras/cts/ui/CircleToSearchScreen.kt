@@ -1072,7 +1072,8 @@ fun CircleToSearchScreen(
             all.find { it.name == name }
         } ?: emptyList()
         val rest = preferred + all.filter { !preferred.contains(it) }
-        listOf(PrivacySearchEngine.Google, PrivacySearchEngine.DuckDuckGo) + rest.filter { it != PrivacySearchEngine.Google && it != PrivacySearchEngine.DuckDuckGo }
+        // the order the user arranged in the settings wins; without one, Google and DuckDuckGo lead
+        if (preferred.isNotEmpty()) rest else listOf(PrivacySearchEngine.Google, PrivacySearchEngine.DuckDuckGo) + rest.filter { it != PrivacySearchEngine.Google && it != PrivacySearchEngine.DuckDuckGo }
     }
     // the merged tab (every source at once) is the first one; its layout: "stack" Google on top with the others scrolling below, "single" one column, "grid" 2 x 2
     var webMerged by remember { mutableStateOf(true) }
@@ -2941,7 +2942,7 @@ fun CircleToSearchScreen(
                                     webSheetTop = null
                                     webSearchQuery = query
                                     // the merged tab opens first with its own pages; a single source's tab loads when it is picked
-                                    val first = com.umutk.pulse.extras.cts.data.privacyEngineForText(query)
+                                    val first = webSearchEngines.firstOrNull() ?: com.umutk.pulse.extras.cts.data.privacyEngineForText(query)
                                     showWebSearchPicker = false
                                     webSearchEngine = first
                                 },
@@ -3015,7 +3016,10 @@ fun CircleToSearchScreen(
                             expanded = showMenu,
                             onDismissRequest = { showMenu = false },
                             shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
-                            tonalElevation = 6.dp
+                            tonalElevation = 0.dp,
+                            // AMOLED: the menu is pure black with a thin edge, over any page
+                            containerColor = Color.Black,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2A2A2A))
                         ) {
                             val isDesktop = isDesktop(selectedEngine)
                             // AI-chat tabs manage their own UA (Brave Leo must stay

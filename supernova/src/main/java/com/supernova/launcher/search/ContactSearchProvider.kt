@@ -128,7 +128,8 @@ class LetterTileDrawable(letter: Char) : Drawable() {
 
     private val letterText = letter.uppercaseChar().toString()
     private val circlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = TILE_COLORS[letter.uppercaseChar().code % TILE_COLORS.size]
+        // Pulse: black by default (the coloured tiles stay available through the old palette)
+        color = if (COLORED_TILES) TILE_COLORS[letter.uppercaseChar().code % TILE_COLORS.size] else Color.BLACK
     }
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
@@ -164,6 +165,7 @@ class LetterTileDrawable(letter: Char) : Drawable() {
     override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
 
     private companion object {
+        const val COLORED_TILES = false
         val TILE_COLORS = intArrayOf(
             0xFF5C6BC0.toInt(), 0xFF26A69A.toInt(), 0xFFEF5350.toInt(),
             0xFFAB47BC.toInt(), 0xFFFF7043.toInt(), 0xFF66BB6A.toInt(),

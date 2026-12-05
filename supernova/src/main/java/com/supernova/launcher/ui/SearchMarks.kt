@@ -73,7 +73,14 @@ object SearchMarks {
         renderer: IconRenderer,
         accentColor: Int
     ): Drawable {
-        val key = "${chip.name}|${renderer.iconSizePx}|${renderer.shadow}|${renderer.glass}|" +
+        // Pulse: the provider as a line mark in the launcher's own icon style, in the text colour (the brand's app icon is the "app" style)
+        if (com.supernova.launcher.ui.SearchMarks.lineStyle) lineMark(chip)?.let { res ->
+            context.getDrawable(res)?.mutate()?.let { d ->
+                d.setTint(context.getColor(R.color.textPrimary))
+                return android.graphics.drawable.InsetDrawable(d, (renderer.iconSizePx * .14f).toInt())
+            }
+        }
+        val key = "${chip.name}|$lineStyle|${renderer.iconSizePx}|${renderer.shadow}|${renderer.glass}|" +
             "${renderer.reshapeLegacy}|${renderer.normalizeSize}"
         val known = synchronized(rendered) { key in rendered }
         val installed = if (known) {
@@ -102,6 +109,20 @@ object SearchMarks {
         (if (chip == SearchChip.PULSE_STORE) context.packageName else chip.iconPackage)
             ?.let { pkg -> runCatching { context.packageManager.getApplicationIcon(pkg) }.getOrNull() }
             ?.let { renderer.render(it, shape = IconShape.CIRCLE) }
+
+    /** Line marks ("line", the default) or the providers' own app icons ("app"). */
+    @JvmStatic @Volatile var lineStyle: Boolean = true
+
+    private fun lineMark(chip: SearchChip): Int? = when (chip) {
+        SearchChip.GOOGLE -> R.drawable.ic_line_google
+        SearchChip.MAPS -> R.drawable.ic_line_maps
+        SearchChip.YOUTUBE -> R.drawable.ic_line_youtube
+        SearchChip.WIKIPEDIA -> R.drawable.ic_line_wikipedia
+        SearchChip.SPOTIFY -> R.drawable.ic_line_spotify
+        SearchChip.FDROID -> R.drawable.ic_line_fdroid
+        SearchChip.PLAY_STORE -> R.drawable.ic_line_play_store
+        SearchChip.PULSE_STORE -> null
+    }
 
     private fun bundledMark(chip: SearchChip): Int? = when (chip) {
         SearchChip.GOOGLE -> R.drawable.ic_mark_google
