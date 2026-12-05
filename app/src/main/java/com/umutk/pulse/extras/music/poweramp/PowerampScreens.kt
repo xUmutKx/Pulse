@@ -295,6 +295,8 @@ fun NowPlayingScreen(
             ms.toFloat() / durationMs
         } else rawProgress
     }
+    // a video canvas behind the page: the panels are see-through
+    val style = if (com.umutk.pulse.extras.music.VideoView.live) style.copy(panel = style.panel.copy(alpha = .28f)) else style
     val ctx = LocalContext.current
     // the lyrics button shows only when the track has lyrics on the device, unless the player setting keeps it always
     val hasLyrics by produceState(false, track?.path) {

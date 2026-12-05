@@ -216,7 +216,10 @@ fun PowerampApp(
         // the video of an online song behind the now-playing page (its canvas), in step with the music
         val videoFront = com.umutk.pulse.extras.music.VideoView
         val onlineNow = st.current?.path?.let { com.umutk.pulse.extras.music.OnlineMusic.ofUrl(it) } != null
-        if (tab == null && onlineNow && !videoFront.off && com.umutk.pulse.extras.music.MusicSettings.videoCanvas(ctx) && !videoFront.front)
+        val videoBehind = tab == null && onlineNow && !videoFront.off && com.umutk.pulse.extras.music.MusicSettings.videoCanvas(ctx) && !videoFront.front
+        androidx.compose.runtime.SideEffect { videoFront.live = videoBehind }
+        androidx.compose.runtime.DisposableEffect(Unit) { onDispose { videoFront.live = false } }
+        if (videoBehind)
             com.umutk.pulse.extras.music.VideoCanvasLayer(st.current?.path, st.isPlaying, { engine.positionMs }, front = false,
                 modifier = Modifier.graphicsLayer { translationY = pullOffset })
         // the video whole, in the middle (a tap anywhere puts it back behind the page)

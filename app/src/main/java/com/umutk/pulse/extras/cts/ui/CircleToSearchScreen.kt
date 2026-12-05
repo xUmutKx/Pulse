@@ -406,7 +406,7 @@ private fun AnimatedNeonBorder(
                 val raw = kotlin.math.abs(t - chasePhase)
                 val d = minOf(raw, 1f - raw)
                 val c = (1f - d / 0.09f).coerceIn(0f, 1f)
-                val smooth = c * c
+                val smooth = 0f
                 t to (if (smooth <= 0.001f) base else Color(
                     red = base.red + (1f - base.red) * smooth,
                     green = base.green + (1f - base.green) * smooth,
@@ -3712,7 +3712,7 @@ fun CircleToSearchScreen(
                                 .offset(x = chipX.dp - 24.dp, y = chipY.dp - 24.dp)
                                 .size(48.dp)
                                 .shadow(6.dp, CircleShape)
-                                .background(Color.White, CircleShape)
+                                .background(Color.Black, CircleShape)
                                 .border(1.5.dp, if(isUrl) Color(0xFF1A73E8) else MaterialTheme.colorScheme.primary.copy(alpha = 0.5f), CircleShape)
                                 .pointerInput(qr) {
                                     detectTapGestures {
@@ -3726,7 +3726,7 @@ fun CircleToSearchScreen(
                             Icon(
                                 Icons.Default.QrCode, 
                                 null, 
-                                tint = if(isUrl) Color(0xFF1A73E8) else MaterialTheme.colorScheme.primary, 
+                                tint = Color.White, 
                                 modifier = Modifier.size(24.dp)
                             )
                         }
@@ -3744,7 +3744,7 @@ fun CircleToSearchScreen(
                                         }
                                     },
                                 shape = RoundedCornerShape(12.dp),
-                                color = Color.White.copy(alpha = 0.95f),
+                                color = Color(0xFF0A0A0A),
                                 tonalElevation = 4.dp,
                                 shadowElevation = 4.dp,
                                 border = if(isUrl) androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1A73E8).copy(alpha = 0.3f)) else null
@@ -3752,7 +3752,7 @@ fun CircleToSearchScreen(
                                 Text(
                                     text = label,
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        color = if(isUrl) Color(0xFF1A73E8) else MaterialTheme.colorScheme.onSurface,
+                                        color = Color.White,
                                         fontWeight = if(isUrl) FontWeight.Bold else FontWeight.Medium
                                     ),
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -3822,7 +3822,7 @@ fun CircleToSearchScreen(
                             .offset(x = chipX.dp - 24.dp, y = chipY.dp - 24.dp)
                             .size(48.dp)
                             .shadow(6.dp, CircleShape)
-                            .background(Color.White, CircleShape)
+                            .background(Color.Black, CircleShape)
                             .border(1.5.dp, entity.sourceColor, CircleShape)
                             .clickable {
                                 try {
@@ -3845,7 +3845,7 @@ fun CircleToSearchScreen(
                             },
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(entity.icon, null, tint = entity.sourceColor, modifier = Modifier.size(24.dp))
+                        Icon(entity.icon, null, tint = Color.White, modifier = Modifier.size(24.dp))
                     }
                     
                     // Label Chip
@@ -3867,7 +3867,7 @@ fun CircleToSearchScreen(
                                 } catch (e: Exception) {}
                             },
                         shape = RoundedCornerShape(12.dp),
-                        color = Color.White.copy(alpha = 0.95f),
+                        color = Color(0xFF0A0A0A),
                         tonalElevation = 4.dp,
                         shadowElevation = 4.dp,
                         border = androidx.compose.foundation.BorderStroke(1.dp, entity.sourceColor.copy(alpha = 0.3f))
@@ -3875,7 +3875,7 @@ fun CircleToSearchScreen(
                         Text(
                             text = entity.text,
                             style = MaterialTheme.typography.labelSmall.copy(
-                                color = entity.sourceColor,
+                                color = Color.White,
                                 fontWeight = FontWeight.Bold
                             ),
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -4063,6 +4063,10 @@ fun CircleToSearchScreen(
                 // just under the picked words, else near the top
                 val autoTop = webSelBounds?.let { (it.bottom + with(density) { 14.dp.toPx() }).coerceIn(minTop, maxTop) } ?: (fullH * .08f)
                 val sheetTop = (webSheetTop ?: autoTop).coerceIn(minTop, fullH * .9f)
+                // the sheet rises slowly when it opens (about 3.5 times slower than before)
+                var sheetOpened by remember { mutableStateOf(false) }
+                LaunchedEffect(Unit) { sheetOpened = true }
+                val slide by androidx.compose.animation.core.animateFloatAsState(if (sheetOpened) 0f else 1f, androidx.compose.animation.core.tween(700, easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "sheetRise")
                 // a light dim with a clear window around the picked words; the page behind is softened, the words are not
                 val hole = webSelBounds
                 androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
@@ -4079,16 +4083,13 @@ fun CircleToSearchScreen(
                 }
                 // The tab strip matches the loaded page's own background, so its text and
                 // borders derive from the page's luminance, NOT the app theme.
-                val bgIsDark =
-                    (0.2126f * webSearchPageBg.red +
-                        0.7152f * webSearchPageBg.green +
-                        0.0722f * webSearchPageBg.blue) <= 0.5f
+                val bgIsDark = true
                 val tabTextSelected = if (bgIsDark) Color.White else Color(0xFF1B1B1F)
                 val tabBorderSelected = if (bgIsDark) Color.White.copy(alpha = 0.45f) else Color.Black.copy(alpha = 0.3f)
 
                 Column(
                     modifier = Modifier
-                        .offset { androidx.compose.ui.unit.IntOffset(0, sheetTop.toInt()) }
+                        .offset { androidx.compose.ui.unit.IntOffset(0, (sheetTop + slide * (fullH - sheetTop)).toInt()) }
                         .fillMaxWidth()
                         .height(with(density) { (fullH - sheetTop).toDp() })
                         .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
@@ -4098,7 +4099,7 @@ fun CircleToSearchScreen(
                 ) {
                     // the pill and the tab strip move the sheet: up for more page, down to see more of the screen, far down closes it
                     Column(
-                        Modifier.fillMaxWidth().pointerInput(fullH) {
+                        Modifier.fillMaxWidth().background(Color.Black).pointerInput(fullH) {
                             detectVerticalDragGestures(
                                 onDragEnd = { if ((webSheetTop ?: autoTop) > fullH * .82f) { webSearchEngine = null; webSheetTop = null } },
                             ) { _, dy: Float -> webSheetTop = ((webSheetTop ?: autoTop) + dy).coerceIn(minTop, fullH * .9f) }

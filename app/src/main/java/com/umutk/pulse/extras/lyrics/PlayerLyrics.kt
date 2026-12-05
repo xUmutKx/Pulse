@@ -152,9 +152,10 @@ fun PlayerLyrics(
             else if (cur.size >= LyricsShare.MAX_LINES) android.widget.Toast.makeText(ctx, tr("At most ${LyricsShare.MAX_LINES} lines", "En fazla ${LyricsShare.MAX_LINES} satır"), android.widget.Toast.LENGTH_SHORT).show()
             else picked = cur + i
         }
-        Box(Modifier.fillMaxSize().background(Color.Black).nestedScroll(closer).pointerInput(Unit) { tapGestures { } }) {
+        val seeThrough = com.umutk.pulse.extras.music.VideoView.live
+        Box(Modifier.fillMaxSize().background(if (seeThrough) Color.Black.copy(alpha = .3f) else Color.Black).nestedScroll(closer).pointerInput(Unit) { tapGestures { } }) {
             // the Blended look: the lyrics lie on the blurred cover, darkened so the words read, instead of on plain black
-            if (art != null && com.umutk.pulse.extras.music.poweramp.PowerampPrefs.blended(ctx)) {
+            if (!seeThrough && art != null && com.umutk.pulse.extras.music.poweramp.PowerampPrefs.blended(ctx)) {
                 androidx.compose.foundation.Image(art, null, Modifier.fillMaxSize().blur(com.umutk.pulse.extras.music.poweramp.PowerampPrefs.blendBlur(ctx).dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .62f)))
             }

@@ -66,6 +66,8 @@ object VideoCanvas {
 object VideoView {
     var off by androidx.compose.runtime.mutableStateOf(false)
     var front by androidx.compose.runtime.mutableStateOf(false)
+    /** The video is playing behind the now-playing page: the page's panels turn see-through. */
+    var live by androidx.compose.runtime.mutableStateOf(false)
 }
 
 @OptIn(UnstableApi::class)

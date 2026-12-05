@@ -40,6 +40,7 @@ sealed class PrivacySearchEngine(
     object Brave : PrivacySearchEngine(R.string.cts_engine_brave, R.drawable.cts_ic_engine_brave)
     object Startpage : PrivacySearchEngine(R.string.cts_engine_startpage, R.drawable.cts_ic_engine_startpage)
     object Mojeek : PrivacySearchEngine(R.string.cts_engine_mojeek, R.drawable.cts_ic_engine_mojeek)
+    object Yandex : PrivacySearchEngine(R.string.cts_engine_yandex, R.drawable.cts_ic_engine_yandex)
 
     /** DuckDuckGo's AI chat. Duck.ai blocks programmatic prompting (abuse prevention), so the
      *  query is pre-filled via the ?q= deep link and the user sends it themselves. */
@@ -49,7 +50,7 @@ sealed class PrivacySearchEngine(
     object BraveAI : PrivacySearchEngine(R.string.cts_engine_braveai, R.drawable.cts_ic_engine_brave)
 
     companion object {
-        fun values(): List<PrivacySearchEngine> = listOf(Google, DuckDuckGo, Brave, Startpage, Mojeek, DuckAI, BraveAI)
+        fun values(): List<PrivacySearchEngine> = listOf(Google, DuckDuckGo, Brave, Startpage, Mojeek, Yandex, DuckAI, BraveAI)
     }
 
     val name: String
@@ -59,6 +60,7 @@ sealed class PrivacySearchEngine(
             is Brave -> "Brave Search"
             is Startpage -> "Startpage"
             is Mojeek -> "Mojeek"
+            is Yandex -> "Yandex"
             is DuckAI -> "Duck.ai"
             is BraveAI -> "Brave AI"
         }
@@ -77,6 +79,7 @@ sealed class PrivacySearchEngine(
             is Brave -> "https://search.brave.com/search?q=$q"
             is Startpage -> "https://www.startpage.com/sp/search?query=$q"
             is Mojeek -> "https://www.mojeek.com/search?q=$q"
+            is Yandex -> "https://yandex.com/search/?text=$q"
             is DuckAI -> "https://duck.ai/?q=$q"
             is BraveAI -> "https://search.brave.com/ai?q=$q"
         }
