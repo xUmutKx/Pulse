@@ -120,7 +120,8 @@ android {
     // Pulse AI: ggml loads its CPU back ends from the library folder at run time, so the native libraries are extracted on install
     // (the "armv8.2_1" build of Pulse AI's maths is left out: every phone that can run it also runs the fuller "armv8.2_2" one, which is the one chosen;
     // older processors still have the "armv8.0" build)
-    packaging { jniLibs { useLegacyPackaging = true; excludes += "**/libggml-cpu-android_armv8.2_1.so" } }
+    // the ML Kit text library's native part (10 MB) is not in the APK: Pulse downloads it from its own release (ocr-lib-17) on first use, see MlKitOcr
+    packaging { jniLibs { useLegacyPackaging = true; excludes += listOf("**/libggml-cpu-android_armv8.2_1.so", "**/libmlkit_google_ocr_pipeline.so") } }
     // PDFBox's character maps for Chinese, Japanese and Korean fonts (about 2.5 MB): a PDF that uses one of those fonts shows no text from that font in the book reader; every other PDF reads as before.
     // They are assets of pdfbox-android (not Java resources), so they are left out by name with the assets pattern
     // Boxshelf's web pages are a downloaded pack (extras/packs/boxshelf-web.zip): Game Hub's native shelf is the default
@@ -143,8 +144,9 @@ dependencies {
     configurations.matching { it.name == "fossFullImplementation" }.configureEach {
         project.dependencies.add(name, "org.libtorrent4j:libtorrent4j:2.1.0-38")
         // Circle to Search's instant words (and every "read the text" of the app): ML Kit's bundled Latin model, the fast reader TextGrab uses, on the phone
-        // (the Play services model, not the bundled one: the bundled Latin model made the APK about 6 MB bigger; Play services fetches the model once on the phone)
-        project.dependencies.add(name, "com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
+        // Circle to Search's instant words (and every "read the text" of the app): ML Kit's bundled Latin model, no Play services needed;
+        // its native library is left out of the APK and downloaded from Pulse's own release on first use (the models, 1.5 MB, stay in)
+        project.dependencies.add(name, "com.google.mlkit:text-recognition:16.0.1")
         // (its native part, libtorrent4j-android-arm64, is not built in: the engine fetches it on first use, see TorrentEngine.ensureLib)
     }
     implementation("org.tensorflow:tensorflow-lite:2.16.1") // the gallery search names what is in a picture (EfficientNet-Lite0, assets/photoai), on the phone; Apache 2.0

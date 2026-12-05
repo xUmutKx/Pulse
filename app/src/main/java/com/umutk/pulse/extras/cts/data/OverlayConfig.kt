@@ -214,9 +214,10 @@ private const val KEY_STATUS_BAR_DEDICATED_MIGRATED = "status_bar_dedicated_migr
     /** The bottom edge stays the phone's own (home swipe, hold for the assistant): Pulse's hold-to-open strip in its middle is there only when switched on. */
     fun getBottomEdgeConfig(): BottomEdgeConfig = readBottomEdgeConfig().copy(leftEnabled = false, rightEnabled = false, midEnabled = bottomHold)
 
-    /** Pulse's own hold-to-open strip at the bottom centre (off by default: it took the home swipe). */
+    /** Pulse's own hold-to-open strip at the bottom centre. */
     var bottomHold: Boolean
-        get() = prefs.getBoolean("pulse_bottom_hold", false)
+        // on by default now: the phone's own hold does not reach Pulse on every phone (Samsung, tablets with a taskbar); a swipe up on it is still Home / Recents
+        get() = prefs.getBoolean("pulse_bottom_hold", true)
         set(v) { prefs.edit().putBoolean("pulse_bottom_hold", v).apply() }
 
     /** How long the strip is held before Circle to Search opens (default one second). */

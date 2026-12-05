@@ -2716,6 +2716,10 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
         private var lastScrollForwardAt = 0L
         private var longPressConsumed = false
         private var scrollForwarded = false
+        // an upward swipe on the strip is the phone's home gesture: a synthetic swipe cannot reach the system bar, so it is done as Home (or Recents when the finger rests)
+        private var homeSwipe = false
+        private var lastMoveAt = 0L
+        private var lastMoveY = 0f
 
         private val longPressRunnable = Runnable {
             if (longPressConsumed || scrollForwarded) return@Runnable
@@ -2806,6 +2810,8 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
                     lastScrollForwardAt = 0L
                     longPressConsumed = false
                     scrollForwarded = false
+                    homeSwipe = false
+                    lastMoveAt = android.os.SystemClock.uptimeMillis(); lastMoveY = event.rawY
                     handler.removeCallbacks(longPressRunnable)
                     handler.postDelayed(longPressRunnable, longPressTimeoutMs)
                     return true
@@ -2815,11 +2821,19 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
                     val dx = event.x - downX
                     val dy = event.y - downY
                     val dist = Math.sqrt((dx * dx + dy * dy).toDouble()).toFloat()
+                    if (homeSwipe) {
+                        if (Math.abs(event.rawY - lastMoveY) > touchSlop) { lastMoveY = event.rawY; lastMoveAt = android.os.SystemClock.uptimeMillis() }
+                        return true
+                    }
                     if (dist > swipeHandoffThreshold && !scrollForwarded) {
+                        handler.removeCallbacks(longPressRunnable)
+                        if (shape == BottomEdgeShape.SEMICIRCLE && dy < 0 && Math.abs(dy) > Math.abs(dx)) {
+                            homeSwipe = true; lastMoveY = event.rawY; lastMoveAt = android.os.SystemClock.uptimeMillis()
+                            return true
+                        }
                         // Decisive drag (faster/wider than any long-press wobble): cancel
                         // the trigger and hand the gesture to the app beneath so it scrolls.
                         scrollForwarded = true
-                        handler.removeCallbacks(longPressRunnable)
                     }
                     if (scrollForwarded) {
                         val now = android.os.SystemClock.uptimeMillis()
@@ -2846,6 +2860,13 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
                 }
                 MotionEvent.ACTION_UP -> {
                     handler.removeCallbacks(longPressRunnable)
+                    if (homeSwipe) {
+                        // the finger rested before letting go: the recent apps, as the phone's swipe-and-hold does
+                        val rested = android.os.SystemClock.uptimeMillis() - lastMoveAt > 300
+                        performGlobalAction(if (rested) GLOBAL_ACTION_RECENTS else GLOBAL_ACTION_HOME)
+                        homeSwipe = false
+                        return true
+                    }
                     if (!longPressConsumed && !scrollForwarded) {
                         // Tap: forward so buttons beneath stay clickable.
                         forwardPath(android.graphics.Path().apply { moveTo(event.rawX, event.rawY) }, 50)

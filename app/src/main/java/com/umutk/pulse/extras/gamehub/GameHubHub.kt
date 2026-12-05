@@ -1673,7 +1673,7 @@ class GameMenuBoot : android.content.BroadcastReceiver() {
 
 class GameMenuService : android.app.Service() {
     companion object {
-        private const val CHANNEL = "game_menu3"
+        private const val CHANNEL = "game_menu4"
         private const val ACTION_MENU = "com.umutk.pulse.gamehub.MENU"
         fun enabled(c: Context) = prefs(c).getBoolean("menu", true)
         fun start(c: Context) { runCatching { val i = android.content.Intent(c, GameMenuService::class.java); if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i) } }
@@ -1772,7 +1772,7 @@ class GameMenuService : android.app.Service() {
         val nm = getSystemService(android.app.NotificationManager::class.java)
         // a visible notification (the old channel was "minimum", which most phones fold away so it looked like none): the game's name and a Menu button
         // the menu is the button over the game; the notification Android asks for is kept folded away (minimum importance)
-        if (Build.VERSION.SDK_INT >= 26) { runCatching { nm.deleteNotificationChannel("game_menu"); nm.deleteNotificationChannel("game_menu2") }; nm.createNotificationChannel(com.umutk.pulse.QuietChannel(CHANNEL, "Game Hub", android.app.NotificationManager.IMPORTANCE_MIN)) }
+        if (Build.VERSION.SDK_INT >= 26) { runCatching { listOf("game_menu", "game_menu2", "game_menu3").forEach { nm.deleteNotificationChannel(it) } }; runCatching { nm.createNotificationChannel(android.app.NotificationChannel(CHANNEL, "Game Hub", android.app.NotificationManager.IMPORTANCE_NONE).apply { setShowBadge(false); setSound(null, null) }) }.onFailure { nm.createNotificationChannel(com.umutk.pulse.QuietChannel(CHANNEL, "Game Hub", android.app.NotificationManager.IMPORTANCE_MIN)) } }
         runCatching { if (Build.VERSION.SDK_INT >= 34) startForeground(22, note(null), android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(22, note(null)) }
         if (!Compat.canOverlay(this)) { stopSelf(); return }
         wm = getSystemService(android.view.WindowManager::class.java)
@@ -1802,10 +1802,10 @@ class GameMenuService : android.app.Service() {
         while (ev.hasNextEvent()) {
             ev.getNextEvent(e)
             lastTs = maxOf(lastTs, e.timeStamp + 1)
-            when (e.eventType) {
-                android.app.usage.UsageEvents.Event.MOVE_TO_FOREGROUND -> fg = e.packageName
-                android.app.usage.UsageEvents.Event.MOVE_TO_BACKGROUND -> if (fg == e.packageName) fg = null
-            }
+            // only another app coming to the front ends the game: a pause of the game alone (the notification shade, a system
+            // dialog, an ad, the game's own activities) sent "background" and the button came and went
+            if (e.eventType == android.app.usage.UsageEvents.Event.MOVE_TO_FOREGROUND && e.packageName != packageName && e.packageName != "com.android.systemui") fg = e.packageName
+            if (e.eventType == android.app.usage.UsageEvents.Event.SCREEN_NON_INTERACTIVE) fg = null
         }
         if (now - gamesAt > 60_000L) { games = loadGames(this).map { it.pkg }.toSet(); gamesAt = now }
         val g = fg?.takeIf { it in games }

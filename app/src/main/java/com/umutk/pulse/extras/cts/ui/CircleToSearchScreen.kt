@@ -1060,7 +1060,9 @@ fun CircleToSearchScreen(
     var showWebSearchPicker by remember { mutableStateOf(false) }
     var webSearchQuery by remember { mutableStateOf<String?>(null) }
     var webSearchEngine by remember { mutableStateOf<PrivacySearchEngine?>(null) }
-    var webSearchPageBg by remember { mutableStateOf(Color.White) }
+    var webSearchPageBg by remember { mutableStateOf(if (uiPreferences.isDarkMode()) Color.Black else Color.White) }
+    // the results page was scrolled a little: the other sources show as cards at the bottom
+    var webScrolled by remember { mutableStateOf(false) }
     // Privacy web-search tab order: user-arranged via Additional settings → "Rearrange
     // web search tabs"; engines missing from the pref keep their default order at the end.
     val webSearchEngines = remember {
@@ -1730,7 +1732,7 @@ fun CircleToSearchScreen(
     // networks riding on result pages can't track across engines.
     fun createPrivacyWebView(ctx: android.content.Context): WebView {
         return WebView(ctx).apply {
-            if (isDarkMode) setBackgroundColor(android.graphics.Color.BLACK)
+            if (isDarkMode) { setBackgroundColor(android.graphics.Color.BLACK); ctsDarkStart(this) }
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -1820,7 +1822,7 @@ fun CircleToSearchScreen(
     // Helper to create and configure WebView
     fun createWebView(ctx: android.content.Context, engine: SearchEngine): WebView {
         return WebView(ctx).apply {
-            if (isDarkMode) setBackgroundColor(android.graphics.Color.BLACK)
+            if (isDarkMode) { setBackgroundColor(android.graphics.Color.BLACK); ctsDarkStart(this) }
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -2924,6 +2926,7 @@ fun CircleToSearchScreen(
                                 // Pulse: no engine dock in between: the text opens at once in one source (Google for Turkish, DuckDuckGo otherwise,
                                 // both with their AI answer on top); the other sources stay as tabs of the same sheet
                                 onWebSearch = { query ->
+                                    webScrolled = false
                                     webSearchQuery = query
                                     val first = com.umutk.pulse.extras.cts.data.privacyEngineForText(query)
                                     if (!webSearchInitialized.contains(first)) webSearchInitialized.add(first)
@@ -4136,6 +4139,7 @@ fun CircleToSearchScreen(
                                     AndroidView(
                                         factory = { ctx ->
                                             val webView = createPrivacyWebView(ctx)
+                                            if (android.os.Build.VERSION.SDK_INT >= 23) webView.setOnScrollChangeListener { _, _, y, _, _ -> if (engine == webSearchEngine) webScrolled = y > 240 }
                                             webSearchViews[engine] = webView
                                             webSearchLoadedQuery[engine] = currentQuery
                                             webView.loadUrl(engine.searchUrl(currentQuery))
@@ -4154,6 +4158,47 @@ fun CircleToSearchScreen(
                                                 alpha = if (engine == webSearchEngine) 1f else 0f
                                             },
                                     )
+                                }
+                            }
+                        }
+                        // the main source fills the sheet; scrolled a little, the other sources come up at the bottom as small live pages
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = webScrolled && currentQuery != null,
+                            enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(),
+                            exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut(),
+                            modifier = Modifier.align(Alignment.BottomCenter).zIndex(5f),
+                        ) {
+                            val others = webSearchEngines.filter { it != webSearchEngine }.take(4)
+                            Row(
+                                Modifier.fillMaxWidth().background(webSearchPageBg.copy(alpha = .96f))
+                                    .horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                others.forEach { engine ->
+                                    Column(
+                                        Modifier.width(150.dp).clip(RoundedCornerShape(14.dp))
+                                            .border(1.dp, tabBorderSelected, RoundedCornerShape(14.dp))
+                                            .clickable {
+                                                if (!webSearchInitialized.contains(engine)) webSearchInitialized.add(engine)
+                                                webSearchEngine = engine; webScrolled = false
+                                            }
+                                    ) {
+                                        Text(engine.getDisplayName(context), color = tabTextSelected, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
+                                        Box(Modifier.fillMaxWidth().height(110.dp)) {
+                                            key("mini", engine) {
+                                                AndroidView(
+                                                    factory = { c -> createPrivacyWebView(c).apply { isClickable = false; setOnTouchListener { _, _ -> true }; scaleX = 1f; loadUrl(engine.searchUrl(currentQuery ?: "")) } },
+                                                    modifier = Modifier.fillMaxSize(),
+                                                )
+                                            }
+                                            // the card takes the tap, not the small page
+                                            Box(Modifier.fillMaxSize().clickable {
+                                                if (!webSearchInitialized.contains(engine)) webSearchInitialized.add(engine)
+                                                webSearchEngine = engine; webScrolled = false
+                                            })
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -4268,6 +4313,16 @@ internal fun applyCtsDark(wv: WebView, dark: Boolean, reload: Boolean = true) {
 }
 
 /** AMOLED: the page's dark greys (Google's #202124 / #1f1f1f surfaces) become pure black, again as the page adds results. */
+/** Black from the first paint (no white flash while a page loads): a black style at document start, then the AMOLED script decides. */
+internal const val CTS_DARK_START_JS = "(function(){try{if(document.getElementById('__pulse_pre'))return;var s=document.createElement('style');s.id='__pulse_pre';s.textContent='html,body{background:#000!important;color-scheme:dark}';(document.head||document.documentElement).appendChild(s);}catch(e){}})();"
+
+internal fun ctsDarkStart(w: WebView) {
+    runCatching {
+        if (androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.DOCUMENT_START_SCRIPT))
+            androidx.webkit.WebViewCompat.addDocumentStartJavaScript(w, CTS_DARK_START_JS + CTS_AMOLED_JS, setOf("*"))
+    }
+}
+
 internal const val CTS_AMOLED_JS = """(function(){try{
 var d=document;if(window.__pulseAmo){window.__pulseAmo();return;}
 function rgb(e){if(!e)return null;var c=getComputedStyle(e).backgroundColor;var m=c&&c.match(/rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)/);if(!m||(m[4]!==undefined&&parseFloat(m[4])<0.1))return null;return [+m[1],+m[2],+m[3]];}
@@ -4279,6 +4334,7 @@ var st=null,inv=false;
 function style(css){if(!st){st=d.createElement('style');st.id='__pulse_amoled';}if(st.textContent!=css)st.textContent=css;if(!st.parentNode)(d.head||d.documentElement).appendChild(st);}
 function blacken(){var all=d.querySelectorAll('body *');for(var i=0;i<all.length&&i<8000;i++){var e=all[i];var c=rgb(e);if(!c)continue;var r=c[0],g=c[1],b=c[2];if(r<64&&g<64&&b<64&&Math.max(r,g,b)-Math.min(r,g,b)<18&&(r+g+b)>0)e.style.setProperty('background-color','#000','important');}}
 function fix(){if(!d.body)return;
+var pre=d.getElementById('__pulse_pre');if(pre&&d.readyState=='loading')return;if(pre)pre.parentNode.removeChild(pre);
 if(st&&st.parentNode)st.parentNode.removeChild(st);
 var l=light();
 if(l&&d.readyState=='loading'&&!inv)return;
