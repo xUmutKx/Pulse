@@ -33,7 +33,9 @@ internal object InstantOcrScanner {
         bmp: Bitmap,
         onRegions: (DetectedRegions) -> Unit = {},
     ): InstantOcrScan? {
-        val boxes = runCatching { Ocr.words(context.applicationContext, bmp) }.getOrNull() ?: return null
+        val first = runCatching { Ocr.words(context.applicationContext, bmp) }.getOrNull() ?: return null
+        // the downloaded line reader (handwriting) reads each line again when it is switched on
+        val boxes = if (HandwritingOcr.enabled(context)) runCatching { HandwritingOcr.improve(context.applicationContext, bmp, first) }.getOrDefault(first) else first
         // TextGrab's clean-up: specks and icon glyphs are dropped, side-by-side lines share a row, words go in reading order
         val lines = boxes.groupBy { it.line }.values.mapNotNull { ws ->
             val kept = ws.mapNotNull { w ->

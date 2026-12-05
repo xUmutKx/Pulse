@@ -358,6 +358,7 @@ private val WHATS_NEW = listOf(
     "search" to tr("Search: black line icons, black contact avatars; dock recents at the right; weather refreshes everywhere; keyboard autocorrect 75%.", "Arama: siyah çizgi ikonlar, siyah kişi avatarları; dock önerileri sağda; hava durumu her yerde yenilenir; klavye düzeltme %75."),
     "music" to tr("Music: video moved into the track menu, hold it for the plain cover; quality follows your connection; cleaner song names.", "Müzik: video parça menüsüne taşındı, basılı tutunca düz kapak; kalite bağlantıya göre; daha temiz şarkı adları."),
     "home" to tr("Spotify look for the music library and YouTube Music (separate switches in the music settings); a second setup step picks your apps.", "Müzik kütüphanesi ve YouTube Music için Spotify görünümü (müzik ayarlarında ayrı anahtarlar); ikinci kurulum adımı uygulamalarını seçtirir."),
+    "search" to tr("Circle to Search: a downloadable handwriting reader (8 MB, PP-OCRv5) reads each line again; switch and download in its settings.", "Aramaya Çember: indirilebilir el yazısı okuyucu (8 MB, PP-OCRv5) her satırı yeniden okur; ayarlarından aç ve indir."),
     "apps" to tr("Debloat: app sizes and a scroll bar; faster bottle tile.", "Debloat: uygulama boyutları ve kaydırma çubuğu; daha hızlı şişe kutucuğu."),
 )
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */

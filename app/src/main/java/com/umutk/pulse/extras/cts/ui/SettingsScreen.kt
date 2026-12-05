@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -148,6 +149,56 @@ fun SettingsScreen(
                         lineHeight = 16.sp,
                         modifier = Modifier.weight(1f)
                     )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            // Handwriting: a better line reader, downloaded on request (about 8 MB)
+            run {
+                val hwScope = rememberCoroutineScope()
+                var hwHave by remember { mutableStateOf(com.umutk.pulse.extras.cts.utils.HandwritingOcr.installed(context)) }
+                var hwOn by remember { mutableStateOf(com.umutk.pulse.extras.cts.utils.HandwritingOcr.enabled(context)) }
+                var hwProg by remember { mutableStateOf<Float?>(null) }
+                var hwFail by remember { mutableStateOf(false) }
+                SettingsSectionHeader(title = com.umutk.pulse.tr("Handwriting", "El yazısı"))
+                if (hwHave) {
+                    SettingsToggleItem(
+                        title = com.umutk.pulse.tr("Handwriting reader", "El yazısı okuyucu"),
+                        subtitle = "PP-OCRv5 · 8 MB",
+                        icon = Icons.Default.Edit,
+                        checked = hwOn,
+                    ) { hwOn = it; com.umutk.pulse.extras.cts.utils.HandwritingOcr.setEnabled(context, it) }
+                    Text(
+                        com.umutk.pulse.tr("Remove the model", "Modeli sil"),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.clickable { com.umutk.pulse.extras.cts.utils.HandwritingOcr.delete(context); hwHave = false }.padding(start = 56.dp, bottom = 8.dp),
+                    )
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable(enabled = hwProg == null) {
+                            hwFail = false; hwProg = 0f
+                            hwScope.launch {
+                                val ok = com.umutk.pulse.extras.cts.utils.HandwritingOcr.download(context) { hwProg = it }
+                                hwProg = null; hwHave = ok; hwFail = !ok
+                                if (ok) { hwOn = true; com.umutk.pulse.extras.cts.utils.HandwritingOcr.setEnabled(context, true) }
+                            }
+                        }.padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Default.Download, null, modifier = Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.width(16.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(com.umutk.pulse.tr("Handwriting model", "El yazısı modeli"), style = MaterialTheme.typography.bodyLarge)
+                            val pr = hwProg
+                            if (pr != null) LinearProgressIndicator(progress = { pr }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+                            else Text(
+                                if (hwFail) com.umutk.pulse.tr("Failed, try again", "Olmadı, tekrar dene") else "8 MB",
+                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                 }
             }
 
