@@ -22,7 +22,18 @@ import kotlin.random.Random
  * 11 contour lines like a map, 12 pop-art halftone with a bold circle, 13 soft watercolour blots on paper.
  */
 internal object CoverScenes {
-    val KINDS = listOf(8, 9, 10, 11, 12, 13)
+    val KINDS = (8..28).toList()
+
+    /** The kinds that suit a genre best (the others still come now and then). */
+    fun forGenre(g: CoverArt.Genre): List<Int> = when (g) {
+        CoverArt.Genre.JAZZ -> listOf(18, 19, 22, 24, 26, 28, 21, 13)
+        CoverArt.Genre.ROCK -> listOf(15, 23, 27, 10, 19, 28, 12, 24)
+        CoverArt.Genre.POP -> listOf(25, 14, 12, 8, 13, 28, 20, 21)
+        CoverArt.Genre.ELECTRONIC -> listOf(9, 27, 24, 11, 20, 28, 21, 16)
+        CoverArt.Genre.HIPHOP -> listOf(24, 27, 12, 10, 26, 8, 28, 23)
+        CoverArt.Genre.CLASSICAL -> listOf(18, 19, 22, 17, 16, 13, 25, 15)
+        CoverArt.Genre.OTHER -> listOf(14, 15, 16, 17, 23, 25, 21, 22)
+    }
 
     fun draw(kind: Int, c: Canvas, s: Float, pal: IntArray, r: Random, name: String, artist: String) {
         when (kind) {
@@ -31,7 +42,22 @@ internal object CoverScenes {
             10 -> paper(c, s, pal, r, name, artist)
             11 -> contour(c, s, pal, r, name, artist)
             12 -> popArt(c, s, pal, r, name, artist)
-            else -> watercolour(c, s, pal, r, name, artist)
+            13 -> watercolour(c, s, pal, r, name, artist)
+            14 -> sky(c, s, pal, r, name, artist)
+            15 -> mountains(c, s, pal, r, name, artist)
+            16 -> waves(c, s, pal, r, name, artist)
+            17 -> forest(c, s, pal, r, name, artist)
+            18 -> starryNight(c, s, pal, r, name, artist)
+            19 -> oilPaint(c, s, pal, r, name, artist)
+            20 -> bauhaus(c, s, pal, r, name, artist)
+            21 -> minimal(c, s, pal, r, name, artist)
+            22 -> canvasDrips(c, s, pal, r, name, artist)
+            23 -> desert(c, s, pal, r, name, artist)
+            24 -> skyline(c, s, pal, r, name, artist)
+            25 -> meadow(c, s, pal, r, name, artist)
+            26 -> vinylLabel(c, s, pal, r, name, artist)
+            27 -> neon(c, s, pal, r, name, artist)
+            else -> bokeh(c, s, pal, r, name, artist)
         }
     }
 
@@ -198,6 +224,289 @@ internal object CoverScenes {
         grain(c, s, r, 3)
         text(c, name, s / 2, s * .86f, s * .84f, s * .09f, 0xFF2A2A2A.toInt(), Typeface.create("serif", Typeface.ITALIC), Paint.Align.CENTER)
         text(c, artist.lowercase(), s / 2, s * .93f, s * .8f, s * .035f, 0xFF6A6A6A.toInt(), Typeface.create("sans-serif-light", Typeface.NORMAL), Paint.Align.CENTER, .25f)
+    }
+    // ---- landscapes and paintings ----------------------------------------------------------------------------------------------------------------
+
+    private fun gradient(c: Canvas, s: Float, top: Float, bottom: Float, vararg cols: Int) {
+        c.drawRect(0f, top, s, bottom, Paint().apply { shader = LinearGradient(0f, top, 0f, bottom, cols, null, Shader.TileMode.CLAMP) })
+    }
+    private fun cornerTitle(c: Canvas, s: Float, name: String, artist: String, col: Int, face: Typeface, top: Boolean, r: Random) {
+        val y = if (top) s * .12f else s * .9f
+        val center = r.nextBoolean()
+        val x = if (center) s / 2 else s * .07f; val al = if (center) Paint.Align.CENTER else Paint.Align.LEFT
+        text(c, name, x, y, s * .86f, s * .075f, col, face, al)
+        text(c, artist, x, y + s * .055f, s * .8f, s * .034f, alpha(col, 200), Typeface.create("sans-serif", Typeface.NORMAL), al, .12f)
+    }
+    private fun clouds(c: Canvas, s: Float, r: Random, col: Int, n: Int, yMax: Float) {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col }
+        repeat(n) {
+            val cx = r.nextFloat() * s; val cy = r.nextFloat() * yMax; val w = s * (.15f + r.nextFloat() * .3f)
+            p.maskFilter = BlurMaskFilter(w * .18f, BlurMaskFilter.Blur.NORMAL); p.alpha = 70 + r.nextInt(110)
+            repeat(4) { k -> c.drawOval(RectF(cx - w / 2 + k * w * .2f, cy - w * .12f - (k % 2) * w * .08f, cx + k * w * .2f, cy + w * .1f), p) }
+        }
+    }
+
+    private fun sky(c: Canvas, s: Float, pal: IntArray, r: Random, name: String, artist: String) {
+        val dusk = r.nextBoolean()
+        if (dusk) gradient(c, s, 0f, s, 0xFF1D1846.toInt(), pal[3], 0xFFFFB37A.toInt()) else gradient(c, s, 0f, s, 0xFF4A90D9.toInt(), 0xFF9CCBF2.toInt(), 0xFFF4F8FC.toInt())
+        if (dusk) { val sx = s * (.3f + r.nextFloat() * .4f); c.drawCircle(sx, s * .78f, s * .09f, fill(0xFFFFE2A8.toInt())); c.drawCircle(sx, s * .78f, s * .2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = RadialGradient(sx, s * .78f, s * .2f, 0x66FFE2A8, 0, Shader.TileMode.CLAMP) }) }
+        clouds(c, s, r, if (dusk) 0xFFFFC9B0.toInt() else Color.WHITE, 7 + r.nextInt(5), s * .9f)
+        // a few birds
+        val bp = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = s * .004f; color = 0xCC1A1A1A.toInt() }
+        repeat(r.nextInt(5)) { val x = s * (.2f + r.nextFloat() * .6f); val y = s * (.25f + r.nextFloat() * .3f); val w = s * .02f
+            c.drawPath(Path().apply { moveTo(x - w, y); quadTo(x - w / 2, y - w * .6f, x, y); quadTo(x + w / 2, y - w * .6f, x + w, y) }, bp) }
+        cornerTitle(c, s, name, artist, if (dusk) Color.WHITE else 0xFF1B2B44.toInt(), Typeface.create("sans-serif-light", Typeface.NORMAL), true, r)
+    }
+
+    private fun mountains(c: Canvas, s: Float, pal: IntArray, r: Random, name: String, artist: String) {
+        gradient(c, s, 0f, s, shade(pal[0], .9f), pal[2], 0xFFF5E6D3.toInt())
+        c.drawCircle(s * (.25f + r.nextFloat() * .5f), s * .32f, s * .08f, fill(alpha(Color.WHITE, 200)))
+        val layers = 4 + r.nextInt(2)
+        for (k in 0 until layers) {
+            val base = s * (.45f + k * .12f); val col = shade(pal[1], 1.1f - k * .2f)
+            val path = Path().apply { moveTo(0f, s); lineTo(0f, base); var x = 0f
+                while (x < s) { val peak = x + s * (.08f + r.nextFloat() * .14f); lineTo(peak, base - s * (.05f + r.nextFloat() * .14f)); x = peak + s * (.05f + r.nextFloat() * .1f); lineTo(x, base + s * .02f) }
+                lineTo(s, s); close() }
+            c.drawPath(path, fill(col))
+            // mist between the ranges
+            gradient(c, s, base, base + s * .08f, alpha(Color.WHITE, 70), alpha(Color.WHITE, 0))
+        }
+        cornerTitle(c, s, name.uppercase(), artist, Color.WHITE, Typeface.create("sans-serif-condensed", Typeface.BOLD), true, r)
+    }
+
+    private fun waves(c: Canvas, s: Float, pal: IntArray, r: Random, name: String, artist: String) {
+        c.drawColor(0xFFF1E7D0.toInt())
+        val blue = listOf(0xFF0F2C59.toInt(), 0xFF1E4D8C.toInt(), 0xFF3A78B5.toInt(), 0xFF7FB2D9.toInt())
+        for (k in 0 until 6) {
+            val base = s * (.4f + k * .1f); val amp = s * (.05f + r.nextFloat() * .04f); val ph = r.nextFloat() * 6f
+            val path = Path().apply { moveTo(0f, s); var x = 0f
+                while (x <= s + 6f) { lineTo(x, base + amp * sin(x / s * (4f + k) + ph)); x += 6f }
+                lineTo(s, s); close() }
+            c.drawPath(path, fill(blue[k % blue.size]))
+            // foam crests
+            val foam = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF8F4EA.toInt() }
+            var x = 0f
+            while (x < s) { val y = base + amp * sin(x / s * (4f + k) + ph); if (sin(x / s * (4f + k) + ph) < -.85f) c.drawCircle(x, y, s * .008f, foam); x += s * .012f }
+        }
+        c.drawCircle(s * .78f, s * .2f, s * .08f, fill(pal[3]))
+        text(c, name, s * .07f, s * .16f, s * .6f, s * .07f, 0xFF0F2C59.toInt(), Typeface.create("serif", Typeface.BOLD))
+        text(c, artist, s * .07f, s * .21f, s * .6f, s * .032f, 0xFF3A3A3A.toInt(), Typeface.create("serif", Typeface.ITALIC))
+    }
+
+    private fun forest(c: Canvas, s: Float, pal: IntArray, r: Random, name: String, artist: String) {
+        val night = r.nextInt(3) == 0
+        if (night) gradient(c, s, 0f, s, 0xFF0B1426.toInt(), 0xFF1E3350.toInt()) else gradient(c, s, 0f, s, 0xFFD9E4DC.toInt(), 0xFF9DB8A6.toInt())
+        for (k in 0 until 4) {
+            val col = if (night) shade(0xFF1E3350.toInt(), .8f - k * .15f) else shade(0xFF5C7D68.toInt(), 1.2f - k * .25f)
+            val base = s * (.55f + k * .13f)
+            repeat(10 + k * 3) {
+                val x = r.nextFloat() * s; val h = s * (.18f + r.nextFloat() * .14f) * (1f + k * .25f); val w = h * .32f
+                c.drawPath(Path().apply { moveTo(x, base - h); lineTo(x + w / 2, base); lineTo(x - w / 2, base); close() }, fill(col))
+            }
+            c.drawRect(0f, base - 1, s, s, fill(col))
+            gradient(c, s, base - s * .1f, base, alpha(if (night) 0xFF1E3350.toInt() else Color.WHITE, 0), alpha(if (night) 0xFF1E3350.toInt() else Color.WHITE, 80))
+        }
+        if (night) c.drawCircle(s * .75f, s * .2f, s * .06f, fill(0xFFF2EBD0.toInt()))
+        cornerTitle(c, s, name, artist, if (night) 0xFFF2EBD0.toInt() else 0xFF22332A.toInt(), Typeface.create("serif", Typeface.NORMAL), true, r)
+    }
+
+    /** Swirling brush strokes under a night sky, as in a painting. */
+    private fun starryNight(c: Canvas, s: Float, pal: IntArray, r: Random, name: String, artist: String) {
+        c.drawColor(0xFF0E1E4A.toInt())
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
+        val cols = intArrayOf(0xFF1F3C88.toInt(), 0xFF3E64C2.toInt(), 0xFF7FA3E0.toInt(), 0xFFE8D27A.toInt(), 0xFF16295E.toInt())
+        repeat(900) {
+            val x = r.nextFloat() * s; val y = r.nextFloat() * s * .75f
+            val a = sin(x / s * 6f) + cos(y / s * 5f) + kotlin.math.atan2(y - s * .3f, x - s * .5f) * .6f
+            val len = s * (.015f + r.nextFloat() * .025f)
+            p.strokeWidth = s * (.004f + r.nextFloat() * .004f); p.color = cols[r.nextInt(4)]
+            c.drawLine(x, y, x + cos(a) * len, y + sin(a) * len, p)
+        }
+        // stars with halos
+        repeat(6 + r.nextInt(4)) { val x = r.nextFloat() * s; val y = r.nextFloat() * s * .55f; val rad = s * (.015f + r.nextFloat() * .02f)
+            c.drawCircle(x, y, rad * 3f, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = RadialGradient(x, y, rad * 3f, 0x99F5E27A.toInt(), 0, Shader.TileMode.CLAMP) }); c.drawCircle(x, y, rad, fill(0xFFF8EFB0.toInt())) }
+        // the village and a dark cypress
+        val hill = Path().apply { moveTo(0f, s); lineTo(0f, s * .78f); quadTo(s * .5f, s * .7f, s, s * .8f); lineTo(s, s); close() }
+        c.drawPath(hill, fill(0xFF14213F.toInt()))
+        val cx = s * (.12f + r.nextFloat() * .15f)
+        c.drawPath(Path().apply { moveTo(cx, s * .3f); quadTo(cx + s * .09f, s * .7f, cx + s * .05f, s); lineTo(cx - s * .05f, s); quadTo(cx - s * .09f, s * .7f, cx, s * .3f) }, fill(0xFF0B1A12.toInt()))
+        text(c, name, s * .94f, s * .93f, s * .6f, s * .06f, 0xFFF8EFB0.toInt(), Typeface.create("serif", Typeface.ITALIC), Paint.Align.RIGHT)
+        text(c, artist, s * .94f, s * .97f, s * .6f, s * .03f, 0xCCF8EFB0.toInt(), Typeface.create("serif", Typeface.NORMAL), Paint.Align.RIGHT)
+    }
+
+    /** Thick oil paint: short broad strokes with a lighter edge, layer over layer. */
+    private fun oilPaint(c: Canvas, s: Float, pal: IntArray, r: Random, name: String, artist: String) {
+        c.drawColor(shade(pal[0], .9f))
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
+        val cx = s * (.3f + r.nextFloat() * .4f); val cy = s * (.3f + r.nextFloat() * .3f)
+        repeat(700) {
+            val x = r.nextFloat() * s; val y = r.nextFloat() * s
+            val d = kotlin.math.hypot(x - cx, y - cy) / s
+            val col = when { d < .15f -> pal[4]; d < .3f -> pal[2]; d < .5f -> pal[3]; else -> pal[1] }
+            val a = kotlin.math.atan2(y - cy, x - cx) + PI.toFloat() / 2 + (r.nextFloat() - .5f) * .6f
+            val len = s * (.02f + r.nextFloat() * .04f); p.strokeWidth = s * (.012f + r.nextFloat() * .014f)
+            p.color = shade(col, .85f + r.nextFloat() * .3f)
+            c.drawLine(x, y, x + cos(a) * len, y + sin(a) * len, p)
+            p.strokeWidth *= .3f; p.color = alpha(Color.WHITE, 40)
+            c.drawLine(x, y - p.strokeWidth, x + cos(a) * len, y + sin(a) * len - p.strokeWidth, p)
+        }
+        grain(c, s, r, 3)
+        val band = fill(alpha(0xFF101010.toInt(), 170)); c.drawRect(0f, s * .82f, s, s, band)
+        text(c, name, s * .06f, s * .9f, s * .88f, s * .06f, Color.WHITE, Typeface.create("serif", Typeface.BOLD))
+        text(c, artist, s * .06f, s * .95f, s * .88f, s * .032f, 0xCCFFFFFF.toInt(), Typeface.create("serif", Typeface.ITALIC))
+    }
+
+    private fun bauhaus(c: Canvas, s: Float, pal: IntArray, r: Random, name: String, artist: String) {
+        c.drawColor(0xFFEFE8DA.toInt())
+        val cols = intArrayOf(0xFFD7263D.toInt(), 0xFF1B4F9C.toInt(), 0xFFF4B400.toInt(), 0xFF111111.toInt())
+        val g = s / 3
+        for (i in 0 until 3) for (j in 0 until 3) {
+            if (r.nextInt(4) == 0) continue
+            val x = i * g; val y = j * g; val col = cols[r.nextInt(cols.size)]
+            when (r.nextInt(4)) {
+                0 -> c.drawCircle(x + g / 2, y + g / 2, g * .45f, fill(col))
+                1 -> c.drawArc(RectF(x, y, x + g * 2, y + g * 2), 180f, 90f, true, fill(col))
+                2 -> c.drawPath(Path().apply { moveTo(x, y + g); lineTo(x + g / 2, y); lineTo(x + g, y + g); close() }, fill(col))
+                else -> c.drawRect(x + g * .1f, y + g * .1f, x + g * .9f, y + g * .9f, fill(col))
+            }
+        }
+        c.drawRect(0f, s * .86f, s, s, fill(0xFF111111.toInt()))
+        text(c, name.lowercase(), s * .05f, s * .945f, s * .6f, s * .06f, 0xFFEFE8DA.toInt(), Typeface.create("sans-serif-medium", Typeface.NORMAL))
+        text(c, artist.lowercase(), s * .95f, s * .945f, s * .32f, s * .03f, 0xFFF4B400.toInt(), Typeface.create("sans-serif", Typeface.NORMAL), Paint.Align.RIGHT)
+    }
+
+    /** One thing on a plain colour and a lot of empty space. */
+    private fun minimal(c: Canvas, s: Float, pal: IntArray, r: Random, name: String, artist: String) {
+        val bg = if (r.nextBoolean()) 0xFFF4F1EA.toInt() else 0xFF121212.toInt(); c.drawColor(bg)
+        val fg = if (bg == 0xFF121212.toInt()) pal[2 + r.nextInt(3)] else shade(pal[2 + r.nextInt(3)], .8f)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fg; style = Paint.Style.STROKE; strokeWidth = s * .006f; strokeCap = Paint.Cap.ROUND }
+        when (r.nextInt(5)) {
+            0 -> c.drawCircle(s / 2, s * .45f, s * .16f, fill(fg))
+            1 -> c.drawLine(s * .2f, s * .45f, s * .8f, s * .45f, p)
+            2 -> { c.drawCircle(s / 2, s * .45f, s * .18f, p); c.drawCircle(s / 2 + s * .06f, s * .45f, s * .18f, p) }
+            3 -> c.drawRect(s * .38f, s * .3f, s * .62f, s * .6f, p)
+            else -> { val path = Path(); for (x in 0..100) { val xx = s * (.15f + .7f * x / 100f); val yy = s * .45f + sin(x / 100f * 6f * PI.toFloat()) * s * .05f; if (x == 0) path.moveTo(xx, yy) else path.lineTo(xx, yy) }; c.drawPath(path, p) }
+        }
+        val ink = if (bg == 0xFF121212.toInt()) 0xFFEDEDED.toInt() else 0xFF222222.toInt()
+        text(c, name.lowercase(), s / 2, s * .86f, s * .7f, s * .045f, ink, Typeface.create("sans-serif-light", Typeface.NORMAL), Paint.Align.CENTER, .3f)
+        text(c, artist.lowercase(), s / 2, s * .91f, s * .6f, s * .026f, alpha(ink, 150), Typeface.create("sans-serif-light", Typeface.NORMAL), Paint.Align.CENTER, .4f)
+    }
+
+    /** A raw canvas: the weave shows, paint is splashed and runs down. */
+    private fun canvasDrips(c: Canvas, s: Float, pal: IntArray, r: Random, name: String, artist: String) {
+        c.drawColor(0xFFE9E1D0.toInt())
+        val weave = Paint().apply { strokeWidth = 1f }
+        var k = 0f
+        while (k < s) { weave.color = 0x14000000; c.drawLine(k, 0f, k, s, weave); c.drawLine(0f, k, s, k, weave); k += s / 140f }
+        repeat(5 + r.nextInt(4)) {
+            val col = pal[2 + r.nextInt(3)]; val x = r.nextFloat() * s; val y = s * (.1f + r.nextFloat() * .5f); val rad = s * (.05f + r.nextFloat() * .1f)
+            val fp = fill(col)
+            c.drawCircle(x, y, rad, fp)
+            repeat(10) { c.drawCircle(x + (r.nextFloat() - .5f) * rad * 3f, y + (r.nextFloat() - .5f) * rad * 3f, rad * (.05f + r.nextFloat() * .15f), fp) }
+            repeat(2 + r.nextInt(3)) { val dx = x + (r.nextFloat() - .5f) * rad * 1.4f; val len = s * (.1f + r.nextFloat() * .35f); val w = s * (.006f + r.nextFloat() * .01f)
+                c.drawRoundRect(RectF(dx - w, y, dx + w, y + len), w, w, fp); c.drawCircle(dx, y + len, w * 1.6f, fp) }
+        }
+        text(c, name, s * .07f, s * .92f, s * .86f, s * .065f, 0xFF1C1C1C.toInt(), Typeface.create("casual", Typeface.BOLD))
+        text(c, artist, s * .07f, s * .965f, s * .86f, s * .03f, 0xFF4A4A4A.toInt(), Typeface.create("casual", Typeface.NORMAL))
+    }
+
+    private fun desert(c: Canvas, s: Float, pal: IntArray, r: Random, name: String, artist: String) {
+        val night = r.nextBoolean()
+        if (night) gradient(c, s, 0f, s * .6f, 0xFF0D0B26.toInt(), 0xFF3B2A5E.toInt()) else gradient(c, s, 0f, s * .6f, 0xFFF9C784.toInt(), 0xFFFC7A57.toInt())
+        if (night) { val st = fill(Color.WHITE); repeat(80) { st.alpha = 80 + r.nextInt(170); c.drawCircle(r.nextFloat() * s, r.nextFloat() * s * .5f, s * .0025f, st) } }
+        c.drawCircle(s * (.3f + r.nextFloat() * .4f), s * .3f, s * .1f, fill(if (night) 0xFFF4F0DC.toInt() else 0xFFFFF1C1.toInt()))
+        for (k in 0 until 4) {
+            val base = s * (.55f + k * .11f); val col = if (night) shade(0xFF5B3F6E.toInt(), 1f - k * .18f) else shade(0xFFE29A5A.toInt(), 1f - k * .14f)
+            val path = Path().apply { moveTo(0f, s); lineTo(0f, base); cubicTo(s * .3f, base - s * (.05f + r.nextFloat() * .08f), s * .6f, base + s * .06f, s, base - s * .03f); lineTo(s, s); close() }
+            c.drawPath(path, fill(col))
+        }
+        if (r.nextBoolean()) { val x = s * (.6f + r.nextFloat() * .3f); val b = s * .78f; val cp = fill(0xFF2A1E1A.toInt())
+            c.drawRoundRect(RectF(x - s * .012f, b - s * .14f, x + s * .012f, b), s * .012f, s * .012f, cp)
+            c.drawRoundRect(RectF(x - s * .05f, b - s * .1f, x - s * .03f, b - s * .05f), s * .01f, s * .01f, cp); c.drawRect(x - s * .05f, b - s * .06f, x, b - s * .045f, cp) }
+        cornerTitle(c, s, name.uppercase(), artist, Color.WHITE, Typeface.create("sans-serif-condensed", Typeface.BOLD), false, r)
+    }
+
+    private fun skyline(c: Canvas, s: Float, pal: IntArray, r: Random, name: String, artist: String) {
+        gradient(c, s, 0f, s, 0xFF050816.toInt(), shade(pal[3], .6f), shade(pal[2], .8f))
+        var x = 0f
+        val win = Paint()
+        while (x < s) {
+            val w = s * (.06f + r.nextFloat() * .08f); val h = s * (.2f + r.nextFloat() * .45f)
+            c.drawRect(x, s - h, x + w, s, fill(0xFF0A0A12.toInt()))
+            var yy = s - h + s * .015f
+            while (yy < s - s * .02f) { var xx = x + s * .008f; while (xx < x + w - s * .012f) { if (r.nextInt(3) == 0) { win.color = if (r.nextInt(5) == 0) pal[4] else 0xFFFFD98A.toInt(); win.alpha = 140 + r.nextInt(115); c.drawRect(xx, yy, xx + s * .008f, yy + s * .012f, win) }; xx += s * .016f }; yy += s * .022f }
+            x += w + s * .004f
+        }
+        // the reflection haze at the bottom
+        gradient(c, s, s * .85f, s, alpha(pal[2], 0), alpha(pal[2], 90))
+        cornerTitle(c, s, name, artist, Color.WHITE, Typeface.create("sans-serif-medium", Typeface.NORMAL), true, r)
+    }
+
+    private fun meadow(c: Canvas, s: Float, pal: IntArray, r: Random, name: String, artist: String) {
+        gradient(c, s, 0f, s * .55f, 0xFF8EC5FC.toInt(), 0xFFE0F2FF.toInt())
+        clouds(c, s, r, Color.WHITE, 4, s * .35f)
+        gradient(c, s, s * .5f, s, 0xFF7BB661.toInt(), 0xFF3F7D3A.toInt())
+        val stem = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF2F6A2A.toInt(); strokeWidth = s * .003f }
+        val petals = intArrayOf(pal[2], pal[3], pal[4], 0xFFFFFFFF.toInt(), 0xFFFFD23F.toInt())
+        repeat(140) {
+            val y = s * (.55f + r.nextFloat() * .45f); val k = (y - s * .55f) / (s * .45f); val x = r.nextFloat() * s
+            val rad = s * (.004f + .016f * k)
+            c.drawLine(x, y, x, y + rad * 3, stem)
+            val col = petals[r.nextInt(petals.size)]
+            repeat(5) { a -> val t = a / 5f * 2f * PI.toFloat(); c.drawCircle(x + cos(t) * rad, y + sin(t) * rad, rad * .7f, fill(col)) }
+            c.drawCircle(x, y, rad * .5f, fill(0xFFFFC107.toInt()))
+        }
+        cornerTitle(c, s, name, artist, 0xFF1E3A5F.toInt(), Typeface.create("serif", Typeface.BOLD_ITALIC), true, r)
+    }
+
+    /** A close look at a record's centre label, as a photograph. */
+    private fun vinylLabel(c: Canvas, s: Float, pal: IntArray, r: Random, name: String, artist: String) {
+        c.drawColor(0xFF0B0B0B.toInt())
+        val cx = s / 2; val cy = s / 2
+        val groove = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1f }
+        var rr = s * .2f
+        while (rr < s * .75f) { groove.color = if (r.nextInt(4) == 0) 0xFF2A2A2A.toInt() else 0xFF161616.toInt(); c.drawCircle(cx, cy, rr, groove); rr += s * .004f }
+        // light across the grooves
+        c.drawCircle(cx, cy, s * .75f, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = android.graphics.SweepGradient(cx, cy, intArrayOf(0, 0x30FFFFFF, 0, 0x30FFFFFF, 0), null) })
+        val label = pal[2 + r.nextInt(3)]
+        c.drawCircle(cx, cy, s * .2f, fill(label))
+        c.drawCircle(cx, cy, s * .2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = RadialGradient(cx - s * .05f, cy - s * .05f, s * .25f, 0x40FFFFFF, 0x30000000, Shader.TileMode.CLAMP) })
+        c.drawCircle(cx, cy, s * .012f, fill(0xFF0B0B0B.toInt()))
+        val ink = ink(label)
+        text(c, name.uppercase(), cx, cy - s * .07f, s * .3f, s * .03f, ink, Typeface.create("sans-serif-condensed", Typeface.BOLD), Paint.Align.CENTER)
+        text(c, artist, cx, cy + s * .09f, s * .28f, s * .022f, alpha(ink, 210), Typeface.create("sans-serif", Typeface.NORMAL), Paint.Align.CENTER)
+        text(c, "33⅓ RPM", cx, cy + s * .135f, s * .2f, s * .016f, alpha(ink, 160), Typeface.create("sans-serif", Typeface.BOLD), Paint.Align.CENTER, .2f)
+    }
+
+    /** The name as a glowing neon sign on a dark wall. */
+    private fun neon(c: Canvas, s: Float, pal: IntArray, r: Random, name: String, artist: String) {
+        c.drawColor(0xFF120D14.toInt())
+        // a brick wall in the dark
+        val b = Paint().apply { color = 0xFF1E1519.toInt() }
+        val bh = s / 18f
+        for (row in 0 until 18) { var x = if (row % 2 == 0) 0f else -bh; while (x < s) { c.drawRect(x + 2, row * bh + 2, x + bh * 2 - 2, (row + 1) * bh - 2, b); x += bh * 2 } }
+        val col = listOf(0xFFFF2E88.toInt(), 0xFF00E5FF.toInt(), 0xFFB6FF00.toInt(), 0xFFFFB000.toInt())[r.nextInt(4)]
+        val face = Typeface.create(if (r.nextBoolean()) "cursive" else "sans-serif-light", Typeface.NORMAL)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = face; textAlign = Paint.Align.CENTER; textSize = s * .13f }
+        val w = p.measureText(name.ifBlank { "♪" }); if (w > s * .86f) p.textSize *= s * .86f / w
+        val y = s * .52f
+        p.color = col; p.maskFilter = BlurMaskFilter(s * .04f, BlurMaskFilter.Blur.NORMAL); p.alpha = 200; c.drawText(name.ifBlank { "♪" }, s / 2, y, p)
+        p.maskFilter = BlurMaskFilter(s * .01f, BlurMaskFilter.Blur.NORMAL); p.alpha = 255; c.drawText(name.ifBlank { "♪" }, s / 2, y, p)
+        p.maskFilter = null; p.color = Color.WHITE; p.alpha = 230; c.drawText(name.ifBlank { "♪" }, s / 2, y, p)
+        c.drawCircle(s / 2, y, s * .5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = RadialGradient(s / 2, y, s * .5f, alpha(col, 50), 0, Shader.TileMode.CLAMP) })
+        text(c, artist.uppercase(), s / 2, s * .9f, s * .7f, s * .032f, alpha(col, 220), Typeface.create("sans-serif", Typeface.BOLD), Paint.Align.CENTER, .4f)
+    }
+
+    /** City lights out of focus, as in a night photograph. */
+    private fun bokeh(c: Canvas, s: Float, pal: IntArray, r: Random, name: String, artist: String) {
+        gradient(c, s, 0f, s, 0xFF06070D.toInt(), shade(pal[1], .5f))
+        repeat(45) {
+            val x = r.nextFloat() * s; val y = r.nextFloat() * s; val rad = s * (.02f + r.nextFloat() * .08f)
+            val col = listOf(pal[2], pal[3], pal[4], 0xFFFFD08A.toInt())[r.nextInt(4)]
+            c.drawCircle(x, y, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = RadialGradient(x, y, rad, intArrayOf(alpha(col, 40), alpha(col, 90), alpha(col, 10)), floatArrayOf(0f, .85f, 1f), Shader.TileMode.CLAMP) })
+        }
+        grain(c, s, r, 4)
+        cornerTitle(c, s, name, artist, Color.WHITE, Typeface.create("sans-serif-thin", Typeface.NORMAL), r.nextBoolean(), r)
     }
 }
 

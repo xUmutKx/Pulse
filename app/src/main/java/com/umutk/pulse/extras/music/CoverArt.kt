@@ -42,7 +42,7 @@ object CoverArt {
      * 6 the first kind of cover ([CoverArtClassic]: a plain patterned background with small things of the genre scattered over it),
      * 7 a graffiti wall (bricks, sprayed signs, the name as a tag; [CoverItems]).
      */
-    const val SCENES = 14
+    const val SCENES = 29
 
     fun genreOf(t: Track): Genre {
         val s = listOfNotNull(t.genre, t.title, t.album, t.artist).joinToString(" ").lowercase()
@@ -100,7 +100,8 @@ object CoverArt {
         val pal = palettes.getValue(g).let { it[r.nextInt(it.size)] }.let { p -> if (r.nextBoolean()) p else intArrayOf(p[0], p[1], p[3], p[2], p[4]) }
         // a person in a third of them at most; none when people are turned off (the cover window, or Settings)
         // the covers without a scene (graphics, the classic ones, graffiti walls) come most
-        val pool = (if (pick?.people != false) listOf(0, 0, 6, 7, 5, 1, 2, 3, 4) else listOf(0, 0, 6, 7, 5)) + CoverScenes.KINDS
+        // the kinds that suit the genre (landscapes, paintings, photographs, posters ...) with the graphic covers and scenes; every kind can still come by chance in a new variant
+        val pool = (if (pick?.people != false) listOf(0, 6, 7, 5, 1, 2, 3, 4) else listOf(0, 6, 7, 5)) + CoverScenes.forGenre(g) + CoverScenes.KINDS[r.nextInt(CoverScenes.KINDS.size)]
         // the song's own cover: each album takes the kind used least so far (kept on disk), so the covers of a library differ; other variants are left to chance
         val scene = pick?.scene ?: (if (variant == 0) CoverLedger.kindFor(base.toString(), pool.distinct(), r) else null) ?: pool[r.nextInt(pool.size)]
         if (scene in CoverScenes.KINDS) {

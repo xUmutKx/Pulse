@@ -661,7 +661,7 @@ internal fun AppCheckDialog(title: String, initial: List<String>, max: Int, onDi
 internal fun LookPicture(id: String, modifier: Modifier) {
     val bg: Brush; val bar: Color?; val tiles: List<Color>
     when {
-        id == "win11" -> { bg = Brush.verticalGradient(listOf(Color(0xFF1B2A6B), Color(0xFFB0306E))); bar = Color(0xCC202020); tiles = listOf(Color(0xFF0078D4), Color(0xFF8764B8)) }
+        id == "win11" -> { bg = Brush.verticalGradient(listOf(Color(0xFF0B1A33), Color(0xFF0A2A8A), Color(0xFF1F5BFF))); bar = Color(0xCC202020); tiles = listOf(Color(0xFF0078D4), Color(0xFF8764B8)) }
         id.startsWith("win10") -> { bg = Brush.verticalGradient(listOf(Color(0xFF0A5FB4), Color(0xFF53B0F0))); bar = Color(0xFF101010); tiles = listOf(Color(0xFF0078D7), Color(0xFF00B294)) }
         id == "win7" -> { bg = Brush.verticalGradient(listOf(Color(0xFF6E9CCB), Color(0xFF2F5C8C))); bar = Color(0xFF3A6592); tiles = listOf(Color(0xFF9BC3E8), Color(0xFFFFFFFF)) }
         id == "xp" -> { bg = Brush.verticalGradient(listOf(Color(0xFF3A93FF), Color(0xFF4CA32C))); bar = Color(0xFF0831D9); tiles = listOf(Color(0xFFFFFFFF), Color(0xFFD6E6FF)) }
@@ -686,7 +686,7 @@ internal fun LookPicture(id: String, modifier: Modifier) {
 
 /** The launcher look choice (Supernova or a Windows look): shown from Pulse's general Settings. */
 @Composable
-fun LauncherLookDialog(onClose: () -> Unit) {
+fun LauncherLookDialog(openHome: Boolean = false, onClose: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     com.umutk.pulse.WinAlert(onDismissRequest = onClose,
         title = { Text(tr("Look", "Görünüm")) },
@@ -699,31 +699,28 @@ fun LauncherLookDialog(onClose: () -> Unit) {
             // Supernova (the Material and AMOLED looks in one) first; the Windows looks (and the Terminal) wait in a folded group.
             // One UI and ColorOS are not listed: they stay reachable from Pulse's terminal ("launcher look oneui").
             val winIds = setOf("win11", "win10", "win7", "winphone", "xp", "win95", "terminal")
-            // the Windows looks are listed open (a folded group was hard to find)
-            var otherOpen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(true) }
             val winLooks = LauncherLooks.all.filter { it.id in winIds }
             @Composable
             fun Card(id: String, en: String, trName: String, sel: Boolean, pickId: String) {
-                Column(Modifier.width(itemW).clickable { LauncherPrefs.look = pickId; LauncherPrefs.save(ctx); onClose() }
+                Column(Modifier.width(itemW).clickable {
+                    LauncherPrefs.look = pickId; LauncherPrefs.save(ctx)
+                    // picked from its own window: the launcher opens with the new look at once
+                    if (openHome) runCatching { ctx.startActivity(android.content.Intent(ctx, LauncherActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP)) }
+                    onClose()
+                }
                     .border(if (sel) 2.dp else 1.dp, if (sel) com.umutk.pulse.Look.accent else T.line, RoundedCornerShape(8.dp)).padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     LookPicture(id, Modifier.fillMaxWidth().aspectRatio(.62f))
                     Text(tr(en, trName), color = T.text, fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(top = 3.dp))
                 }
             }
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // every look side by side, three to a row: Supernova first, then the Windows looks
                 val nova = LauncherPrefs.look == "material" || LauncherPrefs.look == "amoled"
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Card("amoled", "Supernova", "Supernova", nova, if (nova) LauncherPrefs.look else "amoled")
-                }
-                Row(Modifier.fillMaxWidth().clickable { otherOpen = !otherOpen }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    com.umutk.pulse.PIcon("apps", T.sub, 16.dp)
-                    Spacer(Modifier.width(8.dp))
-                    Text(tr("Windows looks", "Windows görünümleri"), color = T.sub, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                    com.umutk.pulse.PIcon(if (otherOpen) "up" else "down", T.sub, 16.dp)
-                }
-                if (otherOpen) winLooks.chunked(3).forEach { row ->
+                val cards = listOf<@Composable () -> Unit>({ Card("amoled", "Supernova", "Supernova", nova, if (nova) LauncherPrefs.look else "amoled") }) +
+                    winLooks.map { l -> @Composable { Card(l.id, l.nameEn, l.nameTr, l.id == LauncherPrefs.look, l.id) } }
+                cards.chunked(3).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        row.forEach { l -> Card(l.id, l.nameEn, l.nameTr, l.id == LauncherPrefs.look, l.id) }
+                        row.forEach { it() }
                         repeat(3 - row.size) { Spacer(Modifier.width(itemW)) }
                     }
                 }

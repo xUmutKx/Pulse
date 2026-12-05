@@ -418,7 +418,33 @@ object Downloads {
 
     /** A file name safe for shared storage, or null when nothing usable is left. */
     internal fun cleanName(raw: String?): String? = raw?.substringAfterLast('/')?.substringAfterLast('\\')
-        ?.replace(Regex("[:*?\"<>|\\x00-\\x1f]"), "_")?.trim()?.trimStart('.')?.take(120)?.takeIf { it.isNotBlank() }
+        ?.replace(Regex("[:*?\"<>|\\x00-\\x1f]"), "_")?.trim()?.trimStart('.')?.take(120)?.takeIf { it.isNotBlank() }?.let { tidyVideoName(it) }
+
+    private val VIDEO_EXT = Regex("(?i)\\.(mkv|mp4|avi|m4v|mov|webm|ts|wmv|flv)$")
+    // the release words that follow the title in a film's file name: quality, source, codec, audio, language, group
+    private val RELEASE_WORDS = Regex("(?i)^(2160p|1080p|720p|576p|480p|4k|uhd|hdr\\d*|dv|dovi|sdr|10bit|8bit|bluray|blu-ray|brrip|bdrip|remux|web-?dl|webrip|web|hdrip|dvdrip|dvdscr|hdtv|hdcam|cam|ts|x264|x265|h\\.?264|h\\.?265|hevc|avc|xvid|divx|aac\\d?(\\.\\d)?|ac3|eac3|ddp?\\d?(\\.\\d)?|dts(-hd)?|truehd|atmos|flac|mp3|5\\.1|7\\.1|2\\.0|multi|dual|dubbed|subbed|proper|repack|extended|unrated|remastered|imax|nf|amzn|dsnp|hmax|atvp|yify|yts|rarbg|ettv|eztv|tr|turkce|türkçe|dublaj|altyazi|altyazılı)$")
+
+    /**
+     * A film's or an episode's file name made readable: "The.Movie.Name.2023.1080p.WEB-DL.x264-GRP.mkv" becomes "The Movie Name (2023).mkv",
+     * "Show.Name.S01E02.720p.HDTV.mkv" becomes "Show Name S01E02.mkv". Names that are not videos, or have no release words, stay as they are.
+     */
+    internal fun tidyVideoName(name: String): String {
+        val ext = VIDEO_EXT.find(name)?.value ?: return name
+        val base = name.dropLast(ext.length).replace(Regex("\\[[^\\]]*\\]|\\{[^}]*\\}"), " ")
+        val words = base.split(Regex("[._\\s]+")).filter { it.isNotBlank() }
+        if (words.size < 2) return name
+        val out = ArrayList<String>(); var year: String? = null; var episode: String? = null
+        for ((i, w0) in words.withIndex()) {
+            val w = w0.trim('(', ')', '-')
+            if (Regex("(?i)^s\\d{1,2}e\\d{1,3}(e\\d{1,3})?$").matches(w)) { episode = w.uppercase(); break }
+            if (Regex("^(19|20)\\d{2}$").matches(w) && i > 0) { year = w; break }
+            if (RELEASE_WORDS.matches(w) || RELEASE_WORDS.matches(w.substringBefore('-'))) break
+            out += w0.trim('-')
+        }
+        if (out.isEmpty() || out.size == words.size) return name
+        val title = out.joinToString(" ").replace(Regex("\\s+"), " ").trim()
+        return title + (year?.let { " ($it)" } ?: "") + (episode?.let { " $it" } ?: "") + ext.lowercase()
+    }
 
     /** Where the torrent engine keeps its working folders: the app's own storage on the big volume, never the Downloads folder (nothing is left lying there). */
     internal fun torrentWork(c: Context): File = File(c.getExternalFilesDir(null) ?: c.filesDir, "torrent-work").also { it.mkdirs() }
