@@ -140,6 +140,9 @@ object MusicSettings {
     /** YouTube Music (inside the player) in the Spotify look: quick tiles and shelves of covers. Off by default. */
     fun spotiOnline(c: Context) = sp(c).getBoolean("spotiOnline", false)
     fun setSpotiOnline(c: Context, v: Boolean) = sp(c).edit().putBoolean("spotiOnline", v).apply()
+    /** The Spotify look's tone: "gray" (Spotify's own), "black" or "clear" (see-through). */
+    fun spotiTone(c: Context): String = sp(c).getString("spotiTone", "gray") ?: "gray"
+    fun setSpotiTone(c: Context, v: String) = sp(c).edit().putString("spotiTone", v).apply()
     fun videoCanvas(c: Context) = sp(c).getBoolean("videoCanvas", true)
     fun setVideoCanvas(c: Context, v: Boolean) = sp(c).edit().putBoolean("videoCanvas", v).apply()
     fun setLyricsFull(c: Context, on: Boolean) = sp(c).edit().putBoolean("lyricsFull", on).apply()

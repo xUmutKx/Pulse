@@ -316,6 +316,12 @@ fun MusicSettingsSections(engine: MusicPlayerEngine, which: SettingsFor, onResca
         if (cat == "look") { var lf by remember { mutableStateOf(MusicSettings.lyricsFull(c)) }; SwitchRow(tr("Full screen lyrics", "Tam ekran sözler"), lf) { lf = it; MusicSettings.setLyricsFull(c, it) } }
         if (cat == "look") { var sp by remember { mutableStateOf(MusicSettings.spotiLibrary(c)) }; SwitchRow(tr("Spotify look for the library", "Kütüphane için Spotify görünümü"), sp) { sp = it; MusicSettings.setSpotiLibrary(c, it) } }
         if (cat == "look") { var so by remember { mutableStateOf(MusicSettings.spotiOnline(c)) }; SwitchRow(tr("Spotify look for YouTube Music", "YouTube Music için Spotify görünümü"), so) { so = it; MusicSettings.setSpotiOnline(c, it) } }
+        if (cat == "look") { var tone by remember { mutableStateOf(MusicSettings.spotiTone(c)) }
+            Text(tr("Spotify look: tiles", "Spotify görünümü: kutucuklar"), color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("gray" to tr("Grey", "Gri"), "black" to tr("Black", "Siyah"), "clear" to tr("Clear", "Şeffaf")).forEach { (id, name) -> com.umutk.pulse.PChip(tone == id, name) { tone = id; MusicSettings.setSpotiTone(c, id) } }
+            }
+        }
         if (cat == "look") { var vc by remember { mutableStateOf(MusicSettings.videoCanvas(c)) }; SwitchRow(tr("Video canvas", "Video tuvali"), vc) { vc = it; MusicSettings.setVideoCanvas(c, it) } }
         if (cat == "look") SliderRow("${tr("Lyrics size in the player", "Oynatıcıdaki söz boyutu")}  $lyricsFont", lyricsFont.toFloat(), 12f..30f) { lyricsFont = it.toInt(); MusicSettings.setLyricsFont(c, lyricsFont) }
         if (cat == "look") { var lk by remember { mutableStateOf(com.umutk.pulse.extras.lyrics.LiveLyrics.lockFont(c)) }

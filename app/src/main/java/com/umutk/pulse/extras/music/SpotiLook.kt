@@ -1,6 +1,7 @@
 package com.umutk.pulse.extras.music
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -40,14 +41,23 @@ class SpotiItem(val key: String, val title: String, val sub: String = "", val on
 class SpotiShelfData(val title: String, val items: List<SpotiItem>)
 
 val SpotiGreen = Color(0xFF1DB954)
-private val SpotiTile = Color(0xFF2A2A2A)
+
+/** The look's tone (Music settings > Look): "gray" is Spotify's own tile grey, "black" is pure black tiles with a thin edge, "clear" is see-through tiles over what is behind. */
+@Composable
+private fun spotiTone(): String = com.umutk.pulse.extras.music.MusicSettings.spotiTone(androidx.compose.ui.platform.LocalContext.current)
+
+@Composable
+private fun spotiTile(): Color = when (spotiTone()) { "black" -> Color.Black; "clear" -> Color.White.copy(alpha = .12f); else -> Color(0xFF2A2A2A) }
+
+@Composable
+private fun Modifier.spotiEdge(): Modifier = if (spotiTone() == "black") this.border(1.dp, Color(0xFF2A2A2A), RoundedCornerShape(4.dp)) else this
 
 @Composable
 fun SpotiChips(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         labels.forEachIndexed { i, l ->
             val on = i == selected
-            Box(Modifier.clip(CircleShape).background(if (on) SpotiGreen else SpotiTile).clickable { onSelect(i) }.padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.clip(CircleShape).background(if (on) SpotiGreen else spotiTile()).clickable { onSelect(i) }.padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
                 Text(l, color = if (on) Color.Black else Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
             }
         }
@@ -56,7 +66,7 @@ fun SpotiChips(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, mod
 
 @Composable
 private fun androidx.compose.foundation.layout.RowScope.QuickTile(q: SpotiItem, modifier: Modifier) {
-    Row(modifier.height(56.dp).clip(RoundedCornerShape(4.dp)).background(SpotiTile).clickable { q.onClick() }, verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.height(56.dp).clip(RoundedCornerShape(4.dp)).background(spotiTile()).spotiEdge().clickable { q.onClick() }, verticalAlignment = Alignment.CenterVertically) {
         q.art(Modifier.size(56.dp))
         Text(q.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 10.dp))
     }
@@ -94,7 +104,7 @@ fun SpotiHome(
     quick: List<SpotiItem>, shelves: List<SpotiShelfData>,
     modifier: Modifier = Modifier, header: @Composable () -> Unit = {},
 ) {
-    LazyColumn(modifier.fillMaxSize().background(Color.Black)) {
+    LazyColumn(modifier.fillMaxSize().background(if (spotiTone() == "clear") Color.Transparent else Color.Black)) {
         item { header() }
         item { SpotiChips(chips, chip, onChip) }
         if (quick.isNotEmpty()) item { SpotiQuickGrid(quick) }
