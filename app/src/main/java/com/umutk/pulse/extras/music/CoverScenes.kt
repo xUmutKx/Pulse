@@ -22,7 +22,7 @@ import kotlin.random.Random
  * 11 contour lines like a map, 12 pop-art halftone with a bold circle, 13 soft watercolour blots on paper.
  */
 internal object CoverScenes {
-    val KINDS = (8..28).toList()
+    val KINDS = (8..31).toList()
 
     /** The kinds that suit a genre best (the others still come now and then). */
     fun forGenre(g: CoverArt.Genre): List<Int> = when (g) {
@@ -57,6 +57,9 @@ internal object CoverScenes {
             25 -> meadow(c, s, pal, r, name, artist)
             26 -> vinylLabel(c, s, pal, r, name, artist)
             27 -> neon(c, s, pal, r, name, artist)
+            29 -> liquidBands(c, s, pal, r, name, artist)
+            30 -> aurora(c, s, pal, r, name, artist)
+            31 -> bubbles(c, s, pal, r, name, artist)
             else -> bokeh(c, s, pal, r, name, artist)
         }
     }
@@ -507,6 +510,56 @@ internal object CoverScenes {
         }
         grain(c, s, r, 4)
         cornerTitle(c, s, name, artist, Color.WHITE, Typeface.create("sans-serif-thin", Typeface.NORMAL), r.nextBoolean(), r)
+    }
+    // ---- the year-recap looks as covers ----------------------------------------------------------------------------------------------------------
+
+    private val BAND_SETS = listOf(
+        intArrayOf(0xFF4C1D95.toInt(), 0xFF22D3EE.toInt(), 0xFFA3E635.toInt(), 0xFFF59E0B.toInt()),
+        intArrayOf(0xFFB91C1C.toInt(), 0xFF10B981.toInt(), 0xFF6366F1.toInt(), 0xFFFDE68A.toInt()),
+        intArrayOf(0xFF2563EB.toInt(), 0xFFF472B6.toInt(), 0xFF34D399.toInt(), 0xFFFACC15.toInt()),
+        intArrayOf(0xFFFF5F6D.toInt(), 0xFF00C9A7.toInt(), 0xFF3A0CA3.toInt(), 0xFFFFC371.toInt()),
+    )
+    private fun bandSet(pal: IntArray, r: Random) = if (r.nextBoolean()) BAND_SETS[r.nextInt(BAND_SETS.size)] else intArrayOf(pal[0], pal[2], pal[3], pal[4])
+
+    /** Flowing colour bands over a black ground, the name under them. */
+    private fun liquidBands(c: Canvas, s: Float, pal: IntArray, r: Random, name: String, artist: String) {
+        c.drawColor(Color.BLACK)
+        val cols = bandSet(pal, r); val top = 0f; val bottom = s * .68f; val band = bottom - top
+        for (k in cols.indices) {
+            val base = top + band * (k + .3f) / cols.size; val amp = band * .09f; val ph = r.nextFloat() * 6f
+            val path = Path().apply { moveTo(0f, bottom); var x = 0f
+                while (x <= s + 6f) { lineTo(x, base + amp * sin(x / s * 2.6f * PI.toFloat() + ph) + amp * .5f * sin(x / s * 5.3f * PI.toFloat() - ph)); x += 6f }
+                lineTo(s, bottom); close() }
+            c.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = LinearGradient(0f, base - amp, 0f, bottom, cols[k], alpha(cols[(k + 1) % cols.size], 220), Shader.TileMode.CLAMP) })
+        }
+        gradient(c, s, bottom - s * .2f, bottom, 0, Color.BLACK)
+        grain(c, s, r, 4)
+        text(c, name, s * .07f, s * .84f, s * .86f, s * .1f, Color.WHITE, Typeface.create("sans-serif-black", Typeface.NORMAL))
+        text(c, artist, s * .07f, s * .91f, s * .86f, s * .04f, 0xCCFFFFFF.toInt(), Typeface.create("sans-serif", Typeface.NORMAL))
+    }
+
+    /** Soft curtains of light across a dark sky. */
+    private fun aurora(c: Canvas, s: Float, pal: IntArray, r: Random, name: String, artist: String) {
+        c.drawColor(0xFF07070D.toInt())
+        val cols = bandSet(pal, r)
+        cols.forEachIndexed { k, col ->
+            val cx = s * (.2f + r.nextFloat() * .6f); val cy = s * (.15f + .12f * k)
+            c.drawOval(RectF(cx - s * .8f, cy - s * .14f, cx + s * .8f, cy + s * .14f), Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = RadialGradient(cx, cy, s * .8f, alpha(col, 150), 0, Shader.TileMode.CLAMP) })
+        }
+        val st = fill(Color.WHITE); repeat(60) { st.alpha = 60 + r.nextInt(150); c.drawCircle(r.nextFloat() * s, r.nextFloat() * s, s * .0022f, st) }
+        grain(c, s, r, 3)
+        cornerTitle(c, s, name, artist, Color.WHITE, Typeface.create("sans-serif-medium", Typeface.NORMAL), false, r)
+    }
+
+    /** Coloured glossy bubbles rising over a dark ground. */
+    private fun bubbles(c: Canvas, s: Float, pal: IntArray, r: Random, name: String, artist: String) {
+        c.drawColor(0xFF0E0E14.toInt())
+        val cols = bandSet(pal, r)
+        repeat(30) { i ->
+            val x = r.nextFloat() * s; val y = r.nextFloat() * s; val rad = s * (.02f + r.nextFloat() * .09f); val col = cols[i % cols.size]
+            c.drawCircle(x, y, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = RadialGradient(x - rad * .3f, y - rad * .3f, rad * 1.2f, alpha(col, 230), alpha(col, 30), Shader.TileMode.CLAMP) })
+        }
+        cornerTitle(c, s, name.uppercase(), artist, Color.WHITE, Typeface.create("sans-serif-black", Typeface.NORMAL), r.nextBoolean(), r)
     }
 }
 

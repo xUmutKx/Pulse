@@ -289,7 +289,7 @@ private val WHATS_NEW = listOf(
     "home" to tr("Supernova: folder boxes, a gentle wiggle, one menu at a time, folders move in the drawer.", "Supernova: klasör kutuları, hafif titreme, tek menü, çekmecede klasörler taşınır."),
     "apps" to tr("Game Hub: a thin edge line opens the panel and hides after 5 s; black panel.", "Oyun Merkezi: ince kenar çizgisi paneli açar, 5 sn sonra gizlenir; siyah panel."),
     "image" to tr("Windows 11: dark wallpaper by default; recent apps show the same picture.", "Windows 11: varsayılan koyu duvar kağıdı; son uygulamalarda aynı resim."),
-    "music" to tr("Music: clean song titles, album hidden, online covers first, 21 new drawn cover kinds by genre; new year-in-music styles.", "Müzik: temiz şarkı adları, albüm gizli, önce internetten kapak, türe göre 21 yeni çizilen kapak türü; yeni yıl özeti stilleri."),
+    "music" to tr("Music: clean song titles, album hidden, online covers first, 24 new drawn cover kinds at random; new year-in-music styles.", "Müzik: temiz şarkı adları, albüm gizli, önce internetten kapak, rastgele 24 yeni çizilen kapak türü; yeni yıl özeti stilleri."),
     "download" to tr("Downloads: readable film names; the launcher look window opens the launcher at once.", "İndirmeler: okunur film adları; ana ekran görünümü penceresi seçince ana ekranı hemen açar."),
     "apps" to tr("Debloat: app sizes and a scroll bar; faster bottle tile.", "Debloat: uygulama boyutları ve kaydırma çubuğu; daha hızlı şişe kutucuğu."),
 )
