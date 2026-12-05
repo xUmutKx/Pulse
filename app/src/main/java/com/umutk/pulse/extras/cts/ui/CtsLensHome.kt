@@ -102,7 +102,7 @@ internal fun ctsSearchPicture(ctx: Context, bmp: Bitmap) {
 
 /**
  * A picture whose text lies sideways (a page photographed turned, a photo taken with the phone held the other way) is turned upright before the search,
- * so the words are picked along their lines. The text is read in three turns (as is, a quarter each way) on a small copy, and the turn that gives the most words
+ * so the words are picked along their lines. The text is read in three turns (as is, a quarter each way, and upside down) on a small copy, and the turn that gives the most words
  * lying flat wins; the picture stays as it is unless a turn is clearly better.
  */
 private suspend fun uprightByText(ctx: Context, bmp: Bitmap): Bitmap {
@@ -118,7 +118,7 @@ private suspend fun uprightByText(ctx: Context, bmp: Bitmap): Bitmap {
     }.getOrDefault(0f)
     val base = score(small)
     var best = 0f; var bestScore = base
-    for (d in floatArrayOf(90f, 270f)) {
+    for (d in floatArrayOf(90f, 270f, 180f)) {
         val r = turn(small, d)
         val sc = score(r)
         if (r !== small) r.recycle()
@@ -237,6 +237,12 @@ internal fun CtsLensHome(amoled: Boolean, onSettings: () -> Unit, onClose: () ->
     val scope = rememberCoroutineScope()
     val bg = if (amoled) Color.Black else T.bg
     val panel = if (amoled) Color(0xFF111111) else T.panel
+    // the screen turned 180 degrees (the phone held upside down): the camera picture is turned the other half too, so it reads upright
+    val cfgNow = androidx.compose.ui.platform.LocalConfiguration.current
+    val flipped = remember(cfgNow) {
+        @Suppress("DEPRECATION")
+        runCatching { (ctx as? android.app.Activity)?.windowManager?.defaultDisplay?.rotation == Surface.ROTATION_180 }.getOrDefault(false)
+    }
     var camOk by remember { mutableStateOf(granted(ctx, Manifest.permission.CAMERA)) }
     var photosOk by remember { mutableStateOf(granted(ctx, photoPerm)) }
     var asked by remember { mutableStateOf(false) }
@@ -291,7 +297,7 @@ internal fun CtsLensHome(amoled: Boolean, onSettings: () -> Unit, onClose: () ->
         }
         Column(Modifier.fillMaxWidth().weight(1f)) {
             if (!photosOpen) Box(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp).clip(shape()).background(Color.Black).clipToBounds(), contentAlignment = Alignment.Center) {
-                if (camOk) CameraPreview(Modifier.fillMaxWidth().wrapContentHeight(unbounded = true).aspectRatio(3f / 4f)) { tvRef = it }
+                if (camOk) CameraPreview(Modifier.fillMaxWidth().wrapContentHeight(unbounded = true).aspectRatio(3f / 4f).graphicsLayer { rotationZ = if (flipped) 180f else 0f }) { tvRef = it }
                 else Box(Modifier.size(64.dp).clip(CircleShape).background(Color.White.copy(alpha = .12f)).clickable {
                     runCatching { askPerms.launch(arrayOf(Manifest.permission.CAMERA, photoPerm)) }
                 }, contentAlignment = Alignment.Center) { PIcon("eyeOff", Color.White, 28.dp) }
@@ -321,7 +327,9 @@ internal fun CtsLensHome(amoled: Boolean, onSettings: () -> Unit, onClose: () ->
                 // the shutter: the frame on screen is searched
                 if (camOk) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp).size(72.dp).clip(CircleShape).border(4.dp, Color.White, CircleShape).padding(7.dp)
                     .clip(CircleShape).background(if (busy) Color.White.copy(alpha = .5f) else Color.White).clickable {
-                        val frame = runCatching { tvRef?.bitmap }.getOrNull()
+                        val frame0 = runCatching { tvRef?.bitmap }.getOrNull()
+                        // the texture is read as the camera gives it: turned half a turn when the screen is
+                        val frame = if (frame0 != null && flipped) Bitmap.createBitmap(frame0, 0, 0, frame0.width, frame0.height, android.graphics.Matrix().apply { postRotate(180f) }, true) else frame0
                         if (frame != null) search { frame }
                     })
             }
