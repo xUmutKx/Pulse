@@ -2997,13 +2997,13 @@ fun CircleToSearchScreen(
 
                     // Action Button (Menu)
                     Box(
-                        modifier = Modifier
-                            .background(Color.Black.copy(alpha = 0.35f), CircleShape)
-                            .size(40.dp),
+                        modifier = Modifier.size(64.dp),
                         contentAlignment = Alignment.Center
                     ) {
+                        // the round plate stays small; the touch area around it is larger
+                        Box(Modifier.size(40.dp).background(Color.Black.copy(alpha = 0.35f), CircleShape))
                         var showMenu by remember { mutableStateOf(false) }
-                        IconButton(onClick = {
+                        IconButton(modifier = Modifier.size(64.dp), onClick = {
                             haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                             showMenu = true
                         }) {
@@ -4126,27 +4126,48 @@ fun CircleToSearchScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             @Composable
-                            fun tabBox(selected: Boolean, onClick: () -> Unit, content: @Composable () -> Unit) {
+                            @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+                            fun tabBox(selected: Boolean, onClick: () -> Unit, onLong: (() -> Unit)? = null, content: @Composable () -> Unit) {
                                 Box(
                                     Modifier.size(44.dp).clip(RoundedCornerShape(14.dp))
                                         .background(if (selected) tabBorderSelected.copy(alpha = .18f) else Color.Transparent)
                                         .border(1.dp, if (selected) tabBorderSelected else Color.Transparent, RoundedCornerShape(14.dp))
-                                        .clickable(onClick = onClick),
+                                        .combinedClickable(onClick = onClick, onLongClick = onLong),
                                     contentAlignment = Alignment.Center,
                                 ) { content() }
                             }
                             tabBox(webMerged, { webMerged = true; webScrolled = false }) { com.umutk.pulse.PIcon("apps", tabTextSelected, 22.dp) }
                             webSearchEngines.forEach { engine ->
+                                var tabMenu by remember { mutableStateOf(false) }
+                                Box {
                                 tabBox(!webMerged && webSearchEngine == engine, {
                                     webMerged = false
                                     webSearchEngine = engine
                                     webScrolled = false
                                     if (!webSearchInitialized.contains(engine)) webSearchInitialized.add(engine)
-                                }) {
+                                }, onLong = { tabMenu = true }) {
                                     androidx.compose.foundation.Image(
                                         androidx.compose.ui.res.painterResource(engine.iconRes), engine.getDisplayName(context),
                                         Modifier.size(24.dp),
                                     )
+                                }
+                                // hold a source: open its results in the browser, or copy their link
+                                androidx.compose.material3.DropdownMenu(
+                                    expanded = tabMenu, onDismissRequest = { tabMenu = false },
+                                    containerColor = Color.Black, border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2A2A2A)), tonalElevation = 0.dp,
+                                ) {
+                                    val link = webSearchQuery?.let { engine.searchUrl(it) }
+                                    androidx.compose.material3.DropdownMenuItem(
+                                        leadingIcon = { com.umutk.pulse.PIcon("send", Color.White, 18.dp) },
+                                        text = { Text(com.umutk.pulse.tr("Open in browser", "Tarayıcıda aç"), color = Color.White) },
+                                        onClick = { tabMenu = false; link?.let { u -> runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(u)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } } },
+                                    )
+                                    androidx.compose.material3.DropdownMenuItem(
+                                        leadingIcon = { com.umutk.pulse.PIcon("copy", Color.White, 18.dp) },
+                                        text = { Text(com.umutk.pulse.tr("Copy link", "Bağlantıyı kopyala"), color = Color.White) },
+                                        onClick = { tabMenu = false; link?.let { u -> (context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("link", u)) } },
+                                    )
+                                }
                                 }
                             }
                             if (webMerged) {
