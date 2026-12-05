@@ -100,6 +100,34 @@ internal fun ctsSearchPicture(ctx: Context, bmp: Bitmap) {
     }
 }
 
+/**
+ * A picture whose text lies sideways (a page photographed turned, a photo taken with the phone held the other way) is turned upright before the search,
+ * so the words are picked along their lines. The text is read in three turns (as is, a quarter each way) on a small copy, and the turn that gives the most words
+ * lying flat wins; the picture stays as it is unless a turn is clearly better.
+ */
+private suspend fun uprightByText(ctx: Context, bmp: Bitmap): Bitmap {
+    val k = 1000f / maxOf(bmp.width, bmp.height)
+    val small = if (k < 1f) Bitmap.createScaledBitmap(bmp, (bmp.width * k).toInt().coerceAtLeast(1), (bmp.height * k).toInt().coerceAtLeast(1), true) else bmp
+    fun turn(b: Bitmap, deg: Float): Bitmap = if (deg == 0f) b else Bitmap.createBitmap(b, 0, 0, b.width, b.height, android.graphics.Matrix().apply { postRotate(deg) }, true)
+    suspend fun score(b: Bitmap): Float = runCatching {
+        (com.umutk.pulse.ai.Ocr.words(ctx.applicationContext, b) ?: emptyList()).sumOf { w ->
+            val letters = w.text.count { it.isLetterOrDigit() }
+            // a word lying flat is wider than it is tall (a short one is judged by its letters)
+            if (letters >= 2 && w.box.width() >= w.box.height() * 0.9f) (letters * (w.conf.takeIf { it > 0f } ?: 0.7f)).toDouble() else 0.0
+        }.toFloat()
+    }.getOrDefault(0f)
+    val base = score(small)
+    var best = 0f; var bestScore = base
+    for (d in floatArrayOf(90f, 270f)) {
+        val r = turn(small, d)
+        val sc = score(r)
+        if (r !== small) r.recycle()
+        if (sc > bestScore * 1.3f && sc > bestScore) { bestScore = sc; best = d }
+    }
+    if (small !== bmp) small.recycle()
+    return if (best == 0f) bmp else turn(bmp, best)
+}
+
 /** The back camera into a TextureView (preview only, Camera2: no extra library). */
 private class CtsCam(ctx: Context) {
     private val main = Handler(Looper.getMainLooper())
@@ -224,7 +252,8 @@ internal fun CtsLensHome(amoled: Boolean, onSettings: () -> Unit, onClose: () ->
         if (busy) return
         busy = true
         scope.launch {
-            val b = withContext(Dispatchers.IO) { runCatching { load() }.getOrNull() }
+            val b0 = withContext(Dispatchers.IO) { runCatching { load() }.getOrNull() }
+            val b = if (b0 != null) withContext(Dispatchers.Default) { runCatching { uprightByText(ctx, b0) }.getOrDefault(b0) } else null
             busy = false
             if (b != null) ctsSearchPicture(ctx, b)
         }
@@ -296,9 +325,10 @@ internal fun CtsLensHome(amoled: Boolean, onSettings: () -> Unit, onClose: () ->
                         if (frame != null) search { frame }
                     })
             }
-            // the handle of the photos: a tap opens or closes them
-            Box(Modifier.fillMaxWidth().height(28.dp).clickable { photosOpen = !photosOpen }, contentAlignment = Alignment.Center) {
-                PIcon("chevron", T.sub, 18.dp, Modifier.graphicsLayer { rotationZ = if (photosOpen) 90f else -90f })
+            // the handle of the photos: "More photos" opens them all, the same row closes them
+            Row(Modifier.fillMaxWidth().height(36.dp).clickable { photosOpen = !photosOpen }, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.Text(if (photosOpen) com.umutk.pulse.tr("Fewer photos", "Daha az fotoğraf") else com.umutk.pulse.tr("More photos", "Daha fazla fotoğraf"), color = T.sub, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                PIcon("chevron", T.sub, 18.dp, Modifier.padding(start = 4.dp).graphicsLayer { rotationZ = if (photosOpen) 90f else -90f })
             }
             BoxWithConstraints(Modifier.fillMaxWidth().then(if (photosOpen) Modifier.weight(1f) else Modifier)) {
                 // a row and a half of photos (the half row shows there are more)
@@ -316,8 +346,6 @@ internal fun CtsLensHome(amoled: Boolean, onSettings: () -> Unit, onClose: () ->
                         else runCatching { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
                     }, contentAlignment = Alignment.Center) { PIcon("image", T.sub, 28.dp) }
                 }
-                // a tap anywhere on the short strip opens all the photos first (a second tap on a photo searches it)
-                if (!photosOpen && photos.isNotEmpty()) Box(Modifier.matchParentSize().clickable(interactionSource = null, indication = null) { photosOpen = true })
             }
             // a line to type a search in: Google for a Turkish text, DuckDuckGo otherwise (both with their AI answer)
             var q by remember { mutableStateOf("") }
