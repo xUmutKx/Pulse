@@ -4095,9 +4095,9 @@ fun CircleToSearchScreen(
                     // the pill and the tab strip move the sheet: up for more page, down to see more of the screen, far down closes it
                     Column(
                         Modifier.fillMaxWidth().pointerInput(fullH) {
-                            androidx.compose.foundation.gestures.detectVerticalDragGestures(
+                            detectVerticalDragGestures(
                                 onDragEnd = { if ((webSheetTop ?: autoTop) > fullH * .82f) { webSearchEngine = null; webSheetTop = null } },
-                            ) { _, dy -> webSheetTop = ((webSheetTop ?: autoTop) + dy).coerceIn(minTop, fullH * .9f) }
+                            ) { _, dy: Float -> webSheetTop = ((webSheetTop ?: autoTop) + dy).coerceIn(minTop, fullH * .9f) }
                         }
                     ) {
                         Box(
