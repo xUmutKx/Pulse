@@ -63,6 +63,32 @@ private fun androidx.compose.foundation.layout.RowScope.QuickTile(q: SpotiItem, 
 }
 
 @Composable
+fun SpotiQuickGrid(quick: List<SpotiItem>) {
+    Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        quick.take(8).chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                pair.forEach { q -> QuickTile(q, Modifier.weight(1f)) }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+fun SpotiShelfBlock(sh: SpotiShelfData) {
+    Text(sh.title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 12.dp, top = 24.dp, bottom = 10.dp))
+    LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        items(sh.items) { s ->
+            Column(Modifier.width(140.dp).clickable { s.onClick() }) {
+                s.art(Modifier.size(140.dp).clip(RoundedCornerShape(4.dp)))
+                Text(s.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
+                if (s.sub.isNotEmpty()) Text(s.sub, color = Color(0xFFA7A7A7), fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+            }
+        }
+    }
+}
+
+@Composable
 fun SpotiHome(
     chips: List<String>, chip: Int, onChip: (Int) -> Unit,
     quick: List<SpotiItem>, shelves: List<SpotiShelfData>,
@@ -71,28 +97,8 @@ fun SpotiHome(
     LazyColumn(modifier.fillMaxSize().background(Color.Black)) {
         item { header() }
         item { SpotiChips(chips, chip, onChip) }
-        if (quick.isNotEmpty()) item {
-            Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                quick.take(8).chunked(2).forEach { pair ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        pair.forEach { q -> QuickTile(q, Modifier.weight(1f)) }
-                        if (pair.size == 1) Spacer(Modifier.weight(1f))
-                    }
-                }
-            }
-        }
-        items(shelves) { sh ->
-            Text(sh.title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 12.dp, top = 24.dp, bottom = 10.dp))
-            LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(sh.items) { s ->
-                    Column(Modifier.width(140.dp).clickable { s.onClick() }) {
-                        s.art(Modifier.size(140.dp).clip(RoundedCornerShape(4.dp)))
-                        Text(s.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
-                        if (s.sub.isNotEmpty()) Text(s.sub, color = Color(0xFFA7A7A7), fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
-                    }
-                }
-            }
-        }
+        if (quick.isNotEmpty()) item { SpotiQuickGrid(quick) }
+        items(shelves) { SpotiShelfBlock(it) }
         item { Spacer(Modifier.height(120.dp)) }
     }
 }

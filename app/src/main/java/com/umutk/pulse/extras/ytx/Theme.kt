@@ -554,13 +554,8 @@ object YtxLook {
     var id by mutableStateOf("material")
         private set
     private fun sp(c: Context) = c.getSharedPreferences("ytx_look", Context.MODE_PRIVATE)
-    fun load(c: Context) { id = sp(c).getString("look", "material")?.takeIf { it in ids } ?: "material"; loadSpoti(c) }
+    fun load(c: Context) { id = sp(c).getString("look", "material")?.takeIf { it in ids } ?: "material" }
     fun choose(c: Context, v: String) { id = v; sp(c).edit().putString("look", v).apply(); apply() }
-    /** The home in the Spotify look (chips, quick tiles, shelves of covers): a setting of YTX, off by default. */
-    var spoti by mutableStateOf(false)
-        private set
-    fun loadSpoti(c: Context) { spoti = sp(c).getBoolean("spoti", false) }
-    fun chooseSpoti(c: Context, v: Boolean) { spoti = v; sp(c).edit().putBoolean("spoti", v).apply() }
     val windows get() = id != "material"
     fun name(v: String) = when (v) {
         "win11" -> "Windows 11"; "win10" -> "Windows 10"; "win7" -> "Windows 7"; "xp" -> "Windows XP"; "win95" -> "Windows 95"

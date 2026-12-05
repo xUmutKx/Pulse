@@ -360,12 +360,6 @@ private fun AppearanceThemeContent(context: Context) {
         var modeDialog by remember { mutableStateOf(false) }
         SettingsValueRow("palette", com.umutk.pulse.tr("Look", "Görünüm"), YtxLook.name(YtxLook.id)) { lookDialog = true }
         if (!YtxLook.windows) SettingsValueRow("light", I18n.t("theme_mode", "Theme mode"), modeName(ThemeSettings.mode)) { modeDialog = true }
-        SettingsSwitchRow(
-            title = com.umutk.pulse.tr("Spotify look for the home", "Ana sayfa için Spotify görünümü"),
-            subtitle = "",
-            checked = YtxLook.spoti,
-            onCheckedChange = { YtxLook.chooseSpoti(context, it) },
-        )
         if (lookDialog) SettingsRadioDialog(com.umutk.pulse.tr("Look", "Görünüm"), YtxLook.ids.map { it to YtxLook.name(it) }, YtxLook.id,
             onPick = { YtxLook.choose(context, it); lookDialog = false }, onDismiss = { lookDialog = false })
         if (modeDialog) SettingsRadioDialog(I18n.t("theme_mode", "Theme mode"), listOf("amoled", "dark", "light", "system").map { it to modeName(it) }, ThemeSettings.mode,

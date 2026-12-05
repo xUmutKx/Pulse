@@ -172,8 +172,21 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
         if (played) Box(Modifier.weight(1f)) { PlayedList(query, playedKind, onlyOnline = tab == 0) { playedKind = it } } else LazyColumn(Modifier.weight(1f)) {
             if (homeNow) {
                 @Composable fun head(t: String, top: Int = 14) = Text(t, color = T.sub, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = top.dp, bottom = 6.dp))
+                val spoti = MusicSettings.spotiOnline(ctx)
+                if (spoti) {
+                    // the Spotify look: quick tiles of the first songs, then shelves of covers
+                    if (dial.isNotEmpty()) item(key = "sdial") {
+                        SpotiQuickGrid(dial.take(8).mapIndexed { i, h -> SpotiItem("d$i", h.title, h.artist, { scope.launch { if (!OnlineMusic.playHere(ctx, dial, i)) OnlineMusic.play(ctx, h) } }) { m -> coil.compose.AsyncImage(h.thumb, null, m.background(androidx.compose.ui.graphics.Color(0xFF333333)), contentScale = ContentScale.Crop) } })
+                    }
+                    if (lists.isNotEmpty()) item(key = "slists") {
+                        SpotiShelfBlock(SpotiShelfData(tr("Suggestions", "Öneriler"), lists.mapIndexed { i, al -> SpotiItem("l$i", al.title, al.artist, { show(al.title) { OnlineArtists.albumSongs(ctx, al) } }) { m -> coil.compose.AsyncImage(al.thumb, null, m.background(androidx.compose.ui.graphics.Color(0xFF333333)), contentScale = ContentScale.Crop) } }))
+                    }
+                    if (recent.isNotEmpty()) item(key = "srecent") {
+                        SpotiShelfBlock(SpotiShelfData(tr("History", "Geçmiş"), recent.mapIndexed { i, h -> SpotiItem("r$i", h.title, h.artist, { scope.launch { if (!OnlineMusic.playHere(ctx, recent, i)) OnlineMusic.play(ctx, h) } }) { m -> coil.compose.AsyncImage(h.thumb, null, m.background(androidx.compose.ui.graphics.Color(0xFF333333)), contentScale = ContentScale.Crop) } }))
+                    }
+                }
                 // the speed dial: nine suggested songs, three by three
-                if (dial.isNotEmpty()) item(key = "dial") {
+                if (!spoti && dial.isNotEmpty()) item(key = "dial") {
                     Column {
                         head(tr("Speed dial", "Hızlı erişim"), 6)
                         dial.chunked(3).forEachIndexed { r, row ->
@@ -191,7 +204,7 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
                     }
                 }
                 // suggestions: playlists (albums of the artists you play most); a tap opens the list
-                if (lists.isNotEmpty()) item(key = "lists") {
+                if (!spoti && lists.isNotEmpty()) item(key = "lists") {
                     Column {
                         head(tr("Suggestions", "Öneriler"))
                         androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -207,7 +220,7 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
                     }
                 }
                 // what was played lately: under the suggestions
-                if (recent.isNotEmpty()) item(key = "recent") {
+                if (!spoti && recent.isNotEmpty()) item(key = "recent") {
                     Column {
                         head(tr("History", "Geçmiş"))
                         androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

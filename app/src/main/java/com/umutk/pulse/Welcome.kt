@@ -6,6 +6,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Box
@@ -13,6 +14,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -183,10 +185,19 @@ private fun openAccessibilitySettings(c: android.content.Context) {
 fun SetupScreen(onDone: () -> Unit) {
     val ctx = LocalContext.current
     var accepted by remember { mutableStateOf(false) }
+    // step 1: the terms and permissions; step 2: which apps to use (each one picked gets its own icon on the home screen)
+    var step by remember { mutableIntStateOf(1) }
     fun finish() {
         ctx.getSharedPreferences("p", android.content.Context.MODE_PRIVATE).edit()
-            .putBoolean("setup_done", true).putLong("terms_accepted_at", System.currentTimeMillis()).putString("terms_version", "1").apply()
-        onDone()
+            .putLong("terms_accepted_at", System.currentTimeMillis()).putString("terms_version", "1").apply()
+        step = 2
+    }
+    if (step == 2) {
+        SetupAppsStep {
+            ctx.getSharedPreferences("p", android.content.Context.MODE_PRIVATE).edit().putBoolean("setup_done", true).apply()
+            onDone()
+        }
+        return
     }
     Column(Modifier.fillMaxSize().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = pageGutter).padding(top = 40.dp, bottom = 24.dp)) {
         Image(rememberLauncherLogo(), null, Modifier.size(72.dp))
@@ -219,6 +230,59 @@ fun SetupScreen(onDone: () -> Unit) {
         Box(Modifier.fillMaxWidth().padding(top = 18.dp), contentAlignment = Alignment.Center) {
             // always one button that works: it accepts the terms (when not ticked yet) and goes on; permissions are never needed to continue
             PButton(tr("Continue", "Devam"), onClick = { accepted = true; finish() })
+        }
+    }
+}
+
+/** The apps of step 2: launcher entry, the look's icon key, the name. */
+private class SetupApp(val alias: String, val icon: String, val en: String, val tr: String)
+
+private val SETUP_APPS = listOf(
+    SetupApp("FilesLauncher", "extraFiles", "Files", "Dosyalar"),
+    SetupApp("PhotosLauncher", "extraPhotos", "Photos", "Fotoğraflar"),
+    SetupApp("MusicLauncher", "extraMusic", "Music player", "Müzik çalar"),
+    SetupApp("VideoLauncher", "extraVideo", "Video player", "Video oynatıcı"),
+    SetupApp("YtxLauncher", "extraVideo", "YTXTube", "YTXTube"),
+    SetupApp("CalendarLauncher", "extraCalendar", "Calendar", "Takvim"),
+    SetupApp("ContactsLauncher", "extraContacts", "Contacts", "Kişiler"),
+    SetupApp("MessagesLauncher", "extraMessages", "Messages", "Mesajlar"),
+    SetupApp("NotesLauncher", "extraNotes", "Notes", "Notlar"),
+    SetupApp("VoiceLauncher", "extraVoice", "Voice recorder", "Ses kaydedici"),
+    SetupApp("WeatherLauncher", "extraWeather", "Weather", "Hava durumu"),
+    SetupApp("ClockLauncher", "extraClock", "Clock", "Saat"),
+    SetupApp("CalculatorLauncher", "extraCalculator", "Calculator", "Hesap makinesi"),
+    SetupApp("KeyboardLauncher", "extraKeyboard", "Keyboard", "Klavye"),
+    SetupApp("CtsLauncher", "search", "Circle to Search", "Aramaya Çember"),
+    SetupApp("GameHubLauncher", "extraGameHub", "Game Hub", "Oyun Merkezi"),
+    SetupApp("ScreenRecLauncher", "extraScreenRec", "Screen recorder", "Ekran kaydı"),
+    SetupApp("PaintLauncher", "extraPaint", "Paint", "Paint"),
+)
+
+/** Step 2 of the setup: the apps to use. A picked app's icon is put in Android's launcher; the others stay inside Pulse (they can be switched on later in Settings). */
+@Composable
+private fun SetupAppsStep(onDone: () -> Unit) {
+    val ctx = LocalContext.current
+    val picked = remember { mutableStateMapOf<String, Boolean>() }
+    Column(Modifier.fillMaxSize().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = pageGutter).padding(top = 40.dp, bottom = 24.dp)) {
+        Text(tr("Step 2 of 2", "Adım 2 / 2"), color = T.sub, fontSize = 13.sp)
+        Text(tr("Which apps do you want to use?", "Hangi uygulamaları kullanmak istersin?"), color = T.text, fontSize = 26.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(top = 6.dp))
+        Text(tr("Each one you pick gets its own icon on your home screen. You can change this any time in Settings.", "Seçtiğin her uygulama ana ekranında kendi ikonunu alır. İstediğin zaman Ayarlar'dan değiştirebilirsin."), color = T.sub, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PChip(false, tr("All", "Tümü")) { SETUP_APPS.forEach { picked[it.alias] = true } }
+            PChip(false, tr("None", "Hiçbiri")) { SETUP_APPS.forEach { picked[it.alias] = false } }
+        }
+        SETUP_APPS.forEach { a ->
+            Row(Modifier.fillMaxWidth().clickable { picked[a.alias] = !(picked[a.alias] ?: false) }.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                PCheck(picked[a.alias] ?: false, { picked[a.alias] = it })
+                Box(Modifier.padding(start = 8.dp).size(28.dp), contentAlignment = Alignment.Center) { PIcon(a.icon, Look.accent, 22.dp) }
+                Text(tr(a.en, a.tr), color = T.text, fontSize = 15.sp, modifier = Modifier.padding(start = 10.dp))
+            }
+        }
+        Box(Modifier.fillMaxWidth().padding(top = 22.dp), contentAlignment = Alignment.Center) {
+            PButton(tr("Done", "Bitti"), onClick = {
+                SETUP_APPS.forEach { a -> runCatching { com.umutk.pulse.extras.store.LauncherGlass.setShown(ctx, a.alias, picked[a.alias] ?: false) } }
+                onDone()
+            })
         }
     }
 }
@@ -293,7 +357,7 @@ private val WHATS_NEW = listOf(
     "download" to tr("Downloads: readable film names; the launcher look window opens the launcher at once.", "İndirmeler: okunur film adları; ana ekran görünümü penceresi seçince ana ekranı hemen açar."),
     "search" to tr("Search: black line icons, black contact avatars; dock recents at the right; weather refreshes everywhere; keyboard autocorrect 75%.", "Arama: siyah çizgi ikonlar, siyah kişi avatarları; dock önerileri sağda; hava durumu her yerde yenilenir; klavye düzeltme %75."),
     "music" to tr("Music: video moved into the track menu, hold it for the plain cover; quality follows your connection; cleaner song names.", "Müzik: video parça menüsüne taşındı, basılı tutunca düz kapak; kalite bağlantıya göre; daha temiz şarkı adları."),
-    "home" to tr("Spotify look for the YT home and the music library (each in its own settings).", "YT ana sayfası ve müzik kütüphanesi için Spotify görünümü (her biri kendi ayarında)."),
+    "home" to tr("Spotify look for the music library and YouTube Music (separate switches in the music settings); a second setup step picks your apps.", "Müzik kütüphanesi ve YouTube Music için Spotify görünümü (müzik ayarlarında ayrı anahtarlar); ikinci kurulum adımı uygulamalarını seçtirir."),
     "apps" to tr("Debloat: app sizes and a scroll bar; faster bottle tile.", "Debloat: uygulama boyutları ve kaydırma çubuğu; daha hızlı şişe kutucuğu."),
 )
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
