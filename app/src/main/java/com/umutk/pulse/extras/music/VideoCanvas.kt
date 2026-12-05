@@ -72,7 +72,7 @@ object VideoView {
 fun VideoCanvasLayer(path: String?, playing: Boolean, positionMs: () -> Int, front: Boolean, modifier: Modifier = Modifier, onClose: () -> Unit = {}) {
     val id = path?.let { OnlineMusic.ofUrl(it)?.second } ?: return
     val ctx = LocalContext.current
-    val url by produceState<String?>(null, id) { value = withContext(Dispatchers.IO) { VideoCanvas.videoUrl(id, VideoCanvas.maxHeight(ctx)) } }
+    val url by produceState<String?>(null, id) { value = null; value = withContext(Dispatchers.IO) { VideoCanvas.videoUrl(id, VideoCanvas.maxHeight(ctx)) } }
     val u = url ?: return
     val player = remember(ctx) {
         ExoPlayer.Builder(ctx).build().apply { volume = 0f; repeatMode = Player.REPEAT_MODE_ONE }
@@ -80,9 +80,11 @@ fun VideoCanvasLayer(path: String?, playing: Boolean, positionMs: () -> Int, fro
     DisposableEffect(player) { onDispose { player.release() } }
     val pos by rememberUpdatedState(positionMs)
     LaunchedEffect(u) {
+        player.stop(); player.clearMediaItems()
         player.setMediaItem(MediaItem.fromUri(u))
         player.prepare()
         player.seekTo(pos().toLong())
+        player.playWhenReady = playing
     }
     LaunchedEffect(playing) { player.playWhenReady = playing }
     // kept in step with the music: a drift of more than a second is put right
