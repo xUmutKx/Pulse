@@ -1063,6 +1063,8 @@ fun CircleToSearchScreen(
     var webSearchPageBg by remember { mutableStateOf(if (uiPreferences.isDarkMode()) Color.Black else Color.White) }
     // the results page was scrolled a little: the other sources show as cards at the bottom
     var webScrolled by remember { mutableStateOf(false) }
+    // the other sources' strip can be closed with the cross at its top right corner
+    var webOthersOff by remember { mutableStateOf(false) }
     // Privacy web-search tab order: user-arranged via Additional settings → "Rearrange
     // web search tabs"; engines missing from the pref keep their default order at the end.
     // Pulse: Google first, then DuckDuckGo, then the rest in the user's order (the merged view sits before them all)
@@ -4258,12 +4260,13 @@ fun CircleToSearchScreen(
                         }
                         // the main source fills the sheet; scrolled a little, the other sources come up at the bottom as small live pages
                         androidx.compose.animation.AnimatedVisibility(
-                            visible = !webMerged && webScrolled && currentQuery != null,
+                            visible = !webMerged && webScrolled && currentQuery != null && !webOthersOff,
                             enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(),
                             exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut(),
                             modifier = Modifier.align(Alignment.BottomCenter).zIndex(5f),
                         ) {
                             val others = webSearchEngines.filter { it != webSearchEngine }.take(4)
+                            Box {
                             Row(
                                 Modifier.fillMaxWidth().background(webSearchPageBg.copy(alpha = .96f))
                                     .horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 8.dp),
@@ -4295,6 +4298,10 @@ fun CircleToSearchScreen(
                                         }
                                     }
                                 }
+                            }
+                            Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(26.dp).clip(CircleShape).background(Color.Black.copy(alpha = .7f)).clickable { webOthersOff = true }, contentAlignment = Alignment.Center) {
+                                com.umutk.pulse.PIcon("close", Color.White, 14.dp)
+                            }
                             }
                         }
                     }

@@ -175,6 +175,12 @@ private class SelectionCallback(
 }
 
 /** The subtle mark under recognised text and things a tap can pick: a soft dark edge with a light line on it, readable on light and dark captures. */
+/** The text that can be picked, marked like a soft highlighter (a fill over the line, not a line under it). */
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.selectableHighlight(x0: Float, x1: Float, top: Float, bottom: Float, alpha: Float) {
+    if (x1 - x0 < 2f || alpha <= 0f) return
+    drawRoundRect(Color(0xFF60A5FA).copy(alpha = .22f * alpha), Offset(x0, top), androidx.compose.ui.geometry.Size(x1 - x0, bottom - top), androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()))
+}
+
 internal fun androidx.compose.ui.graphics.drawscope.DrawScope.selectableUnderline(x0: Float, x1: Float, y: Float, alpha: Float) {
     if (x1 - x0 < 2f || alpha <= 0f) return
     val w = 1.5.dp.toPx()
@@ -358,7 +364,7 @@ fun WordSelectionOverlay(
         // selectable text: one thin underline per recognised line, no boxes
         val gap = 2.dp.toPx()
         val ua = shown.value * (if (has) .55f else 1f)
-        lines.forEach { b -> selectableUnderline(t.mapX(b.left), t.mapX(b.right), t.mapY(b.bottom) + gap, ua) }
+        lines.forEach { b -> selectableHighlight(t.mapX(b.left), t.mapX(b.right), t.mapY(b.top), t.mapY(b.bottom), ua) }
         val s = selStart ?: return@Canvas; val e = selEnd ?: return@Canvas
         // only the selection is highlighted
         selectionPills(words, s, e).forEach { p ->
@@ -383,6 +389,6 @@ fun ScanAnimationOverlay(regions: DetectedRegions, modifier: Modifier = Modifier
     Canvas(modifier) {
         val t = fitTransform(size.width, size.height, regions.imageWidth, regions.imageHeight)
         val gap = 2.dp.toPx()
-        regions.boxes.forEach { b -> selectableUnderline(t.mapX(b.left), t.mapX(b.right), t.mapY(b.bottom) + gap, pulse) }
+        regions.boxes.forEach { b -> selectableHighlight(t.mapX(b.left), t.mapX(b.right), t.mapY(b.top), t.mapY(b.bottom), pulse) }
     }
 }
