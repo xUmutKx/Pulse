@@ -44,12 +44,12 @@ object ShelfSound {
         Thread {
             runCatching {
                 // Boxshelf's own sounds (its sound.js rendered once, offline, into assets/shelf_sfx): the shelf sounds exactly as Boxshelf does
-                val own = File(app.cacheDir, "shelf_sfx_bs1").apply { mkdirs() }
-                val names = runCatching { app.assets.list("shelf_sfx")?.toList() }.getOrNull().orEmpty().filter { it.endsWith(".wav") }
+                val own = File(app.cacheDir, "shelf_sfx_bs2").apply { mkdirs() }
+                val names = runCatching { app.assets.list("shelf_sfx")?.toList() }.getOrNull().orEmpty().filter { it.endsWith(".ogg") }
                 for (n in names) {
                     val f = File(own, n)
                     if (!f.isFile || f.length() < 64) app.assets.open("shelf_sfx/$n").use { i -> f.outputStream().use { o -> i.copyTo(o) } }
-                    synchronized(ids) { ids[n.removeSuffix(".wav")] = p.load(f.path, 1) }
+                    synchronized(ids) { ids[n.removeSuffix(".ogg")] = p.load(f.path, 1) }
                 }
                 // anything the assets lack is made here, as before
                 val dir = File(app.cacheDir, "shelf_sfx_v1").apply { mkdirs() }

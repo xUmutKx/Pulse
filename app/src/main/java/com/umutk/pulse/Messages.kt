@@ -368,6 +368,16 @@ internal fun copyText(ctx: Context, text: String) {
     Toast.makeText(ctx, tr("Copied", "Kopyalandı"), Toast.LENGTH_SHORT).show()
 }
 
+/** A conversation as plain text for a file: its name and number, then each message with its date, time and sender. */
+private fun chatText(who: String, address: String, msgs: List<SmsMsg>): String {
+    val me = tr("Me", "Ben")
+    val head = if (who == address) who else "$who ($address)"
+    return head + "\n" + "-".repeat(head.length.coerceAtMost(40)) + "\n" + msgs.joinToString("\n") { dayKey(it.date) + " " + timeOf(it.date) + "  " + (if (it.sent) me else who) + ": " + it.body }
+}
+
+private fun chatFileName(who: String): String =
+    "Chat_" + who.replace(Regex("[^\\p{L}\\p{N}+_-]+"), "_").take(40) + "_" + java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.ROOT).format(java.util.Date()) + ".txt"
+
 private fun shareThread(ctx: Context, who: String, msgs: List<SmsMsg>) {
     val me = tr("Me", "Ben")
     val text = msgs.joinToString("\n") { timeOf(it.date) + "  " + (if (it.sent) me else who) + ": " + it.body }
@@ -462,6 +472,24 @@ fun MessagesScreen(back: () -> Unit) {
     val attach = remember { mutableStateMapOf<String, Uri>() }
     var pickFor by remember { mutableStateOf("") }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    // the ⋮ menu of a conversation, and the chat being exported (null: every conversation, the backup of Settings)
+    var chatMenu by remember { mutableStateOf(false) }
+    var exportFor by remember { mutableStateOf<SmsThread?>(null) }
+    val exportChat = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri != null) {
+            val one = exportFor
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val list = if (one != null) listOf(one) else loadSmsThreads(ctx, true)
+                        val text = list.joinToString("\n\n") { th -> chatText(th.name ?: contactName(ctx, th.address) ?: th.address, th.address, loadSmsThread(ctx, th.id, th.address)) }
+                        ctx.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) } ?: error("no stream")
+                    }.isSuccess
+                }
+                Toast.makeText(ctx, if (ok) tr("Saved", "Kaydedildi") else tr("Could not save", "Kaydedilemedi"), Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
     val pickFile = rememberLauncherForActivityResult(MsgPickFile(open = false)) { uri ->
         if (uri != null && pickFor.isNotEmpty()) attach[pickFor] = uri
     }
@@ -604,15 +632,40 @@ fun MessagesScreen(back: () -> Unit) {
                     }, onLongClick = {
                         if (t != null && t.address.isNotEmpty()) copyText(ctx, t.address)
                     }))
-                if (t != null && !settings && !newMode) MsgNumberMenu(numMenu != null && numMenu == t.address, { numMenu = null }, t.address, ctx)
+                if (t != null && !settings && !newMode) MsgNumberMenu(numMenu != null && numMenu == t.address, { numMenu = null }, t.address, ctx, onTheme = {
+                    numMenu = null
+                    appearanceAddress = t.address
+                    chatAnimated = MsgPrefs.chatAnimated(ctx, t.address)
+                    settings = false
+                    themeEditor = true
+                }, onBubbles = { numMenu = null; bubblePickerFor = t.address })
             }
             if (t != null && !settings && !themeEditor && !newMode) {
                 if (t.address.isNotEmpty() && ChatBubbles.supported && !inBubble) MessagesIcon("open") {
-                    if (com.umutk.pulse.extras.messages.MsgNotifier.popBubble(ctx, t.address, openName ?: t.address, msgs.orEmpty().lastOrNull()?.body)) open = null
+                    val keep = t
+                    if (com.umutk.pulse.extras.messages.MsgNotifier.popBubble(ctx, t.address, openName ?: t.address, msgs.orEmpty().lastOrNull()?.body) { open = keep }) open = null
                 }
                 if (t.address.isNotEmpty()) MessagesIcon("call") { ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(t.address)))) }
-                MessagesIcon("search") { threadSearch = !threadSearch; threadQuery = "" }
-                if (!inBubble) MessagesIcon("share") { shareThread(ctx, t.name ?: t.address, msgs.orEmpty()) }
+                if (t.address.isNotEmpty()) MessagesIcon("palette") {
+                    appearanceAddress = t.address
+                    chatAnimated = MsgPrefs.chatAnimated(ctx, t.address)
+                    settings = false
+                    themeEditor = true
+                }
+                Box {
+                    MessagesIcon("more") { chatMenu = true }
+                    ThemedMenu(chatMenu, { chatMenu = false }) {
+                        ThemedMenuItem(tr("Search", "Ara"), { chatMenu = false; threadSearch = !threadSearch; threadQuery = "" }, iconKey = "search")
+                        if (!inBubble) ThemedMenuItem(tr("Share", "Paylaş"), { chatMenu = false; shareThread(ctx, t.name ?: t.address, msgs.orEmpty()) }, iconKey = "share")
+                        ThemedMenuItem(tr("Export chat", "Sohbeti dışa aktar"), { chatMenu = false; exportFor = t; safeLaunch(ctx, exportChat, chatFileName(openName ?: t.address)) }, iconKey = "save")
+                        if (t.address.isNotEmpty()) {
+                            ThemedMenuItem(tr("Bubble colours", "Balon renkleri"), { chatMenu = false; bubblePickerFor = t.address }, iconKey = "chat")
+                            ThemedMenuItem(if (t.address in muted) tr("Unmute", "Sesi aç") else tr("Mute", "Sessize al"), {
+                                chatMenu = false; muted = if (t.address in muted) muted - t.address else muted + t.address; MsgPrefs.setMuted(ctx, muted)
+                            }, iconKey = if (t.address in muted) "volume" else "notifications")
+                        }
+                    }
+                }
             } else if (granted && !settings && !themeEditor && !newMode) {
                 if (threads.isNullOrEmpty()) MessagesIcon("add") { newMode = true; newTo = "" }
                 MessagesIcon("settings") { settings = true }
@@ -708,7 +761,8 @@ fun MessagesScreen(back: () -> Unit) {
                     MsgPrefs.setThemeId(ctx, -1)
                     bubbleColorsRevision++
                     themeRevision++
-                }, onOpenAppearance = { settings = false; appearanceAddress = null; chatAnimated = MsgPrefs.chatAnimated(ctx); themeEditor = true })
+                }, onOpenAppearance = { settings = false; appearanceAddress = null; chatAnimated = MsgPrefs.chatAnimated(ctx); themeEditor = true },
+                onBackup = { exportFor = null; safeLaunch(ctx, exportChat, "Messages_" + java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.ROOT).format(java.util.Date()) + ".txt") })
             newMode -> Column(Modifier.fillMaxWidth().weight(1f)) {
                 Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     PField(newTo, { newTo = it }, tr("Message to…", "Mesaj gönder…"), Modifier.weight(1f).fillMaxWidth())
@@ -771,12 +825,12 @@ fun MessagesScreen(back: () -> Unit) {
                         PField(query, { query = it }, tr("Search", "Ara"), Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp))
                         if (shown.isEmpty()) MessagesEmpty(Modifier.weight(1f), tr("No matches", "Eşleşme yok"))
                         else if (msn) MsnContactList(shown, picked, pins, Modifier.weight(1f),
-                            onOpen = { th -> if (picked.isEmpty()) { if (!(MsgPrefs.openAsBubble(ctx) && !inBubble && th.address.isNotEmpty() && com.umutk.pulse.extras.messages.MsgNotifier.popBubble(ctx, th.address, th.name ?: th.address, th.snippet, ask = false))) open = th } else picked = if (th.address in picked) picked - th.address else picked + th.address },
+                            onOpen = { th -> if (picked.isEmpty()) { if (!(MsgPrefs.openAsBubble(ctx) && !inBubble && th.address.isNotEmpty() && com.umutk.pulse.extras.messages.MsgNotifier.popBubble(ctx, th.address, th.name ?: th.address, th.snippet, ask = false) { open = th })) open = th } else picked = if (th.address in picked) picked - th.address else picked + th.address },
                             onPick = { th -> picked = if (th.address in picked) picked - th.address else picked + th.address },
                             onNew = { newMode = true; newTo = "" }, onTools = { settings = true },
                             onDial = { runCatching { ctx.startActivity(Intent(Intent.ACTION_DIAL)) } }, onAttach = { newMode = true; newTo = "" })
                         else Box(Modifier.weight(1f).fillMaxWidth()) { LazyColumn(Modifier.fillMaxSize()) {
-                            items(shown, key = { it.id }) { th -> MessagesThreadRow(th, pins, muted, { if (picked.isEmpty()) { if (!(MsgPrefs.openAsBubble(ctx) && !inBubble && th.address.isNotEmpty() && com.umutk.pulse.extras.messages.MsgNotifier.popBubble(ctx, th.address, th.name ?: th.address, th.snippet, ask = false))) open = th } else picked = if (th.address in picked) picked - th.address else picked + th.address },
+                            items(shown, key = { it.id }) { th -> MessagesThreadRow(th, pins, muted, { if (picked.isEmpty()) { if (!(MsgPrefs.openAsBubble(ctx) && !inBubble && th.address.isNotEmpty() && com.umutk.pulse.extras.messages.MsgNotifier.popBubble(ctx, th.address, th.name ?: th.address, th.snippet, ask = false) { open = th })) open = th } else picked = if (th.address in picked) picked - th.address else picked + th.address },
                                 selected = th.address in picked, onPick = { picked = if (th.address in picked) picked - th.address else picked + th.address },
                                 onMute = { muted = if (th.address in muted) muted - th.address else muted + th.address; MsgPrefs.setMuted(ctx, muted) },
                                 onPin = { pins = if (th.address in pins) pins - th.address else pins + th.address; MsgPrefs.setPinned(ctx, pins) },
@@ -1076,7 +1130,7 @@ private fun MessagesItem(
 private fun MessagesSettings(names: Boolean, unreadFirst: Boolean, blocks: Set<String>, archives: Set<String>,
                              isDefault: Boolean, onDefault: () -> Unit, notif: List<Boolean>, sig: String, onSig: (String) -> Unit, delay: Int, onDelay: (Int) -> Unit, onNotif: (Int, Boolean) -> Unit,
                              onNames: (Boolean) -> Unit, onUnread: (Boolean) -> Unit, onUnblock: (String) -> Unit, onUnarchive: (String) -> Unit, onOpenBlocked: () -> Unit = {},
-                             incomingBubbleColor: Int, outgoingBubbleColor: Int, onBubbleColor: (Boolean, Int) -> Unit, onOpenAppearance: () -> Unit) {
+                             incomingBubbleColor: Int, outgoingBubbleColor: Int, onBubbleColor: (Boolean, Int) -> Unit, onOpenAppearance: () -> Unit, onBackup: () -> Unit = {}) {
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).verticalScroll(rememberScrollState())) {
         Row(Modifier.fillMaxWidth().clickable(enabled = !isDefault, onClick = onDefault).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             PIcon("chat", T.text, 22.dp)
@@ -1095,6 +1149,15 @@ private fun MessagesSettings(names: Boolean, unreadFirst: Boolean, blocks: Set<S
             Column(Modifier.weight(1f)) {
                 Text(tr("Chat appearance", "Sohbet görünümü"), color = T.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text(tr("Themes, backgrounds, colours", "Temalar, arka planlar, renkler"), color = T.sub, fontSize = 12.sp)
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(14.dp)).background(T.panel).clickable(onClick = onBackup).padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            PIcon("save", T.accent, 24.dp)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(tr("Back up messages", "Mesajları yedekle"), color = T.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(tr("Every conversation in one text file", "Tüm sohbetler tek metin dosyasında"), color = T.sub, fontSize = 12.sp)
             }
         }
         MessagesSettingRow("lock", tr("Block spam automatically", "Spam mesajları otomatik engelle"), notif[6]) { onNotif(6, it) }
@@ -1160,7 +1223,7 @@ private fun MessagesSettingRow(icon: String, title: String, on: Boolean, onChang
 
 /** The menu of a phone number: open its contact (or add one), call, copy. */
 @Composable
-internal fun MsgNumberMenu(open: Boolean, onDismiss: () -> Unit, number: String, ctx: Context) {
+internal fun MsgNumberMenu(open: Boolean, onDismiss: () -> Unit, number: String, ctx: Context, onTheme: (() -> Unit)? = null, onBubbles: (() -> Unit)? = null) {
     ThemedMenu(open, onDismiss) {
         val known = remember(number) { contactName(ctx, number) != null }
         ThemedMenuItem(if (known) tr("Open contact", "Kişiyi aç") else tr("Add contact", "Kişi ekle"), {
@@ -1174,6 +1237,9 @@ internal fun MsgNumberMenu(open: Boolean, onDismiss: () -> Unit, number: String,
         }, iconKey = "person")
         ThemedMenuItem(tr("Call", "Ara"), { onDismiss(); runCatching { ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(number)))) } }, iconKey = "call")
         ThemedMenuItem(tr("Copy", "Kopyala"), { onDismiss(); copyText(ctx, number) }, iconKey = "copy")
+        // the conversation's own theme and bubble colours, from the name and picture too
+        onTheme?.let { ThemedMenuItem(tr("Conversation theme", "Sohbet teması"), it, iconKey = "palette") }
+        onBubbles?.let { ThemedMenuItem(tr("Bubble colours", "Balon renkleri"), it, iconKey = "chat") }
     }
 }
 

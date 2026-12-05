@@ -143,12 +143,13 @@ dependencies {
     configurations.matching { it.name == "fossFullImplementation" }.configureEach {
         project.dependencies.add(name, "org.libtorrent4j:libtorrent4j:2.1.0-38")
         // Circle to Search's instant words (and every "read the text" of the app): ML Kit's bundled Latin model, the fast reader TextGrab uses, on the phone
-        project.dependencies.add(name, "com.google.mlkit:text-recognition:16.0.1")
+        // (the Play services model, not the bundled one: the bundled Latin model made the APK about 6 MB bigger; Play services fetches the model once on the phone)
+        project.dependencies.add(name, "com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
         // (its native part, libtorrent4j-android-arm64, is not built in: the engine fetches it on first use, see TorrentEngine.ensureLib)
     }
     implementation("org.tensorflow:tensorflow-lite:2.16.1") // the gallery search names what is in a picture (EfficientNet-Lite0, assets/photoai), on the phone; Apache 2.0
     implementation("com.google.zxing:core:3.5.3") // reads the QR code of an authenticator from a picture
-    add("playImplementation", "com.google.mlkit:text-recognition:16.0.1") // reads the text of a photo on the phone (calculator, keyboard scan); the play build only
+    add("playImplementation", "com.google.android.gms:play-services-mlkit-text-recognition:19.0.1") // reads the text of a photo on the phone (calculator, keyboard scan); the play build only
     add("playImplementation", "com.android.billingclient:billing:8.0.0") // Google Play one-time purchase (Premium), the play build only
     add("playImplementation", "com.google.android.gms:play-services-ads:23.6.0") // AdMob: banner and rewarded ads, the play build only
     implementation("androidx.core:core-ktx:1.13.1")

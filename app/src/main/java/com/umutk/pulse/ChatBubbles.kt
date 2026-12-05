@@ -131,7 +131,7 @@ object ChatBubbles {
      * [last] is the line the conversation shows under the bubble. False when bubbles are not possible (the settings page opened instead).
      */
     @Suppress("UNUSED_PARAMETER")
-    fun pop(c: Context, key: String, title: String, picture: Bitmap?, intent: Intent, last: String?, fallbackIcon: Int = R.mipmap.ic_launcher, ask: Boolean = true): Boolean {
+    fun pop(c: Context, key: String, title: String, picture: Bitmap?, intent: Intent, last: String?, fallbackIcon: Int = R.mipmap.ic_launcher, ask: Boolean = true, onFail: () -> Unit = {}): Boolean {
         if (!supported) return false
         if (!allowed(c)) { if (ask) openSettings(c); return false }
         return runCatching {
@@ -156,6 +156,18 @@ object ChatBubbles {
                     .setAutoExpandBubble(true).setSuppressNotification(true).build())
                 .build()
             NotificationManagerCompat.from(c).notify(id, n)
+            // the system may still not make it a bubble (bubbles off for the app or only for chosen conversations, Samsung's pop-up view):
+            // then the plain notification goes, the settings open, and the caller shows the chat itself instead of nothing happening
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                val nm = c.getSystemService(NotificationManager::class.java)
+                val bubbled = runCatching { nm.activeNotifications.any { it.id == id && (it.notification.flags and android.app.Notification.FLAG_BUBBLE) != 0 } }.getOrDefault(true)
+                if (!bubbled) {
+                    dismiss(c, key)
+                    android.widget.Toast.makeText(c, tr("Bubbles are off for this app", "Bu uygulama için baloncuklar kapalı"), android.widget.Toast.LENGTH_SHORT).show()
+                    if (ask) openSettings(c)
+                    onFail()
+                }
+            }, 900)
             true
         }.getOrDefault(false)
     }

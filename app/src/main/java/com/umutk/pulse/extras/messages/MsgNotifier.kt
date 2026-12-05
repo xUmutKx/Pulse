@@ -146,11 +146,11 @@ object MsgNotifier {
     }
 
     /** Opens the conversation with [address] as a chat bubble at once (its picture is the person's). False when bubbles are off. */
-    fun popBubble(c: Context, address: String, name: String, last: String?, ask: Boolean = true): Boolean {
+    fun popBubble(c: Context, address: String, name: String, last: String?, ask: Boolean = true, onFail: () -> Unit = {}): Boolean {
         val view = Intent(c, MsgBubbleActivity::class.java).setAction(Intent.ACTION_VIEW).putExtra("msgAddress", address)
             .setData(Uri.parse("pulse-msg://" + Uri.encode(address)))
         val pic = runCatching { com.umutk.pulse.MsgAvatar.bitmap(c, address) }.getOrNull()
-        return com.umutk.pulse.ChatBubbles.pop(c, "msg_" + address, name, pic, view, last, R.mipmap.ic_ad_messages, ask)
+        return com.umutk.pulse.ChatBubbles.pop(c, "msg_" + address, name, pic, view, last, R.mipmap.ic_ad_messages, ask, onFail)
     }
 
     fun cancel(c: Context, address: String) { runCatching { NotificationManagerCompat.from(c).cancel(notifId(address)) } }

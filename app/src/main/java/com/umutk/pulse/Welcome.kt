@@ -284,6 +284,7 @@ private val WHATS_NEW = listOf(
     "users" to tr("Contacts and cleaner: profile photos safe, dialer and Beeper linked.", "Kişiler ve temizleyici: profil fotoğrafları güvende, arama ve Beeper bağlı."),
     "extraGameHub" to tr("Game Hub: a black, movable in-game button, real brightness and volume sliders, hold for the screen cover.", "Game Hub: oyunda siyah, taşınabilir buton, gerçek parlaklık ve ses kaydırıcıları, basılı tutunca ekran perdesi."),
     "download" to tr("Downloads stop after 7 failed tries and go on when Pulse is opened with internet (no more battery drain).", "İndirmeler 7 başarısız denemeden sonra durur, Pulse internetle açılınca devam eder (pil yemez)."),
+    "chat" to tr("Messages: palette button back, ⋮ menu with export chat, chat theme from the name menu, message backup, bubbles fixed.", "Mesajlar: palet düğmesi geri geldi, ⋮ menüsünde sohbeti dışa aktar, isim menüsünden sohbet teması, mesaj yedeği, baloncuklar düzeldi."),
     "apps" to tr("Debloat: app sizes and a scroll bar; faster bottle tile.", "Debloat: uygulama boyutları ve kaydırma çubuğu; daha hızlı şişe kutucuğu."),
 )
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
