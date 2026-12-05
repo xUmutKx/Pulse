@@ -216,6 +216,11 @@ fun HomeScreen(
             HomeFilter.Live -> lib.home.videos.filter { it.isLive }
         }
     }
+    // a setting: the home drawn in the Spotify look
+    if (YtxLook.spoti) {
+        SpotiYtHome(filteredVideos ?: lib.home.videos, activeFilter, { activeFilter = it }, onOpen, contentPadding)
+        return
+    }
     CollapsingHeaderLayout(
         resetKey = scrollToTop to (lib.home.generation to activeFilter),
         header = {

@@ -163,7 +163,7 @@ fun PowerampApp(
     // the list pages; also drawn under the now playing page while it is pulled down, so the page it lands on is already there (no jump at the hand-over)
     val tabBody: @Composable (PowerampTab) -> Unit = { t ->
         when (t) {
-            PowerampTab.LIBRARY -> LibraryScreen(library, track, style, onPlay = { engine.playQueue(library, it); tab = null }, queue = st.queue, onPlayTracks = { l, i -> engine.playQueue(l, i); tab = null })
+            PowerampTab.LIBRARY -> if (com.umutk.pulse.extras.music.MusicSettings.spotiLibrary(ctx) && com.umutk.pulse.extras.music.MusicNav.artist == null && com.umutk.pulse.extras.music.MusicNav.album == null) com.umutk.pulse.extras.music.SpotiMusicHome(library, onPlayTracks = { l, i -> engine.playQueue(l, i); tab = null }) else LibraryScreen(library, track, style, onPlay = { engine.playQueue(library, it); tab = null }, queue = st.queue, onPlayTracks = { l, i -> engine.playQueue(l, i); tab = null })
             PowerampTab.SEARCH -> SearchGated(library, track, style, onPlay = { engine.playQueue(library, it); tab = null }, onPlayList = { l, i -> engine.playQueue(l, i); tab = null })
             PowerampTab.EFFECTS -> EffectsScreen(engine.equalizer, style, engine = engine, ui = eqUi)
             PowerampTab.QUEUE -> QueueScreen(
