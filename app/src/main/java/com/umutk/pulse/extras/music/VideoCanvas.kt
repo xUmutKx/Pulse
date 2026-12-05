@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -67,7 +68,8 @@ object VideoView {
     var front by androidx.compose.runtime.mutableStateOf(false)
 }
 
-@OptIn(UnstableApi::class, ExperimentalFoundationApi::class)
+@OptIn(UnstableApi::class)
+@kotlin.OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun VideoCanvasLayer(path: String?, playing: Boolean, positionMs: () -> Int, front: Boolean, modifier: Modifier = Modifier, onClose: () -> Unit = {}) {
     val id = path?.let { OnlineMusic.ofUrl(it)?.second } ?: return
