@@ -2,7 +2,9 @@ package com.umutk.pulse.extras.music
 
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,22 +37,42 @@ import kotlinx.coroutines.withContext
  * Songs of the phone, and online songs with no video, keep the cover.
  */
 object VideoCanvas {
-    /** The address of a small (at most 480p) silent video of [id], or null. Blocking. */
-    fun videoUrl(id: String): String? = runCatching {
+    /** The picture height to take for the connection: wifi 1080, a fast mobile line 720, a slow or metered one 360. */
+    fun maxHeight(c: android.content.Context): Int = runCatching {
+        val cm = c.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return@runCatching 360
+        val down = caps.linkDownstreamBandwidthKbps
+        when {
+            caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) || caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET) ->
+                if (down in 1..9_999) 480 else 1080
+            down >= 30_000 -> 720
+            down >= 8_000 -> 480
+            else -> 360
+        }
+    }.getOrDefault(480)
+
+    /** The address of a silent video of [id] at most [maxH] high (the best the connection takes), or null. Blocking. */
+    fun videoUrl(id: String, maxH: Int = 480): String? = runCatching {
         val info = com.umutk.pulse.extras.ytx.StreamCache.getOrLoad(id)
-        val only = info.videoOnlyStreams.filter { it.content.isNotBlank() && it.height in 1..480 && (it.format?.mimeType?.contains("mp4") == true) }
+        val only = info.videoOnlyStreams.filter { it.content.isNotBlank() && it.height in 1..maxH && (it.format?.mimeType?.contains("mp4") == true) }
             .maxByOrNull { it.height }
-            ?: info.videoOnlyStreams.filter { it.content.isNotBlank() && it.height in 1..480 }.maxByOrNull { it.height }
+            ?: info.videoOnlyStreams.filter { it.content.isNotBlank() && it.height in 1..maxH }.maxByOrNull { it.height }
         (only ?: info.videoStreams.filter { it.content.isNotBlank() }.minByOrNull { kotlin.math.abs(it.height - 360) })?.content
     }.getOrNull()?.takeIf { it.isNotBlank() }
 }
 
-@OptIn(UnstableApi::class)
+/** What the player shows of the video: [off] = the plain cover (a hold on the video), [front] = the video whole in the middle. */
+object VideoView {
+    var off by androidx.compose.runtime.mutableStateOf(false)
+    var front by androidx.compose.runtime.mutableStateOf(false)
+}
+
+@OptIn(UnstableApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun VideoCanvasLayer(path: String?, playing: Boolean, positionMs: () -> Int, front: Boolean, modifier: Modifier = Modifier, onClose: () -> Unit = {}) {
     val id = path?.let { OnlineMusic.ofUrl(it)?.second } ?: return
     val ctx = LocalContext.current
-    val url by produceState<String?>(null, id) { value = withContext(Dispatchers.IO) { VideoCanvas.videoUrl(id) } }
+    val url by produceState<String?>(null, id) { value = withContext(Dispatchers.IO) { VideoCanvas.videoUrl(id, VideoCanvas.maxHeight(ctx)) } }
     val u = url ?: return
     val player = remember(ctx) {
         ExoPlayer.Builder(ctx).build().apply { volume = 0f; repeatMode = Player.REPEAT_MODE_ONE }
@@ -78,7 +100,7 @@ fun VideoCanvasLayer(path: String?, playing: Boolean, positionMs: () -> Int, fro
     }
     if (front) Box(modifier.fillMaxSize().background(Color.Black.copy(alpha = .85f)).clickable { onClose() }, contentAlignment = Alignment.Center) {
         view(Modifier.fillMaxWidth().aspectRatio(16f / 9f), AspectRatioFrameLayout.RESIZE_MODE_FIT)
-    } else Box(modifier.fillMaxSize()) {
+    } else Box(modifier.fillMaxSize().combinedClickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = {}, onLongClick = { VideoView.off = true })) {
         view(Modifier.fillMaxSize(), AspectRatioFrameLayout.RESIZE_MODE_ZOOM)
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .5f)))
     }

@@ -292,6 +292,7 @@ private val WHATS_NEW = listOf(
     "music" to tr("Music: clean song titles, album hidden, online covers first, 24 new drawn cover kinds at random; new year-in-music styles.", "Müzik: temiz şarkı adları, albüm gizli, önce internetten kapak, rastgele 24 yeni çizilen kapak türü; yeni yıl özeti stilleri."),
     "download" to tr("Downloads: readable film names; the launcher look window opens the launcher at once.", "İndirmeler: okunur film adları; ana ekran görünümü penceresi seçince ana ekranı hemen açar."),
     "search" to tr("Search: black line icons, black contact avatars; dock recents at the right; weather refreshes everywhere; keyboard autocorrect 75%.", "Arama: siyah çizgi ikonlar, siyah kişi avatarları; dock önerileri sağda; hava durumu her yerde yenilenir; klavye düzeltme %75."),
+    "music" to tr("Music: video moved into the track menu, hold it for the plain cover; quality follows your connection; cleaner song names.", "Müzik: video parça menüsüne taşındı, basılı tutunca düz kapak; kalite bağlantıya göre; daha temiz şarkı adları."),
     "apps" to tr("Debloat: app sizes and a scroll bar; faster bottle tile.", "Debloat: uygulama boyutları ve kaydırma çubuğu; daha hızlı şişe kutucuğu."),
 )
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */

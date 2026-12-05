@@ -160,6 +160,10 @@ internal fun TrackSheet(
                     SheetCell(Icons.Rounded.Info, tr("Info / Tags", "Bilgi / Etiket"), Modifier.weight(1f)) { close(); onInfo() }
                     SheetCell(Icons.Rounded.Movie, "Canvas", Modifier.weight(1f)) { pane = "canvas" }
                 }
+                if (com.umutk.pulse.extras.music.OnlineArt.isOnline(track.path)) Row(Modifier.fillMaxWidth()) {
+                    SheetCell(Icons.Rounded.Movie, tr("Video", "Video"), Modifier.weight(1f)) { com.umutk.pulse.extras.music.VideoView.off = false; com.umutk.pulse.extras.music.VideoView.front = true; close() }
+                    SheetCell(Icons.Rounded.Image, tr("Cover", "Kapak"), Modifier.weight(1f)) { com.umutk.pulse.extras.music.VideoView.off = !com.umutk.pulse.extras.music.VideoView.off; close() }
+                }
                 Line()
                 Row(Modifier.fillMaxWidth()) {
                     SheetCell(Icons.Rounded.Mic, tr("Artist", "Sanatçı"), Modifier.weight(1f)) { pane = "artist" }

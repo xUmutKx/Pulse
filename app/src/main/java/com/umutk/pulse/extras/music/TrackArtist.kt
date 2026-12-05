@@ -9,7 +9,10 @@ private val VIDEO_WORDS = Regex("(?i)\\s*[\\(\\[](official[^\\)\\]]*|lyrics?[^\\
 private val NOT_A_TITLE = Regex("(?i)^(remaster\\w*|live|radio edit|mono|stereo|version|edit|single version|album version|acoustic|instrumental|demo|bonus track).*")
 
 /** A title without the words a video upload adds: "(Official Video)", "[Lyrics]", "(HD)". */
-fun stripVideoWords(s: String): String = s.replace(VIDEO_WORDS, "").trim()
+fun stripVideoWords(s: String): String = s.replace(VIDEO_WORDS, "").replace(LOOSE_VIDEO_WORDS, "").trim().trimEnd('-', '–', '|', ' ')
+
+/** The same words with no brackets: "Song - Official Music Video", "Song | Official Audio", "Song official video". */
+private val LOOSE_VIDEO_WORDS = Regex("(?i)\\s*[-–|:]?\\s*\\b(official\\s+(music\\s+)?(video|audio|lyric video|visuali[sz]er|clip)|music video|lyric video|lyrics video|resmi klip|resmi video|resm[iî] ses|full hd|4k video)\\b.*$")
 
 /** "Artist - Title" in a song's name: the two parts, or null when the part after the dash is not a title ("Song - Remastered 2011"). */
 fun splitArtistTitle(name: String): Pair<String, String>? {
