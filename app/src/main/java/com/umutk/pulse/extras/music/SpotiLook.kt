@@ -1,7 +1,6 @@
 package com.umutk.pulse.extras.music
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -42,22 +42,31 @@ class SpotiShelfData(val title: String, val items: List<SpotiItem>)
 
 val SpotiGreen = Color(0xFF1DB954)
 
-/** The look's tone (Music settings > Look): "gray" is Spotify's own tile grey, "black" is pure black tiles with a thin edge, "clear" is see-through tiles over what is behind. */
+/** The page behind (Music settings > Look): "gray" is Spotify's own dark grey, "black" pure black, "blended" the blurred cover of what plays, darkened. The tiles stay Spotify grey. */
 @Composable
 private fun spotiTone(): String = com.umutk.pulse.extras.music.MusicSettings.spotiTone(androidx.compose.ui.platform.LocalContext.current)
 
-@Composable
-private fun spotiTile(): Color = when (spotiTone()) { "black" -> Color.Black; "clear" -> Color.White.copy(alpha = .12f); else -> Color(0xFF2A2A2A) }
+private val SpotiTile = Color(0xFF2A2A2A)
 
+/** The page behind a Spotify-look home; [art] or [url] is the cover that is blurred for the blended tone. */
 @Composable
-private fun Modifier.spotiEdge(): Modifier = if (spotiTone() == "black") this.border(1.dp, Color(0xFF2A2A2A), RoundedCornerShape(4.dp)) else this
+fun SpotiBackdrop(art: androidx.compose.ui.graphics.ImageBitmap? = null, url: String? = null, modifier: Modifier = Modifier) {
+    val tone = spotiTone()
+    Box(modifier.fillMaxSize().background(if (tone == "black") Color.Black else Color(0xFF121212))) {
+        if (tone == "blended" && (art != null || url != null)) {
+            if (art != null) androidx.compose.foundation.Image(art, null, Modifier.fillMaxSize().blur(40.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            else coil.compose.AsyncImage(url, null, Modifier.fillMaxSize().blur(40.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .6f)))
+        }
+    }
+}
 
 @Composable
 fun SpotiChips(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         labels.forEachIndexed { i, l ->
             val on = i == selected
-            Box(Modifier.clip(CircleShape).background(if (on) SpotiGreen else spotiTile()).clickable { onSelect(i) }.padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.clip(CircleShape).background(if (on) SpotiGreen else SpotiTile).clickable { onSelect(i) }.padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
                 Text(l, color = if (on) Color.Black else Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
             }
         }
@@ -66,7 +75,7 @@ fun SpotiChips(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, mod
 
 @Composable
 private fun androidx.compose.foundation.layout.RowScope.QuickTile(q: SpotiItem, modifier: Modifier) {
-    Row(modifier.height(56.dp).clip(RoundedCornerShape(4.dp)).background(spotiTile()).spotiEdge().clickable { q.onClick() }, verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.height(56.dp).clip(RoundedCornerShape(4.dp)).background(SpotiTile).clickable { q.onClick() }, verticalAlignment = Alignment.CenterVertically) {
         q.art(Modifier.size(56.dp))
         Text(q.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 10.dp))
     }
@@ -102,13 +111,16 @@ fun SpotiShelfBlock(sh: SpotiShelfData) {
 fun SpotiHome(
     chips: List<String>, chip: Int, onChip: (Int) -> Unit,
     quick: List<SpotiItem>, shelves: List<SpotiShelfData>,
-    modifier: Modifier = Modifier, header: @Composable () -> Unit = {},
+    modifier: Modifier = Modifier, blendArt: androidx.compose.ui.graphics.ImageBitmap? = null, header: @Composable () -> Unit = {},
 ) {
-    LazyColumn(modifier.fillMaxSize().background(if (spotiTone() == "clear") Color.Transparent else Color.Black)) {
-        item { header() }
-        item { SpotiChips(chips, chip, onChip) }
-        if (quick.isNotEmpty()) item { SpotiQuickGrid(quick) }
-        items(shelves) { SpotiShelfBlock(it) }
-        item { Spacer(Modifier.height(120.dp)) }
+    Box(modifier.fillMaxSize()) {
+        SpotiBackdrop(blendArt)
+        LazyColumn(Modifier.fillMaxSize()) {
+            item { header() }
+            item { SpotiChips(chips, chip, onChip) }
+            if (quick.isNotEmpty()) item { SpotiQuickGrid(quick) }
+            items(shelves) { SpotiShelfBlock(it) }
+            item { Spacer(Modifier.height(120.dp)) }
+        }
     }
 }

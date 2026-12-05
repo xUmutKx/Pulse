@@ -37,7 +37,7 @@ private fun TrackSquare(t: Track, m: Modifier) {
  * the tiles are the most recent songs, the shelves are albums, artists and the rest of the songs.
  */
 @Composable
-fun SpotiMusicHome(tracks: List<Track>, onPlayTracks: (List<Track>, Int) -> Unit, modifier: Modifier = Modifier) {
+fun SpotiMusicHome(tracks: List<Track>, onPlayTracks: (List<Track>, Int) -> Unit, modifier: Modifier = Modifier, current: Track? = null) {
     var chip by rememberSaveable { mutableIntStateOf(0) }
     val labels = listOf(tr("All", "Tümü"), tr("Songs", "Şarkılar"), tr("Albums", "Albümler"), tr("Artists", "Sanatçılar"))
     val recent = remember(tracks) { tracks.sortedByDescending { it.dateAdded }.take(40) }
@@ -58,5 +58,6 @@ fun SpotiMusicHome(tracks: List<Track>, onPlayTracks: (List<Track>, Int) -> Unit
         if (chip == 0 || chip == 3) if (artists.isNotEmpty()) add(SpotiShelfData(tr("Artists", "Sanatçılar"), artists))
         if (chip == 0 || chip == 1) add(SpotiShelfData(tr("Recently added", "Son eklenenler"), recent.drop(8).take(24).map { song(it) }.ifEmpty { recent.take(24).map { song(it) } }))
     }
-    SpotiHome(labels, chip, { chip = it }, quick, shelves, modifier)
+    val backArt = rememberTrackArt(current ?: tracks.firstOrNull())
+    SpotiHome(labels, chip, { chip = it }, quick, shelves, modifier, blendArt = backArt)
 }

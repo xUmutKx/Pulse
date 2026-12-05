@@ -95,7 +95,10 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
     LaunchedEffect(Unit) { com.umutk.pulse.extras.spotify.SpotifyAuth.restore(ctx) }
     if (tab == 1 && !com.umutk.pulse.extras.spotify.SpotifyAuth.loggedIn) { com.umutk.pulse.extras.spotify.LoginPage(onBack); return }
     // inside the library (embedded) the page takes its place and look: no window background or insets of its own
-    Column(Modifier.fillMaxSize().then(if (embedded) Modifier else Modifier.background(T.bg).statusBarsPadding().navigationBarsPadding()).padding(horizontal = 14.dp)) {
+    val spotiPage = MusicSettings.spotiOnline(ctx) && tab == 0 && query.isBlank() && !played && artist == null
+    Box(Modifier.fillMaxSize()) {
+    if (spotiPage) SpotiBackdrop(url = dial.firstOrNull()?.thumb)
+    Column(Modifier.fillMaxSize().then(if (embedded || spotiPage) Modifier else Modifier.background(T.bg)).then(if (embedded) Modifier else Modifier.statusBarsPadding().navigationBarsPadding()).padding(horizontal = 14.dp)) {
         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).clickable { onBack() }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 22.dp) }
         }
@@ -264,6 +267,7 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
                 }
             }
         }
+    }
     }
 }
 
