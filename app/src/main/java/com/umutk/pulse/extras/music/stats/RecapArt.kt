@@ -66,7 +66,10 @@ import kotlin.math.sin
  * CARD: a collectible card (bright rim, round photo, big name, sparkles). LIQUID: flowing colour bands over the top, the numbers on a dark ground.
  * COLLAGE: tilted covers thrown together over a glow. POSTER: one flat bright colour inside a thick black frame, two columns of lists.
  */
-internal enum class ArtStyle { CARD, LIQUID, COLLAGE, POSTER }
+internal enum class ArtStyle { CARD, LIQUID, COLLAGE, POSTER, AURORA, RAYS, BUBBLES }
+
+/** The styles whose closing page is the grid of cells (the liquid one's) and whose top songs come as a collage. */
+internal val ArtStyle.gridSummary get() = this == ArtStyle.LIQUID || this == ArtStyle.AURORA || this == ArtStyle.RAYS || this == ArtStyle.BUBBLES
 
 internal class Art(val style: ArtStyle, val cols: List<Color>, val ground: Color, val ink: Color, val accent: Color, val seed: Int)
 
@@ -92,7 +95,7 @@ internal fun pickArt(c: Context, look: String): Art {
     val p = c.getSharedPreferences("music_recap_art", Context.MODE_PRIVATE)
     val allowed = when (look) {
         "win10" -> listOf(ArtStyle.POSTER)
-        "amoled" -> listOf(ArtStyle.CARD, ArtStyle.LIQUID, ArtStyle.COLLAGE)
+        "amoled" -> ArtStyle.values().filter { it != ArtStyle.POSTER }
         else -> ArtStyle.values().toList()
     }
     val last = p.getInt("last", -1)
@@ -107,6 +110,7 @@ internal fun pickArt(c: Context, look: String): Art {
         ArtStyle.CARD -> { val i = idx(RIMS.size); Art(st, RIMS[i], if (black) Color.Black else Color(0xFF17132E), Color.White, accent, rnd.nextInt()) to i }
         ArtStyle.LIQUID -> { val i = idx(LIQUID_SETS.size); Art(st, LIQUID_SETS[i], if (black) Color.Black else Color(0xFF161616), Color.White, accent, rnd.nextInt()) to i }
         ArtStyle.COLLAGE -> { val i = idx(LIQUID_SETS.size); Art(st, LIQUID_SETS[i], if (black) Color.Black else Color(0xFF1B1B1F), Color.White, accent, rnd.nextInt()) to i }
+        ArtStyle.AURORA, ArtStyle.RAYS, ArtStyle.BUBBLES -> { val i = idx(LIQUID_SETS.size); Art(st, LIQUID_SETS[i], if (black) Color.Black else Color(0xFF0E0E14), Color.White, accent, rnd.nextInt()) to i }
         ArtStyle.POSTER -> {
             // Windows 10 keeps to its own flat colours
             val sets = if (look == "win10") listOf(Color(0xFF0078D7) to Color.White, Color(0xFF107C10) to Color.White, Color(0xFFFFB900) to Color.Black, Color(0xFFE81123) to Color.White) else POSTER_SETS
@@ -136,13 +140,40 @@ internal fun ArtGround(a: Art, drift: Float) {
             ArtStyle.COLLAGE -> {
                 liquid(a.cols, drift, h * .12f, h * .62f, a.ground, fadeTop = true)
             }
+            // soft curtains of light that sway across the top
+            ArtStyle.AURORA -> for (k in 0 until a.cols.size - 1) {
+                val cx = w * (.5f + .45f * sin((drift * 2 * PI + k * 1.9f).toFloat()))
+                val cy = h * (.18f + .1f * k)
+                drawOval(Brush.radialGradient(listOf(a.cols[k].copy(alpha = .55f), Color.Transparent), Offset(cx, cy), w * .7f),
+                    Offset(cx - w * .7f, cy - h * .12f), androidx.compose.ui.geometry.Size(w * 1.4f, h * .24f))
+            }
+            // a slowly turning sunburst from below the top edge
+            ArtStyle.RAYS -> {
+                val c0 = Offset(w / 2, h * .12f); val n = 18
+                for (i in 0 until n) {
+                    val a0 = (i.toFloat() / n + drift * .08f) * 2f * PI.toFloat(); val a1 = a0 + PI.toFloat() / n
+                    val rr = h * 1.2f
+                    val path = Path().apply { moveTo(c0.x, c0.y); lineTo(c0.x + kotlin.math.cos(a0) * rr, c0.y + sin(a0) * rr); lineTo(c0.x + kotlin.math.cos(a1) * rr, c0.y + sin(a1) * rr); close() }
+                    drawPath(path, a.cols[i % (a.cols.size - 1)].copy(alpha = .22f))
+                }
+                drawCircle(Brush.radialGradient(listOf(a.cols[0].copy(alpha = .7f), Color.Transparent), c0, w * .5f), w * .5f, c0)
+                drawRect(Brush.verticalGradient(listOf(Color.Transparent, a.ground), h * .35f, h * .7f), Offset(0f, h * .35f), androidx.compose.ui.geometry.Size(w, h * .65f))
+            }
+            // coloured bubbles rising and swaying
+            ArtStyle.BUBBLES -> grain.take(36).forEachIndexed { i, p ->
+                val y = ((p.y - drift * (.4f + (i % 5) * .12f)) % 1f + 1f) % 1f
+                val x = p.x + .03f * sin((drift * 2 * PI + i).toFloat())
+                val rad = (10f + (i % 7) * 9f) * density
+                val col = a.cols[i % (a.cols.size - 1)]
+                drawCircle(Brush.radialGradient(listOf(col.copy(alpha = .75f), col.copy(alpha = .1f)), Offset(x * w - rad * .3f, y * h - rad * .3f), rad * 1.2f), rad, Offset(x * w, y * h))
+            }
             ArtStyle.POSTER -> {
                 val inset = 10.dp.toPx()
                 drawRoundRect(Color.Black, Offset(inset, inset), androidx.compose.ui.geometry.Size(w - inset * 2, h - inset * 2),
                     androidx.compose.ui.geometry.CornerRadius(18.dp.toPx()), style = Stroke(7.dp.toPx()))
             }
         }
-        if (a.style == ArtStyle.LIQUID || a.style == ArtStyle.COLLAGE) {
+        if (a.style == ArtStyle.LIQUID || a.style == ArtStyle.COLLAGE || a.style == ArtStyle.AURORA) {
             // film grain over the colour
             drawPoints(grain.map { Offset(it.x * w, it.y * h) }, PointMode.Points, Color.White.copy(alpha = .10f), strokeWidth = 2.5f)
         }
@@ -314,7 +345,7 @@ internal fun ArtSummary(r: YearRecap, a: Art, page: Int, drift: Float) {
             ArtStyle.CARD -> ArtTradingCard(a, page, drift, artistPath(r, topArtist) ?: r.songPaths.firstOrNull(), topArtist ?: "${r.year}",
                 tr("Your year in music", "Müzikle geçen yılın"), "${r.year} RECAP · #1",
                 listOf(tr("Minutes", "Dakika") to min, tr("Plays", "Dinleme") to "${r.plays}"))
-            ArtStyle.LIQUID -> {
+            ArtStyle.LIQUID, ArtStyle.AURORA, ArtStyle.RAYS, ArtStyle.BUBBLES -> {
                 ArtCollage(listOf(r.albumPath) + r.songPaths.take(3), page, 250.dp)
                 Spacer(Modifier.height(18.dp))
                 Row { ArtCell(a, tr("Top artist", "En çok dinlenen sanatçı"), topArtist ?: "—", r.artists.firstOrNull()?.let { "${it.second / 60_000L} " + tr("min", "dk") }, Modifier.weight(1f))

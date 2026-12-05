@@ -78,6 +78,9 @@ object MusicSettings {
         return p.getBoolean("autoCovers", true)
     }
     fun setAutoCovers(c: Context, on: Boolean) = sp(c).edit().putBoolean("autoCovers", on).apply()
+    /** The album name next to the artist under the title on the now-playing page: off by default (artist only). */
+    fun showAlbum(c: Context) = sp(c).getBoolean("showAlbum", false)
+    fun setShowAlbum(c: Context, on: Boolean) = sp(c).edit().putBoolean("showAlbum", on).apply()
     /** Drawn covers may show people (a figure in smoke, on a stage, a concert); off: only graphics, patterns and instruments. On by default. */
     fun coverPeople(c: Context) = sp(c).getBoolean("coverPeople", true)
     fun setCoverPeople(c: Context, on: Boolean) = sp(c).edit().putBoolean("coverPeople", on).apply()

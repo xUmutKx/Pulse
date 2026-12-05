@@ -99,7 +99,8 @@ fun makeYearRecap(c: Context, year: Int?): YearRecap {
             if (a !in albumArtist) albumArtist[a] = t.artist.orEmpty()
             if (a !in albumPath) albumPath[a] = t.path
         }
-        t.genre?.trim()?.takeIf { it.isNotEmpty() }?.let { g -> genres[g] = (genres[g] ?: 0L) + x.ms }
+        // a genre that says nothing ("Music", "Other") is left out; the real one is looked up online
+        t.genre?.trim()?.takeIf { it.isNotEmpty() && !com.umutk.pulse.extras.music.isVagueGenre(it) }?.let { g -> genres[g] = (genres[g] ?: 0L) + x.ms }
     }
     val topAlbum = albums.maxByOrNull { it.value }?.let { Triple(it.key, albumArtist[it.key].orEmpty(), it.value) }
     return YearRecap(y, e.sumOf { it.ms } / 60_000L, counted.size, counted.map { it.path }.distinct().size, artists, songs, songGroups.map { it.key },
@@ -141,6 +142,8 @@ fun YearRecapStory(back: () -> Unit) {
     LaunchedEffect(year) { data = withContext(Dispatchers.Default) { makeYearRecap(ctx, year) } }
     // a new art style every time the story opens (the look decides what is allowed: Windows 10 flat, AMOLED black)
     val art = remember { pickArt(ctx, T.id) }
+    // the songs without a real genre get theirs from the net in the background (the next opening counts them)
+    LaunchedEffect(Unit) { com.umutk.pulse.extras.music.OnlineTags.backfill(ctx, com.umutk.pulse.extras.music.MusicLibrary.tracks.value) }
     val ink = art.ink
     val r = data ?: run { Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) { Text("…", color = Color.White, fontSize = 28.sp) }; return }
     var page by remember(r) { mutableIntStateOf(0) }
@@ -229,7 +232,7 @@ private fun StoryPage(r: YearRecap, page: Int, art: Art, drift: Float) {
         }
         return
     }
-    if (page == 3 && (art.style == ArtStyle.LIQUID || art.style == ArtStyle.COLLAGE)) {
+    if (page == 3 && (art.style.gridSummary || art.style == ArtStyle.COLLAGE)) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
             Text(tr("Your top songs", "En çok dinlediğin şarkılar"), color = art.accent, fontSize = 24.sp, fontWeight = FontWeight.Black)
             ArtCollage(r.songPaths.take(5), page, 260.dp)

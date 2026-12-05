@@ -86,7 +86,8 @@ internal object CoverFetch {
         if (!force && !MusicSettings.onlineCovers(c)) return null
         val miss = PowerampCovers.missTime(c, t.path)
         if (!force && miss > 0L && System.currentTimeMillis() - miss < WEEK_MS) return null
-        val artist = t.artist?.takeIf { it.isNotBlank() && it != "<unknown>" }?.let { clean(it).ifBlank { null } }
+        // the artist named in the title ("Midlake - Small Mountain") wins over an uploader's name in the tag
+        val artist = (t.titleArtist() ?: t.artist)?.takeIf { it.isNotBlank() && it != "<unknown>" }?.let { clean(it).ifBlank { null } }
         // the album only when it is one record; a compilation ("No.1 Classics") or the folder name is no album, the song is searched then
         val album = t.album?.takeIf { it.isNotBlank() && it != "<unknown>" && !generic(it) }?.let { clean(it).ifBlank { null } }
         val song = clean(t.displayName()).ifBlank { null }

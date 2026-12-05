@@ -272,6 +272,7 @@ fun MusicSettingsSections(engine: MusicPlayerEngine, which: SettingsFor, onResca
         if (cat == "look") SwitchRow(tr("Blended cover (Poweramp look)", "Karışık kapak (Poweramp görünümü)"), blended) { blended = it; com.umutk.pulse.extras.music.poweramp.PowerampPrefs.setBlended(c, it) }
         if (cat == "look" && blended) SliderRow("${tr("Blur strength (cover and lyrics)", "Bulanıklık gücü (kapak ve sözler)")}  $blendBlur", blendBlur.toFloat(), 10f..90f) { blendBlur = it.toInt(); com.umutk.pulse.extras.music.poweramp.PowerampPrefs.setBlendBlur(c, blendBlur) }
         if (cat == "look") SwitchRow(tr("Windows Media Player 12 look (off: the old WMP 7)", "Windows Media Player 12 görünümü (kapalı: eski WMP 7)"), wmp12) { wmp12 = it; c.getSharedPreferences("music_hub", android.content.Context.MODE_PRIVATE).edit().putBoolean("wmp12", it).apply() }
+        if (cat == "look") { var album by remember { mutableStateOf(MusicSettings.showAlbum(c)) }; SwitchRow(tr("Album under the title", "Başlığın altında albüm"), album) { album = it; MusicSettings.setShowAlbum(c, it) } }
         if (cat == "look") SwitchRow(tr("Two rows of buttons (8 icons)", "İki satır düğme (8 simge)"), twoRows) { twoRows = it; com.umutk.pulse.extras.music.poweramp.PowerampPrefs.setTwoRows(c, it) }
         if (cat == "art") SwitchRow(tr("Download missing album art", "Eksik albüm kapaklarını internetten indir"), onlineCovers) {
             onlineCovers = it; MusicSettings.setOnlineCovers(c, it)

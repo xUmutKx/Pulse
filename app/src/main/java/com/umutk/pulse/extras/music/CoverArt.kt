@@ -19,6 +19,7 @@ import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
 import kotlin.random.Random
+import com.umutk.pulse.extras.music.poweramp.displayName
 
 /**
  * Covers made by the app for songs that have none, drawn in code (nothing stored), in three layers:
@@ -41,7 +42,7 @@ object CoverArt {
      * 6 the first kind of cover ([CoverArtClassic]: a plain patterned background with small things of the genre scattered over it),
      * 7 a graffiti wall (bricks, sprayed signs, the name as a tag; [CoverItems]).
      */
-    const val SCENES = 8
+    const val SCENES = 14
 
     fun genreOf(t: Track): Genre {
         val s = listOfNotNull(t.genre, t.title, t.album, t.artist).joinToString(" ").lowercase()
@@ -92,15 +93,22 @@ object CoverArt {
      * [person]: a picture of a person with no background (from the net, when that setting is on) used in the scenes in place of the drawn figure.
      */
     fun make(t: Track, size: Int = 512, variant: Int = 0, pick: Pick? = null, person: Bitmap? = null): Bitmap {
-        val base = (t.artist.orEmpty() + "|" + (t.album ?: t.title).orEmpty()).hashCode().toLong()
+        val base = (t.shownArtist() + "|" + (t.album ?: t.title).orEmpty()).hashCode().toLong()
         // a new variant is a new random stream, so nothing of the last cover carries over
         val r = Random(base * 1_000_003L + variant * 7_919L + 17)
         val g = pick?.genre ?: genreOf(t)
         val pal = palettes.getValue(g).let { it[r.nextInt(it.size)] }.let { p -> if (r.nextBoolean()) p else intArrayOf(p[0], p[1], p[3], p[2], p[4]) }
         // a person in a third of them at most; none when people are turned off (the cover window, or Settings)
         // the covers without a scene (graphics, the classic ones, graffiti walls) come most
-        val pool = if (pick?.people != false) listOf(0, 0, 0, 0, 6, 6, 6, 7, 7, 5, 1, 2, 3, 4) else listOf(0, 0, 0, 0, 6, 6, 6, 7, 7, 5)
-        val scene = pick?.scene ?: pool[r.nextInt(pool.size)]
+        val pool = (if (pick?.people != false) listOf(0, 0, 6, 7, 5, 1, 2, 3, 4) else listOf(0, 0, 6, 7, 5)) + CoverScenes.KINDS
+        // the song's own cover: each album takes the kind used least so far (kept on disk), so the covers of a library differ; other variants are left to chance
+        val scene = pick?.scene ?: (if (variant == 0) CoverLedger.kindFor(base.toString(), pool.distinct(), r) else null) ?: pool[r.nextInt(pool.size)]
+        if (scene in CoverScenes.KINDS) {
+            val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val name = (t.album?.takeIf { it.isNotBlank() && pick?.title != false } ?: t.displayName()).take(30)
+            CoverScenes.draw(scene, Canvas(out), size.toFloat(), pal, r, if (pick?.title == false) "" else name, if (pick?.title == false) "" else t.shownArtist().take(36))
+            return out
+        }
         if (scene == 6) return CoverArtClassic.make(t, size, r, g)
         if (scene == 7) return CoverItems.wall(t, size, palettes.getValue(g).let { it[r.nextInt(it.size)] }, r, g)
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
@@ -451,8 +459,8 @@ object CoverArt {
      * [bottom] keeps them in the lower part (the graphic covers), else at the top.
      */
     private fun shapedTitle(c: Canvas, s: Float, t: Track, pal: IntArray, r: Random, bottom: Boolean) {
-        val name = (t.album?.takeIf { it.isNotBlank() } ?: t.title ?: t.path.substringAfterLast('/').substringBeforeLast('.')).take(24)
-        val artist = t.artist.orEmpty().take(30)
+        val name = (t.album?.takeIf { it.isNotBlank() } ?: t.displayName()).take(24)
+        val artist = t.shownArtist().take(30)
         val face = faces[r.nextInt(faces.size)]
         val ink = if (lum(pal[0]) + lum(pal[1]) > .9f) 0xFF161616.toInt() else Color.WHITE
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = face; color = ink; textAlign = Paint.Align.CENTER; setShadowLayer(s * .01f, 0f, s * .004f, 0x88000000.toInt()) }
@@ -500,8 +508,8 @@ object CoverArt {
 
     /** The words of a scene, set as on an album: the artist large at the top, the name small under it, or both small in a corner, or the name across the bottom. */
     private fun albumTitle(c: Canvas, s: Float, t: Track, pal: IntArray, r: Random, scene: Int) {
-        val name = (t.album?.takeIf { it.isNotBlank() } ?: t.title ?: t.path.substringAfterLast('/').substringBeforeLast('.')).take(30)
-        val artist = t.artist.orEmpty().take(30)
+        val name = (t.album?.takeIf { it.isNotBlank() } ?: t.displayName()).take(30)
+        val artist = t.shownArtist().take(30)
         val ink = Color.WHITE
         val face = faces[r.nextInt(faces.size)]
         val big = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = face; color = ink; setShadowLayer(s * .01f, 0f, s * .004f, 0x99000000.toInt()) }
@@ -683,8 +691,8 @@ object CoverArt {
     )
 
     private fun title(c: Canvas, s: Float, t: Track, pal: IntArray, r: Random, layout: Int) {
-        val name = (t.album?.takeIf { it.isNotBlank() } ?: t.title ?: t.path.substringAfterLast('/').substringBeforeLast('.')).take(30)
-        val artist = t.artist.orEmpty().take(36)
+        val name = (t.album?.takeIf { it.isNotBlank() } ?: t.displayName()).take(30)
+        val artist = t.shownArtist().take(36)
         // the words in the palette's light colour when it reads on the background, else in white or near-black (a light palette's background is light)
         val ink = if (contrast(pal[4], pal[0]) >= 3f && contrast(pal[4], pal[1]) >= 3f) pal[4] else if (lum(pal[0]) + lum(pal[1]) > .9f) 0xFF161616.toInt() else Color.WHITE
         val big = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = faces[r.nextInt(faces.size)]; textSize = s * (.075f + r.nextFloat() * .04f); color = ink }

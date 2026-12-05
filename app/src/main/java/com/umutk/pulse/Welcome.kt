@@ -285,6 +285,11 @@ private val WHATS_NEW = listOf(
     "extraGameHub" to tr("Game Hub: a black, movable in-game button, real brightness and volume sliders, hold for the screen cover.", "Game Hub: oyunda siyah, taşınabilir buton, gerçek parlaklık ve ses kaydırıcıları, basılı tutunca ekran perdesi."),
     "download" to tr("Downloads stop after 7 failed tries and go on when Pulse is opened with internet (no more battery drain).", "İndirmeler 7 başarısız denemeden sonra durur, Pulse internetle açılınca devam eder (pil yemez)."),
     "chat" to tr("Messages: palette button back, ⋮ menu with export chat, chat theme from the name menu, message backup, bubbles fixed.", "Mesajlar: palet düğmesi geri geldi, ⋮ menüsünde sohbeti dışa aktar, isim menüsünden sohbet teması, mesaj yedeği, baloncuklar düzeldi."),
+    "search" to tr("Circle to Search: results under the picked words, a sheet you can pull, icon tabs with the merged view first.", "Aramaya Çember: sonuçlar seçilen kelimelerin altında, çekilebilir panel, önce birleşik görünümlü ikon sekmeleri."),
+    "home" to tr("Supernova: folder boxes, a gentle wiggle, one menu at a time, folders move in the drawer.", "Supernova: klasör kutuları, hafif titreme, tek menü, çekmecede klasörler taşınır."),
+    "apps" to tr("Game Hub: a thin edge line opens the panel and hides after 5 s; black panel.", "Oyun Merkezi: ince kenar çizgisi paneli açar, 5 sn sonra gizlenir; siyah panel."),
+    "image" to tr("Windows 11: dark wallpaper by default; recent apps show the same picture.", "Windows 11: varsayılan koyu duvar kağıdı; son uygulamalarda aynı resim."),
+    "music" to tr("Music: clean song titles, album hidden, online covers first, many more drawn covers; new year-in-music styles.", "Müzik: temiz şarkı adları, albüm gizli, önce internetten kapak, çok daha çeşitli çizilen kapaklar; yeni yıl özeti stilleri."),
     "apps" to tr("Debloat: app sizes and a scroll bar; faster bottle tile.", "Debloat: uygulama boyutları ve kaydırma çubuğu; daha hızlı şişe kutucuğu."),
 )
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */

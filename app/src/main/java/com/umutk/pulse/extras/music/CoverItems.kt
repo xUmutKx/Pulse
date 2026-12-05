@@ -1,5 +1,6 @@
 package com.umutk.pulse.extras.music
 
+import com.umutk.pulse.extras.music.poweramp.displayName
 import android.graphics.Bitmap
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
@@ -278,7 +279,7 @@ internal object CoverItems {
         // the signs and maybe an instrument sticker, kept clear of the middle band where the tag goes
         repeat(2 + r.nextInt(3)) { val x = s * (.12f + r.nextFloat() * .76f); val y = if (r.nextBoolean()) s * (.1f + r.nextFloat() * .15f) else s * (.75f + r.nextFloat() * .15f); spray(c, x, y, s * (.05f + r.nextFloat() * .05f), pal[2 + r.nextInt(3)], r) }
         if (r.nextBoolean()) instrument(c, s * (.2f + r.nextFloat() * .6f), s * .82f, s * .1f, pal, r, g)
-        val name = (t.album?.takeIf { it.isNotBlank() } ?: t.title ?: t.path.substringAfterLast('/').substringBeforeLast('.')).take(16)
+        val name = (t.album?.takeIf { it.isNotBlank() } ?: t.displayName()).take(16)
         val faces = listOf(Typeface.create("sans-serif-black", Typeface.BOLD), Typeface.create("casual", Typeface.BOLD), Typeface.create("sans-serif-condensed", Typeface.BOLD), Typeface.create("cursive", Typeface.BOLD))
         val cols = intArrayOf(shade(pal[2], 1.3f), pal[3], pal[4]).let { if (r.nextBoolean()) it else intArrayOf(shade(pal[3], 1.3f), pal[2], pal[4]) }
         val text = if (r.nextInt(3) == 0) name else name.uppercase(); val face = faces[r.nextInt(faces.size)]; val cy = s * (.45f + r.nextFloat() * .1f)
@@ -289,7 +290,7 @@ internal object CoverItems {
             tag(c, words.take(cut).joinToString(" "), s / 2, cy - s * .1f, s * .88f, s * .2f, cols, r, face)
             tag(c, words.drop(cut).joinToString(" "), s / 2, cy + s * .12f, s * .88f, s * .2f, cols, r, face)
         } else tag(c, text, s / 2, cy, s * .88f, s * .22f, cols, r, face)
-        val artist = t.artist.orEmpty().take(28)
+        val artist = t.shownArtist().take(28)
         if (artist.isNotBlank()) {
             val sp = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.create("monospace", Typeface.BOLD); textSize = s * .04f; color = Color.WHITE; textAlign = Paint.Align.RIGHT; letterSpacing = .15f }
             while (sp.measureText(artist.uppercase()) > s * .8f && sp.textSize > s * .02f) sp.textSize *= .92f

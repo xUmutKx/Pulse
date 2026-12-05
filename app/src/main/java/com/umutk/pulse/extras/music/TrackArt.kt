@@ -63,6 +63,7 @@ private object ArtCache {
 
 /** Embedded cover of [track] (cached, at most about 512 px), or null. Reads the file: call from a composable's remember, not per frame. */
 fun trackArt(ctx: Context, track: Track): ImageBitmap? {
+    CoverLedger.init(ctx)
     val key = track.path
     ArtCache.map.get(key)?.let { return it }
     if (synchronized(ArtCache.none) { key in ArtCache.none }) return null

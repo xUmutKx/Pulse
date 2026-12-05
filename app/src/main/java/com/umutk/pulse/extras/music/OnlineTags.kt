@@ -20,6 +20,9 @@ import org.json.JSONObject
  * ([MusicTags]) beside the user's own edits and only fill what the song is missing. A song that finds nothing is not tried
  * again for a week.
  */
+/** A genre tag that names no genre ("Music", "Other", "Audio" ...): treated as missing, so the real one is looked up. */
+fun isVagueGenre(g: String?): Boolean = g.isNullOrBlank() || g.trim().lowercase() in setOf("music", "other", "others", "audio", "unknown", "<unknown>", "genre", "misc", "default", "none", "müzik", "diğer", "general", "various")
+
 internal object OnlineTags {
     class Found(val artist: String?, val album: String?, val genre: String?, val year: Int)
 
@@ -38,12 +41,14 @@ internal object OnlineTags {
     }
 
     private fun unknown(s: String?) = s.isNullOrBlank() || s == "<unknown>"
+    private fun noGenre(s: String?) = unknown(s) || isVagueGenre(s)
 
     /** One lookup by title (and the artist when it is known). Null when nothing matches or the network fails. Never on the main thread. */
     fun lookup(t: Track): Found? {
         if (Looper.myLooper() == Looper.getMainLooper() || t.path.startsWith("http")) return null
         val title = t.displayName().trim()
-        val term = listOfNotNull(t.artist?.takeIf { !unknown(it) }, title).joinToString(" ").trim()
+        // the artist named in the title ("Midlake - Small Mountain") over an uploader's name in the tag
+        val term = listOfNotNull((t.titleArtist() ?: t.artist)?.takeIf { !unknown(it) }, title).joinToString(" ").trim()
         if (term.isEmpty()) return null
         return runCatching {
             val url = "https://itunes.apple.com/search?term=${URLEncoder.encode(term, "UTF-8")}&media=music&entity=song&limit=5"
@@ -64,14 +69,14 @@ internal object OnlineTags {
         val f = lookup(t) ?: return false
         val ar = f.artist.takeIf { unknown(t.artist) }
         val al = f.album.takeIf { unknown(t.album) }
-        val ge = f.genre.takeIf { unknown(t.genre) }
+        val ge = f.genre.takeIf { noGenre(t.genre) }
         val yr = f.year.takeIf { t.year <= 0 && it > 0 }
         if (ar == null && al == null && ge == null && yr == null) return false
         MusicTags.merge(c, t.path, ar, al, ge, yr)
         return true
     }
 
-    private fun missing(t: Track) = unknown(t.album) || unknown(t.genre) || t.year <= 0
+    private fun missing(t: Track) = unknown(t.album) || noGenre(t.genre) || t.year <= 0
 
     /** Fills the missing tags of the songs one at a time in the background, while the phone has internet. Does nothing when the setting is off. */
     fun backfill(c: Context, tracks: List<Track>) {

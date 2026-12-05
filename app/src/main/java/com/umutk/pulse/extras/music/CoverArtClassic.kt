@@ -1,5 +1,6 @@
 package com.umutk.pulse.extras.music
 
+import com.umutk.pulse.extras.music.poweramp.displayName
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.LinearGradient
@@ -70,7 +71,7 @@ internal object CoverArtClassic {
             c.restore()
         }
         // layer 3: the name of the song (or the album) and the artist, in one of a few styles
-        title(c, s, (t.album?.takeIf { it.isNotBlank() } ?: t.title ?: t.path.substringAfterLast('/').substringBeforeLast('.')), t.artist.orEmpty(), pal, r, g)
+        title(c, s, (t.album?.takeIf { it.isNotBlank() } ?: t.displayName()), t.shownArtist(), pal, r, g)
         return bmp
     }
 

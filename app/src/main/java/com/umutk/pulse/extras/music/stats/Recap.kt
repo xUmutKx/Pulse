@@ -115,7 +115,7 @@ private fun makeRecap(c: Context, days: Int): Recap {
     e.forEach { x ->
         val t = byPath[x.path] ?: return@forEach
         com.umutk.pulse.extras.music.Recommendations.moodsOf(t).forEach { m -> mood[m] = (mood[m] ?: 0L) + x.ms }
-        t.genre?.trim()?.takeIf { it.isNotEmpty() }?.let { g -> genre[g] = (genre[g] ?: 0L) + x.ms }
+        t.genre?.trim()?.takeIf { it.isNotEmpty() && !com.umutk.pulse.extras.music.isVagueGenre(it) }?.let { g -> genre[g] = (genre[g] ?: 0L) + x.ms }
     }
     // the file path of each top song (same order as songs), for its cover
     val songPaths = e.filter { it.counted }.groupBy { it.path }.entries.sortedByDescending { it.value.size }.take(5).map { it.key }

@@ -76,7 +76,12 @@ fun formatMs(ms: Int): String {
     return "%d:%02d".format(s / 60, s % 60)
 }
 
-fun Track.displayName(): String = title ?: path.substringAfterLast('/').substringBeforeLast('.')
+/** The song's own name: the "Artist - " in front and video words like "(Official Video)" are left out (the artist shows on its own line). */
+fun Track.displayName(): String {
+    val raw = title ?: path.substringAfterLast('/').substringBeforeLast('.')
+    val clean = com.umutk.pulse.extras.music.stripVideoWords(raw)
+    return com.umutk.pulse.extras.music.splitArtistTitle(clean)?.second ?: clean.ifEmpty { raw }
+}
 
 /** Name of the folder that holds the file, shown as the folder chip. */
 fun Track.folderName(): String {
