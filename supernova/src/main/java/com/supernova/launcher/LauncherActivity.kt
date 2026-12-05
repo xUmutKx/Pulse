@@ -1666,8 +1666,9 @@ class LauncherActivity :
             onSearchBarLongPress = ::showDrawerSearchBarMenu
         )
         // Pulse: an app put down at the bottom of the screen while it was moved in the drawer goes on the home screen
-        drawer.onAppMenu = { v, app -> drawer.hideKeyboardIfShowing(); showDrawerItemMenu(v, app) }
-        drawer.onFolderMenu = { v, group, apps -> drawer.hideKeyboardIfShowing(); showDrawerFolderMenu(v, group, apps) }
+        // one menu at a time: the one held before closes, and the new one is the host's (an outside tap closes it once the finger is up)
+        drawer.onAppMenu = { v, app -> drawer.hideKeyboardIfShowing(); drag.activeItemPopup?.dismiss(); showDrawerItemMenu(v, app).also { drag.activeItemPopup = it } }
+        drawer.onFolderMenu = { v, group, apps -> drawer.hideKeyboardIfShowing(); drag.activeItemPopup?.dismiss(); showDrawerFolderMenu(v, group, apps).also { drag.activeItemPopup = it } }
         drawer.onDropToHome = { app ->
             if (!desktopLocked && !app.privateSpace) placeTapped(viewModel.state.value.currentPage) { spot ->
                 viewModel.addAppToWorkspace(app, spot.page, spot.cellX, spot.cellY)

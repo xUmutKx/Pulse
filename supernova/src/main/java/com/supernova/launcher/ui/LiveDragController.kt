@@ -1765,8 +1765,8 @@ class LiveDragController(
     companion object {
         // Drag wiggle: a couple of degrees is enough to read as motion without
         // making the grid look broken.
-        private const val WIGGLE_DEGREES = 2.5f
-        private const val WIGGLE_MS = 140L
+        private const val WIGGLE_DEGREES = 0.8f // Pulse: a slight, slow rock (2.5° every 140 ms shook the whole page)
+        private const val WIGGLE_MS = 520L
 
         // Drop-zone hover tint (accent-free so it reads on any wallpaper).
         private const val DROP_ZONE_HIGHLIGHT = 0x33FFFFFF

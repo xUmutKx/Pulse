@@ -38,9 +38,6 @@ import com.umutk.pulse.LaunchedVisible
 fun wallpaperRes(lookId: String, landscape: Boolean = false): Int? {
     val all = wallsFor(lookId)
     if (all.isEmpty()) return null
-    if (lookId == "win11" && LauncherPrefs.wallIndex(lookId) == 0 && LauncherPrefs.wallFile.isEmpty() && LauncherPrefs.wallFileLand.isEmpty()) {
-        if (!landscape) return com.umutk.pulse.R.drawable.splash_win11_wallpaper
-    }
     // "a different wallpaper every day": the day of the year picks the picture
     var i = (if (LauncherPrefs.wallDaily) java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR) % all.size else LauncherPrefs.wallIndex(lookId)).coerceIn(0, all.lastIndex)
     // a phone picture is tall: a rotated screen takes the first desktop picture of the look instead

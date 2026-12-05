@@ -19,8 +19,8 @@ object PhoneWall {
     private fun prefs(c: Context) = c.getSharedPreferences("pulse_phone_wall", Context.MODE_PRIVATE)
     private fun backup(c: Context) = File(c.filesDir, "phone_wall_backup.png")
 
-    // off unless it is switched on (Look > Phone wallpaper follows the launcher): the phone's wallpaper is not touched by the launcher on its own
-    fun enabled(c: Context): Boolean = prefs(c).getBoolean("sync", false)
+    // on by default while Pulse is the home app: the recent apps show the launcher's picture, not the old phone wallpaper (the phone's own is saved and restored)
+    fun enabled(c: Context): Boolean = prefs(c).getBoolean("sync", true)
     fun setEnabled(c: Context, on: Boolean) { prefs(c).edit().putBoolean("sync", on).apply(); if (!on) restore(c) }
     fun hasBackup(c: Context): Boolean = backup(c).isFile
 

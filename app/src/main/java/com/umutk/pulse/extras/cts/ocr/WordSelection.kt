@@ -201,6 +201,8 @@ fun WordSelectionOverlay(
     pendingSelectRegion: android.graphics.Rect? = null,
     onSelectRegionHandled: () -> Unit = {},
     onWebSearch: ((String) -> Unit)? = null,
+    // the selection's bounds in root pixels (null when nothing is picked): the results sheet opens just below it
+    onSelectionBounds: (android.graphics.Rect?) -> Unit = {},
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -221,6 +223,8 @@ fun WordSelectionOverlay(
     LaunchedEffect(clearSelectionSignal) { if (clearSelectionSignal != 0) { selStart = null; selEnd = null } }
     val textNow = rememberUpdatedState(if (has) selectionText(words, selStart!!, selEnd!!) else "")
     val rectNow = rememberUpdatedState(contentRect)
+    val boundsCb = rememberUpdatedState(onSelectionBounds)
+    LaunchedEffect(contentRect, has) { boundsCb.value(if (has && !contentRect.isEmpty) android.graphics.Rect(contentRect) else null) }
     // the underline comes in quickly with the words (no scan wait)
     val shown = remember(words) { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(words) { shown.animateTo(1f, tween(140)) }
@@ -359,7 +363,8 @@ fun WordSelectionOverlay(
         // only the selection is highlighted
         selectionPills(words, s, e).forEach { p ->
             val pad = 3.dp.toPx()
-            drawRoundRect(Color(0x663B82F6), Offset(t.mapX(p.left) - pad, t.mapY(p.top) - pad), Size(p.width * t.scale + pad * 2, p.height * t.scale + pad * 2), CornerRadius(6.dp.toPx()))
+            // a light, faded highlight: the words under it stay readable
+            drawRoundRect(Color(0x2E60A5FA), Offset(t.mapX(p.left) - pad, t.mapY(p.top) - pad), Size(p.width * t.scale + pad * 2, p.height * t.scale + pad * 2), CornerRadius(6.dp.toPx()))
         }
         val r = 9.dp.toPx() / scale
         val a = words[s].bounds; val b = words[e].bounds

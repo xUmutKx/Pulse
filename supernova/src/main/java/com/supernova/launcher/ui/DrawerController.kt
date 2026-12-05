@@ -170,6 +170,8 @@ class DrawerController(
             reorderFolder = null
             // the menu opened at the hold stays when the item was put down where it was
             val menuUp = heldMenu?.isShowing == true
+            // the finger is up and nothing moved: the menu becomes a normal one (an outside tap or back closes it)
+            if (menuUp && !moved && !toHome) heldMenu?.makeModal() else if (menuUp) heldMenu?.dismiss()
             heldMenu = null
             if (folder != null) {
                 if (moved) viewModel.setGroupOrder(com.supernova.launcher.data.DrawerGroupType.FOLDER, adapter.folderIds())

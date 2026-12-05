@@ -731,8 +731,9 @@ class AppDrawerAdapter(
             sizeIcon(binding.root, binding.appIcon, baseIconPx, keepInsideTile = false)
             binding.appIcon.setImageDrawable(decorateFolderIcon(folder.icon, folder))
             binding.root.setOnClickListener { onFolderClick(it, folder) }
+            // Pulse: a folder in the list view moves by a hold and drag as in the grid
             binding.root.setOnLongClickListener {
-                onFolderLongPress(it, folder)
+                if (folderReorderStart?.invoke(this, folder) != true) onFolderLongPress(it, folder)
                 true
             }
         }

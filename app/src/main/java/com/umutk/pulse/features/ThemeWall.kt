@@ -80,7 +80,18 @@ fun setWallSel(c: Context, lookId: String, i: Int) {
 
 /** The picked stock picture of the looks that have a list (Windows 7, XP, 95, 10), Windows 11's own, else none. */
 fun builtinWall(lookId: String): Int? =
-    if (lookId == "win11") R.drawable.splash_win11_wallpaper else wallsFor(lookId).let { it.getOrNull(wallSel(lookId)) ?: it.firstOrNull() }
+    if (lookId == "win11") win11Wall(wallSel(lookId)) else wallsFor(lookId).let { it.getOrNull(wallSel(lookId)) ?: it.firstOrNull() }
+
+/** Windows 11's picked picture in the shape of the screen: a turned screen shows the same artwork wide, an upright one tall (the dark blue bloom by default). */
+fun win11Wall(sel: Int): Int {
+    val all = wallsFor("win11")
+    val i = sel.coerceIn(0, all.lastIndex)
+    val land = appCtx?.resources?.configuration?.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    if (land == isMobileWall("win11", i)) win11Pair(i)?.let { return all[it] }
+    if (land && isMobileWall("win11", i)) return R.drawable.win11_wall_17
+    if (!land && !isMobileWall("win11", i)) return all[0]
+    return all[i]
+}
 
 /** Where the picture sits in its window, set by hand: x and y each 0..1, 0.5 is centred. The picture is cropped to fill, so this decides what shows. */
 object ThemeWallState { val pos = mutableStateMapOf<String, Float>() }
@@ -104,7 +115,9 @@ fun themeWallBitmap(lookId: String): androidx.compose.ui.graphics.ImageBitmap? {
         hdPack?.first?.let { com.umutk.pulse.extras.store.PackAuto.ensure(ctx, it) }
     }
     val uri = themeWallpaper(lookId)
-    val res = if (uri == null) builtinWall(lookId) else null
+    // keyed on the orientation: Windows 11 swaps to the wide or tall version of the same picture when the screen turns
+    val orient = androidx.compose.ui.platform.LocalConfiguration.current.orientation
+    val res = if (uri == null) remember(orient, WallSel.idx[lookId]) { builtinWall(lookId) } else null
     // a downloaded pack of higher-quality wallpapers takes the place of the small stock picture (the picture is decoded again when one is installed)
     val packs by com.umutk.pulse.extras.store.StoreInstaller.rev.collectAsState()
     return remember(uri, res, packs) {

@@ -1260,6 +1260,8 @@ fun GameHubHub(onBack: () -> Unit) {
                     }
                     var coverIdle by remember { mutableStateOf(prefs(ctx).getInt("coverIdle2", 0)) }
                     ChoiceRow(pal, "lock", tr("Screen cover when idle", "Boşta ekran kapağı"), listOf(0 to tr("Off", "Kapalı"), 15 to "15 s", 30 to "30 s", 60 to "1 min", 120 to "2 min", 300 to "5 min"), coverIdle) { k -> coverIdle = k; prefs(ctx).edit().putInt("coverIdle2", k).apply() }
+                    var hideSecs by remember { mutableStateOf(prefs(ctx).getInt("menuHideSecs", 5)) }
+                    ChoiceRow(pal, "eyeOff", tr("Hide the handle after", "Tutamacı gizle"), listOf(0 to tr("Never", "Hiç"), 3 to "3 s", 5 to "5 s", 10 to "10 s", 30 to "30 s"), hideSecs) { k -> hideSecs = k; prefs(ctx).edit().putInt("menuHideSecs", k).apply() }
                     var coverHold by remember { mutableStateOf(prefs(ctx).getInt("coverHoldMs", 800)) }
                     ChoiceRow(pal, "extraBlackOut", tr("Screen cover on hold", "Basılı tutunca ekran perdesi"), listOf(0 to tr("Off", "Kapalı"), 500 to "0.5 s", 800 to "0.8 s", 1500 to "1.5 s", 3000 to "3 s"), coverHold) { k -> coverHold = k; prefs(ctx).edit().putInt("coverHoldMs", k).apply() }
                     SectionTitle(pal, tr("Access", "Erişim"))
@@ -1823,21 +1825,25 @@ class GameMenuService : android.app.Service() {
 
     /** How long the button is held before the screen cover comes up, in ms (0: holding does nothing). */
     private fun holdMs() = prefs(this).getInt("coverHoldMs", 800)
+    /** Seconds before the handle turns invisible (0: always shown). */
+    private fun hideSecs() = prefs(this).getInt("menuHideSecs", 5)
 
     private fun show(pkg: String) {
         hide()
         shown = pkg
         val d = resources.displayMetrics.density
-        val size = (46 * d).toInt()
-        // the button: round and black over the game from the first frame; it dims (never hides) after a few seconds untouched
-        val icon = GlyphView(this, "extraGameHub", 0xFFFFFFFF.toInt())
-        val v = android.widget.FrameLayout(this).apply {
-            background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(0xFF000000.toInt()); setStroke((1.5f * d).toInt(), 0x55FFFFFF) }
-            elevation = 6 * d
-            addView(icon, android.widget.FrameLayout.LayoutParams((24 * d).toInt(), (24 * d).toInt(), android.view.Gravity.CENTER))
+        val size = (28 * d).toInt()
+        val tall = (72 * d).toInt()
+        // the handle: a line leaning on the screen's edge (a wider strip around it takes the touch); it slides along the edge, a pull or a tap opens the panel,
+        // and after the seconds set in the settings it turns fully invisible (still there to touch)
+        val line = android.view.View(this).apply {
+            background = android.graphics.drawable.GradientDrawable().apply { setColor(0xEEFFFFFF.toInt()); cornerRadius = 3 * d; setStroke((1 * d).toInt(), 0xFF000000.toInt()) }
         }
-        fadeOut = Runnable { if (panel == null) v.animate().alpha(.5f).setDuration(450).start() }
-        fun scheduleFade() { h.removeCallbacks(fadeOut); h.postDelayed(fadeOut, 4_000L) }
+        val v = android.widget.FrameLayout(this).apply {
+            addView(line, android.widget.FrameLayout.LayoutParams((5 * d).toInt(), (52 * d).toInt(), (if (onRight()) android.view.Gravity.END else android.view.Gravity.START) or android.view.Gravity.CENTER_VERTICAL).apply { marginEnd = (2 * d).toInt(); marginStart = (2 * d).toInt() })
+        }
+        fadeOut = Runnable { if (panel == null) v.animate().alpha(0f).setDuration(450).start() }
+        fun scheduleFade() { h.removeCallbacks(fadeOut); val s = hideSecs(); if (s > 0) h.postDelayed(fadeOut, s * 1000L) }
         scheduleFade()
         // a tap opens the menu; a drag moves it anywhere and it settles on the nearer side; held, the screen cover comes up
         var downX = 0f; var downY = 0f; var startY = 0; var moved = false; var held = false
@@ -1858,35 +1864,33 @@ class GameMenuService : android.app.Service() {
                     lastTouchAt = android.os.SystemClock.elapsedRealtime()
                     downX = ev.rawX; downY = ev.rawY; startY = l.y; moved = false; held = false
                     h.removeCallbacks(hold); if (holdMs() > 0) h.postDelayed(hold, holdMs().toLong())
-                    view.animate().alpha(1f).scaleX(.92f).scaleY(.92f).setDuration(120).start(); scheduleFade(); true
+                    view.animate().alpha(1f).setDuration(120).start(); scheduleFade(); true
                 }
                 android.view.MotionEvent.ACTION_MOVE -> {
                     if (Math.abs(ev.rawX - downX) > 10 * d || Math.abs(ev.rawY - downY) > 10 * d) { if (!moved) { moved = true; h.removeCallbacks(hold); closePanel() } }
                     if (moved && !held) {
+                        // pulled away from the edge: the panel opens; along the edge: the handle slides up and down
+                        val pull = if (onRight()) downX - ev.rawX else ev.rawX - downX
+                        if (pull > 36 * d && Math.abs(ev.rawY - downY) < pull) { if (panel == null) runCatching { openPanel(pkg) }; held = true; return@setOnTouchListener true }
                         l.y = startY + (ev.rawY - downY).toInt()
-                        // the distance from the side it sits on, so it follows the finger across the screen
-                        l.x = (if (onRight()) w - ev.rawX - size / 2f else ev.rawX - size / 2f).toInt().coerceIn(0, w - size)
                         runCatching { wm.updateViewLayout(view, l) }
                     }
                     true
                 }
                 android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
                     h.removeCallbacks(hold)
-                    view.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
-                    if (held) { /* the cover is up */ }
+                    if (held) { /* the cover or the panel is up */ }
                     else if (!moved) { if (ev.actionMasked == android.view.MotionEvent.ACTION_UP) runCatching { togglePanel(pkg) }.onFailure { android.util.Log.e("GameMenu", "panel", it); closePanel() } }
                     else {
-                        val right = ev.rawX > w / 2f
-                        val half = resources.displayMetrics.heightPixels / 2 - size
-                        prefs(this).edit().putBoolean("menuRight", right).putInt("menuY", l.y.coerceIn(-half, half)).apply()
-                        show(pkg)
+                        val half = resources.displayMetrics.heightPixels / 2 - tall / 2
+                        prefs(this).edit().putInt("menuY", l.y.coerceIn(-half, half)).apply()
                     }
                     true
                 }
                 else -> false
             }
         }
-        if (runCatching { wm.addView(v, lp(size, size, (6 * d).toInt(), handleY())) }.isSuccess) handle = v
+        if (runCatching { wm.addView(v, lp(size, tall, 0, handleY())) }.isSuccess) handle = v
         if (prefs(this).getBoolean("menuFps", false)) showFps()
     }
 
@@ -1969,7 +1973,7 @@ class GameMenuService : android.app.Service() {
         val col = android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.VERTICAL
             setPadding(px(12), px(12), px(12), px(12))
-            background = android.graphics.drawable.GradientDrawable().apply { setColor(0xF2121214.toInt()); cornerRadius = 20 * d }
+            background = android.graphics.drawable.GradientDrawable().apply { setColor(0xFF000000.toInt()); cornerRadius = 20 * d; setStroke((1 * d).toInt(), 0xFF2A2A2A.toInt()) }
         }
         fun label(t: String, size: Float, c: Int = white) = android.widget.TextView(this).apply { text = t; textSize = size; setTextColor(c) }
         fun round(c: Int, r: Float = 14f) = android.graphics.drawable.GradientDrawable().apply { setColor(c); cornerRadius = r * d }
@@ -2119,7 +2123,7 @@ class GameMenuService : android.app.Service() {
         val scroll = android.widget.ScrollView(this).apply { addView(col); isVerticalScrollBarEnabled = false }
         val maxH = (resources.displayMetrics.heightPixels * 0.9f).toInt()
         val wPanel = px(300)
-        val lpPanel = lp(wPanel, -2, px(58), handleY())
+        val lpPanel = lp(wPanel, -2, px(34), handleY())
         col.measure(android.view.View.MeasureSpec.makeMeasureSpec(wPanel, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.UNSPECIFIED)
         if (col.measuredHeight > maxH) lpPanel.height = maxH
         scroll.setOnTouchListener { _, ev -> if (ev.actionMasked == android.view.MotionEvent.ACTION_OUTSIDE) { closePanel(); true } else false }

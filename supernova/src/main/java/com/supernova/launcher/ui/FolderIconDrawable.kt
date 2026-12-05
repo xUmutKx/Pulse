@@ -343,7 +343,7 @@ class FolderIconDrawable(
     override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
 
     companion object {
-        const val DEFAULT_PLATE_COLOR = 0x59FFFFFF
+        const val DEFAULT_PLATE_COLOR = 0x8C1E1E1E.toInt()
 
         // The plate: the folder window's colour when matched, else the
         // picked one (Default = see-through white).

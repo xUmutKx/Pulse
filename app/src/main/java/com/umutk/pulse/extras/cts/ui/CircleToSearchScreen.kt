@@ -1065,13 +1065,22 @@ fun CircleToSearchScreen(
     var webScrolled by remember { mutableStateOf(false) }
     // Privacy web-search tab order: user-arranged via Additional settings → "Rearrange
     // web search tabs"; engines missing from the pref keep their default order at the end.
+    // Pulse: Google first, then DuckDuckGo, then the rest in the user's order (the merged view sits before them all)
     val webSearchEngines = remember {
         val all = PrivacySearchEngine.values()
         val preferred = uiPreferences.getWebEngineOrder()?.split(",")?.mapNotNull { name ->
             all.find { it.name == name }
         } ?: emptyList()
-        preferred + all.filter { !preferred.contains(it) }
+        val rest = preferred + all.filter { !preferred.contains(it) }
+        listOf(PrivacySearchEngine.Google, PrivacySearchEngine.DuckDuckGo) + rest.filter { it != PrivacySearchEngine.Google && it != PrivacySearchEngine.DuckDuckGo }
     }
+    // the merged tab (every source at once) is the first one; its layout: "stack" Google on top with the others scrolling below, "single" one column, "grid" 2 x 2
+    var webMerged by remember { mutableStateOf(true) }
+    val ctsUi = remember { context.getSharedPreferences("cts_ui", android.content.Context.MODE_PRIVATE) }
+    var webMergedLayout by remember { mutableStateOf(ctsUi.getString("merged_layout", "stack") ?: "stack") }
+    // the picked words' bounds: the sheet opens just under them so they stay readable; the sheet's top can be dragged
+    var webSelBounds by remember { mutableStateOf<android.graphics.Rect?>(null) }
+    var webSheetTop by remember { mutableStateOf<Float?>(null) }
     val webSearchInitialized = remember { mutableStateListOf<PrivacySearchEngine>() }
     val webSearchViews = remember { mutableMapOf<PrivacySearchEngine, WebView>() }
     val webSearchLoadedQuery = remember { mutableMapOf<PrivacySearchEngine, String>() }
@@ -2925,11 +2934,14 @@ fun CircleToSearchScreen(
                                 // results sheet closes — the dock sits above the screen.
                                 // Pulse: no engine dock in between: the text opens at once in one source (Google for Turkish, DuckDuckGo otherwise,
                                 // both with their AI answer on top); the other sources stay as tabs of the same sheet
+                                onSelectionBounds = { webSelBounds = it },
                                 onWebSearch = { query ->
                                     webScrolled = false
+                                    webMerged = true
+                                    webSheetTop = null
                                     webSearchQuery = query
+                                    // the merged tab opens first with its own pages; a single source's tab loads when it is picked
                                     val first = com.umutk.pulse.extras.cts.data.privacyEngineForText(query)
-                                    if (!webSearchInitialized.contains(first)) webSearchInitialized.add(first)
                                     showWebSearchPicker = false
                                     webSearchEngine = first
                                 },
@@ -4034,99 +4046,128 @@ fun CircleToSearchScreen(
                     webSearchEngine = null
                 }
             }
-            Box(
+            androidx.compose.foundation.layout.BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
                     .zIndex(2900f)
-                    .background(Color.Black.copy(alpha = 0.4f))
                     .pointerInput(Unit) { detectTapGestures { webSearchEngine = null } },
             ) {
+                val density = androidx.compose.ui.platform.LocalDensity.current
+                val fullH = constraints.maxHeight.toFloat()
+                val minTop = fullH * .06f
+                val maxTop = fullH * .72f
+                // just under the picked words, else near the top
+                val autoTop = webSelBounds?.let { (it.bottom + with(density) { 14.dp.toPx() }).coerceIn(minTop, maxTop) } ?: (fullH * .08f)
+                val sheetTop = (webSheetTop ?: autoTop).coerceIn(minTop, fullH * .9f)
+                // a light dim with a clear window around the picked words; the page behind is softened, the words are not
+                val hole = webSelBounds
+                androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                    val dim = Color.Black.copy(alpha = 0.32f)
+                    if (hole == null) drawRect(dim) else {
+                        val pad = 6.dp.toPx()
+                        val path = androidx.compose.ui.graphics.Path().apply {
+                            fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
+                            addRect(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height))
+                            addRoundRect(androidx.compose.ui.geometry.RoundRect(hole.left - pad, hole.top - pad, hole.right + pad, hole.bottom + pad, androidx.compose.ui.geometry.CornerRadius(10.dp.toPx())))
+                        }
+                        drawPath(path, dim)
+                    }
+                }
                 // The tab strip matches the loaded page's own background, so its text and
-                // borders derive from the page's luminance, NOT the app theme — a dark
-                // results page in a light app theme (or vice versa) would hide the labels.
+                // borders derive from the page's luminance, NOT the app theme.
                 val bgIsDark =
                     (0.2126f * webSearchPageBg.red +
                         0.7152f * webSearchPageBg.green +
                         0.0722f * webSearchPageBg.blue) <= 0.5f
                 val tabTextSelected = if (bgIsDark) Color.White else Color(0xFF1B1B1F)
-                val tabTextUnselected = if (bgIsDark) Color.White.copy(alpha = 0.65f) else Color.Black.copy(alpha = 0.6f)
                 val tabBorderSelected = if (bgIsDark) Color.White.copy(alpha = 0.45f) else Color.Black.copy(alpha = 0.3f)
 
                 Column(
                     modifier = Modifier
-                        .align(Alignment.BottomCenter)
+                        .offset { androidx.compose.ui.unit.IntOffset(0, sheetTop.toInt()) }
                         .fillMaxWidth()
-                        .fillMaxHeight(0.92f)
-                        .background(webSearchPageBg, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                        .height(with(density) { (fullH - sheetTop).toDp() })
+                        .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                        .background(webSearchPageBg)
                         // Swallow taps on the chrome so they never reach the scrim.
                         .pointerInput(Unit) { detectTapGestures {} },
                 ) {
-                    // Drag pill — same visual affordance as the visual-search sheet
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.CenterHorizontally)
-                            .padding(top = 12.dp)
-                            .width(36.dp)
-                            .height(4.dp)
-                            .background(
-                                color = if (bgIsDark) Color.White.copy(alpha = 0.5f) else Color.Black.copy(alpha = 0.25f),
-                                shape = RoundedCornerShape(2.dp)
-                            )
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    // Tabs — same pill-style strip as the visual search (no default indicator)
-                    ScrollableTabRow(
-                        selectedTabIndex = webSearchEngine?.let { webSearchEngines.indexOf(it) } ?: -1,
-                        edgePadding = 16.dp,
-                        containerColor = Color.Transparent,
-                        contentColor = if (bgIsDark) Color.White else Color.Black,
-                        divider = {},
-                        indicator = {},
+                    // the pill and the tab strip move the sheet: up for more page, down to see more of the screen, far down closes it
+                    Column(
+                        Modifier.fillMaxWidth().pointerInput(fullH) {
+                            androidx.compose.foundation.gestures.detectVerticalDragGestures(
+                                onDragEnd = { if ((webSheetTop ?: autoTop) > fullH * .82f) { webSearchEngine = null; webSheetTop = null } },
+                            ) { _, dy -> webSheetTop = ((webSheetTop ?: autoTop) + dy).coerceIn(minTop, fullH * .9f) }
+                        }
                     ) {
-                        webSearchEngines.forEach { engine ->
-                            val selected = webSearchEngine == engine
-                            val transition = androidx.compose.animation.core.updateTransition(targetState = selected, label = "WebTab")
-                            val scale by transition.animateFloat(label = "Scale") { if (it) 1.05f else 1f }
-                            val alpha by transition.animateFloat(label = "Alpha") { if (it) 1f else 0.7f }
-
-                            Tab(
-                                selected = selected,
-                                onClick = {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.CenterHorizontally)
+                                .padding(top = 10.dp)
+                                .width(36.dp)
+                                .height(4.dp)
+                                .background(
+                                    color = if (bgIsDark) Color.White.copy(alpha = 0.5f) else Color.Black.copy(alpha = 0.25f),
+                                    shape = RoundedCornerShape(2.dp)
+                                )
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        // icon tabs side by side: merged first, then Google, DuckDuckGo, the rest
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            @Composable
+                            fun tabBox(selected: Boolean, onClick: () -> Unit, content: @Composable () -> Unit) {
+                                Box(
+                                    Modifier.size(44.dp).clip(RoundedCornerShape(14.dp))
+                                        .background(if (selected) tabBorderSelected.copy(alpha = .18f) else Color.Transparent)
+                                        .border(1.dp, if (selected) tabBorderSelected else Color.Transparent, RoundedCornerShape(14.dp))
+                                        .clickable(onClick = onClick),
+                                    contentAlignment = Alignment.Center,
+                                ) { content() }
+                            }
+                            tabBox(webMerged, { webMerged = true; webScrolled = false }) { com.umutk.pulse.PIcon("apps", tabTextSelected, 22.dp) }
+                            webSearchEngines.forEach { engine ->
+                                tabBox(!webMerged && webSearchEngine == engine, {
+                                    webMerged = false
                                     webSearchEngine = engine
-                                    // Lazy open: the tab's WebView is created on first
-                                    // selection, never before.
-                                    if (!webSearchInitialized.contains(engine)) {
-                                        webSearchInitialized.add(engine)
-                                    }
-                                },
-                                modifier = Modifier.graphicsLayer {
-                                    scaleX = scale
-                                    scaleY = scale
-                                    this.alpha = alpha
-                                },
-                                text = {
-                                    Text(
-                                        engine.getDisplayName(context),
-                                        style = MaterialTheme.typography.labelLarge.copy(
-                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                        ),
-                                        modifier = Modifier
-                                            .background(
-                                                webSearchPageBg,
-                                                RoundedCornerShape(16.dp)
-                                            )
-                                            .border(
-                                                width = 1.dp,
-                                                color = if (selected) tabBorderSelected else Color.Transparent,
-                                                shape = RoundedCornerShape(16.dp)
-                                            )
-                                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                                        color = if (selected) tabTextSelected else tabTextUnselected
+                                    webScrolled = false
+                                    if (!webSearchInitialized.contains(engine)) webSearchInitialized.add(engine)
+                                }) {
+                                    androidx.compose.foundation.Image(
+                                        androidx.compose.ui.res.painterResource(engine.iconRes), engine.getDisplayName(context),
+                                        Modifier.size(24.dp),
                                     )
                                 }
-                            )
+                            }
+                            if (webMerged) {
+                                Spacer(Modifier.width(6.dp))
+                                // the merged view's layouts, drawn as small diagrams
+                                listOf("stack", "single", "grid").forEach { lay ->
+                                    Box(
+                                        Modifier.size(34.dp).clip(RoundedCornerShape(10.dp))
+                                            .border(1.dp, if (webMergedLayout == lay) tabBorderSelected else Color.Transparent, RoundedCornerShape(10.dp))
+                                            .clickable { webMergedLayout = lay; ctsUi.edit().putString("merged_layout", lay).apply() },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        androidx.compose.foundation.Canvas(Modifier.size(18.dp)) {
+                                            val c = tabTextSelected.copy(alpha = if (webMergedLayout == lay) 1f else .6f)
+                                            val g = 2.dp.toPx(); val r = androidx.compose.ui.geometry.CornerRadius(1.5.dp.toPx())
+                                            val w = size.width; val h = size.height
+                                            fun box(x: Float, y: Float, bw: Float, bh: Float) = drawRoundRect(c, androidx.compose.ui.geometry.Offset(x, y), androidx.compose.ui.geometry.Size(bw, bh), r)
+                                            when (lay) {
+                                                "stack" -> { box(0f, 0f, w, h * .58f); box(0f, h * .58f + g, (w - g) / 2, h * .42f - g); box((w + g) / 2, h * .58f + g, (w - g) / 2, h * .42f - g) }
+                                                "single" -> { box(0f, 0f, w, (h - g) / 2); box(0f, (h + g) / 2, w, (h - g) / 2) }
+                                                else -> { val s2 = (w - g) / 2; box(0f, 0f, s2, s2); box(s2 + g, 0f, s2, s2); box(0f, s2 + g, s2, s2); box(s2 + g, s2 + g, s2, s2) }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
+                        Spacer(Modifier.height(6.dp))
                     }
 
                     // Results: one (lazily created) WebView per opened tab; reload only when
@@ -4161,9 +4202,58 @@ fun CircleToSearchScreen(
                                 }
                             }
                         }
+                        // merged: every source at once, in the picked layout
+                        if (webMerged && currentQuery != null) {
+                            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().zIndex(4f).background(webSearchPageBg)) {
+                                val boxW = maxWidth; val boxH = maxHeight
+                                @Composable
+                                fun mergedPage(engine: PrivacySearchEngine, mod: Modifier) {
+                                    Column(mod.clip(RoundedCornerShape(14.dp)).border(1.dp, tabBorderSelected.copy(alpha = .5f), RoundedCornerShape(14.dp))) {
+                                        Row(
+                                            Modifier.fillMaxWidth().clickable {
+                                                if (!webSearchInitialized.contains(engine)) webSearchInitialized.add(engine)
+                                                webMerged = false; webSearchEngine = engine; webScrolled = false
+                                            }.padding(horizontal = 10.dp, vertical = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(engine.iconRes), null, Modifier.size(16.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(engine.getDisplayName(context), color = tabTextSelected, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                        }
+                                        Box(Modifier.fillMaxWidth().weight(1f)) {
+                                            key("merged", engine, currentQuery) {
+                                                AndroidView(
+                                                    factory = { c -> createPrivacyWebView(c).apply { loadUrl(engine.searchUrl(currentQuery)) } },
+                                                    modifier = Modifier.fillMaxSize(),
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                val gap = 8.dp
+                                when (webMergedLayout) {
+                                    "grid" -> Column(Modifier.fillMaxSize().padding(gap), verticalArrangement = Arrangement.spacedBy(gap)) {
+                                        webSearchEngines.take(4).chunked(2).forEach { pair ->
+                                            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                                                pair.forEach { mergedPage(it, Modifier.weight(1f).fillMaxHeight()) }
+                                            }
+                                        }
+                                    }
+                                    "single" -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(gap), verticalArrangement = Arrangement.spacedBy(gap)) {
+                                        webSearchEngines.forEach { mergedPage(it, Modifier.fillMaxWidth().height(boxH * .82f)) }
+                                    }
+                                    else -> Column(Modifier.fillMaxSize().padding(gap), verticalArrangement = Arrangement.spacedBy(gap)) {
+                                        mergedPage(webSearchEngines.first(), Modifier.fillMaxWidth().weight(.6f))
+                                        Row(Modifier.fillMaxWidth().weight(.4f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                                            webSearchEngines.drop(1).forEach { mergedPage(it, Modifier.width(boxW * .72f).fillMaxHeight()) }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         // the main source fills the sheet; scrolled a little, the other sources come up at the bottom as small live pages
                         androidx.compose.animation.AnimatedVisibility(
-                            visible = webScrolled && currentQuery != null,
+                            visible = !webMerged && webScrolled && currentQuery != null,
                             enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(),
                             exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut(),
                             modifier = Modifier.align(Alignment.BottomCenter).zIndex(5f),

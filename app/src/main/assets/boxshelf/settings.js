@@ -431,6 +431,7 @@ function build(){
     A("Shuffle the boxes again","Shuffle","Deals every game a new case at random. Only with Box style set to Mix.",()=>{if(api.ghRun)api.ghRun("reshuffle");toast("Shuffling the boxes")},{when:()=>!!api.ghGet&&api.ghGet("boxStyle")==="mix",keys:"mix random shuffle box case"}),
     H("In-game menu"),
     GHT("Show the menu over a game","menu",false,"The Pulse menu over a running game (needs the overlay and usage permissions)."),
+    GHC("Hide the handle after","menuHideSecs",[[0,"Never"],[3,"3 s"],[5,"5 s"],[10,"10 s"],[30,"30 s"]],5,"The in-game handle on the screen's edge turns invisible after this long (a touch there still opens the menu)."),
     GHC("Screen cover on hold","coverHoldMs",[[0,"Off"],[500,"0.5 s"],[800,"0.8 s"],[1500,"1.5 s"],[3000,"3 s"]],800,"How long the game button is held before the screen cover comes up."),
     GHC("Screen cover when idle","coverIdle2",[[0,"Off"],[15,"15 s"],[30,"30 s"],[60,"1 min"],[120,"2 min"],[300,"5 min"]],0,"The screen cover comes up when a game sits untouched this long."),
   ]},
