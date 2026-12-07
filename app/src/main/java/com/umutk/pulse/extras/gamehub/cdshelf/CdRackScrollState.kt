@@ -35,7 +35,8 @@ private const val THROW_SLOPE = 1.770f
  * Seconds of parting speed a throw carries the rack on by: the same run went
  * 3.13 tapes from 6.73 tapes a second.
  */
-private const val THROW_REACH = 0.465f
+// Pulse: a longer glide after the finger lets go (the reference stopped almost at once)
+private const val THROW_REACH = 1.8f
 
 /**
  * A run from rest, as a tap or a wheel notch makes: an ease-in-out. The two
@@ -269,7 +270,7 @@ class CdRackScrollState internal constructor(intro: Int) {
         if (startSpeed * distance > 0f && abs(startSpeed) > THROW_FLOOR) {
             // Already going the right way: leave at that speed.
             ease = throwEase
-            seconds = (THROW_SLOPE * abs(distance) / abs(startSpeed)).clamped(0.25f, 1.4f)
+            seconds = (THROW_SLOPE * abs(distance) / abs(startSpeed)).clamped(0.25f, 2.4f)
         } else {
             ease = travelEase
             seconds = (TRAVEL_SECONDS * sqrt(abs(distance))).clamped(0.35f, 2.2f)

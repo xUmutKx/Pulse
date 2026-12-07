@@ -97,7 +97,7 @@
 
 ### Game Hub / App manager / Debloat / Installer
 - Game settings: custom resolution/DPI presets for performance.
-- CD shelf: search title lower; drag momentum; hidden-app icons.
+- (momentum done) CD shelf: search title lower; drag momentum; hidden-app icons.
 - App manager: sizes not shown, refresh after uninstall, hidden app icons.
 - Debloat: sort/filter asc/desc like Files; hidden apps' sizes; remove the screenshot in the info; Samsung Contacts warning mention Pulse Contacts.
 - Installer: our own uninstall dialog ("Uninstaller", red), AMOLED default, white install text, uninstaller options.
