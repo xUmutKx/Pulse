@@ -3112,15 +3112,15 @@ private fun VoicePanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.
 }
 
 /**
- * A held suggestion: keep it as a word of the dictionary (left) or block it (right, never suggested again). Each mark only answers inside its own small round
+ * A held suggestion: keep it as a word of the dictionary (left) or block it (right, never suggested again), bare icons with no plate behind them. Each mark only answers inside its own small round
  * (the slot around them only closes the question), with a clear gap between the two, so a tap never lands on the other one.
  */
 @Composable
 private fun BanAsk(i: Int, th: KbTheme, act: KbActions, size: Int) {
     val hit = (size + 10).dp
     Row(horizontalArrangement = Arrangement.spacedBy(22.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(hit).clip(CircleShape).background(th.text.copy(alpha = .08f)).clickable { act.keepSlot(i) }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.MenuBook, tr("Add to dictionary", "Sözlüğe ekle"), tint = th.text, modifier = Modifier.size(size.dp)) }
-        Box(Modifier.size(hit).clip(CircleShape).background(th.accent.copy(alpha = .14f)).clickable { act.banSlot(i) }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Block, tr("Never suggest", "Bir daha önerme"), tint = th.accent, modifier = Modifier.size(size.dp)) }
+        Box(Modifier.size(hit).clip(CircleShape).clickable { act.keepSlot(i) }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.MenuBook, tr("Add to dictionary", "Sözlüğe ekle"), tint = th.text, modifier = Modifier.size(size.dp)) }
+        Box(Modifier.size(hit).clip(CircleShape).clickable { act.banSlot(i) }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Block, tr("Never suggest", "Bir daha önerme"), tint = th.accent, modifier = Modifier.size(size.dp)) }
     }
 }
 
