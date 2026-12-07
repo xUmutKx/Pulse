@@ -339,15 +339,14 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "keyboard" to tr("Keyboard: careful corrections again (no glued words, short words untouched, local AI off, 70%); clipboard keeps one copy of a draft; drag to reorder the toolbar; new mixed presets.", "Klavye: yine dikkatli düzeltme (kelime birleştirme yok, kısa kelimelere dokunulmaz, yerel AI kapalı, %70); pano bir taslağın tek kopyasını tutar; araç çubuğu sürükleyerek sıralanır; yeni karışık hazır metinler."),
-    "chat" to tr("Messages: one ⋮ menu, times grouped (swipe left for all), People and Business tabs, top three people on top.", "Mesajlar: tek ⋮ menüsü, saatler gruplu (hepsi için sola kaydır), Kişiler ve Kurumlar sekmeleri, en çok yazılan üç kişi üstte."),
-    "fullscreen" to tr("Toolkit: Screen test with ten tests (dead pixels, touch, colours, burn-in ...).", "Araç kutusu: on testli Ekran testi (ölü piksel, dokunma, renkler, yanma ...)."),
-    "delete" to tr("Installer: own Uninstaller window with options; AMOLED by default. App manager and Debloat: sizes, hidden apps, sorting.", "Yükleyici: seçenekli kendi Kaldırıcı penceresi; varsayılan AMOLED. Uygulama yöneticisi ve Debloat: boyutlar, gizli uygulamalar, sıralama."),
-    "home" to tr("Supernova: better folder previews, removable drawer shortcuts, hidden games stay hidden, app info Back fixed, drawer search keeps apps still.", "Supernova: daha iyi klasör önizlemeleri, kaldırılabilir çekmece kısayolları, gizli oyunlar gizli kalır, uygulama bilgisi Geri hatası düzeldi, çekmece araması uygulamaları kaydırmaz."),
-    "users" to tr("Contacts: smooth scrolling, select all and delete, letter bubble, favourites grid, black AMOLED tiles. Files: hide without renaming.", "Kişiler: akıcı kaydırma, tümünü seç ve sil, harf balonu, favoriler ızgarası, siyah AMOLED karolar. Dosyalar: yeniden adlandırmadan gizle."),
-    "music" to tr("Music: play one language, list-first shuffle, rare Starry Night, word-by-word lyric line, readable search text.", "Müzik: tek dil çal, önce liste karıştırma, nadir Yıldızlı Gece, kelime kelime söz satırı, okunur arama metni."),
-    "play" to tr("YTX: PiP, SponsorBlock and highlight jump in the player menu; centred cat knob.", "YTX: oynatıcı menüsünde PiP, SponsorBlock ve öne çıkana atlama; ortalanmış kedi düğmesi."),
-    "function" to tr("Calculator: compact landscape keys. Tilt-shift: separate top and bottom, detail slider.", "Hesap makinesi: yatayda küçük tuşlar. Tilt-shift: ayrı üst ve alt, ayrıntı kaydırıcısı."),
+    "search" to tr("Circle to Search: draw over a picture and the AI tab answers (solves questions, explains the rest), with visual matches under it.", "Circle to Search: resmi çizince AI sekmesi cevaplar (soruyu çözer, gerisini açıklar), altında görsel eşleşmeler."),
+    "globe" to tr("Circle to Search: own results page (Google first, plus DuckDuckGo, Brave, Mojeek), Google AI on top, read aloud; live translation over the text like Lens.", "Circle to Search: kendi sonuç sayfası (önce Google, ayrıca DuckDuckGo, Brave, Mojeek), üstte Google AI, sesli okuma; Lens gibi metnin üstünde canlı çeviri."),
+    "keyboard" to tr("Keyboard: real words are never changed into others; hold a suggestion to block it or add it to the dictionary; your recent slips are built in.", "Klavye: gerçek kelimeler başka kelimeye çevrilmez; öneriye basılı tut, engelle ya da sözlüğe ekle; son yazım hataların yerleşik."),
+    "phone" to tr("Island: line peek, swipe to dismiss or skip, pinned clock and battery ring, blurred cover, hidden in landscape.", "Ada: çizgi önizleme, kaydırarak kapat ya da şarkı geç, sabit saat ve pil halkası, bulanık kapak, yatayda gizli."),
+    "music" to tr("Music: artist, album and genre in a song's sheet open their pages.", "Müzik: şarkı sayfasındaki sanatçı, albüm ve tür kendi sayfasını açar."),
+    "home" to tr("Supernova: HD edited icons, no shrinking in landscape, same-level folder picks.", "Supernova: HD düzenlenmiş simgeler, yatayda küçülme yok, aynı seviyedeki klasörler."),
+    "battery" to tr("Battery: Sleep at night stops background services while you sleep.", "Pil: Gece uyku, sen uyurken arka plan servislerini durdurur."),
+    "users" to tr("Contacts: mini call/message row under the contact, no keyboard on open. YTX: phone one column, tablet two or four.", "Kişiler: kişinin altında mini arama/mesaj satırı, açılışta klavye yok. YTX: telefonda tek sütun, tablette iki ya da dört."),
 )
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
