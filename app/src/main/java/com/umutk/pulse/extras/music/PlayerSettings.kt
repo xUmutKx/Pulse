@@ -95,6 +95,8 @@ fun MusicSettingsSections(engine: MusicPlayerEngine, which: SettingsFor, onResca
         }
         if (rg > 0) SliderRow("${tr("Untagged files", "Etiketsiz dosyalar")}  $rgFb dB", rgFb.toFloat(), -15f..0f) { rgFb = it.toInt(); MusicSettings.setRgFallback(c, rgFb); push() }
         FadeCurve(xfade) { xfade = it; MusicSettings.setCrossfade(c, it); push() }
+        var amix by remember { mutableStateOf(AutoMix.on(c)) }
+        SwitchRow(tr("Automix (beat-matched DJ transitions)", "Automix (vuruşa denk DJ geçişleri)"), amix) { amix = it; AutoMix.setOn(c, it); push() }
         SwitchRow(tr("Skip silence", "Sessizliği atla"), skipSil) { skipSil = it; MusicSettings.setSkipSilence(c, it); push() }
         var onl by remember { mutableStateOf(MusicSettings.onlineSearch(c)) }
         SwitchRow(tr("YouTube Music and Spotify in the search (after the songs on the phone)", "Aramada YouTube Music ve Spotify (telefondaki şarkılardan sonra)"), onl) { onl = it; MusicSettings.setOnlineSearch(c, it) }

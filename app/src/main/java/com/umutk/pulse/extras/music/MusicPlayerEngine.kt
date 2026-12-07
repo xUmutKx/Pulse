@@ -142,16 +142,47 @@ class MusicPlayerEngine private constructor(context: Context) {
         .setWakeMode(C.WAKE_MODE_NONE)
         .build().also { xp = it }
 
+    // Automix: the beat grids of the playing song's tail and the next song's head, read in the background while the song plays
+    @Volatile private var mixCur: AutoMix.Beat? = null
+    @Volatile private var mixNext: AutoMix.Beat? = null
+    private var mixFor = ""
+    private var mixRate = 1f
+    private fun prepareMix() {
+        if (!AutoMix.on(app)) return
+        val idx = player.nextMediaItemIndex
+        val cu = player.currentMediaItem?.localConfiguration?.uri ?: return
+        val nu = if (idx == C.INDEX_UNSET) null else player.getMediaItemAt(idx).localConfiguration?.uri
+        val d = player.duration
+        val tag = "$cu|$nu"
+        if (tag == mixFor || d <= 0 || nu == null) return
+        mixFor = tag; mixCur = null; mixNext = null
+        Thread {
+            val a = AutoMix.analyze(app, cu, -20_000L, d)
+            val b = AutoMix.analyze(app, nu, 0L, 0L)
+            if (mixFor == tag) { mixCur = a; mixNext = b }
+        }.apply { isDaemon = true; priority = Thread.MIN_PRIORITY }.start()
+    }
+
     private fun startCrossfade(x: Long) {
         val idx = player.nextMediaItemIndex
         if (idx == C.INDEX_UNSET) return
         val nx = crossPlayer()
         nx.setMediaItem(player.getMediaItemAt(idx))
-        nx.playbackParameters = player.playbackParameters
+        val a = mixCur; val b = mixNext
+        val mix = AutoMix.on(app) && a != null && b != null
+        mixRate = if (mix) AutoMix.ratio(a!!, b!!) else 1f
+        val base = player.playbackParameters
+        nx.playbackParameters = PlaybackParameters(base.speed * mixRate, base.pitch * mixRate)
         nx.volume = 0f
-        nx.prepare()
-        nx.play()
         crossing = true; crossIdx = idx; crossX = x
+        if (mix) {
+            // the next song's first beat lands on the playing song's next beat
+            val pos = player.currentPosition
+            val wait = (AutoMix.nextBeat(a!!, pos + 120) - pos).coerceIn(0L, 2000L)
+            nx.seekTo(b!!.beatMs.coerceAtLeast(0L))
+            nx.prepare()
+            main2.postDelayed({ if (crossing) nx.play() }, wait)
+        } else { nx.prepare(); nx.play() }
         main2.removeCallbacks(xTick)
         main2.post(xTick)
     }
@@ -165,8 +196,17 @@ class MusicPlayerEngine private constructor(context: Context) {
             val left = d - player.currentPosition
             if (left <= HANDOVER_MS) { handover(); return }
             val k = (left.toFloat() / crossX).coerceIn(0f, 1f)
-            player.volume = k
-            crossPlayer().volume = 1f - k
+            if (mixRate != 1f) {
+                // equal-power blend, and the incoming song eases back from the matched tempo to its own as it takes over
+                player.volume = kotlin.math.sin(k * Math.PI / 2).toFloat()
+                crossPlayer().volume = kotlin.math.cos(k * Math.PI / 2).toFloat()
+                val r = 1f + (mixRate - 1f) * k.coerceAtLeast(0f)
+                val base = player.playbackParameters
+                crossPlayer().playbackParameters = PlaybackParameters(base.speed * r, base.pitch * r)
+            } else {
+                player.volume = k
+                crossPlayer().volume = 1f - k
+            }
             main2.postDelayed(this, 40L)
         }
     }
@@ -197,7 +237,10 @@ class MusicPlayerEngine private constructor(context: Context) {
                 // the track's start fades in; its end is the crossfade: the next track starts while this one falls silent
                 val d = player.duration
                 val p = player.currentPosition
-                val x = minOf(xfadeSec * 1000L, if (d > 0) d / 3 else 0L)
+                // Automix takes a longer, DJ-style blend (at least 8 s); the beat grids are read early
+                val mixOn = AutoMix.on(app)
+                if (mixOn && d > 0 && d - p < 60_000L) prepareMix()
+                val x = minOf(if (mixOn) maxOf(xfadeSec, 8) * 1000L else xfadeSec * 1000L, if (d > 0) d / 3 else 0L)
                 AudioGain.fade = if (x <= 0 || d <= 0) 1f else minOf(1f, (p + 300L).toFloat() / x).coerceIn(0f, 1f)
                 if (!crossing && x > 0 && d > 0 && d - p <= x && d - p > HANDOVER_MS && player.hasNextMediaItem() &&
                     player.repeatMode != Player.REPEAT_MODE_ONE && !player.pauseAtEndOfMediaItems) startCrossfade(x)
