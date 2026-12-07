@@ -337,7 +337,10 @@ fun FeedList(
         }
     }
     LaunchedEffect(nearEnd, listVideos.size) { if (nearEnd && listVideos.isNotEmpty()) feed.loadMore() }
-    if (preview && !compact) HomePreviewEffects(list, listVideos)
+    // a tablet: the cards stand side by side (2 across upright, 4 lying down), not one card over the whole screen
+    val cfg = androidx.compose.ui.platform.LocalConfiguration.current
+    val cols = if (compact || cfg.smallestScreenWidthDp < 600) 1 else if (cfg.screenWidthDp > cfg.screenHeightDp) 4 else 2
+    if (preview && !compact && cols == 1) HomePreviewEffects(list, listVideos)
     PullToRefresh(enabled = pullToRefresh, refreshing = feed.refreshing, onRefresh = feed::refresh, topPadding = indicatorTop) {
     LazyColumn(
         state = list,
@@ -347,6 +350,11 @@ fun FeedList(
         // one kind of row per list, stable keys, no item animation: the list reuses its rows as it scrolls and nothing is measured twice
         if (compact) items(listVideos, key = { it.id }, contentType = { "row" }) { video ->
             Box(Modifier.padding(horizontal = 16.dp)) { VideoRow(video, onClick = { open(video) }) }
+        } else if (cols > 1) items(listVideos.chunked(cols), key = { r -> "g_" + r.first().id }, contentType = { "grid" }) { row ->
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { video -> Box(Modifier.weight(1f)) { FastFeedCard(video, open, false) } }
+                repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
+            }
         } else items(listVideos, key = { it.id }, contentType = { "card" }) { video ->
             FastFeedCard(video, open, preview)
         }
