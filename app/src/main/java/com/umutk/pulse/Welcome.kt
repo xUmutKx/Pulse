@@ -349,6 +349,9 @@ private val WHATS_NEW = listOf(
     "search" to tr("Song search: Shazam fixed, then AudD and ACRCloud; found songs list.", "Şarkı arama: Shazam düzeltildi, ardından AudD ve ACRCloud; bulunan şarkılar listesi."),
     "window" to tr("Every dialog is translucent again; search in Toolkit and music settings.", "Tüm pencereler yine şeffaf; Toolkit ve müzik ayarlarında arama."),
     "text" to tr("Big text: sideways, fit to screen, two lines. Screen test fills the whole glass.", "Büyük yazı: yatay, ekrana sığdır, iki satır. Ekran testi tüm camı kaplar."),
+    "lock" to tr("Lock screen lyrics: 1 to 5 lines, line animations, shown even without the window permission.", "Kilit ekranı sözleri: 1-5 satır, satır animasyonları, pencere izni olmadan da görünür."),
+    "music" to tr("YouTube songs in statistics and recap; 1-2 stars dislike, 3-5 like; search taps always play.", "YouTube şarkıları istatistik ve recap'te; 1-2 yıldız beğenmeme, 3-5 beğeni; aramada dokunulan şarkı hep çalar."),
+    "play" to tr("YouTube: the next video is cached ahead and opens at once.", "YouTube: sıradaki video önceden önbelleğe alınır, anında açılır."),
 )
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
