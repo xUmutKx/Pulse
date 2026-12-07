@@ -1231,6 +1231,8 @@ fun CircleToSearchScreen(
     // Translator overlay mode: Circle to Search chrome hidden, the frozen screenshot
     // stays visible as the backdrop under the module's scan/result overlays.
     var isTranslatorMode by remember { mutableStateOf(false) }
+    // Lens-like translation over the screen (the lines painted over in place); null while it is not open
+    var liveTranslate by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
 
     // Instant OCR over the screenshot: scan animation boxes while recognizing, then the
     // recognized source words — tap a word to select and copy (original text, no translation).
@@ -3195,7 +3197,7 @@ fun CircleToSearchScreen(
                     currentPathPoints.clear()
                     scope.launch { selectionAnim.snapTo(0f) }
 
-                    CtsTranslate.screen(context, bmp, scope)
+                    liveTranslate = bmp
                 } else {
                     android.widget.Toast.makeText(context, context.getString(R.string.cts_toast_translate_unavailable), android.widget.Toast.LENGTH_SHORT).show()
                 }
@@ -3313,7 +3315,7 @@ fun CircleToSearchScreen(
                                             currentPathPoints.clear()
                                             scope.launch { selectionAnim.snapTo(0f) }
 
-                                            CtsTranslate.screen(context, bmp, scope)
+                                            liveTranslate = bmp
                                         },
                                         onLongClick = {
                                             translateLiveScreen()
@@ -3925,6 +3927,8 @@ fun CircleToSearchScreen(
                     }
             )
         }
+
+        liveTranslate?.let { b -> CtsLiveTranslate(b) { liveTranslate = null } }
 
         // QR Code Result Sheet
         if (showQrSheet) {

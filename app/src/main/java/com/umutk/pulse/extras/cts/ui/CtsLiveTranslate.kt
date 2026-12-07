@@ -1,0 +1,193 @@
+package com.umutk.pulse.extras.cts.ui
+
+import android.graphics.Bitmap
+import android.graphics.RectF
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
+import com.umutk.pulse.PIcon
+import com.umutk.pulse.extras.cts.CtsTranslate
+import com.umutk.pulse.tr
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * Translate as Google Lens does: the screen's text is read with its places, translated, and each line is painted over the
+ * original on the spot (its own background colour, the translation in its place), so the original words are no longer seen.
+ * A small bar at the bottom: "Detect language ➜ English", the target picked there (English at first). Nothing pops up.
+ */
+internal object CtsLive {
+    class Line(val box: RectF, val text: String, val bg: Int, val ink: Int)
+
+    private fun prefs(c: android.content.Context) = c.getSharedPreferences("cts_prefs", android.content.Context.MODE_PRIVATE)
+    fun target(c: android.content.Context): String = prefs(c).getString("cts_live_lang", "en") ?: "en"
+    fun setTarget(c: android.content.Context, l: String) { prefs(c).edit().putString("cts_live_lang", l).apply() }
+
+    /** The lines of the picture with their boxes (null when this build reads no word boxes). */
+    suspend fun lines(c: android.content.Context, bmp: Bitmap): List<Line>? {
+        val words = runCatching { com.umutk.pulse.ai.Ocr.words(c.applicationContext, bmp) }.getOrNull() ?: return null
+        return words.groupBy { it.line }.values.mapNotNull { ws ->
+            val t = ws.sortedBy { it.box.left }.joinToString(" ") { it.text.trim() }.trim()
+            if (t.length < 2 || t.none { it.isLetter() }) return@mapNotNull null
+            val r = RectF(ws.minOf { it.box.left }, ws.minOf { it.box.top }, ws.maxOf { it.box.right }, ws.maxOf { it.box.bottom })
+            val (bg, ink) = colours(bmp, r)
+            Line(r, t, bg, ink)
+        }.sortedWith(compareBy({ it.box.top }, { it.box.left }))
+    }
+
+    /** The background of a line (the edge just around its box, the most common shade) and an ink that stands on it. */
+    private fun colours(bmp: Bitmap, r: RectF): Pair<Int, Int> {
+        val pts = ArrayList<Int>()
+        val pad = 3
+        val l = (r.left.toInt() - pad).coerceIn(0, bmp.width - 1); val rr = (r.right.toInt() + pad).coerceIn(0, bmp.width - 1)
+        val t = (r.top.toInt() - pad).coerceIn(0, bmp.height - 1); val b = (r.bottom.toInt() + pad).coerceIn(0, bmp.height - 1)
+        val step = maxOf(1, (rr - l) / 24)
+        var x = l
+        while (x <= rr) { runCatching { pts += bmp.getPixel(x, t); pts += bmp.getPixel(x, b) }; x += step }
+        val ys = maxOf(1, (b - t) / 6)
+        var y = t
+        while (y <= b) { runCatching { pts += bmp.getPixel(l, y); pts += bmp.getPixel(rr, y) }; y += ys }
+        // the most common shade, in coarse steps so noise does not split it
+        val bg = pts.groupBy { (it shr 4) and 0x0F0F0F }.maxByOrNull { it.value.size }?.value?.let { avg(it) } ?: 0xFFFFFFFF.toInt()
+        val lum = lum(bg)
+        // the text's own colour: the pixel inside the box furthest from the background, when it is clear enough; else black or white
+        var best = if (lum > .5f) 0xFF000000.toInt() else 0xFFFFFFFF.toInt(); var far = 0f
+        val sx = maxOf(1, (r.width() / 30).toInt()); val sy = maxOf(1, (r.height() / 6).toInt())
+        var yy = r.top.toInt(); while (yy < r.bottom.toInt()) { var xx = r.left.toInt(); while (xx < r.right.toInt()) {
+            val p = runCatching { bmp.getPixel(xx.coerceIn(0, bmp.width - 1), yy.coerceIn(0, bmp.height - 1)) }.getOrDefault(bg)
+            val d = kotlin.math.abs(lum(p) - lum); if (d > far) { far = d; best = p }; xx += sx }; yy += sy }
+        val ink = if (far > .35f) (best or 0xFF000000.toInt()) else if (lum > .5f) 0xFF000000.toInt() else 0xFFFFFFFF.toInt()
+        return (bg or 0xFF000000.toInt()) to ink
+    }
+    private fun avg(l: List<Int>): Int { var r = 0L; var g = 0L; var b = 0L; l.forEach { r += it shr 16 and 255; g += it shr 8 and 255; b += it and 255 }; val n = l.size; return (0xFF shl 24) or ((r / n).toInt() shl 16) or ((g / n).toInt() shl 8) or (b / n).toInt() }
+    private fun lum(c: Int) = (0.2126f * (c shr 16 and 255) + 0.7152f * (c shr 8 and 255) + 0.0722f * (c and 255)) / 255f
+
+    /** All lines in one request (one line each), so the sentences keep their sense; returns the lines translated and the language found. */
+    fun translate(lines: List<String>, to: String): Pair<List<String>, String>? = runCatching {
+        val q = lines.joinToString("\n")
+        val u = java.net.URL("https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&dt=t&tl=" + android.net.Uri.encode(to) + "&q=" + android.net.Uri.encode(q.take(4800)))
+        val con = (u.openConnection() as java.net.HttpURLConnection).apply { connectTimeout = 6000; readTimeout = 9000; setRequestProperty("User-Agent", "Mozilla/5.0") }
+        val root = org.json.JSONArray(con.inputStream.bufferedReader().use { it.readText() })
+        val parts = root.getJSONArray(0)
+        val all = buildString { for (i in 0 until parts.length()) parts.optJSONArray(i)?.optString(0)?.let { append(it) } }
+        val out = all.split("\n").map { it.trim() }
+        val src = root.optString(2, "")
+        (if (out.size == lines.size) out else lines.map { l -> CtsTranslate.auto(l, to) ?: l }) to src
+    }.getOrNull()
+}
+
+@Composable
+internal fun CtsLiveTranslate(bmp: Bitmap, onClose: () -> Unit) {
+    val ctx = LocalContext.current
+    var to by remember { mutableStateOf(CtsLive.target(ctx)) }
+    var lines by remember(bmp) { mutableStateOf<List<CtsLive.Line>?>(null) }
+    var done by remember(bmp, to) { mutableStateOf<List<String>?>(null) }
+    var src by remember { mutableStateOf("") }
+    var showOriginal by remember { mutableStateOf(false) }
+    var pick by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler { if (pick) pick = false else onClose() }
+    LaunchedEffect(bmp) {
+        val l = withContext(Dispatchers.Default) { CtsLive.lines(ctx, bmp) }
+        // this build reads no word boxes: the old way (the whole text, translated in a card)
+        if (l == null) { onClose(); CtsTranslate.screen(ctx, bmp, kotlinx.coroutines.MainScope()); return@LaunchedEffect }
+        lines = l
+    }
+    LaunchedEffect(lines, to) {
+        val l = lines ?: return@LaunchedEffect
+        if (l.isEmpty()) { failed = true; return@LaunchedEffect }
+        val r = withContext(Dispatchers.IO) { CtsLive.translate(l.map { it.text }, to) }
+        if (r == null) failed = true else { done = r.first; src = r.second }
+    }
+    Box(Modifier.fillMaxSize().zIndex(4500f).pointerInput(Unit) { }) {
+        // the picture itself, with each line painted over by its translation
+        Canvas(Modifier.fillMaxSize()) {
+            val sx = size.width / bmp.width; val sy = size.height / bmp.height
+            val c = drawContext.canvas.nativeCanvas
+            c.drawBitmap(bmp, null, android.graphics.RectF(0f, 0f, size.width, size.height), null)
+            val tr = done
+            val l = lines
+            if (l != null && tr != null && !showOriginal) {
+                val bgP = android.graphics.Paint()
+                val tp = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+                l.forEachIndexed { i, line ->
+                    val r = android.graphics.RectF(line.box.left * sx - 2, line.box.top * sy - 2, line.box.right * sx + 2, line.box.bottom * sy + 2)
+                    bgP.color = line.bg
+                    c.drawRoundRect(r, 4f, 4f, bgP)
+                    val txt = tr.getOrNull(i).orEmpty().ifEmpty { line.text }
+                    tp.color = line.ink
+                    // the largest size that fits the box's height and width (on one line, as the original sat)
+                    var ts = r.height() * .78f
+                    tp.textSize = ts
+                    while (ts > 7f && tp.measureText(txt) > r.width() * 1.02f) { ts *= .92f; tp.textSize = ts }
+                    val fm = tp.fontMetrics
+                    c.drawText(txt, r.left + 1f, r.centerY() - (fm.ascent + fm.descent) / 2f, tp)
+                }
+            }
+        }
+        // a thin line of light runs while it reads and translates
+        if (done == null && !failed) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter), color = Color(0xFF8AB4F8), trackColor = Color.Transparent)
+        // the small bar at the bottom: detected language ➜ target, original on/off, copy, close
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(12.dp)) {
+            if (pick) Column(Modifier.fillMaxWidth().heightIn(max = 320.dp).clip(RoundedCornerShape(18.dp)).background(Color.Black).border(1.dp, Color(0xFF2A2A2A), RoundedCornerShape(18.dp)).verticalScroll(rememberScrollState()).padding(vertical = 6.dp)) {
+                CtsTranslate.LANGS.forEach { (code, name) ->
+                    Row(Modifier.fillMaxWidth().clickable { to = code; CtsLive.setTarget(ctx, code); pick = false; done = null; failed = false }.padding(horizontal = 18.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(name, color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                        if (code == to) PIcon("check", Color(0xFF8AB4F8), 18.dp)
+                    }
+                }
+            }
+            Spacer(Modifier.size(8.dp))
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Color.Black).border(1.dp, Color(0xFF2A2A2A), RoundedCornerShape(26.dp)).padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable { onClose() }, contentAlignment = Alignment.Center) { PIcon("close", Color.White, 20.dp) }
+                val srcName = CtsTranslate.LANGS.firstOrNull { it.first == src }?.second ?: if (src.isNotEmpty()) src.uppercase() else tr("Detect language", "Dili algıla")
+                Row(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).clickable { pick = !pick }.padding(horizontal = 10.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                    Text(srcName, color = Color(0xFFB0B0B0), fontSize = 14.sp, maxLines = 1)
+                    Text("  ➜  ", color = Color(0xFFB0B0B0), fontSize = 14.sp)
+                    Text(CtsTranslate.LANGS.firstOrNull { it.first == to }?.second ?: to, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                }
+                Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable { showOriginal = !showOriginal }, contentAlignment = Alignment.Center) { PIcon(if (showOriginal) "eyeOff" else "eyeOn", Color.White, 20.dp) }
+                Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable {
+                    val t = done?.joinToString("\n") ?: return@clickable
+                    (ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("translation", t))
+                }, contentAlignment = Alignment.Center) { PIcon("copy", Color.White, 20.dp) }
+            }
+            if (failed) Text(tr("No text to translate, or no connection", "Çevrilecek yazı yok ya da bağlantı yok"), color = Color(0xFFB0B0B0), fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp).align(Alignment.CenterHorizontally))
+        }
+    }
+}
