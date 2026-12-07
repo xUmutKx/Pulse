@@ -874,6 +874,9 @@ fun CircleToSearchScreen(
     // four results at once: the first four engines side by side, two over two
     // it is the first tab ("All") and opens first; picking an engine's tab shows that one alone
     var gridMode by remember { mutableStateOf(true) }
+    // the drawn part answered by the AI (with Lens's visual matches under it): the first tab of a picture search, open at first
+    var aiImage by remember { mutableStateOf<Bitmap?>(null) }
+    var aiTab by remember { mutableStateOf(true) }
 
     // Multi-search preloading: engines the user turned off don't auto-load —
     // their tab shows a manual-load placeholder instead. Mirrored in state so
@@ -1697,6 +1700,7 @@ fun CircleToSearchScreen(
                 // search engines) or the engine's real chat page + autopost (AI
                 // engines). No image host is involved anywhere. The prompt is read
                 // once per circle: an edit applies from the next circle onward.
+                aiImage = bmp; aiTab = true
                 val encodedImage = withContext(Dispatchers.IO) { ImageSearchUploader.encode(bmp) }
                 searchEngines.forEach { engine ->
                     if (!aiAutopostPending.containsKey(engine)) {
@@ -2189,10 +2193,25 @@ fun CircleToSearchScreen(
                     horizontalArrangement = Arrangement.spacedBy(0.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // first tab: the four results in one view
+                    // first tab: the AI's answer about the drawn part, with the visual matches under it
+                    if (aiImage != null) Tab(
+                        selected = aiTab,
+                        onClick = { aiTab = true },
+                        text = {
+                            Box(
+                                Modifier
+                                    .background(Color.Black, RoundedCornerShape(16.dp))
+                                    .border(1.5.dp, if (aiTab) Color.White.copy(alpha = .85f) else Color.White.copy(alpha = .12f), RoundedCornerShape(16.dp))
+                                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                                contentAlignment = Alignment.Center,
+                            ) { Text("AI", color = if (aiTab) Color.White else Color.White.copy(alpha = .6f), fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
+                        }
+                    )
+                    // then the four results in one view
                     Tab(
-                        selected = gridMode,
+                        selected = gridMode && !aiTab,
                         onClick = {
+                            aiTab = false
                             gridMode = true
                             searchEngines.take(4).forEach { e -> if (!initializedEngines.contains(e)) initializedEngines.add(e) }
                         },
@@ -2203,11 +2222,11 @@ fun CircleToSearchScreen(
                                     .border(1.5.dp, if (gridMode) Color.White.copy(alpha = .85f) else Color.White.copy(alpha = .12f), RoundedCornerShape(16.dp))
                                     .padding(horizontal = 14.dp, vertical = 6.dp),
                                 contentAlignment = Alignment.Center,
-                            ) { CtsSparkle(Modifier.size(26.dp), lit = gridMode) }
+                            ) { CtsSparkle(Modifier.size(26.dp), lit = gridMode && !aiTab) }
                         }
                     )
                     searchEngines.forEach { engine ->
-                        val selected = !gridMode && selectedEngine == engine
+                        val selected = !aiTab && !gridMode && selectedEngine == engine
                         val transition = androidx.compose.animation.core.updateTransition(targetState = selected, label = "TabSelect")
                         val scale by transition.animateFloat(label = "Scale") { if (it) 1.05f else 1f }
                         val alpha by transition.animateFloat(label = "Alpha") { if (it) 1f else 0.7f }
@@ -2216,7 +2235,7 @@ fun CircleToSearchScreen(
 
                         Tab(
                             selected = selected,
-                            onClick = { gridMode = false; selectedEngine = engine },
+                            onClick = { aiTab = false; gridMode = false; selectedEngine = engine },
                             modifier = Modifier.graphicsLayer {
                                 scaleX = scale
                                 scaleY = scale
@@ -2575,6 +2594,8 @@ fun CircleToSearchScreen(
                                 },
                         )
                     }
+                    // the AI tab covers the engines' pages (they keep loading underneath)
+                    if (aiTab) aiImage?.let { b -> Box(Modifier.fillMaxSize().background(Color.Black)) { CtsImageAi(b) { c -> createPrivacyWebView(c) } } }
                 }
             }
         }

@@ -74,6 +74,14 @@ internal object CtsOwnData {
 
     private fun turkish(s: String) = s.contains("kl=tr") || s.contains("hl=tr")
 
+    /** What the AI box asks for a search: a lone word or two is asked to be explained, a longer text goes as it is. */
+    fun explainAsk(q: String): String {
+        val t = q.trim()
+        val words = t.split(Regex("\\s+")).filter { it.isNotBlank() }
+        if (words.isEmpty() || words.size > 3 || t.endsWith("?")) return t
+        return if (isTurkish(t) || java.util.Locale.getDefault().language == "tr") "\"$t\" nedir, ne anlama gelir? Kısaca açıkla" else "What is \"$t\"? Explain briefly"
+    }
+
     /** The question is Turkish (its letters or its common words): the answers come in Turkish too. */
     fun isTurkish(q: String): Boolean {
         if (q.any { it in "çğıöşüÇĞİÖŞÜ" }) return true
@@ -106,8 +114,8 @@ internal object CtsOwnData {
     private fun weave(lists: List<Pair<String, List<Hit>>>): List<Hit> {
         val out = LinkedHashMap<String, Hit>()
         val n = lists.maxOfOrNull { it.second.size } ?: 0
-        for (i in 0 until n) for ((name, l) in lists) {
-            val h = l.getOrNull(i) ?: continue
+        // Google leads: two of its results for each one of the others
+        for (i in 0 until n) for ((name, l) in lists) for (h in (if (name == "Google") listOfNotNull(l.getOrNull(2 * i), l.getOrNull(2 * i + 1)) else listOfNotNull(l.getOrNull(i)))) {
             val k = key(h.url)
             val have = out[k]
             if (have != null) { have.src += name; if (have.snippet.isBlank() && h.snippet.isNotBlank()) out[k] = Hit(have.title, have.url, h.snippet, have.host, have.src) }
@@ -202,7 +210,8 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
     val ink = Color.White; val sub = Color(0xFFB0B0B0); val card = Color(0xFF111111); val line = Color(0xFF262626); val link = Color(0xFF8AB4F8)
     var ask by remember(query) { mutableStateOf("") }
     // what the AI box answers: the search itself, or the question asked about it on the line above
-    var aiQ by remember(query) { mutableStateOf(query) }
+    // a word or two alone: the AI is asked what it is (the search below stays the plain words)
+    var aiQ by remember(query) { mutableStateOf(CtsOwnData.explainAsk(query)) }
     var page by remember(query) { mutableStateOf<CtsOwnData.Page?>(null) }
     var picsOpen by remember(query) { mutableStateOf(false) }
     // Lens-like tabs: everything, only the pictures (visual matches), only the web
@@ -260,7 +269,7 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                     Spacer(Modifier.width(4.dp))
                     PIcon(if (aiTall) "up" else "down", sub, 16.dp)
                 }
-                Box(Modifier.fillMaxWidth().height(if (aiTall) 520.dp else 260.dp)) {
+                Box(Modifier.fillMaxWidth().height(if (aiTall) 560.dp else 340.dp)) {
                     AndroidView(factory = { c -> makeWeb(c).apply { tag = aiUrl; loadUrl(aiUrl); aiView = this } }, update = { w -> if (w.tag != aiUrl) { w.tag = aiUrl; w.loadUrl(aiUrl) } }, modifier = Modifier.fillMaxSize())
                 }
             }
