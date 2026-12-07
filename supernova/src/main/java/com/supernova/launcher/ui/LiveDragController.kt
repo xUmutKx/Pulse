@@ -446,7 +446,7 @@ class LiveDragController(
                     } else if (kotlin.math.hypot(
                             (rawX - pendingDragStartX).toDouble(),
                             (rawY - pendingDragStartY).toDouble()
-                        ) > context.dp(12)
+                        ) > context.dp(12) && towardHome(payload, rawY)
                     ) {
                         pendingDrag = null
                         pendingDragWindow = null
@@ -622,6 +622,13 @@ class LiveDragController(
     // resting finger. window: the window the item was pressed in, when it
     // isn't this activity's (a drawer folder's card); that window hands its
     // touches to routeItemGesture.
+    // Pulse: an app, shortcut or folder held in the drawer goes to the home screen only once the finger reaches the bottom of the screen;
+    // above that the drawer keeps it (the drawer's own reorder, or the menu), so a small move no longer puts it on the home screen
+    private fun towardHome(payload: DragPayload, rawY: Float): Boolean {
+        val fromDrawer = payload is DragPayload.DrawerApp || payload is DragPayload.DrawerFolder || payload is DragPayload.DrawerShortcut
+        return !fromDrawer || rawY > context.resources.displayMetrics.heightPixels * 0.86f
+    }
+
     fun arm(
         anchor: View,
         payload: DragPayload,
