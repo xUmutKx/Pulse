@@ -100,7 +100,7 @@ fun glassEdge(t: PTheme): Color = Color.White.copy(alpha = if (t.dark) .22f else
 private fun c(v: Long) = Color(v)
 
 val Themes = listOf(
-    PTheme("win11", "Windows 11", true, c(0xFF000000), c(0xFF1C1C1C), c(0xFFFFFFFF), c(0xFFB0B0B0), c(0xFF0067C0), c(0xFF3A3A3A), 8.dp, glassA = .85f),
+    PTheme("win11", "Windows 11", true, c(0xFF000000), c(0xFF1C1C1C), c(0xFFFFFFFF), c(0xFFB0B0B0), c(0xFF0067C0), c(0xFF3A3A3A), 8.dp, glassA = .45f),
     PTheme("win10", "Windows 10", false, c(0xFFFFFFFF), c(0xFFFFFFFF), c(0xFF000000), c(0xFF6D6D6D), c(0xFF0078D7), c(0xFFD9D9D9), 0.dp, tabs = true, titleName = "Task Manager", glassA = .9f),
     PTheme("win7", "Windows 7", false, c(0xFFDCE9F7), c(0xFFFFFFFF), c(0xFF000000), c(0xFF444444), c(0xFF3399FF), c(0xFF9AA7B8), 3.dp,
         tabs = true, classicGraph = true, glassA = .72f, wall = Brush.verticalGradient(listOf(c(0xFF7FB2E5), c(0xFFDCE9F7))),
@@ -163,7 +163,7 @@ object Look {
     var winIconColor by mutableStateOf(false) // Windows 11 icons: true = the coloured Fluent pictures (opt-in); false keeps the original Fluent set
     var winIconLine by mutableStateOf(false) // Windows 11 icons: false = Fluent (default), true = thin line glyphs like Windows 10
     var blurDp by mutableStateOf(8f)        // "Blur" material: blur radius 0..40
-    var blurTint by mutableStateOf(.2f)      // "Blur" material: darkness 0..1
+    var blurTint by mutableStateOf(.1f)      // "Blur" material: darkness 0..1
     var accentIdx by mutableStateOf(-1)      // -1: the theme's own accent
     var windowTheme by mutableStateOf("win") // win (default: each look draws its own dialogs) / material / amoled: pop-up windows, dialogs, menus
     var dynamic by mutableStateOf(true)      // Material You: the wallpaper colours on Android 12+
@@ -208,13 +208,16 @@ fun glassTwin(t: PTheme, dark: Boolean): PTheme {
 }
 
 /** The light twin of Windows 11: the base look is the dark one, so the light mode needs its own colours. */
-fun lightTwin(t: PTheme): PTheme = PTheme(t.id, t.name, false, c(0xFFF3F3F3), c(0xFFFFFFFF), c(0xFF1A1A1A), c(0xFF5C5C5C), c(0xFF0067C0), c(0xFFE5E5E5), t.radius, glassA = t.glassA)
+fun lightTwin(t: PTheme): PTheme = PTheme(t.id, t.name, false, c(0xFFF3F3F3), c(0xFFFFFFFF), c(0xFF1A1A1A), c(0xFF5C5C5C), c(0xFF0067C0), c(0xFFE5E5E5), t.radius, glassA = win11Glass())
+
+/** Windows 11 panels: clear glass like the launcher, from the See-through setting (no dense grey sheet over the picture). */
+fun win11Glass(): Float = (Opt.glassAlpha() * .75f).coerceIn(.2f, .9f)
 
 /** The dark twin of a light sidebar theme (Windows 11 / 10); others have none. */
 fun darkTwin(t: PTheme): PTheme? = when (t.id) {
     // Windows 11 takes the accent swatch too (PTheme.accent); the background is black (AMOLED) or dark grey
-    "win11" -> if (Opt.amoledBg) PTheme(t.id, t.name, true, c(0xFF000000), c(0xFF111111), c(0xFFFFFFFF), c(0xFFC9C9C9), c(0xFF60CDFF), c(0xFF2A2A2A), t.radius, glassA = t.glassA)
-        else PTheme(t.id, t.name, true, c(0xFF202020), c(0xFF2B2B2B), c(0xFFFFFFFF), c(0xFFC9C9C9), c(0xFF60CDFF), c(0xFF3A3A3A), t.radius, glassA = t.glassA)
+    "win11" -> if (Opt.amoledBg) PTheme(t.id, t.name, true, c(0xFF000000), c(0xFF111111), c(0xFFFFFFFF), c(0xFFC9C9C9), c(0xFF60CDFF), c(0xFF2A2A2A), t.radius, glassA = win11Glass())
+        else PTheme(t.id, t.name, true, c(0xFF202020), c(0xFF2B2B2B), c(0xFFFFFFFF), c(0xFFC9C9C9), c(0xFF60CDFF), c(0xFF3A3A3A), t.radius, glassA = win11Glass())
     "win10" -> PTheme(t.id, t.name, true, c(0xFF000000), c(0xFF0E0E0E), c(0xFFFFFFFF), c(0xFFB0B0B0), c(0xFF4CC2FF), c(0xFF2A2A2A), t.radius, tabs = true, titleName = t.titleName, glassA = t.glassA)
     else -> null
 }

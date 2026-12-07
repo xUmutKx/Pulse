@@ -60,10 +60,11 @@ val Look.micaOn: Boolean get() = effect != "none" && !current.tabs
 /** The tint layer over the blurred picture, per kind: WinUI tint colours, opacities folded with the luminosity layer. */
 private fun overPicture(kind: String, dark: Boolean): Color = when (kind) {
     // light: a darker, denser grey than the WinUI tint, so the picture behind does not wash the content out
-    "micaAlt" -> if (dark) Color(0xFF030303).copy(alpha = .72f) else Color(0xFFBDBDBD).copy(alpha = .6f)
-    "acrylic" -> if (dark) Color(0xFF0A0A0A).copy(alpha = .48f) else Color(0xFFE0E0E0).copy(alpha = .5f)
-    "tabbed" -> if (dark) Color(0xFF0A0A0A).copy(alpha = .42f) else Color(0xFFD6D6D6).copy(alpha = .42f)
-    else -> if (dark) Color(0xFF0A0A0A).copy(alpha = .62f) else Color(0xFFD8D8D8).copy(alpha = .6f)   // mica
+    // light, clear glass as on the launcher: the picture stays visible, only a thin neutral veil (no grey wash)
+    "micaAlt" -> if (dark) Color.Black.copy(alpha = .34f) else Color(0xFFE6E6E6).copy(alpha = .34f)
+    "acrylic" -> if (dark) Color.Black.copy(alpha = .2f) else Color.White.copy(alpha = .26f)
+    "tabbed" -> if (dark) Color.Black.copy(alpha = .18f) else Color.White.copy(alpha = .22f)
+    else -> if (dark) Color.Black.copy(alpha = .26f) else Color.White.copy(alpha = .3f)   // mica
 }
 
 /** Paints the backdrop (the window behind the content) for [kind]. */
@@ -128,13 +129,14 @@ fun Modifier.layer(kind: String, shape: androidx.compose.ui.graphics.Shape, edge
     if (t.glassA > 0f && !t.tabs) return this.background(t.panel.copy(alpha = t.glassA), shape).border(1.dp, glassEdge(t), shape)
     if (kind == "none" || t.tabs) return this.background(t.panel, shape)
     val pic = t.id == "win11" && Backdrop.mode != "off" && Backdrop.image != null
-    val fill = if (t.dark) Color(0xFF1A1A1A) else Color.White
-    val alpha = when (kind) {
+    // over the picture: a faint white sheet in dark (lifts, never greys), a light one in light
+    val fill = if (t.dark) (if (pic) Color.White else Color(0xFF1A1A1A)) else Color.White
+    val alpha = if (pic) (if (t.dark) .06f else .3f) else when (kind) {
         "acrylic", "blur" -> if (t.dark) .22f else .45f
         "tabbed" -> if (t.dark) .14f else .38f
         "micaAlt" -> if (t.dark) .22f else .55f
         else -> if (t.dark) .22f else .5f
-    } + if (pic) .06f else 0f   // a little more body over a busy picture, for the text
+    }   // a little more body over a busy picture, for the text
     val stroke = remember(t.dark) {
         if (t.dark) Brush.verticalGradient(listOf(Color.White.copy(alpha = .12f), Color.White.copy(alpha = .05f)))
         else Brush.verticalGradient(listOf(Color.Black.copy(alpha = .05f), Color.Black.copy(alpha = .09f)))

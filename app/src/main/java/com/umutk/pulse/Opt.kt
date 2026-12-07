@@ -40,7 +40,7 @@ object Opt {
     var alertBat by mutableIntStateOf(0)      // % at or below, 0 = off
     var alertRam by mutableIntStateOf(0)      // % at or above, 0 = off
     /** Windows 11 windows and dialog boxes: how see-through they are, 0..70 percent, and whether the screen behind is frosted (blurred) where the phone can. */
-    var glass by mutableIntStateOf(35)
+    var glass by mutableIntStateOf(40)
     var frosted by mutableStateOf(true)
     /** The tint alpha of a Windows 11 window body from [glass]. */
     fun glassAlpha(): Float = 1f - glass.coerceIn(0, 70) / 100f
@@ -59,7 +59,7 @@ object Opt {
         ovAlpha = p.getFloat("ovAlpha", .75f); ovSize = p.getFloat("ovSize", 11f)
         ovItems = p.getStringSet("ovItems", setOf("cpu", "ram", "temp", "net")) ?: emptySet()
         alertTemp = p.getInt("alertTemp", 0); alertBat = p.getInt("alertBat", 0); alertRam = p.getInt("alertRam", 0)
-        glass = p.getInt("glass", 35).coerceIn(0, 70); frosted = p.getBoolean("frosted", true)
+        glass = p.getInt("glass", 40).coerceIn(0, 70); frosted = p.getBoolean("frosted", true)
     }
 
     fun save(c: Context) {

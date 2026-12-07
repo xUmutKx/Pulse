@@ -339,6 +339,7 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
+    "palette" to tr("Windows 11 glass is lighter and clearer in every app, like the launcher; no dark grey.", "Windows 11 camı tüm uygulamalarda daha açık ve berrak, launcher gibi; koyu gri yok."),
     "image" to tr("ArtCraft: Photo, Film and SoundCraft are one Studio entry, installed; Studio AMOLED black by default.", "ArtCraft: Photo, Film ve SoundCraft tek Studio öğesi, yüklü; Studio varsayılan AMOLED siyah."),
     "search" to tr("Circle to Search: screenshots above recents, scrolling photos, smoother picture search.", "Circle to Search: ekran görüntüleri son fotoğrafların üstünde, kayan fotoğraflar, daha akıcı görsel arama."),
     "search" to tr("Circle to Search: the source is picked from Google AI's title, layouts folded on the right, Turkish highlights.", "Circle to Search: kaynak Google AI başlığından seçilir, düzenler sağda katlı, Türkçe vurgular."),

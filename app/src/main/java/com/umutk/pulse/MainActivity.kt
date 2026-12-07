@@ -65,7 +65,7 @@ object Cfg {
         Look.winIconColor = p.getBoolean("winIconColor", false)
         IconStyle.load(p)
         Look.windowTheme = p.getString("windowTheme", "win") ?: "win"
-        Look.blurDp = p.getFloat("blurDp2", 8f); Look.blurTint = p.getFloat("blurTint2", .2f)
+        Look.blurDp = p.getFloat("blurDp2", 8f); Look.blurTint = p.getFloat("blurTint2", .1f)
         Look.dynamic = p.getBoolean("dynamic", true); Look.corner = p.getString("corner", "medium") ?: "medium"
         interval = p.getLong("interval", 1000L); Sampler.interval = interval
         confirmKill = p.getBoolean("confirm", true)
@@ -328,7 +328,7 @@ private fun Root() = LookHost(transparent = FilesGlass.on) { th ->
             // the blurred copy is rendered once (off the main thread) when the choice changes; here it is only drawn
             val shown = com.umutk.pulse.features.Backdrop.blurred ?: pic
             androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) { with(com.umutk.pulse.features.Backdrop) { drawBackdrop(shown) } }
-            Box(Modifier.fillMaxSize().background(com.umutk.pulse.micaTint().copy(alpha = .12f)))
+            Box(Modifier.fillMaxSize().background(com.umutk.pulse.micaTint().copy(alpha = .04f)))
         }
         val wctx = androidx.compose.ui.platform.LocalContext.current
         com.umutk.pulse.TabletLayout.load(wctx)
@@ -416,7 +416,7 @@ private fun FilesRoot() = LookHost(transparent = FilesGlass.on) { th ->
         if (pic != null) {
             val shown = com.umutk.pulse.features.Backdrop.blurred ?: pic
             androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) { with(com.umutk.pulse.features.Backdrop) { drawBackdrop(shown) } }
-            Box(Modifier.fillMaxSize().background(com.umutk.pulse.micaTint().copy(alpha = .12f)))
+            Box(Modifier.fillMaxSize().background(com.umutk.pulse.micaTint().copy(alpha = .04f)))
         }
         androidx.compose.runtime.CompositionLocalProvider(LocalOpenTool provides { sub = it }) {
             // below the status bar and the clock, so the back arrow and title stay reachable
