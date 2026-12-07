@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -281,7 +282,8 @@ fun SysSetPage(onBack: () -> Unit) {
         val needle = q.trim()
         fun hit(vararg s: String?) = needle.isEmpty() || s.any { it != null && it.contains(needle, true) }
 
-        if (tab == 0) LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+        val catState = androidx.compose.foundation.lazy.rememberLazyListState()
+        if (tab == 0) LazyColumn(Modifier.weight(1f).fillMaxWidth().scrollBar(catState, T.accent), state = catState) {
             GROUPS.forEach { (g, names) ->
                 val keys = SysSet.CATALOG.filter { it.group == g && hit(it.name, it.key, it.desc) }
                 val extraDensity = g == SysSet.G_DISPLAY && hit(tr("Display size", "Ekran boyutu"), "density", "dpi")
@@ -331,7 +333,8 @@ fun SysSetPage(onBack: () -> Unit) {
                 Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).clickable { edit = Triple(hive, "", "") }, contentAlignment = Alignment.Center) { PIcon("add", T.accent, 20.dp) }
             }
             val shown = remember(rows, needle) { rows.filter { (k, v) -> hit(k, v, SysSet.prettyName(k), SysSet.describe(hive, k)) } }
-            LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+            val rawState = androidx.compose.foundation.lazy.rememberLazyListState()
+            LazyColumn(Modifier.weight(1f).fillMaxWidth().scrollBar(rawState, T.accent), state = rawState) {
                 items(shown, key = { it.first }) { (k, v) ->
                     Column(Modifier.fillMaxWidth().clickable { edit = Triple(hive, k, v) }.padding(vertical = 9.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -410,4 +413,19 @@ private fun ChoiceDialog(title: String, names: List<String>, sel: Int, pick: (In
             }
         }
     }
+}
+
+
+/** A thin scroll bar on the right of a list: where the list is and how much of it is shown. */
+private fun Modifier.scrollBar(state: androidx.compose.foundation.lazy.LazyListState, color: androidx.compose.ui.graphics.Color): Modifier = drawWithContent {
+    drawContent()
+    val info = state.layoutInfo
+    val total = info.totalItemsCount
+    val seen = info.visibleItemsInfo.size
+    if (total <= 0 || seen >= total) return@drawWithContent
+    val h = size.height
+    val thumb = (h * seen / total).coerceAtLeast(24.dp.toPx())
+    val top = (h - thumb) * (state.firstVisibleItemIndex.toFloat() / (total - seen).coerceAtLeast(1)).coerceIn(0f, 1f)
+    drawRoundRect(color.copy(alpha = .7f), topLeft = androidx.compose.ui.geometry.Offset(size.width - 4.dp.toPx(), top),
+        size = androidx.compose.ui.geometry.Size(3.dp.toPx(), thumb), cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
 }

@@ -223,8 +223,8 @@ fun DebloatScreen(onBack: () -> Unit) {
     var note by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var installed by remember { mutableStateOf<Set<String>?>(null) }
-    // Canta's filters: User is the default, the others narrow by system/level/unclassified
-    var scope0 by remember { mutableStateOf("User") }
+    // Canta's filters: Any is the default, the others narrow by system/level/unclassified
+    var scope0 by remember { mutableStateOf("Any") }
     // empty sets mean "all": the colour code is the removal level, the flag is the list the entry comes from (Aosp, Oem, Google...)
     var levels by remember { mutableStateOf<Set<String>>(emptySet()) }
     var flags by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -390,7 +390,7 @@ fun DebloatScreen(onBack: () -> Unit) {
             }
         },
         confirmButton = { PButton("OK") { filterOpen = false } },
-        dismissButton = { PButton("Reset") { scope0 = "User"; levels = emptySet(); flags = emptySet() } },
+        dismissButton = { PButton("Reset") { scope0 = "Any"; levels = emptySet(); flags = emptySet() } },
     )
 
     ask?.let { pkg ->
@@ -405,7 +405,7 @@ fun DebloatScreen(onBack: () -> Unit) {
         )
     }
 
-    val filtered = scope0 != "User" || levels.isNotEmpty() || flags.isNotEmpty()
+    val filtered = scope0 != "Any" || levels.isNotEmpty() || flags.isNotEmpty()
     Box(Modifier.fillMaxSize()) {
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp), state = listState, verticalArrangement = Arrangement.spacedBy(8.dp)) {
