@@ -321,7 +321,7 @@ private class LockScreen(val c: Context, val pkg: String, val tryUnlock: (String
             (c.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES)
         // Material You takes the wallpaper colours; AMOLED and the colour looks keep their own
         // shortcut: ignores Look.dynamic off and a picked Material accent, upgrade if the lock must match those exactly
-        val dyn = t.id == "material"
+        val dyn = t.id == "material" && android.os.Build.VERSION.SDK_INT >= 31 // the system palette exists from Android 12; older phones use the look's own colours
         fun sys(dark: Int, light: Int) = androidx.core.content.ContextCompat.getColor(c, if (night) dark else light)
         val coN = t.id == "coloros" && night   // ColorOS: its own dark greys
         val bg = if (dyn) sys(android.R.color.system_neutral1_900, android.R.color.system_neutral1_10) else if (coN) k(0xFF0B1210) else t.bg.toArgb()
