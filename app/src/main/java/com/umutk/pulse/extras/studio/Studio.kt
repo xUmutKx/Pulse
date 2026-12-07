@@ -43,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -146,12 +147,7 @@ fun StudioScreen(back: () -> Unit) {
     val u = StudioFile.uri
     Box(Modifier.fillMaxSize().background(Ac.bg)) {
         if (u == null) StudioHome(back) { pick.launch(arrayOf("image/*", "video/*", "audio/*")) }
-        else if (StudioFile.kind == "image") {
-            val file = remember(u) { if (u.scheme == "file") File(u.path.orEmpty()) else null }
-            com.umutk.pulse.ImageEditor(com.umutk.pulse.ImgSrc(u, file, StudioFile.name), onClose = { StudioFile.uri = null }) { f, _ ->
-                android.widget.Toast.makeText(c, f.name, android.widget.Toast.LENGTH_SHORT).show()
-            }
-        } else MediaEditor(u, onClose = { StudioFile.uri = null }, onPick = { pick.launch(arrayOf("image/*", "video/*", "audio/*")) })
+        else if (StudioFile.kind == "image") PhotoStudio(u, onClose = { StudioFile.uri = null }, onPick = { pick.launch(arrayOf("image/*", "video/*", "audio/*")) }) else MediaEditor(u, onClose = { StudioFile.uri = null }, onPick = { pick.launch(arrayOf("image/*", "video/*", "audio/*")) })
     }
 }
 
@@ -315,5 +311,85 @@ private suspend fun export(c: Context, u: Uri, out: File, e: Edit, dur: Int, aud
             }).build()
         runCatching { t.start(edited, out.path) }.onFailure { if (k.isActive) k.resume(it.message ?: "export failed") }
         k.invokeOnCancellation { runCatching { t.cancel() } }
+    }
+}
+
+
+/** Photos: PhotoCraft's Filter Gallery effects in a strip under the picture, Save, and the full photo editor (crop, draw, adjust) one tap away. */
+@Composable
+private fun PhotoStudio(u: Uri, onClose: () -> Unit, onPick: () -> Unit) {
+    val c = LocalContext.current
+    val land = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    var full by remember(u) { mutableStateOf(false) }
+    if (full) {
+        val file = remember(u) { if (u.scheme == "file") File(u.path.orEmpty()) else null }
+        com.umutk.pulse.ImageEditor(com.umutk.pulse.ImgSrc(u, file, StudioFile.name), onClose = { full = false }) { f, _ -> android.widget.Toast.makeText(c, f.name, android.widget.Toast.LENGTH_SHORT).show() }
+        return
+    }
+    val src by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, u) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { c.contentResolver.openInputStream(u)?.use { android.graphics.BitmapFactory.decodeStream(it, null, android.graphics.BitmapFactory.Options().apply { inSampleSize = 1 }) } }.getOrNull()?.let { b ->
+            val k = minOf(1f, 2400f / maxOf(b.width, b.height)); if (k < 1f) android.graphics.Bitmap.createScaledBitmap(b, (b.width * k).toInt(), (b.height * k).toInt(), true) else b } }
+    }
+    var fx by remember(u) { mutableStateOf("none") }
+    var shown by remember(u) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var working by remember { mutableStateOf(false) }
+    LaunchedEffect(src, fx) {
+        val b = src ?: return@LaunchedEffect
+        if (fx == "none") { shown = b; return@LaunchedEffect }
+        working = true
+        shown = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { PhotoCraftFx.apply(b, fx) }
+        working = false
+    }
+    val thumbs by androidx.compose.runtime.produceState<Map<String, android.graphics.Bitmap>>(emptyMap(), src) {
+        val b = src ?: return@produceState
+        val small = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { val k = 160f / maxOf(b.width, b.height); android.graphics.Bitmap.createScaledBitmap(b, maxOf(1, (b.width * k).toInt()), maxOf(1, (b.height * k).toInt()), true) }
+        val m = linkedMapOf("none" to small)
+        value = m.toMap()
+        PhotoCraftFx.ALL.forEach { f -> m[f.key] = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { PhotoCraftFx.apply(small, f.key, 160) }; value = m.toMap() }
+    }
+    val scope = rememberCoroutineScope()
+    var msg by remember { mutableStateOf("") }
+
+    val picture: @Composable (Modifier) -> Unit = { m ->
+        Box(m.clip(RoundedCornerShape(10.dp)).background(Ac.sunken).border(1.dp, Ac.line, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+            shown?.let { androidx.compose.foundation.Image(remember(it) { it.asImageBitmap() }, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit) }
+            if (working || src == null) androidx.compose.material3.CircularProgressIndicator(color = Ac.accent, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
+        }
+    }
+    val strip: @Composable (Modifier, Boolean) -> Unit = { m, vertical ->
+        val items = listOf(Triple("none", tr("Original", "Orijinal"), "")) + PhotoCraftFx.ALL.map { Triple(it.key, tr(it.en, it.tr), "") }
+        val cell: @Composable (Triple<String, String, String>) -> Unit = { (k, n, _) ->
+            Column(Modifier.width(84.dp).clip(RoundedCornerShape(8.dp)).border(1.dp, if (fx == k) Ac.accent else Ac.line, RoundedCornerShape(8.dp)).clickable { fx = k }.padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.size(74.dp).clip(RoundedCornerShape(6.dp)).background(Ac.sunken), contentAlignment = Alignment.Center) {
+                    thumbs[k]?.let { androidx.compose.foundation.Image(remember(it) { it.asImageBitmap() }, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop) }
+                }
+                Text(n, color = if (fx == k) Ac.accentInk else Ac.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
+            }
+        }
+        if (vertical) Column(m.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) { items.chunked(2).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { row.forEach { cell(it) } } } }
+        else Row(m.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { items.forEach { cell(it) } }
+    }
+    Column(Modifier.fillMaxSize().padding(12.dp)) {
+        Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).clickable { onClose() }, contentAlignment = Alignment.Center) { PIcon("back", Ac.ink, 22.dp) }
+            Text(StudioFile.name, color = Ac.ink, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).clickable { onPick() }, contentAlignment = Alignment.Center) { PIcon("folder", Ac.muted, 20.dp) }
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).clickable { full = true }, contentAlignment = Alignment.Center) { PIcon("edit", Ac.ink, 20.dp) }
+            Box(Modifier.padding(start = 6.dp).clip(RoundedCornerShape(8.dp)).background(Ac.accent).clickable {
+                val b = shown ?: return@clickable
+                scope.launch {
+                    val out = File(c.cacheDir, "studio_" + System.currentTimeMillis() + ".jpg")
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { out.outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 94, it) } }
+                    val name = StudioFile.name.substringBeforeLast('.') + "_" + fx + ".jpg"
+                    msg = runCatching { com.umutk.pulse.extras.mediatools.saveFile(c, name, "image/jpeg", out) }.getOrNull() ?: name
+                    android.widget.Toast.makeText(c, msg, android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }.padding(horizontal = 14.dp, vertical = 9.dp)) { Text(tr("Save", "Kaydet"), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium) }
+        }
+        if (land) Row(Modifier.fillMaxSize().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            picture(Modifier.weight(1.6f).fillMaxHeight()); strip(Modifier.weight(1f).fillMaxHeight(), true)
+        } else Column(Modifier.fillMaxSize().padding(top = 8.dp)) {
+            picture(Modifier.fillMaxWidth().weight(1f)); strip(Modifier.fillMaxWidth().padding(top = 10.dp), false)
+        }
     }
 }
