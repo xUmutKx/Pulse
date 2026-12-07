@@ -589,7 +589,10 @@ private fun LauncherRoot(look: LauncherLook, apps: List<LaunchApp>) {
     val columns = if (screenCfg.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) (if (LauncherPrefs.landColumns > 0) LauncherPrefs.landColumns.coerceIn(2, 12) else maxOf(LauncherPrefs.columns.coerceIn(2, 12), (screenCfg.screenWidthDp / 100).coerceIn(4, 10))) else LauncherPrefs.columns.coerceIn(2, 12)
     // a tablet's screen is far bigger than a phone's: the same icon size left the icons tiny between wide gaps, so they are drawn a third bigger there
     val tabletScale = if (androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp >= 600) 1.35f else 1f
-    val iconDp = (LauncherPrefs.iconDp.coerceIn(24, 64) * tabletScale).toInt()
+    val baseIcon = (LauncherPrefs.iconDp.coerceIn(24, 64) * tabletScale).toInt()
+    // turned sideways the icons were left at the portrait size between wide cells: they grow to about 58% of a cell (never smaller than set, at most 80 dp)
+    val landscape = screenCfg.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    val iconDp = if (landscape) maxOf(baseIcon, minOf((screenCfg.screenWidthDp / columns * .58f).toInt(), (screenCfg.screenHeightDp / 6.5f).toInt(), 80)) else baseIcon
     val hidden = LauncherPrefs.hidden
     val homeHidden = LauncherPrefs.homeHidden
     val sort = LauncherPrefs.sort

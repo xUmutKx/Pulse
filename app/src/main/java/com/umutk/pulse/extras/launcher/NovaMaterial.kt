@@ -75,7 +75,7 @@ internal object NovaMaterial {
             Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 state.dock.take(state.columns.coerceIn(4, 6)).forEach { app ->
                     Box(Modifier.weight(1f).appTap(state, app) { used(c, app.pkg); state.open(app) }, contentAlignment = Alignment.Center) {
-                        LaunchAppPicture(app, state.iconDp.coerceIn(44, 60).dp, PILL, INK)
+                        LaunchAppPicture(app, state.iconDp.coerceIn(44, 80).dp, PILL, INK)
                     }
                 }
             }
