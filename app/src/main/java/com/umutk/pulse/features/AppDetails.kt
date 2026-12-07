@@ -316,7 +316,8 @@ fun AppDetailsScreen(pkg: String, onBack: () -> Unit) {
                 @Composable fun act(icon: String, desc: String, danger: Boolean = false, tint: androidx.compose.ui.graphics.Color? = null, onClick: () -> Unit) {
                     Box(Modifier.size(50.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).background((if (danger) androidx.compose.ui.graphics.Color(0xFFE5484D) else T.text).copy(alpha = .12f)).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
                         // the look's own coloured icons for the usual actions; the two without a coloured picture are Fluent glyphs in a colour of their own
-                        if (tint != null) com.umutk.pulse.extras.gamehub.FluentIcon(icon, tint, 24.dp) else com.umutk.pulse.PIcon(icon, if (danger) androidx.compose.ui.graphics.Color(0xFFE5484D) else T.text, 24.dp)
+                        // with line icons chosen for menus and buttons every action is a plain line glyph in the text colour
+                        if (tint != null && com.umutk.pulse.IconStyle.of(com.umutk.pulse.IconCat.MENU) != "line") com.umutk.pulse.extras.gamehub.FluentIcon(icon, tint, 24.dp) else com.umutk.pulse.PIcon(icon, if (danger) androidx.compose.ui.graphics.Color(0xFFE5484D) else T.text, 24.dp)
                     }
                 }
                 act("play", tr("Open", "Aç")) {
