@@ -133,7 +133,7 @@ enum class SearchChip {
     }
 
     // The chip row is user-ordered, so the pref keeps a list rather than a set.
-    // "" means the defaults below; "NONE" means the row is off entirely.
+    // "" (never set) means the row is off, as is "NONE"; ticking providers in Settings turns it on.
     companion object {
         const val NONE_TOKEN = "NONE"
 
@@ -141,7 +141,7 @@ enum class SearchChip {
         val defaults = listOf(PULSE_STORE, FDROID, PLAY_STORE, MAPS, YOUTUBE, WIKIPEDIA)
 
         fun decode(raw: String): List<SearchChip> = when {
-            raw.isEmpty() -> defaults
+            raw.isEmpty() -> emptyList()
             raw.equals(NONE_TOKEN, ignoreCase = true) -> emptyList()
             else -> raw.split(',').mapNotNull { token ->
                 entries.firstOrNull { it.name.equals(token.trim(), ignoreCase = true) }

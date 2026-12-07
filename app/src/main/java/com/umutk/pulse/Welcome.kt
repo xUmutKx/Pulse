@@ -342,6 +342,7 @@ private val WHATS_NEW = listOf(
     "download" to tr("Download and update notifications show a download icon (no more >_).", "İndirme ve güncelleme bildirimlerinde indirme ikonu (artık >_ yok)."),
     "palette" to tr("Download manager and install window in AMOLED black by default.", "İndirme yöneticisi ve kurulum penceresi varsayılan olarak AMOLED siyah."),
     "check" to tr("Pulse's own update no longer shows the Xposed box.", "Pulse'un kendi güncellemesinde artık Xposed kutusu çıkmıyor."),
+    "search" to tr("Launcher search: Search with off by default, larger icons.", "Başlatıcı araması: Search with varsayılan kapalı, ikonlar daha büyük."),
 )
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable

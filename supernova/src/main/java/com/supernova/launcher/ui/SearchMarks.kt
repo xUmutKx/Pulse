@@ -14,9 +14,9 @@ import com.supernova.launcher.search.WebProvider
 // and the global overlay answer an empty search identically.
 object SearchMarks {
 
-    // Deliberately below FrequentAppsRowView.APP_ICON_DP: these are providers,
-    // not apps, and the size difference is what says so.
-    const val MARK_DP = 32
+    // As large as the app icons (FrequentAppsRowView.APP_ICON_DP): half again
+    // the old 32 dp, so the marks read clearly.
+    const val MARK_DP = 48
 
     @androidx.annotation.StringRes
     fun labelOf(chip: SearchChip): Int = when (chip) {
