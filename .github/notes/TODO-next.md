@@ -87,7 +87,7 @@
 - (done: select all, delete, letter bubble, search above +) Select all, delete, export, duplicates merge; call history in contact; tap = mini row (call, message, ...); fast-scroll letter bubble; top 3x3 favourites; search button above +; simple app name; vnd.sec.contact.phone intent.
 
 ### Gallery
-- Tilt-shift: separate top and bottom, applies once, detailed contrast; thinner slider.
+- (done: top/bottom, detail) Tilt-shift: separate top and bottom, applies once, detailed contrast; thinner slider.
 - Samsung Gallery-like: private album, random sort, AI enhance in info, Google Photos (cloud) view, Lens search.
 - Object cut-out with downloadable model; landscape editor; take ideas/code from PhotoCraft / VideoCraft without growing the app.
 

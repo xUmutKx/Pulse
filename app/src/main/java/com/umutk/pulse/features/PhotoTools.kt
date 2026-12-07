@@ -253,7 +253,7 @@ internal object PhotoToolsCore {
      * The miniature look: the picture is blurred away from the focus (a band across or down it, or an oval), then made more colourful and contrasty, as a model photo is.
      * [mode] 0 horizontal band, 1 vertical band, 2 oval; [centre] and [size] are 0..1 of the height (width), [soft] how wide the change from sharp to blurred is (0..1).
      */
-    fun tiltShift(src: Bitmap, mode: Int, centre: Float, size: Float, soft: Float, blur: Float, sat: Float, contrast: Float): Bitmap {
+    fun tiltShift(src: Bitmap, mode: Int, centre: Float, size: Float, soft: Float, blur: Float, sat: Float, contrast: Float, sizeBelow: Float = size, detail: Float = 0f): Bitmap {
         val w = src.width; val h = src.height
         val px = IntArray(w * h); src.getPixels(px, 0, w, 0, 0, w, h)
         // the blurred layer is made small (quick) and brought back to the full size
@@ -265,20 +265,28 @@ internal object PhotoToolsCore {
         val bl = Bitmap.createBitmap(sp, sw, sh, Bitmap.Config.ARGB_8888)
         val big = Bitmap.createScaledBitmap(bl, w, h, true)
         val bp = IntArray(w * h); big.getPixels(bp, 0, w, 0, 0, w, h)
-        val half = size / 2f
+        // the sharp band can reach further above the focus line than below it (or the other way): each side has its own half
+        val halfUp = size / 2f; val halfDown = sizeBelow / 2f
         val edge = (soft * .5f).coerceAtLeast(.01f)
         val out = IntArray(w * h)
         for (y in 0 until h) for (x in 0 until w) {
             val fy = y.toFloat() / h; val fx = x.toFloat() / w
+            val signed = when (mode) { 1 -> fx - centre; 2 -> fy - centre; else -> fy - centre }
             val d = when (mode) {
                 1 -> abs(fx - centre)
                 2 -> kotlin.math.sqrt(((fx - .5f) / .5f).pow(2) + ((fy - centre) / .5f).pow(2)) * .5f
                 else -> abs(fy - centre)
             }
+            val half = if (signed < 0) halfUp else halfDown
             val t = ((d - half) / edge).coerceIn(0f, 1f)
             val a = t * t * (3f - 2f * t)        // smooth step: no visible line where the blur starts
             val s = px[y * w + x]; val b = bp[y * w + x]
-            fun mix(sh: Int) = (((s shr sh) and 255) * (1 - a) + ((b shr sh) and 255) * a).toInt().coerceIn(0, 255)
+            // detail: the sharp part gets its fine contrast lifted (the picture minus its blurred copy added back), the blurred part none
+            fun mix(sh: Int): Int {
+                val sv = (s shr sh) and 255; val bv = (b shr sh) and 255
+                val sharp = if (detail > 0f) (sv + (sv - bv) * detail * (1 - a)).coerceIn(0f, 255f) else sv.toFloat()
+                return (sharp * (1 - a) + bv * a).toInt().coerceIn(0, 255)
+            }
             out[y * w + x] = (255 shl 24) or (mix(16) shl 16) or (mix(8) shl 8) or mix(0)
         }
         val mixed = Bitmap.createBitmap(out, w, h, Bitmap.Config.ARGB_8888)
@@ -578,16 +586,18 @@ internal fun TiltShiftTool() {
     var mode by remember { mutableIntStateOf(0) }
     var centre by remember { mutableFloatStateOf(.55f) }
     var size by remember { mutableFloatStateOf(.22f) }
+    var sizeBelow by remember { mutableFloatStateOf(.22f) }
+    var detail by remember { mutableFloatStateOf(.35f) }
     var soft by remember { mutableFloatStateOf(.5f) }
     var blur by remember { mutableFloatStateOf(.6f) }
     var sat by remember { mutableFloatStateOf(1.4f) }
     var contrast by remember { mutableFloatStateOf(1.12f) }
     var out by remember { mutableStateOf<Bitmap?>(null) }
     val pick = rememberLauncherForActivityResult(PulsePick.GetContent()) { uri -> if (uri != null) src = PhotoToolsCore.load(ctx, uri, 1000) }
-    LaunchedEffect(src, mode, centre, size, soft, blur, sat, contrast) {
+    LaunchedEffect(src, mode, centre, size, sizeBelow, soft, blur, sat, contrast, detail) {
         val s = src ?: return@LaunchedEffect
         delay(120)
-        out = withContext(Dispatchers.Default) { PhotoToolsCore.tiltShift(s, mode, centre, size, soft, blur, sat, contrast) }
+        out = withContext(Dispatchers.Default) { PhotoToolsCore.tiltShift(s, mode, centre, size, soft, blur, sat, contrast, sizeBelow, detail) }
     }
     PButton(tr("Choose a photo", "Fotoğraf seç"), Modifier.fillMaxWidth()) { pick.launch("image/*") }
     PtPreview(out, tr("A photo of a whole scene seen from above works best.", "Yukarıdan görülen geniş bir sahne en iyi sonucu verir."))
@@ -595,8 +605,10 @@ internal fun TiltShiftTool() {
     PtChips(listOf(tr("Horizontal", "Yatay"), tr("Vertical", "Dikey"), tr("Oval", "Oval")), mode) { mode = it }
     PtLabel(tr("Position", "Konum"))
     PSlider(centre, { centre = it }, 0f..1f) { }
-    PtLabel(tr("Sharp area", "Net alan"))
-    PSlider(size, { size = it }, .05f..0.8f) { }
+    PtLabel(if (mode == 1) tr("Sharp area, left", "Net alan, sol") else tr("Sharp area, above", "Net alan, üst"))
+    PSlider(size, { size = it }, .02f..0.8f) { }
+    PtLabel(if (mode == 1) tr("Sharp area, right", "Net alan, sağ") else tr("Sharp area, below", "Net alan, alt"))
+    PSlider(sizeBelow, { sizeBelow = it }, .02f..0.8f) { }
     PtLabel(tr("Transition", "Geçiş"))
     PSlider(soft, { soft = it }, .05f..1f) { }
     PtLabel(tr("Blur", "Bulanıklık"))
@@ -605,6 +617,8 @@ internal fun TiltShiftTool() {
     PSlider(sat, { sat = it }, .5f..2.2f) { }
     PtLabel(tr("Contrast", "Kontrast"))
     PSlider(contrast, { contrast = it }, .8f..1.5f) { }
+    PtLabel(tr("Detail", "Ayrıntı"))
+    PSlider(detail, { detail = it }, 0f..1.5f) { }
     PButton(tr("Save to gallery", "Galeriye kaydet"), Modifier.fillMaxWidth()) {
         // saved at the size of the preview picture (up to 1000 px on the long side)
         out?.let { PhotoToolsCore.save(ctx, it, "TiltShift") }
