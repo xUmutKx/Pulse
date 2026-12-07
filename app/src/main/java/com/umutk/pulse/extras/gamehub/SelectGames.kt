@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -105,22 +106,23 @@ internal fun SelectGamesDialog(ctx: Context, pal: Pal, onClose: () -> Unit, onCh
                 item(key = "hh") {
                     Row(Modifier.fillMaxWidth().clickable { folded = !folded }.padding(top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(tr("Hidden games", "Gizli oyunlar") + " · ${hiddenRows.size}", color = pal.sub, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                        Text(if (folded) "▾" else "▴", color = pal.sub, fontSize = 14.sp)
+                        val turn by androidx.compose.animation.core.animateFloatAsState(if (folded && query.isBlank()) 0f else 180f, label = "sg")
+                        Text("▾", color = pal.sub, fontSize = 14.sp, modifier = Modifier.graphicsLayer { rotationZ = turn })
                     }
                 }
-                if (!folded) hiddenRows.forEach { r ->
-                    item(key = "h_${r.pkg}") { SelLine(r, true, pal) { toggle(r) } }
+                if (!folded || query.isNotBlank()) hiddenRows.forEach { r ->
+                    item(key = "h_${r.pkg}") { SelLine(r, true, pal, Modifier.animateItem()) { toggle(r) } }
                 }
                 item(key = "ha") { Text(tr("All apps of the phone", "Telefondaki tüm uygulamalar") + " · ${appRows.size}", color = pal.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 14.dp, bottom = 4.dp)) }
-                appRows.forEach { r -> item(key = "a_${r.pkg}") { SelLine(r, false, pal) { toggle(r) } } }
+                appRows.forEach { r -> item(key = "a_${r.pkg}") { SelLine(r, false, pal, Modifier.animateItem()) { toggle(r) } } }
             }
         }
     }
 }
 
 @Composable
-private fun SelLine(r: SelRow, ticked: Boolean, pal: Pal, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable { onClick() }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+private fun SelLine(r: SelRow, ticked: Boolean, pal: Pal, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Row(modifier.fillMaxWidth().clickable { onClick() }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Checkbox(ticked, { onClick() }, colors = CheckboxDefaults.colors(checkedColor = pal.accent, uncheckedColor = pal.sub))
         r.icon?.let { Image(it, null, Modifier.size(32.dp)) }
         Text(r.name, color = pal.text, fontSize = 15.sp, maxLines = 1)

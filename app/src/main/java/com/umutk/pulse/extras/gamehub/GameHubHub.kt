@@ -826,29 +826,35 @@ private fun AddGamesDialog(pal0: Pal, onClose: () -> Unit, onChanged: () -> Unit
         }
     }
     val hiddenList = (hiddenPkgs.map { GameRow(it, prefs(ctx).getString("name_$it", null) ?: it) } + outsideHidden).distinctBy { it.pkg }.sortedBy { it.name.lowercase() }
-    val visible = apps.filter { it.pkg !in hiddenPkgs && it.name.contains(query, true) }
+    val q = query.trim()
+    val visible = apps.filter { it.pkg !in hiddenPkgs && (it.name.contains(q, true) || it.pkg.contains(q, true)) }
+    val hiddenShown = hiddenList.filter { q.isEmpty() || it.name.contains(q, true) || it.pkg.contains(q, true) }
     fun changed() { hiddenPkgs = hiddenSet(ctx); tick++; onChanged() }
     Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
         // AMOLED black with a thin line, as the + button
         LazyColumn(Modifier.fillMaxWidth().fillMaxHeight(0.85f).padding(horizontal = 12.dp).clip(RoundedCornerShape(20.dp)).background(Color.Black).border(1.dp, Color.White.copy(alpha = .3f), RoundedCornerShape(20.dp)).padding(16.dp)) {
             item { Text(tr("Add to the library", "Kütüphaneye ekle"), color = pal.text, fontSize = 18.sp) }
-            item {
+            // one search above both lists: it filters the hidden games too, and opens them while something is typed
+            item(key = "q") { GhField(query, { query = it }, tr("Search", "Ara"), pal, Modifier.fillMaxWidth().padding(top = 10.dp)) }
+            item(key = "hh") {
+                val open = hiddenOpen || q.isNotEmpty()
+                val turn by androidx.compose.animation.core.animateFloatAsState(if (open) 180f else 0f, label = "hc")
                 Row(Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(12.dp)).background(pal.bg).clickable { hiddenOpen = !hiddenOpen }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(tr("Hidden", "Gizli") + " (" + hiddenList.size + ")", color = pal.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    FluentIcon(if (hiddenOpen) "up" else "down", pal.sub, 16.dp)
+                    Text(tr("Hidden", "Gizli") + " (" + hiddenShown.size + ")", color = pal.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Box(Modifier.graphicsLayer { rotationZ = turn }) { FluentIcon("down", pal.sub, 16.dp) }
                 }
             }
-            if (hiddenOpen) items(hiddenList, key = { "h_" + it.pkg }) { h ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (hiddenOpen || q.isNotEmpty()) items(hiddenShown, key = { "h_" + it.pkg }) { h ->
+                Row(Modifier.animateItem().fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     GameIcon(h.pkg, pal)
                     Spacer(Modifier.width(10.dp))
                     Text(h.name, color = pal.text, fontSize = 14.sp, maxLines = 1, modifier = Modifier.weight(1f))
                     GhSwitch(true, pal) { want -> if (!want && setGameHidden(ctx, h.pkg, false)) changed() }
                 }
             }
-            item { GhField(query, { query = it }, tr("Search apps", "Uygulama ara"), pal, Modifier.fillMaxWidth().padding(vertical = 8.dp)) }
+            item(key = "sp") { Spacer(Modifier.height(8.dp)) }
             items(visible, key = { it.pkg }) { a ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.animateItem().fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                     GameIcon(a.pkg, pal)
                     Spacer(Modifier.width(10.dp))
                     Text(a.name, color = pal.text, fontSize = 14.sp, maxLines = 1, modifier = Modifier.weight(1f))
