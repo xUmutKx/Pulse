@@ -116,7 +116,8 @@ class AppDrawerAdapter(
     fun folderAt(position: Int): FolderEntry? = displayItems.getOrNull(position) as? FolderEntry
 
     fun moveFolder(from: Int, to: Int): Boolean {
-        if (!canReorderFolderAt(from) || !canReorderFolderAt(to)) return false
+        // a folder can pass over apps too (folders mixed with apps), not only swap with another folder
+        if (!canReorderFolderAt(from) || !(canReorderFolderAt(to) || canReorderAt(to))) return false
         val moving = displayItems.removeAt(from)
         displayItems.add(to, moving)
         notifyItemMoved(from, to)

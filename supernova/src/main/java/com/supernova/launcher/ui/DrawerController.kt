@@ -251,6 +251,8 @@ class DrawerController(
                 reorderApp = null
                 reorderFolder = folder
                 holder.itemView.parent?.requestDisallowInterceptTouchEvent(true)
+                // felt at the hold, as an app is
+                holder.itemView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
                 reorderHelper.startDrag(holder)
                 heldMenu = null
                 true
