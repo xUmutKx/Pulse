@@ -226,6 +226,15 @@ fun SettingsScreen(
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
 
+            // the searches are kept to look back at (on by default)
+            var histOn by remember { mutableStateOf(com.umutk.pulse.extras.cts.ui.CtsHistory.on(context)) }
+            SettingsToggleItem(
+                title = com.umutk.pulse.tr("Keep search history", "Arama geçmişini tut"),
+                subtitle = com.umutk.pulse.tr("${com.umutk.pulse.extras.cts.ui.CtsHistory.all(context).size} searches", "${com.umutk.pulse.extras.cts.ui.CtsHistory.all(context).size} arama"),
+                icon = androidx.compose.material.icons.Icons.Default.History,
+                checked = histOn,
+            ) { histOn = it; com.umutk.pulse.extras.cts.ui.CtsHistory.setOn(context, it) }
+
             Spacer(modifier = Modifier.height(24.dp))
 
             // Search Engines Section

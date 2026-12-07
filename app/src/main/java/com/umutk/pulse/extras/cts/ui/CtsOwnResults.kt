@@ -214,27 +214,56 @@ internal object CtsOwnData {
 
 @Composable
 internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> WebView, onOpen: (String) -> Unit) {
+    // the search on top can be changed: what is typed there is searched in place of the picked words
+    var cur by remember(query) { mutableStateOf(query) }
+    var edit by remember(query) { mutableStateOf(query) }
+    val ctxH = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(cur) { if (cur.isNotBlank()) CtsHistory.add(ctxH, cur) }
     // Material 3 on AMOLED: black page, tonal surface cards, Google-blue links
     val ink = Color(0xFFE8EAED); val sub = Color(0xFF9AA0A6); val card = Color(0xFF16181B); val line = Color(0xFF2A2D31); val link = Color(0xFF8AB4F8)
     // which source's results are listed: Google by default, "All" weaves every source
-    var source by remember(query) { mutableStateOf("Google") }
-    var ask by remember(query) { mutableStateOf("") }
+    var source by remember(cur) { mutableStateOf("Google") }
+    var ask by remember(cur) { mutableStateOf("") }
     // what the AI box answers: the search itself, or the question asked about it on the line above
     // a word or two alone: the AI is asked what it is (the search below stays the plain words)
-    var aiQ by remember(query) { mutableStateOf(CtsOwnData.explainAsk(query)) }
-    var page by remember(query) { mutableStateOf<CtsOwnData.Page?>(null) }
-    var picsOpen by remember(query) { mutableStateOf(false) }
+    var aiQ by remember(cur) { mutableStateOf(CtsOwnData.explainAsk(cur)) }
+    var page by remember(cur) { mutableStateOf<CtsOwnData.Page?>(null) }
+    var picsOpen by remember(cur) { mutableStateOf(false) }
     // Lens-like tabs: everything, only the pictures (visual matches), only the web
-    var tab by remember(query) { mutableStateOf(0) }
-    var aiTall by remember(query) { mutableStateOf(false) }
+    var tab by remember(cur) { mutableStateOf(0) }
+    var aiTall by remember(cur) { mutableStateOf(false) }
     var aiView by remember { mutableStateOf<WebView?>(null) }
     val ctxNow = androidx.compose.ui.platform.LocalContext.current
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { CtsSpeak.stop() } }
-    LaunchedEffect(query) { page = CtsOwnData.load(query) }
+    LaunchedEffect(cur) { page = CtsOwnData.load(cur) }
     val tr = remember(aiQ) { CtsOwnData.isTurkish(aiQ) }
     val aiUrl = "https://www.google.com/search?udm=50&hl=" + (if (tr) "tr" else "en") + "&q=" + URLEncoder.encode(aiQ, "UTF-8")
 
     LazyColumn(Modifier.fillMaxSize().background(Color.Black), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
+        // the search itself, on top of everything (the tabs sit under it)
+        item(key = "q") {
+            Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp).clip(RoundedCornerShape(26.dp)).background(card).border(1.dp, line, RoundedCornerShape(26.dp)).padding(horizontal = 14.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                PIcon("search", sub, 18.dp)
+                Spacer(Modifier.width(10.dp))
+                Box(Modifier.weight(1f)) {
+                    if (edit.isEmpty()) Text(tr("Search", "Ara"), color = sub, fontSize = 15.sp)
+                    BasicTextField(edit, { edit = it }, singleLine = true, textStyle = TextStyle(color = ink, fontSize = 15.sp), cursorBrush = SolidColor(link),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { if (edit.isNotBlank()) cur = edit.trim() }),
+                        modifier = Modifier.fillMaxWidth())
+                }
+                if (edit.isNotEmpty()) Box(Modifier.size(28.dp).clip(RoundedCornerShape(14.dp)).clickable { edit = "" }, contentAlignment = Alignment.Center) { PIcon("close", sub, 16.dp) }
+            }
+        }
+        item(key = "tabs") {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(tr("All", "Tümü"), tr("Visual matches", "Görsel eşleşmeler"), tr("Web", "Web")).forEachIndexed { i, t ->
+                    Text(t, color = if (tab == i) Color.Black else ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(if (tab == i) link else card).border(1.dp, if (tab == i) link else line, RoundedCornerShape(16.dp)).clickable { tab = i }.padding(horizontal = 14.dp, vertical = 7.dp))
+                }
+            }
+        }
         // the question line: ask about the picture or the drawn part
         item(key = "ask") {
             Row(Modifier.fillMaxWidth().padding(12.dp).clip(RoundedCornerShape(24.dp)).background(card).border(1.dp, line, RoundedCornerShape(24.dp)).padding(horizontal = 14.dp, vertical = 10.dp),
@@ -245,18 +274,10 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                     if (ask.isEmpty()) Text(tr("Ask about this", "Bununla ilgili sor"), color = sub, fontSize = 15.sp)
                     BasicTextField(ask, { ask = it }, singleLine = true, textStyle = TextStyle(color = ink, fontSize = 15.sp), cursorBrush = SolidColor(link),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                        keyboardActions = KeyboardActions(onSend = { if (ask.isNotBlank()) { aiQ = "$query — ${ask.trim()}"; aiTall = true } }),
+                        keyboardActions = KeyboardActions(onSend = { if (ask.isNotBlank()) { aiQ = "$cur — ${ask.trim()}"; aiTall = true } }),
                         modifier = Modifier.fillMaxWidth())
                 }
-                if (ask.isNotBlank()) Box(Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).background(link).clickable { aiQ = "$query — ${ask.trim()}"; aiTall = true }, contentAlignment = Alignment.Center) { PIcon("send", Color.Black, 16.dp) }
-            }
-        }
-        item(key = "tabs") {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(tr("All", "Tümü"), tr("Visual matches", "Görsel eşleşmeler"), tr("Web", "Web")).forEachIndexed { i, t ->
-                    Text(t, color = if (tab == i) Color.Black else ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(if (tab == i) link else card).border(1.dp, if (tab == i) link else line, RoundedCornerShape(16.dp)).clickable { tab = i }.padding(horizontal = 14.dp, vertical = 7.dp))
-                }
+                if (ask.isNotBlank()) Box(Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).background(link).clickable { aiQ = "$cur — ${ask.trim()}"; aiTall = true }, contentAlignment = Alignment.Center) { PIcon("send", Color.Black, 16.dp) }
             }
         }
         // the sources, each with its logo: Google first (the default), all of them woven, or one of the others alone
@@ -475,5 +496,67 @@ internal object CtsLinkFix {
         t = org.replace(t) { it.groupValues[1] + ".org" }
         t = net.replace(t) { it.groupValues[1] + ".net" }
         return t
+    }
+}
+
+/** What was searched in CTS, newest first (on by default, can be turned off in settings): kept to look back at and search again. */
+internal object CtsHistory {
+    data class Entry(val text: String, val at: Long)
+    private const val MAX = 300
+    private fun p(c: android.content.Context) = c.getSharedPreferences("cts_history", android.content.Context.MODE_PRIVATE)
+    fun on(c: android.content.Context) = p(c).getBoolean("on", true)
+    fun setOn(c: android.content.Context, v: Boolean) { p(c).edit().putBoolean("on", v).apply() }
+    fun all(c: android.content.Context): List<Entry> = runCatching {
+        val a = org.json.JSONArray(p(c).getString("list", "[]"))
+        (0 until a.length()).map { a.getJSONObject(it).let { o -> Entry(o.optString("t"), o.optLong("at")) } }
+    }.getOrDefault(emptyList())
+    private fun save(c: android.content.Context, l: List<Entry>) {
+        val a = org.json.JSONArray(); l.take(MAX).forEach { a.put(JSONObject().put("t", it.text).put("at", it.at)) }
+        p(c).edit().putString("list", a.toString()).apply()
+    }
+    fun add(c: android.content.Context, text: String) {
+        val t = text.trim().take(500); if (t.isEmpty() || !on(c)) return
+        save(c, listOf(Entry(t, System.currentTimeMillis())) + all(c).filter { !it.text.equals(t, true) })
+    }
+    fun remove(c: android.content.Context, text: String) = save(c, all(c).filter { it.text != text })
+    fun clear(c: android.content.Context) = save(c, emptyList())
+}
+
+/** The history page: the searches, newest first, with when they were made; a tap searches again, the cross forgets one. */
+@Composable
+internal fun CtsHistoryPage(onPick: (String) -> Unit, onClose: () -> Unit) {
+    val c = androidx.compose.ui.platform.LocalContext.current
+    val ink = Color(0xFFE8EAED); val sub = Color(0xFF9AA0A6); val card = Color(0xFF16181B)
+    var list by remember { mutableStateOf(CtsHistory.all(c)) }
+    var q by remember { mutableStateOf("") }
+    androidx.activity.compose.BackHandler { onClose() }
+    val fmt = remember { java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.getDefault()) }
+    Column(Modifier.fillMaxSize().background(Color.Black)) {
+        Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).clickable { onClose() }, contentAlignment = Alignment.Center) { PIcon("back", ink, 22.dp) }
+            Text(tr("History", "Geçmiş"), color = ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 6.dp))
+            if (list.isNotEmpty()) Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).clickable { CtsHistory.clear(c); list = emptyList() }, contentAlignment = Alignment.Center) { PIcon("delete", sub, 20.dp) }
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).clip(RoundedCornerShape(24.dp)).background(card).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            PIcon("search", sub, 18.dp); Spacer(Modifier.width(10.dp))
+            Box(Modifier.weight(1f)) {
+                if (q.isEmpty()) Text(tr("Search", "Ara"), color = sub, fontSize = 15.sp)
+                BasicTextField(q, { q = it }, singleLine = true, textStyle = TextStyle(color = ink, fontSize = 15.sp), cursorBrush = SolidColor(ink), modifier = Modifier.fillMaxWidth())
+            }
+        }
+        val shown = list.filter { q.isBlank() || it.text.contains(q.trim(), true) }
+        if (shown.isEmpty()) Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { PIcon("history", sub, 40.dp) }
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
+            items(shown, key = { it.text + it.at }) { e ->
+                Row(Modifier.animateItem().fillMaxWidth().clickable { onPick(e.text) }.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PIcon("history", sub, 18.dp); Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(e.text, color = ink, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(fmt.format(java.util.Date(e.at)), color = sub, fontSize = 12.sp)
+                    }
+                    Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { CtsHistory.remove(c, e.text); list = CtsHistory.all(c) }, contentAlignment = Alignment.Center) { PIcon("close", sub, 16.dp) }
+                }
+            }
+        }
     }
 }

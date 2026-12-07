@@ -1095,6 +1095,12 @@ fun CircleToSearchScreen(
     var webMergedLayout by remember { mutableStateOf((if (!ctsUi.getBoolean("own_default_set", false)) { ctsUi.edit().putString("merged_layout", "own").putBoolean("own_default_set", true).apply(); "own" } else ctsUi.getString("merged_layout", "own") ?: "own")) }
     // the picked words' bounds: the sheet opens just under them so they stay readable; the sheet's top can be dragged
     var webSelBounds by remember { mutableStateOf<android.graphics.Rect?>(null) }
+    // every text search made in CTS is kept in its history (on by default)
+    LaunchedEffect(webSearchQuery) { webSearchQuery?.let { CtsHistory.add(context, it) } }
+    // a new picture (uploaded or taken) ends the text search of the old one: its sheet and its picked words do not come back
+    LaunchedEffect(uploadedImage) {
+        if (uploadedImage != null) { webSearchEngine = null; webSearchQuery = null; webSelBounds = null; webSheetTop = null; showWebSearchPicker = false }
+    }
     var webSheetTop by remember { mutableStateOf<Float?>(null) }
     val webSearchInitialized = remember { mutableStateListOf<PrivacySearchEngine>() }
     val webSearchViews = remember { mutableMapOf<PrivacySearchEngine, WebView>() }
@@ -1701,6 +1707,8 @@ fun CircleToSearchScreen(
                 // engines). No image host is involved anywhere. The prompt is read
                 // once per circle: an edit applies from the next circle onward.
                 aiImage = bmp; aiTab = true
+                // a picture search replaces a text search left open
+                webSearchEngine = null; webSearchQuery = null; webSelBounds = null; webSheetTop = null
                 val encodedImage = withContext(Dispatchers.IO) { ImageSearchUploader.encode(bmp) }
                 searchEngines.forEach { engine ->
                     if (!aiAutopostPending.containsKey(engine)) {
@@ -4107,7 +4115,7 @@ fun CircleToSearchScreen(
                 val maxTop = fullH * .72f
                 // just under the picked words, else near the top
                 val autoTop = webSelBounds?.let { (it.bottom + with(density) { 14.dp.toPx() }).coerceIn(minTop, maxTop) } ?: (fullH * .08f)
-                val sheetTop = (webSheetTop ?: autoTop).coerceIn(minTop, fullH * .9f)
+                val sheetTop = (webSheetTop ?: autoTop).coerceIn(0f, fullH * .9f)
                 // the sheet rises slowly when it opens (about 3.5 times slower than before)
                 var sheetOpened by remember { mutableStateOf(false) }
                 LaunchedEffect(Unit) { sheetOpened = true }
@@ -4143,25 +4151,35 @@ fun CircleToSearchScreen(
                         .pointerInput(Unit) { detectTapGestures {} },
                 ) {
                     // the pill and the tab strip move the sheet: up for more page, down to see more of the screen, far down closes it
-                    Column(
-                        Modifier.fillMaxWidth().background(Color.Black).pointerInput(fullH) {
-                            detectVerticalDragGestures(
-                                onDragEnd = { if ((webSheetTop ?: autoTop) > fullH * .82f) { webSearchEngine = null; webSheetTop = null } },
-                            ) { _, dy: Float -> webSheetTop = ((webSheetTop ?: autoTop) + dy).coerceIn(minTop, fullH * .9f) }
+                    // a quick flick up opens the sheet over the whole screen with Pulse's own results; a slow drag just moves it
+                    var dragStartAt by remember { mutableStateOf(0L) }
+                    var dragFrom by remember { mutableStateOf(0f) }
+                    val dragMod = Modifier.pointerInput(fullH) {
+                        detectVerticalDragGestures(
+                            onDragStart = { dragStartAt = System.currentTimeMillis(); dragFrom = webSheetTop ?: autoTop },
+                            onDragEnd = {
+                                val now = webSheetTop ?: autoTop
+                                val quick = System.currentTimeMillis() - dragStartAt < 320 && dragFrom - now > 40f
+                                when {
+                                    now > fullH * .82f -> { webSearchEngine = null; webSheetTop = null }
+                                    quick || now < fullH * .1f -> { webSheetTop = 0f; webMerged = true; webMergedLayout = "own"; webScrolled = false }
+                                }
+                            },
+                        ) { _, dy: Float -> webSheetTop = ((webSheetTop ?: autoTop) + dy).coerceIn(0f, fullH * .9f) }
+                    }
+                    Column(Modifier.fillMaxWidth().background(Color.Black).then(dragMod)) {
+                        // the pill has a wide, unseen grip around it: the whole strip moves the sheet
+                        Box(Modifier.fillMaxWidth().height(26.dp), contentAlignment = Alignment.Center) {
+                            Box(
+                                modifier = Modifier
+                                    .width(36.dp)
+                                    .height(4.dp)
+                                    .background(
+                                        color = if (bgIsDark) Color.White.copy(alpha = 0.5f) else Color.Black.copy(alpha = 0.25f),
+                                        shape = RoundedCornerShape(2.dp)
+                                    )
+                            )
                         }
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.CenterHorizontally)
-                                .padding(top = 10.dp)
-                                .width(36.dp)
-                                .height(4.dp)
-                                .background(
-                                    color = if (bgIsDark) Color.White.copy(alpha = 0.5f) else Color.Black.copy(alpha = 0.25f),
-                                    shape = RoundedCornerShape(2.dp)
-                                )
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
                         // icon tabs side by side: merged first, then Google, DuckDuckGo, the rest
                         Row(
                             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 2.dp),

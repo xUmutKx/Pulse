@@ -239,6 +239,8 @@ internal fun CtsLensHome(amoled: Boolean, onSettings: () -> Unit, onClose: () ->
     val panel = if (amoled) Color(0xFF111111) else T.panel
     // a search typed on the home line: its results open over the home, inside CTS
     var ownQuery by remember { mutableStateOf<String?>(null) }
+    // the searches made in CTS, to look back at
+    var historyOpen by remember { mutableStateOf(false) }
     // the screen turned 180 degrees (the phone held upside down): the camera picture is turned the other half too, so it reads upright
     val cfgNow = androidx.compose.ui.platform.LocalConfiguration.current
     val flipped = remember(cfgNow) {
@@ -378,8 +380,12 @@ internal fun CtsLensHome(amoled: Boolean, onSettings: () -> Unit, onClose: () ->
                         modifier = Modifier.fillMaxWidth())
                 }
                 if (q.isNotBlank()) Box(Modifier.size(36.dp).clip(CircleShape).clickable { go() }, contentAlignment = Alignment.Center) { PIcon("send", T.text, 20.dp) }
+                else Box(Modifier.size(36.dp).clip(CircleShape).clickable { historyOpen = true }, contentAlignment = Alignment.Center) { PIcon("history", T.sub, 20.dp) }
             }
         }
+    }
+    if (historyOpen && ownQuery == null) Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+        CtsHistoryPage(onPick = { t -> ownQuery = t; historyOpen = false }, onClose = { historyOpen = false })
     }
     ownQuery?.let { oq ->
         androidx.activity.compose.BackHandler { ownQuery = null }
