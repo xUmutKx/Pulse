@@ -283,6 +283,11 @@ object SeasonDl {
                     PField(addr, { addr = it; Downloads.setLocalServer(ctx, it) }, "http://127.0.0.1:11470", Modifier.fillMaxWidth().padding(top = 6.dp), onDone = null)
                 }
             }
+            // the download manager in AMOLED black (default) or in the app's look
+            Row(Modifier.fillMaxWidth().clickable { Downloads.setAmoled(ctx, !Downloads.amoled) }.padding(vertical = 6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text(tr("AMOLED black", "AMOLED siyah"), color = T.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                com.umutk.pulse.PSwitch(Downloads.amoled, { Downloads.setAmoled(ctx, it) })
+            }
             // removing a finished download from the list leaves its file on the phone (off: the file goes too)
             Row(Modifier.fillMaxWidth().clickable { Downloads.setKeepFiles(ctx, !Downloads.keepFiles) }.padding(vertical = 6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

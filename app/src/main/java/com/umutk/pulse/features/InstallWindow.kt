@@ -99,6 +99,7 @@ import androidx.compose.ui.draw.alpha
 import com.umutk.pulse.Themes
 import com.umutk.pulse.WinAlert
 import com.umutk.pulse.amoledWindow
+import com.umutk.pulse.amoledBlackWindow
 import com.umutk.pulse.monoWindow
 import com.umutk.pulse.effective
 import kotlinx.coroutines.Dispatchers
@@ -343,7 +344,7 @@ private fun BusyLine(w: PTheme) {
 internal fun installLook(sel: String = InstallShow.theme): PTheme {
     val id = if (sel == "app") Look.theme.id else sel
     val t = when (id) {
-        "amoled" -> amoledWindow()
+        "amoled" -> amoledBlackWindow()
         "coloros" -> effective(Themes.first { it.id == "coloros" })
         in winButtonLooks, "oneui" -> effective(Themes.first { it.id == id })
         else -> monoWindow(effective(Themes.first { it.id == "material" }))
@@ -650,7 +651,8 @@ private fun InstallWindowBody(file: File, onDone: () -> Unit) {
         try {
             val picked = withContext(Dispatchers.IO) { Installer.inspect(ctx, Uri.fromFile(file)) }
             val path = picked.files.first().path
-            val mod = withContext(Dispatchers.IO) { xposedInfo(ctx, path) }
+            // Pulse's own update: its Xposed entry is for LSPosed users only, not a box on every update
+            val mod = if (picked.pkg == ctx.packageName) null else withContext(Dispatchers.IO) { xposedInfo(ctx, path) }
             picked.xposed = mod != null
             xp = mod
             old = withContext(Dispatchers.IO) { oldApp(ctx, picked.pkg) }

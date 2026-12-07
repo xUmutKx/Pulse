@@ -149,13 +149,13 @@ object Updates {
         nm.notify(
             NOTIFICATION_ID,
             NotificationCompat.Builder(ctx, CHANNEL)
-                .setSmallIcon(R.drawable.ic_notif_terminal)
+                .setSmallIcon(R.drawable.ic_notif_download)
                 .setContentTitle(tr("Pulse ${release.version} is available", "Pulse ${release.version} hazır"))
                 .setContentText(release.notes.firstOrNull() ?: tr("A new version is ready to download.", "Yeni sürüm indirilmeye hazır."))
                 .setContentIntent(open)
                 .setAutoCancel(true)
                 .setOnlyAlertOnce(true)
-                .addAction(android.R.drawable.stat_sys_download, tr("Download", "İndir"), download)
+                .addAction(R.drawable.ic_notif_download, tr("Download", "İndir"), download)
                 .build()
         )
         prefs.edit().putString("notified", release.version).apply()

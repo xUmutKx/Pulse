@@ -221,6 +221,8 @@ object Downloads {
     var directOpen by mutableStateOf(false)
     /** Removing a finished download only takes it off the list: the file stays on the phone. Off at first. */
     var keepFiles by mutableStateOf(false)
+    /** The download manager wears AMOLED black (default) instead of the app's look. */
+    var amoled by mutableStateOf(true)
     /** A torrent that finds nobody to download from within 15 seconds gives way to another stream of the episode (a bigger one is fine, never under 200 MB). On at first. */
     var autoSwitch by mutableStateOf(true)
     /** On a Wi-Fi that blocks torrents (a school, a hotel), the torrents go over mobile data while they run (the rest of the phone keeps the Wi-Fi). */
@@ -254,6 +256,7 @@ object Downloads {
         dirPath = p.getString("dlDir", null) ?: defaultDir()
         directOpen = p.getBoolean("openDirect", false)
         keepFiles = p.getBoolean("dlKeepFiles", false)
+        amoled = p.getBoolean("dlAmoled", true)
         autoSwitch = p.getBoolean("dlAutoSwitch", true)
         torrentCell = p.getBoolean("dlTorrentCell", false)
         torrentAuto = p.getBoolean("dlTorrentAuto", true)
@@ -394,6 +397,11 @@ object Downloads {
     fun setAutoSwitch(ctx: Context, v: Boolean) {
         autoSwitch = v
         ctx.getSharedPreferences("p", Context.MODE_PRIVATE).edit().putBoolean("dlAutoSwitch", v).apply()
+    }
+
+    fun setAmoled(ctx: Context, v: Boolean) {
+        amoled = v
+        ctx.getSharedPreferences("p", Context.MODE_PRIVATE).edit().putBoolean("dlAmoled", v).apply()
     }
 
     fun setKeepFiles(ctx: Context, v: Boolean) {
@@ -685,7 +693,7 @@ object Downloads {
             total > 0 -> "$pct% · ${rate(sp.toFloat())}" + if (sp > 0) " · ${left((total - done) / sp)} left" else ""
             else -> "${Guard.gb(done)} · ${rate(sp.toFloat())}"
         }
-        return NotificationCompat.Builder(c, CH_RUN).setSmallIcon(android.R.drawable.stat_sys_download)
+        return NotificationCompat.Builder(c, CH_RUN).setSmallIcon(com.umutk.pulse.R.drawable.ic_notif_download)
             .setContentTitle(t.file.name).setContentText(text)
             .setProgress(100, pct, total <= 0 && !t.waiting)
             .setContentIntent(PendingIntent.getActivity(c, 0, openPage(c), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
@@ -717,7 +725,7 @@ object Downloads {
         if (ok) {
             // a finished APK opens the installer window; anything else opens with its app
             val open = runCatching { PendingIntent.getActivity(c, t.nid + 1, openIntent(c, t.file), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT) }.getOrNull() ?: page
-            b.setSmallIcon(android.R.drawable.stat_sys_download_done).setContentText("Download finished · ${Guard.gb(t.done.value)}")
+            b.setSmallIcon(com.umutk.pulse.R.drawable.ic_notif_download_done).setContentText("Download finished · ${Guard.gb(t.done.value)}")
                 .setContentIntent(open).addAction(0, "Open", open)
         } else {
             b.setSmallIcon(android.R.drawable.stat_notify_error).setContentText("Download failed: ${t.error.value}")
@@ -1420,7 +1428,7 @@ class DownloadService : Service() {
     }
 
     private fun note(): Notification =
-        NotificationCompat.Builder(this, CH_RUN).setSmallIcon(android.R.drawable.stat_sys_download)
+        NotificationCompat.Builder(this, CH_RUN).setSmallIcon(com.umutk.pulse.R.drawable.ic_notif_download)
             .setContentTitle("Pulse downloads").setContentText(Downloads.summary())
             .setContentIntent(PendingIntent.getActivity(this, 0, Downloads.openPage(this), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             .setGroup(GROUP).setGroupSummary(true)
@@ -1470,6 +1478,20 @@ private fun category(f: File): String = when (f.extension.lowercase()) {
 
 @Composable
 fun DownloadsPage() {
+    // the download manager's own look: AMOLED black by default (Downloads.amoled), else the app's look; swapped into Look.resolved
+    // while the page is on screen and put back when it leaves (the same way the Files page does it)
+    @Suppress("UNUSED_EXPRESSION") com.umutk.pulse.Look.theme
+    val savedLook = remember { com.umutk.pulse.Look.resolved }
+    com.umutk.pulse.Look.resolved = if (Downloads.amoled) com.umutk.pulse.amoledWindow() else savedLook
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { com.umutk.pulse.Look.resolved = savedLook } }
+    if (Downloads.amoled) androidx.compose.runtime.CompositionLocalProvider(
+        com.umutk.pulse.LocalWindowLook provides com.umutk.pulse.amoledBlackWindow(),
+        androidx.compose.material3.LocalContentColor provides Color.White,
+    ) { Box(Modifier.fillMaxSize().background(Color.Black)) { DownloadsPageBody() } } else DownloadsPageBody()
+}
+
+@Composable
+private fun DownloadsPageBody() {
     // no picture on this page: the chosen background shows behind the whole app
     androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
         // Series and movies is a page of its own: back goes to the downloads

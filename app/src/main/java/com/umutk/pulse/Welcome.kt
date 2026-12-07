@@ -339,18 +339,9 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "tune" to tr("SetEdit: phone settings with plain names, search and one-tap undo; display size, animations, developer options, status bar.", "SetEdit: sade adlı, aramalı ve tek dokunuşla geri alınan telefon ayarları; ekran boyutu, animasyonlar, geliştirici seçenekleri, durum çubuğu."),
-    "search" to tr("Circle to Search: AI answer as its own tab, browser by default, side panel in landscape, translate every language at once.", "Circle to Search: AI cevabı ayrı sekmede, varsayılan tarayıcı, yatayda yan panel, tüm dilleri aynı anda çeviri."),
-    "apps" to tr("Launcher: apps as large as folders, select several to uninstall, extra actions in app menus.", "Başlatıcı: klasör boyunda uygulamalar, çoklu seçip kaldırma, uygulama menüsünde ek eylemler."),
-    "music" to tr("Lock screen lyrics stay on after the screen wakes.", "Kilit ekranı sözleri ekran açılınca kaybolmaz."),
-    "battery" to tr("Game Hub menu service stops between games.", "Game Hub menü hizmeti oyunlar arasında durur."),
-    "calendar" to tr("Meal menu refreshes every Monday by itself; every day's pictures, drinks as drinks.", "Yemek menüsü her pazartesi kendini yeniler; her günün görseli, içecekler içecek olarak."),
-    "music" to tr("Music: Apple Music and Spotify moving artwork, Spotify sign-in, lyrics and Listen on Spotify.", "Müzik: Apple Music ve Spotify hareketli kapakları, Spotify girişi, sözleri ve Spotify'da dinle."),
-    "palette" to tr("Music: new BitChord look with your Spotify playlists; Automix beat-matched transitions.", "Müzik: Spotify listelerinle yeni BitChord görünümü; vuruşa denk Automix geçişleri."),
-    "note" to tr("Lyrics: Apple Music-like motion and more word-timed sources.", "Sözler: Apple Music gibi hareket ve daha çok kelime zamanlı kaynak."),
-    "image" to tr("Studio: photo, video and sound editor in ArtCraft's black look.", "Stüdyo: ArtCraft'ın siyah görünümünde foto, video ve ses düzenleyici."),
-    "bell" to tr("Island: codes, progress, calls, timers, navigation, network and battery.", "Island: kodlar, ilerleme, aramalar, zamanlayıcılar, navigasyon, ağ ve pil."),
-    "edit" to tr("Keyboard: bare icons, long suggestions on one line.", "Klavye: sade ikonlar, uzun öneriler tek satırda."),
+    "download" to tr("Download and update notifications show a download icon (no more >_).", "İndirme ve güncelleme bildirimlerinde indirme ikonu (artık >_ yok)."),
+    "palette" to tr("Download manager and install window in AMOLED black by default.", "İndirme yöneticisi ve kurulum penceresi varsayılan olarak AMOLED siyah."),
+    "check" to tr("Pulse's own update no longer shows the Xposed box.", "Pulse'un kendi güncellemesinde artık Xposed kutusu çıkmıyor."),
 )
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable

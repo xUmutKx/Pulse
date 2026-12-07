@@ -225,6 +225,9 @@ val LocalWindowLook = compositionLocalOf<PTheme> { Themes[0] }
 /** The AMOLED window: pure black, panels #111111, white text and accent, no colour. */
 fun amoledWindow(): PTheme = PTheme("amoled", "AMOLED", true, c(0xFF000000), c(0xFF111111), c(0xFFFFFFFF), c(0xFF9E9E9E), c(0xFFFFFFFF), c(0xFF2A2A2A), 16.dp, material = true)
 
+/** The AMOLED window of the installer and the download manager: pure black panel too, a 1 px grey edge marks it. */
+fun amoledBlackWindow(): PTheme = PTheme("amoled", "AMOLED", true, c(0xFF000000), c(0xFF000000), c(0xFFFFFFFF), c(0xFF9E9E9E), c(0xFFFFFFFF), c(0xFF2A2A2A), 16.dp, material = true)
+
 /** Material pop-up window in black and white only: no tint, accent black on light or white on dark. */
 fun monoWindow(t: PTheme): PTheme = if (t.dark) PTheme(t.id, t.name, true, c(0xFF000000), c(0xFF111111), c(0xFFFFFFFF), c(0xFF9E9E9E), c(0xFFFFFFFF), c(0xFF2A2A2A), t.radius, material = true)
     else PTheme(t.id, t.name, false, c(0xFFFFFFFF), c(0xFFF2F2F2), c(0xFF000000), c(0xFF5C5C5C), c(0xFF000000), c(0xFFCCCCCC), t.radius, material = true)
