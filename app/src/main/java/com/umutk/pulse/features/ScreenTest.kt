@@ -75,6 +75,26 @@ internal fun ScreenTestTool() {
     }
     running?.let { t ->
         Dialog(onDismissRequest = { running = null }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+            // the test fills the whole glass: the status bar, the camera cut-out and the corners too (the bars are hidden, the window reaches past them)
+            val view = androidx.compose.ui.platform.LocalView.current
+            androidx.compose.runtime.DisposableEffect(view) {
+                val w = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
+                if (w != null) {
+                    androidx.core.view.WindowCompat.setDecorFitsSystemWindows(w, false)
+                    w.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
+                    w.addFlags(android.view.WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN or android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    w.setDimAmount(0f)
+                    w.statusBarColor = android.graphics.Color.TRANSPARENT; w.navigationBarColor = android.graphics.Color.TRANSPARENT
+                    if (android.os.Build.VERSION.SDK_INT >= 28) w.attributes = w.attributes.apply {
+                        layoutInDisplayCutoutMode = if (android.os.Build.VERSION.SDK_INT >= 30) android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS else android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                    }
+                    androidx.core.view.WindowInsetsControllerCompat(w, w.decorView).apply {
+                        systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                        hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+                    }
+                }
+                onDispose { }
+            }
             Box(Modifier.fillMaxSize().background(Color.Black)) { RunTest(t) }
         }
     }
