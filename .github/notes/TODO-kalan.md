@@ -18,7 +18,7 @@ Tam liste ve yapılanlar: `TODO-next.md`. Burada yalnız açık işler var; biti
 - (yapıldı, denenmedi) Klavyenin herhangi bir dilinde gerçek olan kelime sessizce başka kelimeye çevrilmiyor (geldi→held, oto→to gibi).
 - (yapıldı, denenmedi) Öneriye uzun basınca iki seçenek çıkıyor: engelle / sözlüğe ekle; yüzen klavyede de çalışıyor; İ'li kelimelerin engeli artık tutuyor.
 - (yapıldı) 7 Ara klavye yedeğindeki 2279 yazım hatası ve 406 geri alınan düzeltme uygulamaya gömüldü.
-- Silip yeniden yazınca doğruya öğrenme: yalnız basılı tutulan silme tuşunda öğreniyor; harf harf silip yazınca da öğrensin.
+- (yapıldı, denenmedi) Harf harf silip doğrusunu yazınca öğrenme artık klavyenin her dilinde ve kullanılan kelimelerde de çalışıyor (önce yalnız düzenin dili sayılıyordu).
 - (yapıldı, denenmedi) Sözlükte olmayan ama gerçek kelimelerin başı olan kökler (geliyo, anlat) artık düzeltilmiyor; yerel yapay zekâ düzeltmesi kapalı.
 
 ## Müzik

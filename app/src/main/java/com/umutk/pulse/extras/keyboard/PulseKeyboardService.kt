@@ -1819,7 +1819,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             val lc = lang.locale
             val a = pk.lowercase(lc); val b = typed.lowercase(lc)
             if (out == typed && KeyboardPrefs.learn && !st.plain && !st.incognito && a != b && a.length >= 3 && b.length >= 3 && Math.abs(a.length - b.length) <= 2 &&
-                (KeyboardDictionary.similar(a, b) || KeyboardDictionary.similarLoose(a, b)) && KeyboardDictionary.isWord(st.lang, b)) { KeyboardDictionary.learnTypo(this, a, b); learnChain(a, b) }
+                (KeyboardDictionary.similar(a, b) || KeyboardDictionary.similarLoose(a, b)) && (dictCodes(st.lang).any { KeyboardDictionary.isWord(it, b) } || KeyboardDictionary.userCount(b) >= 3)) { KeyboardDictionary.learnTypo(this, a, b); learnChain(a, b) }
         }
         peak = null
         if (nameField && out.length >= 2 && !st.incognito && out.all { it.isLetter() || it == '\'' || it == '-' }) {
