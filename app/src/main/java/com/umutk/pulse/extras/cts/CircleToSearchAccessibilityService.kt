@@ -209,6 +209,27 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
         keepHomeBarHold()
         // Pulse: the screenshot toolbar (long capture, edit, share, delete) after every screenshot
         ShotBar.attach(this)
+        watchRotation()
+    }
+
+    /** A turn of the screen by half (landscape to the other landscape) changes no configuration: the display tells it, and the hold strip moves to the new bottom. */
+    private var rotationListener: android.hardware.display.DisplayManager.DisplayListener? = null
+    private fun watchRotation() {
+        if (rotationListener != null) return
+        val dm = getSystemService(Context.DISPLAY_SERVICE) as? android.hardware.display.DisplayManager ?: return
+        var last = -1
+        val l = object : android.hardware.display.DisplayManager.DisplayListener {
+            override fun onDisplayAdded(id: Int) {}
+            override fun onDisplayRemoved(id: Int) {}
+            override fun onDisplayChanged(id: Int) {
+                if (id != android.view.Display.DEFAULT_DISPLAY) return
+                val r = runCatching { dm.getDisplay(id).rotation }.getOrDefault(-1)
+                if (r == last) return
+                last = r
+                updateBottomEdgeOverlays()
+            }
+        }
+        runCatching { dm.registerDisplayListener(l, android.os.Handler(android.os.Looper.getMainLooper())); rotationListener = l }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -759,8 +780,13 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
         } else {
             null
         }
-        val screenW = bounds?.width() ?: dm.widthPixels
-        val screenH = bounds?.height() ?: dm.heightPixels
+        // the screen as it stands now (a game turns it): the strip sits on the edge that is the bottom in this rotation
+        val real = runCatching {
+            val d = (getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager).getDisplay(android.view.Display.DEFAULT_DISPLAY)
+            android.graphics.Point().also { pt -> @Suppress("DEPRECATION") d.getRealSize(pt) }
+        }.getOrNull()?.takeIf { it.x > 0 && it.y > 0 }
+        val screenW = real?.x ?: bounds?.width() ?: dm.widthPixels
+        val screenH = real?.y ?: bounds?.height() ?: dm.heightPixels
 
         val accent = statusBarPrimaryColor()
 
@@ -1262,6 +1288,8 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
         // The active window right now is the app the overlay will cover —
         // snapshot it so close can bring that exact app back.
         seedForegroundPackageFromActiveWindow()
+        // the app the search was opened over (the AI box may be told it, when that is turned on)
+        com.umutk.pulse.extras.cts.ui.CtsOpt.fromPackage = lastForegroundPackage
         val intent = Intent(this, OverlayActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION) // Disable animation for faster feel
@@ -2602,6 +2630,8 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         ShotBar.detach()
+        rotationListener?.let { l -> runCatching { (getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager).unregisterDisplayListener(l) } }
+        rotationListener = null
         super.onDestroy()
         instance = null
         runCatching { application.unregisterActivityLifecycleCallbacks(ownActivityTracker) }

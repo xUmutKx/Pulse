@@ -200,6 +200,16 @@ private fun CtsHome(close: () -> Unit) {
                 SetRow(ic("search"), tr("Search engines", "Arama motorları"), null, { page = "search" })
                 SetRow(ic("settings"), tr("All settings", "Tüm ayarlar"), null, { page = "" })
             }
+            SetSection(tr("Landscape", "Yatay"), ic("rotate")) {
+                LaunchedEffect(Unit) { com.umutk.pulse.extras.cts.ui.CtsOpt.load(ctx) }
+                val o = com.umutk.pulse.extras.cts.ui.CtsOpt
+                SetRow(ic("light"), tr("Dim the game", "Oyunu karart"), null, { o.landDim = !o.landDim; o.save(ctx) }) {
+                    PSwitch(o.landDim, { o.landDim = it; o.save(ctx) })
+                }
+                SetRow(ic("keyboard"), tr("Floating keyboard", "Yüzen klavye"), null, { o.landFloatKb = !o.landFloatKb; o.save(ctx) }) {
+                    PSwitch(o.landFloatKb, { o.landFloatKb = it; o.save(ctx) })
+                }
+            }
             SetSection(tr("Look", "Görünüm"), ic("palette")) {
                 SetRow(ic("palette"), tr("Look", "Görünüm"), CtsPrefs.looks.first { it.first == CtsPrefs.look }.second, { dlg = "look" })
                 SetRow(ic("light"), "AMOLED", null, { CtsPrefs.amoled = !CtsPrefs.amoled; CtsPrefs.save(ctx); CtsPrefs.apply() }) {

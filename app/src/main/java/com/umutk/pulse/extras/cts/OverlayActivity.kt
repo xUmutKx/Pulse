@@ -80,7 +80,7 @@ class OverlayActivity : ComponentActivity() {
         updateOverride(intent)
 
         // the search's own dark mode (on by default) or the app's AMOLED: the sheets and the bars are black, never Material white
-        CtsPrefs.load(this)
+        CtsPrefs.load(this); com.umutk.pulse.extras.cts.ui.CtsOpt.load(this)
         val darkUi = CtsPrefs.amoled || runCatching { com.umutk.pulse.extras.cts.utils.UIPreferences(this).isDarkMode() }.getOrDefault(true)
         setContent {
             CircleToSearchTheme(darkTheme = true) {

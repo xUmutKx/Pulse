@@ -136,7 +136,7 @@
 - App manager: hidden (Game Hub) app sizes show 0.0 MB -> read size like Files does. (done)
 
 ### CTS
-- Landscape (while gaming): hold the bottom of the screen opens it; sheet only on the bottom-right side, full height; game blur off; floating keyboard in landscape by default (setting, off).
+- Landscape (while gaming): hold the bottom of the screen opens it; sheet only on the bottom-right side, full height; game blur off; floating keyboard in landscape by default (setting, off). (done)
 - With normal keyboard open the search bar must stay visible.
 - Search-with icons bigger; default black/white drawn icons (no letters).
 - Remove Fluent icons from CTS: Material icons by default. (done)

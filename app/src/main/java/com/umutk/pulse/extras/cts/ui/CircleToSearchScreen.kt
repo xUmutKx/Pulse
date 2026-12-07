@@ -2162,27 +2162,23 @@ fun CircleToSearchScreen(
         }
     }
 
-    Surface(
-        color = Color.Transparent,
-        tonalElevation = 0.dp
-    ) {
-        androidx.compose.material3.BottomSheetScaffold(
-            scaffoldState = scaffoldState,
-            sheetPeekHeight = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.55f), // Dynamic 55% peek
-            containerColor = Color.Transparent,
-            sheetContainerColor = Color.Transparent,
-            sheetContentColor = MaterialTheme.colorScheme.onSurface,
-            sheetDragHandle = null,
-            sheetSwipeEnabled = true,
-            sheetContent = {
+    // landscape (a game): the results take the right half at full height, the rest of the screen stays as it is
+    val ctsLand = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    LaunchedEffect(Unit) { CtsOpt.load(context) }
+    // landscape: the floating keyboard while typing here (a setting, off by default)
+    androidx.compose.runtime.DisposableEffect(ctsLand, CtsOpt.landFloatKb) {
+        val on = ctsLand && CtsOpt.landFloatKb
+        if (on) com.umutk.pulse.extras.keyboard.KeyboardPrefs.floatSession = true
+        onDispose { if (on) com.umutk.pulse.extras.keyboard.KeyboardPrefs.floatSession = false }
+    }
+    val sheetBody: @Composable () -> Unit = {
                 // Bottom Sheet Content (Results)
                 // Background tracks the loaded page's own background color so the
                 // tab strip matches the webpage instead of Material surface colors.
                 Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(800.dp)
-                        .background(pageBackgroundColor, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                        .then(if (ctsLand) Modifier.fillMaxSize() else Modifier.fillMaxWidth().height(800.dp))
+                        .background(pageBackgroundColor, if (ctsLand) RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp) else RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
                 ) {
                 // Drag pill — visual affordance for the half-expanded sheet
                 Box(
@@ -2589,7 +2585,7 @@ fun CircleToSearchScreen(
                     // expands the sheet on the first touch; once expanded it
                     // disappears and the page is fully interactive. Not shown in the
                     // preload-placeholder state (that state has its own shield).
-                    if (scaffoldState.bottomSheetState.targetValue != SheetValue.Expanded &&
+                    if (!ctsLand && scaffoldState.bottomSheetState.targetValue != SheetValue.Expanded &&
                         (selectedInitialized || selectedPendingAuto)
                     ) {
                         Box(
@@ -2614,7 +2610,22 @@ fun CircleToSearchScreen(
                     if (aiTab) aiImage?.let { b -> Box(Modifier.fillMaxSize().background(Color.Black)) { CtsImageAi(b) { c -> createPrivacyWebView(c) } } }
                 }
             }
-        }
+    }
+    Surface(
+        color = Color.Transparent,
+        tonalElevation = 0.dp
+    ) {
+      Box(Modifier.fillMaxSize()) {
+        androidx.compose.material3.BottomSheetScaffold(
+            scaffoldState = scaffoldState,
+            // landscape: the sheet itself is a hair (its state still opens and closes the side panel drawn below)
+            sheetPeekHeight = if (ctsLand) 1.dp else (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.55f), // Dynamic 55% peek
+            containerColor = Color.Transparent,
+            sheetContainerColor = Color.Transparent,
+            sheetContentColor = MaterialTheme.colorScheme.onSurface,
+            sheetDragHandle = null,
+            sheetSwipeEnabled = !ctsLand,
+            sheetContent = { if (ctsLand) Box(Modifier.fillMaxWidth().height(1.dp)) else sheetBody() }
     ) { _ ->
         // Root Box
         Box(
@@ -2653,7 +2664,8 @@ fun CircleToSearchScreen(
                         alpha = if (isTranslatorMode) 0f else 1f
                         compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
                     }) {
-                        val dimAlpha = 0.08f
+                        // landscape (a game): nothing laid over the picture unless it is turned on
+                        val dimAlpha = if (ctsLand && !CtsOpt.landDim) 0f else 0.08f
                         
                         // 1. Draw global dim
                         drawRect(Color.Black.copy(alpha = dimAlpha))
@@ -4492,6 +4504,16 @@ fun CircleToSearchScreen(
         }
     }
 }
+        // landscape: the results on the right half, full height; the left half (the game) stays free
+        val st = scaffoldState.bottomSheetState
+        if (ctsLand && (st.currentValue != SheetValue.Hidden || st.targetValue != SheetValue.Hidden)) {
+            Box(
+                Modifier.align(Alignment.TopEnd).fillMaxHeight().fillMaxWidth(.5f).zIndex(2800f)
+                    .statusBarsPadding()
+                    .pointerInput(Unit) { detectTapGestures {} }
+            ) { sheetBody() }
+        }
+      }
 }
 }
 
