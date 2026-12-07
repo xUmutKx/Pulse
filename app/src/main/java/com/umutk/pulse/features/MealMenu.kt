@@ -383,6 +383,39 @@ object MealMenu {
         am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.timeInMillis, pending)
     }
 
+    // ---- the weekly refresh: Monday 09:00 the page is read again; when it holds no day of this week yet, it is tried
+    // again the next morning at 09:00, at most 5 mornings, then it waits for the next Monday ----
+    private fun wpi(c: Context, flags: Int) = PendingIntent.getBroadcast(c, 4419, Intent(c, MealMenuReceiver::class.java).setAction("com.umutk.pulse.MEAL_WEEK"), flags or PendingIntent.FLAG_IMMUTABLE)
+    fun tries(c: Context) = p(c).getInt("week_tries", 0)
+
+    /** Sets the next weekly read: the next morning while retries are left, else the next Monday 09:00. */
+    fun scheduleWeek(c: Context) {
+        val am = c.getSystemService(AlarmManager::class.java) ?: return
+        wpi(c, PendingIntent.FLAG_NO_CREATE)?.let { am.cancel(it) }
+        if (url(c).isEmpty()) return
+        val now = Calendar.getInstance()
+        val at = Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 9); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }
+        val t = tries(c)
+        if (t in 1..4) { if (!at.after(now)) at.add(Calendar.DAY_OF_YEAR, 1) }
+        else while (at.get(Calendar.DAY_OF_WEEK) != Calendar.MONDAY || !at.after(now)) at.add(Calendar.DAY_OF_YEAR, 1)
+        val pending = wpi(c, PendingIntent.FLAG_UPDATE_CURRENT) ?: return
+        runCatching { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.timeInMillis, pending) }
+    }
+
+    /** True when the menu holds a day of this week from today on (the new week's menu is out). */
+    fun hasThisWeek(days: List<Day>): Boolean {
+        val today = todayKey(0); val end = todayKey(7)
+        return days.any { it.key.isNotEmpty() && it.key >= today && it.key < end }
+    }
+
+    /** One weekly read (background thread). Never throws. */
+    fun weekRun(c: Context) {
+        val days = runCatching { kotlinx.coroutines.runBlocking { load(c) } }.getOrDefault(emptyList())
+        val ok = hasThisWeek(days)
+        val t = tries(c)
+        p(c).edit().putInt("week_tries", if (ok || t >= 5) 0 else t + 1).apply()
+    }
+
     fun show(c: Context, d: Day) {
         val nm = c.getSystemService(NotificationManager::class.java) ?: return
         if (android.os.Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(com.umutk.pulse.QuietChannel(CH, tr("Meal menu", "Yemek menüsü"), NotificationManager.IMPORTANCE_DEFAULT))
@@ -399,8 +432,14 @@ object MealMenu {
 /** The notice: the page is read again, the day due is shown, and the next notice is set (after a reboot too). */
 class MealMenuReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
-        if (i.action == Intent.ACTION_BOOT_COMPLETED || i.action == Intent.ACTION_MY_PACKAGE_REPLACED) { MealMenu.schedule(c); return }
+        if (i.action == Intent.ACTION_BOOT_COMPLETED || i.action == Intent.ACTION_MY_PACKAGE_REPLACED) { runCatching { MealMenu.schedule(c); MealMenu.scheduleWeek(c) }; return }
         val done = goAsync()
+        if (i.action == "com.umutk.pulse.MEAL_WEEK") {
+            Thread {
+                try { runCatching { MealMenu.weekRun(c) } } finally { runCatching { MealMenu.scheduleWeek(c) }; done.finish() }
+            }.start()
+            return
+        }
         Thread {
             try {
                 val days = runCatching { kotlinx.coroutines.runBlocking { MealMenu.load(c) } }.getOrDefault(emptyList()).ifEmpty { MealMenu.cached(c) }
@@ -432,6 +471,7 @@ internal fun MealMenuTool() {
             val got = MealMenu.load(ctx, url).ifEmpty { MealMenu.loadRendered(ctx, url) }
             busy = false; failed = got.isEmpty()
             if (got.isNotEmpty()) { days = got; pick = MealMenu.dayNow(ctx, got)?.key; MealMenu.schedule(ctx) }
+            MealMenu.scheduleWeek(ctx)
         }
     }
     LaunchedEffect(Unit) { if (url.isNotBlank()) go() }
