@@ -228,12 +228,12 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
     // a word or two alone: the AI is asked what it is (the search below stays the plain words)
     var aiQ by remember(cur) { mutableStateOf(CtsOwnData.explainAsk(cur) + CtsOpt.aiNote(ctxH, CtsOwnData.isTurkish(cur))) }
     var page by remember(cur) { mutableStateOf<CtsOwnData.Page?>(null) }
-    var picsOpen by remember(cur) { mutableStateOf(false) }
+    var picsOpen by remember(cur) { mutableStateOf(true) }
     // Lens-like tabs: everything, only the pictures (visual matches), only the web
     var tab by remember(cur) { mutableStateOf(0) }
     var aiTall by remember(cur) { mutableStateOf(false) }
     // the AI box is shut until its name is tapped: only then is the answer asked for (one search line on the page, the AI's own line inside the box)
-    val aiOpen = tab == 3
+    val aiOpen = tab == 0
     var aiView by remember { mutableStateOf<WebView?>(null) }
     val ctxNow = androidx.compose.ui.platform.LocalContext.current
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { CtsSpeak.stop() } }
@@ -264,7 +264,7 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
         }
         item(key = "tabs") {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 12.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(tr("All", "Tümü"), tr("Visual matches", "Görsel eşleşmeler"), tr("Web", "Web"), "AI").forEachIndexed { i, t ->
+                listOf(tr("All", "Tümü"), tr("Visual matches", "Görsel eşleşmeler"), tr("Web", "Web")).forEachIndexed { i, t ->
                     Text(t, color = if (tab == i) Color.Black else ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(if (tab == i) link else card).border(1.dp, if (tab == i) link else line, RoundedCornerShape(16.dp)).clickable { tab = i }.padding(horizontal = 14.dp, vertical = 7.dp))
                 }
@@ -295,8 +295,8 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                 }
             }
         }
-        // Google's AI answer, in a box of its own on top
-        if (tab == 3) item(key = "ai") {
+        // the AI answer, on top of "All" (folded to a few lines until tapped)
+        if (tab == 0) item(key = "ai") {
             Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).clip(RoundedCornerShape(18.dp)).border(1.dp, line, RoundedCornerShape(18.dp)).animateContentSize()) {
                 Row(Modifier.fillMaxWidth().clickable { aiTall = !aiTall }.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     CtsSparkle(Modifier.size(20.dp), true)
@@ -389,7 +389,7 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                     }
                 }
             }
-            if (tab != 3 && p.hits.isEmpty() && p.pics.isEmpty()) item(key = "none") { Text(tr("No results", "Sonuç yok"), color = sub, fontSize = 14.sp, modifier = Modifier.padding(24.dp)) }
+            if (p.hits.isEmpty() && p.pics.isEmpty()) item(key = "none") { Text(tr("No results", "Sonuç yok"), color = sub, fontSize = 14.sp, modifier = Modifier.padding(24.dp)) }
         }
     }
 }

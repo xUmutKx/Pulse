@@ -2321,7 +2321,9 @@ fun CircleToSearchScreen(
                         isSearching = false
                         return@LaunchedEffect
                     }
-                    val overrideMethod = searchModeOverride?.let { if (it) "lens" else "multi" }
+                    // an opened/uploaded picture always goes to Pulse's own AI page first (never straight to Google); Lens is a button there
+                    val fromUpload = uploadedImage != null && selectedBitmap === uploadedImage
+                    val overrideMethod = if (fromUpload) "multi" else searchModeOverride?.let { if (it) "lens" else "multi" }
                     val method = overrideMethod ?: searchMethodPref
                     val alreadyRan = lastRanBitmap === selectedBitmap && lastRanMethod == method
                     if (askEveryTime && overrideMethod == null) {

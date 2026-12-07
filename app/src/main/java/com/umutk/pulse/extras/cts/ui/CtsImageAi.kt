@@ -184,6 +184,13 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
                     }
                 }, contentAlignment = Alignment.Center) { CIc(if (CtsSpeak.speaking) "stop" else "volume", sub, 18.dp) }
                 Box(Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).clickable { aiView?.url?.takeIf { it.startsWith("http") }?.let { ctsOpenInBrowser(ctx, it) } }, contentAlignment = Alignment.Center) { CIc("globe", sub, 18.dp) }
+                // the same picture to Google Lens, only on purpose
+                Box(Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).clickable {
+                    runCatching {
+                        val path = com.umutk.pulse.extras.cts.utils.ImageUtils.saveBitmap(ctx, bmp)
+                        com.umutk.pulse.extras.cts.ui.components.searchWithGoogleLens(android.net.Uri.fromFile(java.io.File(path)), ctx)
+                    }
+                }, contentAlignment = Alignment.Center) { CIc("image", sub, 18.dp) }
                 Spacer(Modifier.width(4.dp))
                 CIc(if (aiTall) "up" else "down", sub, 16.dp)
             }
