@@ -92,7 +92,9 @@ data class DrawerTileFit(
             val root = tile.root
             val height = if (rowPx > 0) rowPx else ViewGroup.LayoutParams.WRAP_CONTENT
             if (root.layoutParams.height != height) root.layoutParams = root.layoutParams.apply { this.height = height }
-            val gravity = if (rowPx > 0) Gravity.CENTER else Gravity.CENTER_HORIZONTAL
+            // Pulse: every tile of a row starts at the same top (the icons line up), whatever its label or height; centred, a folder
+            // whose name was missing sat lower than the apps beside it
+            val gravity = Gravity.CENTER_HORIZONTAL or Gravity.TOP
             if (root.gravity != gravity) root.gravity = gravity
             if (root.paddingTop != fit.paddingPx || root.paddingBottom != fit.paddingPx) {
                 root.setPadding(root.paddingLeft, fit.paddingPx, root.paddingRight, fit.paddingPx)

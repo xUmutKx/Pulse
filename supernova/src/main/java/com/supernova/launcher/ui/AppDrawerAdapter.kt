@@ -892,4 +892,4 @@ class AppDrawerAdapter(
 }
 
 /** Pulse: the share of an app icon's box left empty on each side in the drawer grid, so it matches a folder's plate. */
-private const val APP_ICON_INSET = 0.07f
+private const val APP_ICON_INSET = 0.035f
