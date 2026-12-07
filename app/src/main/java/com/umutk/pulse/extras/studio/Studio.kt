@@ -130,6 +130,66 @@ internal class Edit {
     var filter by mutableStateOf("none")
     var mute by mutableStateOf(false)
     var audioOnly by mutableStateOf(false)
+    // FilmCraft: colour, transform, look and title
+    var hue by mutableFloatStateOf(0f)
+    var light by mutableFloatStateOf(0f)
+    var flipH by mutableStateOf(false)
+    var flipV by mutableStateOf(false)
+    var zoom by mutableFloatStateOf(1f)
+    var aspect by mutableStateOf("orig")
+    var look by mutableStateOf("none")
+    var text by mutableStateOf("")
+    var textSize by mutableFloatStateOf(48f)
+    var textPos by mutableStateOf("bottom")
+    var textColor by mutableIntStateOf(0xFFFFFFFF.toInt())
+}
+
+/** The looks of FilmCraft's Effects panel: key, English and Turkish name, a swatch. */
+internal val FILM_LOOKS = listOf(
+    Triple("none", "None" to "Yok", 0xFF808080), Triple("gray", "Mono" to "Siyah beyaz", 0xFF9E9E9E), Triple("sepia", "Sepia" to "Sepya", 0xFFA67B4F),
+    Triple("warm", "Warm" to "Sıcak", 0xFFE8A04A), Triple("cool", "Cool" to "Soğuk", 0xFF4A90E8), Triple("vintage", "Vintage" to "Eski", 0xFFB59A6B),
+    Triple("noir", "Noir" to "Kara film", 0xFF303030), Triple("vivid", "Vivid" to "Canlı", 0xFFE84A8A), Triple("fade", "Faded" to "Soluk", 0xFFBFB6A8),
+    Triple("invert", "Invert" to "Ters", 0xFF4AE8D0),
+)
+
+/** A 3x3 colour mix (rows: out r, g, b) as media3's column-major 4x4 RGB matrix. */
+private fun mix(m: FloatArray, off: Float = 0f): androidx.media3.effect.RgbMatrix {
+    val a = floatArrayOf(m[0], m[3], m[6], 0f, m[1], m[4], m[7], 0f, m[2], m[5], m[8], 0f, off, off, off, 1f)
+    return androidx.media3.effect.RgbMatrix { _, _ -> a }
+}
+
+/** Every picture change of [e], for the export and (without speed) for the live preview. */
+@OptIn(UnstableApi::class)
+internal fun videoEffects(e: Edit, preview: Boolean): List<androidx.media3.common.Effect> = buildList {
+    if (!preview && e.speed != 1f) add(SpeedChangeEffect(e.speed))
+    if (!preview && e.rotate != 0) add(ScaleAndRotateTransformation.Builder().setRotationDegrees(-e.rotate.toFloat()).build())
+    if (e.flipH || e.flipV || e.zoom != 1f) add(ScaleAndRotateTransformation.Builder().setScale((if (e.flipH) -1f else 1f) * e.zoom, (if (e.flipV) -1f else 1f) * e.zoom).build())
+    when (e.aspect) {
+        "9:16" -> 9f / 16f; "1:1" -> 1f; "16:9" -> 16f / 9f; "4:5" -> 4f / 5f; else -> null
+    }?.let { add(androidx.media3.effect.Presentation.createForAspectRatio(it, androidx.media3.effect.Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP)) }
+    if (e.bright != 0f) add(Brightness(e.bright))
+    if (e.contrast != 0f) add(Contrast(e.contrast))
+    if (e.sat != 0f || e.hue != 0f || e.light != 0f) add(HslAdjustment.Builder().adjustSaturation(e.sat).adjustHue(e.hue).adjustLightness(e.light).build())
+    when (if (e.look == "none") e.filter else e.look) {
+        "gray" -> add(RgbFilter.createGrayscaleFilter())
+        "invert" -> add(RgbFilter.createInvertedFilter())
+        "sepia" -> add(mix(floatArrayOf(.393f, .769f, .189f, .349f, .686f, .168f, .272f, .534f, .131f)))
+        "warm" -> add(mix(floatArrayOf(1.1f, 0f, 0f, 0f, 1.02f, 0f, 0f, 0f, .85f)))
+        "cool" -> add(mix(floatArrayOf(.9f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1.15f)))
+        "vintage" -> add(mix(floatArrayOf(.7f, .35f, .1f, .25f, .7f, .1f, .2f, .3f, .5f), .04f))
+        "noir" -> { add(RgbFilter.createGrayscaleFilter()); add(Contrast(.35f)) }
+        "vivid" -> { add(HslAdjustment.Builder().adjustSaturation(35f).build()); add(Contrast(.12f)) }
+        "fade" -> add(mix(floatArrayOf(.8f, .1f, .05f, .08f, .8f, .07f, .06f, .1f, .78f), .08f))
+    }
+    if (e.text.isNotBlank()) {
+        val sp = android.text.SpannableString(e.text)
+        sp.setSpan(android.text.style.ForegroundColorSpan(e.textColor), 0, sp.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        sp.setSpan(android.text.style.AbsoluteSizeSpan(e.textSize.toInt()), 0, sp.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        sp.setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, sp.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        val y = when (e.textPos) { "top" -> .8f; "center" -> 0f; else -> -.8f }
+        val set = androidx.media3.effect.OverlaySettings.Builder().setBackgroundFrameAnchor(0f, y).setOverlayFrameAnchor(0f, if (y > 0f) 1f else if (y < 0f) -1f else 0f).build()
+        add(androidx.media3.effect.OverlayEffect(com.google.common.collect.ImmutableList.of<androidx.media3.effect.TextureOverlay>(androidx.media3.effect.TextOverlay.createStaticTextOverlay(sp, set))))
+    }
 }
 
 /**
@@ -296,14 +356,7 @@ internal suspend fun export(c: Context, u: Uri, out: File, e: Edit, dur: Int, au
                 putChannelMixingMatrix(ChannelMixingMatrix.create(2, 2).scaleBy(e.volume))
             })
         }
-        val vfx = if (audio || e.audioOnly) emptyList() else buildList<androidx.media3.common.Effect> {
-            if (e.speed != 1f) add(SpeedChangeEffect(e.speed))
-            if (e.rotate != 0) add(ScaleAndRotateTransformation.Builder().setRotationDegrees(-e.rotate.toFloat()).build())
-            if (e.bright != 0f) add(Brightness(e.bright))
-            if (e.contrast != 0f) add(Contrast(e.contrast))
-            if (e.sat != 0f) add(HslAdjustment.Builder().adjustSaturation(e.sat).build())
-            when (e.filter) { "gray" -> add(RgbFilter.createGrayscaleFilter()); "invert" -> add(RgbFilter.createInvertedFilter()) }
-        }
+        val vfx = if (audio || e.audioOnly) emptyList() else videoEffects(e, false)
         val edited = EditedMediaItem.Builder(item).setEffects(Effects(aps, vfx)).setRemoveAudio(e.mute && !audio).setRemoveVideo(audio || e.audioOnly).build()
         val t = Transformer.Builder(c).setAudioMimeType(MimeTypes.AUDIO_AAC).apply { if (!audio && !e.audioOnly) setVideoMimeType(MimeTypes.VIDEO_H264) }
             .addListener(object : Transformer.Listener {

@@ -11,6 +11,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -99,11 +101,18 @@ private fun rememberEditPlayer(u: Uri, e: Edit): Triple<ExoPlayer, () -> Int, ()
             delay(100)
         }
     }
+    // the picture effects show live in the Program monitor (debounced: a slider drag does not rebuild the GL chain every frame)
+    LaunchedEffect(e.bright, e.contrast, e.sat, e.hue, e.light, e.filter, e.look, e.flipH, e.flipV, e.zoom, e.aspect, e.text, e.textSize, e.textPos, e.textColor) {
+        delay(180); runCatching { player.setVideoEffects(videoEffects(e, true)) }
+    }
     LaunchedEffect(e.speed, e.pitch, e.volume, e.mute) { player.playbackParameters = PlaybackParameters(e.speed, e.pitch); player.volume = if (e.mute) 0f else e.volume.coerceIn(0f, 1f) }
     return Triple(player, { dur }, { pos })
 }
 
-private fun reset(e: Edit) { e.start = 0f; e.end = 1f; e.speed = 1f; e.pitch = 1f; e.volume = 1f; e.rotate = 0; e.bright = 0f; e.contrast = 0f; e.sat = 0f; e.filter = "none"; e.mute = false; e.audioOnly = false }
+private fun reset(e: Edit) {
+    e.start = 0f; e.end = 1f; e.speed = 1f; e.pitch = 1f; e.volume = 1f; e.rotate = 0; e.bright = 0f; e.contrast = 0f; e.sat = 0f; e.filter = "none"; e.mute = false; e.audioOnly = false
+    e.hue = 0f; e.light = 0f; e.flipH = false; e.flipV = false; e.zoom = 1f; e.aspect = "orig"; e.look = "none"; e.text = ""; e.textSize = 48f; e.textPos = "bottom"; e.textColor = 0xFFFFFFFF.toInt()
+}
 
 /**
  * Mini FilmCraft, laid out like its default "Editing" workspace: the Program monitor with its timecode and transport,
@@ -180,6 +189,13 @@ internal fun FilmCraft(u: Uri, onHome: () -> Unit, onOpen: () -> Unit) {
         CrHeader(pal, tr("Motion", "Hareket"))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             CrText(pal, "${e.rotate}°", icon = "rotate-cw") { e.rotate = (e.rotate + 90) % 360 }
+            CrText(pal, tr("Flip", "Yatay çevir"), on = e.flipH, icon = "arrow-left-right") { e.flipH = !e.flipH }
+            CrText(pal, tr("Flip V", "Dikey çevir"), on = e.flipV) { e.flipV = !e.flipV }
+        }
+        CrSlider(pal, tr("Scale", "Ölçek"), e.zoom * 100, 100f..300f, { "${it.toInt()}%" }) { e.zoom = (it / 5).toInt() * 5 / 100f }
+        CrHeader(pal, tr("Frame", "Kare"))
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("orig" to tr("Original", "Özgün"), "9:16" to "9:16", "1:1" to "1:1", "4:5" to "4:5", "16:9" to "16:9").forEach { (k, n) -> CrText(pal, n, on = e.aspect == k, icon = if (k == "orig") "crop" else null) { e.aspect = k } }
         }
         CrHeader(pal, tr("Time Remapping", "Zaman eşleme"))
         CrSlider(pal, tr("Speed", "Hız"), e.speed, .25f..4f, { "%.2f×".format(it) }) { e.speed = (it * 20).toInt() / 20f }
@@ -187,12 +203,47 @@ internal fun FilmCraft(u: Uri, onHome: () -> Unit, onOpen: () -> Unit) {
         Text("${timecode((e.start * dur).toLong())}  –  ${timecode((e.end * dur).toLong())}", color = hot, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
     }
     val lumetri = CrTab("contrast", tr("Lumetri Color", "Lumetri renk")) {
+        CrHeader(pal, tr("Basic Correction", "Temel düzeltme"))
         CrSlider(pal, tr("Exposure", "Pozlama"), e.bright * 100, -60f..60f) { e.bright = it / 100f }
         CrSlider(pal, tr("Contrast", "Kontrast"), e.contrast * 100, -60f..60f) { e.contrast = it / 100f }
+        CrSlider(pal, tr("Highlights", "Açıklık"), e.light, -50f..50f) { e.light = it }
+        CrHeader(pal, tr("Creative", "Yaratıcı"))
         CrSlider(pal, tr("Saturation", "Doygunluk"), e.sat, -100f..100f) { e.sat = it }
-        CrHeader(pal, "Look")
+        CrSlider(pal, tr("Hue", "Ton"), e.hue, -180f..180f, { "${it.toInt()}°" }) { e.hue = it }
+    }
+    val effects = CrTab("sparkles", tr("Effects", "Efektler")) {
+        CrHeader(pal, tr("Looks", "Görünümler"))
+        // a grid of swatches, three to a row, the chosen one ringed
+        FILM_LOOKS.chunked(3).forEach { row ->
+            Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                row.forEach { (k, n, col) ->
+                    val on = (if (e.look == "none") e.filter else e.look) == k || (k == "none" && e.look == "none" && e.filter == "none")
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(6.dp)).background(if (on) pal.sel else pal.field)
+                        .border(if (on) 2.dp else 1.dp, if (on) pal.accent else pal.border, RoundedCornerShape(6.dp))
+                        .clickable { e.look = k; e.filter = "none" }.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.fillMaxWidth().height(30.dp).clip(RoundedCornerShape(4.dp)).background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(col), Color(col).copy(alpha = .45f)))))
+                        Text(tr(n.first, n.second), color = pal.text, fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
+                    }
+                }
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+    val title = CrTab("type", tr("Text", "Yazı")) {
+        androidx.compose.material3.OutlinedTextField(e.text, { e.text = it }, Modifier.fillMaxWidth(), singleLine = false, maxLines = 3,
+            placeholder = { Text(tr("Title", "Başlık"), color = pal.faint, fontSize = 13.sp) },
+            textStyle = androidx.compose.ui.text.TextStyle(color = pal.text, fontSize = 14.sp),
+            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedBorderColor = pal.accent, unfocusedBorderColor = pal.border, cursorColor = pal.accent))
+        CrSlider(pal, tr("Size", "Boyut"), e.textSize, 16f..140f) { e.textSize = it }
+        CrHeader(pal, tr("Position", "Konum"))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("none" to tr("None", "Yok"), "gray" to tr("Mono", "Tek renk"), "invert" to tr("Invert", "Ters")).forEach { (k, n) -> CrText(pal, n, on = e.filter == k) { e.filter = k } }
+            listOf("top" to tr("Top", "Üst"), "center" to tr("Middle", "Orta"), "bottom" to tr("Bottom", "Alt")).forEach { (k, n) -> CrText(pal, n, on = e.textPos == k) { e.textPos = k } }
+        }
+        CrHeader(pal, tr("Colour", "Renk"))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(0xFFFFFFFF, 0xFF000000, 0xFFFFD54F, 0xFFFF5252, 0xFF40C4FF, 0xFF69F0AE).forEach { col ->
+                Box(Modifier.size(28.dp).clip(CircleShape).background(Color(col)).border(if (e.textColor == col.toInt()) 3.dp else 1.dp, if (e.textColor == col.toInt()) pal.accent else pal.border, CircleShape).clickable { e.textColor = col.toInt() })
+            }
         }
     }
     val sound = CrTab("volume", tr("Essential Sound", "Temel ses")) {
@@ -212,8 +263,12 @@ internal fun FilmCraft(u: Uri, onHome: () -> Unit, onOpen: () -> Unit) {
             CrBtn(pal, "move", on = tool == "select") { tool = "select" }
             CrBtn(pal, "scissors", on = tool == "razor") { tool = "razor" }
             CrBtn(pal, "hand", on = tool == "hand") { tool = "hand" }
+            CrBtn(pal, "crop", on = e.aspect != "orig") { e.aspect = listOf("orig", "9:16", "1:1", "4:5", "16:9").let { it[(it.indexOf(e.aspect) + 1) % it.size] } }
+            CrBtn(pal, "arrow-left-right", on = e.flipH) { e.flipH = !e.flipH }
+            CrBtn(pal, "rotate-cw") { e.rotate = (e.rotate + 90) % 360 }
+            CrBtn(pal, "type", on = e.text.isNotBlank()) { if (e.text.isBlank()) e.text = tr("Title", "Başlık") else e.text = "" }
         },
-        groups = listOf(listOf(effectControls, lumetri), listOf(sound)),
+        groups = listOf(listOf(effectControls, effects, lumetri), listOf(title, sound)),
         status = if (busy) tr("Exporting…", "Dışa aktarılıyor…") else "${timecode(((e.end - e.start) * dur / e.speed).toLong())}  ·  ${"%.2f".format(e.speed)}×",
         bottom = {
             // Timeline: timecode, ruler, V1 with frames, A1, the in/out range shaded outside, the playhead
@@ -258,6 +313,9 @@ internal fun FilmCraft(u: Uri, onHome: () -> Unit, onOpen: () -> Unit) {
                         drawRect(shade.copy(alpha = .75f), Offset(0f, rh), Size(e.start * size.width, size.height - rh))
                         drawRect(shade.copy(alpha = .75f), Offset(e.end * size.width, rh), Size((1 - e.end) * size.width, size.height - rh))
                         drawRect(playhead.copy(alpha = .35f), Offset(e.start * size.width, 0f), Size((e.end - e.start) * size.width, rh * .45f))
+                        // the in and out edges as Premiere's yellow trim handles, and a title bar on V1 when a title is set
+                        listOf(e.start, e.end).forEach { f -> val x = f * size.width; drawRect(Color(0xFFF5C518), Offset(x - 2f, rh), Size(4f, size.height - rh)) }
+                        if (e.text.isNotBlank()) drawRect(Color(0xFF9B59D0).copy(alpha = .85f), Offset(e.start * size.width, rh + 2), Size((e.end - e.start) * size.width, 6f * density))
                         if (dur > 0) { val px = pos.toFloat() / dur * size.width; drawLine(playhead, Offset(px, 0f), Offset(px, size.height), 2f); drawRect(playhead, Offset(px - 5, 0f), Size(10f, rh * .6f)) }
                     }
                 }

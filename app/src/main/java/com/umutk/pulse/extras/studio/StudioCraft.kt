@@ -308,6 +308,7 @@ internal fun CraftShell(
             if (undo != null) CrBtn(pal, "undo-2", enabled = canUndo) { undo() }
             if (redo != null) CrBtn(pal, "redo-2", enabled = canRedo) { redo() }
             actions()
+            if (groups.isNotEmpty() && !full) CrBtn(pal, "layers", on = CraftView.panels) { CraftView.panels = !CraftView.panels }
             Box {
                 var o by remember { mutableStateOf(false) }
                 CrBtn(pal, "ellipsis") { o = true }
@@ -348,7 +349,8 @@ private fun Dock(pal: CraftPal, tabs: List<CrTab>, modifier: Modifier, land: Boo
     if (sel >= tabs.size) sel = 0
     Column(modifier.background(pal.panel)) {
         HorizontalDivider(color = pal.border)
-        Row(Modifier.fillMaxWidth().background(pal.tab).horizontalScroll(rememberScrollState())) {
+        Row(Modifier.fillMaxWidth().background(pal.tab), verticalAlignment = Alignment.CenterVertically) {
+          Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
             tabs.forEachIndexed { i, t ->
                 Row(Modifier.clickable { sel = if (sel == i && !land) -1 else i }.background(if (sel == i) pal.panel else Color.Transparent).padding(horizontal = 10.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically) {
@@ -356,6 +358,9 @@ private fun Dock(pal: CraftPal, tabs: List<CrTab>, modifier: Modifier, land: Boo
                     if (land || sel == i || tabs.size <= 3) Text(t.title, color = if (sel == i) pal.text else pal.dim, fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp))
                 }
             }
+          }
+          // closes the side panel; View > Panels or the top bar button brings it back
+          CrBtn(pal, "x", size = 32.dp) { CraftView.panels = false }
         }
         if (sel >= 0) Column(Modifier.fillMaxWidth().weight(1f, fill = land).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp)) { tabs[sel].body(this) }
     }
