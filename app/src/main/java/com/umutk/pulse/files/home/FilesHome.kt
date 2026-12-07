@@ -60,6 +60,8 @@ import java.io.File
 
 /** Where the bottom bar of the standalone Files app and the home page send the app. */
 object FilesHomeNav {
+    /** The home page's scroll place, kept while another tab is open (coming back lands where it was, not at the top). */
+    val homeList = androidx.compose.foundation.lazy.LazyListState()
     /** Set by the home page's three lines: the Browse tab opens its side drawer. */
     var openDrawer by mutableStateOf(false)
     /** The home page's Recent "See all": the Browse tab opens on its Recent list (it opened the plain browser before). */
@@ -273,7 +275,7 @@ fun FilesHome(onTab: (String) -> Unit, onOpenDir: (String) -> Unit, onOpenFile: 
     }
 
     androidx.compose.material3.pulltorefresh.PullToRefreshBox(isRefreshing = refreshing, onRefresh = { refreshing = true; tick++ }, modifier = Modifier.fillMaxSize()) {
-    LazyColumn(Modifier.fillMaxSize().background(bg).padding(horizontal = 18.dp)) {
+    LazyColumn(Modifier.fillMaxSize().background(bg).padding(horizontal = 18.dp), state = FilesHomeNav.homeList) {
         item {
             Row(Modifier.fillMaxWidth().padding(top = 0.dp), verticalAlignment = Alignment.CenterVertically) {
                 // the three lines open the Browse tab's side menu (the same one, with the same ad, everywhere)
@@ -456,6 +458,7 @@ fun FilesMorePage(onTab: (String) -> Unit) {
         Triple("copy", tr("Duplicate files", "Yinelenen dosyalar"), tr("Files with the same content, delete the extra copies", "Aynı içerikli dosyalar, fazla kopyaları sil")) to { openTool("duplicates") },
         Triple("disk", tr("Folder sizes", "Klasör boyutları"), tr("Where the storage went, folder by folder", "Depolama nereye gitti, klasör klasör")) to { onTab("tree") },
         Triple("filetypes", tr("File types", "Dosya türleri"), tr("Pictures, videos, audio, documents, archives, apps", "Resimler, videolar, ses, belgeler, arşivler, uygulamalar")) to { onTab("types") },
+        Triple("delete", tr("Cleanup", "Temizlik"), tr("Suggestions: temporary, cache, unused, large files and more", "Öneriler: geçici, önbellek, kullanılmayan, büyük dosyalar ve dahası")) to { onTab("cleanup") },
         Triple("clean", tr("Clean cache", "Önbelleği temizle"), tr("Junk of apps that is safe to delete", "Uygulamaların silinmesi güvenli artıkları")) to { onTab("cache") },
         Triple("settings", tr("Settings", "Ayarlar"), tr("Look and behaviour of Files", "Dosyalar'ın görünümü ve davranışı")) to { openTool("files_settings") },
     )

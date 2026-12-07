@@ -322,6 +322,7 @@ private fun FilesPageInner() {
                     "tree" -> FolderTreeScreen(top, back)
                     "types" -> TypeBreakdownScreen(top, back)
                     "cache" -> { androidx.activity.compose.BackHandler { back() }; CacheCleanerScreen(back) }
+                    "cleanup" -> { val ot = com.umutk.pulse.LocalOpenTool.current; com.umutk.pulse.files.home.FilesCleanupScreen(top, back) { t -> if (t == "cache") tab = "cache" else ot(t) } }
                     "apps" -> InstalledAppsScreen(back)
                     "share" -> com.umutk.pulse.files.home.FilesSharePage(onBack = { tab = "files" })
                     else -> ExplorerTab(full || !standalone, { tab = it }) { full = !full }
@@ -1053,6 +1054,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                     sep()
                     row(tr("Folder sizes", "Klasör boyutları"), Icons.Outlined.Straighten) { onTab("tree") }
                     row(tr("File types", "Dosya türleri"), Icons.Outlined.Category) { onTab("types") }
+                    row(tr("Cleanup", "Temizlik"), Icons.Outlined.AutoDelete) { onTab("cleanup") }
                     row(tr("Clean cache", "Önbelleği temizle"), Icons.Outlined.CleaningServices) { onTab("cache") }
                     row(tr("Empty folders", "Boş klasörler"), Icons.Outlined.FolderOff) { finder = "empty" }
                     row(tr("Large files", "Büyük dosyalar"), Icons.Outlined.SdStorage) { finder = "large" }

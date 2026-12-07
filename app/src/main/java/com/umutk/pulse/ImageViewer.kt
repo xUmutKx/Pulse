@@ -1,5 +1,7 @@
 package com.umutk.pulse
 
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import android.app.Activity
@@ -431,6 +433,7 @@ internal fun ImgViewerScreen(items: SnapshotStateList<ImgSrc>, start: Int, onFin
     BackHandler(enabled = grid) { grid = false }
     BackHandler(enabled = info) { info = false }
 
+    var pressAt by remember { mutableStateOf(Offset.Zero) }
     fun doDelete(s: ImgSrc) {
         val ok = runCatching { if (s.file != null) s.file.delete() else ctx.contentResolver.delete(s.uri, null, null) > 0 }.getOrDefault(false)
         if (ok) {
@@ -464,7 +467,10 @@ internal fun ImgViewerScreen(items: SnapshotStateList<ImgSrc>, start: Int, onFin
     )
     val rows = remember(info, cur, rev) { if (info && cur != null) imgInfoRows(ctx, cur) else emptyList() }
 
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().pointerInput(Unit) {
+        // where the last finger landed (the bin button's place, for the Delete pill above it); nothing is consumed
+        awaitPointerEventScope { while (true) { val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial); e.changes.firstOrNull { it.pressed && !it.previousPressed }?.let { pressAt = it.position } } }
+    }) {
         val count = "${pager.currentPage + 1} / ${items.size}"
         val gal = imgKind().let { it == ImgKind.MATERIAL || it == ImgKind.ONEUI || it == ImgKind.COLOROS }
         val stamp = cur?.file?.takeIf { gal }?.lastModified()?.let { Date(it) }
@@ -491,12 +497,22 @@ internal fun ImgViewerScreen(items: SnapshotStateList<ImgSrc>, start: Int, onFin
             exit = androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(240)) { it } + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(180))) {
             ImgInfoSheet(lastRows, { info = false })
         }
-        // the question before a delete: a small card low on the screen, over the buttons where the finger is (not a dialog in the middle of the picture)
+        // the question before a delete: one red "Delete" right above the bin button that was pressed (one more tap deletes; a tap elsewhere cancels)
         if (del && cur != null) {
             BackHandler { del = false }
             Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { del = false } })
-            ImgDeleteCard(cur.name, { del = false }, { del = false; doDelete(cur) },
-                Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 86.dp))
+            val dens = androidx.compose.ui.platform.LocalDensity.current
+            val red = Color(0xFFE5484D)
+            var pillW by remember { mutableIntStateOf(0) }
+            var pillH by remember { mutableIntStateOf(0) }
+            Row(Modifier.offset { IntOffset((pressAt.x - pillW / 2f).roundToInt().coerceAtLeast(8), (pressAt.y - pillH - with(dens) { 34.dp.toPx() }).roundToInt().coerceAtLeast(8)) }
+                .onSizeChanged { pillW = it.width; pillH = it.height }
+                .shadow(6.dp, RoundedCornerShape(if (T.radius > 0.dp) 20.dp else 0.dp)).clip(RoundedCornerShape(if (T.radius > 0.dp) 20.dp else 0.dp)).background(red)
+                .clickable { del = false; doDelete(cur) }.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                ImgIc("delete", Icons.Outlined.Delete, Color.White, 18.dp)
+                Spacer(Modifier.width(8.dp))
+                Text(tr("Delete", "Sil"), color = Color.White, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+            }
         }
         val gridFolder = cur?.file?.parentFile
         if (grid && gridFolder != null) {
@@ -633,12 +649,16 @@ private fun ImgPage(s: ImgSrc, rev: Int, active: Boolean, zoomTick: Int, liveTic
         // the fingers: two zoom and move the picture; one moves it only while it is zoomed (at the whole picture the pager turns the page)
         .pointerInput(img) {
             awaitEachGesture {
-                awaitFirstDown(requireUnconsumed = false)
+                val first = awaitFirstDown(requireUnconsumed = false)
+                // one finger on a zoomed picture moves it only once it has really moved: a tap (and the two of a double tap, which zooms back out)
+                // stays a tap, instead of being eaten as a tiny move
+                var panning = false
                 do {
                     val ev = awaitPointerEvent()
                     val down = ev.changes.count { it.pressed }
                     if (down >= 2 && activeNow) zoomedNow(true) // the pager stops turning pages as the second finger lands
-                    if (down >= 2 || z.zoomed) {
+                    if (!panning && down == 1) ev.changes.firstOrNull { it.id == first.id }?.let { if ((it.position - first.position).getDistance() > viewConfiguration.touchSlop) panning = true }
+                    if (down >= 2 || (z.zoomed && panning)) {
                         val factor = if (down >= 2) ev.calculateZoom().takeIf { it.isFinite() && it > 0f } ?: 1f else 1f
                         val pan = ev.calculatePan().let { if (it.x.isFinite() && it.y.isFinite()) it else Offset.Zero }
                         val c = ev.calculateCentroid(useCurrent = true)
