@@ -497,7 +497,8 @@ fun PlayerScreen(
                 val videoBottom = top + top + (screenW - StageSideGap * 2) / state.stageAspect
                 CommentsPanel(
                     state.comments,
-                    partialTop = videoBottom + 10.dp,
+                    // room under the video for the whole progress knob (the cat, the comet) so the panel never cuts it
+                    partialTop = videoBottom + 24.dp,
                     onClose = { state.sheet = null },
                     creatorAvatar = detailItem?.avatar,
                     creatorName = detailItem?.channel.orEmpty(),
