@@ -172,3 +172,15 @@
 - Music: Apple Music animated artwork + Spotify Canvas (sp_dc login with cookie, WebView login), YT Music too; on by default when available; settings text as given.
 - Separate apps became LSPosed modules -> fix (only needed metadata); each app's logo on the release page; release page cleanup (separate apps + notes only). (done)
 - Separate apps keep only Material look, drop other look assets (13 MB) and state it.
+
+## Next version: One UI X–style system switches (asked 7 Dec evening)
+- Allow screenshots everywhere (drop FLAG_SECURE in other apps; needs LSPosed / root hook).
+- Turn off screen rotation per app / keep a fixed angle (done for the quick tile: the angle is held).
+- Hide chosen notification icons from the status bar (per app), hide the battery icon only (Samsung option back).
+- Status bar: clock position and seconds, network speed, hide carrier/VoLTE/NFC/alarm icons.
+- Volume panel: steps, per-app volume; disable the "high volume" warning.
+- Power menu extras (restart to recovery/bootloader), screen-off / screen-on animation choice.
+- Lock screen: hide shortcuts, double-tap to sleep, custom clock.
+- Navigation: gesture hint height/hide, back gesture sensitivity, three-finger screenshot.
+- Recents: memory bar, clear-all position.
+- Notifications: max count per app, keep certain apps silent.
