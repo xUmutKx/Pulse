@@ -67,11 +67,26 @@ object KeyboardSymbols {
         for (f in res) {
             val art = f.subs.filter { it.first == "Text and art" }
             val rest = f.subs.filter { it.first != "Text and art" }
-            if (rest.isNotEmpty()) flat += Family(f.id, f.en, f.tr, listOf("" to rest.flatMap { it.second }.distinctBy { it.ch }))
+            if (rest.isNotEmpty()) flat += Family(f.id, f.en, f.tr, listOf("" to (if (f.id == "Patterns") mixPresets(rest.flatMap { it.second }.distinctBy { it.ch }) else rest.flatMap { it.second }.distinctBy { it.ch })))
             if (art.isNotEmpty()) flat += Family("TextArt", "Text and art", "Yazı ve sanat", listOf("Text and art" to art.flatMap { it.second }))
         }
         cache = flat
         return flat
+    }
+
+    private val weather = Regex("[☁☾☽☀☂☔❄⛅☃🌙🌧🌦🌤⛈🌩🌨☼☉]|cloud|moon|rain|snow|weather")
+
+    /**
+     * The presets: the hearts stay on top, the weather ones (there were far too many) are cut to a dozen, and the rest comes in a new mixed order every day,
+     * so music, cats, food, frames and faces show up next to each other.
+     */
+    private fun mixPresets(all: List<Sign>): List<Sign> {
+        val hearts = all.take(24)
+        val rest = all.drop(24)
+        val (wet, dry) = rest.partition { weather.containsMatchIn(it.ch) || weather.containsMatchIn(it.name) }
+        val day = (System.currentTimeMillis() / 86_400_000L)
+        val r = java.util.Random(day)
+        return hearts + (dry + wet.shuffled(r).take(12)).shuffled(r)
     }
 
     private val plain = setOf("black", "white", "heavy", "light", "bold", "small", "large", "medium", "rightwards", "leftwards", "upwards", "downwards", "left", "right", "up", "down", "outlined", "open", "negative", "squared", "circled", "ornament", "ornamental", "very", "double", "triple", "north", "south", "east", "west", "northeast", "northwest", "southeast", "southwest")
