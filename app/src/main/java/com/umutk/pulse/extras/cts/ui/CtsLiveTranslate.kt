@@ -207,25 +207,25 @@ internal fun CtsLiveTranslate(bmp: Bitmap, onClose: () -> Unit) {
                 CtsTranslate.LANGS.forEach { (code, name) ->
                     Row(Modifier.fillMaxWidth().clickable { to = code; CtsLive.setTarget(ctx, code); pick = false; done = null; failed = false }.padding(horizontal = 18.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(name, color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                        if (code == to) androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Check, null, tint = Color(0xFF8AB4F8), modifier = Modifier.size(18.dp))
+                        if (code == to) PIcon("check", Color(0xFF8AB4F8), 18.dp)
                     }
                 }
             }
             Spacer(Modifier.size(8.dp))
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Color.Black).border(1.dp, Color(0xFF2A2A2A), RoundedCornerShape(26.dp)).padding(horizontal = 8.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable { onClose() }, contentAlignment = Alignment.Center) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Close, null, tint = Color.White, modifier = Modifier.size(22.dp)) }
+                Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable { onClose() }, contentAlignment = Alignment.Center) { PIcon("close", Color.White, 22.dp) }
                 val srcName = tr("Detect language", "Dili algıla")
                 Row(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).clickable { pick = !pick }.padding(horizontal = 10.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                     Text(srcName, color = Color(0xFFB0B0B0), fontSize = 14.sp, maxLines = 1)
                     Text("  ➜  ", color = Color(0xFFB0B0B0), fontSize = 14.sp)
                     Text(CtsTranslate.LANGS.firstOrNull { it.first == to }?.second ?: to, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
-                Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable { showOriginal = !showOriginal }, contentAlignment = Alignment.Center) { androidx.compose.material3.Icon(if (showOriginal) androidx.compose.material.icons.Icons.Rounded.VisibilityOff else androidx.compose.material.icons.Icons.Rounded.Visibility, null, tint = Color.White, modifier = Modifier.size(22.dp)) }
+                Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable { showOriginal = !showOriginal }, contentAlignment = Alignment.Center) { PIcon(if (showOriginal) "eyeOff" else "eyeOn", Color.White, 22.dp) }
                 Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable {
                     val t = done?.joinToString("\n") ?: return@clickable
                     (ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("translation", t))
-                }, contentAlignment = Alignment.Center) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.ContentCopy, null, tint = Color.White, modifier = Modifier.size(22.dp)) }
+                }, contentAlignment = Alignment.Center) { PIcon("copy", Color.White, 22.dp) }
             }
             if (failed) Text(tr("No text to translate, or no connection", "Çevrilecek yazı yok ya da bağlantı yok"), color = Color(0xFFB0B0B0), fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp).align(Alignment.CenterHorizontally))
         }
