@@ -339,6 +339,10 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
+    "lock" to tr("Lock screen lyrics: 1 to 5 lines, line animations, shown even without the window permission.", "Kilit ekranı sözleri: 1-5 satır, satır animasyonları, pencere izni olmadan da görünür."),
+    "music" to tr("YouTube songs in statistics and recap; 1-2 stars dislike, 3-5 like; search taps always play.", "YouTube şarkıları istatistik ve recap'te; 1-2 yıldız beğenmeme, 3-5 beğeni; aramada dokunulan şarkı hep çalar."),
+    "play" to tr("YouTube: the next video is cached ahead and opens at once.", "YouTube: sıradaki video önceden önbelleğe alınır, anında açılır."),
+    "keyboard" to tr("Keyboard: old photos are no longer offered as just taken.", "Klavye: eski fotoğraflar artık yeni çekilmiş gibi önerilmez."),
     "keyboard" to tr("Keyboard: the old key press is back, long suggestions on two lines, one clipboard item per text, light themes.", "Klavye: eski tuş basma geri geldi, uzun öneriler iki satırda, her metin tek pano öğesi, açık temalar."),
     "search" to tr("Circle to Search: AI answer on top of All again, pictures listed downward, an opened photo goes to the AI first.", "Circle to Search: AI cevabı yine Tümü'nün en üstünde, görseller aşağı doğru, açılan foto önce AI'a gider."),
     "image" to tr("Studio: mini PhotoCraft, FilmCraft and SoundCraft built in, with their own look and layout, AMOLED black and full screen in ⋮.", "Stüdyo: dahili mini PhotoCraft, FilmCraft ve SoundCraft; kendi görünüm ve düzenleriyle, ⋮ içinde AMOLED siyah ve tam ekran."),
@@ -349,9 +353,6 @@ private val WHATS_NEW = listOf(
     "search" to tr("Song search: Shazam fixed, then AudD and ACRCloud; found songs list.", "Şarkı arama: Shazam düzeltildi, ardından AudD ve ACRCloud; bulunan şarkılar listesi."),
     "window" to tr("Every dialog is translucent again; search in Toolkit and music settings.", "Tüm pencereler yine şeffaf; Toolkit ve müzik ayarlarında arama."),
     "text" to tr("Big text: sideways, fit to screen, two lines. Screen test fills the whole glass.", "Büyük yazı: yatay, ekrana sığdır, iki satır. Ekran testi tüm camı kaplar."),
-    "lock" to tr("Lock screen lyrics: 1 to 5 lines, line animations, shown even without the window permission.", "Kilit ekranı sözleri: 1-5 satır, satır animasyonları, pencere izni olmadan da görünür."),
-    "music" to tr("YouTube songs in statistics and recap; 1-2 stars dislike, 3-5 like; search taps always play.", "YouTube şarkıları istatistik ve recap'te; 1-2 yıldız beğenmeme, 3-5 beğeni; aramada dokunulan şarkı hep çalar."),
-    "play" to tr("YouTube: the next video is cached ahead and opens at once.", "YouTube: sıradaki video önceden önbelleğe alınır, anında açılır."),
 )
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
