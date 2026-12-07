@@ -94,7 +94,9 @@ class HtmlViewActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val uri = intent?.data ?: run { finish(); return }
-        val (dir, f) = HtmlServe.resolve(this, uri) ?: run {
+        // from Pulse's Files: the real path, so the files beside the page (scripts, models, textures) are served too
+        val own = intent.getStringExtra("path")?.let { java.io.File(it) }?.takeIf { it.canRead() && it.parentFile != null }
+        val (dir, f) = own?.let { it.absoluteFile.parentFile!! to it } ?: HtmlServe.resolve(this, uri) ?: run {
             android.widget.Toast.makeText(this, com.umutk.pulse.tr("The page could not be opened", "Sayfa açılamadı"), android.widget.Toast.LENGTH_SHORT).show(); finish(); return
         }
         title = f.name
@@ -102,7 +104,20 @@ class HtmlViewActivity : Activity() {
         web = w
         w.setBackgroundColor(android.graphics.Color.WHITE)
         HtmlServe.setup(w, dir)
-        setContentView(w, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        // full screen: the page takes the whole screen (bars hidden, a swipe shows them for a moment); only a small round back button floats top left
+        val root = android.widget.FrameLayout(this)
+        root.addView(w, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        val d = resources.displayMetrics.density
+        val back = BackDot(this).apply { setOnClickListener { finish() }; contentDescription = com.umutk.pulse.tr("Back", "Geri") }
+        root.addView(back, android.widget.FrameLayout.LayoutParams((40 * d).toInt(), (40 * d).toInt()).apply { leftMargin = (12 * d).toInt(); topMargin = (12 * d).toInt() })
+        setContentView(root)
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+        if (android.os.Build.VERSION.SDK_INT >= 28) window.attributes = window.attributes.apply { layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES }
+        androidx.core.view.WindowCompat.getInsetsController(window, root).apply {
+            systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+        }
         if (savedInstanceState == null || w.restoreState(savedInstanceState) == null) w.loadUrl(HtmlServe.url(dir, f))
     }
 
@@ -114,4 +129,18 @@ class HtmlViewActivity : Activity() {
     override fun onPause() { web?.onPause(); super.onPause() }
     override fun onResume() { super.onResume(); web?.onResume() }
     override fun onDestroy() { web?.destroy(); web = null; super.onDestroy() }
+}
+
+/** The floating back button of the HTML viewer: a dark translucent circle with the Fluent back arrow. */
+private class BackDot(c: android.content.Context) : android.view.View(c) {
+    private val arrow = androidx.core.graphics.PathParser.createPathFromPathData("M10.2949 19.7152C10.6883 20.1028 11.3215 20.0981 11.7091 19.7047C12.0967 19.3113 12.092 18.6782 11.6986 18.2906L6.32827 12.9992H19.9995C20.5517 12.9992 20.9995 12.5514 20.9995 11.9992C20.9995 11.4469 20.5517 10.9992 19.9995 10.9992H6.33488L11.6986 5.71428C12.092 5.32666 12.0967 4.69351 11.7091 4.3001C11.3215 3.9067 10.6883 3.90201 10.2949 4.28963L3.37073 11.112C2.87382 11.6016 2.87382 12.4032 3.37073 12.8928L10.2949 19.7152Z")
+    private val bg = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = 0x73000000 }
+    private val fg = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE }
+    init { isClickable = true; isFocusable = true; elevation = 4f * c.resources.displayMetrics.density }
+    override fun onDraw(cv: android.graphics.Canvas) {
+        val r = width / 2f
+        cv.drawCircle(r, height / 2f, r, bg)
+        val k = width * .55f / 24f
+        cv.save(); cv.translate((width - 24f * k) / 2f, (height - 24f * k) / 2f); cv.scale(k, k); cv.drawPath(arrow, fg); cv.restore()
+    }
 }

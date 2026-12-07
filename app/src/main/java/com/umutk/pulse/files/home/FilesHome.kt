@@ -384,6 +384,11 @@ fun openFileWithSystem(ctx: Context, f: File) {
     runCatching {
         val uri = androidx.core.content.FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f)
         val mime = com.umutk.pulse.features.fileMime(f)
+        // a web page opens straight in Pulse's HTML viewer (no "open with" list); the code view stays in the file's menu
+        if (f.extension.lowercase() in setOf("html", "htm", "xhtml")) {
+            ctx.startActivity(Intent(ctx, com.umutk.pulse.features.HtmlViewActivity::class.java).setAction(Intent.ACTION_VIEW).setDataAndType(uri, "text/html").putExtra("path", f.absolutePath).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
+            return@runCatching
+        }
         ctx.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime).putExtra("pulse_back", (ctx as? android.app.Activity)?.javaClass?.name).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }

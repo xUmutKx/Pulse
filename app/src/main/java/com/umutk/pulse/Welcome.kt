@@ -339,6 +339,7 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
+    "code" to tr("Files: HTML pages open straight in the full-screen HTML viewer.", "Files: HTML sayfaları doğrudan tam ekran HTML görüntüleyicide açılıyor."),
     "search" to tr("Launcher: apps move from the apps list in one go; held still, the menu opens.", "Launcher: uygulamalar listeden tek seferde taşınıyor; kıpırdatmadan tutunca menü açılıyor."),
     "play" to tr("FilmCraft: effects, text titles, flip, scale, frame shapes, live preview; the side panel closes.", "FilmCraft: efektler, yazı başlıkları, çevirme, ölçek, kare biçimleri, canlı önizleme; yan panel kapanıyor."),
     "palette" to tr("Windows 11 glass is lighter and clearer in every app, like the launcher; no dark grey.", "Windows 11 camı tüm uygulamalarda daha açık ve berrak, launcher gibi; koyu gri yok."),

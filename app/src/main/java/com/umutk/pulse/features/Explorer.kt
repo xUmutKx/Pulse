@@ -2905,14 +2905,18 @@ private fun exLooksHtml(f: File): Boolean = runCatching {
 
 /** A web page of the phone drawn inside the app, scripts and WebGL included. */
 @Composable
-private fun ExHtmlViewer(f: File, onClose: () -> Unit, onSource: () -> Unit) {
-    androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.fillMaxSize().background(T.bg)) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(f.name, Modifier.weight(1f), color = T.text, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Box(Modifier.clip(RoundedCornerShape(10.dp)).clickable { onSource() }.padding(horizontal = 10.dp, vertical = 8.dp)) { com.umutk.pulse.PIcon("code", Look.accent, 20.dp) }
-                Box(Modifier.clip(RoundedCornerShape(10.dp)).clickable { onClose() }.padding(horizontal = 10.dp, vertical = 8.dp)) { com.umutk.pulse.PIcon("close", T.text, 20.dp) }
-            }
+private fun ExHtmlViewer(f: File, onClose: () -> Unit, @Suppress("UNUSED_PARAMETER") onSource: () -> Unit) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        // full screen: bars hidden (a swipe shows them for a moment), the page under everything, only a round back button floating top left
+        val view = androidx.compose.ui.platform.LocalView.current
+        androidx.compose.runtime.DisposableEffect(Unit) {
+            val w = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
+            val ctl = w?.let { androidx.core.view.WindowCompat.getInsetsController(it, view) }
+            ctl?.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            ctl?.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+            onDispose { ctl?.show(androidx.core.view.WindowInsetsCompat.Type.systemBars()) }
+        }
+        Box(Modifier.fillMaxSize().background(Color.White)) {
             androidx.compose.ui.viewinterop.AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
                 android.webkit.WebView(c).apply {
                     setBackgroundColor(android.graphics.Color.WHITE)
@@ -2928,6 +2932,9 @@ private fun ExHtmlViewer(f: File, onClose: () -> Unit, onSource: () -> Unit) {
                     } else { HtmlServe.setup(this, dir); loadUrl(HtmlServe.url(dir, f)) }
                 }
             })
+            Box(Modifier.padding(12.dp).size(40.dp).clip(CircleShape).background(Color.Black.copy(alpha = .45f)).clickable { onClose() }, contentAlignment = Alignment.Center) {
+                com.umutk.pulse.PIcon("back", Color.White, 22.dp)
+            }
         }
     }
 }
