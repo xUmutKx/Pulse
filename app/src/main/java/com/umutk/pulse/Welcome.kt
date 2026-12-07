@@ -343,6 +343,7 @@ private val WHATS_NEW = listOf(
     "palette" to tr("Download manager and install window in AMOLED black by default.", "İndirme yöneticisi ve kurulum penceresi varsayılan olarak AMOLED siyah."),
     "check" to tr("Pulse's own update no longer shows the Xposed box.", "Pulse'un kendi güncellemesinde artık Xposed kutusu çıkmıyor."),
     "search" to tr("Launcher search: Search with off by default, larger icons.", "Başlatıcı araması: Search with varsayılan kapalı, ikonlar daha büyük."),
+    "apps" to tr("Launcher drawer: hold and move apps again, also inside folders; folder names stay; apps and folders the same size.", "Başlatıcı çekmecesi: uygulamalar yine basılı tutup taşınır, klasör içinde de; klasör adları kalır; uygulama ve klasörler aynı boyda."),
 )
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable

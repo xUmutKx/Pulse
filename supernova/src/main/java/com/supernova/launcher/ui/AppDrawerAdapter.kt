@@ -707,11 +707,19 @@ class AppDrawerAdapter(
             binding.appLabel.text = folder.group.name.ifBlank { binding.root.context.getString(R.string.folder) }
             labelPrefs?.let { LabelStyler.apply(binding.appLabel, it, onWallpaper = false, context = LabelContext.DRAWER) }
             binding.appLabel.visibility = if (showLabels) View.VISIBLE else View.GONE
+            // the folder's name never stays hidden from an earlier state of the tile (an app opened and the drawer back: the name was gone
+            // and the folder, now shorter, sat lower than the apps of its row)
+            binding.appLabel.alpha = 1f
+            binding.root.alpha = 1f
             // Announce like workspace folders ("Folder: name"), not as a bare app label.
             binding.root.contentDescription =
                 binding.root.context.getString(R.string.folder_desc, folder.group.name)
             binding.appIcon.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             applyTileFit(binding, baseIconPx)
+            // a label shrunk to nothing by a row fit taken while the drawer was away gets its own size back
+            if (showLabels && binding.appLabel.textSize < 2f) (binding.appLabel.getTag(R.id.tag_tile_label_base_px) as? Float)?.takeIf { it > 2f }?.let {
+                binding.appLabel.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, it)
+            }
             if (binding.appIcon.paddingLeft != 0) binding.appIcon.setPadding(0, 0, 0, 0)
             TileHighlight.attach(binding.root, binding.appIcon, binding.appLabel)
             binding.appIcon.setImageDrawable(decorateFolderIcon(folder.icon, folder))
@@ -884,4 +892,4 @@ class AppDrawerAdapter(
 }
 
 /** Pulse: the share of an app icon's box left empty on each side in the drawer grid, so it matches a folder's plate. */
-private const val APP_ICON_INSET = 0.035f
+private const val APP_ICON_INSET = 0.07f
