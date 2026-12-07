@@ -63,8 +63,9 @@ object AvSync {
     private var framePeriodNs = 0L
     private var usedVsyncNs = 0L
 
+    // in a holder of its own: Choreographer.VsyncCallback exists from Android 13; made at AvSync's start it crashed older phones (NoClassDefFoundError on Android 10)
     @RequiresApi(33)
-    private val vsync = object : Choreographer.VsyncCallback {
+    private object Vsync33 { val cb = object : Choreographer.VsyncCallback {
         override fun onVsync(data: Choreographer.FrameData) {
             val timeline = data.preferredFrameTimeline
             frameVsyncNs = data.frameTimeNanos
@@ -76,7 +77,7 @@ object AvSync {
             // one frame time is enough for the next sample: no new call at every vsync (120 a second woke the main thread for nothing)
             watching = false
         }
-    }
+    } }
 
 
     fun onFrameDrawn() {
@@ -87,7 +88,7 @@ object AvSync {
         if (!watching && now - lastPostNs > SAMPLE_NS) {
             watching = true
             lastPostNs = now
-            Choreographer.getInstance().postVsyncCallback(vsync)
+            Choreographer.getInstance().postVsyncCallback(Vsync33.cb)
         }
         if (frameVsyncNs == usedVsyncNs) return
         usedVsyncNs = frameVsyncNs
