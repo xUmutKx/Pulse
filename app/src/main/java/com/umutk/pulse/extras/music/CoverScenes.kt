@@ -47,7 +47,8 @@ internal object CoverScenes {
             15 -> mountains(c, s, pal, r, name, artist)
             16 -> waves(c, s, pal, r, name, artist)
             17 -> forest(c, s, pal, r, name, artist)
-            18 -> starryNight(c, s, pal, r, name, artist)
+            // the painting parody is kept very rare (a few songs in thousands): most songs that drew it get an oil painting or a night sky instead
+            18 -> if (r.nextInt(60) == 0) starryNight(c, s, pal, r, name, artist) else if (r.nextBoolean()) oilPaint(c, s, pal, r, name, artist) else aurora(c, s, pal, r, name, artist)
             19 -> oilPaint(c, s, pal, r, name, artist)
             20 -> bauhaus(c, s, pal, r, name, artist)
             21 -> minimal(c, s, pal, r, name, artist)
