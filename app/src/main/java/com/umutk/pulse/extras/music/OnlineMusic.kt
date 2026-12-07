@@ -205,6 +205,14 @@ object OnlineMusic {
         return true
     }
 
+    /** The scope the online songs are started in: it outlives the page that was tapped (a search that closes as the song starts no longer cancels it). */
+    private val playScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main)
+    /** Starts [list] from [index] in the music player (YTXTube's player when it cannot be opened here), whatever happens to the page that asked. */
+    fun start(ctx: Context, list: List<Hit>, index: Int, max: Int = 15) {
+        val app = ctx.applicationContext
+        playScope.launch { if (!runCatching { playHere(app, list, index, max) }.getOrDefault(false)) list.getOrNull(index)?.let { runCatching { play(app, it) } } }
+    }
+
     /** Plays [h] in YTXTube's music player: the fallback when the song could not be opened in the music player (a Spotify song is looked up on YouTube Music first). */
     suspend fun play(ctx: Context, h: Hit) {
         val id = h.ytId ?: youtube(ctx, "${h.artist} ${h.title}").firstOrNull()?.ytId ?: return

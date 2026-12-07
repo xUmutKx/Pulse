@@ -816,7 +816,7 @@ fun SearchScreen(library: List<Track>, current: Track?, style: PowerampStyle, on
             if (online.isNotEmpty() && (kind == 0 || kind == 1)) {
                 item { Text(tr("Online", "Çevrimiçi"), color = style.textDim, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp, top = 10.dp, bottom = 4.dp)) }
                 itemsIndexed(online) { oi, h ->
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { scope.launch { if (!com.umutk.pulse.extras.music.OnlineMusic.playHere(ctx, online, oi)) com.umutk.pulse.extras.music.OnlineMusic.play(ctx, h) } }.padding(horizontal = 6.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { com.umutk.pulse.extras.music.OnlineMusic.start(ctx, online, oi) }.padding(horizontal = 6.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).background(SearchGlass)) { coil.compose.AsyncImage(h.thumb, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {
                             Text(h.title, color = fg, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

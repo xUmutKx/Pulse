@@ -156,7 +156,7 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
                 coil.compose.AsyncImage(ar.thumb, null, Modifier.size(64.dp).clip(RoundedCornerShape(32.dp)).background(T.panel), contentScale = ContentScale.Crop)
                 Text(ar.name, color = T.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 12.dp))
                 Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).background(Look.accent).clickable {
-                    scope.launch { busy = true; title = ar.name; val all = OnlineArtists.artistSongs(ctx, ar.name); list = all; busy = false; if (all.isNotEmpty() && !OnlineMusic.playHere(ctx, all, 0, max = 200)) OnlineMusic.play(ctx, all[0]) }
+                    scope.launch { busy = true; title = ar.name; val all = OnlineArtists.artistSongs(ctx, ar.name); list = all; busy = false; if (all.isNotEmpty()) OnlineMusic.start(ctx, all, 0, max = 200) }
                 }, contentAlignment = Alignment.Center) { PIcon("play", androidx.compose.ui.graphics.Color.White, 22.dp) }
             }
             if (albums.isNotEmpty()) androidx.compose.foundation.lazy.LazyRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -189,7 +189,7 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
                 if (spoti) {
                     // the Spotify look: quick tiles of the first songs, then shelves of covers
                     if (dial.isNotEmpty()) item(key = "sdial") {
-                        SpotiQuickGrid(dial.take(8).mapIndexed { i, h -> SpotiItem("d$i", h.title, h.artist, { scope.launch { if (!OnlineMusic.playHere(ctx, dial, i)) OnlineMusic.play(ctx, h) } }) { m -> coil.compose.AsyncImage(h.thumb, null, m.background(androidx.compose.ui.graphics.Color(0xFF333333)), contentScale = ContentScale.Crop) } })
+                        SpotiQuickGrid(dial.take(8).mapIndexed { i, h -> SpotiItem("d$i", h.title, h.artist, { com.umutk.pulse.extras.music.OnlineMusic.start(ctx, dial, i) }) { m -> coil.compose.AsyncImage(h.thumb, null, m.background(androidx.compose.ui.graphics.Color(0xFF333333)), contentScale = ContentScale.Crop) } })
                     }
                     // "Made for you": daily mixes cut from the suggested songs, each with the first song's cover and its mix name on it
                     val mixSrc = (dial.drop(8) + list).distinctBy { it.title + it.artist }
@@ -211,7 +211,7 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
                         SpotiShelfBlock(SpotiShelfData(tr("Suggestions", "Öneriler"), lists.mapIndexed { i, al -> SpotiItem("l$i", al.title, al.artist, { show(al.title) { OnlineArtists.albumSongs(ctx, al) } }) { m -> coil.compose.AsyncImage(al.thumb, null, m.background(androidx.compose.ui.graphics.Color(0xFF333333)), contentScale = ContentScale.Crop) } }))
                     }
                     if (recent.isNotEmpty()) item(key = "srecent") {
-                        SpotiShelfBlock(SpotiShelfData(tr("Jump back in", "Kaldığın yerden"), recent.mapIndexed { i, h -> SpotiItem("r$i", h.title, h.artist, { scope.launch { if (!OnlineMusic.playHere(ctx, recent, i)) OnlineMusic.play(ctx, h) } }) { m -> coil.compose.AsyncImage(h.thumb, null, m.background(androidx.compose.ui.graphics.Color(0xFF333333)), contentScale = ContentScale.Crop) } }))
+                        SpotiShelfBlock(SpotiShelfData(tr("Jump back in", "Kaldığın yerden"), recent.mapIndexed { i, h -> SpotiItem("r$i", h.title, h.artist, { com.umutk.pulse.extras.music.OnlineMusic.start(ctx, recent, i) }) { m -> coil.compose.AsyncImage(h.thumb, null, m.background(androidx.compose.ui.graphics.Color(0xFF333333)), contentScale = ContentScale.Crop) } }))
                     }
                     if (ytLists.isNotEmpty()) item(key = "sytlists") {
                         SpotiShelfBlock(SpotiShelfData(tr("Your YouTube playlists", "YouTube çalma listelerin"), ytLists.mapIndexed { i, pl -> SpotiItem("y$i", pl.title, "", { show(pl.title) { OnlineMusic.ytPlaylist(ctx, pl.id) } }) { m -> coil.compose.AsyncImage(pl.thumbnail, null, m.background(androidx.compose.ui.graphics.Color(0xFF333333)), contentScale = ContentScale.Crop) } }))
@@ -225,7 +225,7 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
                             Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 row.forEachIndexed { c, h ->
                                     val at = r * 3 + c
-                                    Column(Modifier.weight(1f).clickable { scope.launch { if (!OnlineMusic.playHere(ctx, dial, at)) OnlineMusic.play(ctx, h) } }) {
+                                    Column(Modifier.weight(1f).clickable { com.umutk.pulse.extras.music.OnlineMusic.start(ctx, dial, at) }) {
                                         coil.compose.AsyncImage(h.thumb, h.title, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(12.dp)).background(T.panel), contentScale = ContentScale.Crop)
                                         Text(h.title, color = T.text, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
                                     }
@@ -258,7 +258,7 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
                         androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             items(recent.size) { i ->
                                 val h = recent[i]
-                                Column(Modifier.width(88.dp).clickable { scope.launch { if (!OnlineMusic.playHere(ctx, recent, i)) OnlineMusic.play(ctx, h) } }) {
+                                Column(Modifier.width(88.dp).clickable { com.umutk.pulse.extras.music.OnlineMusic.start(ctx, recent, i) }) {
                                     coil.compose.AsyncImage(h.thumb, h.title, Modifier.size(88.dp).clip(RoundedCornerShape(14.dp)).background(T.panel), contentScale = ContentScale.Crop)
                                     Text(h.title, color = T.text, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
                                 }
@@ -271,7 +271,7 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
             }
             items(shown.size) { i ->
                 val h = shown[i]
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { scope.launch { if (!OnlineMusic.playHere(ctx, shown, i)) OnlineMusic.play(ctx, h) } }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { com.umutk.pulse.extras.music.OnlineMusic.start(ctx, shown, i) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     coil.compose.AsyncImage(h.thumb, null, Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).background(T.panel), contentScale = ContentScale.Crop)
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
                         Text(h.title, color = T.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -310,7 +310,7 @@ private fun PlayedList(query: String, kind: Int, onlyOnline: Boolean = false, on
                     if (e.online) {
                         val hits = shown.filter { it.online }.map { OnlineMusic.Hit(it.title, it.artist, thumbs[it.key], "yt", it.key) }
                         val at = hits.indexOfFirst { it.ytId == e.key }.coerceAtLeast(0)
-                        scope.launch { if (!OnlineMusic.playHere(ctx, hits, at)) hits.getOrNull(at)?.let { OnlineMusic.play(ctx, it) } }
+                        OnlineMusic.start(ctx, hits, at)
                     } else {
                         val local = shown.filter { !it.online }
                         MusicPlayerEngine.get(ctx).playQueue(local.map { Track(path = it.key, title = it.title, artist = it.artist) }, local.indexOfFirst { it.key == e.key }.coerceAtLeast(0))
