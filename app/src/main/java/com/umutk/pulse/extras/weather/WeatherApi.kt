@@ -113,7 +113,7 @@ object WeatherApi {
         out.toString()
     }.getOrDefault("")
 
-    /** City search; the label is "Name, region, country". Empty when nothing matches. */
+    /** City search; the label is "Name, region, TR" (the country as its two-letter code: "Republic of Türkiye" was too long for the notification). Empty when nothing matches. */
     fun search(query: String, ctx: android.content.Context? = null): List<Place> {
         val net = runCatching { searchNet(query) }.getOrDefault(emptyList())
         if (net.isNotEmpty() || ctx == null) return net
@@ -121,7 +121,7 @@ object WeatherApi {
         return runCatching {
             @Suppress("DEPRECATION")
             android.location.Geocoder(ctx, java.util.Locale.getDefault()).getFromLocationName(query.trim(), 5).orEmpty().map { a ->
-                Place(listOf(a.locality ?: a.featureName, a.adminArea, a.countryName).filterNotNull().filter { it.isNotBlank() }.distinct().joinToString(", "), a.latitude, a.longitude)
+                Place(listOf(a.locality ?: a.featureName, a.adminArea, a.countryCode ?: a.countryName).filterNotNull().filter { it.isNotBlank() }.distinct().joinToString(", "), a.latitude, a.longitude)
             }
         }.getOrDefault(emptyList())
     }
@@ -131,7 +131,7 @@ object WeatherApi {
         val arr = JSONObject(get(url)).optJSONArray("results") ?: return emptyList()
         return (0 until arr.length()).map { i ->
             val o = arr.getJSONObject(i)
-            val label = listOf(o.optString("name"), o.optString("admin1"), o.optString("country")).filter { it.isNotBlank() }.distinct().joinToString(", ")
+            val label = listOf(o.optString("name"), o.optString("admin1"), o.optString("country_code").ifBlank { o.optString("country") }).filter { it.isNotBlank() }.distinct().joinToString(", ")
             Place(label, o.getDouble("latitude"), o.getDouble("longitude"))
         }
     }

@@ -261,10 +261,8 @@ private fun MusicHubBody(onBack: () -> Unit) {
                     Text(tr("Player settings", "Oynatıcı ayarları"), color = ink, fontSize = 18.sp, modifier = Modifier.padding(start = 8.dp))
                 }
                 }
-                if (!inCat) Row(Modifier.fillMaxWidth().clickable { settingsOpen = false; MusicNav.yearRecap = true }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    PIcon("star", ink, 22.dp); Text(tr("Your year in music", "Müzikle geçen yılın"), color = ink, fontSize = 16.sp, modifier = Modifier.padding(start = 12.dp))
-                }
-                if (!inCat) Spacer(Modifier.height(12.dp))
+                // (the year story is no longer at the top of the settings; it opens from the star of the music screen)
+                if (!inCat) Spacer(Modifier.height(8.dp))
                 MusicSettingsSections(
                     engine, when (look) { MusicLook.MATERIAL -> SettingsFor.MATERIAL; MusicLook.POWERAMP -> SettingsFor.POWERAMP; MusicLook.WINAMP -> SettingsFor.WINAMP; else -> SettingsFor.WMP },
                     onRescan = { MusicLibrary.refresh(ctx) },

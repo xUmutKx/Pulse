@@ -134,7 +134,7 @@ object WeatherReport {
         val n = NotificationCompat.Builder(c, CHANNEL)
             .setSmallIcon(R.drawable.ic_ad_weather_fg)
             .setLargeIcon(large)
-            .setContentTitle(title.ifEmpty { tr("Weather", "Hava durumu") })
+            .setContentTitle(shortCountry(title).ifEmpty { tr("Weather", "Hava durumu") })
             .setContentText(text.lineSequence().firstOrNull() ?: "")
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -144,4 +144,20 @@ object WeatherReport {
             .build()
         nm.notify(id, n)
     }
+}
+
+/** A place name saved before the country became a code: its long country is shortened ("Republic of Türkiye" -> "TR"). */
+internal fun shortCountry(t: String): String {
+    val parts = t.split(", ")
+    if (parts.size < 2) return t
+    val last = parts.last()
+    val code = java.util.Locale.getISOCountries().firstOrNull { cc ->
+        val l = java.util.Locale("", cc)
+        last.equals(l.getDisplayCountry(java.util.Locale.ENGLISH), true) || last.equals(l.getDisplayCountry(java.util.Locale("tr")), true) || last.equals(l.displayCountry, true)
+    } ?: when {
+        last.contains("Türkiye", true) || last.contains("Turkey", true) -> "TR"
+        last.length > 14 -> last.split(' ').filter { it.firstOrNull()?.isUpperCase() == true }.joinToString("") { it.take(1) }
+        else -> null
+    }
+    return if (code != null) (parts.dropLast(1) + code).joinToString(", ") else t
 }

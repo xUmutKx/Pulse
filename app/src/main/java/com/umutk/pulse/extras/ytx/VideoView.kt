@@ -1857,8 +1857,8 @@ internal fun Scrubber(
         // under the video the bar lies on the video's very bottom edge; the knob stands on it, whole, inside the video
         val centerY = if (edgeToEdge) edgeTouchPadAbove.toPx() - trackH / 2f else size.height / 2f
         val knobY = when {
-            // the cat sits on the bar: its feet (the bottom of the picture) on the bar's lower edge, wherever the bar is
-            catLike -> centerY + trackH / 2f - knobHalf
+            // the cat runs through the middle of the bar (not above it, as if flying)
+            catLike -> centerY
             edgeToEdge -> edgeTouchPadAbove.toPx() - maxOf(trackH / 2f, knobHalf)
             else -> centerY
         }
@@ -1906,7 +1906,7 @@ internal fun Scrubber(
             when (kind) {
                 "comet" -> drawComet(knobX, ky, knobR, Color(ScrubberStyle.color), wave, left)
                 "custom" -> { val ph = knobR * 3.2f; drawKnobPicture(knobPic!!, knobX, ky, ph, wave) }
-                "cat" -> drawCat(catSheet!!, catFrame, knobX, ky, knobR * 3.2f)
+                "cat" -> drawCat(catSheet!!, catFrame, knobX, ky, knobR * 3.14f)
                 else -> if (mascot) drawMascot(kind, knobX, ky, knobR * 3.2f, catFrame) else drawCircle(playedColor, radius = knobR, center = Offset(knobX, ky))
             }
         }
