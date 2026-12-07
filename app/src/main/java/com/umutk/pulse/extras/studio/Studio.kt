@@ -153,20 +153,62 @@ fun StudioScreen(back: () -> Unit) {
 
 @Composable
 private fun StudioHome(back: () -> Unit, open: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(20.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).clickable { back() }, contentAlignment = Alignment.Center) { PIcon("back", Ac.ink, 22.dp) }
-            Spacer(Modifier.width(8.dp))
-            Text("Studio", color = Ac.ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).clickable { Ac.amoled = !Ac.amoled }, contentAlignment = Alignment.Center) { PIcon("palette", Ac.muted, 20.dp) }
+    val c = LocalContext.current
+    // the original ArtCraft apps (PhotoCraft, FilmCraft, SoundCraft, ...): each one is its own app, opened full screen; Pulse downloads, installs and opens it
+    LaunchedEffect(Unit) { com.umutk.pulse.ArtCraft.load(c); if (com.umutk.pulse.ArtCraft.items.isEmpty()) com.umutk.pulse.ArtCraft.refresh(c) }
+    val life = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(life) {
+        val o = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) com.umutk.pulse.ArtCraft.tick++ }
+        life.lifecycle.addObserver(o); onDispose { life.lifecycle.removeObserver(o) }
+    }
+    val order = listOf("photocraft", "filmcraft", "soundcraft", "lightcraft", "vectorcraft", "effectcraft", "designcraft", "pdfcraft", "cadcraft")
+    val apps = com.umutk.pulse.ArtCraft.items.sortedBy { order.indexOf(it.app.lowercase()).let { i -> if (i < 0) 99 else i } }
+    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 20.dp)) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).clickable { back() }, contentAlignment = Alignment.Center) { PIcon("back", Ac.ink, 22.dp) }
+                Spacer(Modifier.width(8.dp))
+                Text("Studio", color = Ac.ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).clickable { com.umutk.pulse.ArtCraft.refresh(c) }, contentAlignment = Alignment.Center) { PIcon("redo", Ac.muted, 20.dp) }
+                Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).clickable { Ac.amoled = !Ac.amoled }, contentAlignment = Alignment.Center) { PIcon("palette", Ac.muted, 20.dp) }
+            }
+            Spacer(Modifier.height(18.dp))
+            Text("ArtCraft", color = Ac.faint, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 6.dp))
+            if (apps.isEmpty()) Text(com.umutk.pulse.ArtCraft.status.ifBlank { tr("Loading…", "Yükleniyor…") }, color = Ac.muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 10.dp))
         }
-        Spacer(Modifier.height(24.dp))
-        listOf(Triple("image", tr("Photo", "Fotoğraf"), "image"), Triple("video", tr("Video", "Video"), "video"), Triple("music", tr("Sound", "Ses"), "audio")).forEach { (ic, name, _) ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(RoundedCornerShape(10.dp)).border(1.dp, Ac.line, RoundedCornerShape(10.dp)).background(Ac.sunken).clickable { open() }.padding(16.dp),
+        items(apps.size) { i ->
+            val it = apps[i]
+            @Suppress("UNUSED_VARIABLE") val t = com.umutk.pulse.ArtCraft.tick
+            val st = remember(it, t, com.umutk.pulse.ArtCraft.progress[it.app]) { com.umutk.pulse.ArtCraft.stateOf(c, it) }
+            val pct = com.umutk.pulse.ArtCraft.progress[it.app]
+            Row(Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(RoundedCornerShape(10.dp)).border(1.dp, Ac.line, RoundedCornerShape(10.dp)).background(Ac.sunken).clickable { com.umutk.pulse.ArtCraft.tap(c, it) }.padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                PIcon(ic, Ac.accentInk, 26.dp); Spacer(Modifier.width(14.dp))
-                Text(name, color = Ac.ink, fontSize = 16.sp, modifier = Modifier.weight(1f))
-                PIcon("add", Ac.faint, 20.dp)
+                val ic = com.umutk.pulse.ArtCraft.icons[it.app]
+                if (ic != null) androidx.compose.foundation.Image(ic, null, Modifier.size(40.dp).clip(RoundedCornerShape(9.dp)))
+                else Box(Modifier.size(40.dp).clip(RoundedCornerShape(9.dp)).background(Ac.line), contentAlignment = Alignment.Center) { Text(it.app.take(1), color = Ac.ink, fontSize = 18.sp) }
+                Spacer(Modifier.width(14.dp))
+                Text(it.app, color = Ac.ink, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                val label = when {
+                    pct != null -> "$pct%"
+                    st == com.umutk.pulse.ArtCraft.State.INSTALLED -> tr("Open", "Aç")
+                    st == com.umutk.pulse.ArtCraft.State.UPDATE -> tr("Update", "Güncelle")
+                    st == com.umutk.pulse.ArtCraft.State.INSTALL -> tr("Install", "Kur")
+                    else -> tr("Get", "İndir")
+                }
+                Text(label, color = if (st == com.umutk.pulse.ArtCraft.State.INSTALLED) Color.White else Ac.accentInk, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(if (st == com.umutk.pulse.ArtCraft.State.INSTALLED) Ac.accent else Color.Transparent).border(1.dp, Ac.accent, RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 6.dp))
+            }
+        }
+        item {
+            Spacer(Modifier.height(18.dp))
+            Text(tr("Quick edit", "Hızlı düzenle"), color = Ac.faint, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 6.dp))
+            listOf(Triple("image", tr("Photo", "Fotoğraf"), "image"), Triple("video", tr("Video", "Video"), "video"), Triple("music", tr("Sound", "Ses"), "audio")).forEach { (ic, name, _) ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(RoundedCornerShape(10.dp)).border(1.dp, Ac.line, RoundedCornerShape(10.dp)).background(Ac.sunken).clickable { open() }.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    PIcon(ic, Ac.accentInk, 26.dp); Spacer(Modifier.width(14.dp))
+                    Text(name, color = Ac.ink, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                    PIcon("add", Ac.faint, 20.dp)
+                }
             }
         }
     }

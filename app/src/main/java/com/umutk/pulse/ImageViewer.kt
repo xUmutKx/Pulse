@@ -453,6 +453,12 @@ internal fun ImgViewerScreen(items: SnapshotStateList<ImgSrc>, start: Int, onFin
         onFav = { cur?.let { favs = PhotosPrefs.toggleFav(ctx, it.uri.toString()) } },
         // the picture searched with Google Lens (the same hand-off as Circle to Search's)
         onLens = { cur?.let { s -> runCatching { com.umutk.pulse.extras.cts.ui.components.searchWithGoogleLens(if (s.file != null) android.net.Uri.fromFile(s.file) else s.uri, ctx) } } },
+        // the picture into Pulse's Studio (its quick editor; the ArtCraft apps are listed on its home)
+        onStudio = { cur?.let { s -> runCatching {
+            val u = if (s.file != null) android.net.Uri.fromFile(s.file) else s.uri
+            com.umutk.pulse.extras.studio.studioOpen(ctx, u)
+            ctx.startActivity(android.content.Intent(ctx, MainActivity::class.java).putExtra("start", "studio").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP))
+        } } },
     )
     val rows = remember(info, cur, rev) { if (info && cur != null) imgInfoRows(ctx, cur) else emptyList() }
 

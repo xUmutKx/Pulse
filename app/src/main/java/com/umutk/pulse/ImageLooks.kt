@@ -63,7 +63,7 @@ internal fun imgKind(): ImgKind = when (T.id) {
 internal class ImgActs(
     val onBack: () -> Unit, val onShare: () -> Unit, val onEdit: () -> Unit, val onInfo: () -> Unit, val onDelete: () -> Unit,
     val onGrid: (() -> Unit)?, val onZoom: () -> Unit, val onSlide: () -> Unit, val slideOn: Boolean, val onSetAs: () -> Unit,
-    val onLive: (() -> Unit)? = null, val fav: Boolean = false, val onFav: () -> Unit = {}, val onLens: () -> Unit = {},
+    val onLive: (() -> Unit)? = null, val fav: Boolean = false, val onFav: () -> Unit = {}, val onLens: () -> Unit = {}, val onStudio: () -> Unit = {},
 )
 
 private val ImgMatKeys = setOf("back", "delete", "info", "close", "play")
@@ -87,6 +87,7 @@ private fun ImgMoreMenu(open: Boolean, onDismiss: () -> Unit, a: ImgActs) {
         DropdownMenuItem(text = { Text(tr("Slideshow", "Slayt gösterisi")) }, onClick = { onDismiss(); a.onSlide() })
         DropdownMenuItem(text = { Text(tr("Set as", "Şu olarak ayarla")) }, onClick = { onDismiss(); a.onSetAs() })
         DropdownMenuItem(text = { Text(tr("Search with Lens", "Lens ile ara")) }, onClick = { onDismiss(); a.onLens() })
+        DropdownMenuItem(text = { Text(tr("Edit in Studio", "Stüdyo'da düzenle")) }, onClick = { onDismiss(); a.onStudio() })
         DropdownMenuItem(text = { Text(tr("Details", "Ayrıntılar")) }, onClick = { onDismiss(); a.onInfo() })
     }
 }
