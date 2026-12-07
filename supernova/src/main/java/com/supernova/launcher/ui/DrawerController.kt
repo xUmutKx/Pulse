@@ -960,6 +960,8 @@ class DrawerController(
     private var revealPrivateSection = false
 
     init {
+        // Pulse: picking apps (DrawerSelect) dims the ones not picked
+        DrawerSelect.onChanged = { binding.drawerRecycler.adapter?.notifyDataSetChanged() }
         binding.drawerSearchField.background = searchPill
         binding.drawerRecycler.clipToPadding = false
         // Park once laid out: the first layout measures the sheet (column

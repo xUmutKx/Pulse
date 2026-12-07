@@ -1636,7 +1636,7 @@ class LauncherActivity :
             binding = binding,
             viewModel = viewModel,
             decorateIcon = { icon, app -> itemIcons.withBadge(icon, app.packageName, app.className, app.userSerial) },
-            onAppClick = { view, app -> launchApp(app, view) },
+            onAppClick = { view, app -> if (!com.supernova.launcher.ui.DrawerSelect.tap(app)) launchApp(app, view) },
             onAppLongPress = ::longPressNewApp,
             onWebSearch = { query ->
                 val engine = com.supernova.launcher.search.WebEngine.of(viewModel.state.value.prefs)
@@ -2894,6 +2894,7 @@ class LauncherActivity :
     }
 
     private fun hideDrawer(instant: Boolean = false) {
+        if (com.supernova.launcher.ui.DrawerSelect.active) com.supernova.launcher.ui.DrawerSelect.stop()
         drawer.hide(instant)
     }
 
@@ -3586,6 +3587,11 @@ class LauncherActivity :
         if (!drawerShortcut) menu.addRow(getString(R.string.edit), R.drawable.ic_menu_edit) {
             source?.dismiss()
             AppEditSheet.show(this, lifecycleScope, viewModel, app, ::pickPhoto, fromDrawer = true)
+        }
+        // Pulse: pick more apps after this one and remove them together
+        if (!drawerShortcut && !app.privateSpace) menu.addRow(getString(R.string.select_apps), R.drawable.ic_menu_select_apps) {
+            source?.dismiss()
+            com.supernova.launcher.ui.DrawerSelect.start(this, app) { a -> viewModel.appCatalog().uninstallIntent(a.packageName, a.userSerial) }
         }
         // A hidden app only gets here through search or Show hidden apps,
         // whatever the row setting.
