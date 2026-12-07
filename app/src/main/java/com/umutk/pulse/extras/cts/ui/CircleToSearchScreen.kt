@@ -1421,6 +1421,21 @@ fun CircleToSearchScreen(
         }
     }
 
+    /** A double tap selects the whole capture and searches it. */
+    fun selectWhole() {
+        val bmp = screenshot ?: return
+        val viewW = if (canvasSizePx.width > 0) canvasSizePx.width else bmp.width
+        val viewH = if (canvasSizePx.height > 0) canvasSizePx.height else bmp.height
+        val t = fitMapping(viewW.toFloat(), viewH.toFloat(), bmp.width.toFloat(), bmp.height.toFloat())
+        selectionRect = Rect(t.mapX(0f).toInt().coerceAtLeast(0), t.mapY(0f).toInt().coerceAtLeast(0),
+            t.mapX(bmp.width.toFloat()).toInt().coerceAtMost(viewW), t.mapY(bmp.height.toFloat()).toInt().coerceAtMost(viewH))
+        currentPathPoints.clear()
+        if (wordSelected) wordSelectionClearSignal++
+        selectedBitmap = bmp
+        isSearching = true
+        scope.launch { selectionAnim.snapTo(0f); selectionAnim.animateTo(1f, tween(500)) }
+    }
+
     /** One tap on a thing of the capture selects it (its box, a little wider) and searches it. */
     fun selectObjectAt(o: Offset): Boolean {
         val bmp = screenshot ?: return false
@@ -3001,7 +3016,8 @@ fun CircleToSearchScreen(
                             )
                         }
                         // a tap on a picture, icon or card picks it at once (words keep their own tap)
-                        .pointerInput(Unit) { detectTapGestures { selectObjectAt(it) } }
+                        // a double tap picks the whole picture
+                        .pointerInput(Unit) { detectTapGestures(onDoubleTap = { selectWhole() }) { selectObjectAt(it) } }
                 ) {
                     // the things a tap can pick: the same soft highlight as the recognised text, faded in (a hard underline flashed before it)
                     if (screenshot != null && selectionRect == null && !wordSelected && !isEntityExtractMode && objectBoxes.isNotEmpty()) {

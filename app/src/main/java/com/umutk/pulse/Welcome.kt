@@ -339,6 +339,7 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
+    "search" to tr("Circle to Search: double tap for the whole picture; picture search also on Bing, more matches, retry.", "Circle to Search: çift dokunuşla tüm resim; görsel arama Bing'de de, daha çok eşleşme, yeniden dene."),
     "palette" to tr("Windows 11 dialogs are see-through again; frosted glass and the amount in Settings > General.", "Windows 11 diyalogları yine şeffaf; buzlu cam ve miktarı Ayarlar > Genel'de."),
     "download" to tr("Installing window can be hidden; a Downloads button and notification.", "Kuruluyor penceresi gizlenebilir; İndirilenler düğmesi ve bildirimi."),
     "lock" to tr("Lock screen lyrics: 1 to 5 lines, line animations, shown even without the window permission.", "Kilit ekranı sözleri: 1-5 satır, satır animasyonları, pencere izni olmadan da görünür."),

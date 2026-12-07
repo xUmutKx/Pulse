@@ -63,19 +63,28 @@ import kotlinx.coroutines.withContext
  */
 internal class LensMatch(val img: String, val href: String, val title: String, val host: String, val bmp: Bitmap?)
 
+/** Reads Lens's visual matches: each linked picture to another site (Google's own /url?q= links unwrapped). */
+private const val LENS_JS = "(function(){var r=[];function out(h){try{var u=new URL(h);if(/google\\./.test(u.host)){var q=u.searchParams.get('url')||u.searchParams.get('q')||u.searchParams.get('imgrefurl');return q&&q.indexOf('http')===0?q:''}return h}catch(e){return ''}}" +
+    "document.querySelectorAll('a[href]').forEach(function(a){var im=a.querySelector('img');if(!im)return;var h=out(a.href||'');if(!h)return;var s=im.currentSrc||im.src||im.getAttribute('data-src')||'';if(!s||s.length<20)return;" +
+    "var w=im.naturalWidth||im.width;if(w&&w<48)return;var t=(a.innerText||a.getAttribute('aria-label')||im.alt||'').trim().split('\\n').filter(function(x){return x.trim().length>2});" +
+    "r.push({i:s,h:h,t:t.slice(-1)[0]||'',s:new URL(h).host.replace('www.','')})});return JSON.stringify(r.slice(0,30))})()"
+
+/** Reads Bing's visual search: its picture cards carry their page and title in the m attribute; other linked pictures to outside sites too. */
+private const val BING_JS = "(function(){var r=[];document.querySelectorAll('a[m]').forEach(function(a){try{var m=JSON.parse(a.getAttribute('m'));var h=m.purl||'';if(h.indexOf('http')!==0)return;" +
+    "r.push({i:m.turl||m.murl||'',h:h,t:(m.t||'').replace(/[\\ue000\\ue001]/g,''),s:new URL(h).host.replace('www.','')})}catch(e){}});" +
+    "document.querySelectorAll('a[href]').forEach(function(a){var im=a.querySelector('img');if(!im)return;var h=a.href||'';try{var u=new URL(h);if(/bing\\.|microsoft\\.|msn\\./.test(u.host)||h.indexOf('http')!==0)return;" +
+    "var s=im.currentSrc||im.src||'';if(!s||s.length<20)return;r.push({i:s,h:h,t:(a.innerText||im.alt||'').trim().split('\\n')[0],s:u.host.replace('www.','')})}catch(e){}});return JSON.stringify(r.slice(0,30))})()"
+
 /** The visual matches of the Lens page in [w]: each linked picture with its title and site (null while the page still loads). */
 @Composable
-internal fun rememberLensMatches(w: WebView?): List<LensMatch>? {
-    var out by remember(w) { mutableStateOf<List<LensMatch>?>(null) }
-    LaunchedEffect(w) {
+internal fun rememberLensMatches(w: WebView?, js: String = LENS_JS, key: Int = 0): List<LensMatch>? {
+    var out by remember(w, key) { mutableStateOf<List<LensMatch>?>(null) }
+    LaunchedEffect(w, key) {
         val wv = w ?: return@LaunchedEffect
-        val js = "(function(){var r=[];document.querySelectorAll('a[href]').forEach(function(a){var im=a.querySelector('img');if(!im)return;var h=a.href||'';" +
-            "if(h.indexOf('http')!==0||/google\\./.test(new URL(h).host))return;var s=im.currentSrc||im.src||'';if(!s||s.length<20)return;" +
-            "var w=im.naturalWidth||im.width;if(w&&w<60)return;var t=(a.innerText||a.getAttribute('aria-label')||'').trim().split('\\n').filter(function(x){return x.trim().length>2});" +
-            "r.push({i:s,h:h,t:t.slice(-1)[0]||'',s:new URL(h).host.replace('www.','')})});return JSON.stringify(r.slice(0,24))})()"
         var best = emptyList<LensMatch>(); var same = 0
-        repeat(40) { n ->
-            delay(if (n == 0) 2500 else 900)
+        // a slow line gets time: up to about a minute, and the empty answer only after the page has really loaded for a while
+        repeat(70) { n ->
+            delay(if (n == 0) 2000 else 900)
             val raw = kotlinx.coroutines.suspendCancellableCoroutine<String> { cont ->
                 runCatching { wv.evaluateJavascript(js) { r -> cont.resumeWith(Result.success(runCatching { org.json.JSONArray("[" + r + "]").getString(0) }.getOrDefault("[]"))) } }
                     .onFailure { cont.resumeWith(Result.success("[]")) }
@@ -86,15 +95,27 @@ internal fun rememberLensMatches(w: WebView?): List<LensMatch>? {
                 // Lens gives its thumbnails as data: pictures: decoded here
                 val b = if (img.startsWith("data:")) runCatching { val by = android.util.Base64.decode(img.substringAfter(","), android.util.Base64.DEFAULT); android.graphics.BitmapFactory.decodeByteArray(by, 0, by.size) }.getOrNull() else null
                 LensMatch(img, o.optString("h"), o.optString("t"), o.optString("s"), b)
-            } }.distinctBy { it.href } }
+            } }.filter { it.img.isNotBlank() || it.bmp != null }.distinctBy { it.href } }
             if (list.size > best.size) { best = list; same = 0 } else same++
             if (best.isNotEmpty()) out = best
-            if (best.isNotEmpty() && same >= 3) return@LaunchedEffect
-            if (n >= 30 && best.isEmpty()) { out = emptyList(); return@LaunchedEffect }
+            if (best.isNotEmpty() && same >= 4) return@LaunchedEffect
+            val loaded = wv.progress >= 100 && wv.url?.startsWith("http") == true
+            if (best.isEmpty() && ((loaded && n >= 25) || n >= 60)) { out = emptyList(); return@LaunchedEffect }
         }
         if (out == null) out = best
     }
     return out
+}
+
+/** Lens's and Bing's matches woven together, one of each in turn, with no page twice. */
+internal fun weaveMatches(a: List<LensMatch>?, b: List<LensMatch>?): List<LensMatch>? {
+    if (a == null && b == null) return null
+    val x = a.orEmpty(); val y = b.orEmpty(); val seen = HashSet<String>(); val r = ArrayList<LensMatch>()
+    for (i in 0 until maxOf(x.size, y.size)) listOfNotNull(x.getOrNull(i), y.getOrNull(i)).forEach { m ->
+        if (seen.add(m.href.substringAfter("://").removePrefix("www.").trimEnd('/').lowercase())) r += m
+    }
+    // still waiting for one of the two with nothing yet from the other: keep loading
+    return if (r.isEmpty() && (a == null || b == null)) null else r
 }
 
 internal object CtsImageAsk {
@@ -130,15 +151,27 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
     var tab by remember(bmp) { mutableStateOf(0) }
     var aiView by remember { mutableStateOf<WebView?>(null) }
     var lensView by remember { mutableStateOf<WebView?>(null) }
+    var bingView by remember { mutableStateOf<WebView?>(null) }
     var page by remember(bmp) { mutableStateOf<Pair<String, String>?>(null) }
+    var bingPage by remember(bmp) { mutableStateOf<Pair<String, String>?>(null) }
+    var again by remember(bmp) { mutableStateOf(0) }
     LaunchedEffect(bmp) {
         if (!turkish) {
             val read = kotlinx.coroutines.withTimeoutOrNull(2500) { runCatching { com.umutk.pulse.ai.Ocr.read(ctx, bmp) }.getOrNull() }.orEmpty()
             if (read.isNotBlank() && CtsOwnData.isTurkish(read)) { turkish = true; q = CtsImageAsk.prompt(ask, true) + CtsOpt.aiNote(ctx, true) }
         }
-        page = withContext(Dispatchers.Default) { ImageSearchUploader.uploadPage(SearchEngine.Google, ImageSearchUploader.encode(bmp), if (turkish) "tr" else "en") }
+        val enc = withContext(Dispatchers.Default) { ImageSearchUploader.encode(bmp) }
+        page = withContext(Dispatchers.Default) { ImageSearchUploader.uploadPage(SearchEngine.Google, enc, if (turkish) "tr" else "en") }
+        // Bing's visual search too: it finds pages Lens leaves out (forums, Reddit and the like)
+        bingPage = withContext(Dispatchers.Default) { runCatching { ImageSearchUploader.uploadPage(SearchEngine.Bing, enc, if (turkish) "tr" else "en") }.getOrNull() }
     }
-    DisposableEffect(Unit) { onDispose { CtsSpeak.stop(); aiView?.destroy(); lensView?.destroy() } }
+    // a retry sends the picture again to both
+    LaunchedEffect(again) {
+        if (again == 0) return@LaunchedEffect
+        page?.let { pg -> lensView?.loadDataWithBaseURL(pg.first, pg.second, "text/html", "utf-8", null) }
+        bingPage?.let { pg -> bingView?.loadDataWithBaseURL(pg.first, pg.second, "text/html", "utf-8", null) }
+    }
+    DisposableEffect(Unit) { onDispose { CtsSpeak.stop(); aiView?.destroy(); lensView?.destroy(); bingView?.destroy() } }
     // the Lens page the picture lands on is turned into the AI answer (once per question); a new question asks again with the same picture
     LaunchedEffect(aiView, q, page) {
         val w = aiView ?: return@LaunchedEffect
@@ -153,7 +186,9 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
             if (w.url?.contains("udm=50") == true) return@LaunchedEffect
         }
     }
-    val matchesNow = rememberLensMatches(lensView)
+    val lensMatches = rememberLensMatches(lensView, key = again)
+    val bingMatches = rememberLensMatches(bingView, BING_JS, again)
+    val matchesNow = weaveMatches(lensMatches, if (bingPage == null) emptyList() else bingMatches)
     fun open(u: String) { onOpen?.invoke(u) ?: ctsOpenInBrowser(ctx, u) }
     val matches = matchesNow
     fun send() { if (ask.isNotBlank()) { q = CtsImageAsk.prompt(ask, turkish || CtsOwnData.isTurkish(ask)) + CtsOpt.aiNote(ctx, turkish); aiTall = true; tab = 0 } }
@@ -224,10 +259,17 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
             val pg = page
             if (pg != null) AndroidView(factory = { c -> makeWeb(c).also { lensView = it; it.loadDataWithBaseURL(pg.first, pg.second, "text/html", "utf-8", null) } },
                 modifier = Modifier.fillMaxWidth().requiredHeight(1400.dp).graphicsLayer { alpha = 0f })
+            val bp = bingPage
+            if (bp != null) AndroidView(factory = { c -> makeWeb(c).also { bingView = it; it.loadDataWithBaseURL(bp.first, bp.second, "text/html", "utf-8", null) } },
+                modifier = Modifier.fillMaxWidth().requiredHeight(1400.dp).graphicsLayer { alpha = 0f })
         }
         if (tab == 2) Unit
         else if (matches == null) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), color = link, trackColor = line)
-        else if (matches.isEmpty()) Text(tr("No visual matches", "Görsel eşleşme yok"), color = sub, fontSize = 14.sp, modifier = Modifier.padding(16.dp))
+        else if (matches.isEmpty()) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("No visual matches", "Görsel eşleşme yok"), color = sub, fontSize = 14.sp, modifier = Modifier.weight(1f))
+            // the line may have been slow: the picture goes again
+            Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).background(card).clickable { again++ }, contentAlignment = Alignment.Center) { CIc("redo", ink, 18.dp) }
+        }
         else Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
             matches.chunked(2).forEach { row ->
                 Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
