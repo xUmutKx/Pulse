@@ -231,6 +231,7 @@ import com.umutk.pulse.extras.cts.ocr.ImageWordSelection
 import com.umutk.pulse.extras.cts.ocr.ScanAnimationOverlay
 import com.umutk.pulse.extras.cts.ocr.WordSelectionOverlay
 import com.umutk.pulse.extras.cts.ocr.selectableUnderline
+import com.umutk.pulse.extras.cts.ocr.selectableHighlight
 import android.net.Uri
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
@@ -3002,15 +3003,18 @@ fun CircleToSearchScreen(
                         // a tap on a picture, icon or card picks it at once (words keep their own tap)
                         .pointerInput(Unit) { detectTapGestures { selectObjectAt(it) } }
                 ) {
-                    // the things a tap can pick: only a thin underline under each (no boxes), like the recognised text
+                    // the things a tap can pick: the same soft highlight as the recognised text, faded in (a hard underline flashed before it)
                     if (screenshot != null && selectionRect == null && !wordSelected && !isEntityExtractMode && objectBoxes.isNotEmpty()) {
                         val shot = screenshot!!
+                        val objIn = remember(objectBoxes) { androidx.compose.animation.core.Animatable(0f) }
+                        LaunchedEffect(objectBoxes) { objIn.animateTo(1f, androidx.compose.animation.core.tween(220)) }
                         Canvas(Modifier.fillMaxSize()) {
                             val t = fitMapping(size.width, size.height, shot.width.toFloat(), shot.height.toFloat())
                             val inset = 8.dp.toPx()
                             objectBoxes.forEach { b ->
                                 val l = t.mapX(b.left.toFloat()) + inset; val r = t.mapX(b.right.toFloat()) - inset
-                                selectableUnderline(l, r, t.mapY(b.bottom.toFloat()) + 3.dp.toPx(), .8f)
+                                val y = t.mapY(b.bottom.toFloat())
+                                selectableHighlight(l, r, y - 2.dp.toPx(), y + 1.dp.toPx(), .8f * objIn.value)
                             }
                         }
                     }

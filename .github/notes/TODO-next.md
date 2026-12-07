@@ -27,7 +27,7 @@
 - Simple (reader) version of each website by default.
 - Photo upload: pinch zoom; skew (document) correction when text found.
 - Stale old CTS shows after being killed; force-stop of Pulse leaves CTS dead until reopen; the Windows-key/"put the phone back" toggle needed - fix.
-- (3-dot done: thin drawn dots) 3-dot top right thinner; underline flashes before highlight.
+- (done: thin drawn dots; objects fade in with the soft highlight) 3-dot top right thinner; underline flashes before highlight.
 - Screenshot toolbar: Samsung-like, bar animation, Print button.
 - Pulse setting: allow screenshots (drop FLAG_SECURE) for other apps (root/LSPosed?) - investigate.
 - (done: Lens in viewer menu) Gallery tool: search the picture with Lens/CTS.
