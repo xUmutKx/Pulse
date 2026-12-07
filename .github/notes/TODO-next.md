@@ -11,3 +11,108 @@
 - Launcher: app icons of Pulse's own apps are grey tiles in the AMOLED look; make them black by default.
 - Launcher: right-click desktop menu (Settings, Display settings, Personalize, Gadgets, New) for XP and Windows 95 too.
 - Unclear request: 'pecteleden maydoroğ app çekmece açma falan taze ayarlar' - ask what was meant (app drawer opening settings?).
+
+## Batch of 7 Dec (big list; work top to bottom, tick with (done) when pushed)
+
+### Circle to Search
+- (doing) Text selection opens Google directly every time (not DuckDuckGo); other sources' mini strip off by default; the sheet top is black from the first frame (no white flash).
+- (doing) Hide Google's own header bar in the results (more room).
+- (doing) Handwriting: ONNX runtime native library downloadable too (APK must not grow).
+- File names like "Screenshot-player.png", "pulse-full.zip" are taken as links: ignore file extensions.
+- Volume-down presses sometimes open CTS: never; only the bottom-edge hold opens it.
+- Picking picture + text by mistake opens two CTS sheets (picture one white): one sheet, AMOLED.
+- Sometimes one text tap does nothing; search must open AMOLED.
+- Translate: small bar at the bottom "Detect language -> English" (tap to choose Turkish etc.); translation drawn over the text in place (like Lens), no popup.
+- Own results view (AMOLED): Google AI answer on top, image results below (expandable), the rest of Google results below; prompt line on top (ask about the picture / drawn region); answer language = query language; merged-results icon Fluent; source picker one collapsed row.
+- Simple (reader) version of each website by default.
+- Photo upload: pinch zoom; skew (document) correction when text found.
+- Stale old CTS shows after being killed; force-stop of Pulse leaves CTS dead until reopen; the Windows-key/"put the phone back" toggle needed - fix.
+- 3-dot top right thinner; underline flashes before highlight.
+- Screenshot toolbar: Samsung-like, bar animation, Print button.
+- Pulse setting: allow screenshots (drop FLAG_SECURE) for other apps (root/LSPosed?) - investigate.
+- Gallery tool: search the picture with Lens/CTS.
+
+### Keyboard (top priority: "unusable now")
+- Revert correction behaviour to the version of 2 releases ago; never merge words (never delete a space) - remove auto-merge; auto-split only when both parts >= 4 letters.
+- Never correct 1-3 letter words; correction starts at 4 letters; previous 2-3 words corrected only if >=90% sure and in the dictionary; next word normal (~70%).
+- Words not in the dictionary (roots) are not corrected; local-AI correction off, manual review only.
+- Keyboard Notes broken (keyboard does not open there).
+- Clipboard: the same text copied again overwrites the old entry (setting, on); long-press the icon for history.
+- Extra key rows / toolbar lists: drag to reorder (no up/down arrows), drag handle icon.
+- Performance setting moves from keyboard settings to Pulse settings.
+
+### Music player
+- Remove "Your recap" from the top (keep in settings).
+- Spotify view: no flash of the old view; songs load once and refresh in the background; background default AMOLED/blended; the "my YouTube playlists" row that does not move goes to the bottom; daily mixes longer than 7-8 songs; local songs matched to YT first; canvas off per song remembered.
+- Shuffle: tapping a song in a list plays that list, then shuffle-all continues.
+- Covers: +50 kinds; Starry Night parody very rare (3-4 in 3000); famous paintings / landscapes parodies; mystic lights, 3D elements; a bit darker; same-album songs similar; regenerate after the new version; "London" text cover should blend.
+- Lyrics: word-by-word lyrics on the player top lyrics; player lyrics can be turned off; lock-screen lyrics box must show while locked, faster.
+- YT progress: Nyan cat centred on the bar, 2% smaller.
+- Play by language (song language filter).
+- Wrong album tags (folder name): look up online (YouTube/Musixmatch); per-song cover art.
+- 3-dot Artist/Album/Genre: open the full artist/album page (shuffle, play), not a small popup.
+- Search with text typed: keyboard opens but the text is not shown - fix.
+- Blended view popups: frame + readable text.
+- Live music notification broken / late; show in Pulse itself; keep it on top. Poweramp widget wider (left/right).
+
+### Launcher (Supernova)
+- Drawer: folders and apps same size/row, DPI setting for both; landscape mode (tiny now); top scroll.
+- Drawer drag: rewrite with the home screen's drag code; long-press drag only from the icon; no drag while the 3-dot menu is open; drag to top/bottom 15% adds to home, cancel zone.
+- Drawer search at bottom: typing must not move apps/folders.
+- Drawer folder names: toggle; empty folder name on home stays empty; menu closes after Hide.
+- Shortcut in drawer: Remove removes the shortcut only; Hide works.
+- Hidden games not in drawer; add-to-folder menu shows only same-level folders.
+- Multi-select + batch uninstall in the right-click menu (no per-app confirmation).
+- Long-press app -> info -> back opens the app (bug).
+- Folder preview: <=4 2x2, 5 3+2, 6 3+3, more 3x3; bigger icons inside folders.
+- Home screen video scroll lag: rewrite.
+- Edit-icon HD picture too small.
+- Windows wallpaper: going back to Supernova loses it; Pulse wallpaper updates directly.
+- Windows launcher recycle bin items transparent background.
+- Weather notification: "Republic of Türkiye" -> "TR".
+
+### Messages
+- Time under groups: messages within 15 min share one time at the bottom; swipe left reveals each time.
+- One 3-dot menu (merge the two, Block inside); AMOLED background.
+- Business/short numbers separated from people; top 3 most-contacted people pinned (switch).
+- New contact from Messages opens keyboard; bubbles (AI + SMS) not working; bubble on the mascot.
+- WhatsApp blackout like Dhangofa/WaDeepDark.
+
+### Contacts
+- Name chips AMOLED black; photo crop inner circle / outer square + background option.
+- Suffix not shown in edit; list jitters sideways when scrolling.
+- WhatsApp photo sync like com.lb.contacts_sync (number match); photo sync broken; fast loading.
+- Google Drive backup: Pulse backup + contacts backup.
+- Save location: all Google accounts listed, choose default; "?" random saves fixed.
+- Select all, delete, export, duplicates merge; call history in contact; tap = mini row (call, message, ...); fast-scroll letter bubble; top 3x3 favourites; search button above +; simple app name; vnd.sec.contact.phone intent.
+
+### Gallery
+- Tilt-shift: separate top and bottom, applies once, detailed contrast; thinner slider.
+- Samsung Gallery-like: private album, random sort, AI enhance in info, Google Photos (cloud) view, Lens search.
+- Object cut-out with downloadable model; landscape editor; take ideas/code from PhotoCraft / VideoCraft without growing the app.
+
+### Files
+- Built-in recycle bin; disable delete confirmation; hide files without renaming (app-only) + optional system-wide; single-pane mode.
+- Recents: reopen at the start, off by default; Pulse as download manager in Bare browser; downloads start in the background at once.
+
+### Game Hub / App manager / Debloat / Installer
+- Game settings: custom resolution/DPI presets for performance.
+- CD shelf: search title lower; drag momentum; hidden-app icons.
+- App manager: sizes not shown, refresh after uninstall, hidden app icons.
+- Debloat: sort/filter asc/desc like Files; hidden apps' sizes; remove the screenshot in the info; Samsung Contacts warning mention Pulse Contacts.
+- Installer: our own uninstall dialog ("Uninstaller", red), AMOLED default, white install text, uninstaller options.
+
+### YTX
+- Landscape fullscreen: swipe-up suggestions + channel name, subscribers, Subscribe; portrait subtitles at video bottom; PiP & quality into 3-dot; SponsorBlock + highlight in 3-dot; fullscreen swipe-up jump bug.
+- Subtitle module downloadable.
+
+### System / other
+- Battery: Pulse uses more than Chrome; stop at night when unused (10 h), back in the morning.
+- Super Windows theme: accent colour lost on cache clear.
+- Toolkit: Screen Test suite (dead pixel, touch, multi-touch, colour, uniformity, contrast, grid, response time, brightness, burn-in) under one menu.
+- Dynamic island: use ideas from sameerasw/essentials.
+- Extra apps standalone (45 MB): Material only, no Windows looks; app shows 4-5 times in recents (black).
+- Setup: extra apps step to choose what goes to home + per-app settings.
+- Calculator landscape: scientific keys without filling the whole screen.
+- Emoji presets: fewer weather, more variety; random.
+- Unclear: "bispksee modülü" (file/photo picker replacement with Pulse?), "Android 2 support / watch rewrite".
