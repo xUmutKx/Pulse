@@ -86,7 +86,10 @@ import com.umutk.pulse.extras.messages.MsgCore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-class SmsThread(val id: Long, val address: String, val name: String?, val snippet: String, val date: Long, var unread: Int = 0)
+class SmsThread(val id: Long, val address: String, val name: String?, val snippet: String, val date: Long, var unread: Int = 0, var count: Int = 0)
+
+/** A bank, a shop, a code sender: letters in the address or a short number (6 digits or fewer), and no contact name. */
+internal fun SmsThread.isBusiness(): Boolean = name.isNullOrBlank() && address.isNotEmpty() && (address.any { it.isLetter() } || address.count { it.isDigit() } in 1..6)
 class SmsMsg(val body: String, val sent: Boolean, val date: Long, val images: List<Uri> = emptyList(), val mms: Boolean = false)
 
 /** Messages' own preferences (pins, blocks, toggles). Never Cfg/Opt. */
@@ -141,6 +144,12 @@ object MsgPrefs {
     fun setMuted(c: Context, s: Set<String>) { p(c).edit().putStringSet("muted", s.toSet()).apply() }
     fun unreadFirst(c: Context) = p(c).getBoolean("unreadFirst", false)
     fun setUnreadFirst(c: Context, v: Boolean) { p(c).edit().putBoolean("unreadFirst", v).apply() }
+    /** Business and short-number senders in a tab of their own, apart from people (on by default). */
+    fun splitBusiness(c: Context) = p(c).getBoolean("splitBiz", true)
+    fun setSplitBusiness(c: Context, v: Boolean) { p(c).edit().putBoolean("splitBiz", v).apply() }
+    /** The three people written with most stay on top (on by default). */
+    fun topThree(c: Context) = p(c).getBoolean("top3", true)
+    fun setTopThree(c: Context, v: Boolean) { p(c).edit().putBoolean("top3", v).apply() }
     private fun chatKey(address: String?, key: String) =
         if (address.isNullOrBlank()) key else "chat_${Uri.encode(address)}_$key"
     fun globalBubbleColor(c: Context, sent: Boolean, address: String? = null): Int {
@@ -224,6 +233,7 @@ private fun smsManager(c: Context): SmsManager = if (android.os.Build.VERSION.SD
 fun loadSmsThreads(c: Context, withNames: Boolean): List<SmsThread> {
     val out = LinkedHashMap<Long, SmsThread>()
     val unread = HashMap<Long, Int>()
+    val counts = HashMap<Long, Int>()
     val names = HashMap<String, String?>()
     val readTo = HashMap<String, Long>()
     val canNames = withNames && hasContactPermission(c)
@@ -236,6 +246,7 @@ fun loadSmsThreads(c: Context, withNames: Boolean): List<SmsThread> {
             // a message is unread when the phone says so and it is newer than the last time Pulse opened its conversation
             val upTo = readTo.getOrPut(addr) { MsgPrefs.readUpTo(c, addr) }
             if (cur.getInt(4) == 0 && cur.getInt(5) == Telephony.Sms.MESSAGE_TYPE_INBOX && cur.getLong(3) > upTo) unread[tid] = (unread[tid] ?: 0) + 1
+            counts[tid] = (counts[tid] ?: 0) + 1
             if (tid in out) continue
             val name = if (canNames && addr.isNotEmpty()) names.getOrPut(addr) { contactName(c, addr) } else null
             out[tid] = SmsThread(tid, addr, name, cur.getString(2).orEmpty(), cur.getLong(3))
@@ -258,7 +269,7 @@ fun loadSmsThreads(c: Context, withNames: Boolean): List<SmsThread> {
             out[id] = SmsThread(id, addr, if (canNames) names.getOrPut(addr) { contactName(c, addr) } else null, body, date)
         } else if (date > old.date) out[old.id] = SmsThread(old.id, old.address, old.name, body, date)
     }
-    out.values.forEach { it.unread = unread[it.id] ?: 0 }
+    out.values.forEach { it.unread = unread[it.id] ?: 0; it.count = counts[it.id] ?: 0 }
     return out.values.sortedByDescending { it.date }
 }
 
@@ -579,12 +590,18 @@ fun MessagesScreen(back: () -> Unit) {
     }
     LaunchedEffect(t?.address, msgs?.size) { listState.scrollToItem(0) }
 
-    val shown = remember(threads, query, pins, blocks, archives, unreadFirst, blockedView) {
+    // people and businesses apart; the three people written with most on top (both switches in Settings, re-read when Settings closes)
+    val splitBiz = remember(settings) { MsgPrefs.splitBusiness(ctx) }
+    val topThree = remember(settings) { MsgPrefs.topThree(ctx) }
+    var bizTab by remember { mutableStateOf(false) }
+    val shown = remember(threads, query, pins, blocks, archives, unreadFirst, blockedView, splitBiz, topThree, bizTab) {
         // the blocked list shows the blocked conversations; the main list leaves them out (their messages are kept)
-        val all = threads.orEmpty().filter { if (blockedView) it.address in blocks else it.address !in blocks && it.address !in archives }
+        val all0 = threads.orEmpty().filter { if (blockedView) it.address in blocks else it.address !in blocks && it.address !in archives }
+        val all = if (!splitBiz || blockedView || query.isNotBlank()) all0 else all0.filter { it.isBusiness() == bizTab }
         val hit = if (query.isBlank()) all else all.filter { th ->
             th.name?.contains(query, true) == true || th.address.contains(query) || th.snippet.contains(query, true) }
-        hit.sortedWith(compareByDescending<SmsThread> { it.address in pins }.thenByDescending { unreadFirst && it.unread > 0 })
+        val top = if (topThree && !bizTab && query.isBlank()) all.filter { !it.isBusiness() && it.count > 0 }.sortedByDescending { it.count }.take(3).map { it.address }.toSet() else emptySet()
+        hit.sortedWith(compareByDescending<SmsThread> { it.address in pins }.thenByDescending { it.address in top }.thenByDescending { unreadFirst && it.unread > 0 })
     }
     // a number typed in "New message" still shows the contact's name
     val openName = remember(t?.address) { t?.let { it.name ?: contactName(ctx, it.address) } }
@@ -838,6 +855,15 @@ fun MessagesScreen(back: () -> Unit) {
                             dismissButton = { PButton(tr("Keep", "Engelleme")) { suspects = suspects - sus; MsgPrefs.setSuspects(ctx, suspects); if (suspects.isEmpty()) askSuspect = false } })
                         else if (askSuspect) askSuspect = false
                         PField(query, { query = it }, tr("Search", "Ara"), Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp))
+                        if (splitBiz && !blockedView && query.isBlank()) Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            listOf(false to tr("People", "Kişiler"), true to tr("Business", "Kurumlar")).forEach { (b, n) ->
+                                val unreadIn = all.count { it.isBusiness() == b && it.unread > 0 && it.address !in blocks && it.address !in archives }
+                                Column(Modifier.weight(1f).clickable { bizTab = b }.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(n + if (unreadIn > 0) "  $unreadIn" else "", color = if (bizTab == b) T.text else T.sub, fontSize = 14.sp, fontWeight = if (bizTab == b) androidx.compose.ui.text.font.FontWeight.SemiBold else null)
+                                    Box(Modifier.padding(top = 6.dp).height(2.dp).fillMaxWidth(.5f).background(if (bizTab == b) T.accent else Color.Transparent))
+                                }
+                            }
+                        }
                         if (shown.isEmpty()) MessagesEmpty(Modifier.weight(1f), tr("No matches", "Eşleşme yok"))
                         else if (msn) MsnContactList(shown, picked, pins, Modifier.weight(1f),
                             onOpen = { th -> if (picked.isEmpty()) { if (!(MsgPrefs.openAsBubble(ctx) && !inBubble && th.address.isNotEmpty() && com.umutk.pulse.extras.messages.MsgNotifier.popBubble(ctx, th.address, th.name ?: th.address, th.snippet, ask = false) { open = th })) open = th } else picked = if (th.address in picked) picked - th.address else picked + th.address },
@@ -1196,6 +1222,11 @@ private fun MessagesSettings(names: Boolean, unreadFirst: Boolean, blocks: Set<S
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf(0, 3, 5, 10).forEach { v -> PChip(delay == v, if (v == 0) tr("Off", "Kapalı") else "$v s") { onDelay(v) } } }
         MessagesSettingRow("users", tr("Contact names", "Kişi adları"), names, onNames)
         MessagesSettingRow("sort", tr("Unread first", "Okunmamış önce"), unreadFirst, onUnread)
+        val sctx = androidx.compose.ui.platform.LocalContext.current
+        var biz by remember { mutableStateOf(MsgPrefs.splitBusiness(sctx)) }
+        var top3 by remember { mutableStateOf(MsgPrefs.topThree(sctx)) }
+        MessagesSettingRow("office", tr("Businesses apart", "Kurumlar ayrı"), biz) { biz = it; MsgPrefs.setSplitBusiness(sctx, it) }
+        MessagesSettingRow("pin", tr("Top 3 people on top", "En çok yazılan 3 kişi üstte"), top3) { top3 = it; MsgPrefs.setTopThree(sctx, it) }
         Text(tr("Blocked numbers", "Engellenen numaralar"), color = T.sub, fontSize = 13.sp, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
         if (blocks.isEmpty()) Text(tr("None", "Yok"), color = T.sub, fontSize = 14.sp)
         else PButton(tr("Read their messages", "Mesajlarını oku"), compact = true, modifier = Modifier.padding(bottom = 4.dp)) { onOpenBlocked() }
