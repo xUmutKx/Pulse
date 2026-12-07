@@ -1,6 +1,8 @@
 package com.umutk.pulse.extras.launcher
 
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
@@ -49,8 +51,8 @@ internal object HomeDrag {
 }
 
 /**
- * The shared pick-up gesture: [key] names the item, [app] is drawn under the finger. [onDrop] runs when the finger lifts after a move,
- * [onMenu] when it lifts without one. [fromDrawer]: the item is an app of the drawer, which hides once the app has moved away.
+ * The shared pick-up gesture: [key] names the item, [app] is drawn under the finger. [onDrop] runs when the finger lifts after a move;
+ * [onMenu] runs when the finger is held still (while it is still down). [fromDrawer]: the item is an app of the drawer, which hides once the app has moved away.
  */
 internal fun Modifier.homeDrag(key: String, app: LaunchApp, fromDrawer: Boolean, onMenu: () -> Unit, onDrop: () -> Unit): Modifier = composed {
     val view = LocalView.current
@@ -58,25 +60,55 @@ internal fun Modifier.homeDrag(key: String, app: LaunchApp, fromDrawer: Boolean,
     var bounds by remember { mutableStateOf(Rect.Zero) }
     onGloballyPositioned { bounds = it.boundsInRoot() }
         .pointerInput(key, fromDrawer) {
-            detectDragGesturesAfterLongPress(
-                onDragStart = { o ->
-                    if (LauncherPrefs.haptic) view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
-                    HomeDrag.key = key; HomeDrag.moved = 0f; HomeDrag.picture = app
-                    HomeDrag.finger = bounds.topLeft + o
-                    HomeDrag.outside = if (fromDrawer) app else null
-                },
-                onDrag = { c, d ->
-                    c.consume(); HomeDrag.finger += d; HomeDrag.moved += abs(d.x) + abs(d.y)
+            // a short hold arms the pick-up: moved after it, the app is carried at once (no second press); held still longer,
+            // the menu opens while the finger is down, like a context menu. A move before the hold is the list's own scroll.
+            val slop = viewConfiguration.touchSlop
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                val t0 = System.currentTimeMillis()
+                val arm = 200L; val menuAt = 500L
+                var dragging = false; var menu = false
+                var pos = down.position; var last = down.position
+                while (true) {
+                    val dt = System.currentTimeMillis() - t0
+                    val wait = if (dragging || menu) Long.MAX_VALUE else if (dt < arm) arm - dt else (menuAt - dt).coerceAtLeast(1L)
+                    val ev = if (wait == Long.MAX_VALUE) awaitPointerEvent(PointerEventPass.Initial) else withTimeoutOrNull(wait) { awaitPointerEvent(PointerEventPass.Initial) }
+                    val now = System.currentTimeMillis() - t0
+                    if (ev == null) {
+                        // the timer ran out with the finger still: past the menu time the menu opens
+                        if (now >= menuAt && !dragging && !menu) {
+                            menu = true
+                            if (LauncherPrefs.haptic) view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                            LauncherSession.pressAt = bounds.topLeft + pos
+                            onMenu()
+                        }
+                        continue
+                    }
+                    val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                    pos = ch.position
+                    if (!ch.pressed) {
+                        if (dragging) { ch.consume(); onDrop() } else if (menu) ch.consume()
+                        break
+                    }
+                    if (menu) { ch.consume(); continue }
+                    val far = (ch.position - down.position).getDistance() > slop
+                    if (!dragging) {
+                        if (now < arm) { if (far) break else continue }   // moved before the hold: a scroll or a swipe, not ours
+                        ch.consume()   // held: the list does not scroll under the finger
+                        if (!far) continue
+                        dragging = true
+                        if (LauncherPrefs.haptic) view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                        HomeDrag.key = key; HomeDrag.moved = 0f; HomeDrag.picture = app
+                        HomeDrag.finger = bounds.topLeft + ch.position
+                        HomeDrag.outside = if (fromDrawer) app else null
+                        last = ch.position
+                        continue
+                    }
+                    val d = ch.position - last; last = ch.position
+                    ch.consume(); HomeDrag.finger += d; HomeDrag.moved += abs(d.x) + abs(d.y)
                     if (fromDrawer && HomeDrag.moved > 24f * density) HomeDrag.drawerHidden = true
-                },
-                onDragEnd = {
-                    if (HomeDrag.moved < 12f * density) {
-                        LauncherSession.pressAt = HomeDrag.finger
-                        HomeDrag.clear(); onMenu()
-                    } else onDrop()
-                },
-                onDragCancel = { HomeDrag.clear() },
-            )
+                }
+            }
         }
 }
 
