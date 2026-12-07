@@ -303,6 +303,12 @@ fun DisplayPage() {
             Graph(listOf(fps), listOf(resColor("gpu")), 144f, height = 60.dp)
             Text("When the screen is still the system may lower the frame rate; scroll to see it rise.", color = T.sub, fontSize = 11.sp)
         }
+        // the ten screen checks (dead pixels, touch, multi-touch, colour, uniformity, contrast, grid, response, brightness, burn-in)
+        PCard {
+            Text(com.umutk.pulse.tr("Screen test", "Ekran testi"), color = T.text, fontSize = 15.sp)
+            androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
+            com.umutk.pulse.features.ScreenTestTool()
+        }
     }) { Hw.display(it) }
 }
 

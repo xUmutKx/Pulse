@@ -69,13 +69,22 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
     var playedKind by remember { mutableIntStateOf(0) }   // 0 all, 1 online, 2 on the phone
     fun show(t: String, load: suspend () -> List<OnlineMusic.Hit>) { played = false; title = t; busy = true; scope.launch { list = runCatching { load() }.getOrDefault(emptyList()); busy = false } }
     LaunchedEffect(tab) {
-        list = emptyList()
+        // the home of the last visit shows at once (no empty flash, no tiles sliding in); the fresh one replaces it when it comes
+        if (tab == 0 && OnlineHomeCache.dial.isNotEmpty()) { list = OnlineHomeCache.list; dial = OnlineHomeCache.dial; title = OnlineHomeCache.title; ytLists = OnlineHomeCache.yt; ytIn = OnlineHomeCache.ytIn }
+        else list = emptyList()
         if (tab == 0) {
             // signed in to YouTube Music (in YTXTube): your own liked songs first, then your playlists; else what is popular
             ytIn = OnlineMusic.ytSignedIn(ctx)
-            ytLists = if (ytIn) OnlineMusic.ytPlaylists(ctx) else emptyList()
+            ytLists = (if (ytIn) OnlineMusic.ytPlaylists(ctx) else emptyList()).ifEmpty { if (ytIn) OnlineHomeCache.yt else emptyList() }
+            OnlineHomeCache.yt = ytLists; OnlineHomeCache.ytIn = ytIn
             // what was played here comes first: the "For you" list (the radio of the latest songs); with nothing played yet, your liked songs or what is popular
-            fun home(t: String, load: suspend () -> List<OnlineMusic.Hit>) = show(t) { val all = load(); dial = all.take(9); all.drop(9) }
+            fun home(t: String, load: suspend () -> List<OnlineMusic.Hit>) {
+                val keep = OnlineHomeCache.dial.isNotEmpty()
+                if (keep) scope.launch {
+                    val all = runCatching { load() }.getOrDefault(emptyList())
+                    if (all.size > 9) { dial = all.take(9); list = all.drop(9); title = t; OnlineHomeCache.dial = dial; OnlineHomeCache.list = list; OnlineHomeCache.title = t }
+                } else show(t) { val all = load(); dial = all.take(9); all.drop(9).also { OnlineHomeCache.dial = dial; OnlineHomeCache.list = it; OnlineHomeCache.title = t } }
+            }
             if (OnlineMusic.history(ctx).isNotEmpty()) home(tr("More for you", "Senin için daha fazlası")) { OnlineMusic.forYou(ctx) }
             else if (ytIn) home(tr("Your liked songs", "Beğendiğin şarkılar")) { OnlineMusic.ytLiked(ctx) } else home(tr("Popular now", "Şu an popüler")) { OnlineMusic.youtube(ctx, "top hits this week") }
         }
@@ -121,7 +130,8 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
                 chip(tr("Popular", "Popüler")) { show(tr("Popular now", "Şu an popüler")) { OnlineMusic.youtube(ctx, "top hits this week") } }
             }
             if (!ytIn) Text(tr("Sign in to YouTube in YTXTube to see your own songs here.", "Kendi şarkıların burada görünsün diye YTXTube'da YouTube'a giriş yap."), color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
-            if (ytLists.isNotEmpty()) androidx.compose.foundation.lazy.LazyRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            // in the Spotify look your playlists are the last shelf of the page (they stood still on top)
+            if (ytLists.isNotEmpty() && !MusicSettings.spotiOnline(ctx)) androidx.compose.foundation.lazy.LazyRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(ytLists) { pl ->
                     // a speed dial: the square cover alone, no title under it
                     Box(Modifier.size(104.dp).clip(RoundedCornerShape(14.dp)).background(T.panel).clickable { show(pl.title) { OnlineMusic.ytPlaylist(ctx, pl.id) } }) {
@@ -187,7 +197,8 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
                         val mixes = mixSrc.chunked(12).filter { it.size >= 4 }.take(4)
                         SpotiShelfBlock(SpotiShelfData(tr("Made for you", "Senin için"), mixes.mapIndexed { i, l ->
                             SpotiItem("m$i", tr("Daily Mix ${i + 1}", "Günlük Mix ${i + 1}"), l.map { it.artist }.filter { it.isNotBlank() }.distinct().take(3).joinToString(", "),
-                                { scope.launch { if (!OnlineMusic.playHere(ctx, l, 0)) OnlineMusic.play(ctx, l.first()) } }) { m ->
+                                // a mix opens as a list of its own, like a playlist
+                                { val n = tr("Daily Mix ${i + 1}", "Günlük Mix ${i + 1}"); show(n) { l } }) { m ->
                                 Box(m.background(androidx.compose.ui.graphics.Color(0xFF333333))) {
                                     coil.compose.AsyncImage(l.first().thumb, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                                     Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.Transparent, androidx.compose.ui.graphics.Color(0xCC000000)))))
@@ -201,6 +212,9 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
                     }
                     if (recent.isNotEmpty()) item(key = "srecent") {
                         SpotiShelfBlock(SpotiShelfData(tr("Jump back in", "Kaldığın yerden"), recent.mapIndexed { i, h -> SpotiItem("r$i", h.title, h.artist, { scope.launch { if (!OnlineMusic.playHere(ctx, recent, i)) OnlineMusic.play(ctx, h) } }) { m -> coil.compose.AsyncImage(h.thumb, null, m.background(androidx.compose.ui.graphics.Color(0xFF333333)), contentScale = ContentScale.Crop) } }))
+                    }
+                    if (ytLists.isNotEmpty()) item(key = "sytlists") {
+                        SpotiShelfBlock(SpotiShelfData(tr("Your YouTube playlists", "YouTube çalma listelerin"), ytLists.mapIndexed { i, pl -> SpotiItem("y$i", pl.title, "", { show(pl.title) { OnlineMusic.ytPlaylist(ctx, pl.id) } }) { m -> coil.compose.AsyncImage(pl.thumbnail, null, m.background(androidx.compose.ui.graphics.Color(0xFF333333)), contentScale = ContentScale.Crop) } }))
                     }
                 }
                 // the speed dial: nine suggested songs, three by three
@@ -312,4 +326,14 @@ private fun PlayedList(query: String, kind: Int, onlyOnline: Boolean = false, on
             }
         }
     }
+}
+
+
+/** The online home of the last visit, kept while the app runs: it shows at once the next time and is refreshed behind it. */
+internal object OnlineHomeCache {
+    var dial: List<OnlineMusic.Hit> = emptyList()
+    var list: List<OnlineMusic.Hit> = emptyList()
+    var title = ""
+    var yt: List<com.umutk.pulse.extras.ytx.PlaylistRef> = emptyList()
+    var ytIn = false
 }

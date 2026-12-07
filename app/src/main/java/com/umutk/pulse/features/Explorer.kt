@@ -1426,11 +1426,29 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                         } }
                         put("hide") { bg {
                             // Pulse-only hiding keeps the name (other apps still see it); the system-wide way puts a dot in front of the name
-                            if (!FilesPrefs.hideSystem || f.path in FilesPrefs.appHidden) {
+                            if (!FilesPrefs.hideSystem || (f.path in FilesPrefs.appHidden && !(FilesPrefs.hideNoDot && File(f, ".nomedia").exists()))) {
                                 val was = f.path in FilesPrefs.appHidden
                                 FilesPrefs.appHidden = if (was) FilesPrefs.appHidden - f.path else FilesPrefs.appHidden + f.path
                                 FilesPrefs.save(ctx)
                                 if (was) tr("Shown", "Gösterildi") else tr("Hidden", "Gizlendi")
+                            } else if (FilesPrefs.hideNoDot) {
+                                // every app, name unchanged: a folder gets a ".nomedia" (galleries and players skip it); a file goes into a ".nomedia" folder beside it
+                                fun rescan(p: String) = runCatching { android.media.MediaScannerConnection.scanFile(ctx, arrayOf(p), null, null) }
+                                if (f.isDirectory) {
+                                    val nm = File(f, ".nomedia")
+                                    if (nm.exists()) { nm.delete(); FilesPrefs.appHidden = FilesPrefs.appHidden - f.path; FilesPrefs.save(ctx); rescan(f.path); tr("Shown", "Gösterildi") }
+                                    else { runCatching { nm.createNewFile() }; FilesPrefs.appHidden = FilesPrefs.appHidden + f.path; FilesPrefs.save(ctx); rescan(f.path); tr("Hidden", "Gizlendi") }
+                                } else {
+                                    val par = f.parentFile
+                                    if (par != null && par.name == ".hidden" && File(par, ".nomedia").exists()) {
+                                        val back = File(par.parentFile, f.name)
+                                        if (!back.exists() && f.renameTo(back)) { rescan(back.path); tr("Shown", "Gösterildi") } else tr("Not changed", "Değişmedi")
+                                    } else {
+                                        val box = File(par, ".hidden"); box.mkdirs(); runCatching { File(box, ".nomedia").createNewFile() }
+                                        val t = File(box, f.name)
+                                        if (!t.exists() && f.renameTo(t)) { rescan(f.path); tr("Hidden", "Gizlendi") } else tr("Not changed", "Değişmedi")
+                                    }
+                                }
                             } else {
                                 val t = File(f.parentFile, if (f.name.startsWith(".")) f.name.removePrefix(".") else "." + f.name)
                                 if (!t.exists() && f.renameTo(t)) (if (t.name.startsWith(".")) tr("Hidden", "Gizlendi") else tr("Shown", "Gösterildi")) else tr("Not changed", "Değişmedi")

@@ -219,7 +219,10 @@ fun PowerampApp(
         // the video of an online song behind the now-playing page (its canvas), in step with the music
         val videoFront = com.umutk.pulse.extras.music.VideoView
         val onlineNow = st.current?.path?.let { com.umutk.pulse.extras.music.OnlineMusic.ofUrl(it) } != null
-        val videoBehind = tab == null && onlineNow && !videoFront.off && com.umutk.pulse.extras.music.MusicSettings.videoCanvas(ctx) && !videoFront.front
+        // a song whose video was removed in the ⋮ Canvas pane, or that has its own picked canvas, keeps the cover
+        val videoGone = com.umutk.pulse.extras.music.VideoCanvas.version.intValue.let { com.umutk.pulse.extras.music.VideoCanvas.removed(ctx, st.current?.path) } ||
+            com.umutk.pulse.extras.music.TrackCanvas.version.intValue.let { st.current?.path?.let { p -> com.umutk.pulse.extras.music.TrackCanvas.get(ctx, p) } != null }
+        val videoBehind = tab == null && onlineNow && !videoGone && !videoFront.off && com.umutk.pulse.extras.music.MusicSettings.videoCanvas(ctx) && !videoFront.front
         androidx.compose.runtime.SideEffect { videoFront.live = videoBehind }
         androidx.compose.runtime.DisposableEffect(Unit) { onDispose { videoFront.live = false } }
         if (videoBehind)

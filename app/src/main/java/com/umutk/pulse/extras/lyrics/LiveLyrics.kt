@@ -384,7 +384,15 @@ class LiveLyricsTicker(private val ctx: Context, private val engine: MusicPlayer
         if (android.os.Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(com.umutk.pulse.QuietChannel("pulse_lyrics5", tr("Lyrics", "Sözler"), android.app.NotificationManager.IMPORTANCE_DEFAULT).apply { setSound(null, null); enableVibration(false) }) else Unit
         val open = android.app.PendingIntent.getActivity(ctx, 4106, android.content.Intent().setClassName(ctx, "com.umutk.pulse.ExtraToolActivity").putExtra("route", "music").putExtra("notif_open", "lyrics").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK), android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
         // the album cover beside the text, read once per song (this runs on the lyrics tick, not on the main thread)
-        if (artFor != t.path) { artFor = t.path; art = runCatching { (com.umutk.pulse.extras.music.trackArtLocal(ctx, t) ?: com.umutk.pulse.extras.music.trackArt(ctx, t))?.asAndroidBitmap() }.getOrNull() }
+        // an online song shows its real cover (the one the player shows), never a drawn one; a cover not there yet is asked for again on the next line
+        if (artFor != t.path || art == null) {
+            art = runCatching {
+                val online = com.umutk.pulse.extras.music.OnlineArt.isOnline(t.path)
+                ((if (online) com.umutk.pulse.extras.music.OnlineArt.load(ctx, t.path) else null)
+                    ?: com.umutk.pulse.extras.music.trackArtLocal(ctx, t) ?: com.umutk.pulse.extras.music.trackArt(ctx, t))?.asAndroidBitmap()
+            }.getOrNull()
+            artFor = t.path
+        }
         nm.notify(4106, androidx.core.app.NotificationCompat.Builder(ctx, "pulse_lyrics5").setSmallIcon(com.umutk.pulse.R.drawable.ic_notif_music).setLargeIcon(art)
             .setContentTitle(LiveLyrics.titled(ctx, t.title ?: t.path.substringAfterLast('/'))).setContentText(boldLine).setStyle(androidx.core.app.NotificationCompat.BigTextStyle().bigText(bold))
             .setOngoing(true).setOnlyAlertOnce(true).setSilent(true).setPriority(androidx.core.app.NotificationCompat.PRIORITY_DEFAULT)

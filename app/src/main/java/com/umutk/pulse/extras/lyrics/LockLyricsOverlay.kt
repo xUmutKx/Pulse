@@ -73,8 +73,15 @@ object LockLyricsOverlay {
     /** The size of the lines: the setting of the lock screen lyrics, else the lyrics size of the player. */
     private fun fontSize(app: Context): Float = LiveLyrics.lockFont(app).takeIf { it > 0 }?.toFloat() ?: MusicSettings.lyricsFont(app).coerceIn(12, 30).toFloat()
 
+    @Volatile private var triedA11y = false
+
     private fun add(app: Context): Boolean {
         val acc = CoverAccessibilityService.instance
+        // an app overlay is drawn under the lock screen, only the accessibility layer is above it: with root or Shizuku it is switched on here (once per run)
+        if (acc == null && !triedA11y) {
+            triedA11y = true
+            Thread { runCatching { com.umutk.pulse.features.A11yRepair.setOn(app, CoverAccessibilityService::class.java.name, true) } }.start()
+        }
         if (acc == null && !Compat.canOverlay(app)) return false
         val base: Context = acc ?: app
         val wm = base.getSystemService(Context.WINDOW_SERVICE) as WindowManager

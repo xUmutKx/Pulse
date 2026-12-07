@@ -311,11 +311,30 @@ private fun CanvasPane(key: String, onDismiss: () -> Unit, onDone: () -> Unit) {
         if (u != null) { com.umutk.pulse.extras.music.TrackCanvas.keep(ctx, u); com.umutk.pulse.extras.music.TrackCanvas.set(ctx, key, u.toString()); onDone() }
     }
     val has = com.umutk.pulse.extras.music.TrackCanvas.get(ctx, key) != null
+    // an online song plays with its own YouTube video as the canvas: it is listed here and can be removed (or brought back)
+    val yt = com.umutk.pulse.extras.music.OnlineArt.isOnline(key)
+    val ytOn = yt && !has && !com.umutk.pulse.extras.music.VideoCanvas.removed(ctx, key)
     com.umutk.pulse.WinAlert(
         onDismissRequest = onDismiss,
         title = { Text("Canvas") },
-        text = { Text(tr("A short looping video for this song, shown in place of the cover.", "Bu şarkı için kapağın yerinde dönen kısa bir video.")) },
+        text = {
+            Column {
+                Text(tr("A short looping video for this song, shown in place of the cover.", "Bu şarkı için kapağın yerinde dönen kısa bir video."))
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    when { has -> tr("Now: your video", "Şu an: senin videon"); ytOn -> tr("Now: the YouTube video", "Şu an: YouTube videosu"); yt -> tr("Now: the cover (video removed)", "Şu an: kapak (video kaldırıldı)"); else -> tr("Now: the cover", "Şu an: kapak") },
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        },
         confirmButton = { TextButton(onClick = { picker.launch(arrayOf("video/*")) }) { Text(tr("Choose video", "Video seç")) } },
-        dismissButton = { if (has) TextButton(onClick = { com.umutk.pulse.extras.music.TrackCanvas.set(ctx, key, null); onDone() }) { Text(tr("Remove", "Kaldır")) } else TextButton(onClick = onDismiss) { Text(tr("Cancel", "Vazgeç")) } },
+        dismissButton = {
+            when {
+                has -> TextButton(onClick = { com.umutk.pulse.extras.music.TrackCanvas.set(ctx, key, null); onDone() }) { Text(tr("Remove", "Kaldır")) }
+                ytOn -> TextButton(onClick = { com.umutk.pulse.extras.music.VideoCanvas.setRemoved(ctx, key, true); onDone() }) { Text(tr("Remove video", "Videoyu kaldır")) }
+                yt -> TextButton(onClick = { com.umutk.pulse.extras.music.VideoCanvas.setRemoved(ctx, key, false); onDone() }) { Text(tr("Bring video back", "Videoyu geri getir")) }
+                else -> TextButton(onClick = onDismiss) { Text(tr("Cancel", "Vazgeç")) }
+            }
+        },
     )
 }

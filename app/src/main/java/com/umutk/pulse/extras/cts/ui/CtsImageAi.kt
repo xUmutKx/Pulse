@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -181,7 +182,7 @@ internal fun CtsImageAi(bmp: Bitmap, makeWeb: (android.content.Context) -> WebVi
             if (ans.failed) Box(Modifier.fillMaxWidth().height(if (aiTall) 520.dp else 300.dp)) {
                 AndroidView(factory = { c -> (aiView ?: makeWeb(c).also { aiView = it }).also { (it.parent as? android.view.ViewGroup)?.removeView(it) } }, modifier = Modifier.fillMaxSize())
             } else {
-                Box(Modifier.fillMaxWidth().height(0.dp)) {
+                Box(Modifier.fillMaxWidth().height(0.dp).clipToBounds()) {
                     AndroidView(factory = { c -> makeWeb(c).also { aiView = it } }, modifier = Modifier.fillMaxWidth().requiredHeight(760.dp).graphicsLayer { alpha = 0f })
                 }
                 CtsAnswerText(ans.text, aiTall)
@@ -194,7 +195,7 @@ internal fun CtsImageAi(bmp: Bitmap, makeWeb: (android.content.Context) -> WebVi
             Box(Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).clickable { lensView?.url?.takeIf { it.startsWith("http") }?.let { ctsOpenInBrowser(ctx, it) } }, contentAlignment = Alignment.Center) { PIcon("globe", sub, 18.dp) }
         }
         // Lens works unseen too: its matches are read out and drawn as Pulse's own cards
-        Box(Modifier.fillMaxWidth().height(0.dp)) {
+        Box(Modifier.fillMaxWidth().height(0.dp).clipToBounds()) {
             val pg = page
             if (pg != null) AndroidView(factory = { c -> makeWeb(c).also { lensView = it; it.loadDataWithBaseURL(pg.first, pg.second, "text/html", "utf-8", null) } },
                 modifier = Modifier.fillMaxWidth().requiredHeight(1400.dp).graphicsLayer { alpha = 0f })

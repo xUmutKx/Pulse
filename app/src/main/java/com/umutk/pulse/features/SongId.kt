@@ -15,7 +15,14 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -115,7 +122,45 @@ object SongId {
         return out.toByteArray()
     }
 
-    class Match(val title: String, val artist: String, val album: String, val link: String)
+    /**
+     * Listens like Shazam: the microphone runs up to 13 s and the song is asked for after 4, 7, 10 and 13 s with all heard so far;
+     * stops as soon as one matches. [stop] ends it early. Runs on the calling thread.
+     */
+    @Suppress("MissingPermission")
+    fun listenFree(turkish: Boolean, stop: () -> Boolean, level: (Float) -> Unit): ShazamSig.Song? {
+        val rate = 16_000
+        val min = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT).coerceAtLeast(4096)
+        val rec = runCatching { AudioRecord(MediaRecorder.AudioSource.MIC, rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, min * 4) }.getOrNull() ?: return null
+        if (rec.state != AudioRecord.STATE_INITIALIZED) { rec.release(); return null }
+        val all = ShortArray(rate * 13); var n = 0
+        val buf = ShortArray(min / 2)
+        val checks = ArrayDeque(listOf(4, 7, 10, 13))
+        try {
+            rec.startRecording()
+            while (n < all.size && !stop()) {
+                val r = rec.read(buf, 0, buf.size)
+                if (r <= 0) break
+                val c = minOf(r, all.size - n)
+                System.arraycopy(buf, 0, all, n, c); n += c
+                var peak = 0
+                for (k in 0 until c) peak = maxOf(peak, kotlin.math.abs(buf[k].toInt()))
+                level(peak / 32768f)
+                if (checks.isNotEmpty() && n >= checks.first() * rate) {
+                    checks.removeFirst()
+                    runCatching { ShazamSig.identify(all.copyOf(n), turkish) }.getOrNull()?.let { return it }
+                }
+            }
+        } finally { runCatching { rec.stop() }; rec.release() }
+        return null
+    }
+
+    /** Plays the found song in Pulse's music player (the first online hit for it). */
+    suspend fun playFound(c: Context, q: String) {
+        val h = runCatching { com.umutk.pulse.extras.music.OnlineMusic.youtube(c, q) }.getOrDefault(emptyList()).firstOrNull() ?: return
+        com.umutk.pulse.extras.music.OnlineMusic.play(c, h)
+    }
+
+    class Match(val title: String, val artist: String, val album: String, val link: String, val cover: String = "")
 
     /** Sends [wav] to the service with [key]; the song, or null when it was not recognised. Runs on the calling thread. */
     fun identify(c: Context, key: String, wav: ByteArray): Match? {
@@ -155,51 +200,66 @@ internal fun SongIdTool() {
     var key by remember { mutableStateOf(SongId.key(ctx)) }
     var words by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var level by remember { mutableStateOf(0f) }
+    var cancel by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<SongId.Match?>(null) }
     var note by remember { mutableStateOf("") }
     var mic by remember { mutableStateOf(ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) }
+    val turkish = tr("en", "tr") == "tr"
+    // like Shazam: one tap listens and recognises with no key (the fingerprint is made here); an AudD key, when given, is a second try
     fun listen() {
-        if (busy || key.isBlank()) return
-        busy = true; note = ""; result = null
+        if (busy) { cancel = true; return }
+        busy = true; cancel = false; note = ""; result = null
         scope.launch {
             val r = withContext(Dispatchers.IO) {
-                runCatching { SongId.record(8)?.let { SongId.identify(ctx, key, it) } }
+                runCatching {
+                    SongId.listenFree(turkish, { cancel }) { level = it }?.let { SongId.Match(it.title, it.artist, it.album, it.link, it.cover) }
+                        ?: if (key.isNotBlank() && !cancel) SongId.record(8)?.let { SongId.identify(ctx, key, it) } else null
+                }
             }
-            busy = false
-            r.onSuccess { m -> result = m; if (m == null) note = tr("Not recognised", "Tanınmadı") }
-                .onFailure { e -> note = tr("The service did not answer", "Servis yanıt vermedi") + (e.message?.let { " ($it)" } ?: "") }
+            busy = false; level = 0f
+            r.onSuccess { m -> result = m; if (m == null && !cancel) note = tr("No match", "Eşleşme yok") }
+                .onFailure { note = tr("No connection", "Bağlantı yok") }
         }
     }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { mic = it; if (it) listen() }
-    val pulse by rememberInfiniteTransition(label = "listen").animateFloat(1f, 1.18f, infiniteRepeatable(tween(600), RepeatMode.Reverse), label = "p")
-    if (app != null) PCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            PIcon("music", Look.accent, 28.dp)
-            Text(app.first, color = T.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 10.dp))
-        }
-        PButton(tr("Listen with ${app.first}", "${app.first} ile dinle"), Modifier.fillMaxWidth()) { runCatching { ctx.startActivity(app.second) } }
-    }
+    val wave by rememberInfiniteTransition(label = "listen").animateFloat(0f, 1f, infiniteRepeatable(tween(1400), RepeatMode.Restart), label = "w")
     PCard {
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Box(Modifier.graphicsLayer { val k = if (busy) pulse else 1f; scaleX = k; scaleY = k }) { PIcon("voice", if (busy) Look.accent else T.sub, 56.dp) }
+        Box(Modifier.fillMaxWidth().padding(vertical = 22.dp), contentAlignment = Alignment.Center) {
+            // rings spread out while listening; the button breathes with what it hears
+            if (busy) for (k in 0..1) Box(
+                Modifier.size(120.dp).graphicsLayer { val f = (wave + k * .5f) % 1f; val sc = 1f + f * .8f; scaleX = sc; scaleY = sc; alpha = (1f - f) * .45f }
+                    .clip(CircleShape).background(Look.accent)
+            )
+            Box(
+                Modifier.size(120.dp).graphicsLayer { val sc = 1f + (if (busy) level.coerceIn(0f, 1f) * .22f else 0f); scaleX = sc; scaleY = sc }
+                    .clip(CircleShape).background(Look.accent).clickable { if (mic) listen() else ask.launch(Manifest.permission.RECORD_AUDIO) },
+                contentAlignment = Alignment.Center,
+            ) { PIcon(if (busy) "close" else "music", androidx.compose.ui.graphics.Color.White, 52.dp) }
         }
-        if (key.isNotBlank()) PButton(if (busy) tr("Listening…", "Dinleniyor…") else tr("Listen", "Dinle"), Modifier.fillMaxWidth()) {
-            if (mic) listen() else ask.launch(Manifest.permission.RECORD_AUDIO)
-        }
+        Text(if (busy) tr("Listening…", "Dinleniyor…") else tr("What's this song?", "Bu şarkı ne?"), color = T.sub, fontSize = 13.sp, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         result?.let { m ->
-            Text(m.title, color = T.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Text(listOf(m.artist, m.album).filter { it.isNotBlank() }.joinToString(" · "), color = T.sub, fontSize = 14.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (m.cover.isNotBlank()) coil.compose.AsyncImage(m.cover, null, Modifier.size(72.dp).clip(RoundedCornerShape(10.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                    Text(m.title, color = T.text, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    Text(listOf(m.artist, m.album).filter { it.isNotBlank() }.joinToString(" · "), color = T.sub, fontSize = 14.sp)
+                }
+            }
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PButton(tr("Play", "Çal"), compact = true) { scope.launch { SongId.playFound(ctx, "${m.artist} ${m.title}") } }
                 if (m.link.isNotBlank()) PButton(tr("Open", "Aç"), compact = true) { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(m.link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
                 PButton(tr("Lyrics", "Sözler"), compact = true) { SongId.searchLyrics(ctx, "${m.artist} ${m.title}") }
             }
         }
-        if (note.isNotEmpty()) Text(note, color = T.sub, fontSize = 13.sp)
-        // the user's own key of an AudD-compatible service (audd.io): stored on the phone only, nothing is built in
-        PField(key, { key = it; SongId.setKey(ctx, it) }, tr("AudD key", "AudD anahtarı"), Modifier.fillMaxWidth())
+        if (note.isNotEmpty()) Text(note, color = T.sub, fontSize = 13.sp, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    }
+    if (app != null) PCard {
+        PButton(tr("Listen with ${app.first}", "${app.first} ile dinle"), Modifier.fillMaxWidth()) { runCatching { ctx.startActivity(app.second) } }
     }
     PCard {
         PField(words, { words = it }, tr("Words you heard", "Duyduğun sözler"), Modifier.fillMaxWidth()) { if (words.isNotBlank()) SongId.searchLyrics(ctx, words) }
-        PButton(tr("Search", "Ara"), Modifier.fillMaxWidth()) { if (words.isNotBlank()) SongId.searchLyrics(ctx, words) }
+        // the user's own key of an AudD-compatible service (audd.io), stored on the phone only: a second try when the free one finds nothing
+        PField(key, { key = it; SongId.setKey(ctx, it) }, tr("AudD key (optional)", "AudD anahtarı (isteğe bağlı)"), Modifier.fillMaxWidth())
     }
 }

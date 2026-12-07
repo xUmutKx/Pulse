@@ -19,6 +19,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.ContentScale
@@ -164,9 +166,27 @@ fun docScanTrim(src: Bitmap, pct: Int): Bitmap {
  * region), its four corners are the extremes along both diagonals, and a perspective warp turns that quadrilateral into a flat rectangle.
  * A photo where no clear page is found (the page fills the frame, or sits on a light table) is returned as it is.
  */
-fun docScanCrop(src: Bitmap): Bitmap {
+fun docScanCrop(src: Bitmap): Bitmap = docScanCorners(src)?.let { docScanWarp(src, it) } ?: src
+
+/** The whole photo as a quadrilateral (top-left, top-right, bottom-right, bottom-left), the start when no page was found. */
+fun docScanFullQuad(src: Bitmap) = floatArrayOf(0f, 0f, src.width.toFloat(), 0f, src.width.toFloat(), src.height.toFloat(), 0f, src.height.toFloat())
+
+/** Turns the quadrilateral [q] (tl, tr, br, bl in photo pixels) into a flat rectangle. */
+fun docScanWarp(src: Bitmap, q: FloatArray): Bitmap {
+    fun dist(i: Int, j: Int) = kotlin.math.hypot((q[i] - q[j]).toDouble(), (q[i + 1] - q[j + 1]).toDouble()).toFloat()
+    val ow = ((dist(0, 2) + dist(6, 4)) / 2f).toInt(); val oh = ((dist(0, 6) + dist(2, 4)) / 2f).toInt()
+    if (ow < 50 || oh < 50) return src
+    val out = Bitmap.createBitmap(ow, oh, Bitmap.Config.ARGB_8888)
+    val m = android.graphics.Matrix()
+    m.setPolyToPoly(q, 0, floatArrayOf(0f, 0f, ow.toFloat(), 0f, ow.toFloat(), oh.toFloat(), 0f, oh.toFloat()), 0, 4)
+    android.graphics.Canvas(out).drawBitmap(src, m, android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+    return out
+}
+
+/** The four corners of the page found in [src] (tl, tr, br, bl in photo pixels), or null when no clear page is there. */
+fun docScanCorners(src: Bitmap): FloatArray? {
     val sc = 480f / maxOf(src.width, src.height)
-    if (sc >= 1f) return src
+    if (sc >= 1f) return null
     val sw = (src.width * sc).toInt().coerceAtLeast(8); val sh = (src.height * sc).toInt().coerceAtLeast(8)
     val small = Bitmap.createScaledBitmap(src, sw, sh, true)
     val px = IntArray(sw * sh).also { small.getPixels(it, 0, sw, 0, 0, sw, sh) }
@@ -193,7 +213,7 @@ fun docScanCrop(src: Bitmap): Bitmap {
         if (region.size > bestRegion.size) bestRegion = region.toIntArray()
     }
     val frac = bestRegion.size.toFloat() / px.size
-    if (frac < .2f || frac > .96f) return src
+    if (frac < .2f || frac > .96f) return null
     var tl = 0; var br = 0; var tr = 0; var bl = 0
     var mnS = Int.MAX_VALUE; var mxS = Int.MIN_VALUE; var mnD = Int.MAX_VALUE; var mxD = Int.MIN_VALUE
     for (i in bestRegion) { val x = i % sw; val y = i / sw; val s = x + y; val d = x - y
@@ -202,12 +222,53 @@ fun docScanCrop(src: Bitmap): Bitmap {
     val a = pt(tl); val b = pt(tr); val c = pt(br); val d = pt(bl)
     fun dist(p: FloatArray, q: FloatArray) = kotlin.math.hypot((p[0] - q[0]).toDouble(), (p[1] - q[1]).toDouble()).toFloat()
     val ow = ((dist(a, b) + dist(d, c)) / 2f).toInt(); val oh = ((dist(a, d) + dist(b, c)) / 2f).toInt()
-    if (ow < 200 || oh < 200) return src
-    val out = Bitmap.createBitmap(ow, oh, Bitmap.Config.ARGB_8888)
-    val m = android.graphics.Matrix()
-    m.setPolyToPoly(floatArrayOf(a[0], a[1], b[0], b[1], c[0], c[1], d[0], d[1]), 0, floatArrayOf(0f, 0f, ow.toFloat(), 0f, ow.toFloat(), oh.toFloat(), 0f, oh.toFloat()), 0, 4)
-    android.graphics.Canvas(out).drawBitmap(src, m, android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
-    return out
+    if (ow < 200 || oh < 200) return null
+    return floatArrayOf(a[0], a[1], b[0], b[1], c[0], c[1], d[0], d[1])
+}
+
+/** The photo with the four corner handles of the page: drag a handle to fix a corner the search missed. */
+@Composable
+fun DocCornerEditor(photo: Bitmap, quad: FloatArray, onQuad: (FloatArray) -> Unit) {
+    val img = remember(photo) { photo.asImageBitmap() }
+    val accent = com.umutk.pulse.Look.accent
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val wPx = constraints.maxWidth.toFloat()
+        val k = wPx / photo.width
+        val hDp = with(androidx.compose.ui.platform.LocalDensity.current) { (photo.height * k).toDp() }
+        var drag by remember { mutableIntStateOf(-1) }
+        val cur by androidx.compose.runtime.rememberUpdatedState(quad)
+        val set by androidx.compose.runtime.rememberUpdatedState(onQuad)
+        androidx.compose.foundation.Canvas(
+            Modifier.fillMaxWidth().height(hDp).pointerInput(photo) {
+                detectDragGestures(
+                    onDragStart = { p ->
+                        // the nearest corner follows the finger
+                        drag = (0..3).minByOrNull { i -> kotlin.math.hypot((cur[i * 2] * k - p.x).toDouble(), (cur[i * 2 + 1] * k - p.y).toDouble()) } ?: -1
+                    },
+                    onDragEnd = { drag = -1 }, onDragCancel = { drag = -1 },
+                ) { ch, d ->
+                    ch.consume()
+                    if (drag >= 0) {
+                        val q = cur.copyOf()
+                        q[drag * 2] = (q[drag * 2] + d.x / k).coerceIn(0f, photo.width.toFloat())
+                        q[drag * 2 + 1] = (q[drag * 2 + 1] + d.y / k).coerceIn(0f, photo.height.toFloat())
+                        set(q)
+                    }
+                }
+            }
+        ) {
+            drawImage(img, dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()))
+            val pts = (0..3).map { androidx.compose.ui.geometry.Offset(quad[it * 2] * k, quad[it * 2 + 1] * k) }
+            val path = androidx.compose.ui.graphics.Path().apply { moveTo(pts[0].x, pts[0].y); pts.drop(1).forEach { lineTo(it.x, it.y) }; close() }
+            // outside the page is dimmed, the edge is drawn in the accent
+            drawPath(androidx.compose.ui.graphics.Path().apply { addRect(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height)); addPath(path); fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd }, androidx.compose.ui.graphics.Color.Black.copy(alpha = .45f))
+            drawPath(path, accent, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx()))
+            pts.forEachIndexed { i, p ->
+                drawCircle(androidx.compose.ui.graphics.Color.White, radius = (if (i == drag) 16 else 12).dp.toPx(), center = p)
+                drawCircle(accent, radius = (if (i == drag) 12 else 8).dp.toPx(), center = p)
+            }
+        }
+    }
 }
 
 /** One PDF page per scan, each page sized to its bitmap (pixels as points). */
@@ -265,16 +326,31 @@ fun DocScanPage(onBack: () -> Unit) {
     var autoCrop by remember { mutableStateOf(OtPrefs.autoCrop(ctx)) }
     val trimPct = remember { OtPrefs.trim(ctx) }
     fun shape(b: Bitmap): Bitmap = docScanFilter(b, DocFilter.entries[mode])
+    // a new photo waits here with its found corners (the handles) until it is accepted
+    var editPhoto by remember { mutableStateOf<Bitmap?>(null) }
+    var editQuad by remember { mutableStateOf(FloatArray(8)) }
 
     // a camera photo or a picture from the gallery: both become a page the same way
     fun addPage(f: File) {
         busy = true
         scope.launch {
-            val page = withContext(Dispatchers.IO) { runCatching { docScanDecode(f).let { if (autoCrop) docScanTrim(docScanCrop(it), trimPct) else it } }.getOrNull() }
+            val photo = withContext(Dispatchers.IO) { runCatching { docScanDecode(f) }.getOrNull() }
             f.delete()
-            busy = false
-            if (page == null) status = tr("Could not read the photo", "Fotoğraf okunamadı")
-            else { pages.add(page); status = tr("Page ${pages.size} added", "${pages.size}. sayfa eklendi") }
+            if (photo == null) { busy = false; status = tr("Could not read the photo", "Fotoğraf okunamadı"); return@launch }
+            if (autoCrop) {
+                editQuad = withContext(Dispatchers.Default) { docScanCorners(photo) ?: docScanFullQuad(photo) }
+                editPhoto = photo; busy = false
+            } else { busy = false; pages.add(photo); status = tr("Page ${pages.size} added", "${pages.size}. sayfa eklendi") }
+        }
+    }
+    fun acceptEdit() {
+        val p = editPhoto ?: return
+        val q = editQuad
+        busy = true
+        scope.launch {
+            val page = withContext(Dispatchers.Default) { docScanTrim(docScanWarp(p, q), trimPct) }
+            editPhoto = null; busy = false
+            pages.add(page); status = tr("Page ${pages.size} added", "${pages.size}. sayfa eklendi")
         }
     }
 
@@ -347,6 +423,19 @@ fun DocScanPage(onBack: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).clickable { onBack() }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 22.dp) }
             Text(tr("Scan document", "Belge tara"), color = T.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        }
+        editPhoto?.let { ph ->
+            // the corners: found by themselves, moved by hand where they are off; then the page is flattened
+            PCard {
+                DocCornerEditor(ph, editQuad) { editQuad = it }
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PButton(tr("Auto", "Otomatik"), Modifier.weight(1f), compact = true) { editQuad = docScanCorners(ph) ?: docScanFullQuad(ph) }
+                    PButton(tr("Whole photo", "Tüm fotoğraf"), Modifier.weight(1f), compact = true) { editQuad = docScanFullQuad(ph) }
+                    PButton(tr("Retake", "Yeniden"), Modifier.weight(1f), compact = true, danger = true) { editPhoto = null }
+                }
+                PButton(tr("Flatten", "Düzleştir"), Modifier.fillMaxWidth()) { acceptEdit() }
+            }
+            return@Column
         }
         PCard {
             val last = pages.lastOrNull()

@@ -38,6 +38,14 @@ import kotlinx.coroutines.withContext
  * Songs of the phone, and online songs with no video, keep the cover.
  */
 object VideoCanvas {
+    private fun sp(c: android.content.Context) = c.getSharedPreferences("video_canvas_off", android.content.Context.MODE_PRIVATE)
+    /** Bumped when a song's video is removed or brought back, so the player re-reads it at once. */
+    val version = androidx.compose.runtime.mutableIntStateOf(0)
+    /** The song [path] keeps its cover: its video was removed in the ⋮ Canvas pane. */
+    fun removed(c: android.content.Context, path: String?): Boolean = path != null && sp(c).getBoolean(path, false)
+    fun setRemoved(c: android.content.Context, path: String, off: Boolean) {
+        sp(c).edit().apply { if (off) putBoolean(path, true) else remove(path) }.apply(); version.intValue++
+    }
     /** The picture height to take for the connection: wifi 1080, a fast mobile line 720, a slow or metered one 360. */
     fun maxHeight(c: android.content.Context): Int = runCatching {
         val cm = c.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager

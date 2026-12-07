@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -276,7 +277,8 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                 if (ans.failed) Box(Modifier.fillMaxWidth().height(if (aiTall) 560.dp else 340.dp)) {
                     AndroidView(factory = { c -> makeWeb(c).apply { tag = aiUrl; loadUrl(aiUrl); aiView = this } }, update = { w -> if (w.tag != aiUrl) { w.tag = aiUrl; w.loadUrl(aiUrl) } }, modifier = Modifier.fillMaxSize())
                 } else {
-                    Box(Modifier.fillMaxWidth().height(0.dp)) {
+                    // clipped: the hidden page must not catch the touches of the list (it stole the scroll and its fling)
+                    Box(Modifier.fillMaxWidth().height(0.dp).clipToBounds()) {
                         AndroidView(factory = { c -> makeWeb(c).apply { tag = aiUrl; loadUrl(aiUrl); aiView = this } }, update = { w -> if (w.tag != aiUrl) { w.tag = aiUrl; w.loadUrl(aiUrl) } },
                             modifier = Modifier.fillMaxWidth().requiredHeight(760.dp).graphicsLayer { alpha = 0f })
                     }
