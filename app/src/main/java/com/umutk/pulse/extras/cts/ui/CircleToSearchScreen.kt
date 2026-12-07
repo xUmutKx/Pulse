@@ -60,6 +60,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -2162,7 +2163,7 @@ fun CircleToSearchScreen(
         }
     }
 
-    // landscape (a game): the results take the right half at full height, the rest of the screen stays as it is
+    // landscape (a game): the results take the right third at full height (a side pull bar widens them), the rest of the screen stays as it is
     val ctsLand = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     LaunchedEffect(Unit) { CtsOpt.load(context) }
     // landscape: the floating keyboard while typing here (a setting, off by default)
@@ -4514,14 +4515,26 @@ fun CircleToSearchScreen(
         }
     }
 }
-        // landscape: the results on the right half, full height; the left half (the game) stays free
+        // landscape: the results on the right third, full height; the rest (the game) stays free. A pull bar on the panel's left edge widens it (up to the whole screen) or narrows it
         val st = scaffoldState.bottomSheetState
         if (ctsLand && (st.currentValue != SheetValue.Hidden || st.targetValue != SheetValue.Hidden)) {
-            Box(
-                Modifier.align(Alignment.TopEnd).fillMaxHeight().fillMaxWidth(.5f).zIndex(2800f)
-                    .statusBarsPadding()
-                    .pointerInput(Unit) { detectTapGestures {} }
-            ) { sheetBody() }
+            var frac by remember { mutableStateOf(1f / 3f) }
+            val anim by androidx.compose.animation.core.animateFloatAsState(frac, label = "ctsSide")
+            val screenW = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.toFloat().coerceAtLeast(1f)
+            Row(
+                Modifier.align(Alignment.TopEnd).fillMaxHeight().fillMaxWidth(anim).zIndex(2800f).statusBarsPadding()
+            ) {
+                // the side pull bar
+                Box(
+                    Modifier.width(18.dp).fillMaxHeight().pointerInput(screenW) {
+                        detectHorizontalDragGestures(
+                            onDragEnd = { frac = listOf(1f / 3f, .5f, 1f).minBy { kotlin.math.abs(it - frac) } },
+                        ) { _, dx -> frac = (frac - dx / density / screenW).coerceIn(.25f, 1f) }
+                    }.pointerInput(Unit) { detectTapGestures(onDoubleTap = { frac = if (frac < .9f) 1f else 1f / 3f }) },
+                    contentAlignment = Alignment.Center
+                ) { Box(Modifier.width(4.dp).height(44.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = .55f))) }
+                Box(Modifier.weight(1f).fillMaxHeight().pointerInput(Unit) { detectTapGestures {} }) { sheetBody() }
+            }
         }
       }
 }
