@@ -79,7 +79,8 @@ fun LauncherSettings(back: () -> Unit, fromLauncher: Boolean = false, startCat: 
     var picked by remember { mutableStateOf(if (startCat == "looks") "" else startCat) }
     // "looks": the list of looks opens at once, over the page it was picked from
     var looks by remember { mutableStateOf(startCat == "looks") }
-    if (looks) LauncherLookDialog { looks = false; if (startCat == "looks") back() }
+    // picked from Pulse itself: the launcher opens with the new look and its wallpaper at once (no separate "test" step)
+    if (looks) LauncherLookDialog(openHome = !fromLauncher && LocalDesktopWin.current == null) { looks = false; if (startCat == "looks") back() }
     if (picked == "looks") { picked = ""; looks = true }
     if (startCat == "looks") return
     if (T.id == "win11" && picked.isEmpty()) {
@@ -483,7 +484,7 @@ private fun LauncherSettingsPages(back: () -> Unit, fromLauncher: Boolean, start
             ValueRow("restore", tr("Reset launcher", "Ana ekranı sıfırla"), "") { askReset = true }
         }
     }
-    if (pickLook) LauncherLookDialog { pickLook = false }
+    if (pickLook) LauncherLookDialog(openHome = !fromLauncher && LocalDesktopWin.current == null) { pickLook = false }
     if (pickHome) HomeAppsDialog { pickHome = false }
     if (pickPack) IconPackPicker(LauncherPrefs.iconPack, onPick = { LauncherPrefs.iconPack = it; save(); pickPack = false }, onDismiss = { pickPack = false })
     if (pickWidget) WidgetPickDialog(onPick = { adGate { addWidget(it) } }, onDismiss = { pickWidget = false })
@@ -709,7 +710,10 @@ fun LauncherLookDialog(openHome: Boolean = false, onClose: () -> Unit) {
             @Composable
             fun Card(id: String, en: String, trName: String, sel: Boolean, pickId: String) {
                 Column(Modifier.width(itemW).clickable {
+                    // the look comes with its own wallpaper (Supernova's and each Windows look's are separate): a picture chosen for another look is dropped
+                    if (pickId != LauncherPrefs.look) { LauncherPrefs.wallFile = ""; LauncherPrefs.wallFileLand = "" }
                     LauncherPrefs.look = pickId; LauncherPrefs.save(ctx)
+                    PhoneWall.sync(ctx, pickId)
                     // picked from its own window: the launcher opens with the new look at once
                     if (openHome) runCatching { ctx.startActivity(android.content.Intent(ctx, LauncherActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP)) }
                     onClose()
@@ -744,5 +748,5 @@ fun LauncherLookRow() {
     var open by remember { mutableStateOf(false) }
     val cur = LauncherLooks.byId(LauncherPrefs.look)
     ValueRow("palette", tr("Launcher look", "Ana ekran görünümü"), if (cur.id == "material" || cur.id == "amoled") "Supernova" else tr(cur.nameEn, cur.nameTr)) { open = true }
-    if (open) LauncherLookDialog { open = false }
+    if (open) LauncherLookDialog(openHome = true) { open = false }
 }
