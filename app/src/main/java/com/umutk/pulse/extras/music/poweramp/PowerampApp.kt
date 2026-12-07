@@ -126,7 +126,9 @@ fun PowerampApp(
     var artOpen by remember { mutableStateOf(false) }
     var coverRev by remember { mutableIntStateOf(0) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    if (tagEdit && track != null) com.umutk.pulse.extras.music.TagEditDialog(track, onDone = { scope.launch { com.umutk.pulse.extras.music.MusicLibrary.refresh(ctx) } }, onClose = { tagEdit = false })
+    // the song as just edited: the album art search uses its new tags at once (the library catches up after the media scan)
+    var edited by remember { mutableStateOf<Track?>(null) }
+    if (tagEdit && track != null) com.umutk.pulse.extras.music.TagEditDialog(edited?.takeIf { it.path == track.path } ?: track, onDone = { t -> edited = t; scope.launch { kotlinx.coroutines.delay(1500); com.umutk.pulse.extras.music.MusicLibrary.refresh(ctx) } }, onClose = { tagEdit = false })
     BackHandler(enabled = lyricsOpen) { lyricsOpen = false }
     BackHandler(enabled = tab != null && !lyricsOpen) { tab = null }
     DisposableEffect(engine) {
@@ -161,7 +163,7 @@ fun PowerampApp(
 
     // every page is pure black, edges included; the skin's colours stay as accents and text
     val style = remember(skinStyle) { skinStyle.copy(backdrop = PowerampBackdrop.BLACK, solid = Color.Black, gradientTo = null) }
-    if (artOpen && track != null) CoverArtDialog(track, style, onSaved = { coverRev++ }, onClose = { artOpen = false })
+    if (artOpen && track != null) CoverArtDialog(edited?.takeIf { it.path == track.path } ?: track, style, onSaved = { coverRev++ }, onClose = { artOpen = false })
     val artBg = PowerampPrefs.playerArt(ctx)
     // the list pages; also drawn under the now playing page while it is pulled down, so the page it lands on is already there (no jump at the hand-over)
     val tabBody: @Composable (PowerampTab) -> Unit = { t ->

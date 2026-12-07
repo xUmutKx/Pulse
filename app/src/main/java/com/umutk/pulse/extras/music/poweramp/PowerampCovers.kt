@@ -197,13 +197,15 @@ internal object PowerampCovers {
 
 /** Grid of online album art for [track]; tapping one saves it as the track's cover. */
 @Composable
-internal fun CoverArtDialog(track: Track, style: PowerampStyle, onSaved: () -> Unit, onClose: () -> Unit) {
+internal fun CoverArtDialog(track0: Track, style: PowerampStyle, onSaved: () -> Unit, onClose: () -> Unit) {
     val ctx = LocalContext.current
+    // the names follow the song handed in: after a tag edit the caller passes the edited song, and the search starts again with its new names
+    val track = track0
     val scope = rememberCoroutineScope()
     val album = track.album?.takeIf { it.isNotBlank() }
     // the names the search uses; the fields under "No results" change them for another try
-    var qArtist by remember { mutableStateOf(track.artist.orEmpty()) }
-    var qName by remember { mutableStateOf(album ?: track.displayName()) }
+    var qArtist by remember(track.artist) { mutableStateOf(track.artist.orEmpty()) }
+    var qName by remember(track.album, track.title) { mutableStateOf(album ?: track.displayName()) }
     var attempt by remember { mutableIntStateOf(0) }
     var hits by remember { mutableStateOf<List<PowerampCovers.Hit>?>(null) }
     var saving by remember { mutableStateOf(false) }
@@ -211,7 +213,7 @@ internal fun CoverArtDialog(track: Track, style: PowerampStyle, onSaved: () -> U
     var chosen by remember { mutableStateOf<PowerampCovers.Hit?>(null) }
     // the downloaded pictures stay only while the picker is open
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { PowerampCovers.dropFetched() } }
-    LaunchedEffect(track.path, attempt) {
+    LaunchedEffect(track.path, attempt, track.artist, track.album, track.title) {
         hits = null
         hits = withContext(Dispatchers.IO) {
             val entity = if (album != null && attempt == 0) "album" else "song"
