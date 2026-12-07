@@ -1095,13 +1095,13 @@ fun CircleToSearchScreen(
     var webMergedLayout by remember { mutableStateOf((if (!ctsUi.getBoolean("own_default_set", false)) { ctsUi.edit().putString("merged_layout", "own").putBoolean("own_default_set", true).apply(); "own" } else ctsUi.getString("merged_layout", "own") ?: "own")) }
     // the picked words' bounds: the sheet opens just under them so they stay readable; the sheet's top can be dragged
     var webSelBounds by remember { mutableStateOf<android.graphics.Rect?>(null) }
+    var webSheetTop by remember { mutableStateOf<Float?>(null) }
     // every text search made in CTS is kept in its history (on by default)
     LaunchedEffect(webSearchQuery) { webSearchQuery?.let { CtsHistory.add(context, it) } }
     // a new picture (uploaded or taken) ends the text search of the old one: its sheet and its picked words do not come back
     LaunchedEffect(uploadedImage) {
         if (uploadedImage != null) { webSearchEngine = null; webSearchQuery = null; webSelBounds = null; webSheetTop = null; showWebSearchPicker = false }
     }
-    var webSheetTop by remember { mutableStateOf<Float?>(null) }
     val webSearchInitialized = remember { mutableStateListOf<PrivacySearchEngine>() }
     val webSearchViews = remember { mutableMapOf<PrivacySearchEngine, WebView>() }
     val webSearchLoadedQuery = remember { mutableMapOf<PrivacySearchEngine, String>() }
