@@ -364,10 +364,14 @@ fun ArtCanvasLayer(u: String, playing: Boolean, modifier: Modifier = Modifier) {
 
 /** The art video of the song (Apple first, then Spotify), read in the background; null while unknown or when there is none. */
 @Composable
-fun rememberArtCanvas(title: String?, artist: String?, album: String?): String? {
+fun rememberArtCanvas(title: String?, artist: String?, album: String?, path: String? = null, evenOff: Boolean = false): String? {
     val ctx = LocalContext.current
     val v = ArtCanvas.version.intValue
     val url by produceState<String?>(null, title, artist, v) { value = null; val t = title?.takeIf { it.isNotBlank() } ?: return@produceState; value = withContext(Dispatchers.IO) { ArtCanvas.find(ctx, t, artist.orEmpty(), album) } }
+    if (evenOff) return url
+    // canvas turned off (everywhere), or removed for this song in the ⋮ Canvas pane: the cover stays
+    if (!MusicSettings.videoCanvas(ctx)) return null
+    if (VideoCanvas.version.intValue.let { VideoCanvas.removed(ctx, path) }) return null
     return url
 }
 

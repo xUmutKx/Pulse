@@ -164,7 +164,14 @@ internal fun TrackSheet(
                 Line()
                 Row(Modifier.fillMaxWidth()) {
                     SheetCell(Icons.Rounded.Info, tr("Info / Tags", "Bilgi / Etiket"), Modifier.weight(1f)) { close(); onInfo() }
-                    SheetCell(Icons.Rounded.Movie, "Canvas", Modifier.weight(1f)) { pane = "canvas" }
+                    // a long press turns the canvas off (or back on) for every song and every look
+                    SheetCell(Icons.Rounded.Movie, "Canvas", Modifier.weight(1f), onLong = {
+                        val on = !com.umutk.pulse.extras.music.MusicSettings.videoCanvas(ctx)
+                        com.umutk.pulse.extras.music.MusicSettings.setVideoCanvas(ctx, on)
+                        if (!on) com.umutk.pulse.extras.music.VideoView.front = false
+                        Toast.makeText(ctx, if (on) tr("Canvas on", "Canvas açık") else tr("Canvas off everywhere", "Canvas her yerde kapalı"), Toast.LENGTH_SHORT).show()
+                        close()
+                    }) { pane = "canvas" }
                 }
                 if (com.umutk.pulse.extras.music.OnlineArt.isOnline(track.path)) Row(Modifier.fillMaxWidth()) {
                     SheetCell(Icons.Rounded.Movie, tr("Video", "Video"), Modifier.weight(1f)) { com.umutk.pulse.extras.music.VideoView.off = false; com.umutk.pulse.extras.music.VideoView.front = true; close() }
@@ -184,7 +191,7 @@ internal fun TrackSheet(
     }
 
     when (pane) {
-        "canvas" -> CanvasPane(track.path, onDismiss = { pane = null }, onDone = { pane = null; close() })
+        "canvas" -> CanvasPane(track.path, track, onDismiss = { pane = null }, onDone = { pane = null; close() })
         "forgetLyrics" -> com.umutk.pulse.WinAlert(
             onDismissRequest = { pane = null },
             title = { Text(tr("Delete these lyrics?", "Bu sözler silinsin mi?")) },
@@ -311,7 +318,7 @@ private fun SheetCell(icon: ImageVector, label: String, modifier: Modifier, onLo
 
 /** Canvas: pick a short video for this song (it loops, muted, in the cover's place) or remove the one it has. */
 @Composable
-private fun CanvasPane(key: String, onDismiss: () -> Unit, onDone: () -> Unit) {
+private fun CanvasPane(key: String, track: Track, onDismiss: () -> Unit, onDone: () -> Unit) {
     val ctx = LocalContext.current
     val picker = androidx.activity.compose.rememberLauncherForActivityResult(com.umutk.pulse.PulsePick.OpenDocument()) { u ->
         if (u != null) { com.umutk.pulse.extras.music.TrackCanvas.keep(ctx, u); com.umutk.pulse.extras.music.TrackCanvas.set(ctx, key, u.toString()); onDone() }
@@ -319,7 +326,12 @@ private fun CanvasPane(key: String, onDismiss: () -> Unit, onDone: () -> Unit) {
     val has = com.umutk.pulse.extras.music.TrackCanvas.get(ctx, key) != null
     // an online song plays with its own YouTube video as the canvas: it is listed here and can be removed (or brought back)
     val yt = com.umutk.pulse.extras.music.OnlineArt.isOnline(key)
-    val ytOn = yt && !has && !com.umutk.pulse.extras.music.VideoCanvas.removed(ctx, key)
+    val removed = com.umutk.pulse.extras.music.VideoCanvas.version.intValue.let { com.umutk.pulse.extras.music.VideoCanvas.removed(ctx, key) }
+    // the song's Apple Music motion art or Spotify Canvas, found online: it plays too, so it is named here and can be removed
+    val art = com.umutk.pulse.extras.music.rememberArtCanvas(track.title, track.artist, track.album, key, evenOff = true)
+    val allOn = com.umutk.pulse.extras.music.MusicSettings.videoCanvas(ctx)
+    val artOn = art != null && !has && !removed && allOn
+    val ytOn = yt && !has && !removed && art == null && allOn
     com.umutk.pulse.WinAlert(
         onDismissRequest = onDismiss,
         title = { Text("Canvas") },
@@ -328,7 +340,8 @@ private fun CanvasPane(key: String, onDismiss: () -> Unit, onDone: () -> Unit) {
                 Text(tr("A short looping video for this song, shown in place of the cover.", "Bu şarkı için kapağın yerinde dönen kısa bir video."))
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    when { has -> tr("Now: your video", "Şu an: senin videon"); ytOn -> tr("Now: the YouTube video", "Şu an: YouTube videosu"); yt -> tr("Now: the cover (video removed)", "Şu an: kapak (video kaldırıldı)"); else -> tr("Now: the cover", "Şu an: kapak") },
+                    when { has -> tr("Now: your video", "Şu an: senin videon"); !allOn -> tr("Now: the cover (canvas is off everywhere)", "Şu an: kapak (canvas her yerde kapalı)")
+                        artOn -> tr("Now: the song's canvas (Apple Music / Spotify)", "Şu an: şarkının canvas'ı (Apple Music / Spotify)"); art != null && removed -> tr("Now: the cover (canvas removed)", "Şu an: kapak (canvas kaldırıldı)"); ytOn -> tr("Now: the YouTube video", "Şu an: YouTube videosu"); yt -> tr("Now: the cover (video removed)", "Şu an: kapak (video kaldırıldı)"); else -> tr("Now: the cover", "Şu an: kapak") },
                     fontWeight = FontWeight.Bold,
                 )
             }
@@ -337,8 +350,9 @@ private fun CanvasPane(key: String, onDismiss: () -> Unit, onDone: () -> Unit) {
         dismissButton = {
             when {
                 has -> TextButton(onClick = { com.umutk.pulse.extras.music.TrackCanvas.set(ctx, key, null); onDone() }) { Text(tr("Remove", "Kaldır")) }
-                ytOn -> TextButton(onClick = { com.umutk.pulse.extras.music.VideoCanvas.setRemoved(ctx, key, true); onDone() }) { Text(tr("Remove video", "Videoyu kaldır")) }
-                yt -> TextButton(onClick = { com.umutk.pulse.extras.music.VideoCanvas.setRemoved(ctx, key, false); onDone() }) { Text(tr("Bring video back", "Videoyu geri getir")) }
+                !allOn -> TextButton(onClick = { com.umutk.pulse.extras.music.MusicSettings.setVideoCanvas(ctx, true); onDone() }) { Text(tr("Turn canvas on", "Canvas'ı aç")) }
+                artOn || ytOn -> TextButton(onClick = { com.umutk.pulse.extras.music.VideoCanvas.setRemoved(ctx, key, true); onDone() }) { Text(tr("Remove video", "Videoyu kaldır")) }
+                yt || (art != null && removed) -> TextButton(onClick = { com.umutk.pulse.extras.music.VideoCanvas.setRemoved(ctx, key, false); onDone() }) { Text(tr("Bring video back", "Videoyu geri getir")) }
                 else -> TextButton(onClick = onDismiss) { Text(tr("Cancel", "Vazgeç")) }
             }
         },

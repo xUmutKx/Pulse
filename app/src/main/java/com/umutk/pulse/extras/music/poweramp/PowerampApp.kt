@@ -223,7 +223,7 @@ fun PowerampApp(
         val videoGone = com.umutk.pulse.extras.music.VideoCanvas.version.intValue.let { com.umutk.pulse.extras.music.VideoCanvas.removed(ctx, st.current?.path) } ||
             com.umutk.pulse.extras.music.TrackCanvas.version.intValue.let { st.current?.path?.let { p -> com.umutk.pulse.extras.music.TrackCanvas.get(ctx, p) } != null }
         // Apple Music motion art (then Spotify Canvas) before the YouTube video: the video is the canvas only when the song has neither
-        val artVideo = if (tab == null && com.umutk.pulse.extras.music.MusicSettings.videoCanvas(ctx)) com.umutk.pulse.extras.music.rememberArtCanvas(st.current?.title, st.current?.artist, st.current?.album) else null
+        val artVideo = if (tab == null && com.umutk.pulse.extras.music.MusicSettings.videoCanvas(ctx)) com.umutk.pulse.extras.music.rememberArtCanvas(st.current?.title, st.current?.artist, st.current?.album, st.current?.path) else null
         val videoBehind = tab == null && onlineNow && artVideo == null && !videoGone && !videoFront.off && com.umutk.pulse.extras.music.MusicSettings.videoCanvas(ctx) && !videoFront.front
         androidx.compose.runtime.SideEffect { videoFront.live = videoBehind || (artVideo != null && !videoFront.off) }
         androidx.compose.runtime.DisposableEffect(Unit) { onDispose { videoFront.live = false } }

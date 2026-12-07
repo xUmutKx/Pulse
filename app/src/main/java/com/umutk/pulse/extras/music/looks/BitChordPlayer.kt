@@ -90,7 +90,7 @@ fun BitChordPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Mo
     val cover = rememberTrackArt(cur)
     val title = cur?.title ?: cur?.path?.substringAfterLast('/')?.substringBeforeLast('.') ?: tr("Nothing playing", "Çalan yok")
     val artist = cur?.artist.orEmpty()
-    val canvas = com.umutk.pulse.extras.music.rememberArtCanvas(cur?.title, cur?.artist, cur?.album)
+    val canvas = com.umutk.pulse.extras.music.rememberArtCanvas(cur?.title, cur?.artist, cur?.album, cur?.path)
     var pos by remember { mutableIntStateOf(0) }
     var dur by remember { mutableIntStateOf(0) }
     LaunchedEffect(cur, st.isPlaying) { while (true) { pos = engine.positionMs; dur = engine.durationMs; delay(if (st.isPlaying) 200L else 1000L) } }

@@ -143,8 +143,10 @@ object MusicSettings {
     /** The page behind the Spotify look: "gray" (Spotify's own), "black" or "blended" (the blurred cover). */
     fun spotiTone(c: Context): String = sp(c).getString("spotiTone", "gray")?.takeIf { it in listOf("gray", "black", "blended") } ?: "gray"
     fun setSpotiTone(c: Context, v: String) = sp(c).edit().putString("spotiTone", v).apply()
-    fun videoCanvas(c: Context) = sp(c).getBoolean("videoCanvas", true)
-    fun setVideoCanvas(c: Context, v: Boolean) = sp(c).edit().putBoolean("videoCanvas", v).apply()
+    /** Bumped when the canvas is turned on or off, so every player follows at once. */
+    val canvasVer = androidx.compose.runtime.mutableIntStateOf(0)
+    fun videoCanvas(c: Context) = canvasVer.intValue.let { sp(c).getBoolean("videoCanvas", true) }
+    fun setVideoCanvas(c: Context, v: Boolean) { sp(c).edit().putBoolean("videoCanvas", v).apply(); canvasVer.intValue++ }
     fun setLyricsFull(c: Context, on: Boolean) = sp(c).edit().putBoolean("lyricsFull", on).apply()
     fun lyricsFont(c: Context) = sp(c).getInt("lyricsFont", 18)
     fun setLyricsFont(c: Context, v: Int) = sp(c).edit().putInt("lyricsFont", v.coerceIn(12, 30)).apply()
