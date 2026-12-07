@@ -914,8 +914,8 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
                         } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                             // with a hardware keyboard: the function key that picks this word is written small in front of it
                             if (st.hardware && s.isNotEmpty()) Text("F${i + 1}", color = th.sub.copy(alpha = .55f), fontSize = 10.sp, modifier = Modifier.padding(end = 4.dp))
-                            // a long word stays on one line: smaller letters first, then cut with a hyphen
-                            Text(slotFit(s), color = if (i == 1) th.text else th.sub, fontSize = when { s.length <= 9 -> 20.sp; s.length <= 13 -> 17.sp; else -> 14.sp }, fontWeight = if (i == 1) FontWeight.Medium else FontWeight.Normal, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip, textAlign = TextAlign.Center)
+                            // a long word goes on two smaller lines (whole, not cut)
+                            Text(s, color = if (i == 1) th.text else th.sub, fontSize = if (s.length > 11) 15.sp else 20.sp, lineHeight = if (s.length > 11) 16.sp else 24.sp, fontWeight = if (i == 1) FontWeight.Medium else FontWeight.Normal, maxLines = if (s.length > 11) 2 else 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                         }
                         // a typed word that looks like a kept slip (the setting "Mark a possible slip", off by default): a small grey, half see-through dot in the corner of the slot,
                         // so a long word cannot push it out of the slot
@@ -1546,7 +1546,8 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
     val own = capKey?.let { KeyboardPrefs.capColors[it] }?.let { androidx.compose.ui.graphics.Color(it) }
     val bgNow = own ?: bg
     // Material and a pure black board: the key keeps its colour and the press is a state layer / ripple from the finger (drawn below); the other looks lighten the key
-    val layered = th.m3 || th.black
+    // the old press (the key lightens and shrinks) for every look: the finger-position ripple felt like a cut
+    val layered = false
     val fill by animateColorAsState(if (down && !layered) lerp(bgNow, th.text, .2f) else bgNow, tween(if (KeyboardPrefs.animOn) 90 else 0), label = "key")
     // Material keys do not shrink on press (their corners round off instead), unless a press motion was picked
     val pressedScale = when (KeyboardPrefs.motionFxNow) { 1 -> 1.1f; 2 -> .86f; 3 -> .9f; else -> if (layered) 1f else .93f }
@@ -1554,7 +1555,7 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
     val ripple = remember { Animatable(0f) }
     LaunchedEffect(down) { if (down && layered) { ripple.snapTo(0f); ripple.animateTo(1f, tween(if (KeyboardPrefs.animOn) 260 else 0)) } }
     val rippleAlpha by animateFloatAsState(if (down) 1f else 0f, tween(if (!KeyboardPrefs.animOn) 0 else if (down) 40 else 280), label = "keyRipple")
-    val corner by androidx.compose.animation.core.animateDpAsState(if (th.m3 && down && KeyboardPrefs.animOn) (th.radius + 6).dp else th.radius.dp, tween(120), label = "keyCorner")
+    val corner by androidx.compose.animation.core.animateDpAsState(th.radius.dp, tween(120), label = "keyCorner")
     val padH = if (th.samsung) 3.dp else if (th.gboard || th.m3) 2.5.dp else KeyboardPrefs.gap.dp * .75f
     val padV = if (th.samsung) 6.dp else if (th.gboard || th.m3) 4.dp else KeyboardPrefs.gap.dp / 2
     val grow by animateFloatAsState(if (down && KeyboardPrefs.animOn) pressedScale else 1f, if (KeyboardPrefs.motionFxNow == 3) androidx.compose.animation.core.spring(dampingRatio = .35f, stiffness = 600f) else tween(70), label = "keyScale")
