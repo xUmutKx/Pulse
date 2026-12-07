@@ -840,6 +840,8 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
                 val shownSlots: Set<Int> = run {
                     val all = st.slots.indices.toSet()
                     if (st.slots.all { !plain(it) || fitsIn(it, 3) }) return@run all
+                    // the right place holds the emojis, the copied text or a picture: the left and middle words stay where they are (their text gets smaller instead)
+                    st.slots.getOrElse(2) { "" }.let { r -> if (r.isNotEmpty() && !plain(r)) return@run all }
                     // two: the right word steps aside, unless it is the copied item / a photo, then the left one
                     val two = if (plain(st.slots.getOrElse(2) { "" }) || st.slots.getOrElse(2) { "" }.isEmpty()) setOf(0, 1) else setOf(1, 2)
                     if (two.all { j -> st.slots.getOrElse(j) { "" }.let { !plain(it) || fitsIn(it, 2) } }) return@run two
