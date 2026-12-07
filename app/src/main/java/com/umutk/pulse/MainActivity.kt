@@ -145,6 +145,7 @@ open class MainActivity : ComponentActivity() {
         if (this !is FilesActivity) window.decorView.postDelayed({ if (!isFinishing) LookTick.n++ }, 450L)
         // another launcher is the home app now: the wallpaper the phone had before Pulse comes back
         if (this !is FilesActivity) com.umutk.pulse.extras.launcher.PhoneWall.restoreIfLeft(this)
+        if (this !is FilesActivity) com.umutk.pulse.extras.gamehub.unhideTools(this)
         // Folder tree and File types read the same walk of the storage: start it at launch so they open with the numbers ready
         com.umutk.pulse.features.StorageScan.dir = filesDir
         if (com.umutk.pulse.Compat.isStorageManager()) com.umutk.pulse.features.StorageScan.ensure(android.os.Environment.getExternalStorageDirectory())

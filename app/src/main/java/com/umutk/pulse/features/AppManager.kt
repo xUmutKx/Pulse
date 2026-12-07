@@ -140,7 +140,9 @@ private fun loadAmRows(ctx: Context): List<AmRow> {
     val names = listed.map { it.packageName }.toHashSet()
     // the apps Game Hub hid with pm hide are missing from the list above: they are added from Game Hub's record, so they stay visible here
     val gameHub = ctx.getSharedPreferences("gamehub", Context.MODE_PRIVATE)
-    val hiddenRows = (gameHub.getStringSet("hidden", emptySet()) ?: emptySet()).filter { it !in names }.map { pkg ->
+    // Termux and the like are never hidden: one that got hidden is shown again instead of being listed as hidden
+    com.umutk.pulse.extras.gamehub.unhideTools(ctx)
+    val hiddenRows = (gameHub.getStringSet("hidden", emptySet()) ?: emptySet()).filter { it !in names && it !in com.umutk.pulse.extras.gamehub.NEVER_HIDE }.map { pkg ->
         AmRow(pkg = pkg, label = gameHub.getString("name_$pkg", null) ?: pkg, version = "", sizeBytes = hiddenSize(ctx, pkg), installed = 0L, updated = 0L,
             frozen = false, running = false, updatedSystem = false, installer = null, lastUsed = lastUsed[pkg], system = false, disabled = false,
             restricted = false, module = false, hidden = true)
