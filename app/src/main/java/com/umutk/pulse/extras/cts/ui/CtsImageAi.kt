@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -59,6 +61,42 @@ import kotlinx.coroutines.withContext
  * the AI answer for a question the person does not see (solve it when it is a question or a problem, else say what it is), plus what they typed
  * on the line above. Under it, Lens's own visual matches for the same picture.
  */
+internal class LensMatch(val img: String, val href: String, val title: String, val host: String, val bmp: Bitmap?)
+
+/** The visual matches of the Lens page in [w]: each linked picture with its title and site (null while the page still loads). */
+@Composable
+internal fun rememberLensMatches(w: WebView?): List<LensMatch>? {
+    var out by remember(w) { mutableStateOf<List<LensMatch>?>(null) }
+    LaunchedEffect(w) {
+        val wv = w ?: return@LaunchedEffect
+        val js = "(function(){var r=[];document.querySelectorAll('a[href]').forEach(function(a){var im=a.querySelector('img');if(!im)return;var h=a.href||'';" +
+            "if(h.indexOf('http')!==0||/google\\./.test(new URL(h).host))return;var s=im.currentSrc||im.src||'';if(!s||s.length<20)return;" +
+            "var w=im.naturalWidth||im.width;if(w&&w<60)return;var t=(a.innerText||a.getAttribute('aria-label')||'').trim().split('\\n').filter(function(x){return x.trim().length>2});" +
+            "r.push({i:s,h:h,t:t.slice(-1)[0]||'',s:new URL(h).host.replace('www.','')})});return JSON.stringify(r.slice(0,24))})()"
+        var best = emptyList<LensMatch>(); var same = 0
+        repeat(40) { n ->
+            delay(if (n == 0) 2500 else 900)
+            val raw = kotlinx.coroutines.suspendCancellableCoroutine<String> { cont ->
+                runCatching { wv.evaluateJavascript(js) { r -> cont.resumeWith(Result.success(runCatching { org.json.JSONArray("[" + r + "]").getString(0) }.getOrDefault("[]"))) } }
+                    .onFailure { cont.resumeWith(Result.success("[]")) }
+            }
+            val arr = runCatching { org.json.JSONArray(raw) }.getOrNull() ?: org.json.JSONArray()
+            val list = withContext(Dispatchers.Default) { (0 until arr.length()).mapNotNull { k -> arr.optJSONObject(k)?.let { o ->
+                val img = o.optString("i")
+                // Lens gives its thumbnails as data: pictures: decoded here
+                val b = if (img.startsWith("data:")) runCatching { val by = android.util.Base64.decode(img.substringAfter(","), android.util.Base64.DEFAULT); android.graphics.BitmapFactory.decodeByteArray(by, 0, by.size) }.getOrNull() else null
+                LensMatch(img, o.optString("h"), o.optString("t"), o.optString("s"), b)
+            } }.distinctBy { it.href } }
+            if (list.size > best.size) { best = list; same = 0 } else same++
+            if (best.isNotEmpty()) out = best
+            if (best.isNotEmpty() && same >= 3) return@LaunchedEffect
+            if (n >= 30 && best.isEmpty()) { out = emptyList(); return@LaunchedEffect }
+        }
+        if (out == null) out = best
+    }
+    return out
+}
+
 internal object CtsImageAsk {
     fun prompt(extra: String, turkish: Boolean): String {
         val base = if (turkish) "Bu görselde ne var? Bir soru, problem veya ödevse adım adım doğru şekilde çöz; değilse ne olduğunu kısaca açıkla."
@@ -138,8 +176,15 @@ internal fun CtsImageAi(bmp: Bitmap, makeWeb: (android.content.Context) -> WebVi
                 Spacer(Modifier.width(4.dp))
                 PIcon(if (aiTall) "up" else "down", sub, 16.dp)
             }
-            Box(Modifier.fillMaxWidth().height(if (aiTall) 520.dp else 300.dp)) {
-                AndroidView(factory = { c -> makeWeb(c).also { aiView = it } }, modifier = Modifier.fillMaxSize())
+            // the answer page works unseen; its answer text is shown in Pulse's own letters (the page shows only when no text could be read)
+            val ans = rememberCtsAnswer(aiView, "img:" + q, q)
+            if (ans.failed) Box(Modifier.fillMaxWidth().height(if (aiTall) 520.dp else 300.dp)) {
+                AndroidView(factory = { c -> (aiView ?: makeWeb(c).also { aiView = it }).also { (it.parent as? android.view.ViewGroup)?.removeView(it) } }, modifier = Modifier.fillMaxSize())
+            } else {
+                Box(Modifier.fillMaxWidth().height(0.dp)) {
+                    AndroidView(factory = { c -> makeWeb(c).also { aiView = it } }, modifier = Modifier.fillMaxWidth().requiredHeight(760.dp).graphicsLayer { alpha = 0f })
+                }
+                CtsAnswerText(ans.text, aiTall)
             }
         }
         // what Lens finds for the same picture
@@ -148,9 +193,29 @@ internal fun CtsImageAi(bmp: Bitmap, makeWeb: (android.content.Context) -> WebVi
             Text(tr("Visual matches", "Görsel eşleşmeler"), color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             Box(Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).clickable { lensView?.url?.takeIf { it.startsWith("http") }?.let { ctsOpenInBrowser(ctx, it) } }, contentAlignment = Alignment.Center) { PIcon("globe", sub, 18.dp) }
         }
-        Box(Modifier.fillMaxWidth().height(640.dp).padding(horizontal = 4.dp).clip(RoundedCornerShape(14.dp))) {
+        // Lens works unseen too: its matches are read out and drawn as Pulse's own cards
+        Box(Modifier.fillMaxWidth().height(0.dp)) {
             val pg = page
-            if (pg != null) AndroidView(factory = { c -> makeWeb(c).also { lensView = it; it.loadDataWithBaseURL(pg.first, pg.second, "text/html", "utf-8", null) } }, modifier = Modifier.fillMaxSize())
+            if (pg != null) AndroidView(factory = { c -> makeWeb(c).also { lensView = it; it.loadDataWithBaseURL(pg.first, pg.second, "text/html", "utf-8", null) } },
+                modifier = Modifier.fillMaxWidth().requiredHeight(1400.dp).graphicsLayer { alpha = 0f })
+        }
+        val matches = rememberLensMatches(lensView)
+        if (matches == null) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), color = link, trackColor = line)
+        else if (matches.isEmpty()) Text(tr("No visual matches", "Görsel eşleşme yok"), color = sub, fontSize = 14.sp, modifier = Modifier.padding(16.dp))
+        else Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
+            matches.chunked(2).forEach { row ->
+                Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
+                    row.forEach { m ->
+                        Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(card).clickable { ctsOpenInBrowser(ctx, m.href) }) {
+                            m.bmp?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxWidth().height(150.dp), contentScale = ContentScale.Crop) }
+                                ?: coil.compose.AsyncImage(m.img, null, Modifier.fillMaxWidth().height(150.dp), contentScale = ContentScale.Crop)
+                            Text(m.host, color = sub, fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp))
+                            Text(m.title, color = ink, fontSize = 13.sp, maxLines = 2, lineHeight = 17.sp, modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 10.dp))
+                        }
+                    }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
         }
         Spacer(Modifier.height(24.dp))
     }

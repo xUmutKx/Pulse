@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -269,8 +271,16 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                     Spacer(Modifier.width(4.dp))
                     PIcon(if (aiTall) "up" else "down", sub, 16.dp)
                 }
-                Box(Modifier.fillMaxWidth().height(if (aiTall) 560.dp else 340.dp)) {
+                // the answer page loads unseen; only its answer text is shown, in Pulse's own letters (the page itself shows only if no text could be read)
+                val ans = rememberCtsAnswer(aiView, aiUrl, aiQ)
+                if (ans.failed) Box(Modifier.fillMaxWidth().height(if (aiTall) 560.dp else 340.dp)) {
                     AndroidView(factory = { c -> makeWeb(c).apply { tag = aiUrl; loadUrl(aiUrl); aiView = this } }, update = { w -> if (w.tag != aiUrl) { w.tag = aiUrl; w.loadUrl(aiUrl) } }, modifier = Modifier.fillMaxSize())
+                } else {
+                    Box(Modifier.fillMaxWidth().height(0.dp)) {
+                        AndroidView(factory = { c -> makeWeb(c).apply { tag = aiUrl; loadUrl(aiUrl); aiView = this } }, update = { w -> if (w.tag != aiUrl) { w.tag = aiUrl; w.loadUrl(aiUrl) } },
+                            modifier = Modifier.fillMaxWidth().requiredHeight(760.dp).graphicsLayer { alpha = 0f })
+                    }
+                    CtsAnswerText(ans.text, aiTall)
                 }
             }
         }
@@ -360,4 +370,64 @@ internal object CtsSpeak {
         }
     }
     fun stop() { runCatching { tts?.stop(); tts?.shutdown() }; tts = null; speaking = false }
+}
+
+
+/** A plain black web view for the boxes of the own results page when it is shown outside the search sheet (the search line of the Lens home). */
+internal fun ctsPlainWeb(c: android.content.Context): WebView = WebView(c).apply {
+    setBackgroundColor(android.graphics.Color.BLACK)
+    settings.javaScriptEnabled = true
+    settings.domStorageEnabled = true
+    settings.userAgentString = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+    runCatching { ctsDarkStart(this); applyCtsDark(this, true, reload = false) }
+    webViewClient = android.webkit.WebViewClient()
+}
+
+
+/** The AI answer read out of its page: the text so far, and whether no text could be read (then the page is shown as it is). */
+internal class CtsAnswer(val text: String, val failed: Boolean)
+
+private val ctsUiWords = setOf("AI Mode", "All", "Images", "Videos", "News", "Shopping", "More", "Sign in", "Tools", "Share", "Short videos", "Forums", "Web", "Maps", "Books",
+    "Yapay Zeka Modu", "Yapay zeka modu", "Tümü", "Görseller", "Videolar", "Haberler", "Alışveriş", "Diğer", "Oturum aç", "Araçlar", "Paylaş", "Kısa videolar", "Forumlar", "Haritalar")
+
+/** Reads the answer from [w] (loaded with [url]) every moment until it stops growing; gives up (failed) after about 20 seconds with nothing. */
+@Composable
+internal fun rememberCtsAnswer(w: WebView?, url: String, q: String): CtsAnswer {
+    var text by remember(url) { mutableStateOf("") }
+    var failed by remember(url) { mutableStateOf(false) }
+    LaunchedEffect(w, url) {
+        val wv = w ?: return@LaunchedEffect
+        val qs = org.json.JSONObject.quote(q.trim())
+        val stops = org.json.JSONArray(listOf("Ask anything", "Ask a follow-up", "Bir şey sor", "AI responses may", "Yapay zekâ yanıtları", "Yapay zeka yanıtları", "AI can make mistakes", "Yapay zeka hata"))
+        val ui = org.json.JSONArray(ctsUiWords.toList())
+        val js = "(function(){var q=$qs;var r=document.querySelector('[data-container-id=\"main-col\"]')||document.querySelector('main')||document.querySelector('#rcnt')||document.body;" +
+            "var t=(r&&r.innerText)||'';var st=$stops;var i=1e9;st.forEach(function(s){var k=t.indexOf(s);if(k>0&&k<i)i=k});if(i<1e9)t=t.slice(0,i);var ui=$ui;" +
+            "return t.split('\\n').map(function(l){return l.trim()}).filter(function(l){return l.length>1&&l!==q&&ui.indexOf(l)<0}).join('\\n').slice(0,8000)})()"
+        var same = 0; var last = ""
+        repeat(50) { n ->
+            kotlinx.coroutines.delay(if (n == 0) 1500 else 700)
+            val got = kotlinx.coroutines.suspendCancellableCoroutine<String> { cont ->
+                runCatching { wv.evaluateJavascript(js) { raw -> cont.resumeWith(Result.success(runCatching { org.json.JSONArray("[" + raw + "]").getString(0) }.getOrDefault(""))) } }
+                    .onFailure { cont.resumeWith(Result.success("")) }
+            }
+            // the question's own words and the page's chrome are dropped; the rest is the answer as it grows
+            if (got.length >= 40) { text = got; if (got == last) same++ else same = 0; last = got; if (same >= 4) return@LaunchedEffect }
+            if (n >= 28 && text.isEmpty()) { failed = true; return@LaunchedEffect }
+        }
+    }
+    return CtsAnswer(text, failed)
+}
+
+/** The answer in Pulse's own letters on black: a loading bar until the first words come, paragraphs after; long answers fold until opened. */
+@Composable
+internal fun CtsAnswerText(text: String, tall: Boolean) {
+    if (text.isEmpty()) {
+        androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 18.dp), color = Color(0xFF8AB4F8), trackColor = Color(0xFF262626))
+        return
+    }
+    var open by remember(text.take(60)) { mutableStateOf(tall) }
+    androidx.compose.foundation.text.selection.SelectionContainer {
+        Text(text, color = Color.White, fontSize = 15.sp, lineHeight = 22.sp, maxLines = if (open) Int.MAX_VALUE else 12, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 14.dp).padding(bottom = 14.dp))
+    }
 }

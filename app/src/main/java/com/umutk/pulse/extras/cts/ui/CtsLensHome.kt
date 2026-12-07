@@ -237,6 +237,8 @@ internal fun CtsLensHome(amoled: Boolean, onSettings: () -> Unit, onClose: () ->
     val scope = rememberCoroutineScope()
     val bg = if (amoled) Color.Black else T.bg
     val panel = if (amoled) Color(0xFF111111) else T.panel
+    // a search typed on the home line: its results open over the home, inside CTS
+    var ownQuery by remember { mutableStateOf<String?>(null) }
     // the screen turned 180 degrees (the phone held upside down): the camera picture is turned the other half too, so it reads upright
     val cfgNow = androidx.compose.ui.platform.LocalConfiguration.current
     val flipped = remember(cfgNow) {
@@ -271,6 +273,7 @@ internal fun CtsLensHome(amoled: Boolean, onSettings: () -> Unit, onClose: () ->
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { rev++; camOk = granted(ctx, Manifest.permission.CAMERA); photosOk = granted(ctx, photoPerm); onPauseOrDispose { } }
     val photos by produceState(emptyList<Uri>(), photosOk, rev) { value = if (photosOk) withContext(Dispatchers.IO) { recentPhotos(ctx) } else emptyList() }
 
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(bg).statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(44.dp).clip(CircleShape).clickable { onClose() }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 22.dp) }
@@ -357,10 +360,10 @@ internal fun CtsLensHome(amoled: Boolean, onSettings: () -> Unit, onClose: () ->
             }
             // a line to type a search in: Google for a Turkish text, DuckDuckGo otherwise (both with their AI answer)
             var q by remember { mutableStateOf("") }
+            // searched inside CTS, on its own results page (no browser)
             fun go() {
                 val t = q.trim(); if (t.isEmpty()) return
-                val url = com.umutk.pulse.extras.cts.data.privacyEngineForText(t).searchUrl(t)
-                runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                ownQuery = t
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).height(48.dp).clip(RoundedCornerShape(24.dp)).background(panel).padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically) {
@@ -377,6 +380,17 @@ internal fun CtsLensHome(amoled: Boolean, onSettings: () -> Unit, onClose: () ->
                 if (q.isNotBlank()) Box(Modifier.size(36.dp).clip(CircleShape).clickable { go() }, contentAlignment = Alignment.Center) { PIcon("send", T.text, 20.dp) }
             }
         }
+    }
+    ownQuery?.let { oq ->
+        androidx.activity.compose.BackHandler { ownQuery = null }
+        Column(Modifier.fillMaxSize().background(Color.Black).statusBarsPadding().navigationBarsPadding()) {
+            Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(44.dp).clip(CircleShape).clickable { ownQuery = null }, contentAlignment = Alignment.Center) { PIcon("back", Color.White, 22.dp) }
+                androidx.compose.material3.Text(oq, color = Color.White, fontSize = 17.sp, maxLines = 1, modifier = Modifier.weight(1f).padding(start = 6.dp))
+            }
+            Box(Modifier.fillMaxSize()) { CtsOwnResults(oq, { c -> ctsPlainWeb(c) }) { url -> ctsOpenInBrowser(ctx, url) } }
+        }
+    }
     }
 }
 

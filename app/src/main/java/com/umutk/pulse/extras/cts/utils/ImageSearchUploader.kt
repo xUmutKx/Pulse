@@ -195,7 +195,7 @@ object ImageSearchUploader {
         <html><head><meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <style>
-          body { font-family: sans-serif; background: #fff; color: #333;
+          body { font-family: sans-serif; background: #000; color: #9aa0a6;
                  display: flex; align-items: center; justify-content: center;
                  height: 100vh; margin: 0; }
           .msg { text-align: center; }
