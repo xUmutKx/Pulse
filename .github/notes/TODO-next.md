@@ -22,8 +22,8 @@
 - (done) Volume-down presses sometimes open CTS: never; only the bottom-edge hold opens it.
 - Picking picture + text by mistake opens two CTS sheets (picture one white): one sheet, AMOLED.
 - Sometimes one text tap does nothing; search must open AMOLED.
-- Translate: small bar at the bottom "Detect language -> English" (tap to choose Turkish etc.); translation drawn over the text in place (like Lens), no popup.
-- Own results view (AMOLED) (done for text search: question line, Google AI box in the question's language, images 1.5 rows expandable, Pulse-drawn web results; first layout of the merged tab, opens first): Google AI answer on top, image results below (expandable), the rest of Google results below; prompt line on top (ask about the picture / drawn region); answer language = query language; merged-results icon Fluent; source picker one collapsed row.
+- (done: live overlay) Translate: small bar at the bottom "Detect language -> English" (tap to choose Turkish etc.); translation drawn over the text in place (like Lens), no popup.
+- Own results view (AMOLED) (done for text and picture: AI tab with Lens matches; question line, Google AI box in the question's language, images 1.5 rows expandable, Pulse-drawn web results; first layout of the merged tab, opens first): Google AI answer on top, image results below (expandable), the rest of Google results below; prompt line on top (ask about the picture / drawn region); answer language = query language; merged-results icon Fluent; source picker one collapsed row.
 - Simple (reader) version of each website by default.
 - Photo upload: pinch zoom; skew (document) correction when text found.
 - Stale old CTS shows after being killed; force-stop of Pulse leaves CTS dead until reopen; the Windows-key/"put the phone back" toggle needed - fix.
@@ -35,7 +35,7 @@
 ### Keyboard (top priority: "unusable now")
 - (done: safeFix gate, no glue, splits 4+4, 1-3 letters untouched, back fixes 1-letter dictionary only, neural off, 70%) Revert correction behaviour to the version of 2 releases ago; never merge words (never delete a space) - remove auto-merge; auto-split only when both parts >= 4 letters.
 - (done) Never correct 1-3 letter words; correction starts at 4 letters; previous 2-3 words corrected only if >=90% sure and in the dictionary; next word normal (~70%).
-- Words not in the dictionary (roots) are not corrected; local-AI correction off, manual review only.
+- (done) Words not in the dictionary (roots) are not corrected; local-AI correction off, manual review only.
 - (done: keys type into the quick note) Keyboard Notes broken (keyboard does not open there).
 - (done) Clipboard: the same text copied again overwrites the old entry (setting, on); long-press the icon for history.
 - (done) Extra key rows / toolbar lists: drag to reorder (no up/down arrows), drag handle icon.
@@ -61,7 +61,7 @@
 - (done) Drawer search at bottom: typing must not move apps/folders.
 - (done: empty name kept) Drawer folder names: toggle; empty folder name on home stays empty; menu closes after Hide.
 - (done) Shortcut in drawer: Remove removes the shortcut only; Hide works.
-- (hidden games done) Hidden games not in drawer; add-to-folder menu shows only same-level folders.
+- (done) Hidden games not in drawer; add-to-folder menu shows only same-level folders.
 - Multi-select + batch uninstall in the right-click menu (no per-app confirmation).
 - (done) Long-press app -> info -> back opens the app (bug).
 - (done: preview rows) Folder preview: <=4 2x2, 5 3+2, 6 3+3, more 3x3; bigger icons inside folders.
