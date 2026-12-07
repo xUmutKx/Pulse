@@ -354,8 +354,6 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                         Spacer(Modifier.width(8.dp))
                         Text(h.host, color = sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                         Spacer(Modifier.width(8.dp))
-                        // which sources found it
-                        if (source == "All") h.src.forEach { s -> Text(s.take(1), color = Color.Black, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 3.dp).size(15.dp).clip(RoundedCornerShape(8.dp)).background(srcColor(s)).padding(top = 1.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
                     }
                     Text(h.title, color = link, fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
                     if (h.snippet.isNotBlank()) Text(h.snippet, color = sub, fontSize = 13.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))

@@ -2111,6 +2111,8 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
             val pkg = event.packageName?.toString()
             if (pkg != null && pkg != packageName && pkg != "com.android.systemui" && !sessionActive) {
                 lastForegroundPackage = pkg
+                // a game in front starts Game Hub's in-game menu (it does not keep running between games)
+                runCatching { com.umutk.pulse.extras.gamehub.GameMenuService.wake(this, pkg) }
             }
         }
     }

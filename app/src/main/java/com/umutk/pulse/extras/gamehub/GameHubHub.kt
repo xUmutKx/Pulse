@@ -1686,6 +1686,16 @@ class GameMenuService : android.app.Service() {
         fun enabled(c: Context) = prefs(c).getBoolean("menu", true)
         fun start(c: Context) { runCatching { val i = android.content.Intent(c, GameMenuService::class.java); if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i) } }
         fun stop(c: Context) { c.stopService(android.content.Intent(c, GameMenuService::class.java)) }
+        /** True while the service runs (it stops itself when no game has been in front for a while). */
+        @Volatile var running = false
+        /** An accessibility service of Pulse is up to see a game come to the front, so the menu need not keep watching by itself. */
+        fun watcherUp(): Boolean = com.umutk.pulse.extras.cts.CircleToSearchAccessibilityService.instance != null
+        /** Called by Pulse's accessibility service when an app comes to the front: a known game starts the menu again. Cheap (one prefs read). */
+        fun wake(c: Context, pkg: String?) {
+            if (running || pkg == null || pkg == c.packageName) return
+            val gs = prefs(c).getStringSet("menuGames", null) ?: return
+            if (pkg in gs && enabled(c) && Compat.canOverlay(c)) start(c)
+        }
     }
 
     private val h = android.os.Handler(android.os.Looper.getMainLooper())
@@ -1708,6 +1718,9 @@ class GameMenuService : android.app.Service() {
             runCatching { check() }
             if (shown != null) lastGameAt = now
             runCatching { idleCheck(now) }
+            // no game for 2 minutes and Pulse's accessibility service is there to start it again when a game opens: the service ends
+            // (it was kept for hours, waking every few seconds; now it comes back only with a game)
+            if (shown == null && now - lastGameAt > 2 * 60_000L && watcherUp()) { stopSelf(); return }
             // no game on the screen: it keeps waiting (slower), so the button comes up by itself when a game opens
             h.postDelayed(this, if (shown != null) 2500 else if (now - lastGameAt > 10 * 60_000L) 8000 else 4000)
         }
@@ -1777,6 +1790,7 @@ class GameMenuService : android.app.Service() {
 
     override fun onCreate() {
         super.onCreate()
+        running = true
         val nm = getSystemService(android.app.NotificationManager::class.java)
         // a visible notification (the old channel was "minimum", which most phones fold away so it looked like none): the game's name and a Menu button
         // the menu is the button over the game; the notification Android asks for is kept folded away (minimum importance)
@@ -1800,7 +1814,7 @@ class GameMenuService : android.app.Service() {
             .setOngoing(true).setSilent(true).setShowWhen(false).setPriority(androidx.core.app.NotificationCompat.PRIORITY_MIN).build()
     }
 
-    override fun onDestroy() { h.removeCallbacksAndMessages(null); hide(); super.onDestroy() }
+    override fun onDestroy() { running = false; h.removeCallbacksAndMessages(null); hide(); super.onDestroy() }
 
     private fun check() {
         val usm = getSystemService(Context.USAGE_STATS_SERVICE) as? android.app.usage.UsageStatsManager ?: return
@@ -1815,7 +1829,10 @@ class GameMenuService : android.app.Service() {
             if (e.eventType == android.app.usage.UsageEvents.Event.MOVE_TO_FOREGROUND && e.packageName != packageName && e.packageName != "com.android.systemui") fg = e.packageName
             if (e.eventType == android.app.usage.UsageEvents.Event.SCREEN_NON_INTERACTIVE) fg = null
         }
-        if (now - gamesAt > 60_000L) { games = loadGames(this).map { it.pkg }.toSet(); gamesAt = now }
+        if (now - gamesAt > 60_000L) {
+            games = loadGames(this).map { it.pkg }.toSet(); gamesAt = now
+            if (prefs(this).getStringSet("menuGames", null) != games) prefs(this).edit().putStringSet("menuGames", games).apply()
+        }
         val g = fg?.takeIf { it in games }
         if (g == null) { if (++nullStreak >= 2) hide() } else { nullStreak = 0; if (shown != g) show(g); warn() }
     }
