@@ -73,7 +73,8 @@ sealed class PrivacySearchEngine(
     fun searchUrl(query: String): String {
         val q = URLEncoder.encode(query, "UTF-8")
         return when (this) {
-            is Google -> "https://www.google.com/search?q=$q"
+            // the answer comes in the language of the question
+            is Google -> "https://www.google.com/search?q=$q&hl=" + (if (looksTurkish(query)) "tr" else "en")
             // DuckDuckGo's own AI answer (Search Assist) is asked for with the results
             is DuckDuckGo -> "https://duckduckgo.com/?q=$q&assist=true"
             is Brave -> "https://search.brave.com/search?q=$q"

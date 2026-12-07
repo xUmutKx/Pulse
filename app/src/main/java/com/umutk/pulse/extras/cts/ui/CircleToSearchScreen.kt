@@ -1753,7 +1753,10 @@ fun CircleToSearchScreen(
     // networks riding on result pages can't track across engines.
     fun createPrivacyWebView(ctx: android.content.Context): WebView {
         return WebView(ctx).apply {
-            if (isDarkMode) { setBackgroundColor(android.graphics.Color.BLACK); ctsDarkStart(this) }
+            // always black from the first frame: the page is asked for its own dark theme, and stays hidden until it has painted (no white flash)
+            setBackgroundColor(android.graphics.Color.BLACK); ctsDarkStart(this); applyCtsDark(this, true, reload = false)
+            alpha = 0f
+            postDelayed({ animate().alpha(1f).setDuration(120).start() }, 2500)
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -1833,7 +1836,8 @@ fun CircleToSearchScreen(
                     super.onPageFinished(view, url)
                     sampleWebSearchPageBg(view)
                     view?.evaluateJavascript(CTS_ANNOY_JS, null)
-                    if (isDarkMode) view?.evaluateJavascript(CTS_AMOLED_JS, null)
+                    view?.evaluateJavascript(CTS_AMOLED_JS, null)
+                    view?.postDelayed({ view.animate().alpha(1f).setDuration(120).start() }, 150)
                 }
             }
             com.umutk.pulse.extras.cts.CtsCookies.attach(this)
@@ -2950,7 +2954,7 @@ fun CircleToSearchScreen(
                                 onWebSearch = { query ->
                                     webScrolled = false
                                     // Pulse's own results page opens first (when it is the chosen layout); otherwise Google at once in its own tab
-                                    webMerged = webMergedLayout == "own"
+                                    webMerged = false
                                     webOthersOff = !uiPreferences.getOthersOn()
                                     webSheetTop = null
                                     webSearchQuery = query
