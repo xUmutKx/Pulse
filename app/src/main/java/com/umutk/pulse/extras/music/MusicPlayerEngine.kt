@@ -315,8 +315,21 @@ class MusicPlayerEngine private constructor(context: Context) {
     /** Replaces the queue and starts playing [startIndex]. */
     fun playQueue(list: List<Track>, startIndex: Int = 0) {
         cancelCrossfade()
-        player.setMediaItems(list.map { it.toMediaItem() }, startIndex.coerceIn(0, maxOf(list.lastIndex, 0)), C.TIME_UNSET)
+        // shuffle on and a song picked in a list (an album, a playlist, a folder): that list plays first (shuffled, the picked song first),
+        // then the whole library goes on shuffled, so the music does not stop when the list ends
+        val all = MusicLibrary.tracks.value
+        val listPaths = list.mapTo(HashSet()) { it.path }
+        val rest = if (player.shuffleModeEnabled && list.size in 1 until all.size && list.none { it.path.startsWith("http") }) all.filter { it.path !in listPaths && !it.path.startsWith("http") } else emptyList()
+        val full = list + rest
+        val start = startIndex.coerceIn(0, maxOf(list.lastIndex, 0))
+        player.setMediaItems(full.map { it.toMediaItem() }, start, C.TIME_UNSET)
         PlayModes.onQueueSet(app)
+        if (rest.isNotEmpty()) runCatching {
+            val firstPart = (list.indices - start).shuffled()
+            val secondPart = (list.size until full.size).shuffled()
+            val order = (listOf(start) + firstPart + secondPart).toIntArray()
+            player.setShuffleOrder(androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder(order, System.nanoTime()))
+        }
         player.prepare()
         player.play()
     }

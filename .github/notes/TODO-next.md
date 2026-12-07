@@ -44,7 +44,7 @@
 ### Music player
 - (done) Remove "Your recap" from the top (keep in settings).
 - Spotify view: no flash of the old view; songs load once and refresh in the background; background default AMOLED/blended; the "my YouTube playlists" row that does not move goes to the bottom; daily mixes longer than 7-8 songs; local songs matched to YT first; canvas off per song remembered.
-- Shuffle: tapping a song in a list plays that list, then shuffle-all continues.
+- (done) Shuffle: tapping a song in a list plays that list, then shuffle-all continues.
 - Covers: +50 kinds; Starry Night parody very rare (3-4 in 3000); famous paintings / landscapes parodies; mystic lights, 3D elements; a bit darker; same-album songs similar; regenerate after the new version; "London" text cover should blend.
 - Lyrics: word-by-word lyrics on the player top lyrics; player lyrics can be turned off; lock-screen lyrics box must show while locked, faster.
 - (done) YT progress: Nyan cat centred on the bar, 2% smaller.
