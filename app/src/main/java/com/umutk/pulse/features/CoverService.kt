@@ -394,7 +394,7 @@ class CoverAccessibilityService : android.accessibilityservice.AccessibilityServ
             if (i.action == "com.umutk.pulse.action.GLOBAL") { performGlobalAction(i.getIntExtra("g", 0)); return }
             // the screen went off: the cover can stand in for the always-on display
             if (i.action == Intent.ACTION_SCREEN_OFF) { CoverService.onScreenOff(this@CoverAccessibilityService); return }
-            if (i.action == Intent.ACTION_SCREEN_ON) { lastTouch = android.os.SystemClock.uptimeMillis(); lastTrigger = false }
+            if (i.action == Intent.ACTION_SCREEN_ON) { com.umutk.pulse.extras.lyrics.LockLyricsOverlay.screenOnAt = android.os.SystemClock.elapsedRealtime(); com.umutk.pulse.extras.lyrics.LockLyricsOverlay.suppressed = false; lastTouch = android.os.SystemClock.uptimeMillis(); lastTrigger = false }
             autoCheck()
             // the charger plugged in: the animation of the cover's setting plays over everything (the cover, if it starts, is under it); with the screen off it waits for the screen
             val now = android.os.SystemClock.uptimeMillis()
@@ -539,7 +539,7 @@ class CoverAccessibilityService : android.accessibilityservice.AccessibilityServ
         }
         // a password or text field got the focus (the PIN, the password, an edit): the lock screen lyrics step aside until the screen goes off
         if (event?.eventType == android.view.accessibility.AccessibilityEvent.TYPE_VIEW_FOCUSED &&
-            (event.isPassword || event.className?.contains("EditText") == true)) com.umutk.pulse.extras.lyrics.LockLyricsOverlay.suppress(this)
+            com.umutk.pulse.extras.lyrics.LockLyricsOverlay.focusMeansTyping(event)) com.umutk.pulse.extras.lyrics.LockLyricsOverlay.suppress(this)
     }
     override fun onInterrupt() {}
     override fun onUnbind(intent: Intent?): Boolean { tick.removeCallbacks(idleCheck); if (instance === this) instance = null; runCatching { unregisterReceiver(power) }; return super.onUnbind(intent) }

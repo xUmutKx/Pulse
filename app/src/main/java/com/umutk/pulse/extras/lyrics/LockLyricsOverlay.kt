@@ -36,11 +36,27 @@ object LockLyricsOverlay {
     /** Set while a password, PIN or text field has the focus on the lock screen: the lyrics then stay away. Cleared when the screen goes off. */
     @Volatile var suppressed = false
 
-    /** A password or text field took the focus on the lock screen: the window goes at once and stays away until the screen goes off. */
+    /** When the screen last came on (set by the Cover service); a focus right after waking is the lock screen's hidden PIN view, not the user. */
+    @Volatile var screenOnAt = 0L
+    @Volatile var suppressedAt = 0L
+
+    /** A password or text field took the focus on the lock screen: the window goes at once and stays away until the screen goes off (or 30 s pass). */
     fun suppress(ctx: Context) {
         suppressed = true
+        suppressedAt = android.os.SystemClock.elapsedRealtime()
         hide(ctx)
     }
+
+    /** A focus event that really means the user opened the PIN / password entry: the field is on the screen and it is not the wake-up moment. */
+    fun focusMeansTyping(e: android.view.accessibility.AccessibilityEvent): Boolean {
+        if (!(e.isPassword || e.className?.contains("EditText") == true)) return false
+        if (android.os.SystemClock.elapsedRealtime() - screenOnAt < 1500L) return false
+        val src = runCatching { e.source }.getOrNull() ?: return true
+        return runCatching { src.isVisibleToUser }.getOrDefault(true)
+    }
+
+    /** The PIN entry was left (back to the lock screen) a while ago: the lyrics come back. */
+    fun maybeLift() { if (suppressed && android.os.SystemClock.elapsedRealtime() - suppressedAt > 30_000L) suppressed = false }
 
     /** Shows the window (or updates its two lines). Returns false when no window can be drawn (no accessibility layer, no overlay permission). */
     fun show(ctx: Context, current: String, upcoming: String?, sung: Int = -1): Boolean {

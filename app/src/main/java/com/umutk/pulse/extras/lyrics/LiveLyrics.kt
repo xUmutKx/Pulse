@@ -311,6 +311,7 @@ class LiveLyricsTicker(private val ctx: Context, private val engine: MusicPlayer
         val cur = st.current
         // the screen went off: the next unlock starts with the lyrics again (see LockLyricsOverlay.suppress)
         if (!pm.isInteractive) LockLyricsOverlay.suppressed = false
+        LockLyricsOverlay.maybeLift()
         if (LiveLyrics.lockScreen(ctx) && st.isPlaying && cur != null && lockedNow() && !LockLyricsOverlay.suppressed) {
             val res = LiveLyrics.resultFor(ctx, cur)
             val pos = engine.positionMs + AHEAD_MS
