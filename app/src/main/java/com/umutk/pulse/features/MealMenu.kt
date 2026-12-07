@@ -53,6 +53,7 @@ import com.umutk.pulse.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
@@ -335,24 +336,54 @@ object MealMenu {
         return tr("$enW, ${enMonths[m - 1].replaceFirstChar { it.uppercase() }} $dd", "$dd ${trMonths[m - 1].replaceFirstChar { it.titlecase(java.util.Locale("tr")) }} $trW")
     }
 
-    // ---- a picture for each dish (DuckDuckGo images), kept by name ----
+    // ---- a picture for each dish (DuckDuckGo images, Bing when it refuses), kept by name ----
     private val picMem = java.util.concurrent.ConcurrentHashMap<String, String>()
+    // one search at a time: many at once (a whole week) made the image search refuse the later days
+    private val picLock = kotlinx.coroutines.sync.Mutex()
+    private val drinkWords = listOf("ayran", "şalgam", "salgam", "limonata", "meyve suyu", "kola", "gazoz", "soda", "maden suyu", "çay", "kahve", "komposto", "hoşaf", "hosaf",
+        "şerbet", "serbet", "boza", "süt", "kefir", "smoothie", "milkshake", "juice", "lemonade", "içecek", "icecek", "su ")
+    /** A drink, not a dish: searched as a drink (an "ayran" is a glass, not a plate). */
+    fun isDrink(dish: String): Boolean {
+        val d = dish.lowercase(java.util.Locale("tr")); val words = d.split(Regex("[^\\p{L}]+")).filter { it.isNotEmpty() }
+        return drinkWords.map { it.trim() }.any { w -> if (' ' in w) d.contains(w) else words.any { t -> if (w.length <= 3) t == w || t == w + "yu" else t.startsWith(w) } }
+    }
+
     suspend fun picture(c: Context, dish: String): String? = withContext(Dispatchers.IO) {
         val k = dish.lowercase()
         picMem[k]?.let { return@withContext it.ifEmpty { null } }
         val sp = c.getSharedPreferences("meal_pics", Context.MODE_PRIVATE)
-        sp.getString(k, null)?.let { picMem[k] = it; return@withContext it.ifEmpty { null } }
-        val q = URLEncoder.encode("$dish yemek", "UTF-8")
-        val page = get("https://duckduckgo.com/?q=$q&iax=images&ia=images")
-        val vqd = Regex("""vqd=["']?([\d-]+)""").find(page)?.groupValues?.get(1)
-        val img = if (vqd == null) null else runCatching {
-            val a = JSONObject(get("https://duckduckgo.com/i.js?l=tr-tr&o=json&q=$q&vqd=$vqd&f=,,,&p=1", "https://duckduckgo.com/")).getJSONArray("results")
-            (0 until minOf(a.length(), 6)).map { a.getJSONObject(it).optString("thumbnail") }.firstOrNull { it.startsWith("http") }
-        }.getOrNull()
-        // a miss is kept too (empty), so the same name is not searched on every open
-        if (img != null || page.isNotEmpty()) sp.edit().putString(k, img.orEmpty()).apply()
-        picMem[k] = img.orEmpty()
-        img
+        sp.getString(k, null)?.let { v ->
+            // a miss is tried again after a day (it may have been a refused search, not a dish with no picture)
+            if (v.isNotEmpty() || System.currentTimeMillis() - sp.getLong("$k#t", 0) < 86_400_000L) { picMem[k] = v; return@withContext v.ifEmpty { null } }
+        }
+        picLock.withLock {
+            picMem[k]?.let { return@withLock it.ifEmpty { null } }
+            val q = URLEncoder.encode(if (isDrink(dish)) "$dish içecek bardak" else "$dish yemek", "UTF-8")
+            var img: String? = null
+            var answered = false
+            repeat(2) { n ->
+                if (img != null) return@repeat
+                if (n > 0) kotlinx.coroutines.delay(1500)
+                val page = runCatching { get("https://duckduckgo.com/?q=$q&iax=images&ia=images") }.getOrDefault("")
+                val vqd = Regex("""vqd=["']?([\d-]+)""").find(page)?.groupValues?.get(1) ?: return@repeat
+                img = runCatching {
+                    val a = JSONObject(get("https://duckduckgo.com/i.js?l=tr-tr&o=json&q=$q&vqd=$vqd&f=,,,&p=1", "https://duckduckgo.com/")).getJSONArray("results")
+                    answered = true
+                    (0 until minOf(a.length(), 6)).map { a.getJSONObject(it).optString("thumbnail") }.firstOrNull { it.startsWith("http") }
+                }.getOrNull()
+            }
+            if (img == null) img = runCatching {
+                val page = get("https://www.bing.com/images/search?q=$q&form=HDRSC2&first=1")
+                if (page.isNotEmpty()) answered = true
+                Regex("""turl&quot;:&quot;(https?://[^&]+?)&quot;""").find(page)?.groupValues?.get(1)
+                    ?: Regex("""murl&quot;:&quot;(https?://[^&]+?)&quot;""").find(page)?.groupValues?.get(1)
+            }.getOrNull()
+            // a miss is kept for a day only when a search really answered (a refused one is not remembered)
+            if (img != null || answered) sp.edit().putString(k, img.orEmpty()).putLong("$k#t", System.currentTimeMillis()).apply()
+            if (img != null) picMem[k] = img!!
+            kotlinx.coroutines.delay(400)
+            img
+        }
     }
 
     // ---- the calendar ----
