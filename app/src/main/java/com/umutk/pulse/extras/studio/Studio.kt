@@ -192,7 +192,28 @@ private fun MediaEditor(u: Uri, onClose: () -> Unit, onPick: () -> Unit) {
 
     val preview: @Composable (Modifier) -> Unit = { m ->
         Box(m.clip(RoundedCornerShape(10.dp)).background(Ac.sunken).border(1.dp, Ac.line, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
-            if (audio) PIcon("music", Ac.accentInk, 64.dp)
+            if (audio) {
+                // SoundCraft-like: the waveform, the kept part bright and the rest dimmed, the playhead in the accent
+                val peaks by androidx.compose.runtime.produceState<FloatArray?>(null, u) {
+                    value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        val path = if (u.scheme == "file") u.path else runCatching { com.umutk.pulse.extras.mediatools.cacheCopy(c, u, StudioFile.name).path }.getOrNull()
+                        path?.let { com.umutk.pulse.extras.music.TrackWave.peaks(c, it) }
+                    }
+                }
+                var head by remember { mutableFloatStateOf(0f) }
+                LaunchedEffect(player) { while (true) { if (dur > 0) head = player.currentPosition.toFloat() / dur; kotlinx.coroutines.delay(60) } }
+                androidx.compose.foundation.Canvas(Modifier.fillMaxSize().padding(12.dp)) {
+                    val p = peaks
+                    if (p == null) { drawLine(Ac.line, androidx.compose.ui.geometry.Offset(0f, size.height / 2), androidx.compose.ui.geometry.Offset(size.width, size.height / 2), 2f); return@Canvas }
+                    val bw = size.width / p.size
+                    p.forEachIndexed { i, v ->
+                        val x = i * bw; val f = i.toFloat() / p.size
+                        val hh = v * size.height * .9f
+                        drawRect(if (f in e.start..e.end) Ac.ink else Ac.faint, androidx.compose.ui.geometry.Offset(x, (size.height - hh) / 2), androidx.compose.ui.geometry.Size(maxOf(1f, bw * .7f), hh))
+                    }
+                    drawLine(Ac.accent, androidx.compose.ui.geometry.Offset(head * size.width, 0f), androidx.compose.ui.geometry.Offset(head * size.width, size.height), 3f)
+                }
+            }
             else AndroidView({ x -> PlayerView(x).apply { useController = false; this.player = player; setShutterBackgroundColor(android.graphics.Color.BLACK) } },
                 Modifier.fillMaxSize().clickable { if (player.isPlaying) player.pause() else player.play() }, update = { it.rotation = e.rotate.toFloat() })
         }
