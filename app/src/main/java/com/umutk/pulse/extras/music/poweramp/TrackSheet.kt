@@ -166,12 +166,12 @@ internal fun TrackSheet(
                 }
                 Line()
                 Row(Modifier.fillMaxWidth()) {
-                    SheetCell(Icons.Rounded.Mic, tr("Artist", "Sanatçı"), Modifier.weight(1f)) { pane = "artist" }
-                    SheetCell(Icons.Rounded.Album, tr("Album", "Albüm"), Modifier.weight(1f)) { pane = "album" }
+                    SheetCell(Icons.Rounded.Mic, tr("Artist", "Sanatçı"), Modifier.weight(1f)) { val v = groupKey(track, 1); if (v.isNullOrBlank()) pane = "artist" else { close(); com.umutk.pulse.extras.music.MusicNav.artist = v } }
+                    SheetCell(Icons.Rounded.Album, tr("Album", "Albüm"), Modifier.weight(1f)) { val v = groupKey(track, 0); if (v.isNullOrBlank()) pane = "album" else { close(); com.umutk.pulse.extras.music.MusicNav.album = v } }
                 }
                 Row(Modifier.fillMaxWidth()) {
                     SheetCell(Icons.Rounded.Folder, tr("Folder", "Klasör"), Modifier.weight(1f)) { pane = "folder" }
-                    SheetCell(Icons.Rounded.LibraryMusic, tr("Genre", "Tür"), Modifier.weight(1f)) { pane = "genre" }
+                    SheetCell(Icons.Rounded.LibraryMusic, tr("Genre", "Tür"), Modifier.weight(1f)) { val v = groupKey(track, 2); if (v.isNullOrBlank()) pane = "genre" else { close(); com.umutk.pulse.extras.music.MusicNav.genre = v } }
                 }
             }
         }

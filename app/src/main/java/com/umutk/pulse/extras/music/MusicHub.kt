@@ -124,6 +124,8 @@ object MusicNav {
     var artist by androidx.compose.runtime.mutableStateOf<String?>(null)
     /** An album whose page the library opens (the search page asks for it). */
     var album by androidx.compose.runtime.mutableStateOf<String?>(null)
+    /** A genre whose page the library opens (the song menu asks for it). */
+    var genre by androidx.compose.runtime.mutableStateOf<String?>(null)
     /** The year in music stories are asked for (from a player's menu or the settings); the music screen opens them. */
     var yearRecap by androidx.compose.runtime.mutableStateOf(false)
     /** The search text, kept while the search page is left for an artist or album page. */

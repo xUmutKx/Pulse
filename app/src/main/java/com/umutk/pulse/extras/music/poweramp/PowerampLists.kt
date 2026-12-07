@@ -162,7 +162,7 @@ private sealed interface Lib {
 private val quickNames get() = listOf(tr("Most played", "En çok çalınan"), tr("Recently played", "Son çalınan"), tr("Last added", "Son eklenen"))
 
 /** The group of [t] in category [kind]. Albums, artists and genres never drop a track: without a tag it falls back to the folder, the shown artist or "Unknown". */
-private fun groupKey(t: Track, kind: Int): String? = when (kind) {
+internal fun groupKey(t: Track, kind: Int): String? = when (kind) {
     0 -> t.album.tagOrNull() ?: t.folderName().takeIf { it.isNotBlank() } ?: tr("Unknown album", "Bilinmeyen albüm")
     1 -> t.shownArtist()
     2 -> t.genre.tagOrNull() ?: tr("Unknown genre", "Bilinmeyen tür")
@@ -208,6 +208,9 @@ fun LibraryScreen(
     // the player's artist line opens that artist's page here (the group of the artists list)
     LaunchedEffect(com.umutk.pulse.extras.music.MusicNav.artist) {
         com.umutk.pulse.extras.music.MusicNav.artist?.let { node = Lib.Group(1, it); com.umutk.pulse.extras.music.MusicNav.artist = null }
+    }
+    LaunchedEffect(com.umutk.pulse.extras.music.MusicNav.genre) {
+        com.umutk.pulse.extras.music.MusicNav.genre?.let { node = Lib.Group(2, it); com.umutk.pulse.extras.music.MusicNav.genre = null }
     }
     LaunchedEffect(com.umutk.pulse.extras.music.MusicNav.album) {
         com.umutk.pulse.extras.music.MusicNav.album?.let { node = Lib.Group(0, it); com.umutk.pulse.extras.music.MusicNav.album = null }

@@ -50,7 +50,7 @@
 - (done) YT progress: Nyan cat centred on the bar, 2% smaller.
 - (done) Play by language (song language filter).
 - Wrong album tags (folder name): look up online (YouTube/Musixmatch); per-song cover art.
-- 3-dot Artist/Album/Genre: open the full artist/album page (shuffle, play), not a small popup.
+- 3-dot Artist/Album/Genre: open the full artist/album page (shuffle, play), not a small popup. (done)
 - (done: text colour forced readable) Search with text typed: keyboard opens but the text is not shown - fix.
 - Blended view popups: frame + readable text.
 - Live music notification broken / late; show in Pulse itself; keep it on top. Poweramp widget wider (left/right).
