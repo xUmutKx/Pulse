@@ -130,6 +130,12 @@ fun GeneralSettings() {
         }
         SliderRow("Text size ${(Opt.fontScale * 100).toInt()}%", Opt.fontScale, .8f..1.4f, { Opt.fontScale = it }) { Opt.save(ctx) }
     }
+    // Windows 11 windows and dialog boxes: frosted glass (the screen behind blurred where the phone can) and how see-through they are
+    PCard {
+        Text(tr("Transparency", "Şeffaflık"), color = Look.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        SwitchRow(tr("Frosted glass", "Buzlu cam"), tr("Windows 11 windows and dialogs blur what is behind them", "Windows 11 pencere ve diyalogları arkasını bulanıklaştırır"), Opt.frosted) { Opt.frosted = it; Opt.save(ctx) }
+        SliderRow("${tr("See-through", "Şeffaflık")} ${Opt.glass}%", Opt.glass.toFloat(), 0f..70f, { Opt.glass = it.toInt() }) { Opt.save(ctx) }
+    }
     PCard {
         Text(tr("Language", "Dil"), color = Look.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

@@ -452,7 +452,7 @@ object Downloads {
                 val pct = (progress * 100).toInt().coerceIn(0, 100)
                 val first = act.first()
                 runCatching {
-                    val n = androidx.core.app.NotificationCompat.Builder(ctx, NOTE_CH).setSmallIcon(android.R.drawable.stat_sys_download)
+                    val n = androidx.core.app.NotificationCompat.Builder(ctx, NOTE_CH).setSmallIcon(com.umutk.pulse.R.drawable.ic_notif_download)
                         .setContentTitle(if (act.size > 1) "${first.title} +${act.size - 1}" else first.title)
                         .setContentText(if (first.status == DownloadStatus.Processing) "…" else "$pct%")
                         .setProgress(100, pct, first.total <= 0L && first.status == DownloadStatus.Downloading)

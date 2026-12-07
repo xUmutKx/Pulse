@@ -213,8 +213,8 @@ fun lightTwin(t: PTheme): PTheme = PTheme(t.id, t.name, false, c(0xFFF3F3F3), c(
 /** The dark twin of a light sidebar theme (Windows 11 / 10); others have none. */
 fun darkTwin(t: PTheme): PTheme? = when (t.id) {
     // Windows 11 takes the accent swatch too (PTheme.accent); the background is black (AMOLED) or dark grey
-    "win11" -> if (Opt.amoledBg) PTheme(t.id, t.name, true, c(0xFF000000), c(0xFF111111), c(0xFFFFFFFF), c(0xFFC9C9C9), c(0xFF60CDFF), c(0xFF2A2A2A), t.radius)
-        else PTheme(t.id, t.name, true, c(0xFF202020), c(0xFF2B2B2B), c(0xFFFFFFFF), c(0xFFC9C9C9), c(0xFF60CDFF), c(0xFF3A3A3A), t.radius)
+    "win11" -> if (Opt.amoledBg) PTheme(t.id, t.name, true, c(0xFF000000), c(0xFF111111), c(0xFFFFFFFF), c(0xFFC9C9C9), c(0xFF60CDFF), c(0xFF2A2A2A), t.radius, glassA = t.glassA)
+        else PTheme(t.id, t.name, true, c(0xFF202020), c(0xFF2B2B2B), c(0xFFFFFFFF), c(0xFFC9C9C9), c(0xFF60CDFF), c(0xFF3A3A3A), t.radius, glassA = t.glassA)
     "win10" -> PTheme(t.id, t.name, true, c(0xFF000000), c(0xFF0E0E0E), c(0xFFFFFFFF), c(0xFFB0B0B0), c(0xFF4CC2FF), c(0xFF2A2A2A), t.radius, tabs = true, titleName = t.titleName, glassA = t.glassA)
     else -> null
 }
@@ -300,11 +300,11 @@ private fun WinDialog(w: PTheme, onDismissRequest: () -> Unit, title: (@Composab
         val id = w.id
         val classic = id == "win95" || id == "xp"
         // Windows 11 is acrylic: the window blurs the screen behind it where the phone can, the panel and the button strip are translucent tints
-        val blur = if (id == "win11") rememberWindowBlur(8.dp) else false
-        // every dialog box is see-through by the look's glass amount (no blur needed: a plain translucent window); with a real blur Windows 11 goes lighter still
-        val glass = if (blur) .84f else (if (w.glassA > 0f) w.glassA else .9f)
+        val blur = if (id == "win11" && Opt.frosted) rememberWindowBlur(8.dp) else false
+        // every dialog box is see-through: Windows 11 by Settings > Transparency (frosted where the phone blurs), the others by the look's glass amount
+        val glass = if (id == "win11") Opt.glassAlpha().let { if (blur) it else minOf(1f, it + .08f) } else (if (w.glassA > 0f) w.glassA else .9f)
         val body = containerColor ?: when (id) { "win95" -> Color(0xFFC0C0C0); "xp" -> Color(0xFFECE9D8); "win7" -> Color.White; "win11" -> (if (w.dark) Color(0xFF202020) else Color(0xFFF3F3F3)); else -> w.panel }.copy(alpha = glass)
-        val footer = when (id) { "win7" -> Color(0xFFF0F0F0).copy(alpha = glass); "win10" -> (if (w.dark) Color(0xFF1F1F1F) else Color(0xFFF0F0F0)).copy(alpha = glass); "win11" -> if (blur) w.bg.copy(alpha = .6f) else (if (w.dark) Color(0xFF1A1A1A) else Color(0xFFEBEBEB)).copy(alpha = glass); else -> body }
+        val footer = when (id) { "win7" -> Color(0xFFF0F0F0).copy(alpha = glass); "win10" -> (if (w.dark) Color(0xFF1F1F1F) else Color(0xFFF0F0F0)).copy(alpha = glass); "win11" -> if (blur) w.bg.copy(alpha = glass * .75f) else (if (w.dark) Color(0xFF1A1A1A) else Color(0xFFEBEBEB)).copy(alpha = glass); else -> body }
         val titleCol = if (classic) Color.White else w.text
         val outer = when (id) {
             "win95" -> Modifier.background(body).bevel(true).padding(3.dp)

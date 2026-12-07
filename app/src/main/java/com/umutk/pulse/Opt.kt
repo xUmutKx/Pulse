@@ -39,6 +39,11 @@ object Opt {
     var alertTemp by mutableIntStateOf(0)     // °C, 0 = off
     var alertBat by mutableIntStateOf(0)      // % at or below, 0 = off
     var alertRam by mutableIntStateOf(0)      // % at or above, 0 = off
+    /** Windows 11 windows and dialog boxes: how see-through they are, 0..70 percent, and whether the screen behind is frosted (blurred) where the phone can. */
+    var glass by mutableIntStateOf(35)
+    var frosted by mutableStateOf(true)
+    /** The tint alpha of a Windows 11 window body from [glass]. */
+    fun glassAlpha(): Float = 1f - glass.coerceIn(0, 70) / 100f
 
     private fun sp(c: Context) = ownPrefs(c, "pulse_settings")
 
@@ -54,6 +59,7 @@ object Opt {
         ovAlpha = p.getFloat("ovAlpha", .75f); ovSize = p.getFloat("ovSize", 11f)
         ovItems = p.getStringSet("ovItems", setOf("cpu", "ram", "temp", "net")) ?: emptySet()
         alertTemp = p.getInt("alertTemp", 0); alertBat = p.getInt("alertBat", 0); alertRam = p.getInt("alertRam", 0)
+        glass = p.getInt("glass", 35).coerceIn(0, 70); frosted = p.getBoolean("frosted", true)
     }
 
     fun save(c: Context) {
@@ -61,7 +67,7 @@ object Opt {
         sp(c).edit().putBoolean("amoledBg", amoledBg).putString("lang", lang).putString("start", startPage).putStringSet("hidden", hidden).putBoolean("tempF", tempF).putBoolean("keepOn", keepOn).putBoolean("signIn", signIn).putBoolean("splash", splash).putBoolean("startSound", startSound).putBoolean("crt", crt).putBoolean("oldPopups", oldPopups).putBoolean("recycle", recycle).putBoolean("oldNavIcons", oldNavIcons).putBoolean("filesFull", filesFull)
             .putFloat("fontScale", fontScale).putBoolean("compact", compact).putBoolean("ovOn", ovOn).putBoolean("notifOn", notifOn)
             .putFloat("ovAlpha", ovAlpha).putFloat("ovSize", ovSize).putStringSet("ovItems", ovItems)
-            .putInt("alertTemp", alertTemp).putInt("alertBat", alertBat).putInt("alertRam", alertRam).apply()
+            .putInt("alertTemp", alertTemp).putInt("alertBat", alertBat).putInt("alertRam", alertRam).putInt("glass", glass).putBoolean("frosted", frosted).apply()
     }
 
     /** A temperature in the chosen unit. */

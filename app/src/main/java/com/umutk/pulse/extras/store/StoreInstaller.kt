@@ -336,7 +336,7 @@ object StoreInstaller {
             val nm = c.getSystemService(android.app.NotificationManager::class.java)
             if (android.os.Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(com.umutk.pulse.QuietChannel("store_ready", "Store", android.app.NotificationManager.IMPORTANCE_HIGH)) else Unit
             val pi = android.app.PendingIntent.getActivity(c, m.id.hashCode(), go, android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
-            nm.notify(m.id.hashCode(), androidx.core.app.NotificationCompat.Builder(c, "store_ready").setSmallIcon(android.R.drawable.stat_sys_download_done)
+            nm.notify(m.id.hashCode(), androidx.core.app.NotificationCompat.Builder(c, "store_ready").setSmallIcon(com.umutk.pulse.R.drawable.ic_notif_download_done)
                 .setContentTitle(m.name()).setContentText(tr("Downloaded. Tap to install.", "İndirildi. Kurmak için dokun.")).setAutoCancel(true).setContentIntent(pi).addAction(0, tr("Install", "Kur"), pi).build())
         }
         runCatching { c.startActivity(go) }

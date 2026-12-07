@@ -741,7 +741,8 @@ private fun InstallWindowBody(file: File, onDone: () -> Unit) {
     val logoTint = when { w.id == "amoled" -> null; w.material -> ColorFilter.tint(w.accent); w.dark -> null; else -> ColorFilter.tint(Color.Black) }
     fun gate(f: () -> Unit) = BioGate.run(ctx, f)
     // the window stays until the install is really done; only a finished or idle window can be closed
-    val dismiss = { if (!installing) { if (InstallShow.cancelOnDismiss) BioGate.pending?.cancel(); onDone() } }
+    // closing while it installs only hides the window: the install goes on (its notification shows the result)
+    val dismiss = { if (!installing && InstallShow.cancelOnDismiss) BioGate.pending?.cancel(); onDone() }
     val body: @Composable () -> Unit = {
             Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()).graphicsLayer {
                 if (fancy) { alpha = enter.value; scaleX = .92f + .08f * enter.value; scaleY = .92f + .08f * enter.value }
@@ -809,8 +810,16 @@ private fun InstallWindowBody(file: File, onDone: () -> Unit) {
                 if (busy) {
                     // the animation keeps moving until the result; the system installer may ask for a confirm tap meanwhile
                     BusyLine(w)
-                    Text(if (installing) "Installing ${pk.label}... Confirm in the system installer if it asks."
-                        else "Working...", color = w.sub, fontSize = 12.sp)
+                    Text(if (installing) tr("Installing ${pk.label}...", "${pk.label} kuruluyor...") else tr("Working...", "Çalışıyor..."), color = w.sub, fontSize = 12.sp)
+                    // the window can go while the install goes on: hide it, or open the downloads
+                    Row(full, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        IButton(tr("Downloads", "İndirilenler"), Modifier.weight(1f)) {
+                            runCatching { ctx.startActivity(Intent(ctx, com.umutk.pulse.MainActivity::class.java).putExtra("downloads", true)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) }
+                            onDone()
+                        }
+                        IButton(tr("Hide", "Gizle"), Modifier.weight(1f), primary = true) { onDone() }
+                    }
                     return@Column
                 }
                 if (InstallShow.extended) {
@@ -869,7 +878,7 @@ private fun WinFrame(w: PTheme, icon: ImageBitmap?, title: String, onMin: () -> 
         val ctx = LocalContext.current
         val id = w.id
         val corner = if (id == "win11" && InstallShow.round) 8.dp else if (id == "win7") 6.dp else 0.dp
-        val blur = if (id == "win11" || id == "win7") com.umutk.pulse.rememberWindowBlur(corner) else false
+        val blur = if ((id == "win11" || id == "win7") && com.umutk.pulse.Opt.frosted) com.umutk.pulse.rememberWindowBlur(corner) else false
         SideEffect { (view.parent as? DialogWindowProvider)?.window?.let { it.setDimAmount(0f); it.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND) } }
         val classic = id == "win95" || id == "xp"
         val bodyBg = when (id) { "win95" -> Color(0xFFC0C0C0); "xp" -> Color(0xFFECE9D8); "win7" -> Color.White; "win10" -> w.panel; else -> Color.Transparent }
@@ -886,8 +895,8 @@ private fun WinFrame(w: PTheme, icon: ImageBitmap?, title: String, onMin: () -> 
                 val sh = RoundedCornerShape(corner)
                 val base = if (w.dark) Color(0xFF202020) else Color(0xFFF3F3F3)
                 Modifier.clip(sh)
-                    .then(if (blur) Modifier.background((if (w.dark) Color(0xFF2C2C2C) else Color.White).copy(alpha = .15f)).background(base.copy(alpha = .7f))
-                        else Modifier.background((if (w.dark) Color(0xFF1C1C1C) else Color(0xFFEEEEEE)).copy(alpha = .9f)))
+                    .then(if (blur) Modifier.background((if (w.dark) Color(0xFF2C2C2C) else Color.White).copy(alpha = .15f)).background(base.copy(alpha = com.umutk.pulse.Opt.glassAlpha() * .85f))
+                        else Modifier.background((if (w.dark) Color(0xFF1C1C1C) else Color(0xFFEEEEEE)).copy(alpha = minOf(1f, com.umutk.pulse.Opt.glassAlpha() + .08f))))
                     .background(noise, alpha = .02f)
                     .border(1.dp, if (w.dark) Color.White.copy(alpha = .1f) else Color.Black.copy(alpha = .08f), sh)
             }

@@ -339,6 +339,8 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
+    "palette" to tr("Windows 11 dialogs are see-through again; frosted glass and the amount in Settings > General.", "Windows 11 diyalogları yine şeffaf; buzlu cam ve miktarı Ayarlar > Genel'de."),
+    "download" to tr("Installing window can be hidden; a Downloads button and notification.", "Kuruluyor penceresi gizlenebilir; İndirilenler düğmesi ve bildirimi."),
     "lock" to tr("Lock screen lyrics: 1 to 5 lines, line animations, shown even without the window permission.", "Kilit ekranı sözleri: 1-5 satır, satır animasyonları, pencere izni olmadan da görünür."),
     "music" to tr("YouTube songs in statistics and recap; 1-2 stars dislike, 3-5 like; search taps always play.", "YouTube şarkıları istatistik ve recap'te; 1-2 yıldız beğenmeme, 3-5 beğeni; aramada dokunulan şarkı hep çalar."),
     "play" to tr("YouTube: the next video is cached ahead and opens at once.", "YouTube: sıradaki video önceden önbelleğe alınır, anında açılır."),

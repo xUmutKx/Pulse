@@ -531,8 +531,8 @@ object Installer {
         val i = lsposedIntent(c) ?: return
         if (android.os.Build.VERSION.SDK_INT >= 26) c.getSystemService(NotificationManager::class.java).createNotificationChannel(com.umutk.pulse.QuietChannel(CH, "Installer", NotificationManager.IMPORTANCE_DEFAULT)) else Unit
         val open = PendingIntent.getActivity(c, 1, i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE)
-        val n = NotificationCompat.Builder(c, CH).setSmallIcon(android.R.drawable.stat_sys_download_done)
-            .setContentTitle("$label installed").setContentText("Turn it on in LSPosed").setAutoCancel(true)
+        val n = NotificationCompat.Builder(c, CH).setSmallIcon(com.umutk.pulse.R.drawable.ic_notif_download_done)
+            .setContentTitle(com.umutk.pulse.tr("$label installed", "$label kuruldu")).setContentText(com.umutk.pulse.tr("Turn it on in LSPosed", "LSPosed içinde aç")).setAutoCancel(true)
             .setContentIntent(open).addAction(0, "Open LSPosed", open).build()
         NotificationManagerCompat.from(c).notify(NOTE_ID + 1, n)
     }
@@ -540,9 +540,13 @@ object Installer {
     /** Ongoing "Installing" notification while a window install runs; [finish] swaps it for the result. */
     private fun notifyInstalling(c: Context, label: String) {
         quietChannel(c)
-        val n = NotificationCompat.Builder(c, CH_QUIET).setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle("Installing").setContentText(label).setOngoing(true).setOnlyAlertOnce(true).setSilent(true)
-            .setProgress(0, 0, true).build()
+        val n = NotificationCompat.Builder(c, CH_QUIET).setSmallIcon(com.umutk.pulse.R.drawable.ic_notif_download)
+            .setContentTitle(com.umutk.pulse.tr("Installing", "Kuruluyor")).setContentText(label).setOngoing(true).setOnlyAlertOnce(true).setSilent(true)
+            .setProgress(0, 0, true)
+            // a tap opens Pulse's downloads
+            .setContentIntent(android.app.PendingIntent.getActivity(c, ID_BUSY, android.content.Intent(c, com.umutk.pulse.MainActivity::class.java).putExtra("downloads", true)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP), android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT))
+            .build()
         NotificationManagerCompat.from(c).notify(ID_BUSY, n)
     }
 
@@ -551,7 +555,7 @@ object Installer {
     /** The result, silent; a success clears itself 3 seconds later. */
     private fun notify(c: Context, title: String, text: String, ok: Boolean = false) {
         quietChannel(c)
-        val b = NotificationCompat.Builder(c, CH_QUIET).setSmallIcon(android.R.drawable.stat_sys_download_done)
+        val b = NotificationCompat.Builder(c, CH_QUIET).setSmallIcon(com.umutk.pulse.R.drawable.ic_notif_download_done)
             .setContentTitle(title).setContentText(text).setAutoCancel(true).setSilent(true)
         if (ok) b.setTimeoutAfter(3000)
         NotificationManagerCompat.from(c).notify(NOTE_ID, b.build())
@@ -566,8 +570,8 @@ class InstallService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (android.os.Build.VERSION.SDK_INT >= 26) getSystemService(NotificationManager::class.java).createNotificationChannel(com.umutk.pulse.QuietChannel(CH_INST, "Installs", NotificationManager.IMPORTANCE_LOW)) else Unit
-        val n = NotificationCompat.Builder(this, CH_INST).setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle("Installing").setOngoing(true).build()
+        val n = NotificationCompat.Builder(this, CH_INST).setSmallIcon(com.umutk.pulse.R.drawable.ic_notif_download)
+            .setContentTitle(com.umutk.pulse.tr("Installing", "Kuruluyor")).setOngoing(true).build()
         if (Build.VERSION.SDK_INT >= 34) startForeground(ID_INST, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(ID_INST, n)
         val items = Installer.bgQueue.toList(); Installer.bgQueue.clear()
         val p = Installer.cur

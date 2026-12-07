@@ -76,7 +76,7 @@ object FileJobs {
         val nm = c.getSystemService(NotificationManager::class.java)
         if (android.os.Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(com.umutk.pulse.QuietChannel(FJ_CH_END, tr("Finished file operations", "Biten dosya işlemleri"), NotificationManager.IMPORTANCE_DEFAULT)) else Unit
         val open = PendingIntent.getActivity(c, job.id, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        nm.notify(FJ_ID_END + job.id, NotificationCompat.Builder(c, FJ_CH_END).setSmallIcon(android.R.drawable.stat_sys_download_done)
+        nm.notify(FJ_ID_END + job.id, NotificationCompat.Builder(c, FJ_CH_END).setSmallIcon(com.umutk.pulse.R.drawable.ic_notif_download_done)
             .setContentTitle(job.title).setContentText(text).setAutoCancel(true).setSilent(true).setTimeoutAfter(4000L).setContentIntent(open).build())
     }
 
