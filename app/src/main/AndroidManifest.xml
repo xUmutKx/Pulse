@@ -383,7 +383,7 @@
             </intent-filter>
         </activity-alias>
         <!-- Pulse Contacts: own launcher entry and task -->
-        <activity android:name=".ContactsActivity" android:process=":contacts" android:exported="true" android:label="@string/contacts_name" android:icon="@mipmap/ic_contacts" android:roundIcon="@mipmap/ic_contacts" android:theme="@style/Theme.Pulse" android:launchMode="singleTop" android:taskAffinity="com.umutk.pulse.contacts" android:configChanges="orientation|screenSize|keyboardHidden|uiMode|screenLayout|smallestScreenSize" android:windowSoftInputMode="adjustResize">
+        <activity android:name=".ContactsActivity" android:process=":contacts" android:exported="true" android:label="@string/contacts_name" android:icon="@mipmap/ic_contacts" android:roundIcon="@mipmap/ic_contacts" android:theme="@style/Theme.Pulse" android:launchMode="singleTop" android:taskAffinity="com.umutk.pulse.contacts" android:configChanges="orientation|screenSize|keyboardHidden|uiMode|screenLayout|smallestScreenSize" android:windowSoftInputMode="adjustResize|stateAlwaysHidden">
                     <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
