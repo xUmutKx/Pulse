@@ -102,6 +102,12 @@ private fun LauncherSettingsPages(back: () -> Unit, fromLauncher: Boolean, start
     val ctx = LocalContext.current
     // Pulse's process never runs LauncherActivity, so read the stored values before showing or saving them
     remember(ctx) { LauncherPrefs.load(ctx) }
+    // read again each time this page comes back: the launcher (its own process) may have saved since, and a later save from here would put back the old values
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(owner) {
+        val o = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) LauncherPrefs.load(ctx) }
+        owner.lifecycle.addObserver(o); onDispose { owner.lifecycle.removeObserver(o) }
+    }
     var cat by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(startCat) }
     // opened for one category (from Windows 11 Settings): back leaves the page, it does not show the list of categories
     BackHandler { if (cat.isNotEmpty() && startCat.isEmpty()) cat = "" else back() }
