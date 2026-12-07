@@ -54,6 +54,7 @@ sealed class NScreen {
     object Trash : NScreen()
     object Settings : NScreen()
     object Stats : NScreen()
+    object Saved : NScreen()
     data class Edit(val id: String) : NScreen()
     data class Sketch(val id: String) : NScreen()
 }
@@ -293,6 +294,7 @@ fun NotesHub(onBack: () -> Unit) {
                 onRemovePin = { dlg = NDlg.RemovePin },
             )
             NScreen.Stats -> StatsView(notes, onBack = { screen = NScreen.Settings })
+            NScreen.Saved -> SavedView(onBack = { screen = NScreen.Home }, onToNote = { t, b -> newNote(title = t, body = b) })
             NScreen.Home -> HomeView(
                 notes = notes, rev = settingsRev, query = query, onQuery = { query = it },
                 tag = tag, onTag = { tag = if (tag == it) null else it },
@@ -305,6 +307,7 @@ fun NotesHub(onBack: () -> Unit) {
                 onChanged = { rev++ },
                 onSwipe = { trash(setOf(it)) },
                 onOpenTrash = { screen = NScreen.Trash },
+                onOpenSaved = { screen = NScreen.Saved },
                 onOpenSettings = { screen = NScreen.Settings },
                 onDlg = { dlg = it },
                 onPinSelected = {

@@ -108,6 +108,7 @@ fun HomeView(
     selected: Set<String>, onSelect: (Set<String>) -> Unit, onOpen: (String) -> Unit, onNew: () -> Unit,
     onTrash: () -> Unit, onBack: () -> Unit, onOpenTrash: () -> Unit, onOpenSettings: () -> Unit,
     onDlg: (NDlg) -> Unit, onPinSelected: () -> Unit, onChanged: () -> Unit, onSwipe: (String) -> Unit,
+    onOpenSaved: () -> Unit = {},
 ) {
     val ctx = LocalContext.current
     val fg = T.text
@@ -171,6 +172,8 @@ fun HomeView(
         onPinned = { drawer = false },
         onLocked = { drawer = false },
         onTrash = { drawer = false; onOpenTrash() },
+        onSaved = { drawer = false; onOpenSaved() },
+        saved = remember(drawer) { PulseSaves.all(ctx).size },
         onClose = { drawer = false },
         inline = inl,
     ) }
@@ -184,6 +187,7 @@ fun HomeView(
                 NIcon("menu", fg, tr("Folders", "Klasörler")) { drawer = true }
                 Spacer(Modifier.weight(1f))
                 NIcon("search", fg, tr("Search", "Ara")) { searchOpen = !searchOpen }
+                NIcon("bookmark", fg, tr("Saved", "Kaydedilenler")) { onOpenSaved() }
                 NIcon("settings", fg, tr("Settings", "Ayarlar")) { onOpenSettings() }
                 NIcon("folder", fg, tr("Link a folder", "Klasör bağla")) { linkFolder.launch(Unit) }
             } else {
@@ -521,6 +525,7 @@ private fun NotesSidePanel(
     all: Int, pinned: Int, locked: Int, trash: Int, folders: List<String>, counts: Map<String, Int>, current: String?,
     onAll: () -> Unit, onFolder: (String) -> Unit, onPinned: () -> Unit, onLocked: () -> Unit, onTrash: () -> Unit, onClose: () -> Unit,
     expanded: Set<String> = emptySet(), onToggle: (String) -> Unit = {}, inline: Boolean = false,
+    onSaved: () -> Unit = {}, saved: Int = 0,
 ) {
     val fg = T.text
     val sub = T.sub
@@ -534,6 +539,7 @@ private fun NotesSidePanel(
                 NoteSideRow("document", tr("All notes", "Tüm notlar"), all, current == null, fg, sub, onAll)
                 NoteSideRow("star", tr("Favourites", "Favoriler"), pinned, false, fg, sub, onPinned)
                 NoteSideRow("lock", tr("Locked notes", "Kilitli notlar"), locked, false, fg, sub, onLocked)
+                NoteSideRow("bookmark", tr("Saved", "Kaydedilenler"), saved, false, fg, sub, onSaved)
                 NoteSideRow("delete", tr("Trash", "Çöp kutusu"), trash, false, fg, sub, onTrash)
                 Text(tr("Folders", "Klasörler"), color = sub, fontSize = 12.sp, modifier = Modifier.padding(start = 18.dp, top = 14.dp, bottom = 4.dp))
                 // each folder with its depth as indentation, the sub folders right under their parent
