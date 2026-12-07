@@ -125,8 +125,6 @@ class AppDrawerAdapter(
 
     fun folderIds(): List<String> = displayItems.filterIsInstance<FolderEntry>().map { it.group.id }
 
-    // Extra top padding of a folder tile, in px (Pref.drawerFolderTop).
-    var folderTopPx = 0
 
     fun canReorderAt(position: Int): Boolean =
         query.isBlank() && displayItems.getOrNull(position) is Entry &&
@@ -710,9 +708,8 @@ class AppDrawerAdapter(
             TileHighlight.attach(binding.root, binding.appIcon, binding.appLabel)
             binding.appIcon.setImageDrawable(decorateFolderIcon(folder.icon, folder))
             binding.root.setOnClickListener { onFolderClick(it, folder) }
-            val base = (binding.root.getTag(R.id.folder_base_top) as? Int)
-                ?: binding.root.paddingTop.also { binding.root.setTag(R.id.folder_base_top, it) }
-            binding.root.setPadding(binding.root.paddingLeft, base + folderTopPx, binding.root.paddingRight, binding.root.paddingBottom)
+            // Pulse: a folder tile is an app tile - the same cell, icon box, padding and label line (applyTileFit above),
+            // with no extra top padding of its own, so folders and apps line up in every row and their labels share a baseline.
             binding.root.setOnLongClickListener {
                 if (folderReorderStart?.invoke(this, folder) != true) onFolderLongPress(it, folder)
                 true

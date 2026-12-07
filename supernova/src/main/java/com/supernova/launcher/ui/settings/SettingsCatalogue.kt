@@ -1088,18 +1088,6 @@ object SettingsCatalogue {
                     subtitle = R.string.smart_folders_summary
                 ),
                 SettingItem.Row(
-                    R.string.drawer_folder_top,
-                    subtitle = { prefs -> "${prefs.drawerFolderTop} dp" },
-                    onClick = {
-                        val steps = listOf(0, 8, 16, 24, 32, 48, 64, 96)
-                        rows.pick(
-                            R.string.drawer_folder_top, steps,
-                            steps.indexOf(viewModel.state.value.prefs.drawerFolderTop).coerceAtLeast(0),
-                            { "$it dp" }
-                        ) { viewModel.set(Pref.drawerFolderTop, it) }
-                    }
-                ),
-                SettingItem.Row(
                     R.string.private_space_entry,
                     subtitle = { prefs ->
                         context.getString(

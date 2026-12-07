@@ -227,7 +227,6 @@ class DrawerController(
     }
 
     private fun updateReorder(prefs: LauncherPrefs) {
-        adapter.folderTopPx = context.dp(prefs.drawerFolderTop)
         val start: (RecyclerView.ViewHolder, LaunchableApp) -> Boolean = { holder, app ->
             if (!adapter.canReorderAt(holder.bindingAdapterPosition)) {
                 false
