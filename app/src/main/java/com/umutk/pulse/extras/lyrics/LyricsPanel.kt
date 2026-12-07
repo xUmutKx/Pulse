@@ -1,5 +1,6 @@
 package com.umutk.pulse.extras.lyrics
 
+import androidx.compose.ui.draw.blur
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -61,7 +62,7 @@ import java.io.File
 
 /** Lyric lines (synced ones follow [positionMs], tap seeks when [onSeek] is set) or the plain text. */
 @Composable
-fun LyricsBody(rec: LyricsRecord, positionMs: Int, onSeek: ((Int) -> Unit)?, modifier: Modifier = Modifier) {
+fun LyricsBody(rec: LyricsRecord, positionMs: Int, onSeek: ((Int) -> Unit)?, modifier: Modifier = Modifier, lineBlur: Boolean = false) {
     val lines = remember(rec) { rec.syncedLyrics?.let { parseLrc(it) }.orEmpty() }
     val state = rememberLazyListState()
     val density = LocalDensity.current
@@ -89,6 +90,9 @@ fun LyricsBody(rec: LyricsRecord, positionMs: Int, onSeek: ((Int) -> Unit)?, mod
                 val on = i == cur
                 val color by animateColorAsState(if (on) T.text else T.text.copy(alpha = .32f), tween(420), label = "lrc-color")
                 val size by animateFloatAsState(if (on) 24f else 17f, tween(420), label = "lrc-size")
+                // BitChord's falloff: the lines off the sung one blur a little more with each step away (0, 1, 1, 1.7, 2.4 dp), not while scrolling by hand
+                val step = if (cur < 0) 0 else kotlin.math.abs(i - cur).coerceAtMost(4)
+                val lb by androidx.compose.animation.core.animateDpAsState(if (!lineBlur || on || cur < 0 || !follow) 0.dp else arrayOf(0.dp, 1.dp, 1.dp, 1.7.dp, 2.4.dp)[step], tween(420), label = "lrc-blur")
                 if (l.text.isEmpty()) Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) { com.umutk.pulse.extras.ui.TIcon("note", T.sub, 20.dp) } else Text(
                     l.text,
                     color = color,
@@ -96,7 +100,8 @@ fun LyricsBody(rec: LyricsRecord, positionMs: Int, onSeek: ((Int) -> Unit)?, mod
                     lineHeight = (size * 1.35f).sp,
                     fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().then(if (onSeek != null) Modifier.clickable { onSeek(l.timeMs.toInt()) } else Modifier).padding(vertical = 10.dp),
+                    modifier = Modifier.fillMaxWidth().then(if (onSeek != null) Modifier.clickable { onSeek(l.timeMs.toInt()) } else Modifier).padding(vertical = 10.dp)
+                        .then(if (lb > 0.dp) Modifier.blur(lb, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded) else Modifier),
                 )
             }
         }
@@ -106,7 +111,7 @@ fun LyricsBody(rec: LyricsRecord, positionMs: Int, onSeek: ((Int) -> Unit)?, mod
 
 /** Lyrics of [track]: saved ones first, then a .lrc beside the file, then an automatic online search. */
 @Composable
-fun LyricsPanel(track: Track?, positionMs: Int, modifier: Modifier = Modifier, onSeek: ((Int) -> Unit)? = null) {
+fun LyricsPanel(track: Track?, positionMs: Int, modifier: Modifier = Modifier, onSeek: ((Int) -> Unit)? = null, lineBlur: Boolean = false) {
     val ctx = LocalContext.current
     val store = remember { LyricsStore(ctx) }
     val client = remember { LrclibClient(LyricsCache(null)) }
@@ -189,7 +194,7 @@ fun LyricsPanel(track: Track?, positionMs: Int, modifier: Modifier = Modifier, o
         } else {
             status?.let { Text(it, color = T.sub, fontSize = 13.sp, modifier = Modifier.padding(vertical = 4.dp)) }
             val r = rec
-            if (r != null) LyricsBody(r, positionMs, onSeek, Modifier.weight(1f).fillMaxWidth())
+            if (r != null) LyricsBody(r, positionMs, onSeek, Modifier.weight(1f).fillMaxWidth(), lineBlur = lineBlur)
             else Box(Modifier.weight(1f).fillMaxSize())
         }
     }
