@@ -14,6 +14,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.core.animateFloat
@@ -418,14 +420,14 @@ object ArtCanvas {
 /** The song's moving art (Spotify Canvas or Apple Music motion art), silent and looping, filling the page behind the player and dimmed. Nothing when the song has none. */
 @OptIn(UnstableApi::class)
 @Composable
-fun ArtCanvasLayer(u: String, playing: Boolean, modifier: Modifier = Modifier, dim: Boolean = true) {
+fun ArtCanvasLayer(u: String, playing: Boolean, modifier: Modifier = Modifier, dim: Boolean = true, fade: Boolean = false) {
     val ctx = LocalContext.current
     // a canvas kept as a picture: shown still, drifting very slowly while the song plays
     if (u.endsWith(".jpg")) {
         val bmp by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, u) { value = withContext(Dispatchers.IO) { runCatching { android.graphics.BitmapFactory.decodeFile(Uri.parse(u).path)?.asImageBitmap() }.getOrNull() } }
         val tr = androidx.compose.animation.core.rememberInfiniteTransition(label = "still")
         val z by tr.animateFloat(1f, 1.08f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(14000), androidx.compose.animation.core.RepeatMode.Reverse), label = "z")
-        Box(modifier.fillMaxSize()) {
+        Box(modifier.fillMaxSize().then(if (fade) Modifier.canvasFade() else Modifier)) {
             bmp?.let { androidx.compose.foundation.Image(it, null, Modifier.fillMaxSize().graphicsLayer { val k = if (playing) z else 1f; scaleX = k; scaleY = k }, contentScale = androidx.compose.ui.layout.ContentScale.Crop) }
             if (dim) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .45f)))
         }
@@ -439,12 +441,34 @@ fun ArtCanvasLayer(u: String, playing: Boolean, modifier: Modifier = Modifier, d
         if (u.startsWith("http")) { kotlinx.coroutines.delay(1500); ArtCanvas.saveClip(ctx, u) }
     }
     LaunchedEffect(playing) { player.playWhenReady = playing }
-    Box(modifier.fillMaxSize()) {
-        AndroidView({ c -> PlayerView(c).apply { useController = false; this.player = player; resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM; setShutterBackgroundColor(android.graphics.Color.TRANSPARENT) } },
-            Modifier.fillMaxSize(), update = { it.player = player })
+    // a TextureView, not PlayerView's SurfaceView: a surface ignores the page's rounded sheet corners, its fade and its alpha
+    val vs = remember { mutableStateOf(androidx.media3.common.VideoSize.UNKNOWN) }
+    DisposableEffect(player) {
+        val l = object : Player.Listener { override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) { vs.value = videoSize } }
+        player.addListener(l); onDispose { player.removeListener(l) }
+    }
+    Box(modifier.fillMaxSize().then(if (fade) Modifier.canvasFade() else Modifier)) {
+        AndroidView({ c -> android.view.TextureView(c).also { v -> player.setVideoTextureView(v); v.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> cropZoom(v, vs.value) } } },
+            Modifier.fillMaxSize(), update = { v -> cropZoom(v, vs.value) })
         if (dim) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .45f)))
     }
 }
+
+/** Fills the view with the video and crops the rest (zoom), keeping the video's own shape. */
+internal fun cropZoom(v: android.view.TextureView, z: androidx.media3.common.VideoSize) {
+    val w = v.width.toFloat(); val h = v.height.toFloat()
+    if (w <= 0f || h <= 0f || z.width <= 0 || z.height <= 0) return
+    val vw = z.width * z.pixelWidthHeightRatio; val vh = z.height.toFloat()
+    val k = maxOf(w / vw, h / vh)
+    v.setTransform(android.graphics.Matrix().apply { setScale(vw * k / w, vh * k / h, w / 2f, h / 2f) })
+}
+
+/** Blended: the canvas is whole at the top and fades out toward the bottom, into the blurred cover under it. */
+fun Modifier.canvasFade(): Modifier = this.graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Black, .5f to Color.Black, .82f to Color.Transparent), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+    }
 
 /** The art video of the song (Apple first, then Spotify), read in the background; null while unknown or when there is none. */
 @Composable
