@@ -24,6 +24,15 @@ class GroupChecklist(
         val picks = if (group.type != com.supernova.launcher.data.DrawerGroupType.FOLDER) allPicks else allPicks.filter { pick ->
             pick !is GroupPick.App || viewModel.isPicked(pick, group) || otherFolders.none { viewModel.isPicked(pick, it) }
         }
+            .let { list ->
+                // Pulse: only the folders on this folder's own level (held by the same folders, or by none, as it is); a folder inside
+                // another folder is not offered from outside it. The ones already inside this one stay ticked.
+                if (group.type != com.supernova.launcher.data.DrawerGroupType.FOLDER) list else {
+                    val parents: (DrawerGroup) -> Set<String> = { g -> otherFolders.filter { viewModel.isPicked(GroupPick.Folder(g), it) }.map { it.id }.toSet() }
+                    val mine = parents(group)
+                    list.filter { pick -> pick !is GroupPick.Folder || viewModel.isPicked(pick, group) || (parents(pick.group) - group.id) == mine }
+                }
+            }
         if (picks.isEmpty()) return
         val checked = picks.map { viewModel.isPicked(it, group) }.toBooleanArray()
         val folderIcons = HashMap<String, Drawable>()

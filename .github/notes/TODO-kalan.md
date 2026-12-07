@@ -27,7 +27,7 @@ Tam liste ve yapılanlar: `TODO-next.md`. Burada yalnız açık işler var; biti
 ## Supernova
 - Çekmece: klasörler ve uygulamalar aynı boyut/satır, ikisi için DPI ayarı; yatay mod (şu an minicik); üste kaydırma.
 - Çekmecede sürükleme: ana ekranın sürükleme koduyla yeniden; yalnız simgeden uzun basınca; ⋮ menü açıkken sürükleme yok; üst/alt %15'e sürükleyince ana ekrana ekle, iptal alanı.
-- Klasöre ekle menüsünde yalnız aynı seviyedeki klasörler.
+- (yapıldı, denenmedi) Klasöre ekle menüsünde yalnız aynı seviyedeki klasörler.
 - Sağ tık menüsünde çoklu seçim + toplu kaldırma (uygulama başına onay yok).
 - Ana ekranda video kaydırma takılması: yeniden yaz.
 - Windows duvar kâğıdı: Supernova'ya dönünce kayboluyor; Pulse duvar kâğıdı doğrudan güncellensin.
