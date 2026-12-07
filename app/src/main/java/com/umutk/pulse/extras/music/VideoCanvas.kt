@@ -21,6 +21,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
@@ -114,14 +116,17 @@ fun VideoCanvasLayer(path: String?, playing: Boolean, positionMs: () -> Int, fro
     val url by produceState<String?>(null, id) { value = null; value = withContext(Dispatchers.IO) { VideoCanvas.videoUrl(id, VideoCanvas.maxHeight(ctx)) } }
     val u = url ?: return
     // a still video is shown as its one picture: no player, no decoding
-    val still by produceState<android.graphics.Bitmap?>(null, id, u) { value = withContext(Dispatchers.IO) { VideoCanvas.stillFrame(ctx, id, u) } }
-    still?.let { b ->
+    // until it is known whether the video is one still picture, nothing is drawn (the cover stays): a still video no longer starts as a grey video first
+    val still by produceState<Any?>(Unit, id, u) { value = Unit; value = withContext(Dispatchers.IO) { VideoCanvas.stillFrame(ctx, id, u) } ?: false }
+    if (still == Unit) return
+    (still as? android.graphics.Bitmap)?.let { b ->
         val img = remember(b) { b.asImageBitmap() }
         if (front) Box(modifier.fillMaxSize().background(Color.Black.copy(alpha = .85f)).clickable { onClose() }, contentAlignment = Alignment.Center) {
             androidx.compose.foundation.Image(img, null, Modifier.fillMaxWidth().aspectRatio(16f / 9f), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
         } else Box(modifier.fillMaxSize().combinedClickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = {}, onLongClick = { VideoView.off = true })) {
-            androidx.compose.foundation.Image(img, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .5f)))
+            // a still picture is the song's photo: blurred behind the player, as a cover is (only a moving canvas is shown sharp)
+            androidx.compose.foundation.Image(img, null, Modifier.fillMaxSize().blur(36.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .35f)))
         }
         return
     }
