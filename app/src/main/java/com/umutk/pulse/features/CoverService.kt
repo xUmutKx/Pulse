@@ -40,52 +40,120 @@ import java.util.Date
 import java.util.Locale
 
 /** Screen cover: a black overlay over the whole screen, status and navigation bars included. Double-tap closes it.
- *  The clock, date, battery and own text stay visible when CoverStore allows; a tap on the bell closes the cover and opens notification history;
- *  a swipe down from the top edge closes it and pulls the quick settings panel down. */
+ *  The clock, date, battery and own text stay visible when CoverStore allows; a swipe down from the top edge closes it and pulls the quick settings panel down.
+ *  A long press starts a marching-ants selection: the dragged rectangle becomes an open window (a hole) in the cover, and touches there reach the app below.
+ *  The cover is built from up to four black bands around the hole (one band when there is none), so the hole is not covered by any window of Pulse;
+ *  every band draws its own part of one shared, detached content view (clock, date, battery, text).
+ *  Double-tap on the hole's frame closes the hole; double-tap anywhere else closes the cover.
+ *  Used instead of AOD (CoverStore.aod), it opens when the screen goes off, wakes the screen dimmed and moves its clock a little every minute. */
 class CoverService : Service() {
     private var wm: WindowManager? = null
-    private var root: FrameLayout? = null
+    private var content: FrameLayout? = null
+    private var column: LinearLayout? = null
     private val bands = ArrayList<View>()
+    private var select: SelectView? = null
     private var clock: TextView? = null
     private var date: TextView? = null
     private var battery: TextView? = null
     private var style = "light"
+    private var aod = false
+    private var layerType = 0
+    private var baseFlags = 0
+    private var br = -1
+    private var sw = 0; private var sh = 0
+    /** The open window in screen pixels; null = closed everywhere. */
+    private var hole: Rect? = null
     private val timeFormat by lazy { android.text.format.DateFormat.getTimeFormat(this) }
     private val datePattern by lazy { android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEE d MMMM") }
     private val main = Handler(Looper.getMainLooper())
+    private val dp get() = resources.displayMetrics.density
     private val tick = object : Runnable {
         override fun run() {
             val now = Date()
             clock?.text = if (style == "stacked") android.text.format.DateFormat.format(if (android.text.format.DateFormat.is24HourFormat(this@CoverService)) "HH\nmm" else "hh\nmm", now) else timeFormat.format(now)
             date?.text = android.text.format.DateFormat.format(datePattern, now)
             battery?.text = batteryText()
+            // as an always-on display the block moves a few pixels every minute, so nothing stays lit on the same pixels for hours
+            if (aod) column?.let { c -> val r = 10 * dp; c.translationX = (Math.random().toFloat() * 2 - 1) * r; c.translationY = (Math.random().toFloat() * 2 - 1) * r }
+            layoutContent()
             main.postDelayed(this, 60_000L - System.currentTimeMillis() % 60_000L) // wakes at the next minute
         }
     }
-    // Touches reach the detector before the views, so a double tap anywhere closes the cover.
+    // a downward fling that starts on the top edge is the way back to the status bar and quick settings
     private val gestures by lazy {
         GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
-            // a downward fling that starts on the top edge is the way back to the status bar and quick settings
             override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
-                if (e1 == null || vy <= 0f || e1.y > topZone() || e2.y <= e1.y) return false
+                if (e1 == null || vy <= 0f || e1.rawY > topZone() || e2.rawY <= e1.rawY) return false
                 openQuickPanel()
                 return true
             }
         })
     }
 
-    // two short taps within 600 ms anywhere close the cover (the system's double-tap detector wanted them close together and sometimes took a third)
-    private var downAt = 0L; private var downX = 0f; private var downY = 0f; private var lastTapAt = 0L
-    private fun countTaps(ev: MotionEvent) {
+    // Taps, the long press and the selection drag, all in screen coordinates (each band is a window of its own).
+    // Two short taps within 600 ms close the cover, or only the hole when they land on its frame.
+    private var downAt = 0L; private var downX = 0f; private var downY = 0f; private var lastTapAt = 0L; private var moved = false
+    private var selecting = false
+    private val longPress = Runnable { if (!moved) startSelection(downX, downY) }
+    private fun onTouch(ev: MotionEvent) {
+        val slop = 24f * dp
         when (ev.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { downAt = ev.eventTime; downX = ev.x; downY = ev.y }
+            MotionEvent.ACTION_DOWN -> {
+                downAt = ev.eventTime; downX = ev.rawX; downY = ev.rawY; moved = false
+                main.removeCallbacks(longPress); main.postDelayed(longPress, android.view.ViewConfiguration.getLongPressTimeout().toLong())
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (kotlin.math.hypot(ev.rawX - downX, ev.rawY - downY) > slop) { moved = true; if (!selecting) main.removeCallbacks(longPress) }
+                if (selecting) select?.drag(downX, downY, ev.rawX, ev.rawY)
+            }
             MotionEvent.ACTION_UP -> {
-                val slop = 48f * resources.displayMetrics.density
-                if (ev.eventTime - downAt < 350 && kotlin.math.hypot(ev.x - downX, ev.y - downY) < slop) {
-                    if (ev.eventTime - lastTapAt < 600) { lastTapAt = 0L; stopSelf() } else lastTapAt = ev.eventTime
+                main.removeCallbacks(longPress)
+                if (selecting) { endSelection(ev.rawX, ev.rawY); lastTapAt = 0L; return }
+                if (ev.eventTime - downAt < 350 && !moved) {
+                    if (ev.eventTime - lastTapAt < 600) { lastTapAt = 0L; doubleTap(ev.rawX, ev.rawY) } else lastTapAt = ev.eventTime
                 } else lastTapAt = 0L
             }
+            MotionEvent.ACTION_CANCEL -> { main.removeCallbacks(longPress); if (selecting) cancelSelection() }
         }
+    }
+
+    private fun doubleTap(x: Float, y: Float) {
+        val h = hole
+        // the hole's frame: a strip just around it (the inside itself belongs to the app below and never reaches the cover)
+        if (h != null) {
+            val ring = (36 * dp).toInt()
+            val outer = Rect(h.left - ring, h.top - ring, h.right + ring, h.bottom + ring)
+            if (outer.contains(x.toInt(), y.toInt())) { hole = null; rebuild(); return }
+        }
+        stopSelf()
+    }
+
+    private fun startSelection(x: Float, y: Float) {
+        if (selecting) return
+        selecting = true
+        performHapticFeedbackCompat()
+        val s = SelectView(this)
+        // drawn over the bands while the rectangle is dragged; it takes no touches, the band that got the press keeps the whole gesture
+        runCatching { wm?.addView(s, params(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
+            baseFlags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, PixelFormat.TRANSLUCENT)) }
+        s.drag(x, y, x, y)
+        select = s
+    }
+
+    private fun endSelection(x: Float, y: Float) {
+        val r = Rect(minOf(downX, x).toInt(), minOf(downY, y).toInt(), maxOf(downX, x).toInt(), maxOf(downY, y).toInt())
+        cancelSelection()
+        if (r.width() >= 48 * dp && r.height() >= 48 * dp) { r.intersect(0, 0, sw, sh); hole = r; rebuild() }
+    }
+
+    private fun cancelSelection() {
+        selecting = false
+        select?.let { s -> s.stop(); runCatching { wm?.removeViewImmediate(s) } }
+        select = null
+    }
+
+    private fun performHapticFeedbackCompat() {
+        runCatching { bands.firstOrNull()?.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS) }
     }
 
     override fun onBind(i: Intent?): IBinder? = null
@@ -105,12 +173,27 @@ class CoverService : Service() {
         // notification is taken away at once (it only had to be posted because the service was started as a foreground service)
         if (acc != null) runCatching { if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else @Suppress("DEPRECATION") stopForeground(true) }
 
-        val v = object : FrameLayout(this) {
-            override fun dispatchTouchEvent(ev: MotionEvent): Boolean { gestures.onTouchEvent(ev); countTaps(ev); return super.dispatchTouchEvent(ev) }
-        }
+        wm = (acc ?: this).getSystemService(WindowManager::class.java)
+        layerType = if (acc != null) WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY else WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        @Suppress("DEPRECATION")
+        baseFlags = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or   // AOD-like: the screen stays on while the cover is up
+            WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+        val b = if (android.os.Build.VERSION.SDK_INT >= 30) wm!!.currentWindowMetrics.bounds else resources.displayMetrics.let { Rect(0, 0, it.widthPixels, it.heightPixels) }
+        sw = b.width(); sh = b.height()
+        buildContent()
+        CoverStore.hole(this)?.let { h -> hole = Rect(h[0] * sw / 100, h[1] * sh / 100, h[2] * sw / 100, h[3] * sh / 100) }
+        running = true
+        refreshTile()
+        rebuild()
+        tick.run()
+    }
+
+    /** The clock block, never attached to a window: the bands draw it, each its own part. */
+    private fun buildContent() {
+        val v = FrameLayout(this)
         v.setBackgroundColor(Color.BLACK)
         // the centred items stack in one column: clock, date, battery, own text
-        val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
         fun line(sp: Float) = TextView(this).apply { setTextColor(Color.WHITE); setTextSize(TypedValue.COMPLEX_UNIT_SP, sp); gravity = Gravity.CENTER }
         if (CoverStore.clock(this)) {
             // the design picked in the settings (the previews there use the same faces)
@@ -126,66 +209,105 @@ class CoverService : Service() {
             // a 12-hour time with AM/PM must not wrap into two lines: one line, shrinking to fit the screen width
             if (style != "stacked") clock?.let { c ->
                 c.maxLines = 1; c.setHorizontallyScrolling(false)
-                val sw = resources.displayMetrics.widthPixels - 2 * (40 * resources.displayMetrics.density).toInt()
-                c.layoutParams = LinearLayout.LayoutParams(sw, LinearLayout.LayoutParams.WRAP_CONTENT)
+                val w = resources.displayMetrics.widthPixels - 2 * (40 * dp).toInt()
+                c.layoutParams = LinearLayout.LayoutParams(w, LinearLayout.LayoutParams.WRAP_CONTENT)
                 androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(c, 20, when (style) { "bold" -> 80; "digital" -> 64; "small" -> 40; else -> 72 }, 2, TypedValue.COMPLEX_UNIT_SP)
             }
-            column.addView(clock)
+            col.addView(clock)
         }
-        if (CoverStore.date(this)) { date = line(18f); column.addView(date) }
-        if (CoverStore.battery(this)) { battery = line(16f); column.addView(battery) }
-        CoverStore.text(this).takeIf { it.isNotBlank() }?.let { column.addView(line(16f).apply { text = it }) }
+        if (CoverStore.date(this)) { date = line(18f); col.addView(date) }
+        if (CoverStore.battery(this)) { battery = line(16f); col.addView(battery) }
+        CoverStore.text(this).takeIf { it.isNotBlank() }?.let { col.addView(line(16f).apply { text = it }) }
         // the block sits where the settings put it: 3 x 3 spots, rows top / middle / bottom, columns left / centre / right
         val pos = CoverStore.pos(this)
         val gv = (when (pos / 3) { 0 -> Gravity.TOP; 2 -> Gravity.BOTTOM; else -> Gravity.CENTER_VERTICAL }) or (when (pos % 3) { 0 -> Gravity.START; 2 -> Gravity.END; else -> Gravity.CENTER_HORIZONTAL })
-        column.gravity = when (pos % 3) { 0 -> Gravity.START; 2 -> Gravity.END; else -> Gravity.CENTER_HORIZONTAL }
-        val m = (40 * resources.displayMetrics.density).toInt()
-        if (column.childCount > 0) v.addView(column, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, gv).apply { setMargins(m, m * 2, m, m * 2) })
-        wm = (acc ?: this).getSystemService(WindowManager::class.java)
-        val layerType = if (acc != null) WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY else WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-        val hole = CoverStore.hole(this)
-        val br = CoverStore.bright(this)
-        // no FLAG_NOT_TOUCHABLE: the cover takes every touch; the status and navigation bars sit under the overlay layer
-        val flags = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON   // AOD-like: the screen stays on while the cover is up
-        fun params(w: Int, h: Int, f: Int, fmt: Int) = WindowManager.LayoutParams(w, h, layerType, f, fmt).apply {
-            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-            if (br > 0) screenBrightness = br / 100f
-        }
-        if (hole == null) wm?.addView(v, params(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, flags, PixelFormat.OPAQUE))
-        else {
-            // an open window: four black bands around it, so touches inside the hole reach the apps below; the clock floats in a layer of its own
-            val b = if (android.os.Build.VERSION.SDK_INT >= 30) wm!!.currentWindowMetrics.bounds else resources.displayMetrics.let { android.graphics.Rect(0, 0, it.widthPixels, it.heightPixels) }
-            val sw = b.width(); val sh = b.height()
-            val l = hole[0] * sw / 100; val t = hole[1] * sh / 100; val r = hole[2] * sw / 100; val bt = hole[3] * sh / 100
-            v.removeView(column)
-            v.setBackgroundColor(Color.TRANSPARENT)
-            fun band(x: Int, y: Int, w: Int, h: Int) {
-                if (w <= 0 || h <= 0) return
-                val band = object : FrameLayout(this) { override fun dispatchTouchEvent(ev: MotionEvent): Boolean { gestures.onTouchEvent(ev); return super.dispatchTouchEvent(ev) } }
-                band.setBackgroundColor(Color.BLACK)
-                wm?.addView(band, params(w, h, flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.OPAQUE).apply { gravity = Gravity.TOP or Gravity.START; this.x = x; this.y = y })
-                bands.add(band)
-            }
-            band(0, 0, sw, t); band(0, bt, sw, sh - bt); band(0, t, l, bt - t); band(r, t, sw - r, bt - t)
-            if (column.childCount > 0) v.addView(column, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, gv).apply { setMargins(m, m * 2, m, m * 2) })
-            wm?.addView(v, params(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, PixelFormat.TRANSLUCENT))
-        }
-        root = v
-        running = true
-        refreshTile()
-        tick.run()
+        col.gravity = when (pos % 3) { 0 -> Gravity.START; 2 -> Gravity.END; else -> Gravity.CENTER_HORIZONTAL }
+        val m = (40 * dp).toInt()
+        if (col.childCount > 0) v.addView(col, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, gv).apply { setMargins(m, m * 2, m, m * 2) })
+        content = v; column = col
+        layoutContent()
     }
 
-    // a cover must not come back on its own after the process was killed
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_NOT_STICKY
+    private fun layoutContent() {
+        val v = content ?: return
+        v.measure(View.MeasureSpec.makeMeasureSpec(sw, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(sh, View.MeasureSpec.EXACTLY))
+        v.layout(0, 0, sw, sh)
+        bands.forEach { it.invalidate() }
+    }
+
+    private fun params(w: Int, h: Int, f: Int, fmt: Int) = WindowManager.LayoutParams(w, h, layerType, f, fmt).apply {
+        layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        if (br > 0) screenBrightness = br / 100f
+    }
+
+    /** Puts the bands up again around the current hole: one full-screen band without a hole, up to four around it. */
+    private fun rebuild() {
+        bands.forEach { runCatching { wm?.removeViewImmediate(it) } }; bands.clear()
+        br = CoverStore.bright(this).let { if (aod && it < 0) 10 else it }
+        val h = hole
+        // touches inside the hole reach the apps below: no window of Pulse lies over it
+        val flags = baseFlags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        fun band(x: Int, y: Int, w: Int, hh: Int) {
+            if (w <= 0 || hh <= 0) return
+            val band = BandView(this, x, y)
+            val ok = runCatching { wm?.addView(band, params(w, hh, flags, PixelFormat.OPAQUE).apply { gravity = Gravity.TOP or Gravity.START; this.x = x; this.y = y }) }.isSuccess
+            if (ok) bands.add(band)
+        }
+        if (h == null) band(0, 0, sw, sh)
+        else { band(0, 0, sw, h.top); band(0, h.bottom, sw, sh - h.bottom); band(0, h.top, h.left, h.height()); band(h.right, h.top, sw - h.right, h.height()) }
+        if (bands.isEmpty() && h != null) { hole = null; band(0, 0, sw, sh) }
+    }
+
+    /** One black band of the cover at (ox, oy) on the screen: it draws its part of the shared content and the hole's frame. */
+    private inner class BandView(c: Context, private val ox: Int, private val oy: Int) : View(c) {
+        private val frame = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66FFFFFF; style = Paint.Style.STROKE; strokeWidth = 1.5f * dp
+            pathEffect = android.graphics.DashPathEffect(floatArrayOf(6 * dp, 6 * dp), 0f) }
+        override fun onDraw(canvas: Canvas) {
+            canvas.drawColor(Color.BLACK)
+            canvas.save(); canvas.translate(-ox.toFloat(), -oy.toFloat())
+            content?.draw(canvas)
+            hole?.let { h -> val o = 2 * dp; canvas.drawRect(h.left - o, h.top - o, h.right + o, h.bottom + o, frame) }
+            canvas.restore()
+        }
+        override fun dispatchTouchEvent(ev: MotionEvent): Boolean { if (!selecting) gestures.onTouchEvent(ev); onTouch(ev); return true }
+    }
+
+    /** The marching-ants rectangle shown while a hole is being dragged out. */
+    private inner class SelectView(c: Context) : View(c) {
+        private val r = android.graphics.RectF()
+        private var phase = 0f
+        private val white = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 2 * dp }
+        private val black = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; style = Paint.Style.STROKE; strokeWidth = 2 * dp }
+        private val march = object : Runnable { override fun run() { phase = (phase + 2 * dp) % (16 * dp); invalidate(); main.postDelayed(this, 60) } }
+        init { main.post(march) }
+        fun stop() = main.removeCallbacks(march)
+        fun drag(x0: Float, y0: Float, x1: Float, y1: Float) { r.set(minOf(x0, x1), minOf(y0, y1), maxOf(x0, x1), maxOf(y0, y1)); invalidate() }
+        override fun onDraw(canvas: Canvas) {
+            val on = 8 * dp
+            white.pathEffect = android.graphics.DashPathEffect(floatArrayOf(on, on), phase)
+            black.pathEffect = android.graphics.DashPathEffect(floatArrayOf(on, on), phase + on)
+            val loc = IntArray(2); getLocationOnScreen(loc)
+            canvas.save(); canvas.translate(-loc[0].toFloat(), -loc[1].toFloat())
+            canvas.drawRect(r, black); canvas.drawRect(r, white)
+            canvas.restore()
+        }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // started by the screen going off: an always-on display, dimmed, its clock moving a little every minute
+        if (intent?.getBooleanExtra("aod", false) == true && !aod) { aod = true; aodRunning = true; rebuild(); main.removeCallbacks(tick); tick.run() }
+        // a cover must not come back on its own after the process was killed
+        return START_NOT_STICKY
+    }
 
     override fun onDestroy() {
         running = false
+        aodRunning = false
         refreshTile()
-        main.removeCallbacks(tick)
-        root?.let { runCatching { wm?.removeViewImmediate(it) } }
-        root = null
+        main.removeCallbacks(tick); main.removeCallbacks(longPress)
+        cancelSelection()
         bands.forEach { b -> runCatching { wm?.removeViewImmediate(b) } }; bands.clear()
+        content = null; column = null
         super.onDestroy()
     }
 
@@ -200,7 +322,7 @@ class CoverService : Service() {
     }
 
     /** The strip at the top where a swipe down counts as "pull the panel": the status bar, at least 24dp. */
-    private fun topZone() = maxOf(statusBarHeight().toFloat(), 24 * resources.displayMetrics.density)
+    private fun topZone() = maxOf(statusBarHeight().toFloat(), 24 * dp)
 
     private fun batteryText(): String {
         val i = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return ""
@@ -227,8 +349,28 @@ class CoverService : Service() {
         const val CH = "pulse_cover"; const val ID = 2010
         /** True while the cover is on screen; the tile reads it. */
         @Volatile var running = false
+        /** True while the cover was opened by the screen going off (the always-on use). */
+        @Volatile var aodRunning = false
         fun start(c: Context) = ContextCompat.startForegroundService(c, Intent(c, CoverService::class.java))
         fun stop(c: Context) { c.stopService(Intent(c, CoverService::class.java)) }
+
+        /** The screen went off. With the always-on option on, the cover opens and the screen comes back on, dimmed; when a cover was already up
+         *  (a second press of the power key), it closes and the screen stays off. */
+        fun onScreenOff(c: Context) {
+            if (!CoverStore.aod(c)) return
+            if (running) { stop(c); return }
+            if (StandBy.showing) return
+            aodRunning = true
+            runCatching { ContextCompat.startForegroundService(c, Intent(c, CoverService::class.java).putExtra("aod", true)) }
+            // the window's own "turn the screen on" flag does not work for every overlay layer: a short wake lock wakes the screen as well
+            Handler(Looper.getMainLooper()).postDelayed({
+                runCatching {
+                    val pm = c.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+                    @Suppress("DEPRECATION")
+                    pm.newWakeLock(android.os.PowerManager.SCREEN_DIM_WAKE_LOCK or android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP, "pulse:cover").acquire(3000L)
+                }
+            }, 400L)
+        }
     }
 }
 
@@ -250,6 +392,8 @@ class CoverAccessibilityService : android.accessibilityservice.AccessibilityServ
         override fun onReceive(c: Context, i: Intent) {
             // the launcher (another process) asks for a system action: lock the screen, open the notification shade
             if (i.action == "com.umutk.pulse.action.GLOBAL") { performGlobalAction(i.getIntExtra("g", 0)); return }
+            // the screen went off: the cover can stand in for the always-on display
+            if (i.action == Intent.ACTION_SCREEN_OFF) { CoverService.onScreenOff(this@CoverAccessibilityService); return }
             if (i.action == Intent.ACTION_SCREEN_ON) { lastTouch = android.os.SystemClock.uptimeMillis(); lastTrigger = false }
             autoCheck()
             // the charger plugged in: the animation of the cover's setting plays over everything (the cover, if it starts, is under it); with the screen off it waits for the screen
@@ -375,7 +519,7 @@ class CoverAccessibilityService : android.accessibilityservice.AccessibilityServ
         instance = this
         lastTouch = android.os.SystemClock.uptimeMillis(); tick.removeCallbacks(idleCheck); tick.postDelayed(idleCheck, 3000)
         runCatching {
-            androidx.core.content.ContextCompat.registerReceiver(this, power, android.content.IntentFilter().apply { addAction(Intent.ACTION_POWER_CONNECTED); addAction(Intent.ACTION_POWER_DISCONNECTED); addAction(Intent.ACTION_SCREEN_ON); addAction("com.umutk.pulse.action.GLOBAL") }, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+            androidx.core.content.ContextCompat.registerReceiver(this, power, android.content.IntentFilter().apply { addAction(Intent.ACTION_POWER_CONNECTED); addAction(Intent.ACTION_POWER_DISCONNECTED); addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF); addAction("com.umutk.pulse.action.GLOBAL") }, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
         }
     }
     override fun onAccessibilityEvent(event: android.view.accessibility.AccessibilityEvent?) {

@@ -63,6 +63,9 @@ object CoverStore {
     /** The part of the screen the cover leaves open, in percent of the screen: left, top, right, bottom; null = the cover is closed everywhere. */
     fun hole(c: Context): IntArray? = prefs(c).getString("hole", null)?.split(',')?.mapNotNull { it.toIntOrNull() }?.takeIf { it.size == 4 }?.toIntArray()
     fun setHole(c: Context, h: IntArray?) = prefs(c).edit().apply { if (h == null) remove("hole") else putString("hole", h.joinToString(",")) }.apply()
+    /** Shown when the screen goes off, in place of the always-on display (needs the cover layer in Accessibility). */
+    fun aod(c: Context) = prefs(c).getBoolean("aod", false)
+    fun setAod(c: Context, on: Boolean) = prefs(c).edit().putBoolean("aod", on).apply()
     val CLOCK_STYLES = listOf("light", "bold", "digital", "serif", "stacked", "small")
 }
 
@@ -142,6 +145,16 @@ fun CoverSettings() {
             Text(tr("Cover above everything", "Her şeyin üstünde kapak"), color = T.text, fontSize = 15.sp)
             Text(if (layerOn) tr("On: drawn as the topmost layer", "Açık: en üst katman olarak çizilir") else tr("Off: switch on \"Pulse · Screen cover layer\" in Accessibility", "Kapalı: Erişilebilirlik'te \"Pulse · Screen cover layer\" açılmalı"), color = T.sub, fontSize = 12.sp)
         }
+    }
+    // in place of the always-on display: the cover opens when the screen goes off (a second press of the power key turns the screen off for real)
+    var aod by remember { mutableStateOf(CoverStore.aod(ctx)) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(tr("Always-on cover", "Her zaman açık kapak"), color = T.text, fontSize = 15.sp)
+            Text(tr("Instead of AOD, when the screen turns off", "Ekran kapanınca, AOD yerine"), color = T.sub, fontSize = 12.sp)
+            if (aod && !layerOn) Text(tr("Needs the cover layer", "Kapak katmanı gerekir"), color = T.sub, fontSize = 12.sp)
+        }
+        PSwitch(aod, { aod = it; CoverStore.setAod(ctx, it) })
     }
     // the clock, date and battery switches belong to the basic cover only: the advanced one picks its pages in its own editor
     if (!adv) {
