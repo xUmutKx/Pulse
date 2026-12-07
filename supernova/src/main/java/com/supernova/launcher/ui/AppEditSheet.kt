@@ -54,6 +54,9 @@ object AppEditSheet {
         // async model write.
         swipeLabels: ((down: Boolean) -> String?)? = null,
         onEditSwipe: ((down: Boolean, onPicked: (String?) -> Unit) -> Unit)? = null,
+        // Pulse: the eight swipes on a live picture of the icon (replaces the up / down rows); the count of the bound ones
+        onEditSwipes: ((icon: android.graphics.drawable.Drawable?, done: () -> Unit) -> Unit)? = null,
+        swipeCount: (() -> Int)? = null,
         shortcut: ShortcutEdit? = null,
         // Opened from the drawer: the sheet also lists the drawer tabs and
         // folders to put the app in.
@@ -90,7 +93,14 @@ object AppEditSheet {
         draft.bind()
         bindIconRow(scope, viewModel, draft, pickPhoto, app)
 
-        if (swipeLabels != null && onEditSwipe != null) {
+        if (onEditSwipes != null) {
+            fun render() { val n = swipeCount?.invoke() ?: 0; binding.swipeUpValue.text = if (n > 0) "$n / 8" else context.getString(R.string.swipe_none) }
+            (binding.swipeUpRow.getChildAt(0) as? android.widget.TextView)?.setText(R.string.icon_swipes)
+            binding.swipeUpRow.visibility = android.view.View.VISIBLE
+            binding.swipeDownRow.visibility = android.view.View.GONE
+            render()
+            binding.swipeUpRow.setOnClickListener { onEditSwipes(binding.previewIcon.drawable?.constantState?.newDrawable()?.mutate() ?: binding.previewIcon.drawable) { render() } }
+        } else if (swipeLabels != null && onEditSwipe != null) {
             // Track the labels locally: the picker commits asynchronously, so
             // re-reading model state right after a pick would still be stale;
             // the picker hands back the chosen label directly instead.
@@ -131,7 +141,7 @@ object AppEditSheet {
         binding.extraActionsRow.visibility = android.view.View.VISIBLE
         binding.extraActionsValue.text = AppExtraActions.summary(context, app.packageName)
         binding.extraActionsRow.setOnClickListener {
-            AppExtraActions.edit(context, app.packageName) { binding.extraActionsValue.text = AppExtraActions.summary(context, app.packageName) }
+            AppExtraActions.edit(context, viewModel, app.packageName) { binding.extraActionsValue.text = AppExtraActions.summary(context, app.packageName) }
         }
 
         // Reset clears the icon and name edits in the sheet, not the groups:
