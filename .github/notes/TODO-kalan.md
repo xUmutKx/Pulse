@@ -61,5 +61,7 @@ Tam liste ve yapılanlar: `TODO-next.md`. Burada yalnız açık işler var; biti
 - Kurulum: ana ekrana ne konacağını seçen ek uygulamalar adımı + uygulama başına ayarlar.
 
 ## Ne demek istendiği belli değil (sor)
+- Ekran kapalıyken ses kısınca ekran tam açılmıyor, kilit açmak gerekiyor: hangi ekran (kilit ekranı sözleri mi, Ekran kapağı mı)?
+- Kişiler: "aratırken arama arka planı ayarı çıkmıyor" - hangi aramada (kişi araması mı, ayar araması mı)?
 - "pecteleden maydoroğ app çekmece açma falan taze ayarlar" (çekmece açılış ayarları mı?)
 - "bispksee modülü" (dosya/fotoğraf seçici yerine Pulse mu?), "Android 2 desteği / saat yeniden yazımı".

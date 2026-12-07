@@ -2919,6 +2919,8 @@ class DrawerController(
     private fun drawnIconScale(prefs: LauncherPrefs): Float {
         val scale = iconScale(prefs)
         if (!prefs.drawerMatchDesktop) return scale
+        // Pulse: lying down, the desktop's cells are short and squeezed its icons to almost nothing; the drawer keeps the full size there
+        if (isLandscape()) return scale
         val box = (context.dp(IconFitRoom.BASE_DP) * scale).toInt()
         val fit = IconFitRoom.desktopFit(
             prefs.gridCols, prefs.gridRows, box, context.dp(IconFitRoom.PADDING_DP)
