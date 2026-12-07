@@ -1386,12 +1386,14 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         selStart = newSelStart; selEnd = newSelEnd
         // the field was emptied by the app (its own send button, not the keyboard's Enter): nothing that was being mended may be written into the empty field afterwards,
         // or the sent message's last word would come back alone. The open word and every correction still on its way are dropped, the text stays as it was sent.
-        if (newSelStart == 0 && newSelEnd == 0 && oldSelStart > 0) {
+        if (newSelStart == 0 && newSelEnd == 0 && (oldSelStart > 0 || word.isNotEmpty())) {
             val ic0 = currentInputConnection
             if (ic0 != null && ic0.getTextBeforeCursor(1, 0).isNullOrEmpty() && ic0.getTextAfterCursor(1, 0).isNullOrEmpty()) {
                 editEpoch++
-                word.clear(); target = null; peak = null; lastCorrection = null
+                word.clear(); target = null; peak = null; lastCorrection = null; touchPts.clear(); prevWord = null; prevWord2 = null
                 pauseHandler.removeCallbacksAndMessages(null)
+                // some apps empty the box in two steps: the capital is worked out once more when they are done
+                pauseHandler.postDelayed({ if (word.isEmpty()) updateCaps() }, 200)
             }
         }
         // the field was emptied (a message was sent: the app clears it after the Enter) or the cursor jumped: the capital letter is worked out again from what is there now

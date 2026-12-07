@@ -3823,7 +3823,7 @@
         </activity>
         <activity android:name=".extras.cts.OverlayActivity" android:exported="false" android:theme="@style/Theme.Pulse.Cts.Transparent" android:excludeFromRecents="true" android:taskAffinity="com.umutk.pulse.cts.overlay" android:launchMode="singleInstance" />
         <activity android:name=".extras.cts.TileTriggerActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:taskAffinity="" android:launchMode="singleInstance" />
-        <service android:name=".extras.cts.CircleToSearchAccessibilityService" android:exported="true" android:label="@string/cts_app_name" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+        <service android:name=".extras.cts.CircleToSearchAccessibilityService" android:exported="true" android:label="Pulse · Circle to Search" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService" />
             </intent-filter>
