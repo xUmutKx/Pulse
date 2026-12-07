@@ -21,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Delete
@@ -155,6 +156,11 @@ internal fun TrackSheet(
                     }
                 }
                 if (onFindArt != null) SheetRow(Icons.Rounded.Image, tr("Album Art", "Albüm kapağı")) { close(); onFindArt() }
+                SheetRow(Icons.Rounded.PlayArrow, tr("Listen on Spotify", "Spotify'da dinle")) {
+                    close()
+                    val t = track.title ?: track.path.substringAfterLast('/').substringBeforeLast('.')
+                    Thread { com.umutk.pulse.extras.music.ArtCanvas.playOnSpotify(ctx.applicationContext, t, track.artist.orEmpty()) }.start()
+                }
                 Line()
                 Row(Modifier.fillMaxWidth()) {
                     SheetCell(Icons.Rounded.Info, tr("Info / Tags", "Bilgi / Etiket"), Modifier.weight(1f)) { close(); onInfo() }

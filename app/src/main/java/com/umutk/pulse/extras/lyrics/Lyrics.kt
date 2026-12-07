@@ -79,6 +79,10 @@ object Lyrics {
                 val n = runCatching { NeteaseClient.find(title, artist, durationMs) }.getOrNull()
                 if (n != null && (n.hasWords || f1 == null || f1.second == "ovh" || f1.first.syncedLyrics == null)) found = n to "netease"
             }
+            // Spotify's own synced lyrics (with the token of the Spotify sign-in) for a song nobody else has
+            if (found == null) runCatching { com.umutk.pulse.extras.music.ArtCanvas.spotifyLyrics(app, title, artist) }.getOrNull()?.let { l ->
+                return@withContext LyricsResult(l.map { LyricLine(it.first, it.second) }, true, "spotify")
+            }
             // lyrics the person deleted are not given again: the next likeliest find comes instead
             if (found != null && fingerprint(found.first) in rejectedSet(app, key)) found = candidates(app, title, artist, album, durationMs).firstOrNull()?.let { it to "lrclib" }
             // with auto-pick off nothing is taken from the net on its own: the finds are offered, and what is chosen is kept beside the song (found above next time)
