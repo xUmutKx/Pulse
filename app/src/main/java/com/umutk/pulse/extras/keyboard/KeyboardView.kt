@@ -2167,8 +2167,23 @@ private fun EmojiPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.
                 val page = EMOJI_ORDER[pg]
                 if (page == 11) { SymbolPage(th, act, st, fams, g, sub) { sub = it }; return@HorizontalPager }
                 if (page == 12) { GifGrid(th, act); return@HorizontalPager }
-                val list = if (page == 0) shownRecents.map { e -> all.firstOrNull { it.e == e } ?: EmojiItem(e, if (e.any { it.isLetterOrDigit() }) 10 else 0, "") }
-                    else if (page == 10) all.filter { it.group >= 10 } else all.filter { it.group == page - 1 }
+                // the recent page: exactly five full rows, and a kaomoji or a preset of several signs takes as many cells as it needs (never cut)
+                if (page == 0) {
+                    val rec = shownRecents.map { e -> all.firstOrNull { it.e == e } ?: EmojiItem(e, if (graphemes(e) > 1) 10 else 0, "") }
+                    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+                        val cols = (maxWidth / 44.dp).toInt().coerceAtLeast(4)
+                        val cellW = maxWidth / cols
+                        val cellH = maxHeight / 5
+                        LazyVerticalGrid(GridCells.Fixed(cols), Modifier.fillMaxSize()) {
+                            items(rec, span = { e ->
+                                val n = if (e.group >= 10 || graphemes(e.e) > 1) kotlin.math.ceil((graphemes(e.e) * 9f + 16f) / cellW.value).toInt() else 1
+                                androidx.compose.foundation.lazy.grid.GridItemSpan(n.coerceIn(1, cols))
+                            }) { it2 -> EmojiCell(it2, th, act, cellH = cellH) }
+                        }
+                    }
+                    return@HorizontalPager
+                }
+                val list = if (page == 10) all.filter { it.group >= 10 } else all.filter { it.group == page - 1 }
                 LazyVerticalGrid(GridCells.Adaptive(if (page == 10) 92.dp else 44.dp), Modifier.fillMaxSize()) {
                     items(list) { it2 -> EmojiCell(it2, th, act, tones = page != 0 && page != 10, onTones = { e -> toneBase = e }) }
                 }
@@ -2377,17 +2392,24 @@ private fun SymbolPage(th: KbTheme, act: KbActions, st: KbState, fams: List<Keyb
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun EmojiCell(it: EmojiItem, th: KbTheme, act: KbActions, tones: Boolean = false, onTones: (String) -> Unit = {}) {
-    val kao = it.group == 10
+private fun EmojiCell(it: EmojiItem, th: KbTheme, act: KbActions, tones: Boolean = false, onTones: (String) -> Unit = {}, cellH: androidx.compose.ui.unit.Dp = 44.dp) {
+    val kao = it.group == 10 || graphemes(it.e) > 1
     val ctx = LocalContext.current
     // the tone chosen for this emoji before is the one shown (not on the recent page, which keeps what was sent)
     val shown = if (tones && !kao) EmojiTone.shown(ctx, it.e) else it.e
     val canTone = tones && !kao && EmojiTone.supports(it.e)
-    Box(Modifier.height(44.dp).combinedClickable(onLongClick = if (canTone) ({ onTones(it.e) }) else null, onClick = { act.emoji(shown) }), contentAlignment = Alignment.Center) {
+    Box(Modifier.height(cellH).combinedClickable(onLongClick = if (canTone) ({ onTones(it.e) }) else null, onClick = { act.emoji(shown) }), contentAlignment = Alignment.Center) {
         Text(shown, fontSize = if (kao) 15.sp else 26.sp, color = th.text, maxLines = 1, overflow = TextOverflow.Clip)
         // skin tones: a small dot says that holding the emoji shows its variants
         if (canTone) Box(Modifier.align(Alignment.BottomEnd).padding(end = 6.dp, bottom = 3.dp).size(4.dp).clip(RoundedCornerShape(50)).background(th.sub))
     }
+}
+
+/** How many signs a person sees in [s] (an emoji with its tone or a family counts once). */
+private fun graphemes(s: String): Int {
+    val it = java.text.BreakIterator.getCharacterInstance(); it.setText(s)
+    var n = 0; while (it.next() != java.text.BreakIterator.DONE) n++
+    return n
 }
 
 private class MenuItem(val id: String, val icon: ImageVector, val label: String, val on: Boolean = false)
