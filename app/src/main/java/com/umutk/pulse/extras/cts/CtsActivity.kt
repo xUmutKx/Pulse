@@ -43,7 +43,6 @@ import com.umutk.pulse.Look
 import com.umutk.pulse.LookFade
 import com.umutk.pulse.LookHost
 import com.umutk.pulse.Opt
-import com.umutk.pulse.PIcon
 import com.umutk.pulse.PSwitch
 import com.umutk.pulse.SetLookDialog
 import com.umutk.pulse.SetRow
@@ -53,6 +52,7 @@ import com.umutk.pulse.Themes
 import com.umutk.pulse.ownPrefs
 import com.umutk.pulse.paintWindow
 import com.umutk.pulse.tr
+import com.umutk.pulse.extras.cts.ui.CIc
 import com.umutk.pulse.extras.cts.ui.OverlaySettingsScreen
 import com.umutk.pulse.extras.cts.ui.theme.CircleToSearchTheme
 import kotlinx.coroutines.Dispatchers
@@ -159,7 +159,7 @@ private fun CtsHome(close: () -> Unit) {
         return
     }
     BackHandler { close() }
-    fun ic(k: String): @Composable () -> Unit = { PIcon(k, T.text, 22.dp) }
+    fun ic(k: String): @Composable () -> Unit = { CIc(k, T.text, 22.dp) }
     fun takeOver() {
         if (busy) return
         busy = true
@@ -172,7 +172,7 @@ private fun CtsHome(close: () -> Unit) {
 
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(44.dp).clickable { close() }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 22.dp) }
+            Box(Modifier.size(44.dp).clickable { close() }, contentAlignment = Alignment.Center) { CIc("back", T.text, 22.dp) }
             Text("Circle to Search", fontSize = 22.sp, bold = true)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -248,5 +248,5 @@ private fun CtsLookDialog(cur: String, onPick: (String) -> Unit, onDismiss: () -
                 }
             }
         },
-        confirmButton = { androidx.compose.material3.TextButton(onDismiss) { PIcon("check", if (lightBody) androidx.compose.ui.graphics.Color.Black else com.umutk.pulse.Look.accent, 20.dp) } })
+        confirmButton = { androidx.compose.material3.TextButton(onDismiss) { CIc("check", if (lightBody) androidx.compose.ui.graphics.Color.Black else com.umutk.pulse.Look.accent, 20.dp) } })
 }

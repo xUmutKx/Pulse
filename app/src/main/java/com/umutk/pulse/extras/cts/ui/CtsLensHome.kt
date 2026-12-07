@@ -79,7 +79,6 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.umutk.pulse.PIcon
 import com.umutk.pulse.T
 import com.umutk.pulse.extras.cts.CircleToSearchAccessibilityService
 import com.umutk.pulse.extras.cts.OverlayActivity
@@ -278,9 +277,9 @@ internal fun CtsLensHome(amoled: Boolean, onSettings: () -> Unit, onClose: () ->
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(bg).statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(44.dp).clip(CircleShape).clickable { onClose() }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 22.dp) }
+            Box(Modifier.size(44.dp).clip(CircleShape).clickable { onClose() }, contentAlignment = Alignment.Center) { CIc("back", T.text, 22.dp) }
             androidx.compose.material3.Text("Circle to Search", color = T.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 6.dp))
-            Box(Modifier.size(44.dp).clip(CircleShape).clickable { onSettings() }, contentAlignment = Alignment.Center) { PIcon("settings", T.text, 22.dp) }
+            Box(Modifier.size(44.dp).clip(CircleShape).clickable { onSettings() }, contentAlignment = Alignment.Center) { CIc("settings", T.text, 22.dp) }
         }
         // the photos take a row and a half under the camera; a tap on their handle opens all of them (and gives the camera's room to them)
         var photosOpen by remember { mutableStateOf(false) }
@@ -305,7 +304,7 @@ internal fun CtsLensHome(amoled: Boolean, onSettings: () -> Unit, onClose: () ->
                 if (camOk) CameraPreview(Modifier.fillMaxWidth().wrapContentHeight(unbounded = true).aspectRatio(3f / 4f).graphicsLayer { rotationZ = if (flipped) 180f else 0f }) { tvRef = it }
                 else Box(Modifier.size(64.dp).clip(CircleShape).background(Color.White.copy(alpha = .12f)).clickable {
                     runCatching { askPerms.launch(arrayOf(Manifest.permission.CAMERA, photoPerm)) }
-                }, contentAlignment = Alignment.Center) { PIcon("eyeOff", Color.White, 28.dp) }
+                }, contentAlignment = Alignment.Center) { CIc("eyeOff", Color.White, 28.dp) }
                 // the codes seen, at the top of the picture
                 if (codes.isNotEmpty()) Column(Modifier.align(Alignment.TopCenter).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     codes.take(3).forEach { qr ->
@@ -317,18 +316,18 @@ internal fun CtsLensHome(amoled: Boolean, onSettings: () -> Unit, onClose: () ->
                                 android.widget.Toast.makeText(ctx, com.umutk.pulse.tr("Copied", "Kopyalandı"), android.widget.Toast.LENGTH_SHORT).show()
                             }
                         }.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            PIcon("qr", Color.White, 18.dp)
+                            CIc("qr", Color.White, 18.dp)
                             androidx.compose.material3.Text(qr.rawText, color = Color.White, fontSize = 13.sp, maxLines = 1,
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp).widthIn(max = 260.dp))
                             Spacer(Modifier.width(8.dp))
-                            PIcon(if (url != null) "send" else "copy", Color.White, 16.dp)
+                            CIc(if (url != null) "send" else "copy", Color.White, 16.dp)
                         }
                     }
                 }
                 // the photo picker (any photo, also without the photos permission)
                 Box(Modifier.align(Alignment.BottomStart).padding(16.dp).size(48.dp).clip(CircleShape).background(Color.Black.copy(alpha = .45f))
                     .clickable { runCatching { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } },
-                    contentAlignment = Alignment.Center) { PIcon("image", Color.White, 24.dp) }
+                    contentAlignment = Alignment.Center) { CIc("image", Color.White, 24.dp) }
                 // the shutter: the frame on screen is searched
                 if (camOk) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp).size(72.dp).clip(CircleShape).border(4.dp, Color.White, CircleShape).padding(7.dp)
                     .clip(CircleShape).background(if (busy) Color.White.copy(alpha = .5f) else Color.White).clickable {
@@ -341,7 +340,7 @@ internal fun CtsLensHome(amoled: Boolean, onSettings: () -> Unit, onClose: () ->
             // the handle of the photos: "More photos" opens them all, the same row closes them
             Row(Modifier.fillMaxWidth().height(36.dp).clickable { photosOpen = !photosOpen }, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 androidx.compose.material3.Text(if (photosOpen) com.umutk.pulse.tr("Fewer photos", "Daha az fotoğraf") else com.umutk.pulse.tr("More photos", "Daha fazla fotoğraf"), color = T.sub, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                PIcon("chevron", T.sub, 18.dp, Modifier.padding(start = 4.dp).graphicsLayer { rotationZ = if (photosOpen) 90f else -90f })
+                CIc("chevron", T.sub, 18.dp, Modifier.padding(start = 4.dp).graphicsLayer { rotationZ = if (photosOpen) 90f else -90f })
             }
             BoxWithConstraints(Modifier.fillMaxWidth().then(if (photosOpen) Modifier.weight(1f) else Modifier)) {
                 // a row and a half of photos (the half row shows there are more)
@@ -357,7 +356,7 @@ internal fun CtsLensHome(amoled: Boolean, onSettings: () -> Unit, onClose: () ->
                     Box(Modifier.size(64.dp).clip(CircleShape).background(panel).clickable {
                         if (!photosOk) runCatching { askPerms.launch(arrayOf(photoPerm)) }
                         else runCatching { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-                    }, contentAlignment = Alignment.Center) { PIcon("image", T.sub, 28.dp) }
+                    }, contentAlignment = Alignment.Center) { CIc("image", T.sub, 28.dp) }
                 }
             }
             // a line to type a search in: Google for a Turkish text, DuckDuckGo otherwise (both with their AI answer)
@@ -369,7 +368,7 @@ internal fun CtsLensHome(amoled: Boolean, onSettings: () -> Unit, onClose: () ->
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).height(48.dp).clip(RoundedCornerShape(24.dp)).background(panel).padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                PIcon("search", T.sub, 20.dp)
+                CIc("search", T.sub, 20.dp)
                 Box(Modifier.weight(1f).padding(horizontal = 10.dp), contentAlignment = Alignment.CenterStart) {
                     if (q.isEmpty()) androidx.compose.material3.Text(com.umutk.pulse.tr("Search", "Ara"), color = T.sub, fontSize = 16.sp)
                     androidx.compose.foundation.text.BasicTextField(q, { q = it }, singleLine = true,
@@ -379,8 +378,8 @@ internal fun CtsLensHome(amoled: Boolean, onSettings: () -> Unit, onClose: () ->
                         keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { go() }),
                         modifier = Modifier.fillMaxWidth())
                 }
-                if (q.isNotBlank()) Box(Modifier.size(36.dp).clip(CircleShape).clickable { go() }, contentAlignment = Alignment.Center) { PIcon("send", T.text, 20.dp) }
-                else Box(Modifier.size(36.dp).clip(CircleShape).clickable { historyOpen = true }, contentAlignment = Alignment.Center) { PIcon("history", T.sub, 20.dp) }
+                if (q.isNotBlank()) Box(Modifier.size(36.dp).clip(CircleShape).clickable { go() }, contentAlignment = Alignment.Center) { CIc("send", T.text, 20.dp) }
+                else Box(Modifier.size(36.dp).clip(CircleShape).clickable { historyOpen = true }, contentAlignment = Alignment.Center) { CIc("history", T.sub, 20.dp) }
             }
         }
     }
@@ -391,7 +390,7 @@ internal fun CtsLensHome(amoled: Boolean, onSettings: () -> Unit, onClose: () ->
         androidx.activity.compose.BackHandler { ownQuery = null }
         Column(Modifier.fillMaxSize().background(Color.Black).statusBarsPadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(44.dp).clip(CircleShape).clickable { ownQuery = null }, contentAlignment = Alignment.Center) { PIcon("back", Color.White, 22.dp) }
+                Box(Modifier.size(44.dp).clip(CircleShape).clickable { ownQuery = null }, contentAlignment = Alignment.Center) { CIc("back", Color.White, 22.dp) }
                 androidx.compose.material3.Text(oq, color = Color.White, fontSize = 17.sp, maxLines = 1, modifier = Modifier.weight(1f).padding(start = 6.dp))
             }
             Box(Modifier.fillMaxSize()) { CtsOwnResults(oq, { c -> ctsPlainWeb(c) }) { url -> ctsOpenInBrowser(ctx, url) } }
@@ -443,6 +442,6 @@ private fun CameraPreview(modifier: Modifier, onView: (TextureView) -> Unit) {
                 if (isAvailable) surfaceTexture?.let { cam.open(it) { failed = true } }
             }
         }, modifier = Modifier.fillMaxSize())
-        if (failed) PIcon("warning", Color.White, 28.dp)
+        if (failed) CIc("warning", Color.White, 28.dp)
     }
 }

@@ -46,7 +46,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import com.umutk.pulse.PIcon
 import com.umutk.pulse.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -244,7 +243,7 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
         item(key = "q") {
             Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp).clip(RoundedCornerShape(26.dp)).background(card).border(1.dp, line, RoundedCornerShape(26.dp)).padding(horizontal = 14.dp, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                PIcon("search", sub, 18.dp)
+                CIc("search", sub, 18.dp)
                 Spacer(Modifier.width(10.dp))
                 Box(Modifier.weight(1f)) {
                     if (edit.isEmpty()) Text(tr("Search", "Ara"), color = sub, fontSize = 15.sp)
@@ -253,7 +252,7 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                         keyboardActions = KeyboardActions(onSearch = { if (edit.isNotBlank()) cur = edit.trim() }),
                         modifier = Modifier.fillMaxWidth())
                 }
-                if (edit.isNotEmpty()) Box(Modifier.size(28.dp).clip(RoundedCornerShape(14.dp)).clickable { edit = "" }, contentAlignment = Alignment.Center) { PIcon("close", sub, 16.dp) }
+                if (edit.isNotEmpty()) Box(Modifier.size(28.dp).clip(RoundedCornerShape(14.dp)).clickable { edit = "" }, contentAlignment = Alignment.Center) { CIc("close", sub, 16.dp) }
             }
         }
         item(key = "tabs") {
@@ -268,7 +267,7 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
         item(key = "ask") {
             Row(Modifier.fillMaxWidth().padding(12.dp).clip(RoundedCornerShape(24.dp)).background(card).border(1.dp, line, RoundedCornerShape(24.dp)).padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                PIcon("chat", sub, 18.dp)
+                CIc("chat", sub, 18.dp)
                 Spacer(Modifier.width(10.dp))
                 Box(Modifier.weight(1f)) {
                     if (ask.isEmpty()) Text(tr("Ask about this", "Bununla ilgili sor"), color = sub, fontSize = 15.sp)
@@ -277,7 +276,7 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                         keyboardActions = KeyboardActions(onSend = { if (ask.isNotBlank()) { aiQ = "$cur — ${ask.trim()}"; aiTall = true } }),
                         modifier = Modifier.fillMaxWidth())
                 }
-                if (ask.isNotBlank()) Box(Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).background(link).clickable { aiQ = "$cur — ${ask.trim()}"; aiTall = true }, contentAlignment = Alignment.Center) { PIcon("send", Color.Black, 16.dp) }
+                if (ask.isNotBlank()) Box(Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).background(link).clickable { aiQ = "$cur — ${ask.trim()}"; aiTall = true }, contentAlignment = Alignment.Center) { CIc("send", Color.Black, 16.dp) }
             }
         }
         // the sources, each with its logo: Google first (the default), all of them woven, or one of the others alone
@@ -287,7 +286,7 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                 items(all, key = { "src_" + it.first }) { (name, host) ->
                     val on = source == name
                     Row(Modifier.clip(RoundedCornerShape(20.dp)).background(if (on) Color(0xFF263449) else card).border(1.dp, if (on) link else line, RoundedCornerShape(20.dp)).clickable { source = name }.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (host.isEmpty()) PIcon("search", if (on) link else sub, 16.dp)
+                        if (host.isEmpty()) CIc("search", if (on) link else sub, 16.dp)
                         else coil.compose.AsyncImage("https://icons.duckduckgo.com/ip3/$host.ico", name, Modifier.size(16.dp).clip(RoundedCornerShape(4.dp)))
                         Spacer(Modifier.width(6.dp))
                         Text(if (name == "All") tr("All", "Tümü") else name, color = if (on) link else ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
@@ -309,11 +308,11 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                             val t = runCatching { org.json.JSONArray("[" + raw + "]").getString(0) }.getOrDefault("")
                             CtsSpeak.say(w.context, t, tr)
                         }
-                    }, contentAlignment = Alignment.Center) { PIcon(if (CtsSpeak.speaking) "stop" else "volume", sub, 18.dp) }
+                    }, contentAlignment = Alignment.Center) { CIc(if (CtsSpeak.speaking) "stop" else "volume", sub, 18.dp) }
                     // the same search in the browser
-                    Box(Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).clickable { ctsOpenInBrowser(ctxNow, aiUrl) }, contentAlignment = Alignment.Center) { PIcon("globe", sub, 18.dp) }
+                    Box(Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).clickable { ctsOpenInBrowser(ctxNow, aiUrl) }, contentAlignment = Alignment.Center) { CIc("globe", sub, 18.dp) }
                     Spacer(Modifier.width(4.dp))
-                    PIcon(if (aiTall) "up" else "down", sub, 16.dp)
+                    CIc(if (aiTall) "up" else "down", sub, 16.dp)
                 }
                 // the answer page loads unseen; only its answer text is shown, in Pulse's own letters (the page itself shows only if no text could be read)
                 var retry by remember(aiUrl) { mutableStateOf(0) }
@@ -343,9 +342,9 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                 val all = tab == 1 || picsOpen
                 Column(Modifier.fillMaxWidth().padding(top = 8.dp).animateContentSize()) {
                     if (tab == 0) Row(Modifier.fillMaxWidth().clickable { picsOpen = !picsOpen }.padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        PIcon("image", sub, 18.dp); Spacer(Modifier.width(8.dp))
+                        CIc("image", sub, 18.dp); Spacer(Modifier.width(8.dp))
                         Text(tr("Visual matches", "Görsel eşleşmeler"), color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                        PIcon(if (picsOpen) "up" else "down", sub, 16.dp)
+                        CIc(if (picsOpen) "up" else "down", sub, 16.dp)
                     }
                     val rows = p.pics.chunked(2).let { if (all) it else it.take(2) }
                     Box(Modifier.fillMaxWidth().then(if (all) Modifier else Modifier.height(300.dp)).clip(RoundedCornerShape(0.dp))) {
@@ -531,28 +530,28 @@ internal fun CtsHistoryPage(onPick: (String) -> Unit, onClose: () -> Unit) {
     val fmt = remember { java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.getDefault()) }
     Column(Modifier.fillMaxSize().background(Color.Black)) {
         Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).clickable { onClose() }, contentAlignment = Alignment.Center) { PIcon("back", ink, 22.dp) }
+            Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).clickable { onClose() }, contentAlignment = Alignment.Center) { CIc("back", ink, 22.dp) }
             Text(tr("History", "Geçmiş"), color = ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 6.dp))
-            if (list.isNotEmpty()) Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).clickable { CtsHistory.clear(c); list = emptyList() }, contentAlignment = Alignment.Center) { PIcon("delete", sub, 20.dp) }
+            if (list.isNotEmpty()) Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).clickable { CtsHistory.clear(c); list = emptyList() }, contentAlignment = Alignment.Center) { CIc("delete", sub, 20.dp) }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).clip(RoundedCornerShape(24.dp)).background(card).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            PIcon("search", sub, 18.dp); Spacer(Modifier.width(10.dp))
+            CIc("search", sub, 18.dp); Spacer(Modifier.width(10.dp))
             Box(Modifier.weight(1f)) {
                 if (q.isEmpty()) Text(tr("Search", "Ara"), color = sub, fontSize = 15.sp)
                 BasicTextField(q, { q = it }, singleLine = true, textStyle = TextStyle(color = ink, fontSize = 15.sp), cursorBrush = SolidColor(ink), modifier = Modifier.fillMaxWidth())
             }
         }
         val shown = list.filter { q.isBlank() || it.text.contains(q.trim(), true) }
-        if (shown.isEmpty()) Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { PIcon("history", sub, 40.dp) }
+        if (shown.isEmpty()) Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CIc("history", sub, 40.dp) }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
             items(shown, key = { it.text + it.at }) { e ->
                 Row(Modifier.animateItem().fillMaxWidth().clickable { onPick(e.text) }.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    PIcon("history", sub, 18.dp); Spacer(Modifier.width(12.dp))
+                    CIc("history", sub, 18.dp); Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(e.text, color = ink, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(fmt.format(java.util.Date(e.at)), color = sub, fontSize = 12.sp)
                     }
-                    Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { CtsHistory.remove(c, e.text); list = CtsHistory.all(c) }, contentAlignment = Alignment.Center) { PIcon("close", sub, 16.dp) }
+                    Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { CtsHistory.remove(c, e.text); list = CtsHistory.all(c) }, contentAlignment = Alignment.Center) { CIc("close", sub, 16.dp) }
                 }
             }
         }
@@ -592,7 +591,7 @@ internal fun CtsAiBody(ans: CtsAnswer, q: String, found: String, tall: Boolean, 
         own != null -> CtsAnswerText(own, tall)
         else -> Row(Modifier.fillMaxWidth().clickable { onRetry() }.padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(tr("No answer", "Cevap yok"), color = Color(0xFF9AA0A6), fontSize = 14.sp, modifier = Modifier.weight(1f))
-            PIcon("redo", Color(0xFF9AA0A6), 18.dp)
+            CIc("redo", Color(0xFF9AA0A6), 18.dp)
         }
     }
 }

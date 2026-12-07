@@ -49,7 +49,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import com.umutk.pulse.PIcon
 import com.umutk.pulse.extras.cts.data.SearchEngine
 import com.umutk.pulse.extras.cts.utils.ImageSearchUploader
 import com.umutk.pulse.tr
@@ -162,7 +161,7 @@ internal fun CtsImageAi(bmp: Bitmap, makeWeb: (android.content.Context) -> WebVi
                 BasicTextField(ask, { ask = it }, singleLine = true, textStyle = TextStyle(color = ink, fontSize = 15.sp), cursorBrush = SolidColor(link),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { send() }), modifier = Modifier.fillMaxWidth())
             }
-            if (ask.isNotBlank()) Box(Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).background(link).clickable { send() }, contentAlignment = Alignment.Center) { PIcon("send", Color.Black, 16.dp) }
+            if (ask.isNotBlank()) Box(Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).background(link).clickable { send() }, contentAlignment = Alignment.Center) { CIc("send", Color.Black, 16.dp) }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 10.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
             listOf(tr("All", "Tümü"), tr("Visual matches", "Görsel eşleşmeler"), tr("Web", "Web")).forEachIndexed { i, t ->
@@ -182,10 +181,10 @@ internal fun CtsImageAi(bmp: Bitmap, makeWeb: (android.content.Context) -> WebVi
                         val t = runCatching { org.json.JSONArray("[" + raw + "]").getString(0) }.getOrDefault("")
                         CtsSpeak.say(w.context, t, turkish)
                     }
-                }, contentAlignment = Alignment.Center) { PIcon(if (CtsSpeak.speaking) "stop" else "volume", sub, 18.dp) }
-                Box(Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).clickable { aiView?.url?.takeIf { it.startsWith("http") }?.let { ctsOpenInBrowser(ctx, it) } }, contentAlignment = Alignment.Center) { PIcon("globe", sub, 18.dp) }
+                }, contentAlignment = Alignment.Center) { CIc(if (CtsSpeak.speaking) "stop" else "volume", sub, 18.dp) }
+                Box(Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).clickable { aiView?.url?.takeIf { it.startsWith("http") }?.let { ctsOpenInBrowser(ctx, it) } }, contentAlignment = Alignment.Center) { CIc("globe", sub, 18.dp) }
                 Spacer(Modifier.width(4.dp))
-                PIcon(if (aiTall) "up" else "down", sub, 16.dp)
+                CIc(if (aiTall) "up" else "down", sub, 16.dp)
             }
             // the answer page works unseen; its answer text is shown in Pulse's own letters (the page shows only when no text could be read)
             var retry by remember(q) { mutableStateOf(0) }
@@ -199,9 +198,9 @@ internal fun CtsImageAi(bmp: Bitmap, makeWeb: (android.content.Context) -> WebVi
         }
         // what Lens finds for the same picture
         if (tab != 2) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            PIcon("image", sub, 18.dp); Spacer(Modifier.width(8.dp))
+            CIc("image", sub, 18.dp); Spacer(Modifier.width(8.dp))
             Text(tr("Visual matches", "Görsel eşleşmeler"), color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            Box(Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).clickable { lensView?.url?.takeIf { it.startsWith("http") }?.let { ctsOpenInBrowser(ctx, it) } }, contentAlignment = Alignment.Center) { PIcon("globe", sub, 18.dp) }
+            Box(Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).clickable { lensView?.url?.takeIf { it.startsWith("http") }?.let { ctsOpenInBrowser(ctx, it) } }, contentAlignment = Alignment.Center) { CIc("globe", sub, 18.dp) }
         }
         // Lens works unseen too: its matches are read out and drawn as Pulse's own cards
         Box(Modifier.fillMaxWidth().height(0.dp).clipToBounds()) {
@@ -233,7 +232,7 @@ internal fun CtsImageAi(bmp: Bitmap, makeWeb: (android.content.Context) -> WebVi
             var web by remember(about) { mutableStateOf<CtsOwnData.Page?>(null) }
             LaunchedEffect(about) { web = runCatching { CtsOwnData.load(about) }.getOrNull() }
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                PIcon("globe", sub, 18.dp); Spacer(Modifier.width(8.dp))
+                CIc("globe", sub, 18.dp); Spacer(Modifier.width(8.dp))
                 Text(tr("On the web", "Web'de"), color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
             val hits = web?.hits.orEmpty().take(12)

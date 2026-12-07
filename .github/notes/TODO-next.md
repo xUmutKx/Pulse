@@ -139,7 +139,7 @@
 - Landscape (while gaming): hold the bottom of the screen opens it; sheet only on the bottom-right side, full height; game blur off; floating keyboard in landscape by default (setting, off).
 - With normal keyboard open the search bar must stay visible.
 - Search-with icons bigger; default black/white drawn icons (no letters).
-- Remove Fluent icons from CTS: Material icons by default.
+- Remove Fluent icons from CTS: Material icons by default. (done)
 - Image search: AI answer, then text results, images lower.
 - Own AI box: no Google page at all ("Webpage not available" / Google AI Mode page shown) -> fully our own, scrollable; hide master prompt text ("Explain briefly"); remove "Ask anything" bar; optional device/app info prompt (off by default).
 - Translate: all languages at once by default; bottom bar 10% higher; translate each detected block, skip frame artefacts.

@@ -4205,7 +4205,7 @@ fun CircleToSearchScreen(
                                     contentAlignment = Alignment.Center,
                                 ) { content() }
                             }
-                            tabBox(webMerged, { webMerged = true; webScrolled = false }) { com.umutk.pulse.PIcon("apps", tabTextSelected, 22.dp) }
+                            tabBox(webMerged, { webMerged = true; webScrolled = false }) { CIc("apps", tabTextSelected, 22.dp) }
                             webSearchEngines.forEach { engine ->
                                 var tabMenu by remember { mutableStateOf(false) }
                                 Box {
@@ -4227,12 +4227,12 @@ fun CircleToSearchScreen(
                                 ) {
                                     val link = webSearchQuery?.let { engine.searchUrl(it) }
                                     androidx.compose.material3.DropdownMenuItem(
-                                        leadingIcon = { com.umutk.pulse.PIcon("send", Color.White, 18.dp) },
+                                        leadingIcon = { CIc("send", Color.White, 18.dp) },
                                         text = { Text(com.umutk.pulse.tr("Open in browser", "Tarayıcıda aç"), color = Color.White) },
                                         onClick = { tabMenu = false; link?.let { u -> runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(u)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } } },
                                     )
                                     androidx.compose.material3.DropdownMenuItem(
-                                        leadingIcon = { com.umutk.pulse.PIcon("copy", Color.White, 18.dp) },
+                                        leadingIcon = { CIc("copy", Color.White, 18.dp) },
                                         text = { Text(com.umutk.pulse.tr("Copy link", "Bağlantıyı kopyala"), color = Color.White) },
                                         onClick = { tabMenu = false; link?.let { u -> (context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("link", u)) } },
                                     )
@@ -4401,7 +4401,7 @@ fun CircleToSearchScreen(
                                 }
                             }
                             Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(26.dp).clip(CircleShape).background(Color.Black.copy(alpha = .7f)).clickable { webOthersOff = true }, contentAlignment = Alignment.Center) {
-                                com.umutk.pulse.PIcon("close", Color.White, 14.dp)
+                                CIc("close", Color.White, 14.dp)
                             }
                             }
                         }
