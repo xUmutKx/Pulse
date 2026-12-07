@@ -209,6 +209,8 @@ fun WordSelectionOverlay(
     onWebSearch: ((String) -> Unit)? = null,
     // the selection's bounds in root pixels (null when nothing is picked): the results sheet opens just below it
     onSelectionBounds: (android.graphics.Rect?) -> Unit = {},
+    // false while the results sheet is over the picture: the Copy / Select all bar goes away (the pick itself stays)
+    showMenu: Boolean = true,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -263,8 +265,8 @@ fun WordSelectionOverlay(
         if (q.isNotBlank() && !dragging) onWebSearch?.invoke(q)
     }
     var mode by remember { mutableStateOf<ActionMode?>(null) }
-    LaunchedEffect(has, dragging, selStart, selEnd) {
-        if (has && !dragging) {
+    LaunchedEffect(has, dragging, selStart, selEnd, showMenu) {
+        if (has && !dragging && showMenu) {
             if (mode == null) mode = view.startActionMode(SelectionCallback(context, { textNow.value }, { rectNow.value },
                 { if (words.isNotEmpty()) { selStart = 0; selEnd = words.size - 1; recompute() } },
                 { words.isNotEmpty() && !(selStart == 0 && selEnd == words.size - 1) }, onWebSearch, { mode = null }), ActionMode.TYPE_FLOATING)

@@ -237,7 +237,8 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
     var aiView by remember { mutableStateOf<WebView?>(null) }
     val ctxNow = androidx.compose.ui.platform.LocalContext.current
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { CtsSpeak.stop() } }
-    LaunchedEffect(cur) { page = CtsOwnData.load(cur) }
+    // a source that answered with nothing (blocked for a moment, a slow line) is asked once more before the page gives up
+    LaunchedEffect(cur) { var p = CtsOwnData.load(cur); if (p.hits.isEmpty() && p.pics.isEmpty()) { kotlinx.coroutines.delay(1200); p = CtsOwnData.load(cur) }; page = p }
     val tr = remember(aiQ) { CtsOwnData.isTurkish(aiQ) }
     val aiUrl = "https://www.google.com/search?udm=50&hl=" + (if (tr) "tr" else "en") + "&q=" + URLEncoder.encode(aiQ, "UTF-8")
 
@@ -389,7 +390,12 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                     }
                 }
             }
-            if (p.hits.isEmpty() && p.pics.isEmpty()) item(key = "none") { Text(tr("No results", "Sonuç yok"), color = sub, fontSize = 14.sp, modifier = Modifier.padding(24.dp)) }
+            // nothing could be read out of the sources: Google's own results page is shown here instead of an empty "No results"
+            if (p.hits.isEmpty() && p.pics.isEmpty()) item(key = "none_$cur") {
+                val gUrl = "https://www.google.com/search?q=" + android.net.Uri.encode(cur) + "&hl=" + (if (CtsOwnData.isTurkish(cur)) "tr" else "en")
+                androidx.compose.ui.viewinterop.AndroidView({ c -> makeWeb(c).also { it.loadUrl(gUrl) } },
+                    Modifier.fillMaxWidth().padding(horizontal = 8.dp).height((androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .8f).dp).clip(RoundedCornerShape(16.dp)))
+            }
         }
     }
 }
