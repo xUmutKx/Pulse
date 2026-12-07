@@ -1585,6 +1585,8 @@ fun CircleToSearchScreen(
     // pipeline, no translation) — shown as tappable words over the frozen capture.
     // Keyed on [ocrScanGeneration] too: picking different OCR languages re-runs the
     // recognition over the same capture with the new whitelist.
+    // pictures already turned straight (never turned twice)
+    val straightened = remember { java.util.Collections.newSetFromMap(java.util.WeakHashMap<Bitmap, Boolean>()) }
     LaunchedEffect(screenshot, ocrScanGeneration) {
         instantWords = null
         instantRegions = null
@@ -1599,6 +1601,12 @@ fun CircleToSearchScreen(
             // No capture-time scan runs for this image (gallery pick, assistant
             // capture): scan here, exactly as before.
             val output = InstantOcrScanner.scan(context, bmp) { instantRegions = it }
+            // leaning text (a photo of a page) is turned straight once and read again, so it is picked and copied line by line
+            val lean = output?.skewDeg ?: 0f
+            if (kotlin.math.abs(lean) in 1.5f..30f && bmp !in straightened) {
+                val flat = withContext(Dispatchers.Default) { runCatching { InstantOcrScanner.rotated(bmp, -lean) }.getOrNull() }
+                if (flat != null) { straightened.add(flat); uploadedImage = flat; return@LaunchedEffect }
+            }
             instantWords = output?.words
             instantOcrDone = true
         } else {

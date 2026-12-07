@@ -18,6 +18,8 @@ import com.umutk.pulse.extras.cts.ocr.ReadingOrder
 internal data class InstantOcrScan(
     val words: ImageWordSelection,
     val regions: DetectedRegions?,
+    /** How far the text leans, in degrees (0 when straight or unknown): a leaning photo is turned straight and read again. */
+    val skewDeg: Float = 0f,
 )
 
 /**
@@ -53,7 +55,25 @@ internal object InstantOcrScanner {
         if (words.isEmpty()) return null
         val regions = DetectedRegions(bmp.width, bmp.height, words.map { it.bounds })
         onRegions(regions)
-        return InstantOcrScan(ImageWordSelection(bmp.width, bmp.height, words), regions)
+        return InstantOcrScan(ImageWordSelection(bmp.width, bmp.height, words), regions, skewOf(boxes.groupBy { it.line }.values.map { ws -> ws.map { it.box.centerX() to it.box.centerY() } }))
+    }
+
+    /** The lean of the text: the slope through the word centres of each line with three or more words, the median of them all. */
+    private fun skewOf(lines: List<List<Pair<Float, Float>>>): Float {
+        val angles = lines.filter { it.size >= 3 }.mapNotNull { pts ->
+            val mx = pts.sumOf { it.first.toDouble() } / pts.size; val my = pts.sumOf { it.second.toDouble() } / pts.size
+            var num = 0.0; var den = 0.0
+            pts.forEach { (x, y) -> num += (x - mx) * (y - my); den += (x - mx) * (x - mx) }
+            if (den < 1.0) null else Math.toDegrees(kotlin.math.atan(num / den)).toFloat()
+        }
+        if (angles.size < 2) return 0f
+        return angles.sorted()[angles.size / 2]
+    }
+
+    /** The picture turned by [deg] degrees around its centre (the corners that come in are black). */
+    fun rotated(bmp: Bitmap, deg: Float): Bitmap {
+        val m = android.graphics.Matrix().apply { postRotate(deg) }
+        return Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true)
     }
 }
 

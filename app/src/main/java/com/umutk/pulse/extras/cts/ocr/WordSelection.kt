@@ -255,9 +255,10 @@ fun WordSelectionOverlay(
         onSelectRegionHandled()
     }
 
-    LaunchedEffect(autoSearch) {
-        if (autoSearch == 0) return@LaunchedEffect
-        kotlinx.coroutines.delay(300)
+    // the panel waits a moment longer (about a second and a third) so the words can be picked again first; any change of the pick starts the wait over
+    LaunchedEffect(autoSearch, selStart, selEnd, dragging) {
+        if (autoSearch == 0 || dragging || selStart == null) return@LaunchedEffect
+        kotlinx.coroutines.delay(1300)
         val q = textNow.value
         if (q.isNotBlank() && !dragging) onWebSearch?.invoke(q)
     }
