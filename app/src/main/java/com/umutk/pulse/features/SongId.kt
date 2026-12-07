@@ -200,6 +200,44 @@ object SongId {
         } finally { con.disconnect() }
     }
 
+    // ACRCloud (acrcloud.com, a free account gives a project's host, access key and secret): typed in by the user, kept on the phone
+    fun acrHost(c: Context): String = p(c).getString("acr_host", "").orEmpty()
+    fun acrKey(c: Context): String = p(c).getString("acr_key", "").orEmpty()
+    fun acrSecret(c: Context): String = p(c).getString("acr_secret", "").orEmpty()
+    fun setAcr(c: Context, host: String, key: String, secret: String) = p(c).edit().putString("acr_host", host.trim().removePrefix("https://").removePrefix("http://").trimEnd('/')).putString("acr_key", key.trim()).putString("acr_secret", secret.trim()).apply()
+
+    /** Asks ACRCloud about [wav] (its signed identify call); the song, or null when nothing matched. Throws with the service's message on an error. */
+    fun identifyAcr(c: Context, wav: ByteArray): Match? {
+        val host = acrHost(c); val key = acrKey(c); val secret = acrSecret(c)
+        if (host.isBlank() || key.isBlank() || secret.isBlank()) return null
+        val ts = (System.currentTimeMillis() / 1000).toString()
+        val toSign = "POST\n/v1/identify\n$key\naudio\n1\n$ts"
+        val mac = javax.crypto.Mac.getInstance("HmacSHA1").apply { init(javax.crypto.spec.SecretKeySpec(secret.toByteArray(), "HmacSHA1")) }
+        val sig = android.util.Base64.encodeToString(mac.doFinal(toSign.toByteArray()), android.util.Base64.NO_WRAP)
+        val boundary = "pulse" + System.nanoTime()
+        val con = (URL("https://$host/v1/identify").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"; doOutput = true; connectTimeout = 15_000; readTimeout = 30_000
+            setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+        }
+        try {
+            con.outputStream.use { o ->
+                fun field(name: String, value: String) = o.write("--$boundary\r\nContent-Disposition: form-data; name=\"$name\"\r\n\r\n$value\r\n".toByteArray())
+                field("access_key", key); field("data_type", "audio"); field("signature_version", "1"); field("signature", sig); field("timestamp", ts); field("sample_bytes", wav.size.toString())
+                o.write("--$boundary\r\nContent-Disposition: form-data; name=\"sample\"; filename=\"clip.wav\"\r\nContent-Type: audio/wav\r\n\r\n".toByteArray())
+                o.write(wav); o.write("\r\n--$boundary--\r\n".toByteArray())
+            }
+            val body = (if (con.responseCode in 200..299) con.inputStream else con.errorStream)?.bufferedReader()?.readText().orEmpty()
+            val j = org.json.JSONObject(body)
+            val st = j.optJSONObject("status")
+            val code = st?.optInt("code", -1) ?: -1
+            if (code == 1001) return null // no result
+            if (code != 0) throw IllegalStateException(st?.optString("msg").orEmpty().ifBlank { "error $code" })
+            val m = j.optJSONObject("metadata")?.optJSONArray("music")?.optJSONObject(0) ?: return null
+            val artist = m.optJSONArray("artists")?.let { a -> (0 until a.length()).joinToString(", ") { a.optJSONObject(it)?.optString("name").orEmpty() } }.orEmpty()
+            return Match(m.optString("title"), artist, m.optJSONObject("album")?.optString("name").orEmpty(), "")
+        } finally { con.disconnect() }
+    }
+
     /** A web search for the song with these words of its lyrics. */
     fun searchLyrics(c: Context, words: String) {
         val q = Uri.encode("\"${words.trim()}\" " + tr("song lyrics", "şarkı sözleri"))
@@ -214,6 +252,13 @@ internal fun SongIdTool() {
     val scope = rememberCoroutineScope()
     val app = remember { SongId.installed(ctx) }
     var history by remember { mutableStateOf(SongHistory.all(ctx)) }
+    var key by remember { mutableStateOf(SongId.key(ctx)) }
+    var acrHost by remember { mutableStateOf(SongId.acrHost(ctx)) }
+    var acrKey by remember { mutableStateOf(SongId.acrKey(ctx)) }
+    var acrSecret by remember { mutableStateOf(SongId.acrSecret(ctx)) }
+    var keysOpen by remember { mutableStateOf(false) }
+    // what each source answered on the last try (no match, or the service's error)
+    var srcNote by remember { mutableStateOf("") }
     var words by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var level by remember { mutableStateOf(0f) }
@@ -222,17 +267,38 @@ internal fun SongIdTool() {
     var note by remember { mutableStateOf("") }
     var mic by remember { mutableStateOf(ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) }
     val turkish = tr("en", "tr") == "tr"
-    // like Shazam: one tap listens and recognises with no key (the fingerprint is made here); AudD, free and keyless, is the second try
+    // like Shazam: one tap listens and recognises with no key (the fingerprint is made here); AudD and ACRCloud are the next tries
     fun listen() {
         if (busy) { cancel = true; return }
-        busy = true; cancel = false; note = ""; result = null
+        busy = true; cancel = false; note = ""; result = null; srcNote = ""
         scope.launch {
             val r = withContext(Dispatchers.IO) {
                 runCatching {
-                    // first Shazam (the fingerprint made here), then AudD with the same sound (free, no key) when Shazam finds nothing
-                    SongId.listenFree(turkish, { cancel }) { level = it }?.let { SongId.Match(it.title, it.artist, it.album, it.link, it.cover) }
-                        ?: if (!cancel && SongId.lastPcm.size > 16_000 * 3) runCatching { SongId.identify(ctx, "", SongId.wavOf(SongId.lastPcm)) }.getOrNull() else null
-                }
+                    // first Shazam (the fingerprint made here, no key); when it finds nothing the same sound goes to AudD (the key when given, else its few free
+                    // searches) and to ACRCloud (when its keys are given), both at once; what each one answered is shown under the button
+                    val said = ArrayList<String>()
+                    val shz = runCatching { SongId.listenFree(turkish, { cancel }) { level = it } }
+                    shz.exceptionOrNull()?.let { said += "Shazam: " + (it.message ?: it.javaClass.simpleName) }
+                    shz.getOrNull()?.let { return@runCatching SongId.Match(it.title, it.artist, it.album, it.link, it.cover) to "Shazam" }
+                    if (shz.isSuccess) said += "Shazam: " + tr("no match", "eşleşme yok")
+                    if (cancel || SongId.lastPcm.size < 16_000 * 3) { srcNote = said.joinToString("\n"); return@runCatching null }
+                    val wav = SongId.wavOf(SongId.lastPcm)
+                    val pool = java.util.concurrent.Executors.newFixedThreadPool(2)
+                    try {
+                        val aud = pool.submit<Result<SongId.Match?>> { runCatching { SongId.identify(ctx, key, wav) } }
+                        val acr = pool.submit<Result<SongId.Match?>> { runCatching { SongId.identifyAcr(ctx, wav) } }
+                        val a = aud.get(40, java.util.concurrent.TimeUnit.SECONDS)
+                        a.getOrNull()?.let { return@runCatching it to "AudD" }
+                        said += "AudD: " + (a.exceptionOrNull()?.message ?: tr("no match", "eşleşme yok"))
+                        if (SongId.acrKey(ctx).isNotBlank()) {
+                            val b = acr.get(40, java.util.concurrent.TimeUnit.SECONDS)
+                            b.getOrNull()?.let { return@runCatching it to "ACRCloud" }
+                            said += "ACRCloud: " + (b.exceptionOrNull()?.message ?: tr("no match", "eşleşme yok"))
+                        }
+                    } finally { pool.shutdown() }
+                    srcNote = said.joinToString("\n")
+                    null
+                }.map { it?.first }
             }
             r.getOrNull()?.let { m -> SongHistory.add(ctx, m); history = SongHistory.all(ctx) }
             busy = false; level = 0f
@@ -270,6 +336,7 @@ internal fun SongIdTool() {
                 PButton(tr("Lyrics", "Sözler"), compact = true) { SongId.searchLyrics(ctx, "${m.artist} ${m.title}") }
             }
         }
+        if (srcNote.isNotEmpty() && result == null && !busy) Text(srcNote, color = T.sub, fontSize = 12.sp, modifier = Modifier.fillMaxWidth().padding(top = 4.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         if (note.isNotEmpty()) Text(note, color = T.sub, fontSize = 13.sp, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
     if (app != null) PCard {
@@ -277,6 +344,19 @@ internal fun SongIdTool() {
     }
     PCard {
         PField(words, { words = it }, tr("Words you heard", "Duyduğun sözler"), Modifier.fillMaxWidth()) { if (words.isNotBlank()) SongId.searchLyrics(ctx, words) }
+    }
+    // the other services: AudD (audd.io) and ACRCloud (acrcloud.com), each with the user's own free account's keys; tried when Shazam finds nothing
+    PCard {
+        Row(Modifier.fillMaxWidth().clickable { keysOpen = !keysOpen }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("Other sources", "Diğer kaynaklar"), color = T.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            PIcon("chevron", T.sub, 16.dp, Modifier.graphicsLayer { rotationZ = if (keysOpen) 180f else 0f })
+        }
+        if (keysOpen) {
+            PField(key, { key = it; SongId.setKey(ctx, it) }, tr("AudD key", "AudD anahtarı"), Modifier.fillMaxWidth().padding(top = 6.dp))
+            PField(acrHost, { acrHost = it; SongId.setAcr(ctx, acrHost, acrKey, acrSecret) }, tr("ACRCloud host", "ACRCloud host"), Modifier.fillMaxWidth().padding(top = 6.dp))
+            PField(acrKey, { acrKey = it; SongId.setAcr(ctx, acrHost, acrKey, acrSecret) }, tr("ACRCloud access key", "ACRCloud erişim anahtarı"), Modifier.fillMaxWidth().padding(top = 6.dp))
+            PField(acrSecret, { acrSecret = it; SongId.setAcr(ctx, acrHost, acrKey, acrSecret) }, tr("ACRCloud secret", "ACRCloud gizli anahtar"), Modifier.fillMaxWidth().padding(top = 6.dp))
+        }
     }
     // every song found, newest first: a tap plays it, the cross takes it off the list
     if (history.isNotEmpty()) PCard {
