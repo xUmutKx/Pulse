@@ -1283,29 +1283,37 @@ fun FilesSettings() {
     val openTool = com.umutk.pulse.LocalOpenTool.current
     // the chips above only change the values: store them, or the choice is lost on the next start
     androidx.compose.runtime.LaunchedEffect(fp.grid, fp.sort, fp.icon, fp.start, fp.cards, fp.folderCards, fp.rowSep) { fp.save(ctx) }
+    // the search line on top: with words in it only the settings whose names hold them are shown, sections opened out
+    var find by remember { mutableStateOf("") }
+    val q = find.trim().lowercase()
+    fun hit(vararg names: String?) = q.isEmpty() || names.any { it != null && it.lowercase().contains(q) }
+    com.umutk.pulse.PField(find, { find = it }, tr("Search settings", "Ayarlarda ara"), Modifier.fillMaxWidth())
     @Composable
     fun Ic(k: String) = PIcon(k, T.text, 22.dp)
     @Composable
-    fun Sec(title: String, k: String, open: Boolean = false, c: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) =
-        com.umutk.pulse.SetSection(title, { PIcon(k, Look.accent, 24.dp) }, open, c)
+    fun Sec(title: String, k: String, open: Boolean = false, c: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+        if (q.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(8.dp), content = c)
+        else com.umutk.pulse.SetSection(title, { PIcon(k, Look.accent, 24.dp) }, open, c)
+    }
     @Composable
-    fun SwRow(title: String, k: String, on: Boolean, desc: String? = null, f: (Boolean) -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
+    fun SwRow(title: String, k: String, on: Boolean, desc: String? = null, f: (Boolean) -> Unit) { if (hit(title, desc)) Row(verticalAlignment = Alignment.CenterVertically) {
         Ic(k)
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Text(title, color = T.text, fontSize = 15.sp)
             if (desc != null) Text(desc, color = T.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         com.umutk.pulse.PSwitch(on, { f(it); fp.save(ctx) })
-    }
+    } }
     @Composable
-    fun Chips(title: String, k: String, opts: List<String>, sel: Int, f: (Int) -> Unit) =
-        FilesPickRow(k, title, opts, sel, null) { f(it); fp.save(ctx) }
+    fun Chips(title: String, k: String, opts: List<String>, sel: Int, f: (Int) -> Unit) {
+        if (hit(title, *opts.toTypedArray())) FilesPickRow(k, title, opts, sel, null) { f(it); fp.save(ctx) }
+    }
     fun sp(c: android.content.Context) = com.umutk.pulse.filesPrefs(c)
     val top = android.os.Environment.getExternalStorageDirectory().path
     val folders = listOf("" to tr("Storage", "Depolama")) + listOf("DCIM", "Download", "Documents", "Pictures", "Music", "Movies").filter { java.io.File(top, it).isDirectory }.map { "$top/$it" to it }
     // a detailed example: what a root folder, a folder, a folder shown by name only and files show under their names with these choices
     // the preview is a closed section of its own (it took the whole top of the page before)
-    com.umutk.pulse.PCard { Sec(tr("Preview", "Önizleme"), "view") {
+    if (q.isEmpty()) com.umutk.pulse.PCard { Sec(tr("Preview", "Önizleme"), "view") {
         val now = System.currentTimeMillis()
         // one example row: an icon, the name, what the row shows under it, and the kind of place it stands for
         @Composable fun Example(icon: String, name: String, sub: String, caption: String) {

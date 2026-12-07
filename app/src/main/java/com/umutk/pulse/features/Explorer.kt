@@ -1021,7 +1021,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                 }
             }
             // a wide screen: the way back to the columns (the list view's own button; it is also in the menu)
-            if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 840 && !FilesPrefs.columns) Box(Modifier.size(40.dp).clickable { FilesPrefs.columns = true; FilesPrefs.save(ctx) }, contentAlignment = Alignment.Center) { ExGlyph(Icons.Outlined.ViewColumn, "columns", T.text, 22.dp) }
+            if (exColumnsFit() && !FilesPrefs.columns) Box(Modifier.size(40.dp).clickable { FilesPrefs.columns = true; FilesPrefs.save(ctx) }, contentAlignment = Alignment.Center) { ExGlyph(Icons.Outlined.ViewColumn, "columns", T.text, 22.dp) }
             // the search at the top looks through the whole phone (its own page, the field at the very top); the round button at the bottom left searches this folder
             Box(Modifier.size(40.dp).clickable { fsPage = true }, contentAlignment = Alignment.Center) { ExGlyph(Icons.Outlined.Search, "search", T.text, 22.dp) }
             Box {
@@ -1032,7 +1032,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                     @Composable fun row(label: String, ic: androidx.compose.ui.graphics.vector.ImageVector, checked: Boolean? = null, act: () -> Unit) =
                         ThemedMenuItem(label, { ovf = false; act() }, icon = ic, checked = checked)
                     row(if (FilesPrefs.grid) tr("List", "Liste") else tr("Grid", "Izgara"), if (FilesPrefs.grid) Icons.Outlined.ViewList else Icons.Outlined.GridView) { FilesPrefs.grid = !FilesPrefs.grid; FilesPrefs.save(ctx) }
-                    if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 840) row(tr("Columns", "Sütunlar"), Icons.Outlined.ViewColumn, FilesPrefs.columns) { FilesPrefs.columns = !FilesPrefs.columns; FilesPrefs.save(ctx) }
+                    if (exColumnsFit()) row(tr("Columns", "Sütunlar"), Icons.Outlined.ViewColumn, FilesPrefs.columns) { FilesPrefs.columns = !FilesPrefs.columns; FilesPrefs.save(ctx) }
                     row(tr("Icons for picked files", "Seçilenler için simgeler"), Icons.Outlined.GridView, FilesPrefs.selIcons) { FilesPrefs.selIcons = !FilesPrefs.selIcons; FilesPrefs.save(ctx) }
                     row(tr("Sort", "Sırala"), Icons.Outlined.Sort) { sortMenu = true }
                     row(tr("Hidden files", "Gizli dosyalar"), Icons.Outlined.Visibility, showHidden) { showHidden = !showHidden }
@@ -1128,7 +1128,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
         // a wide screen (a tablet turned sideways): columns, as in a file manager of a computer, instead of one list with an empty right side (the list view is one tap away)
-        val columnsNow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 840 && FilesPrefs.columns && !recentView && arcFile == null && resultsFor == null && !searchOpen && sel.isEmpty() && query.isBlank()
+        val columnsNow = exColumnsFit() && FilesPrefs.columns && !recentView && arcFile == null && resultsFor == null && !searchOpen && sel.isEmpty() && query.isBlank()
         if (columnsNow) ExColumnsPane(dir, top, showHidden, onGo = { go(it) }, onOpen = { openFile(it) }, onList = { FilesPrefs.columns = false; FilesPrefs.save(ctx) }, onMenu = { drawer = true }, filter = filtNow, onFilter = { sortMenu = true })
         else Column(Modifier.fillMaxSize().onGloballyPositioned { ExScroll.viewTop = it.positionInRoot().y }.nestedScroll(pullConn).verticalScroll(exScroll).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         // the bookmarked folders as a row of chips above the list: off by default (it took room at the top; they are in the menu), a setting turns it on
@@ -3349,4 +3349,12 @@ private fun ExPeek(f: File, top: File) {
             }
         }
     }
+}
+
+
+/** The column view fits: a tablet, or any phone turned sideways (it is the default there). */
+@Composable
+internal fun exColumnsFit(): Boolean {
+    val c = androidx.compose.ui.platform.LocalConfiguration.current
+    return c.screenWidthDp >= 840 || (c.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE && c.screenWidthDp >= 560)
 }
