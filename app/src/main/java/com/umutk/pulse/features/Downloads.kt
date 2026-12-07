@@ -1480,11 +1480,14 @@ private fun category(f: File): String = when (f.extension.lowercase()) {
 fun DownloadsPage() {
     // the download manager's own look: AMOLED black by default (Downloads.amoled), else the app's look; swapped into Look.resolved
     // while the page is on screen and put back when it leaves (the same way the Files page does it)
-    @Suppress("UNUSED_EXPRESSION") com.umutk.pulse.Look.theme
-    val savedLook = remember { com.umutk.pulse.Look.resolved }
-    com.umutk.pulse.Look.resolved = if (Downloads.amoled) com.umutk.pulse.amoledWindow() else savedLook
-    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { com.umutk.pulse.Look.resolved = savedLook } }
-    if (Downloads.amoled) androidx.compose.runtime.CompositionLocalProvider(
+    // Only a Material look turns AMOLED black here: a Windows look (95 ... 11) keeps its own windows, controls and colours (swapping it in made
+    // the page, and the Pulse rail beside it, Material)
+    val th = com.umutk.pulse.Look.theme
+    val savedLook = remember(th) { com.umutk.pulse.Look.resolved }
+    val black = Downloads.amoled && (savedLook ?: th).material
+    if (black) com.umutk.pulse.Look.resolved = com.umutk.pulse.amoledWindow()
+    androidx.compose.runtime.DisposableEffect(th, black) { onDispose { if (black) com.umutk.pulse.Look.resolved = savedLook } }
+    if (black) androidx.compose.runtime.CompositionLocalProvider(
         com.umutk.pulse.LocalWindowLook provides com.umutk.pulse.amoledBlackWindow(),
         androidx.compose.material3.LocalContentColor provides Color.White,
     ) { Box(Modifier.fillMaxSize().background(Color.Black)) { DownloadsPageBody() } } else DownloadsPageBody()
