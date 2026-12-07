@@ -2198,11 +2198,11 @@ private fun EmojiPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.
             // the bottom row sits a notch higher (the thumb reaches it), with a space bar between "abc" and the delete key
             if (!th.samsung) Row(Modifier.fillMaxWidth().padding(bottom = 12.dp).height(keyH * .8f), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.width(56.dp).fillMaxHeight().clickable { act.page(0) }, contentAlignment = Alignment.Center) { Text("abc", color = th.text, fontSize = 17.sp) }
-                // the space bar is there but unseen until it is pressed; the delete key stands higher, its foot level with the top of the space bar
+                // the space bar is there but unseen until it is pressed (it types the invisible "ㅤ", U+3164); the delete key stands higher, its foot level with the top of the space bar
                 val spaceSrc = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                 val spaceDown by spaceSrc.collectIsPressedAsState()
                 Box(Modifier.weight(1f).padding(horizontal = 8.dp, vertical = 5.dp).fillMaxHeight().clip(RoundedCornerShape(10.dp))
-                    .background(if (spaceDown) th.special else Color.Transparent).clickable(spaceSrc, null) { act.space() })
+                    .background(if (spaceDown) th.special else Color.Transparent).clickable(spaceSrc, null) { act.typeRaw("\u3164") })
                 Box(Modifier.width(56.dp).fillMaxHeight().offset(y = -(keyH * .4f)).clickable { act.backspace() }, contentAlignment = Alignment.Center) { Icon(kbIcon(th, "Backspace"), null, tint = th.text, modifier = Modifier.size(26.dp)) }
             }
         }

@@ -3187,6 +3187,13 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         lastWasSpace = false
     }
 
+    override fun typeRaw(s: String) {
+        val c = currentInputConnection ?: return
+        finishWord("", false)
+        c.commitText(s, 1)
+        lastWasSpace = false
+    }
+
     override fun paste(s: String) {
         val c = currentInputConnection ?: return
         finishWord("", false)

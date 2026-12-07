@@ -209,6 +209,8 @@ interface KbActions {
     fun menu(id: String)
     fun feedback()
     fun emoji(e: String)
+    /** Types [s] as it is, without touching the word before it (the emoji page's space bar types the invisible "ㅤ"). */
+    fun typeRaw(s: String) {}
     fun paste(s: String)
     fun glide(letters: String)
     fun extraKey(id: String)
