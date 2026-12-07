@@ -123,6 +123,7 @@ fun SubScreen(id: String, back: () -> Unit) {
             else com.umutk.pulse.features.DnsSettings() }
         (id == "troubleshoot") && (BuildConfig.APP_CORE) -> { androidx.activity.compose.BackHandler { back() }; com.umutk.pulse.features.doctor.TroubleshootScreen(back) }
         (id == "goodlock") && (BuildConfig.APP_CORE) -> com.umutk.pulse.extras.goodlock.GoodLockHub(back)
+        (id == "setedit") && (BuildConfig.APP_CORE) -> com.umutk.pulse.extras.goodlock.SysSetPage(back)
         (id == "buds") && (BuildConfig.APP_CORE) -> com.umutk.pulse.extras.buds.DeviceManagerScreen(back)
         (id == "clock") && (BuildConfig.APP_CLOCK) -> com.umutk.pulse.extras.lucid.LucidClockScreen(back)
         (id == "radio") && (BuildConfig.APP_CORE) -> com.umutk.pulse.extras.radio.RadioScreen(back)

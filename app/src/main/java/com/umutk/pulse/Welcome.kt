@@ -339,12 +339,12 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "search" to tr("Circle to Search: flick up for Pulse's own full-screen results, search bar on top, history, straightened text, own AI answer (never Google's page).", "Circle to Search: yukarı fırlat, Pulse'un kendi tam ekran sonuçları; üstte arama çubuğu, geçmiş, düzleştirilen metin, kendi AI cevabı (Google sayfası asla)."),
-    "play" to tr("YouTube: smooth home feed, channel names instead of codes.", "YouTube: akıcı ana sayfa, kod yerine kanal adları."),
-    "meal" to tr("Toolkit: Meal menu with dish pictures, calendar and 11:30 / 18:30 notices.", "Araçlar: yemek fotoğraflı Yemek menüsü, takvim ve 11:30 / 18:30 bildirimleri."),
-    "keyboard" to tr("Keyboard: five full rows of recent emoji; one clipboard item per text.", "Klavye: beş tam satır son emoji; her metin için tek pano öğesi."),
-    "note" to tr("Notes: Saved page shared by keyboard and Circle to Search.", "Notlar: klavye ve Circle to Search ile ortak Kaydedilenler sayfası."),
-    "home" to tr("Launcher: bigger icons in landscape; Game Hub search above hidden games.", "Başlatıcı: yatayda büyük ikonlar; Game Hub'da gizli oyunların üstünde arama."),
+    "tune" to tr("SetEdit: phone settings with plain names, search and one-tap undo; display size, animations, developer options, status bar.", "SetEdit: sade adlı, aramalı ve tek dokunuşla geri alınan telefon ayarları; ekran boyutu, animasyonlar, geliştirici seçenekleri, durum çubuğu."),
+    "search" to tr("Circle to Search: cleaner AI answer, web results above pictures, translate every language at once.", "Circle to Search: temiz AI cevabı, resimlerin üstünde web sonuçları, tüm dilleri aynı anda çeviri."),
+    "apps" to tr("Launcher: move apps and folders in the drawer again; folder names; 5% side margin.", "Başlatıcı: çekmecede uygulama ve klasörler yeniden taşınır; klasör adları; %5 kenar boşluğu."),
+    "music" to tr("Lock screen lyrics stay on after the screen wakes.", "Kilit ekranı sözleri ekran açılınca kaybolmaz."),
+    "battery" to tr("Game Hub menu service stops between games.", "Game Hub menü hizmeti oyunlar arasında durur."),
+    "calendar" to tr("Meal menu refreshes every Monday by itself.", "Yemek menüsü her pazartesi kendini yeniler."),
 )
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable

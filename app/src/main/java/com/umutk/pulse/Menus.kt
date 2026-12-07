@@ -13,6 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.PlayCircle
@@ -161,6 +162,8 @@ object ToolPlace {
         Tool("troubleshoot", "Device troubleshoot", "Cihaz sorun giderme", "troubleshoot", true, "shieldOk", Icons.Outlined.HealthAndSafety, "hidden"),
         Tool("clock", "Clock", "Saat", "clock", true, "timer", Icons.Outlined.AccessTime, "extra"),
         Tool("goodlock", "Good Lock", "Good Lock", "goodlock", true, "gridView", Icons.Outlined.Widgets, "extra"),
+        // SetEdit-like system settings, an app of its own in Pulse (on by default)
+        Tool("setedit", "SetEdit", "SetEdit", "setedit", true, "tune", Icons.Outlined.Tune, "extra"),
         Tool("buds", "Device manager", "Cihaz yöneticisi", "buds", true, "volume", Icons.Outlined.Headphones, "extra"),
         // the launcher's settings: its Extra apps row (Settings card and the ⋮ Apps group) left with the old "HomeLauncher" alias in 0.10.134 and is back, on by default
         Tool("launcher", "Launcher", "Ana ekran", "launcher", true, "apps", Icons.Outlined.Apps, "extra"),
