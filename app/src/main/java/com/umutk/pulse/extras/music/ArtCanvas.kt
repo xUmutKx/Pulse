@@ -40,6 +40,11 @@ import java.net.URLEncoder
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
+/*
+ * The Apple Music catalog route (the web player's own token, editorialVideo) and Spotify's current canvas query (Pathfinder "canvas",
+ * client token, the canvaz-cache fallback with a phone client's agent) follow BitChord by Kushagra Singh (github.com/kushagrasinghx/BitChord, GPL-3.0).
+ */
+
 /**
  * Moving album art behind the now-playing page, for any song (the phone's own too):
  *  - Apple Music animated artwork: the album is found in the iTunes catalogue and its page's motion video (HLS) is played.
@@ -81,7 +86,64 @@ object ArtCanvas {
     }
 
     // ---------------- Apple Music ----------------
+    private const val WEB_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
+    @Volatile private var appleTok: String? = null
+    @Volatile private var appleTokUntil = 0L
+    @Volatile private var appleRetryAt = 0L
+
+    private fun webGet(url: String, headers: Map<String, String> = emptyMap()): Pair<Int, String?> = runCatching {
+        val b = Request.Builder().url(url).header("User-Agent", WEB_UA); headers.forEach { (k, v) -> b.header(k, v) }
+        http.newCall(b.build()).execute().use { r -> r.code to (if (r.isSuccessful) r.body?.string() else null) }
+    }.getOrDefault(-1 to null)
+
+    private fun jwtPart(jwt: String, i: Int) = runCatching { String(android.util.Base64.decode(jwt.split(".")[i], android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING)) }.getOrDefault("")
+
+    /** The anonymous token of Apple's web player, read out of its own script (it changes every few weeks). */
+    @Synchronized private fun appleToken(): String? {
+        val now = System.currentTimeMillis()
+        appleTok?.let { if (now < appleTokUntil - 60_000) return it }
+        if (now < appleRetryAt) return null
+        val html = webGet("https://music.apple.com/us/browse").second.orEmpty()
+        for (path in Regex("""/assets/index(?:-legacy)?[~-][A-Za-z0-9_-]+\.js""").findAll(html).map { it.value }.distinct()) {
+            val js = webGet("https://music.apple.com$path").second ?: continue
+            val c = Regex("""ey[A-Za-z0-9_-]+\.ey[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+""").findAll(js).map { it.value }.distinct()
+                .mapNotNull { j -> Regex("\"exp\"\\s*:\\s*(\\d+)").find(jwtPart(j, 1))?.groupValues?.get(1)?.toLongOrNull()?.let { j to it * 1000 } }.filter { it.second > now }.toList()
+            val pick = c.firstOrNull { jwtPart(it.first, 0).contains("WebPlayKid") || jwtPart(it.first, 1).contains("AMPWebPlay") } ?: c.firstOrNull() ?: continue
+            appleTok = pick.first; appleTokUntil = pick.second
+            return pick.first
+        }
+        appleRetryAt = now + 30 * 60_000L
+        return null
+    }
+
+    private fun motion(v: JSONObject?): String? {
+        if (v == null) return null
+        fun link(k: String) = v.optJSONObject(k)?.let { a -> listOf("video", "videoUrl", "hlsUrl", "url").map { a.optString(it) }.firstOrNull { it.startsWith("http") } }
+        // the tall one fills a phone's page; the square one is the cover itself moving
+        return link("motionDetailTall") ?: link("motionTallVideo3x4") ?: link("motionDetailSquare") ?: link("motionSquareVideo1x1") ?: link("motionDetailRaw")
+    }
+
     private fun appleMotion(title: String, artist: String, album: String?): String? {
+        appleToken()?.let { tok ->
+            val sf = java.util.Locale.getDefault().country.takeIf { it.length == 2 }?.lowercase() ?: "us"
+            val term = URLEncoder.encode(buildString { if (!title.contains(artist, true)) append(artist).append(' '); append(title); if (!album.isNullOrBlank() && !title.contains(album, true)) append(' ').append(album) }, "UTF-8")
+            val h = mapOf("Authorization" to "Bearer $tok", "Origin" to "https://music.apple.com", "Referer" to "https://music.apple.com/")
+            val (code, body) = webGet("https://amp-api.music.apple.com/v1/catalog/$sf/search?term=$term&types=songs&limit=10&extend=editorialVideo&include=albums", h)
+            if (code == 401) synchronized(this) { appleTok = null; appleTokUntil = 0 }
+            val songs = body?.let { runCatching { JSONObject(it).optJSONObject("results")?.optJSONObject("songs")?.optJSONArray("data") }.getOrNull() }
+            if (songs != null) for (i in 0 until songs.length()) {
+                val song = songs.optJSONObject(i) ?: continue
+                val at = song.optJSONObject("attributes") ?: continue
+                val an = at.optString("artistName"); val sn = at.optString("name")
+                if (!(an.contains(artist.trim(), true) || artist.contains(an, true))) continue
+                if (!(sn.contains(title.trim(), true) || title.contains(sn, true))) continue
+                motion(at.optJSONObject("editorialVideo"))?.let { return it }
+                val albumId = song.optJSONObject("relationships")?.optJSONObject("albums")?.optJSONArray("data")?.optJSONObject(0)?.optString("id")?.takeIf { it.isNotBlank() } ?: continue
+                val ab = webGet("https://amp-api.music.apple.com/v1/catalog/$sf/albums/$albumId?extend=editorialVideo", h).second ?: continue
+                motion(runCatching { JSONObject(ab).optJSONArray("data")?.optJSONObject(0)?.optJSONObject("attributes")?.optJSONObject("editorialVideo") }.getOrNull())?.let { return it }
+            }
+        }
+        // no token: the album's page carries the same video address
         val term = URLEncoder.encode("$artist ${album?.takeIf { it.isNotBlank() } ?: title}", "UTF-8")
         val js = get("https://itunes.apple.com/search?term=$term&entity=${if (album.isNullOrBlank()) "song" else "album"}&limit=5") ?: return null
         val res = JSONObject(js).optJSONArray("results") ?: return null
@@ -91,8 +153,6 @@ object ArtCanvas {
             val page = o.optString("collectionViewUrl").substringBefore('?').ifBlank { continue }
             val html = get(page) ?: continue
             val m = Regex("""https://mvod\.itunes\.apple\.com/[^"'\s\\]+?\.m3u8""").findAll(html).map { it.value }.toList()
-            // the square one (the cover itself moving) before the tall one
-            m.firstOrNull { !it.contains("tall", true) }?.let { return it }
             m.firstOrNull()?.let { return it }
         }
         return null
@@ -100,6 +160,9 @@ object ArtCanvas {
 
     // ---------------- Spotify ----------------
     /** The web player's access token for the signed-in person, read from a hidden web player page (its own requests carry it). Cached ~50 min. Blocking (not on the main thread). */
+    @Volatile private var clientTok: String? = null
+    private fun clientToken(c: Context): String? = clientTok ?: sp(c).getString("ctok", null)
+
     @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
     fun spotifyToken(c: Context): String? {
         val dc = spDc(c).ifBlank { return null }
@@ -115,13 +178,17 @@ object ArtCanvas {
                 CookieManager.getInstance().setCookie("https://open.spotify.com", "sp_dc=$dc; Domain=.spotify.com; Path=/; Secure")
                 val w = WebView(c.applicationContext); web = w
                 w.settings.javaScriptEnabled = true; w.settings.domStorageEnabled = true; w.settings.userAgentString = UA
-                w.addJavascriptInterface(object { @JavascriptInterface fun tok(t: String) { if (token == null && t.length > 40) { token = t; done.countDown() } } }, "PulseTok")
+                w.addJavascriptInterface(object {
+                    @JavascriptInterface fun tok(t: String) { if (token == null && t.length > 40) { token = t; if (clientTok != null) done.countDown() else main.postDelayed({ done.countDown() }, 4000) } }
+                    @JavascriptInterface fun ct(t: String) { if (t.length > 20) { clientTok = t; p.edit().putString("ctok", t).apply(); if (token != null) done.countDown() } }
+                }, "PulseTok")
                 val hook = """
                     (function(){ if (window.__pt) return; window.__pt = 1;
-                      function take(h){ try { var a = h && (h.authorization || h.Authorization || (h.get && (h.get('authorization')))); if (a && a.indexOf('Bearer ') == 0) PulseTok.tok(a.substring(7)); } catch(e){} }
+                      function take(h){ try { var a = h && (h.authorization || h.Authorization || (h.get && (h.get('authorization')))); if (a && a.indexOf('Bearer ') == 0) PulseTok.tok(a.substring(7));
+                        var ct = h && (h['client-token'] || h['Client-Token'] || (h.get && h.get('client-token'))); if (ct) PulseTok.ct(ct); } catch(e){} }
                       var f = window.fetch; window.fetch = function(u, o){ try { take(o && o.headers); if (u && u.headers) take(u.headers); } catch(e){}
                         var r = f.apply(this, arguments); try { var s = (typeof u == 'string') ? u : (u && u.url); if (s && s.indexOf('/api/token') >= 0) r.then(function(x){ x.clone().json().then(function(j){ if (j.accessToken) PulseTok.tok(j.accessToken); }); }); } catch(e){} return r; };
-                      var sh = XMLHttpRequest.prototype.setRequestHeader; XMLHttpRequest.prototype.setRequestHeader = function(k, v){ if (k && k.toLowerCase() == 'authorization' && v && v.indexOf('Bearer ') == 0) PulseTok.tok(v.substring(7)); return sh.apply(this, arguments); };
+                      var sh = XMLHttpRequest.prototype.setRequestHeader; XMLHttpRequest.prototype.setRequestHeader = function(k, v){ if (k && k.toLowerCase() == 'authorization' && v && v.indexOf('Bearer ') == 0) PulseTok.tok(v.substring(7)); if (k && k.toLowerCase() == 'client-token' && v) PulseTok.ct(v); return sh.apply(this, arguments); };
                     })();
                 """.trimIndent()
                 if (androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.DOCUMENT_START_SCRIPT))
@@ -149,19 +216,55 @@ object ArtCanvas {
         return items.optJSONObject(0)?.optString("id")
     }
 
+    private const val CANVAS_HASH = "575138ab27cd5c1b3e54da54d0a7cc8d85485402de26340c2145f0f6bb5e7a9f"
+    @Volatile private var liveHash: String? = null
+    @Volatile private var hashAt = 0L
+
+    /** The web player's current hash of its "canvas" query, read from its scripts (a rebuild changes it); the last known one otherwise. */
+    private fun canvasHash(force: Boolean = false): String {
+        val now = System.currentTimeMillis()
+        if (!force && hashAt != 0L && now - hashAt < (if (liveHash != null) 12 * 3_600_000L else 30 * 60_000L)) return liveHash ?: CANVAS_HASH
+        hashAt = now
+        val html = get("https://open.spotify.com/").orEmpty()
+        for (u in Regex("""https://open\.spotifycdn\.com/cdn/build/web-player/[A-Za-z0-9._~-]+\.js""").findAll(html).map { it.value }.distinct().take(8)) {
+            val js = get(u) ?: continue
+            Regex("""["'](\w+)["']\s*,\s*["']query["']\s*,\s*["']([0-9a-f]{64})["']""").findAll(js).firstOrNull { it.groupValues[1] == "canvas" }?.let { liveHash = it.groupValues[2]; return it.groupValues[2] }
+        }
+        return liveHash ?: CANVAS_HASH
+    }
+
     private fun spotifyCanvas(c: Context, title: String, artist: String): String? {
         val tok = spotifyToken(c) ?: return null
         val id = spotifyTrackId(tok, title, artist) ?: return null
-        // canvaz-cache takes a protobuf: EntityCanvazRequest { repeated Entity entities = 1 { string entity_uri = 1 } }
-        val uri = "spotify:track:$id".toByteArray()
-        val inner = byteArrayOf(0x0A, uri.size.toByte()) + uri
-        val body = byteArrayOf(0x0A, inner.size.toByte()) + inner
+        val uri = "spotify:track:$id"
+        val ct = clientToken(c)
+        // the way today's web player asks: the "canvas" query of Pathfinder
+        fun ask(hash: String): Pair<String?, Boolean> {
+            val body = JSONObject().put("operationName", "canvas").put("variables", JSONObject().put("trackUri", uri))
+                .put("extensions", JSONObject().put("persistedQuery", JSONObject().put("version", 1).put("sha256Hash", hash))).toString()
+            val b = Request.Builder().url("https://api-partner.spotify.com/pathfinder/v2/query").header("Authorization", "Bearer $tok").header("App-Platform", "WebPlayer")
+                .header("Accept", "application/json").header("User-Agent", WEB_UA).post(body.toByteArray().toRequestBody("application/json".toMediaType()))
+            ct?.let { b.header("Client-Token", it) }
+            val txt = runCatching { http.newCall(b.build()).execute().use { it.body?.string() } }.getOrNull() ?: return null to false
+            val root = runCatching { JSONObject(txt) }.getOrNull() ?: return null to false
+            val stale = root.optJSONArray("errors")?.toString()?.contains("PersistedQueryNotFound") == true
+            val url = root.optJSONObject("data")?.optJSONObject("trackUnion")?.optJSONObject("canvas")?.optString("url")
+            return url?.takeIf { it.startsWith("https://") && Regex("""\.mp4(?:[?#]|$)""", RegexOption.IGNORE_CASE).containsMatchIn(it) } to stale
+        }
+        val (u1, stale) = ask(canvasHash())
+        u1?.let { return it }
+        if (stale) ask(canvasHash(force = true)).first?.let { return it }
+        // the older route: canvaz-cache takes a protobuf (EntityCanvazRequest { entities = 1 { entity_uri = 1 } }) and answers a phone client
+        val ub = uri.toByteArray()
+        val inner = byteArrayOf(0x0A, ub.size.toByte()) + ub
+        val pb = byteArrayOf(0x0A, inner.size.toByte()) + inner
         val req = Request.Builder().url("https://spclient.wg.spotify.com/canvaz-cache/v0/canvases")
-            .header("Authorization", "Bearer $tok").header("Accept", "application/protobuf").header("App-Platform", "WebPlayer").header("User-Agent", UA)
-            .post(body.toRequestBody("application/x-protobuf".toMediaType())).build()
+            .header("Authorization", "Bearer $tok").header("Accept", "application/protobuf").header("Accept-Language", "en")
+            .header("User-Agent", "Spotify/9.0.34.593 iOS/18.4 (iPhone15,3)").apply { ct?.let { header("Client-Token", it) } }
+            .post(pb.toRequestBody("application/x-protobuf".toMediaType())).build()
         val bytes = runCatching { http.newCall(req).execute().use { r -> if (r.isSuccessful) r.body?.bytes() else null } }.getOrNull() ?: return null
-        val s = String(bytes, Charsets.ISO_8859_1)
-        return Regex("""https://canvaz\.scdn\.co/[A-Za-z0-9/_\-.]+\.mp4""").find(s)?.value
+        val str = String(bytes, Charsets.ISO_8859_1)
+        return Regex("""https://[^"'\s\x00-\x1F]+\.cnvs\.mp4""").find(str)?.value ?: Regex("""https://canvaz\.scdn\.co/[A-Za-z0-9/_\-.]+\.mp4""").find(str)?.value
     }
 
     /**
