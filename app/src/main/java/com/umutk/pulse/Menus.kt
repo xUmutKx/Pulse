@@ -164,9 +164,9 @@ object ToolPlace {
         Tool("clock", "Clock", "Saat", "clock", true, "timer", Icons.Outlined.AccessTime, "extra"),
         Tool("goodlock", "Good Lock", "Good Lock", "goodlock", true, "gridView", Icons.Outlined.Widgets, "extra"),
         // SetEdit-like system settings, an app of its own in Pulse (on by default)
-        Tool("setedit", "SetEdit", "SetEdit", "setedit", true, "tune", Icons.Outlined.Tune, "extra"),
+        Tool("setedit", "SetEdit", "SetEdit", "setedit", true, "tune", Icons.Outlined.Tune, "hidden"),
         // photo, video and sound editor in ArtCraft's look
-        Tool("studio", "Studio", "Stüdyo", "studio", true, "image", Icons.Outlined.MovieFilter, "extra"),
+        Tool("studio", "Studio", "Stüdyo", "studio", true, "video", Icons.Outlined.MovieFilter, "hidden"),
         Tool("buds", "Device manager", "Cihaz yöneticisi", "buds", true, "volume", Icons.Outlined.Headphones, "extra"),
         // the launcher's settings: its Extra apps row (Settings card and the ⋮ Apps group) left with the old "HomeLauncher" alias in 0.10.134 and is back, on by default
         Tool("launcher", "Launcher", "Ana ekran", "launcher", true, "apps", Icons.Outlined.Apps, "extra"),
@@ -319,8 +319,8 @@ fun MenuOverflow(host: MenuHost, color: Color) {
     var open by remember { mutableStateOf(false) }
     var seenMore by remember { mutableIntStateOf(ChromeKeys.moreTick) }
     LaunchedEffect(ChromeKeys.moreTick) { if (ChromeKeys.moreTick != seenMore) { seenMore = ChromeKeys.moreTick; open = !open } }
-    // Extra apps stays open when the menu opens; the other groups are shown as they are
-    var extra by rememberSaveable { mutableStateOf(true) }
+    // Extra apps is folded when the menu opens (a short menu); the other groups are shown as they are
+    var extra by rememberSaveable { mutableStateOf(false) }
     val w = LocalWindowLook.current
     Box {
         MoreIcon(color, 22.dp, Modifier.clickable { open = true }.padding(horizontal = 8.dp, vertical = 2.dp))

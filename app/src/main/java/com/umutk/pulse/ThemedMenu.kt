@@ -82,7 +82,8 @@ fun ThemedMenu(expanded: Boolean, onDismiss: () -> Unit, content: @Composable Co
     CompositionLocalProvider(LocalMenuStyle provides s) {
         DropdownMenu(
             expanded, onDismiss,
-            modifier = (if (s.border != null) Modifier.border(s.border, s.shape) else Modifier).then(s.edge),
+            // never taller than most of the screen: a long menu scrolls like a list instead of running off the bottom
+            modifier = (if (s.border != null) Modifier.border(s.border, s.shape) else Modifier).then(s.edge).heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .8f).dp),
             shape = s.shape, containerColor = s.bg, tonalElevation = 0.dp, content = content,
             // not focusable: the activity keeps the keys, so the volume keys still reach MainActivity while a menu is open (they close it) instead of changing the volume
             properties = androidx.compose.ui.window.PopupProperties(focusable = false),
