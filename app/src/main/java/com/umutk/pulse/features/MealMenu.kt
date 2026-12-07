@@ -356,6 +356,25 @@ object MealMenu {
     }
 
     // ---- the calendar ----
+    /**
+     * Puts the day straight into the phone's calendar (no calendar screen in between): an all-day event on the calendar chosen as default in
+     * Pulse's Calendar, else the first one that can be written. A day already there is not added twice. False without the calendar permission.
+     */
+    fun toCalendarDirect(c: Context, d: Day): Boolean {
+        if (c.checkSelfPermission(android.Manifest.permission.WRITE_CALENDAR) != android.content.pm.PackageManager.PERMISSION_GRANTED) return false
+        return runCatching {
+            val cals = com.umutk.pulse.CalData.calendars(c).filter { it.writable }
+            runCatching { com.umutk.pulse.CalPrefs.load(c) }
+            val cal = cals.firstOrNull { it.id == com.umutk.pulse.CalPrefs.defCal } ?: cals.firstOrNull() ?: return@runCatching false
+            val day = if (d.key.isEmpty()) Calendar.getInstance() else d.key.split('-').map { it.toInt() }.let { (y, m, dd) -> Calendar.getInstance().apply { clear(); set(y, m - 1, dd, 0, 0) } }
+            val s = day.timeInMillis; val e = s + 24 * 60 * 60_000L
+            val title = tr("Menu", "Yemek") + ": " + d.dishes.take(3).joinToString(", ") { it.name }
+            if (com.umutk.pulse.CalData.events(c, s, e).any { it.title == title }) return@runCatching true
+            val desc = d.dishes.joinToString("\n") { "• " + it.name + (if (it.note.isNotEmpty()) " (${it.note})" else "") + (if (it.kcal > 0) " · ${it.kcal} kcal" else "") }
+            com.umutk.pulse.CalData.save(c, 0L, cal.id, title, "", desc, true, s, e, null, emptyList())
+        }.getOrDefault(false)
+    }
+
     fun toCalendar(c: Context, d: Day) {
         val cal = if (d.key.isEmpty()) Calendar.getInstance() else d.key.split('-').map { it.toInt() }.let { (y, m, dd) -> Calendar.getInstance().apply { clear(); set(y, m - 1, dd, 12, 0) } }
         val i = Intent(Intent.ACTION_INSERT).setData(android.provider.CalendarContract.Events.CONTENT_URI)
@@ -475,6 +494,21 @@ internal fun MealMenuTool() {
         }
     }
     LaunchedEffect(Unit) { if (url.isNotBlank()) go() }
+    // the menu goes into the calendar directly; the permission is asked once, without it the calendar's own screen opens
+    var waiting by remember { mutableStateOf<List<MealMenu.Day>>(emptyList()) }
+    fun put(list: List<MealMenu.Day>) {
+        scope.launch {
+            val n = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { list.count { MealMenu.toCalendarDirect(ctx, it) } }
+            if (n > 0) android.widget.Toast.makeText(ctx, tr("Added to the calendar", "Takvime eklendi") + if (list.size > 1) " ($n)" else "", android.widget.Toast.LENGTH_SHORT).show()
+            else list.firstOrNull()?.let { MealMenu.toCalendar(ctx, it) }
+        }
+    }
+    val perm = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { put(waiting) }
+    fun addDays(list: List<MealMenu.Day>) {
+        if (list.isEmpty()) return
+        if (ctx.checkSelfPermission(android.Manifest.permission.WRITE_CALENDAR) == android.content.pm.PackageManager.PERMISSION_GRANTED) put(list)
+        else { waiting = list; perm.launch(arrayOf(android.Manifest.permission.READ_CALENDAR, android.Manifest.permission.WRITE_CALENDAR)) }
+    }
     fun hm(m: Int) = "%02d:%02d".format(m / 60, m % 60)
     fun askTime(cur: Int, set: (Int) -> Unit) {
         android.app.TimePickerDialog(ctx, { _, h, mi -> set(h * 60 + mi) }, cur / 60, cur % 60, true).show()
@@ -503,7 +537,9 @@ internal fun MealMenuTool() {
                 val kcal = day.dishes.sumOf { it.kcal }
                 if (kcal > 0) Text("$kcal kcal", color = T.sub, fontSize = 13.sp)
                 Spacer(Modifier.width(8.dp))
-                Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable { MealMenu.toCalendar(ctx, day) }, contentAlignment = Alignment.Center) { PIcon("calendar", T.text, 20.dp) }
+                Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable { addDays(listOf(day)) }, contentAlignment = Alignment.Center) { PIcon("calendar", T.text, 20.dp) }
+                // every day of the menu at once
+                if (days.size > 1) Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable { addDays(days.filter { it.key.isNotEmpty() }) }, contentAlignment = Alignment.Center) { PIcon("selectAll", T.text, 20.dp) }
             }
             day.dishes.forEach { d -> DishRow(d) }
         }
