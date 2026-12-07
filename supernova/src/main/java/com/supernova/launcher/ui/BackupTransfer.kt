@@ -32,12 +32,12 @@ class BackupTransfer(
     private val onImported: () -> Unit = {}
 ) {
     private val exportLauncher =
-        activity.registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        activity.registerForActivityResult(com.supernova.launcher.ui.PulsePicker.CreateDocument("application/json")) { uri ->
             if (uri != null) export(uri)
         }
 
     private val importLauncher =
-        activity.registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        activity.registerForActivityResult(com.supernova.launcher.ui.PulsePicker.OpenDocument()) { uri ->
             if (uri != null) import(uri)
         }
 

@@ -509,7 +509,7 @@ class LauncherActivity :
     // behind the picker (a theme flip at sunset) keeps it. The picker has
     // made the file by the time it answers: when the process died meanwhile
     // and the image with it, that empty file goes again.
-    private val exportPngLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
+    private val exportPngLauncher = registerForActivityResult(com.supernova.launcher.ui.PulsePicker.CreateDocument("image/png")) { uri ->
         val bitmap = viewModel.pendingExportPng
         viewModel.pendingExportPng = null
         if (uri == null) return@registerForActivityResult
@@ -555,7 +555,7 @@ class LauncherActivity :
     // up front; the sheet that wants the result parks its callback here.
     private var photoPickCallback: ((android.net.Uri?) -> Unit)? = null
     private val pickPhotoLauncher =
-        registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        registerForActivityResult(com.supernova.launcher.ui.PulsePicker.PickVisualMedia()) { uri ->
             photoPickCallback?.invoke(uri)
             photoPickCallback = null
         }
@@ -563,7 +563,7 @@ class LauncherActivity :
     // The system file picker reaches every storage provider and file manager,
     // where the photo picker shows only the media library.
     private val pickPhotoFileLauncher =
-        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        registerForActivityResult(com.supernova.launcher.ui.PulsePicker.OpenDocument()) { uri ->
             photoPickCallback?.invoke(uri)
             photoPickCallback = null
         }
@@ -585,12 +585,12 @@ class LauncherActivity :
     // every storage provider and file manager, where the photo picker shows
     // only the media library.
     private val pickWallpaperFileLauncher =
-        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        registerForActivityResult(com.supernova.launcher.ui.PulsePicker.OpenDocument()) { uri ->
             if (uri != null) openWallpaperCrop(uri)
         }
 
     private val saveApkLauncher = registerForActivityResult(
-        ActivityResultContracts.CreateDocument("application/vnd.android.package-archive")
+        com.supernova.launcher.ui.PulsePicker.CreateDocument("application/vnd.android.package-archive")
     ) { uri ->
         val pending = pendingApk
         pendingApk = null
