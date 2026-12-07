@@ -40,7 +40,10 @@ private class StoreRow(val name: String, val path: String, val bytes: Long, val 
 private fun storeRows(ctx: Context): List<StoreRow> {
     val base = ctx.applicationInfo.dataDir
     val out = ArrayList<StoreRow>()
-    listOf("files" to ctx.filesDir, "cache" to ctx.cacheDir).forEach { (group, dir) ->
+    // the app's own folders beside files and cache (web pages' data, databases, settings, the no-backup folder) and its folder on shared storage
+    val side = java.io.File(base).listFiles()?.filter { it.isDirectory && it.name !in setOf("files", "cache", "lib") }.orEmpty().map { it.name to it }
+    val ext = listOfNotNull(ctx.getExternalFilesDir(null)?.let { "external" to it }, ctx.externalCacheDir?.let { "external-cache" to it })
+    (listOf("files" to ctx.filesDir, "cache" to ctx.cacheDir) + side + ext).forEach { (group, dir) ->
         dir.listFiles()?.forEach { f ->
             val files = runCatching { f.walkTopDown().filter { it.isFile }.map { it.relativeTo(f).path.replace('\\', '/') to it.length() }.toList() }.getOrDefault(emptyList())
             val bytes = files.sumOf { it.second }
@@ -65,7 +68,20 @@ private fun storeRows(ctx: Context): List<StoreRow> {
 
 /** The group a folder of Pulse's data belongs to, for the summary at the top. */
 private fun catOf(r: StoreRow): String = when {
-    r.path.contains("/cache/") -> tr("Temporary (cache)", "Geçici (önbellek)")
+    r.path.contains("/cache/") || r.path.contains("/code_cache/") || r.path.contains("/external-cache/") -> tr("Temporary (cache)", "Geçici (önbellek)")
+    r.path.contains("/app_webview") || r.name.startsWith("webview") || r.path.contains("/app_textures") || r.path.contains("/app_ytx") -> tr("Web pages (WebView data)", "Web sayfaları (WebView verisi)")
+    r.path.contains("/databases/") -> tr("Databases", "Veritabanları")
+    r.path.contains("/shared_prefs/") || r.path.contains("/datastore/") -> tr("Settings", "Ayarlar")
+    r.path.contains("/no_backup/") -> tr("Not backed up (icons of other apps, keys)", "Yedeklenmeyen (diğer uygulamaların simgeleri, anahtarlar)")
+    r.path.contains("/external/") -> tr("Shared storage folder", "Paylaşılan depolama klasörü")
+    r.name in setOf("media", "updates", "ytx", "newpipe", "downloads") || r.name.startsWith("ytx") -> "YTXTube"
+    r.name.contains("model") || r.name.startsWith("ai") || r.name.contains("whisper") || r.name.contains("llm") || r.name.endsWith(".gguf") || r.name.endsWith(".tflite") -> tr("AI models", "Yapay zekâ modelleri")
+    r.name.contains("wall") || r.name.startsWith("hd") || r.name.contains("splash") -> tr("Wallpapers and pictures", "Duvar kağıtları ve resimler")
+    r.name.contains("font") -> tr("Fonts", "Yazı tipleri")
+    r.name.startsWith("launcher") || r.name.contains("widget") || r.name.contains("supernova") -> tr("Launcher", "Ana ekran")
+    r.name.contains("backup") || r.name.endsWith(".zip") -> tr("Backups", "Yedekler")
+    r.name.contains("crash") || r.name.contains("log") -> tr("Logs and crash reports", "Günlükler ve çökme raporları")
+    r.name.startsWith("note") || r.name.startsWith("office") || r.name.startsWith("doc") -> tr("Notes and documents", "Notlar ve belgeler")
     r.name == "gamehub" || r.name == "htmlgames" -> "Game Hub"
     r.name == "extras" -> tr("Downloaded packs", "İndirilen paketler")
     r.name.startsWith("torrent") -> tr("Torrent engine", "Torrent motoru")
@@ -164,13 +180,26 @@ fun StorageCard() {
         // the summary: the folders grouped by what they are for, biggest first, each with its share as a bar
         val total = list.sumOf { it.bytes }.coerceAtLeast(1L)
         Text(tr("By kind", "Türe göre"), color = T.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
-        list.groupBy { catOf(it) }.map { (k, l) -> k to l.sumOf { it.bytes } }.sortedByDescending { it.second }.forEach { (k, b) ->
-            Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        val groups = list.groupBy { catOf(it) }
+        groups.map { (k, l) -> k to l.sumOf { it.bytes } }.sortedByDescending { it.second }.forEach { (k, b) ->
+            // each kind opens to the folders and files it is made of (what "Other" holds, too)
+            var openK by remember(k) { mutableStateOf(false) }
+            Row(Modifier.fillMaxWidth().clickable { openK = !openK }.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(k, color = T.text, fontSize = 13.sp, modifier = Modifier.weight(1f))
                 Text(sizeText(b), color = T.sub, fontSize = 12.sp)
+                PIcon("chevron", T.sub, 16.dp, Modifier.padding(start = 4.dp).graphicsLayer { rotationZ = if (openK) 180f else 0f })
             }
             androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(4.dp).background(T.line)) {
                 androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth((b.toFloat() / total).coerceIn(0.01f, 1f)).height(4.dp).background(Look.accent))
+            }
+            if (openK) groups[k].orEmpty().sortedByDescending { it.bytes }.take(40).forEach { r ->
+                Row(Modifier.fillMaxWidth().padding(start = 12.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(r.name, color = T.text, fontSize = 12.sp, maxLines = 1)
+                        Text(r.what, color = T.sub, fontSize = 11.sp, maxLines = 2)
+                    }
+                    Text(sizeText(r.bytes), color = T.sub, fontSize = 11.sp, modifier = Modifier.padding(start = 8.dp))
+                }
             }
         }
         Spacer(Modifier.height(8.dp))
