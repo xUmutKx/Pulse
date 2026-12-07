@@ -100,7 +100,7 @@
 - (momentum done) CD shelf: search title lower; drag momentum; hidden-app icons.
 - App manager: sizes not shown, refresh after uninstall, hidden app icons.
 - Debloat: sort/filter asc/desc like Files; hidden apps' sizes; remove the screenshot in the info; Samsung Contacts warning mention Pulse Contacts.
-- Installer: our own uninstall dialog ("Uninstaller", red), AMOLED default, white install text, uninstaller options.
+- (done) Installer: our own uninstall dialog ("Uninstaller", red), AMOLED default, white install text, uninstaller options.
 
 ### YTX
 - Landscape fullscreen: swipe-up suggestions + channel name, subscribers, Subscribe; portrait subtitles at video bottom; PiP & quality into 3-dot; SponsorBlock + highlight in 3-dot; fullscreen swipe-up jump bug.

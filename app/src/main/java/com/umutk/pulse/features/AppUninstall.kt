@@ -87,7 +87,10 @@ object AppUninstall {
         }
         val f = IntentFilter(Intent.ACTION_PACKAGE_REMOVED).apply { addDataScheme("package") }
         runCatching { if (android.os.Build.VERSION.SDK_INT >= 33) app.registerReceiver(r, f, Context.RECEIVER_EXPORTED) else app.registerReceiver(r, f) }
-        runCatching { app.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        // Pulse can be the uninstall handler itself: the system installer is named so the request does not come back here
+        val i = Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        app.packageManager.queryIntentActivities(i, 0).firstOrNull { it.activityInfo.packageName != app.packageName }?.let { i.setClassName(it.activityInfo.packageName, it.activityInfo.name) }
+        runCatching { app.startActivity(i) }
             .onFailure { runCatching { app.unregisterReceiver(r) }; done(false) }
     }
 }

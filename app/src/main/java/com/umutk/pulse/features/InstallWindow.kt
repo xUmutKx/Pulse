@@ -406,8 +406,10 @@ private fun IButton(text: String, modifier: Modifier = Modifier, danger: Boolean
     val w = LocalWindowLook.current
     // a Material window wears its own accent (black or white), not the Windows accent colour of the app
     val acc = (if (w.material) w.accent else Look.accent).copy(alpha = 1f)
-    val fill = when { danger -> Color(0xFFC42B1C).copy(alpha = .16f); primary -> acc; else -> w.text.copy(alpha = .09f) }
-    val ink = when { danger -> Color(0xFFC42B1C); primary -> onAccent(acc); else -> w.text }
+    // AMOLED: the main button is a dark grey pill with white text, the same as the rest of the black window
+    val amo = w.id == "amoled"
+    val fill = when { danger -> Color(0xFFC42B1C).copy(alpha = .16f); primary && amo -> Color(0xFF2C2C2C); primary -> acc; else -> w.text.copy(alpha = .09f) }
+    val ink = when { danger -> Color(0xFFFF5449); primary && amo -> Color.White; primary -> onAccent(acc); else -> w.text }
     Button(onClick, modifier.padding(vertical = 2.5.dp).height(52.dp), shape = RoundedCornerShape(14.dp),
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
         colors = ButtonDefaults.buttonColors(containerColor = fill, contentColor = ink)) {
@@ -1041,7 +1043,7 @@ object InstallShow {
     var pkg by mutableStateOf(false)
     var chip by mutableStateOf(true)
     /** The window's look: material (default), amoled, or a Windows look (win95, xp, win7, win10, win11). */
-    var theme by mutableStateOf("material")
+    var theme by mutableStateOf("amoled")
     var biometric by mutableStateOf(false)
     var cmpSingle by mutableStateOf(true)
     var sdkMulti by mutableStateOf(true)
@@ -1084,7 +1086,7 @@ object InstallShow {
         val p = prefs(c)
         name = p.getBoolean("inst_name", true); version = p.getBoolean("inst_ver", true)
         pkg = p.getBoolean("inst_pkg", false); chip = p.getBoolean("inst_chip", true)
-        theme = p.getString("inst_theme", "material") ?: "material"
+        theme = p.getString("inst_theme", "amoled") ?: "amoled"
         biometric = p.getBoolean("inst_bio", false); cmpSingle = p.getBoolean("inst_cmp1", true)
         sdkMulti = p.getBoolean("inst_sdkm", true); sameSingle = p.getBoolean("inst_same1", true)
         extended = p.getBoolean("inst_ext", false); suggest = p.getBoolean("inst_sugg", true)
@@ -1105,4 +1107,99 @@ object InstallShow {
     }
     fun setTheme(c: android.content.Context, v: String) { theme = v; prefs(c).edit().putString("inst_theme", v).apply() }
     fun setLoader(c: android.content.Context, v: String) { loader = v; prefs(c).edit().putString("inst_loader", v).apply() }
+}
+
+
+/**
+ * Pulse's own uninstall window ("Uninstaller"): opened when an app asks Android to remove a package and Pulse is the chosen handler. The app's icon and name,
+ * a red Uninstall button and the choices: keep its data, remove for this user only, or switch it off. With root or Shizuku it goes without a system question;
+ * without them Android's own installer finishes the job.
+ */
+@Composable
+fun UninstallWindow(pkg: String, onDone: () -> Unit) {
+    CompositionLocalProvider(LocalWindowLook provides installLook()) { UninstallBody(pkg, onDone) }
+}
+
+@Composable
+private fun UninstallBody(pkg: String, onDone: () -> Unit) {
+    val ctx = LocalContext.current
+    val w = LocalWindowLook.current
+    val pm = ctx.packageManager
+    val info = remember(pkg) { runCatching { pm.getApplicationInfo(pkg, PackageManager.MATCH_UNINSTALLED_PACKAGES) }.getOrNull() }
+    val label = remember(pkg) { info?.loadLabel(pm)?.toString() ?: pkg }
+    val icon = remember(pkg) { info?.let { runCatching { it.loadIcon(pm).toBitmap(128, 128).asImageBitmap() }.getOrNull() } }
+    val system = info != null && (info.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
+    val version = remember(pkg) { runCatching { pm.getPackageInfo(pkg, 0).versionName }.getOrNull().orEmpty() }
+    val size = remember(pkg) { info?.sourceDir?.let { File(it).parentFile?.walkTopDown()?.filter { f -> f.isFile }?.sumOf { f -> f.length() } } ?: 0L }
+    // 0 = remove, 1 = keep data, 2 = this user only, 3 = switch off
+    var how by remember { mutableStateOf(if (system) 2 else 0) }
+    var busy by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val red = Color(0xFFFF5449)
+    val body: @Composable () -> Unit = {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(tr("Uninstaller", "Kaldırıcı"), color = red, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            if (icon != null) Image(icon, null, Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)))
+            else Image(painterResource(R.drawable.ic_android_logo), null, Modifier.size(48.dp), colorFilter = if (w.dark) null else ColorFilter.tint(Color.Black))
+            Text(label, color = w.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Text(listOf(version, if (size > 0) android.text.format.Formatter.formatShortFileSize(ctx, size) else "", if (system) tr("system app", "sistem uygulaması") else "")
+                .filter { it.isNotEmpty() }.joinToString("  ·  "), color = w.sub, fontSize = 12.sp)
+            val r = result
+            if (r != null) {
+                Text(r, color = w.text, fontSize = 14.sp)
+                IButton(tr("Close", "Kapat"), Modifier.fillMaxWidth(), primary = true) { onDone() }
+                return@Column
+            }
+            if (busy) { BusyLine(w); return@Column }
+            val shell = Shell.root == true || Shell.shizuku == 2 || com.umutk.pulse.extras.blackout.Privilege.mode != com.umutk.pulse.extras.blackout.Privilege.Mode.None
+            val opts = buildList {
+                add(0 to tr("Remove with its data", "Verisiyle kaldır"))
+                if (shell) { add(1 to tr("Keep its data", "Verisini koru")); add(2 to tr("This user only", "Yalnız bu kullanıcı")); add(3 to tr("Switch off", "Devre dışı bırak")) }
+            }
+            if (opts.size > 1) Column(Modifier.fillMaxWidth()) {
+                opts.forEach { (k, t) ->
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { how = k }.padding(horizontal = 6.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        com.umutk.pulse.PRadio(how == k) { how = k }
+                        Spacer(Modifier.width(10.dp))
+                        Text(t, color = w.text, fontSize = 14.sp)
+                    }
+                }
+            }
+            IButton(if (how == 3) tr("Switch off", "Devre dışı bırak") else tr("Uninstall", "Kaldır"), Modifier.fillMaxWidth(), danger = true) {
+                busy = true
+                scope.launch {
+                    val ok = withContext(Dispatchers.IO) {
+                        val P = com.umutk.pulse.extras.blackout.Privilege
+                        if (P.mode == P.Mode.None) runCatching { P.detect() }
+                        if (P.mode == P.Mode.None) null else when (how) {
+                            1 -> if (P.run("pm uninstall -k $pkg").text.contains("Success", true)) AppUninstall.Result.REMOVED else AppUninstall.removeForUser(pkg, false)
+                            2 -> AppUninstall.removeForUser(pkg, false)
+                            3 -> AppUninstall.disable(pkg)
+                            else -> AppUninstall.forceRemove(pkg, false)
+                        }
+                    }
+                    if (ok == null) { systemUninstall(ctx, pkg); onDone(); return@launch }
+                    busy = false
+                    result = when (ok) {
+                        AppUninstall.Result.REMOVED -> tr("Uninstalled", "Kaldırıldı")
+                        AppUninstall.Result.REMOVED_FOR_USER -> tr("Removed for this user", "Bu kullanıcıdan kaldırıldı")
+                        AppUninstall.Result.DISABLED -> tr("Switched off", "Devre dışı bırakıldı")
+                        AppUninstall.Result.FAILED -> tr("Could not be removed", "Kaldırılamadı")
+                    }
+                }
+            }
+            IButton(tr("Cancel", "İptal"), Modifier.fillMaxWidth()) { onDone() }
+        }
+    }
+    if (w.id in winButtonLooks) WinFrame(w, icon, tr("Uninstaller", "Kaldırıcı"), onMin = onDone, onClose = onDone, content = body)
+    else WinAlert(onDismissRequest = { if (!busy) onDone() }, text = body, confirmButton = {}, dismissButton = null, containerColor = w.panel, noDim = true)
+}
+
+/** Without root: Android's own uninstall screen, sent to the system installer by name so it does not come back to Pulse. */
+internal fun systemUninstall(ctx: Context, pkg: String) {
+    val i = Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    val other = ctx.packageManager.queryIntentActivities(i, 0).firstOrNull { it.activityInfo.packageName != ctx.packageName }
+    if (other != null) i.setClassName(other.activityInfo.packageName, other.activityInfo.name)
+    runCatching { ctx.startActivity(i) }
 }
