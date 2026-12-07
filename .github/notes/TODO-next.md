@@ -92,7 +92,7 @@
 - Object cut-out with downloadable model; landscape editor; take ideas/code from PhotoCraft / VideoCraft without growing the app.
 
 ### Files
-- Built-in recycle bin; disable delete confirmation; hide files without renaming (app-only) + optional system-wide; single-pane mode.
+- (done: recycle bin + confirm switch existed; hide without renaming + system-wide switch added) Built-in recycle bin; disable delete confirmation; hide files without renaming (app-only) + optional system-wide; single-pane mode (open).
 - Recents: reopen at the start, off by default; Pulse as download manager in Bare browser; downloads start in the background at once.
 
 ### Game Hub / App manager / Debloat / Installer

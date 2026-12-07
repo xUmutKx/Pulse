@@ -1177,7 +1177,7 @@ object FilesPrefs {
     var barMarks by mutableStateOf(false)    // the bookmarked folders as chips above the list (off by default)
     /** The ⋮ menu of a file: its actions in order, each "key" (an icon), "key:w" (a word in the list under the icons); an action not in the list is hidden. */
     var menuActs by mutableStateOf(MENU_DEFAULT)
-    const val MENU_DEFAULT = "cut,copy,rename,delete,archive,info,shortcut,bookmark,share,openWith,saveAs,secure,code:w"
+    const val MENU_DEFAULT = "cut,copy,rename,delete,archive,info,shortcut,bookmark,share,openWith,saveAs,secure,hide,code:w"
     /** Every action the menu can hold: the defaults above and ten more that are off at first (Settings > File menu). */
     val MENU_ALL = listOf("cut", "copy", "rename", "delete", "archive", "info", "shortcut", "bookmark", "share", "openWith", "saveAs", "secure", "code",
         "copyPath", "copyName", "duplicate", "hide", "checksum", "touch", "intoFolder", "useAs", "calcSize", "openParent")
@@ -1224,6 +1224,10 @@ object FilesPrefs {
     // the Library folders of internal storage (drawer), by relative path; the ones in libHidden are not shown
     val libFolders = listOf("DCIM", "Download", "Movies", "Music", "Pictures", "Documents", "DCIM/Screenshots")
     var libHidden by mutableStateOf(emptySet<String>())
+    /** Files and folders hidden in Pulse's file manager only (their names are not changed; other apps still see them); shown again with "Hidden files". */
+    var appHidden by mutableStateOf(emptySet<String>())
+    /** Hide / show renames with a dot in front instead (hidden for every app on the phone). Off: Pulse-only hiding. */
+    var hideSystem by mutableStateOf(false)
     private var loaded = false
     private fun sp(c: android.content.Context) = com.umutk.pulse.filesPrefs(c)
     fun load(c: android.content.Context) {
@@ -1238,9 +1242,10 @@ object FilesPrefs {
         cards = p.getBoolean("ex_cards", true); folderCards = p.getBoolean("ex_fcards", false); rowSep = p.getBoolean("ex_rowsep", false); alt = p.getBoolean("ex_alt", false); radius = p.getInt("ex_rad", 1)
         analysis = p.getBoolean("ex_analysis", false); startBrowse = p.getBoolean("ex_startbrowse", false); glass = p.getBoolean("ex_glass", true); glassAmt = p.getInt("ex_glass_amt", -1)
         libHidden = p.getStringSet("ex_lib_off", emptySet())?.toSet() ?: emptySet()
+        appHidden = p.getStringSet("ex_app_hidden", emptySet())?.toSet() ?: emptySet(); hideSystem = p.getBoolean("ex_hide_system", false)
     }
     fun save(c: android.content.Context) {
-        sp(c).edit().putStringSet("ex_lib_off", libHidden).putBoolean("ex_glass", glass).putInt("ex_glass_amt", glassAmt).apply()
+        sp(c).edit().putStringSet("ex_lib_off", libHidden).putBoolean("ex_glass", glass).putInt("ex_glass_amt", glassAmt).putStringSet("ex_app_hidden", appHidden).putBoolean("ex_hide_system", hideSystem).apply()
         sp(c).edit().putString("ex_start", start).putBoolean("ex_hidden", hidden).putBoolean("ex_grid", grid).putBoolean("ex_columns", columns).putBoolean("ex_selicons", selIcons).putInt("ex_icon", icon)
             .putBoolean("ex_confirm", confirm).putBoolean("ex_ext", ext).putInt("ex_sort_all", sort).putBoolean("ex_std", stdFolders).putBoolean("ex_bm", bookmarks).putBoolean("ex_barmarks", barMarks).putString("ex_menuacts", menuActs)
             .putBoolean("ex_thumbs", thumbs).putBoolean("ex_prev", previews).putBoolean("ex_bin", binary).putInt("ex_datefmt", dateFmt).putBoolean("ex_fold_size", folderSize).putBoolean("ex_fold_date", folderDate).putBoolean("ex_file_size", fileSize).putBoolean("ex_file_date", fileDate).putBoolean("ex_info_count", infoCount).putBoolean("ex_ff", foldersFirst).putBoolean("ex_rowsep", rowSep).putBoolean("ex_ask", openAsk).putBoolean("ex_secure", secure).putBoolean("ex_openrecent", openRecent).putBoolean("ex_sinfo", storageInfo).putBoolean("ex_cards", cards).putBoolean("ex_fcards", folderCards).putBoolean("ex_alt", alt).putInt("ex_rad", radius).putBoolean("ex_analysis", analysis).putBoolean("ex_startbrowse", startBrowse).apply()
@@ -1370,6 +1375,8 @@ fun FilesSettings() {
             val ttl = listOf(15 to "15 min", 60 to "1 h", 360 to "6 h", 1440 to "1 day", 0 to tr("Never", "Hiç"))
             Chips(tr("Delete temporary copies after", "Geçici kopyalar şu süre sonra silinsin"), "delete", ttl.map { it.second }, ttl.indexOfFirst { it.first == TempCopies.minutes(ctx) }.coerceAtLeast(1)) { TempCopies.setMinutes(ctx, ttl[it].first) }
             SwRow(tr("Show hidden files", "Gizli dosyaları göster"), "search", fp.hidden) { fp.hidden = it }
+            // Hide in the ⋮ menu: only in Pulse (names unchanged), or for every app (a dot in front of the name)
+            SwRow(tr("Hide for every app", "Her uygulamada gizle"), "eyeOff", fp.hideSystem, tr("Off: hidden in Pulse only, names unchanged", "Kapalı: yalnızca Pulse'ta gizli, adlar değişmez")) { fp.hideSystem = it }
             run { var sysShare by remember { mutableStateOf(ShareMenuPref.system(ctx)) }
                 SwRow(tr("Use the phone's own Share menu", "Telefonun kendi paylaş menüsünü kullan"), "share", sysShare) { sysShare = it; ShareMenuPref.set(ctx, it) } }
             SwRow(tr("Open on the Browse page", "Gözat sayfasında aç"), "folder", fp.startBrowse) { fp.startBrowse = it }

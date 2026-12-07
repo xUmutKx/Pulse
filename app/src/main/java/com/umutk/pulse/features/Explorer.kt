@@ -603,9 +603,11 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         prevHere[0] = here
         value = withContext(Dispatchers.Default) {
             // the folder is read in one native pass (Rust) when the library is there: kind, size and time come with the names, no stat for each file
-            val fast = if (viaRoot == null) FileSearch.list(dir, showHidden) else null
+            // what was hidden in Pulse only (its name unchanged) is left out too, unless the hidden files are shown
+            val appHid = FilesPrefs.appHidden
+            val fast = if (viaRoot == null) FileSearch.list(dir, showHidden)?.filter { showHidden || it.file.path !in appHid } else null
             if (fast != null) exSortEntries(fast, sort, dirSizes)
-            else exSortList((viaRoot ?: dir.listFiles()?.toList()).orEmpty().filter { showHidden || !it.name.startsWith(".") }, sort, dirSizes)
+            else exSortList((viaRoot ?: dir.listFiles()?.toList()).orEmpty().filter { showHidden || (!it.name.startsWith(".") && it.path !in appHid) }, sort, dirSizes)
         }
     }
     // back from the recent apps or the home screen: the folder is read again (a change inside a sub-folder or a deleted file did not show)
@@ -1423,8 +1425,16 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                             if (f.isDirectory) f.copyRecursively(t) else f.copyTo(t); tr("Made ${t.name}", "${t.name} yapıldı")
                         } }
                         put("hide") { bg {
-                            val t = File(f.parentFile, if (f.name.startsWith(".")) f.name.removePrefix(".") else "." + f.name)
-                            if (!t.exists() && f.renameTo(t)) (if (t.name.startsWith(".")) tr("Hidden", "Gizlendi") else tr("Shown", "Gösterildi")) else tr("Not changed", "Değişmedi")
+                            // Pulse-only hiding keeps the name (other apps still see it); the system-wide way puts a dot in front of the name
+                            if (!FilesPrefs.hideSystem || f.path in FilesPrefs.appHidden) {
+                                val was = f.path in FilesPrefs.appHidden
+                                FilesPrefs.appHidden = if (was) FilesPrefs.appHidden - f.path else FilesPrefs.appHidden + f.path
+                                FilesPrefs.save(ctx)
+                                if (was) tr("Shown", "Gösterildi") else tr("Hidden", "Gizlendi")
+                            } else {
+                                val t = File(f.parentFile, if (f.name.startsWith(".")) f.name.removePrefix(".") else "." + f.name)
+                                if (!t.exists() && f.renameTo(t)) (if (t.name.startsWith(".")) tr("Hidden", "Gizlendi") else tr("Shown", "Gösterildi")) else tr("Not changed", "Değişmedi")
+                            }
                         } }
                         if (f.isFile) put("checksum") { bg {
                             val md = java.security.MessageDigest.getInstance("SHA-256"); f.inputStream().use { i -> val buf = ByteArray(1 shl 16); while (true) { val r = i.read(buf); if (r < 0) break; md.update(buf, 0, r) } }
