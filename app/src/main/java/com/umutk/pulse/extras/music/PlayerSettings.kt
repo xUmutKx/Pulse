@@ -391,6 +391,23 @@ fun MusicSettingsSections(engine: MusicPlayerEngine, which: SettingsFor, onResca
         SwitchRow(tr("Round cover", "Yuvarlak kapak"), circle) { circle = it; com.umutk.pulse.extras.music.widgets.WidgetOpts.setArtCircle(c, it); com.umutk.pulse.extras.music.widgets.WidgetOpts.refresh(c) }
     }
 
+    if (cat == "bitchord") FlatSection("BitChord") {
+        // BitChord's features in every look: Automix and DJ cuts, the song's real moving art from Apple Music and Spotify, the Spotify library
+        var bAmix by remember { mutableStateOf(AutoMix.on(c)) }
+        var bCut by remember { mutableStateOf(AutoMix.cut(c)) }
+        var bVid by remember { mutableStateOf(MusicSettings.videoCanvas(c)) }
+        var bApple by remember { mutableStateOf(ArtCanvas.apple(c)) }
+        var bSpot by remember { mutableStateOf(ArtCanvas.spotify(c)) }
+        SwitchRow(tr("Automix (beat-matched DJ transitions)", "Automix (vuruşa denk DJ geçişleri)"), bAmix) { bAmix = it; AutoMix.setOn(c, it); push() }
+        if (bAmix) SwitchRow(tr("DJ cuts (the next song cuts in on the beat)", "DJ kesmeleri (sonraki şarkı vuruşta girer)"), bCut) { bCut = it; AutoMix.setCut(c, it); push() }
+        SwitchRow(tr("Real canvas behind the player", "Oynatıcının arkasında gerçek canvas"), bVid) { bVid = it; MusicSettings.setVideoCanvas(c, it) }
+        if (bVid) SwitchRow(tr("Apple Music motion art", "Apple Music hareketli kapak"), bApple) { bApple = it; ArtCanvas.setApple(c, it) }
+        if (bVid) SwitchRow("Spotify Canvas", bSpot) { bSpot = it; ArtCanvas.setSpotify(c, it) }
+        val lib = MusicLibrary.tracks.value
+        com.umutk.pulse.extras.music.looks.SpotifyShelf(lib) { found -> if (found.isNotEmpty()) engine.playQueue(found, 0) }
+        if (ArtCanvas.spDc(c).isNotEmpty()) com.umutk.pulse.PButton(tr("Sign out of Spotify", "Spotify'dan çık"), Modifier.padding(vertical = 6.dp)) { ArtCanvas.setSpDc(c, "") }
+    }
+
     if (which == SettingsFor.POWERAMP && cat == "background") FlatSection("Poweramp") {
         // the skin gallery (families on top) lives in the music theme picker of MusicHub
         // the now-playing backdrop; the preview shows both choices (every other page is black)
@@ -405,12 +422,13 @@ private class SetCat(val key: String, val icon: String, val en: String, val trNa
 
 /** The round background colour of each category's icon, as Poweramp's settings list colours its groups. */
 private fun catColor(key: String) = when (key) {
-    "look" -> 0xFF7E57C2; "notif" -> 0xFFD81B60; "audio" -> 0xFF1E88E5; "background" -> 0xFF26A69A; "art" -> 0xFFEF6C00; "library" -> 0xFF43A047; "bt" -> 0xFF3949AB; else -> 0xFF6D4C41
+    "bitchord" -> 0xFFB0306A; "look" -> 0xFF7E57C2; "notif" -> 0xFFD81B60; "audio" -> 0xFF1E88E5; "background" -> 0xFF26A69A; "art" -> 0xFFEF6C00; "library" -> 0xFF43A047; "bt" -> 0xFF3949AB; else -> 0xFF6D4C41
 }.let { androidx.compose.ui.graphics.Color(it) }
 
 private fun settingCats(which: SettingsFor) = listOfNotNull(
     SetCat("look", "palette", "Look and Feel", "Görünüm", "Player interface, lyrics, notifications", "Oynatıcı arayüzü, sözler, bildirimler"),
     SetCat("notif", "bell", "Notification", "Bildirim", "Buttons shown, cover, a sample notification", "Görünen tuşlar, kapak, örnek bildirim"),
+    SetCat("bitchord", "music", "BitChord", "BitChord", "Automix, DJ cuts, Spotify, real canvas", "Automix, DJ kesmeleri, Spotify, gerçek canvas"),
     SetCat("audio", "volume", "Audio", "Ses", "Crossfade, replay gain, speed, sleep timer", "Geçiş, ReplayGain, hız, uyku zamanlayıcı"),
     SetCat("background", "image", "Background", "Arka plan", "Now playing backdrop, details", "Çalan şarkı arka planı, ayrıntılar").takeIf { which == SettingsFor.POWERAMP },
     SetCat("art", "image", "Album Art", "Albüm kapağı", "Download, cache cleanup, Poweramp backup", "İndirme, önbellek temizliği, Poweramp yedeği"),

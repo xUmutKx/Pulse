@@ -209,7 +209,10 @@ private fun MusicHubBody(onBack: () -> Unit) {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         // one layer: the blurred cover itself, dimmed by its alpha
         // Poweramp draws its own backdrop on the now-playing page, so this one is for the other looks only
-        if (artBg && cover != null && look != MusicLook.POWERAMP && look != MusicLook.BITCHORD) Image(cover, null, Modifier.fillMaxSize().blur(40.dp).alpha(.45f), contentScale = ContentScale.Crop)
+        // the song's real moving art (Apple Music motion art, Spotify Canvas; as in BitChord) behind every look, else the blurred cover
+        val realCanvas = if (artBg && look != MusicLook.POWERAMP && look != MusicLook.BITCHORD && MusicSettings.videoCanvas(ctx)) rememberArtCanvas(st.current?.title, st.current?.artist, st.current?.album) else null
+        if (realCanvas != null) ArtCanvasLayer(realCanvas, st.isPlaying, Modifier.fillMaxSize())
+        else if (artBg && cover != null && look != MusicLook.POWERAMP && look != MusicLook.BITCHORD) Image(cover, null, Modifier.fillMaxSize().blur(40.dp).alpha(.45f), contentScale = ContentScale.Crop)
         // the Material look (its library and its player sheet) and Poweramp take the whole window: no inset, so the library seen under the
         // player while it is pulled down is the same one that stays when it closes (it used to jump in by the inset and lose the cover)
         val fullNow = look == MusicLook.POWERAMP || look == MusicLook.MATERIAL || look == MusicLook.BITCHORD || (look == MusicLook.WMP && prefs(ctx).getBoolean("wmp12", true))

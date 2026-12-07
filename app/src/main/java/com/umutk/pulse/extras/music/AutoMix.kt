@@ -24,6 +24,9 @@ object AutoMix {
 
     fun on(c: Context) = c.getSharedPreferences("music_settings", Context.MODE_PRIVATE).getBoolean("automix", false)
     fun setOn(c: Context, v: Boolean) = c.getSharedPreferences("music_settings", Context.MODE_PRIVATE).edit().putBoolean("automix", v).apply()
+    /** DJ cuts: the next song cuts in on the beat, at its own first beat, instead of blending over the outro. */
+    fun cut(c: Context) = c.getSharedPreferences("music_settings", Context.MODE_PRIVATE).getBoolean("automix_cut", false)
+    fun setCut(c: Context, v: Boolean) = c.getSharedPreferences("music_settings", Context.MODE_PRIVATE).edit().putBoolean("automix_cut", v).apply()
 
     /** The beat grid of [uri] in the 20 s window from [fromMs] (negative: counted from the end). Blocking; call off the main thread. */
     fun analyze(c: Context, uri: Uri, fromMs: Long, durMs: Long): Beat? {

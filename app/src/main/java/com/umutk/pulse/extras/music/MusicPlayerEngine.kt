@@ -166,6 +166,15 @@ class MusicPlayerEngine private constructor(context: Context) {
     private fun startCrossfade(x: Long) {
         val idx = player.nextMediaItemIndex
         if (idx == C.INDEX_UNSET) return
+        val ca = mixCur; val cb = mixNext
+        if (AutoMix.on(app) && AutoMix.cut(app) && ca != null && cb != null) {
+            // DJ cut: on the playing song's next beat the next song starts at its own first beat, no blend
+            val pos = player.currentPosition
+            val wait = (AutoMix.nextBeat(ca, pos + 120) - pos).coerceIn(0L, 2000L)
+            crossing = true
+            main2.postDelayed({ if (crossing) { crossing = false; player.volume = 1f; player.seekTo(idx, cb.beatMs.coerceAtLeast(0L)) } }, wait)
+            return
+        }
         val nx = crossPlayer()
         nx.setMediaItem(player.getMediaItemAt(idx))
         val a = mixCur; val b = mixNext

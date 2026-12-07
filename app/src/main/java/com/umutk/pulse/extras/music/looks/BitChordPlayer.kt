@@ -217,7 +217,7 @@ private fun SkipGlyph(forward: Boolean, tint: Color, size: androidx.compose.ui.u
 
 /** Spotify in the library (as in BitChord): the account's playlists and Liked Songs, or a pasted playlist link; the songs found on the phone play in its order. */
 @Composable
-private fun SpotifyShelf(library: List<Track>, onPlay: (List<Track>) -> Unit) {
+internal fun SpotifyShelf(library: List<Track>, onPlay: (List<Track>) -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val ver = com.umutk.pulse.extras.music.ArtCanvas.version.intValue
