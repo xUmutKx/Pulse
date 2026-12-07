@@ -223,6 +223,8 @@ interface KbActions {
     /** A stronger buzz for a long press on a suggestion, so the hold is felt before the word changes. */
     fun longFeedback() {}
     fun banSlot(i: Int) {}
+    /** The held suggestion is kept as a right word of the person's dictionary (never corrected, never blocked). */
+    fun keepSlot(i: Int) {}
     /** Deletes the word before the cursor (the held delete key, after the first letters). */
     fun deleteWord() {}
     /** Voice typing of the device (the Google voice input). */

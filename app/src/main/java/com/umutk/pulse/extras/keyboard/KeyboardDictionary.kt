@@ -203,7 +203,7 @@ object KeyboardDictionary {
         runCatching { File(c.filesDir, "kbd_touch.txt").forEachLine { l -> val p = l.split(' '); if (p.size == 3 && p[0].length == 1) bias[p[0][0]] = floatArrayOf(p[1].toFloatOrNull() ?: 0f, p[2].toFloatOrNull() ?: 0f) } }
         runCatching { File(c.filesDir, "kbd_keys.txt").forEachLine { l -> val p = l.split(' '); if (p.size == 2 && p[0].length == 1) keyCounts[p[0][0]] = p[1].toIntOrNull() ?: 0 } }
         runCatching { File(c.filesDir, "kbd_rejects.txt").forEachLine { l -> val p = l.split(' '); if (p.size == 2) rejects[p[0]] = p[1].toIntOrNull() ?: 1 } }
-        runCatching { File(c.filesDir, "kbd_banned.txt").forEachLine { l -> if (l.isNotBlank()) banned += l.trim() } }
+        runCatching { File(c.filesDir, "kbd_banned.txt").forEachLine { l -> if (l.isNotBlank()) banned += bk(l.trim()) } }
         runCatching { File(c.filesDir, "kbd_forgot.txt").forEachLine { l -> if (l.isNotBlank()) forgot += l.trim() } }
         runCatching { File(c.filesDir, "kbd_near.txt").forEachLine { l -> val p = l.split(' '); if (p.size == 2) nearClass[p[0]] = p[1].toIntOrNull() ?: 0 } }
         forgot.forEach { user.remove(it) }
@@ -355,7 +355,7 @@ object KeyboardDictionary {
 
     /** A word the person is known to use (a contact name, a word of the phone's dictionary): counted [times] times. */
     fun learnWord(word: String, times: Int) {
-        val w = word.lowercase(Locale.ROOT)
+        val w = word.lowercase(Locale.ROOT).replace("\u0307", "")
         if (w.length < 2 || w.any { it.isDigit() } || w in banned || w in forgot) return
         user[w] = maxOf(user[w] ?: 0, times)
         // a word given on purpose (a contact, the phone's dictionary, a correction undone twice) is a word: no near-miss check
@@ -906,18 +906,20 @@ object KeyboardDictionary {
 
     // words the person asked never to see as a suggestion again
     private val banned: MutableSet<String> = ConcurrentHashMap.newKeySet()
-    fun isBanned(w: String) = w.lowercase(Locale.ROOT) in banned
+    /** The key a blocked word is kept under: lower case without the dot a capital İ leaves behind ("İyi" blocked as "i̇yi̇" never matched "iyi"). */
+    private fun bk(w: String) = w.lowercase(Locale.ROOT).replace("\u0307", "")
+    fun isBanned(w: String) = bk(w) in banned
     /** The blocked suggestions, for the list in the settings. */
     fun bannedList(c: Context): List<String> { if (!userLoaded) loadUser(c); return banned.sorted() }
     /** Brings a blocked suggestion back. */
     fun unban(c: Context, w: String) {
         if (!userLoaded) loadUser(c)
-        banned -= w.lowercase(Locale.ROOT)
+        banned -= bk(w); banned -= w.lowercase(Locale.ROOT)
         runCatching { File(c.filesDir, "kbd_banned.txt").writeText(banned.joinToString("\n")) }
     }
     fun ban(c: Context, w: String) {
         if (!userLoaded) loadUser(c)
-        val k = w.lowercase(Locale.ROOT)
+        val k = bk(w)
         banned += k
         // a blocked word is a slip: it leaves the learned words (else it would count as a word and never be corrected) and teaches which keys the finger slipped to
         user.remove(k); dirty = 1; saveUser(c)

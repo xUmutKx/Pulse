@@ -1855,6 +1855,14 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             val parts = fix.trim().split(' ').filter { it.isNotBlank() }
             if (parts.size != 2 || parts.any { p -> p.count { it.isLetter() } < 4 }) return false
         }
+        // a word of any of the keyboard's languages (or one the person uses) is never silently changed into another word ("geldi" > "held", "oto" > "to"),
+        // unless this exact slip was taught (picked or written down by the person)
+        run {
+            val lt = typed.lowercase(lang.locale).trim()
+            val lf = fix.lowercase(lang.locale).trim()
+            if (' ' !in lt && KeyboardDictionary.typoFix(this, lt) != lf &&
+                (dictCodes(st.lang).any { KeyboardDictionary.isWord(it, lt) } || KeyboardDictionary.userCount(lt) >= 2 || KeyboardDictionary.isKept(lt))) return false
+        }
         // a root that is not itself in the list but begins real words ("geliyo", "anlat"): it was meant, it is left as typed
         run {
             val lt = typed.lowercase(lang.locale).trim()
@@ -2281,7 +2289,18 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         // an e-mail address or a domain ("@gmail.com") on the e-mail bar can be blocked too
         if (w.isEmpty() || (!w[0].isLetter() && !(st.emailBar && w[0] == '@')) || st.slots.getOrNull(i)?.startsWith("\u0001") == true) return
         st.banAsk = i
-        scope.launch { delay(3000); if (st.banAsk == i) st.banAsk = -1 }
+        scope.launch { delay(5000); if (st.banAsk == i) st.banAsk = -1 }
+    }
+
+    override fun keepSlot(i: Int) {
+        val w = slotWords.getOrNull(i).orEmpty().trim().trim('"')
+        st.banAsk = -1
+        if (w.length < 2 || w.any { it.isDigit() }) return
+        KeyboardDictionary.unban(this, w)
+        KeyboardDictionary.learnWord(w, 6)
+        lastCorrection?.takeIf { it.original.equals(w, true) }?.let { KeyboardDictionary.reject(this, it.original, it.corrected) }
+        android.widget.Toast.makeText(this, com.umutk.pulse.tr("Added \"$w\" to the dictionary", "\"$w\" sözlüğe eklendi"), android.widget.Toast.LENGTH_SHORT).show()
+        updateSuggestions()
     }
 
     override fun banSlot(i: Int) {
