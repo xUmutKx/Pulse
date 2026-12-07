@@ -691,7 +691,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             if (shotsTaken.isEmpty()) sp.getString("ids", "").orEmpty().split(',').mapNotNull { it.toLongOrNull() }.forEach { shotsTaken += it }
             val found = withContext(Dispatchers.IO) {
                 runCatching {
-                    val cols = arrayOf(android.provider.MediaStore.Images.Media._ID, android.provider.MediaStore.Images.Media.DISPLAY_NAME, android.provider.MediaStore.Images.Media.DATE_ADDED, android.provider.MediaStore.Images.Media.DATA)
+                    val cols = arrayOf(android.provider.MediaStore.Images.Media._ID, android.provider.MediaStore.Images.Media.DISPLAY_NAME, android.provider.MediaStore.Images.Media.DATE_ADDED, android.provider.MediaStore.Images.Media.DATA, android.provider.MediaStore.Images.Media.DATE_TAKEN)
                     // a "LIMIT" in the sort order is refused from Android 11 on (the whole lookup threw and nothing was ever found): the limit goes in a Bundle
                     val q = android.os.Bundle().apply {
                         putStringArray(android.content.ContentResolver.QUERY_ARG_SORT_COLUMNS, arrayOf(android.provider.MediaStore.Images.Media.DATE_ADDED))
@@ -704,7 +704,12 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                     else contentResolver.query(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cols, null, null, android.provider.MediaStore.Images.Media.DATE_ADDED + " DESC LIMIT 8"))?.use { c ->
                         while (c.moveToNext()) {
                             val name = c.getString(1).orEmpty(); val path = c.getString(3).orEmpty()
-                            val age = System.currentTimeMillis() / 1000 - c.getLong(2)
+                            // the age is that of the picture itself, not of its entry in the gallery: an old photo that was moved, copied, restored or synced
+                            // back gets a new "added" date and was offered as if it was just taken; the file's own date and the date it was taken count too
+                            val nowS = System.currentTimeMillis() / 1000
+                            val fileS = runCatching { java.io.File(path).lastModified() / 1000 }.getOrDefault(0L).takeIf { it > 0 }
+                            val takenS = c.getLong(4).takeIf { it > 0 }?.div(1000)
+                            val age = listOfNotNull(nowS - c.getLong(2), fileS?.let { nowS - it }, takenS?.let { nowS - it }).max()
                             // a screenshot by its name or folder in any spelling the phones use (Screenshot, Screen_shot, Ekran görüntüsü, Screen capture),
                             // or a photo just taken with the camera, HEIC too (the camera app finishes the file a little later)
                             val both = (name + "/" + path).lowercase(Locale.ROOT)
