@@ -27,6 +27,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import com.umutk.pulse.extras.music.stats.MusicStats
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -72,11 +73,31 @@ fun MusicSettingsSections(engine: MusicPlayerEngine, which: SettingsFor, onResca
     var cat by remember { mutableStateOf("") }
     // every category opens with its groups closed (the groups of one category must not keep the open state of the one before)
     com.umutk.pulse.extras.ui.SectionReset.epoch = remember(cat) { com.umutk.pulse.extras.ui.SectionReset.next() }
-    androidx.activity.compose.BackHandler(cat.isNotEmpty()) { cat = "" }
+    // a search over every setting of every category: the matching rows are listed (each switch and slider whose name holds the text)
+    var q by remember { mutableStateOf("") }
+    androidx.activity.compose.BackHandler(cat.isNotEmpty() || q.isNotEmpty()) { if (cat.isNotEmpty()) cat = "" else q = "" }
     androidx.compose.runtime.LaunchedEffect(cat) { onCat(cat.isNotEmpty()) }
-    if (cat.isEmpty()) { SettingsIndex(which) { cat = it }; extra(); return }
+    if (cat.isEmpty()) {
+        com.umutk.pulse.PField(q, { q = it }, tr("Search settings", "Ayarlarda ara"), Modifier.fillMaxWidth().padding(bottom = 6.dp))
+        val qq = q.trim()
+        if (qq.isEmpty()) { SettingsIndex(which) { cat = it }; extra(); return }
+        // the categories whose name matches first, then every matching setting
+        SettingsIndex(which, qq) { cat = it }
+        androidx.compose.runtime.CompositionLocalProvider(com.umutk.pulse.extras.ui.LocalSetQuery provides qq) {
+            settingCats(which).forEach { k -> key(k.key) { MusicSettingsBody(engine, which, onRescan, k.key, searching = true) } }
+        }
+        return
+    }
     SettingsCategoryHeader(cat) { cat = "" }
     catContent(cat)
+    MusicSettingsBody(engine, which, onRescan, cat, searching = false)
+}
+
+/** The rows of one category (or, while searching, its rows that match the text). */
+@Composable
+private fun MusicSettingsBody(engine: MusicPlayerEngine, which: SettingsFor, onRescan: suspend () -> Unit, cat: String, searching: Boolean) {
+    val c = LocalContext.current
+    val scope = rememberCoroutineScope()
     fun push() = engine.reloadSettings()
     var preamp by remember { mutableIntStateOf(MusicSettings.preamp(c)) }
     var rg by remember { mutableIntStateOf(MusicSettings.replayGain(c)) }
@@ -349,7 +370,7 @@ fun MusicSettingsSections(engine: MusicPlayerEngine, which: SettingsFor, onResca
         }
     }
 
-    if (cat == "notif") {
+    if (cat == "notif" && !searching) {
         FlatSection(tr("Cover", "Kapak")) {
             SwitchRow(tr("Cover in notification", "Bildirimde kapak"), nArt) { nArt = it; MusicSettings.setNotificationArt(c, it) }
             var auto by remember { mutableStateOf(MusicSettings.autoCovers(c)) }
@@ -359,7 +380,7 @@ fun MusicSettingsSections(engine: MusicPlayerEngine, which: SettingsFor, onResca
         }
         com.umutk.pulse.extras.music.notif.NotificationSettingsSection()
     }
-    if (cat == "misc") com.umutk.pulse.extras.lyrics.LiveLyricsSettingsSection()
+    if (cat == "misc" && !searching) com.umutk.pulse.extras.lyrics.LiveLyricsSettingsSection()
     if (cat == "misc") FlatSection(tr("Widgets", "Widget'lar")) {
         var bgMode by remember { mutableStateOf(com.umutk.pulse.extras.music.widgets.WidgetOpts.bg(c)) }
         var artPct by remember { mutableFloatStateOf(com.umutk.pulse.extras.music.widgets.WidgetOpts.artPct(c).toFloat()) }
@@ -438,9 +459,9 @@ private fun settingCats(which: SettingsFor) = listOfNotNull(
 )
 
 @Composable
-private fun SettingsIndex(which: SettingsFor, pick: (String) -> Unit) {
+private fun SettingsIndex(which: SettingsFor, q: String = "", pick: (String) -> Unit) {
     Column(Modifier.fillMaxWidth()) {
-        settingCats(which).forEach { k ->
+        settingCats(which).filter { q.isEmpty() || listOf(it.en, it.trName, it.enSub, it.trSub).any { s -> s.contains(q, true) } }.forEach { k ->
             Row(Modifier.fillMaxWidth().clickable { pick(k.key) }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(42.dp).clip(androidx.compose.foundation.shape.CircleShape).background(catColor(k.key)), contentAlignment = Alignment.Center) { PIcon(k.icon, androidx.compose.ui.graphics.Color.White, 24.dp) }
                 Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {

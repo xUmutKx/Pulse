@@ -1,5 +1,6 @@
 package com.umutk.pulse.extras.ui
 
+import androidx.compose.ui.layout.layoutId
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
@@ -124,9 +125,29 @@ fun PeekSection(title: String, content: @Composable ColumnScope.() -> Unit) {
     }
 }
 
+/** The text a settings search is looking for; rows whose name does not hold it are not drawn (empty: no search). */
+val LocalSetQuery = androidx.compose.runtime.compositionLocalOf { "" }
+
+/** A row shown in a search: marked so the section around it lists it (everything else of the section stays out). */
+@Composable
+private fun searchHit(title: String): Modifier? {
+    val q = LocalSetQuery.current
+    if (q.isEmpty()) return Modifier
+    return if (title.contains(q, ignoreCase = true)) Modifier.layoutId("hit") else null
+}
+
+/** A section's own column while searching, with no weights or alignments of its own (its rows are full width). */
+private object SearchColumnScope : ColumnScope {
+    override fun Modifier.weight(weight: Float, fill: Boolean): Modifier = this
+    override fun Modifier.align(alignment: Alignment.Horizontal): Modifier = this
+    override fun Modifier.alignBy(alignmentLine: androidx.compose.ui.layout.VerticalAlignmentLine): Modifier = this
+    override fun Modifier.alignBy(alignmentLineBlock: (androidx.compose.ui.layout.Measured) -> Int): Modifier = this
+}
+
 @Composable
 fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    val hit = searchHit(title) ?: return
+    Row(Modifier.fillMaxWidth().then(hit), verticalAlignment = Alignment.CenterVertically) {
         Text(title, color = T.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
         PSwitch(checked, onChange)
     }
@@ -134,7 +155,8 @@ fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
 
 @Composable
 fun SliderRow(title: String, value: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit) {
-    Column(Modifier.fillMaxWidth()) {
+    val hit = searchHit(title) ?: return
+    Column(Modifier.fillMaxWidth().then(hit)) {
         Text(title, color = T.text, fontSize = 14.sp)
         PSlider(value, onChange, range, onDone = {})
     }
@@ -143,6 +165,26 @@ fun SliderRow(title: String, value: Float, range: ClosedFloatingPointRange<Float
 /** A settings group on its own page: the title on top and the rows always shown (no folding, no arrow). */
 @Composable
 fun FlatSection(title: String, content: @Composable ColumnScope.() -> Unit) {
+    if (LocalSetQuery.current.isNotEmpty()) {
+        // searching: only the matching rows are placed, under the section's name; a section with none takes no room at all
+        val gap = with(androidx.compose.ui.platform.LocalDensity.current) { 8.dp.roundToPx() }
+        val top = with(androidx.compose.ui.platform.LocalDensity.current) { 14.dp.roundToPx() }
+        androidx.compose.ui.layout.Layout(content = {
+            Text(title, color = T.sub, fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, modifier = Modifier.layoutId("head"))
+            SearchColumnScope.content()
+        }, modifier = Modifier.fillMaxWidth()) { ms, cs ->
+            val c = cs.copy(minHeight = 0)
+            val hits = ms.filter { it.layoutId == "hit" }.map { it.measure(c) }
+            if (hits.isEmpty()) return@Layout layout(cs.maxWidth, 0) {}
+            val head = ms.first { it.layoutId == "head" }.measure(c)
+            val h = top + head.height + hits.sumOf { it.height + gap }
+            layout(cs.maxWidth, h) {
+                var y = top; head.place(0, y); y += head.height + gap
+                hits.forEach { it.place(0, y); y += it.height + gap }
+            }
+        }
+        return
+    }
     Column(Modifier.fillMaxWidth().padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = {
         Text(title, color = T.sub, fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
         content()
