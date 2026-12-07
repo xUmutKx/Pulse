@@ -221,9 +221,12 @@ private fun loadThumb(ctx: Context, uri: Uri): ImageBitmap? = runCatching {
     b?.asImageBitmap()
 }.getOrNull()
 
-private fun recentPhotos(ctx: Context, max: Int = 120): List<Uri> = runCatching {
+/** The newest photos; [shots] only the screenshots (the "Screenshots" folders of the phone). */
+private fun recentPhotos(ctx: Context, max: Int = 120, shots: Boolean = false): List<Uri> = runCatching {
     val out = ArrayList<Uri>()
-    ctx.contentResolver.query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, arrayOf(MediaStore.Images.Media._ID), null, null,
+    val sel = if (shots) "${MediaStore.Images.Media.BUCKET_DISPLAY_NAME} LIKE ?" else null
+    val args = if (shots) arrayOf("%creenshot%") else null
+    ctx.contentResolver.query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, arrayOf(MediaStore.Images.Media._ID), sel, args,
         "${MediaStore.Images.Media.DATE_ADDED} DESC")?.use { c ->
         val col = c.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
         while (c.moveToNext() && out.size < max) out.add(android.content.ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, c.getLong(col)))
@@ -281,6 +284,9 @@ internal fun CtsLensHome(amoled: Boolean, onSettings: () -> Unit, onClose: () ->
     var rev by remember { mutableIntStateOf(0) }
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { rev++; camOk = granted(ctx, Manifest.permission.CAMERA); photosOk = granted(ctx, photoPerm); onPauseOrDispose { } }
     val photos by produceState(emptyList<Uri>(), photosOk, rev) { value = if (photosOk) withContext(Dispatchers.IO) { recentPhotos(ctx) } else emptyList() }
+    val shots by produceState(emptyList<Uri>(), photosOk, rev) { value = if (photosOk) withContext(Dispatchers.IO) { recentPhotos(ctx, 300, shots = true) } else emptyList() }
+    // the screenshots show two rows until their chevron opens them all
+    var shotsAll by remember { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(bg).statusBarsPadding().navigationBarsPadding()) {
@@ -356,8 +362,23 @@ internal fun CtsLensHome(amoled: Boolean, onSettings: () -> Unit, onClose: () ->
                 val cell = (maxWidth - 24.dp - 4.dp * (cols - 1)) / cols
                 val shortH = cell * 1.5f + 4.dp + 12.dp
                 val gridMod = if (photosOpen) Modifier.fillMaxSize() else Modifier.fillMaxWidth().height(shortH)
+                // the short grid scrolls too; opened, the screenshots come first (two rows, a chevron opens them all), then every recent photo
                 if (photos.isNotEmpty()) LazyVerticalGrid(GridCells.Fixed(cols), gridMod, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 0.dp, bottom = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp), userScrollEnabled = photosOpen) {
+                    horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    val full = androidx.compose.foundation.lazy.grid.GridItemSpan(cols)
+                    if (photosOpen && shots.isNotEmpty()) {
+                        item(key = "h_shots", span = { full }) {
+                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { shotsAll = !shotsAll }.padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                androidx.compose.material3.Text(com.umutk.pulse.tr("Screenshots", "Ekran görüntüleri"), color = T.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                if (shots.size > cols * 2) CIc("chevron", T.sub, 18.dp, Modifier.graphicsLayer { rotationZ = if (shotsAll) -90f else 90f })
+                            }
+                        }
+                        items(if (shotsAll) shots else shots.take(cols * 2), key = { "s_$it" }) { uri -> PhotoCell(uri, panel) { search { ImageUtils.loadImageUri(ctx, uri, 6_000_000) } } }
+                        item(key = "h_recent", span = { full }) {
+                            androidx.compose.material3.Text(com.umutk.pulse.tr("Recents", "Son fotoğraflar"), color = T.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp))
+                        }
+                    }
                     items(photos, key = { it.toString() }) { uri -> PhotoCell(uri, panel) { search { ImageUtils.loadImageUri(ctx, uri, 6_000_000) } } }
                 }
                 else Box(Modifier.fillMaxWidth().height(if (photosOpen) 200.dp else 96.dp), contentAlignment = Alignment.Center) {

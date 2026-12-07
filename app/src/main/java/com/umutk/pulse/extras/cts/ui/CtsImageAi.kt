@@ -81,28 +81,42 @@ internal fun rememberLensMatches(w: WebView?, js: String = LENS_JS, key: Int = 0
     var out by remember(w, key) { mutableStateOf<List<LensMatch>?>(null) }
     LaunchedEffect(w, key) {
         val wv = w ?: return@LaunchedEffect
+        // the page only hands over the matches it has not given yet (a thumbnail is read and decoded once, not on every look);
+        // the reading stops as soon as no new match comes, and the hidden page then stops drawing
+        val onlyNew = "(function(){var a=JSON.parse(" + js + ");var s=window.__pseen||(window.__pseen={});var o=[];a.forEach(function(x){if(!s[x.h]){s[x.h]=1;o.push(x)}});return JSON.stringify(o)})()"
+        wv.visibility = android.view.View.VISIBLE
         var best = emptyList<LensMatch>(); var same = 0
-        // a slow line gets time: up to about a minute, and the empty answer only after the page has really loaded for a while
-        repeat(70) { n ->
-            delay(if (n == 0) 2000 else 900)
-            val raw = kotlinx.coroutines.suspendCancellableCoroutine<String> { cont ->
-                runCatching { wv.evaluateJavascript(js) { r -> cont.resumeWith(Result.success(runCatching { org.json.JSONArray("[" + r + "]").getString(0) }.getOrDefault("[]"))) } }
-                    .onFailure { cont.resumeWith(Result.success("[]")) }
+        try {
+            // a slow line gets time: up to about a minute, and the empty answer only after the page has really loaded for a while
+            for (n in 0 until 70) {
+                delay(if (n == 0) 2000 else 900)
+                val raw = kotlinx.coroutines.suspendCancellableCoroutine<String> { cont ->
+                    runCatching { wv.evaluateJavascript(onlyNew) { r -> if (cont.isActive) cont.resumeWith(Result.success(runCatching { org.json.JSONArray("[" + r + "]").getString(0) }.getOrDefault("[]"))) } }
+                        .onFailure { if (cont.isActive) cont.resumeWith(Result.success("[]")) }
+                }
+                val fresh = withContext(Dispatchers.Default) {
+                    val arr = runCatching { org.json.JSONArray(raw) }.getOrNull() ?: org.json.JSONArray()
+                    (0 until arr.length()).mapNotNull { k -> arr.optJSONObject(k)?.let { o ->
+                        val img = o.optString("i")
+                        // Lens gives its thumbnails as data: pictures: decoded here, small
+                        val b = if (img.startsWith("data:")) runCatching {
+                            val by = android.util.Base64.decode(img.substringAfter(","), android.util.Base64.DEFAULT)
+                            android.graphics.BitmapFactory.decodeByteArray(by, 0, by.size, android.graphics.BitmapFactory.Options().apply { inPreferredConfig = android.graphics.Bitmap.Config.RGB_565 })
+                        }.getOrNull() else null
+                        LensMatch(if (b != null) "" else img, o.optString("h"), o.optString("t"), o.optString("s"), b)
+                    } }.filter { it.img.isNotBlank() || it.bmp != null }
+                }
+                val add = fresh.filter { f -> best.none { it.href == f.href } }
+                if (add.isNotEmpty()) { best = best + add; same = 0; out = best } else same++
+                if (best.isNotEmpty() && same >= 4) break
+                val loaded = wv.progress >= 100 && wv.url?.startsWith("http") == true
+                if (best.isEmpty() && ((loaded && n >= 25) || n >= 60)) break
             }
-            val arr = runCatching { org.json.JSONArray(raw) }.getOrNull() ?: org.json.JSONArray()
-            val list = withContext(Dispatchers.Default) { (0 until arr.length()).mapNotNull { k -> arr.optJSONObject(k)?.let { o ->
-                val img = o.optString("i")
-                // Lens gives its thumbnails as data: pictures: decoded here
-                val b = if (img.startsWith("data:")) runCatching { val by = android.util.Base64.decode(img.substringAfter(","), android.util.Base64.DEFAULT); android.graphics.BitmapFactory.decodeByteArray(by, 0, by.size) }.getOrNull() else null
-                LensMatch(img, o.optString("h"), o.optString("t"), o.optString("s"), b)
-            } }.filter { it.img.isNotBlank() || it.bmp != null }.distinctBy { it.href } }
-            if (list.size > best.size) { best = list; same = 0 } else same++
-            if (best.isNotEmpty()) out = best
-            if (best.isNotEmpty() && same >= 4) return@LaunchedEffect
-            val loaded = wv.progress >= 100 && wv.url?.startsWith("http") == true
-            if (best.isEmpty() && ((loaded && n >= 25) || n >= 60)) { out = emptyList(); return@LaunchedEffect }
+        } finally {
+            if (out == null) out = best
+            // done: the hidden page no longer draws (it was a full Lens page painted behind the results the whole time)
+            runCatching { wv.visibility = android.view.View.INVISIBLE }
         }
-        if (out == null) out = best
     }
     return out
 }
