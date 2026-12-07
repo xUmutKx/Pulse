@@ -46,6 +46,7 @@ import androidx.compose.material.icons.rounded.AttachMoney
 import androidx.compose.material.icons.rounded.Functions
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Gif
 import androidx.compose.material.icons.rounded.Notifications
@@ -2628,6 +2629,12 @@ private fun ClipPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
                 Box(Modifier.clickable { act.clipPin(m.id); menuFor = null }.size(42.dp), contentAlignment = Alignment.Center) { Icon(kbIcon(th, "PushPin"), null, tint = if (m.pinned) th.accent else th.text, modifier = Modifier.size(22.dp).rotate(45f)) }
                 if (m.image == null) Box(Modifier.clickable { act.clipShortcut(m.id); menuFor = null }.size(42.dp), contentAlignment = Alignment.Center) { Icon(kbIcon(th, "Bolt"), null, tint = th.text, modifier = Modifier.size(22.dp)) }
                 Box(Modifier.clickable { sel = sel + m.id; menuFor = null }.size(42.dp), contentAlignment = Alignment.Center) { Icon(kbIcon(th, "Check"), null, tint = th.text, modifier = Modifier.size(22.dp)) }
+                // save the text into Pulse's shared saves (the notes, CTS and the local AI see it too)
+                if (m.image == null && m.text.isNotBlank()) Box(Modifier.clickable {
+                    val text = m.text; menuFor = null
+                    Thread { runCatching { com.umutk.pulse.extras.notes.PulseSaves.add(ctxForClip, text, "keyboard") } }.start()
+                    android.widget.Toast.makeText(ctxForClip, tr("Saved", "Kaydedildi"), android.widget.Toast.LENGTH_SHORT).show()
+                }.size(42.dp), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.BookmarkBorder, tr("Save", "Kaydet"), tint = th.text, modifier = Modifier.size(22.dp)) }
                 // delete this one item (the same as the swipe, but with a button)
                 Box(Modifier.clickable { act.clipDelete(setOf(m.id)); menuFor = null }.size(42.dp), contentAlignment = Alignment.Center) { Icon(kbIcon(th, "Delete"), null, tint = th.text, modifier = Modifier.size(22.dp)) }
                 androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
