@@ -100,7 +100,7 @@ internal fun rememberLensMatches(w: WebView?): List<LensMatch>? {
 internal object CtsImageAsk {
     fun prompt(extra: String, turkish: Boolean): String {
         val base = if (turkish) "Bu görselde ne var? Bir soru, problem veya ödevse adım adım doğru şekilde çöz; değilse ne olduğunu kısaca açıkla."
-        else "What is in this image? If it is a question, problem or exercise, solve it correctly step by step; otherwise briefly explain what it is."
+        else "What is in this image? If it is a question, problem or exercise, solve it correctly step by step; otherwise briefly explain what it is. Answer in the language of the text in the image."
         val e = extra.trim()
         return if (e.isEmpty()) base else base + (if (turkish) " Kullanıcının sorusu: " else " The user asks: ") + e
     }
@@ -118,10 +118,11 @@ internal object CtsImageAsk {
 
 @Composable
 internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb: (android.content.Context) -> WebView) {
-    val ink = Color.White; val sub = Color(0xFFB0B0B0); val card = Color(0xFF111111); val line = Color(0xFF262626); val link = Color(0xFF8AB4F8)
+    val ink = Color.White; val sub = Color(0xFFB0B0B0); val card = Color(0xFF111111); val line = Color(0xFF262626); val link = Color.White
     val ctx = LocalContext.current
-    val turkish = remember { java.util.Locale.getDefault().language == "tr" }
-    val lang = if (turkish) "tr" else "en"
+    // the answer comes in the picture's language: a phone in Turkish, or Turkish text read in the picture, asks and answers in Turkish
+    val phoneTr = remember { java.util.Locale.getDefault().language == "tr" }
+    var turkish by remember(bmp) { mutableStateOf(phoneTr) }
     var ask by remember(bmp) { mutableStateOf("") }
     var q by remember(bmp) { mutableStateOf(CtsImageAsk.prompt("", turkish) + CtsOpt.aiNote(ctx, turkish)) }
     var aiTall by remember(bmp) { mutableStateOf(false) }
@@ -130,7 +131,13 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
     var aiView by remember { mutableStateOf<WebView?>(null) }
     var lensView by remember { mutableStateOf<WebView?>(null) }
     var page by remember(bmp) { mutableStateOf<Pair<String, String>?>(null) }
-    LaunchedEffect(bmp) { page = withContext(Dispatchers.Default) { ImageSearchUploader.uploadPage(SearchEngine.Google, ImageSearchUploader.encode(bmp), lang) } }
+    LaunchedEffect(bmp) {
+        if (!turkish) {
+            val read = kotlinx.coroutines.withTimeoutOrNull(2500) { runCatching { com.umutk.pulse.ai.Ocr.read(ctx, bmp) }.getOrNull() }.orEmpty()
+            if (read.isNotBlank() && CtsOwnData.isTurkish(read)) { turkish = true; q = CtsImageAsk.prompt(ask, true) + CtsOpt.aiNote(ctx, true) }
+        }
+        page = withContext(Dispatchers.Default) { ImageSearchUploader.uploadPage(SearchEngine.Google, ImageSearchUploader.encode(bmp), if (turkish) "tr" else "en") }
+    }
     DisposableEffect(Unit) { onDispose { CtsSpeak.stop(); aiView?.destroy(); lensView?.destroy() } }
     // the Lens page the picture lands on is turned into the AI answer (once per question); a new question asks again with the same picture
     LaunchedEffect(aiView, q, page) {

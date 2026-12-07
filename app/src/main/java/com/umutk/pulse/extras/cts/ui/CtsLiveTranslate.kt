@@ -211,14 +211,14 @@ internal fun CtsLiveTranslate(bmp: Bitmap, onClose: () -> Unit) {
             }
         }
         // a thin line of light runs while it reads and translates
-        if (done == null && !failed) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter), color = Color(0xFF8AB4F8), trackColor = Color.Transparent)
+        if (done == null && !failed) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter), color = Color.White, trackColor = Color.Transparent)
         // the small bar at the bottom: detected language ➜ target, original on/off, copy, close
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.10f).dp)) {
             if (pick) Column(Modifier.fillMaxWidth().heightIn(max = 320.dp).clip(RoundedCornerShape(18.dp)).background(Color.Black).border(1.dp, Color(0xFF2A2A2A), RoundedCornerShape(18.dp)).verticalScroll(rememberScrollState()).padding(vertical = 6.dp)) {
                 CtsTranslate.LANGS.forEach { (code, name) ->
                     Row(Modifier.fillMaxWidth().clickable { to = code; CtsLive.setTarget(ctx, code); pick = false; done = null; failed = false }.padding(horizontal = 18.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(name, color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                        if (code == to) CIc("check", Color(0xFF8AB4F8), 18.dp)
+                        if (code == to) CIc("check", Color.White, 18.dp)
                     }
                 }
             }

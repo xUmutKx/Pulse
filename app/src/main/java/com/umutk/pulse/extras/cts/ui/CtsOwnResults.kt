@@ -221,7 +221,7 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
     remember { CtsOpt.load(ctxH) }
     LaunchedEffect(cur) { if (cur.isNotBlank()) CtsHistory.add(ctxH, cur) }
     // Material 3 on AMOLED: black page, tonal surface cards, Google-blue links
-    val ink = Color(0xFFE8EAED); val sub = Color(0xFF9AA0A6); val card = Color(0xFF16181B); val line = Color(0xFF2A2D31); val link = Color(0xFF8AB4F8)
+    val ink = Color(0xFFE8EAED); val sub = Color(0xFF9AA0A6); val card = Color(0xFF16181B); val line = Color(0xFF2A2D31); val link = Color.White
     // which source's results are listed: Google by default, "All" weaves every source
     var source by remember(cur) { mutableStateOf("Google") }
     // what the AI box answers: the search itself, or the question asked about it on the line above
@@ -286,7 +286,7 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                 val all = listOf("All" to "") + CtsOwnData.SOURCES
                 items(all, key = { "src_" + it.first }) { (name, host) ->
                     val on = source == name
-                    Row(Modifier.clip(RoundedCornerShape(20.dp)).background(if (on) Color(0xFF263449) else card).border(1.dp, if (on) link else line, RoundedCornerShape(20.dp)).clickable { source = name }.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.clip(RoundedCornerShape(20.dp)).background(if (on) Color(0xFF2A2A2A) else card).border(1.dp, if (on) link else line, RoundedCornerShape(20.dp)).clickable { source = name }.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (host.isEmpty()) CIc("search", if (on) link else sub, 16.dp)
                         else coil.compose.AsyncImage("https://icons.duckduckgo.com/ip3/$host.ico", name, Modifier.size(16.dp).clip(RoundedCornerShape(4.dp)))
                         Spacer(Modifier.width(6.dp))
@@ -451,17 +451,18 @@ internal fun rememberCtsAnswer(w: WebView?, url: String, q: String): CtsAnswer {
         val qs = org.json.JSONObject.quote(q.trim())
         val stops = org.json.JSONArray(listOf("Ask anything", "Ask a follow-up", "Bir şey sor", "AI responses may", "Yapay zekâ yanıtları", "Yapay zeka yanıtları", "AI can make mistakes", "Yapay zeka hata"))
         val ui = org.json.JSONArray(ctsUiWords.toList())
-        val js = "(function(){var q=$qs;var r=document.querySelector('[data-container-id=\"main-col\"]')||document.querySelector('main')||document.querySelector('#rcnt')||document.body;" +
-            "var t=((r&&r.innerText)||'').replace(/\\s*\\[Highlight start\\]\\s*/gi,' \u27E6').replace(/\\s*\\[Highlight end\\]\\s*/gi,'\u27E7 ');var st=$stops;var i=1e9;st.forEach(function(s){var k=t.indexOf(s);if(k>0&&k<i)i=k});if(i<1e9)t=t.slice(0,i);var ui=$ui;" +
+        val js = "(function(){var q=$qs;" + CTS_TEXT_JS + "var r=document.querySelector('[data-container-id=\"main-col\"]')||document.querySelector('main')||document.querySelector('#rcnt')||document.body;" +
+            "var t=(r?tx(r):'').replace(/[ \\t]*\\n[ \\t]*/g,'\\n').replace(/\\s*\\[Highlight start\\]\\s*/gi,' \u27E6').replace(/\\s*\\[Highlight end\\]\\s*/gi,'\u27E7 ');var st=$stops;var i=1e9;st.forEach(function(s){var k=t.indexOf(s);if(k>0&&k<i)i=k});if(i<1e9)t=t.slice(0,i);var ui=$ui;" +
             "return t.split('\\n').map(function(l){return l.trim()}).filter(function(l){return l.length>1&&l!==q&&ui.indexOf(l)<0&&!/(Explain briefly|Kısaca açıkla|Answer briefly|Kısa ve doğru)/.test(l)}).join('\\n').slice(0,8000)})()"
         var same = 0; var last = ""
         repeat(50) { n ->
             kotlinx.coroutines.delay(if (n == 0) 1500 else 700)
-            val got = kotlinx.coroutines.suspendCancellableCoroutine<String> { cont ->
+            val got0 = kotlinx.coroutines.suspendCancellableCoroutine<String> { cont ->
                 runCatching { wv.evaluateJavascript(js) { raw -> cont.resumeWith(Result.success(runCatching { org.json.JSONArray("[" + raw + "]").getString(0) }.getOrDefault(""))) } }
                     .onFailure { cont.resumeWith(Result.success("")) }
             }
             // the question's own words and the page's chrome are dropped; the rest is the answer as it grows
+            val got = ctsJoinBits(got0)
             if (got.length >= 40) { text = got; if (got == last) same++ else same = 0; last = got; if (same >= 4) return@LaunchedEffect }
             if (n >= 28 && text.isEmpty()) { failed = true; return@LaunchedEffect }
         }
@@ -469,11 +470,52 @@ internal fun rememberCtsAnswer(w: WebView?, url: String, q: String): CtsAnswer {
     return CtsAnswer(text, failed)
 }
 
+/**
+ * The page's text as it reads (not innerText): block elements break lines, inline ones do not, a short formula box inside running text stays
+ * inline, sub- and superscripts become ₃ and ⁻, and math (MathML, KaTeX, LaTeX in alt text) becomes plain letters (HCO₃⁻, CO₂).
+ */
+private const val CTS_TEXT_JS = "var SB={'0':'₀','1':'₁','2':'₂','3':'₃','4':'₄','5':'₅','6':'₆','7':'₇','8':'₈','9':'₉','+':'₊','-':'₋','−':'₋','=':'₌','(':'₍',')':'₎','a':'ₐ','e':'ₑ','o':'ₒ','x':'ₓ','i':'ᵢ','n':'ₙ','m':'ₘ','k':'ₖ','p':'ₚ','t':'ₜ'};" +
+    "var SP={'0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹','+':'⁺','-':'⁻','−':'⁻','=':'⁼','(':'⁽',')':'⁾','n':'ⁿ','i':'ⁱ'};" +
+    "function mp(t,M){return t.split('').map(function(c){return M[c]||c}).join('')}" +
+    "function ltx(s){s=s.replace(/\\\\(text|mathrm|mathbf|operatorname|textbf|mathit)\\{([^}]*)\\}/g,'$2').replace(/\\\\frac\\{([^}]*)\\}\\{([^}]*)\\}/g,'($1)/($2)');" +
+    "var R=[['\\\\rightleftharpoons','⇌'],['\\\\leftrightarrow','↔'],['\\\\rightarrow','→'],['\\\\leftarrow','←'],['\\\\uparrow','↑'],['\\\\downarrow','↓'],['\\\\cdot','·'],['\\\\times','×'],['\\\\approx','≈'],['\\\\leq','≤'],['\\\\geq','≥'],['\\\\neq','≠'],['\\\\le','≤'],['\\\\ge','≥'],['\\\\pm','±'],['\\\\to','→'],['\\\\Delta','Δ'],['\\\\alpha','α'],['\\\\beta','β'],['\\\\gamma','γ'],['\\\\mu','µ'],['\\\\pi','π'],['\\\\%','%'],['\\\\,',' '],['\\\;',' '],['\\\\ ',' ']];" +
+    "R.forEach(function(k){s=s.split(k[0]).join(k[1])});" +
+    "s=s.replace(/_\\{([^}]*)\\}/g,function(a,b){return mp(b,SB)}).replace(/_(\\S)/g,function(a,b){return mp(b,SB)}).replace(/\\^\\{([^}]*)\\}/g,function(a,b){return mp(b,SP)}).replace(/\\^(\\S)/g,function(a,b){return mp(b,SP)});" +
+    "return s.replace(/\\\\[a-zA-Z]+/g,'').replace(/[{}$]/g,'')}" +
+    "function inRun(n){var p=n.parentNode;if(!p)return false;var c=p.childNodes;for(var i=0;i<c.length;i++){if(c[i]!==n&&c[i].nodeType==3&&c[i].nodeValue.trim())return true}return false}" +
+    "function tx(n){if(n.nodeType==3)return n.nodeValue;if(n.nodeType!=1)return '';var tg=n.tagName.toUpperCase();" +
+    "if(/^(SCRIPT|STYLE|NOSCRIPT|SVG|TEMPLATE|BUTTON|ANNOTATION)$/.test(tg))return '';if(tg=='BR')return '\\n';" +
+    "if(tg=='IMG'){var al=n.getAttribute('alt')||'';return al.length<60?ltx(al):''}" +
+    "if(tg=='MATH'){var an=n.querySelector('annotation');return ltx(n.getAttribute('alttext')||(an&&an.textContent)||n.textContent)}" +
+    "var cl=n.getAttribute('class')||'';if(/(^|\\s)katex(\\s|$)/.test(cl)){var a2=n.querySelector('annotation');if(a2)return ltx(a2.textContent)}" +
+    "var cs=getComputedStyle(n);if(cs.display=='none'||cs.visibility=='hidden')return '';" +
+    "var s='';for(var c=n.firstChild;c;c=c.nextSibling)s+=tx(c);" +
+    "if(tg=='SUB')return mp(s.trim(),SB);if(tg=='SUP')return mp(s.trim(),SP);" +
+    "var blk=/^(block|list-item|flex|grid|table|table-row|table-caption)$/.test(cs.display);" +
+    "if(blk&&s.replace(/\\s/g,'').length<=10&&inRun(n))blk=false;" +
+    "if(tg=='LI')return '\\n• '+s.trim()+'\\n';if(tg=='TD'||tg=='TH')return s.trim()+'  ';" +
+    "return blk?'\\n'+s+'\\n':s}"
+
+/** Bits a page split onto their own lines ("Total (", "CO₂", ")") put back into the line they belong to. */
+internal fun ctsJoinBits(t: String): String {
+    val out = ArrayList<String>()
+    for (l in t.split('\n')) {
+        val prev = out.lastOrNull()
+        val bit = l.length <= 6 && !l.contains(' ') && !l.endsWith(':') && !l.startsWith("•")
+        if (prev != null && (prev.endsWith("(") || l.startsWith(")") || l.startsWith(",") || l.startsWith(".") || (bit && prev.length > 0 && !prev.endsWith(":") && !prev.endsWith(".")))) {
+            out[out.size - 1] = prev + (if (prev.endsWith("(") || l.startsWith(")") || l.startsWith(",") || l.startsWith(".")) "" else " ") + l
+        } else if (prev != null && prev.length <= 6 && !prev.contains(' ') && !prev.endsWith(":") && !prev.endsWith(".") && out.size > 1) {
+            out[out.size - 1] = prev + " " + l
+        } else out.add(l)
+    }
+    return out.joinToString("\n")
+}
+
 /** The answer in Pulse's own letters on black: a loading bar until the first words come, paragraphs after; long answers fold until opened. */
 @Composable
 internal fun CtsAnswerText(text: String, tall: Boolean) {
     if (text.isEmpty()) {
-        androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 18.dp), color = Color(0xFF8AB4F8), trackColor = Color(0xFF262626))
+        androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 18.dp), color = Color.White, trackColor = Color(0xFF262626))
         return
     }
     var open by remember(text.take(60), tall) { mutableStateOf(tall) }
@@ -490,7 +532,7 @@ private val ctsHlEnd = Regex("""\s*\[\s*Highlight\s+end\s*]\s*""", RegexOption.I
 /** The answer with Google's reading marks turned into a real highlight (the marks themselves are never shown). */
 internal fun ctsHighlighted(raw: String): androidx.compose.ui.text.AnnotatedString {
     val t = ctsHlEnd.replace(ctsHlStart.replace(raw, " \u27E6"), "\u27E7 ").trim()
-    val hl = androidx.compose.ui.text.SpanStyle(background = Color(0x4D8AB4F8), color = Color.White, fontWeight = FontWeight.SemiBold)
+    val hl = androidx.compose.ui.text.SpanStyle(background = Color(0x40FFFFFF), color = Color.White, fontWeight = FontWeight.SemiBold)
     return androidx.compose.ui.text.buildAnnotatedString {
         var on = false
         var i = 0
@@ -647,7 +689,7 @@ internal fun rememberCtsOnline(): Boolean {
 @Composable
 internal fun CtsOfflinePage(q: String, onSearch: (String) -> Unit) {
     val c = androidx.compose.ui.platform.LocalContext.current
-    val ink = Color(0xFFE8EAED); val sub = Color(0xFF9AA0A6); val card = Color(0xFF16181B); val line = Color(0xFF2A2D31); val link = Color(0xFF8AB4F8)
+    val ink = Color(0xFFE8EAED); val sub = Color(0xFF9AA0A6); val card = Color(0xFF16181B); val line = Color(0xFF2A2D31); val link = Color.White
     var edit by remember(q) { mutableStateOf(q) }
     androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().background(Color.Black).padding(horizontal = 12.dp)) {
         Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {

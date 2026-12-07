@@ -1242,7 +1242,9 @@ fun CircleToSearchScreen(
     LaunchedEffect(uploadedImage) {
         val up = uploadedImage ?: return@LaunchedEffect
         kotlinx.coroutines.delay(120) // after the new picture's reset
-        if (selectedBitmap != null || uploadedImage !== up) return@LaunchedEffect
+        // a newer picture replaces the one on screen and its open result page at once (it was ignored while the old one was selected)
+        if (selectedBitmap === up || uploadedImage !== up) return@LaunchedEffect
+        if (aiImage != null) aiImage = up
         val viewW = if (canvasSizePx.width > 0) canvasSizePx.width else up.width
         val viewH = if (canvasSizePx.height > 0) canvasSizePx.height else up.height
         selectionRect = Rect(0, 0, viewW, viewH)
@@ -2213,6 +2215,12 @@ fun CircleToSearchScreen(
                         )
                 )
                 Spacer(modifier = Modifier.height(8.dp))
+                // an opened picture sits on top, in the middle, with the menu right under it
+                aiImage?.takeIf { uploadedImage != null && it === uploadedImage }?.let { pic ->
+                    androidx.compose.foundation.Image(pic.asImageBitmap(), null,
+                        Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp).heightIn(max = 180.dp).widthIn(max = 320.dp).clip(RoundedCornerShape(16.dp)),
+                        contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                }
 
                 // Tabs - Polished UI
                 // the logos sit close together (a tab row keeps each tab at least 90dp wide, which spread them out)
