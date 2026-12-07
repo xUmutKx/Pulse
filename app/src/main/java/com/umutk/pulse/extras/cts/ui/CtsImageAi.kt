@@ -66,8 +66,8 @@ internal class LensMatch(val img: String, val href: String, val title: String, v
 /** Reads Lens's visual matches: each linked picture to another site (Google's own /url?q= links unwrapped). */
 private const val LENS_JS = "(function(){var r=[];function out(h){try{var u=new URL(h);if(/google\\./.test(u.host)){var q=u.searchParams.get('url')||u.searchParams.get('q')||u.searchParams.get('imgrefurl');return q&&q.indexOf('http')===0?q:''}return h}catch(e){return ''}}" +
     "document.querySelectorAll('a[href]').forEach(function(a){var im=a.querySelector('img');if(!im)return;var h=out(a.href||'');if(!h)return;var s=im.currentSrc||im.src||im.getAttribute('data-src')||'';if(!s||s.length<20)return;" +
-    "var w=im.naturalWidth||im.width;if(w&&w<48)return;var t=(a.innerText||a.getAttribute('aria-label')||im.alt||'').trim().split('\\n').filter(function(x){return x.trim().length>2});" +
-    "r.push({i:s,h:h,t:t.slice(-1)[0]||'',s:new URL(h).host.replace('www.','')})});return JSON.stringify(r.slice(0,30))})()"
+    "var w=im.naturalWidth||im.width;if(w&&w<48)return;var t=((a.innerText||'')+'\\n'+(a.getAttribute('aria-label')||'')+'\\n'+(im.alt||'')).split('\\n').map(function(x){return x.trim()}).filter(function(x){return x.length>2&&x.indexOf('http')!==0&&x.indexOf('www.')!==0&&x.indexOf('\u203A')<0&&!/^[\\w.-]+\\.[a-z]{2,}(\\/\\S*)?$/i.test(x)});" +
+    "t.sort(function(a,b){return b.length-a.length});r.push({i:s,h:h,t:t[0]||'',s:new URL(h).host.replace('www.','')})});return JSON.stringify(r.slice(0,30))})()"
 
 /** Reads Bing's visual search: its picture cards carry their page and title in the m attribute; other linked pictures to outside sites too. */
 private const val BING_JS = "(function(){var r=[];document.querySelectorAll('a[m]').forEach(function(a){try{var m=JSON.parse(a.getAttribute('m'));var h=m.purl||'';if(h.indexOf('http')!==0)return;" +
@@ -261,6 +261,7 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
             }
             val seen = matchesNow?.take(8)?.joinToString("\n") { it.title + " (" + it.host + ")" }.orEmpty()
             CtsAiBody(ans, q, seen, aiTall) { retry++; aiView?.url?.let { u -> aiView?.loadUrl(u) } }
+            if (ans.text.isNotEmpty()) CtsFollowUps(q, ans.text, turkish, makeWeb)
         }
         // what Lens finds for the same picture
         if (tab != 2) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -292,7 +293,9 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
                             m.bmp?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxWidth().height(150.dp), contentScale = ContentScale.Crop) }
                                 ?: coil.compose.AsyncImage(m.img, null, Modifier.fillMaxWidth().height(150.dp), contentScale = ContentScale.Crop)
                             Text(m.host, color = sub, fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp))
-                            Text(m.title, color = ink, fontSize = 13.sp, maxLines = 2, lineHeight = 17.sp, modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 10.dp))
+                            // the page's own title: from the match when Lens gives one, else read from the page itself (never the bare address)
+                            val title = rememberPageTitle(m.href, m.title)
+                            Text(title.ifBlank { m.host }, color = ink, fontSize = 13.sp, maxLines = 2, lineHeight = 17.sp, modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 10.dp))
                         }
                     }
                     if (row.size == 1) Spacer(Modifier.weight(1f))
@@ -324,4 +327,33 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
         }
         Spacer(Modifier.height(24.dp))
     }
+}
+
+
+private val ctsTitles = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+/** A page's title: [given] when it is a real title, else the page's <title> (read once, from the first 64 KB, and kept). */
+@Composable
+internal fun rememberPageTitle(url: String, given: String): String {
+    val good = given.isNotBlank() && !given.startsWith("http") && !Regex("""^[\w.-]+\.[a-z]{2,}(/\S*)?$""", RegexOption.IGNORE_CASE).matches(given)
+    var t by remember(url) { mutableStateOf(if (good) given else ctsTitles[url].orEmpty()) }
+    if (!good && t.isEmpty()) LaunchedEffect(url) {
+        t = withContext(Dispatchers.IO) {
+            runCatching {
+                val c = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
+                    connectTimeout = 6000; readTimeout = 6000; instanceFollowRedirects = true
+                    setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36")
+                }
+                try {
+                    val buf = ByteArray(65536); var n = 0
+                    c.inputStream.use { ins -> while (n < buf.size) { val r = ins.read(buf, n, buf.size - n); if (r <= 0) break; n += r } }
+                    val html = String(buf, 0, n, Charsets.UTF_8)
+                    val raw = Regex("""<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)""", RegexOption.IGNORE_CASE).find(html)?.groupValues?.get(1)
+                        ?: Regex("""<title[^>]*>(.*?)</title>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)).find(html)?.groupValues?.get(1)
+                    androidx.core.text.HtmlCompat.fromHtml(raw.orEmpty(), androidx.core.text.HtmlCompat.FROM_HTML_MODE_LEGACY).toString().trim().replace(Regex("\\s+"), " ")
+                } finally { c.disconnect() }
+            }.getOrDefault("")
+        }.also { if (it.isNotEmpty()) ctsTitles[url] = it }
+    }
+    return t
 }

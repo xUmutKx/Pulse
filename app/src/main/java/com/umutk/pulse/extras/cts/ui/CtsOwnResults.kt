@@ -5,6 +5,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -386,6 +387,7 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                 }
                 val found = page?.let { pg -> (listOf(pg.abstract) + pg.hits.take(6).map { it.title + ": " + it.snippet }).filter { it.isNotBlank() }.joinToString("\n") }.orEmpty()
                 CtsAiBody(ans, aiQ, found, aiTall) { retry++; aiView?.loadUrl(aiUrl) }
+                if (ans.text.isNotEmpty()) CtsFollowUps(aiQ, ans.text, tr, makeWeb)
                 }
             }
         }
@@ -437,7 +439,8 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                                                 Spacer(Modifier.width(6.dp))
                                                 Text(pic.source, color = sub, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             }
-                                            Text(pic.title, color = ink, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 10.dp))
+                                            val pt = if (pic.page.startsWith("http")) rememberPageTitle(pic.page, pic.title) else pic.title
+                                            Text(pt.ifBlank { pic.source }, color = ink, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 10.dp))
                                         }
                                     }
                                     if (row.size == 1) Spacer(Modifier.weight(1f))
@@ -586,7 +589,7 @@ internal fun CtsAnswerText(text: String, tall: Boolean) {
     var open by remember(text.take(60), tall) { mutableStateOf(tall) }
     val shown = remember(text) { ctsHighlighted(text) }
     androidx.compose.foundation.text.selection.SelectionContainer {
-        Text(shown, color = Color.White, fontSize = 15.sp, lineHeight = 22.sp, maxLines = if (open) Int.MAX_VALUE else 5, overflow = TextOverflow.Ellipsis,
+        Text(shown, color = Color.White, fontSize = 15.sp, lineHeight = 22.sp, maxLines = if (open) Int.MAX_VALUE else 20, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 14.dp).padding(bottom = 14.dp))
     }
 }
@@ -790,5 +793,108 @@ internal fun CtsOfflinePage(q: String, onSearch: (String) -> Unit) {
                 }
             }
         }
+    }
+}
+
+
+/** One follow-up of the AI chat: the question asked and the address its answer page loads. */
+internal class CtsTurn(val ask: String, val url: String)
+
+/** The AI chat under the first answer: its follow-ups, their answers as they come, and whether it is open full screen. */
+internal class CtsChat {
+    val turns = androidx.compose.runtime.mutableStateListOf<CtsTurn>()
+    val answers = androidx.compose.runtime.mutableStateMapOf<Int, String>()
+    var full by mutableStateOf(false)
+}
+
+/** The question for Google's AI with what came before, so the chat goes on from it (the earlier answers shortened). */
+private fun ctsChatPrompt(q: String, first: String, chat: CtsChat, ask: String, turkish: Boolean): String {
+    val sb = StringBuilder()
+    sb.append(if (turkish) "Önceki soru: " else "Earlier question: ").append(q.take(300)).append('\n')
+    sb.append(if (turkish) "Önceki cevap: " else "Earlier answer: ").append(first.replace('\n', ' ').take(700)).append('\n')
+    chat.turns.forEachIndexed { i, t ->
+        sb.append(if (turkish) "Soru: " else "Question: ").append(t.ask.take(200)).append('\n')
+        chat.answers[i]?.takeIf { it.isNotBlank() }?.let { sb.append(if (turkish) "Cevap: " else "Answer: ").append(it.replace('\n', ' ').take(400)).append('\n') }
+    }
+    sb.append(if (turkish) "Şimdi bunu cevapla: " else "Now answer this: ").append(ask)
+    return sb.toString().take(1900)
+}
+
+/**
+ * The follow-up line under an AI answer: a question typed there goes to Google's AI with the chat so far, and its answer comes under it
+ * in Pulse's own letters; the chat opens full screen too. The answer pages load unseen, as the first one does.
+ */
+@Composable
+internal fun CtsFollowUps(q: String, first: String, turkish: Boolean, makeWeb: (android.content.Context) -> WebView) {
+    val chat = remember(q) { CtsChat() }
+    // the unseen answer pages of the follow-ups, one each; their text is kept in the chat (the full-screen view shows it too)
+    chat.turns.forEachIndexed { i, t ->
+        androidx.compose.runtime.key(t.url) {
+            var view by remember { mutableStateOf<WebView?>(null) }
+            Box(Modifier.fillMaxWidth().height(0.dp).clipToBounds()) {
+                AndroidView(factory = { c -> makeWeb(c).apply { loadUrl(t.url); view = this } }, modifier = Modifier.fillMaxWidth().requiredHeight(760.dp).graphicsLayer { alpha = 0f })
+            }
+            val a = rememberCtsAnswer(view, t.url, t.ask)
+            LaunchedEffect(a.text, a.failed) { chat.answers[i] = if (a.failed && a.text.isEmpty()) tr("No answer", "Cevap yok") else a.text }
+        }
+    }
+    CtsChatTurns(chat)
+    CtsAskLine(chat, q, first, turkish)
+    if (chat.full) androidx.compose.ui.window.Dialog(onDismissRequest = { chat.full = false },
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        Column(Modifier.fillMaxSize().background(Color.Black).padding(top = 28.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                CtsSparkle(Modifier.padding(start = 8.dp).size(20.dp), true)
+                Spacer(Modifier.weight(1f))
+                Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).clickable { chat.full = false }, contentAlignment = Alignment.Center) { CIc("fullscreenExit", Color(0xFF9AA0A6), 22.dp) }
+            }
+            val scroll = androidx.compose.foundation.rememberScrollState()
+            LaunchedEffect(chat.turns.size) { scroll.animateScrollTo(scroll.maxValue) }
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)) {
+                CtsAskBubble(q)
+                CtsAnswerText(first, true)
+                CtsChatTurns(chat)
+            }
+            CtsAskLine(chat, q, first, turkish, inFull = true)
+        }
+    }
+}
+
+@Composable
+private fun CtsAskBubble(text: String) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), contentAlignment = Alignment.CenterEnd) {
+        Text(text, color = Color.White, fontSize = 15.sp, modifier = Modifier.clip(RoundedCornerShape(18.dp)).background(Color(0xFF1F1F1F)).padding(horizontal = 14.dp, vertical = 9.dp))
+    }
+}
+
+/** The follow-ups asked so far, each with its answer (a loading bar until it comes). */
+@Composable
+private fun CtsChatTurns(chat: CtsChat) {
+    chat.turns.forEachIndexed { i, t ->
+        CtsAskBubble(t.ask)
+        CtsAnswerText(chat.answers[i].orEmpty(), true)
+    }
+}
+
+/** The line a follow-up question is typed in, with send and full screen. */
+@Composable
+private fun CtsAskLine(chat: CtsChat, q: String, first: String, turkish: Boolean, inFull: Boolean = false) {
+    var ask by remember { mutableStateOf("") }
+    val sub = Color(0xFF9AA0A6)
+    fun send() {
+        val a = ask.trim(); if (a.isEmpty()) return
+        val prompt = ctsChatPrompt(q, first, chat, a, turkish)
+        chat.turns.add(CtsTurn(a, "https://www.google.com/search?udm=50&hl=" + (if (turkish) "tr" else "en") + "&q=" + URLEncoder.encode(prompt, "UTF-8")))
+        ask = ""
+    }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xFF16181B))
+        .border(1.dp, Color(0xFF2A2D31), RoundedCornerShape(24.dp)).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f).padding(vertical = 12.dp)) {
+            if (ask.isEmpty()) Text(tr("Ask a follow-up", "Devamını sor"), color = sub, fontSize = 15.sp)
+            BasicTextField(ask, { ask = it }, singleLine = false, maxLines = 4, textStyle = TextStyle(color = Color.White, fontSize = 15.sp), cursorBrush = SolidColor(Color.White),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { send() }), modifier = Modifier.fillMaxWidth())
+        }
+        Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable(enabled = ask.isNotBlank()) { send() }, contentAlignment = Alignment.Center) { CIc("send", if (ask.isNotBlank()) Color.White else sub, 20.dp) }
+        if (!inFull) Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable { chat.full = true }, contentAlignment = Alignment.Center) { CIc("fullscreen", sub, 20.dp) }
     }
 }
