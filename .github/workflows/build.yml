@@ -15,6 +15,10 @@ on:
         description: "Build only standalone apps changed since the latest release"
         type: boolean
         default: false
+      only:
+        description: "Build only these variants (comma list, e.g. full or full,app-music); empty: the usual set"
+        type: string
+        default: ""
       watch:
         description: "Build only Pulse Watch (Wear OS); with release it gets a release of its own (tag watch-v...)"
         type: boolean
@@ -54,6 +58,10 @@ jobs:
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.watch }}" = "true" ]; then V='["watch"]'; fi
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.apps }}" = "true" ]; then
             if [ -n "$APP_VARIANTS" ]; then V='['"$APP_VARIANTS"']'; else V='[]'; echo "::notice::No standalone app source changes since $BASE; existing app releases stay current"; fi
+          fi
+          ONLY="${{ inputs.only }}"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -n "$ONLY" ]; then
+            V=$(python3 -c 'import json,sys; print(json.dumps([x.strip() for x in sys.argv[1].split(",") if x.strip()]))' "$ONLY")
           fi
           echo "variants=$V" >> "$GITHUB_OUTPUT"
           echo "app_ids=$APP_IDS" >> "$GITHUB_OUTPUT"
@@ -325,7 +333,8 @@ jobs:
           for pg in 1 2 3; do gh api "repos/xUmutKx/Pulse/releases?per_page=100&page=$pg" --jq '.[] | .assets[] | [.name, .browser_download_url, .created_at] | @tsv' || true; done > last_apps.tsv
           python3 -I .github/release_notes.py "$VER" "$PREV" "$BASELINE" "$APP_VER" "$BUILT_APP_IDS" > RELEASE_NOTES.md
           # the full APK first (an older app's updater takes the first one it finds), then the lite one
-          ASSETS=("files/Pulse-$VER.apk" "files/Pulse-$VER-lite.apk")
+          ASSETS=("files/Pulse-$VER.apk")
+          [ -f "files/Pulse-$VER-lite.apk" ] && ASSETS+=("files/Pulse-$VER-lite.apk")
           # the Google Play bundle when it was built (it is only for the Play Console, not for installing)
           [ -f "files/Pulse-$VER-mini.apk" ] && ASSETS+=("files/Pulse-$VER-mini.apk")
           [ -f "files/Pulse-$VER-nosms.apk" ] && ASSETS+=("files/Pulse-$VER-nosms.apk")
