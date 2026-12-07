@@ -815,7 +815,9 @@ class DrawerController(
 
     private fun positionSearchRow() {
         val row = binding.drawerSearchRow
-        row.translationY = if (searchRowLifted) (barInsets.top - row.top).toFloat() else 0f
+        // a field at the bottom rides up on the keyboard by itself: the sheet keeps its size, so the apps and folders do not move while typing
+        val riding = if (searchAtBottom && !searchRowLifted) keyboardHeight else 0
+        row.translationY = if (searchRowLifted) (barInsets.top - row.top).toFloat() else -riding.toFloat()
     }
 
     private fun applyInsetPadding() {
@@ -833,12 +835,12 @@ class DrawerController(
         val sidePad = context.dp(prefs.drawerPaddingH)
         val (topPad, bottomPad) = placeTabsInPadding(context.dp(prefs.drawerPaddingV))
         val sheet = binding.drawerSheet
-        binding.drawerSheet.setPadding(barInsets.left, barInsets.top + liftedRow, barInsets.right, keyboardInset)
+        binding.drawerSheet.setPadding(barInsets.left, barInsets.top + liftedRow, barInsets.right, 0)
         // The results pad past a keyboard that covers them (the field at the
         // top): a list that nearly fit couldn't be dragged, so the drag that
         // drops the keyboard never came and its last rows stayed under it
         // (#284). A field at the bottom already sits the sheet above it.
-        val resultsInset = if (rowBelowList) listInset else maxOf(listInset, keyboardHeight)
+        val resultsInset = if (rowBelowList) keyboardInset else maxOf(listInset, keyboardHeight)
         binding.drawerSearchResults.setPadding(0, 0, 0, context.dp(18) + resultsInset)
         // clipToPadding is false, so the list scrolls under the navigation bar
         // and comes to rest above it.
@@ -1008,6 +1010,7 @@ class DrawerController(
             if (ime != keyboardHeight) {
                 keyboardHeight = ime
                 applyInsetPadding()
+                positionSearchRow()
             }
             insets
         }

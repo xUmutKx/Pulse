@@ -1702,13 +1702,7 @@ class LauncherActivity :
             },
             onOpenUri = ::openUri,
             onAppInfo = { app ->
-                val user = viewModel.appCatalog().userForSerial(app.userSerial)
-                    ?: android.os.Process.myUserHandle()
-                runLogged("open app info") {
-                    getSystemService(android.content.pm.LauncherApps::class.java).startAppDetailsActivity(
-                        android.content.ComponentName(app.packageName, app.className), user, null, null
-                    )
-                }
+                runLogged("open app info") { viewModel.appCatalog().openAppInfo(app.packageName, app.className, app.userSerial) }
             },
             folderHits = {
                 val items = viewModel.state.value.model.items

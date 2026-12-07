@@ -821,6 +821,17 @@ class AppCatalog(
 
     fun openAppInfo(packageName: String, className: String?, userSerial: Long) {
         val user = userForSerial(userSerial)
+        // the owner's own apps open Settings' page in a task of its own: LauncherApps puts it over the app's task on some phones (Realme, ColorOS),
+        // so Back from the info page opened the app; a work-profile app still needs LauncherApps for its user
+        if (user == null || user == android.os.Process.myUserHandle()) {
+            runCatching {
+                context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                    data = Uri.parse("package:$packageName")
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NO_HISTORY
+                })
+                return
+            }
+        }
         if (user != null && className != null) {
             launcherApps.startAppDetailsActivity(ComponentName(packageName, className), user, null, null)
         } else {
