@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -40,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.umutk.pulse.PButton
+import com.umutk.pulse.PCheck
 import com.umutk.pulse.PSwitch
 import com.umutk.pulse.PCard
 import com.umutk.pulse.PChip
@@ -177,12 +179,13 @@ fun VaultScreen(back: () -> Unit) {
         item { androidx.compose.foundation.layout.Spacer(Modifier.padding(bottom = 16.dp)) }
     }
 
-    open?.let { v -> ItemDialog(v, onClose = { open = null }, onEdit = { editing = v; open = null }, onDelete = { VaultStore.delete(ctx, v.id); open = null; rev++ }) }
+    open?.let { v -> ItemDialog(v, onClose = { open = null }, onEdit = { editing = v; open = null }, onDelete = { VaultStore.delete(ctx, v.id); open = null; rev++ },
+        onNotes = { t -> v.notes = t; v.updated = System.currentTimeMillis(); VaultStore.upsert(ctx, v); rev++ }) }
     editing?.let { v -> EditDialog(v, onClose = { editing = null }) { VaultStore.upsert(ctx, it); editing = null; rev++ } }
 }
 
 @Composable
-private fun ItemDialog(v: VItem, onClose: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
+private fun ItemDialog(v: VItem, onClose: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit, onNotes: (String) -> Unit = {}) {
     val ctx = LocalContext.current
     var shown by remember { mutableStateOf(setOf<String>()) }
     var sure by remember { mutableStateOf(false) }
@@ -192,7 +195,7 @@ private fun ItemDialog(v: VItem, onClose: () -> Unit, onEdit: () -> Unit, onDele
             Column(Modifier.weight(1f)) {
                 Text(label, color = T.sub, fontSize = 11.sp)
                 val hide = secret && key !in shown
-                Text(if (hide) "••••••••" else value, color = T.text, fontSize = 14.sp, fontFamily = if (secret) FontFamily.Monospace else FontFamily.Default, maxLines = if (key == "privateKey") 6 else 3, overflow = TextOverflow.Ellipsis)
+                Text(if (hide) "••••••••" else value, color = T.text, fontSize = 14.sp, fontFamily = if (secret) FontFamily.Monospace else FontFamily.Default, maxLines = if (key == "privateKey") 6 else if (key == "notes") Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis)
             }
             if (secret) PIcon(if (key in shown) "eyeOff" else "eyeOn", T.accent, 20.dp, Modifier.clickable { shown = if (key in shown) shown - key else shown + key }.padding(8.dp))
             PIcon("copy", T.accent, 20.dp, Modifier.clickable { copy(ctx, value) }.padding(8.dp))
@@ -202,12 +205,35 @@ private fun ItemDialog(v: VItem, onClose: () -> Unit, onEdit: () -> Unit, onDele
         onDismissRequest = onClose,
         title = { Text(v.name.ifBlank { kindName(v.type) }, color = T.text, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         text = {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+            Column(Modifier.fillMaxWidth().heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .6f).dp).verticalScroll(rememberScrollState())) {
                 if (v.type == 1) { line(tr("User name", "Kullanıcı adı"), v.user, false, "user"); line(tr("Password", "Şifre"), v.pass, true, "pass") }
                 v.uris.forEachIndexed { i, u -> line(if (i == 0) tr("Address", "Adres") else "", u, false, "uri$i") }
                 v.fields.forEach { (k, f) -> line(fieldLabel(k), f, secretField(k), k) }
                 line(tr("Authenticator key", "Doğrulayıcı anahtarı"), v.totp, true, "totp")
-                line(tr("Notes", "Notlar"), v.notes, false, "notes")
+                if (v.notes.isNotBlank()) {
+                    // the note as text, or as a checklist: each line a box, a ticked line struck through (kept in the note as "[x] ")
+                    var list by remember { mutableStateOf(v.notes.lines().any { it.startsWith("[x] ") || it.startsWith("[ ] ") }) }
+                    var notes by remember { mutableStateOf(v.notes) }
+                    Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(tr("Notes", "Notlar"), color = T.sub, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                        PIcon(if (list) "document" else "check", T.accent, 20.dp, Modifier.clickable { list = !list }.padding(8.dp))
+                        PIcon("copy", T.accent, 20.dp, Modifier.clickable { copy(ctx, notes) }.padding(8.dp))
+                    }
+                    if (!list) androidx.compose.foundation.text.selection.SelectionContainer { Text(notes, color = T.text, fontSize = 14.sp) }
+                    else notes.lines().forEachIndexed { i, raw ->
+                        if (raw.isBlank()) return@forEachIndexed
+                        val done = raw.startsWith("[x] ")
+                        val body = raw.removePrefix("[x] ").removePrefix("[ ] ")
+                        Row(Modifier.fillMaxWidth().clickable {
+                            val ls = notes.lines().toMutableList(); ls[i] = (if (done) "[ ] " else "[x] ") + body
+                            notes = ls.joinToString("\n"); onNotes(notes)
+                        }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                            PCheck(done, { on -> val ls = notes.lines().toMutableList(); ls[i] = (if (on) "[x] " else "[ ] ") + body; notes = ls.joinToString("\n"); onNotes(notes) })
+                            Text(body, color = if (done) T.sub else T.text, fontSize = 14.sp, modifier = Modifier.padding(start = 6.dp),
+                                textDecoration = if (done) androidx.compose.ui.text.style.TextDecoration.LineThrough else null)
+                        }
+                    }
+                }
                 if (v.folder.isNotBlank()) line(tr("Folder", "Klasör"), v.folder, false, "folder")
                 if (sure) Text(tr("Delete this entry?", "Bu kayıt silinsin mi?"), color = T.text, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp))
             }
