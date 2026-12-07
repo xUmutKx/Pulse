@@ -1074,7 +1074,7 @@ fun KeyboardSettings(back: () -> Unit) {
 
         // statistics: what the keyboard has learned and where the fingers land
         KbSection("speed", tr("Speed test", "Hız testi")) { KbSpeedTest() }
-        KbSection("tune", tr("Battery and performance", "Pil ve performans")) { KbPerfCard() }
+        // the keyboard's battery and performance card moved to Pulse's settings (System, beside the battery report)
         KbSection("tune", tr("Statistics", "İstatistik")) {
             remember { KeyboardDictionary.ensureUser(ctx) }
             val st2 = remember(learned, rev) { KeyboardDictionary.stats().toMap() }
@@ -1837,7 +1837,7 @@ private fun LayoutsBlock(save: () -> Unit) {
 
 /** What the keyboard costs: memory, processor time, how long the suggestion bar and a field opening take, and the battery lines Android keeps. */
 @Composable
-private fun KbPerfCard() {
+internal fun KbPerfCard() {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var tick by remember { mutableIntStateOf(0) }
     var rows by remember { mutableStateOf<List<KbPerf.Row>>(emptyList()) }

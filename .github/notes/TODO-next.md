@@ -39,7 +39,7 @@
 - Keyboard Notes broken (keyboard does not open there).
 - (done) Clipboard: the same text copied again overwrites the old entry (setting, on); long-press the icon for history.
 - (done) Extra key rows / toolbar lists: drag to reorder (no up/down arrows), drag handle icon.
-- Performance setting moves from keyboard settings to Pulse settings.
+- (done) Performance setting moves from keyboard settings to Pulse settings.
 
 ### Music player
 - (done) Remove "Your recap" from the top (keep in settings).

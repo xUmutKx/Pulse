@@ -298,6 +298,11 @@ fun MonitorSettings() {
     }
     PCard { SwitchRow("Ask before ending", "Prevents ending a process by accident", Cfg.confirmKill) { Cfg.setConfirm(ctx, it) } }
     com.umutk.pulse.features.BatteryUsageCard()
+    // the keyboard's own battery and performance numbers (moved here from the keyboard settings)
+    PCard {
+        Text(tr("Keyboard: battery and performance", "Klavye: pil ve performans"), color = T.text, fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+        com.umutk.pulse.extras.keyboard.KbPerfCard()
+    }
 }
 
 /** Settings > Report: everything in one text, to share or copy. */
