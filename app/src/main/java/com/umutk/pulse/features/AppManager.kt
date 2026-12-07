@@ -110,6 +110,27 @@ private class AmRow(
 private const val RUN_ANY_IN_BACKGROUND = "android:run_any_in_background"
 private const val ONE_YEAR_MS = 365L * 24 * 60 * 60 * 1000
 
+/**
+ * The size of an app hidden with pm hide (Game Hub), which the normal list cannot see: its APK files (base and splits) found through the "uninstalled" flag, as the Files
+ * app reads them; when they cannot be read, the system's storage figure for the app's uid. 0 only when neither is there.
+ */
+private fun hiddenSize(ctx: Context, pkg: String): Long {
+    val pm = ctx.packageManager
+    @Suppress("DEPRECATION")
+    val ai = runCatching { pm.getApplicationInfo(pkg, PackageManager.MATCH_UNINSTALLED_PACKAGES or PackageManager.MATCH_DISABLED_COMPONENTS) }.getOrNull() ?: return 0L
+    val apk = (listOfNotNull(ai.sourceDir) + ai.splitSourceDirs.orEmpty()).sumOf { runCatching { File(it).length() }.getOrDefault(0L) }
+    if (apk > 0L || android.os.Build.VERSION.SDK_INT < 26) return apk
+    return runCatching {
+        val ssm = ctx.getSystemService(android.app.usage.StorageStatsManager::class.java)
+        ssm.queryStatsForUid(ai.storageUuid, ai.uid).appBytes
+    }.getOrElse {
+        runCatching {
+            ctx.getSystemService(android.app.usage.StorageStatsManager::class.java)
+                .queryStatsForPackage(ai.storageUuid, pkg, android.os.Process.myUserHandle()).appBytes
+        }.getOrDefault(0L)
+    }
+}
+
 /** Loads every installed app with the fields the list needs. Runs on IO. */
 private fun loadAmRows(ctx: Context): List<AmRow> {
     val pm = ctx.packageManager
@@ -120,7 +141,7 @@ private fun loadAmRows(ctx: Context): List<AmRow> {
     // the apps Game Hub hid with pm hide are missing from the list above: they are added from Game Hub's record, so they stay visible here
     val gameHub = ctx.getSharedPreferences("gamehub", Context.MODE_PRIVATE)
     val hiddenRows = (gameHub.getStringSet("hidden", emptySet()) ?: emptySet()).filter { it !in names }.map { pkg ->
-        AmRow(pkg = pkg, label = gameHub.getString("name_$pkg", null) ?: pkg, version = "", sizeBytes = 0L, installed = 0L, updated = 0L,
+        AmRow(pkg = pkg, label = gameHub.getString("name_$pkg", null) ?: pkg, version = "", sizeBytes = hiddenSize(ctx, pkg), installed = 0L, updated = 0L,
             frozen = false, running = false, updatedSystem = false, installer = null, lastUsed = lastUsed[pkg], system = false, disabled = false,
             restricted = false, module = false, hidden = true)
     }
@@ -130,7 +151,7 @@ private fun loadAmRows(ctx: Context): List<AmRow> {
         @Suppress("DEPRECATION")
         pm.getInstalledApplications(PackageManager.MATCH_UNINSTALLED_PACKAGES)
             .filter { ai -> ai.packageName != ctx.packageName && ai.packageName !in names && ai.packageName !in known && (ai.flags and 0x00800000) != 0 && (ai.flags and ApplicationInfo.FLAG_SYSTEM) == 0 }
-            .map { ai -> AmRow(pkg = ai.packageName, label = runCatching { pm.getApplicationLabel(ai).toString() }.getOrDefault(ai.packageName), version = "", sizeBytes = runCatching { File(ai.sourceDir).length() }.getOrDefault(0L),
+            .map { ai -> AmRow(pkg = ai.packageName, label = runCatching { pm.getApplicationLabel(ai).toString() }.getOrDefault(ai.packageName), version = "", sizeBytes = hiddenSize(ctx, ai.packageName),
                 installed = 0L, updated = 0L, frozen = false, running = false, updatedSystem = false, installer = null, lastUsed = lastUsed[ai.packageName], system = false, disabled = false,
                 restricted = false, module = false, hidden = true) }
     }.getOrDefault(emptyList())

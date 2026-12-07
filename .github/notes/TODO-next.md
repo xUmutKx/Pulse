@@ -133,7 +133,7 @@
 - Advanced adjustment page in mode (wallpaper/photo editing from artcrsft repos).
 - Battery/bug report screen: explain items, fix battery drain; services (CTS voice, CTS a11y, Supernova a11y, music, keyboard, Game menu) stay running 5 h -> stop when idle, restart on open.
 - Crash: NameNotFoundException com.amaze.filemanager in features.E.g (getPackageInfo) -> catch. (done)
-- App manager: hidden (Game Hub) app sizes show 0.0 MB -> read size like Files does.
+- App manager: hidden (Game Hub) app sizes show 0.0 MB -> read size like Files does. (done)
 
 ### CTS
 - Landscape (while gaming): hold the bottom of the screen opens it; sheet only on the bottom-right side, full height; game blur off; floating keyboard in landscape by default (setting, off).
