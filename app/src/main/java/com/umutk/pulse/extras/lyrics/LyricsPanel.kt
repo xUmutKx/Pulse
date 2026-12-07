@@ -1,5 +1,6 @@
 package com.umutk.pulse.extras.lyrics
 
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -66,8 +67,18 @@ fun LyricsBody(rec: LyricsRecord, positionMs: Int, onSeek: ((Int) -> Unit)?, mod
     val density = LocalDensity.current
     val cur = if (lines.isEmpty()) -1 else lineIndexAt(lines, positionMs.toLong())
     // the current line glides to the middle of the view; the others stay grey until their turn
-    LaunchedEffect(cur) {
-        if (cur < 0) return@LaunchedEffect
+    // a scroll by the person stops the following; it starts again when the sung line is scrolled back into view
+    var follow by remember { androidx.compose.runtime.mutableStateOf(true) }
+    val dragged by state.interactionSource.collectIsDraggedAsState()
+    LaunchedEffect(dragged) { if (dragged) follow = false }
+    LaunchedEffect(state.isScrollInProgress, cur) {
+        if (!state.isScrollInProgress && !follow && cur >= 0) {
+            val vis = state.layoutInfo.visibleItemsInfo
+            if ((if (vis.size > 4) vis.drop(1).dropLast(1) else vis).any { it.index == cur }) follow = true
+        }
+    }
+    LaunchedEffect(cur, follow) {
+        if (cur < 0 || !follow || dragged) return@LaunchedEffect
         val half = state.layoutInfo.viewportSize.height / 2 - with(density) { 24.dp.roundToPx() }
         state.animateScrollToItem(cur, -half.coerceAtLeast(0))
     }
