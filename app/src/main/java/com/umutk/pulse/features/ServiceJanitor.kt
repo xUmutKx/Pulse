@@ -73,6 +73,8 @@ object ServiceJanitor {
     /** One pass. [sweep]: every unused one stops now; otherwise only those unused for 10 minutes. Returns the labels stopped. */
     fun run(c0: Context, sweep: Boolean = isSweepHour()): List<String> {
         val c = c0.applicationContext
+        // every run also keeps a record of what Pulse used (the battery page lists them)
+        runCatching { PulseUsage.record(c) }
         if (!on(c)) return emptyList()
         val now = System.currentTimeMillis()
         val e = sp(c).edit()

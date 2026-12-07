@@ -39,7 +39,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** One of Pulse's processes: its name, memory (PSS) and CPU time since it started. */
-private class PulseProcRow(val name: String, val pid: Int, val pssKb: Int, val cpuMs: Long)
+internal class PulseProcRow(val name: String, val pid: Int, val pssKb: Int, val cpuMs: Long)
 
 private fun cpuMs(pid: Int): Long = runCatching {
     // utime + stime (fields 14 and 15 of /proc/<pid>/stat, in clock ticks of 10 ms)
@@ -47,7 +47,7 @@ private fun cpuMs(pid: Int): Long = runCatching {
     (f[11].toLong() + f[12].toLong()) * 10L
 }.getOrDefault(0L)
 
-private fun pulseProcesses(c: Context): List<PulseProcRow> {
+internal fun pulseProcesses(c: Context): List<PulseProcRow> {
     val am = c.getSystemService(ActivityManager::class.java) ?: return emptyList()
     val procs = am.runningAppProcesses.orEmpty().filter { it.processName.startsWith(c.packageName) }
     val mem = runCatching { am.getProcessMemoryInfo(procs.map { it.pid }.toIntArray()) }.getOrNull()
@@ -113,17 +113,23 @@ fun BatteryUsageCard() {
             PButton(tr("Refresh", "Yenile")) { tick++ }
         }
     }
+    PulseServicesCard(tick) { tick++ }
     PCard {
         Text(tr("Pulse processes", "Pulse işlemleri"), color = T.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        // each process with its share of Pulse's CPU time as a bar, its memory and its time
+        val total = procs.sumOf { it.cpuMs }.coerceAtLeast(1L)
         procs.forEach { p ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-                Text(p.name, color = T.text, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                Text("${p.pssKb / 1024} MB", color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(end = 10.dp))
-                Text(tr("CPU ", "CPU ") + "%.1f s".format(p.cpuMs / 1000f), color = T.sub, fontSize = 12.sp)
+            Column(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(PulseUsage.procName(p.name), color = T.text, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                    Text("${p.pssKb / 1024} MB  ·  " + PulseUsage.dur(p.cpuMs) + "  ·  ${p.cpuMs * 100 / total}%", color = T.sub, fontSize = 12.sp)
+                }
+                PulseUsage.Bar(p.cpuMs.toFloat() / total)
             }
         }
         if (procs.isEmpty()) Text("—", color = T.sub, fontSize = 12.sp)
     }
+    PulseRecordsCard(tick)
     PCard {
         // folded by default (the report is long); the chevron opens it, the copy button puts the whole report on the clipboard
         var open by remember { mutableStateOf(false) }
