@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -136,59 +137,142 @@ internal class Edit {
  * PhotoCraft (Photoshop-like), FilmCraft (Premiere-like) and SoundCraft (Pro Tools-like). A photo opens in PhotoCraft,
  * a video in FilmCraft, a sound in SoundCraft; the home page starts a new file or opens one in any of them.
  */
+/** The three Craft apps of the Studio: route key, name, tagline (from the CraftApps launcher's catalog), icon, brand colour, file kind. */
+internal class CraftApp(val key: String, val name: String, val tagline: String, val icon: String, val color: Color, val kind: String)
+internal val CRAFT_APPS get() = listOf(
+    CraftApp("photo", "PhotoCraft", tr("Image editing", "Görüntü düzenleme"), "image", Color(0xFF2F7BF5), "image"),
+    CraftApp("film", "FilmCraft", tr("Video editing, color and sound", "Video düzenleme, renk ve ses"), "film", Color(0xFF8B5CF6), "video"),
+    CraftApp("sound", "SoundCraft", tr("Recording and audio editing", "Kayıt ve ses düzenleme"), "music", Color(0xFFF59E0B), "audio"),
+)
+
+/**
+ * Studio: mini versions of the CraftApps editors built into Pulse, each with its upstream look and layout:
+ * PhotoCraft (Photoshop-like), FilmCraft (Premiere-like) and SoundCraft (Pro Tools-like).
+ * [app] ("photo", "film", "sound") is set when one of them was started as its own app (its launcher entry): it then opens on
+ * that app's own Home screen and its house button leads back there; without it the Studio's launcher lists all three.
+ */
 @Composable
-fun StudioScreen(back: () -> Unit) {
+fun StudioScreen(back: () -> Unit, app: String = "") {
     val c = LocalContext.current
     LaunchedEffect(Unit) { CraftView.load(c) }
-    var want by remember { mutableStateOf("") }
+    var cur by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(app) }
+    // a file opened from the gallery or a player picks its app
+    LaunchedEffect(StudioFile.uri, StudioFile.blank) { if (StudioFile.isOpen) cur = when (StudioFile.kind) { "image" -> "photo"; "audio" -> "sound"; else -> "film" } }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u ->
         if (u != null) { runCatching { c.contentResolver.takePersistableUriPermission(u, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }; studioOpen(c, u) }
     }
-    fun open(kind: String) { want = kind; pick.launch(when (kind) { "image" -> arrayOf("image/*"); "video" -> arrayOf("video/*"); "audio" -> arrayOf("audio/*"); else -> arrayOf("image/*", "video/*", "audio/*") }) }
+    fun open(kind: String) { pick.launch(when (kind) { "image" -> arrayOf("image/*"); "video" -> arrayOf("video/*"); "audio" -> arrayOf("audio/*"); else -> arrayOf("image/*", "video/*", "audio/*") }) }
     var rec by remember { mutableStateOf(false) }
     var newPhoto by remember { mutableStateOf(false) }
+    fun newFile(key: String) { when (key) { "photo" -> newPhoto = true; "sound" -> rec = true; else -> open("video") } }
+    // the house button: from a file to its app's Home, from an app's Home to the Studio (or out, when the app runs on its own)
+    val home: () -> Unit = { if (StudioFile.isOpen) StudioFile.close() else if (app.isEmpty() && cur.isNotEmpty()) cur = "" else back() }
+    androidx.activity.compose.BackHandler(StudioFile.isOpen || (app.isEmpty() && cur.isNotEmpty())) { home() }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         val u = StudioFile.uri
         when {
-            !StudioFile.isOpen -> StudioHome(back, open = { open(it) }, newPhoto = { newPhoto = true }, record = { rec = true })
-            StudioFile.kind == "image" -> PhotoCraft(u, StudioFile.blank, onHome = { StudioFile.close() }, onOpen = { open("image") }, onNew = {})
-            u != null && StudioFile.kind == "audio" -> SoundCraft(u, onHome = { StudioFile.close() }, onOpen = { open("audio") }, onRecord = { rec = true })
-            u != null -> FilmCraft(u, onHome = { StudioFile.close() }, onOpen = { open("video") })
+            StudioFile.isOpen && StudioFile.kind == "image" -> PhotoCraft(u, StudioFile.blank, onHome = home, onOpen = { open("image") }, onNew = {})
+            StudioFile.isOpen && u != null && StudioFile.kind == "audio" -> SoundCraft(u, onHome = home, onOpen = { open("audio") }, onRecord = { rec = true })
+            StudioFile.isOpen && u != null -> FilmCraft(u, onHome = home, onOpen = { open("video") })
+            cur.isNotEmpty() -> CRAFT_APPS.firstOrNull { it.key == cur }?.let { a -> CraftHome(a, onHome = home, onNew = { newFile(a.key) }, onOpen = { open(a.kind) }) }
+            else -> StudioHome(back, pickApp = { cur = it }, newFile = { newFile(it) }, open = { open(it) })
         }
     }
     if (newPhoto) NewCanvasDialog(craftPal(CRAFT_PHOTO), { newPhoto = false }) { w, h, col -> newPhoto = false; StudioFile.newBlank(w, h, col) }
     if (rec) RecordDialog(craftPal(CRAFT_SOUND), { rec = false }) { f -> rec = false; studioOpen(c, Uri.fromFile(f)); StudioFile.name = f.name; StudioFile.kind = "audio" }
 }
 
-/** The CraftApps launcher in small: each app with New and Open. */
+/** A Craft app's Home screen, as PhotoCraft draws it (canvas/start_screen.rs): its menu bar over a dotted canvas, and in the middle a card
+ *  with the app's name and "open source", one line, New and Open side by side (stacked when they do not fit) and the file-types hint. */
 @Composable
-private fun StudioHome(back: () -> Unit, open: (String) -> Unit, newPhoto: () -> Unit, record: () -> Unit) {
-    val pal = craftPal(CRAFT_PHOTO)
-    val ctx = LocalContext.current
-    val apps = listOf(
-        listOf("PhotoCraft", "image", "image", 0xFF378EF0L),
-        listOf("FilmCraft", "film", "video", 0xFF2F6BDFL),
-        listOf("SoundCraft", "music", "audio", 0xFF4084C4L),
-    )
-    Column(Modifier.fillMaxSize().background(pal.app)) {
-        Row(Modifier.fillMaxWidth().height(42.dp).background(pal.bar).padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            CrBtn(pal, "x") { back() }
-            Text("Studio", color = pal.text, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(start = 4.dp))
-            CrBtn(pal, "folder-open") { open("") }
-            CrBtn(pal, "moon", on = CraftView.amoled) { CraftView.setAmoled(ctx, !CraftView.amoled) }
+private fun CraftHome(a: CraftApp, onHome: () -> Unit, onNew: () -> Unit, onOpen: () -> Unit) {
+    val pal = craftPal(when (a.key) { "film" -> CRAFT_FILM; "sound" -> CRAFT_SOUND; else -> CRAFT_PHOTO })
+    val newLabel = when (a.key) { "photo" -> tr("New document…", "Yeni belge…"); "film" -> tr("New project…", "Yeni proje…"); else -> tr("New recording…", "Yeni kayıt…") }
+    val menus = listOf(CrMenu(tr("File", "Dosya"), listOf(
+        CrItem(newLabel, if (a.key == "sound") "mic" else "file-plus") { onNew() },
+        CrItem(tr("Open…", "Aç…"), "folder-open") { onOpen() },
+    )))
+    CraftShell(pal, a.name, "", menus, onHome) {
+        Canvas(Modifier.fillMaxSize()) {
+            val step = 22f * density
+            var y = step / 2
+            while (y < size.height) { var x = step / 2; while (x < size.width) { drawCircle(pal.faint.copy(alpha = .22f), 1.2f * density, androidx.compose.ui.geometry.Offset(x, y)); x += step }; y += step }
         }
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            apps.forEach { a ->
-                val name = a[0] as String; val icon = a[1] as String; val kind = a[2] as String; val col = Color((a[3] as Long).toInt())
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(pal.panel).border(1.dp, pal.border, RoundedCornerShape(6.dp)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).background(col), contentAlignment = Alignment.Center) { CrIcon(icon, Color.White, 26.dp) }
-                    Text(name, color = pal.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 14.dp))
-                    CrBtn(pal, if (kind == "audio") "mic" else "file-plus", size = 42.dp) { when (kind) { "image" -> newPhoto(); "audio" -> record(); else -> open(kind) } }
-                    CrBtn(pal, "folder-open", size = 42.dp) { open(kind) }
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+            val side = maxWidth >= 2 * 190.dp + 12.dp + 32.dp
+            Column(Modifier.width(minOf(maxWidth, 460.dp)).clip(RoundedCornerShape(8.dp)).background(pal.panel).border(1.dp, pal.border, RoundedCornerShape(8.dp)).padding(vertical = 28.dp, horizontal = 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(a.name, color = pal.text, fontSize = 38.sp, fontWeight = FontWeight.SemiBold)
+                    Text(tr("open source", "açık kaynak"), color = pal.faint, fontSize = 13.sp, modifier = Modifier.padding(start = 10.dp, bottom = 8.dp))
+                }
+                Text(when (a.key) {
+                    "photo" -> tr("Create a new document or open an existing file.", "Yeni bir belge oluşturun ya da var olan bir dosyayı açın.")
+                    "film" -> tr("Start a new project or open a video.", "Yeni bir proje başlatın ya da bir video açın.")
+                    else -> tr("Record something new or open a sound file.", "Yeni bir kayıt yapın ya da bir ses dosyası açın.")
+                }, color = pal.dim, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp, bottom = 22.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                val newBtn: @Composable (Modifier) -> Unit = { m ->
+                    Box(m.height(40.dp).clip(RoundedCornerShape(4.dp)).background(pal.accent).clickable { onNew() }, contentAlignment = Alignment.Center) { Text(newLabel, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium) }
+                }
+                val openBtn: @Composable (Modifier) -> Unit = { m ->
+                    Box(m.height(40.dp).clip(RoundedCornerShape(4.dp)).background(pal.field).border(1.dp, pal.border, RoundedCornerShape(4.dp)).clickable { onOpen() }, contentAlignment = Alignment.Center) { Text(tr("Open…", "Aç…"), color = pal.text, fontSize = 14.sp) }
+                }
+                if (side) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { newBtn(Modifier.width(190.dp)); openBtn(Modifier.width(190.dp)) }
+                else Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { newBtn(Modifier.width(220.dp)); openBtn(Modifier.width(220.dp)) }
+                Row(Modifier.padding(top = 22.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CrIcon(a.icon, pal.faint, 15.dp)
+                    Text(when (a.key) { "photo" -> "PNG · JPEG · WebP · HEIC"; "film" -> "MP4 · MKV · WebM · MOV"; else -> "MP3 · M4A · WAV · FLAC · OGG" }, color = pal.faint, fontSize = 12.5.sp, modifier = Modifier.padding(start = 6.dp))
                 }
             }
         }
     }
+}
+
+/** The Studio's own home, drawn like the CraftApps Launcher (apps/craftlauncher-android/src/ui.rs): dark page, heading and line,
+ *  one card per app with its brand strip on top, name, tagline, and NEW / OPEN. */
+@Composable
+private fun StudioHome(back: () -> Unit, pickApp: (String) -> Unit, newFile: (String) -> Unit, open: (String) -> Unit) {
+    val ctx = LocalContext.current
+    val amoled = CraftView.amoled
+    val bg = if (amoled) Color.Black else Color(0xFF141416)
+    val panel = if (amoled) Color(0xFF0A0A0A) else Color(0xFF1E1E22)
+    val hair = if (amoled) Color(0xFF26262A) else Color(0xFF3A3A40)
+    val fg = Color(0xFFF2F1EE); val muted = Color(0xFF9A9894)
+    val pal = craftPal(CRAFT_PHOTO)
+    Column(Modifier.fillMaxSize().background(bg).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            CrBtn(pal, "x", tint = muted) { back() }
+            Column(Modifier.weight(1f).padding(start = 6.dp)) {
+                Text("Studio", color = fg, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                Text(tr("Create and open with the Craft apps", "Craft uygulamalarıyla oluştur ve aç"), color = muted, fontSize = 13.sp)
+            }
+            CrBtn(pal, "folder-open", tint = muted) { open("") }
+            CrBtn(pal, "moon", on = amoled, tint = if (amoled) fg else muted) { CraftView.setAmoled(ctx, !amoled) }
+        }
+        Text(tr("Built-in mini versions of the Craft apps by the ArtCraft team", "ArtCraft ekibinin Craft uygulamalarının dahili mini sürümleri"), color = muted, fontSize = 11.sp)
+        CRAFT_APPS.forEach { a ->
+            Column(Modifier.fillMaxWidth().background(panel).border(1.dp, hair).clickable { pickApp(a.key) }) {
+                Box(Modifier.fillMaxWidth().height(4.dp).background(a.color))
+                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(46.dp).clip(RoundedCornerShape(10.dp)).background(a.color), contentAlignment = Alignment.Center) { CrIcon(a.icon, Color.White, 26.dp) }
+                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                        Text(a.name, color = fg, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text(a.tagline, color = muted, fontSize = 13.sp)
+                    }
+                }
+                Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                    LauncherBtn(if (a.key == "sound") tr("RECORD", "KAYDET") else tr("NEW", "YENİ"), panel, hair, fg) { newFile(a.key) }
+                    LauncherBtn(tr("OPEN", "AÇ"), panel, hair, fg) { open(a.kind) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LauncherBtn(text: String, bg: Color, line: Color, fg: Color, click: () -> Unit) {
+    Text(text, color = fg, fontSize = 14.sp, modifier = Modifier.clip(RoundedCornerShape(3.dp)).background(Color(0xFF3C3C3C).copy(alpha = if (bg == Color(0xFF0A0A0A)) .5f else 1f))
+        .border(1.dp, line, RoundedCornerShape(3.dp)).clickable { click() }.padding(horizontal = 16.dp, vertical = 8.dp))
 }
 
 internal fun mmss(ms: Long): String { val t = ms / 1000; return "%d:%02d".format(t / 60, t % 60) }

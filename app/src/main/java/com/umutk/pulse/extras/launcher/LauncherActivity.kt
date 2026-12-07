@@ -807,7 +807,7 @@ private fun ShortcutArrow(app: LaunchApp, iconDp: Int, modifier: Modifier) {
 /** The extra apps of Pulse that have a page which can sit in a window of the desktop: the entry's alias and its page. (Calendar, Contacts and YTXTube keep to their own screens: each has its own look or its own process.) */
 private val EXTRA_ROUTES = mapOf(
     "FilesLauncher" to "page:filestabs", "PhotosLauncher" to "win:gallery", "HealthLauncher" to "health", "CodeLauncher" to "code", "CalculatorLauncher" to "calculator",
-    "MusicLauncher" to "music", "VideoLauncher" to "video", "WhiteNoiseLauncher" to "whitenoise", "VoiceLauncher" to "voice", "NotesLauncher" to "notes", "WeatherLauncher" to "weather",
+    "PhotoCraftLauncher" to "studio:photo", "FilmCraftLauncher" to "studio:film", "SoundCraftLauncher" to "studio:sound", "StudioLauncher" to "studio", "MusicLauncher" to "music", "VideoLauncher" to "video", "WhiteNoiseLauncher" to "whitenoise", "VoiceLauncher" to "voice", "NotesLauncher" to "notes", "WeatherLauncher" to "weather",
     "MessagesLauncher" to "messages", "ScreenRecLauncher" to "screenrec", "NotifHistLauncher" to "notifhist", "BrowserLauncher" to "browser", "OfficeLauncher" to "office",
     "GameHubLauncher" to "gamehub", "LocalSendLauncher" to "localsend", "KeyboardLauncher" to "keyboard", "PaintLauncher" to "paint", "EbookLauncher" to "ebook",
     "TempMailLauncher" to "tempmail", "ClockLauncher" to "clock", "AiLauncher" to "ai",

@@ -124,7 +124,7 @@ fun SubScreen(id: String, back: () -> Unit) {
         (id == "troubleshoot") && (BuildConfig.APP_CORE) -> { androidx.activity.compose.BackHandler { back() }; com.umutk.pulse.features.doctor.TroubleshootScreen(back) }
         (id == "goodlock") && (BuildConfig.APP_CORE) -> com.umutk.pulse.extras.goodlock.GoodLockHub(back)
         (id == "setedit") && (BuildConfig.APP_CORE) -> com.umutk.pulse.extras.goodlock.SysSetPage(back)
-        (id == "studio") && (BuildConfig.APP_CORE) -> { androidx.activity.compose.BackHandler { if (com.umutk.pulse.extras.studio.StudioFile.isOpen) com.umutk.pulse.extras.studio.StudioFile.close() else back() }; com.umutk.pulse.extras.studio.StudioScreen(back) }
+        (id == "studio" || id.startsWith("studio:")) && (BuildConfig.APP_CORE) -> { androidx.activity.compose.BackHandler { back() }; com.umutk.pulse.extras.studio.StudioScreen(back, id.substringAfter(':', "")) }
         (id == "buds") && (BuildConfig.APP_CORE) -> com.umutk.pulse.extras.buds.DeviceManagerScreen(back)
         (id == "clock") && (BuildConfig.APP_CLOCK) -> com.umutk.pulse.extras.lucid.LucidClockScreen(back)
         (id == "radio") && (BuildConfig.APP_CORE) -> com.umutk.pulse.extras.radio.RadioScreen(back)

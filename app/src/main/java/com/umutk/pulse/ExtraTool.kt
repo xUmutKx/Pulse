@@ -291,6 +291,10 @@ open class ExtraToolActivity : ComponentActivity() {
             "gamehub" -> "launch_gamehub" to "Game Hub"
             "island" -> "launch_island" to "Island"
             "keyboard" -> "launch_keyboard" to tr("Keyboard", "Klavye")
+            "studio:photo" -> "launch_photocraft" to "PhotoCraft"
+            "studio:film" -> "launch_filmcraft" to "FilmCraft"
+            "studio:sound" -> "launch_soundcraft" to "SoundCraft"
+            "studio" -> "launch_studio" to "Studio"
             else -> return
         }
         val id = resources.getIdentifier(res, "drawable", packageName)
@@ -332,6 +336,10 @@ open class ExtraToolActivity : ComponentActivity() {
             n.endsWith("HealthLauncher") -> "health"
             n.endsWith("IslandLauncher") -> "island"
             n.endsWith("KeyboardLauncher") || n.endsWith("KeyboardSettingsActivity") -> "keyboard"
+            n.endsWith("PhotoCraftLauncher") -> "studio:photo"
+            n.endsWith("FilmCraftLauncher") -> "studio:film"
+            n.endsWith("SoundCraftLauncher") -> "studio:sound"
+            n.endsWith("StudioLauncher") -> "studio"
             n.endsWith("YtxSeriesActivity") -> "series"
             // another app's launcher entry (Files, Calendar, Contacts, Photos...) is never the music player: it must not match the "already open" check
             n.endsWith("Launcher") -> n.substringAfterLast('.')
