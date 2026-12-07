@@ -133,7 +133,7 @@ internal fun SciPane(classic: Boolean) {
         if (wide) {
             // the keys keep a modest size at the bottom (at most 4 rows of 50 dp, 900 dp wide): they no longer fill the whole screen
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
-                Row(Modifier.fillMaxWidth().widthIn(max = 900.dp).heightIn(max = 4 * 50.dp + 3 * 6.dp).fillMaxHeight().padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.fillMaxWidth().widthIn(max = 900.dp).heightIn(max = 218.dp).fillMaxHeight().padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(Modifier.weight(1.25f).fillMaxHeight()) { CalcPad(sci, classic, Modifier.fillMaxHeight(), onLong = longKey) { press(it) } }
                     Box(Modifier.weight(1f).fillMaxHeight()) { CalcPad(pad, classic, Modifier.fillMaxHeight()) { press(it) } }
                 }

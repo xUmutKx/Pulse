@@ -1171,8 +1171,8 @@ private fun UninstallBody(pkg: String, onDone: () -> Unit) {
                 scope.launch {
                     val ok = withContext(Dispatchers.IO) {
                         val P = com.umutk.pulse.extras.blackout.Privilege
-                        if (P.mode == P.Mode.None) runCatching { P.detect() }
-                        if (P.mode == P.Mode.None) null else when (how) {
+                        if (P.mode == com.umutk.pulse.extras.blackout.Privilege.Mode.None) runCatching { P.detect() }
+                        if (P.mode == com.umutk.pulse.extras.blackout.Privilege.Mode.None) null else when (how) {
                             1 -> if (P.run("pm uninstall -k $pkg").text.contains("Success", true)) AppUninstall.Result.REMOVED else AppUninstall.removeForUser(pkg, false)
                             2 -> AppUninstall.removeForUser(pkg, false)
                             3 -> AppUninstall.disable(pkg)
