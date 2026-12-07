@@ -138,7 +138,23 @@ object ImageUtils {
         }
     }
 
+    /** Android 9+: the system decoder, which turns a picture the right way up by itself (HEIC/HEIF's own rotation and a JPEG's Exif alike); null when it cannot read it. */
+    private fun decodeUpright(context: Context, uri: android.net.Uri, maxPixels: Int): Bitmap? {
+        if (android.os.Build.VERSION.SDK_INT < 28) return null
+        return try {
+            android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(context.contentResolver, uri)) { dec, info, _ ->
+                dec.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
+                var sample = 1
+                while ((info.size.width.toLong() / sample) * (info.size.height.toLong() / sample) > maxPixels) sample *= 2
+                if (sample > 1) dec.setTargetSampleSize(sample)
+            }
+        } catch (e: Throwable) { android.util.Log.w("ImageUtils", "ImageDecoder failed, using the old decoder", e); null }
+    }
+
     fun loadImageUri(context: Context, uri: android.net.Uri, maxPixels: Int): Bitmap? =
+        decodeUpright(context, uri, maxPixels) ?: loadImageUriLegacy(context, uri, maxPixels)
+
+    private fun loadImageUriLegacy(context: Context, uri: android.net.Uri, maxPixels: Int): Bitmap? =
         try {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             context.contentResolver.openInputStream(uri)?.use {
