@@ -124,7 +124,8 @@ private fun loadDetails(ctx: Context, pkg: String): Details {
     val flags = PackageManager.GET_ACTIVITIES or PackageManager.GET_SERVICES or
         PackageManager.GET_RECEIVERS or PackageManager.GET_PERMISSIONS or PackageManager.MATCH_DISABLED_COMPONENTS or PackageManager.MATCH_UNINSTALLED_PACKAGES
     // a hidden app (pm hide) is found only with MATCH_UNINSTALLED_PACKAGES: its page shows its activities and its uninstall button too
-    val pi = pm.getPackageInfo(pkg, flags)
+    // an app removed in the meantime (NameNotFoundException) gives an empty page with a note instead of a crash
+    val pi = runCatching { pm.getPackageInfo(pkg, flags) }.getOrNull() ?: throw IllegalStateException(tr("App not found: $pkg", "Uygulama bulunamadı: $pkg"))
     val ai = pi.applicationInfo ?: throw IllegalStateException("No application info for $pkg")
 
     // PackageInfo carries no intent filters, so the action strings come from the manifest itself.
@@ -193,7 +194,7 @@ object ApkExtract {
 internal fun extractIcon(ctx: Context, pkg: String): String = try {
     val pm = ctx.packageManager
     val label = pm.getApplicationLabel(pm.getApplicationInfo(pkg, PackageManager.MATCH_UNINSTALLED_PACKAGES)).toString().replace(Regex("[^\\p{L}\\p{N} .-]"), "_").ifBlank { pkg }
-    val bmp = pm.getApplicationIcon(pkg).let { androidx.core.graphics.drawable.DrawableCompat.wrap(it) }.let { d ->
+    val bmp = (runCatching { pm.getApplicationIcon(pkg) }.getOrNull() ?: pm.getApplicationInfo(pkg, PackageManager.MATCH_UNINSTALLED_PACKAGES).loadIcon(pm)).let { androidx.core.graphics.drawable.DrawableCompat.wrap(it) }.let { d ->
         val b = android.graphics.Bitmap.createBitmap(512, 512, android.graphics.Bitmap.Config.ARGB_8888)
         val c = android.graphics.Canvas(b); d.setBounds(0, 0, 512, 512); d.draw(c); b
     }
@@ -215,7 +216,7 @@ internal fun extractIcon(ctx: Context, pkg: String): String = try {
 
 internal fun extractApp(ctx: Context, pkg: String): String {
     val pm = ctx.packageManager
-    val pi = pm.getPackageInfo(pkg, PackageManager.MATCH_UNINSTALLED_PACKAGES)
+    val pi = runCatching { pm.getPackageInfo(pkg, PackageManager.MATCH_UNINSTALLED_PACKAGES) }.getOrNull() ?: return tr("App not found", "Uygulama bulunamadı")
     val ai = pi.applicationInfo ?: return "Could not read"
     val splits = ai.splitSourceDirs.orEmpty().toList()
     val files = listOf(File(ai.sourceDir)) + splits.map { File(it) }
