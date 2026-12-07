@@ -62,6 +62,7 @@ import com.umutk.pulse.PLoader
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import com.umutk.pulse.T
+import androidx.compose.ui.draw.blur
 import com.umutk.pulse.tr
 import kotlinx.coroutines.delay
 
@@ -97,10 +98,21 @@ fun LyricsView(result: LyricsResult, positionMs: Long, onSeek: ((Long) -> Unit)?
             val on = i == cur
             if (l.text.isEmpty()) Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) { com.umutk.pulse.extras.ui.TIcon("note", lo, 20.dp) } else {
                 // the line being sung grows and takes the accent, the others fade with their distance from it (all eased, none jumps)
-                val scale by androidx.compose.animation.core.animateFloatAsState(if (on) 1.1f else 1f, androidx.compose.animation.core.tween(300), label = "lyScale")
+                // Apple Music-like motion (after BitChord / am-lyrics): springs, the far lines a little smaller, softer and blurred by their distance
+                val spring = androidx.compose.animation.core.spring<Float>(dampingRatio = .82f, stiffness = 180f)
+                val scale by androidx.compose.animation.core.animateFloatAsState(if (on) 1.1f else if (cur >= 0 && onDark) .96f else 1f, spring, label = "lyScale")
                 val tone by androidx.compose.animation.animateColorAsState(if (on) hi else lo, androidx.compose.animation.core.tween(300), label = "lyTone")
                 val dist = if (cur < 0) 0 else kotlin.math.abs(i - cur)
-                val fade by androidx.compose.animation.core.animateFloatAsState(if (cur < 0 || on) 1f else (1f - .13f * dist).coerceAtLeast(.85f), androidx.compose.animation.core.tween(300), label = "lyFade")
+                val fade by androidx.compose.animation.core.animateFloatAsState(if (cur < 0 || on) 1f else (1f - .13f * dist).coerceAtLeast(.85f), spring, label = "lyFade")
+                val soft by androidx.compose.animation.core.animateFloatAsState(if (onDark && cur >= 0 && !on) minOf(dist, 4) * .9f else 0f, spring, label = "lyBlur")
+                // the lines below the sung one follow it a moment later, one after another, like a wave
+                val wave = remember { androidx.compose.animation.core.Animatable(0f) }
+                LaunchedEffect(cur) {
+                    if (onDark && cur >= 0 && i > cur && i - cur <= 6) {
+                        wave.snapTo(14f); kotlinx.coroutines.delay(45L * (i - cur))
+                        wave.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = .7f, stiffness = 160f))
+                    }
+                }
                 // the longest word sets the largest size that still fits (a bold letter is about .64 of its size wide)
                 val longest = l.text.split(' ').maxOf { it.length }.coerceAtLeast(1)
                 val fs = minOf(base.toFloat(), avail / (longest * 0.64f * 1.1f)).coerceAtLeast(12f)
@@ -127,7 +139,8 @@ fun LyricsView(result: LyricsResult, positionMs: Long, onSeek: ((Long) -> Unit)?
                         modifier = Modifier.fillMaxWidth(0.9f)
                             .then(if (onSeek != null && result.synced) Modifier.clickable { onSeek(l.timeMs) } else Modifier)
                             .padding(vertical = 8.dp)
-                            .graphicsLayer { scaleX = scale; scaleY = scale; alpha = fade },
+                            .then(if (soft > .05f && android.os.Build.VERSION.SDK_INT >= 31) Modifier.blur(soft.dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded) else Modifier)
+                            .graphicsLayer { scaleX = scale; scaleY = scale; alpha = fade; translationY = wave.value * density },
                     )
                 }
             }
