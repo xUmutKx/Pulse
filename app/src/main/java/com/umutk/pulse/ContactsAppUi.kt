@@ -473,7 +473,7 @@ private fun CtMain(
                 0 -> {
                     CtList(list.filter { ctMatch(it, q) }, onOpen, true)
                 }
-                1 -> CtList(list.filter { it.starred && ctMatch(it, q) }, onOpen, false)
+                1 -> CtFavGrid(list.filter { it.starred && ctMatch(it, q) }, onOpen)
                 3 -> CtKeypad(list, onOpen)
                 4 -> CtRecents(list, onOpen, q)
                 else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp)) {
@@ -497,6 +497,23 @@ private fun CtMain(
             text = { CtInput(t, { t = it }, ctr("Group", "Grup")) },
             confirmButton = { IconButton({ if (t.isNotBlank()) onNewGroup(t.trim()); newGroup = false }) { CtGlyph(Icons.Outlined.Check, null, tint = ctAcc) } },
             dismissButton = { IconButton({ newGroup = false }) { CtGlyph(Icons.Outlined.Close, null, tint = T.sub) } })
+    }
+}
+
+/** Favourites as a 3-column grid of big photos with the name under each: a tap opens the contact. */
+@Composable
+private fun CtFavGrid(favs: List<CtContact>, onOpen: (Long) -> Unit) {
+    if (favs.isEmpty()) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CtGlyph(Icons.Outlined.StarOutline, null, Modifier.size(48.dp), tint = T.sub) }; return }
+    androidx.compose.foundation.lazy.grid.LazyVerticalGrid(androidx.compose.foundation.lazy.grid.GridCells.Fixed(3), Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 88.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        items(favs.size, key = { favs[it].id }) { i ->
+            val c = favs[i]
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { if (ctSel.isNotEmpty()) ctToggle(c.id) else onOpen(c.id) }.padding(vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                CtAvatar(c.photo, c.display, 76.dp)
+                Text(c.label(), color = T.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp))
+            }
+        }
     }
 }
 
