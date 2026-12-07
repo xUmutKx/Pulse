@@ -59,9 +59,18 @@ internal object CtsLive {
     /** The lines of the picture with their boxes (null when this build reads no word boxes). */
     suspend fun lines(c: android.content.Context, bmp: Bitmap): List<Line>? {
         val words = runCatching { com.umutk.pulse.ai.Ocr.words(c.applicationContext, bmp) }.getOrNull() ?: return null
-        return words.groupBy { it.line }.values.mapNotNull { ws ->
-            val t = ws.sortedBy { it.box.left }.joinToString(" ") { it.text.trim() }.trim()
-            if (t.length < 2 || t.none { it.isLetter() }) return@mapNotNull null
+        // a line is cut where its words stand far apart (two buttons, two keys, a frame between them): each part is its own line,
+        // so words of separate boxes are never glued into one sentence; key rows (single letters) are left as they are
+        return words.groupBy { it.line }.values.flatMap { ws0 ->
+            val ws = ws0.sortedBy { it.box.left }
+            val h = ws.map { it.box.height() }.sorted().let { it[it.size / 2] }.coerceAtLeast(1f)
+            val runs = ArrayList<MutableList<com.umutk.pulse.ai.OcrWordBox>>()
+            ws.forEach { w -> val last = runs.lastOrNull()?.lastOrNull(); if (last == null || w.box.left - last.box.right > h * 1.3f) runs += mutableListOf(w) else runs.last() += w }
+            runs
+        }.mapNotNull { ws ->
+            val t = ws.joinToString(" ") { it.text.trim() }.trim()
+            if (t.length < 2 || t.count { it.isLetter() } < 2) return@mapNotNull null
+            if (ws.size >= 3 && ws.all { it.text.trim().length <= 1 }) return@mapNotNull null
             val r = RectF(ws.minOf { it.box.left }, ws.minOf { it.box.top }, ws.maxOf { it.box.right }, ws.maxOf { it.box.bottom })
             val (bg, ink) = colours(bmp, r)
             Line(r, t, bg, ink)
@@ -110,7 +119,8 @@ internal object CtsLive {
                 kotlin.math.abs(ln.box.left - last.box.left) < h * 2.5f && kotlin.math.abs(h - last.box.height()) < h * .45f
             if (joins) blocks.last() += i else blocks += mutableListOf(i)
         }
-        if (blocks.size > 40) return translate(lines.map { it.text }, to)
+        // every block from its own language (Google finds each one's); many blocks are still sent one by one, never as one text
+        if (blocks.size > 40 && !CtsOpt.translateAll) return translate(lines.map { it.text }, to)
         val out = arrayOfNulls<String>(lines.size)
         var src = ""
         val pool = java.util.concurrent.Executors.newFixedThreadPool(6)
@@ -120,7 +130,8 @@ internal object CtsLive {
                 translate(listOf(text), to)?.let { it.first.joinToString(" ") to it.second }
             } }
             blocks.forEachIndexed { k, b ->
-                val r = runCatching { jobs[k].get(12, java.util.concurrent.TimeUnit.SECONDS) }.getOrNull() ?: return translate(lines.map { it.text }, to)
+                // a block that did not come back keeps its own words (the rest are still translated each from its language)
+                val r = runCatching { jobs[k].get(12, java.util.concurrent.TimeUnit.SECONDS) }.getOrNull() ?: return@forEachIndexed
                 if (src.isEmpty()) src = r.second
                 val words = r.first.split(Regex("\\s+")).filter { it.isNotBlank() }
                 val total = b.sumOf { lines[it].text.length }.coerceAtLeast(1)
@@ -132,6 +143,7 @@ internal object CtsLive {
                 }
             }
         } finally { pool.shutdown() }
+        if (out.all { it == null }) return null
         return out.mapIndexed { i, t -> t ?: lines[i].text } to src
     }
 
@@ -201,7 +213,7 @@ internal fun CtsLiveTranslate(bmp: Bitmap, onClose: () -> Unit) {
         // a thin line of light runs while it reads and translates
         if (done == null && !failed) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter), color = Color(0xFF8AB4F8), trackColor = Color.Transparent)
         // the small bar at the bottom: detected language ➜ target, original on/off, copy, close
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = 2.dp)) {
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.10f).dp)) {
             if (pick) Column(Modifier.fillMaxWidth().heightIn(max = 320.dp).clip(RoundedCornerShape(18.dp)).background(Color.Black).border(1.dp, Color(0xFF2A2A2A), RoundedCornerShape(18.dp)).verticalScroll(rememberScrollState()).padding(vertical = 6.dp)) {
                 CtsTranslate.LANGS.forEach { (code, name) ->
                     Row(Modifier.fillMaxWidth().clickable { to = code; CtsLive.setTarget(ctx, code); pick = false; done = null; failed = false }.padding(horizontal = 18.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {

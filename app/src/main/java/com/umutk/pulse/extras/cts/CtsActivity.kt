@@ -210,6 +210,16 @@ private fun CtsHome(close: () -> Unit) {
                     PSwitch(o.landFloatKb, { o.landFloatKb = it; o.save(ctx) })
                 }
             }
+            SetSection(tr("AI answer", "Yapay zekâ cevabı"), ic("chat")) {
+                LaunchedEffect(Unit) { com.umutk.pulse.extras.cts.ui.CtsOpt.load(ctx) }
+                val o = com.umutk.pulse.extras.cts.ui.CtsOpt
+                SetRow(ic("search"), tr("Search with", "Şununla ara"), null, { o.searchWith = !o.searchWith; o.save(ctx) }) {
+                    PSwitch(o.searchWith, { o.searchWith = it; o.save(ctx) })
+                }
+                SetRow(ic("phone"), tr("Phone and app in the question", "Soruda telefon ve uygulama"), null, { o.aiDeviceInfo = !o.aiDeviceInfo; o.save(ctx) }) {
+                    PSwitch(o.aiDeviceInfo, { o.aiDeviceInfo = it; o.save(ctx) })
+                }
+            }
             SetSection(tr("Look", "Görünüm"), ic("palette")) {
                 SetRow(ic("palette"), tr("Look", "Görünüm"), CtsPrefs.looks.first { it.first == CtsPrefs.look }.second, { dlg = "look" })
                 SetRow(ic("light"), "AMOLED", null, { CtsPrefs.amoled = !CtsPrefs.amoled; CtsPrefs.save(ctx); CtsPrefs.apply() }) {
@@ -220,6 +230,11 @@ private fun CtsHome(close: () -> Unit) {
                 var lang by remember { mutableStateOf(CtsTranslate.target(ctx)) }
                 if (dlg == "") lang = CtsTranslate.target(ctx)
                 SetRow(ic("globe"), tr("Translate to", "Çevrilecek dil"), CtsTranslate.LANGS.firstOrNull { it.first == lang }?.second ?: lang, { dlg = "lang" })
+                val o = com.umutk.pulse.extras.cts.ui.CtsOpt
+                LaunchedEffect(Unit) { o.load(ctx) }
+                SetRow(ic("globe"), tr("Every language at once", "Tüm diller aynı anda"), null, { o.translateAll = !o.translateAll; o.save(ctx) }) {
+                    PSwitch(o.translateAll, { o.translateAll = it; o.save(ctx) })
+                }
             }
             SetSection(tr("About", "Hakkında"), ic("info")) {
                 SetRow(ic("info"), "AKS-Labs/CircleToSearch", "GPL-3.0", null)

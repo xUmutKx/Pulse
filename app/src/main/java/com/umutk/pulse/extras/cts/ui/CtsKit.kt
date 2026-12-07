@@ -91,18 +91,20 @@ internal object CtsOpt {
     var colourLogos by mutableStateOf(false)
     /** Translate: every language on the screen at once (each block from its own language). */
     var translateAll by mutableStateOf(true)
+    /** The "Search with" row of places (Google, Images, YouTube, Maps, Play, Wikipedia…) under the search line; off by default. */
+    var searchWith by mutableStateOf(false)
     private var loaded = false
     fun load(c: Context) {
         if (loaded) return
         val s = p(c)
         landDim = s.getBoolean("land_dim", false); landFloatKb = s.getBoolean("land_float_kb", false)
         aiDeviceInfo = s.getBoolean("ai_device", false); colourLogos = s.getBoolean("colour_logos", false)
-        translateAll = s.getBoolean("translate_all", true)
+        translateAll = s.getBoolean("translate_all", true); searchWith = s.getBoolean("search_with", false)
         loaded = true
     }
     fun save(c: Context) {
         p(c).edit().putBoolean("land_dim", landDim).putBoolean("land_float_kb", landFloatKb).putBoolean("ai_device", aiDeviceInfo)
-            .putBoolean("colour_logos", colourLogos).putBoolean("translate_all", translateAll).apply()
+            .putBoolean("colour_logos", colourLogos).putBoolean("translate_all", translateAll).putBoolean("search_with", searchWith).apply()
     }
 
     /** Searches made with no connection: kept to run later. */
@@ -112,6 +114,16 @@ internal object CtsOpt {
         p(c).edit().putString("pending", (listOf(t) + pending(c).filter { it != t }).take(50).joinToString("\n")).apply()
     }
     fun removePending(c: Context, q: String) { p(c).edit().putString("pending", pending(c).filter { it != q }.joinToString("\n")).apply() }
+
+    /** What the AI question gets when [aiDeviceInfo] is on (off by default): the phone and the app the search came from. Empty when off. */
+    fun aiNote(c: Context, turkish: Boolean): String {
+        load(c)
+        if (!aiDeviceInfo) return ""
+        val dev = android.os.Build.MANUFACTURER.replaceFirstChar { it.uppercase() } + " " + android.os.Build.MODEL + ", Android " + android.os.Build.VERSION.RELEASE
+        val app = fromAppLabel(c)
+        return if (turkish) "\n(Cihaz: $dev" + (app?.let { "; açıldığı uygulama: $it" } ?: "") + ")"
+        else "\n(Device: $dev" + (app?.let { "; opened from: $it" } ?: "") + ")"
+    }
 
     /** The app in front when the search was opened (its package; the label is looked up). */
     @Volatile var fromPackage: String? = null

@@ -225,7 +225,7 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
     var ask by remember(cur) { mutableStateOf("") }
     // what the AI box answers: the search itself, or the question asked about it on the line above
     // a word or two alone: the AI is asked what it is (the search below stays the plain words)
-    var aiQ by remember(cur) { mutableStateOf(CtsOwnData.explainAsk(cur)) }
+    var aiQ by remember(cur) { mutableStateOf(CtsOwnData.explainAsk(cur) + CtsOpt.aiNote(ctxH, CtsOwnData.isTurkish(cur))) }
     var page by remember(cur) { mutableStateOf<CtsOwnData.Page?>(null) }
     var picsOpen by remember(cur) { mutableStateOf(false) }
     // Lens-like tabs: everything, only the pictures (visual matches), only the web
@@ -263,6 +263,16 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                 }
             }
         }
+        // "Search with": the same words in another place, each a big plain line icon (off by default)
+        if (CtsOpt.searchWith) item(key = "with") {
+            androidx.compose.foundation.lazy.LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 6.dp)) {
+                items(CTS_PLACES, key = { "with_" + it.id }) { pl ->
+                    Box(Modifier.size(52.dp).clip(RoundedCornerShape(26.dp)).background(card).clickable { ctsOpenPlace(ctxH, pl.id, cur, onOpen) }, contentAlignment = Alignment.Center) {
+                        CtsLineIcon(pl.id, ink, 30.dp)
+                    }
+                }
+            }
+        }
         // the question line: ask about the picture or the drawn part
         item(key = "ask") {
             Row(Modifier.fillMaxWidth().padding(12.dp).clip(RoundedCornerShape(24.dp)).background(card).border(1.dp, line, RoundedCornerShape(24.dp)).padding(horizontal = 14.dp, vertical = 10.dp),
@@ -273,10 +283,10 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                     if (ask.isEmpty()) Text(tr("Ask about this", "Bununla ilgili sor"), color = sub, fontSize = 15.sp)
                     BasicTextField(ask, { ask = it }, singleLine = true, textStyle = TextStyle(color = ink, fontSize = 15.sp), cursorBrush = SolidColor(link),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                        keyboardActions = KeyboardActions(onSend = { if (ask.isNotBlank()) { aiQ = "$cur — ${ask.trim()}"; aiTall = true } }),
+                        keyboardActions = KeyboardActions(onSend = { if (ask.isNotBlank()) { aiQ = "$cur — ${ask.trim()}" + CtsOpt.aiNote(ctxH, CtsOwnData.isTurkish(ask)); aiTall = true } }),
                         modifier = Modifier.fillMaxWidth())
                 }
-                if (ask.isNotBlank()) Box(Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).background(link).clickable { aiQ = "$cur — ${ask.trim()}"; aiTall = true }, contentAlignment = Alignment.Center) { CIc("send", Color.Black, 16.dp) }
+                if (ask.isNotBlank()) Box(Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).background(link).clickable { aiQ = "$cur — ${ask.trim()}" + CtsOpt.aiNote(ctxH, CtsOwnData.isTurkish(ask)); aiTall = true }, contentAlignment = Alignment.Center) { CIc("send", Color.Black, 16.dp) }
             }
         }
         // the sources, each with its logo: Google first (the default), all of them woven, or one of the others alone
@@ -335,6 +345,23 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                     if (p.abstractSrc.isNotBlank()) Text(p.abstractSrc, color = sub, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
                 }
             }
+            val shownHits = if (source == "All") p.hits else p.by[source].orEmpty().ifEmpty { p.hits }
+            if (tab != 1) items(shownHits, key = { "h_" + it.url }) { h ->
+                // each result a tonal card (Material 3), the link opens inside CTS
+                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp).clip(RoundedCornerShape(18.dp)).background(card).clickable { onOpen(h.url) }.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        coil.compose.AsyncImage("https://icons.duckduckgo.com/ip3/${h.host}.ico", null, Modifier.size(16.dp).clip(RoundedCornerShape(4.dp)))
+                        Spacer(Modifier.width(8.dp))
+                        Text(h.host, color = sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        Spacer(Modifier.width(8.dp))
+                        // which sources found it
+                        if (source == "All") h.src.forEach { s -> Text(s.take(1), color = Color.Black, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 3.dp).size(15.dp).clip(RoundedCornerShape(8.dp)).background(srcColor(s)).padding(top = 1.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
+                    }
+                    Text(h.title, color = link, fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+                    if (h.snippet.isNotBlank()) Text(h.snippet, color = sub, fontSize = 13.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
+                }
+            }
+            // the pictures come after the text results (AI, then the web, then pictures)
             // the pictures: a row and a half, all of them once opened
             // the pictures as Google Lens shows its visual matches: two columns of rounded cards, the picture over its site and title;
             // in "All" a row and a half, the rest on a tap; their own tab shows them all
@@ -367,22 +394,6 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                             }
                         }
                     }
-                }
-            }
-            val shownHits = if (source == "All") p.hits else p.by[source].orEmpty().ifEmpty { p.hits }
-            if (tab != 1) items(shownHits, key = { "h_" + it.url }) { h ->
-                // each result a tonal card (Material 3), the link opens inside CTS
-                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp).clip(RoundedCornerShape(18.dp)).background(card).clickable { onOpen(h.url) }.padding(horizontal = 14.dp, vertical = 12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        coil.compose.AsyncImage("https://icons.duckduckgo.com/ip3/${h.host}.ico", null, Modifier.size(16.dp).clip(RoundedCornerShape(4.dp)))
-                        Spacer(Modifier.width(8.dp))
-                        Text(h.host, color = sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                        Spacer(Modifier.width(8.dp))
-                        // which sources found it
-                        if (source == "All") h.src.forEach { s -> Text(s.take(1), color = Color.Black, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 3.dp).size(15.dp).clip(RoundedCornerShape(8.dp)).background(srcColor(s)).padding(top = 1.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
-                    }
-                    Text(h.title, color = link, fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
-                    if (h.snippet.isNotBlank()) Text(h.snippet, color = sub, fontSize = 13.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
                 }
             }
             if (p.hits.isEmpty() && p.pics.isEmpty()) item(key = "none") { Text(tr("No results", "Sonuç yok"), color = sub, fontSize = 14.sp, modifier = Modifier.padding(24.dp)) }
@@ -432,7 +443,10 @@ internal fun ctsPlainWeb(c: android.content.Context): WebView = WebView(c).apply
 internal class CtsAnswer(val text: String, val failed: Boolean)
 
 private val ctsUiWords = setOf("AI Mode", "All", "Images", "Videos", "News", "Shopping", "More", "Sign in", "Tools", "Share", "Short videos", "Forums", "Web", "Maps", "Books",
-    "Yapay Zeka Modu", "Yapay zeka modu", "Tümü", "Görseller", "Videolar", "Haberler", "Alışveriş", "Diğer", "Oturum aç", "Araçlar", "Paylaş", "Kısa videolar", "Forumlar", "Haritalar")
+    "Yapay Zeka Modu", "Yapay zeka modu", "Tümü", "Görseller", "Videolar", "Haberler", "Alışveriş", "Diğer", "Oturum aç", "Araçlar", "Paylaş", "Kısa videolar", "Forumlar", "Haritalar",
+    // the text-selection menu Google's answer page draws over a held word, and its reading marks
+    "Copy", "Select all", "Search", "Listen", "Kopyala", "Tümünü seç", "Ara", "Dinle", "Show more", "Show all", "Daha fazla göster", "Tümünü göster",
+    "[Highlight start]", "[Highlight end]", "Thank you", "Teşekkürler", "Good response", "Bad response", "Iyi yanıt", "Kötü yanıt")
 
 /** Reads the answer from [w] (loaded with [url]) every moment until it stops growing; gives up (failed) after about 20 seconds with nothing. */
 @Composable
@@ -446,7 +460,7 @@ internal fun rememberCtsAnswer(w: WebView?, url: String, q: String): CtsAnswer {
         val ui = org.json.JSONArray(ctsUiWords.toList())
         val js = "(function(){var q=$qs;var r=document.querySelector('[data-container-id=\"main-col\"]')||document.querySelector('main')||document.querySelector('#rcnt')||document.body;" +
             "var t=(r&&r.innerText)||'';var st=$stops;var i=1e9;st.forEach(function(s){var k=t.indexOf(s);if(k>0&&k<i)i=k});if(i<1e9)t=t.slice(0,i);var ui=$ui;" +
-            "return t.split('\\n').map(function(l){return l.trim()}).filter(function(l){return l.length>1&&l!==q&&ui.indexOf(l)<0}).join('\\n').slice(0,8000)})()"
+            "return t.split('\\n').map(function(l){return l.replace(/\\[Highlight (start|end)\\]/g,'').trim()}).filter(function(l){return l.length>1&&l!==q&&ui.indexOf(l)<0&&!/(Explain briefly|Kısaca açıkla|Answer briefly|Kısa ve doğru)/.test(l)}).join('\\n').slice(0,8000)})()"
         var same = 0; var last = ""
         repeat(50) { n ->
             kotlinx.coroutines.delay(if (n == 0) 1500 else 700)

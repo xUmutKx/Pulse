@@ -123,7 +123,7 @@ internal fun CtsImageAi(bmp: Bitmap, makeWeb: (android.content.Context) -> WebVi
     val turkish = remember { java.util.Locale.getDefault().language == "tr" }
     val lang = if (turkish) "tr" else "en"
     var ask by remember(bmp) { mutableStateOf("") }
-    var q by remember(bmp) { mutableStateOf(CtsImageAsk.prompt("", turkish)) }
+    var q by remember(bmp) { mutableStateOf(CtsImageAsk.prompt("", turkish) + CtsOpt.aiNote(ctx, turkish)) }
     var aiTall by remember(bmp) { mutableStateOf(false) }
     // Lens-like tabs: everything (the AI folded on top), only the visual matches, only the web
     var tab by remember(bmp) { mutableStateOf(0) }
@@ -148,7 +148,7 @@ internal fun CtsImageAi(bmp: Bitmap, makeWeb: (android.content.Context) -> WebVi
     }
     val matchesNow = rememberLensMatches(lensView)
     val matches = matchesNow
-    fun send() { if (ask.isNotBlank()) { q = CtsImageAsk.prompt(ask, turkish || CtsOwnData.isTurkish(ask)); aiTall = true; tab = 0 } }
+    fun send() { if (ask.isNotBlank()) { q = CtsImageAsk.prompt(ask, turkish || CtsOwnData.isTurkish(ask)) + CtsOpt.aiNote(ctx, turkish); aiTall = true; tab = 0 } }
 
     Column(Modifier.fillMaxSize().background(Color.Black).verticalScroll(rememberScrollState())) {
         // the drawn part, small, and the line to ask about it
