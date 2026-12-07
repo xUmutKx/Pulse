@@ -138,7 +138,7 @@ fun BitChordPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Mo
                     Box(Modifier.size(56.dp).clip(CircleShape).clickable { engine.next() }, contentAlignment = Alignment.Center) { SkipGlyph(true, white, 34.dp) }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    listOf("note" to 1, "listView" to 2, "music" to 3).forEach { (ic, p) ->
+                    listOf("note" to 1, "listView" to 2, "music" to 3, "download" to 4).forEach { (ic, p) ->
                         Box(Modifier.size(42.dp).clip(CircleShape).background(if (page == p) white.copy(alpha = .22f) else Color.Transparent).clickable { page = if (page == p) 0 else p }, contentAlignment = Alignment.Center) {
                             PIcon(ic, white.copy(alpha = if (page == p) 1f else .7f), 22.dp)
                         }
@@ -173,6 +173,8 @@ fun BitChordPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Mo
                             }
                         }
                     }
+                    // BitChord's addons: lossless search, play and download from the addons added
+                    4 -> com.umutk.pulse.extras.music.addons.AddonsPage(engine, Modifier.fillMaxSize(), white)
                     else -> {}
                 }
             }
