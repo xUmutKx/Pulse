@@ -122,7 +122,7 @@
 ### System / Pulse settings
 - Port Samsung Good Lock-style features (only those that work without Pixel/Samsung internals): status-bar icon tuning, Samsung "battery icon only" toggle back, update rows moved under quick panel.
 - Screen cover: usable instead of AOD; hold on screen -> draw a rectangle -> that area opens (see-through); double-tap inside closes the hole, double-tap outside closes the cover. (done)
-- Neofetch Android ASCII: lines wrap/shift on the screen -> fix line width.
+- Neofetch Android ASCII: lines wrap/shift on the screen -> fix line width. (done)
 - Display size (DPI) and animation scale settings; developer options in a simple, reversible way.
 - SetEdit-like editor inside Pulse (not launcher): normalised names, search, description per key; refresh our GUI.
 - iOS-like modes: choosing a mode changes theme, wallpaper, icons, widgets, widget photos (also from quick panel); per-mode widget picture picking; palette helper; more modes, lots of previews.

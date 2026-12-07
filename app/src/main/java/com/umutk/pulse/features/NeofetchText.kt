@@ -172,31 +172,55 @@ object NeofetchText {
 /**
  * The card drawn in two columns, side by side: the logo, then the lines of the phone. Each column is one text with the same line height, so the lines of the phone start in one
  * column and stay level with the logo in any font. [shown] limits how many lines appear (the charging animation types them in).
+ * [fs] is the largest letter size; the card measures its widest line in the monospace font and shrinks the letters until every line fits the width (and the height) it is
+ * given, so no line wraps or is pushed out of its column on a narrow screen or with a large system font.
  */
 @androidx.compose.runtime.Composable
 fun NeofetchCard(art: List<String>, right: List<List<NfSeg>>, fs: Float, shown: Int = Int.MAX_VALUE) {
     val mono = androidx.compose.ui.text.font.FontFamily.Monospace
-    val lh = (fs * 1.25f).sp
-    androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.Top) {
-        // Keep the logo readable in fonts that do not support block-drawing characters.
-        val logo = androidx.compose.ui.text.buildAnnotatedString {
-            art.take(shown).forEachIndexed { row, line ->
-                if (row > 0) append("\n")
-                line.forEach { ch ->
-                    pushStyle(androidx.compose.ui.text.SpanStyle(color = NeofetchText.GREEN)); append(ch.toString()); pop()
-                }
+    fun logoText(n: Int) = androidx.compose.ui.text.buildAnnotatedString {
+        art.take(n).forEachIndexed { row, line ->
+            if (row > 0) append("\n")
+            pushStyle(androidx.compose.ui.text.SpanStyle(color = NeofetchText.GREEN)); append(line); pop()
+        }
+    }
+    fun rightText(n: Int) = androidx.compose.ui.text.buildAnnotatedString {
+        right.take(n).forEachIndexed { i, line ->
+            if (i > 0) append("\n")
+            line.forEach { seg ->
+                pushStyle(androidx.compose.ui.text.SpanStyle(color = seg.color ?: Color(0xFFE6E6E6), fontWeight = if (seg.bold) androidx.compose.ui.text.font.FontWeight.Bold else null)); append(seg.text); pop()
             }
         }
-        androidx.compose.material3.Text(logo, fontFamily = mono, fontSize = fs.sp, lineHeight = lh, maxLines = art.size.coerceAtLeast(1), softWrap = false)
-        androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.width((fs * 1.6f).dp))
-        val a = androidx.compose.ui.text.buildAnnotatedString {
-            right.take(shown).forEachIndexed { i, line ->
-                if (i > 0) append("\n")
-                line.forEach { seg ->
-                    pushStyle(androidx.compose.ui.text.SpanStyle(color = seg.color ?: Color(0xFFE6E6E6), fontWeight = if (seg.bold) androidx.compose.ui.text.font.FontWeight.Bold else null)); append(seg.text); pop()
-                }
-            }
+    }
+    androidx.compose.foundation.layout.BoxWithConstraints {
+        val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val cw = constraints.maxWidth; val ch = constraints.maxHeight
+        val bw = constraints.hasBoundedWidth; val bh = constraints.hasBoundedHeight
+        // measured once at 10 sp with every line (not only the ones typed in so far), so the size stays the same while the card is typed in
+        val size = androidx.compose.runtime.remember(art, right, fs, cw, ch, density) {
+            val ref = 10f
+            val st = androidx.compose.ui.text.TextStyle(fontFamily = mono, fontSize = ref.sp, lineHeight = (ref * 1.25f).sp)
+            val wl = if (art.isEmpty()) 0 else measurer.measure(logoText(art.size), st, softWrap = false).size.width
+            val wr = if (right.isEmpty()) 0 else measurer.measure(rightText(right.size), st, softWrap = false).size.width
+            val gap = with(density) { (ref * 1.6f).dp.toPx() }
+            var f = fs
+            val total = wl + wr + gap
+            if (bw && total > 0f) f = minOf(f, ref * cw * 0.97f / total)
+            val lines = maxOf(art.size, right.size)
+            val hPx = with(density) { (ref * 1.25f).sp.toPx() } * lines
+            if (bh && hPx > 0f) f = minOf(f, ref * ch * 0.97f / hPx)
+            f.coerceAtLeast(1f)
         }
-        androidx.compose.material3.Text(a, fontFamily = mono, fontSize = fs.sp, lineHeight = lh, maxLines = right.size.coerceAtLeast(1), softWrap = false)
+        val lh = (size * 1.25f).sp
+        androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.Top) {
+            if (art.isNotEmpty()) {
+                androidx.compose.material3.Text(logoText(shown), fontFamily = mono, fontSize = size.sp, lineHeight = lh, maxLines = art.size, softWrap = false,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Clip)
+                androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.width((size * 1.6f).dp))
+            }
+            androidx.compose.material3.Text(rightText(shown), fontFamily = mono, fontSize = size.sp, lineHeight = lh, maxLines = right.size.coerceAtLeast(1), softWrap = false,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Clip)
+        }
     }
 }
