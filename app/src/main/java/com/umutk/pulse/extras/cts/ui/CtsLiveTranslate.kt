@@ -96,6 +96,46 @@ internal object CtsLive {
     private fun avg(l: List<Int>): Int { var r = 0L; var g = 0L; var b = 0L; l.forEach { r += it shr 16 and 255; g += it shr 8 and 255; b += it and 255 }; val n = l.size; return (0xFF shl 24) or ((r / n).toInt() shl 16) or ((g / n).toInt() shl 8) or (b / n).toInt() }
     private fun lum(c: Int) = (0.2126f * (c shr 16 and 255) + 0.7152f * (c shr 8 and 255) + 0.0722f * (c and 255)) / 255f
 
+    /**
+     * Better sense and mixed languages: the lines that belong together (one paragraph: close below each other, same size, same left edge) are translated
+     * as one sentence each paragraph on its own (so every paragraph's language is found by itself), and the translation is shared back over the lines
+     * by their length. Falls back to one request of all lines.
+     */
+    fun translateBlocks(lines: List<Line>, to: String): Pair<List<String>, String>? {
+        if (lines.isEmpty()) return null
+        val blocks = ArrayList<MutableList<Int>>()
+        lines.forEachIndexed { i, ln ->
+            val last = blocks.lastOrNull()?.last()?.let { lines[it] }
+            val h = ln.box.height()
+            val joins = last != null && ln.box.top - last.box.bottom < h * .9f && ln.box.top >= last.box.top &&
+                kotlin.math.abs(ln.box.left - last.box.left) < h * 2.5f && kotlin.math.abs(h - last.box.height()) < h * .45f
+            if (joins) blocks.last() += i else blocks += mutableListOf(i)
+        }
+        if (blocks.size > 40) return translate(lines.map { it.text }, to)
+        val out = arrayOfNulls<String>(lines.size)
+        var src = ""
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(6)
+        try {
+            val jobs = blocks.map { b -> pool.submit<Pair<String, String>?> {
+                val text = b.joinToString(" ") { lines[it].text }.replace(Regex("-\\s+(?=\\p{Ll})"), "")
+                translate(listOf(text), to)?.let { it.first.joinToString(" ") to it.second }
+            } }
+            blocks.forEachIndexed { k, b ->
+                val r = runCatching { jobs[k].get(12, java.util.concurrent.TimeUnit.SECONDS) }.getOrNull() ?: return translate(lines.map { it.text }, to)
+                if (src.isEmpty()) src = r.second
+                val words = r.first.split(Regex("\\s+")).filter { it.isNotBlank() }
+                val total = b.sumOf { lines[it].text.length }.coerceAtLeast(1)
+                var at = 0
+                b.forEachIndexed { j, li ->
+                    val take = if (j == b.lastIndex) words.size - at else ((lines[li].text.length.toFloat() / total) * words.size).toInt().coerceAtLeast(1).coerceAtMost(words.size - at)
+                    out[li] = words.subList(at, (at + take).coerceAtMost(words.size)).joinToString(" ")
+                    at = (at + take).coerceAtMost(words.size)
+                }
+            }
+        } finally { pool.shutdown() }
+        return out.mapIndexed { i, t -> t ?: lines[i].text } to src
+    }
+
     /** All lines in one request (one line each), so the sentences keep their sense; returns the lines translated and the language found. */
     fun translate(lines: List<String>, to: String): Pair<List<String>, String>? = runCatching {
         val q = lines.joinToString("\n")
@@ -130,7 +170,7 @@ internal fun CtsLiveTranslate(bmp: Bitmap, onClose: () -> Unit) {
     LaunchedEffect(lines, to) {
         val l = lines ?: return@LaunchedEffect
         if (l.isEmpty()) { failed = true; return@LaunchedEffect }
-        val r = withContext(Dispatchers.IO) { CtsLive.translate(l.map { it.text }, to) }
+        val r = withContext(Dispatchers.IO) { CtsLive.translateBlocks(l, to) }
         if (r == null) failed = true else { done = r.first; src = r.second }
     }
     Box(Modifier.fillMaxSize().zIndex(4500f).pointerInput(Unit) { }) {
@@ -162,30 +202,30 @@ internal fun CtsLiveTranslate(bmp: Bitmap, onClose: () -> Unit) {
         // a thin line of light runs while it reads and translates
         if (done == null && !failed) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter), color = Color(0xFF8AB4F8), trackColor = Color.Transparent)
         // the small bar at the bottom: detected language ➜ target, original on/off, copy, close
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(12.dp)) {
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = 2.dp)) {
             if (pick) Column(Modifier.fillMaxWidth().heightIn(max = 320.dp).clip(RoundedCornerShape(18.dp)).background(Color.Black).border(1.dp, Color(0xFF2A2A2A), RoundedCornerShape(18.dp)).verticalScroll(rememberScrollState()).padding(vertical = 6.dp)) {
                 CtsTranslate.LANGS.forEach { (code, name) ->
                     Row(Modifier.fillMaxWidth().clickable { to = code; CtsLive.setTarget(ctx, code); pick = false; done = null; failed = false }.padding(horizontal = 18.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(name, color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                        if (code == to) PIcon("check", Color(0xFF8AB4F8), 18.dp)
+                        if (code == to) androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Check, null, tint = Color(0xFF8AB4F8), modifier = Modifier.size(18.dp))
                     }
                 }
             }
             Spacer(Modifier.size(8.dp))
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Color.Black).border(1.dp, Color(0xFF2A2A2A), RoundedCornerShape(26.dp)).padding(horizontal = 8.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable { onClose() }, contentAlignment = Alignment.Center) { PIcon("close", Color.White, 20.dp) }
-                val srcName = CtsTranslate.LANGS.firstOrNull { it.first == src }?.second ?: if (src.isNotEmpty()) src.uppercase() else tr("Detect language", "Dili algıla")
+                Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable { onClose() }, contentAlignment = Alignment.Center) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Close, null, tint = Color.White, modifier = Modifier.size(22.dp)) }
+                val srcName = tr("Detect language", "Dili algıla")
                 Row(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).clickable { pick = !pick }.padding(horizontal = 10.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                     Text(srcName, color = Color(0xFFB0B0B0), fontSize = 14.sp, maxLines = 1)
                     Text("  ➜  ", color = Color(0xFFB0B0B0), fontSize = 14.sp)
                     Text(CtsTranslate.LANGS.firstOrNull { it.first == to }?.second ?: to, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
-                Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable { showOriginal = !showOriginal }, contentAlignment = Alignment.Center) { PIcon(if (showOriginal) "eyeOff" else "eyeOn", Color.White, 20.dp) }
+                Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable { showOriginal = !showOriginal }, contentAlignment = Alignment.Center) { androidx.compose.material3.Icon(if (showOriginal) androidx.compose.material.icons.Icons.Rounded.VisibilityOff else androidx.compose.material.icons.Icons.Rounded.Visibility, null, tint = Color.White, modifier = Modifier.size(22.dp)) }
                 Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable {
                     val t = done?.joinToString("\n") ?: return@clickable
                     (ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("translation", t))
-                }, contentAlignment = Alignment.Center) { PIcon("copy", Color.White, 20.dp) }
+                }, contentAlignment = Alignment.Center) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.ContentCopy, null, tint = Color.White, modifier = Modifier.size(22.dp)) }
             }
             if (failed) Text(tr("No text to translate, or no connection", "Çevrilecek yazı yok ya da bağlantı yok"), color = Color(0xFFB0B0B0), fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp).align(Alignment.CenterHorizontally))
         }

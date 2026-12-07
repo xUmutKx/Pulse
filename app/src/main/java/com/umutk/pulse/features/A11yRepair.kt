@@ -25,6 +25,7 @@ object A11yRepair {
         "com.umutk.pulse.applock.LockService",
         "com.umutk.pulse.extras.keyboard.AccessKeyboardService",
         "com.umutk.pulse.extras.blackout.AppWatch",
+        "com.umutk.pulse.extras.cts.CircleToSearchAccessibilityService",
     )
 
     private fun comp(c: Context, n: String) = "${c.packageName}/$n"

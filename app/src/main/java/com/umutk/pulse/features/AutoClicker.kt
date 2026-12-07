@@ -338,10 +338,12 @@ fun AutoClickerTool() {
     var tick by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) { while (true) { delay(600); tick++ } }
     val svc = remember(tick) { AutoClickService.instance }
-    // a small white note, not the board: paper colour, dark ink, about half the page wide
+    // off: switched on by Pulse itself when it has root, Shizuku or the settings grant
+    LaunchedEffect(Unit) { if (AutoClickService.instance == null) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { A11yRepair.setOn(ctx, "com.umutk.pulse.features.AutoClickService", true) } } }
+    // a small note in the page's own colours (a white card left a white button with white text in AMOLED)
     Column(
         Modifier.fillMaxWidth(.72f).shadow(6.dp, androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
-            .background(androidx.compose.ui.graphics.Color(0xFFFFFEF7), androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).padding(14.dp),
+            .background(com.umutk.pulse.T.panel, androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -350,7 +352,7 @@ fun AutoClickerTool() {
                 if (svc == null) tr("Accessibility service is off", "Erişilebilirlik hizmeti kapalı")
                 else if (AutoClick.running) tr("Running", "Çalışıyor")
                 else if (svc.shown) tr("Ready", "Hazır") else tr("On", "Açık"),
-                color = androidx.compose.ui.graphics.Color(0xFF1F1F1F), fontSize = 16.sp
+                color = com.umutk.pulse.T.text, fontSize = 16.sp
             )
         }
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
