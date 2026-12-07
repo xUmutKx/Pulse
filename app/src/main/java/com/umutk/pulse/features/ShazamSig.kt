@@ -140,7 +140,8 @@ object ShazamSig {
     fun identify(pcm: ShortArray, turkish: Boolean): Song? {
         val uri = signature(pcm)
         val now = System.currentTimeMillis()
-        val lang = if (turkish) "tr/TR" else "en/US"
+        // the path SongRec uses (language/country); the reply's language follows Content-Language
+        val lang = "en/US"
         val url = "https://amp.shazam.com/discovery/v5/$lang/android/-/tag/${UUID.randomUUID().toString().uppercase()}/${UUID.randomUUID().toString().uppercase()}" +
             "?sync=true&webv3=true&sampling=true&connected=&shazamapiversion=v3&sharehub=true&video=v3"
         val body = org.json.JSONObject()

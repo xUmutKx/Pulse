@@ -20,6 +20,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
@@ -151,8 +152,18 @@ object SongId {
                     runCatching { ShazamSig.identify(all.copyOfRange(maxOf(0, n - rate * 12), n), turkish) }.getOrNull()?.let { return it }
                 }
             }
-        } finally { runCatching { rec.stop() }; rec.release() }
+        } finally { runCatching { rec.stop() }; rec.release(); lastPcm = all.copyOfRange(maxOf(0, n - rate * 10), n) }
         return null
+    }
+
+    /** What the last listen heard (up to its last 10 s, 16 kHz mono): the second, free service is asked with it. */
+    @Volatile var lastPcm: ShortArray = ShortArray(0)
+
+    /** The heard samples as a 16 kHz mono WAV. */
+    fun wavOf(pcm: ShortArray): ByteArray {
+        val b = java.nio.ByteBuffer.allocate(pcm.size * 2).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        pcm.forEach { b.putShort(it) }
+        return wav(b.array(), 16_000)
     }
 
     /** Plays the found song in Pulse's music player (the first online hit for it). */
@@ -173,7 +184,9 @@ object SongId {
         try {
             con.outputStream.use { o ->
                 fun field(name: String, value: String) = o.write("--$boundary\r\nContent-Disposition: form-data; name=\"$name\"\r\n\r\n$value\r\n".toByteArray())
-                field("api_token", key); field("return", "spotify")
+                // no key: AudD answers a few searches a day for free without one
+                if (key.isNotBlank()) field("api_token", key)
+                field("return", "spotify,apple_music")
                 o.write("--$boundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"clip.wav\"\r\nContent-Type: audio/wav\r\n\r\n".toByteArray())
                 o.write(wav); o.write("\r\n--$boundary--\r\n".toByteArray())
             }
@@ -181,7 +194,9 @@ object SongId {
             val j = org.json.JSONObject(body)
             if (j.optString("status") != "success") throw IllegalStateException(j.optJSONObject("error")?.optString("error_message") ?: "error")
             val r = j.optJSONObject("result") ?: return null
-            return Match(r.optString("title"), r.optString("artist"), r.optString("album"), r.optString("song_link"))
+            val cover = r.optJSONObject("spotify")?.optJSONObject("album")?.optJSONArray("images")?.optJSONObject(0)?.optString("url")
+                ?: r.optJSONObject("apple_music")?.optJSONObject("artwork")?.optString("url")?.replace("{w}", "600")?.replace("{h}", "600") ?: ""
+            return Match(r.optString("title"), r.optString("artist"), r.optString("album"), r.optString("song_link"), cover)
         } finally { con.disconnect() }
     }
 
@@ -198,7 +213,7 @@ internal fun SongIdTool() {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val app = remember { SongId.installed(ctx) }
-    var key by remember { mutableStateOf(SongId.key(ctx)) }
+    var history by remember { mutableStateOf(SongHistory.all(ctx)) }
     var words by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var level by remember { mutableStateOf(0f) }
@@ -207,17 +222,19 @@ internal fun SongIdTool() {
     var note by remember { mutableStateOf("") }
     var mic by remember { mutableStateOf(ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) }
     val turkish = tr("en", "tr") == "tr"
-    // like Shazam: one tap listens and recognises with no key (the fingerprint is made here); an AudD key, when given, is a second try
+    // like Shazam: one tap listens and recognises with no key (the fingerprint is made here); AudD, free and keyless, is the second try
     fun listen() {
         if (busy) { cancel = true; return }
         busy = true; cancel = false; note = ""; result = null
         scope.launch {
             val r = withContext(Dispatchers.IO) {
                 runCatching {
+                    // first Shazam (the fingerprint made here), then AudD with the same sound (free, no key) when Shazam finds nothing
                     SongId.listenFree(turkish, { cancel }) { level = it }?.let { SongId.Match(it.title, it.artist, it.album, it.link, it.cover) }
-                        ?: if (key.isNotBlank() && !cancel) SongId.record(8)?.let { SongId.identify(ctx, key, it) } else null
+                        ?: if (!cancel && SongId.lastPcm.size > 16_000 * 3) runCatching { SongId.identify(ctx, "", SongId.wavOf(SongId.lastPcm)) }.getOrNull() else null
                 }
             }
+            r.getOrNull()?.let { m -> SongHistory.add(ctx, m); history = SongHistory.all(ctx) }
             busy = false; level = 0f
             r.onSuccess { m -> result = m; if (m == null && !cancel) note = tr("No match", "Eşleşme yok") }
                 .onFailure { note = tr("No connection", "Bağlantı yok") }
@@ -260,7 +277,42 @@ internal fun SongIdTool() {
     }
     PCard {
         PField(words, { words = it }, tr("Words you heard", "Duyduğun sözler"), Modifier.fillMaxWidth()) { if (words.isNotBlank()) SongId.searchLyrics(ctx, words) }
-        // the user's own key of an AudD-compatible service (audd.io), stored on the phone only: a second try when the free one finds nothing
-        PField(key, { key = it; SongId.setKey(ctx, it) }, tr("AudD key (optional)", "AudD anahtarı (isteğe bağlı)"), Modifier.fillMaxWidth())
     }
+    // every song found, newest first: a tap plays it, the cross takes it off the list
+    if (history.isNotEmpty()) PCard {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("Found songs", "Bulunan şarkılar"), color = T.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Box(Modifier.size(32.dp).clip(CircleShape).clickable { SongHistory.clear(ctx); history = emptyList() }, contentAlignment = Alignment.Center) { com.umutk.pulse.PIcon("delete", T.sub, 18.dp) }
+        }
+        history.forEach { m ->
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { scope.launch { SongId.playFound(ctx, "${m.artist} ${m.title}") } }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)).background(T.panel), contentAlignment = Alignment.Center) {
+                    if (m.cover.isNotBlank()) coil.compose.AsyncImage(m.cover, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                    else com.umutk.pulse.PIcon("music", T.sub, 20.dp)
+                }
+                Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                    Text(m.title, color = T.text, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Text(m.artist, color = T.sub, fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
+                Box(Modifier.size(32.dp).clip(CircleShape).clickable { SongHistory.remove(ctx, m); history = SongHistory.all(ctx) }, contentAlignment = Alignment.Center) { com.umutk.pulse.PIcon("close", T.sub, 16.dp) }
+            }
+        }
+    }
+}
+
+/** The songs Song search found, newest first (kept on the phone, at most 200). */
+object SongHistory {
+    private fun p(c: Context) = c.getSharedPreferences("song_history", Context.MODE_PRIVATE)
+    fun all(c: Context): List<SongId.Match> = runCatching {
+        val a = org.json.JSONArray(p(c).getString("list", "[]"))
+        (0 until a.length()).map { a.getJSONObject(it).let { o -> SongId.Match(o.optString("t"), o.optString("a"), o.optString("al"), o.optString("l"), o.optString("c")) } }
+    }.getOrDefault(emptyList())
+    private fun save(c: Context, l: List<SongId.Match>) {
+        val a = org.json.JSONArray()
+        l.take(200).forEach { m -> a.put(org.json.JSONObject().put("t", m.title).put("a", m.artist).put("al", m.album).put("l", m.link).put("c", m.cover)) }
+        p(c).edit().putString("list", a.toString()).apply()
+    }
+    fun add(c: Context, m: SongId.Match) { if (m.title.isNotBlank()) save(c, listOf(m) + all(c).filterNot { it.title.equals(m.title, true) && it.artist.equals(m.artist, true) }) }
+    fun remove(c: Context, m: SongId.Match) = save(c, all(c).filterNot { it.title == m.title && it.artist == m.artist })
+    fun clear(c: Context) = save(c, emptyList())
 }
