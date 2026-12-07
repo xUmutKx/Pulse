@@ -20,6 +20,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
@@ -60,6 +61,32 @@ object VideoCanvas {
         }
     }.getOrDefault(480)
 
+    /**
+     * A video that is one still picture most of the time (an album cover with the song over it): five frames across it are compared, and when
+     * 80% of them match the first the picture is kept instead of the video, so the phone is not decoding video behind the player for nothing.
+     * The answer is kept per video. Blocking (network).
+     */
+    fun stillFrame(c: android.content.Context, id: String, url: String): android.graphics.Bitmap? {
+        val dir = java.io.File(c.cacheDir, "canvas_still").apply { mkdirs() }
+        val f = java.io.File(dir, "$id.jpg"); val no = java.io.File(dir, "$id.moving")
+        if (f.exists()) return android.graphics.BitmapFactory.decodeFile(f.path)
+        if (no.exists()) return null
+        val r = android.media.MediaMetadataRetriever()
+        try {
+            r.setDataSource(url, HashMap())
+            val dur = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: return null
+            val frames = listOf(.1, .3, .5, .7, .9).mapNotNull { k -> runCatching { r.getFrameAtTime((dur * k * 1000).toLong(), android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC) }.getOrNull() }
+            if (frames.size < 4) return null
+            fun sig(b: android.graphics.Bitmap): IntArray { val m = android.graphics.Bitmap.createScaledBitmap(b, 16, 16, true); return IntArray(256) { val p = m.getPixel(it % 16, it / 16); ((p shr 16 and 255) * 3 + (p shr 8 and 255) * 6 + (p and 255)) / 10 } }
+            val first = sig(frames[0])
+            val same = frames.count { b -> val o = sig(b); first.indices.count { kotlin.math.abs(first[it] - o[it]) < 18 } >= 230 }
+            return if (same >= frames.size * 0.8) {
+                runCatching { f.outputStream().use { frames[frames.size / 2].compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, it) } }
+                frames[frames.size / 2]
+            } else { no.createNewFile(); null }
+        } catch (_: Throwable) { return null } finally { runCatching { r.release() } }
+    }
+
     /** The address of a silent video of [id] at most [maxH] high (the best the connection takes), or null. Blocking. */
     fun videoUrl(id: String, maxH: Int = 480): String? = runCatching {
         val info = com.umutk.pulse.extras.ytx.StreamCache.getOrLoad(id)
@@ -86,6 +113,18 @@ fun VideoCanvasLayer(path: String?, playing: Boolean, positionMs: () -> Int, fro
     val ctx = LocalContext.current
     val url by produceState<String?>(null, id) { value = null; value = withContext(Dispatchers.IO) { VideoCanvas.videoUrl(id, VideoCanvas.maxHeight(ctx)) } }
     val u = url ?: return
+    // a still video is shown as its one picture: no player, no decoding
+    val still by produceState<android.graphics.Bitmap?>(null, id, u) { value = withContext(Dispatchers.IO) { VideoCanvas.stillFrame(ctx, id, u) } }
+    still?.let { b ->
+        val img = remember(b) { b.asImageBitmap() }
+        if (front) Box(modifier.fillMaxSize().background(Color.Black.copy(alpha = .85f)).clickable { onClose() }, contentAlignment = Alignment.Center) {
+            androidx.compose.foundation.Image(img, null, Modifier.fillMaxWidth().aspectRatio(16f / 9f), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+        } else Box(modifier.fillMaxSize().combinedClickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = {}, onLongClick = { VideoView.off = true })) {
+            androidx.compose.foundation.Image(img, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .5f)))
+        }
+        return
+    }
     val player = remember(ctx) {
         ExoPlayer.Builder(ctx).build().apply { volume = 0f; repeatMode = Player.REPEAT_MODE_ONE }
     }
