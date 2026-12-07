@@ -206,6 +206,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Path
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.drawscope.scale
@@ -828,14 +829,26 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
                 }
             }
         } else {
-            Row(Modifier.weight(1f).fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                // long words get more of the bar; when three would not fit whole, the last one steps aside so no word is cut with dots
-                val plainLen = st.slots.map { if (it.startsWith("\u0001") || it.startsWith("\u0002")) 0 else it.length }
-                val crowded = false && st.slots.count { it.isNotEmpty() } == 3 && plainLen.sum() > 26 && !st.slots[2].startsWith("\u0001") && !st.slots[2].startsWith("\u0002")
+            var barW by remember { mutableIntStateOf(0) }
+            val dens = androidx.compose.ui.platform.LocalDensity.current
+            Row(Modifier.weight(1f).fillMaxSize().onSizeChanged { barW = it.width }, verticalAlignment = Alignment.CenterVertically) {
+                // a suggestion too long for its third of the bar: first only two are shown, then only the best one (the middle), and only then
+                // does its text get smaller, down to two lines at the worst
+                fun plain(x: String) = x.isNotEmpty() && x[0] !in "\u0001\u0002\u0003" && !x.startsWith(EmojiData.EMOJI_PACK)
+                val barDp = with(dens) { barW.toDp().value }
+                fun fitsIn(x: String, slots: Int) = barDp <= 0f || x.length * 20f * .56f <= barDp / slots - 14f
+                val shownSlots: Set<Int> = run {
+                    val all = st.slots.indices.toSet()
+                    if (st.slots.all { !plain(it) || fitsIn(it, 3) }) return@run all
+                    // two: the right word steps aside, unless it is the copied item / a photo, then the left one
+                    val two = if (plain(st.slots.getOrElse(2) { "" }) || st.slots.getOrElse(2) { "" }.isEmpty()) setOf(0, 1) else setOf(1, 2)
+                    if (two.all { j -> st.slots.getOrElse(j) { "" }.let { !plain(it) || fitsIn(it, 2) } }) return@run two
+                    setOf(if (st.slots.getOrElse(1) { "" }.isNotEmpty()) 1 else st.slots.indices.maxByOrNull { st.slots[it].length } ?: 1)
+                }
+                val shownN = shownSlots.size
                 st.slots.forEachIndexed { i, s0 ->
-                    val s = if (crowded && i == 2) "" else s0
-                    // the copied item and the photo in the right slot get a wider place to tap
-                    val wt = if (s.isEmpty() && crowded && i == 2) 0.001f else 1f
+                    val s = if (i in shownSlots) s0 else ""
+                    val wt = if (i in shownSlots) 1f else 0.001f
                     Box(Modifier.weight(wt).fillMaxSize().combinedClickable(
                         enabled = s.isNotEmpty(),
                         onClick = { if (st.banAsk == i) st.banAsk = -1 else act.slot(i) },
@@ -915,7 +928,12 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
                             // with a hardware keyboard: the function key that picks this word is written small in front of it
                             if (st.hardware && s.isNotEmpty()) Text("F${i + 1}", color = th.sub.copy(alpha = .55f), fontSize = 10.sp, modifier = Modifier.padding(end = 4.dp))
                             // a long word goes on two smaller lines (whole, not cut)
-                            Text(s, color = if (i == 1) th.text else th.sub, fontSize = if (s.length > 11) 15.sp else 20.sp, lineHeight = if (s.length > 11) 16.sp else 24.sp, fontWeight = if (i == 1) FontWeight.Medium else FontWeight.Normal, maxLines = if (s.length > 11) 2 else 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                            // whole size while it fits its place; else smaller (to 13 sp) on one line; past that two lines
+                            val room = if (barDp > 0f) barDp / shownN - 14f else 0f
+                            val need = s.length * .56f
+                            val fs = if (room <= 0f || need * 20f <= room) 20f else (room / need).coerceIn(13f, 20f)
+                            val twoLines = room > 0f && need * fs > room
+                            Text(s, color = if (i == 1) th.text else th.sub, fontSize = fs.sp, lineHeight = (fs + 3f).sp, fontWeight = if (i == 1) FontWeight.Medium else FontWeight.Normal, maxLines = if (twoLines) 2 else 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                         }
                         // a typed word that looks like a kept slip (the setting "Mark a possible slip", off by default): a small grey, half see-through dot in the corner of the slot,
                         // so a long word cannot push it out of the slot

@@ -339,6 +339,9 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
+    "image" to tr("Gallery: one tap deletes from a Delete above the bin; double tap zooms back out; PhotoCraft from the editor.", "Galeri: çöp tuşunun üstündeki Sil ile tek dokunuşta silme; çift dokunuş zoomdan çıkarır; düzenleyiciden PhotoCraft."),
+    "folder" to tr("Files: Cleanup with suggestions (temporary, cache, large, unused files and more); Home keeps its scroll.", "Files: önerili Temizlik (geçici, önbellek, büyük, kullanılmayan dosyalar ve dahası); Ana sayfa kaydırma yerini koruyor."),
+    "keyboard" to tr("Keyboard: long suggestions show two, then one, and only then get smaller.", "Klavye: uzun önerilerde önce iki, sonra tek öneri; ancak sonra yazı küçülüyor."),
     "code" to tr("Files: HTML pages open straight in the full-screen HTML viewer.", "Files: HTML sayfaları doğrudan tam ekran HTML görüntüleyicide açılıyor."),
     "search" to tr("Launcher: apps move from the apps list in one go; held still, the menu opens.", "Launcher: uygulamalar listeden tek seferde taşınıyor; kıpırdatmadan tutunca menü açılıyor."),
     "play" to tr("FilmCraft: effects, text titles, flip, scale, frame shapes, live preview; the side panel closes.", "FilmCraft: efektler, yazı başlıkları, çevirme, ölçek, kare biçimleri, canlı önizleme; yan panel kapanıyor."),
