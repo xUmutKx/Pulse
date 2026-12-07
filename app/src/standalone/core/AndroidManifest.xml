@@ -33,7 +33,6 @@
         <activity android:name="com.umutk.pulse.extras.screenrec.ScreenRecActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.notes.NotesImportActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.keyboard.ScanTextActivity" tools:node="remove" />
-        <activity android:name="com.umutk.pulse.extras.keyboard.KeyboardFloatActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.music.widgets.PowerampWidgetConfig" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.gamehub.MegaGameActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.gamehub.HtmlGameActivity" tools:node="remove" />
@@ -42,6 +41,7 @@
         <activity android:name="com.umutk.pulse.extras.gamehub.GameLaunch" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.messages.MsgComposeActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.messages.MsgBubbleActivity" tools:node="remove" />
+        <activity android:name="com.umutk.pulse.extras.ai.AiBubbleActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.KeyboardSettingsActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.widgets.music.MusicWidgetConfig" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.launcher.LauncherActivity" tools:node="remove" />
@@ -97,6 +97,10 @@
         <activity-alias android:name="com.umutk.pulse.GlassCyanMsgComposeLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassGreenMsgComposeLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassAmberMsgComposeLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.PhotoCraftLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.FilmCraftLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.SoundCraftLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.StudioLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.MusicLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassMusicLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassPurpleMusicLauncher" tools:node="remove" />
@@ -338,6 +342,7 @@
         <activity-alias android:name="com.umutk.pulse.GlassSkyGameHubLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassNavyBlackOutLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassSkyBlackOutLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.CtsLauncher" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.ytx.PlaybackService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.lucid.service.AlarmAudioService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.lucid.service.TimerService" tools:node="remove" />
@@ -377,6 +382,7 @@
         <receiver android:name="com.umutk.pulse.extras.music.OpenAsMusicReceiver" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.keyboard.KbAnywhereReceiver" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.music.BluetoothAutoplayReceiver" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.gamehub.GameMenuBoot" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.island.IslandBoot" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.keyboard.LoginSaveReceiver" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.widgets.music.WinampWidget" tools:node="remove" />
