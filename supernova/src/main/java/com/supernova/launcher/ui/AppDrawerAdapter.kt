@@ -103,50 +103,6 @@ class AppDrawerAdapter(
     // Where the section's header sits in the list; -1 without one.
     fun privateSectionPosition(): Int = displayItems.indexOf(PrivateHeaderItem)
 
-    // Set while the drawer is in the user's own order and not filtering: a
-    // long-pressed app is handed to this to be dragged to a new place (true
-    // when it took the press), instead of opening its menu at once.
-    var reorderStart: ((RecyclerView.ViewHolder, LaunchableApp) -> Boolean)? = null
-    // Pulse: the drawer's folders move among themselves the same way (held, then dragged)
-    var folderReorderStart: ((RecyclerView.ViewHolder, FolderEntry) -> Boolean)? = null
-
-    fun canReorderFolderAt(position: Int): Boolean = query.isBlank() && displayItems.getOrNull(position) is FolderEntry
-
-    /** The folder shown at [position], or null. */
-    fun folderAt(position: Int): FolderEntry? = displayItems.getOrNull(position) as? FolderEntry
-
-    fun moveFolder(from: Int, to: Int): Boolean {
-        if (!canReorderFolderAt(from) || !canReorderFolderAt(to)) return false
-        val moving = displayItems.removeAt(from)
-        displayItems.add(to, moving)
-        notifyItemMoved(from, to)
-        return true
-    }
-
-    fun folderIds(): List<String> = displayItems.filterIsInstance<FolderEntry>().map { it.group.id }
-
-
-    fun canReorderAt(position: Int): Boolean =
-        query.isBlank() && displayItems.getOrNull(position) is Entry &&
-            privateSectionPosition().let { it < 0 || position < it }
-
-    // The app dragged from `from` now rests at `to`; false when either is not an app of the list.
-    fun moveEntry(from: Int, to: Int): Boolean {
-        if (!canReorderAt(from) || !canReorderAt(to)) return false
-        val moving = displayItems[from] as Entry
-        val target = displayItems[to] as Entry
-        val i = allEntries.indexOf(moving)
-        val j = allEntries.indexOf(target)
-        if (i < 0 || j < 0) return false
-        allEntries.removeAt(i)
-        allEntries.add(j, moving)
-        displayItems.removeAt(from)
-        displayItems.add(to, moving)
-        notifyItemMoved(from, to)
-        return true
-    }
-
-    // The apps' keys as the list now stands.
     fun appKeys(): List<String> = allEntries.map { it.key }
 
     fun appAt(position: Int): LaunchableApp? = (displayItems.getOrNull(position) as? Entry)?.app
@@ -665,7 +621,7 @@ class AppDrawerAdapter(
             bindIcon(binding.appIcon, app)
             binding.root.setOnClickListener { onClick(it, app) }
             binding.root.setOnLongClickListener {
-                if (reorderStart?.invoke(this, app) != true) onLongPress(it, app)
+                onLongPress(it, app)
                 true
             }
         }
@@ -686,7 +642,7 @@ class AppDrawerAdapter(
             bindIcon(binding.appIcon, app)
             binding.root.setOnClickListener { onClick(it, app) }
             binding.root.setOnLongClickListener {
-                if (reorderStart?.invoke(this, app) != true) onLongPress(it, app)
+                onLongPress(it, app)
                 true
             }
         }
@@ -711,7 +667,7 @@ class AppDrawerAdapter(
             // Pulse: a folder tile is an app tile - the same cell, icon box, padding and label line (applyTileFit above),
             // with no extra top padding of its own, so folders and apps line up in every row and their labels share a baseline.
             binding.root.setOnLongClickListener {
-                if (folderReorderStart?.invoke(this, folder) != true) onFolderLongPress(it, folder)
+                onFolderLongPress(it, folder)
                 true
             }
         }
@@ -733,7 +689,7 @@ class AppDrawerAdapter(
             binding.root.setOnClickListener { onFolderClick(it, folder) }
             // Pulse: a folder in the list view moves by a hold and drag as in the grid
             binding.root.setOnLongClickListener {
-                if (folderReorderStart?.invoke(this, folder) != true) onFolderLongPress(it, folder)
+                onFolderLongPress(it, folder)
                 true
             }
         }

@@ -16,7 +16,6 @@ import androidx.core.graphics.createBitmap
 import androidx.core.view.doOnLayout
 import androidx.core.view.isGone
 import androidx.core.widget.doAfterTextChanged
-import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomsheet.BottomSheetBehavior
@@ -100,122 +99,9 @@ class DrawerController(
         onFolderLongPress = { view, folder -> onFolderLongPress(view, folder.group, folder.members) }
     )
 
-    // Drag-to-reorder of the apps in the user's own order (DrawerSort.CUSTOM):
-    // a long press lifts the app, the list scrolls itself at its edges, and
-    // the order is stored when the app is put down. Put down where it was
-    // lifted, the press opens the app's menu as before.
-    private var reorderMoved = false
-    private var reorderApp: LaunchableApp? = null
-    // Pulse: an app lifted in the drawer and put down at the bottom of the screen goes on the home screen (above that it only moves in the list)
-    var onDropToHome: ((LaunchableApp) -> Unit)? = null
-    // Pulse: the app's (or folder's) menu opens while it is still held; moving it closes the menu and the drag goes on
-    var onAppMenu: ((View, LaunchableApp) -> SupernovaPopupMenu?)? = null
-    var onFolderMenu: ((View, DrawerGroup, List<LaunchableApp>) -> SupernovaPopupMenu?)? = null
-    private var heldMenu: SupernovaPopupMenu? = null
-    private var reorderCenterY = 0f
-    private var reorderFolder: AppDrawerAdapter.FolderEntry? = null
-    private var hoverFolderView: View? = null
-    private var hoverFolder: AppDrawerAdapter.FolderEntry? = null
-    private val reorderHelper = ItemTouchHelper(object : ItemTouchHelper.Callback() {
-        override fun isLongPressDragEnabled() = false
-        override fun isItemViewSwipeEnabled() = false
-        override fun getMovementFlags(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder): Int {
-            val p = viewHolder.bindingAdapterPosition
-            val dirs = if (adapter.canReorderAt(p) || adapter.canReorderFolderAt(p)) {
-                ItemTouchHelper.UP or ItemTouchHelper.DOWN or ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT
-            } else 0
-            return makeMovementFlags(dirs, 0)
-        }
-
-        override fun onMove(
-            recyclerView: RecyclerView,
-            viewHolder: RecyclerView.ViewHolder,
-            target: RecyclerView.ViewHolder
-        ): Boolean {
-            val from = viewHolder.bindingAdapterPosition
-            val moved = if (adapter.canReorderFolderAt(from)) adapter.moveFolder(from, target.bindingAdapterPosition)
-            else adapter.moveEntry(from, target.bindingAdapterPosition)
-            if (moved) reorderMoved = true
-            return moved
-        }
-
-        override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) = Unit
-
-        override fun onChildDraw(
-            c: android.graphics.Canvas, recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder,
-            dX: Float, dY: Float, actionState: Int, isCurrentlyActive: Boolean
-        ) {
-            super.onChildDraw(c, recyclerView, viewHolder, dX, dY, actionState, isCurrentlyActive)
-            if (isCurrentlyActive) {
-                if (heldMenu != null && kotlin.math.hypot(dX, dY) > 12 * context.resources.displayMetrics.density) { runCatching { heldMenu?.dismiss() }; heldMenu = null }
-                val at = IntArray(2)
-                viewHolder.itemView.getLocationOnScreen(at)
-                reorderCenterY = at[1] + viewHolder.itemView.height / 2f
-                // an app held over a folder: the folder grows a little, so it is clear the app goes in when let go
-                if (reorderApp != null) {
-                    val cx = viewHolder.itemView.x + viewHolder.itemView.width / 2f; val cy = viewHolder.itemView.y + viewHolder.itemView.height / 2f
-                    var over: View? = null
-                    for (k in 0 until recyclerView.childCount) {
-                        val ch = recyclerView.getChildAt(k)
-                        if (ch === viewHolder.itemView) continue
-                        val pos = recyclerView.getChildAdapterPosition(ch)
-                        if (adapter.folderAt(pos) == null) continue
-                        if (cx >= ch.left && cx <= ch.right && cy >= ch.top && cy <= ch.bottom) { over = ch; break }
-                    }
-                    if (over !== hoverFolderView) {
-                        hoverFolderView?.animate()?.scaleX(1f)?.scaleY(1f)?.setDuration(120)?.start()
-                        over?.animate()?.scaleX(1.14f)?.scaleY(1.14f)?.setDuration(120)?.start()
-                        hoverFolderView = over
-                        hoverFolder = over?.let { adapter.folderAt(recyclerView.getChildAdapterPosition(it)) }
-                    }
-                }
-            }
-        }
-
-        override fun onSelectedChanged(viewHolder: RecyclerView.ViewHolder?, actionState: Int) {
-            super.onSelectedChanged(viewHolder, actionState)
-            if (viewHolder != null) viewHolder.itemView.animate().scaleX(DRAG_SCALE).scaleY(DRAG_SCALE).setDuration(DRAG_LIFT_MS).start()
-        }
-
-        override fun clearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
-            super.clearView(recyclerView, viewHolder)
-            viewHolder.itemView.animate().scaleX(1f).scaleY(1f).setDuration(DRAG_LIFT_MS).start()
-            val moved = reorderMoved
-            val app = reorderApp
-            reorderMoved = false
-            reorderApp = null
-            val toHome = app != null && reorderCenterY > context.resources.displayMetrics.heightPixels * 0.86f
-            reorderCenterY = 0f
-            val folder = reorderFolder
-            reorderFolder = null
-            val into = hoverFolder
-            hoverFolderView?.animate()?.scaleX(1f)?.scaleY(1f)?.setDuration(120)?.start()
-            hoverFolderView = null; hoverFolder = null
-            // an app let go over a folder goes into it (the drawer's own order is left as it was)
-            if (app != null && into != null) {
-                runCatching { heldMenu?.dismiss() }; heldMenu = null
-                viewModel.setGroupMembership(into.group.id, mapOf(com.supernova.launcher.data.GroupPick.App(app) to true))
-                return
-            }
-            // the menu opened at the hold stays when the item was put down where it was
-            val menuUp = heldMenu?.isShowing == true
-            // the finger is up and nothing moved: the menu becomes a normal one (an outside tap or back closes it)
-            if (menuUp && !moved && !toHome) heldMenu?.makeModal() else if (menuUp) heldMenu?.dismiss()
-            heldMenu = null
-            if (folder != null) {
-                if (moved) viewModel.setGroupOrder(com.supernova.launcher.data.DrawerGroupType.FOLDER, adapter.folderIds())
-                else if (!menuUp) { if (onFolderMenu?.invoke(viewHolder.itemView, folder.group, folder.members) == null) onFolderLongPress(viewHolder.itemView, folder.group, folder.members) }
-            } else if (toHome) {
-                onDropToHome?.invoke(app!!)
-            } else if (moved) {
-                viewModel.setDrawerCustomOrder(adapter.appKeys())
-                if (viewModel.state.value.prefs.drawerSort != DrawerSort.CUSTOM) viewModel.set(com.supernova.launcher.data.Pref.drawerSort, DrawerSort.CUSTOM)
-            } else if (app != null && !menuUp) {
-                // opened straight away (onAppLongPress only armed a second hold, so the menu needed two long presses)
-                if (onAppMenu?.invoke(viewHolder.itemView, app) == null) onAppLongPress(viewHolder.itemView, app)
-            }
-        }
-    })
+    // Pulse: the drawer has no drag of its own: a held app, shortcut or folder is picked up by the home screen's drag
+    // (LiveDragController.arm through onAppLongPress / onFolderLongPress), which shows its menu and, once the finger moves,
+    // closes the drawer and carries it onto the home screen.
 
     // The private-space bar's buttons open Samsung's Secure Folder when that
     // is the entry the user chose (Pref.privateSpaceEntry); true when it did.
@@ -224,36 +110,6 @@ class DrawerController(
         val intent = context.packageManager.getLaunchIntentForPackage("com.samsung.knox.securefolder") ?: return false
         return runCatching { context.startActivity(intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); true }
             .getOrDefault(false)
-    }
-
-    private fun updateReorder(prefs: LauncherPrefs) {
-        val start: (RecyclerView.ViewHolder, LaunchableApp) -> Boolean = { holder, app ->
-            if (!adapter.canReorderAt(holder.bindingAdapterPosition)) {
-                false
-            } else {
-                reorderMoved = false
-                reorderApp = app
-                holder.itemView.parent?.requestDisallowInterceptTouchEvent(true)
-                reorderHelper.startDrag(holder)
-                // the menu opens when the app is let go where it was (a menu shown at the hold took the touch and the drag stopped)
-                heldMenu = null
-                true
-            }
-        }
-        adapter.reorderStart = start
-        adapter.folderReorderStart = { holder, folder ->
-            if (!adapter.canReorderFolderAt(holder.bindingAdapterPosition)) {
-                false
-            } else {
-                reorderMoved = false
-                reorderApp = null
-                reorderFolder = folder
-                holder.itemView.parent?.requestDisallowInterceptTouchEvent(true)
-                reorderHelper.startDrag(holder)
-                heldMenu = null
-                true
-            }
-        }
     }
 
     // The search field's background; mutated in place by applyStyle so the
@@ -978,7 +834,6 @@ class DrawerController(
             insets
         }
         binding.drawerRecycler.adapter = adapter
-        reorderHelper.attachToRecyclerView(binding.drawerRecycler)
         // Full-list rebinds shouldn't cross-fade every tile. The view cache
         // stays at its default: a cached tile serves only its own position
         // again, so a deep one (24) held the tiles a fling scrolled away
@@ -2231,7 +2086,6 @@ class DrawerController(
             if (section) privateSection.root else null,
             if (section) viewModel.privateApps() else emptyList()
         )
-        updateReorder(prefs)
         adapter.submit(content.apps, content.folders, prefs.drawerFoldersFirst, listOrder(prefs), replace)
         revealPrivateSectionIfDue()
         // The first apps make a tile measurable.
