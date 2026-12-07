@@ -339,14 +339,15 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "search" to tr("Circle to Search: draw over a picture and the AI tab answers (solves questions, explains the rest), with visual matches under it.", "Circle to Search: resmi çizince AI sekmesi cevaplar (soruyu çözer, gerisini açıklar), altında görsel eşleşmeler."),
-    "globe" to tr("Circle to Search: own results page (Google first, plus DuckDuckGo, Brave, Mojeek), Google AI on top, read aloud; live translation over the text like Lens.", "Circle to Search: kendi sonuç sayfası (önce Google, ayrıca DuckDuckGo, Brave, Mojeek), üstte Google AI, sesli okuma; Lens gibi metnin üstünde canlı çeviri."),
-    "keyboard" to tr("Keyboard: real words are never changed into others; hold a suggestion to block it or add it to the dictionary; your recent slips are built in.", "Klavye: gerçek kelimeler başka kelimeye çevrilmez; öneriye basılı tut, engelle ya da sözlüğe ekle; son yazım hataların yerleşik."),
-    "phone" to tr("Island: line peek, swipe to dismiss or skip, pinned clock and battery ring, blurred cover, hidden in landscape.", "Ada: çizgi önizleme, kaydırarak kapat ya da şarkı geç, sabit saat ve pil halkası, bulanık kapak, yatayda gizli."),
-    "music" to tr("Music: artist, album and genre in a song's sheet open their pages.", "Müzik: şarkı sayfasındaki sanatçı, albüm ve tür kendi sayfasını açar."),
-    "home" to tr("Supernova: HD edited icons, no shrinking in landscape, same-level folder picks.", "Supernova: HD düzenlenmiş simgeler, yatayda küçülme yok, aynı seviyedeki klasörler."),
-    "battery" to tr("Battery: Sleep at night stops background services while you sleep.", "Pil: Gece uyku, sen uyurken arka plan servislerini durdurur."),
-    "users" to tr("Contacts: mini call/message row under the contact, no keyboard on open. YTX: phone one column, tablet two or four.", "Kişiler: kişinin altında mini arama/mesaj satırı, açılışta klavye yok. YTX: telefonda tek sütun, tablette iki ya da dört."),
+    "music" to tr("Song search: listens and names the song like Shazam, no key and no other app; a found song plays in Pulse.", "Şarkı bul: Shazam gibi dinler ve şarkıyı bulur, anahtar ya da başka uygulama gerekmez; bulunan şarkı Pulse'ta çalar."),
+    "search" to tr("Circle to Search: AI answer as Pulse's own text, visual matches as cards, ChatGPT as a free source, momentum scrolling.", "Circle to Search: AI cevabı Pulse'un kendi yazısıyla, görsel eşleşmeler kart olarak, ücretsiz ChatGPT kaynağı, akıcı kaydırma."),
+    "globe" to tr("Translate: paragraph by paragraph, each in its own language; Detect language.", "Çeviri: paragraf paragraf, her biri kendi dilinden; Dili algıla."),
+    "music" to tr("Music: instant online home, playlists at the bottom, Daily Mix as a list, YouTube canvas removable; lyrics with the real cover.", "Müzik: anında açılan çevrimiçi ana sayfa, listeler en altta, Günlük Mix liste olarak, YouTube tuvali kaldırılabilir; sözlerde gerçek kapak."),
+    "keyboard" to tr("Keyboard: capital again after sending, long suggestions on two lines.", "Klavye: gönderince yeniden büyük harf, uzun öneriler iki satırda."),
+    "folder" to tr("Files: hide for every app without a dot, extracting with the screen off, HTML preview.", "Dosyalar: noktasız her uygulamada gizle, ekran kapalıyken çıkarma, HTML önizleme."),
+    "photos" to tr("Office scan: drag the page corners, then flatten.", "Office tarama: sayfa köşelerini sürükle, sonra düzleştir."),
+    "phone" to tr("Device > Display: ten screen tests.", "Cihaz > Ekran: on ekran testi."),
+    "home" to tr("Supernova drawer: smooth drag, folders grow and take an app held over them.", "Supernova çekmecesi: akıcı sürükleme, üstüne tutulan uygulamayı klasör büyüyerek alır."),
 )
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable

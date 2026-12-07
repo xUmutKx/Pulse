@@ -22,7 +22,7 @@ Tam liste ve yapılanlar: `TODO-next.md`. Burada yalnız açık işler var; biti
 - (yapıldı, denenmedi) Sözlükte olmayan ama gerçek kelimelerin başı olan kökler (geliyo, anlat) artık düzeltilmiyor; yerel yapay zekâ düzeltmesi kapalı.
 
 ## Müzik
-- Spotify görünümü: eski görünüm yanıp sönmesin; şarkılar bir kez yüklensin, arka planda yenilensin; arka plan varsayılan AMOLED/karışık; kıpırdamayan "YouTube listelerim" satırı en alta; günlük mixler 7-8 şarkıdan uzun; yerel şarkılar önce YT ile eşleşsin; canvas kapalılığı şarkı başına hatırlansın.
+- (yapıldı, denenmedi) Spotify görünümü: eski görünüm yanıp sönmesin; şarkılar bir kez yüklensin, arka planda yenilensin; arka plan varsayılan AMOLED/karışık; kıpırdamayan "YouTube listelerim" satırı en alta; günlük mixler 7-8 şarkıdan uzun; yerel şarkılar önce YT ile eşleşsin; canvas kapalılığı şarkı başına hatırlansın.
 - Kapaklar: +50 tür; Yıldızlı Gece parodisi çok nadir (3000'de 3-4); ünlü tablo / manzara parodileri; mistik ışıklar, 3B öğeler; biraz daha koyu; aynı albüm benzer; yeni sürümden sonra yeniden üret; "London" yazılı kapak kaynaşsın.
 - Yanlış albüm etiketleri (klasör adı): çevrimiçi bul (YouTube/Musixmatch); şarkı başına kapak.
 - Karışık görünüm açılır pencereleri: çerçeve + okunur yazı.
@@ -73,32 +73,32 @@ Tam liste ve yapılanlar: `TODO-next.md`. Burada yalnız açık işler var; biti
 ## 7 Ara öğleden sonra (ekran görüntülü liste)
 ### CTS
 - (yapıldı, denenmedi) Çeviri: paragraf paragraf çeviri (her paragrafın dili ayrı), "Dili algıla" yazısı, Material simgeler, çubuk biraz aşağıda.
-- Resim seçimi: Lens sayfası beyaz "Uploading to Google" ve site parçaları görünüyor. İstenen: tamamen AMOLED siyah, sadece Material yükleme animasyonu, sayfanın kendi kodunu göstermeden her şey Pulse tarafından çizilsin: üstte AI cevabının yalnız metni (Google'dan çekilip kendi görünümde), altta harmanlanmış sonuçlar (3 kaynak), görsel eşleşmeler en altta, tek kutu = AI sorusu + arama. Üstteki kaynak seçimi çerçevesi metin tanımaya göre yapılmasın.
-- Metin seçimi kendi sayfası: kaydırmaya momentum; AI cevabı yalnız metin (Google'dan), web sayfası parçası değil.
-- Alttaki arama kutusu sağa alınsın ve CTS içinde arasın (şu an tarayıcıya atıyor - hata).
-- ChatGPT'yi ücretsiz kaynak olarak ekle (resim yükleyebilmeli).
+- (yapıldı, denenmedi) Resim seçimi: Lens sayfası beyaz "Uploading to Google" ve site parçaları görünüyor. İstenen: tamamen AMOLED siyah, sadece Material yükleme animasyonu, sayfanın kendi kodunu göstermeden her şey Pulse tarafından çizilsin: üstte AI cevabının yalnız metni (Google'dan çekilip kendi görünümde), altta harmanlanmış sonuçlar (3 kaynak), görsel eşleşmeler en altta, tek kutu = AI sorusu + arama. Üstteki kaynak seçimi çerçevesi metin tanımaya göre yapılmasın.
+- (yapıldı, denenmedi) Metin seçimi kendi sayfası: kaydırmaya momentum; AI cevabı yalnız metin (Google'dan), web sayfası parçası değil.
+- (yapıldı, denenmedi) Alttaki arama kutusu sağa alınsın ve CTS içinde arasın (şu an tarayıcıya atıyor - hata).
+- (yapıldı, denenmedi) ChatGPT'yi ücretsiz kaynak olarak ekle (resim yükleyebilmeli).
 - (yapıldı) Erişilebilirlik adı "Pulse · Circle to Search"; Pulse'un erişilebilirlik hizmetleri root/Shizuku ile kendiliğinden açılıyor, kapanınca yeniden açılsın (kontrol et).
 ### Supernova
-- Çekmecede klasörlerle uygulamalar farklı yerde/boyutta; çekmece sürüklemesi bozuk (oynamıyor, açılan popup bozuyor): ana ekranın sürükleme kodunu birebir al; öğe klasörün üstüne gelince klasör çerçevesi hafifçe büyüsün.
-- Çekmecede Bilgi'ye basıp geri gelince tekrar basınca aynı sekme yeniden açılıyor - düzelt.
+- (kısmen: sürükleme, menü ve klasör büyümesi yapıldı; boyut/yer farkı cihazda görülmeli) Çekmecede klasörlerle uygulamalar farklı yerde/boyutta; çekmece sürüklemesi bozuk (oynamıyor, açılan popup bozuyor): ana ekranın sürükleme kodunu birebir al; öğe klasörün üstüne gelince klasör çerçevesi hafifçe büyüsün.
+- (yapıldı, denenmedi) Çekmecede Bilgi'ye basıp geri gelince tekrar basınca aynı sekme yeniden açılıyor - düzelt.
 ### Toolkit
 - (yapıldı, denenmedi) Auto clicker kartı sayfa renginde (beyaz üstüne beyaz düğme gitti), root/Shizuku ile kendiliğinden açılıyor.
-- Şarkı ara: Shazam gibi dinleyip tanısın (söz yazmak değil).
-- Ekran testi Cihaz > Ekran bölümüne de konsun (10 test: ölü piksel, dokunma, çoklu dokunma, renk, düzgünlük, kontrast, ızgara, tepki süresi, parlaklık, yanma).
+- (yapıldı, denenmedi) Şarkı ara: Shazam gibi dinleyip tanısın (söz yazmak değil).
+- (yapıldı, denenmedi) Ekran testi Cihaz > Ekran bölümüne de konsun (10 test: ölü piksel, dokunma, çoklu dokunma, renk, düzgünlük, kontrast, ızgara, tepki süresi, parlaklık, yanma).
 ### Dosyalar
-- Geri dönüşüm kutusu, silme onayını kapatma, yeniden adlandırmadan gizleme (yalnız Pulse'ta) + sistem çapında gizleme (noktalı ve noktasız seçenek), tek bölmeli görünüm: hepsi kontrol edilecek.
-- Zip açarken ekran kapanınca donuyor: arka planda hızlı devam etsin (servis).
-- HTML dosyaları doğrudan önizleme olarak açılabilsin (şu an kod olarak).
-- Arşiv seçilince bilgi düğmesi sola kayıyor - düzelt (normal dosyada doğru).
+- (yapıldı, denenmedi) Geri dönüşüm kutusu, silme onayını kapatma, yeniden adlandırmadan gizleme (yalnız Pulse'ta) + sistem çapında gizleme (noktalı ve noktasız seçenek), tek bölmeli görünüm: hepsi kontrol edilecek.
+- (yapıldı, denenmedi) Zip açarken ekran kapanınca donuyor: arka planda hızlı devam etsin (servis).
+- (yapıldı, denenmedi) HTML dosyaları doğrudan önizleme olarak açılabilsin (şu an kod olarak).
+- (yapıldı, denenmedi) Arşiv seçilince bilgi düğmesi sola kayıyor - düzelt (normal dosyada doğru).
 ### Müzik
 - Spotify görünümü: YouTube çalma listeleri satırı en alta; üstteki 8'li öneriler yüklenirken kayıp geliyor, önbellekten anında gelsin.
-- YT videoları canvas ile açılıyor; 3 nokta > canvas listesinde görünsün ve kaldırılabilsin.
-- Canlı bildirimde normal kapak; yeni kapaklar.
-- Günlük mixler çalma listesi gibi açılmıyor.
-- Root ile kilit ekranı şarkı sözleri hiç görünmüyor (yalnız kilit açılırken anlık).
+- (yapıldı, denenmedi) YT videoları canvas ile açılıyor; 3 nokta > canvas listesinde görünsün ve kaldırılabilsin.
+- (yapıldı, denenmedi) Canlı bildirimde normal kapak; yeni kapaklar.
+- (yapıldı, denenmedi) Günlük mixler çalma listesi gibi açılmıyor.
+- (yapıldı, denenmedi) Root ile kilit ekranı şarkı sözleri hiç görünmüyor (yalnız kilit açılırken anlık).
 - (yapıldı) Şarkı sözü bildirimi müzik durunca 5 sn sonra kalkıyor.
 ### Klavye
 - (yapıldı, denenmedi) Mesaj gönderince kutu boşalınca eski kelime atılıyor ve yine büyük harfle başlıyor (hızlı gönderimde takılma buna bağlıydı).
 - (yapıldı) Uzun öneriler "…" yerine iki satır.
 ### Office
-- Belge tarama: kamera fotoğrafındaki gibi köşe tutamaçlarıyla seçim, otomatik köşe bulma ve düzleştirme.
+- (yapıldı, denenmedi) Belge tarama: kamera fotoğrafındaki gibi köşe tutamaçlarıyla seçim, otomatik köşe bulma ve düzleştirme.
