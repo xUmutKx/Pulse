@@ -114,6 +114,21 @@ fun ShuffleMenuItems(c: android.content.Context, accent: Color, dismiss: () -> U
     ModesItem(tr("Shuffle all songs", "Tüm şarkıları karıştır"), k == ShuffleKind.ALL, accent) { dismiss(); PlayModes.setShuffle(c, ShuffleKind.ALL); onChange() }
     ModesItem(tr("Shuffle albums", "Albümleri karıştır"), k == ShuffleKind.ALBUMS, accent) { dismiss(); PlayModes.setShuffle(c, ShuffleKind.ALBUMS); onChange() }
     if (k != ShuffleKind.OFF) ModesItem(tr("Shuffle again", "Yeniden karıştır"), false, accent) { dismiss(); PlayModes.reshuffle(c); onChange() }
+    // play only the songs of one language (guessed from title, artist and album), shuffled
+    var langs by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    ModesItem(tr("Play a language…", "Bir dili çal…"), false, accent) { langs = !langs }
+    if (langs) {
+        val lib = MusicLibrary.tracks.value
+        val present = androidx.compose.runtime.remember(lib) { SongLanguage.present(lib) }
+        present.forEach { (l, n) ->
+            ModesItem("   ${l.label} ($n)", false, accent) {
+                dismiss()
+                val pick = lib.filter { SongLanguage.of(it) == l.id }.shuffled()
+                if (pick.isNotEmpty()) { PlayModes.shuffleListNext(); MusicPlayerEngine.get(c).playQueue(pick, 0) }
+                onChange()
+            }
+        }
+    }
 }
 
 /** The repeat modes as menu rows (black menu). */

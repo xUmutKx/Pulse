@@ -119,6 +119,25 @@ object PlayModes {
         val p = MusicPlayerEngine.get(c).player
         p.shuffleModeEnabled = false
         original = List(p.mediaItemCount) { p.getMediaItemAt(it) }
+        // a song picked in a list (an album, a playlist, a folder) with "all songs" shuffle on: that list's songs come first, shuffled,
+        // and only then the rest of the library, shuffled (the list is not swapped for the whole library)
+        val lib = MusicLibrary.tracks.value
+        val n = p.mediaItemCount
+        if (shuffle == ShuffleKind.ALL && n in 2 until lib.size) {
+            val ids = (0 until n).map { p.getMediaItemAt(it).mediaId }
+            if (ids.none { it.startsWith("http") }) {
+                val cur = p.currentMediaItemIndex.coerceIn(0, n - 1)
+                val inList = ids.toHashSet()
+                val e = MusicPlayerEngine.get(c)
+                val queueNow = e.queue()
+                val byPath = lib.associateBy { it.path }
+                val listPart = (0 until n).filter { it != cur }.map { byPath[ids[it]] ?: queueNow[it] }.shuffled()
+                val restPart = lib.filter { it.path !in inList && !it.path.startsWith("http") }.shuffled()
+                e.replaceUpcomingTracks(listPart + restPart)
+                if (cur > 0) p.removeMediaItems(0, cur)
+                return
+            }
+        }
         reshuffle(c)
     }
 
