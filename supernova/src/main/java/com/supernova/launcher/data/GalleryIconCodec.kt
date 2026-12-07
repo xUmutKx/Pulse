@@ -16,7 +16,7 @@ import java.io.ByteArrayOutputStream
 // so backups carry custom icons without touching external storage.
 object GalleryIconCodec {
 
-    const val ICON_SIZE = 192
+    const val ICON_SIZE = 256
 
     // Encoded-string budget; oversized images are rescaled until they fit.
     private const val MAX_ENCODED_CHARS = 200 * 1024
@@ -25,12 +25,7 @@ object GalleryIconCodec {
     fun encode(context: Context, uri: Uri): String? {
         val source = decodeSampled(context, uri) ?: return null
         try {
-            var size = ICON_SIZE
-            while (size >= MIN_SIZE) {
-                val encoded = encodeAt(source, size)
-                if (encoded.length <= MAX_ENCODED_CHARS) return encoded
-                size /= 2
-            }
+            fit(source)?.let { return it }
             return null
         } finally {
             source.recycle()
@@ -43,12 +38,7 @@ object GalleryIconCodec {
     fun encode(drawable: android.graphics.drawable.Drawable): String? {
         val source = drawableToBitmap(drawable) ?: return null
         return try {
-            var size = ICON_SIZE
-            while (size >= MIN_SIZE) {
-                val encoded = encodeAt(source, size)
-                if (encoded.length <= MAX_ENCODED_CHARS) return encoded
-                size /= 2
-            }
+            fit(source)?.let { return it }
             null
         } finally {
             source.recycle()
@@ -56,13 +46,7 @@ object GalleryIconCodec {
     }
 
     fun encode(bitmap: Bitmap): String? {
-        var size = ICON_SIZE
-        while (size >= MIN_SIZE) {
-            val encoded = encodeAt(bitmap, size)
-            if (encoded.length <= MAX_ENCODED_CHARS) return encoded
-            size /= 2
-        }
-        return null
+        return fit(bitmap)
     }
 
     private fun drawableToBitmap(drawable: android.graphics.drawable.Drawable): Bitmap? {
@@ -85,10 +69,24 @@ object GalleryIconCodec {
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
     }.getOrNull()
 
-    private fun encodeAt(source: Bitmap, size: Int): String {
+    // An HD photo keeps its full icon size: a lossless PNG first, then a high-quality WebP (it keeps
+    // transparency) at the same size, and only then a gently smaller picture (never halved at once).
+    private fun fit(source: Bitmap): String? {
+        var size = ICON_SIZE
+        while (size >= MIN_SIZE) {
+            encodeAt(source, size, false).takeIf { it.length <= MAX_ENCODED_CHARS }?.let { return it }
+            encodeAt(source, size, true).takeIf { it.length <= MAX_ENCODED_CHARS }?.let { return it }
+            size = (size * 0.8f).toInt()
+        }
+        return null
+    }
+
+    @Suppress("DEPRECATION")
+    private fun encodeAt(source: Bitmap, size: Int, lossy: Boolean = false): String {
         val cropped = centerCrop(source, size)
         val stream = ByteArrayOutputStream()
-        cropped.compress(Bitmap.CompressFormat.PNG, 100, stream)
+        if (!lossy) cropped.compress(Bitmap.CompressFormat.PNG, 100, stream)
+        else cropped.compress(if (android.os.Build.VERSION.SDK_INT >= 30) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP, 90, stream)
         cropped.recycle()
         return Base64.encodeToString(stream.toByteArray(), Base64.NO_WRAP)
     }
