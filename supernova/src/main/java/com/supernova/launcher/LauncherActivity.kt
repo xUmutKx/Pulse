@@ -3575,18 +3575,28 @@ class LauncherActivity :
         menu.addRow(getString(R.string.app_info), R.drawable.ic_menu_info) {
             viewModel.appCatalog().openAppInfo(app.packageName, app.className, app.userSerial)
         }
-        if (PopupExtraRow.UNINSTALL in extras) {
+        // a shortcut put in the drawer: Remove takes the shortcut out (its app stays installed and is never hidden by it)
+        val drawerShortcut = com.supernova.launcher.data.DrawerShortcuts.isShortcut(app)
+        if (drawerShortcut) {
+            menu.addRow(getString(R.string.remove), R.drawable.ic_menu_remove_item) {
+                val stored = viewModel.state.value.prefs.drawerShortcuts
+                viewModel.set(com.supernova.launcher.data.Pref.drawerShortcuts, com.supernova.launcher.data.DrawerShortcuts.without(stored, app))
+                if (viewModel.isAppHidden(app)) viewModel.setAppHidden(app, false)
+                source?.dismiss()
+            }
+        } else if (PopupExtraRow.UNINSTALL in extras) {
             menu.addRow(getString(R.string.uninstall), R.drawable.ic_menu_uninstall) {
                 startActivity(viewModel.appCatalog().uninstallIntent(app.packageName, app.userSerial))
             }
         }
-        menu.addRow(getString(R.string.edit), R.drawable.ic_menu_edit) {
+        if (!drawerShortcut) menu.addRow(getString(R.string.edit), R.drawable.ic_menu_edit) {
             source?.dismiss()
             AppEditSheet.show(this, lifecycleScope, viewModel, app, ::pickPhoto, fromDrawer = true)
         }
         // A hidden app only gets here through search or Show hidden apps,
         // whatever the row setting.
-        if (viewModel.isAppHidden(app)) {
+        if (drawerShortcut) Unit
+        else if (viewModel.isAppHidden(app)) {
             menu.addRow(getString(R.string.unhide_app), R.drawable.ic_menu_hide) {
                 viewModel.setAppHidden(app, false)
                 source?.dismiss()

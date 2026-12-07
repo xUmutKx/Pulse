@@ -60,7 +60,7 @@
 - Drawer drag: rewrite with the home screen's drag code; long-press drag only from the icon; no drag while the 3-dot menu is open; drag to top/bottom 15% adds to home, cancel zone.
 - Drawer search at bottom: typing must not move apps/folders.
 - Drawer folder names: toggle; empty folder name on home stays empty; menu closes after Hide.
-- Shortcut in drawer: Remove removes the shortcut only; Hide works.
+- (done) Shortcut in drawer: Remove removes the shortcut only; Hide works.
 - Hidden games not in drawer; add-to-folder menu shows only same-level folders.
 - Multi-select + batch uninstall in the right-click menu (no per-app confirmation).
 - Long-press app -> info -> back opens the app (bug).

@@ -26,4 +26,10 @@ object DrawerShortcuts {
     fun isShortcut(app: LaunchableApp): Boolean = app.className.startsWith(PREFIX)
 
     fun idOf(app: LaunchableApp): String = app.className.removePrefix(PREFIX)
+
+    /** The stored set without [app]'s entry (the drawer's Remove takes the shortcut out, never its app). */
+    fun without(stored: Set<String>, app: LaunchableApp): Set<String> = stored.filterNot { entry ->
+        val parts = entry.split(SEP)
+        parts.size >= 4 && parts[1] == app.packageName && parts[2] == idOf(app) && (parts[0].toLongOrNull() ?: 0L) == app.userSerial
+    }.toSet()
 }
