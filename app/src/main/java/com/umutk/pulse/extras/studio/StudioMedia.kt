@@ -380,7 +380,7 @@ internal fun SoundCraft(u: Uri, onHome: () -> Unit, onOpen: () -> Unit, onRecord
                             modifier = Modifier.clip(RoundedCornerShape(2.dp)).background(if (e.mute) Color(0xFFE89428) else pal.field).clickable { e.mute = !e.mute }.padding(horizontal = 6.dp, vertical = 2.dp))
                     }
                 }
-                Canvas(Modifier.weight(1f).fillMaxHeight().background(Color(0xFF242425)).pointerInput(tool, dur) {
+                Canvas(Modifier.weight(1f).fillMaxHeight().background(if (CraftView.amoled) Color.Black else Color(0xFF242425)).pointerInput(tool, dur) {
                     awaitEachGesture {
                         val d0 = awaitFirstDown()
                         fun f(x: Float) = (v0 + (x / size.width) * (v1 - v0)).coerceIn(0f, 1f)
@@ -401,7 +401,7 @@ internal fun SoundCraft(u: Uri, onHome: () -> Unit, onOpen: () -> Unit, onRecord
                     }
                 }) {
                     val rh = 20f * density
-                    drawRect(Color(0xFF282829), Offset.Zero, Size(size.width, rh))
+                    drawRect(if (CraftView.amoled) Color(0xFF0A0A0A) else Color(0xFF282829), Offset.Zero, Size(size.width, rh))
                     fun xOf(f: Float) = (f - v0) / (v1 - v0) * size.width
                     for (i in 0..20) { val f = v0 + (v1 - v0) * i / 20; val x = xOf(f); drawLine(Color(0xFF606062), Offset(x, if (i % 5 == 0) 0f else rh * .55f), Offset(x, rh), 1f) }
                     val top = rh + 6; val h = size.height - top - 6

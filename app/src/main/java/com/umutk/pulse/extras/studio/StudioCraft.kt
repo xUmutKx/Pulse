@@ -94,9 +94,9 @@ internal object CraftView {
     var full by mutableStateOf(false)
     /** AMOLED black: the same layout with pure black chrome (View > AMOLED black), kept across launches. */
     var amoled by mutableStateOf(true)
-    // AMOLED black by default, as every dark page of Pulse; the grey of the Craft apps stays a choice
-    fun load(c: Context) { amoled = c.getSharedPreferences("studio", 0).getBoolean("amoled", true) }
-    fun setAmoled(c: Context, on: Boolean) { amoled = on; c.getSharedPreferences("studio", 0).edit().putBoolean("amoled", on).apply() }
+    // AMOLED black by default, as every dark page of Pulse (a new key: an older grey choice is not kept); the grey of the Craft apps stays a choice
+    fun load(c: Context) { amoled = c.getSharedPreferences("studio", 0).getBoolean("amoled2", true) }
+    fun setAmoled(c: Context, on: Boolean) { amoled = on; c.getSharedPreferences("studio", 0).edit().putBoolean("amoled2", on).apply() }
     var panels by mutableStateOf(true)
     var tools by mutableStateOf(true)
 }
