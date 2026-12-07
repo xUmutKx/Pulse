@@ -35,7 +35,21 @@ object Lyrics {
     /** Why the last online lookup failed (network error), or null when it got an answer. Shown under "No lyrics" so a blocked network is not mistaken for a missing song. */
     @Volatile var lastError: String? = null
 
-    suspend fun forTrack(ctx: Context, title: String, artist: String, album: String?, durationMs: Long, localPath: String?): LyricsResult? =
+    // what was found for a song in this run, shared by every screen: the player's lyrics page, the notification, the lock screen and the widget
+    // take the lyrics the background already found instead of searching again (keyed by the path and by the bare title with the length)
+    private val memo = android.util.LruCache<String, LyricsResult>(64)
+    private fun core(t: String) = t.substringAfter(" - ").lowercase().replace(Regex("""\(.*?\)|\[.*?]|official|video|audio|lyrics?|hd|4k"""), " ").replace(Regex("[^\\p{L}\\p{N}]+"), "")
+    private fun memoKeys(title: String, durationMs: Long, localPath: String?) = listOfNotNull(localPath?.let { "p|$it" }, core(title).takeIf { it.length >= 2 }?.let { "c|$it|${(durationMs + 1500) / 3000}" })
+    /** Forgets the found lyrics of a song (the person picked or deleted lyrics). */
+    fun forget(title: String, durationMs: Long, localPath: String?) = memoKeys(title, durationMs, localPath).forEach { memo.remove(it) }
+
+    suspend fun forTrack(ctx: Context, title: String, artist: String, album: String?, durationMs: Long, localPath: String?): LyricsResult? {
+        val keys = memoKeys(title, durationMs, localPath)
+        keys.firstNotNullOfOrNull { memo.get(it) }?.let { return it }
+        return forTrackFresh(ctx, title, artist, album, durationMs, localPath)?.also { r -> keys.forEach { memo.put(it, r) } }
+    }
+
+    private suspend fun forTrackFresh(ctx: Context, title: String, artist: String, album: String?, durationMs: Long, localPath: String?): LyricsResult? =
         withContext(Dispatchers.IO) {
             val app = ctx.applicationContext
             // the phone first: the tag, a lyrics file named like the song, then any lyrics file that carries the song's title; the net comes after

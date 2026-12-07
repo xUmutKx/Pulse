@@ -84,6 +84,8 @@ fun PlayerLyrics(
         // (still looking, what was found)
         val state by produceState(true to (null as LyricsResult?), title, artist, localPath, attempt, pickRev) {
             value = true to null
+            // a new search or a picked find: what was kept for the song in memory is dropped first
+            if (attempt > 0 || pickRev > 0) Lyrics.forget(title, durationMs, localPath)
             val r = runCatching {
                 if (attempt == 0 || pickRev > 0) Lyrics.forTrack(ctx, title, artist, album, durationMs, localPath) ?: Lyrics.forTrack(ctx, title.substringAfter(" - "), "", album, durationMs, localPath)
                 else Lyrics.forTrack(ctx, qTitle, qArtist, album, durationMs, null)
