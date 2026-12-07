@@ -86,21 +86,22 @@ fun HomeSheet() {
     }
     if (HomeSheetState.sheet) ContextPopup(220.dp, 420.dp, onDismiss = { HomeSheetState.sheet = false }) {
         val w = com.umutk.pulse.LocalWindowLook.current
-        ActionRow("settings", tr("Settings", "Ayarlar"), w.text) {
+        val ink = LocalMenuSkin.current?.text ?: w.text
+        ActionRow("settings", tr("Settings", "Ayarlar"), ink) {
             HomeSheetState.sheet = false
             // Windows 10 Mobile's Settings page for the phone looks
             if (LauncherPrefs.look.startsWith("winphone")) ctx.startActivity(Intent(ctx, ExtraToolActivity::class.java).putExtra("route", "wpsettings"))
             else ctx.startActivity(Intent(ctx, LauncherSettingsActivity::class.java))
         }
-        ActionRow("light", tr("Display settings", "Ekran ayarları"), w.text) { HomeSheetState.sheet = false; ctx.startActivity(Intent(ctx, LauncherSettingsActivity::class.java)) }
-        ActionRow("palette", tr("Personalize", "Kişiselleştir"), w.text) {
+        ActionRow("light", tr("Display settings", "Ekran ayarları"), ink) { HomeSheetState.sheet = false; ctx.startActivity(Intent(ctx, LauncherSettingsActivity::class.java)) }
+        ActionRow("palette", tr("Personalize", "Kişiselleştir"), ink) {
             HomeSheetState.sheet = false
             // the Windows looks open it in a window of the desktop (Windows 11: the Personalization page of its Settings), the others on a screen of their own
             if (LauncherPrefs.look in WINDOWS_LOOKS && LauncherPrefs.windowedApps) DesktopWindows.open("win:lsettings", tr("Personalization", "Kişiselleştirme"))
             else ctx.startActivity(Intent(ctx, LauncherSettingsActivity::class.java).putExtra("cat", "look"))
         }
         // paste what was cut or copied in a file window or on a file of the desktop: into the Desktop folder, each file also put on the desktop
-        if (FileClip.files.isNotEmpty()) ActionRow("paste", tr("Paste", "Yapıştır"), w.text) {
+        if (FileClip.files.isNotEmpty()) ActionRow("paste", tr("Paste", "Yapıştır"), ink) {
             HomeSheetState.sheet = false
             val desk = com.umutk.pulse.PulseDirs.desktop().also { it.mkdirs() }
             val names = FileClip.files.map { it.name }
@@ -108,16 +109,16 @@ fun HomeSheet() {
             val now = names.mapNotNull { n -> desk.listFiles()?.firstOrNull { it.name == n || it.name.startsWith(n.substringBeforeLast('.') + " (") }?.let { "file:" + it.path } }
             if (now.isNotEmpty()) { LauncherPrefs.links = (LauncherPrefs.links + now).distinct(); LauncherPrefs.save(ctx) }
         }
-        ActionRow("gridView", tr("Gadgets", "Gadget'lar"), w.text) { HomeSheetState.sheet = false; HomeSheetState.widgets = true }
+        ActionRow("gridView", tr("Gadgets", "Gadget'lar"), ink) { HomeSheetState.sheet = false; HomeSheetState.widgets = true }
         var addOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-        ActionRow("add", tr("New", "Yeni"), w.text) { addOpen = !addOpen }
+        ActionRow("add", tr("New", "Yeni"), ink) { addOpen = !addOpen }
         if (addOpen) androidx.compose.foundation.layout.Column(Modifier.padding(start = 24.dp)) {
-            ActionRow("apps", tr("App", "Uygulama"), w.text) { HomeSheetState.sheet = false; HomeSheetState.pickApp = true }
-            ActionRow("document", tr("File", "Dosya"), w.text) { HomeSheetState.sheet = false; pickFile.launch(arrayOf("*/*")) }
-            ActionRow("image", tr("Picture", "Resim"), w.text) { HomeSheetState.sheet = false; pickFile.launch(arrayOf("image/*")) }
-            ActionRow("folder", tr("Folder", "Klasör"), w.text) { HomeSheetState.sheet = false; folderName = ""; HomeSheetState.newKind = "folder"; HomeSheetState.newFolder = true }
-            ActionRow("notes", tr("Text document", "Metin belgesi"), w.text) { HomeSheetState.sheet = false; folderName = ""; HomeSheetState.newKind = "text"; HomeSheetState.newFolder = true }
-            ActionRow("globe", tr("Website", "Web sitesi"), w.text) { HomeSheetState.sheet = false; folderName = ""; HomeSheetState.newKind = "url"; HomeSheetState.newFolder = true }
+            ActionRow("apps", tr("App", "Uygulama"), ink) { HomeSheetState.sheet = false; HomeSheetState.pickApp = true }
+            ActionRow("document", tr("File", "Dosya"), ink) { HomeSheetState.sheet = false; pickFile.launch(arrayOf("*/*")) }
+            ActionRow("image", tr("Picture", "Resim"), ink) { HomeSheetState.sheet = false; pickFile.launch(arrayOf("image/*")) }
+            ActionRow("folder", tr("Folder", "Klasör"), ink) { HomeSheetState.sheet = false; folderName = ""; HomeSheetState.newKind = "folder"; HomeSheetState.newFolder = true }
+            ActionRow("notes", tr("Text document", "Metin belgesi"), ink) { HomeSheetState.sheet = false; folderName = ""; HomeSheetState.newKind = "text"; HomeSheetState.newFolder = true }
+            ActionRow("globe", tr("Website", "Web sitesi"), ink) { HomeSheetState.sheet = false; folderName = ""; HomeSheetState.newKind = "url"; HomeSheetState.newFolder = true }
         }
     }
     if (HomeSheetState.pickApp) AppCheckDialog(tr("Add an app", "Uygulama ekle"), emptyList(), Int.MAX_VALUE, onDismiss = { HomeSheetState.pickApp = false }) { pkgs ->
