@@ -2903,30 +2903,29 @@ private fun exLooksHtml(f: File): Boolean = runCatching {
     f.inputStream().use { i -> val b = ByteArray(600); val n = i.read(b); n > 0 && String(b, 0, n, Charsets.UTF_8).trimStart().lowercase().let { it.startsWith("<!doctype html") || it.startsWith("<html") || it.contains("<head") || it.contains("<body") } }
 }.getOrDefault(false)
 
-/** A web page of the phone drawn inside the app: no scripts, only the page itself. */
+/** A web page of the phone drawn inside the app, scripts and WebGL included. */
 @Composable
 private fun ExHtmlViewer(f: File, onClose: () -> Unit, onSource: () -> Unit) {
     androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxSize().background(T.bg)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(f.name, Modifier.weight(1f), color = T.text, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(tr("Source", "Kaynak"), Modifier.clip(RoundedCornerShape(10.dp)).clickable { onSource() }.padding(horizontal = 10.dp, vertical = 8.dp), color = Look.accent, fontSize = 13.sp)
-                Text("✕", Modifier.clickable { onClose() }.padding(horizontal = 12.dp, vertical = 8.dp), color = T.text, fontSize = 18.sp)
+                Box(Modifier.clip(RoundedCornerShape(10.dp)).clickable { onSource() }.padding(horizontal = 10.dp, vertical = 8.dp)) { com.umutk.pulse.PIcon("code", Look.accent, 20.dp) }
+                Box(Modifier.clip(RoundedCornerShape(10.dp)).clickable { onClose() }.padding(horizontal = 10.dp, vertical = 8.dp)) { com.umutk.pulse.PIcon("close", T.text, 20.dp) }
             }
             androidx.compose.ui.viewinterop.AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
                 android.webkit.WebView(c).apply {
-                    settings.javaScriptEnabled = true; settings.allowFileAccess = true; settings.allowContentAccess = false
-                    // pages made for a phone (the output of an AI tool, a saved page): the viewport the page asks for, its stored data and https scripts and styles beside a local file
-                    settings.domStorageEnabled = true
-                    settings.useWideViewPort = true; settings.loadWithOverviewMode = true
-                    settings.setSupportZoom(true); settings.builtInZoomControls = true; settings.displayZoomControls = false
-                    settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-                    settings.mediaPlaybackRequiresUserGesture = false
-                    webChromeClient = android.webkit.WebChromeClient()
-                    webViewClient = android.webkit.WebViewClient()
                     setBackgroundColor(android.graphics.Color.WHITE)
-                    // the page is loaded as the file itself: the WebView reads the MIME type from it (MHTML too), and its pictures and styles beside it load
-                    loadUrl("file://" + f.absolutePath)
+                    // the page is served from its folder on a made-up https address: ES modules, import maps, fetch() and WebGL textures
+                    // beside it work (three.js and the like), which a file:// page is refused; MHTML still opens as the file itself
+                    val dir = f.absoluteFile.parentFile
+                    if (f.extension.lowercase() in setOf("mht", "mhtml") || dir == null) {
+                        settings.javaScriptEnabled = true; settings.allowFileAccess = true; settings.domStorageEnabled = true
+                        settings.useWideViewPort = true; settings.loadWithOverviewMode = true
+                        settings.setSupportZoom(true); settings.builtInZoomControls = true; settings.displayZoomControls = false
+                        webChromeClient = android.webkit.WebChromeClient(); webViewClient = android.webkit.WebViewClient()
+                        loadUrl("file://" + f.absolutePath)
+                    } else { HtmlServe.setup(this, dir); loadUrl(HtmlServe.url(dir, f)) }
                 }
             })
         }

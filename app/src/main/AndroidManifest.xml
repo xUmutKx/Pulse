@@ -1890,6 +1890,17 @@
         </receiver>
         <activity android:name="com.umutk.pulse.extras.music.widgets.PowerampWidgetConfig" android:exported="false" />
         <activity android:name="com.umutk.pulse.extras.gamehub.MegaGameActivity" android:exported="false" android:hardwareAccelerated="true" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+        <activity android:name="com.umutk.pulse.features.HtmlViewActivity" android:exported="true" android:label="Pulse HTML" android:hardwareAccelerated="true" android:taskAffinity="" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" android:theme="@android:style/Theme.Black.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" android:mimeType="text/html" />
+                <data android:scheme="file" android:mimeType="text/html" />
+                <data android:scheme="content" android:mimeType="application/xhtml+xml" />
+                <data android:scheme="file" android:mimeType="application/xhtml+xml" />
+            </intent-filter>
+        </activity>
         <activity android:name="com.umutk.pulse.extras.gamehub.HtmlGameActivity" android:exported="false" android:hardwareAccelerated="true" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
         <receiver android:name="com.umutk.pulse.extras.music.imgskin.WmsBlobWidget" android:label="Windows Media skin · Blob" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
