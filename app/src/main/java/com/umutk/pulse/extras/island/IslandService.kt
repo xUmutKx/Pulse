@@ -63,7 +63,7 @@ class IslandListenerService : NotificationListenerService() {
         val imp = runCatching { currentRanking.let { r -> android.service.notification.NotificationListenerService.Ranking().also { x -> r.getRanking(sbn.key, x) }.importance } }.getOrDefault(3)
         IslandService.live?.let { it.light(sbn, imp); it.onNotification(sbn) }
     }
-    override fun onNotificationRemoved(sbn: StatusBarNotification) { IslandService.live?.let { it.remove("n:" + sbn.key); it.led?.remove(sbn.key) } }
+    override fun onNotificationRemoved(sbn: StatusBarNotification) { IslandService.live?.let { it.remove("n:" + sbn.key); it.led?.remove(sbn.key); com.umutk.pulse.extras.island.ess.EssSources.onRemoved(it, sbn.key) } }
 }
 
 /** Starts the island again after a restart, when it was on. */
@@ -143,6 +143,7 @@ class IslandService : Service() {
         led = NotifLed(this, wm)
         cacheLabels()
         registerSources()
+        runCatching { com.umutk.pulse.extras.island.ess.EssSources.register(this) }
         main.post(poll)
         refresh()
     }
@@ -155,6 +156,7 @@ class IslandService : Service() {
         // the island is off: its notification listener lets go too, unless the watch link still reads through it
         IslandListenerService.release(this)
         runCatching { unregisterReceiver(receiver) }
+        runCatching { com.umutk.pulse.extras.island.ess.EssSources.unregister(this) }
         runCatching { contentResolver.unregisterContentObserver(shots) }
         torchCb?.let { runCatching { getSystemService(CameraManager::class.java).unregisterTorchCallback(it) } }
         led?.hide(); led = null
@@ -252,6 +254,8 @@ class IslandService : Service() {
 
     // ---- notifications of other apps ------------------------------------------------------------------------------------------------------------
     fun onNotification(sbn: StatusBarNotification) {
+        // codes, progress, calls, timers and navigation first (ess/EssSources): those have a card of their own
+        if (runCatching { com.umutk.pulse.extras.island.ess.EssSources.onPosted(this, sbn) }.getOrDefault(false)) return
         if (!IslandPrefs.notif || sbn.packageName == packageName) return
         val n = sbn.notification
         if (n.flags and Notification.FLAG_ONGOING_EVENT != 0 || n.flags and Notification.FLAG_GROUP_SUMMARY != 0 || n.category == Notification.CATEGORY_TRANSPORT || n.category == Notification.CATEGORY_PROGRESS || n.category == Notification.CATEGORY_SERVICE) return

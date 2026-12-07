@@ -161,6 +161,12 @@ fun IslandHub(onBack: () -> Unit) {
                 BoSwitchRow(tr("Torch", "Fener"), tr("While the torch is on, with a button to turn it off", "Fener açıkken, kapatma düğmesiyle"), IslandPrefs.torch) { IslandPrefs.torch = it; save() }
                 BoSwitchRow(tr("Removed apps", "Kaldırılan uygulamalar"), tr("Which app was just uninstalled", "Az önce hangi uygulama kaldırıldı"), IslandPrefs.uninstall) { IslandPrefs.uninstall = it; save() }
                 BoSwitchRow(tr("Screenshots", "Ekran görüntüleri"), tr("The new picture, with Share and Copy", "Yeni resim, Paylaş ve Kopyala ile"), IslandPrefs.shot) { IslandPrefs.shot = it; save() }
+                BoSwitchRow(tr("One-time codes", "Tek kullanımlık kodlar"), tr("The code of a message, with Copy", "Mesajdaki kod, Kopyala ile"), IslandPrefs.otp) { IslandPrefs.otp = it; save() }
+                BoSwitchRow(tr("Progress", "İlerleme"), tr("Downloads, uploads, installs", "İndirmeler, yüklemeler, kurulumlar"), IslandPrefs.progress) { IslandPrefs.progress = it; save() }
+                BoSwitchRow(tr("Calls", "Aramalar"), tr("Who is calling, with the call's buttons", "Kim arıyor, aramanın düğmeleriyle"), IslandPrefs.call) { IslandPrefs.call = it; save() }
+                BoSwitchRow(tr("Timers and alarms", "Zamanlayıcılar ve alarmlar"), tr("A running timer or stopwatch, a ringing alarm", "Çalışan zamanlayıcı ya da kronometre, çalan alarm"), IslandPrefs.timer) { IslandPrefs.timer = it; save() }
+                BoSwitchRow(tr("Navigation", "Navigasyon"), tr("The next turn", "Sıradaki dönüş"), IslandPrefs.nav) { IslandPrefs.nav = it; save() }
+                BoSwitchRow(tr("Phone state", "Telefon durumu"), tr("Wi-Fi, hotspot, airplane mode, sound mode, low battery, Bluetooth battery", "Wi-Fi, erişim noktası, uçak modu, ses modu, düşük pil, Bluetooth pili"), IslandPrefs.system) { IslandPrefs.system = it; save() }
             }
 
             BoCard {

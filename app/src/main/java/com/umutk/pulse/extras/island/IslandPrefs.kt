@@ -41,6 +41,13 @@ object IslandPrefs {
     var pinBattery by mutableStateOf(false)     // the battery beside the camera while nothing else is shown
     var hideWide by mutableStateOf(true)        // away while the phone lies on its side (games, videos)
     var artBack by mutableStateOf(true)         // the opened song card has its cover, softened, behind it
+    // the sources after Essentials (ess/EssSources)
+    var otp by mutableStateOf(true)             // one-time codes with Copy
+    var progress by mutableStateOf(true)        // downloads, uploads, installs
+    var call by mutableStateOf(true)            // a call, with its buttons
+    var timer by mutableStateOf(true)           // timers, stopwatches, a ringing alarm
+    var nav by mutableStateOf(true)             // the next turn of a navigation app
+    var system by mutableStateOf(true)          // Wi-Fi, hotspot, airplane mode, sound mode, low battery, Bluetooth battery
 
     fun load(c: Context) {
         val p = sp(c)
@@ -52,6 +59,8 @@ object IslandPrefs {
         ledColor = p.getInt("ledColor", 0xFFFFFFFF.toInt()); ledWidth = p.getFloat("ledWidth", 3f); ledSilent = p.getBoolean("ledSilent", false)
         peek = p.getBoolean("peek", true); slide = p.getBoolean("slide", true); pinClock = p.getBoolean("pinClock", false); pinBattery = p.getBoolean("pinBattery", false)
         hideWide = p.getBoolean("hideWide", true); artBack = p.getBoolean("artBack", true)
+        otp = p.getBoolean("otp", true); progress = p.getBoolean("progress", true); call = p.getBoolean("call", true); timer = p.getBoolean("timer", true)
+        nav = p.getBoolean("nav", true); system = p.getBoolean("system", true)
     }
 
     fun save(c: Context) {
@@ -59,10 +68,12 @@ object IslandPrefs {
             .putBoolean("music", music).putBoolean("notif", notif).putBoolean("charge", charge).putBoolean("headset", headset).putBoolean("volume", volume)
             .putBoolean("torch", torch).putBoolean("uninstall", uninstall).putBoolean("shot", shot).putString("style", style).putInt("collapse", collapse).putBoolean("haptic", haptic)
             .putBoolean("led", led).putString("ledStyle", ledStyle).putString("ledAnim", ledAnim).putBoolean("ledAuto", ledAuto).putInt("ledColor", ledColor).putFloat("ledWidth", ledWidth).putBoolean("ledSilent", ledSilent)
-            .putBoolean("peek", peek).putBoolean("slide", slide).putBoolean("pinClock", pinClock).putBoolean("pinBattery", pinBattery).putBoolean("hideWide", hideWide).putBoolean("artBack", artBack).apply()
+            .putBoolean("peek", peek).putBoolean("slide", slide).putBoolean("pinClock", pinClock).putBoolean("pinBattery", pinBattery).putBoolean("hideWide", hideWide).putBoolean("artBack", artBack)
+            .putBoolean("otp", otp).putBoolean("progress", progress).putBoolean("call", call).putBoolean("timer", timer).putBoolean("nav", nav).putBoolean("system", system).apply()
     }
 
     fun enabled(kind: String) = when (kind) {
-        "music" -> music; "notif" -> notif; "charge" -> charge; "headset", "bt" -> headset; "volume" -> volume; "torch" -> torch; "uninstall" -> uninstall; "shot" -> shot; else -> true
+        "music" -> music; "notif" -> notif; "charge" -> charge; "headset", "bt" -> headset; "volume" -> volume; "torch" -> torch; "uninstall" -> uninstall; "shot" -> shot
+        "otp" -> otp; "progress" -> progress; "call" -> call; "timer" -> timer; "nav" -> nav; "system" -> system; else -> true
     }
 }
