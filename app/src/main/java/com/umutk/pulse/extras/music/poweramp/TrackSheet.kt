@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
@@ -127,6 +128,10 @@ internal fun TrackSheet(
                 Line()
                 SheetRow(Icons.Rounded.Delete, tr("Delete", "Sil")) { pane = "delete" }
                 SheetRow(Icons.Rounded.Add, tr("Add to Playlist", "Çalma listesine ekle")) { pane = "playlist" }
+                // the song into Studio's SoundCraft (local files only)
+                if (com.umutk.pulse.BuildConfig.APP_CORE && !com.umutk.pulse.extras.music.OnlineArt.isOnline(track.path)) SheetRow(Icons.Rounded.GraphicEq, tr("Edit in Studio", "Studio'da düzenle")) {
+                    close(); com.umutk.pulse.extras.studio.studioLaunch(ctx, android.net.Uri.fromFile(java.io.File(track.path)))
+                }
                 // Save an online song through YTXTube's audio downloader so it is tagged and scanned into Music.
                 if (com.umutk.pulse.extras.music.OnlineArt.isOnline(track.path)) SheetRow(Icons.Rounded.Download, tr("Download", "İndir")) {
                     val online = com.umutk.pulse.extras.music.OnlineMusic.ofUrl(track.path)

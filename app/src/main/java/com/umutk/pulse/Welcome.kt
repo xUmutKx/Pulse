@@ -341,7 +341,7 @@ private fun PermissionsCard() {
 private val WHATS_NEW = listOf(
     "keyboard" to tr("Keyboard: the old key press is back, long suggestions on two lines, one clipboard item per text, light themes.", "Klavye: eski tuş basma geri geldi, uzun öneriler iki satırda, her metin tek pano öğesi, açık temalar."),
     "search" to tr("Circle to Search: AI answer on top of All again, pictures listed downward, an opened photo goes to the AI first.", "Circle to Search: AI cevabı yine Tümü'nün en üstünde, görseller aşağı doğru, açılan foto önce AI'a gider."),
-    "image" to tr("Studio: the original ArtCraft apps (PhotoCraft, FilmCraft, SoundCraft) open full screen from Studio.", "Stüdyo: orijinal ArtCraft uygulamaları (PhotoCraft, FilmCraft, SoundCraft) Stüdyo'dan tam ekran açılır."),
+    "image" to tr("Studio: mini PhotoCraft, FilmCraft and SoundCraft built in, with their own look and layout, AMOLED black and full screen in ⋮.", "Stüdyo: dahili mini PhotoCraft, FilmCraft ve SoundCraft; kendi görünüm ve düzenleriyle, ⋮ içinde AMOLED siyah ve tam ekran."),
     "rotate" to tr("Rotation tile: a fixed angle is held.", "Döndürme kutucuğu: sabit açı korunur."),
     "play" to tr("YouTube: the progress cat is never cut; smooth home, channel names.", "YouTube: ilerleme kedisi kesilmez; akıcı ana sayfa, kanal adları."),
     "tune" to tr("SetEdit scroll bar; Debloater shows all apps by default; shorter ⋮ menu.", "SetEdit kaydırma çubuğu; Debloater varsayılan tüm uygulamalar; daha kısa ⋮ menü."),

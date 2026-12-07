@@ -1155,6 +1155,7 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
                 MoreItem("info", "info", tr("Info", "Bilgi"), "", androidx.compose.material.icons.Icons.Outlined.Info),
                 MoreItem("edit_title", "edit", tr("Edit title", "Başlığı düzenle"), ""),
                 MoreItem("share", "share", tr("Share", "Paylaş"), "", androidx.compose.material.icons.Icons.Outlined.Share),
+            ) + (if (com.umutk.pulse.BuildConfig.APP_CORE) listOf(MoreItem("studio", "video", tr("Edit in Studio", "Studio'da düzenle"), "")) else emptyList()) + listOf(
                 MoreItem("zoom", "scale", tr("Reset zoom", "Yakınlaştırmayı sıfırla"), "", androidx.compose.material.icons.Icons.Outlined.ZoomOutMap),
             )
             MoreSheet(moreItems, { dlg = null }, sk, prefs.moreAt == 1) { key ->
@@ -1171,6 +1172,7 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
                     "info" -> dlg = "info"
                     "edit_title" -> editTitleFor = items.getOrNull(cur)
                     "share" -> items.getOrNull(cur)?.let { shareVideo(ctx, it) }
+                    "studio" -> items.getOrNull(cur)?.let { com.umutk.pulse.extras.studio.studioLaunch(ctx, it.uri) }
                     "zoom" -> { zoom = 1f; panX = 0f; panY = 0f }
                     else -> if (key.startsWith("ctl_")) runControl(key.removePrefix("ctl_"))
                 }

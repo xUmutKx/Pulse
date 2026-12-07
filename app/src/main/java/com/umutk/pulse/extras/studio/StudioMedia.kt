@@ -1,0 +1,464 @@
+package com.umutk.pulse.extras.studio
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.media.MediaMetadataRetriever
+import android.media.MediaRecorder
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.RangeSlider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackParameters
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
+import com.umutk.pulse.tr
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+
+/** Premiere's timecode, hh:mm:ss:ff at 30 fps, as FilmCraft shows it. */
+private fun timecode(ms: Long): String { val t = max(0L, ms); val f = (t % 1000) * 30 / 1000; val s = t / 1000; return "%02d:%02d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60, f) }
+/** Pro Tools' Min:Sec counter. */
+private fun minsec(ms: Long): String { val t = max(0L, ms); return "%d:%02d.%03d".format(t / 60000, t / 1000 % 60, t % 1000) }
+
+@OptIn(UnstableApi::class)
+@Composable
+private fun rememberEditPlayer(u: Uri, e: Edit): Triple<ExoPlayer, () -> Int, () -> Long> {
+    val c = LocalContext.current
+    val player = remember(u) { ExoPlayer.Builder(c).build().apply { setMediaItem(MediaItem.fromUri(u)); prepare(); repeatMode = Player.REPEAT_MODE_ONE } }
+    DisposableEffect(player) { onDispose { player.release() } }
+    var dur by remember(u) { mutableIntStateOf(0) }
+    var pos by remember(u) { mutableLongStateOf(0L) }
+    LaunchedEffect(player) {
+        while (true) {
+            if (player.duration > 0) dur = player.duration.toInt()
+            pos = player.currentPosition
+            // the preview plays only the kept part
+            if (dur > 0 && player.isPlaying && (pos > e.end * dur || pos < e.start * dur - 200)) player.seekTo((e.start * dur).toLong())
+            delay(100)
+        }
+    }
+    LaunchedEffect(e.speed, e.pitch, e.volume, e.mute) { player.playbackParameters = PlaybackParameters(e.speed, e.pitch); player.volume = if (e.mute) 0f else e.volume.coerceIn(0f, 1f) }
+    return Triple(player, { dur }, { pos })
+}
+
+private fun reset(e: Edit) { e.start = 0f; e.end = 1f; e.speed = 1f; e.pitch = 1f; e.volume = 1f; e.rotate = 0; e.bright = 0f; e.contrast = 0f; e.sat = 0f; e.filter = "none"; e.mute = false; e.audioOnly = false }
+
+/**
+ * Mini FilmCraft, laid out like its default "Editing" workspace: the Program monitor with its timecode and transport,
+ * Effect Controls / Lumetri Color and Essential Sound in the dock, the Tools strip and the Timeline (V1 and A1) under it.
+ */
+@OptIn(UnstableApi::class)
+@Composable
+internal fun FilmCraft(u: Uri, onHome: () -> Unit, onOpen: () -> Unit) {
+    val c = LocalContext.current
+    val pal = craftPal(CRAFT_FILM)
+    val hot = Color(0xFF4096F3); val playhead = Color(0xFF5895EC); val shade = Color(0xFF3F3F3F); val clipBar = Color(0xFF3A3A46); val audioClip = Color(0xFF1C7A5E)
+    val e = remember(u) { Edit() }
+    val (player, durF, posF) = rememberEditPlayer(u, e)
+    val dur = durF(); val pos = posF()
+    var tool by remember { mutableStateOf("select") }
+    var playing by remember { mutableStateOf(false) }
+    LaunchedEffect(player) { while (true) { playing = player.isPlaying; delay(150) } }
+    var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    fun doExport() {
+        busy = true; player.pause()
+        scope.launch {
+            val ext = if (e.audioOnly) "m4a" else "mp4"
+            val out = File(c.cacheDir, "studio_" + System.currentTimeMillis() + "." + ext)
+            val err = export(c, u, out, e, dur, false)
+            val msg = if (err == null) runCatching { com.umutk.pulse.extras.mediatools.saveFile(c, StudioFile.name.substringBeforeLast('.') + "_edit." + ext, if (ext == "mp4") "video/mp4" else "audio/mp4", out) }.getOrNull() ?: out.name else err
+            busy = false
+            android.widget.Toast.makeText(c, msg, android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+    val frames by produceState<List<ImageBitmap>>(emptyList(), u, dur) {
+        if (dur <= 0) return@produceState
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val r = MediaMetadataRetriever(); r.setDataSource(c, u)
+                val list = (0 until 10).mapNotNull { i ->
+                    r.getFrameAtTime(dur * 1000L * i / 10, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)?.let { b ->
+                        android.graphics.Bitmap.createScaledBitmap(b, 120, max(1, 120 * b.height / max(1, b.width)), true).asImageBitmap()
+                    }
+                }
+                r.release(); list
+            }.getOrDefault(emptyList())
+        }
+    }
+    fun toggle() { if (player.isPlaying) player.pause() else { if (dur > 0 && (pos >= e.end * dur - 50 || pos < e.start * dur)) player.seekTo((e.start * dur).toLong()); player.play() } }
+    fun cutAt(f: Float) { if (abs(f - e.start) < abs(f - e.end)) e.start = f.coerceIn(0f, e.end - .01f) else e.end = f.coerceIn(e.start + .01f, 1f) }
+
+    val menus = listOf(
+        CrMenu(tr("File", "Dosya"), listOf(
+            CrItem(tr("Import…", "İçe aktar…"), "folder-open") { onOpen() },
+            CrItem(tr("Export Media…", "Medyayı dışa aktar…"), "save") { doExport() },
+            CrItem(tr("Close Project", "Projeyi kapat"), "x") { onHome() },
+        )),
+        CrMenu(tr("Edit", "Düzen"), listOf(CrItem(tr("Revert", "Geri döndür"), "undo-2") { reset(e) })),
+        CrMenu(tr("Clip", "Klip"), listOf(
+            CrItem(tr("Speed 0.5×", "Hız 0.5×"), "gauge", checked = e.speed == .5f) { e.speed = .5f },
+            CrItem(tr("Speed 1×", "Hız 1×"), "gauge", checked = e.speed == 1f) { e.speed = 1f },
+            CrItem(tr("Speed 2×", "Hız 2×"), "gauge", checked = e.speed == 2f) { e.speed = 2f },
+            CrItem(tr("Rotate 90°", "90° döndür"), "rotate-cw") { e.rotate = (e.rotate + 90) % 360 },
+            CrItem(tr("Mute audio", "Sesi kapat"), "volume", checked = e.mute) { e.mute = !e.mute; if (e.mute) e.audioOnly = false },
+            CrItem(tr("Audio only", "Yalnız ses"), "music", checked = e.audioOnly) { e.audioOnly = !e.audioOnly; if (e.audioOnly) e.mute = false },
+        )),
+        CrMenu(tr("Sequence", "Sekans"), listOf(
+            CrItem(tr("Mark In", "Giriş işaretle"), "crop") { if (dur > 0) e.start = (pos.toFloat() / dur).coerceIn(0f, e.end - .01f) },
+            CrItem(tr("Mark Out", "Çıkış işaretle"), "crop") { if (dur > 0) e.end = (pos.toFloat() / dur).coerceIn(e.start + .01f, 1f) },
+            CrItem(tr("Clear In and Out", "Giriş ve çıkışı temizle"), "x") { e.start = 0f; e.end = 1f },
+        )),
+        CrMenu(tr("Markers", "İşaretçiler"), listOf(
+            CrItem(tr("Go to In", "Girişe git"), "undo-2") { player.seekTo((e.start * dur).toLong()) },
+            CrItem(tr("Go to Out", "Çıkışa git"), "redo-2") { player.seekTo((e.end * dur).toLong()) },
+        )),
+    )
+    val effectControls = CrTab("sliders-horizontal", tr("Effect Controls", "Efekt denetimleri")) {
+        CrHeader(pal, tr("Motion", "Hareket"))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            CrText(pal, "${e.rotate}°", icon = "rotate-cw") { e.rotate = (e.rotate + 90) % 360 }
+        }
+        CrHeader(pal, tr("Time Remapping", "Zaman eşleme"))
+        CrSlider(pal, tr("Speed", "Hız"), e.speed, .25f..4f, { "%.2f×".format(it) }) { e.speed = (it * 20).toInt() / 20f }
+        CrHeader(pal, tr("Trim", "Kırp"))
+        Text("${timecode((e.start * dur).toLong())}  –  ${timecode((e.end * dur).toLong())}", color = hot, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+    }
+    val lumetri = CrTab("contrast", tr("Lumetri Color", "Lumetri renk")) {
+        CrSlider(pal, tr("Exposure", "Pozlama"), e.bright * 100, -60f..60f) { e.bright = it / 100f }
+        CrSlider(pal, tr("Contrast", "Kontrast"), e.contrast * 100, -60f..60f) { e.contrast = it / 100f }
+        CrSlider(pal, tr("Saturation", "Doygunluk"), e.sat, -100f..100f) { e.sat = it }
+        CrHeader(pal, "Look")
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("none" to tr("None", "Yok"), "gray" to tr("Mono", "Tek renk"), "invert" to tr("Invert", "Ters")).forEach { (k, n) -> CrText(pal, n, on = e.filter == k) { e.filter = k } }
+        }
+    }
+    val sound = CrTab("volume", tr("Essential Sound", "Temel ses")) {
+        CrSlider(pal, tr("Clip Volume", "Klip ses düzeyi"), e.volume * 100, 0f..300f, { "${it.toInt()}%" }) { e.volume = it / 100f }
+        CrSlider(pal, tr("Pitch", "Perde"), e.pitch, .5f..2f, { "%.2f".format(it) }) { e.pitch = (it * 20).toInt() / 20f }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            CrText(pal, tr("Mute", "Sessiz"), on = e.mute, icon = "volume") { e.mute = !e.mute; if (e.mute) e.audioOnly = false }
+            CrText(pal, tr("Audio only", "Yalnız ses"), on = e.audioOnly, icon = "music") { e.audioOnly = !e.audioOnly; if (e.audioOnly) e.mute = false }
+        }
+    }
+
+    CraftShell(
+        pal, "FilmCraft", StudioFile.name, menus, onHome,
+        actions = { CrBtn(pal, "save", enabled = !busy) { doExport() } },
+        rail = {
+            // Premiere's Tools panel: Selection, Razor, Hand
+            CrBtn(pal, "move", on = tool == "select") { tool = "select" }
+            CrBtn(pal, "scissors", on = tool == "razor") { tool = "razor" }
+            CrBtn(pal, "hand", on = tool == "hand") { tool = "hand" }
+        },
+        groups = listOf(listOf(effectControls, lumetri), listOf(sound)),
+        status = if (busy) tr("Exporting…", "Dışa aktarılıyor…") else "${timecode(((e.end - e.start) * dur / e.speed).toLong())}  ·  ${"%.2f".format(e.speed)}×",
+        bottom = {
+            // Timeline: timecode, ruler, V1 with frames, A1, the in/out range shaded outside, the playhead
+            Column(Modifier.fillMaxWidth().background(pal.panel)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(timecode(pos), color = hot, fontSize = 15.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f))
+                    CrBtn(pal, "undo-2", size = 32.dp) { player.seekTo((e.start * dur).toLong()) }
+                    CrBtn(pal, if (playing) "pause" else "play", size = 36.dp) { toggle() }
+                    CrBtn(pal, "redo-2", size = 32.dp) { player.seekTo((e.end * dur).toLong()) }
+                    Text(timecode(dur.toLong()), color = pal.dim, fontSize = 12.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f).padding(start = 8.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+                }
+                Row(Modifier.fillMaxWidth().height(96.dp)) {
+                    Column(Modifier.width(34.dp).fillMaxHeight().background(pal.panel2)) {
+                        Spacer(Modifier.height(18.dp))
+                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { Text("V1", color = pal.dim, fontSize = 11.sp) }
+                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { Text("A1", color = pal.dim, fontSize = 11.sp) }
+                    }
+                    Canvas(Modifier.weight(1f).fillMaxHeight().pointerInput(tool, dur) {
+                        awaitEachGesture {
+                            val d0 = awaitFirstDown()
+                            fun f(x: Float) = (x / size.width).coerceIn(0f, 1f)
+                            if (tool == "razor") { cutAt(f(d0.position.x)); return@awaitEachGesture }
+                            player.seekTo((f(d0.position.x) * dur).toLong())
+                            while (true) {
+                                val ev = awaitPointerEvent(); val ch = ev.changes.firstOrNull { it.pressed } ?: break
+                                player.seekTo((f(ch.position.x) * dur).toLong()); ch.consume()
+                            }
+                        }
+                    }) {
+                        val rh = 18f * density; val th = (size.height - rh) / 2
+                        drawRect(pal.panel2, Offset.Zero, Size(size.width, rh))
+                        for (i in 0..10) { val x = size.width * i / 10; drawLine(Color(0xFF8D8D8D), Offset(x, rh * .5f), Offset(x, rh), 1f) }
+                        // V1: the clip with its frames
+                        val fw = if (frames.isEmpty()) size.width else size.width / frames.size
+                        drawRect(clipBar, Offset(0f, rh + 2), Size(size.width, th - 4))
+                        frames.forEachIndexed { i, fr -> drawImage(fr, srcOffset = IntOffset.Zero, srcSize = IntSize(fr.width, fr.height), dstOffset = IntOffset((i * fw).toInt(), (rh + 2).toInt()), dstSize = IntSize(fw.toInt() + 1, (th - 4).toInt())) }
+                        // A1
+                        drawRect(audioClip, Offset(0f, rh + th + 2), Size(size.width, th - 4))
+                        var x = 0f; var k = 0
+                        while (x < size.width) { val a = ((k * 7919) % 97) / 97f * .7f + .2f; val hh = (th - 8) * a; drawLine(Color(0xFF7FE0C0), Offset(x, rh + th + th / 2 - hh / 2), Offset(x, rh + th + th / 2 + hh / 2), 2f); x += 4f; k++ }
+                        // outside the in/out range
+                        drawRect(shade.copy(alpha = .75f), Offset(0f, rh), Size(e.start * size.width, size.height - rh))
+                        drawRect(shade.copy(alpha = .75f), Offset(e.end * size.width, rh), Size((1 - e.end) * size.width, size.height - rh))
+                        drawRect(playhead.copy(alpha = .35f), Offset(e.start * size.width, 0f), Size((e.end - e.start) * size.width, rh * .45f))
+                        if (dur > 0) { val px = pos.toFloat() / dur * size.width; drawLine(playhead, Offset(px, 0f), Offset(px, size.height), 2f); drawRect(playhead, Offset(px - 5, 0f), Size(10f, rh * .6f)) }
+                    }
+                }
+                RangeSlider(e.start..e.end, { r -> e.start = r.start; e.end = r.endInclusive }, modifier = Modifier.padding(start = 34.dp).height(28.dp),
+                    colors = SliderDefaults.colors(thumbColor = pal.text, activeTrackColor = pal.accent, inactiveTrackColor = pal.field))
+            }
+        },
+    ) {
+        // the Program monitor
+        AndroidView({ x -> PlayerView(x).apply { useController = false; this.player = player; setShutterBackgroundColor(android.graphics.Color.BLACK) } },
+            Modifier.fillMaxSize().clickable { toggle() }, update = { it.rotation = e.rotate.toFloat() })
+    }
+}
+
+/**
+ * Mini SoundCraft, laid out like its Edit window: the toolbar with the edit tools (Trim, Selector, Grabber, Zoomer) and the
+ * green Main counter, the timeline ruler, the "Audio 1" track with its clip and waveform, the transport under them, and
+ * the Clip / AudioSuite panels.
+ */
+@OptIn(UnstableApi::class)
+@Composable
+internal fun SoundCraft(u: Uri, onHome: () -> Unit, onOpen: () -> Unit, onRecord: () -> Unit) {
+    val c = LocalContext.current
+    val pal = craftPal(CRAFT_SOUND)
+    val counterBg = Color(0xFF040404); val counterText = Color(0xFF68DC78); val playheadC = Color(0xFFE83C32); val clipC = Color(0xFF4084C4); val selC = Color(0x6E28466E); val rec = Color(0xFFD6342E)
+    val e = remember(u) { Edit() }
+    val (player, durF, posF) = rememberEditPlayer(u, e)
+    val dur = durF(); val pos = posF()
+    var playing by remember { mutableStateOf(false) }
+    LaunchedEffect(player) { while (true) { playing = player.isPlaying; delay(150) } }
+    var tool by remember { mutableStateOf("selector") }
+    var v0 by remember { mutableFloatStateOf(0f) }; var v1 by remember { mutableFloatStateOf(1f) }
+    var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val peaks by produceState<FloatArray?>(null, u) {
+        value = withContext(Dispatchers.IO) {
+            val path = if (u.scheme == "file") u.path else runCatching { com.umutk.pulse.extras.mediatools.cacheCopy(c, u, StudioFile.name).path }.getOrNull()
+            path?.let { com.umutk.pulse.extras.music.TrackWave.peaks(c, it) }
+        }
+    }
+    fun bounce() {
+        busy = true; player.pause()
+        scope.launch {
+            val out = File(c.cacheDir, "studio_" + System.currentTimeMillis() + ".m4a")
+            val err = export(c, u, out, e, dur, true)
+            val msg = if (err == null) runCatching { com.umutk.pulse.extras.mediatools.saveFile(c, StudioFile.name.substringBeforeLast('.') + "_bounce.m4a", "audio/mp4", out) }.getOrNull() ?: out.name else err
+            busy = false
+            android.widget.Toast.makeText(c, msg, android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+    fun toggle() { if (player.isPlaying) player.pause() else { if (dur > 0 && (pos >= e.end * dur - 50 || pos < e.start * dur)) player.seekTo((e.start * dur).toLong()); player.play() } }
+
+    val menus = listOf(
+        CrMenu(tr("File", "Dosya"), listOf(
+            CrItem(tr("New recording…", "Yeni kayıt…"), "mic") { onRecord() },
+            CrItem(tr("Open…", "Aç…"), "folder-open") { onOpen() },
+            CrItem(tr("Bounce Mix…", "Miksi dışa aktar…"), "save") { bounce() },
+            CrItem(tr("Close Session", "Oturumu kapat"), "x") { onHome() },
+        )),
+        CrMenu(tr("Edit", "Düzen"), listOf(
+            CrItem(tr("Select All", "Tümünü seç"), "scan-line") { e.start = 0f; e.end = 1f },
+            CrItem(tr("Revert", "Geri döndür"), "undo-2") { reset(e) },
+        )),
+        CrMenu(tr("View", "Görünüm"), listOf(
+            CrItem(tr("Zoom to selection", "Seçime yakınlaş"), "zoom-in") { v0 = e.start; v1 = max(e.end, e.start + .01f) },
+            CrItem(tr("Zoom out fully", "Tamamen uzaklaş"), "minus") { v0 = 0f; v1 = 1f },
+        )),
+        CrMenu(tr("Clip", "Klip"), listOf(
+            CrItem(tr("Gain +6 dB", "Kazanç +6 dB"), "plus") { e.volume = (e.volume * 2f).coerceAtMost(3f) },
+            CrItem(tr("Gain −6 dB", "Kazanç −6 dB"), "minus") { e.volume = e.volume / 2f },
+        )),
+        CrMenu("AudioSuite", listOf(
+            CrItem(tr("Pitch Shift +12", "Perde +12"), "music") { e.pitch = 2f },
+            CrItem(tr("Pitch Shift −12", "Perde −12"), "music") { e.pitch = .5f },
+            CrItem(tr("Time Compression 1.25×", "Zaman sıkıştırma 1.25×"), "gauge") { e.speed = 1.25f },
+            CrItem(tr("Time Expansion 0.8×", "Zaman genişletme 0.8×"), "gauge") { e.speed = .8f },
+            CrItem(tr("Normal", "Normal"), "check") { e.pitch = 1f; e.speed = 1f },
+        )),
+    )
+    val clipTab = CrTab("sliders-horizontal", tr("Clip", "Klip")) {
+        CrSlider(pal, tr("Clip Gain", "Klip kazancı"), e.volume * 100, 0f..300f, { "${it.toInt()}%" }) { e.volume = it / 100f }
+        CrHeader(pal, tr("Selection", "Seçim"))
+        Text("${minsec((e.start * dur).toLong())}  –  ${minsec((e.end * dur).toLong())}", color = counterText, fontSize = 13.sp, fontFamily = FontFamily.Monospace,
+            modifier = Modifier.background(counterBg).padding(horizontal = 8.dp, vertical = 4.dp))
+    }
+    val suite = CrTab("sparkles", "AudioSuite") {
+        CrSlider(pal, tr("Time Shift", "Zaman kaydırma"), e.speed, .25f..3f, { "%.2f×".format(it) }) { e.speed = (it * 20).toInt() / 20f }
+        CrSlider(pal, tr("Pitch Shift", "Perde kaydırma"), e.pitch, .5f..2f, { "%.2f".format(it) }) { e.pitch = (it * 20).toInt() / 20f }
+    }
+
+    CraftShell(
+        pal, "SoundCraft", StudioFile.name, menus, onHome,
+        actions = { CrBtn(pal, "save", enabled = !busy) { bounce() } },
+        options = {
+            // Edit tools, then the Main counter
+            listOf("crop" to "trim", "scan-line" to "selector", "hand" to "grabber", "zoom-in" to "zoomer").forEach { (ic, k) -> CrBtn(pal, ic, on = tool == k, size = 32.dp) { tool = k } }
+            Spacer(Modifier.width(10.dp))
+            Text(minsec(pos), color = counterText, fontSize = 18.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold,
+                modifier = Modifier.clip(RoundedCornerShape(3.dp)).background(counterBg).padding(horizontal = 10.dp, vertical = 2.dp))
+        },
+        groups = listOf(listOf(clipTab, suite)),
+        status = if (busy) tr("Bouncing…", "Dışa aktarılıyor…") else "${minsec(((e.end - e.start) * dur / e.speed).toLong())}  ·  ${"%.2f".format(e.speed)}×",
+        bottom = {
+            // the transport
+            Row(Modifier.fillMaxWidth().background(pal.bar).padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                CrBtn(pal, "undo-2") { player.seekTo((e.start * dur).toLong()) }
+                CrBtn(pal, "stop") { player.pause(); player.seekTo((e.start * dur).toLong()) }
+                CrBtn(pal, if (playing) "pause" else "play", on = playing, tint = if (playing) counterText else null) { toggle() }
+                Box(Modifier.size(36.dp).clip(RoundedCornerShape(4.dp)).clickable { onRecord() }, contentAlignment = Alignment.Center) { Box(Modifier.size(16.dp).clip(CircleShape).background(rec)) }
+            }
+        },
+    ) {
+        Column(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxWidth().weight(1f)) {
+                // track header
+                Column(Modifier.width(92.dp).fillMaxHeight().background(pal.panel2).border(1.dp, pal.border).padding(6.dp)) {
+                    Text(tr("Audio 1", "Ses 1"), color = pal.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("M", color = if (e.mute) Color.Black else pal.dim, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.clip(RoundedCornerShape(2.dp)).background(if (e.mute) Color(0xFFE89428) else pal.field).clickable { e.mute = !e.mute }.padding(horizontal = 6.dp, vertical = 2.dp))
+                    }
+                }
+                Canvas(Modifier.weight(1f).fillMaxHeight().background(Color(0xFF242425)).pointerInput(tool, dur) {
+                    awaitEachGesture {
+                        val d0 = awaitFirstDown()
+                        fun f(x: Float) = (v0 + (x / size.width) * (v1 - v0)).coerceIn(0f, 1f)
+                        val a = f(d0.position.x); var moved = false; var last = d0.position.x
+                        if (tool == "zoomer") { val w = (v1 - v0) / 2; v0 = (a - w / 2).coerceIn(0f, 1f - w); v1 = v0 + w; return@awaitEachGesture }
+                        val trimStart = abs(a - e.start) < abs(a - e.end)
+                        while (true) {
+                            val ev = awaitPointerEvent(); val ch = ev.changes.firstOrNull { it.pressed } ?: break
+                            val b = f(ch.position.x); if (abs(ch.position.x - d0.position.x) > 8f) moved = true
+                            when (tool) {
+                                "selector" -> if (moved) { e.start = min(a, b); e.end = max(a, b) }
+                                "trim" -> if (trimStart) e.start = b.coerceIn(0f, e.end - .005f) else e.end = b.coerceIn(e.start + .005f, 1f)
+                                "grabber" -> { val dx = (last - ch.position.x) / size.width * (v1 - v0); val w = v1 - v0; v0 = (v0 + dx).coerceIn(0f, 1f - w); v1 = v0 + w }
+                            }
+                            last = ch.position.x; ch.consume()
+                        }
+                        if (!moved && tool == "selector") player.seekTo((a * dur).toLong())
+                    }
+                }) {
+                    val rh = 20f * density
+                    drawRect(Color(0xFF282829), Offset.Zero, Size(size.width, rh))
+                    fun xOf(f: Float) = (f - v0) / (v1 - v0) * size.width
+                    for (i in 0..20) { val f = v0 + (v1 - v0) * i / 20; val x = xOf(f); drawLine(Color(0xFF606062), Offset(x, if (i % 5 == 0) 0f else rh * .55f), Offset(x, rh), 1f) }
+                    val top = rh + 6; val h = size.height - top - 6
+                    // the clip
+                    drawRect(clipC.copy(alpha = .35f), Offset(xOf(0f), top), Size(xOf(1f) - xOf(0f), h))
+                    drawRect(clipC, Offset(xOf(0f), top), Size(xOf(1f) - xOf(0f), 14f))
+                    val p = peaks
+                    if (p != null && p.isNotEmpty()) {
+                        val i0 = (v0 * p.size).toInt(); val i1 = (v1 * p.size).toInt().coerceAtMost(p.size); val n = max(1, i1 - i0); val bw = size.width / n
+                        for (i in i0 until i1) { val hh = p[i] * (h - 18) * .95f; val x = (i - i0) * bw; drawRect(Color(0xFFE6EEF6), Offset(x, top + 14 + (h - 14 - hh) / 2), Size(max(1f, bw * .75f), hh)) }
+                    } else drawLine(Color(0xFFE6EEF6), Offset(0f, top + h / 2), Offset(size.width, top + h / 2), 1f)
+                    // the selection and what is left out
+                    drawRect(Color.Black.copy(alpha = .45f), Offset(xOf(0f), top), Size(max(0f, xOf(e.start) - xOf(0f)), h))
+                    drawRect(Color.Black.copy(alpha = .45f), Offset(xOf(e.end), top), Size(max(0f, xOf(1f) - xOf(e.end)), h))
+                    drawRect(selC, Offset(xOf(e.start), 0f), Size(xOf(e.end) - xOf(e.start), rh))
+                    drawRect(Color.White.copy(alpha = .7f), Offset(xOf(e.start), top), Size(xOf(e.end) - xOf(e.start), h), style = Stroke(1f))
+                    if (dur > 0) { val px = xOf(pos.toFloat() / dur); drawLine(playheadC, Offset(px, 0f), Offset(px, size.height), 2f) }
+                }
+            }
+        }
+    }
+}
+
+/** File > New recording: SoundCraft's record-arm in small, a counter and a level meter while it records. */
+@Composable
+internal fun RecordDialog(pal: CraftPal, dismiss: () -> Unit, done: (File) -> Unit) {
+    val c = LocalContext.current
+    var allowed by remember { mutableStateOf(ContextCompat.checkSelfPermission(c, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed = it }
+    LaunchedEffect(Unit) { if (!allowed) ask.launch(Manifest.permission.RECORD_AUDIO) }
+    var rec by remember { mutableStateOf<MediaRecorder?>(null) }
+    var file by remember { mutableStateOf<File?>(null) }
+    var t0 by remember { mutableLongStateOf(0L) }
+    var now by remember { mutableLongStateOf(0L) }
+    var level by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(rec) { while (rec != null) { now = System.currentTimeMillis(); level = runCatching { rec!!.maxAmplitude / 32767f }.getOrDefault(0f); delay(60) } }
+    DisposableEffect(Unit) { onDispose { runCatching { rec?.stop() }; rec?.release() } }
+    fun start() {
+        val f = File(File(c.filesDir, "recordings").apply { mkdirs() }, "Recording_" + java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(java.util.Date()) + ".m4a")
+        @Suppress("DEPRECATION") val r = if (android.os.Build.VERSION.SDK_INT >= 31) MediaRecorder(c) else MediaRecorder()
+        runCatching {
+            r.setAudioSource(MediaRecorder.AudioSource.MIC); r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4); r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+            r.setAudioEncodingBitRate(192000); r.setAudioSamplingRate(44100); r.setOutputFile(f.path); r.prepare(); r.start()
+            rec = r; file = f; t0 = System.currentTimeMillis(); now = t0
+        }.onFailure { r.release(); android.widget.Toast.makeText(c, it.message ?: "mic", android.widget.Toast.LENGTH_SHORT).show() }
+    }
+    fun stop() { val r = rec ?: return; runCatching { r.stop() }; r.release(); rec = null; file?.let { if (it.length() > 0) done(it) } }
+    CrDialog(pal, tr("New recording", "Yeni kayıt"), { if (rec == null) dismiss() }) {
+        Text(minsec(if (rec != null) now - t0 else 0L), color = Color(0xFF68DC78), fontSize = 30.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold,
+            modifier = Modifier.fillMaxWidth().background(Color(0xFF040404)).padding(vertical = 10.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Box(Modifier.padding(vertical = 10.dp).fillMaxWidth().height(8.dp).background(pal.field)) {
+            Box(Modifier.fillMaxHeight().fillMaxWidth(level.coerceIn(0f, 1f)).background(if (level > .85f) Color(0xFFE63228) else if (level > .6f) Color(0xFFE6D23C) else Color(0xFF3CC850)))
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+            Box(Modifier.size(64.dp).clip(CircleShape).background(pal.field).border(2.dp, pal.border, CircleShape).clickable(enabled = allowed) { if (rec == null) start() else stop() }, contentAlignment = Alignment.Center) {
+                if (rec == null) Box(Modifier.size(26.dp).clip(CircleShape).background(Color(0xFFD6342E))) else Box(Modifier.size(22.dp).background(Color(0xFFD6342E)))
+            }
+        }
+    }
+}
