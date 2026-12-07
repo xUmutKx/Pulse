@@ -81,10 +81,11 @@ object Updates {
                 val tag = j.optString("tag_name")
                 if (tag.isEmpty()) return@runCatching null
                 val apk = j.optJSONArray("assets")?.let { a ->
-                    // a phone with no 64-bit processor takes the "32bit" APK, every other phone the ones without that name (a 64-bit build cannot run on it)
-                    val only32 = android.os.Build.SUPPORTED_64_BIT_ABIS.isEmpty()
+                    // each build updates to its own kind: the 32-bit APK to the next 32-bit APK (it was given the 64-bit one when the phone reported a 64-bit processor),
+                    // a 64-bit build to a 64-bit one; a 64-bit build on a phone with no 64-bit processor (it cannot run) still goes to the 32-bit APK
+                    val only32 = BuildConfig.ABI32 || (BuildConfig.STANDALONE.isEmpty() && android.os.Build.SUPPORTED_64_BIT_ABIS.isEmpty())
                     val apks = (0 until a.length()).map { a.getJSONObject(it) }.filter { it.optString("name").endsWith(".apk") }
-                        .let { l -> l.filter { it.optString("name").contains("32bit") == only32 }.ifEmpty { l } }
+                        .let { l -> if (BuildConfig.STANDALONE.isNotEmpty()) l else l.filter { it.optString("name").contains("32bit") == only32 }.ifEmpty { l } }
                     // a release holds every build: Pulse (full, with Pulse AI), lite, mini, 32-bit and each app on its own. Each install takes the file of its own kind, by its exact
                     // name: a full install was updated to the mini one before (the first name without "lite" in the list was taken, and the list is in name order)
                     val ver = tag.trimStart('v', 'V')
