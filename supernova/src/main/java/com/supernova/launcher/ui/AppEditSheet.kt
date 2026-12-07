@@ -127,6 +127,13 @@ object AppEditSheet {
 
         val groups = DrawerGroupsPick.forSheet(context, viewModel, app, fromDrawer, binding)
 
+        // Pulse: the app's own rows in its long-press menu (none until added)
+        binding.extraActionsRow.visibility = android.view.View.VISIBLE
+        binding.extraActionsValue.text = AppExtraActions.summary(context, app.packageName)
+        binding.extraActionsRow.setOnClickListener {
+            AppExtraActions.edit(context, app.packageName) { binding.extraActionsValue.text = AppExtraActions.summary(context, app.packageName) }
+        }
+
         // Reset clears the icon and name edits in the sheet, not the groups:
         // those are where the app lives, as Select apps sets them. Like
         // every other change it lands with Save, so a stray tap costs nothing.

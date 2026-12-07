@@ -388,6 +388,21 @@
                     style="@style/SheetRowValue" />
             </LinearLayout>
 
+            <!-- Pulse: the app's own extra rows in its long-press menu (off until set) -->
+            <LinearLayout
+                android:id="@+id/extraActionsRow"
+                style="@style/SheetRow"
+                android:visibility="gone">
+
+                <TextView
+                    style="@style/SheetRowTitle"
+                    android:text="@string/extra_actions" />
+
+                <TextView
+                    android:id="@+id/extraActionsValue"
+                    style="@style/SheetRowValue" />
+            </LinearLayout>
+
             <!-- The drawer tabs and folders the app is in; only for an app
                  edited from the drawer, with groups to pick from. -->
             <LinearLayout

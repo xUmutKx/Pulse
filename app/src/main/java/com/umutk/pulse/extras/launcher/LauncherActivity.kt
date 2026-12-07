@@ -743,6 +743,7 @@ private fun LauncherRoot(look: LauncherLook, apps: List<LaunchApp>) {
         FolderDialogs(apps, open) { actionFor = it }
         if (LauncherSession.searchOpen) QuickSearch(state) { LauncherSession.searchOpen = false }
         actionFor?.let { app -> AppActionDialog(app, autoDock) { actionFor = null } }
+        ExtraActsDialog()
         deskItemFor?.let { app -> DesktopItemMenu(app, open) { deskItemFor = null } }
         HomeDragLayer(iconDp)
     }

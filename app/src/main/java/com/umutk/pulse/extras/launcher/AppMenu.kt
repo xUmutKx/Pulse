@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -39,7 +41,61 @@ import com.umutk.pulse.extras.gamehub.FluentIcon
 import com.umutk.pulse.tr
 
 /** One thing the menu of an app can do. [quick] ones also go in the row of icons at the top of the Windows 11 menu. */
-class MenuAct(val key: String, val en: String, val trName: String, val icon: String, val quick: Boolean = false, val danger: Boolean = false)
+class MenuAct(val key: String, val en: String, val trName: String, val icon: String, val quick: Boolean = false, val danger: Boolean = false, val defOff: Boolean = false)
+
+/** An action switched on: the usual ones unless turned off, the [MenuAct.defOff] ones only once turned on ("+key" is kept with the switched-off keys). */
+fun menuActOn(a: MenuAct): Boolean = if (a.defOff) "+${a.key}" in LauncherPrefs.menuOff else a.key !in LauncherPrefs.menuOff
+fun setMenuActOn(a: MenuAct, on: Boolean) {
+    LauncherPrefs.menuOff = if (a.defOff) (if (on) LauncherPrefs.menuOff + "+${a.key}" else LauncherPrefs.menuOff - "+${a.key}")
+        else (if (on) LauncherPrefs.menuOff - a.key else LauncherPrefs.menuOff + a.key)
+}
+
+/** The app's own extra rows (a name and a link, an "intent:" address or "package/activity"), shared with the Supernova launcher's Edit sheet. */
+internal object ExtraActs {
+    private fun sp(c: Context) = c.getSharedPreferences("pulse_app_actions", Context.MODE_PRIVATE)
+    fun of(c: Context, pkg: String): List<Pair<String, String>> = runCatching {
+        val a = org.json.JSONArray(sp(c).getString(pkg, "[]"))
+        List(a.length()) { a.getJSONObject(it).let { o -> o.optString("n") to o.optString("t") } }.filter { it.second.isNotBlank() }
+    }.getOrDefault(emptyList())
+    fun set(c: Context, pkg: String, l: List<Pair<String, String>>) {
+        val a = org.json.JSONArray(); l.filter { it.second.isNotBlank() }.forEach { a.put(org.json.JSONObject().put("n", it.first).put("t", it.second)) }
+        sp(c).edit().apply { if (a.length() == 0) remove(pkg) else putString(pkg, a.toString()) }.apply()
+    }
+    fun run(c: Context, target: String) {
+        val t = target.trim()
+        val i = runCatching {
+            when {
+                t.startsWith("intent:") || t.startsWith("#Intent") -> Intent.parseUri(t, Intent.URI_INTENT_SCHEME)
+                t.contains("://") || Regex("^[a-z]+:[^/]").containsMatchIn(t) -> Intent(Intent.ACTION_VIEW, Uri.parse(t))
+                t.contains('/') -> android.content.ComponentName.unflattenFromString(t)?.let { Intent().setComponent(it) }
+                else -> null
+            }
+        }.getOrNull() ?: return
+        runCatching { c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
+    var editing by mutableStateOf<String?>(null)
+}
+
+/** The editor of an app's extra rows, drawn by the look. */
+@Composable
+fun ExtraActsDialog() {
+    val pkg = ExtraActs.editing ?: return
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val w = LocalWindowLook.current
+    val rows = remember(pkg) { androidx.compose.runtime.mutableStateListOf<Pair<String, String>>().apply { addAll(ExtraActs.of(ctx, pkg)); add("" to "") } }
+    com.umutk.pulse.WinAlert({ ExtraActs.editing = null }, title = { Text(tr("Extra actions", "Ek eylemler")) },
+        confirmButton = { Text("OK", Modifier.clickable { ExtraActs.set(ctx, pkg, rows.toList()); ExtraActs.editing = null }) },
+        dismissButton = { Text(tr("Cancel", "İptal"), Modifier.clickable { ExtraActs.editing = null }) },
+        text = {
+            Column(Modifier.heightIn(max = 360.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                rows.forEachIndexed { i, (n, t) ->
+                    com.umutk.pulse.PField(n, { v -> rows[i] = v to rows[i].second }, tr("Name", "Ad"))
+                    com.umutk.pulse.PField(t, { v -> rows[i] = rows[i].first to v; if (i == rows.lastIndex && v.isNotBlank()) rows.add("" to "") }, tr("Link, intent: or package/activity", "Bağlantı, intent: ya da paket/etkinlik"))
+                    Spacer(Modifier.height(8.dp))
+                }
+            }
+        })
+}
 
 /** Every action of the menu, in the default order. The order and the switches are the user's (Settings > Context menu, and the menu's own "Customize"). */
 val MENU_ACTS = listOf(
@@ -62,13 +118,14 @@ val MENU_ACTS = listOf(
     MenuAct("stop", "Force stop", "Durmaya zorla", "forceStop"),
     MenuAct("extract", "Extract APK", "APK çıkar", "apkPackage"),
     MenuAct("props", "Properties", "Özellikler", "properties"),
+    MenuAct("actions", "Extra actions", "Ek eylemler", "edit", defOff = true),
 )
 
 /** The actions in the user's order, with the switched-off ones left out; an action added by a later version joins at its default place. */
 fun orderedMenuActs(includeOff: Boolean = false): List<MenuAct> {
     val order = LauncherPrefs.menuOrder
     val sorted = MENU_ACTS.sortedBy { a -> order.indexOf(a.key).let { if (it < 0) 1000 + MENU_ACTS.indexOf(a) else it } }
-    return if (includeOff) sorted else sorted.filter { it.key !in LauncherPrefs.menuOff }
+    return if (includeOff) sorted else sorted.filter { menuActOn(it) }
 }
 
 /** True for the icon sets that are Fluent (the Windows 11 and 10 menus); the other looks draw the look's own icons. */
@@ -115,6 +172,7 @@ private fun runAct(ctx: Context, a: MenuAct, app: LaunchApp, auto: List<String>,
         "cut" -> { FileClip.files = listOf(java.io.File(pkg.removePrefix("file:"))); FileClip.cut = true }
         "copy" -> { FileClip.files = listOf(java.io.File(pkg.removePrefix("file:"))); FileClip.cut = false }
         "paste" -> { val d = java.io.File(pkg.removePrefix("file:")); pasteInto(d); android.widget.Toast.makeText(ctx, d.name, android.widget.Toast.LENGTH_SHORT).show() }
+        "actions" -> ExtraActs.editing = pkg
         "extract" -> Thread { val r = com.umutk.pulse.features.extractApp(ctx, pkg); android.os.Handler(android.os.Looper.getMainLooper()).post { android.widget.Toast.makeText(ctx, r, android.widget.Toast.LENGTH_LONG).show() } }.start()
     }
     dismiss()
@@ -176,6 +234,7 @@ fun AppActionDialog(app: LaunchApp, auto: List<String>, onDismiss: () -> Unit) {
                 }
                 Box(Modifier.fillMaxWidth().padding(vertical = 3.dp).height(1.dp).background(sk.text.copy(alpha = .12f)))
             }
+            ExtraActs.of(ctx, app.pkg).forEach { (n, t) -> ActionRow("open", n.ifBlank { t }, sk.text) { ExtraActs.run(ctx, t); onDismiss() } }
             val rest = acts.filter { !it.quick }
             val firstSet = rest.take(4); val moreSet = rest.drop(4)
             firstSet.forEach { a -> ActionRow(a.icon, label(a), sk.text) { go(a) } }
@@ -190,6 +249,8 @@ fun AppActionDialog(app: LaunchApp, auto: List<String>, onDismiss: () -> Unit) {
         } else {
             // the actions as icons, five to a row (a long press names the icon): a short menu in place of a long list
             val ink = sk?.text ?: w.text
+            // the app's own extra rows (set in Extra actions) as rows above the icons
+            ExtraActs.of(ctx, app.pkg).forEach { (n, t) -> ActionRow("open", n.ifBlank { t }, ink) { ExtraActs.run(ctx, t); onDismiss() } }
             val items = acts.map { a -> Triple(a, label(a), { go(a) }) } + (if (inFolder) listOf(Triple(null as MenuAct?, tr("Remove from folder", "Klasörden çıkar"), { LauncherFolders.remove(ctx, app.pkg); onDismiss() })) else emptyList())
             items.chunked(5).forEach { row ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
@@ -238,14 +299,14 @@ fun MenuEditor() {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(tr("Actions of the menu of an app, in their order", "Uygulama menüsünün eylemleri, sırasıyla"), color = w.sub, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
         all.forEachIndexed { i, a ->
-            val on = a.key !in LauncherPrefs.menuOff
+            val on = menuActOn(a)
             Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 FluentIcon(a.icon, if (on) w.text else w.sub, 20.dp)
                 Spacer(Modifier.width(12.dp))
                 Text(tr(a.en, a.trName) + if (a.quick) "  •" else "", color = if (on) w.text else w.sub, fontSize = 15.sp, modifier = Modifier.weight(1f))
                 Box(Modifier.size(36.dp).clickable(enabled = i > 0) { move(a.key, -1) }, contentAlignment = Alignment.Center) { PIcon("up", if (i > 0) w.text else w.sub.copy(alpha = .3f), 18.dp) }
                 Box(Modifier.size(36.dp).clickable(enabled = i < all.lastIndex) { move(a.key, 1) }, contentAlignment = Alignment.Center) { PIcon("down", if (i < all.lastIndex) w.text else w.sub.copy(alpha = .3f), 18.dp) }
-                com.umutk.pulse.PSwitch(on, { LauncherPrefs.menuOff = if (it) LauncherPrefs.menuOff - a.key else LauncherPrefs.menuOff + a.key; LauncherPrefs.save(ctx) })
+                com.umutk.pulse.PSwitch(on, { setMenuActOn(a, it); LauncherPrefs.save(ctx) })
             }
         }
         Text("• " + tr("also in the icon row at the top of the Windows 11 menu", "Windows 11 menüsünün üstündeki simge satırında da yer alır"), color = w.sub, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))

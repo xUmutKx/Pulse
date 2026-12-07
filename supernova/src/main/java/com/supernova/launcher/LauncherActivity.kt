@@ -3549,6 +3549,7 @@ class LauncherActivity :
     ): SupernovaPopupMenu {
         val menu = newItemPopup(forItem = true)
         addNotificationRows(menu, app.packageName, app.userSerial)
+        com.supernova.launcher.ui.AppExtraActions.addRows(this, menu, app.packageName)
         val extras = PopupRows.decode(
             viewModel.state.value.prefs.popupItemsDrawer, PopupRows.drawerDefaults
         )
@@ -3764,6 +3765,7 @@ class LauncherActivity :
         val menu = newItemPopup(forItem = true)
         if (item.itemType == ItemType.APP || item.itemType == ItemType.SHORTCUT) {
             addNotificationRows(menu, item.packageName, item.userSerial)
+            item.packageName?.let { com.supernova.launcher.ui.AppExtraActions.addRows(this, menu, it) }
         }
 
         when (item.itemType) {
@@ -4347,6 +4349,7 @@ class LauncherActivity :
         val locked = desktopLocked
         val menu = newItemPopup(forItem = true)
         addNotificationRows(menu, member.packageName, member.userSerial)
+        member.packageName?.let { com.supernova.launcher.ui.AppExtraActions.addRows(this, menu, it) }
         if (!locked) {
             menu.addRow(getString(R.string.remove), R.drawable.ic_menu_remove_item) {
                 val before = viewModel.state.value.model

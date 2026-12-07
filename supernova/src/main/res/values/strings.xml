@@ -1181,4 +1181,8 @@
     <string name="a11y_taller">Make taller</string>
     <string name="a11y_shorter">Make shorter</string>
     <string name="a11y_no_room">No free spot there</string>
+    <string name="extra_actions">Extra actions</string>
+    <string name="extra_actions_off">Off</string>
+    <string name="extra_action_name">Name</string>
+    <string name="extra_action_target">Link, intent: address or package/activity</string>
 </resources>
