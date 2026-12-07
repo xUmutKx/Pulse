@@ -914,7 +914,8 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
                         } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                             // with a hardware keyboard: the function key that picks this word is written small in front of it
                             if (st.hardware && s.isNotEmpty()) Text("F${i + 1}", color = th.sub.copy(alpha = .55f), fontSize = 10.sp, modifier = Modifier.padding(end = 4.dp))
-                            Text(s, color = if (i == 1) th.text else th.sub, fontSize = if (s.length > 11) 15.sp else 20.sp, lineHeight = if (s.length > 11) 16.sp else 24.sp, fontWeight = if (i == 1) FontWeight.Medium else FontWeight.Normal, maxLines = if (s.length > 11) 2 else 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                            // a long word stays on one line: smaller letters first, then cut with a hyphen
+                            Text(slotFit(s), color = if (i == 1) th.text else th.sub, fontSize = when { s.length <= 9 -> 20.sp; s.length <= 13 -> 17.sp; else -> 14.sp }, fontWeight = if (i == 1) FontWeight.Medium else FontWeight.Normal, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip, textAlign = TextAlign.Center)
                         }
                         // a typed word that looks like a kept slip (the setting "Mark a possible slip", off by default): a small grey, half see-through dot in the corner of the slot,
                         // so a long word cannot push it out of the slot
@@ -3324,3 +3325,7 @@ private fun SlotVideo(path: String, modifier: Modifier, full: Boolean = false) {
         })
     }
 }
+
+
+/** A suggestion too long for its slot even in small letters: cut, with a hyphen where it was cut. */
+private fun slotFit(s: String): String = if (s.length <= 17) s else s.take(16).trimEnd() + "-"
