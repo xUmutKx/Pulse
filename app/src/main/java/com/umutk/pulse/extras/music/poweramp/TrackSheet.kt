@@ -51,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -102,9 +103,21 @@ internal fun TrackSheet(
     Dialog(onDismissRequest = onDismiss) {
         // a darker screen behind the menu
         val dv = androidx.compose.ui.platform.LocalView.current
-        androidx.compose.runtime.SideEffect { (dv.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.setDimAmount(.88f) }
-        Box(Modifier.fillMaxWidth(.94f).clip(RoundedCornerShape(28.dp)).background(SheetBg)) {
-            if (art != null) {
+        // a canvas plays behind: the page is blurred (Android 12+) instead of darkened, and the menu takes the canvas's colour
+        val canvasLive = com.umutk.pulse.extras.music.VideoView.live
+        val tint = remember(art) { art?.let { a -> runCatching { val b = android.graphics.Bitmap.createScaledBitmap(a.asAndroidBitmap(), 1, 1, true); Color(b.getPixel(0, 0)) }.getOrNull() } }
+        androidx.compose.runtime.SideEffect {
+            (dv.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let { w ->
+                if (canvasLive && android.os.Build.VERSION.SDK_INT >= 31) {
+                    w.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                    w.attributes = w.attributes.apply { blurBehindRadius = 70 }
+                    w.setDimAmount(.35f)
+                } else w.setDimAmount(if (canvasLive) .6f else .88f)
+            }
+        }
+        val bg = if (canvasLive && tint != null) androidx.compose.ui.graphics.lerp(SheetBg, tint, .32f).copy(alpha = .78f) else SheetBg
+        Box(Modifier.fillMaxWidth(.94f).clip(RoundedCornerShape(28.dp)).background(bg)) {
+            if (art != null && !canvasLive) {
                 Image(art, null, Modifier.matchParentSize().blur(40.dp).alpha(.45f), contentScale = ContentScale.Crop)
                 Box(Modifier.matchParentSize().background(SheetBg.copy(alpha = .82f)))
             }
