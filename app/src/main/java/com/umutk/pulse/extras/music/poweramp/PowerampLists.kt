@@ -96,6 +96,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -720,7 +721,11 @@ fun SearchScreen(library: List<Track>, current: Track?, style: PowerampStyle, on
                 value = query,
                 onValueChange = { query = it },
                 singleLine = true,
-                textStyle = TextStyle(color = fg, fontSize = 17.sp),
+                // the typed text always reads on the field: in the blended and AMOLED backdrops the backdrop ink could be the field's own colour
+                textStyle = TextStyle(color = run {
+                    val chipL = style.chip.copy(alpha = 1f).luminance()
+                    if (kotlin.math.abs(fg.luminance() - chipL) < .35f || fg.alpha < .5f) (if (chipL > .5f) Color.Black else Color.White) else fg
+                }, fontSize = 17.sp),
                 cursorBrush = SolidColor(style.accent),
                 modifier = Modifier.weight(1f).focusRequester(focus),
             )
