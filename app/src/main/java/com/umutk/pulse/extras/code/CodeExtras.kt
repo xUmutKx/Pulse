@@ -167,85 +167,163 @@ private fun tree(root: File, open: Set<String>, depth: Int = 0, out: MutableList
 }
 
 /**
- * Pulse AI (the model on the phone) in the code editor: say what to change; it gets the selection (or the whole file) and its answer replaces it once
- * Apply is pressed (Undo takes it back).
+ * Pulse AI (the model on the phone) in the code editor, in three modes:
+ * - Write: the master prompt for code: it writes the whole program (a game, a page, a tool) at once, as long as it needs, with the open file as context;
+ *   the answer replaces the file or goes in at the cursor.
+ * - Change: the selection (or the whole file) changed as asked; a long file is changed through search / replace blocks.
+ * - Suggest: it reads the file and lists what to fix or add.
+ * The answer streams in as the model writes it; Stop ends it.
  */
 @Composable
-fun CodeAiBar(h: CodeHandle, langName: String?, onClose: () -> Unit) {
+fun CodeAiBar(h: CodeHandle, langName: String?, fileName: String = "", onClose: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var ask by remember { mutableStateOf("") }
+    // 0 write, 1 change, 2 suggest
+    var mode by remember { mutableStateOf(0) }
     var busy by remember { mutableStateOf(false) }
+    var job by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var answer by remember { mutableStateOf<String?>(null) }
+    var answerMode by remember { mutableStateOf(0) }
     var err by remember { mutableStateOf("") }
     // what the answer replaces: the selection when there is one, else the whole file
     var range by remember { mutableStateOf<IntArray?>(null) }
     // a long file: the model sees the part the request is about and answers with search / replace blocks, applied where they match
     var blocks by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+    val notReady = tr("Pulse AI is not ready: pick a model in Pulse AI > Models", "Pulse AI hazır değil: Pulse AI > Modeller'den bir model seç")
+
+    /** Streams one answer of the model into [answer]; null when no model could start. */
+    suspend fun stream(sys: String, prompt: String, max: Int): String? {
+        if (!com.umutk.pulse.extras.ai.AiEngine.start(ctx, sys)) return null
+        val sb = StringBuilder()
+        com.umutk.pulse.extras.ai.AiEngine.ask(ctx, prompt, max).collect { piece -> sb.append(piece); answer = CodeAi.unfence(sb.toString(), partial = true) }
+        return sb.toString()
+    }
+
     fun run() {
         val ed = h.ed ?: return
-        if (ask.isBlank() || busy) return
+        if (busy) return
+        if (ask.isBlank() && mode != 2) return
+        val all = ed.text.toString()
         val c = ed.cursor
         val sel = c.isSelected
-        val r = if (sel) intArrayOf(c.leftLine, c.leftColumn, c.rightLine, c.rightColumn) else intArrayOf(0, 0, ed.text.lineCount - 1, ed.text.getColumnCount(ed.text.lineCount - 1))
-        val code = if (sel) ed.text.subContent(r[0], r[1], r[2], r[3]).toString() else ed.text.toString()
-        val long = code.length > 7000
-        range = r; busy = true; err = ""; answer = null; blocks = emptyList()
-        scope.launch {
-            val lang = langName?.let { "$it " } ?: ""
-            val out = if (!long) {
-                val sys = "You are a code editor. You get ${lang}code and an instruction. Apply the instruction to the code. Reply with the complete changed code only, no explanation, no markdown fences."
-                runCatching { com.umutk.pulse.extras.ai.AiEngine.once(ctx, sys, "Instruction: $ask\n\nCode:\n$code", (code.length / 2 + 512).coerceAtMost(4096)) }.getOrNull()
-            } else {
-                val part = CodeAi.focus(code, ask, 6000)
-                val sys = "You are a code editor. You get part of a ${lang}file and an instruction. Reply only with edit blocks, each exactly:\n<<<<<<< SEARCH\n(lines copied exactly from the code)\n=======\n(the new lines)\n>>>>>>> REPLACE\nNo other text."
-                runCatching { com.umutk.pulse.extras.ai.AiEngine.once(ctx, sys, "Instruction: $ask\n\nCode:\n$part", 2048) }.getOrNull()
-            }
-            busy = false
-            if (out == null) { err = tr("Pulse AI is not ready: pick a model in Pulse AI > Models", "Pulse AI hazır değil: Pulse AI > Modeller'den bir model seç"); return@launch }
-            if (long) {
-                val b = CodeAi.blocks(out).filter { (f, _) -> f.isNotBlank() && code.contains(f) }
-                if (b.isEmpty()) err = tr("Pulse AI's answer did not match the code; try saying it another way", "Pulse AI'ın cevabı koda uymadı; başka türlü söylemeyi dene")
-                else { blocks = b; answer = b.joinToString("\n\n") { (f, t) -> "- " + f.lines().joinToString("\n- ") + "\n+ " + t.lines().joinToString("\n+ ") } }
-            } else answer = CodeAi.unfence(out)
+        val lang = langName ?: CodeAi.guessLang(fileName)
+        val m = mode
+        busy = true; err = ""; answer = null; blocks = emptyList(); answerMode = m
+        job = scope.launch {
+            try {
+                when (m) {
+                    0 -> {
+                        range = if (sel) intArrayOf(c.leftLine, c.leftColumn, c.rightLine, c.rightColumn) else null
+                        val context = if (all.isBlank()) "" else "\n\nThe current file" + (if (fileName.isNotEmpty()) " ($fileName)" else "") + ":\n" + CodeAi.focus(all, ask, 12_000)
+                        val out = stream(CodeAi.master(lang), "Task: $ask$context", 16_384)
+                        if (out == null) err = notReady else answer = CodeAi.unfence(out)
+                    }
+                    1 -> {
+                        val r = if (sel) intArrayOf(c.leftLine, c.leftColumn, c.rightLine, c.rightColumn) else intArrayOf(0, 0, ed.text.lineCount - 1, ed.text.getColumnCount(ed.text.lineCount - 1))
+                        val code = if (sel) ed.text.subContent(r[0], r[1], r[2], r[3]).toString() else all
+                        range = r
+                        if (code.length <= 12_000) {
+                            val sys = CodeAi.master(lang) + "\nYou get code and an instruction. Apply the instruction and reply with the complete changed code, every line of it, nothing left out."
+                            val out = stream(sys, "Instruction: $ask\n\nCode:\n$code", (code.length / 2 + 2048).coerceAtMost(16_384))
+                            if (out == null) err = notReady else answer = CodeAi.unfence(out)
+                        } else {
+                            val part = CodeAi.focus(code, ask, 9000)
+                            val sys = "You are an expert ${lang ?: ""} programmer editing part of a file. Reply only with edit blocks, each exactly:\n<<<<<<< SEARCH\n(lines copied exactly from the code)\n=======\n(the new lines, complete)\n>>>>>>> REPLACE\nNo other text."
+                            val out = stream(sys, "Instruction: $ask\n\nCode:\n$part", 8192)
+                            if (out == null) err = notReady
+                            else {
+                                val b = CodeAi.blocks(out).filter { (f, _) -> f.isNotBlank() && code.contains(f) }
+                                if (b.isEmpty()) { answer = null; err = tr("Pulse AI's answer did not match the code; try saying it another way", "Pulse AI'ın cevabı koda uymadı; başka türlü söylemeyi dene") }
+                                else { blocks = b; answer = b.joinToString("\n\n") { (f, t) -> "- " + f.lines().joinToString("\n- ") + "\n+ " + t.lines().joinToString("\n+ ") } }
+                            }
+                        }
+                    }
+                    else -> {
+                        val sys = "You are a senior ${lang ?: ""} engineer reviewing code in an editor. Read the file and give concrete suggestions: bugs, crashes, missing pieces, " +
+                            "performance and clearer code. A short numbered list, most important first; show the fixed lines where it helps. No greetings."
+                        val focus = if (ask.isBlank()) all.take(14_000) else CodeAi.focus(all, ask, 14_000)
+                        val out = stream(sys, (if (ask.isBlank()) "" else "Question: $ask\n\n") + "Code" + (if (fileName.isNotEmpty()) " ($fileName)" else "") + ":\n$focus", 4096)
+                        if (out == null) err = notReady else answer = out.trim()
+                    }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                err = e.message ?: tr("Pulse AI stopped", "Pulse AI durdu")
+            } finally { busy = false; job = null }
         }
     }
-    Column(Modifier.fillMaxWidth().background(Color(0xFF0B0B0B)).padding(horizontal = 10.dp, vertical = 6.dp)) {
+
+    fun stop() { job?.cancel(); job = null; busy = false }
+
+    Column(Modifier.fillMaxWidth().background(T.panel).padding(horizontal = 10.dp, vertical = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            androidx.compose.material3.Icon(Icons.Outlined.AutoAwesome, null, tint = Look.accent, modifier = Modifier.size(20.dp))
-            PField(ask, { ask = it }, tr("Ask Pulse AI to change the code", "Pulse AI'dan kodu değiştirmesini iste"), Modifier.weight(1f).padding(horizontal = 8.dp))
-            Box(Modifier.size(40.dp).clickable(enabled = !busy) { run() }, contentAlignment = Alignment.Center) { PIcon(if (busy) "snail" else "send", if (busy) T.sub else Look.accent, 20.dp) }
-            Box(Modifier.size(36.dp).clickable { onClose() }, contentAlignment = Alignment.Center) { PIcon("close", T.sub, 18.dp) }
+            // the three modes as icons: write the code, change the code, suggest
+            listOf("code" to tr("Write", "Yaz"), "edit" to tr("Change", "Değiştir"), "chat" to tr("Suggest", "Öner")).forEachIndexed { i, (ic, name) ->
+                val on = mode == i
+                Row(Modifier.padding(end = 4.dp).clip(RoundedCornerShape(16.dp)).background(if (on) Look.accent.copy(alpha = .2f) else Color.Transparent).clickable { mode = i }
+                    .padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PIcon(ic, if (on) Look.accent else T.sub, 16.dp)
+                    if (on) Text(name, color = Look.accent, fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp))
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            Box(Modifier.size(36.dp).clickable { stop(); onClose() }, contentAlignment = Alignment.Center) { PIcon("close", T.sub, 18.dp) }
         }
-        if (busy) Text(tr("Thinking…", "Düşünüyor…"), color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(start = 30.dp, top = 2.dp))
-        if (err.isNotEmpty()) Text(err, color = Color(0xFFFF6B6B), fontSize = 12.sp, modifier = Modifier.padding(start = 30.dp, top = 2.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            PField(ask, { ask = it }, when (mode) {
+                0 -> tr("What should it write?", "Ne yazsın?")
+                1 -> tr("What should change?", "Ne değişsin?")
+                else -> tr("Question (optional)", "Soru (isteğe bağlı)")
+            }, Modifier.weight(1f).padding(end = 6.dp), onDone = { run() })
+            Box(Modifier.size(40.dp).clickable { if (busy) stop() else run() }, contentAlignment = Alignment.Center) { PIcon(if (busy) "stop" else "send", Look.accent, 20.dp) }
+        }
+        if (busy) Text(tr("Writing…", "Yazıyor…") + (answer?.let { "  ·  ${it.lines().size} " + tr("lines", "satır") } ?: ""), color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(start = 4.dp, top = 2.dp))
+        if (err.isNotEmpty()) Text(err, color = Color(0xFFFF6B6B), fontSize = 12.sp, modifier = Modifier.padding(start = 4.dp, top = 2.dp))
         answer?.let { a ->
-            Column(Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF141414)).padding(8.dp)) {
-                Text(a, color = T.text, fontSize = 12.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState()))
-                Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                    PButton(tr("Apply", "Uygula"), compact = true) {
-                        val ed = h.ed; val r = range
+            Column(Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(10.dp)).background(T.bg.copy(alpha = .6f)).padding(8.dp)) {
+                val sc = rememberScrollState()
+                // while it writes, the end of the answer stays in view
+                androidx.compose.runtime.LaunchedEffect(a.length, busy) { if (busy) sc.scrollTo(sc.maxValue) }
+                Text(a, color = T.text, fontSize = 12.sp, fontFamily = if (answerMode == 2) null else FontFamily.Monospace, modifier = Modifier.heightIn(max = 260.dp).verticalScroll(sc))
+                if (!busy) Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                    val ed = h.ed
+                    if (answerMode == 0) {
+                        // the whole file (or the selection) becomes the answer; or it goes in where the cursor is
+                        PButton(if (range != null) tr("Replace selection", "Seçimi değiştir") else tr("Replace file", "Dosyayı değiştir"), compact = true) {
+                            if (ed != null) runCatching {
+                                val r = range
+                                if (r != null) ed.text.replace(r[0], r[1], r[2], r[3], a)
+                                else ed.text.replace(0, 0, ed.text.lineCount - 1, ed.text.getColumnCount(ed.text.lineCount - 1), a)
+                            }
+                            answer = null; ask = ""
+                        }
+                        PButton(tr("Insert", "Ekle"), compact = true) { if (ed != null) runCatching { ed.insertText(a, a.length) }; answer = null; ask = "" }
+                    } else if (answerMode == 1) PButton(tr("Apply", "Uygula"), compact = true) {
+                        val r = range
                         if (ed != null && r != null) runCatching {
                             if (blocks.isEmpty()) ed.text.replace(r[0], r[1], r[2], r[3], a)
                             else {
                                 // each block where its lines are in the file (the cursor of the text finds the line and column of the place)
                                 for ((f, t) in blocks) {
-                                    val all = ed.text.toString(); val at = all.indexOf(f); if (at < 0) continue
+                                    val now = ed.text.toString(); val at = now.indexOf(f); if (at < 0) continue
                                     val s0 = ed.text.indexer.getCharPosition(at); val e0 = ed.text.indexer.getCharPosition(at + f.length)
                                     ed.text.replace(s0.line, s0.column, e0.line, e0.column, t)
                                 }
                             }
                         }
-                        blocks = emptyList()
-                        answer = null; ask = ""
+                        blocks = emptyList(); answer = null; ask = ""
                     }
-                    PButton(tr("Discard", "At"), compact = true) { answer = null }
+                    PButton(tr("Copy", "Kopyala"), compact = true) {
+                        runCatching { ctx.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("code", a)) }
+                    }
+                    PButton(tr("Discard", "At"), compact = true) { answer = null; blocks = emptyList() }
                 }
             }
         }
     }
 }
-
 /** The helpers of Pulse AI's code edits. */
 object CodeAi {
     /** The part of a long [code] the request is about: the lines with the most words of [ask] and those around them, [max] characters at most. */
@@ -266,10 +344,32 @@ object CodeAi {
     fun blocks(out: String): List<Pair<String, String>> =
         Regex("<<<<<<<\\s*SEARCH\\s*\\n([\\s\\S]*?)\\n=======\\s*\\n([\\s\\S]*?)\\n?>>>>>>>\\s*REPLACE").findAll(out).map { it.groupValues[1] to it.groupValues[2] }.toList()
 
-    /** The code of an answer without markdown fences around it. */
-    fun unfence(out: String): String {
+    /** The code of an answer without markdown fences around it (words before the first fence are dropped; while it streams, [partial], the closing fence may still be missing). */
+    fun unfence(out: String, partial: Boolean = false): String {
         val t = out.trim()
-        if (!t.startsWith("```")) return t.trimEnd()
-        return t.substringAfter('\n', "").substringBeforeLast("```").trimEnd()
+        val open = t.indexOf("```")
+        if (open < 0) return t.trimEnd()
+        val body = t.substring(open + 3).substringAfter('\n', "")
+        val close = body.lastIndexOf("```")
+        return (if (close >= 0) body.substring(0, close) else if (partial) body else body).trimEnd()
+    }
+
+    /** The language of a file from its name, for the prompt when no grammar was found. */
+    fun guessLang(name: String): String? = PulseCode.detect(name)?.label
+
+    /**
+     * The master prompt for code: the model is an expert who writes the whole working program, never a template or an outline, however long it gets.
+     */
+    fun master(lang: String?): String = buildString {
+        append("You are Pulse Code, an expert software engineer built into a code editor on an Android phone. ")
+        append("You write complete, working, ready-to-run code. ")
+        if (!lang.isNullOrBlank()) append("The file is written in $lang; answer in $lang unless the task asks for another language. ")
+        append("Rules:\n")
+        append("1. Write the WHOLE program or file: every function, every class, every line. Never a template, outline, skeleton, stub, placeholder, pseudo-code, \"TODO\", \"...\" or \"rest of the code here\".\n")
+        append("2. Do not shorten or summarise because the code is long: long code is wanted. Finish what you start.\n")
+        append("3. A game must be fully playable: game loop, input (touch and keyboard), drawing, collisions, score, game over and restart.\n")
+        append("4. A web page or web game is one self-contained HTML file with its CSS in <style> and its JavaScript in <script>, no outside files, and it fits a phone screen.\n")
+        append("5. Use the current file as context: keep its names, style and structure, and build on it when the task is about it.\n")
+        append("6. Reply with the code only: no explanation before or after, no markdown fences.")
     }
 }

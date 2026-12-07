@@ -336,7 +336,7 @@ fun CodeEditorHost(src: CodeSource, startEditing: Boolean, forced: PulseCode.Lan
                 if (t == null) Text(tr("Reading…", "Okunuyor…"), color = T.sub, modifier = Modifier.align(Alignment.Center))
                 else CodePane(h, t, lang, editing, wrap, size, Modifier.fillMaxSize(), bgOverride = ground)
             }
-            if (ai) CodeAiBar(h, lang?.label) { ai = false }
+            if (ai) CodeAiBar(h, lang?.label, src.name) { ai = false }
             if (editing) SymbolBar(h)
         }
         }
