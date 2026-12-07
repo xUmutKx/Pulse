@@ -812,12 +812,12 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
                             Box(
                                 Modifier.weight(1f).fillMaxHeight().combinedClickable(
                                     enabled = suggestion.isNotBlank(),
-                                    onClick = { if (st.banAsk == i) act.banSlot(i) else act.slot(i) },
+                                    onClick = { if (st.banAsk == i) st.banAsk = -1 else act.slot(i) },
                                     onLongClick = { act.longFeedback(); act.slotLong(i) },
                                 ),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                if (st.banAsk == i) BanAsk(i, th, act, 20)
+                                if (st.banAsk == i) BanAsk(i, th, act, 18)
                                 else if (suggestion.startsWith(EmojiData.EMOJI_PACK)) EmojiPackSlot(suggestion, i, 16, act, th.text)
                                 else if (suggestion.isNotBlank()) Text(suggestion, color = th.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
@@ -836,11 +836,11 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
                     val wt = if (s.isEmpty() && crowded && i == 2) 0.001f else 1f
                     Box(Modifier.weight(wt).fillMaxSize().combinedClickable(
                         enabled = s.isNotEmpty(),
-                        onClick = { if (st.banAsk == i) act.banSlot(i) else act.slot(i) },
+                        onClick = { if (st.banAsk == i) st.banAsk = -1 else act.slot(i) },
                         onLongClick = { act.longFeedback(); act.slotLong(i) },
                     ), contentAlignment = Alignment.Center) {
                         if ((st.previewText != null || st.previewShot) && i == 2) SlotPreview(st, th)
-                        if (st.banAsk == i) BanAsk(i, th, act, 26)
+                        if (st.banAsk == i) BanAsk(i, th, act, 20)
                         else if (s.startsWith(EmojiData.EMOJI_PACK)) EmojiPackSlot(s, i, 22, act, th.text)
                         else if (s.startsWith("\u0002")) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                             // the photo keeps its own shape (a portrait one stands upright), inside a box as tall as the bar allows
@@ -3080,12 +3080,16 @@ private fun VoicePanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.
     }
 }
 
-/** A held suggestion: block it (never suggested again) or keep it as a word of the dictionary. */
+/**
+ * A held suggestion: keep it as a word of the dictionary (left) or block it (right, never suggested again). Each mark only answers inside its own small round
+ * (the slot around them only closes the question), with a clear gap between the two, so a tap never lands on the other one.
+ */
 @Composable
 private fun BanAsk(i: Int, th: KbTheme, act: KbActions, size: Int) {
-    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.clip(RoundedCornerShape(50)).clickable { act.banSlot(i) }.padding(4.dp)) { Icon(Icons.Rounded.Block, tr("Never suggest", "Bir daha önerme"), tint = th.accent, modifier = Modifier.size(size.dp)) }
-        Box(Modifier.clip(RoundedCornerShape(50)).clickable { act.keepSlot(i) }.padding(4.dp)) { Icon(Icons.Rounded.MenuBook, tr("Add to dictionary", "Sözlüğe ekle"), tint = th.text, modifier = Modifier.size(size.dp)) }
+    val hit = (size + 10).dp
+    Row(horizontalArrangement = Arrangement.spacedBy(22.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(hit).clip(CircleShape).background(th.text.copy(alpha = .08f)).clickable { act.keepSlot(i) }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.MenuBook, tr("Add to dictionary", "Sözlüğe ekle"), tint = th.text, modifier = Modifier.size(size.dp)) }
+        Box(Modifier.size(hit).clip(CircleShape).background(th.accent.copy(alpha = .14f)).clickable { act.banSlot(i) }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Block, tr("Never suggest", "Bir daha önerme"), tint = th.accent, modifier = Modifier.size(size.dp)) }
     }
 }
 
@@ -3096,16 +3100,16 @@ private fun RowScope.EmailChips(st: KbState, th: KbTheme, act: KbActions) {
     val shown = st.slots.withIndex().filter { it.value.isNotEmpty() }
     val chip: @Composable (Int, String) -> Unit = { i, s ->
         // held like a word: it buzzes and turns into the block mark; a tap on the mark never offers it again (Settings > Blocked suggestions brings it back)
-        Box(Modifier.clip(RoundedCornerShape(20.dp)).background(th.text.copy(alpha = .08f)).combinedClickable(onClick = { if (st.banAsk == i) act.banSlot(i) else act.slot(i) }, onLongClick = { act.longFeedback(); act.slotLong(i) }).padding(horizontal = 12.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
-            if (st.banAsk == i) BanAsk(i, th, act, 22)
+        Box(Modifier.clip(RoundedCornerShape(20.dp)).background(th.text.copy(alpha = .08f)).combinedClickable(onClick = { if (st.banAsk == i) st.banAsk = -1 else act.slot(i) }, onLongClick = { act.longFeedback(); act.slotLong(i) }).padding(horizontal = 12.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
+            if (st.banAsk == i) BanAsk(i, th, act, 18)
             else Text(s, color = th.text, fontSize = 16.sp, maxLines = 1, softWrap = false)
         }
     }
     // one or two: they share the whole bar, so nothing is left empty and a long address keeps its end in view
     if (shown.size <= 2) Row(Modifier.weight(1f).fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         shown.forEach { (i, s) ->
-            Box(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(th.text.copy(alpha = .08f)).combinedClickable(onClick = { if (st.banAsk == i) act.banSlot(i) else act.slot(i) }, onLongClick = { act.longFeedback(); act.slotLong(i) }).padding(horizontal = 10.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
-                if (st.banAsk == i) BanAsk(i, th, act, 22)
+            Box(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(th.text.copy(alpha = .08f)).combinedClickable(onClick = { if (st.banAsk == i) st.banAsk = -1 else act.slot(i) }, onLongClick = { act.longFeedback(); act.slotLong(i) }).padding(horizontal = 10.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
+                if (st.banAsk == i) BanAsk(i, th, act, 18)
                 else Text(s, color = th.text, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
