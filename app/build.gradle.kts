@@ -18,8 +18,8 @@ android {
         applicationId = "com.umutk.pulse"
         minSdk = (project.findProperty("pulseMinSdk") as String?)?.toIntOrNull() ?: 21 // -PpulseMinSdk=31 builds the Android 12+ flavour of the same code
         targetSdk = 34
-        versionCode = standaloneVersionCode ?: 915
-        versionName = standaloneVersionName ?: "2.1.2"
+        versionCode = standaloneVersionCode ?: 916
+        versionName = standaloneVersionName ?: "2.1.3"
         // the Spotify app of Pulse (developer.spotify.com, redirect pulse-spotify://callback): its Client ID is public (PKCE sign-in has no secret); given with -PspotifyClientId=... or the SPOTIFY_CLIENT_ID variable of the build, so the person only presses Log in
         buildConfigField("String", "SPOTIFY_CLIENT_ID", "\"" + (((project.findProperty("spotifyClientId") as String?) ?: System.getenv("SPOTIFY_CLIENT_ID"))?.trim()?.filter { it.isLetterOrDigit() }.orEmpty().ifEmpty { "YOUR_SPOTIFY_CLIENT_ID" }) + "\"")
         // the processors in the APK: 64-bit only by default (a 32-bit phone gets its own APK, -PpulseAbi=armeabi-v7a, built as the "32bit" variant of the workflow;
@@ -121,7 +121,7 @@ android {
     // (the "armv8.2_1" build of Pulse AI's maths is left out: every phone that can run it also runs the fuller "armv8.2_2" one, which is the one chosen;
     // older processors still have the "armv8.0" build)
     // the ML Kit text library's native part (10 MB) is not in the APK: Pulse downloads it from its own release (ocr-lib-17) on first use, see MlKitOcr
-    packaging { jniLibs { useLegacyPackaging = true; excludes += listOf("**/libggml-cpu-android_armv8.2_1.so", "**/libmlkit_google_ocr_pipeline.so") } }
+    packaging { jniLibs { useLegacyPackaging = true; excludes += listOf("**/libggml-cpu-android_armv8.2_1.so", "**/libmlkit_google_ocr_pipeline.so", "**/libonnxruntime.so", "**/libonnxruntime4j_jni.so") } }
     // PDFBox's character maps for Chinese, Japanese and Korean fonts (about 2.5 MB): a PDF that uses one of those fonts shows no text from that font in the book reader; every other PDF reads as before.
     // They are assets of pdfbox-android (not Java resources), so they are left out by name with the assets pattern
     // Boxshelf's web pages are a downloaded pack (extras/packs/boxshelf-web.zip): Game Hub's native shelf is the default
@@ -149,7 +149,7 @@ dependencies {
         project.dependencies.add(name, "com.google.mlkit:text-recognition:16.0.1")
         // (its native part, libtorrent4j-android-arm64, is not built in: the engine fetches it on first use, see TorrentEngine.ensureLib)
     }
-    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.19.2") // the downloaded handwriting line reader of Circle to Search (PaddleOCR PP-OCRv5, extras/cts/utils/HandwritingOcr.kt)
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.19.2") // (its native part is left out of the APK and downloaded with the model) the handwriting line reader of Circle to Search (PaddleOCR PP-OCRv5, extras/cts/utils/HandwritingOcr.kt)
     implementation("org.tensorflow:tensorflow-lite:2.16.1") // the gallery search names what is in a picture (EfficientNet-Lite0, assets/photoai), on the phone; Apache 2.0
     implementation("com.google.zxing:core:3.5.3") // reads the QR code of an authenticator from a picture
     add("playImplementation", "com.google.android.gms:play-services-mlkit-text-recognition:19.0.1") // reads the text of a photo on the phone (calculator, keyboard scan); the play build only

@@ -195,6 +195,16 @@ class UIPreferences(context: Context) {
         prefs.edit().putString(KEY_WEB_ENGINE_ORDER, order).apply()
     }
 
+    // Web sources: the ones switched off, the one that opens first (Google unless chosen), and how long the strip of the other sources stays (0 = until closed)
+    fun getWebEnginesOff(): Set<String> = (prefs.getString("web_engines_off", "") ?: "").split(",").filter { it.isNotBlank() }.toSet()
+    fun setWebEnginesOff(v: Set<String>) { prefs.edit().putString("web_engines_off", v.joinToString(",")).apply() }
+    fun getWebDefault(): String = prefs.getString("web_default", "Google") ?: "Google"
+    fun setWebDefault(v: String) { prefs.edit().putString("web_default", v).apply() }
+    fun getOthersOn(): Boolean = prefs.getBoolean("others_on", false)
+    fun setOthersOn(v: Boolean) { prefs.edit().putBoolean("others_on", v).apply() }
+    fun getOthersSeconds(): Int = prefs.getInt("others_seconds", 10)
+    fun setOthersSeconds(v: Int) { prefs.edit().putInt("others_seconds", v).apply() }
+
     // Multi-search preloading: which image-search engines load their tabs
     // automatically. Disabled engines show a manual-load placeholder instead.
     fun isPreloadEnabled(engine: SearchEngine): Boolean =

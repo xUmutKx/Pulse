@@ -2181,6 +2181,10 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
 
     override fun onKeyEvent(event: android.view.KeyEvent): Boolean {
         val code = event.keyCode
+        // Pulse: the volume keys never open Circle to Search (only the bottom-edge hold does), unless switched on again on purpose
+        if ((code == android.view.KeyEvent.KEYCODE_VOLUME_UP || code == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) &&
+            !prefs.getBoolean("pulse_volume_triggers", false)
+        ) return false
         // Diagnostic: proves whether key events reach the service at all. Only the
         // trigger-relevant keys are logged to keep logcat readable (tag: CTS-HW).
         if (code == android.view.KeyEvent.KEYCODE_VOLUME_UP ||

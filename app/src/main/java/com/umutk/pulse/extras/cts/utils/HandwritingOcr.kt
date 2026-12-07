@@ -14,7 +14,7 @@ import java.net.URL
 import java.nio.FloatBuffer
 
 /**
- * A better reader for handwriting and hard text, downloaded on request (about 8 MB: PaddleOCR's PP-OCRv5 Latin line reader, ONNX).
+ * A better reader for handwriting and hard text, downloaded on request (about 8 MB model + the 18 MB runtime: PaddleOCR's PP-OCRv5 Latin line reader, ONNX).
  * The phone's own reader still finds where the text is; this one reads each line again, and its reading replaces the first one when it is surer of it.
  */
 object HandwritingOcr {
@@ -22,9 +22,12 @@ object HandwritingOcr {
     private fun dir(c: Context) = File(c.filesDir, "hwocr")
     private fun model(c: Context) = File(dir(c), "rec.onnx")
     private fun keys(c: Context) = File(dir(c), "keys.txt")
+    private fun libDir(c: Context) = File(dir(c), "lib")
+    // the ONNX runtime's native part is not in the APK either: it comes from its own Maven package (Microsoft), only this phone's ABI is unpacked
+    private const val ORT_AAR = "https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/1.19.2/onnxruntime-android-1.19.2.aar"
     private fun sp(c: Context) = c.getSharedPreferences("cts_ui", Context.MODE_PRIVATE)
 
-    fun installed(c: Context) = model(c).length() > 1_000_000 && keys(c).length() > 100
+    fun installed(c: Context) = model(c).length() > 1_000_000 && keys(c).length() > 100 && File(libDir(c), "libonnxruntime.so").length() > 1_000_000
     fun enabled(c: Context) = sp(c).getBoolean("hw_on", true) && installed(c)
     fun setEnabled(c: Context, v: Boolean) = sp(c).edit().putBoolean("hw_on", v).apply()
     fun delete(c: Context) { dir(c).deleteRecursively(); session = null }
@@ -42,9 +45,25 @@ object HandwritingOcr {
             val total = conn.contentLengthLong.coerceAtLeast(1L)
             conn.getInputStream().use { i -> tmp.outputStream().use { o ->
                 val buf = ByteArray(64 * 1024); var done = 0L
-                while (true) { val n = i.read(buf); if (n < 0) break; o.write(buf, 0, n); done += n; onProgress((done.toFloat() / total).coerceIn(0f, 1f)) }
+                while (true) { val n = i.read(buf); if (n < 0) break; o.write(buf, 0, n); done += n; onProgress(.25f * (done.toFloat() / total).coerceIn(0f, 1f)) }
             } }
             check(tmp.renameTo(model(c)))
+            // the runtime library: about 28 MB to fetch, 18 MB kept
+            val abi = android.os.Build.SUPPORTED_ABIS.firstOrNull { it in setOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86") } ?: error("abi")
+            libDir(c).mkdirs()
+            val ac = URL(ORT_AAR).openConnection().apply { connectTimeout = 20000; readTimeout = 30000 }
+            val at = ac.contentLengthLong.coerceAtLeast(1L)
+            var got = 0L
+            val counting = object : java.io.FilterInputStream(ac.getInputStream()) {
+                override fun read(b: ByteArray, off: Int, len: Int): Int { val n = super.read(b, off, len); if (n > 0) { got += n; onProgress(.25f + .75f * (got.toFloat() / at).coerceIn(0f, 1f)) }; return n }
+            }
+            java.util.zip.ZipInputStream(counting.buffered()).use { z ->
+                while (true) {
+                    val e = z.nextEntry ?: break
+                    if (e.name.startsWith("jni/$abi/") && e.name.endsWith(".so")) File(libDir(c), e.name.substringAfterLast('/')).outputStream().use { z.copyTo(it) }
+                }
+            }
+            check(File(libDir(c), "libonnxruntime.so").length() > 1_000_000 && File(libDir(c), "libonnxruntime4j_jni.so").length() > 10_000) { "runtime" }
             keys(c).writeText(chars.joinToString("\n"))
             session = null
             true
@@ -65,7 +84,35 @@ object HandwritingOcr {
     }
 
     @Volatile private var session: Pair<OrtSession, List<String>>? = null
+    @Volatile private var libsReady = false
+    private fun loadLibs(c: Context) {
+        if (libsReady) return
+        addLibraryDir(HandwritingOcr::class.java.classLoader!!, libDir(c))
+        System.load(File(libDir(c), "libonnxruntime.so").absolutePath)
+        System.load(File(libDir(c), "libonnxruntime4j_jni.so").absolutePath)
+        libsReady = true
+    }
+
+    /** Puts [dir] first in the class loader's library folders, so the runtime's own System.loadLibrary finds the downloaded library (as MlKitOcr does). */
+    private fun addLibraryDir(cl: ClassLoader, dir: File) {
+        val pl = dalvik.system.BaseDexClassLoader::class.java.getDeclaredField("pathList").apply { isAccessible = true }.get(cl)
+        val cls = pl.javaClass
+        val dirsF = cls.getDeclaredField("nativeLibraryDirectories").apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST") val dirs = (dirsF.get(pl) as List<File>).toMutableList()
+        if (dirs.none { it == dir }) dirs.add(0, dir)
+        dirsF.set(pl, dirs)
+        val sysF = cls.getDeclaredField("systemNativeLibraryDirectories").apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST") val all = ArrayList(dirs).apply { addAll(sysF.get(pl) as List<File>) }
+        val elements = if (android.os.Build.VERSION.SDK_INT >= 26) {
+            cls.getDeclaredMethod("makePathElements", List::class.java).apply { isAccessible = true }.invoke(null, all)
+        } else {
+            cls.getDeclaredMethod("makePathElements", List::class.java, File::class.java, List::class.java).apply { isAccessible = true }.invoke(null, all, null, ArrayList<java.io.IOException>())
+        }
+        cls.getDeclaredField("nativeLibraryPathElements").apply { isAccessible = true }.set(pl, elements)
+    }
+
     private fun open(c: Context): Pair<OrtSession, List<String>>? = session ?: runCatching {
+        loadLibs(c)
         val env = OrtEnvironment.getEnvironment()
         val s = env.createSession(model(c).absolutePath, OrtSession.SessionOptions().apply { setIntraOpNumThreads(2) })
         // index 0 is the blank of the CTC output, then the characters, and a space at the end

@@ -449,6 +449,39 @@ private fun SettingsRootScreen(
                         { it.getDisplayName(context) },
                         { it.iconRes },
                     )
+                    // which sources are on, which one opens first, and how long the strip of the others stays
+                    var webOff by remember { mutableStateOf(state.uiPreferences.getWebEnginesOff()) }
+                    var webDef by remember { mutableStateOf(state.uiPreferences.getWebDefault()) }
+                    var othersSec by remember { mutableStateOf(state.uiPreferences.getOthersSeconds().toFloat()) }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    webOrder.forEach { e ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable { webDef = e.name; state.uiPreferences.setWebDefault(e.name) }.padding(start = 56.dp, end = 16.dp, top = 2.dp, bottom = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = webDef == e.name, onClick = { webDef = e.name; state.uiPreferences.setWebDefault(e.name) })
+                            Text(e.getDisplayName(context), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                            Switch(
+                                checked = e.name !in webOff || e.name == webDef,
+                                onCheckedChange = { on -> webOff = if (on) webOff - e.name else webOff + e.name; state.uiPreferences.setWebEnginesOff(webOff) },
+                            )
+                        }
+                    }
+                    var othersOn by remember { mutableStateOf(state.uiPreferences.getOthersOn()) }
+                    Row(Modifier.fillMaxWidth().clickable { othersOn = !othersOn; state.uiPreferences.setOthersOn(othersOn) }.padding(start = 64.dp, end = 16.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(com.umutk.pulse.tr("Other sources at the bottom", "Altta diğer kaynaklar"), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                        Switch(checked = othersOn, onCheckedChange = { othersOn = it; state.uiPreferences.setOthersOn(it) })
+                    }
+                    Text(
+                        com.umutk.pulse.tr("Other sources strip", "Diğer kaynaklar şeridi") + ": " + (if (othersSec.toInt() == 0) com.umutk.pulse.tr("stays", "kalır") else "${othersSec.toInt()} s"),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(start = 64.dp, top = 8.dp),
+                    )
+                    Slider(
+                        value = othersSec, onValueChange = { othersSec = it }, valueRange = 0f..30f, steps = 29,
+                        onValueChangeFinished = { state.uiPreferences.setOthersSeconds(othersSec.toInt()) },
+                        modifier = Modifier.padding(start = 56.dp, end = 16.dp),
+                    )
                 }
             }
 

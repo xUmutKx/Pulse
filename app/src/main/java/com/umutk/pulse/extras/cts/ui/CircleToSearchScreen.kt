@@ -850,7 +850,7 @@ fun CircleToSearchScreen(
     // Search State
     var selectedEngine by remember(searchEngines) { mutableStateOf<SearchEngine>(searchEngines.first()) }
     var searchUrl by remember { mutableStateOf<String?>(null) }
-    var pageBackgroundColor by remember { mutableStateOf(Color.White) }
+    var pageBackgroundColor by remember { mutableStateOf(Color.Black) }
     var refreshingEngine by remember { mutableStateOf<SearchEngine?>(null) }
     var isLoading by remember { mutableStateOf(false) }
     
@@ -892,7 +892,8 @@ fun CircleToSearchScreen(
     fun samplePageBackgroundColor(view: WebView?) {
         if (view == null) return
         // AMOLED: the strip stays pure black whatever the page says (grey headers made a grey tab area)
-        if (isDarkMode) { pageBackgroundColor = Color.Black; return }
+        // Pulse: the sheets are AMOLED black from the first frame, whatever the page
+        if (isDarkMode || true) { pageBackgroundColor = Color.Black; return }
         val js = "(function(){var b=getComputedStyle(document.body).backgroundColor;" +
             "if(b==='rgba(0, 0, 0, 0)'||b==='transparent'){b=getComputedStyle(document.documentElement).backgroundColor;}" +
             "return b;})()"
@@ -1060,11 +1061,11 @@ fun CircleToSearchScreen(
     var showWebSearchPicker by remember { mutableStateOf(false) }
     var webSearchQuery by remember { mutableStateOf<String?>(null) }
     var webSearchEngine by remember { mutableStateOf<PrivacySearchEngine?>(null) }
-    var webSearchPageBg by remember { mutableStateOf(if (uiPreferences.isDarkMode()) Color.Black else Color.White) }
+    var webSearchPageBg by remember { mutableStateOf(Color.Black) }
     // the results page was scrolled a little: the other sources show as cards at the bottom
     var webScrolled by remember { mutableStateOf(false) }
     // the other sources' strip can be closed with the cross at its top right corner
-    var webOthersOff by remember { mutableStateOf(false) }
+    var webOthersOff by remember { mutableStateOf(!uiPreferences.getOthersOn()) }
     // Privacy web-search tab order: user-arranged via Additional settings → "Rearrange
     // web search tabs"; engines missing from the pref keep their default order at the end.
     // Pulse: Google first, then DuckDuckGo, then the rest in the user's order (the merged view sits before them all)
@@ -1073,12 +1074,20 @@ fun CircleToSearchScreen(
         val preferred = uiPreferences.getWebEngineOrder()?.split(",")?.mapNotNull { name ->
             all.find { it.name == name }
         } ?: emptyList()
-        val rest = preferred + all.filter { !preferred.contains(it) }
-        // the order the user arranged in the settings wins; without one, Google and DuckDuckGo lead
-        if (preferred.isNotEmpty()) rest else listOf(PrivacySearchEngine.Google, PrivacySearchEngine.DuckDuckGo) + rest.filter { it != PrivacySearchEngine.Google && it != PrivacySearchEngine.DuckDuckGo }
+        val off = uiPreferences.getWebEnginesOff()
+        val def = uiPreferences.getWebDefault()
+        val ordered = (preferred + all.filter { !preferred.contains(it) }).filter { it.name !in off || it.name == def }
+        // the default source (Google unless another is chosen) is always first; the others follow in the order the user arranged
+        val first = ordered.find { it.name == def } ?: PrivacySearchEngine.Google
+        (listOf(first) + ordered.filter { it != first })
     }
     // the merged tab (every source at once) is the first one; its layout: "stack" Google on top with the others scrolling below, "single" one column, "grid" 2 x 2
     var webMerged by remember { mutableStateOf(true) }
+    // the strip of the other sources goes away by itself after the set seconds
+    LaunchedEffect(webScrolled, webSearchEngine, webMerged) {
+        val secs = uiPreferences.getOthersSeconds()
+        if (webScrolled && !webMerged && secs > 0) { kotlinx.coroutines.delay(secs * 1000L); webScrolled = false }
+    }
     val ctsUi = remember { context.getSharedPreferences("cts_ui", android.content.Context.MODE_PRIVATE) }
     var webMergedLayout by remember { mutableStateOf(ctsUi.getString("merged_layout", "stack") ?: "stack") }
     // the picked words' bounds: the sheet opens just under them so they stay readable; the sheet's top can be dragged
@@ -1307,7 +1316,7 @@ fun CircleToSearchScreen(
             )
             if (emailRegex.matches(txt)) entities.add(SmartEntity.Email(txt, wordBounds, context.getString(R.string.cts_entity_type_email)))
             else if (upiRegex.matches(txt)) entities.add(SmartEntity.Upi(txt, wordBounds, context.getString(R.string.cts_entity_type_upi)))
-            else if (urlRegex.matches(txt)) entities.add(SmartEntity.Url(txt, wordBounds, context.getString(R.string.cts_entity_type_link)))
+            else if (urlRegex.matches(txt) && !ctsLooksLikeFileName(txt)) entities.add(SmartEntity.Url(txt, wordBounds, context.getString(R.string.cts_entity_type_link)))
         }
         detectedEntities = entities
     }
@@ -1615,7 +1624,7 @@ fun CircleToSearchScreen(
     // web-search sheet's tab strip so the two sheets never fight over the tint.
     fun sampleWebSearchPageBg(view: WebView?) {
         if (view == null) return
-        if (isDarkMode) { webSearchPageBg = Color.Black; return }
+        if (isDarkMode || true) { webSearchPageBg = Color.Black; return }
         val js = "(function(){var b=getComputedStyle(document.body).backgroundColor;" +
             "if(b==='rgba(0, 0, 0, 0)'||b==='transparent'){b=getComputedStyle(document.documentElement).backgroundColor;}" +
             "return b;})()"
@@ -2237,7 +2246,7 @@ fun CircleToSearchScreen(
                     autoLoadEngines = emptySet()
                     // Never carry the previous page's sampled tint into a new
                     // search — start clean (white) until this page is sampled.
-                    pageBackgroundColor = Color.White
+                    pageBackgroundColor = Color.Black
                     // Do NOT destroy webviews here to keep them cached if possible? 
                     // PROBABLY safer to destroy to avoid stale state from previous searches.
                     webViews.values.forEach { 
@@ -2940,7 +2949,9 @@ fun CircleToSearchScreen(
                                 onSelectionBounds = { webSelBounds = it },
                                 onWebSearch = { query ->
                                     webScrolled = false
-                                    webMerged = true
+                                    // Google opens at once (its own tab); the merged view stays one tap away
+                                    webMerged = false
+                                    webOthersOff = !uiPreferences.getOthersOn()
                                     webSheetTop = null
                                     webSearchQuery = query
                                     // the merged tab opens first with its own pages; a single source's tab loads when it is picked
@@ -3462,7 +3473,7 @@ fun CircleToSearchScreen(
                                             )
                                             if (emailRegex.matches(txt)) entities.add(SmartEntity.Email(txt, wordBounds, context.getString(R.string.cts_entity_type_email)))
                                             else if (upiRegex.matches(txt)) entities.add(SmartEntity.Upi(txt, wordBounds, context.getString(R.string.cts_entity_type_upi)))
-                                            else if (urlRegex.matches(txt)) entities.add(SmartEntity.Url(txt, wordBounds, context.getString(R.string.cts_entity_type_link)))
+                                            else if (urlRegex.matches(txt) && !ctsLooksLikeFileName(txt)) entities.add(SmartEntity.Url(txt, wordBounds, context.getString(R.string.cts_entity_type_link)))
                                         }
                                         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                                             isExtractingEntities = false
@@ -4495,6 +4506,7 @@ internal const val CTS_ANNOY_JS = """(function(){try{
 var d=document;if(window.__pulseAnnoy)return;window.__pulseAnnoy=1;
 var css='[id*=cookie-banner],[class*=cookie-banner],[id*=cookieBanner],[class*=CookieBanner],[id*=cookie_banner],[id*=cookie-notice],[id*=cookie_notice],[id*=cookie][class*=banner],[id*=cookie][role=dialog],[id*=consent-banner],[class*=consent-banner],[class*=ConsentBanner],.fc-consent-root,.fc-ab-root,#onetrust-consent-sdk,#onetrust-banner-sdk,.onetrust-pc-dark-filter,#didomi-host,.didomi-popup-backdrop,#qc-cmp2-container,.qc-cmp2-container,#CybotCookiebotDialog,#CybotCookiebotDialogBodyUnderlay,#usercentrics-root,#truste-consent-track,.truste_overlay,.truste_box_overlay,[id^=sp_message_container],.sp_veil,#cmpbox,#cmpbox2,.cmpboxBG,.osano-cm-window,.cmplz-cookiebanner,#iubenda-cs-banner,.cc-window,.cc-banner,#cookie-law-info-bar,.cookie-notice,#cookie-notice,#cookieConsent,#cookie-consent,.cookie-consent,.cookie-banner,#cookie-banner,.cookiebanner,#gdpr-banner,.gdpr-banner,.fc-consent-root,.fc-dialog-overlay,#moove_gdpr_cookie_info_bar,.js-consent-banner,[aria-label*="cookie" i][role=dialog],[class*="newsletter-popup"],[class*="NewsletterPopup"],[id*="newsletter-popup"],.modal-backdrop.show[data-cookie],#credential_picker_container,#credential_picker_iframe{display:none!important;visibility:hidden!important}html,body{overflow:auto!important;position:static!important}';
 var s=d.createElement('style');s.textContent=css;(d.head||d.documentElement).appendChild(s);
+if(/(^|\.)google\./.test(location.hostname)&&location.pathname.indexOf('/search')===0){var g=d.createElement('style');g.textContent='#searchform,#tsf,.sfbg,#sfcnt,form[role=search],header[role=banner],#gb,.gb_T,a#logo,div[jsname=SpzSbd]{display:none!important}#main,#cnt,body{padding-top:0!important;margin-top:0!important}';(d.head||d.documentElement).appendChild(g);}
 var rej=/^(reject all|reject|decline|decline all|refuse|refuse all|deny|only necessary|necessary only|use necessary cookies only|continue without accepting|tümünü reddet|reddet|yalnızca gerekli|sadece gerekli|alle ablehnen|ablehnen|tout refuser|refuser|rechazar todo|rechazar|rifiuta tutto|rifiuta)$/i;
 var acc=/^(accept all|accept|i agree|agree|got it|ok|allow all|tümünü kabul et|kabul et|kabul ediyorum|anladım|tamam|alle akzeptieren|akzeptieren|tout accepter|accepter|aceptar todo|aceptar|accetta tutto|accetta)$/i;
 var ids=['#onetrust-reject-all-handler','.ot-pc-refuse-all-handler','#didomi-notice-disagree-button','.didomi-continue-without-agreeing','#CybotCookiebotDialogBodyButtonDecline','[data-testid=uc-deny-all-button]','.cmpboxbtnno','.osano-cm-denyAll','.cmplz-deny','.iubenda-cs-reject-btn','.fc-cta-do-not-consent','[aria-label="Reject all"]','[aria-label="Tümünü reddet"]'];
@@ -4575,4 +4587,17 @@ internal fun CtsSparkle(modifier: Modifier, lit: Boolean) {
         }
         drawPath(star, androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF8AB4F8), Color.White, Color(0xFFF6AEA9)), androidx.compose.ui.geometry.Offset(c.x - k, c.y - k), androidx.compose.ui.geometry.Offset(c.x + k, c.y + k)))
     }
+}
+
+private val CTS_FILE_EXT = setOf(
+    "png", "jpg", "jpeg", "gif", "webp", "bmp", "heic", "svg", "zip", "rar", "7z", "tar", "gz", "apk", "apks", "xapk", "pdf", "doc", "docx",
+    "xls", "xlsx", "ppt", "pptx", "txt", "md", "csv", "json", "xml", "mp3", "mp4", "mkv", "avi", "mov", "flac", "wav", "ogg", "m4a", "kt", "java",
+    "py", "js", "ts", "html", "css", "exe", "bin", "img", "iso", "log", "srt", "epub", "jar", "so", "dex", "yml", "yaml", "gradle", "kts",
+)
+
+/** "Screenshot-player.png", "pulse-full.zip": a file name, not a link (no scheme, no slash, no www, and a file extension at the end). */
+internal fun ctsLooksLikeFileName(t: String): Boolean {
+    val l = t.lowercase().trim().trimEnd('.', ',', ')')
+    if ("://" in l || "/" in l || l.startsWith("www.")) return false
+    return l.substringAfterLast('.', "") in CTS_FILE_EXT
 }

@@ -165,7 +165,7 @@ fun SettingsScreen(
                 if (hwHave) {
                     SettingsToggleItem(
                         title = com.umutk.pulse.tr("Handwriting reader", "El yazısı okuyucu"),
-                        subtitle = "PP-OCRv5 · 8 MB",
+                        subtitle = "PP-OCRv5 · 26 MB",
                         icon = Icons.Default.Edit,
                         checked = hwOn,
                     ) { hwOn = it; com.umutk.pulse.extras.cts.utils.HandwritingOcr.setEnabled(context, it) }
@@ -194,7 +194,7 @@ fun SettingsScreen(
                             val pr = hwProg
                             if (pr != null) LinearProgressIndicator(progress = { pr }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
                             else Text(
-                                if (hwFail) com.umutk.pulse.tr("Failed, try again", "Olmadı, tekrar dene") else "8 MB",
+                                if (hwFail) com.umutk.pulse.tr("Failed, try again", "Olmadı, tekrar dene") else "36 MB",
                                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
