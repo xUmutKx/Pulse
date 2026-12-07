@@ -77,12 +77,50 @@ object ArtCanvas {
         if (title.isBlank()) return null
         val k = key(title, artist)
         val cache = c.getSharedPreferences("art_canvas_cache", Context.MODE_PRIVATE)
-        cache.getString(k, null)?.let { v -> val (at, u) = v.substringBefore('|') to v.substringAfter('|'); if (System.currentTimeMillis() - (at.toLongOrNull() ?: 0) < 7 * 86_400_000L) return u.ifEmpty { null } }
+        val old = cache.getString(k, null)
+        val oldUrl = old?.substringAfter('|')?.ifEmpty { null }
+        old?.let { v -> val at = v.substringBefore('|'); if (System.currentTimeMillis() - (at.toLongOrNull() ?: 0) < 7 * 86_400_000L) return local(c, oldUrl) }
+        // a song whose short clip is already on the phone plays it at once, online or not
+        if (oldUrl != null && clipOf(c, oldUrl).length() > 0) return local(c, oldUrl)
         var url: String? = null
         if (apple(c)) url = runCatching { appleMotion(title, artist, album) }.getOrNull()
         if (url == null && spotify(c) && spDc(c).isNotBlank()) url = runCatching { spotifyCanvas(c, title, artist) }.getOrNull()
+        // nothing came back (offline, or the service did not answer): the address known before stays
+        if (url == null && oldUrl != null) return local(c, oldUrl)
         cache.edit().putString(k, "${System.currentTimeMillis()}|${url.orEmpty()}").apply()
-        return url
+        return local(c, url)
+    }
+
+    /** The short clip kept on the phone for the canvas at [url] (the first seconds, no sound). */
+    fun clipOf(c: Context, url: String): java.io.File = java.io.File(java.io.File(c.filesDir, "canvas_clips").apply { mkdirs() }, Integer.toHexString(url.hashCode()) + "_" + url.length + ".mp4")
+    /** The canvas to play: its clip on the phone when it has one, else the address. */
+    private fun local(c: Context, url: String?): String? = url?.let { u -> clipOf(c, u).takeIf { it.length() > 0 }?.let { Uri.fromFile(it).toString() } ?: u }
+
+    private val saving = java.util.Collections.synchronizedSet(HashSet<String>())
+    /**
+     * Keeps the first three seconds of the canvas at [url] on the phone (H.264, no sound, about a few hundred KB), so it plays from there next time,
+     * with no data and offline. Runs once per address; must be called on the main thread (the converter's own thread).
+     */
+    @OptIn(UnstableApi::class)
+    fun saveClip(c: Context, url: String) {
+        if (!url.startsWith("http")) return
+        val f = clipOf(c, url)
+        if (f.length() > 0 || !saving.add(url)) return
+        val tmp = java.io.File(f.path + ".part").apply { delete() }
+        runCatching {
+            val item = MediaItem.Builder().setUri(url)
+                .setClippingConfiguration(MediaItem.ClippingConfiguration.Builder().setEndPositionMs(3000).build()).build()
+            val edited = androidx.media3.transformer.EditedMediaItem.Builder(item).setRemoveAudio(true).build()
+            androidx.media3.transformer.Transformer.Builder(c.applicationContext).setVideoMimeType(androidx.media3.common.MimeTypes.VIDEO_H264)
+                .addListener(object : androidx.media3.transformer.Transformer.Listener {
+                    override fun onCompleted(composition: androidx.media3.transformer.Composition, exportResult: androidx.media3.transformer.ExportResult) {
+                        if (tmp.length() > 0) tmp.renameTo(f) else tmp.delete(); saving.remove(url)
+                    }
+                    override fun onError(composition: androidx.media3.transformer.Composition, exportResult: androidx.media3.transformer.ExportResult, exportException: androidx.media3.transformer.ExportException) {
+                        tmp.delete(); saving.remove(url)
+                    }
+                }).build().start(edited, tmp.path)
+        }.onFailure { tmp.delete(); saving.remove(url) }
     }
 
     // ---------------- Apple Music ----------------
@@ -353,7 +391,11 @@ fun ArtCanvasLayer(u: String, playing: Boolean, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
     val player = remember(ctx) { ExoPlayer.Builder(ctx).build().apply { volume = 0f; repeatMode = Player.REPEAT_MODE_ONE } }
     DisposableEffect(player) { onDispose { player.release() } }
-    LaunchedEffect(u) { player.stop(); player.setMediaItem(MediaItem.fromUri(u)); player.prepare(); player.playWhenReady = playing }
+    LaunchedEffect(u) {
+        player.stop(); player.setMediaItem(MediaItem.fromUri(u)); player.prepare(); player.playWhenReady = playing
+        // a canvas from the web is kept as a short clip after a moment, and the next time it plays from the phone
+        if (u.startsWith("http")) { kotlinx.coroutines.delay(1500); ArtCanvas.saveClip(ctx, u) }
+    }
     LaunchedEffect(playing) { player.playWhenReady = playing }
     Box(modifier.fillMaxSize()) {
         AndroidView({ c -> PlayerView(c).apply { useController = false; this.player = player; resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM; setShutterBackgroundColor(android.graphics.Color.TRANSPARENT) } },
