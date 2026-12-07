@@ -125,7 +125,9 @@ internal fun CtsImageAi(bmp: Bitmap, makeWeb: (android.content.Context) -> WebVi
     val lang = if (turkish) "tr" else "en"
     var ask by remember(bmp) { mutableStateOf("") }
     var q by remember(bmp) { mutableStateOf(CtsImageAsk.prompt("", turkish)) }
-    var aiTall by remember(bmp) { mutableStateOf(true) }
+    var aiTall by remember(bmp) { mutableStateOf(false) }
+    // Lens-like tabs: everything (the AI folded on top), only the visual matches, only the web
+    var tab by remember(bmp) { mutableStateOf(0) }
     var aiView by remember { mutableStateOf<WebView?>(null) }
     var lensView by remember { mutableStateOf<WebView?>(null) }
     var page by remember(bmp) { mutableStateOf<Pair<String, String>?>(null) }
@@ -145,7 +147,9 @@ internal fun CtsImageAi(bmp: Bitmap, makeWeb: (android.content.Context) -> WebVi
             if (w.url?.contains("udm=50") == true) return@LaunchedEffect
         }
     }
-    fun send() { if (ask.isNotBlank()) { q = CtsImageAsk.prompt(ask, turkish || CtsOwnData.isTurkish(ask)); aiTall = true } }
+    val matchesNow = rememberLensMatches(lensView)
+    val matches = matchesNow
+    fun send() { if (ask.isNotBlank()) { q = CtsImageAsk.prompt(ask, turkish || CtsOwnData.isTurkish(ask)); aiTall = true; tab = 0 } }
 
     Column(Modifier.fillMaxSize().background(Color.Black).verticalScroll(rememberScrollState())) {
         // the drawn part, small, and the line to ask about it
@@ -160,8 +164,14 @@ internal fun CtsImageAi(bmp: Bitmap, makeWeb: (android.content.Context) -> WebVi
             }
             if (ask.isNotBlank()) Box(Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).background(link).clickable { send() }, contentAlignment = Alignment.Center) { PIcon("send", Color.Black, 16.dp) }
         }
-        // the AI answer
-        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).clip(RoundedCornerShape(18.dp)).border(1.dp, line, RoundedCornerShape(18.dp)).animateContentSize()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 10.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+            listOf(tr("All", "Tümü"), tr("Visual matches", "Görsel eşleşmeler"), tr("Web", "Web")).forEachIndexed { i, t ->
+                Text(t, color = if (tab == i) Color.Black else ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(if (tab == i) link else card).border(1.dp, if (tab == i) link else line, RoundedCornerShape(16.dp)).clickable { tab = i }.padding(horizontal = 14.dp, vertical = 7.dp))
+            }
+        }
+        // the AI answer (folded to a few lines until opened), in "All" only; its hidden page keeps working in every tab
+        Column(Modifier.fillMaxWidth().then(if (tab == 0) Modifier.padding(horizontal = 12.dp) else Modifier.height(0.dp).clipToBounds()).clip(RoundedCornerShape(18.dp)).border(1.dp, line, RoundedCornerShape(18.dp)).animateContentSize()) {
             Row(Modifier.fillMaxWidth().clickable { aiTall = !aiTall }.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 CtsSparkle(Modifier.size(18.dp), true)
                 Spacer(Modifier.width(8.dp))
@@ -178,18 +188,17 @@ internal fun CtsImageAi(bmp: Bitmap, makeWeb: (android.content.Context) -> WebVi
                 PIcon(if (aiTall) "up" else "down", sub, 16.dp)
             }
             // the answer page works unseen; its answer text is shown in Pulse's own letters (the page shows only when no text could be read)
-            val ans = rememberCtsAnswer(aiView, "img:" + q, q)
-            if (ans.failed) Box(Modifier.fillMaxWidth().height(if (aiTall) 520.dp else 300.dp)) {
-                AndroidView(factory = { c -> (aiView ?: makeWeb(c).also { aiView = it }).also { (it.parent as? android.view.ViewGroup)?.removeView(it) } }, modifier = Modifier.fillMaxSize())
-            } else {
-                Box(Modifier.fillMaxWidth().height(0.dp).clipToBounds()) {
-                    AndroidView(factory = { c -> makeWeb(c).also { aiView = it } }, modifier = Modifier.fillMaxWidth().requiredHeight(760.dp).graphicsLayer { alpha = 0f })
-                }
-                CtsAnswerText(ans.text, aiTall)
+            var retry by remember(q) { mutableStateOf(0) }
+            val ans = rememberCtsAnswer(aiView, "img:" + q + "#" + retry, q)
+            // Google's page is never shown: only the text read from it, else Pulse's own answer
+            Box(Modifier.fillMaxWidth().height(0.dp).clipToBounds()) {
+                AndroidView(factory = { c -> makeWeb(c).also { aiView = it } }, modifier = Modifier.fillMaxWidth().requiredHeight(760.dp).graphicsLayer { alpha = 0f })
             }
+            val seen = matchesNow?.take(8)?.joinToString("\n") { it.title + " (" + it.host + ")" }.orEmpty()
+            CtsAiBody(ans, q, seen, aiTall) { retry++; aiView?.url?.let { u -> aiView?.loadUrl(u) } }
         }
         // what Lens finds for the same picture
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (tab != 2) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             PIcon("image", sub, 18.dp); Spacer(Modifier.width(8.dp))
             Text(tr("Visual matches", "Görsel eşleşmeler"), color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             Box(Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).clickable { lensView?.url?.takeIf { it.startsWith("http") }?.let { ctsOpenInBrowser(ctx, it) } }, contentAlignment = Alignment.Center) { PIcon("globe", sub, 18.dp) }
@@ -200,8 +209,8 @@ internal fun CtsImageAi(bmp: Bitmap, makeWeb: (android.content.Context) -> WebVi
             if (pg != null) AndroidView(factory = { c -> makeWeb(c).also { lensView = it; it.loadDataWithBaseURL(pg.first, pg.second, "text/html", "utf-8", null) } },
                 modifier = Modifier.fillMaxWidth().requiredHeight(1400.dp).graphicsLayer { alpha = 0f })
         }
-        val matches = rememberLensMatches(lensView)
-        if (matches == null) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), color = link, trackColor = line)
+        if (tab == 2) Unit
+        else if (matches == null) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), color = link, trackColor = line)
         else if (matches.isEmpty()) Text(tr("No visual matches", "Görsel eşleşme yok"), color = sub, fontSize = 14.sp, modifier = Modifier.padding(16.dp))
         else Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
             matches.chunked(2).forEach { row ->
@@ -220,7 +229,7 @@ internal fun CtsImageAi(bmp: Bitmap, makeWeb: (android.content.Context) -> WebVi
         }
         // the web about what the picture shows: the best match's title searched on Google, DuckDuckGo, Brave and Mojeek, woven together
         val about = matches?.firstOrNull { it.title.length > 3 }?.title
-        if (about != null) {
+        if (about != null && tab != 1) {
             var web by remember(about) { mutableStateOf<CtsOwnData.Page?>(null) }
             LaunchedEffect(about) { web = runCatching { CtsOwnData.load(about) }.getOrNull() }
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {

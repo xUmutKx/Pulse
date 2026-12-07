@@ -316,17 +316,15 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                     PIcon(if (aiTall) "up" else "down", sub, 16.dp)
                 }
                 // the answer page loads unseen; only its answer text is shown, in Pulse's own letters (the page itself shows only if no text could be read)
-                val ans = rememberCtsAnswer(aiView, aiUrl, aiQ)
-                if (ans.failed) Box(Modifier.fillMaxWidth().height(if (aiTall) 560.dp else 340.dp)) {
-                    AndroidView(factory = { c -> makeWeb(c).apply { tag = aiUrl; loadUrl(aiUrl); aiView = this } }, update = { w -> if (w.tag != aiUrl) { w.tag = aiUrl; w.loadUrl(aiUrl) } }, modifier = Modifier.fillMaxSize())
-                } else {
-                    // clipped: the hidden page must not catch the touches of the list (it stole the scroll and its fling)
-                    Box(Modifier.fillMaxWidth().height(0.dp).clipToBounds()) {
-                        AndroidView(factory = { c -> makeWeb(c).apply { tag = aiUrl; loadUrl(aiUrl); aiView = this } }, update = { w -> if (w.tag != aiUrl) { w.tag = aiUrl; w.loadUrl(aiUrl) } },
-                            modifier = Modifier.fillMaxWidth().requiredHeight(760.dp).graphicsLayer { alpha = 0f })
-                    }
-                    CtsAnswerText(ans.text, aiTall)
+                var retry by remember(aiUrl) { mutableStateOf(0) }
+                val ans = rememberCtsAnswer(aiView, aiUrl + "#" + retry, aiQ)
+                // the page always works unseen (Pulse shows only its text); clipped so it never catches the list's touches
+                Box(Modifier.fillMaxWidth().height(0.dp).clipToBounds()) {
+                    AndroidView(factory = { c -> makeWeb(c).apply { tag = aiUrl; loadUrl(aiUrl); aiView = this } }, update = { w -> if (w.tag != aiUrl) { w.tag = aiUrl; w.loadUrl(aiUrl) } },
+                        modifier = Modifier.fillMaxWidth().requiredHeight(760.dp).graphicsLayer { alpha = 0f })
                 }
+                val found = page?.let { pg -> (listOf(pg.abstract) + pg.hits.take(6).map { it.title + ": " + it.snippet }).filter { it.isNotBlank() }.joinToString("\n") }.orEmpty()
+                CtsAiBody(ans, aiQ, found, aiTall) { retry++; aiView?.loadUrl(aiUrl) }
             }
         }
         val p = page
@@ -472,9 +470,9 @@ internal fun CtsAnswerText(text: String, tall: Boolean) {
         androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 18.dp), color = Color(0xFF8AB4F8), trackColor = Color(0xFF262626))
         return
     }
-    var open by remember(text.take(60)) { mutableStateOf(tall) }
+    var open by remember(text.take(60), tall) { mutableStateOf(tall) }
     androidx.compose.foundation.text.selection.SelectionContainer {
-        Text(text, color = Color.White, fontSize = 15.sp, lineHeight = 22.sp, maxLines = if (open) Int.MAX_VALUE else 12, overflow = TextOverflow.Ellipsis,
+        Text(text, color = Color.White, fontSize = 15.sp, lineHeight = 22.sp, maxLines = if (open) Int.MAX_VALUE else 5, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 14.dp).padding(bottom = 14.dp))
     }
 }
@@ -557,6 +555,44 @@ internal fun CtsHistoryPage(onPick: (String) -> Unit, onClose: () -> Unit) {
                     Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { CtsHistory.remove(c, e.text); list = CtsHistory.all(c) }, contentAlignment = Alignment.Center) { PIcon("close", sub, 16.dp) }
                 }
             }
+        }
+    }
+}
+
+
+/**
+ * Pulse's own answer when no answer text could be read from the hidden page: the phone's own AI model (when one is set in Pulse AI)
+ * answers from the question and what the search found. Google's page itself is never shown. Empty while it works, null when no model is set.
+ */
+@Composable
+internal fun rememberOwnAnswer(enabled: Boolean, q: String, found: String): String? {
+    val c = androidx.compose.ui.platform.LocalContext.current
+    var out by remember(enabled, q) { mutableStateOf<String?>("") }
+    LaunchedEffect(enabled, q) {
+        if (!enabled) return@LaunchedEffect
+        if (com.umutk.pulse.extras.ai.AiEngine.chosenPath(c) == null) { out = null; return@LaunchedEffect }
+        val tr = CtsOwnData.isTurkish(q)
+        val sys = if (tr) "Kısa ve doğru cevap ver. Soru veya problemse adım adım çöz. Türkçe yaz." else "Answer briefly and correctly. Solve questions or problems step by step."
+        val prompt = q.take(1500) + if (found.isNotBlank()) (if (tr) "\n\nWeb'den bulunanlar:\n" else "\n\nFound on the web:\n") + found.take(2500) else ""
+        val ok = withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.umutk.pulse.extras.ai.AiEngine.start(c, sys) }.getOrDefault(false) }
+        if (!ok) { out = null; return@LaunchedEffect }
+        val sb = StringBuilder()
+        runCatching { com.umutk.pulse.extras.ai.AiEngine.ask(c, prompt, 700).collect { sb.append(it); out = sb.toString() } }
+        if (sb.isEmpty()) out = null
+    }
+    return out
+}
+
+/** The AI box's body: the read answer, else Pulse's own (the phone's model), else a quiet "no answer" with a retry. */
+@Composable
+internal fun CtsAiBody(ans: CtsAnswer, q: String, found: String, tall: Boolean, onRetry: () -> Unit) {
+    val own = rememberOwnAnswer(ans.failed, q, found)
+    when {
+        !ans.failed -> CtsAnswerText(ans.text, tall)
+        own != null -> CtsAnswerText(own, tall)
+        else -> Row(Modifier.fillMaxWidth().clickable { onRetry() }.padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("No answer", "Cevap yok"), color = Color(0xFF9AA0A6), fontSize = 14.sp, modifier = Modifier.weight(1f))
+            PIcon("redo", Color(0xFF9AA0A6), 18.dp)
         }
     }
 }
