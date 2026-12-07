@@ -112,6 +112,9 @@ class AppDrawerAdapter(
 
     fun canReorderFolderAt(position: Int): Boolean = query.isBlank() && displayItems.getOrNull(position) is FolderEntry
 
+    /** The folder shown at [position], or null. */
+    fun folderAt(position: Int): FolderEntry? = displayItems.getOrNull(position) as? FolderEntry
+
     fun moveFolder(from: Int, to: Int): Boolean {
         if (!canReorderFolderAt(from) || !canReorderFolderAt(to)) return false
         val moving = displayItems.removeAt(from)

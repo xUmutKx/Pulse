@@ -114,6 +114,8 @@ class DrawerController(
     private var heldMenu: SupernovaPopupMenu? = null
     private var reorderCenterY = 0f
     private var reorderFolder: AppDrawerAdapter.FolderEntry? = null
+    private var hoverFolderView: View? = null
+    private var hoverFolder: AppDrawerAdapter.FolderEntry? = null
     private val reorderHelper = ItemTouchHelper(object : ItemTouchHelper.Callback() {
         override fun isLongPressDragEnabled() = false
         override fun isItemViewSwipeEnabled() = false
@@ -149,6 +151,24 @@ class DrawerController(
                 val at = IntArray(2)
                 viewHolder.itemView.getLocationOnScreen(at)
                 reorderCenterY = at[1] + viewHolder.itemView.height / 2f
+                // an app held over a folder: the folder grows a little, so it is clear the app goes in when let go
+                if (reorderApp != null) {
+                    val cx = viewHolder.itemView.x + viewHolder.itemView.width / 2f; val cy = viewHolder.itemView.y + viewHolder.itemView.height / 2f
+                    var over: View? = null
+                    for (k in 0 until recyclerView.childCount) {
+                        val ch = recyclerView.getChildAt(k)
+                        if (ch === viewHolder.itemView) continue
+                        val pos = recyclerView.getChildAdapterPosition(ch)
+                        if (adapter.folderAt(pos) == null) continue
+                        if (cx >= ch.left && cx <= ch.right && cy >= ch.top && cy <= ch.bottom) { over = ch; break }
+                    }
+                    if (over !== hoverFolderView) {
+                        hoverFolderView?.animate()?.scaleX(1f)?.scaleY(1f)?.setDuration(120)?.start()
+                        over?.animate()?.scaleX(1.14f)?.scaleY(1.14f)?.setDuration(120)?.start()
+                        hoverFolderView = over
+                        hoverFolder = over?.let { adapter.folderAt(recyclerView.getChildAdapterPosition(it)) }
+                    }
+                }
             }
         }
 
@@ -168,6 +188,15 @@ class DrawerController(
             reorderCenterY = 0f
             val folder = reorderFolder
             reorderFolder = null
+            val into = hoverFolder
+            hoverFolderView?.animate()?.scaleX(1f)?.scaleY(1f)?.setDuration(120)?.start()
+            hoverFolderView = null; hoverFolder = null
+            // an app let go over a folder goes into it (the drawer's own order is left as it was)
+            if (app != null && into != null) {
+                runCatching { heldMenu?.dismiss() }; heldMenu = null
+                viewModel.setGroupMembership(into.group.id, mapOf(com.supernova.launcher.data.GroupPick.App(app) to true))
+                return
+            }
             // the menu opened at the hold stays when the item was put down where it was
             val menuUp = heldMenu?.isShowing == true
             // the finger is up and nothing moved: the menu becomes a normal one (an outside tap or back closes it)
@@ -207,7 +236,8 @@ class DrawerController(
                 reorderApp = app
                 holder.itemView.parent?.requestDisallowInterceptTouchEvent(true)
                 reorderHelper.startDrag(holder)
-                heldMenu = runCatching { onAppMenu?.invoke(holder.itemView, app) }.getOrNull()
+                // the menu opens when the app is let go where it was (a menu shown at the hold took the touch and the drag stopped)
+                heldMenu = null
                 true
             }
         }
@@ -221,7 +251,7 @@ class DrawerController(
                 reorderFolder = folder
                 holder.itemView.parent?.requestDisallowInterceptTouchEvent(true)
                 reorderHelper.startDrag(holder)
-                heldMenu = runCatching { onFolderMenu?.invoke(holder.itemView, folder.group, folder.members) }.getOrNull()
+                heldMenu = null
                 true
             }
         }
