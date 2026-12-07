@@ -217,6 +217,7 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
     var cur by remember(query) { mutableStateOf(query) }
     var edit by remember(query) { mutableStateOf(query) }
     val ctxH = androidx.compose.ui.platform.LocalContext.current
+    remember { CtsOpt.load(ctxH) }
     LaunchedEffect(cur) { if (cur.isNotBlank()) CtsHistory.add(ctxH, cur) }
     // Material 3 on AMOLED: black page, tonal surface cards, Google-blue links
     val ink = Color(0xFFE8EAED); val sub = Color(0xFF9AA0A6); val card = Color(0xFF16181B); val line = Color(0xFF2A2D31); val link = Color(0xFF8AB4F8)
@@ -231,6 +232,8 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
     // Lens-like tabs: everything, only the pictures (visual matches), only the web
     var tab by remember(cur) { mutableStateOf(0) }
     var aiTall by remember(cur) { mutableStateOf(false) }
+    // the AI box is shut until its name is tapped: only then is the answer asked for (one search line on the page, the AI's own line inside the box)
+    val aiOpen = tab == 3
     var aiView by remember { mutableStateOf<WebView?>(null) }
     val ctxNow = androidx.compose.ui.platform.LocalContext.current
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { CtsSpeak.stop() } }
@@ -261,7 +264,7 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
         }
         item(key = "tabs") {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(tr("All", "Tümü"), tr("Visual matches", "Görsel eşleşmeler"), tr("Web", "Web")).forEachIndexed { i, t ->
+                listOf(tr("All", "Tümü"), tr("Visual matches", "Görsel eşleşmeler"), tr("Web", "Web"), "AI").forEachIndexed { i, t ->
                     Text(t, color = if (tab == i) Color.Black else ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(if (tab == i) link else card).border(1.dp, if (tab == i) link else line, RoundedCornerShape(16.dp)).clickable { tab = i }.padding(horizontal = 14.dp, vertical = 7.dp))
                 }
@@ -277,24 +280,8 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                 }
             }
         }
-        // the question line: ask about the picture or the drawn part
-        item(key = "ask") {
-            Row(Modifier.fillMaxWidth().padding(12.dp).clip(RoundedCornerShape(24.dp)).background(card).border(1.dp, line, RoundedCornerShape(24.dp)).padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                CIc("chat", sub, 18.dp)
-                Spacer(Modifier.width(10.dp))
-                Box(Modifier.weight(1f)) {
-                    if (ask.isEmpty()) Text(tr("Ask about this", "Bununla ilgili sor"), color = sub, fontSize = 15.sp)
-                    BasicTextField(ask, { ask = it }, singleLine = true, textStyle = TextStyle(color = ink, fontSize = 15.sp), cursorBrush = SolidColor(link),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                        keyboardActions = KeyboardActions(onSend = { if (ask.isNotBlank()) { aiQ = "$cur — ${ask.trim()}" + CtsOpt.aiNote(ctxH, CtsOwnData.isTurkish(ask)); aiTall = true } }),
-                        modifier = Modifier.fillMaxWidth())
-                }
-                if (ask.isNotBlank()) Box(Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).background(link).clickable { aiQ = "$cur — ${ask.trim()}" + CtsOpt.aiNote(ctxH, CtsOwnData.isTurkish(ask)); aiTall = true }, contentAlignment = Alignment.Center) { CIc("send", Color.Black, 16.dp) }
-            }
-        }
         // the sources, each with its logo: Google first (the default), all of them woven, or one of the others alone
-        if (tab != 1) item(key = "sources") {
+        if (tab == 0 || tab == 2) item(key = "sources") {
             androidx.compose.foundation.lazy.LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 10.dp)) {
                 val all = listOf("All" to "") + CtsOwnData.SOURCES
                 items(all, key = { "src_" + it.first }) { (name, host) ->
@@ -309,12 +296,13 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
             }
         }
         // Google's AI answer, in a box of its own on top
-        if (tab == 0) item(key = "ai") {
+        if (tab == 3) item(key = "ai") {
             Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).clip(RoundedCornerShape(18.dp)).border(1.dp, line, RoundedCornerShape(18.dp)).animateContentSize()) {
-                Row(Modifier.fillMaxWidth().clickable { aiTall = !aiTall }.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    CtsSparkle(Modifier.size(18.dp), true)
+                Row(Modifier.fillMaxWidth().clickable { aiTall = !aiTall }.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CtsSparkle(Modifier.size(20.dp), true)
                     Spacer(Modifier.width(8.dp))
-                    Text(tr("AI answer", "Yapay zekâ cevabı"), color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Text("Google AI", color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    if (aiOpen) {
                     // read the answer aloud
                     Box(Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).clickable {
                         val w = aiView ?: return@clickable
@@ -327,7 +315,24 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                     Box(Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).clickable { ctsOpenInBrowser(ctxNow, aiUrl) }, contentAlignment = Alignment.Center) { CIc("globe", sub, 18.dp) }
                     Spacer(Modifier.width(4.dp))
                     CIc(if (aiTall) "up" else "down", sub, 16.dp)
+                    }
                 }
+                if (aiOpen) {
+                // ask about the picture or the drawn part
+
+            Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp).padding(bottom = 8.dp).clip(RoundedCornerShape(24.dp)).background(card).border(1.dp, line, RoundedCornerShape(24.dp)).padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                CIc("chat", sub, 18.dp)
+                Spacer(Modifier.width(10.dp))
+                Box(Modifier.weight(1f)) {
+                    if (ask.isEmpty()) Text(tr("Ask Google AI", "Google AI'ya sor"), color = sub, fontSize = 15.sp)
+                    BasicTextField(ask, { ask = it }, singleLine = true, textStyle = TextStyle(color = ink, fontSize = 15.sp), cursorBrush = SolidColor(link),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                        keyboardActions = KeyboardActions(onSend = { if (ask.isNotBlank()) { aiQ = "$cur — ${ask.trim()}" + CtsOpt.aiNote(ctxH, CtsOwnData.isTurkish(ask)); aiTall = true; tab = 3 } }),
+                        modifier = Modifier.fillMaxWidth())
+                }
+                if (ask.isNotBlank()) Box(Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).background(link).clickable { aiQ = "$cur — ${ask.trim()}" + CtsOpt.aiNote(ctxH, CtsOwnData.isTurkish(ask)); aiTall = true; tab = 3 }, contentAlignment = Alignment.Center) { CIc("send", Color.Black, 16.dp) }
+            }
                 // the answer page loads unseen; only its answer text is shown, in Pulse's own letters (the page itself shows only if no text could be read)
                 var retry by remember(aiUrl) { mutableStateOf(0) }
                 val ans = rememberCtsAnswer(aiView, aiUrl + "#" + retry, aiQ)
@@ -338,6 +343,7 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                 }
                 val found = page?.let { pg -> (listOf(pg.abstract) + pg.hits.take(6).map { it.title + ": " + it.snippet }).filter { it.isNotBlank() }.joinToString("\n") }.orEmpty()
                 CtsAiBody(ans, aiQ, found, aiTall) { retry++; aiView?.loadUrl(aiUrl) }
+                }
             }
         }
         val p = page
@@ -350,7 +356,7 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                 }
             }
             val shownHits = if (source == "All") p.hits else p.by[source].orEmpty().ifEmpty { p.hits }
-            if (tab != 1) items(shownHits, key = { "h_" + it.url }) { h ->
+            if (tab == 0 || tab == 2) items(shownHits, key = { "h_" + it.url }) { h ->
                 // each result a tonal card (Material 3), the link opens inside CTS
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp).clip(RoundedCornerShape(18.dp)).background(card).clickable { onOpen(h.url) }.padding(horizontal = 14.dp, vertical = 12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -367,7 +373,7 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
             // the pictures: a row and a half, all of them once opened
             // the pictures as Google Lens shows its visual matches: two columns of rounded cards, the picture over its site and title;
             // in "All" a row and a half, the rest on a tap; their own tab shows them all
-            if (p.pics.isNotEmpty() && tab != 2) item(key = "pics") {
+            if (p.pics.isNotEmpty() && (tab == 0 || tab == 1)) item(key = "pics") {
                 val all = tab == 1 || picsOpen
                 Column(Modifier.fillMaxWidth().padding(top = 8.dp).animateContentSize()) {
                     if (tab == 0) Row(Modifier.fillMaxWidth().clickable { picsOpen = !picsOpen }.padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -398,7 +404,7 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                     }
                 }
             }
-            if (p.hits.isEmpty() && p.pics.isEmpty()) item(key = "none") { Text(tr("No results", "Sonuç yok"), color = sub, fontSize = 14.sp, modifier = Modifier.padding(24.dp)) }
+            if (tab != 3 && p.hits.isEmpty() && p.pics.isEmpty()) item(key = "none") { Text(tr("No results", "Sonuç yok"), color = sub, fontSize = 14.sp, modifier = Modifier.padding(24.dp)) }
         }
     }
 }

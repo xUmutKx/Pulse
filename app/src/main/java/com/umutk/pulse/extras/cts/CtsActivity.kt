@@ -216,6 +216,9 @@ private fun CtsHome(close: () -> Unit) {
                 SetRow(ic("search"), tr("Search with", "Şununla ara"), null, { o.searchWith = !o.searchWith; o.save(ctx) }) {
                     PSwitch(o.searchWith, { o.searchWith = it; o.save(ctx) })
                 }
+                SetRow(ic("globe"), tr("Open results in the search", "Sonuçları aramanın içinde aç"), null, { o.openInSheet = !o.openInSheet; o.save(ctx) }) {
+                    PSwitch(o.openInSheet, { o.openInSheet = it; o.save(ctx) })
+                }
                 SetRow(ic("phone"), tr("Phone and app in the question", "Soruda telefon ve uygulama"), null, { o.aiDeviceInfo = !o.aiDeviceInfo; o.save(ctx) }) {
                     PSwitch(o.aiDeviceInfo, { o.aiDeviceInfo = it; o.save(ctx) })
                 }

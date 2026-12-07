@@ -3064,6 +3064,15 @@ fun CircleToSearchScreen(
                     }
                     Spacer(modifier = Modifier.weight(1f))
 
+                    // Pulse: the page shown now straight into the browser, one tap
+                    Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(40.dp).background(Color.Black.copy(alpha = 0.35f), CircleShape))
+                        IconButton(modifier = Modifier.size(56.dp), onClick = {
+                            val currentUrl = webViews[selectedEngine]?.url ?: searchUrl
+                            if (currentUrl != null) ctsOpenInBrowser(context, currentUrl)
+                        }) { Icon(Icons.Default.OpenInNew, contentDescription = stringResource(R.string.cts_menu_open_in_browser), tint = Color.White) }
+                    }
+
                     // Action Button (Menu)
                     Box(
                         modifier = Modifier.size(64.dp),
@@ -4344,7 +4353,8 @@ fun CircleToSearchScreen(
                                 val gap = 8.dp
                                 when (webMergedLayout) {
                                     "own" -> CtsOwnResults(currentQuery, { c -> createPrivacyWebView(c) }) { url ->
-                                        // a result opens in the main source's page of this sheet
+                                        // a result opens in the browser (the default); in the sheet's own page only when that was chosen
+                                        if (!CtsOpt.openInSheet) { ctsOpenInBrowser(context, url); return@CtsOwnResults }
                                         val eng = webSearchEngine ?: webSearchEngines.first()
                                         webSearchEngine = eng
                                         if (!webSearchInitialized.contains(eng)) webSearchInitialized.add(eng)

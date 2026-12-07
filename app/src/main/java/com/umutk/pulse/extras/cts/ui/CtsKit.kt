@@ -94,18 +94,20 @@ internal object CtsOpt {
     var translateAll by mutableStateOf(true)
     /** The "Search with" row of places (Google, Images, YouTube, Maps, Play, Wikipedia…) under the search line; off by default. */
     var searchWith by mutableStateOf(false)
+    /** A result opens inside the search sheet (off: in the browser, the default). */
+    var openInSheet by mutableStateOf(false)
     private var loaded = false
     fun load(c: Context) {
         if (loaded) return
         val s = p(c)
         landDim = s.getBoolean("land_dim", false); landFloatKb = s.getBoolean("land_float_kb", false)
         aiDeviceInfo = s.getBoolean("ai_device", false); colourLogos = s.getBoolean("colour_logos", false)
-        translateAll = s.getBoolean("translate_all", true); searchWith = s.getBoolean("search_with", false)
+        translateAll = s.getBoolean("translate_all", true); searchWith = s.getBoolean("search_with", false); openInSheet = s.getBoolean("open_in_sheet", false)
         loaded = true
     }
     fun save(c: Context) {
         p(c).edit().putBoolean("land_dim", landDim).putBoolean("land_float_kb", landFloatKb).putBoolean("ai_device", aiDeviceInfo)
-            .putBoolean("colour_logos", colourLogos).putBoolean("translate_all", translateAll).putBoolean("search_with", searchWith).apply()
+            .putBoolean("colour_logos", colourLogos).putBoolean("translate_all", translateAll).putBoolean("search_with", searchWith).putBoolean("open_in_sheet", openInSheet).apply()
     }
 
     /** Searches made with no connection: kept to run later. */
