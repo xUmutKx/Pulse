@@ -62,6 +62,11 @@ fun TaskManagerWindow() {
             "details" -> DetailsPage(); "services" -> ServicesPage(); else -> ProcessesPage()
         }
     }
+    // Windows 11: the window's body is left see-through (over the Mica frame) instead of passing through the dark-glass filter, which turned every
+    // see-through colour solid: the search box came out white with white text, and the heat of the CPU and memory cells a flat bright blue
+    val deskWin = LocalDesktopWin.current
+    val w11 = T.id == "win11" && !T.material
+    androidx.compose.runtime.DisposableEffect(deskWin, w11) { if (w11) deskWin?.glass = true; onDispose { if (w11) deskWin?.glass = false } }
     if (T.id == "win11" || T.material) {
         // the rail: an icon for each page, the open one marked with the accent bar at its edge, as in Windows 11
         Row(Modifier.fillMaxSize()) {
@@ -70,7 +75,8 @@ fun TaskManagerWindow() {
                     val on = page == id
                     Box(Modifier.size(40.dp).clip(RoundedCornerShape(6.dp)).background(if (on) Look.accent.copy(alpha = .18f) else androidx.compose.ui.graphics.Color.Transparent).clickable { page = id }, contentAlignment = Alignment.Center) {
                         if (on) Box(Modifier.align(Alignment.CenterStart).width(3.dp).height(16.dp).clip(RoundedCornerShape(2.dp)).background(Look.accent))
-                        PIcon(id, if (on) Look.accent else T.sub, 22.dp)
+                        // the thin line icons of the real Task Manager's rail, in one colour (the accent for the open page)
+                        androidx.compose.runtime.CompositionLocalProvider(com.umutk.pulse.LocalIconStyleOverride provides "line") { PIcon(id, if (on) Look.accent else T.text, 20.dp) }
                     }
                 }
             }
