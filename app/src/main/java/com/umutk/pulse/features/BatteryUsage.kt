@@ -85,6 +85,17 @@ fun BatteryUsageCard() {
             }
             PSwitch(on, { on = it; ServiceJanitor.setOn(ctx, it) })
         }
+        if (on) {
+            var night by remember { mutableStateOf(ServiceJanitor.night(ctx)) }
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp).clickable { night = !night; ServiceJanitor.setNight(ctx, night) }, verticalAlignment = Alignment.CenterVertically) {
+                PIcon("sleep", T.text, 22.dp)
+                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                    Text(tr("Sleep at night", "Gece uyu"), color = T.text, fontSize = 15.sp)
+                    Text(tr("00:00-07:00, phone unused for an hour: all stop, back in the morning", "00:00-07:00, telefon bir saat kullanılmazsa: hepsi durur, sabah geri gelir"), color = T.sub, fontSize = 12.sp)
+                }
+                PSwitch(night, { night = it; ServiceJanitor.setNight(ctx, it) })
+            }
+        }
         Spacer(Modifier.height(8.dp))
         ServiceJanitor.SERVICES.forEach { s ->
             val live = s.self() != null

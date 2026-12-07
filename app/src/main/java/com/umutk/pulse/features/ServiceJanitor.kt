@@ -34,6 +34,9 @@ object ServiceJanitor {
 
     private fun sp(c: Context) = c.getSharedPreferences("svc_janitor", Context.MODE_PRIVATE)
     fun on(c: Context) = sp(c).getBoolean("on", true)
+    /** At night (00:00-07:00), with the phone untouched for an hour, even the services in use are stopped; they come back in the morning or when the phone is used. */
+    fun night(c: Context) = sp(c).getBoolean("night", true)
+    fun setNight(c: Context, v: Boolean) { sp(c).edit().putBoolean("night", v).apply() }
     fun setOn(c: Context, v: Boolean) { sp(c).edit().putBoolean("on", v).apply(); if (v) schedule(c) else WorkManager.getInstance(c).cancelUniqueWork(WORK) }
     /** When each service was last seen in use (its feature needed it). */
     fun lastUse(c: Context, cls: String) = sp(c).getLong("u_$cls", 0L)
@@ -74,8 +77,23 @@ object ServiceJanitor {
         val now = System.currentTimeMillis()
         val e = sp(c).edit()
         val out = ArrayList<String>()
+        val awake = runCatching { (c.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isInteractive }.getOrDefault(true)
+        if (awake) e.putLong("active", now)
+        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        val sleeping = night(c) && !awake && hour < 7 && now - sp(c).getLong("active", now) >= 60 * 60_000L
+        val nightOff = sp(c).getStringSet("night_off", emptySet()).orEmpty()
+        // morning (or the phone is used again): what the night stopped comes back
+        if (!sleeping && nightOff.isNotEmpty()) {
+            for (cls in nightOff) runCatching { if (SERVICES.firstOrNull { it.cls == cls }?.needed?.invoke(c) != false) A11yRepair.setOn(c, cls, true) }
+            e.putStringSet("night_off", emptySet())
+        }
+        val nowOff = HashSet<String>()
         for (s in SERVICES) {
             val need = runCatching { s.needed(c) }.getOrDefault(true)
+            if (need && sleeping && runCatching { A11yRepair.isOn(c, s.cls) }.getOrDefault(false)) {
+                if (runCatching { A11yRepair.setOn(c, s.cls, false) }.getOrDefault(false)) { nowOff += s.cls; out += s.label }
+                continue
+            }
             if (need) { e.putLong("u_${s.cls}", now); continue }
             val last = sp(c).getLong("u_${s.cls}", 0L).let { if (it == 0L) { e.putLong("u_${s.cls}", now); now } else it }
             if (!sweep && now - last < IDLE_MS) continue
@@ -86,6 +104,7 @@ object ServiceJanitor {
             if (!done && live != null && Build.VERSION.SDK_INT >= 24) runCatching { live.disableSelf() }
             out += s.label
         }
+        if (nowOff.isNotEmpty()) e.putStringSet("night_off", nightOff + nowOff)
         runCatching { com.umutk.pulse.extras.music.MusicPlaybackService.sweep() }
         e.putString("stopped", out.joinToString("\n")).putLong("at", now).apply()
         return out
