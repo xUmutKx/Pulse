@@ -202,18 +202,40 @@ object ImageSearchUploader {
           .err { color: #c00; margin-top: 12px; max-width: 80vw; word-break: break-word; }
           .retry { margin-top: 12px; padding: 8px 16px; font-size: 14px; display: none; }
         </style></head>
-        <body><div class="msg">Uploading to $engineName…<div class="err" id="err"></div>
+        <body><div class="msg"><canvas id="ld" width="96" height="96" style="width:48px;height:48px"></canvas><div class="err" id="err"></div>
         <button class="retry" id="retry" onclick="run()">Retry</button></div>
         <script>
+          // Material's loading indicator: a soft shape that turns and changes its number of corners
+          (function () {
+            var cv = document.getElementById('ld'), g = cv.getContext('2d'), t0 = Date.now(), seq = [4, 5, 6, 8, 12, 3];
+            function frame() {
+              if (!cv.isConnected) return;
+              var t = (Date.now() - t0) / 650, i = Math.floor(t) % seq.length, f = t - Math.floor(t);
+              var e = f < .5 ? 4 * f * f * f : 1 - Math.pow(-2 * f + 2, 3) / 2;
+              var a = seq[i], b = seq[(i + 1) % seq.length], rot = t * 1.4;
+              g.clearRect(0, 0, 96, 96); g.beginPath();
+              for (var k = 0; k <= 180; k++) {
+                var th = k / 180 * Math.PI * 2;
+                var r = 34 * (1 + .13 * ((1 - e) * Math.cos(a * th) + e * Math.cos(b * th)));
+                var x = 48 + r * Math.cos(th + rot), y = 48 + r * Math.sin(th + rot);
+                if (k == 0) g.moveTo(x, y); else g.lineTo(x, y);
+              }
+              g.closePath(); g.fillStyle = '#8ab4f8'; g.fill();
+              requestAnimationFrame(frame);
+            }
+            frame();
+          })();
           var ENGINE = ${JSONObject.quote(engineName)};
           var B64 = "${image.base64}";
           function fail(m) {
             try { console.warn('DIRECT[' + ENGINE + '] ' + m); } catch (e) {}
+            document.getElementById('ld').style.display = 'none';
             document.getElementById('err').textContent = 'Upload failed: ' + m;
             document.getElementById('retry').style.display = 'inline-block';
           }
           function run() {
             document.getElementById('err').textContent = '';
+            var ld = document.getElementById('ld'); if (ld.style.display == 'none') { ld.style.display = ''; }
             document.getElementById('retry').style.display = 'none';
             try {
               (async function () {

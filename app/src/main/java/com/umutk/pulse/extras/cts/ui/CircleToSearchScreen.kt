@@ -1237,6 +1237,19 @@ fun CircleToSearchScreen(
     var isSearching by remember { mutableStateOf(false) }
     var selectionRect by remember { mutableStateOf<Rect?>(null) }
     val selectionAnim = remember { androidx.compose.animation.core.Animatable(0f) }
+    // a picture that is opened (gallery, camera, shared) is searched whole at once: no circle is waited for
+    LaunchedEffect(uploadedImage) {
+        val up = uploadedImage ?: return@LaunchedEffect
+        kotlinx.coroutines.delay(120) // after the new picture's reset
+        if (selectedBitmap != null || uploadedImage !== up) return@LaunchedEffect
+        val viewW = if (canvasSizePx.width > 0) canvasSizePx.width else up.width
+        val viewH = if (canvasSizePx.height > 0) canvasSizePx.height else up.height
+        selectionRect = Rect(0, 0, viewW, viewH)
+        selectedBitmap = up
+        isSearching = true
+        selectionAnim.snapTo(0f)
+        selectionAnim.animateTo(1f, tween(400))
+    }
 
     // Translator overlay mode: Circle to Search chrome hidden, the frozen screenshot
     // stays visible as the backdrop under the module's scan/result overlays.
@@ -1420,10 +1433,11 @@ fun CircleToSearchScreen(
         currentPathPoints.clear()
         if (wordSelected) wordSelectionClearSignal++
         selectedBitmap = ImageUtils.cropBitmap(bmp, box)
+        // the search starts with the tap; the frame draws itself meanwhile
+        isSearching = true
         scope.launch {
             selectionAnim.snapTo(0f)
             selectionAnim.animateTo(1f, tween(600))
-            isSearching = true
         }
         return true
     }
@@ -2608,7 +2622,7 @@ fun CircleToSearchScreen(
                         )
                     }
                     // the AI tab covers the engines' pages (they keep loading underneath)
-                    if (aiTab) aiImage?.let { b -> Box(Modifier.fillMaxSize().background(Color.Black)) { CtsImageAi(b) { c -> createPrivacyWebView(c) } } }
+                    if (aiTab) aiImage?.let { b -> Box(Modifier.fillMaxSize().zIndex(5f).background(Color.Black)) { CtsImageAi(b) { c -> createPrivacyWebView(c) } } }
                 }
             }
     }

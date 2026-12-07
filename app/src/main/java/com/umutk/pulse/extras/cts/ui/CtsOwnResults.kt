@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -223,7 +224,6 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
     val ink = Color(0xFFE8EAED); val sub = Color(0xFF9AA0A6); val card = Color(0xFF16181B); val line = Color(0xFF2A2D31); val link = Color(0xFF8AB4F8)
     // which source's results are listed: Google by default, "All" weaves every source
     var source by remember(cur) { mutableStateOf("Google") }
-    var ask by remember(cur) { mutableStateOf("") }
     // what the AI box answers: the search itself, or the question asked about it on the line above
     // a word or two alone: the AI is asked what it is (the search below stays the plain words)
     var aiQ by remember(cur) { mutableStateOf(CtsOwnData.explainAsk(cur) + CtsOpt.aiNote(ctxH, CtsOwnData.isTurkish(cur))) }
@@ -263,7 +263,7 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
             }
         }
         item(key = "tabs") {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 12.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(tr("All", "Tümü"), tr("Visual matches", "Görsel eşleşmeler"), tr("Web", "Web"), "AI").forEachIndexed { i, t ->
                     Text(t, color = if (tab == i) Color.Black else ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(if (tab == i) link else card).border(1.dp, if (tab == i) link else line, RoundedCornerShape(16.dp)).clickable { tab = i }.padding(horizontal = 14.dp, vertical = 7.dp))
@@ -318,21 +318,6 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                     }
                 }
                 if (aiOpen) {
-                // ask about the picture or the drawn part
-
-            Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp).padding(bottom = 8.dp).clip(RoundedCornerShape(24.dp)).background(card).border(1.dp, line, RoundedCornerShape(24.dp)).padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                CIc("chat", sub, 18.dp)
-                Spacer(Modifier.width(10.dp))
-                Box(Modifier.weight(1f)) {
-                    if (ask.isEmpty()) Text(tr("Ask Google AI", "Google AI'ya sor"), color = sub, fontSize = 15.sp)
-                    BasicTextField(ask, { ask = it }, singleLine = true, textStyle = TextStyle(color = ink, fontSize = 15.sp), cursorBrush = SolidColor(link),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                        keyboardActions = KeyboardActions(onSend = { if (ask.isNotBlank()) { aiQ = "$cur — ${ask.trim()}" + CtsOpt.aiNote(ctxH, CtsOwnData.isTurkish(ask)); aiTall = true; tab = 3 } }),
-                        modifier = Modifier.fillMaxWidth())
-                }
-                if (ask.isNotBlank()) Box(Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).background(link).clickable { aiQ = "$cur — ${ask.trim()}" + CtsOpt.aiNote(ctxH, CtsOwnData.isTurkish(ask)); aiTall = true; tab = 3 }, contentAlignment = Alignment.Center) { CIc("send", Color.Black, 16.dp) }
-            }
                 // the answer page loads unseen; only its answer text is shown, in Pulse's own letters (the page itself shows only if no text could be read)
                 var retry by remember(aiUrl) { mutableStateOf(0) }
                 val ans = rememberCtsAnswer(aiView, aiUrl + "#" + retry, aiQ)
@@ -454,7 +439,7 @@ private val ctsUiWords = setOf("AI Mode", "All", "Images", "Videos", "News", "Sh
     "Yapay Zeka Modu", "Yapay zeka modu", "Tümü", "Görseller", "Videolar", "Haberler", "Alışveriş", "Diğer", "Oturum aç", "Araçlar", "Paylaş", "Kısa videolar", "Forumlar", "Haritalar",
     // the text-selection menu Google's answer page draws over a held word, and its reading marks
     "Copy", "Select all", "Search", "Listen", "Kopyala", "Tümünü seç", "Ara", "Dinle", "Show more", "Show all", "Daha fazla göster", "Tümünü göster",
-    "[Highlight start]", "[Highlight end]", "Thank you", "Teşekkürler", "Good response", "Bad response", "Iyi yanıt", "Kötü yanıt")
+    "Thank you", "Teşekkürler", "Good response", "Bad response", "Iyi yanıt", "Kötü yanıt")
 
 /** Reads the answer from [w] (loaded with [url]) every moment until it stops growing; gives up (failed) after about 20 seconds with nothing. */
 @Composable
@@ -467,8 +452,8 @@ internal fun rememberCtsAnswer(w: WebView?, url: String, q: String): CtsAnswer {
         val stops = org.json.JSONArray(listOf("Ask anything", "Ask a follow-up", "Bir şey sor", "AI responses may", "Yapay zekâ yanıtları", "Yapay zeka yanıtları", "AI can make mistakes", "Yapay zeka hata"))
         val ui = org.json.JSONArray(ctsUiWords.toList())
         val js = "(function(){var q=$qs;var r=document.querySelector('[data-container-id=\"main-col\"]')||document.querySelector('main')||document.querySelector('#rcnt')||document.body;" +
-            "var t=(r&&r.innerText)||'';var st=$stops;var i=1e9;st.forEach(function(s){var k=t.indexOf(s);if(k>0&&k<i)i=k});if(i<1e9)t=t.slice(0,i);var ui=$ui;" +
-            "return t.split('\\n').map(function(l){return l.replace(/\\[Highlight (start|end)\\]/g,'').trim()}).filter(function(l){return l.length>1&&l!==q&&ui.indexOf(l)<0&&!/(Explain briefly|Kısaca açıkla|Answer briefly|Kısa ve doğru)/.test(l)}).join('\\n').slice(0,8000)})()"
+            "var t=((r&&r.innerText)||'').replace(/\\s*\\[Highlight start\\]\\s*/gi,' \u27E6').replace(/\\s*\\[Highlight end\\]\\s*/gi,'\u27E7 ');var st=$stops;var i=1e9;st.forEach(function(s){var k=t.indexOf(s);if(k>0&&k<i)i=k});if(i<1e9)t=t.slice(0,i);var ui=$ui;" +
+            "return t.split('\\n').map(function(l){return l.trim()}).filter(function(l){return l.length>1&&l!==q&&ui.indexOf(l)<0&&!/(Explain briefly|Kısaca açıkla|Answer briefly|Kısa ve doğru)/.test(l)}).join('\\n').slice(0,8000)})()"
         var same = 0; var last = ""
         repeat(50) { n ->
             kotlinx.coroutines.delay(if (n == 0) 1500 else 700)
@@ -492,9 +477,30 @@ internal fun CtsAnswerText(text: String, tall: Boolean) {
         return
     }
     var open by remember(text.take(60), tall) { mutableStateOf(tall) }
+    val shown = remember(text) { ctsHighlighted(text) }
     androidx.compose.foundation.text.selection.SelectionContainer {
-        Text(text, color = Color.White, fontSize = 15.sp, lineHeight = 22.sp, maxLines = if (open) Int.MAX_VALUE else 5, overflow = TextOverflow.Ellipsis,
+        Text(shown, color = Color.White, fontSize = 15.sp, lineHeight = 22.sp, maxLines = if (open) Int.MAX_VALUE else 5, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 14.dp).padding(bottom = 14.dp))
+    }
+}
+
+private val ctsHlStart = Regex("""\s*\[\s*Highlight\s+start\s*]\s*""", RegexOption.IGNORE_CASE)
+private val ctsHlEnd = Regex("""\s*\[\s*Highlight\s+end\s*]\s*""", RegexOption.IGNORE_CASE)
+
+/** The answer with Google's reading marks turned into a real highlight (the marks themselves are never shown). */
+internal fun ctsHighlighted(raw: String): androidx.compose.ui.text.AnnotatedString {
+    val t = ctsHlEnd.replace(ctsHlStart.replace(raw, " \u27E6"), "\u27E7 ").trim()
+    val hl = androidx.compose.ui.text.SpanStyle(background = Color(0x4D8AB4F8), color = Color.White, fontWeight = FontWeight.SemiBold)
+    return androidx.compose.ui.text.buildAnnotatedString {
+        var on = false
+        var i = 0
+        val sb = StringBuilder()
+        fun flush() { if (sb.isEmpty()) return; if (on) withStyle(hl) { append(sb.toString()) } else append(sb.toString()); sb.clear() }
+        while (i < t.length) {
+            when (t[i]) { '\u27E6' -> { flush(); on = true }; '\u27E7' -> { flush(); on = false }; else -> sb.append(t[i]) }
+            i++
+        }
+        flush()
     }
 }
 

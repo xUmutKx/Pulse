@@ -255,10 +255,10 @@ fun WordSelectionOverlay(
         onSelectRegionHandled()
     }
 
-    // the panel waits a moment longer (about a second and a third) so the words can be picked again first; any change of the pick starts the wait over
+    // the panel comes as soon as the finger lifts (a short pause only, so a second tap can still widen the pick)
     LaunchedEffect(autoSearch, selStart, selEnd, dragging) {
         if (autoSearch == 0 || dragging || selStart == null) return@LaunchedEffect
-        kotlinx.coroutines.delay(1300)
+        kotlinx.coroutines.delay(150)
         val q = textNow.value
         if (q.isNotBlank() && !dragging) onWebSearch?.invoke(q)
     }
@@ -350,13 +350,13 @@ fun WordSelectionOverlay(
                     nearest(ch.position)?.let { setSel(downWord!!, it) }
                     loupe(ch.position)
                 }
-                if (anchored) { dragging = false; if (moved) autoSearch++; if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) magnifier?.dismiss() }
+                if (anchored) { dragging = false; autoSearch++; if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) magnifier?.dismiss() }
                 else if (!moved) {
                     if (downWord == null) { selStart = null; selEnd = null }
                     else if (s0 == downWord && e0 == downWord) {
                         // a second tap on the picked word takes its whole line
-                        val ln = index.lineOf(downWord); selStart = ln.first; selEnd = ln.last; recompute()
-                    } else { selStart = downWord; selEnd = downWord; recompute() }
+                        val ln = index.lineOf(downWord); selStart = ln.first; selEnd = ln.last; recompute(); autoSearch++
+                    } else { selStart = downWord; selEnd = downWord; recompute(); autoSearch++ }
                 }
             }
         }
