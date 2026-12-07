@@ -661,6 +661,9 @@ class AppDrawerAdapter(
             binding.root.contentDescription = app.label
             binding.appIcon.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             applyTileFit(binding, baseIconPx)
+            // Pulse: an app's picture is drawn at the folder's plate size (app icons fill a little more of the box than a folder's plate),
+            // so apps and folders look the same size in every row; the drawer's icon size setting scales both
+            binding.appIcon.layoutParams.width.let { w -> val pad = (w * APP_ICON_INSET).toInt(); if (binding.appIcon.paddingLeft != pad) binding.appIcon.setPadding(pad, pad, pad, pad) }
             TileHighlight.attach(binding.root, binding.appIcon, binding.appLabel)
             bindIcon(binding.appIcon, app)
             binding.root.setOnClickListener { onClick(it, app) }
@@ -706,6 +709,7 @@ class AppDrawerAdapter(
                 binding.root.context.getString(R.string.folder_desc, folder.group.name)
             binding.appIcon.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             applyTileFit(binding, baseIconPx)
+            if (binding.appIcon.paddingLeft != 0) binding.appIcon.setPadding(0, 0, 0, 0)
             TileHighlight.attach(binding.root, binding.appIcon, binding.appLabel)
             binding.appIcon.setImageDrawable(decorateFolderIcon(folder.icon, folder))
             binding.root.setOnClickListener { onFolderClick(it, folder) }
@@ -875,3 +879,6 @@ class AppDrawerAdapter(
         }
     }
 }
+
+/** Pulse: the share of an app icon's box left empty on each side in the drawer grid, so it matches a folder's plate. */
+private const val APP_ICON_INSET = 0.035f
