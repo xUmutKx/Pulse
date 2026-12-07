@@ -474,6 +474,8 @@ fun MessagesScreen(back: () -> Unit) {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     // the ⋮ menu of a conversation, and the chat being exported (null: every conversation, the backup of Settings)
     var chatMenu by remember { mutableStateOf(false) }
+    var blockAskFor by remember { mutableStateOf<String?>(null) }
+    var showAllTimes by remember { mutableStateOf(false) }
     var exportFor by remember { mutableStateOf<SmsThread?>(null) }
     val exportChat = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         if (uri != null) {
@@ -607,7 +609,7 @@ fun MessagesScreen(back: () -> Unit) {
             // the conversation's picture at the far left, next to the arrow: its menu changes or removes the picture and opens the conversation's theme
             if (t != null && !settings && !themeEditor && !newMode && t.address.isNotEmpty()) {
                 Box {
-                    Box(Modifier.padding(start = 2.dp, end = 10.dp).clip(CircleShape).clickable { ppMenu = t.address }) { MessagesAvatar(openName ?: t.address, t.address, 36.dp) }
+                    Box(Modifier.padding(start = 2.dp, end = 10.dp).clip(CircleShape).clickable { chatMenu = true }) { MessagesAvatar(openName ?: t.address, t.address, 36.dp) }
                     val hasPic = remember(t.address, MsgAvatar.rev.intValue) { MsgAvatar.hasCustom(ctx, t.address) }
                     ThemedMenu(ppMenu == t.address, { ppMenu = null }) {
                         ThemedMenuItem(if (hasPic) tr("Change picture", "Fotoğrafı değiştir") else tr("Add picture", "Fotoğraf ekle"), { ppMenu = null; pickPicture(t.address) }, iconKey = "image")
@@ -628,7 +630,7 @@ fun MessagesScreen(back: () -> Unit) {
             Box(Modifier.weight(1f)) {
                 Text(title, color = T.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
                     overflow = TextOverflow.Ellipsis, modifier = Modifier.combinedClickable(onClick = {
-                        if (t != null && !settings && !themeEditor && !newMode && t.address.isNotEmpty()) numMenu = t.address
+                        if (t != null && !settings && !themeEditor && !newMode && t.address.isNotEmpty()) chatMenu = true
                     }, onLongClick = {
                         if (t != null && t.address.isNotEmpty()) copyText(ctx, t.address)
                     }))
@@ -651,6 +653,19 @@ fun MessagesScreen(back: () -> Unit) {
                 Box {
                     MessagesIcon("more") { chatMenu = true }
                     ThemedMenu(chatMenu, { chatMenu = false }) {
+                        if (t.address.isNotEmpty()) {
+                            val known = remember(t.address) { contactName(ctx, t.address) != null }
+                            ThemedMenuItem(if (known) tr("Open contact", "Kişiyi aç") else tr("Add contact", "Kişi ekle"), { chatMenu = false; msgOpenContact(ctx, t.address, known) }, iconKey = "person")
+                            ThemedMenuItem(tr("Copy number", "Numarayı kopyala"), { chatMenu = false; copyText(ctx, t.address) }, iconKey = "copy")
+                            ThemedMenuItem(tr("Picture", "Fotoğraf"), { chatMenu = false; ppMenu = t.address }, iconKey = "image")
+                            ThemedMenuItem(tr("Conversation theme", "Sohbet teması"), {
+                                chatMenu = false
+                                appearanceAddress = t.address
+                                chatAnimated = MsgPrefs.chatAnimated(ctx, t.address)
+                                settings = false
+                                themeEditor = true
+                            }, iconKey = "palette")
+                        }
                         ThemedMenuItem(tr("Search", "Ara"), { chatMenu = false; threadSearch = !threadSearch; threadQuery = "" }, iconKey = "search")
                         if (!inBubble) ThemedMenuItem(tr("Share", "Paylaş"), { chatMenu = false; shareThread(ctx, t.name ?: t.address, msgs.orEmpty()) }, iconKey = "share")
                         ThemedMenuItem(tr("Export chat", "Sohbeti dışa aktar"), { chatMenu = false; exportFor = t; safeLaunch(ctx, exportChat, chatFileName(openName ?: t.address)) }, iconKey = "save")
@@ -659,6 +674,10 @@ fun MessagesScreen(back: () -> Unit) {
                             ThemedMenuItem(if (t.address in muted) tr("Unmute", "Sesi aç") else tr("Mute", "Sessize al"), {
                                 chatMenu = false; muted = if (t.address in muted) muted - t.address else muted + t.address; MsgPrefs.setMuted(ctx, muted)
                             }, iconKey = if (t.address in muted) "volume" else "notifications")
+                            val pinnedNow = t.address in pins
+                            ThemedMenuItem(if (pinnedNow) tr("Unpin", "Sabitlemeyi kaldır") else tr("Pin", "Sabitle"), { chatMenu = false; pins = if (pinnedNow) pins - t.address else pins + t.address; MsgPrefs.setPinned(ctx, pins) }, iconKey = "pin")
+                            val blockedNow = t.address in blocks
+                            ThemedMenuItem(if (blockedNow) tr("Unblock", "Engeli kaldır") else tr("Block", "Engelle"), { chatMenu = false; if (blockedNow) { blocks = blocks - t.address; MsgPrefs.setBlocked(ctx, blocks) } else blockAskFor = t.address }, iconKey = "block")
                         }
                     }
                 }
@@ -843,34 +862,25 @@ fun MessagesScreen(back: () -> Unit) {
                 val pinned = addr in pins
                 val blocked = addr in blocks
                 // one ⋮ for this contact: pin, mute and block are here, not as buttons of their own; block asks first
-                var threadMenu by remember { mutableStateOf(false) }
-                var blockAsk by remember { mutableStateOf(false) }
-                if (addr.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                    // the menu hangs from the ⋮ button itself, so it opens on the right, not at the screen's left edge
-                    Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-                    Box(Modifier.fillMaxSize().clickable { threadMenu = true }, contentAlignment = Alignment.Center) { PIcon("more", T.sub, 22.dp) }
-                    ThemedMenu(threadMenu, { threadMenu = false }) {
-                        ThemedMenuItem(if (pinned) tr("Unpin", "Sabitlemeyi kaldır") else tr("Pin", "Sabitle"), { threadMenu = false; pins = if (pinned) pins - addr else pins + addr; MsgPrefs.setPinned(ctx, pins) }, iconKey = "pin")
-                        ThemedMenuItem(if (addr in muted) tr("Unmute", "Sesi aç") else tr("Mute", "Sessize al"), { threadMenu = false; muted = if (addr in muted) muted - addr else muted + addr; MsgPrefs.setMuted(ctx, muted) }, iconKey = "mute")
-                        ThemedMenuItem(if (blocked) tr("Unblock", "Engeli kaldır") else tr("Block", "Engelle"), { threadMenu = false; if (blocked) { blocks = blocks - addr; MsgPrefs.setBlocked(ctx, blocks) } else blockAsk = true }, iconKey = "block")
-                    }
-                    }
-                    if (blockAsk) WinAlert(onDismissRequest = { blockAsk = false }, title = { Text(tr("Block this number?", "Bu numara engellensin mi?"), color = T.text) },
-                        text = { Text(addr, color = T.sub) },
-                        confirmButton = { PButton(tr("Block", "Engelle")) { blockAsk = false; blocks = blocks + addr; MsgPrefs.setBlocked(ctx, blocks); open = null } },
-                        dismissButton = { PButton(tr("Cancel", "İptal")) { blockAsk = false } })
-                }
+                // (pin, mute and block moved into the one ⋮ of the top bar)
+                if (blockAskFor == addr && addr.isNotEmpty()) WinAlert(onDismissRequest = { blockAskFor = null }, title = { Text(tr("Block this number?", "Bu numara engellensin mi?"), color = T.text) },
+                    text = { Text(addr, color = T.sub) },
+                    confirmButton = { PButton(tr("Block", "Engelle")) { blockAskFor = null; blocks = blocks + addr; MsgPrefs.setBlocked(ctx, blocks); open = null } },
+                    dismissButton = { PButton(tr("Cancel", "İptal")) { blockAskFor = null } })
                 if (threadSearch) PField(threadQuery, { threadQuery = it }, tr("Search", "Ara"), Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp))
                 val list = msgs.orEmpty().filter { threadQuery.isBlank() || it.body.contains(threadQuery, true) }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     if (!msn) MessageThemeBackdrop(activeTheme, chatAnimated, Modifier.matchParentSize(), translucent = inBubble)
                     if (!msn && chatWallpaper != null) MessageWallpaper(chatWallpaper, Modifier.matchParentSize(), alpha = .25f)
                     if (msgs != null && list.isEmpty()) MessagesEmpty(Modifier.fillMaxSize(), tr("No messages", "Mesaj yok"))
-                    else LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp), state = listState,
+                    else LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp).pointerInput(Unit) {
+                            // a swipe to the left shows the time of every message while the finger is down
+                            detectHorizontalDragGestures(onDragEnd = { showAllTimes = false }, onDragCancel = { showAllTimes = false }) { _, dx -> if (dx < -6f) showAllTimes = true }
+                        }, state = listState,
                         reverseLayout = true, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(list.indices.reversed().toList()) { k ->
                             if (msn) MsnMessageItem(list, k, ctx, openName ?: addr)
-                            else MessagesItem(list, k, ctx, addr, bubbleColorsRevision, activeTheme)
+                            else MessagesItem(list, k, ctx, addr, bubbleColorsRevision, activeTheme, showAllTimes)
                         }
                     }
                 }
@@ -1085,8 +1095,12 @@ private fun MessagesItem(
     address: String,
     bubbleColorsRevision: Int,
     theme: MessageThemeStyle,
+    showAllTimes: Boolean = false,
 ) {
     val m = list[k]
+    // messages of one side within 15 minutes share one time, under the last of them; the list drawn aside (a swipe to the left) shows every time
+    val next = list.getOrNull(k + 1)
+    val lastOfRun = next == null || next.sent != m.sent || next.date - m.date > 15 * 60_000L
     val hasOverride = remember(address, m.sent, bubbleColorsRevision) { MsgPrefs.hasBubbleOverride(ctx, address, m.sent) }
     val bubbleColor = remember(address, m.sent, bubbleColorsRevision) { MsgPrefs.bubbleColor(ctx, address, m.sent) }
     // a gradient theme paints the bubble in all its colours; an override or a two-colour theme in its one or two
@@ -1116,7 +1130,7 @@ private fun MessagesItem(
                     }
                     if (num != null) MsgNumberMenu(true, { num = null }, num!!, ctx)
                 }
-                Text(timeOf(m.date), color = T.sub, fontSize = 11.sp)
+                if (lastOfRun || showAllTimes) Text(timeOf(m.date), color = T.sub, fontSize = 11.sp)
             }
         }
     }
@@ -1217,20 +1231,22 @@ private fun MessagesSettingRow(icon: String, title: String, on: Boolean, onChang
 }
 
 
+/** Opens the number's contact, or a new contact with the number filled in. */
+internal fun msgOpenContact(ctx: Context, number: String, known: Boolean) {
+    val i = if (known) {
+        val c = ctx.contentResolver.query(Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number)),
+            arrayOf(ContactsContract.PhoneLookup._ID, ContactsContract.PhoneLookup.LOOKUP_KEY), null, null, null)?.use { if (it.moveToFirst()) it.getLong(0) to it.getString(1) else null }
+        Intent(Intent.ACTION_VIEW, if (c != null) ContactsContract.Contacts.getLookupUri(c.first, c.second) else ContactsContract.Contacts.CONTENT_URI)
+    } else Intent(Intent.ACTION_INSERT_OR_EDIT).setType(ContactsContract.Contacts.CONTENT_ITEM_TYPE).putExtra(ContactsContract.Intents.Insert.PHONE, number)
+    runCatching { ctx.startActivity(i) }
+}
+
 /** The menu of a phone number: open its contact (or add one), call, copy. */
 @Composable
 internal fun MsgNumberMenu(open: Boolean, onDismiss: () -> Unit, number: String, ctx: Context, onTheme: (() -> Unit)? = null, onBubbles: (() -> Unit)? = null) {
     ThemedMenu(open, onDismiss) {
         val known = remember(number) { contactName(ctx, number) != null }
-        ThemedMenuItem(if (known) tr("Open contact", "Kişiyi aç") else tr("Add contact", "Kişi ekle"), {
-            onDismiss()
-            val i = if (known) {
-                val c = ctx.contentResolver.query(Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number)),
-                    arrayOf(ContactsContract.PhoneLookup._ID, ContactsContract.PhoneLookup.LOOKUP_KEY), null, null, null)?.use { if (it.moveToFirst()) it.getLong(0) to it.getString(1) else null }
-                Intent(Intent.ACTION_VIEW, if (c != null) ContactsContract.Contacts.getLookupUri(c.first, c.second) else ContactsContract.Contacts.CONTENT_URI)
-            } else Intent(Intent.ACTION_INSERT_OR_EDIT).setType(ContactsContract.Contacts.CONTENT_ITEM_TYPE).putExtra(ContactsContract.Intents.Insert.PHONE, number)
-            runCatching { ctx.startActivity(i) }
-        }, iconKey = "person")
+        ThemedMenuItem(if (known) tr("Open contact", "Kişiyi aç") else tr("Add contact", "Kişi ekle"), { onDismiss(); msgOpenContact(ctx, number, known) }, iconKey = "person")
         ThemedMenuItem(tr("Call", "Ara"), { onDismiss(); runCatching { ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(number)))) } }, iconKey = "call")
         ThemedMenuItem(tr("Copy", "Kopyala"), { onDismiss(); copyText(ctx, number) }, iconKey = "copy")
         // the conversation's own theme and bubble colours, from the name and picture too

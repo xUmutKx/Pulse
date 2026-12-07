@@ -72,8 +72,8 @@
 - (done) Weather notification: "Republic of Türkiye" -> "TR".
 
 ### Messages
-- Time under groups: messages within 15 min share one time at the bottom; swipe left reveals each time.
-- One 3-dot menu (merge the two, Block inside); AMOLED background.
+- (done) Time under groups: messages within 15 min share one time at the bottom; swipe left reveals each time.
+- (done: one menu) One 3-dot menu (merge the two, Block inside); AMOLED background.
 - Business/short numbers separated from people; top 3 most-contacted people pinned (switch).
 - New contact from Messages opens keyboard; bubbles (AI + SMS) not working; bubble on the mascot.
 - WhatsApp blackout like Dhangofa/WaDeepDark.
