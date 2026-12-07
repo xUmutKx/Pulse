@@ -276,6 +276,10 @@ object Downloads {
             val cols = row.split('\t')
             if (cols.size < 4) return@mapNotNull null
             val f = File(cols[3])
+            // a finished download whose file is gone (an update APK is removed after it is installed, or the file was deleted) is not a failure: it leaves the list
+            if (cols[1] == DlState.DONE.name && !f.isFile) return@mapNotNull null
+            // the older lists turned such an installed update into "Failed: interrupted": a Pulse update in the Updates folder with no file left goes too
+            if (cols[1] == DlState.FAILED.name && !f.isFile && f.name.startsWith("Pulse-") && f.name.endsWith(".apk") && f.parentFile?.name == "Updates") return@mapNotNull null
             DlTask(cols[2], f).also { t ->
                 t.resumable = cols.getOrNull(4) == "1"
                 t.partPos = cols.getOrNull(5)?.takeIf { it.isNotBlank() }?.split(',')?.map { it.toLong() }?.toLongArray()
@@ -1119,7 +1123,7 @@ private suspend fun DlTask.fetch() {
             val refused = Regex("HTTP 4\\d\\d").matches(e.message.orEmpty()) && e.message != "HTTP 408" && e.message != "HTTP 429"
             if (tries >= RETRIES && !refused) { park(); return }
             if (tries >= RETRIES) {
-                error.value = e.message ?: e.javaClass.simpleName
+                error.value = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
                 state.value = DlState.FAILED
                 Downloads.persist()
                 return
