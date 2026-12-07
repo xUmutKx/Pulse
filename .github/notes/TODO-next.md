@@ -168,7 +168,7 @@
 - Gesture picker: 8-direction preview, pick direction by drawing.
 
 ### Files / Music / Apps
-- Files recents scrolls by itself: start at the beginning, only scroll when the user scrolls, reset on close.
+- Files recents scrolls by itself: start at the beginning, only scroll when the user scrolls, reset on close. (done)
 - Music: Apple Music animated artwork + Spotify Canvas (sp_dc login with cookie, WebView login), YT Music too; on by default when available; settings text as given.
 - Separate apps became LSPosed modules -> fix (only needed metadata); each app's logo on the release page; release page cleanup (separate apps + notes only). (done)
 - Separate apps keep only Material look, drop other look assets (13 MB) and state it.

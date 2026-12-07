@@ -248,6 +248,21 @@ fun FilesHome(onTab: (String) -> Unit, onOpenDir: (String) -> Unit, onOpenFile: 
     }
     var dirs by remember { mutableStateOf(RecentDirs.list(ctx).filter { File(it).isDirectory }) }
     androidx.compose.runtime.LaunchedEffect(tick) { if (tick > 0) dirs = RecentDirs.list(ctx).filter { File(it).isDirectory } }
+    // the recent rows start at their first item and move only under the finger: their positions are not saved (a reopened Files starts at the beginning),
+    // and a list that fills in or changes behind them puts them back at the start instead of following the item that was first (that slid the row by itself)
+    val recentRow = remember { androidx.compose.foundation.lazy.LazyListState() }
+    val dirsRow = remember { androidx.compose.foundation.lazy.LazyListState() }
+    var rowsTouched by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(recentRow, dirsRow) {
+        kotlinx.coroutines.flow.merge(recentRow.interactionSource.interactions, dirsRow.interactionSource.interactions)
+            .collect { if (it is androidx.compose.foundation.interaction.DragInteraction.Start) rowsTouched = true }
+    }
+    var rowsTick by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    androidx.compose.runtime.LaunchedEffect(recentFiles, dirs, tick) {
+        // back from the home screen or a pull down: the rows start over
+        if (tick != rowsTick) { rowsTick = tick; rowsTouched = false }
+        if (!rowsTouched) { runCatching { recentRow.scrollToItem(0) }; runCatching { dirsRow.scrollToItem(0) } }
+    }
     fun box(m: Modifier): Modifier = if (mat) m.clip(RoundedCornerShape(14.dp)).background(tile) else m.background(tile).frame(T)
 
     @Composable fun Caption(text: String, action: String? = null, onAction: () -> Unit = {}) {
@@ -319,7 +334,7 @@ fun FilesHome(onTab: (String) -> Unit, onOpenDir: (String) -> Unit, onOpenFile: 
         if (recentFiles.isNotEmpty()) {
             item { Caption(tr("Recent", "Son"), tr("See all", "Tümü")) { FilesHomeNav.openRecent = true; onTab("files") } }
             item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                LazyRow(state = recentRow, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(recentFiles, key = { it.path }) { f ->
                         Column(Modifier.width(112.dp).combinedClickable(onClick = { onOpenFile(f) }, onLongClick = { f.parentFile?.let { d -> FilesHomeNav.pendingDir = d.path; FilesHomeNav.pendingSelect = f.path; onOpenDir(d.path) } })) {
                             Box(box(Modifier.fillMaxWidth().height(96.dp)), contentAlignment = Alignment.Center) {
@@ -338,7 +353,7 @@ fun FilesHome(onTab: (String) -> Unit, onOpenDir: (String) -> Unit, onOpenFile: 
         if (dirs.isNotEmpty()) {
             item { Caption(tr("Recent folders", "Son klasörler"), tr("Clear", "Temizle")) { RecentDirs.clear(ctx); dirs = emptyList() } }
             item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                LazyRow(state = dirsRow, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(dirs.distinct(), key = { it }) { d ->
                         Row(box(Modifier).clickable { onOpenDir(d) }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             PIcon("folder", accent, 22.dp)
