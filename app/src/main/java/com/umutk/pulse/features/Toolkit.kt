@@ -170,6 +170,8 @@ private val tools = listOf(
     Tool("Screen cover", "Ekran kapağı", "lock") { CoverTool() },
     Tool("Floating timer", "Yüzen sayaç", "pin") { FloatingTimerTool() },
     Tool("Big text", "Büyük yazı", "document") { BigTextTool() },
+    // a canteen, school or hospital menu page read into Pulse's own menu, a picture for each dish, notices twice a day
+    Tool("Meal menu", "Yemek menüsü", "meal", wide = true) { MealMenuTool() },
 )
 
 /** The photo tools: their own group in the Toolkit, in a wide window (a picture, its settings and Save to the gallery). */

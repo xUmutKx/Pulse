@@ -899,6 +899,14 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_notes" />
         </receiver>
+        <!-- Toolkit > Meal menu: the twice-a-day menu notice and its alarm after a reboot (features/MealMenu.kt) -->
+        <receiver android:name="com.umutk.pulse.features.MealMenuReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="com.umutk.pulse.MEAL" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <receiver android:name="com.umutk.pulse.extras.notes.NotesReminderReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="com.umutk.pulse.notes.REMIND" />

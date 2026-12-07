@@ -41,6 +41,7 @@ object FluentColor {
         "wheel" to listOf("M12 3.5a9.5 9.5 0 1 0 0 19a9.5 9.5 0 1 0 0-19Z M12 5a8 8 0 1 1 0 16a8 8 0 1 1 0-16Z", "M11.35 5h1.3v16h-1.3Z M4 12.35h16v1.3H4Z", "M6.8 7.3l.9-.9 9.5 9.5-.9.9Z M16.3 6.4l.9.9-9.5 9.5-.9-.9Z", "M12 10.8a2.2 2.2 0 1 0 0 4.4a2.2 2.2 0 1 0 0-4.4Z", "M9.4 .8h5.2L12 4.6Z"),
         "ball8" to listOf("M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20Z M12 5.3a4.7 4.7 0 1 1 0 9.4a4.7 4.7 0 1 1 0-9.4Z", "M12 6.6a1.35 1.35 0 1 0 0 2.7a1.35 1.35 0 1 0 0-2.7Z M12 7.25a.7.7 0 1 1 0 1.4a.7.7 0 1 1 0-1.4Z", "M12 9.6a1.6 1.6 0 1 0 0 3.2a1.6 1.6 0 1 0 0-3.2Z M12 10.35a.85.85 0 1 1 0 1.7a.85.85 0 1 1 0-1.7Z"),
         "scissors" to listOf("M7 14a3 3 0 1 0 0 6a3 3 0 1 0 0-6Z M7 15.4a1.6 1.6 0 1 1 0 3.2a1.6 1.6 0 1 1 0-3.2Z", "M17 14a3 3 0 1 0 0 6a3 3 0 1 0 0-6Z M17 15.4a1.6 1.6 0 1 1 0 3.2a1.6 1.6 0 1 1 0-3.2Z", "M8.3 14.6L16.6 2.5h1.9L9.9 15.6Z", "M15.7 14.6L7.4 2.5H5.5l8.6 13.1Z"),
+        "meal" to listOf("M12 5a7 7 0 1 0 0 14a7 7 0 1 0 0-14Z M12 6.5a5.5 5.5 0 1 1 0 11a5.5 5.5 0 1 1 0-11Z", "M2.5 3h1v4.2a1 1 0 0 0 .6.9V21H5.4V8.1a1 1 0 0 0 .6-.9V3h1v4.2a2 2 0 0 1-1.2 1.8V21H4.4V9A2 2 0 0 1 2.5 7.2Z M20 3c1 0 1.6 2 1.6 5s-.6 4-1.6 4V21h-1.3V3Z"),
         "water" to listOf("M5 3h14l-1.6 17.2A2 2 0 0 1 15.4 22H8.6a2 2 0 0 1-2-1.8Z M6.7 4.5l1.4 15.4a.6.6 0 0 0 .6.6h6.6a.6.6 0 0 0 .6-.6L17.3 4.5Z", "M7.5 10.5h9l-.8 8.6H8.3Z"),
         "tally" to listOf("M4.5 4h2v16h-2Z M9 4h2v16H9Z M13.5 4h2v16h-2Z M18 4h2v16h-2Z", "M2.4 16.6L20.7 6.2l.9 1.6L3.3 18.2Z"),
         "decibel" to listOf("M3 14h2.4v6H3Z M6.9 10h2.4v10H6.9Z M10.8 5h2.4v15h-2.4Z M14.7 8.5h2.4V20h-2.4Z M18.6 12h2.4v8h-2.4Z"),
@@ -202,6 +203,7 @@ object FluentColor {
         "wheel" -> androidx.compose.ui.graphics.Color(0xFFE74856)
         "ball8" -> androidx.compose.ui.graphics.Color(0xFF3B3A39)
         "scissors" -> androidx.compose.ui.graphics.Color(0xFFD13438)
+        "meal" -> androidx.compose.ui.graphics.Color(0xFFCA5010)
         "water" -> androidx.compose.ui.graphics.Color(0xFF0078D4)
         "tally" -> androidx.compose.ui.graphics.Color(0xFFFF8C00)
         "decibel" -> androidx.compose.ui.graphics.Color(0xFF13A10E)
