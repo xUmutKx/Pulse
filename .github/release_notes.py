@@ -48,7 +48,7 @@ ICON_REF = os.environ.get('GITHUB_SHA') or 'main'
 def icon_cell(i, name):
     if not os.path.isfile(f'.github/release-icons/{i}.png'):
         return ''
-    return f'<img src="https://raw.githubusercontent.com/xUmutKx/Pulse/{ICON_REF}/.github/release-icons/{i}.png" width="72" height="72" alt="{name}">'
+    return f'<img src="https://raw.githubusercontent.com/xUmutKx/Pulse/{ICON_REF}/.github/release-icons/{i}.png" width="112" height="112" alt="{name}">'
 apps = []
 if os.path.isfile('scripts/standalone_apps.txt'):
     for line in open('scripts/standalone_apps.txt', encoding='utf-8'):
@@ -63,7 +63,8 @@ if os.path.isfile('scripts/standalone_apps.txt'):
             # not built this time: the newest file of this app among the earlier releases (its name carries the run number)
             last = latest_apk.get(i)
             file_cell = f"[`{last[0]}`]({last[1]})" if last else "—"
-        apps.append(f"| {icon_cell(i, name)} | [{name}](https://github.com/xUmutKx/{repo}) | {file_cell} |")
+        # the icon big, the name under it (plain: the apps have no repositories of their own to link to)
+        apps.append(f"| {icon_cell(i, name)}<br>**{name}** | {file_cell} |")
 print("\n### Pulse's apps on their own\n")
-print("| | App | APK |\n|---|---|---|")
+print("| App | APK |\n|:---:|---|")
 print("\n".join(apps))
