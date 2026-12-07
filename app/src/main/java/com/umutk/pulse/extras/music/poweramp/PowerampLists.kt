@@ -654,7 +654,9 @@ private fun CatRow(icon: ImageVector, color: Color, label: String, style: Powera
 @Composable
 fun SearchScreen(library: List<Track>, current: Track?, style: PowerampStyle, onPlay: (Int) -> Unit, modifier: Modifier = Modifier, onPlayList: (List<Track>, Int) -> Unit = { _, _ -> }) {
     // the text lives in MusicNav: an artist or album page opened from here returns to the same search
-    var query by remember { mutableStateOf(com.umutk.pulse.extras.music.MusicNav.searchQuery) }
+    // coming back to the search selects the last text, so typing replaces it at once
+    var field by remember { val q = com.umutk.pulse.extras.music.MusicNav.searchQuery; mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(q, androidx.compose.ui.text.TextRange(0, q.length))) }
+    val query = field.text
     LaunchedEffect(query) { com.umutk.pulse.extras.music.MusicNav.searchQuery = query }
     // what the page shows: 0 everything, 1 songs, 2 albums, 3 artists, 4 lyrics (icons only, no words)
     var kind by remember { mutableIntStateOf(0) }
@@ -705,28 +707,25 @@ fun SearchScreen(library: List<Track>, current: Track?, style: PowerampStyle, on
         val sp = com.umutk.pulse.extras.music.OnlineMusic.spotify(ctx, query)
         online = com.umutk.pulse.extras.music.OnlineMusic.merge(library, yt, sp)
     }
-    // a new, empty search opens with the keyboard up; coming back to an earlier search keeps its text and results without the keyboard (a tap on the field brings it)
+    // the search always opens with the keyboard up; an earlier text comes back selected, ready to be typed over
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-    LaunchedEffect(Unit) {
-        if (query.isBlank()) { delay(120); runCatching { focus.requestFocus(); keyboard?.show() } }
-        else runCatching { keyboard?.hide() }
-    }
+    LaunchedEffect(Unit) { delay(120); runCatching { focus.requestFocus(); keyboard?.show() } }
     Box(modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         Row(
-            Modifier.fillMaxWidth().padding(top = 8.dp).clip(CircleShape).background(style.chip).padding(horizontal = 16.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().padding(top = 8.dp).clip(CircleShape).background(SearchGlass).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(Icons.Rounded.Search, null, tint = style.textDim, modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(10.dp))
             BasicTextField(
-                value = query,
-                onValueChange = { query = it },
+                value = field,
+                onValueChange = { field = it },
                 singleLine = true,
                 // the typed text always reads on the field: in the blended and AMOLED backdrops the backdrop ink could be the field's own colour
                 textStyle = TextStyle(color = run {
-                    val chipL = style.chip.copy(alpha = 1f).luminance()
+                    val chipL = SearchGlass.copy(alpha = 1f).luminance()
                     if (kotlin.math.abs(fg.luminance() - chipL) < .35f || fg.alpha < .5f) (if (chipL > .5f) Color.Black else Color.White) else fg
                 }, fontSize = 17.sp),
                 cursorBrush = SolidColor(style.accent),
@@ -737,7 +736,7 @@ fun SearchScreen(library: List<Track>, current: Track?, style: PowerampStyle, on
                 Box(
                     Modifier.size(40.dp).clip(CircleShape)
                         .semantics { contentDescription = tr("Clear", "Temizle"); role = Role.Button }
-                        .clickable { query = "" },
+                        .clickable { field = androidx.compose.ui.text.input.TextFieldValue("") },
                     contentAlignment = Alignment.Center,
                 ) { Icon(Icons.Rounded.Close, null, tint = style.textDim, modifier = Modifier.size(22.dp)) }
             }
@@ -748,7 +747,7 @@ fun SearchScreen(library: List<Track>, current: Track?, style: PowerampStyle, on
             listOf(Icons.Rounded.Menu to tr("All", "Tümü"), Icons.Rounded.MusicNote to tr("Songs", "Şarkılar"), Icons.Rounded.Album to tr("Albums", "Albümler"), Icons.Rounded.Person to tr("Artists", "Sanatçılar"), Icons.Rounded.Mic to tr("Lyrics", "Sözler")).forEachIndexed { i, (ic, name) ->
                 val on = kind == i
                 Box(
-                    Modifier.weight(1f).height(44.dp).clip(CircleShape).background(if (on) style.accent else style.chip)
+                    Modifier.weight(1f).height(44.dp).clip(CircleShape).background(if (on) style.accent else SearchGlass)
                         .semantics { contentDescription = name; role = Role.Tab; selected = on }
                         .clickable { kind = i },
                     contentAlignment = Alignment.Center,
@@ -770,7 +769,7 @@ fun SearchScreen(library: List<Track>, current: Track?, style: PowerampStyle, on
                         }
                         val art = photo ?: rememberTrackArt(list.firstOrNull())
                         Column(Modifier.width(76.dp).clip(RoundedCornerShape(12.dp)).clickable { openFromSearch(null, name) }, horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(Modifier.size(72.dp).clip(CircleShape).background(style.chip), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(72.dp).clip(CircleShape).background(SearchGlass), contentAlignment = Alignment.Center) {
                                 if (art != null) Image(art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else Icon(Icons.Rounded.Person, null, tint = style.textDim, modifier = Modifier.size(32.dp))
                             }
                             Text(name, color = fg, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
@@ -788,7 +787,7 @@ fun SearchScreen(library: List<Track>, current: Track?, style: PowerampStyle, on
                 }
                 val art = photo ?: rememberTrackArt(list.firstOrNull())
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { openFromSearch(null, name) }.padding(horizontal = 6.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(48.dp).clip(CircleShape).background(style.chip), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(48.dp).clip(CircleShape).background(SearchGlass), contentAlignment = Alignment.Center) {
                         if (art != null) Image(art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else Icon(Icons.Rounded.Person, null, tint = style.textDim, modifier = Modifier.size(24.dp))
                     }
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
@@ -818,7 +817,7 @@ fun SearchScreen(library: List<Track>, current: Track?, style: PowerampStyle, on
                 item { Text(tr("Online", "Çevrimiçi"), color = style.textDim, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp, top = 10.dp, bottom = 4.dp)) }
                 itemsIndexed(online) { oi, h ->
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { scope.launch { if (!com.umutk.pulse.extras.music.OnlineMusic.playHere(ctx, online, oi)) com.umutk.pulse.extras.music.OnlineMusic.play(ctx, h) } }.padding(horizontal = 6.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).background(style.chip)) { coil.compose.AsyncImage(h.thumb, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                        Box(Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).background(SearchGlass)) { coil.compose.AsyncImage(h.thumb, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {
                             Text(h.title, color = fg, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(h.artist + "  ·  " + (if (h.source == "sp") "Spotify" else "YouTube Music"), color = style.textDim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -832,7 +831,7 @@ fun SearchScreen(library: List<Track>, current: Track?, style: PowerampStyle, on
                 itemsIndexed(albumGroups) { _, (name, list) ->
                     val art = rememberTrackArt(list.firstOrNull())
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { openFromSearch(name, null) }.padding(horizontal = 6.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(style.chip), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(SearchGlass), contentAlignment = Alignment.Center) {
                             if (art != null) Image(art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else Icon(Icons.Rounded.Album, null, tint = style.textDim, modifier = Modifier.size(24.dp))
                         }
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {
@@ -854,7 +853,7 @@ fun SearchScreen(library: List<Track>, current: Track?, style: PowerampStyle, on
                 val hitTrack = remember(h.id) { h.id.takeIf { it.startsWith("file:") }?.removePrefix("file:")?.let { p -> library.firstOrNull { it.path == p } } }
                 val hitArt = rememberTrackArt(hitTrack)
                 Row(
-                    Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(12.dp)).background(style.chip)
+                    Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(12.dp)).background(SearchGlass)
                         .clickable { scope.launch { lyricsOpen = Lyrics.forHit(ctx, h) } }.padding(horizontal = 10.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -893,10 +892,13 @@ private fun SearchHeader(text: String, style: PowerampStyle, onPlay: (() -> Unit
     }
 }
 
+/** The search page's cards: dark glass, so the blurred cover or canvas behind shows through instead of a grey chip. */
+private val SearchGlass = Color.Black.copy(alpha = .42f)
+
 /** A small round button of the search results. */
 @Composable
 private fun SearchRoundBtn(icon: ImageVector, style: PowerampStyle, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Box(modifier.size(34.dp).clip(CircleShape).background(style.chip).clickable(onClick = onClick), contentAlignment = Alignment.Center) { Icon(icon, null, tint = style.accent, modifier = Modifier.size(20.dp)) }
+    Box(modifier.size(34.dp).clip(CircleShape).background(SearchGlass).clickable(onClick = onClick), contentAlignment = Alignment.Center) { Icon(icon, null, tint = style.accent, modifier = Modifier.size(20.dp)) }
 }
 
 private val rowHeight = 64.dp

@@ -493,11 +493,11 @@ private fun MusicThemeGallery(look: MusicLook, ink: Color, onLook: (MusicLook) -
     when (family) {
         ThemeFamily.WINAMP -> com.umutk.pulse.extras.music.winamp.WinampSkinSettings()
         ThemeFamily.WMP -> WmpSkinGrid(wmp) { wmp = it; prefs(ctx).edit().putInt("wmp_skin", it).apply() }
-        ThemeFamily.MATERIAL, ThemeFamily.SONIC -> familyMini(family, scheme)?.let { m ->
+        // Material, Poweramp, BitChord and Sonic: one look each, shown as its own preview like the others
+        ThemeFamily.MATERIAL, ThemeFamily.POWERAMP, ThemeFamily.BITCHORD, ThemeFamily.SONIC -> familyMini(family, scheme)?.let { m ->
             ThemeGrid(listOf(ThemeItem(family.name, tr(family.en, family.turkish)) { MiniLook(m, Modifier.fillMaxSize()) }), family.name, onSelect = { pick(family) })
         }
         ThemeFamily.SKINS -> ImgSkinGrid(skinPick) { skinPick = it; prefs(ctx).edit().putInt("img_skin", it).apply() }
-        ThemeFamily.POWERAMP, ThemeFamily.BITCHORD -> Unit
         // the extra themes: cassettes, iPods and turntables in several colours, in one grid
         ThemeFamily.EXTRA -> ThemeGrid(ExtraThemes.items(), ExtraThemes.key, onSelect = { k ->
             ExtraThemes.set(ctx, k)
