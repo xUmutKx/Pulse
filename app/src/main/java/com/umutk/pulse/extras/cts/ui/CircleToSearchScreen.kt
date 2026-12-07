@@ -1089,7 +1089,7 @@ fun CircleToSearchScreen(
         if (webScrolled && !webMerged && secs > 0) { kotlinx.coroutines.delay(secs * 1000L); webScrolled = false }
     }
     val ctsUi = remember { context.getSharedPreferences("cts_ui", android.content.Context.MODE_PRIVATE) }
-    var webMergedLayout by remember { mutableStateOf(ctsUi.getString("merged_layout", "own") ?: "own") }
+    var webMergedLayout by remember { mutableStateOf((if (!ctsUi.getBoolean("own_default_set", false)) { ctsUi.edit().putString("merged_layout", "own").putBoolean("own_default_set", true).apply(); "own" } else ctsUi.getString("merged_layout", "own") ?: "own")) }
     // the picked words' bounds: the sheet opens just under them so they stay readable; the sheet's top can be dragged
     var webSelBounds by remember { mutableStateOf<android.graphics.Rect?>(null) }
     var webSheetTop by remember { mutableStateOf<Float?>(null) }
@@ -2954,7 +2954,8 @@ fun CircleToSearchScreen(
                                 onWebSearch = { query ->
                                     webScrolled = false
                                     // Pulse's own results page opens first (when it is the chosen layout); otherwise Google at once in its own tab
-                                    webMerged = false
+                                    // Pulse's own page (results of every source, Google's AI on top) opens first when it is the chosen layout (the default)
+                                    webMerged = webMergedLayout == "own"
                                     webOthersOff = !uiPreferences.getOthersOn()
                                     webSheetTop = null
                                     webSearchQuery = query

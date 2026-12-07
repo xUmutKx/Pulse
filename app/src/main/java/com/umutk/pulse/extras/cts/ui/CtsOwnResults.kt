@@ -58,7 +58,7 @@ import java.net.URLEncoder
  * then the pictures (a row and a half, the rest one tap away) and the web results drawn by Pulse itself, not a site's page.
  */
 internal object CtsOwnData {
-    class Hit(val title: String, val url: String, val snippet: String, val host: String)
+    class Hit(val title: String, val url: String, val snippet: String, val host: String, val src: MutableSet<String> = linkedSetOf())
     class Pic(val thumb: String, val full: String, val page: String)
     class Page(val hits: List<Hit>, val pics: List<Pic>, val abstract: String, val abstractSrc: String)
 
@@ -87,12 +87,80 @@ internal object CtsOwnData {
         coroutineScope {
             val tr = isTurkish(q)
             val enc = URLEncoder.encode(q, "UTF-8")
+            // every source at once: Google, DuckDuckGo, Brave and Mojeek; the lists are woven together by rank, a page found by several is shown once with all their marks
+            val g = async { googleHits(enc, tr) }
             val web = async { webHits(enc, tr) }
+            val br = async { braveHits(enc) }
+            val mj = async { mojeekHits(enc) }
             val pics = async { pictures(enc, tr) }
             val abs = async { instant(enc) }
             val (a, src) = abs.await()
-            Page(web.await(), pics.await(), a, src).also { if (it.hits.isNotEmpty() || it.pics.isNotEmpty()) cache[q] = it }
+            Page(weave(listOf("Google" to g.await(), "DuckDuckGo" to web.await(), "Brave" to br.await(), "Mojeek" to mj.await())), pics.await(), a, src).also { if (it.hits.isNotEmpty() || it.pics.isNotEmpty()) cache[q] = it }
         }
+    }
+
+    private fun hostOf(u: String) = runCatching { android.net.Uri.parse(u).host.orEmpty().removePrefix("www.") }.getOrDefault("")
+    private fun key(u: String) = u.substringAfter("://").removePrefix("www.").trimEnd('/').substringBefore('#').lowercase()
+
+    /** Rank 1 of every source, then rank 2 of every source ...; one page found by several sources is kept once with each source's mark. */
+    private fun weave(lists: List<Pair<String, List<Hit>>>): List<Hit> {
+        val out = LinkedHashMap<String, Hit>()
+        val n = lists.maxOfOrNull { it.second.size } ?: 0
+        for (i in 0 until n) for ((name, l) in lists) {
+            val h = l.getOrNull(i) ?: continue
+            val k = key(h.url)
+            val have = out[k]
+            if (have != null) { have.src += name; if (have.snippet.isBlank() && h.snippet.isNotBlank()) out[k] = Hit(have.title, have.url, h.snippet, have.host, have.src) }
+            else out[k] = Hit(h.title, h.url, h.snippet, h.host, linkedSetOf(name))
+        }
+        return out.values.take(40)
+    }
+
+    // Google's plain page (the one it serves to simple browsers): each result is a /url?q= link with its title and a text under it
+    private fun googleHits(enc: String, tr: Boolean): List<Hit> {
+        val html = runCatching {
+            val req = okhttp3.Request.Builder().url("https://www.google.com/search?q=$enc&hl=" + (if (tr) "tr" else "en") + "&gbv=1&num=20")
+                .header("User-Agent", "Mozilla/5.0 (Linux; U; Android 4.0.3; en-us) AppleWebKit/534.30 (KHTML, like Gecko) Version/4.0 Mobile Safari/534.30")
+                .header("Accept-Language", if (tr) "tr-TR,tr;q=0.9" else "en-US,en;q=0.9").header("Cookie", "CONSENT=YES+1").build()
+            http.newCall(req).execute().use { it.body?.string().orEmpty() }
+        }.getOrDefault("")
+        val out = ArrayList<Hit>()
+        val a = Regex("""<a href="/url\?q=([^&"]+)[^"]*"[^>]*>(.*?)</a>(.*?)(?=<a href="/url\?q=|$)""", RegexOption.DOT_MATCHES_ALL)
+        a.findAll(html).forEach { m ->
+            val u = runCatching { URLDecoder.decode(m.groupValues[1], "UTF-8") }.getOrDefault("")
+            if (!u.startsWith("http") || u.contains("google.com/") || u.contains("accounts.google")) return@forEach
+            val inner = m.groupValues[2]
+            val title = Regex("""<h3[^>]*>(.*?)</h3>""", RegexOption.DOT_MATCHES_ALL).find(inner)?.groupValues?.get(1)
+                ?: Regex("""<div class="[^"]*vvjwJb[^"]*"[^>]*>(.*?)</div>""", RegexOption.DOT_MATCHES_ALL).find(inner)?.groupValues?.get(1) ?: return@forEach
+            val snip = Regex("""<div class="[^"]*s3v9rd[^"]*"[^>]*>(.*?)</div>""", RegexOption.DOT_MATCHES_ALL).find(m.groupValues[3])?.groupValues?.get(1).orEmpty()
+            out += Hit(clean(title), u, clean(snip).take(300), hostOf(u))
+        }
+        return out.distinctBy { key(it.url) }.take(20)
+    }
+
+    // Brave Search: each web result is a snippet block with its link, title and description
+    private fun braveHits(enc: String): List<Hit> {
+        val html = get("https://search.brave.com/search?q=$enc&source=web")
+        val out = ArrayList<Hit>()
+        Regex("""<div class="snippet[^"]*"[^>]*data-type="web"[^>]*>(.*?)(?=<div class="snippet[^"]*"[^>]*data-type=|$)""", RegexOption.DOT_MATCHES_ALL).findAll(html).forEach { m ->
+            val b = m.groupValues[1]
+            val u = Regex("""<a[^>]+href="(https?://[^"]+)"""").find(b)?.groupValues?.get(1) ?: return@forEach
+            if (u.contains("brave.com")) return@forEach
+            val title = Regex("""class="[^"]*title[^"]*"[^>]*>(.*?)</div>""", RegexOption.DOT_MATCHES_ALL).find(b)?.groupValues?.get(1) ?: return@forEach
+            val snip = Regex("""class="[^"]*snippet-description[^"]*"[^>]*>(.*?)</div>""", RegexOption.DOT_MATCHES_ALL).find(b)?.groupValues?.get(1).orEmpty()
+            out += Hit(clean(title), u, clean(snip).take(300), hostOf(u))
+        }
+        return out.take(15)
+    }
+
+    // Mojeek: a list of results, each with a title link and a text paragraph
+    private fun mojeekHits(enc: String): List<Hit> {
+        val html = get("https://www.mojeek.com/search?q=$enc")
+        val out = ArrayList<Hit>()
+        Regex("""<a class="title" href="(https?://[^"]+)"[^>]*>(.*?)</a>.*?<p class="s">(.*?)</p>""", RegexOption.DOT_MATCHES_ALL).findAll(html).forEach { m ->
+            out += Hit(clean(m.groupValues[2]), m.groupValues[1], clean(m.groupValues[3]).take(300), hostOf(m.groupValues[1]))
+        }
+        return out.take(15)
     }
 
     // DuckDuckGo's plain HTML page: title, link and the text under each result
@@ -138,6 +206,9 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
     var page by remember(query) { mutableStateOf<CtsOwnData.Page?>(null) }
     var picsOpen by remember(query) { mutableStateOf(false) }
     var aiTall by remember(query) { mutableStateOf(false) }
+    var aiView by remember { mutableStateOf<WebView?>(null) }
+    val ctxNow = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { CtsSpeak.stop() } }
     LaunchedEffect(query) { page = CtsOwnData.load(query) }
     val tr = remember(aiQ) { CtsOwnData.isTurkish(aiQ) }
     val aiUrl = "https://www.google.com/search?udm=50&hl=" + (if (tr) "tr" else "en") + "&q=" + URLEncoder.encode(aiQ, "UTF-8")
@@ -166,10 +237,21 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                     CtsSparkle(Modifier.size(18.dp), true)
                     Spacer(Modifier.width(8.dp))
                     Text(tr("AI answer", "Yapay zekâ cevabı"), color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    // read the answer aloud
+                    Box(Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).clickable {
+                        val w = aiView ?: return@clickable
+                        if (CtsSpeak.speaking) CtsSpeak.stop() else w.evaluateJavascript("(function(){var m=document.querySelector('[data-container-id],[jsname],main,#rcnt')||document.body;return m.innerText.slice(0,4000);})()") { raw ->
+                            val t = runCatching { org.json.JSONArray("[" + raw + "]").getString(0) }.getOrDefault("")
+                            CtsSpeak.say(w.context, t, tr)
+                        }
+                    }, contentAlignment = Alignment.Center) { PIcon(if (CtsSpeak.speaking) "stop" else "volume", sub, 18.dp) }
+                    // the same search in the browser
+                    Box(Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).clickable { ctsOpenInBrowser(ctxNow, aiUrl) }, contentAlignment = Alignment.Center) { PIcon("globe", sub, 18.dp) }
+                    Spacer(Modifier.width(4.dp))
                     PIcon(if (aiTall) "up" else "down", sub, 16.dp)
                 }
                 Box(Modifier.fillMaxWidth().height(if (aiTall) 520.dp else 260.dp)) {
-                    AndroidView(factory = { c -> makeWeb(c).apply { tag = aiUrl; loadUrl(aiUrl) } }, update = { w -> if (w.tag != aiUrl) { w.tag = aiUrl; w.loadUrl(aiUrl) } }, modifier = Modifier.fillMaxSize())
+                    AndroidView(factory = { c -> makeWeb(c).apply { tag = aiUrl; loadUrl(aiUrl); aiView = this } }, update = { w -> if (w.tag != aiUrl) { w.tag = aiUrl; w.loadUrl(aiUrl) } }, modifier = Modifier.fillMaxSize())
                 }
             }
         }
@@ -210,7 +292,10 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         coil.compose.AsyncImage("https://icons.duckduckgo.com/ip3/${h.host}.ico", null, Modifier.size(16.dp).clip(RoundedCornerShape(4.dp)))
                         Spacer(Modifier.width(8.dp))
-                        Text(h.host, color = sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(h.host, color = sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        Spacer(Modifier.width(8.dp))
+                        // which sources found it
+                        h.src.forEach { s -> Text(s.take(1), color = Color.Black, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 3.dp).size(15.dp).clip(RoundedCornerShape(8.dp)).background(srcColor(s)).padding(top = 1.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
                     }
                     Text(h.title, color = link, fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
                     if (h.snippet.isNotBlank()) Text(h.snippet, color = sub, fontSize = 13.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
@@ -219,4 +304,30 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
             if (p.hits.isEmpty() && p.pics.isEmpty()) item(key = "none") { Text(tr("No results", "Sonuç yok"), color = sub, fontSize = 14.sp, modifier = Modifier.padding(24.dp)) }
         }
     }
+}
+
+
+private fun srcColor(s: String) = when (s) { "Google" -> Color(0xFF8AB4F8); "DuckDuckGo" -> Color(0xFFFF8A65); "Brave" -> Color(0xFFFFB74D); else -> Color(0xFF81C784) }
+
+/** Reads the AI answer aloud in the language of the question. */
+internal object CtsSpeak {
+    var speaking by mutableStateOf(false)
+    private var tts: android.speech.tts.TextToSpeech? = null
+    fun say(c: android.content.Context, text: String, turkish: Boolean) {
+        if (text.isBlank()) return
+        stop()
+        tts = android.speech.tts.TextToSpeech(c.applicationContext) { ok ->
+            val t = tts ?: return@TextToSpeech
+            if (ok != android.speech.tts.TextToSpeech.SUCCESS) return@TextToSpeech
+            t.language = if (turkish) java.util.Locale("tr", "TR") else java.util.Locale.US
+            t.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+                override fun onStart(id: String?) { speaking = true }
+                override fun onDone(id: String?) { speaking = false }
+                @Deprecated("old") override fun onError(id: String?) { speaking = false }
+            })
+            text.chunked(3500).forEachIndexed { i, part -> t.speak(part, if (i == 0) android.speech.tts.TextToSpeech.QUEUE_FLUSH else android.speech.tts.TextToSpeech.QUEUE_ADD, null, "cts$i") }
+            speaking = true
+        }
+    }
+    fun stop() { runCatching { tts?.stop(); tts?.shutdown() }; tts = null; speaking = false }
 }
