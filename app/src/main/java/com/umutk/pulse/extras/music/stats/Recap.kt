@@ -93,7 +93,9 @@ private val DEEP = Color.Black; private val VIOLET = Color(0xFF8C8C8C); private 
 class Recap(val from: Long, val minutes: Long, val plays: Int, val artists: List<Pair<String, Long>>, val songs: List<Triple<String, String, Int>>, val byPart: List<Long>, val byDay: List<Long>, val busiestHour: Int, val firstNote: Long, val moods: List<Pair<String, Long>> = emptyList(), val genres: List<Pair<String, Long>> = emptyList(), val songPaths: List<String> = emptyList(), val latest: List<Triple<String, String, String>> = emptyList(),
     /** the figures of the summary page: how many different songs and artists, on how many days, the busiest day, every hour, the longer top lists */
     val distinctSongs: Int = 0, val distinctArtists: Int = 0, val activeDays: Int = 0, val bestDayMs: Long = 0L, val bestDayAt: Long = 0L,
-    val byHour: List<Long> = emptyList(), val artists10: List<Pair<String, Long>> = emptyList(), val songs10: List<Triple<String, String, Int>> = emptyList())
+    val byHour: List<Long> = emptyList(), val artists10: List<Pair<String, Long>> = emptyList(), val songs10: List<Triple<String, String, Int>> = emptyList(),
+    /** the songs of the range given stars: 3 to 5 liked, 1 or 2 disliked (an online song's stars are also its like on YouTube) */
+    val liked: Int = 0, val disliked: Int = 0, val online: Int = 0)
 
 private fun makeRecap(c: Context, days: Int): Recap {
     val from = System.currentTimeMillis() - days * 86_400_000L
@@ -128,6 +130,8 @@ private fun makeRecap(c: Context, days: Int): Recap {
     }
     val bestKey = byCalDay.maxByOrNull { it.value }?.key
     val artists10 = e.filter { it.artist.isNotBlank() }.groupBy { it.artist }.mapValues { it.value.sumOf { x -> x.ms } }.toList().sortedByDescending { it.second }.take(10)
+    val heardPaths = e.map { it.path }.toHashSet()
+    val stars = MusicStats.ratings(c)
     val songs10 = e.filter { it.counted }.groupBy { it.path }.map { (_, l) -> Triple(l.first().title, l.first().artist, l.size) }.sortedByDescending { it.third }.take(10)
     return Recap(from, minutes, e.count { it.counted }, artists, songs, part.toList(), day.toList(), hour.indices.maxByOrNull { hour[it] } ?: 0, PlayLog.since(c),
         mood.toList().sortedByDescending { it.second }.take(5), genre.toList().sortedByDescending { it.second }.take(5), songPaths,
@@ -135,7 +139,9 @@ private fun makeRecap(c: Context, days: Int): Recap {
         e.sortedByDescending { it.t }.distinctBy { it.path }.take(6).map { Triple(it.title, it.artist, it.path) },
         distinctSongs = e.filter { it.counted }.map { it.path }.distinct().size, distinctArtists = e.filter { it.artist.isNotBlank() }.map { it.artist }.distinct().size,
         activeDays = byCalDay.size, bestDayMs = bestKey?.let { byCalDay[it] } ?: 0L, bestDayAt = bestKey?.let { dayStart[it] } ?: 0L,
-        byHour = hour.toList(), artists10 = artists10, songs10 = songs10)
+        byHour = hour.toList(), artists10 = artists10, songs10 = songs10,
+        liked = stars.count { (p, n) -> n >= 3 && p in heardPaths }, disliked = stars.count { (p, n) -> n in 1..2 && p in heardPaths },
+        online = e.filter { it.counted && it.path.startsWith("yt:") }.map { it.path }.distinct().size)
 }
 
 /** A song's cover, small, found by its path in the library; an empty square when it has none. */
@@ -223,6 +229,9 @@ private fun RecapSummary(r: Recap, days: Int, label: String, since: String?, cov
     SummaryLine(tr("Songs played (30 s or more)", "Dinlenen şarkı (30 sn ve üzeri)"), "${r.plays}")
     SummaryLine(tr("Different songs", "Farklı şarkı"), "${r.distinctSongs}")
     SummaryLine(tr("Different artists", "Farklı sanatçı"), "${r.distinctArtists}")
+    if (r.online > 0) SummaryLine(tr("Songs from YouTube Music", "YouTube Music'ten şarkı"), "${r.online}")
+    if (r.liked > 0) SummaryLine(tr("Liked (3 to 5 stars)", "Beğenilen (3-5 yıldız)"), "${r.liked}")
+    if (r.disliked > 0) SummaryLine(tr("Disliked (1 or 2 stars)", "Beğenilmeyen (1-2 yıldız)"), "${r.disliked}")
     SummaryLine(tr("Days with music", "Müzik dinlenen gün"), "${r.activeDays} / $days")
     SummaryLine(tr("Average per day", "Günlük ortalama"), "${r.minutes / days.coerceAtLeast(1)} " + tr("min", "dk"))
     if (r.activeDays > 0) SummaryLine(tr("Average on a day with music", "Dinlenen günde ortalama"), "${r.minutes / r.activeDays} " + tr("min", "dk"))

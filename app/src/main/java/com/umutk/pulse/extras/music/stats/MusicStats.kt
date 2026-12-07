@@ -5,6 +5,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import com.umutk.pulse.extras.music.Recommendations
 import org.json.JSONObject
+import kotlinx.coroutines.launch
 
 /** Per-track numbers. [plays] counts a track once it has been heard for 30 s (or to its end). [parts] = plays per time of day (see Recommendations.partOfDay). */
 data class TrackStat(val path: String, val title: String, val artist: String, val album: String, val plays: Int, val listenMs: Long, val lastPlayed: Long, val parts: List<Int> = emptyList())
@@ -73,7 +74,19 @@ object MusicStats {
         if (stars in 1..5) m[path] = stars else m.remove(path)
         sp(c).edit().putString("ratings", m.entries.joinToString("\n") { "${it.value}\t${it.key}" }).apply()
         // the taste learns from the stars (an online song is known by its YouTube id, a song of the phone by its path)
-        runCatching { com.umutk.pulse.extras.music.ListenLog.rate(c, com.umutk.pulse.extras.music.OnlineMusic.ofUrl(path)?.second ?: path, stars) }
+        val ytId = com.umutk.pulse.extras.music.OnlineMusic.ofUrl(path)?.second ?: path.removePrefix("yt:").takeIf { path.startsWith("yt:") }
+        runCatching { com.umutk.pulse.extras.music.ListenLog.rate(c, ytId ?: path, stars) }
+        if (ytId != null) {
+            // the stars of an online song are also kept by its id (for the recap), and they are its like on YouTube: 1 or 2 a dislike, 3 to 5 a like
+            if (!path.startsWith("yt:")) { val r = ratings(c).toMutableMap(); if (stars in 1..5) r["yt:$ytId"] = stars else r.remove("yt:$ytId"); sp(c).edit().putString("ratings", r.entries.joinToString("\n") { "${it.value}\t${it.key}" }).apply() }
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                runCatching {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { com.umutk.pulse.extras.ytx.YTXTubeApplication.init(c) }
+                    if (com.umutk.pulse.extras.ytx.Account.signedIn) com.umutk.pulse.extras.ytx.InnerTube.setLike(ytId,
+                        when (stars) { in 1..2 -> com.umutk.pulse.extras.ytx.LikeStatus.Dislike; in 3..5 -> com.umutk.pulse.extras.ytx.LikeStatus.Like; else -> com.umutk.pulse.extras.ytx.LikeStatus.None })
+                }
+            }
+        }
     }
 
     /** Pulse's own backup of the favourites and the stars (the song paths are the phone's own). */
@@ -120,7 +133,9 @@ class StatsListener(private val app: Context, private val player: Player) : Play
         val n = !counted && heard >= 30_000
         if (n) counted = true
         val m = it.mediaMetadata
-        MusicStats.add(app, it.mediaId, m.title?.toString(), m.artist?.toString(), m.albumTitle?.toString(), heard, n)
+        // an online song is kept by its YouTube id (its stream address changes every time), so its plays add up and reach the recap
+        val key = com.umutk.pulse.extras.music.OnlineMusic.ofUrl(it.mediaId)?.second?.let { id -> "yt:$id" } ?: it.mediaId
+        MusicStats.add(app, key, m.title?.toString(), m.artist?.toString(), m.albumTitle?.toString(), heard, n)
         heard = 0
     }
 

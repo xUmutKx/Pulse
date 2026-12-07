@@ -393,6 +393,8 @@ class PlayerState(private val scope: CoroutineScope) {
         // another video was picked: the one playing fades out quickly and stops (it went on playing until the new one had loaded); the new one fades in when it starts
         val old = current
         if (old != null && old.id != item.id && !goingBack) { history.add(old); while (history.size > 50) history.removeAt(0) }
+        // a song of YouTube Music that was listened to goes into the music player's statistics and recap too (how far it was heard)
+        if (old != null && old.id != item.id) noteMusicListen(old)
         if (current?.id != item.id) runCatching {
             val p = controller
             holdOld = false
@@ -643,6 +645,16 @@ class PlayerState(private val scope: CoroutineScope) {
     // the songs played lately: the next song after the end is never one of them (A, B, A, B ... over and over before)
     private val musicPlayed = ArrayDeque<String>()
     private fun notRecent(id: String) = id !in musicPlayed
+
+    /** The part of [old] heard (the player's place in it) is added to the music statistics, as a song of the phone is; 30 s or more counts as a play. */
+    private fun noteMusicListen(old: VideoItem) {
+        if (!isMusicMode || old.id.length != 11) return
+        val heard = runCatching { controller?.currentPosition ?: 0L }.getOrDefault(0L).coerceAtLeast(0L)
+        if (heard < 5_000L) return
+        runCatching {
+            com.umutk.pulse.extras.music.stats.MusicStats.add(YTXTubeApplication.appContext, "yt:" + old.id, old.title, old.channel.replace(" - Topic", "", true).trim(), null, heard, heard >= 30_000L)
+        }
+    }
 
     /** The video (or song) that will most likely play after [d]: its stream is looked up and its start written to the cache. */
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
