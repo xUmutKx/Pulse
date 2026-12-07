@@ -82,8 +82,21 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** The Pulse keyboard's settings: set-up, a live picture of the keyboard, themes (with a custom one), size, typing and the learned words. */
+/**
+ * The keyboard's settings. In the AMOLED look a touch stays on pure black: the ripple is a faint white (8% at most), never the grey wash of the default;
+ * the other looks keep their own press.
+ */
 @Composable
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 fun KeyboardSettings(back: () -> Unit) {
+    if (T.id == "amoled") {
+        val soft = remember { androidx.compose.material3.RippleConfiguration(Color.White, androidx.compose.material.ripple.RippleAlpha(.06f, .06f, .03f, .08f)) }
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalRippleConfiguration provides soft) { KeyboardSettingsBody(back) }
+    } else KeyboardSettingsBody(back)
+}
+
+@Composable
+private fun KeyboardSettingsBody(back: () -> Unit) {
     val ctx = LocalContext.current
     // each section is a page of its own: back leaves the page first, then the settings
     BackHandler { if (KbPage.cur != null) KbPage.cur = null else back() }

@@ -213,6 +213,7 @@ import androidx.compose.ui.graphics.vector.toPath
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -1535,14 +1536,25 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
     val view = androidx.compose.ui.platform.LocalView.current
     val bg = if (th.samsung) (when (k.kind) { KeyKind.CHAR, KeyKind.MULTI, KeyKind.SPACE, KeyKind.COMMA, KeyKind.PERIOD -> th.key; else -> th.special })
         else if (th.gboard) (when (k.kind) { KeyKind.CHAR, KeyKind.MULTI, KeyKind.SPACE, KeyKind.COMMA, KeyKind.PERIOD -> th.key; KeyKind.ENTER -> th.accent; else -> th.special })
+        else if (th.m3) (when (k.kind) { KeyKind.CHAR, KeyKind.MULTI, KeyKind.SPACE, KeyKind.COMMA, KeyKind.PERIOD -> th.key; KeyKind.ENTER -> th.accent; else -> th.special })
         else if (th.ios) (when (k.kind) { KeyKind.CHAR, KeyKind.MULTI, KeyKind.SPACE, KeyKind.COMMA, KeyKind.PERIOD -> th.key; else -> th.special })
         else when (k.kind) { KeyKind.CHAR, KeyKind.MULTI, KeyKind.SPACE, KeyKind.ENTER -> lerp(th.key, androidx.compose.ui.graphics.Color(0xFF808080), .07f); else -> th.special }
     // a cap of the person's own: its colour replaces the theme's (the press still lightens it)
     val capKey = when (k.kind) { KeyKind.SPACE -> "space"; KeyKind.ENTER -> "enter"; KeyKind.SHIFT -> "shift"; KeyKind.DELETE -> "delete"; else -> k.label.lowercase().takeIf { k.kind == KeyKind.CHAR && it.length == 1 } }
     val own = capKey?.let { KeyboardPrefs.capColors[it] }?.let { androidx.compose.ui.graphics.Color(it) }
     val bgNow = own ?: bg
-    val fill by animateColorAsState(if (down) lerp(bgNow, th.text, .2f) else bgNow, tween(if (KeyboardPrefs.animOn) 90 else 0), label = "key")
-    val pressedScale = when (KeyboardPrefs.motionFxNow) { 1 -> 1.1f; 2 -> .86f; 3 -> .9f; else -> .93f }
+    // Material and a pure black board: the key keeps its colour and the press is a state layer / ripple from the finger (drawn below); the other looks lighten the key
+    val layered = th.m3 || th.black
+    val fill by animateColorAsState(if (down && !layered) lerp(bgNow, th.text, .2f) else bgNow, tween(if (KeyboardPrefs.animOn) 90 else 0), label = "key")
+    // Material keys do not shrink on press (their corners round off instead), unless a press motion was picked
+    val pressedScale = when (KeyboardPrefs.motionFxNow) { 1 -> 1.1f; 2 -> .86f; 3 -> .9f; else -> if (layered) 1f else .93f }
+    var touchAt by remember { mutableStateOf(Offset.Unspecified) }
+    val ripple = remember { Animatable(0f) }
+    LaunchedEffect(down) { if (down && layered) { ripple.snapTo(0f); ripple.animateTo(1f, tween(if (KeyboardPrefs.animOn) 260 else 0)) } }
+    val rippleAlpha by animateFloatAsState(if (down) 1f else 0f, tween(if (!KeyboardPrefs.animOn) 0 else if (down) 40 else 280), label = "keyRipple")
+    val corner by androidx.compose.animation.core.animateDpAsState(if (th.m3 && down && KeyboardPrefs.animOn) (th.radius + 6).dp else th.radius.dp, tween(120), label = "keyCorner")
+    val padH = if (th.samsung) 3.dp else if (th.gboard || th.m3) 2.5.dp else KeyboardPrefs.gap.dp * .75f
+    val padV = if (th.samsung) 6.dp else if (th.gboard || th.m3) 4.dp else KeyboardPrefs.gap.dp / 2
     val grow by animateFloatAsState(if (down && KeyboardPrefs.animOn) pressedScale else 1f, if (KeyboardPrefs.motionFxNow == 3) androidx.compose.animation.core.spring(dampingRatio = .35f, stiffness = 600f) else tween(70), label = "keyScale")
     Box(
         Modifier.weight(k.weight).height(if (small) keyH * (if (th.samsung) .86f else .78f) else keyH).onGloballyPositioned { rect = it.boundsInRoot(); if (isLetter) st.letterRects[KeyboardLayouts.lower(k.label, st.lang)] = rect }
@@ -1550,6 +1562,7 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
             .pointerInput(k.kind) {
                 awaitEachGesture {
                     val d = awaitFirstDown(requireUnconsumed = false); d.consume()
+                    touchAt = Offset(d.position.x - padH.toPx(), d.position.y - padV.toPx())
                     down = true
                     if (kNow.kind != KeyKind.MULTI) MultiTap.reset()
                     // the key-press effect starts where this key is
@@ -1769,15 +1782,26 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                         st.trail = emptyList()
                     }
                 }
-            }.padding(horizontal = if (th.samsung) 3.dp else if (th.gboard) 2.5.dp else KeyboardPrefs.gap.dp * .75f, vertical = if (th.samsung) 6.dp else if (th.gboard) 4.dp else KeyboardPrefs.gap.dp / 2),
+            }.padding(horizontal = padH, vertical = padV),
     ) {
         val special = k.kind != KeyKind.CHAR && k.kind != KeyKind.SPACE
-        val fg = if ((th.samsung && k.kind == KeyKind.ENTER)) th.accent else if (th.gboard && k.kind == KeyKind.ENTER) th.onAccent else when (k.kind) { KeyKind.CHAR, KeyKind.MULTI, KeyKind.SPACE, KeyKind.ENTER -> th.text; else -> th.specialText }
+        val fg = if ((th.samsung && k.kind == KeyKind.ENTER)) th.accent else if ((th.gboard || th.m3) && k.kind == KeyKind.ENTER) th.onAccent else when (k.kind) { KeyKind.CHAR, KeyKind.MULTI, KeyKind.SPACE, KeyKind.ENTER -> th.text; else -> th.specialText }
         val keyHue = LocalHue.current
-        val keyShape = if (th.gboard && k.kind == KeyKind.ENTER) RoundedCornerShape(50) else RoundedCornerShape(th.radius.dp)
+        val keyShape = if ((th.gboard || th.m3) && k.kind == KeyKind.ENTER) RoundedCornerShape(50) else if (th.m3) RoundedCornerShape(corner) else RoundedCornerShape(th.radius.dp)
+        // the press of a Material key (its state layer: the text colour at 10%, spreading from the finger) and of a key on a black board (white at 7%, never a grey flash)
+        val rippleColor = if (th.m3) th.text.copy(alpha = .10f) else Color.White.copy(alpha = .07f)
         Box(Modifier.fillMaxSize().graphicsLayer { scaleX = grow; scaleY = grow }
             .then(if (th.ios) Modifier.shadow(2.dp, keyShape) else Modifier)
-            .keyLook(th, fill, down, keyShape).keyWash(KeyboardPrefs.keyFxNow, th.accent, with(androidx.compose.ui.platform.LocalDensity.current) { th.radius.dp.toPx() })
+            .keyLook(th, fill, down, keyShape)
+            .then(if (layered) Modifier.drawWithContent {
+                drawContent()
+                val a = rippleAlpha
+                if (a > 0f) {
+                    val at = if (touchAt.isSpecified) Offset(touchAt.x.coerceIn(0f, size.width), touchAt.y.coerceIn(0f, size.height)) else center
+                    val far = kotlin.math.hypot(maxOf(at.x, size.width - at.x), maxOf(at.y, size.height - at.y))
+                    drawCircle(rippleColor.copy(alpha = rippleColor.alpha * a), radius = far * (.35f + .65f * ripple.value), center = at)
+                }
+            } else Modifier).keyWash(KeyboardPrefs.keyFxNow, th.accent, with(androidx.compose.ui.platform.LocalDensity.current) { th.radius.dp.toPx() })
             .then(if (KeyboardPrefs.rgbNow == 2 && keyHue != null) Modifier.drawWithContent { drawContent(); val h = (keyHue.value + rect.left / maxOf(1f, st.rootW) * 300f) % 360f; drawRoundRect(Color.hsv(h, .9f, 1f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(th.radius.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx())) } else Modifier)
             // the chasing light: a bright arc runs round the edge of the key (turning once per colour cycle, each key a little ahead of the one beside it), the rest of the edge stays faint
             .then(if (KeyboardPrefs.rgbNow == 3 && keyHue != null) Modifier.drawWithContent {

@@ -152,7 +152,7 @@
 - White (light) theme for SwiftKey, Samsung, Google, Material looks. (done)
 - Emoji page: space types the invisible char "ㅤ". (done)
 - Learn/block popup on long-press of a suggestion: smaller touch area, block on the right, learn on the left. (done)
-- Material look rework (key rules, AMOLED touch) for the separate apps.
+- Material look rework (key rules, AMOLED touch) for the separate apps. (done for the keyboard)
 
 ### Code editor / Game Hub
 - Local AI in code editor: master prompt for code, long output, suggestions; sees my code; suggestion popup like VS Code while typing; dual pane in landscape; preview pane on the right as a slide-out popup.

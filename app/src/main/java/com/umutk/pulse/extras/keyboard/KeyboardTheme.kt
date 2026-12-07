@@ -24,6 +24,12 @@ class KbTheme(
     /** The Google Keyboard look: rounded keys (not pills), tight gaps, letter keys in one colour, the action key a pill in the accent colour (as Gboard draws it). */
     val gboard: Boolean get() = id == "gboard"
 
+    /** The Material look: Material 3 keys (letter keys on the highest surface, function keys in the secondary container, the action key a primary pill, a state layer on press). */
+    val m3: Boolean get() = id == "material"
+
+    /** A pure black board (SwiftKey's AMOLED form, Google Keyboard's black tone, high contrast): a press never flashes grey, only a faint ripple spreads from the finger. */
+    val black: Boolean get() = bg.alpha > .9f && bg.red < .02f && bg.green < .02f && bg.blue < .02f
+
     /** The see-through form: keys, function keys and board take an alpha and the keys a pale edge (a frosted pane; the window itself is not blurred). */
     fun glassed(): KbTheme = KbTheme(id, bg.copy(alpha = .62f), key.copy(alpha = .5f), text, special.copy(alpha = .42f), specialText, accent, onAccent, menu.copy(alpha = .62f), popup, sub, radius, bevel, Color.White.copy(alpha = .16f), icons)
 
