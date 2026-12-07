@@ -64,7 +64,7 @@
 - Hidden games not in drawer; add-to-folder menu shows only same-level folders.
 - Multi-select + batch uninstall in the right-click menu (no per-app confirmation).
 - Long-press app -> info -> back opens the app (bug).
-- Folder preview: <=4 2x2, 5 3+2, 6 3+3, more 3x3; bigger icons inside folders.
+- (done: preview rows) Folder preview: <=4 2x2, 5 3+2, 6 3+3, more 3x3; bigger icons inside folders.
 - Home screen video scroll lag: rewrite.
 - Edit-icon HD picture too small.
 - Windows wallpaper: going back to Supernova loses it; Pulse wallpaper updates directly.

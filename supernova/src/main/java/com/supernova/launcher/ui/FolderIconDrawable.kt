@@ -145,7 +145,7 @@ class FolderIconDrawable(
             return
         }
         when (style) {
-            FolderPreviewStyle.GRID -> if (members.size > 4) drawGrid3x3(canvas) else drawGrid(canvas)
+            FolderPreviewStyle.GRID -> when (members.size) { in 0..4 -> drawGrid(canvas); 5 -> drawRows(canvas, intArrayOf(3, 2)); 6 -> drawRows(canvas, intArrayOf(3, 3)); else -> drawGrid3x3(canvas) }
             FolderPreviewStyle.STACK -> drawStack(canvas)
             FolderPreviewStyle.FAN -> drawFan(canvas)
             FolderPreviewStyle.LINE -> drawLine(canvas)
@@ -313,6 +313,27 @@ class FolderIconDrawable(
                 (ix + ringSize / 2f).toInt(), (iy + ringSize / 2f).toInt()
             )
             drawable.draw(canvas)
+        }
+    }
+
+    // Five or six icons: two rows of three cells (3 + 2 or 3 + 3), each row centred, the two rows centred in the plate.
+    private fun drawRows(canvas: Canvas, rows: IntArray) {
+        val padding = bounds.width() * 0.10f
+        val gap = bounds.width() * 0.03f
+        val cell = ((bounds.width() - (padding * 2) - gap * 2) / 3f).toInt()
+        val totalH = rows.size * cell + (rows.size - 1) * gap
+        var top = bounds.top + (bounds.height() - totalH) / 2f
+        var i = 0
+        for (n in rows) {
+            val rowW = n * cell + (n - 1) * gap
+            var left = bounds.left + (bounds.width() - rowW) / 2f
+            repeat(n) {
+                val d = shownNine.getOrNull(i++) ?: return
+                d.setBounds(left.toInt(), top.toInt(), left.toInt() + cell, top.toInt() + cell)
+                d.draw(canvas)
+                left += cell + gap
+            }
+            top += cell + gap
         }
     }
 
