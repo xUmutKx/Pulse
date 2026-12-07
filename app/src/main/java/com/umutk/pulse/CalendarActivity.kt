@@ -52,7 +52,7 @@ class CalendarActivity : ComponentActivity() {
         CalPrefs.load(this); CalPrefs.apply()
         @Suppress("DEPRECATION") overridePendingTransition(0, 0) // standalone start: no open animation
         paintCal()
-        setContent { LookHost(transparent = false, lookId = if (CalPrefs.amoled && CalPrefs.look == "material") "amoled" else CalPrefs.look) { CalTheme { LookFade { CalRoot() } } } }
+        setContent { LookHost(transparent = false, lookId = if (CalPrefs.amoled && CalPrefs.look == "material") "amoled" else CalPrefs.look) { th -> AppIntroGate("calendar", th) { CalTheme { LookFade { CalRoot() } } } } }
     }
 
     // warm start / returning from another Pulse activity: put this app's look back before the first frame

@@ -163,6 +163,8 @@ class ImageViewActivity : ComponentActivity() {
                 if (viewing) androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(th.bg).pointerInput(Unit) { detectTapGestures { } }) {
                     ImgViewerScreen(items, startIdx) { if (gallery) { viewing = false; items.clear() } else finish() }
                 }
+                // the app's first screen, once, when the gallery is started from the launcher
+                if (gallery) AppIntroGate("photos", th, onRecent = { u -> items.clear(); items.add(ImgSrc(u, null, "")); startIdx = 0; viewing = true }) {}
             }
         } }
     }

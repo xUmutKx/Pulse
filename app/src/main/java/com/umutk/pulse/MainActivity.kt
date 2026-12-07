@@ -439,6 +439,8 @@ private fun FilesRoot() = LookHost(transparent = FilesGlass.on) { th ->
             }
         }
     }
+    // the app's first screen, once, when Files is started on its own
+    AppIntroGate("files", th) {}
 }
 
 /** Bumped when an activity comes back: every LookHost works its look out again. */

@@ -243,7 +243,13 @@ open class ExtraToolActivity : ComponentActivity() {
                         }
                         else Box(Modifier.fillMaxSize().background(if (glass && shown == "win11") th.bg.copy(alpha = th.glassA) else th.bg).statusBarsPadding().navigationBarsPadding()
                             // Game Hub's page is not squeezed by the keyboard: it was resized on every frame of the keyboard's slide (its 3D shelf froze), and its search sits at the top anyway
-                            .then(if (route.substringBefore(':') == "gamehub" || com.umutk.pulse.ImeFree.on) Modifier else Modifier.imePadding())) { SubScreen(route, back) }
+                            .then(if (route.substringBefore(':') == "gamehub" || com.umutk.pulse.ImeFree.on) Modifier else Modifier.imePadding())) {
+                            // the app's first screen, once, when it is started on its own (a recent file opens in the app)
+                            AppIntroGate(start, th, onRecent = { u ->
+                                if (start.startsWith("studio")) com.umutk.pulse.extras.studio.studioOpen(this@ExtraToolActivity, u)
+                                else runCatching { startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, u).setPackage(packageName).addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
+                            }) { SubScreen(route, back) }
+                        }
                     }
                 }
             }
