@@ -48,7 +48,7 @@
 - Covers: +50 kinds; Starry Night parody very rare (3-4 in 3000); famous paintings / landscapes parodies; mystic lights, 3D elements; a bit darker; same-album songs similar; regenerate after the new version; "London" text cover should blend.
 - (done: word-by-word player line; player switch exists in Live lyrics) Lyrics: word-by-word lyrics on the player top lyrics; player lyrics can be turned off; lock-screen lyrics box must show while locked, faster.
 - (done) YT progress: Nyan cat centred on the bar, 2% smaller.
-- Play by language (song language filter).
+- (done) Play by language (song language filter).
 - Wrong album tags (folder name): look up online (YouTube/Musixmatch); per-song cover art.
 - 3-dot Artist/Album/Genre: open the full artist/album page (shuffle, play), not a small popup.
 - (done: text colour forced readable) Search with text typed: keyboard opens but the text is not shown - fix.
