@@ -1855,6 +1855,12 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             val parts = fix.trim().split(' ').filter { it.isNotBlank() }
             if (parts.size != 2 || parts.any { p -> p.count { it.isLetter() } < 4 }) return false
         }
+        // a root that is not itself in the list but begins real words ("geliyo", "anlat"): it was meant, it is left as typed
+        run {
+            val lt = typed.lowercase(lang.locale).trim()
+            if (lt.length >= 4 && ' ' !in lt && dictCodes(st.lang).none { KeyboardDictionary.isWord(it, lt) } &&
+                dictCodes(st.lang).any { code -> runCatching { KeyboardDictionary.complete(code, lt, 3) }.getOrDefault(emptyList()).any { c -> c.word.length > lt.length } }) return false
+        }
         if (back) {
             val lf = fix.lowercase(lang.locale); val lt = typed.lowercase(lang.locale)
             if (editDistance(lt, lf) > 1) return false

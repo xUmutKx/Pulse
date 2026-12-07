@@ -15,7 +15,7 @@ Tam liste ve yapılanlar: `TODO-next.md`. Burada yalnız açık işler var; biti
 - Diğer uygulamalarda ekran görüntüsüne izin (FLAG_SECURE kaldırma, root/LSPosed) - araştır.
 
 ## Klavye
-- Sözlükte olmayan kelimeler (kökler) düzeltilmiyor; yerel yapay zekâ düzeltmesi kapalı, yalnız elle gözden geçirme.
+- (yapıldı, denenmedi) Sözlükte olmayan ama gerçek kelimelerin başı olan kökler (geliyo, anlat) artık düzeltilmiyor; yerel yapay zekâ düzeltmesi kapalı.
 
 ## Müzik
 - Spotify görünümü: eski görünüm yanıp sönmesin; şarkılar bir kez yüklensin, arka planda yenilensin; arka plan varsayılan AMOLED/karışık; kıpırdamayan "YouTube listelerim" satırı en alta; günlük mixler 7-8 şarkıdan uzun; yerel şarkılar önce YT ile eşleşsin; canvas kapalılığı şarkı başına hatırlansın.
