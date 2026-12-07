@@ -181,7 +181,7 @@ open class MainActivity : ComponentActivity() {
         return super.onKeyUp(keyCode, event)
     }
     /** True while any app (this one too) is playing sound on the media stream. */
-    protected fun mediaPlaying() = (getSystemService(android.content.Context.AUDIO_SERVICE) as? android.media.AudioManager)?.isMusicActive == true
+    protected fun mediaPlaying() = MediaNow.playing(this)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
