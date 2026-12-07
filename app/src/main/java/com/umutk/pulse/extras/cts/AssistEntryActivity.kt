@@ -52,6 +52,8 @@ class AssistEntryActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // called after a force stop: the accessibility service the phone switched off comes back
+        applicationContext.let { app -> kotlin.concurrent.thread(name = "cts-heal", isDaemon = true) { runCatching { CtsSystem.ensureA11y(app) } } }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, 0, 0)

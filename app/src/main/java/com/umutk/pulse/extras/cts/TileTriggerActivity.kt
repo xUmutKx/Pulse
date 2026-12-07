@@ -30,6 +30,8 @@ class TileTriggerActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // called after a force stop: the accessibility service the phone switched off comes back
+        applicationContext.let { app -> kotlin.concurrent.thread(name = "cts-heal", isDaemon = true) { runCatching { CtsSystem.ensureA11y(app) } } }
 
         // Hide from recents and UI
         // Theme is set in manifest (Translucent/Transparent)

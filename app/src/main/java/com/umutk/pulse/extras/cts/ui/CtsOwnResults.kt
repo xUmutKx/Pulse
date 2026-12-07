@@ -238,6 +238,10 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
     val tr = remember(aiQ) { CtsOwnData.isTurkish(aiQ) }
     val aiUrl = "https://www.google.com/search?udm=50&hl=" + (if (tr) "tr" else "en") + "&q=" + URLEncoder.encode(aiQ, "UTF-8")
 
+    // no connection: the offline page (the words, what can be done with them here), back to the results as soon as the phone is online
+    val online = rememberCtsOnline()
+    LaunchedEffect(online) { if (online && page == null) page = CtsOwnData.load(cur) }
+    if (!online) { CtsOfflinePage(cur) { cur = it; edit = it }; return }
     LazyColumn(Modifier.fillMaxSize().background(Color.Black), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
         // the search itself, on top of everything (the tabs sit under it)
         item(key = "q") {
@@ -604,6 +608,67 @@ internal fun CtsAiBody(ans: CtsAnswer, q: String, found: String, tall: Boolean, 
         else -> Row(Modifier.fillMaxWidth().clickable { onRetry() }.padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(tr("No answer", "Cevap yok"), color = Color(0xFF9AA0A6), fontSize = 14.sp, modifier = Modifier.weight(1f))
             CIc("redo", Color(0xFF9AA0A6), 18.dp)
+        }
+    }
+}
+
+
+/** True while the phone has a connection; follows it as it comes and goes. */
+@Composable
+internal fun rememberCtsOnline(): Boolean {
+    val c = androidx.compose.ui.platform.LocalContext.current
+    var on by remember { mutableStateOf(ctsOnline(c)) }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        val cm = c.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
+        val cb = object : android.net.ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(n: android.net.Network) { main.post { on = true } }
+            override fun onLost(n: android.net.Network) { main.post { on = ctsOnline(c) } }
+        }
+        runCatching { cm.registerDefaultNetworkCallback(cb) }
+        onDispose { runCatching { cm.unregisterNetworkCallback(cb) } }
+    }
+    return on
+}
+
+/** The page with no connection: a pull bar, the search line (kept for when the phone is online), and the words themselves to copy, keep or share. */
+@Composable
+internal fun CtsOfflinePage(q: String, onSearch: (String) -> Unit) {
+    val c = androidx.compose.ui.platform.LocalContext.current
+    val ink = Color(0xFFE8EAED); val sub = Color(0xFF9AA0A6); val card = Color(0xFF16181B); val line = Color(0xFF2A2D31); val link = Color(0xFF8AB4F8)
+    var edit by remember(q) { mutableStateOf(q) }
+    androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().background(Color.Black).padding(horizontal = 12.dp)) {
+        Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(width = 36.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(sub.copy(alpha = .5f)))
+        }
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(card).border(1.dp, line, RoundedCornerShape(26.dp)).padding(horizontal = 14.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            CIc("search", sub, 18.dp)
+            Spacer(Modifier.width(10.dp))
+            Box(Modifier.weight(1f)) {
+                if (edit.isEmpty()) Text(tr("Search", "Ara"), color = sub, fontSize = 15.sp)
+                BasicTextField(edit, { edit = it }, singleLine = true, textStyle = TextStyle(color = ink, fontSize = 15.sp), cursorBrush = SolidColor(link),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { if (edit.isNotBlank()) onSearch(edit.trim()) }),
+                    modifier = Modifier.fillMaxWidth())
+            }
+            CIc("offline", sub, 18.dp)
+        }
+        Row(Modifier.padding(top = 18.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            CIc("offline", sub, 20.dp); Spacer(Modifier.width(8.dp))
+            Text(tr("Offline", "Çevrimdışı"), color = sub, fontSize = 14.sp)
+        }
+        if (q.isNotBlank()) {
+            androidx.compose.foundation.text.selection.SelectionContainer {
+                Text(q, color = ink, fontSize = 18.sp, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(card).padding(16.dp))
+            }
+            Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf("copy" to { (c.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("cts", q)) },
+                    "save" to { ctsSave(c, q) },
+                    "share" to { runCatching { c.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, q), null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+                ).forEach { (k, act) ->
+                    Box(Modifier.size(48.dp).clip(RoundedCornerShape(24.dp)).background(card).border(1.dp, line, RoundedCornerShape(24.dp)).clickable { act() }, contentAlignment = Alignment.Center) { CIc(k, ink, 22.dp) }
+                }
+            }
         }
     }
 }

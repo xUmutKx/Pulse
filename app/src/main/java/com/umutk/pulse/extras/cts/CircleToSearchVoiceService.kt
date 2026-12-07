@@ -43,6 +43,9 @@ class CircleToSearchVoiceService : VoiceInteractionService() {
         super.onReady()
         instance = this
         android.util.Log.d("CircleToSearchVoiceService", "VoiceService Ready")
+        // the system binds the assistant again after a force stop (which also switches off the accessibility service): it is put back at once, so a call comes here again
+        val app = applicationContext
+        kotlin.concurrent.thread(name = "cts-heal", isDaemon = true) { runCatching { CtsSystem.ensureHold(app, force = false) } }
     }
 
     override fun onShutdown() {
