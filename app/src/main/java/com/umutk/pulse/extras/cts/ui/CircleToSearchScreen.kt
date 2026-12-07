@@ -97,6 +97,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.BorderOuter
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.AutoFixHigh
@@ -1238,6 +1239,10 @@ fun CircleToSearchScreen(
     var isSearching by remember { mutableStateOf(false) }
     var selectionRect by remember { mutableStateOf<Rect?>(null) }
     val selectionAnim = remember { androidx.compose.animation.core.Animatable(0f) }
+    // a photo opened from CTS's own home comes in as the screen: it is searched whole too
+    LaunchedEffect(capturedScreenshot) {
+        if (CtsAsk.whole && capturedScreenshot != null) { CtsAsk.whole = false; kotlinx.coroutines.delay(200); uploadedImage = capturedScreenshot }
+    }
     // a picture that is opened (gallery, camera, shared) is searched whole at once: no circle is waited for
     LaunchedEffect(uploadedImage) {
         val up = uploadedImage ?: return@LaunchedEffect
@@ -3355,7 +3360,40 @@ fun CircleToSearchScreen(
                                             }
                                     )
 
-                                    Spacer(modifier = Modifier.weight(1f))
+                                    // the line to type a question: sent with the whole picture to its AI page (or searched as text when there is no picture)
+                                    var typed by remember { mutableStateOf("") }
+                                    val sendTyped = {
+                                        val t = typed.trim()
+                                        if (t.isNotEmpty()) {
+                                            typed = ""
+                                            val pic = screenshot
+                                            if (pic != null) {
+                                                CtsAsk.pending = t
+                                                // the whole picture goes to the AI page (as an opened picture does), never to Lens
+                                                if (aiImage === pic) aiTab = true
+                                                else if (uploadedImage === pic) {
+                                                    val w = if (canvasSizePx.width > 0) canvasSizePx.width else pic.width
+                                                    val h = if (canvasSizePx.height > 0) canvasSizePx.height else pic.height
+                                                    selectionRect = Rect(0, 0, w, h)
+                                                    selectedBitmap = pic
+                                                    isSearching = true
+                                                } else uploadedImage = pic
+                                                scope.launch { scaffoldState.bottomSheetState.expand() }
+                                            }
+                                        }
+                                    }
+                                    Box(Modifier.weight(1f).padding(horizontal = 8.dp), contentAlignment = Alignment.CenterStart) {
+                                        if (typed.isEmpty()) Text(com.umutk.pulse.tr("Ask about this", "Bununla ilgili sor"), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp, maxLines = 1)
+                                        androidx.compose.foundation.text.BasicTextField(typed, { typed = it }, singleLine = true,
+                                            textStyle = androidx.compose.ui.text.TextStyle(color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp),
+                                            cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
+                                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Send),
+                                            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSend = { sendTyped() }),
+                                            modifier = Modifier.fillMaxWidth())
+                                    }
+                                    if (typed.isNotBlank()) IconButton(onClick = { sendTyped() }, modifier = Modifier.size(44.dp)) {
+                                        Icon(Icons.AutoMirrored.Filled.Send, null, tint = Color.White, modifier = Modifier.size(22.dp))
+                                    } else
 
                                     // Lens Button
                                     IconButton(

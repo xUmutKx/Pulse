@@ -157,6 +157,8 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
     fun open(u: String) { onOpen?.invoke(u) ?: ctsOpenInBrowser(ctx, u) }
     val matches = matchesNow
     fun send() { if (ask.isNotBlank()) { q = CtsImageAsk.prompt(ask, turkish || CtsOwnData.isTurkish(ask)) + CtsOpt.aiNote(ctx, turkish); aiTall = true; tab = 0 } }
+    // a question typed on CTS's bottom line is asked about this picture at once
+    LaunchedEffect(CtsAsk.pending) { val p = CtsAsk.pending; if (p.isNotBlank()) { CtsAsk.pending = ""; ask = p; if (CtsOwnData.isTurkish(p)) turkish = true; send() } }
 
     Column(Modifier.fillMaxSize().background(Color.Black).verticalScroll(rememberScrollState())) {
         // the drawn part, small, and the line to ask about it

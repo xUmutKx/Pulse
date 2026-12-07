@@ -89,9 +89,17 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
+/** What the bottom search line hands to the AI page of the picture, and whether the next picture is searched whole. */
+internal object CtsAsk {
+    var pending by androidx.compose.runtime.mutableStateOf("")
+    @Volatile var whole = false
+}
+
 /** Runs Circle to Search over a picture (a camera frame or a photo), as over a screenshot. */
 internal fun ctsSearchPicture(ctx: Context, bmp: Bitmap) {
     BitmapRepository.setScreenshot(bmp)
+    // an opened photo is searched whole at once (sent to the AI page), like a picture picked inside CTS
+    CtsAsk.whole = true
     // the app the search closes back to is Circle to Search itself
     CircleToSearchAccessibilityService.instance?.seedForegroundPackageFromActiveWindow()
     runCatching {
