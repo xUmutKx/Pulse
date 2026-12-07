@@ -64,7 +64,9 @@ object PulseBridge {
         val app = c.applicationContext
         Thread {
             @Suppress("UNCHECKED_CAST")
-            val g = (call("games", arrayOf(CTX), app) as? Set<String>) ?: emptySet()
+            // the games Game Hub hid stay out too, even while one is shown for a moment (opened from Game Hub, or its name read)
+            val hiddenByHub = runCatching { app.getSharedPreferences("gamehub", Context.MODE_PRIVATE).getStringSet("hidden", emptySet()).orEmpty() }.getOrDefault(emptySet())
+            val g = ((call("games", arrayOf(CTX), app) as? Set<String>) ?: emptySet()) + hiddenByHub
             if (g != games) games = g
         }.start()
     }
