@@ -4529,7 +4529,7 @@ fun CircleToSearchScreen(
                     Modifier.width(18.dp).fillMaxHeight().pointerInput(screenW) {
                         detectHorizontalDragGestures(
                             onDragEnd = { frac = listOf(1f / 3f, .5f, 1f).minBy { kotlin.math.abs(it - frac) } },
-                        ) { _, dx -> frac = (frac - dx / density / screenW).coerceIn(.25f, 1f) }
+                        ) { _, dx -> frac = (frac - dx / this@pointerInput.density / screenW).coerceIn(.25f, 1f) }
                     }.pointerInput(Unit) { detectTapGestures(onDoubleTap = { frac = if (frac < .9f) 1f else 1f / 3f }) },
                     contentAlignment = Alignment.Center
                 ) { Box(Modifier.width(4.dp).height(44.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = .55f))) }
