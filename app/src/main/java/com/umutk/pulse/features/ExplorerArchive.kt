@@ -671,7 +671,7 @@ internal fun ArchiveHost(req: ArcReq, onClose: () -> Unit, onNote: (String) -> U
     var kind by remember(req) { mutableStateOf(req.kind) }
     LaunchedEffect(req) {
         File(ctx.cacheDir, "arc").deleteRecursively()
-        if (kind == "here" || kind == "named" || kind == "each" || kind == "destination" || kind == "test") {
+        if (kind == "here" || kind == "named" || kind == "each" || kind == "destination" || kind == "test") FileJobs.scope.launch {
             // extracting shows a bar in the Files screen (FileJobLines) instead of a "Working" text
             val job = if (kind == "test") null else FileJobs.begin(
                 ctx,
@@ -738,7 +738,7 @@ private fun ExtractOptionsDialog(files: List<File>, onClose: () -> Unit, onNote:
     fun startExtract(destination: File?, intoSeparateFolders: Boolean) {
         if (extracting) return
         extracting = true
-        scope.launch {
+        FileJobs.scope.launch {
             val total = withContext(Dispatchers.IO) {
                 archives.sumOf { archive ->
                     try { archiveEntries(archive).filter { !it.dir }.sumOf { it.size } }

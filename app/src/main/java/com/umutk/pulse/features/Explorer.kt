@@ -729,9 +729,9 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         if (isArchiveFile(f)) { arcFile = f; arcCwd = ""; sel = emptySet(); return }
         // a video plays in Pulse's own player straight away; "Open as" holds the gallery and the other apps
         if (!FilesPrefs.openAsk && f.extension.lowercase() in EX_VIDEO) { recents = exAddRecent(ctx, f); if (exOpenInPulseVideo(ctx, f)) return }
-        if (FilesPrefs.openAsk) { recents = exAddRecent(ctx, f); if (exHandOver(ctx, f, false)) return }
-        // web pages show in the app (a file with no extension that holds a page too; SVG and MHTML pages too)
+        // web pages open as a page straight away (before "Open as"; the code view stays in its menu) (a file with no extension that holds a page too; SVG and MHTML pages too)
         if (f.extension.lowercase() in setOf("html", "htm", "xhtml", "svg", "mht", "mhtml") || (f.extension.isEmpty() && exLooksHtml(f))) { recents = exAddRecent(ctx, f); htmlView = f; return }
+        if (FilesPrefs.openAsk) { recents = exAddRecent(ctx, f); if (exHandOver(ctx, f, false)) return }
         // program and binary files (Dalvik .dex, .so, .class ...): their header, the text inside them and a hex view
         if (f.extension.lowercase() in EX_BIN) { recents = exAddRecent(ctx, f); binView = f; return }
         // music files play right here, in a thin player at the bottom, not in another app

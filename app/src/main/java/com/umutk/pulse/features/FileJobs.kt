@@ -49,10 +49,16 @@ object FileJobs {
 
     fun running(): List<FileJob> = list.toList()
 
+    /** File work outlives the screen that started it: the screen turning off or the window closing does not stop an extraction or a copy. */
+    val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
+    private var wake: android.os.PowerManager.WakeLock? = null
+
     fun begin(ctx: Context, title: String, total: Long): FileJob {
         val c = ctx.applicationContext
         val job = FileJob(++seq, title, total)
         list += job
+        // the processor keeps running with the screen off while a job is under way (released when the last one ends, at most an hour)
+        runCatching { if (wake?.isHeld != true) wake = c.getSystemService(android.os.PowerManager::class.java).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "pulse:files").apply { setReferenceCounted(false); acquire(60 * 60_000L) } }
         runCatching { ContextCompat.startForegroundService(c, Intent(c, FileOpService::class.java)) }
         return job
     }
@@ -65,6 +71,7 @@ object FileJobs {
     /** Ends the job: its progress goes away and a short result is posted. */
     fun end(ctx: Context, job: FileJob, text: String) {
         list -= job
+        if (list.isEmpty()) runCatching { wake?.takeIf { it.isHeld }?.release(); wake = null }
         val c = ctx.applicationContext
         val nm = c.getSystemService(NotificationManager::class.java)
         if (android.os.Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(com.umutk.pulse.QuietChannel(FJ_CH_END, tr("Finished file operations", "Biten dosya işlemleri"), NotificationManager.IMPORTANCE_DEFAULT)) else Unit
