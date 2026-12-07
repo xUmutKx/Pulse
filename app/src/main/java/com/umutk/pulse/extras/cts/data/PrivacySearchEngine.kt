@@ -49,8 +49,11 @@ sealed class PrivacySearchEngine(
     /** Brave's AI mode ("Ask Brave" at search.brave.com/ai). */
     object BraveAI : PrivacySearchEngine(R.string.cts_engine_braveai, R.drawable.cts_ic_engine_brave)
 
+    /** ChatGPT, signed out: the question is sent with the ?q= link. */
+    object ChatGPT : PrivacySearchEngine(R.string.cts_engine_chatgpt, R.drawable.cts_ic_engine_chatgpt)
+
     companion object {
-        fun values(): List<PrivacySearchEngine> = listOf(Google, DuckDuckGo, Brave, Startpage, Mojeek, Yandex, DuckAI, BraveAI)
+        fun values(): List<PrivacySearchEngine> = listOf(Google, DuckDuckGo, Brave, Startpage, Mojeek, Yandex, DuckAI, BraveAI, ChatGPT)
     }
 
     val name: String
@@ -63,6 +66,7 @@ sealed class PrivacySearchEngine(
             is Yandex -> "Yandex"
             is DuckAI -> "Duck.ai"
             is BraveAI -> "Brave AI"
+            is ChatGPT -> "ChatGPT"
         }
 
     fun getDisplayName(context: Context): String = context.getString(displayNameRes)
@@ -83,6 +87,7 @@ sealed class PrivacySearchEngine(
             is Yandex -> "https://yandex.com/search/?text=$q"
             is DuckAI -> "https://duck.ai/?q=$q"
             is BraveAI -> "https://search.brave.com/ai?q=$q"
+            is ChatGPT -> "https://chatgpt.com/?q=$q"
         }
     }
 }

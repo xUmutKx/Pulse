@@ -481,4 +481,5 @@
     <string name="cts_trigger_hw_notice">Hardware button triggers need the accessibility service enabled.</string>
     <string name="cts_label_translator_title">Offline Translator</string>
     <string name="cts_label_translator_subtitle">Open the translator home screen</string>
+    <string name="cts_engine_chatgpt" translatable="false">ChatGPT</string>
 </resources>

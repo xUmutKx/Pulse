@@ -60,6 +60,8 @@ object AiChatUploader {
                 "button[type=submit][aria-label=\"Ask\"], button[type=submit][aria-label=\"Send\"], button[type=submit]"
             is SearchEngine.BraveLeo ->
                 "button[aria-label=\"Ask\"]"
+            is SearchEngine.ChatGPT ->
+                "button[data-testid=\"send-button\"], #composer-submit-button"
             else -> return ""
         }
         val quotedSendSelector = JSONObject.quote(sendSelector)
@@ -100,10 +102,13 @@ object AiChatUploader {
                 input.dispatchEvent(new Event('change', { bubbles: true }));
               }
               function fillTextarea(ta, text) {
+                if (ta.tagName !== 'TEXTAREA') { ta.focus(); document.execCommand('selectAll', false, null); document.execCommand('insertText', false, text); return; }
                 var set = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
                 set.call(ta, text);
                 ta.dispatchEvent(new Event('input', { bubbles: true }));
               }
+              function composerEl() { return q('#prompt-textarea') || q('textarea'); }
+              function composerText(el) { return el ? (el.tagName === 'TEXTAREA' ? el.value : (el.innerText || '').trim()) : ''; }
               function firstEnabled(sel) {
                 var list = document.querySelectorAll(sel);
                 for (var i = 0; i < list.length; i++) if (!list[i].disabled) return list[i];
@@ -129,15 +134,15 @@ object AiChatUploader {
                 // signal that the image was registered; it also prevents ever
                 // sending a prompt without its image.
                 if (!send) return fail('attach-failed');
-              var composer = await waitFor(function () { return q('textarea'); }, 10000);
+              var composer = await waitFor(function () { return composerEl(); }, 10000);
               if (!composer) return fail('no-composer');
-              fillTextarea(q('textarea') || composer, PROMPT);
+              fillTextarea(composerEl() || composer, PROMPT);
               await new Promise(function (r) { setTimeout(r, 400); });
               // The keyboard opening or a viewport relayout can recreate the
               // composer node mid-flow — verify the text landed and re-fill
               // against the fresh node before sending.
-              var check = q('textarea');
-              if (!check || check.value !== PROMPT) {
+              var check = composerEl();
+              if (!check || composerText(check) !== PROMPT) {
                 fillTextarea(check || composer, PROMPT);
                 await new Promise(function (r) { setTimeout(r, 300); });
               }

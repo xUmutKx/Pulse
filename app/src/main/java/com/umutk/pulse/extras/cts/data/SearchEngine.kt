@@ -42,9 +42,12 @@ sealed class SearchEngine(@StringRes val displayNameRes: Int, @DrawableRes val i
      *  surface, anonymous, with image upload. */
     object BraveLeo : SearchEngine(R.string.cts_engine_braveleo, R.drawable.cts_ic_engine_brave)
 
+    /** ChatGPT's web chat (chatgpt.com), signed out: it takes a picture too. */
+    object ChatGPT : SearchEngine(R.string.cts_engine_chatgpt, R.drawable.cts_ic_engine_chatgpt)
+
     companion object {
         fun values(): List<SearchEngine> =
-            listOf(DuckAI, BraveLeo, Google, Bing, Yandex, TinEye)
+            listOf(DuckAI, BraveLeo, ChatGPT, Google, Bing, Yandex, TinEye)
     }
 
     fun getDisplayName(context: Context): String = context.getString(displayNameRes)
@@ -56,6 +59,7 @@ sealed class SearchEngine(@StringRes val displayNameRes: Int, @DrawableRes val i
         is TinEye -> "TinEye"
         is DuckAI -> "Duck.ai"
         is BraveLeo -> "Brave Leo"
+        is ChatGPT -> "ChatGPT"
     }
 
     /** The chat page to load for AI engines, or null for the image-search
@@ -66,6 +70,7 @@ sealed class SearchEngine(@StringRes val displayNameRes: Int, @DrawableRes val i
         get() = when (this) {
             is DuckAI -> "https://duck.ai/"
             is BraveLeo -> "https://search.brave.com/ask"
+            is ChatGPT -> "https://chatgpt.com/"
             else -> null
         }
 }
