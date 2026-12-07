@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -84,15 +87,16 @@ fun RecycleBinPage() {
     var note by remember { mutableStateOf("") }
     val files = remember(refresh) { RecycleBin.items() }
     val origin = remember(refresh) { RecycleBin.map() }
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        PHead("Recycle bin", "${files.size} items · deleted files wait here when the option is on", guide = "recycle")
+    // an opaque page: opened as a desktop window of the Windows launcher it showed the wallpaper through its rows
+    Column(Modifier.fillMaxSize().background(T.bg).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        PHead(com.umutk.pulse.tr("Recycle bin", "Geri dönüşüm kutusu"), com.umutk.pulse.tr("${files.size} items", "${files.size} öğe"), guide = "recycle")
         Row(verticalAlignment = Alignment.CenterVertically) {
-            PButton("Empty bin", danger = true) { RecycleBin.empty(); note = "Bin emptied"; refresh++ }
+            PButton(com.umutk.pulse.tr("Empty bin", "Kutuyu boşalt"), danger = true) { RecycleBin.empty(); note = com.umutk.pulse.tr("Bin emptied", "Kutu boşaltıldı"); refresh++ }
         }
         if (note.isNotEmpty()) Text(note, color = T.sub, fontSize = 12.sp)
-        if (files.isEmpty()) Text("The bin is empty.", color = T.sub, fontSize = 13.sp)
+        if (files.isEmpty()) Text(com.umutk.pulse.tr("The bin is empty.", "Kutu boş."), color = T.sub, fontSize = 13.sp)
         files.forEach { f ->
-            PCard(Modifier.fillMaxWidth()) {
+            PCard(Modifier.fillMaxWidth().background(T.panel.copy(alpha = 1f), RoundedCornerShape(T.radius))) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     PIcon("delete", T.sub, 20.dp)
                     Spacer(Modifier.width(10.dp))
@@ -102,9 +106,9 @@ fun RecycleBinPage() {
                     }
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                    PButton("Restore") { note = RecycleBin.restore(f); refresh++ }
+                    PButton(com.umutk.pulse.tr("Restore", "Geri yükle")) { note = RecycleBin.restore(f); refresh++ }
                     Spacer(Modifier.width(8.dp))
-                    PButton("Delete", danger = true) { RecycleBin.deleteForever(f); refresh++ }
+                    PButton(com.umutk.pulse.tr("Delete", "Sil"), danger = true) { RecycleBin.deleteForever(f); refresh++ }
                 }
             }
         }

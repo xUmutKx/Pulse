@@ -68,7 +68,7 @@
 - Home screen video scroll lag: rewrite.
 - Edit-icon HD picture too small.
 - Windows wallpaper: going back to Supernova loses it; Pulse wallpaper updates directly.
-- Windows launcher recycle bin items transparent background.
+- (done) Windows launcher recycle bin items transparent background.
 - (done) Weather notification: "Republic of Türkiye" -> "TR".
 
 ### Messages
@@ -93,7 +93,7 @@
 
 ### Files
 - (done: recycle bin + confirm switch existed; hide without renaming + system-wide switch added) Built-in recycle bin; disable delete confirmation; hide files without renaming (app-only) + optional system-wide; single-pane mode (open).
-- Recents: reopen at the start, off by default; Pulse as download manager in Bare browser; downloads start in the background at once.
+- (already off by default) Recents: reopen at the start, off by default; Pulse as download manager in Bare browser; downloads start in the background at once.
 
 ### Game Hub / App manager / Debloat / Installer
 - Game settings: custom resolution/DPI presets for performance.
