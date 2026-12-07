@@ -80,7 +80,7 @@
 
 ### Contacts
 - Name chips AMOLED black; photo crop inner circle / outer square + background option.
-- Suffix not shown in edit; list jitters sideways when scrolling.
+- (jitter done) Suffix not shown in edit; list jitters sideways when scrolling.
 - WhatsApp photo sync like com.lb.contacts_sync (number match); photo sync broken; fast loading.
 - Google Drive backup: Pulse backup + contacts backup.
 - Save location: all Google accounts listed, choose default; "?" random saves fixed.
