@@ -78,7 +78,7 @@ fun measureApps(ctx: Context): List<AppEntry> {
             if ((a.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) == 0 && hidden.size < 30) hidden += a
             continue
         }
-        out += AppEntry(a.packageName, label(a), if (st != null) st.appBytes + st.dataBytes + st.cacheBytes else apkBytes(a), false, (a.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0)
+        out += AppEntry(a.packageName, label(a), maxOf(if (st != null) st.appBytes + st.dataBytes + st.cacheBytes else 0L, apkBytes(a)), false, (a.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0)
     }
     // games hidden in Game Hub that the package list does not return at all: counted too, by their folders
     val known = out.map { it.pkg }.toSet() + hidden.map { it.packageName }
@@ -119,13 +119,24 @@ fun InstalledAppsScreen(onBack: () -> Unit) {
     var query by remember { mutableStateOf("") }
     // without root or Shizuku: the apps wait here and the system's own question is asked for each, one after the other
     var queue by remember { mutableStateOf(listOf<String>()) }
+    // back from the system's uninstall screen or the app's settings: the list is measured again, so a removed app leaves it
+    val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(owner) {
+        var away = false
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) away = true
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME && away) { away = false; reload++ }
+        }
+        owner.lifecycle.addObserver(obs)
+        onDispose { owner.lifecycle.removeObserver(obs) }
+    }
     val apps by produceState<List<AppEntry>?>(null, reload) { value = withContext(Dispatchers.IO) { measureApps(ctx).sortedByDescending { it.bytes } } }
     val next = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { _ ->
         queue = queue.drop(1)
         if (queue.isEmpty()) reload++
     }
     androidx.compose.runtime.LaunchedEffect(queue) {
-        queue.firstOrNull()?.let { pkg -> runCatching { next.launch(android.content.Intent(android.content.Intent.ACTION_DELETE, android.net.Uri.parse("package:$pkg"))) }.onFailure { queue = queue.drop(1) } }
+        queue.firstOrNull()?.let { pkg -> runCatching { next.launch(AppUninstall.systemIntent(ctx, pkg)) }.onFailure { queue = queue.drop(1) } }
     }
     BackHandler { if (open != null) open = null else if (picked.isNotEmpty()) picked = emptySet() else onBack() }
     open?.let { AppDetailsScreen(it) { open = null; reload++ }; return }
@@ -166,7 +177,7 @@ fun InstalledAppsScreen(onBack: () -> Unit) {
         else LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = pageGutter, vertical = 4.dp)) {
             items(list, key = { it.pkg }) { a ->
                 val icon by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, a.pkg) {
-                    value = withContext(Dispatchers.IO) { runCatching { ctx.packageManager.getApplicationIcon(a.pkg).toBitmap(96, 96).asImageBitmap() }.getOrNull() }
+                    value = withContext(Dispatchers.IO) { runCatching { ctx.packageManager.getApplicationInfo(a.pkg, android.content.pm.PackageManager.MATCH_UNINSTALLED_PACKAGES).loadIcon(ctx.packageManager).toBitmap(96, 96).asImageBitmap() }.getOrNull() }
                 }
                 val on = a.pkg in picked
                 Row(

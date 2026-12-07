@@ -37,6 +37,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import com.umutk.pulse.tr
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -228,6 +229,10 @@ fun DebloatScreen(onBack: () -> Unit) {
     var levels by remember { mutableStateOf<Set<String>>(emptySet()) }
     var flags by remember { mutableStateOf<Set<String>>(emptySet()) }
     var filterOpen by remember { mutableStateOf(false) }
+    // sort order, like Files: by safety (default), name or size, up or down
+    var sortBy by remember { mutableStateOf("safety") }
+    var sortDown by remember { mutableStateOf(false) }
+    val sizes = remember { androidx.compose.runtime.mutableStateMapOf<String, Long>() }
     // the selection survives leaving the page or closing the app until it is removed or cleared
     var picked by remember { mutableStateOf(pickedOf(ctx)) }
     LaunchedEffect(picked) { savePicked(ctx, picked) }
@@ -286,7 +291,7 @@ fun DebloatScreen(onBack: () -> Unit) {
     }
 
     // every app pm says is installed for this user; the chips pick which ones show
-    val candidates = remember(list, removed, installed, sys, scope0, levels, flags, query) {
+    val candidates = remember(list, removed, installed, sys, scope0, levels, flags, query, sortBy, sortDown, if (sortBy == "size") sizes.size else 0) {
         (installed ?: labels.keys).filter { pkg ->
             val level = list[pkg]?.removal?.let { safetyOf(it) }?.takeIf { it != "Unknown" } ?: "Unclassified"
             pkg !in removed && matchesQuery(pkg, labels, query) && when (scope0) {
@@ -295,7 +300,16 @@ fun DebloatScreen(onBack: () -> Unit) {
                 else -> true
             } && (levels.isEmpty() || level in levels) && (flags.isEmpty() || list[pkg]?.list.orEmpty() in flags)
         }
-            .sortedWith(compareBy({ SAFETY_ORDER.indexOf(safetyOf(list[it]?.removal.orEmpty())) }, { labels[it]?.lowercase() ?: it }))
+            .sortedWith(when (sortBy) {
+                "name" -> compareBy<String> { labels[it]?.lowercase() ?: it }
+                "size" -> compareBy<String>({ sizes[it] ?: -1L }, { labels[it]?.lowercase() ?: it })
+                else -> compareBy<String>({ SAFETY_ORDER.indexOf(safetyOf(list[it]?.removal.orEmpty())) }, { labels[it]?.lowercase() ?: it })
+            }.let { if (sortDown) it.reversed() else it })
+    }
+    // sizes are read once in the background when sorting by size (rows read theirs as they show)
+    LaunchedEffect(sortBy, installed) {
+        if (sortBy != "size") return@LaunchedEffect
+        (installed ?: labels.keys).filter { it !in sizes }.forEach { pkg -> sizes[pkg] = withContext(Dispatchers.IO) { appSizeOf(ctx, pkg) } }
     }
 
     detail?.let { pkg ->
@@ -353,6 +367,11 @@ fun DebloatScreen(onBack: () -> Unit) {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("User", "System", "Any").forEach { r -> PChip(scope0 == r, r) { scope0 = r } }
+                }
+                Text(tr("Sort", "Sırala"), color = T.sub, fontSize = 11.sp)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("safety" to tr("Safety", "Güvenlik"), "name" to tr("Name", "Ad"), "size" to tr("Size", "Boyut")).forEach { (k, n) -> PChip(sortBy == k, n) { sortBy = k } }
+                    PChip(sortDown, if (sortDown) "↓" else "↑") { sortDown = !sortDown }
                 }
                 // colour code: the removal level, in Canta's colours
                 Text("Colour", color = T.sub, fontSize = 11.sp)
@@ -448,7 +467,7 @@ fun DebloatScreen(onBack: () -> Unit) {
                             Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 LevelBadge(level)
                                 // how much space the app takes (its app files, plus its data when usage access is given)
-                                val size by androidx.compose.runtime.produceState(-1L, pkg) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { appSizeOf(ctx, pkg) } }
+                                val size by androidx.compose.runtime.produceState(sizes[pkg] ?: -1L, pkg) { if (value < 0) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { appSizeOf(ctx, pkg) }.also { sizes[pkg] = it } }
                                 if (size > 0) Text(sizeText(size), color = T.text, fontSize = 10.sp, maxLines = 1, softWrap = false,
                                     modifier = Modifier.border(1.dp, T.line, RoundedCornerShape(50)).padding(horizontal = 6.dp, vertical = 1.dp))
                                 if (!info?.list.isNullOrBlank()) Text(info!!.list, color = T.sub, fontSize = 9.sp, maxLines = 1, softWrap = false,
@@ -510,10 +529,12 @@ internal fun appSizeOf(ctx: Context, pkg: String): Long {
     if (android.os.Build.VERSION.SDK_INT >= 26) runCatching {
         val ssm = ctx.getSystemService(Context.STORAGE_STATS_SERVICE) as android.app.usage.StorageStatsManager
         val st = ssm.queryStatsForPackage(android.os.storage.StorageManager.UUID_DEFAULT, pkg, android.os.Process.myUserHandle())
-        return st.appBytes + st.dataBytes + st.cacheBytes
+        val n = st.appBytes + st.dataBytes + st.cacheBytes
+        if (n > 0) return n
     }
     return runCatching {
-        val ai = ctx.packageManager.getApplicationInfo(pkg, 0)
+        // a hidden app (Game Hub, pm hide) is only found with MATCH_UNINSTALLED_PACKAGES
+        val ai = ctx.packageManager.getApplicationInfo(pkg, android.content.pm.PackageManager.MATCH_UNINSTALLED_PACKAGES)
         (listOfNotNull(ai.sourceDir) + ai.splitSourceDirs.orEmpty()).sumOf { File(it).length() }
     }.getOrDefault(0L)
 }

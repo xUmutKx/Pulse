@@ -87,10 +87,14 @@ object AppUninstall {
         }
         val f = IntentFilter(Intent.ACTION_PACKAGE_REMOVED).apply { addDataScheme("package") }
         runCatching { if (android.os.Build.VERSION.SDK_INT >= 33) app.registerReceiver(r, f, Context.RECEIVER_EXPORTED) else app.registerReceiver(r, f) }
-        // Pulse can be the uninstall handler itself: the system installer is named so the request does not come back here
-        val i = Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        app.packageManager.queryIntentActivities(i, 0).firstOrNull { it.activityInfo.packageName != app.packageName }?.let { i.setClassName(it.activityInfo.packageName, it.activityInfo.name) }
-        runCatching { app.startActivity(i) }
+        runCatching { app.startActivity(systemIntent(app, pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             .onFailure { runCatching { app.unregisterReceiver(r) }; done(false) }
+    }
+
+    /** Android's own uninstall screen for [pkg], named by its component: Pulse can be the uninstall handler itself, and the request must not come back here. */
+    fun systemIntent(c: Context, pkg: String): Intent {
+        val i = Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg"))
+        c.packageManager.queryIntentActivities(i, 0).firstOrNull { it.activityInfo.packageName != c.packageName }?.let { i.setClassName(it.activityInfo.packageName, it.activityInfo.name) }
+        return i
     }
 }

@@ -1198,8 +1198,5 @@ private fun UninstallBody(pkg: String, onDone: () -> Unit) {
 
 /** Without root: Android's own uninstall screen, sent to the system installer by name so it does not come back to Pulse. */
 internal fun systemUninstall(ctx: Context, pkg: String) {
-    val i = Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    val other = ctx.packageManager.queryIntentActivities(i, 0).firstOrNull { it.activityInfo.packageName != ctx.packageName }
-    if (other != null) i.setClassName(other.activityInfo.packageName, other.activityInfo.name)
-    runCatching { ctx.startActivity(i) }
+    runCatching { ctx.startActivity(AppUninstall.systemIntent(ctx, pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
