@@ -225,16 +225,27 @@ fun LiveLyricsLine(track: Track?, positionMs: Int, modifier: Modifier = Modifier
     if (!LiveLyrics.player(ctx)) return
     val res by produceState<LyricsResult?>(null, track?.path) { value = track?.let { LiveLyrics.resultFor(ctx, it) } }
     val cur = LiveLyrics.lineAt(res, positionMs) ?: return
+    // word by word: with word times the sung words are lit and the ones to come dimmed, so the line fills as it is sung
+    val line = LiveLyrics.currentLine(res, positionMs)
+    fun lit(base: androidx.compose.ui.graphics.Color): androidx.compose.ui.text.AnnotatedString {
+        val k = if (line != null && line.words.isNotEmpty() && LiveLyrics.wordSync(ctx)) LiveLyrics.sungChars(line, positionMs) else -1
+        return androidx.compose.ui.text.buildAnnotatedString {
+            if (k < 0) { append(cur.second); return@buildAnnotatedString }
+            val n = k.coerceIn(0, cur.second.length)
+            pushStyle(androidx.compose.ui.text.SpanStyle(color = base)); append(cur.second.substring(0, n)); pop()
+            pushStyle(androidx.compose.ui.text.SpanStyle(color = base.copy(alpha = base.alpha * .4f))); append(cur.second.substring(n)); pop()
+        }
+    }
     // the compact form: only the line that is sung, on one or two lines, for a small gap in a player page
     if (compact) {
-        Text(cur.second, color = color, fontSize = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = modifier)
+        Text(lit(color), color = color, fontSize = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = modifier)
         return
     }
     val size = MusicSettings.lyricsFont(ctx)
     val dim = T.text.copy(alpha = .35f)
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(cur.first.orEmpty(), color = dim, fontSize = (size - 6).sp, textAlign = TextAlign.Center)
-        Text(cur.second, color = T.text, fontSize = size.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        Text(lit(T.text), color = T.text, fontSize = size.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         Text(cur.third.orEmpty(), color = dim, fontSize = (size - 6).sp, textAlign = TextAlign.Center)
     }
 }
