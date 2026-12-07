@@ -287,6 +287,54 @@ object ArtCanvas {
     }
 
     /** Spotify's time-synced lyrics for the song (same token), as (time ms, line) pairs; null when there are none. Blocking. */
+    /** The signed-in account's playlists (id, name, track count); BitChord-style Spotify library. Blocking. */
+    fun spotifyPlaylists(c: Context): List<Triple<String, String, Int>> {
+        val tok = spotifyToken(c) ?: return emptyList()
+        val out = ArrayList<Triple<String, String, Int>>()
+        var url: String? = "https://api.spotify.com/v1/me/playlists?limit=50"
+        var guard = 0
+        while (url != null && guard++ < 6) {
+            val j = get(url, tok)?.let { runCatching { JSONObject(it) }.getOrNull() } ?: break
+            val items = j.optJSONArray("items") ?: break
+            for (i in 0 until items.length()) items.optJSONObject(i)?.let { o ->
+                out += Triple(o.optString("id"), o.optString("name"), o.optJSONObject("tracks")?.optInt("total") ?: o.optJSONObject("items")?.optInt("total") ?: 0)
+            }
+            url = j.optString("next").takeIf { it.startsWith("http") }
+        }
+        return out
+    }
+
+    /** The songs (title, artist) of a playlist: an id or an open.spotify.com/playlist link. Liked songs with "liked". Blocking. */
+    fun spotifyPlaylistTracks(c: Context, idOrLink: String): List<Pair<String, String>> {
+        val tok = spotifyToken(c) ?: return emptyList()
+        val id = Regex("playlist[/:]([A-Za-z0-9]+)").find(idOrLink)?.groupValues?.get(1) ?: idOrLink.trim()
+        val out = ArrayList<Pair<String, String>>()
+        var url: String? = if (id == "liked") "https://api.spotify.com/v1/me/tracks?limit=50" else "https://api.spotify.com/v1/playlists/$id/tracks?limit=100"
+        var guard = 0
+        while (url != null && guard++ < 30) {
+            val j = get(url, tok)?.let { runCatching { JSONObject(it) }.getOrNull() } ?: break
+            val items = j.optJSONArray("items") ?: break
+            for (i in 0 until items.length()) {
+                val t = items.optJSONObject(i)?.let { it.optJSONObject("track") ?: it.optJSONObject("item") } ?: continue
+                val a = t.optJSONArray("artists")?.optJSONObject(0)?.optString("name").orEmpty()
+                out += t.optString("name") to a
+            }
+            url = j.optString("next").takeIf { it.startsWith("http") }
+        }
+        return out
+    }
+
+    private fun norm(s: String) = s.lowercase().replace(Regex("\\(.*?\\)|\\[.*?]| - .*|feat\\..*|[^\\p{L}\\p{N} ]"), " ").replace(Regex("\\s+"), " ").trim()
+
+    /** The songs of the phone that match [songs] (title, and the artist when both have one), in the playlist's order. */
+    fun matchLocal(songs: List<Pair<String, String>>, library: List<Track>): List<Track> {
+        val byTitle = library.groupBy { norm(it.title ?: it.path.substringAfterLast('/').substringBeforeLast('.')) }
+        return songs.mapNotNull { (t, a) ->
+            val hits = byTitle[norm(t)] ?: return@mapNotNull null
+            hits.firstOrNull { h -> val ha = norm(h.artist.orEmpty()); ha.isNotEmpty() && (ha.contains(norm(a)) || norm(a).contains(ha)) } ?: hits.first()
+        }
+    }
+
     fun spotifyLyrics(c: Context, title: String, artist: String): List<Pair<Long, String>>? {
         if (spDc(c).isBlank()) return null
         val tok = spotifyToken(c) ?: return null
