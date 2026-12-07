@@ -59,7 +59,7 @@ import java.net.URLEncoder
  */
 internal object CtsOwnData {
     class Hit(val title: String, val url: String, val snippet: String, val host: String, val src: MutableSet<String> = linkedSetOf())
-    class Pic(val thumb: String, val full: String, val page: String)
+    class Pic(val thumb: String, val full: String, val page: String, val title: String = "", val source: String = "")
     class Page(val hits: List<Hit>, val pics: List<Pic>, val abstract: String, val abstractSrc: String)
 
     private val http by lazy { okhttp3.OkHttpClient.Builder().callTimeout(12, java.util.concurrent.TimeUnit.SECONDS).build() }
@@ -186,7 +186,7 @@ internal object CtsOwnData {
         val js = get("https://duckduckgo.com/i.js?l=" + (if (tr) "tr-tr" else "us-en") + "&o=json&q=$enc&vqd=$vqd&f=,,,&p=1", "https://duckduckgo.com/")
         return runCatching {
             val a = JSONObject(js).getJSONArray("results")
-            (0 until minOf(a.length(), 30)).map { i -> a.getJSONObject(i).let { Pic(it.optString("thumbnail"), it.optString("image"), it.optString("url")) } }.filter { it.thumb.isNotEmpty() }
+            (0 until minOf(a.length(), 30)).map { i -> a.getJSONObject(i).let { Pic(it.optString("thumbnail"), it.optString("image"), it.optString("url"), clean(it.optString("title")), it.optString("source").ifEmpty { hostOf(it.optString("url")) }) } }.filter { it.thumb.isNotEmpty() }
         }.getOrDefault(emptyList())
     }
 
@@ -205,6 +205,8 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
     var aiQ by remember(query) { mutableStateOf(query) }
     var page by remember(query) { mutableStateOf<CtsOwnData.Page?>(null) }
     var picsOpen by remember(query) { mutableStateOf(false) }
+    // Lens-like tabs: everything, only the pictures (visual matches), only the web
+    var tab by remember(query) { mutableStateOf(0) }
     var aiTall by remember(query) { mutableStateOf(false) }
     var aiView by remember { mutableStateOf<WebView?>(null) }
     val ctxNow = androidx.compose.ui.platform.LocalContext.current
@@ -230,8 +232,16 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                 if (ask.isNotBlank()) Box(Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).background(link).clickable { aiQ = "$query — ${ask.trim()}"; aiTall = true }, contentAlignment = Alignment.Center) { PIcon("send", Color.Black, 16.dp) }
             }
         }
+        item(key = "tabs") {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(tr("All", "Tümü"), tr("Visual matches", "Görsel eşleşmeler"), tr("Web", "Web")).forEachIndexed { i, t ->
+                    Text(t, color = if (tab == i) Color.Black else ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(if (tab == i) link else card).border(1.dp, if (tab == i) link else line, RoundedCornerShape(16.dp)).clickable { tab = i }.padding(horizontal = 14.dp, vertical = 7.dp))
+                }
+            }
+        }
         // Google's AI answer, in a box of its own on top
-        item(key = "ai") {
+        if (tab == 0) item(key = "ai") {
             Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).clip(RoundedCornerShape(18.dp)).border(1.dp, line, RoundedCornerShape(18.dp)).animateContentSize()) {
                 Row(Modifier.fillMaxWidth().clickable { aiTall = !aiTall }.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     CtsSparkle(Modifier.size(18.dp), true)
@@ -258,36 +268,47 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
         val p = page
         if (p == null) item(key = "wait") { Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) { androidx.compose.material3.CircularProgressIndicator(color = link, strokeWidth = 3.dp, modifier = Modifier.size(28.dp)) } }
         else {
-            if (p.abstract.isNotBlank()) item(key = "abs") {
+            if (p.abstract.isNotBlank() && tab == 0) item(key = "abs") {
                 Column(Modifier.fillMaxWidth().padding(12.dp).clip(RoundedCornerShape(16.dp)).background(card).padding(14.dp)) {
                     Text(p.abstract, color = ink, fontSize = 14.sp, maxLines = 6, overflow = TextOverflow.Ellipsis)
                     if (p.abstractSrc.isNotBlank()) Text(p.abstractSrc, color = sub, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
                 }
             }
             // the pictures: a row and a half, all of them once opened
-            if (p.pics.isNotEmpty()) item(key = "pics") {
-                Column(Modifier.fillMaxWidth().padding(top = 12.dp).animateContentSize()) {
-                    Row(Modifier.fillMaxWidth().clickable { picsOpen = !picsOpen }.padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            // the pictures as Google Lens shows its visual matches: two columns of rounded cards, the picture over its site and title;
+            // in "All" a row and a half, the rest on a tap; their own tab shows them all
+            if (p.pics.isNotEmpty() && tab != 2) item(key = "pics") {
+                val all = tab == 1 || picsOpen
+                Column(Modifier.fillMaxWidth().padding(top = 8.dp).animateContentSize()) {
+                    if (tab == 0) Row(Modifier.fillMaxWidth().clickable { picsOpen = !picsOpen }.padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         PIcon("image", sub, 18.dp); Spacer(Modifier.width(8.dp))
-                        Text(tr("Images", "Görseller"), color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        Text(tr("Visual matches", "Görsel eşleşmeler"), color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                         PIcon(if (picsOpen) "up" else "down", sub, 16.dp)
                     }
-                    val rows = p.pics.chunked(3).let { if (picsOpen) it else it.take(2) }
-                    Box(Modifier.fillMaxWidth().then(if (picsOpen) Modifier else Modifier.height(170.dp)).clip(RoundedCornerShape(0.dp))) {
-                        Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val rows = p.pics.chunked(2).let { if (all) it else it.take(2) }
+                    Box(Modifier.fillMaxWidth().then(if (all) Modifier else Modifier.height(300.dp)).clip(RoundedCornerShape(0.dp))) {
+                        Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             rows.forEach { row ->
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     row.forEach { pic ->
-                                        coil.compose.AsyncImage(pic.thumb, null, Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(10.dp)).background(card).clickable { onOpen(pic.page.ifEmpty { pic.full }) }, contentScale = ContentScale.Crop)
+                                        Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(card).clickable { onOpen(pic.page.ifEmpty { pic.full }) }) {
+                                            coil.compose.AsyncImage(pic.thumb, null, Modifier.fillMaxWidth().aspectRatio(1f), contentScale = ContentScale.Crop)
+                                            Row(Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                coil.compose.AsyncImage("https://icons.duckduckgo.com/ip3/${pic.source.removePrefix("www.")}.ico", null, Modifier.size(14.dp).clip(RoundedCornerShape(3.dp)))
+                                                Spacer(Modifier.width(6.dp))
+                                                Text(pic.source, color = sub, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            }
+                                            Text(pic.title, color = ink, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 10.dp))
+                                        }
                                     }
-                                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                                    if (row.size == 1) Spacer(Modifier.weight(1f))
                                 }
                             }
                         }
                     }
                 }
             }
-            items(p.hits, key = { "h_" + it.url }) { h ->
+            if (tab != 1) items(p.hits, key = { "h_" + it.url }) { h ->
                 Column(Modifier.fillMaxWidth().clickable { onOpen(h.url) }.padding(horizontal = 16.dp, vertical = 10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         coil.compose.AsyncImage("https://icons.duckduckgo.com/ip3/${h.host}.ico", null, Modifier.size(16.dp).clip(RoundedCornerShape(4.dp)))
