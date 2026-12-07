@@ -114,6 +114,51 @@ internal object CtsOwnData {
         }
     } }
 
+    /** The page made again with Bing and Yahoo too, for a search the other sources gave nothing for. */
+    suspend fun more(q0: String, base: Page): Page = withContext(Dispatchers.IO) {
+        val q = CtsLinkFix.fix(q0)
+        val enc = URLEncoder.encode(q, "UTF-8")
+        coroutineScope {
+            val b = async { bingHits(enc, isTurkish(q)) }
+            val y = async { yahooHits(enc) }
+            val lists = base.by.toList() + listOf("Bing" to b.await(), "Yahoo" to y.await())
+            Page(weave(lists), base.pics, base.abstract, base.abstractSrc, lists.associate { (n, l) -> n to l.onEach { if (!it.src.contains(n)) it.src += n } })
+                .also { if (it.hits.isNotEmpty()) cache[q] = it }
+        }
+    }
+
+    // Bing: each result a b_algo item, its link (sometimes Bing's own redirect, with the address inside it) and the text under it
+    private fun bingHits(enc: String, tr: Boolean): List<Hit> {
+        val html = get("https://www.bing.com/search?q=$enc&setlang=" + (if (tr) "tr" else "en") + "&cc=" + (if (tr) "TR" else "US"))
+        val out = ArrayList<Hit>()
+        Regex("""<li class="b_algo"[^>]*>(.*?)</li>""", RegexOption.DOT_MATCHES_ALL).findAll(html).forEach { m ->
+            val b = m.groupValues[1]
+            val a = Regex("""<h2[^>]*>\s*<a[^>]+href="([^"]+)"[^>]*>(.*?)</a>""", RegexOption.DOT_MATCHES_ALL).find(b) ?: return@forEach
+            var u = a.groupValues[1].replace("&amp;", "&")
+            if (u.contains("bing.com/ck/")) Regex("""[?&]u=a1([^&]+)""").find(u)?.let { r ->
+                u = runCatching { String(android.util.Base64.decode(r.groupValues[1], android.util.Base64.URL_SAFE or android.util.Base64.NO_PADDING or android.util.Base64.NO_WRAP)) }.getOrDefault(u)
+            }
+            if (!u.startsWith("http") || u.contains("bing.com/")) return@forEach
+            val snip = Regex("""<p[^>]*>(.*?)</p>""", RegexOption.DOT_MATCHES_ALL).find(b)?.groupValues?.get(1).orEmpty()
+            out += Hit(clean(a.groupValues[2]), u, clean(snip).take(300), hostOf(u))
+        }
+        return out.distinctBy { key(it.url) }.take(15)
+    }
+
+    // Yahoo: the title links go through Yahoo's redirect, the real address sits in its RU= part
+    private fun yahooHits(enc: String): List<Hit> {
+        val html = get("https://search.yahoo.com/search?p=$enc")
+        val out = ArrayList<Hit>()
+        Regex("""<h3[^>]*class="[^"]*title[^"]*"[^>]*>.*?<a[^>]+href="([^"]+)"[^>]*>(.*?)</a>(.*?)(?=<h3[^>]*class="[^"]*title|$)""", RegexOption.DOT_MATCHES_ALL).findAll(html).forEach { m ->
+            var u = m.groupValues[1].replace("&amp;", "&")
+            Regex("""/RU=([^/]+)/R[KS]=""").find(u)?.let { u = runCatching { URLDecoder.decode(it.groupValues[1], "UTF-8") }.getOrDefault(u) }
+            if (!u.startsWith("http") || u.contains("yahoo.com")) return@forEach
+            val snip = Regex("""<div class="[^"]*compText[^"]*"[^>]*>(.*?)</div>""", RegexOption.DOT_MATCHES_ALL).find(m.groupValues[3])?.groupValues?.get(1).orEmpty()
+            out += Hit(clean(m.groupValues[2]), u, clean(snip).take(300), hostOf(u))
+        }
+        return out.distinctBy { key(it.url) }.take(15)
+    }
+
     private fun hostOf(u: String) = runCatching { android.net.Uri.parse(u).host.orEmpty().removePrefix("www.") }.getOrDefault("")
     private fun key(u: String) = u.substringAfter("://").removePrefix("www.").trimEnd('/').substringBefore('#').lowercase()
 
@@ -238,7 +283,14 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
     val ctxNow = androidx.compose.ui.platform.LocalContext.current
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { CtsSpeak.stop() } }
     // a source that answered with nothing (blocked for a moment, a slow line) is asked once more before the page gives up
-    LaunchedEffect(cur) { var p = CtsOwnData.load(cur); if (p.hits.isEmpty() && p.pics.isEmpty()) { kotlinx.coroutines.delay(1200); p = CtsOwnData.load(cur) }; page = p }
+    var retryN by remember(cur) { mutableStateOf(0) }
+    LaunchedEffect(cur, retryN) {
+        var p = CtsOwnData.load(cur)
+        // nothing read: asked again (the sources often answer the second time), then Bing and Yahoo are added
+        if (p.hits.isEmpty() && p.pics.isEmpty()) { kotlinx.coroutines.delay(900); p = CtsOwnData.load(cur) }
+        if (p.hits.isEmpty()) p = CtsOwnData.more(cur, p)
+        page = p
+    }
     val tr = remember(aiQ) { CtsOwnData.isTurkish(aiQ) }
     val aiUrl = "https://www.google.com/search?udm=50&hl=" + (if (tr) "tr" else "en") + "&q=" + URLEncoder.encode(aiQ, "UTF-8")
 
@@ -390,11 +442,13 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                     }
                 }
             }
-            // nothing could be read out of the sources: Google's own results page is shown here instead of an empty "No results"
-            if (p.hits.isEmpty() && p.pics.isEmpty()) item(key = "none_$cur") {
-                val gUrl = "https://www.google.com/search?q=" + android.net.Uri.encode(cur) + "&hl=" + (if (CtsOwnData.isTurkish(cur)) "tr" else "en")
-                androidx.compose.ui.viewinterop.AndroidView({ c -> makeWeb(c).also { it.loadUrl(gUrl) } },
-                    Modifier.fillMaxWidth().padding(horizontal = 8.dp).height((androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .8f).dp).clip(RoundedCornerShape(16.dp)))
+            // nothing came back from any source (each was asked twice, Bing and Yahoo too): a short note and a try-again
+            if (p.hits.isEmpty() && p.pics.isEmpty()) item(key = "none") {
+                Column(Modifier.fillMaxWidth().padding(24.dp)) {
+                    Text(tr("No results", "Sonuç yok"), color = sub, fontSize = 14.sp)
+                    Text(tr("Try again", "Yeniden dene"), color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(top = 10.dp).clip(RoundedCornerShape(16.dp)).border(1.dp, line, RoundedCornerShape(16.dp)).clickable { page = null; retryN++ }.padding(horizontal = 14.dp, vertical = 7.dp))
+                }
             }
         }
     }

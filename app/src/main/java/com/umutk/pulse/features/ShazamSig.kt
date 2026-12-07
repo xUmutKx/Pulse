@@ -43,9 +43,10 @@ object ShazamSig {
             // spreading over frequency, then over time (1, 3 and 6 passes back)
             val sp = out.copyOf()
             for (p in 0..1022) sp[p] = max(sp[p], max(sp[p + 1], sp[p + 2]))
+            // (as SongRec: the earlier frames take this one's peak; this frame keeps its own values, it does not take theirs back)
             for (p in 0..1024) for (back in intArrayOf(1, 3, 6)) {
                 val former = spread[(spPos - back) and 255]
-                former[p] = max(former[p], sp[p]); sp[p] = former[p]
+                former[p] = max(former[p], sp[p])
             }
             System.arraycopy(sp, 0, spread[spPos], 0, 1025)
             spPos = (spPos + 1) and 255; spWritten++

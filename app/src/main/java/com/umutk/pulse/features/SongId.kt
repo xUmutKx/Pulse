@@ -147,7 +147,8 @@ object SongId {
                 level(peak / 32768f)
                 if (checks.isNotEmpty() && n >= checks.first() * rate) {
                     checks.removeFirst()
-                    runCatching { ShazamSig.identify(all.copyOf(n), turkish) }.getOrNull()?.let { return it }
+                    // at most the last 12 seconds go into one signature (the longest the service takes)
+                    runCatching { ShazamSig.identify(all.copyOfRange(maxOf(0, n - rate * 12), n), turkish) }.getOrNull()?.let { return it }
                 }
             }
         } finally { runCatching { rec.stop() }; rec.release() }
