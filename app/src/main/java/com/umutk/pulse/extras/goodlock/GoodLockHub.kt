@@ -140,6 +140,14 @@ private fun storeInfo(pkg: String): StoreInfo? = runCatching {
  */
 @Composable
 fun GoodLockHub(onBack: () -> Unit) {
+    // the SetEdit-like system settings open over the module list
+    var sys by remember { mutableStateOf(false) }
+    if (sys) { SysSetPage { sys = false }; return }
+    GoodLockList(onBack) { sys = true }
+}
+
+@Composable
+private fun GoodLockList(onBack: () -> Unit, openSys: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var mods by remember { mutableStateOf<List<Module>?>(null) }
@@ -181,6 +189,18 @@ fun GoodLockHub(onBack: () -> Unit) {
         // a failed check is said out loud, never shown as "no updates"
         feedErr?.let { Text(tr("The update check failed ($it). Versions shown are the installed ones only.", "Güncelleme denetimi başarısız ($it). Yalnızca kurulu sürümler gösteriliyor."), color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp)) }
         LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Pulse's own Good Lock-like tweaks, on every phone (Pixel, Samsung, others)
+            item {
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(T.panel).clickable { openSys() }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PIcon("tune", Look.accent, 26.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(tr("System settings", "Sistem ayarları"), color = T.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                        Text(tr("Display size, animations, developer options, status bar", "Ekran boyutu, animasyonlar, geliştirici seçenekleri, durum çubuğu"), color = T.sub, fontSize = 13.sp, maxLines = 2)
+                    }
+                    PIcon("chevron", T.sub, 18.dp)
+                }
+            }
             item { Heading(tr("Installed", "Kurulu") + " (${list.size})") }
             items(list, key = { it.pkg }) { m ->
                 val upd = hasUpdate(m)
