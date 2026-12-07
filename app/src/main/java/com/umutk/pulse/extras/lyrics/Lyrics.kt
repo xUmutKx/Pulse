@@ -79,6 +79,15 @@ object Lyrics {
                 val n = runCatching { NeteaseClient.find(title, artist, durationMs) }.getOrNull()
                 if (n != null && (n.hasWords || f1 == null || f1.second == "ovh" || f1.first.syncedLyrics == null)) found = n to "netease"
             }
+            // more sources (BetterLyrics, LyricsPlus, Unison, SimpMusic, QQ, KuGou): word-timed lyrics when the ones found have none, or any for a song still without
+            val f2 = found
+            if (f2 == null || f2.second == "ovh" || !f2.first.hasWords) {
+                val vid = localPath?.let { com.umutk.pulse.extras.music.OnlineMusic.ofUrl(it)?.second }
+                runCatching { MoreLyrics.find(title, artist, album, durationMs, vid) }.getOrNull()?.let { (lrc, src) ->
+                    val rec = LyricsRecord(0, title, artist, album, false, null, lrc)
+                    if (f2 == null || f2.second == "ovh" || rec.hasWords || f2.first.syncedLyrics == null) found = rec to src
+                }
+            }
             // Spotify's own synced lyrics (with the token of the Spotify sign-in) for a song nobody else has
             if (found == null) runCatching { com.umutk.pulse.extras.music.ArtCanvas.spotifyLyrics(app, title, artist) }.getOrNull()?.let { l ->
                 return@withContext LyricsResult(l.map { LyricLine(it.first, it.second) }, true, "spotify")
@@ -116,7 +125,7 @@ object Lyrics {
      * not asked again for three days.
      */
     suspend fun upgradeWords(app: Context, path: String, local: LyricsResult, title: String, artist: String, durationMs: Long): Boolean {
-        if (!local.synced || local.source !in setOf("lrc", "tag", "cache", "lrclib", "netease") || local.lines.any { it.words.isNotEmpty() } || path.contains("://")) return false
+        if (!local.synced || local.source !in setOf("lrc", "tag", "cache", "lrclib", "netease", "betterlyrics", "lyricsplus", "unison", "simpmusic", "qq", "kugou") || local.lines.any { it.words.isNotEmpty() } || path.contains("://")) return false
         val key = "w2|${artist.trim().lowercase()}|${title.trim().lowercase()}"
         if (missed(app, key, 24L * 3600 * 1000)) return false
         val sec = (durationMs / 1000).toInt().takeIf { it > 0 }
