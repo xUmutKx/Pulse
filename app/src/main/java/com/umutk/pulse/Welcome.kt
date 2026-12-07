@@ -339,15 +339,12 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "music" to tr("Song search: listens and names the song like Shazam, no key and no other app; a found song plays in Pulse.", "Şarkı bul: Shazam gibi dinler ve şarkıyı bulur, anahtar ya da başka uygulama gerekmez; bulunan şarkı Pulse'ta çalar."),
-    "search" to tr("Circle to Search: AI answer as Pulse's own text, visual matches as cards, ChatGPT as a free source, momentum scrolling.", "Circle to Search: AI cevabı Pulse'un kendi yazısıyla, görsel eşleşmeler kart olarak, ücretsiz ChatGPT kaynağı, akıcı kaydırma."),
-    "globe" to tr("Translate: paragraph by paragraph, each in its own language; Detect language.", "Çeviri: paragraf paragraf, her biri kendi dilinden; Dili algıla."),
-    "music" to tr("Music: instant online home, playlists at the bottom, Daily Mix as a list, YouTube canvas removable; lyrics with the real cover.", "Müzik: anında açılan çevrimiçi ana sayfa, listeler en altta, Günlük Mix liste olarak, YouTube tuvali kaldırılabilir; sözlerde gerçek kapak."),
-    "keyboard" to tr("Keyboard: capital again after sending, long suggestions on two lines.", "Klavye: gönderince yeniden büyük harf, uzun öneriler iki satırda."),
-    "folder" to tr("Files: hide for every app without a dot, extracting with the screen off, HTML preview.", "Dosyalar: noktasız her uygulamada gizle, ekran kapalıyken çıkarma, HTML önizleme."),
-    "photos" to tr("Office scan: drag the page corners, then flatten.", "Office tarama: sayfa köşelerini sürükle, sonra düzleştir."),
-    "phone" to tr("Device > Display: ten screen tests.", "Cihaz > Ekran: on ekran testi."),
-    "home" to tr("Supernova drawer: smooth drag, folders grow and take an app held over them.", "Supernova çekmecesi: akıcı sürükleme, üstüne tutulan uygulamayı klasör büyüyerek alır."),
+    "search" to tr("Circle to Search: flick up for Pulse's own full-screen results, search bar on top, history, straightened text, own AI answer (never Google's page).", "Circle to Search: yukarı fırlat, Pulse'un kendi tam ekran sonuçları; üstte arama çubuğu, geçmiş, düzleştirilen metin, kendi AI cevabı (Google sayfası asla)."),
+    "play" to tr("YouTube: smooth home feed, channel names instead of codes.", "YouTube: akıcı ana sayfa, kod yerine kanal adları."),
+    "meal" to tr("Toolkit: Meal menu with dish pictures, calendar and 11:30 / 18:30 notices.", "Araçlar: yemek fotoğraflı Yemek menüsü, takvim ve 11:30 / 18:30 bildirimleri."),
+    "keyboard" to tr("Keyboard: five full rows of recent emoji; one clipboard item per text.", "Klavye: beş tam satır son emoji; her metin için tek pano öğesi."),
+    "note" to tr("Notes: Saved page shared by keyboard and Circle to Search.", "Notlar: klavye ve Circle to Search ile ortak Kaydedilenler sayfası."),
+    "home" to tr("Launcher: bigger icons in landscape; Game Hub search above hidden games.", "Başlatıcı: yatayda büyük ikonlar; Game Hub'da gizli oyunların üstünde arama."),
 )
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
