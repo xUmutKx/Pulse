@@ -940,7 +940,9 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                 // the share button opens the share sheet (files, paths or names); folders in the pick are left out of files and paths
                 // Delete one place further left than before (asked by the owner), before Share
                 if (!FilesPrefs.selIcons) DenseSelSquare(T.text, { askDelete(picked) }) { ExIcon("delete", T.text, 24.dp) }
-                if (picked.any { it.isFile }) DenseSelSquare(T.text, { shareSheet = picked }) { ExIcon("share", T.text, 24.dp) }
+                // always in its place (dimmed when only folders are picked), so Rename and Properties never slide along the row
+                if (FilesPrefs.selIcons) Box(Modifier.alpha(if (picked.any { it.isFile }) 1f else .3f)) { DenseSelSquare(T.text, { if (picked.any { it.isFile }) shareSheet = picked }) { ExIcon("share", T.text, 24.dp) } }
+                else if (picked.any { it.isFile }) DenseSelSquare(T.text, { shareSheet = picked }) { ExIcon("share", T.text, 24.dp) }
                 // every other action is an icon of its own (the setting in the top ⋮ menu puts them back in a menu of words). The row has the same places for one file and for several:
                 // Rename and Properties stay (dimmed when more than one is picked) and Delete is always the third from the right, so the buttons never move under a finger
                 if (FilesPrefs.selIcons) {
