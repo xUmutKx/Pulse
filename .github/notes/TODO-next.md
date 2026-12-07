@@ -30,7 +30,7 @@
 - 3-dot top right thinner; underline flashes before highlight.
 - Screenshot toolbar: Samsung-like, bar animation, Print button.
 - Pulse setting: allow screenshots (drop FLAG_SECURE) for other apps (root/LSPosed?) - investigate.
-- Gallery tool: search the picture with Lens/CTS.
+- (done: Lens in viewer menu) Gallery tool: search the picture with Lens/CTS.
 
 ### Keyboard (top priority: "unusable now")
 - (done: safeFix gate, no glue, splits 4+4, 1-3 letters untouched, back fixes 1-letter dictionary only, neural off, 70%) Revert correction behaviour to the version of 2 releases ago; never merge words (never delete a space) - remove auto-merge; auto-split only when both parts >= 4 letters.

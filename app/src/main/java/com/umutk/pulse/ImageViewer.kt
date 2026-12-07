@@ -451,6 +451,8 @@ internal fun ImgViewerScreen(items: SnapshotStateList<ImgSrc>, start: Int, onFin
         onLive = if (hasLive) ({ liveTick++ }) else null,
         fav = cur != null && cur.uri.toString() in favs,
         onFav = { cur?.let { favs = PhotosPrefs.toggleFav(ctx, it.uri.toString()) } },
+        // the picture searched with Google Lens (the same hand-off as Circle to Search's)
+        onLens = { cur?.let { s -> runCatching { com.umutk.pulse.extras.cts.ui.components.searchWithGoogleLens(if (s.file != null) android.net.Uri.fromFile(s.file) else s.uri, ctx) } } },
     )
     val rows = remember(info, cur, rev) { if (info && cur != null) imgInfoRows(ctx, cur) else emptyList() }
 
