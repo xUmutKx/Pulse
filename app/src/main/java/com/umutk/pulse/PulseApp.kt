@@ -51,6 +51,8 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
                 }.start()
             }
         }
+        // Pulse's accessibility services that Android switched off go back on (root / secure settings), main process only
+        if (runCatching { Application.getProcessName() == packageName }.getOrDefault(true)) runCatching { A11yKeeper.start(this) }
         // before the first unlock only the keyboard runs (its data comes from the device storage, see PulseKeyboardService): the rest waits for the unlock
         if (android.os.Build.VERSION.SDK_INT >= 24 && runCatching { !(getSystemService(USER_SERVICE) as android.os.UserManager).isUserUnlocked }.getOrDefault(false)) return
         // Android lets only one process use a WebView data folder: a second process that opens a WebView while another holds it crashes ("Using WebView from more than one

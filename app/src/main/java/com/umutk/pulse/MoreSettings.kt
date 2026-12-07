@@ -123,6 +123,8 @@ fun GeneralSettings() {
         SwitchRow(tr("Start-up sound", "Açılış sesi"), tr("The Windows sound of the look when Pulse opens (off by default)", "Pulse açılırken görünümün Windows sesi (varsayılan kapalı)"), Opt.startSound) { Opt.startSound = it; Opt.save(ctx) }
         var crashAsk by remember { mutableStateOf(CrashReport.enabled(ctx)) }
         SwitchRow(tr("Offer a bug report after a crash", "Çökmeden sonra hata raporu öner"), tr("Opens GitHub with the error filled in; nothing is sent by itself", "GitHub'ı hatayla doldurulmuş açar; kendiliğinden hiçbir şey gönderilmez"), crashAsk) { crashAsk = it; CrashReport.setEnabled(ctx, it) }
+        var keepA11y by remember { mutableStateOf(A11yKeeper.on(ctx)) }
+        SwitchRow(tr("Keep accessibility on", "Erişilebilirliği açık tut"), tr("Pulse services Android switched off go back on (root, Shizuku or secure settings)", "Android'in kapattığı Pulse servisleri geri açılır (root, Shizuku ya da güvenli ayarlar)"), keepA11y) { keepA11y = it; A11yKeeper.setOn(ctx, it) }
         SwitchRow(tr("Opening animation", "Açılış animasyonu"), tr("The Pulse splash at start", "Başlangıçtaki Pulse açılış animasyonu"), Opt.splash) { Opt.splash = it; Opt.save(ctx) }
         if (Opt.splash) Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(tr("Length", "Süre"), color = T.text, fontSize = 14.sp, modifier = Modifier.weight(1f))
