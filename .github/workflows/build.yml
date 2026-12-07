@@ -308,16 +308,6 @@ jobs:
           PY
           )
           PREV=$(gh release list --limit 20 --exclude-drafts --json tagName -q '[.[] | select(.tagName | test("^v[0-9]"))][0].tagName' 2>/dev/null | sed 's/^v//')
-          if [[ "$APP_IDS" == *'"messages"'* ]]; then
-            mkdir -p files/previous-messages
-            if ! gh release download --repo xUmutKx/Pulse-Messages --pattern 'Pulse-messages-*.apk' --dir files/previous-messages; then
-              if [ -n "$PREV" ] && gh release download --repo xUmutKx/Pulse --tag "v$PREV" --pattern 'Pulse-messages-*.apk' --dir files/previous-messages; then
-                echo "::notice::Using the previous Pulse release for Messages APK size comparison"
-              else
-                echo "::notice::Previous Messages APK unavailable; release notes will show source and current APK sizes only"
-              fi
-            fi
-          fi
           # a run of the standalone apps: each goes to its own repository (with APPS_TOKEN), and all of them to one release here as well
           if [ ! -f "files/Pulse-$VER.apk" ] && ls files/Pulse-*-"$APP_VER".apk >/dev/null 2>&1; then
             W=(); [ -f files/PulseWatch.apk ] && W=(files/PulseWatch.apk)
