@@ -1240,6 +1240,7 @@ fun CircleToSearchScreen(
     var selectionRect by remember { mutableStateOf<Rect?>(null) }
     val selectionAnim = remember { androidx.compose.animation.core.Animatable(0f) }
     // a photo opened from CTS's own home comes in as the screen: it is searched whole too
+    val openedFromHome = remember(capturedScreenshot) { CtsAsk.whole }
     LaunchedEffect(capturedScreenshot) {
         if (CtsAsk.whole && capturedScreenshot != null) { CtsAsk.whole = false; kotlinx.coroutines.delay(200); uploadedImage = capturedScreenshot }
     }
@@ -1575,8 +1576,9 @@ fun CircleToSearchScreen(
                 android.util.Log.d("CircleToSearch", "Auto-scan starting...")
                 // a whole screen of text gives false 1D barcodes ("00854283" from lines of text): there only 2D codes and long product codes count;
                 // a part picked by hand is read for every kind
+                val photo = openedFromHome || uploadedImage != null
                 val res = QrScanner.scanBitmapAll(screenshot!!).filter { r ->
-                    r.format == null || r.format in setOf(com.google.zxing.BarcodeFormat.QR_CODE, com.google.zxing.BarcodeFormat.DATA_MATRIX,
+                    photo || r.format == null || r.format in setOf(com.google.zxing.BarcodeFormat.QR_CODE, com.google.zxing.BarcodeFormat.DATA_MATRIX,
                         com.google.zxing.BarcodeFormat.AZTEC, com.google.zxing.BarcodeFormat.PDF_417) ||
                         (r.format in setOf(com.google.zxing.BarcodeFormat.EAN_13, com.google.zxing.BarcodeFormat.UPC_A) && r.rawText.length >= 12)
                 }
@@ -1584,6 +1586,8 @@ fun CircleToSearchScreen(
                 res
             }
             detectedQrCodes = found
+            // an opened photo (not a screen) shows what its code says at once, without the Scan QR button
+            if (found.isNotEmpty() && (openedFromHome || uploadedImage != null)) { qrScanBitmap = screenshot; showQrSheet = true }
         } else {
             detectedQrCodes = emptyList()
         }

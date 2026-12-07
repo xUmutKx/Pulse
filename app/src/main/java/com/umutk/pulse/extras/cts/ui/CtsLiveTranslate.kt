@@ -71,6 +71,8 @@ internal object CtsLive {
             val t = ws.joinToString(" ") { it.text.trim() }.trim()
             if (t.length < 2 || t.count { it.isLetter() } < 2) return@mapNotNull null
             if (ws.size >= 3 && ws.all { it.text.trim().length <= 1 }) return@mapNotNull null
+            // keys, icons and stray marks (no word of three letters) are not text to translate: they stay as they are
+            if (ws.none { w -> w.text.count { it.isLetter() } >= 3 }) return@mapNotNull null
             val r = RectF(ws.minOf { it.box.left }, ws.minOf { it.box.top }, ws.maxOf { it.box.right }, ws.maxOf { it.box.bottom })
             val (bg, ink) = colours(bmp, r)
             Line(r, t, bg, ink)
@@ -80,7 +82,8 @@ internal object CtsLive {
     /** The background of a line (the edge just around its box, the most common shade) and an ink that stands on it. */
     private fun colours(bmp: Bitmap, r: RectF): Pair<Int, Int> {
         val pts = ArrayList<Int>()
-        val pad = 3
+        // sampled clear of the letters (their tops and tails reach past the read box)
+        val pad = (r.height() * .3f).toInt().coerceAtLeast(3)
         val l = (r.left.toInt() - pad).coerceIn(0, bmp.width - 1); val rr = (r.right.toInt() + pad).coerceIn(0, bmp.width - 1)
         val t = (r.top.toInt() - pad).coerceIn(0, bmp.height - 1); val b = (r.bottom.toInt() + pad).coerceIn(0, bmp.height - 1)
         val step = maxOf(1, (rr - l) / 24)
@@ -195,18 +198,26 @@ internal fun CtsLiveTranslate(bmp: Bitmap, onClose: () -> Unit) {
             if (l != null && tr != null && !showOriginal) {
                 val bgP = android.graphics.Paint()
                 val tp = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+                fun same(a: String, b: String) = a.filter { it.isLetterOrDigit() }.equals(b.filter { it.isLetterOrDigit() }, ignoreCase = true)
                 l.forEachIndexed { i, line ->
-                    val r = android.graphics.RectF(line.box.left * sx - 2, line.box.top * sy - 2, line.box.right * sx + 2, line.box.bottom * sy + 2)
-                    bgP.color = line.bg
-                    c.drawRoundRect(r, 4f, 4f, bgP)
                     val txt = tr.getOrNull(i).orEmpty().ifEmpty { line.text }
+                    // a line that reads the same translated (a name, a number, a word of the target language) keeps its own pixels: nothing is painted over it
+                    if (same(txt, line.text)) return@forEachIndexed
+                    // the cover reaches past the read box, so no accent, tail or edge of the original letters is left beside the translation
+                    val h = (line.box.bottom - line.box.top) * sy
+                    val r = android.graphics.RectF(line.box.left * sx - h * .22f, line.box.top * sy - h * .2f, line.box.right * sx + h * .22f, line.box.bottom * sy + h * .2f)
+                    bgP.color = line.bg
+                    c.drawRoundRect(r, h * .18f, h * .18f, bgP)
                     tp.color = line.ink
                     // the largest size that fits the box's height and width (on one line, as the original sat)
-                    var ts = r.height() * .78f
+                    var ts = h * .9f
                     tp.textSize = ts
-                    while (ts > 7f && tp.measureText(txt) > r.width() * 1.02f) { ts *= .92f; tp.textSize = ts }
+                    val room = r.width() - h * .3f
+                    while (ts > 7f && tp.measureText(txt) > room) { ts *= .92f; tp.textSize = ts }
                     val fm = tp.fontMetrics
-                    c.drawText(txt, r.left + 1f, r.centerY() - (fm.ascent + fm.descent) / 2f, tp)
+                    c.save(); c.clipRect(r)
+                    c.drawText(txt, r.left + h * .15f, r.centerY() - (fm.ascent + fm.descent) / 2f, tp)
+                    c.restore()
                 }
             }
         }
