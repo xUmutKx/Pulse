@@ -110,7 +110,7 @@
 - Battery: Pulse uses more than Chrome; stop at night when unused (10 h), back in the morning. (done: night sleep 00-07, back in the morning)
 - Super Windows theme: accent colour lost on cache clear.
 - (done) Toolkit: Screen Test suite (dead pixel, touch, multi-touch, colour, uniformity, contrast, grid, response time, brightness, burn-in) under one menu.
-- Dynamic island: use ideas from sameerasw/essentials.
+- Dynamic island: use ideas from sameerasw/essentials. (done: peek line, sideways slide, clock/battery ring beside the camera, soft cover backdrop, away in landscape)
 - Extra apps standalone (45 MB): Material only, no Windows looks; app shows 4-5 times in recents (black).
 - Setup: extra apps step to choose what goes to home + per-app settings.
 - (done) Calculator landscape: scientific keys without filling the whole screen.

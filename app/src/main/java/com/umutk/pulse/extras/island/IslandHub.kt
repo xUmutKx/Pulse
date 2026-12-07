@@ -175,6 +175,12 @@ fun IslandHub(onBack: () -> Unit) {
                     listOf(3 to "3 s", 6 to "6 s", 10 to "10 s", 0 to tr("Never", "Hiç")).forEach { (s, n) -> PChip(IslandPrefs.collapse == s, n) { IslandPrefs.collapse = s; save() } }
                 }
                 BoSwitchRow(tr("Vibrate", "Titreşim"), tr("A light tick when an alert comes and on a long press", "Bir uyarı gelince ve uzun basınca hafif titreşim"), IslandPrefs.haptic) { IslandPrefs.haptic = it; save() }
+                BoSwitchRow(tr("Peek line", "Önizleme satırı"), tr("A new alert shows wide for a moment", "Yeni uyarı bir an geniş görünür"), IslandPrefs.peek) { IslandPrefs.peek = it; save() }
+                BoSwitchRow(tr("Sideways slide", "Yana kaydırma"), tr("Song: next / previous. Alert: away", "Şarkı: sonraki / önceki. Uyarı: kapanır"), IslandPrefs.slide) { IslandPrefs.slide = it; save() }
+                BoSwitchRow(tr("Clock beside the camera", "Kamera yanında saat"), "", IslandPrefs.pinClock) { IslandPrefs.pinClock = it; save(); IslandService.calibrate(calibrating) }
+                BoSwitchRow(tr("Battery beside the camera", "Kamera yanında pil"), "", IslandPrefs.pinBattery) { IslandPrefs.pinBattery = it; save(); IslandService.calibrate(calibrating) }
+                BoSwitchRow(tr("Song cover behind the card", "Kartın arkasında şarkı kapağı"), "", IslandPrefs.artBack) { IslandPrefs.artBack = it; save() }
+                BoSwitchRow(tr("Away in landscape", "Yatayda gizle"), "", IslandPrefs.hideWide) { IslandPrefs.hideWide = it; save() }
                 BoText(tr("A tap opens the island, a swipe up closes it, a long press opens this page.", "Dokunmak adayı açar, yukarı kaydırmak kapatır, uzun basmak bu sayfayı açar."), modifier = Modifier.padding(top = 6.dp))
             }
             BoButtons { BoBtn(tr("Show a test alert", "Deneme uyarısı göster"), IslandPrefs.on && overlay) { IslandService.demo(ctx) } }

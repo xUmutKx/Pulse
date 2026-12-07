@@ -135,6 +135,7 @@ class IslandService : Service() {
         }
         v.onSize = { w, h -> lp.width = w; lp.height = h; lp.x = (IslandPrefs.x * d).toInt(); lp.y = (IslandPrefs.top * d).toInt(); runCatching { wm.updateViewLayout(v, lp) } }
         v.onTransport = { a -> transport(a) }
+        v.onDismiss = { id -> remove(id) }
         v.onLong = { openSettings() }
         view = v
         v.visibility = android.view.View.GONE

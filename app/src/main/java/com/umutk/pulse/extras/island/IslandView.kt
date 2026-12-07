@@ -38,6 +38,15 @@ class IslandView(ctx: Context) : View(ctx) {
     var onTransport: (String) -> Unit = {}
     var onLong: () -> Unit = {}
     var onClosed: () -> Unit = {}
+    /** A sideways slide took the alert away (the service forgets it). */
+    var onDismiss: (String) -> Unit = {}
+    private var line = 0f      // 0 pill, 1 the wide one-line peek of a new alert
+    private var lineAnim: ValueAnimator? = null
+    private val endPeek = Runnable { animLine(0f) }
+    private var downX = 0f; private var downY = 0f; private var slid = false
+    private var wide = false
+    private val clockTick = object : Runnable { override fun run() { if (cur == null && pinned()) { apply(); main.postDelayed(this, 20_000) } } }
+    private var softArt: android.graphics.Bitmap? = null; private var softFor: android.graphics.Bitmap? = null
     private val hits = ArrayList<Pair<RectF, () -> Unit>>()
     private val bg = Paint(Paint.ANTI_ALIAS_FLAG)
     private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() }
@@ -52,6 +61,7 @@ class IslandView(ctx: Context) : View(ctx) {
     private val restW get() = dp(IslandPrefs.w)
     private val restH get() = dp(IslandPrefs.h)
     private val sideW get() = dp(44f)
+    private fun pinned() = IslandPrefs.pinClock || IslandPrefs.pinBattery
     private val maxW get() = min(dp(340f), resources.displayMetrics.widthPixels - dp(24f))
     private fun openH(k: String?) = dp(when (k) { "music" -> 124f; "volume", "charge" -> 92f; "shot" -> 112f; else -> 100f })
 
@@ -84,11 +94,14 @@ class IslandView(ctx: Context) : View(ctx) {
         if (next == null && expanded) { expanded = false; animExp(0f) }
         animAct(if (next != null) 1f else 0f)
         if (changed && next != null && next.kind != "music" && !expanded && IslandPrefs.haptic) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        // a new alert (not a song, which stays) peeks as one wide line first, then settles into the pill
+        if (changed && next != null && next.kind != "music" && !expanded && IslandPrefs.peek) { animLine(1f); main.removeCallbacks(endPeek); main.postDelayed(endPeek, 2600) }
+        if (next == null) { main.removeCallbacks(endPeek); animLine(0f); main.removeCallbacks(clockTick); if (pinned()) main.post(clockTick) }
         main.removeCallbacks(tick); if (next?.kind == "music" && next.playing) main.post(tick)
         apply()
     }
 
-    fun expand() { if (cur == null || expanded) return; expanded = true; animExp(1f); armClose() }
+    fun expand() { if (cur == null || expanded) return; expanded = true; main.removeCallbacks(endPeek); animLine(0f); animExp(1f); armClose() }
     fun collapse() { if (!expanded) return; expanded = false; animExp(0f); main.removeCallbacks(autoClose); onClosed() }
     private fun armClose() { main.removeCallbacks(autoClose); if (IslandPrefs.collapse > 0 && cur?.kind != "music") main.postDelayed(autoClose, IslandPrefs.collapse * 1000L) }
 
@@ -97,24 +110,52 @@ class IslandView(ctx: Context) : View(ctx) {
         actAnim?.cancel()
         actAnim = ValueAnimator.ofFloat(act, to).apply { duration = 260; interpolator = OvershootInterpolator(.8f); addUpdateListener { act = it.animatedValue as Float; apply() }; start() }
     }
+    private fun animLine(to: Float) {
+        if (abs(line - to) < .001f) return
+        lineAnim?.cancel()
+        lineAnim = ValueAnimator.ofFloat(line, to).apply { duration = if (to > line) 320 else 240; interpolator = if (to > line) OvershootInterpolator(.7f) else DecelerateInterpolator(); addUpdateListener { line = it.animatedValue as Float; apply() }; start() }
+    }
     private fun animExp(to: Float) {
         expAnim?.cancel()
         expAnim = ValueAnimator.ofFloat(exp, to).apply { duration = if (to > exp) 360 else 260; interpolator = if (to > exp) OvershootInterpolator(.9f) else DecelerateInterpolator(); addUpdateListener { exp = it.animatedValue as Float; apply() }; start() }
     }
 
-    private fun curW() = lerp(lerp(restW, restW + 2 * sideW, act.coerceIn(0f, 1.2f)), maxW, exp)
-    private fun curH() = lerp(restH, openH(cur?.kind), exp)
+    private fun curW(): Float {
+        val idle = if (cur == null && pinned()) restW + 2 * sideW else restW
+        val pill = lerp(idle, restW + 2 * sideW, act.coerceIn(0f, 1.2f))
+        return lerp(lerp(pill, maxW * .92f, line), maxW, exp)
+    }
+    private fun curH() = lerp(lerp(restH, restH + dp(6f), line), openH(cur?.kind), exp)
     private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
 
     private fun apply() {
         val showRest = IslandPrefs.rest || calibrating
-        val visible = cur != null || showRest || exp > 0.01f
+        val visible = !wide && (cur != null || showRest || pinned() || exp > 0.01f)
         visibility = if (visible) VISIBLE else GONE
         onSize(max(1, curW().toInt()), max(1, curH().toInt()))
         invalidate()
     }
 
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration?) {
+        super.onConfigurationChanged(newConfig)
+        wide = IslandPrefs.hideWide && newConfig?.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        apply()
+    }
+
     override fun onTouchEvent(e: MotionEvent): Boolean {
+        // a sideways slide on the pill: the next / previous song, or the alert goes away; any touch holds the peek and the closing
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { downX = e.rawX; downY = e.rawY; slid = false; main.removeCallbacks(endPeek) }
+            MotionEvent.ACTION_MOVE -> if (!expanded && !slid && IslandPrefs.slide && cur != null && abs(e.rawX - downX) > dp(56f) && abs(e.rawX - downX) > 2 * abs(e.rawY - downY)) {
+                slid = true
+                val it = cur!!
+                if (IslandPrefs.haptic) performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                if (it.kind == "music") onTransport(if (e.rawX > downX) "next" else "prev")
+                else { animLine(0f); onDismiss(it.id) }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (line > 0f && !expanded) main.postDelayed(endPeek, 1500)
+        }
+        if (slid) return true
         if (e.actionMasked == MotionEvent.ACTION_DOWN && expanded) main.removeCallbacks(autoClose)
         if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) { if (expanded) armClose() }
         return gestures.onTouchEvent(e)
@@ -137,12 +178,15 @@ class IslandView(ctx: Context) : View(ctx) {
         rect.set(0f, 0f, w, h)
         c.drawRoundRect(rect, r, r, bg)
         if (calibrating) { bg.style = Paint.Style.STROKE; bg.strokeWidth = dp(1.5f); bg.color = 0xFF8C9EFF.toInt(); rect.inset(dp(.75f), dp(.75f)); c.drawRoundRect(rect, r, r, bg); bg.style = Paint.Style.FILL }
-        val it = cur ?: return
+        val it = cur
+        if (it == null) { if (pinned() && exp < .05f) drawPinned(c, w, h); return }
         hits.clear()
         // clip to the pill so nothing is drawn outside the rounded shape while it grows
         val clip = Path().apply { addRoundRect(0f, 0f, w, h, r, r, Path.Direction.CW) }
         c.save(); c.clipPath(clip)
-        if (exp < .98f) drawCompact(c, it, w, h, (1f - exp * 1.4f).coerceIn(0f, 1f))
+        if (exp > .05f && it.kind == "music" && it.icon != null && IslandPrefs.artBack) drawSoftArt(c, it.icon, w, h, ((exp - .2f) / .8f).coerceIn(0f, 1f))
+        if (line > .05f && exp < .5f) drawLine(c, it, w, h, (line * (1f - exp * 2f)).coerceIn(0f, 1f))
+        if (exp < .98f) drawCompact(c, it, w, h, ((1f - exp * 1.4f) * (1f - line * 1.6f)).coerceIn(0f, 1f))
         if (exp > .05f) drawOpen(c, it, w, h, ((exp - .25f) / .75f).coerceIn(0f, 1f))
         c.restore()
     }
@@ -196,6 +240,51 @@ class IslandView(ctx: Context) : View(ctx) {
             it.level >= 0f -> { ink.color = 0x55FFFFFF; ink.alpha = (110 * a).toInt(); val bx = w - pad - dp(40f); c.drawRoundRect(bx, h / 2f - dp(2f), bx + dp(40f), h / 2f + dp(2f), dp(2f), dp(2f), ink); ink.color = 0xFFFFFFFF.toInt(); ink.alpha = (255 * a).toInt(); c.drawRoundRect(bx, h / 2f - dp(2f), bx + dp(40f) * it.level, h / 2f + dp(2f), dp(2f), dp(2f), ink) }
             else -> { ink.color = 0xFF0A84FF.toInt(); ink.alpha = (255 * a).toInt(); c.drawCircle(rx, h / 2f, dp(3.5f), ink); ink.color = 0xFFFFFFFF.toInt() }
         }
+    }
+
+    // ---- the time and the battery beside the camera while nothing else is shown ----
+    private fun drawPinned(c: Canvas, w: Float, h: Float) {
+        txt.textSize = dp(13f); txt.typeface = Typeface.DEFAULT_BOLD; txt.color = 0xFFFFFFFF.toInt(); txt.alpha = 255
+        val y = h / 2f + dp(4.5f); val pad = (h - dp(22f)) / 2f + dp(4f)
+        if (IslandPrefs.pinClock) { txt.textAlign = Paint.Align.LEFT; c.drawText(android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date()), pad, y, txt) }
+        if (IslandPrefs.pinBattery) {
+            val bm = context.getSystemService(Context.BATTERY_SERVICE) as android.os.BatteryManager
+            val pct = bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY).coerceIn(0, 100)
+            // a small ring that fills with the charge, the number inside it
+            val cx = w - pad - dp(9f); val cy = h / 2f; val rr = dp(9f)
+            ink.style = Paint.Style.STROKE; ink.strokeWidth = dp(2.2f); ink.color = 0x44FFFFFF; c.drawCircle(cx, cy, rr, ink)
+            ink.color = if (bm.isCharging) 0xFF4CD964.toInt() else if (pct <= 15) 0xFFFF453A.toInt() else 0xFFFFFFFF.toInt()
+            c.drawArc(cx - rr, cy - rr, cx + rr, cy + rr, -90f, 360f * pct / 100f, false, ink); ink.style = Paint.Style.FILL; ink.color = 0xFFFFFFFF.toInt()
+            txt.textSize = dp(8f); txt.textAlign = Paint.Align.CENTER; c.drawText("$pct", cx, cy + dp(3f), txt)
+        }
+        txt.textAlign = Paint.Align.LEFT
+    }
+
+    // ---- the one-line peek of a new alert: picture, title, then the text, as wide as the screen allows ----
+    private fun drawLine(c: Canvas, it: IslandItem, w: Float, h: Float, a: Float) {
+        if (a <= 0f) return
+        val pad = (h - dp(24f)) / 2f
+        icon(c, it, pad + dp(12f), h / 2f, dp(24f), a, .5f)
+        val tx = pad + dp(32f); val room = w - tx - pad - dp(6f)
+        txt.typeface = Typeface.DEFAULT_BOLD; txt.textSize = dp(13.5f); txt.color = 0xFFFFFFFF.toInt(); txt.alpha = (255 * a).toInt()
+        val title = ellipsized(it.title, txt, room * .55f)
+        c.drawText(title, tx, h / 2f + dp(4.5f), txt)
+        val used = txt.measureText(title) + dp(8f)
+        if (it.sub.isNotEmpty() && room - used > dp(30f)) {
+            txt.typeface = Typeface.DEFAULT; txt.color = 0xB3FFFFFF.toInt(); txt.alpha = (180 * a).toInt()
+            c.drawText(ellipsized(it.sub, txt, room - used), tx + used, h / 2f + dp(4.5f), txt)
+        }
+        txt.color = 0xFFFFFFFF.toInt()
+    }
+
+    // ---- the opened song card's backdrop: its cover made soft (drawn tiny and stretched), darkened so the text stays clear ----
+    private fun drawSoftArt(c: Canvas, b: android.graphics.Bitmap, w: Float, h: Float, a: Float) {
+        if (softFor !== b) { softFor = b; softArt = runCatching { android.graphics.Bitmap.createScaledBitmap(b, 12, 12, true) }.getOrNull() }
+        val s = softArt ?: return
+        val p = Paint(Paint.FILTER_BITMAP_FLAG).apply { alpha = (150 * a).toInt() }
+        val side = max(w, h)
+        c.drawBitmap(s, null, RectF(w / 2f - side / 2f, h / 2f - side / 2f, w / 2f + side / 2f, h / 2f + side / 2f), p)
+        bg.color = 0x99000000.toInt(); c.drawRect(0f, 0f, w, h, bg)
     }
 
     // ---- the opened card -----------------------------------------------------------------------------------------------------------------------
@@ -276,5 +365,6 @@ class IslandView(ctx: Context) : View(ctx) {
         p.close(); c.drawPath(p, ink)
     }
 
-    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); main.removeCallbacksAndMessages(null); actAnim?.cancel(); expAnim?.cancel() }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); if (pinned()) main.post(clockTick) }
+    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); main.removeCallbacksAndMessages(null); actAnim?.cancel(); expAnim?.cancel(); lineAnim?.cancel() }
 }
