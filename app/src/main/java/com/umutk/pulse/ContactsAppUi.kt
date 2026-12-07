@@ -134,7 +134,7 @@ private fun ctKey(v: androidx.compose.ui.graphics.vector.ImageVector): String = 
     Icons.Outlined.StarOutline -> "star"; Icons.Outlined.Star -> "starOn"
     Icons.Outlined.Groups, Icons.Outlined.Group -> "users"; Icons.Outlined.GroupAdd, Icons.Outlined.Add -> "add"
     Icons.Outlined.Search -> "search"; Icons.Outlined.MoreVert -> "more"; Icons.Outlined.Close -> "close"; Icons.Outlined.Check -> "check"
-    Icons.Outlined.Edit -> "edit"; Icons.Outlined.Share -> "share"; Icons.Outlined.Delete -> "delete"
+    Icons.Outlined.Edit -> "edit"; Icons.Outlined.Share -> "share"; Icons.Outlined.Delete -> "delete"; Icons.Outlined.SelectAll -> "check"
     Icons.Outlined.Call -> "phone"; Icons.Outlined.Sms -> "chat"; Icons.Outlined.Email -> "mail"; Icons.Outlined.Place -> "globe"
     Icons.Outlined.Cake -> "calendar"; Icons.Outlined.EditNote -> "notes"; Icons.Outlined.PhotoCamera -> "image"
     Icons.Outlined.MergeType -> "dupes"; Icons.Outlined.Settings -> "settings"; Icons.Outlined.FileDownload -> "download"
@@ -357,7 +357,8 @@ fun CtRoot() {
             onSettings = { push(CtScreen.Settings) }, onDupes = { push(CtScreen.Dupes) },
             onImport = { importL.launch(arrayOf("text/x-vcard", "text/vcard", "text/plain", "*/*")) }, onExport = { expIds = null; exportL.launch("contacts.vcf") },
             onExportSel = { expIds = ctSel.toSet(); ctSel.clear(); exportL.launch("contacts.vcf") },
-            onNewGroup = { t -> scope.launch { if (!withContext(Dispatchers.IO) { ctAddGroup(ctx, t) }) ctx.toast(ctr("Failed", "Başarısız")); tick++ } })
+            onNewGroup = { t -> scope.launch { if (!withContext(Dispatchers.IO) { ctAddGroup(ctx, t) }) ctx.toast(ctr("Failed", "Başarısız")); tick++ } },
+            onDeleteSel = { val ids = ctSel.toList(); ctSel.clear(); scope.launch { withContext(Dispatchers.IO) { ids.forEach { ctDelete(ctx, it) } }; ctx.toast("${ids.size}"); tick++ } })
         val s = stack.lastOrNull()
         if (s != null) {
         val fa = remember(s) { androidx.compose.animation.core.Animatable(if (CtPrefs.fade) 0f else 1f) }
@@ -404,7 +405,7 @@ private fun CtTabs(tab: Int, onTab: (Int) -> Unit) {
 private fun CtMain(
     ok: Boolean, onAsk: () -> Unit, list: List<CtContact>, groups: List<CtGroup>, members: Map<Long, Set<Long>>,
     onOpen: (Long) -> Unit, onAdd: () -> Unit, onGroup: (Long) -> Unit, onSettings: () -> Unit, onDupes: () -> Unit,
-    onImport: () -> Unit, onExport: () -> Unit, onExportSel: () -> Unit, onNewGroup: (String) -> Unit,
+    onImport: () -> Unit, onExport: () -> Unit, onExportSel: () -> Unit, onNewGroup: (String) -> Unit, onDeleteSel: () -> Unit = {},
 ) {
     BackHandler(ctSel.isNotEmpty()) { ctSel.clear() }
     var tab by remember { mutableStateOf(0) }
@@ -418,6 +419,11 @@ private fun CtMain(
     LaunchedEffect(canSearch) { if (!canSearch) { searching = false; q = "" } }
     var menu by remember { mutableStateOf(false) }
     var newGroup by remember { mutableStateOf(false) }
+    var askDel by remember { mutableStateOf(false) }
+    if (askDel) com.umutk.pulse.WinAlert({ askDel = false }, containerColor = T.panel, warn = true,
+        title = { Text(ctr("Delete ${ctSel.size} contacts?", "${ctSel.size} kişi silinsin mi?"), color = T.text) },
+        confirmButton = { IconButton({ askDel = false; onDeleteSel() }) { CtGlyph(Icons.Outlined.Delete, null, tint = Color(0xFFE5484D)) } },
+        dismissButton = { IconButton({ askDel = false }) { CtGlyph(Icons.Outlined.Close, null, tint = T.sub) } })
     Box(Modifier.fillMaxSize()) {
     Scaffold(containerColor = T.bg, contentWindowInsets = WindowInsets(0),
         bottomBar = {
@@ -429,7 +435,14 @@ private fun CtMain(
             }
         },
         floatingActionButton = {
-            if (tab < 3) FloatingActionButton({ if (tab == 2) newGroup = true else onAdd() }, containerColor = fabFill(), contentColor = fabMark(), shape = RoundedCornerShape(if (T.material) 18.dp else T.radius)) {
+            // search sits above the add button, within reach of the thumb
+            if (canSearch && !searching) Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SmallFloatingActionButton({ searching = true }, containerColor = T.panel, contentColor = T.text, shape = RoundedCornerShape(if (T.material) 12.dp else T.radius)) { CtGlyph(Icons.Outlined.Search, null) }
+                if (tab < 3) FloatingActionButton({ if (tab == 2) newGroup = true else onAdd() }, containerColor = fabFill(), contentColor = fabMark(), shape = RoundedCornerShape(if (T.material) 18.dp else T.radius)) {
+                    CtGlyph(if (tab == 2) Icons.Outlined.GroupAdd else Icons.Outlined.Add, null)
+                }
+            }
+            else if (tab < 3) FloatingActionButton({ if (tab == 2) newGroup = true else onAdd() }, containerColor = fabFill(), contentColor = fabMark(), shape = RoundedCornerShape(if (T.material) 18.dp else T.radius)) {
                 CtGlyph(if (tab == 2) Icons.Outlined.GroupAdd else Icons.Outlined.Add, null)
             }
         }) { pad ->
@@ -438,7 +451,10 @@ private fun CtMain(
                 Row(Modifier.fillMaxWidth().statusBarsPadding().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     CtIcon(Icons.Outlined.Close) { ctSel.clear() }
                     Text("${ctSel.size}", color = T.text, fontSize = 18.sp, modifier = Modifier.weight(1f))
+                    // all of the shown list at once, the export, and a delete that asks first
+                    CtIcon(Icons.Outlined.SelectAll) { val ids = list.map { it.id }; if (ctSel.size == ids.size) ctSel.clear() else { ctSel.clear(); ctSel.addAll(ids) } }
                     CtIcon(Icons.Outlined.FileUpload) { onExportSel() }
+                    CtIcon(Icons.Outlined.Delete) { askDel = true }
                 }
             } else CtTopBar(listOf(ctr("Contacts", "Kişiler"), ctr("Favourites", "Favoriler"), ctr("Groups", "Gruplar"), ctr("Keypad", "Tuş takımı"), ctr("Recents", "Son aramalar"))[tab], null, search = CtSearch(canSearch, searching, q, { q = it }, { searching = it; if (!it) q = "" }, { if (q.isNotBlank()) results = true })) {
                 Box {
@@ -681,10 +697,20 @@ private fun CtList(contacts: List<CtContact>, onOpen: (Long) -> Unit, letters: B
         }
         if (letters && heads.size > 1) {
             var h by remember { mutableStateOf(1) }
-            fun pick(y: Float) { val k = ((y / h) * heads.size).toInt().coerceIn(0, heads.size - 1); scope.launch { st.scrollToItem(heads[k].second) } }
+            // the letter under the finger, shown big in a bubble beside the bar while it is dragged
+            var bubble by remember { mutableStateOf<String?>(null) }
+            var bubbleY by remember { mutableStateOf(0f) }
+            fun pick(y: Float) { val k = ((y / h) * heads.size).toInt().coerceIn(0, heads.size - 1); bubble = heads[k].first; bubbleY = y.coerceIn(0f, h.toFloat()); scope.launch { st.scrollToItem(heads[k].second) } }
+            val dens = androidx.compose.ui.platform.LocalDensity.current
+            bubble?.let { b ->
+                Box(Modifier.align(Alignment.TopEnd).padding(end = 44.dp).offset { androidx.compose.ui.unit.IntOffset(0, (bubbleY + with(dens) { 8.dp.toPx() } - with(dens) { 32.dp.toPx() }).toInt()) }
+                    .size(64.dp).clip(CircleShape).background(ctAcc), contentAlignment = Alignment.Center) {
+                    Text(b, color = onAccent(ctAcc), fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
             Column(Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(vertical = 8.dp).width(26.dp).onSizeChanged { h = it.height.coerceAtLeast(1) }
-                .pointerInput(heads) { detectTapGestures { pick(it.y) } }
-                .pointerInput(heads) { detectVerticalDragGestures(onDragStart = { pick(it.y) }) { c, _ -> pick(c.position.y) } },
+                .pointerInput(heads) { detectTapGestures(onPress = { pick(it.y); tryAwaitRelease(); bubble = null }) }
+                .pointerInput(heads) { detectVerticalDragGestures(onDragStart = { pick(it.y) }, onDragEnd = { bubble = null }, onDragCancel = { bubble = null }) { c, _ -> pick(c.position.y) } },
                 verticalArrangement = Arrangement.SpaceEvenly, horizontalAlignment = Alignment.CenterHorizontally) {
                 heads.forEach { Text(it.first, color = T.sub, fontSize = 10.sp) }
             }
