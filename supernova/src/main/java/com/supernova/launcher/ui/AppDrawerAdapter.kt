@@ -697,7 +697,8 @@ class AppDrawerAdapter(
 
         fun bind(folder: FolderEntry) {
             applyTileWidth(binding.root)
-            binding.appLabel.text = folder.group.name
+            // Pulse: a folder in the drawer always shows a name under it, like an app (a folder with none gets "Folder")
+            binding.appLabel.text = folder.group.name.ifBlank { binding.root.context.getString(R.string.folder) }
             labelPrefs?.let { LabelStyler.apply(binding.appLabel, it, onWallpaper = false, context = LabelContext.DRAWER) }
             binding.appLabel.visibility = if (showLabels) View.VISIBLE else View.GONE
             // Announce like workspace folders ("Folder: name"), not as a bare app label.
@@ -721,7 +722,7 @@ class AppDrawerAdapter(
         private val baseIconPx = binding.appIcon.layoutParams.width
 
         fun bind(folder: FolderEntry) {
-            binding.appLabel.text = folder.group.name
+            binding.appLabel.text = folder.group.name.ifBlank { binding.root.context.getString(R.string.folder) }
             labelPrefs?.let {
                 LabelStyler.apply(
                     binding.appLabel, it, onWallpaper = false, context = LabelContext.DRAWER, inGrid = false

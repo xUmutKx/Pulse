@@ -274,7 +274,7 @@ data class LauncherPrefs(
     // Extra padding around the drawer's app list, in dp per axis: the
     // columns share out what the sides leave, the rows what top and bottom
     // leave.
-    val drawerPaddingH: Int = 0,
+    val drawerPaddingH: Int = 20, // Pulse: about 5% of a phone's width on each side by default (the tiles sat at the very edge)
     val drawerPaddingV: Int = 0,
     // When on, the drawer follows iconScale and its scale slider hides. On
     // by default.
