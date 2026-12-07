@@ -614,5 +614,10 @@
         <provider android:name="com.umutk.pulse.extras.palette.PaletteIconProvider" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.IconDefault" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.KeyboardLauncher" android:label="Keyboard" android:enabled="true" tools:replace="android:enabled,android:label" />
+        <meta-data android:name="xposedmodule" tools:node="remove" />
+        <meta-data android:name="xposeddescription" tools:node="remove" />
+        <meta-data android:name="xposedminversion" tools:node="remove" />
+        <meta-data android:name="xposedscope" tools:node="remove" />
+        <meta-data android:name="xposedsharedprefs" tools:node="remove" />
     </application>
 </manifest>

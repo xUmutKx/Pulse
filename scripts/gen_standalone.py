@@ -195,6 +195,7 @@ def trimmed(i):
     comps += others(i, already)
     return out, comps
 
+XPOSED_META = ["xposedmodule", "xposeddescription", "xposedminversion", "xposedscope", "xposedsharedprefs"]
 shutil.rmtree("app/src/standalone", ignore_errors=True)
 for i, alias, name in apps:
     d = f"app/src/standalone/{i}"; os.makedirs(d, exist_ok=True)
@@ -219,6 +220,10 @@ for i, alias, name in apps:
         <activity-alias android:name="com.umutk.pulse.{alias}" android:label="{short(i, name)}" android:enabled="true" tools:replace="android:enabled,android:label" />
     </application>
 '''
+    # Pulse is also an LSPosed / Vector module for BlackOut (the xposed meta-data of the main manifest, assets/xposed_init): only Pulse itself and the BlackOut app keep it,
+    # every other app on its own drops it, so it does not show up in LSPosed's module list (the asset is left out in app/build.gradle.kts)
+    if i != "blackout":
+        body = body.replace("    </application>\n", "".join(f'        <meta-data android:name="{x}" tools:node="remove" />\n' for x in XPOSED_META) + "    </application>\n")
     open(d + "/AndroidManifest.xml", "w").write(f'''<?xml version="1.0" encoding="utf-8"?>
 <!-- {name} as an app of its own (-PpulseApp={i}), made by scripts/gen_standalone.py: do not edit by hand. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">

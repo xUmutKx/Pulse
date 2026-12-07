@@ -618,5 +618,10 @@
             android:label="Launcher" android:icon="@mipmap/ic_launcher_amoled" android:roundIcon="@mipmap/ic_launcher_amoled">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
         </activity-alias>
+        <meta-data android:name="xposedmodule" tools:node="remove" />
+        <meta-data android:name="xposeddescription" tools:node="remove" />
+        <meta-data android:name="xposedminversion" tools:node="remove" />
+        <meta-data android:name="xposedscope" tools:node="remove" />
+        <meta-data android:name="xposedsharedprefs" tools:node="remove" />
     </application>
 </manifest>
