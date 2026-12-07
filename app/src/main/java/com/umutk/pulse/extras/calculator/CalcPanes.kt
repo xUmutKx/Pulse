@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -129,9 +131,12 @@ internal fun SciPane(classic: Boolean) {
         CalcDisplay(if (err) "" else preview?.let { "= $it" } ?: "", if (err) tr("Error", "Hata") else e, classic)
         Spacer(Modifier.height(6.dp))
         if (wide) {
-            Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(Modifier.weight(1.25f).fillMaxHeight()) { CalcPad(sci, classic, Modifier.fillMaxHeight(), onLong = longKey) { press(it) } }
-                Box(Modifier.weight(1f).fillMaxHeight()) { CalcPad(pad, classic, Modifier.fillMaxHeight()) { press(it) } }
+            // the keys keep a modest size at the bottom (at most 4 rows of 50 dp, 900 dp wide): they no longer fill the whole screen
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+                Row(Modifier.fillMaxWidth().widthIn(max = 900.dp).heightIn(max = 4 * 50.dp + 3 * 6.dp).fillMaxHeight().padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(Modifier.weight(1.25f).fillMaxHeight()) { CalcPad(sci, classic, Modifier.fillMaxHeight(), onLong = longKey) { press(it) } }
+                    Box(Modifier.weight(1f).fillMaxHeight()) { CalcPad(pad, classic, Modifier.fillMaxHeight()) { press(it) } }
+                }
             }
         } else if (round) {
             CalcPad(sci, classic, Modifier.weight(4f), onLong = longKey) { press(it) }

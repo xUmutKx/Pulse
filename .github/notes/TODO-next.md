@@ -113,6 +113,6 @@
 - Dynamic island: use ideas from sameerasw/essentials.
 - Extra apps standalone (45 MB): Material only, no Windows looks; app shows 4-5 times in recents (black).
 - Setup: extra apps step to choose what goes to home + per-app settings.
-- Calculator landscape: scientific keys without filling the whole screen.
+- (done) Calculator landscape: scientific keys without filling the whole screen.
 - (done) Emoji presets: fewer weather, more variety; random.
 - Unclear: "bispksee modülü" (file/photo picker replacement with Pulse?), "Android 2 support / watch rewrite".
