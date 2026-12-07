@@ -287,7 +287,8 @@ class LiveLyricsTicker(private val ctx: Context, private val engine: MusicPlayer
         // only a song that was really played in this run: a player the watchdog or a resume brought back with its last track, with nothing playing, shows no note;
         // a paused song keeps it for ten minutes
         if (st.isPlaying) lastPlayedAt = android.os.SystemClock.elapsedRealtime()
-        val recent = lastPlayedAt != 0L && android.os.SystemClock.elapsedRealtime() - lastPlayedAt < 10 * 60_000L
+        // a paused song keeps the lyrics note five seconds, then it goes (it comes back with the music)
+        val recent = lastPlayedAt != 0L && android.os.SystemClock.elapsedRealtime() - lastPlayedAt < 5_000L
         if (LiveLyrics.separate(ctx) && st.current != null && (st.isPlaying || recent)) {
             val res = LiveLyrics.resultFor(ctx, st.current!!)
             val pos = engine.positionMs + AHEAD_MS
