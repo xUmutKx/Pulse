@@ -199,7 +199,7 @@ private fun CraftHome(a: CraftApp, onHome: () -> Unit, onNew: () -> Unit, onOpen
             while (y < size.height) { var x = step / 2; while (x < size.width) { drawCircle(pal.faint.copy(alpha = .22f), 1.2f * density, androidx.compose.ui.geometry.Offset(x, y)); x += step }; y += step }
         }
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
-            val side = maxWidth >= 2 * 190.dp + 12.dp + 32.dp
+            val side = maxWidth >= 190.dp * 2 + 12.dp + 32.dp
             Column(Modifier.width(minOf(maxWidth, 460.dp)).clip(RoundedCornerShape(8.dp)).background(pal.panel).border(1.dp, pal.border, RoundedCornerShape(8.dp)).padding(vertical = 28.dp, horizontal = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(verticalAlignment = Alignment.Bottom) {
