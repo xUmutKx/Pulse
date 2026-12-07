@@ -79,7 +79,7 @@
 - WhatsApp blackout like Dhangofa/WaDeepDark.
 
 ### Contacts
-- Name chips AMOLED black; photo crop inner circle / outer square + background option.
+- (done: letter tiles black) Name chips AMOLED black; photo crop inner circle / outer square + background option.
 - (jitter done) Suffix not shown in edit; list jitters sideways when scrolling.
 - WhatsApp photo sync like com.lb.contacts_sync (number match); photo sync broken; fast loading.
 - Google Drive backup: Pulse backup + contacts backup.

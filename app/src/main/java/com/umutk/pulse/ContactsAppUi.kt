@@ -244,11 +244,14 @@ private fun CtAvatar(photo: String?, name: String, size: Dp, bitmap: Bitmap? = n
     }
     val hue = (name.hashCode().and(0x7fffffff) % 360).toFloat()
     val sh = ctAvShape()
-    val frame = if (ctL == "win7" || ctL == "xp") Modifier.border(1.dp, Color(0xFF7F9DB9), sh) else if (ctL == "win95") Modifier.border(1.dp, T.line) else Modifier
-    Box(Modifier.size(size).clip(sh).background(Color.hsv(hue, .45f, if (T.dark) .55f else .8f)).then(frame), contentAlignment = Alignment.Center) {
+    // AMOLED: the letter tiles are black with a thin coloured ring and a coloured letter, not filled colour blocks
+    val amoled = ctL == "amoled" || T.bg == Color.Black
+    val frame = if (ctL == "win7" || ctL == "xp") Modifier.border(1.dp, Color(0xFF7F9DB9), sh) else if (ctL == "win95") Modifier.border(1.dp, T.line)
+        else if (amoled && bmp == null) Modifier.border(1.dp, Color.hsv(hue, .45f, .75f).copy(alpha = .6f), sh) else Modifier
+    Box(Modifier.size(size).clip(sh).background(if (amoled) Color.Black else Color.hsv(hue, .45f, if (T.dark) .55f else .8f)).then(frame), contentAlignment = Alignment.Center) {
         val b = bmp
         if (b != null) Image(b, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        else Text(name.firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "?", color = Color.White, fontSize = (size.value * .42f).sp, fontWeight = FontWeight.Medium)
+        else Text(name.firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "?", color = if (amoled) Color.hsv(hue, .45f, .9f) else Color.White, fontSize = (size.value * .42f).sp, fontWeight = FontWeight.Medium)
     }
 }
 
