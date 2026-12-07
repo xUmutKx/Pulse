@@ -1741,8 +1741,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 t = when { two != lw && KeyboardDictionary.isKnown(two) -> two; one != lw && KeyboardDictionary.isKnown(one) -> one; else -> null }
                 // a missed space: two known words run together ("nasılsınbugün" -> "nasılsın bugün"), the split nearest the middle wins
                 if (t == null && lw.length >= 5) {
-                    t = (2..lw.length - 2).sortedBy { kotlin.math.abs(it - lw.length / 2) }
-                        .firstOrNull { i -> KeyboardDictionary.isKnown(lw.substring(0, i)) && KeyboardDictionary.isKnown(lw.substring(i)) && lw.substring(0, i).length >= 2 && lw.substring(i).length >= 2 }
+                    t = (4..lw.length - 4).sortedBy { kotlin.math.abs(it - lw.length / 2) }
+                        .firstOrNull { i -> KeyboardDictionary.isKnown(lw.substring(0, i)) && KeyboardDictionary.isKnown(lw.substring(i)) && lw.substring(0, i).length >= 4 && lw.substring(i).length >= 4 }
                         ?.let { i -> lw.substring(0, i) + " " + lw.substring(i) }
                 }
                 if (t != null && typed[0].isUpperCase()) t = t!!.replaceFirstChar { it.titlecase(lang.locale) }
@@ -1756,6 +1756,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 if (KeyboardPrefs.learn && !st.incognito) KeyboardDictionary.learnWord(typed, 4)
             }
         }
+        if (t != null && !safeFix(typed, t!!)) t = null
         if (correct && KeyboardPrefs.autocorrect && !KeyboardPrefs.practicing && !st.plain && !urlNow() && (!noAuto || uriField) && t != null && !t.equals(typed, true) && !KeyboardDictionary.isKept(typed) && !KeyboardDictionary.rejectedAtLeast(typed.lowercase(lang.locale), KeyboardPrefs.undoToKeep)) out = t
         // a name typed in lower case takes its capital when the word is ended: adana becomes Adana (words that are also ordinary words do not)
         if (lang.code == "tr" && out == typed && typed.none { it.isUpperCase() } && typed.lowercase(lang.locale).let { it in KeyboardDictionary.properNouns && it !in KeyboardDictionary.commonNames })
@@ -1839,6 +1840,28 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         return true
     }
 
+    /**
+     * The one rule every silent correction passes (the word typed, the word it would become):
+     * a word of 1-3 letters is never changed; a space is never taken away (two words are never glued into one); a split gives two words of 4+ letters each;
+     * a word further back ([back]) is only changed when the fix is one letter off and a word of the dictionary (about 90% sure).
+     */
+    private fun safeFix(typed: String, fix: String, back: Boolean = false): Boolean {
+        val letters = typed.count { it.isLetter() }
+        if (letters < 4) return false
+        if (fix.count { it == ' ' } < typed.count { it == ' ' }) return false
+        if (fix.filter { !it.isWhitespace() }.length < typed.filter { !it.isWhitespace() }.length - 2) return false
+        if (' ' in fix.trim()) {
+            val parts = fix.trim().split(' ').filter { it.isNotBlank() }
+            if (parts.size != 2 || parts.any { p -> p.count { it.isLetter() } < 4 }) return false
+        }
+        if (back) {
+            val lf = fix.lowercase(lang.locale); val lt = typed.lowercase(lang.locale)
+            if (editDistance(lt, lf) > 1) return false
+            if (dictCodes(st.lang).none { KeyboardDictionary.isWord(it, lf) }) return false
+        }
+        return true
+    }
+
     private val swept = LinkedHashMap<String, Int>()
 
     /**
@@ -1869,7 +1892,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             if (swept.size > 300) swept.remove(swept.keys.first())
             val ctx = before.substring(0, m.range.first)
             val words = Regex("\\p{L}+").findAll(ctx).map { it.value }.toList()
-            lateFix(w, " ", " ", codeNow, locNow, words.lastOrNull(), words.getOrNull(words.size - 2), false, ctx)
+            lateFix(w, " ", " ", codeNow, locNow, words.lastOrNull(), words.getOrNull(words.size - 2), false, ctx, back = true)
         }
     }
 
@@ -1877,8 +1900,9 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     /** Counts the fields and the sends: a late correction belongs to the field and the moment it was started in, never to a later one (a sent message, a new field). */
     private var editEpoch = 0
 
-    private fun lateFix(typed: String, sep: String, tail: String, code: String, loc: Locale, pw: String?, pw2: String?, up: Boolean, ctx: String = lmCtx, pending: java.util.concurrent.Future<String?>? = null) {
+    private fun lateFix(typed: String, sep: String, tail: String, code: String, loc: Locale, pw: String?, pw2: String?, up: Boolean, ctx: String = lmCtx, pending: java.util.concurrent.Future<String?>? = null, back: Boolean = false) {
         if (!KeyboardPrefs.autocorrect || !KeyboardPrefs.suggestions) return
+        val sweeping = back
         val epoch = editEpoch
         scope.launch {
             // the work that was already running goes on (nothing is started again); a new run only when there was none
@@ -1889,6 +1913,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             // a correction that is ready long after the last key (the typing is over: the message may be on its way out) is dropped: it only mends words while they are being typed
             if (SystemClock.uptimeMillis() - editAt > 2500L) return@launch
             val lo = typed.lowercase(loc); val fl = fix.lowercase(loc)
+            if (!safeFix(typed, fix, back = sweeping)) return@launch
             if (fl == lo || KeyboardDictionary.isKept(typed) || KeyboardDictionary.rejectedAtLeast(lo, KeyboardPrefs.undoToKeep)) return@launch
             val key = typed + tail
             // the word is mended where it stands, at once: while the next word is being typed too (its letters, still open, are put back behind the mended word
@@ -1903,6 +1928,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 if (before.isEmpty()) return@launch   // an empty field: the message was sent, nothing is written into it
                 val at = before.lastIndexOf(key)
                 if (at < 0) return@launch
+                // the word must stand on its own (never the end of a longer word: "seve " is not "ve "), or two words would be glued together
+                if (at > 0 && !before[at - 1].isWhitespace() && before[at - 1] !in ".,;:!?(\"'") return@launch
                 val rest = before.substring(at + key.length)
                 if (rest.length > 60) return@launch
                 val open = word.toString()

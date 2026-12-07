@@ -93,6 +93,15 @@ object ClipStore {
         gone.forEach { g -> g.image?.let { p -> val f = File(p); if (f.canonicalPath.startsWith(own)) f.delete() } }
     }
 
+    /** Two copies of one text being written: the same start (at least 60% of the shorter, 12+ letters) or one holds the other. */
+    private fun sameDraft(a: String, b: String): Boolean {
+        val short = minOf(a.length, b.length)
+        if (short < 12) return false
+        if (a.contains(b) || b.contains(a)) return true
+        var i = 0; while (i < short && a[i] == b[i]) i++
+        return i >= short * 6 / 10
+    }
+
     private fun squash(s: String) = s.replace(Regex("\\s+"), " ").trim()
 
     @Synchronized fun addText(c: Context, t: String): List<ClipItem> {
@@ -106,7 +115,9 @@ object ClipStore {
             // spaces and line breaks are not counted (a text written on and copied again often has one more or one less)
             val o = squash(old.text); val n = squash(text)
             old.text == text || o == n || (KeyboardPrefs.mergeClipPrefixes && o.length >= 4 && o.length < n.length &&
-                (n.startsWith(o) || (now - old.time < 10 * 60_000L && n.contains(o))))
+                (n.startsWith(o) || (now - old.time < 10 * 60_000L && n.contains(o)))) ||
+                // a new version of the same text (edited and copied again within 10 minutes): it takes the old one's place instead of a fourth and fifth copy
+                (KeyboardPrefs.mergeClipPrefixes && !old.pinned && now - old.time < 10 * 60_000L && sameDraft(o, n))
         }
         // the same thing copied twice in a row (Circle to Search copies the text and then the text once more, a part of it or with a line around it): a text of the last
         // two minutes that already holds the new one whole stays the one item (it only moves to the top), so one copy makes one item

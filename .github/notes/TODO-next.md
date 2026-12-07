@@ -15,11 +15,11 @@
 ## Batch of 7 Dec (big list; work top to bottom, tick with (done) when pushed)
 
 ### Circle to Search
-- (doing) Text selection opens Google directly every time (not DuckDuckGo); other sources' mini strip off by default; the sheet top is black from the first frame (no white flash).
-- (doing) Hide Google's own header bar in the results (more room).
-- (doing) Handwriting: ONNX runtime native library downloadable too (APK must not grow).
-- File names like "Screenshot-player.png", "pulse-full.zip" are taken as links: ignore file extensions.
-- Volume-down presses sometimes open CTS: never; only the bottom-edge hold opens it.
+- (done) Text selection opens Google directly every time (not DuckDuckGo); other sources' mini strip off by default; the sheet top is black from the first frame (no white flash).
+- (done) Hide Google's own header bar in the results (more room).
+- (done) Handwriting: ONNX runtime native library downloadable too (APK must not grow).
+- (done) File names like "Screenshot-player.png", "pulse-full.zip" are taken as links: ignore file extensions.
+- (done) Volume-down presses sometimes open CTS: never; only the bottom-edge hold opens it.
 - Picking picture + text by mistake opens two CTS sheets (picture one white): one sheet, AMOLED.
 - Sometimes one text tap does nothing; search must open AMOLED.
 - Translate: small bar at the bottom "Detect language -> English" (tap to choose Turkish etc.); translation drawn over the text in place (like Lens), no popup.
@@ -33,11 +33,11 @@
 - Gallery tool: search the picture with Lens/CTS.
 
 ### Keyboard (top priority: "unusable now")
-- Revert correction behaviour to the version of 2 releases ago; never merge words (never delete a space) - remove auto-merge; auto-split only when both parts >= 4 letters.
-- Never correct 1-3 letter words; correction starts at 4 letters; previous 2-3 words corrected only if >=90% sure and in the dictionary; next word normal (~70%).
+- (done: safeFix gate, no glue, splits 4+4, 1-3 letters untouched, back fixes 1-letter dictionary only, neural off, 70%) Revert correction behaviour to the version of 2 releases ago; never merge words (never delete a space) - remove auto-merge; auto-split only when both parts >= 4 letters.
+- (done) Never correct 1-3 letter words; correction starts at 4 letters; previous 2-3 words corrected only if >=90% sure and in the dictionary; next word normal (~70%).
 - Words not in the dictionary (roots) are not corrected; local-AI correction off, manual review only.
 - Keyboard Notes broken (keyboard does not open there).
-- Clipboard: the same text copied again overwrites the old entry (setting, on); long-press the icon for history.
+- (done) Clipboard: the same text copied again overwrites the old entry (setting, on); long-press the icon for history.
 - Extra key rows / toolbar lists: drag to reorder (no up/down arrows), drag handle icon.
 - Performance setting moves from keyboard settings to Pulse settings.
 

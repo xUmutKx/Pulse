@@ -65,7 +65,7 @@ object KeyboardPrefs {
     fun proRowAt(land: Boolean) = if (land) landProRow else proRow
     fun numberRowAt(land: Boolean) = if (land) landNumberRow else numberRow
     /** A typed word this much like a known word (percent, letters that match) is corrected on its own. */
-    var autoRatio by mutableStateOf(75)
+    var autoRatio by mutableStateOf(70)
     /** A typed word at least this much like a word of the dictionary (percent) is taken as a form of that word (a known word) when it is learned; below it, a near miss is a slip. */
     var dictMatch by mutableStateOf(85)
     /** How far an automatic correction may reach: 0 modest, 1 normal, 2 aggressive, 3 very aggressive. */
@@ -162,7 +162,7 @@ object KeyboardPrefs {
     /** The password manager's suggestions (the system's autofill) drawn in the bar; off, they come as the system's own pop-up. */
     var inlineAutofill by mutableStateOf(true)
     /** The neural language model (CharLm) weighs the corrections by the sentence. */
-    var neural by mutableStateOf(true)
+    var neural by mutableStateOf(false)
     var quickPeriod by mutableStateOf(true)
     var autoCap by mutableStateOf(true)
     var autoSpace by mutableStateOf(false)
@@ -368,6 +368,8 @@ object KeyboardPrefs {
         if (p.getInt("ratioVer", 0) < 2) { if (autoRatio == 80) autoRatio = 70; p.edit().putInt("autoRatio", autoRatio).putInt("ratioVer", 2).apply() }
         // 75% by default now: a space after a misspelt word converts it right away (a value the person chose stays)
         if (p.getInt("ratioVer", 0) < 3) { if (autoRatio == 70) autoRatio = 75; p.edit().putInt("autoRatio", autoRatio).putInt("ratioVer", 3).apply() }
+        // the next word is corrected at 70% again (75 mended too eagerly)
+        if (p.getInt("ratioVer", 0) < 4) { if (autoRatio == 75) autoRatio = 70; neural = false; p.edit().putInt("autoRatio", autoRatio).putBoolean("neural", false).putInt("ratioVer", 4).apply() }
         // the side room: portrait 0 and sideways 48 dp by default (one value served both before); the keyboard a little lower by default
         if (p.getInt("sideVer", 0) < 1) {
             if (sidePad == 2) sidePad = 0
