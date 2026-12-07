@@ -829,6 +829,21 @@ private fun CtDetailScreen(id: Long, groups: List<CtGroup>, onBack: () -> Unit, 
         if (c.note.isNotBlank()) CtInfo(Icons.Outlined.EditNote, c.note, null, null)
         val gs = groups.filter { it.id in c.groups }
         if (gs.isNotEmpty()) CtInfo(Icons.Outlined.Group, gs.joinToString(", ") { it.title }, null, null)
+        // the calls with this contact (any of its numbers, matched by the last 8 digits), newest first, when the call log may be read
+        val tails = c.phones.map { it.value.filter(Char::isDigit).takeLast(8) }.filter { it.length >= 4 }.toSet()
+        val hist by produceState(emptyList<CtCall>(), c.id, tails) {
+            value = if (tails.isEmpty() || ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_CALL_LOG) != PackageManager.PERMISSION_GRANTED) emptyList()
+                else withContext(Dispatchers.IO) { ctLoadCalls(ctx).filter { it.number.filter(Char::isDigit).takeLast(8) in tails }.take(12) }
+        }
+        if (hist.isNotEmpty()) {
+            Text(ctr("Calls", "Aramalar"), color = T.sub, fontSize = 13.sp, modifier = Modifier.padding(start = 20.dp, top = 14.dp, bottom = 2.dp))
+            val fmt = remember { java.text.SimpleDateFormat("d MMM, HH:mm", java.util.Locale.getDefault()) }
+            hist.forEach { h ->
+                val missed = h.type == 3 || h.type == 5 || h.type == 6
+                CtInfo(when (h.type) { 2 -> Icons.Outlined.CallMade; 1 -> Icons.Outlined.CallReceived; else -> Icons.Outlined.CallMissed }, fmt.format(java.util.Date(h.date)),
+                    h.number + if (missed) "  ·  " + ctr("missed", "cevapsız") else "", { go(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(h.number)))) })
+            }
+        }
     }
     if (pickGroup) com.umutk.pulse.WinAlert({ pickGroup = false }, containerColor = T.panel, 
         text = {
