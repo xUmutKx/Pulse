@@ -692,18 +692,13 @@ fun FunctionsSettings() {
     RootSettings()
 }
 
-/** Restores the media launcher entries on upgrade, then disables extra-app aliases on a fresh install. */
+/** Disables the extra-app aliases on a fresh install. */
 internal fun disableExtraAppsOnFreshInstall(ctx: android.content.Context) {
     val pm = ctx.packageManager
     val pi = pm.getPackageInfo(ctx.packageName, 0)
     val prefs = ctx.getSharedPreferences("p", android.content.Context.MODE_PRIVATE)
-    // Earlier versions disabled these aliases, making the in-Pulse players disappear from Android's launcher.
-    if (!Standalone.on && pi.firstInstallTime != pi.lastUpdateTime && !prefs.getBoolean("mediaAliasesRestored", false)) {
-        listOf("MusicLauncher", "VideoLauncher").forEach { alias ->
-            com.umutk.pulse.extras.store.LauncherGlass.setShown(ctx, alias, true)
-        }
-        prefs.edit().putBoolean("mediaAliasesRestored", true).apply()
-    }
+    // no launcher entry is ever switched on by itself (an update once turned Music and Video on): a launcher with no app drawer keeps the tile of
+    // every entry that was on and shows it as a blank "Pulse" icon after it goes off, so only the person's own choice changes them
     if (pi.firstInstallTime != pi.lastUpdateTime || prefs.getBoolean("extraAppsOff", false)) return
     // a standalone app keeps its one icon
     if (Standalone.on) { prefs.edit().putBoolean("extraAppsOff", true).apply(); return }

@@ -2107,19 +2107,19 @@
             </intent-filter>
             <meta-data android:name="android.view.im" android:resource="@xml/method" />
         </service>
-        <activity-alias android:name=".PhotoCraftLauncher" android:enabled="true" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_photocraft" android:roundIcon="@drawable/launch_photocraft" android:label="PhotoCraft">
+        <activity-alias android:name=".PhotoCraftLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_photocraft" android:roundIcon="@drawable/launch_photocraft" android:label="PhotoCraft">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".FilmCraftLauncher" android:enabled="true" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_filmcraft" android:roundIcon="@drawable/launch_filmcraft" android:label="FilmCraft">
+        <activity-alias android:name=".FilmCraftLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_filmcraft" android:roundIcon="@drawable/launch_filmcraft" android:label="FilmCraft">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".SoundCraftLauncher" android:enabled="true" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_soundcraft" android:roundIcon="@drawable/launch_soundcraft" android:label="SoundCraft">
+        <activity-alias android:name=".SoundCraftLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_soundcraft" android:roundIcon="@drawable/launch_soundcraft" android:label="SoundCraft">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
