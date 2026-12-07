@@ -92,7 +92,8 @@ object FolderEditSheet {
         binding.cancelButton.setOnClickListener { dialog.dismiss() }
         binding.saveButton.setOnClickListener {
             val typed = binding.editLabel.text?.toString().orEmpty().trim()
-            if (typed.isNotEmpty() && typed != originalName) {
+            // a folder may have no name at all: an emptied field leaves the folder nameless on the home screen (an app shortcut keeps a name)
+            if (typed != originalName && (typed.isNotEmpty() || isFolder)) {
                 if (isFolder) viewModel.renameFolder(folder.id, typed) else viewModel.renameShortcut(folder.id, typed)
             }
             if (icon.pack != originalPack || icon.name != originalIcon || icon.photo != originalPhoto) {
