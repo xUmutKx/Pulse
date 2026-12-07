@@ -116,6 +116,8 @@ class Win10LauncherLook(
             BarButton(46.dp, hover(), onClick = { LauncherSession.w11SearchOpen = !LauncherSession.w11SearchOpen; LauncherSession.quickOpen = false; LauncherSession.clockOpen = false }) {
                 Canvas(Modifier.size(16.dp)) { searchIcon(fg) }
             }
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            BarButton(46.dp, hover(), onClick = { openCortana(ctx) }) { CortanaRing(fg, 17.dp) }
             Row(Modifier.weight(1f).fillMaxHeight().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
                 state.dock.forEach { app ->
                     BarButton(46.dp, hover(), onClick = { state.open(app) }) {

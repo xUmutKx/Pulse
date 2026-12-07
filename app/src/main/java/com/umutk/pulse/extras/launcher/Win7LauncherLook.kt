@@ -108,6 +108,8 @@ class Win7LauncherLook : LauncherLook {
                 Box(Modifier.width(46.dp).fillMaxHeight().clickable(interactionSource = orbTouch, indication = null) { LauncherSession.startOpen = true }, contentAlignment = Alignment.Center) {
                     StartOrbSprite(orbHeld, LauncherSession.startOpen)
                 }
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                Box(Modifier.width(40.dp).fillMaxHeight().clickable { openCortana(ctx) }, contentAlignment = Alignment.Center) { CortanaRing(Color.White, 20.dp, glow = true) }
                 state.dock.forEach { app ->
                     Box(Modifier.width(44.dp).fillMaxHeight().appTap(state, app) { state.open(app) }, contentAlignment = Alignment.Center) {
                         val hot = RoundedCornerShape(3.dp)

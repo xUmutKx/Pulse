@@ -77,7 +77,8 @@ class TileTriggerActivity : Activity() {
                         Toast.makeText(this, getString(R.string.cts_toast_lens_not_available), Toast.LENGTH_SHORT).show()
                     }
                 }
-                else -> CircleToSearchAccessibilityService.triggerCapture()
+                // the screenshot service when it is on, else the assistant session (asked on purpose: the Windows launcher's block does not apply)
+                else -> if (!CtsSystem.open(this, force = true)) Toast.makeText(this, getString(R.string.cts_toast_enable_accessibility_tile), Toast.LENGTH_LONG).show()
             }
             finish()
 
@@ -87,11 +88,13 @@ class TileTriggerActivity : Activity() {
                 @Suppress("DEPRECATION")
                 overridePendingTransition(0, 0)
             }
-        }, 500L)
+        }, if (intent?.getBooleanExtra(EXTRA_FAST, false) == true) 120L else 500L)
     }
 
     companion object {
         const val EXTRA_TILE_MODE = "tile_mode"
+        /** Started from a button (the launcher's Cortana), not from the shade: no wait for the panel to close. */
+        const val EXTRA_FAST = "fast"
 
         const val MODE_TRANSLATE = "translate"
         const val MODE_SCREEN_TRANSLATE = "screen_translate"

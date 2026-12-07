@@ -111,6 +111,9 @@ class Win95LauncherLook : LauncherLook {
                         Text(tr("Start", "Başlat"), color = W95.Black, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                 }
+                Spacer(Modifier.width(3.dp))
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                Box(Modifier.size(26.dp).w95Bevel(raised = true).w95Click { openCortana(ctx) }, contentAlignment = Alignment.Center) { CortanaRing(W95.Black, 14.dp) }
                 Spacer(Modifier.width(6.dp))
                 // grip in front of the quick launch icons
                 Spacer(Modifier.width(4.dp).fillMaxHeight().drawBehind {

@@ -117,3 +117,20 @@ internal fun taskbarIconKey(route: String): String =
         route == "paint" -> "palette"; route == "win:gallery" -> "image"; route.startsWith("win:fun:") -> "chat"
         else -> "gridView"
     }
+
+/**
+ * Cortana's mark (a ring, as on the Windows 10 taskbar) at [size], in [ink]; [glow] adds the soft halo of the 7 and XP taskbars.
+ * The taskbars of every Windows look carry it next to search (or Start): it opens Pulse's Circle to Search, which a hold on the taskbar no longer does.
+ */
+@Composable
+fun CortanaRing(ink: Color, size: Dp, glow: Boolean = false) {
+    androidx.compose.foundation.Canvas(Modifier.width(size).height(size)) {
+        val r = this.size.minDimension / 2f
+        val w = r * .26f
+        if (glow) drawCircle(Brush.radialGradient(listOf(Color(0x6680C8FF), Color.Transparent), center, r * 1.1f), r * 1.1f)
+        drawCircle(ink, r - w / 2f, style = androidx.compose.ui.graphics.drawscope.Stroke(w))
+    }
+}
+
+/** Opens Pulse's Circle to Search on purpose (the Cortana button of a taskbar). */
+fun openCortana(c: android.content.Context) = com.umutk.pulse.extras.cts.LauncherCtsGate.open(c)

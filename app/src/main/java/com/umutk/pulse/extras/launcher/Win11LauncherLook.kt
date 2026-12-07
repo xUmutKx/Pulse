@@ -121,6 +121,8 @@ class Win11LauncherLook : LauncherLook {
                 Box(Modifier.size(40.dp).clip(shape).clickable { LauncherSession.w11SearchOpen = !LauncherSession.w11SearchOpen; LauncherSession.quickOpen = false; LauncherSession.clockOpen = false }, contentAlignment = Alignment.Center) {
                     Glyph("search", fg, 20.dp)
                 }
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                Box(Modifier.size(40.dp).clip(shape).clickable { openCortana(ctx) }, contentAlignment = Alignment.Center) { CortanaRing(fg, 18.dp) }
                 state.dock.forEach { app ->
                     Box(Modifier.size(40.dp).clip(shape).appTap(state, app) { state.open(app) }, contentAlignment = Alignment.Center) {
                         LaunchAppPicture(app, 24.dp, tileC, fg)

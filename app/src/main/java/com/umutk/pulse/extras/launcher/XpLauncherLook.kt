@@ -119,6 +119,8 @@ class XpLauncherLook : LauncherLook {
         // the edge padding keeps the Start button and the tray out of the rounded screen corners
         Row(modifier.fillMaxWidth().height(taskbarHeight).background(taskbarBrush).padding(horizontal = edge), verticalAlignment = Alignment.CenterVertically) {
             XpStartButton { LauncherSession.startOpen = true }
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            Box(Modifier.padding(start = 4.dp).size(26.dp).clickable { openCortana(ctx) }, contentAlignment = Alignment.Center) { CortanaRing(onBlue, 16.dp, glow = true) }
             XpGrip(Modifier.padding(horizontal = 5.dp).size(3.dp, 20.dp))
             Row(Modifier.padding(end = 4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
                 state.dock.forEach { app ->

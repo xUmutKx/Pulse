@@ -195,10 +195,10 @@ object CtsSystem {
      * Opens Pulse's Circle to Search now (the keyboard's key, a shortcut, a tile): through the screenshot service when it is on,
      * else through the assistant session when Pulse is the assistant. False when neither is set up.
      */
-    fun open(c: Context): Boolean {
+    fun open(c: Context, force: Boolean = false): Boolean {
         CircleToSearchAccessibilityService.instance?.let { CircleToSearchAccessibilityService.triggerCapture(); return true }
         CircleToSearchVoiceService.instance?.let { v ->
-            if (runCatching { v.showSession(Bundle(), VoiceInteractionSession.SHOW_WITH_SCREENSHOT or VoiceInteractionSession.SHOW_WITH_ASSIST) }.isSuccess) return true
+            if (runCatching { v.showSession(Bundle().apply { if (force) putBoolean(LauncherCtsGate.FORCE, true) }, VoiceInteractionSession.SHOW_WITH_SCREENSHOT or VoiceInteractionSession.SHOW_WITH_ASSIST) }.isSuccess) return true
         }
         return false
     }
