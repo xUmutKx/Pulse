@@ -333,41 +333,46 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                 }
             }
         }
-        // the sources, each with its logo: Google first (the default), all of them woven, or one of the others alone
-        if (tab == 0 || tab == 2) item(key = "sources") {
-            androidx.compose.foundation.lazy.LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 10.dp)) {
-                val all = listOf("All" to "") + CtsOwnData.SOURCES
-                items(all, key = { "src_" + it.first }) { (name, host) ->
-                    val on = source == name
-                    Row(Modifier.clip(RoundedCornerShape(20.dp)).background(if (on) Color(0xFF2A2A2A) else card).border(1.dp, if (on) link else line, RoundedCornerShape(20.dp)).clickable { source = name }.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (host.isEmpty()) CIc("search", if (on) link else sub, 16.dp)
-                        else coil.compose.AsyncImage("https://icons.duckduckgo.com/ip3/$host.ico", name, Modifier.size(16.dp).clip(RoundedCornerShape(4.dp)))
-                        Spacer(Modifier.width(6.dp))
-                        Text(if (name == "All") tr("All", "Tümü") else name, color = if (on) link else ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                    }
-                }
-            }
-        }
         // the AI answer, on top of "All" (folded to a few lines until tapped)
         if (tab == 0) item(key = "ai") {
             Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).clip(RoundedCornerShape(18.dp)).border(1.dp, line, RoundedCornerShape(18.dp)).animateContentSize()) {
                 Row(Modifier.fillMaxWidth().clickable { aiTall = !aiTall }.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     CtsSparkle(Modifier.size(20.dp), true)
                     Spacer(Modifier.width(8.dp))
-                    Text("Google AI", color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    // the name opens the sources: the results below come from the one picked (Google by default, or all of them woven)
+                    var srcMenu by remember { mutableStateOf(false) }
+                    Box(Modifier.weight(1f)) {
+                        Row(Modifier.clip(RoundedCornerShape(12.dp)).clickable { srcMenu = true }.padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(if (source == "Google") "Google AI" else "Google AI · " + (if (source == "All") tr("All", "Tümü") else source), color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Spacer(Modifier.width(4.dp))
+                            CIc("down", sub, 14.dp)
+                        }
+                        androidx.compose.material3.DropdownMenu(srcMenu, { srcMenu = false }, containerColor = Color(0xFF111111),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, line), tonalElevation = 0.dp) {
+                            (listOf("All" to "") + CtsOwnData.SOURCES).forEach { (name, host) ->
+                                androidx.compose.material3.DropdownMenuItem(
+                                    leadingIcon = { if (host.isEmpty()) CIc("search", ink, 18.dp) else coil.compose.AsyncImage("https://icons.duckduckgo.com/ip3/$host.ico", name, Modifier.size(18.dp).clip(RoundedCornerShape(4.dp))) },
+                                    trailingIcon = { if (source == name) CIc("check", ink, 18.dp) },
+                                    text = { Text(if (name == "All") tr("All", "Tümü") else name, color = ink) },
+                                    onClick = { source = name; srcMenu = false },
+                                )
+                            }
+                        }
+                    }
                     if (aiOpen) {
                     // read the answer aloud
-                    Box(Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).clickable {
+                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable {
                         val w = aiView ?: return@clickable
                         if (CtsSpeak.speaking) CtsSpeak.stop() else w.evaluateJavascript("(function(){var m=document.querySelector('[data-container-id],[jsname],main,#rcnt')||document.body;return m.innerText.slice(0,4000);})()") { raw ->
                             val t = runCatching { org.json.JSONArray("[" + raw + "]").getString(0) }.getOrDefault("")
                             CtsSpeak.say(w.context, t, tr)
                         }
                     }, contentAlignment = Alignment.Center) { CIc(if (CtsSpeak.speaking) "stop" else "volume", sub, 18.dp) }
+                    Spacer(Modifier.width(10.dp))
                     // the same search in the browser
-                    Box(Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).clickable { ctsOpenInBrowser(ctxNow, aiUrl) }, contentAlignment = Alignment.Center) { CIc("globe", sub, 18.dp) }
-                    Spacer(Modifier.width(4.dp))
-                    CIc(if (aiTall) "up" else "down", sub, 16.dp)
+                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable { ctsOpenInBrowser(ctxNow, aiUrl) }, contentAlignment = Alignment.Center) { CIc("globe", sub, 18.dp) }
+                    Spacer(Modifier.width(10.dp))
+                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable { aiTall = !aiTall }, contentAlignment = Alignment.Center) { CIc(if (aiTall) "up" else "down", sub, 16.dp) }
                     }
                 }
                 if (aiOpen) {
@@ -512,7 +517,7 @@ internal fun rememberCtsAnswer(w: WebView?, url: String, q: String): CtsAnswer {
         val stops = org.json.JSONArray(listOf("Ask anything", "Ask a follow-up", "Bir şey sor", "AI responses may", "Yapay zekâ yanıtları", "Yapay zeka yanıtları", "AI can make mistakes", "Yapay zeka hata"))
         val ui = org.json.JSONArray(ctsUiWords.toList())
         val js = "(function(){var q=$qs;" + CTS_TEXT_JS + "var r=document.querySelector('[data-container-id=\"main-col\"]')||document.querySelector('main')||document.querySelector('#rcnt')||document.body;" +
-            "var t=(r?tx(r):'').replace(/[ \\t]*\\n[ \\t]*/g,'\\n').replace(/\\s*\\[Highlight start\\]\\s*/gi,' \u27E6').replace(/\\s*\\[Highlight end\\]\\s*/gi,'\u27E7 ');var st=$stops;var i=1e9;st.forEach(function(s){var k=t.indexOf(s);if(k>0&&k<i)i=k});if(i<1e9)t=t.slice(0,i);var ui=$ui;" +
+            "var t=(r?tx(r):'').replace(/[ \\t]*\\n[ \\t]*/g,'\\n').replace(/\\s*\\[\\s*(?:Highlight start|Vurgu ba[şs]lang[ıi]c[ıi])\\s*\\]\\s*/gi,' \u27E6').replace(/\\s*\\[\\s*(?:Highlight end|Vurgu sonu|Vurgu biti[şs][ıi]?)\\s*\\]\\s*/gi,'\u27E7 ');var st=$stops;var i=1e9;st.forEach(function(s){var k=t.indexOf(s);if(k>0&&k<i)i=k});if(i<1e9)t=t.slice(0,i);var ui=$ui;" +
             "return t.split('\\n').map(function(l){return l.trim()}).filter(function(l){return l.length>1&&l!==q&&ui.indexOf(l)<0&&!/(Explain briefly|Kısaca açıkla|Answer briefly|Kısa ve doğru)/.test(l)}).join('\\n').slice(0,8000)})()"
         var same = 0; var last = ""
         repeat(50) { n ->
@@ -586,8 +591,9 @@ internal fun CtsAnswerText(text: String, tall: Boolean) {
     }
 }
 
-private val ctsHlStart = Regex("""\s*\[\s*Highlight\s+start\s*]\s*""", RegexOption.IGNORE_CASE)
-private val ctsHlEnd = Regex("""\s*\[\s*Highlight\s+end\s*]\s*""", RegexOption.IGNORE_CASE)
+// Google's reading marks, in English or in the page's language ("[Vurgu başlangıcı]" / "[Vurgu sonu]" in Turkish)
+private val ctsHlStart = Regex("""\s*\[\s*(?:Highlight\s+start|Vurgu\s+ba[şs]lang[ıi]c[ıi]|Vurgu\s+ba[şs]la(?:ng[ıi]c[ıi])?)\s*]\s*""", RegexOption.IGNORE_CASE)
+private val ctsHlEnd = Regex("""\s*\[\s*(?:Highlight\s+end|Vurgu\s+sonu|Vurgu\s+biti[şs][ıi]?)\s*]\s*""", RegexOption.IGNORE_CASE)
 
 /** The answer with Google's reading marks turned into a real highlight (the marks themselves are never shown). */
 internal fun ctsHighlighted(raw: String): androidx.compose.ui.text.AnnotatedString {

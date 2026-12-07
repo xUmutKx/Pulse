@@ -39,6 +39,7 @@ import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -4305,9 +4306,10 @@ fun CircleToSearchScreen(
                                     )
                             )
                         }
-                        // icon tabs side by side: merged first, then Google, DuckDuckGo, the rest
+                        // icon tabs side by side: merged first, then Google, DuckDuckGo, the rest; the merged view's layouts sit folded on the far right
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                         Row(
-                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 2.dp),
+                            Modifier.weight(1f).horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -4361,32 +4363,39 @@ fun CircleToSearchScreen(
                                 }
                                 }
                             }
-                            if (webMerged) {
-                                Spacer(Modifier.width(6.dp))
-                                // the merged view's layouts, drawn as small diagrams
-                                listOf("own", "stack", "single", "grid").forEach { lay ->
-                                    Box(
-                                        Modifier.size(34.dp).clip(RoundedCornerShape(10.dp))
-                                            .border(1.dp, if (webMergedLayout == lay) tabBorderSelected else Color.Transparent, RoundedCornerShape(10.dp))
-                                            .clickable { webMergedLayout = lay; ctsUi.edit().putString("merged_layout", lay).apply() },
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        androidx.compose.foundation.Canvas(Modifier.size(18.dp)) {
-                                            val c = tabTextSelected.copy(alpha = if (webMergedLayout == lay) 1f else .6f)
-                                            val g = 2.dp.toPx(); val r = androidx.compose.ui.geometry.CornerRadius(1.5.dp.toPx())
-                                            val w = size.width; val h = size.height
-                                            fun box(x: Float, y: Float, bw: Float, bh: Float) = drawRoundRect(c, androidx.compose.ui.geometry.Offset(x, y), androidx.compose.ui.geometry.Size(bw, bh), r)
-                                            when (lay) {
-                                                // Pulse's own page: a box on top (the answer), lines under it (the results)
-                                                "own" -> { box(0f, 0f, w, h * .4f); box(0f, h * .4f + g, w, h * .14f); box(0f, h * .62f + g, w * .8f, h * .14f); box(0f, h * .84f + g, w * .9f, h * .14f) }
-                                                "stack" -> { box(0f, 0f, w, h * .58f); box(0f, h * .58f + g, (w - g) / 2, h * .42f - g); box((w + g) / 2, h * .58f + g, (w - g) / 2, h * .42f - g) }
-                                                "single" -> { box(0f, 0f, w, (h - g) / 2); box(0f, (h + g) / 2, w, (h - g) / 2) }
-                                                else -> { val s2 = (w - g) / 2; box(0f, 0f, s2, s2); box(s2 + g, 0f, s2, s2); box(0f, s2 + g, s2, s2); box(s2 + g, s2 + g, s2, s2) }
-                                            }
-                                        }
+                        }
+                        if (webMerged) {
+                            // the merged view's layouts, folded to the one in use; tapped, the four open and one is picked
+                            var layOpen by remember { mutableStateOf(false) }
+                            @Composable
+                            fun layIcon(lay: String, on: Boolean) {
+                                androidx.compose.foundation.Canvas(Modifier.size(18.dp)) {
+                                    val c = tabTextSelected.copy(alpha = if (on) 1f else .6f)
+                                    val g = 2.dp.toPx(); val r = androidx.compose.ui.geometry.CornerRadius(1.5.dp.toPx())
+                                    val w = size.width; val h = size.height
+                                    fun box(x: Float, y: Float, bw: Float, bh: Float) = drawRoundRect(c, androidx.compose.ui.geometry.Offset(x, y), androidx.compose.ui.geometry.Size(bw, bh), r)
+                                    when (lay) {
+                                        // Pulse's own page: a box on top (the answer), lines under it (the results)
+                                        "own" -> { box(0f, 0f, w, h * .4f); box(0f, h * .4f + g, w, h * .14f); box(0f, h * .62f + g, w * .8f, h * .14f); box(0f, h * .84f + g, w * .9f, h * .14f) }
+                                        "stack" -> { box(0f, 0f, w, h * .58f); box(0f, h * .58f + g, (w - g) / 2, h * .42f - g); box((w + g) / 2, h * .58f + g, (w - g) / 2, h * .42f - g) }
+                                        "single" -> { box(0f, 0f, w, (h - g) / 2); box(0f, (h + g) / 2, w, (h - g) / 2) }
+                                        else -> { val s2 = (w - g) / 2; box(0f, 0f, s2, s2); box(s2 + g, 0f, s2, s2); box(0f, s2 + g, s2, s2); box(s2 + g, s2 + g, s2, s2) }
                                     }
                                 }
                             }
+                            Row(Modifier.animateContentSize(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                listOf("own", "stack", "single", "grid").forEach { lay ->
+                                    val on = webMergedLayout == lay
+                                    if (!layOpen && !on) return@forEach
+                                    Box(
+                                        Modifier.size(38.dp).clip(RoundedCornerShape(10.dp))
+                                            .border(1.dp, if (on && layOpen) tabBorderSelected else Color.Transparent, RoundedCornerShape(10.dp))
+                                            .clickable { if (!layOpen) layOpen = true else { webMergedLayout = lay; ctsUi.edit().putString("merged_layout", lay).apply(); layOpen = false } },
+                                        contentAlignment = Alignment.Center,
+                                    ) { layIcon(lay, on) }
+                                }
+                            }
+                        }
                         }
                         Spacer(Modifier.height(6.dp))
                     }
