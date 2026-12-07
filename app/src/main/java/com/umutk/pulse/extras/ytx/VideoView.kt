@@ -835,19 +835,19 @@ fun VideoContent(
 
                     .offset(y = EdgeScrubTouchPadBelow)
                     .height(EdgeScrubTouchHeight)
-                    .graphicsLayer { alpha = scrubFade }
+                    .graphicsLayer { alpha = scrubFade; compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha }
                 fullscreenControlsScrub -> Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .fullscreenControlsHorizontalInsets()
                     .padding(bottom = FullscreenScrubBottomPad + FullscreenControlsLift)
                     .height(FullscreenScrubTouchHeight)
-                    .graphicsLayer { alpha = scrubFade }
+                    .graphicsLayer { alpha = scrubFade; compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha }
                 else -> Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .height(EdgeScrubTouchPadAbove * 2)
-                    .graphicsLayer { alpha = scrubFade }
+                    .graphicsLayer { alpha = scrubFade; compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha }
             }
             Isolated {
                 Scrubber(
@@ -1890,6 +1890,8 @@ internal fun Scrubber(
         val centerY = if (edgeToEdge) edgeTouchPadAbove.toPx() - trackH / 2f else size.height / 2f
         val knobY = when {
             // the cat runs through the middle of the bar (not above it, as if flying)
+            // under the video the cat stands on the bar, whole inside the picture (its lower half was hidden by the page under the video)
+            catLike && edgeToEdge -> edgeTouchPadAbove.toPx() - knobHalf * .62f
             catLike -> centerY
             edgeToEdge -> edgeTouchPadAbove.toPx() - maxOf(trackH / 2f, knobHalf)
             else -> centerY

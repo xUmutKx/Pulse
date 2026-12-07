@@ -416,7 +416,8 @@ fun PlayerScreen(
             Spacer(Modifier.height(top))
 
 
-            Box(Modifier.zIndex(2f)) {
+            // the stage draws over the page below it: the progress bar's knob (the cat and the others) reaches below the picture and stays whole
+            Box(Modifier.zIndex(5f).graphicsLayer { clip = false }) {
                 VideoStage(state, morph, onCollapse, onFullscreen, interactive, onPullDrag = ::dragPlayer, onPullEnd = ::settlePlayerDrag)
             }
 
