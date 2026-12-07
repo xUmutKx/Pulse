@@ -78,6 +78,8 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
+import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Repeat
@@ -1373,6 +1375,36 @@ fun PlayerSettingsSheet(state: PlayerState, backdrop: Backdrop, onDismiss: () ->
                         state.sheet = PlayerSheet.Audio
                     }
                 )
+
+                // picture-in-picture, SponsorBlock and its highlight: in this menu, not on the player
+                val pipNow = LocalPictureInPicture.current
+                PlayerSettingItem(
+                    icon = Icons.Rounded.PictureInPictureAlt,
+                    title = com.umutk.pulse.tr("Picture in picture", "Pencere içinde pencere"),
+                    value = "",
+                    onClick = {
+                        onDismiss()
+                        if (pipNow?.enter(state.videoAspect) != true) state.actionMessage = "Picture-in-picture is turned off for YTXTube in Settings."
+                    }
+                )
+                PlayerSettingItem(
+                    icon = Icons.Rounded.Block,
+                    title = "SponsorBlock",
+                    value = if (SponsorBlock.enabled) com.umutk.pulse.tr("On", "Açık") else com.umutk.pulse.tr("Off", "Kapalı"),
+                    onClick = { SponsorBlock.updateEnabled(!SponsorBlock.enabled) }
+                )
+                val vid = state.current?.id
+                val highlightMs by androidx.compose.runtime.produceState<Long?>(null, vid) {
+                    value = vid?.let { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { SponsorBlock.highlight(it) } }
+                }
+                highlightMs?.let { ms ->
+                    PlayerSettingItem(
+                        icon = Icons.Rounded.Star,
+                        title = com.umutk.pulse.tr("Jump to the highlight", "Öne çıkan ana atla"),
+                        value = "%d:%02d".format(ms / 60000, (ms / 1000) % 60),
+                        onClick = { onDismiss(); state.seekTo(ms) }
+                    )
+                }
 
                 val captionsText = if (state.selectedSubtitleLanguage != null) "On" else "Off"
                 PlayerSettingItem(

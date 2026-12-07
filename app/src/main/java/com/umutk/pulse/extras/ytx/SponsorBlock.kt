@@ -121,6 +121,25 @@ object SponsorBlock {
         return segments
     }
 
+    private val highlights = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    /** The video's highlight (the "skip to the best part" point of SponsorBlock), in ms; null when it has none. Call off the main thread. */
+    fun highlight(videoId: String): Long? {
+        highlights[videoId]?.let { return it.takeIf { v -> v >= 0 } }
+        val prefix = MessageDigest.getInstance("SHA-256").digest(videoId.toByteArray()).joinToString("") { "%02x".format(it) }.take(4)
+        val url = "https://sponsor.ajay.app/api/skipSegments/$prefix?category=poi_highlight&actionType=poi"
+        val ms = runCatching {
+            Net.client.newCall(Request.Builder().url(url).header("User-Agent", "YTXTube/${YTX_VERSION}").build()).execute().use { r ->
+                if (!r.isSuccessful) return@use -1L
+                val arr = JSONArray(r.body?.string().orEmpty())
+                (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }.firstOrNull { it.optString("videoID") == videoId }
+                    ?.optJSONArray("segments")?.optJSONObject(0)?.optJSONArray("segment")?.optDouble(0)?.let { (it * 1000).toLong() } ?: -1L
+            }
+        }.getOrDefault(-1L)
+        highlights[videoId] = ms
+        return ms.takeIf { it >= 0 }
+    }
+
     private fun request(videoId: String): List<Segment> {
         val prefix = MessageDigest.getInstance("SHA-256").digest(videoId.toByteArray())
             .joinToString("") { "%02x".format(it) }.take(4)

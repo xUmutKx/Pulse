@@ -103,7 +103,7 @@
 - (done) Installer: our own uninstall dialog ("Uninstaller", red), AMOLED default, white install text, uninstaller options.
 
 ### YTX
-- Landscape fullscreen: swipe-up suggestions + channel name, subscribers, Subscribe; portrait subtitles at video bottom; PiP & quality into 3-dot; SponsorBlock + highlight in 3-dot; fullscreen swipe-up jump bug.
+- (done: PiP, SponsorBlock, highlight in settings menu) Landscape fullscreen: swipe-up suggestions + channel name, subscribers, Subscribe; portrait subtitles at video bottom; PiP & quality into 3-dot; SponsorBlock + highlight in 3-dot; fullscreen swipe-up jump bug.
 - Subtitle module downloadable.
 
 ### System / other
