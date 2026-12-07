@@ -6,7 +6,7 @@ Tam liste ve yapılanlar: `TODO-next.md`. Burada yalnız açık işler var; biti
 - Resim + metin yanlışlıkla seçilince iki sayfa açılıyor (resimli olan beyaz): tek sayfa olsun, AMOLED.
 - Bazen metne tek dokunuş bir şey yapmıyor; arama AMOLED açılmalı.
 - (yapıldı, denenmedi) Çeviri: Lens gibi yerinde; altta "Dili algıla ➜ İngilizce" çubuğu, orijinal göster/gizle, kopyala.
-- Kendi sonuç görünümü: metin araması bitti (Google + DuckDuckGo + Brave + Mojeek birleşik, üstte Google AI, sesli okuma, tarayıcıda aç). Kalan: resim çizince aynı sayfa (üstte resimle ilgili soru kutusu, Google AI resimle, altta tüm kaynakların görselleri); Yandex (captcha istiyor).
+- Kendi sonuç görünümü: metin araması bitti (Google + DuckDuckGo + Brave + Mojeek birleşik, üstte Google AI, sesli okuma, tarayıcıda aç). (yapıldı, denenmedi) Resim çizince ilk sekme AI: Lens'e giden resim gizli "çöz ya da açıkla" sorusuyla Google AI Mode'a çevriliyor, yazılan soru ekleniyor, altta Lens görsel eşleşmeleri. Tek kelime metinde AI "nedir" diye açıklıyor, sonuçlarda Google önde. Kalan: Yandex (captcha istiyor); AI Mode'un resimli oturumu (vsrid) kabul ettiği cihazda denenmeli.
 - Her sitenin sade (okuyucu) sürümü varsayılan olsun.
 - Fotoğraf yükleme: iki parmakla yakınlaştırma; metin bulunursa belge eğikliği düzeltme.
 - Kapatılınca eski CTS görünüyor; Pulse durdurmaya zorlanınca CTS yeniden açılana kadar ölü; Windows tuşu / "telefonu geri koy" anahtarı.
@@ -15,6 +15,10 @@ Tam liste ve yapılanlar: `TODO-next.md`. Burada yalnız açık işler var; biti
 - Diğer uygulamalarda ekran görüntüsüne izin (FLAG_SECURE kaldırma, root/LSPosed) - araştır.
 
 ## Klavye
+- (yapıldı, denenmedi) Klavyenin herhangi bir dilinde gerçek olan kelime sessizce başka kelimeye çevrilmiyor (geldi→held, oto→to gibi).
+- (yapıldı, denenmedi) Öneriye uzun basınca iki seçenek çıkıyor: engelle / sözlüğe ekle; yüzen klavyede de çalışıyor; İ'li kelimelerin engeli artık tutuyor.
+- (yapıldı) 7 Ara klavye yedeğindeki 2279 yazım hatası ve 406 geri alınan düzeltme uygulamaya gömüldü.
+- Silip yeniden yazınca doğruya öğrenme: yalnız basılı tutulan silme tuşunda öğreniyor; harf harf silip yazınca da öğrensin.
 - (yapıldı, denenmedi) Sözlükte olmayan ama gerçek kelimelerin başı olan kökler (geliyo, anlat) artık düzeltilmiyor; yerel yapay zekâ düzeltmesi kapalı.
 
 ## Müzik
