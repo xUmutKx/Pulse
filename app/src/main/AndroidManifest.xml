@@ -236,7 +236,7 @@
                 <data android:mimeType="*/*" />
             </intent-filter>
         </activity>
-        <activity android:name=".FilesActivity" android:process=":files" android:theme="@style/Theme.Pulse.Files" android:exported="true" android:label="@string/files_name" android:icon="@mipmap/ic_files" android:roundIcon="@mipmap/ic_files" android:launchMode="singleTask" android:taskAffinity="com.umutk.pulse.files" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode">
+        <activity android:name=".FilesActivity" android:process=":files" android:theme="@style/Theme.Pulse.Files" android:exported="true" android:label="@string/files_name" android:icon="@drawable/launch_files" android:roundIcon="@drawable/launch_files" android:launchMode="singleTask" android:taskAffinity="com.umutk.pulse.files" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode">
                     <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -308,7 +308,7 @@
             </intent-filter>
         </activity-alias>
         <!-- Pulse Calendar: own launcher entry and task -->
-        <activity android:name=".CalendarActivity" android:process=":calendar" android:exported="true" android:label="Calendar" android:icon="@mipmap/ic_calendar" android:roundIcon="@mipmap/ic_calendar" android:launchMode="singleTop" android:taskAffinity="com.umutk.pulse.calendar" android:configChanges="orientation|screenSize|keyboardHidden|uiMode">
+        <activity android:name=".CalendarActivity" android:process=":calendar" android:exported="true" android:label="Calendar" android:icon="@drawable/launch_calendar" android:roundIcon="@drawable/launch_calendar" android:launchMode="singleTop" android:taskAffinity="com.umutk.pulse.calendar" android:configChanges="orientation|screenSize|keyboardHidden|uiMode">
                     <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -383,7 +383,7 @@
             </intent-filter>
         </activity-alias>
         <!-- Pulse Contacts: own launcher entry and task -->
-        <activity android:name=".ContactsActivity" android:process=":contacts" android:exported="true" android:label="@string/contacts_name" android:icon="@mipmap/ic_contacts" android:roundIcon="@mipmap/ic_contacts" android:theme="@style/Theme.Pulse" android:launchMode="singleTop" android:taskAffinity="com.umutk.pulse.contacts" android:configChanges="orientation|screenSize|keyboardHidden|uiMode|screenLayout|smallestScreenSize" android:windowSoftInputMode="adjustResize|stateAlwaysHidden">
+        <activity android:name=".ContactsActivity" android:process=":contacts" android:exported="true" android:label="@string/contacts_name" android:icon="@drawable/launch_contacts" android:roundIcon="@drawable/launch_contacts" android:theme="@style/Theme.Pulse" android:launchMode="singleTop" android:taskAffinity="com.umutk.pulse.contacts" android:configChanges="orientation|screenSize|keyboardHidden|uiMode|screenLayout|smallestScreenSize" android:windowSoftInputMode="adjustResize|stateAlwaysHidden">
                     <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -578,7 +578,7 @@
         </activity>
         <!-- Office viewer: Word / Excel / PowerPoint / PDF opened from the file manager or from other apps (see OfficeViewer.kt) -->
         <!-- Image viewer / gallery / basic editor (ImageViewer.kt) -->
-        <activity android:name=".ImageViewActivity" android:process=":photos" android:exported="true" android:label="@string/photos_name" android:icon="@mipmap/ic_photos" android:roundIcon="@mipmap/ic_photos" android:theme="@style/Theme.Pulse" android:taskAffinity="com.umutk.pulse.photos" android:configChanges="orientation|screenSize|keyboardHidden|uiMode|screenLayout|smallestScreenSize" android:windowSoftInputMode="adjustResize">
+        <activity android:name=".ImageViewActivity" android:process=":photos" android:exported="true" android:label="@string/photos_name" android:icon="@drawable/launch_photos" android:roundIcon="@drawable/launch_photos" android:theme="@style/Theme.Pulse" android:taskAffinity="com.umutk.pulse.photos" android:configChanges="orientation|screenSize|keyboardHidden|uiMode|screenLayout|smallestScreenSize" android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -3109,7 +3109,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".HealthLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@mipmap/ic_ad_health" android:roundIcon="@mipmap/ic_ad_health" android:label="Health">
+        <activity-alias android:name=".HealthLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_health" android:roundIcon="@drawable/launch_health" android:label="Health">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
