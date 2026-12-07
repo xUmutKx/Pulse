@@ -345,6 +345,10 @@ private val WHATS_NEW = listOf(
     "rotate" to tr("Rotation tile: a fixed angle is held.", "Döndürme kutucuğu: sabit açı korunur."),
     "play" to tr("YouTube: the progress cat is never cut; smooth home, channel names.", "YouTube: ilerleme kedisi kesilmez; akıcı ana sayfa, kanal adları."),
     "tune" to tr("SetEdit scroll bar; Debloater shows all apps by default; shorter ⋮ menu.", "SetEdit kaydırma çubuğu; Debloater varsayılan tüm uygulamalar; daha kısa ⋮ menü."),
+    "music" to tr("Music: Apple Music / Spotify canvas kept offline, BitChord settings, dark glass search, art search with edited tags.", "Müzik: Apple Music / Spotify canvas çevrimdışı saklanır, BitChord ayarları, koyu cam arama, düzenlenen etiketlerle kapak arama."),
+    "search" to tr("Song search: Shazam fixed, then AudD and ACRCloud; found songs list.", "Şarkı arama: Shazam düzeltildi, ardından AudD ve ACRCloud; bulunan şarkılar listesi."),
+    "window" to tr("Every dialog is translucent again; search in Toolkit and music settings.", "Tüm pencereler yine şeffaf; Toolkit ve müzik ayarlarında arama."),
+    "text" to tr("Big text: sideways, fit to screen, two lines. Screen test fills the whole glass.", "Büyük yazı: yatay, ekrana sığdır, iki satır. Ekran testi tüm camı kaplar."),
 )
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
