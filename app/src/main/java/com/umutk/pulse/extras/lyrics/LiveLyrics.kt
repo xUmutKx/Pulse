@@ -272,6 +272,10 @@ class LiveLyricsTicker(private val ctx: Context, private val engine: MusicPlayer
     }
 
     private var lastPlayedAt = 0L
+    // the line shown and since when: a line that stays longer than STILL_MS takes the note away
+    private var stillKey: String? = null
+    private var stillSince = 0L
+    private val STILL_MS = 15_000L
     /** The song whose line the lock screen shows. */
     private var lockFor: String? = null
 
@@ -296,7 +300,11 @@ class LiveLyricsTicker(private val ctx: Context, private val engine: MusicPlayer
             // with word times the words already sung are in bold letters and the rest plain, so the line fills as it is sung
             val cl = LiveLyrics.currentLine(res, pos)
             val sung = if (cl != null && cl.words.isNotEmpty() && LiveLyrics.wordSync(ctx)) LiveLyrics.sungChars(cl, pos) else -1
-            postNote(st.current!!, trio, sung)
+            // no new line for a while (a long solo, the outro, lyrics that ended): the note goes, and comes back with the next line
+            val key = st.current!!.path + "|" + trio?.second
+            val nowT = android.os.SystemClock.elapsedRealtime()
+            if (key != stillKey) { stillKey = key; stillSince = nowT }
+            if (nowT - stillSince > STILL_MS) clearNote() else postNote(st.current!!, trio, sung)
         } else clearNote()
         // on the lock screen the line being sung and the next one are drawn in a small window (see LockLyricsOverlay), set from this
         // tick, so it keeps moving whether or not the screen was drawn; it goes away as soon as the phone is unlocked or the music stops
