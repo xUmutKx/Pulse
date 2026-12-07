@@ -38,7 +38,7 @@
 - Words not in the dictionary (roots) are not corrected; local-AI correction off, manual review only.
 - Keyboard Notes broken (keyboard does not open there).
 - (done) Clipboard: the same text copied again overwrites the old entry (setting, on); long-press the icon for history.
-- Extra key rows / toolbar lists: drag to reorder (no up/down arrows), drag handle icon.
+- (done) Extra key rows / toolbar lists: drag to reorder (no up/down arrows), drag handle icon.
 - Performance setting moves from keyboard settings to Pulse settings.
 
 ### Music player

@@ -12,6 +12,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -1584,12 +1585,19 @@ private fun ItemPicker(all: List<Pair<String, String>>, csv: String, previewIcon
                     Text("${index + 1}", color = T.sub, fontSize = 11.sp, modifier = Modifier.width(28.dp).padding(start = 8.dp))
                     if (previewIcons) Icon(toolIcon(keyboardThemeNow(), id), null, tint = T.sub, modifier = Modifier.size(18.dp))
                     Text(name(id), color = T.text, fontSize = 13.sp, maxLines = 1, modifier = Modifier.weight(1f).padding(start = 4.dp))
-                    Box(Modifier.size(34.dp).clickable(enabled = index > 0) {
-                        push(chosen.toMutableList().also { it.add(index - 1, it.removeAt(index)) }.joinToString(","))
-                    }, contentAlignment = Alignment.Center) { Text("↑", color = if (index > 0) T.text else T.sub.copy(alpha = .35f), fontSize = 17.sp) }
-                    Box(Modifier.size(34.dp).clickable(enabled = index < chosen.lastIndex) {
-                        push(chosen.toMutableList().also { it.add(index + 1, it.removeAt(index)) }.joinToString(","))
-                    }, contentAlignment = Alignment.Center) { Text("↓", color = if (index < chosen.lastIndex) T.text else T.sub.copy(alpha = .35f), fontSize = 17.sp) }
+                    // the handle moves the row at once (no hold needed): up and down the list, where it is let go it stays
+                    Box(Modifier.size(40.dp).pointerInput(id) {
+                        detectDragGestures(
+                            onDragStart = { drag = id; off = 0f },
+                            onDragEnd = { drag = null; off = 0f }, onDragCancel = { drag = null; off = 0f },
+                        ) { change, d ->
+                            change.consume(); off += d.y
+                            val h = 43.dp.toPx()
+                            val l = cur; val i = l.indexOf(id)
+                            if (off > h * .55f && i < l.lastIndex) { push(l.toMutableList().also { it.add(i + 1, it.removeAt(i)) }.joinToString(",")); off -= h }
+                            else if (off < -h * .55f && i > 0) { push(l.toMutableList().also { it.add(i - 1, it.removeAt(i)) }.joinToString(",")); off += h }
+                        }
+                    }, contentAlignment = Alignment.Center) { Text("≡", color = T.sub, fontSize = 20.sp) }
                     Box(Modifier.size(34.dp).clickable { push((chosen - id).joinToString(",")) }, contentAlignment = Alignment.Center) {
                         Text("×", color = Color(0xFFC42B1C), fontSize = 17.sp)
                     }
