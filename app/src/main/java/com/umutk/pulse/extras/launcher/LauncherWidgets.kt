@@ -396,8 +396,17 @@ fun rememberWidgetAdd(onAdded: () -> Unit): (AppWidgetProviderInfo) -> Unit {
     // once bound, the widget's setup screen (if any) runs before the placement is kept
     val afterBind: (AppWidgetProviderInfo) -> Unit = { info ->
         val cfg = info.configure
-        if (cfg != null) setup.launch(Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE).setComponent(cfg).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, pendingId))
-        else save(pendingId, info)
+        if (cfg == null) save(pendingId, info)
+        else {
+            // an exported setup screen is started here and answers; one that is not exported (GitHub's, for one) is not ours to start
+            // (SecurityException): the system starts it for the host instead, and the widget is kept, as the setup screen fills it in itself
+            val direct = runCatching { setup.launch(Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE).setComponent(cfg).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, pendingId)) }
+            if (direct.isFailure) {
+                val act = ctx as? Activity ?: (ctx as? android.content.ContextWrapper)?.baseContext as? Activity
+                runCatching { if (act != null) host.startAppWidgetConfigureActivityForResult(act, pendingId, 0, 0x5717, null) }
+                save(pendingId, info)
+            }
+        }
     }
     val bind = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val info = pendingInfo
