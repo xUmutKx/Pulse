@@ -84,7 +84,7 @@
 - WhatsApp photo sync like com.lb.contacts_sync (number match); photo sync broken; fast loading.
 - Google Drive backup: Pulse backup + contacts backup.
 - (done) Save location: all Google accounts listed, choose default; "?" random saves fixed.
-- (done: select all, delete, letter bubble, search above +) Select all, delete, export, duplicates merge; call history in contact (done); tap = mini row (call, message, ...); fast-scroll letter bubble; top 3x3 favourites; search button above +; simple app name; vnd.sec.contact.phone intent.
+- (done: select all, delete, letter bubble, search above +) Select all, delete, export, duplicates merge; call history in contact (done); tap = mini row (call, message, ...) (done); fast-scroll letter bubble; top 3x3 favourites; search button above +; simple app name; vnd.sec.contact.phone intent.
 
 ### Gallery
 - (done: top/bottom, detail) Tilt-shift: separate top and bottom, applies once, detailed contrast; thinner slider.

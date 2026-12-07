@@ -655,6 +655,8 @@ private fun CtList(contacts: List<CtContact>, onOpen: (Long) -> Unit, letters: B
     val st = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val heads = rows.mapIndexedNotNull { i, r -> if (r is CtRow.H) r.l to i else null }
+    // a tap opens a small row of actions under the contact (call, message, details); a second tap closes it
+    var openRow by remember { mutableStateOf<Long?>(null) }
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), st, contentPadding = PaddingValues(bottom = 88.dp)) {
             if (ctL == "win95" && letters) item {
@@ -687,7 +689,7 @@ private fun CtList(contacts: List<CtContact>, onOpen: (Long) -> Unit, letters: B
                                 }
                             }
                             Row(Modifier.fillMaxWidth().graphicsLayer { translationX = off.value }.background(T.bg).then(if (r.c.id in ctSel) Modifier.background(ctAcc.copy(alpha = .18f)) else Modifier)
-                                .pointerInput(r.c.id) { detectTapGestures(onLongPress = { ctToggle(r.c.id) }, onTap = { if (ctSel.isNotEmpty()) ctToggle(r.c.id) else onOpen(r.c.id) }) }
+                                .pointerInput(r.c.id) { detectTapGestures(onLongPress = { ctToggle(r.c.id) }, onTap = { if (ctSel.isNotEmpty()) ctToggle(r.c.id) else if (num.isEmpty()) onOpen(r.c.id) else openRow = if (openRow == r.c.id) null else r.c.id }) }
                                 .pointerInput(r.c.id) {
                                     // a full swipe: more than half of the row, so a small slide of the finger never calls or writes
                                     val need = size.width * .55f
@@ -709,6 +711,15 @@ private fun CtList(contacts: List<CtContact>, onOpen: (Long) -> Unit, letters: B
                                 Spacer(Modifier.width(if (small) 8.dp else 16.dp))
                                 Text(r.c.label(), color = T.text, fontSize = if (small) 13.sp else 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                                 if (r.c.starred && letters) CtGlyph(Icons.Outlined.Star, null, Modifier.size(16.dp), tint = ctAcc)
+                            }
+                        }
+                        androidx.compose.animation.AnimatedVisibility(openRow == r.c.id && num.isNotEmpty()) {
+                            Row(Modifier.fillMaxWidth().background(T.bg).padding(start = if (small) 36.dp else 76.dp, end = 16.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                @Composable fun act(v: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) =
+                                    Box(Modifier.size(44.dp).clip(CircleShape).background(ctAcc.copy(alpha = .16f)).clickable(onClick = onClick), contentAlignment = Alignment.Center) { CtGlyph(v, null, Modifier.size(22.dp), tint = ctAcc) }
+                                act(Icons.Outlined.Call) { openRow = null; call(num) }
+                                act(Icons.Outlined.Sms) { openRow = null; runCatching { ctx.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(num))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+                                act(Icons.Outlined.Info) { openRow = null; onOpen(r.c.id) }
                             }
                         }
                     }
