@@ -380,7 +380,7 @@ private fun AiChat(chat: ChatRec, onSaved: () -> Unit, onBusy: (Boolean) -> Unit
     fun send() {
         val q = input.trim(); if (q.isEmpty() || busy) return
         val pic = picture; picture = null
-        val full = attached?.let { (name, text) -> "$q\n\n[${tr("File", "Dosya")}: $name]\n$text" } ?: q
+        val full = AiSaves.withSaves(c, attached?.let { (name, text) -> "$q\n\n[${tr("File", "Dosya")}: $name]\n$text" } ?: q)
         if (chat.title.isEmpty()) chat.title = q.take(40)
         msgs += Msg(true, if (pic != null) "$q\n[${pic.first}]" else if (attached != null) "$q\n[${attached!!.first}]" else q); input = ""; attached = null
         val a = Msg(false, ""); msgs += a; busy = true; onBusy(true)
@@ -479,6 +479,13 @@ private fun AiSettingsDialog(onClose: () -> Unit, onModels: () -> Unit) {
             }
             Row(Modifier.fillMaxWidth().clickable { buddySettings = true }.padding(horizontal = 24.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 PIcon("settings", AiInk, 20.dp); Text(tr("Mascot settings", "Maskot ayarları"), color = AiInk, fontSize = 15.sp, modifier = Modifier.padding(start = 12.dp))
+            }
+            // Pulse AI may read the shared saves (CTS, keyboard, Notes) when a question is about them
+            var savesOn by remember { mutableStateOf(AiSaves.on(c)) }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                PIcon("bookmark", AiInk, 20.dp)
+                Text(tr("Read my saves", "Kayıtlarımı oku"), color = AiInk, fontSize = 15.sp, modifier = Modifier.padding(start = 12.dp).weight(1f))
+                AiSwitch(savesOn, { savesOn = it; AiSaves.setOn(c, it) })
             }
             // the model in use; a tap opens the Models page (pick, download or remove a model there)
             Row(Modifier.fillMaxWidth().clickable { onModels() }.padding(horizontal = 24.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {

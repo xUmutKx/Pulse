@@ -18,6 +18,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -158,8 +160,16 @@ internal fun AiMarkdown(text: String, color: Color, modifier: Modifier = Modifie
 @Composable
 internal fun AiCopyRow(text: String) {
     val c = LocalContext.current
-    Row(Modifier.clickable { copyText(c, text) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        PIcon("copy", Color(0xFF9A9A9A), 16.dp)
-        Text(tr("Copy", "Kopyala"), color = Color(0xFF9A9A9A), fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.clickable { copyText(c, text) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            PIcon("copy", Color(0xFF9A9A9A), 16.dp)
+            Text(tr("Copy", "Kopyala"), color = Color(0xFF9A9A9A), fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp))
+        }
+        // keeps the answer in the shared saves (Notes > Saved, CTS, keyboard)
+        var kept by androidx.compose.runtime.remember(text) { androidx.compose.runtime.mutableStateOf(false) }
+        Row(Modifier.padding(start = 14.dp).clickable(enabled = !kept) { AiSaves.keep(c, text); kept = true }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            PIcon(if (kept) "check" else "bookmark", Color(0xFF9A9A9A), 16.dp)
+            Text(if (kept) tr("Saved", "Kaydedildi") else tr("Save", "Kaydet"), color = Color(0xFF9A9A9A), fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp))
+        }
     }
 }

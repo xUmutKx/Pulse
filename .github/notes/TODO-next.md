@@ -144,8 +144,8 @@
 - Own AI box: no Google page at all ("Webpage not available" / Google AI Mode page shown) -> fully our own, scrollable; hide master prompt text ("Explain briefly"); remove "Ask anything" bar; optional device/app info prompt (off by default).
 - Translate: all languages at once by default; bottom bar 10% higher; translate each detected block, skip frame artefacts.
 - No internet: own view (pull bar + search bar), no "Webpage not available"; save it.
-- Bookmark/notes saver shared by Pulse notes, keyboard, CTS and local AI.
-- Local AI: smaller but better models (uncensored and general).
+- Bookmark/notes saver shared by Pulse notes, keyboard, CTS and local AI. (done)
+- Local AI: smaller but better models (uncensored and general). (done)
 
 ### Keyboard
 - Clipboard: copying the same text again must update the one item (screenshot shows 3 copies). (done)
