@@ -151,7 +151,7 @@ class Win10LauncherLook(
         Box(modifier.clickable(interactionSource = noRipple, indication = null, onClick = onClose)) {
             Row(
                 Modifier.align(Alignment.BottomStart).padding(start = edge, bottom = taskbarHeight)
-                    .widthIn(max = 420.dp).fillMaxWidth(.92f).fillMaxHeight(.8f)
+                    .widthIn(max = startPanelWidth(420.dp)).fillMaxWidth(.92f).height(startPanelHeight())
                     .background(panel()).border(0.5.dp, border())
                     .clickable(interactionSource = noRipple, indication = null) {}
             ) {

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -160,7 +161,7 @@ class XpLauncherLook : LauncherLook {
             .mapNotNull { p -> state.apps.firstOrNull { it.pkg == p } }
         val rightWhite = Color(0xFFD6E4F8)
         Column(
-            modifier.widthIn(max = 420.dp).fillMaxWidth(.94f).clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp)).border(2.dp, Color(0xFF0831D9), RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp)),
+            modifier.widthIn(max = startPanelWidth(420.dp)).fillMaxWidth(.94f).heightIn(max = startPanelHeight()).clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp)).border(2.dp, Color(0xFF0831D9), RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp)),
         ) {
             // the head: the blue band with the user's picture and name
             Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFF3A93FF), Color(0xFF0058EE)))).padding(horizontal = 10.dp, vertical = 10.dp),

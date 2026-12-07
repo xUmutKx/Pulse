@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -75,8 +77,8 @@ fun LauncherWindow(skin: WinSkin, state: LauncherState, onClose: () -> Unit, tas
     // a tap on the desktop around the window closes it; the window swallows its own taps
     Box(modifier.clickable(interactionSource = none, indication = null, onClick = onClose)) {
         Column(
-            Modifier.align(Alignment.Center).statusBarsPadding().padding(start = edge + 6.dp, end = edge + 6.dp, bottom = taskbarHeight + 6.dp, top = 6.dp)
-                .fillMaxWidth().fillMaxHeight().clip(shape).background(skin.frame).then(if (skin.kind == "95") Modifier.bevel(true) else Modifier)
+            Modifier.align(Alignment.BottomStart).padding(start = edge + 4.dp, bottom = taskbarHeight + 2.dp)
+                .widthIn(max = startPanelWidth(420.dp)).fillMaxWidth(.94f).height(startPanelHeight()).clip(shape).background(skin.frame).then(if (skin.kind == "95") Modifier.bevel(true) else Modifier)
                 .padding(skin.frameWidth).clickable(interactionSource = none, indication = null) {},
         ) {
             // title bar
@@ -204,4 +206,23 @@ private fun W7Caption(i: Int, onClick: () -> Unit) {
             mark(if (i == 2) Color.White else Color(0xFF1F2F46), t)
         }
     }
+}
+
+
+/**
+ * The size of every look's Start menu, the same rule as Windows 11's: anchored on the taskbar, a gap kept above it (never the whole screen),
+ * narrower and lower when the phone is turned (a mini menu there).
+ */
+@Composable
+internal fun startPanelHeight(): Dp {
+    val c = androidx.compose.ui.platform.LocalConfiguration.current
+    val land = c.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    return (c.screenHeightDp * (if (land) .74f else .72f)).dp
+}
+
+@Composable
+internal fun startPanelWidth(portraitMax: Dp): Dp {
+    val c = androidx.compose.ui.platform.LocalConfiguration.current
+    val land = c.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    return if (land) minOf(portraitMax, (c.screenWidthDp * .45f).dp) else portraitMax
 }

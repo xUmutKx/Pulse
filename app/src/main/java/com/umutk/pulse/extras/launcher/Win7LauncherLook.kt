@@ -142,7 +142,7 @@ class Win7LauncherLook : LauncherLook {
         // a tap on the desktop around the menu closes it; the menu swallows its own taps
         Box(modifier.clickable(interactionSource = none, indication = null, onClick = onClose)) {
             Row(
-                Modifier.align(Alignment.BottomStart).padding(start = edge + 4.dp, bottom = taskbarHeight).width(390.dp).height(470.dp)
+                Modifier.align(Alignment.BottomStart).padding(start = edge + 4.dp, bottom = taskbarHeight).width(startPanelWidth(390.dp)).height(minOf(470.dp, startPanelHeight()))
                     .clip(frame).background(W7_FRAME).border(1.dp, W7_FRAME_EDGE, frame).padding(5.dp)
                     .clickable(interactionSource = none, indication = null) { power = false },
             ) {
