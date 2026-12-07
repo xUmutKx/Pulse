@@ -147,5 +147,7 @@ fun ExBadged(f: File, size: androidx.compose.ui.unit.Dp, content: @Composable ()
         if (b != null) Box(Modifier.align(Alignment.BottomEnd).size(17.dp).clip(if (com.umutk.pulse.T.material) RoundedCornerShape(50) else RoundedCornerShape(2.dp)).background(Color.Black).border(1.dp, Color.White.copy(alpha = .4f), if (com.umutk.pulse.T.material) RoundedCornerShape(50) else RoundedCornerShape(2.dp)), contentAlignment = Alignment.Center) {
             Icon(b.glyph, null, Modifier.size(12.dp), Color.White)
         }
+        // a locked folder carries a padlock
+        if (f.isDirectory) LockBadge(f, (size.value * .42f).coerceIn(12f, 20f).dp, Modifier.align(Alignment.BottomEnd))
     }
 }
