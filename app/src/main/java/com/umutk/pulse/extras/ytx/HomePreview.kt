@@ -109,7 +109,9 @@ object HomePreview {
     internal suspend fun play(c: Context, id: String) {
         val info = withContext(Dispatchers.IO) { runCatching { StreamCache.getOrLoad(id) }.getOrNull() } ?: return
         if (active != id) return
-        val src = runCatching { shortsSource(c, info, "preview:$id") }.getOrNull() ?: return
+        // the source (the stream picked, a DASH manifest built) is made on a worker thread: only the hand-over to the player is on the main one
+        val src = withContext(Dispatchers.Default) { runCatching { shortsSource(c.applicationContext, info, "preview:$id") }.getOrNull() } ?: return
+        if (active != id) return
         val p = playerFor(c)
         showing = false
         p.setMediaSource(src)
@@ -146,10 +148,18 @@ internal fun HomePreviewEffects(list: LazyListState, videos: List<VideoItem>) {
     val previewable = androidx.compose.runtime.remember(videos) { videos.filter { !it.isLive && it.durationSec in 1..(4 * 3600) && it.durationSec > 60 }.mapTo(HashSet()) { it.id } }
     LaunchedEffect(list, previewable, open) {
         if (!open || !HomePreview.unmetered(ctx)) { HomePreview.stop(); return@LaunchedEffect }
-        snapshotFlow {
+        snapshotFlow<String?> {
             // while the list moves and nothing plays there is nothing to pick: no work per frame of the scroll
-            if (list.isScrollInProgress && HomePreview.active == null) return@snapshotFlow null
+            val scrolling = list.isScrollInProgress
+            val playing = HomePreview.active
+            if (scrolling && playing == null) return@snapshotFlow null
             val info = list.layoutInfo
+            if (scrolling) {
+                // moving with a preview on: only the playing card is looked at (kept while half of it is in view), no list built per frame
+                val row = info.visibleItemsInfo.firstOrNull { it.key == playing } ?: return@snapshotFlow null
+                val window = PreviewWindow(0, info.viewportEndOffset - info.afterContentPadding)
+                return@snapshotFlow playing.takeIf { HomePreviewSelection.visibleFraction(PreviewSlot(row.key, row.offset, row.size), window) >= HomePreviewSelection.KEEP_VISIBLE_FRACTION }
+            }
             HomePreviewSelection.select(
                 slots = info.visibleItemsInfo.map { PreviewSlot(it.key, it.offset, it.size) },
                 window = PreviewWindow(0, info.viewportEndOffset - info.afterContentPadding),

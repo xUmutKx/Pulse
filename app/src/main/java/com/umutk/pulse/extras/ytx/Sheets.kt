@@ -99,7 +99,7 @@ fun VideoOptionsSheet(video: VideoItem, player: PlayerState, onDismiss: () -> Un
             onDismiss()
         })
         add(SheetAction("eyeOff", com.umutk.pulse.tr("Not interested", "İlgilenmiyorum")) { Taste.notInterested(video); player.actionMessage = "You won't see this video again"; onDismiss() })
-        add(SheetAction("person", com.umutk.pulse.tr("Hide channel", "Kanalı gizle")) { Taste.hideChannel(video); player.actionMessage = "${video.channel} is hidden"; onDismiss() })
+        add(SheetAction("person", com.umutk.pulse.tr("Hide channel", "Kanalı gizle")) { Taste.hideChannel(video); player.actionMessage = "${video.displayChannel()} is hidden"; onDismiss() })
     }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -111,7 +111,7 @@ fun VideoOptionsSheet(video: VideoItem, player: PlayerState, onDismiss: () -> Un
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(video.title, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, lineHeight = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(video.channel, color = c.onSurfaceVariant, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(video.displayChannel(), color = c.onSurfaceVariant, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {

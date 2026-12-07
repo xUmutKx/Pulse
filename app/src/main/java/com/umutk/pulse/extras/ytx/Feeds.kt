@@ -41,11 +41,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
@@ -85,11 +89,6 @@ object HideWatched {
 @Stable
 class FeedState(
     private val scope: CoroutineScope,
-    
-
-
-
-
     private val freshOnRefresh: Boolean = false,
     /** When set, the last feed is kept on the phone and shown at once at the next start, while the new one loads (as Flow's home feed cache). */
     private val cacheKey: String? = null,
@@ -107,89 +106,143 @@ class FeedState(
 
     var refreshing by mutableStateOf(false)
         private set
+
+    /**
+     * The new feed that came in while the kept one of the last time was on screen and being looked at. It is not swapped in under the finger
+     * (that made the list jump to its top and every card change mid-scroll): the list puts it in when it rests at its top, or adds it below
+     * the kept cards when they run out ([loadMore]).
+     */
+    var staged by mutableStateOf<FeedPage?>(null)
+        private set
     private var next: String? = null
     private var loaded = false
+    /** What is on screen is the kept feed of the last time (not yet replaced by a fresh one). */
+    private var showingCache = false
 
-    // the videos the feed already showed: kept on the phone for the home feed (a few days), so the next start and every refresh bring new ones
-    private val shown: HashSet<String> = if (freshOnRefresh && cacheKey != null) SeenFeed.load(cacheKey) else HashSet()
-    private fun markShown(ids: List<String>) { shown += ids; if (freshOnRefresh && cacheKey != null) SeenFeed.add(cacheKey, ids) }
+    // the videos the feed already showed: kept on the phone for the home feed (a few days), so the next start and every refresh bring new ones.
+    // Read off the main thread the first time a page is asked for (it is a few thousand lines).
+    private val shown = HashSet<String>()
+    private var shownRead = false
+    private suspend fun readShown() {
+        if (shownRead) return
+        shownRead = true
+        if (freshOnRefresh && cacheKey != null) shown += withContext(Dispatchers.IO) { SeenFeed.load(cacheKey) }
+    }
+    private suspend fun markShown(ids: List<String>) {
+        shown += ids
+        if (freshOnRefresh && cacheKey != null) withContext(Dispatchers.IO) { SeenFeed.add(cacheKey, ids) }
+    }
     private var job: Job? = null
-    val hasMore get() = next != null
+    val hasMore get() = next != null || staged != null
     /** Takes out what was just marked "not interested" (or its channel) without loading again. */
     fun dropHidden() { videos = videos.filter(Taste::ok) }
 
-    /** Home: the watched ids to leave out (empty for the other feeds, or with the setting off). */
+    /** Home: the watched ids to leave out (empty for the other feeds, or with the setting off). Reads the phone's history: call off the main thread. */
     private fun watched(): Set<String> = if (cacheKey == "home") HideWatched.ids() else emptySet()
 
     fun ensureLoaded() {
         if (loaded || loading) return
-        val skip = watched()
-        // the feed of the last time shows at once (read off the main thread); the new one replaces it when it is in
-        if (cacheKey != null && videos.isEmpty()) FeedCache.ready(cacheKey)?.filter { Taste.ok(it) && it.id !in skip }?.takeIf { it.size >= 6 }?.let { videos = it; generation++ }
+        // the feed of the last time shows at once: read and filtered on its own thread while the activity was being made ([FeedCache.prefetch])
+        if (cacheKey != null && videos.isEmpty()) FeedCache.ready(cacheKey)?.takeIf { it.size >= 6 }?.let { videos = it; showingCache = true; generation++ }
         if (cacheKey != null && videos.isEmpty()) scope.launch {
-            val cached = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { FeedCache.read(cacheKey) }.filter { Taste.ok(it) && it.id !in skip }
-            if (videos.isEmpty() && cached.size >= 6) { videos = cached; generation++ }
+            val cached = withContext(Dispatchers.IO) { FeedCache.read(cacheKey) }
+            if (videos.isEmpty() && cached.size >= 6) { videos = cached; showingCache = true; generation++ }
         }
-        refresh()
+        load(background = true)
     }
 
-    fun refresh() {
+    /** A new feed asked for by the person (pull down, a new account): it replaces the list now. */
+    fun refresh() = load(background = false)
+
+    private fun load(background: Boolean) {
         loaded = true
         loading = true
-        refreshing = videos.isNotEmpty()
+        refreshing = !background && videos.isNotEmpty()
         error = null
         job?.cancel()
-        val skip = watched()
         job = scope.launch {
+            val skip = withContext(Dispatchers.IO) { watched() }
+            readShown()
             runCatching { if (freshOnRefresh && (shown.isNotEmpty() || skip.isNotEmpty())) loadFresh(skip) else loader(null) }
                 .onSuccess {
                     // the ranking by taste is work for the processor: done off the main thread, so the list does not stutter while the page arrives
-                    val list = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    val list = withContext(Dispatchers.Default) {
                         val kept = if (skip.isEmpty()) it.videos else it.videos.filter { v -> v.id !in skip }.ifEmpty { it.videos }
                         if (freshOnRefresh) Taste.rank(kept) else kept.filter(Taste::ok)
                     }
-                    videos = list
-                    next = it.next
-                    generation++
+                    if (background && showingCache && videos.isNotEmpty()) {
+                        // the kept feed is on screen: the new one waits for the list to rest at its top
+                        staged = FeedPage(list, it.next)
+                        next = null
+                    } else {
+                        put(list, it.next)
+                    }
                     if (freshOnRefresh) markShown(it.videos.map { v -> v.id })
-                    cacheKey?.let { k -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { FeedCache.write(k, list.take(40)) } }
+                    cacheKey?.let { k -> withContext(Dispatchers.IO) { FeedCache.write(k, list.take(40)) } }
                 }
-                .onFailure { error = if (videos.isEmpty()) friendly(it) else null }
+                .onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e; error = if (videos.isEmpty()) friendly(e) else null }
             loading = false
             refreshing = false
         }
     }
 
+    private fun put(list: List<VideoItem>, token: String?) {
+        staged = null
+        showingCache = false
+        videos = list
+        next = token
+        generation++
+    }
+
+    /** The waiting new feed replaces the kept one (the list is at its top and still). */
+    fun applyStaged() {
+        val s = staged ?: return
+        put(s.videos, s.next)
+    }
+
     fun loadMore() {
-        val token = next ?: return
         if (loading) return
+        // the kept cards ran out while the new feed waited: it goes on below them, without what is already in the list
+        staged?.let { s ->
+            staged = null
+            showingCache = false
+            loading = true
+            job = scope.launch {
+                val current = videos
+                val added = withContext(Dispatchers.Default) { val seen = current.mapTo(HashSet()) { it.id }; s.videos.filter { seen.add(it.id) } }
+                videos = current + added
+                next = s.next
+                loading = false
+            }
+            return
+        }
+        val token = next ?: return
         loading = true
-        val skip = watched()
+        error = null
         job = scope.launch {
+            val skip = withContext(Dispatchers.IO) { watched() }
             runCatching { loader(token) }
                 .onSuccess { page ->
-                    val seen = videos.mapTo(HashSet()) { it.id }
-                    val added = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    val current = videos
+                    val added = withContext(Dispatchers.Default) {
+                        val seen = current.mapTo(HashSet()) { it.id }
                         val all = page.videos.filter { seen.add(it.id) && Taste.ok(it) && it.id !in skip }
                         // seen at an earlier time: left out, unless that would leave the page empty
                         if (freshOnRefresh) all.filter { it.id !in shown }.ifEmpty { all } else all
                     }
-                    videos = videos + added
+                    // the page goes on below the cards already there: the list keeps its rows (same keys), only the new ones are laid out
+                    if (added.isNotEmpty()) videos = videos + added
                     if (freshOnRefresh) markShown(added.map { v -> v.id })
                     next = page.next
                 }
-                .onFailure { error = friendly(it) }
+                .onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e; error = friendly(e) }
             loading = false
         }
     }
 
-    
-
-
-
     private suspend fun loadFresh(skip: Set<String> = emptySet()): FeedPage = kotlinx.coroutines.coroutineScope {
         // as Flow's home: next to the feed, the videos related to the last ones watched (asked at the same time), so a refresh always brings new ones
-        val near = async(kotlinx.coroutines.Dispatchers.IO) { relatedToWatched() }
+        val near = async(Dispatchers.IO) { relatedToWatched() }
         val first = loader(null)
         val fresh = LinkedHashMap<String, VideoItem>()
         var token = first.next
@@ -201,13 +254,18 @@ class FeedState(
             token = page.next
             pages++
         }
-        val watched = WatchedLog.recentIds(200)
-        val extra = near.await().filter { it.id !in shown && it.id !in fresh && it.id !in watched && it.id !in skip && Taste.ok(it) }
-        // one related video after every two of the feed
-        val mixed = ArrayList<VideoItem>(fresh.size + extra.size)
-        val ex = extra.iterator()
-        fresh.values.forEachIndexed { i, v -> mixed += v; if (i % 2 == 1 && ex.hasNext()) mixed += ex.next() }
-        ex.forEachRemaining { mixed += it }
+        val related = near.await()
+        // the mixing reads the phone's history and the taste: off the main thread
+        val mixed = withContext(Dispatchers.Default) {
+            val watched = WatchedLog.recentIds(200)
+            val extra = related.filter { it.id !in shown && it.id !in fresh && it.id !in watched && it.id !in skip && Taste.ok(it) }
+            // one related video after every two of the feed
+            val out = ArrayList<VideoItem>(fresh.size + extra.size)
+            val ex = extra.iterator()
+            fresh.values.forEachIndexed { i, v -> out += v; if (i % 2 == 1 && ex.hasNext()) out += ex.next() }
+            ex.forEachRemaining { out += it }
+            out
+        }
         if (mixed.isEmpty()) first else FeedPage(mixed, token)
     }
 
@@ -221,7 +279,7 @@ class FeedState(
     fun reset() {
         job?.cancel()
         shown.clear()
-        videos = emptyList(); next = null; loaded = false; loading = false; error = null
+        videos = emptyList(); next = null; staged = null; showingCache = false; loaded = false; loading = false; error = null
     }
 
     private companion object {
@@ -319,8 +377,18 @@ fun FeedList(
     val scope = rememberCoroutineScope()
     LaunchedEffect(listVideos, channelAvatarSeed) {
         ChannelAvatars.resolve(scope, listVideos, channelAvatarSeed)
+        // cards that came with only a channel id or handle: their names are looked up (once per channel, kept on the phone)
+        val keys = withContext(Dispatchers.IO) { ChannelNames.loadStored(); listVideos.mapNotNullTo(LinkedHashSet()) { it.channelNameKey() } }
+        if (keys.isNotEmpty()) ChannelNames.resolve(scope, keys)
     }
     val list = rememberScrollToTop(scrollToTop)
+    // the new feed that came while the kept one was on screen goes in once the list rests at its top (never under the finger)
+    val hasStaged = feed.staged != null
+    LaunchedEffect(hasStaged) {
+        if (!hasStaged) return@LaunchedEffect
+        snapshotFlow { !list.isScrollInProgress && list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset == 0 }.first { it }
+        feed.applyStaged()
+    }
     // one click handler for every row (the rows get the same lambda each time, so they skip when nothing of theirs changed)
     val openNow by androidx.compose.runtime.rememberUpdatedState(onOpen)
     val open = remember { { v: VideoItem -> openNow(v) } }
@@ -336,10 +404,20 @@ fun FeedList(
             last >= info.totalItemsCount - 4
         }
     }
-    LaunchedEffect(nearEnd, listVideos.size) { if (nearEnd && listVideos.isNotEmpty()) feed.loadMore() }
+    // asked again when a load ends with the end still in view (a short page, or the new feed waiting below the kept one). After a failed page
+    // it waits for the end to leave the screen and come back, so a lost network is not asked again and again.
+    var retryOpen by remember { mutableStateOf(true) }
+    LaunchedEffect(feed.error) { if (feed.error != null) retryOpen = false }
+    LaunchedEffect(nearEnd) { if (!nearEnd) retryOpen = true }
+    LaunchedEffect(feed.generation) { retryOpen = true }
+    LaunchedEffect(nearEnd, listVideos.size, feed.loading, hasStaged, retryOpen) {
+        if (nearEnd && retryOpen && listVideos.isNotEmpty() && !feed.loading) feed.loadMore()
+    }
     // a tablet: the cards stand side by side (2 across upright, 4 lying down), not one card over the whole screen
     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
     val cols = if (compact || cfg.smallestScreenWidthDp < 600) 1 else if (cfg.screenWidthDp > cfg.screenHeightDp) 4 else 2
+    // the rows of a grid are made once per list, not on every pass of the list's content
+    val gridRows = remember(listVideos, cols) { if (cols > 1) listVideos.chunked(cols) else emptyList() }
     if (preview && !compact && cols == 1) HomePreviewEffects(list, listVideos)
     PullToRefresh(enabled = pullToRefresh, refreshing = feed.refreshing, onRefresh = feed::refresh, topPadding = indicatorTop) {
     LazyColumn(
@@ -350,7 +428,7 @@ fun FeedList(
         // one kind of row per list, stable keys, no item animation: the list reuses its rows as it scrolls and nothing is measured twice
         if (compact) items(listVideos, key = { it.id }, contentType = { "row" }) { video ->
             Box(Modifier.padding(horizontal = 16.dp)) { VideoRow(video, onClick = { open(video) }) }
-        } else if (cols > 1) items(listVideos.chunked(cols), key = { r -> "g_" + r.first().id }, contentType = { "grid" }) { row ->
+        } else if (cols > 1) items(gridRows, key = { r -> "g_" + r.first().id }, contentType = { "grid" }) { row ->
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { video -> Box(Modifier.weight(1f)) { FastFeedCard(video, open, false) } }
                 repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
@@ -415,11 +493,21 @@ internal object FeedCache {
     /** Starts reading the feed of the last time while the activity is still being made, so the home has it for its first frame. */
     fun prefetch(key: String) {
         if (early.containsKey(key)) return
-        val t = java.util.concurrent.FutureTask { readFile(key) }
+        val t = java.util.concurrent.FutureTask { prepared(key) }
         if (early.putIfAbsent(key, t) == null) Thread(t, "ytx-feed-cache").apply { priority = Thread.MAX_PRIORITY }.start()
     }
 
-    fun read(key: String): List<VideoItem> = early.remove(key)?.let { runCatching { it.get(2, java.util.concurrent.TimeUnit.SECONDS) }.getOrNull() } ?: readFile(key)
+    /** The kept feed, ready to show: what was given up and (on Home) what was watched since are left out. Call off the main thread. */
+    fun read(key: String): List<VideoItem> = early.remove(key)?.let { runCatching { it.get(2, java.util.concurrent.TimeUnit.SECONDS) }.getOrNull() } ?: prepared(key)
+
+    /** Read and filtered on the reading thread (the taste and the phone's history are loaded there too), so the main thread only shows it. */
+    private fun prepared(key: String): List<VideoItem> {
+        val list = readFile(key)
+        if (list.isEmpty()) return list
+        ChannelNames.loadStored()
+        val skip = if (key == "home") runCatching { HideWatched.ids() }.getOrDefault(emptySet()) else emptySet()
+        return list.filter { Taste.ok(it) && it.id !in skip }
+    }
 
     /** The early read when it is already done (no waiting on the main thread), else null. */
     fun ready(key: String): List<VideoItem>? = early[key]?.takeIf { it.isDone }?.let { early.remove(key); runCatching { it.get() }.getOrNull() }
@@ -429,7 +517,8 @@ internal object FeedCache {
         (0 until a.length()).mapNotNull { i ->
             val o = a.optJSONObject(i) ?: return@mapNotNull null
             val id = o.optString("id"); if (id.isBlank()) return@mapNotNull null
-            VideoItem(id, o.optString("t"), o.optString("c"), o.optString("cu").ifBlank { null }, o.optString("th").ifBlank { null }, o.optString("av").ifBlank { null },
+            // a feed kept by an older version may hold a channel id where the name goes: left out, the card finds the name
+            VideoItem(id, o.optString("t"), cleanChannelName(o.optString("c")), o.optString("cu").ifBlank { null }, o.optString("th").ifBlank { null }, o.optString("av").ifBlank { null },
                 o.optLong("d"), o.optLong("v", -1), o.optString("u").ifBlank { null }, isLive = o.optBoolean("l"))
         }
     }.getOrDefault(emptyList())
@@ -438,7 +527,7 @@ internal object FeedCache {
         runCatching {
             val a = org.json.JSONArray()
             list.filter { it.localUri == null }.forEach { v ->
-                a.put(org.json.JSONObject().put("id", v.id).put("t", v.title).put("c", v.channel).put("cu", v.channelUrl ?: "").put("th", v.thumbnail ?: "").put("av", v.avatar ?: "")
+                a.put(org.json.JSONObject().put("id", v.id).put("t", v.title).put("c", v.displayChannel()).put("cu", v.channelUrl ?: "").put("th", v.thumbnail ?: "").put("av", v.avatar ?: "")
                     .put("d", v.durationSec).put("v", v.views).put("u", v.uploaded ?: "").put("l", v.isLive))
             }
             val f = file(key); val tmp = java.io.File(f.path + ".tmp"); tmp.writeText(a.toString()); tmp.renameTo(f)

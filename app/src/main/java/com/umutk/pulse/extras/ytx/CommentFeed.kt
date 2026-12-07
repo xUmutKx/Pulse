@@ -123,15 +123,41 @@ object ChannelNames {
     private const val HEAD_BYTES = 4096L
 
 
+    /** The names found before, kept on the phone (the last 600), so a card that came with only an id has its name at once at the next start. */
+    private val prefs by lazy { YTXTubeApplication.appContext.getSharedPreferences("ytx_channel_names", android.content.Context.MODE_PRIVATE) }
+    private val stored = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** Reads the kept names (call off the main thread); the ones not on screen yet go into [known] in one change. */
+    fun loadStored() {
+        if (!stored.compareAndSet(false, true)) return
+        val m = HashMap<String, String>()
+        runCatching { prefs.getString("n", "").orEmpty().lineSequence().forEach { l -> val k = l.substringBefore('\t'); val v = l.substringAfter('\t', ""); if (k.isNotBlank() && v.isNotBlank()) m[k] = v } }
+        m.keys.removeAll(known.keys)
+        if (m.isNotEmpty()) known.putAll(m)
+    }
+
+    private fun store(key: String, name: String) = runCatching {
+        val kept = prefs.getString("n", "").orEmpty().lineSequence().filter { it.isNotBlank() && it.substringBefore('\t') != key }.toList().takeLast(599)
+        prefs.edit().putString("n", (kept + "$key\t${name.replace('\n', ' ').replace('\t', ' ')}").joinToString("\n")).apply()
+    }
+
+    /** [channelIds] are UC… ids or "@handles" (a handle is turned into its id first). */
     fun resolve(scope: CoroutineScope, channelIds: Collection<String>) {
-        channelIds.filter { asked.add(it) }.forEach { id ->
+        channelIds.filter { it !in known && asked.add(it) }.forEach { id ->
             scope.launch {
-                val name = gate.withPermit { withContext(Dispatchers.IO) { runCatching { fetch(id) } } }
-                name.onSuccess { if (it != null) known[id] = it }
+                val name = gate.withPermit { withContext(Dispatchers.IO) { runCatching { if (id.startsWith("@")) fetchHandle(id) else fetch(id) } } }
+                name.onSuccess { if (it != null) { known[id] = it; withContext(Dispatchers.IO) { store(id, it) } } }
 
                     .onFailure { asked.remove(id) }
             }
         }
+    }
+
+    /** "@handle": YouTube's own address lookup gives the channel id, whose feed gives the name. */
+    private fun fetchHandle(handle: String): String? {
+        val root = InnerTube.postAny("navigation/resolve_url", JSONObject().put("url", "https://www.youtube.com/$handle"))
+        val id = root.collectStrings("browseId").firstOrNull { it.startsWith("UC") } ?: return null
+        return known[id] ?: fetch(id)
     }
 
     private fun fetch(channelId: String): String? {

@@ -402,7 +402,7 @@ fun VideoCard(video: VideoItem, onClick: () -> Unit, modifier: Modifier = Modifi
         ) {
             val openChannel = LocalChannelOpener.current
             Box(Modifier.pressable(enabled = video.channelUrl != null, pressedScale = 1f) { video.channelUrl?.let(openChannel) }) {
-                ChannelAvatar(video.feedAvatar(), video.channel, size = 36)
+                ChannelAvatar(video.feedAvatar(), video.displayChannel(), size = 36)
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
@@ -415,7 +415,8 @@ fun VideoCard(video: VideoItem, onClick: () -> Unit, modifier: Modifier = Modifi
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(4.dp))
-                val meta = remember(video.id, video.views, video.uploaded) { metaLine(video.channel, video.views, video.uploaded, video.isLive) }
+                val channelName = video.displayChannel()
+                val meta = remember(video.id, video.views, video.uploaded, channelName) { metaLine(channelName, video.views, video.uploaded, video.isLive) }
                 Text(
                     meta,
                     color = c.onSurfaceVariant,
@@ -464,7 +465,7 @@ fun VideoRow(video: VideoItem, onClick: () -> Unit, trailing: (@Composable () ->
                 video.views.takeIf { it >= 0 }?.let { "${formatCount(it)} views" }
             }
             Text(
-                listOfNotNull(video.channel.ifBlank { null }, viewsLabel).joinToString(" · "),
+                listOfNotNull(video.displayChannel().ifBlank { null }, viewsLabel).joinToString(" · "),
                 color = c.onSurfaceVariant,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,

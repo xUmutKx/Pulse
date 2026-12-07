@@ -19,7 +19,8 @@ object Taste {
     var rev by mutableStateOf(0)
         private set
 
-    private fun load() {
+    // the feed asks from its worker threads too (the ranking, the kept feed read at start): one reader at a time
+    @Synchronized private fun load() {
         if (loaded) return
         val sp = p() ?: return
         hiddenVideos = sp.getStringSet("hv", emptySet()) ?: emptySet()

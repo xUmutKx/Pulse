@@ -692,17 +692,22 @@ fun YtxTubeApp() {
         val sharedSurface = remember(player) {
             androidx.compose.runtime.movableContentOf { m: Modifier -> VideoSurface(player.controller, m) }
         }
-        CompositionLocalProvider(
-            LocalVideoSurface provides if (pip.active) NoVideoSurface else sharedSurface,
-            LocalPictureInPicture provides pip,
-            LocalVideoMenu provides { optionsFor = it },
-            LocalPlaylistOpener provides { ref -> player.expanded = false; openPlaylist = ref },
-            LocalChannelOpener provides { url ->
-
+        // the same openers for the whole life of the screen: these locals are static, so a new value would redraw every card of the feed
+        val videoMenu = remember { { v: VideoItem -> optionsFor = v } }
+        val playlistOpener = remember(player) { { ref: PlaylistRef -> player.expanded = false; openPlaylist = ref } }
+        val channelOpener = remember(player, scope) {
+            { url: String ->
                 player.expanded = false
                 if (channelState?.url != url) channelState = ChannelState(url, scope)
                 openChannel = url
-            },
+            }
+        }
+        CompositionLocalProvider(
+            LocalVideoSurface provides if (pip.active) NoVideoSurface else sharedSurface,
+            LocalPictureInPicture provides pip,
+            LocalVideoMenu provides videoMenu,
+            LocalPlaylistOpener provides playlistOpener,
+            LocalChannelOpener provides channelOpener,
         ) {
         Box(
             Modifier

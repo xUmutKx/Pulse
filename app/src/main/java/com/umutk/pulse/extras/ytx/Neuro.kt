@@ -55,7 +55,8 @@ object Neuro {
 
     private val splitter = Regex("[^\\p{L}\\p{Nd}]+")
 
-    private fun load() {
+    // read from the feed's worker threads as well as the main one: one reader at a time
+    @Synchronized private fun load() {
         if (loaded) return
         val sp = p() ?: return
         loaded = true

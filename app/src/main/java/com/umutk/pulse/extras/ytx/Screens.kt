@@ -173,6 +173,31 @@ fun HomeFilterChips(
     }
 }
 
+/** The Home filters (not "All"), with what was given up left out. Plain list work: run off the main thread. */
+private fun homeFilter(videos: List<VideoItem>, chosen: HomeFilter, channels: List<ChannelRef>): List<VideoItem> {
+    val picked = when (chosen) {
+        HomeFilter.All -> videos
+        HomeFilter.Today -> videos.filter {
+            val up = it.uploaded?.lowercase().orEmpty()
+            up.contains("hour") || up.contains("minute") || up.contains("second") || up.contains("just now") || up.contains("1 day") || up == "today"
+        }
+        HomeFilter.Videos -> videos.filter { !it.isLive }
+        HomeFilter.Subscribed -> {
+            val channelNames = channels.map { it.name.trim().lowercase() }.filter { it.isNotBlank() }.toSet()
+            val channelIds = channels.map { it.id.trim() }.filter { it.isNotBlank() }.toSet()
+            // the quick id / name sets first; the slower channel match only for what they missed
+            videos.filter { video ->
+                val vidId = video.channelId()
+                (vidId != null && channelIds.contains(vidId)) ||
+                    channelNames.contains(video.channel.trim().lowercase()) ||
+                    channels.any { video.fromChannel(it) }
+            }
+        }
+        HomeFilter.Live -> videos.filter { it.isLive }
+    }
+    return picked.filter(Taste::ok)
+}
+
 @Composable
 fun HomeScreen(
     lib: LibraryData,
@@ -194,28 +219,15 @@ fun HomeScreen(
             lib.loadChannels()
         }
     }
-    val filteredVideos = remember(lib.home.videos, activeFilter, lib.channels) {
-        when (activeFilter) {
-            HomeFilter.All -> null
-            HomeFilter.Today -> lib.home.videos.filter {
-                val up = it.uploaded?.lowercase().orEmpty()
-                up.contains("hour") || up.contains("minute") || up.contains("second") || up.contains("just now") || up.contains("1 day") || up == "today"
-            }
-            HomeFilter.Videos -> lib.home.videos.filter { !it.isLive }
-            HomeFilter.Subscribed -> {
-                val channelNames = lib.channels.map { it.name.trim().lowercase() }.filter { it.isNotBlank() }.toSet()
-                val channelIds = lib.channels.map { it.id.trim() }.filter { it.isNotBlank() }.toSet()
-                // the quick id / name sets first; the slower channel match only for what they missed
-                lib.home.videos.filter { video ->
-                    val vidId = video.channelId()
-                    (vidId != null && channelIds.contains(vidId)) ||
-                        channelNames.contains(video.channel.trim().lowercase()) ||
-                        lib.channels.any { video.fromChannel(it) }
-                }
-            }
-            HomeFilter.Live -> lib.home.videos.filter { it.isLive }
-        }
-    }
+    // the filters run on a worker thread when the feed, the filter or the channels change (the channel match was a loop inside a loop on the
+    // main thread, redone at every new page); "All" is the feed itself, with no copy
+    val homeVideos = lib.home.videos
+    val channels = lib.channels
+    val chosen = activeFilter
+    val filteredVideos = androidx.compose.runtime.produceState<List<VideoItem>?>(null, homeVideos, chosen, channels) {
+        value = if (chosen == HomeFilter.All) null
+        else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { homeFilter(homeVideos, chosen, channels) }
+    }.value
     CollapsingHeaderLayout(
         resetKey = scrollToTop to (lib.home.generation to activeFilter),
         header = {

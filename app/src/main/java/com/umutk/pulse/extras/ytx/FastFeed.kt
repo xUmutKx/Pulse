@@ -66,7 +66,9 @@ internal fun FastFeedCard(video: VideoItem, open: (VideoItem) -> Unit, preview: 
     val c = MaterialTheme.colorScheme
     val menu = LocalVideoMenu.current
     val view = LocalView.current
-    val meta = remember(video) { metaLine(video.channel, video.views, video.uploaded, video.isLive) }
+    // the channel's name (its lookup is read only by the cards that came without one, so a name found later redraws just those)
+    val channelName = video.displayChannel()
+    val meta = remember(video, channelName) { metaLine(channelName, video.views, video.uploaded, video.isLive) }
     Column(
         Modifier
             .fillMaxWidth()
@@ -85,7 +87,7 @@ internal fun FastFeedCard(video: VideoItem, open: (VideoItem) -> Unit, preview: 
             if (preview) FeedPreviewLayer(video.id)
         }
         Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 12.dp), verticalAlignment = Alignment.Top) {
-            FeedAvatar(video)
+            FeedAvatar(video, channelName)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(video.title, fontSize = 15.sp, lineHeight = 20.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -118,14 +120,14 @@ private fun FeedThumb(video: VideoItem) {
 
 /** The channel picture (found a moment later for many videos: only this part redraws then), tapping it opens the channel. */
 @Composable
-private fun FeedAvatar(video: VideoItem) {
+private fun FeedAvatar(video: VideoItem, channelName: String) {
     val ctx = LocalContext.current
     val c = MaterialTheme.colorScheme
     val openChannel = LocalChannelOpener.current
     val px = with(LocalDensity.current) { 72.dp.toPx().roundToInt() }
     val raw = video.feedAvatar()
     val url = remember(raw, px) { raw?.let { sharpenChannelAvatarUrl(normalizeChannelAvatarUrl(it), px.coerceIn(88, 240)) } }
-    val letter = remember(video.channel) { video.channel.trim().trimStart('@').take(1).uppercase() }
+    val letter = remember(channelName) { channelName.trim().trimStart('@').take(1).uppercase() }
     Box(
         Modifier
             .size(36.dp)

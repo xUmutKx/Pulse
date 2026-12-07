@@ -68,6 +68,44 @@ fun VideoItem.fromChannel(ref: ChannelRef): Boolean =
     channelId() == ref.id || channel.equals(ref.name, ignoreCase = true)
 
 
+private val RAW_CHANNEL_ID = Regex("^UC[0-9A-Za-z_-]{22}$")
+private val RAW_HANDLE = Regex("^@[\\p{L}\\p{N}._·-]{2,}$")
+
+/** A channel "name" that is really its id, its handle or its address: YouTube (or the extractor) sometimes leaves only that. */
+fun isChannelCode(s: String): Boolean {
+    val t = s.trim()
+    return RAW_CHANNEL_ID.matches(t) || RAW_HANDLE.matches(t) || t.contains("youtube.com/") || t.startsWith("/channel/") || t.startsWith("/@")
+}
+
+/** The name as read from an answer, with an id or address left out (a handle is kept: it is shown only until the real name is found). */
+fun cleanChannelName(s: String?): String {
+    val t = s?.trim().orEmpty()
+    if (t.isEmpty()) return ""
+    return if (RAW_HANDLE.matches(t)) t else if (isChannelCode(t)) "" else t
+}
+
+/** The handle in the channel's address ("@name"), or null. */
+fun VideoItem.channelHandle(): String? =
+    channelUrl?.substringAfter("/@", "")?.substringBefore('/')?.substringBefore('?')?.takeIf { it.isNotBlank() }?.let { "@$it" }
+
+/** What to look up when the card has no real channel name: the channel id, else its handle; null when the name is already there. */
+fun VideoItem.channelNameKey(): String? {
+    val c = channel.trim()
+    if (c.isNotEmpty() && !isChannelCode(c)) return null
+    return channelId() ?: c.takeIf { RAW_CHANNEL_ID.matches(it) } ?: channelHandle() ?: c.takeIf { RAW_HANDLE.matches(it) }
+}
+
+/**
+ * The channel's name to show: never a raw UC… id. When the answer had only an id or a handle, the name found for it ([ChannelNames]) is used;
+ * the map is read only on that path, so the cards that already have their name never redraw when a lookup ends.
+ */
+fun VideoItem.displayChannel(): String {
+    val c = channel.trim()
+    if (c.isNotEmpty() && !isChannelCode(c)) return c
+    channelNameKey()?.let { k -> ChannelNames.known[k] }?.let { return it }
+    return if (RAW_HANDLE.matches(c)) c else channelHandle().orEmpty()
+}
+
 fun VideoItem.feedAvatar(): String? =
     avatar?.let(::normalizeChannelAvatarUrl)
         ?: channelId()?.let { ChannelAvatars.known[it] }
@@ -266,7 +304,7 @@ object YouTube {
             item = VideoItem(
                 id = id,
                 title = info.name,
-                channel = info.uploaderName.orEmpty(),
+                channel = cleanChannelName(info.uploaderName),
                 channelUrl = info.uploaderUrl,
                 thumbnail = sharpenFeedThumbnail(info.thumbnails.bestUrl(), id),
                 avatar = info.uploaderAvatars.bestUrl(targetWidth = 96),
@@ -283,7 +321,7 @@ object YouTube {
             subscribers = info.uploaderSubscriberCount,
             related = info.relatedItems.filterIsInstance<StreamInfoItem>().mapNotNull { it.toVideoItem() }.let { list ->
                 if (list.isNotEmpty()) list else fetchFallbackRelated(id, info.name)
-            }.let { rel -> withSameChannel(id, info.uploaderUrl, info.uploaderName.orEmpty(), rel) },
+            }.let { rel -> withSameChannel(id, info.uploaderUrl, cleanChannelName(info.uploaderName), rel) },
             playable = picked.isPlayable,
             quality = picked.playedHeight?.let { "${it}p${if (picked.hdr) " HDR" else ""}" }
                 ?: if (isLive) "Live" else null,
@@ -327,8 +365,7 @@ object YouTube {
                     if (vid.length == 11 && vid != id && videoTitle.isNotBlank() && list.none { it.id == vid }) {
                         val thumbVm = obj.optJSONObject("contentImage")?.optJSONObject("thumbnailViewModel")
                         val thumb = thumbVm?.optJSONObject("image")?.optJSONArray("sources")?.let { a -> a.optJSONObject(a.length() - 1)?.optString("url") }
-                        val rows = meta?.optJSONObject("metadata")?.optJSONObject("contentMetadataViewModel")?.optJSONArray("metadataRows")
-                        val channel = rows?.optJSONObject(0)?.optJSONArray("metadataParts")?.optJSONObject(0)?.optJSONObject("text")?.optString("content").orEmpty()
+                        val (channel, chId) = lockupChannel(obj)
                         // the length is the badge text at the corner of the picture ("12:34")
                         var secs = 0L
                         val overlays = thumbVm?.optJSONArray("overlays")
@@ -337,7 +374,7 @@ object YouTube {
                                 ?.optJSONObject("thumbnailBadgeViewModel")?.optString("text").orEmpty()
                             if (Regex("^\\d{1,2}(:\\d{2}){1,2}$").matches(badge)) secs = badge.split(':').fold(0L) { acc, part -> acc * 60 + part.toLong() }
                         }
-                        list.add(VideoItem(id = vid, title = videoTitle, channel = channel, channelUrl = null, thumbnail = thumb, avatar = null, views = -1, durationSec = secs, uploaded = null))
+                        list.add(VideoItem(id = vid, title = videoTitle, channel = channel, channelUrl = chId?.let { "https://www.youtube.com/channel/$it" }, thumbnail = thumb, avatar = null, views = -1, durationSec = secs, uploaded = null))
                     }
                 }
                 if (key == "compactVideoRenderer" || key == "videoRenderer") {
@@ -358,8 +395,8 @@ object YouTube {
                                 VideoItem(
                                     id = vid,
                                     title = videoTitle,
-                                    channel = channel,
-                                    channelUrl = null,
+                                    channel = cleanChannelName(channel),
+                                    channelUrl = obj.collectStrings("browseId").firstOrNull { it.startsWith("UC") }?.let { "https://www.youtube.com/channel/$it" },
                                     thumbnail = thumb,
                                     avatar = null,
                                     views = -1,
@@ -445,7 +482,7 @@ object YouTube {
         return VideoItem(
             id = id,
             title = name,
-            channel = uploaderName.orEmpty(),
+            channel = cleanChannelName(uploaderName),
             channelUrl = uploaderUrl,
             thumbnail = sharpenFeedThumbnail(thumbnails.bestUrl(), id),
             avatar = uploaderAvatars.bestUrl(targetWidth = 96),

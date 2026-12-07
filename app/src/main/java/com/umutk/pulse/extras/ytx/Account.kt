@@ -2054,9 +2054,13 @@ object InnerTube {
 
     private fun parseVideoRenderer(o: JSONObject): VideoItem? {
         val id = o.optString("videoId").ifBlank { return null }
-        val byline = o.optJSONObject("ownerText") ?: o.optJSONObject("shortBylineText") ?: o.optJSONObject("longBylineText")
-        val channelRun = byline?.optJSONArray("runs")?.optJSONObject(0)
-        val channelId = channelRun?.optJSONObject("navigationEndpoint")?.optJSONObject("browseEndpoint")?.optString("browseId")
+        // the first byline that has a run with a real name (some answers carry only the handle, or a run whose text is the channel's id)
+        val bylines = listOfNotNull(o.optJSONObject("ownerText"), o.optJSONObject("shortBylineText"), o.optJSONObject("longBylineText"))
+        val runs = bylines.mapNotNull { it.optJSONArray("runs")?.optJSONObject(0) }
+        val channelRun = runs.firstOrNull { cleanChannelName(it.optString("text")).let { n -> n.isNotEmpty() && !n.startsWith("@") } } ?: runs.firstOrNull()
+        val channelId = runs.asSequence().mapNotNull { it.optJSONObject("navigationEndpoint")?.optJSONObject("browseEndpoint")?.optString("browseId") }
+            .firstOrNull { it.startsWith("UC") }
+            ?: o.optJSONObject("channelThumbnailSupportedRenderers")?.collectStrings("browseId")?.firstOrNull { it.startsWith("UC") }
         val duration = o.text("lengthText")
             ?: o.optString("lengthSeconds").toLongOrNull()?.let { formatDuration(it * 1000) }
             ?: o.optJSONArray("thumbnailOverlays")?.let { arr ->
@@ -2074,8 +2078,8 @@ object InnerTube {
         return VideoItem(
             id = id,
             title = o.text("title") ?: return null,
-            channel = channelRun?.optString("text").orEmpty(),
-            channelUrl = channelId?.takeIf { it.startsWith("UC") }?.let { "https://www.youtube.com/channel/$it" },
+            channel = cleanChannelName(channelRun?.optString("text") ?: bylines.firstNotNullOfOrNull { it.optString("simpleText").ifBlank { null } }),
+            channelUrl = channelId?.let { "https://www.youtube.com/channel/$it" },
             thumbnail = videoThumbnailUrl(o, id),
             avatar = avatar?.let { sharpenChannelAvatarUrl(absoluteUrl(it), 96) },
             durationSec = if (isLive) 0L else parseDuration(duration),
@@ -2102,11 +2106,12 @@ object InnerTube {
             parts.any { it.contains("watching", ignoreCase = true) }
         val avatar = meta.bestChannelAvatarUrl()
         val duration = o.optJSONObject("contentImage")?.collectStrings("text")?.firstOrNull { DURATION.matches(it) }
+        val (channelName, channelId) = lockupChannel(o)
         return VideoItem(
             id = id,
             title = title,
-            channel = parts.firstOrNull { !it.contains("view") && !it.contains("ago") && !it.contains("watching") }.orEmpty(),
-            channelUrl = o.collectStrings("browseId").firstOrNull { it.startsWith("UC") }?.let { "https://www.youtube.com/channel/$it" },
+            channel = channelName,
+            channelUrl = channelId?.let { "https://www.youtube.com/channel/$it" },
             thumbnail = videoThumbnailUrl(o, id),
             avatar = avatar?.let { sharpenChannelAvatarUrl(absoluteUrl(it), 96) },
             durationSec = if (isLive) 0L else parseDuration(duration),
@@ -2409,4 +2414,41 @@ internal fun JSONObject.collectStrings(field: String): List<String> {
     }
     visitObj(this)
     return out
+}
+
+/**
+ * A lockup's channel as (name, UC id). The part of the metadata lines that links to a channel holds its name; when no part links, the first
+ * part that is not a count, a time or a code. The id comes from that link, else from the avatar's or any channel link in the entry.
+ * An id, handle or address in place of the name is left out here ([cleanChannelName]): the card then finds the name ([ChannelNames]).
+ */
+internal fun lockupChannel(o: JSONObject): Pair<String, String?> {
+    val rows = o.optJSONObject("metadata")?.optJSONObject("lockupMetadataViewModel")?.optJSONObject("metadata")
+        ?.optJSONObject("contentMetadataViewModel")?.optJSONArray("metadataRows")
+    var linkedName: String? = null
+    var linkedId: String? = null
+    var firstPlain: String? = null
+    if (rows != null) for (r in 0 until rows.length()) {
+        val ps = rows.optJSONObject(r)?.optJSONArray("metadataParts") ?: continue
+        for (p in 0 until ps.length()) {
+            val t = ps.optJSONObject(p)?.optJSONObject("text") ?: continue
+            val content = t.optString("content").trim().ifBlank { null } ?: continue
+            if (linkedName == null) {
+                val id = t.optJSONArray("commandRuns")?.let { runs ->
+                    (0 until runs.length()).firstNotNullOfOrNull { i -> runs.optJSONObject(i)?.collectStrings("browseId")?.firstOrNull { it.startsWith("UC") } }
+                }
+                if (id != null) { linkedName = content; linkedId = id }
+            }
+            if (firstPlain == null && !looksLikeCountOrTime(content) && !isChannelCode(content)) firstPlain = content
+        }
+    }
+    val id = linkedId ?: o.optJSONObject("metadata")?.optJSONObject("lockupMetadataViewModel")?.optJSONObject("image")?.collectStrings("browseId")?.firstOrNull { it.startsWith("UC") }
+        ?: o.collectStrings("browseId").firstOrNull { it.startsWith("UC") }
+    val name = cleanChannelName(linkedName).ifBlank { cleanChannelName(firstPlain) }
+    return name to id
+}
+
+/** "1.2M views", "3 days ago", "12 watching", "1,2 Mn görüntüleme": not a channel name. */
+private fun looksLikeCountOrTime(s: String): Boolean {
+    val l = s.lowercase()
+    return "view" in l || " ago" in l || "watching" in l || "görüntüleme" in l || " önce" in l || "izliyor" in l
 }
