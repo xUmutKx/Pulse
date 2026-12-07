@@ -301,9 +301,10 @@ private fun WinDialog(w: PTheme, onDismissRequest: () -> Unit, title: (@Composab
         val classic = id == "win95" || id == "xp"
         // Windows 11 is acrylic: the window blurs the screen behind it where the phone can, the panel and the button strip are translucent tints
         val blur = if (id == "win11") rememberWindowBlur(8.dp) else false
-        val body = containerColor ?: when (id) { "win95" -> Color(0xFFC0C0C0); "xp" -> Color(0xFFECE9D8); "win7" -> Color.White; "win11" -> (if (w.dark) Color(0xFF202020) else Color(0xFFF3F3F3)).copy(alpha = if (blur) .84f else 1f); else -> w.panel }
-        // without a real blur (Android 11 and older) the text behind showed through the dialog: then it is solid
-        val footer = when (id) { "win7" -> Color(0xFFF0F0F0); "win10" -> if (w.dark) Color(0xFF1F1F1F) else Color(0xFFF0F0F0); "win11" -> if (blur) w.bg.copy(alpha = .6f) else (if (w.dark) Color(0xFF1A1A1A) else Color(0xFFEBEBEB)); else -> body }
+        // every dialog box is see-through by the look's glass amount (no blur needed: a plain translucent window); with a real blur Windows 11 goes lighter still
+        val glass = if (blur) .84f else (if (w.glassA > 0f) w.glassA else .9f)
+        val body = containerColor ?: when (id) { "win95" -> Color(0xFFC0C0C0); "xp" -> Color(0xFFECE9D8); "win7" -> Color.White; "win11" -> (if (w.dark) Color(0xFF202020) else Color(0xFFF3F3F3)); else -> w.panel }.copy(alpha = glass)
+        val footer = when (id) { "win7" -> Color(0xFFF0F0F0).copy(alpha = glass); "win10" -> (if (w.dark) Color(0xFF1F1F1F) else Color(0xFFF0F0F0)).copy(alpha = glass); "win11" -> if (blur) w.bg.copy(alpha = .6f) else (if (w.dark) Color(0xFF1A1A1A) else Color(0xFFEBEBEB)).copy(alpha = glass); else -> body }
         val titleCol = if (classic) Color.White else w.text
         val outer = when (id) {
             "win95" -> Modifier.background(body).bevel(true).padding(3.dp)

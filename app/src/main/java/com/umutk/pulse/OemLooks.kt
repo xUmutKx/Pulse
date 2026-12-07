@@ -96,7 +96,7 @@ fun OemDialog(w: PTheme, onDismiss: () -> Unit, title: (@Composable () -> Unit)?
         val acc = Look.accent.copy(alpha = 1f)
         val shape = RoundedCornerShape(if (one) 32.dp else 22.dp)
         Column(Modifier.padding(if (one) 12.dp else 24.dp).widthIn(max = if (androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp >= 600) 560.dp else 480.dp).fillMaxWidth()
-            .background(containerColor ?: w.panel, shape).then(if (one) Modifier else Modifier.border(1.dp, w.line, shape))
+            .background(containerColor ?: w.panel.copy(alpha = if (w.glassA > 0f) w.glassA else .9f), shape).then(if (one) Modifier else Modifier.border(1.dp, w.line, shape))
             .padding(horizontal = 24.dp, vertical = 26.dp), horizontalAlignment = if (one) Alignment.CenterHorizontally else Alignment.Start) {
             if (title != null) CompositionLocalProvider(LocalContentColor provides w.text) { androidx.compose.material3.ProvideTextStyle(TextStyle(color = w.text, fontSize = if (one) 22.sp else 20.sp, fontWeight = if (one) FontWeight.Medium else FontWeight.Bold)) { title() } }
             if (text != null) { Spacer(Modifier.height(12.dp)); CompositionLocalProvider(LocalContentColor provides w.sub) { androidx.compose.material3.ProvideTextStyle(TextStyle(color = w.sub, fontSize = 15.sp)) { text() } } }
