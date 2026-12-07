@@ -149,7 +149,7 @@
 
 ### Keyboard
 - Clipboard: copying the same text again must update the one item (screenshot shows 3 copies). (done)
-- White (light) theme for SwiftKey, Samsung, Google, Material looks.
+- White (light) theme for SwiftKey, Samsung, Google, Material looks. (done)
 - Emoji page: space types the invisible char "ㅤ".
 - Learn/block popup on long-press of a suggestion: smaller touch area, block on the right, learn on the left.
 - Material look rework (key rules, AMOLED touch) for the separate apps.

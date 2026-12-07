@@ -243,6 +243,10 @@ fun KeyboardSettings(back: () -> Unit) {
             // Google Keyboard: its tone and the key borders
             // the colour of these settings' switches (Material and AMOLED looks)
             SwitchColorRow(save)
+            // SwiftKey, Samsung, Google Keyboard and Material: their white form, even in dark mode
+            if (KeyboardPrefs.theme in KeyboardThemes.lightIds) {
+                Switch(tr("Light", "Açık"), "", KeyboardPrefs.lightKeys) { KeyboardPrefs.lightKeys = it; save() }
+            }
             // Material: the phone's own (wallpaper) colours, Android 12+
             if (KeyboardPrefs.theme == "material" && android.os.Build.VERSION.SDK_INT >= 31) {
                 Switch(tr("Dynamic colour", "Dinamik renk"), "", KeyboardPrefs.gbTone == "system") { KeyboardPrefs.gbTone = if (it) "system" else "material"; KeyboardThemes.loadSystem(ctx); save() }

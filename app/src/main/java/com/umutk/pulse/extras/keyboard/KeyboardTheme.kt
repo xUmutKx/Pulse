@@ -63,7 +63,16 @@ object KeyboardThemes {
     private fun c(v: Long) = Color(v)
 
     /** The theme for [id]; [dark] is the phone's dark mode (Material, Windows 10 and Windows 11 follow it). */
-    fun of(id0: String, dark: Boolean): KbTheme = migrate(id0).let { id -> base(id, dark).let { t -> if (id == "gboard" && KeyboardPrefs.gbGlass) t.glassed() else t } }
+    fun of(id0: String, dark: Boolean): KbTheme = migrate(id0).let { id ->
+        val light = KeyboardPrefs.lightKeys && id in lightIds
+        (if (light && id == "amoled") swiftLight() else base(id, if (light) false else dark)).let { t -> if (id == "gboard" && KeyboardPrefs.gbGlass) t.glassed() else t }
+    }
+
+    /** The looks that have a white (light) form, picked with the "Light" switch of the theme settings. */
+    val lightIds = setOf("amoled", "samsung", "gboard", "material")
+
+    /** SwiftKey's light theme: a pale grey board, white keys, grey function keys, dark ink and a dark action key. */
+    private fun swiftLight() = KbTheme("amoled", c(0xFFEEF0F2), c(0xFFFFFFFF), c(0xFF111111), c(0xFFD9DDE1), c(0xFF111111), c(0xFF1F1F1F), c(0xFFFFFFFF), c(0xFFEEF0F2), c(0xFFFFFFFF), c(0xFF6B7075), 10, icons = "outlined")
 
     /** A theme id saved by an older version that no longer exists ("ios") becomes the default look. */
     fun migrate(id: String): String = if (id == "ios") "gboard" else id

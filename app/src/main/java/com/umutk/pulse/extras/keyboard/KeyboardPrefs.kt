@@ -35,6 +35,8 @@ object KeyboardPrefs {
     var gbBorders by mutableStateOf(true)
     /** Google Keyboard look: the keys and the board are see-through, with a pale edge (off by default). */
     var gbGlass by mutableStateOf(false)
+    /** The white (light) form of the SwiftKey, Samsung, Google Keyboard and Material looks, whatever the phone's dark mode (off by default). */
+    var lightKeys by mutableStateOf(false)
     /** A small grey dot on a typed word that looks like a kept slip (off by default). */
     var slipMark by mutableStateOf(false)
     /** The keyboard's window is marked secure (hidden from screen capture), so Circle to Search cannot read the screen while the keyboard is up. Off by default. */
@@ -344,7 +346,7 @@ object KeyboardPrefs {
         // once: the extra keys (arrows, Ctrl, ...) sit under the space row from now on
         if (p.getInt("ver", 0) < 2) { val fresh = p.all.isEmpty(); p.edit().apply { if (!fresh) putBoolean("proRow", true).putBoolean("proBottom", true) }.putInt("ver", 2).apply() }
         theme = KeyboardThemes.migrate(p.getString("theme", theme) ?: theme)
-        gbTone = p.getString("gbTone", "system") ?: "system"; gbBorders = p.getBoolean("gbBorders", true); gbGlass = p.getBoolean("gbGlass", false); slipMark = p.getBoolean("slipMark", false); blockCts = p.getBoolean("blockCts", false); spaceAssistant = (p.getString("spaceAssistant", "none") ?: "none").let { v -> if (v == "pulse" && !p.getBoolean("spaceCtsOff", false)) { p.edit().putBoolean("spaceCtsOff", true).putString("spaceAssistant", "none").apply(); "none" } else v }; winAction = p.getString("winAction", "pulse") ?: "pulse"
+        gbTone = p.getString("gbTone", "system") ?: "system"; gbBorders = p.getBoolean("gbBorders", true); gbGlass = p.getBoolean("gbGlass", false); lightKeys = p.getBoolean("lightKeys", false); slipMark = p.getBoolean("slipMark", false); blockCts = p.getBoolean("blockCts", false); spaceAssistant = (p.getString("spaceAssistant", "none") ?: "none").let { v -> if (v == "pulse" && !p.getBoolean("spaceCtsOff", false)) { p.edit().putBoolean("spaceCtsOff", true).putString("spaceAssistant", "none").apply(); "none" } else v }; winAction = p.getString("winAction", "pulse") ?: "pulse"
         cBg = p.getInt("cBg", cBg); cKey = p.getInt("cKey", cKey); cText = p.getInt("cText", cText); cSpecial = p.getInt("cSpecial", cSpecial)
         cAccent = p.getInt("cAccent", cAccent); cMenu = p.getInt("cMenu", cMenu); cRadius = p.getInt("cRadius", cRadius)
         heightPct = p.getInt("heightPct", heightPct); barPct = p.getInt("barPct", 100).coerceIn(60, 160); landBarPct = p.getInt("landBarPct", 100).coerceIn(60, 160); landBottomPad = p.getInt("landBottomPad", 0); landMods = p.getBoolean("landMods", true); sideLeft = p.getString("sideLeft", "calc") ?: "calc"; sideRight = p.getString("sideRight", "numpad") ?: "numpad"; landHeightPct = p.getInt("landHeightPct", landHeightPct); landProRow = p.getBoolean("landProRow", landProRow); samProRow = p.getBoolean("samProRow", samProRow); landNumberRow = p.getBoolean("landNumberRow", landNumberRow); autoRatio = p.getInt("autoRatio", autoRatio).coerceIn(50, 100); dictMatch = p.getInt("dictMatch", dictMatch).coerceIn(50, 100); autoLevel = p.getInt("autoLevel", autoLevel); sidePad = p.getInt("sidePad", sidePad); landSidePad = p.getInt("landSidePad", landSidePad).coerceIn(0, 200); landCutPct = p.getInt("landCutPct", landCutPct).coerceIn(0, 100); switchAccent = p.getInt("switchAccent", switchAccent); bottomPad = p.getInt("bottomPad", bottomPad)
@@ -583,7 +585,7 @@ object KeyboardPrefs {
 
     fun save(c: Context) {
         c.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
-            .putString("theme", theme).putString("gbTone", gbTone).putBoolean("gbBorders", gbBorders).putBoolean("gbGlass", gbGlass).putBoolean("slipMark", slipMark).putBoolean("blockCts", blockCts)
+            .putString("theme", theme).putString("gbTone", gbTone).putBoolean("gbBorders", gbBorders).putBoolean("gbGlass", gbGlass).putBoolean("lightKeys", lightKeys).putBoolean("slipMark", slipMark).putBoolean("blockCts", blockCts)
             .putInt("cBg", cBg).putInt("cKey", cKey).putInt("cText", cText).putInt("cSpecial", cSpecial).putInt("cAccent", cAccent).putInt("cMenu", cMenu).putInt("cRadius", cRadius)
             .putInt("heightPct", heightPct).putInt("barPct", barPct).putInt("landBarPct", landBarPct).putInt("landBottomPad", landBottomPad).putBoolean("landMods", landMods).putString("sideLeft", sideLeft).putString("sideRight", sideRight).putInt("landHeightPct", landHeightPct).putBoolean("landProRow", landProRow).putBoolean("samProRow", samProRow).putBoolean("landNumberRow", landNumberRow).putInt("autoRatio", autoRatio).putInt("dictMatch", dictMatch).putInt("autoLevel", autoLevel).putInt("sidePad", sidePad).putInt("landSidePad", landSidePad).putInt("landCutPct", landCutPct).putInt("switchAccent", switchAccent).putInt("bottomPad", bottomPad).putInt("keyGap", keyGap).putBoolean("compact", compact).putInt("compactPct", compactPct).putBoolean("emojiRight", emojiRight).putBoolean("emojiFull", emojiFull).putInt("modeShrink", modeShrink).putInt("commaShrink", commaShrink).putString("oneHand", oneHand)
             .putString("langs", langs).putInt("barSlots", barSlots).putInt("padScale", padScale).putInt("padDead", padDead).putInt("padLift", padLift).putBoolean("authLock", authLock).putString("commaHold", commaHold).putString("periodHold", periodHold).putString("bottomHold", bottomHold)
@@ -600,7 +602,7 @@ object KeyboardPrefs {
 
     /** The theme colours only: the custom theme goes back to its first values. */
     fun resetTheme(c: Context) {
-        theme = "gboard"; gbTone = "system"; gbBorders = true; gbGlass = false
+        theme = "gboard"; gbTone = "system"; gbBorders = true; gbGlass = false; lightKeys = false
         cBg = 0xFF000000.toInt(); cKey = 0xFF1F1F1F.toInt(); cText = 0xFFFFFFFF.toInt(); cSpecial = 0xFF151515.toInt(); cAccent = 0xFF4FC3F7.toInt(); cMenu = 0xFF000000.toInt(); cRadius = 10
         save(c)
     }
