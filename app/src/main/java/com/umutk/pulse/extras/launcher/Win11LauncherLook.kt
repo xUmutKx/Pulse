@@ -316,20 +316,11 @@ class Win11LauncherLook : LauncherLook {
     }
 }
 
-/** A category folder of the Start menu: a rounded square with the first four apps of the group as small icons, the group's name under it. */
+/** A category folder of the Start menu: drawn as a start-menu tile (the same cell, icon box and label line as an app), its picture the first apps of the group. */
 @Composable
 private fun GroupFolder(g: StartGroup, apps: List<LaunchApp>, iconDp: Int, fg: Color, tile: Color, modifier: Modifier) {
-    Column(modifier.padding(horizontal = 4.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(iconDp.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).background(fg.copy(alpha = .14f)).padding(4.dp)) {
-            val mini = (iconDp - 8) / 2
-            Column(verticalArrangement = Arrangement.SpaceEvenly, modifier = Modifier.fillMaxSize()) {
-                apps.take(4).chunked(2).forEach { r -> Row(horizontalArrangement = Arrangement.SpaceEvenly, modifier = Modifier.fillMaxWidth()) { r.forEach { LaunchAppPicture(it, (mini - 2).dp, tile, fg) } } }
-            }
-        }
-        val gname = tr(g.en, g.tr)
-        // long names (Communication, Productivity) get a smaller size so the whole word shows
-        Text(gname, color = fg, fontSize = (if (gname.length <= 8) 12f else (100f / gname.length).coerceIn(8.5f, 12f)).sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
-    }
+    val entry = remember(g, apps.map { it.pkg }, LauncherPrefs.folderStyle, com.umutk.pulse.tr(g.en, g.tr)) { LauncherFolders.entry(LauncherFolders.SMART + g.name, com.umutk.pulse.tr(g.en, g.tr), apps) }
+    StartCell(entry, iconDp, fg, tile, modifier)
 }
 
 /** A start-menu tile: icon over a one-line label. */

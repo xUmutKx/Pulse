@@ -162,7 +162,7 @@
 - Windows 11 look: theme background translucent.
 
 ### Launcher (Supernova)
-- Drawer folder vs app grid size mismatch (screenshot: folder rows misaligned).
+- Drawer folder vs app grid size mismatch (screenshot: folder rows misaligned). (done)
 - Drawer drag: replace with home-screen drag code; up/down swipe gesture actions in drawer too.
 - Long-press extra actions off by default; enable per app in edit; same in Windows looks' right-click menu; custom intent/action per app; also via gestures.
 - Gesture picker: 8-direction preview, pick direction by drawing.

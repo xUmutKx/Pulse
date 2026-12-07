@@ -103,22 +103,41 @@ object LauncherFolders {
         return members(LauncherPrefs.folders[id].orEmpty()).mapNotNull { p -> apps.firstOrNull { it.pkg == p } }
     }
 
-    /** Folder picture: a soft tile with up to four of the apps' icons in a 2 x 2 grid. */
-    private fun icon(inside: List<LaunchApp>): ImageBitmap {
+    /**
+     * Folder picture: a soft square tile with the apps' icons (2 x 2 grid, a line of three or a small pile, Settings > Folder style).
+     * The tile fills the whole square, so LaunchAppPicture clips it to the same icon shape and box as an app's icon: folders and apps
+     * share one cell, one icon box and one label line in the drawer and on the home grid.
+     */
+    internal fun icon(inside: List<LaunchApp>): ImageBitmap {
         val s = 128
         val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
         val cv = Canvas(bmp)
         val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         p.color = 0x66A0A0A0
-        cv.drawRoundRect(RectF(0f, 0f, s.toFloat(), s.toFloat()), s * .28f, s * .28f, p)
-        val cell = s / 2f; val pad = s * .09f
-        inside.take(4).forEachIndexed { i, a ->
-            val b = a.icon?.asAndroidBitmap() ?: return@forEachIndexed
-            val x = (i % 2) * cell; val y = (i / 2) * cell
-            cv.drawBitmap(b, null, RectF(x + pad, y + pad, x + cell - pad, y + cell - pad), p)
+        cv.drawRect(RectF(0f, 0f, s.toFloat(), s.toFloat()), p)
+        val bits = inside.mapNotNull { it.icon?.asAndroidBitmap() }
+        when (LauncherPrefs.folderStyle) {
+            "line" -> {
+                val c = s * .36f; val y = (s - c) / 2f
+                bits.take(3).forEachIndexed { i, b -> val x = s * .07f + i * (s * .86f - c) / 2f; cv.drawBitmap(b, null, RectF(x, y, x + c, y + c), p) }
+            }
+            "stack" -> {
+                val c = s * .5f
+                bits.take(3).reversed().forEachIndexed { i, b -> val o = (s - c) / 2f + (i - 1) * s * .09f; cv.drawBitmap(b, null, RectF(o, o, o + c, o + c), p) }
+            }
+            else -> {
+                val cell = s / 2f; val pad = s * .09f
+                bits.take(4).forEachIndexed { i, b ->
+                    val x = (i % 2) * cell; val y = (i / 2) * cell
+                    cv.drawBitmap(b, null, RectF(x + pad, y + pad, x + cell - pad, y + cell - pad), p)
+                }
+            }
         }
         return bmp.asImageBitmap()
     }
+
+    /** A folder as an entry of the apps list / home grid, drawn by the look's own IconCell exactly like an app. */
+    internal fun entry(id: String, name: String, inside: List<LaunchApp>) = LaunchApp(name, FOLDER_PREFIX + id, icon(inside), system = true)
 }
 
 /** Which folder dialog is open: [pick] = choose a folder for this app, [open] = the folder's contents. */

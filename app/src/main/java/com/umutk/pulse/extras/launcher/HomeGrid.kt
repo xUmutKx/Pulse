@@ -64,7 +64,10 @@ import kotlin.math.abs
 /** One thing on the home grid: an app or a folder of apps. */
 internal sealed class HomeItem(val key: String) {
     class App(val app: LaunchApp) : HomeItem("app:" + app.pkg)
-    class Folder(val id: String, val name: String, val apps: List<LaunchApp>) : HomeItem("f:$id")
+    class Folder(val id: String, val name: String, val apps: List<LaunchApp>) : HomeItem("f:$id") {
+        /** The folder as an entry the look draws with its own IconCell: the same cell, icon box and label as an app. */
+        val app: LaunchApp by lazy { LauncherFolders.entry(id, name, apps) }
+    }
 }
 
 
@@ -102,7 +105,7 @@ internal fun HomeGrid(look: LauncherLook, state: LauncherState, visible: List<La
     val ctx = LocalContext.current
     val view = LocalView.current
     val density = LocalDensity.current.density
-    val items = remember(visible, LauncherPrefs.homeOrder, LauncherPrefs.folders, LauncherPrefs.folderOff) { resolveHome(visible) }
+    val items = remember(visible, LauncherPrefs.homeOrder, LauncherPrefs.folders, LauncherPrefs.folderOff, LauncherPrefs.folderStyle) { resolveHome(visible) }
     val landNow = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     val perPage = columns * (if (landNow && LauncherPrefs.landRows > 0) LauncherPrefs.landRows else LauncherPrefs.rows)
     var dragKey by remember { mutableStateOf<String?>(null) }
@@ -197,7 +200,7 @@ internal fun HomeGrid(look: LauncherLook, state: LauncherState, visible: List<La
                             ) {
                                 when (item) {
                                     is HomeItem.App -> look.IconCell(item.app, iconDp, Modifier.fillMaxWidth())
-                                    is HomeItem.Folder -> FolderCell(item, iconDp)
+                                    is HomeItem.Folder -> look.IconCell(item.app, iconDp, Modifier.fillMaxWidth())
                                 }
                             }
                         }
@@ -224,40 +227,13 @@ internal fun HomeGrid(look: LauncherLook, state: LauncherState, visible: List<La
             Box(Modifier.offset { IntOffset((finger.x - rootPos.x - sz * density / 2f).toInt(), (finger.y - rootPos.y - sz * density / 2f).toInt()) }.size(sz.dp).alpha(.92f)) {
                 when (val it = items.firstOrNull { x -> x.key == k }) {
                     is HomeItem.App -> LaunchAppPicture(it.app, sz.dp, T.panel, T.text)
-                    is HomeItem.Folder -> FolderBadge(it, sz)
+                    is HomeItem.Folder -> LaunchAppPicture(it.app, sz.dp, T.panel, T.text)
                     null -> {}
                 }
             }
         }
     }
     openFolder?.let { id -> items.firstOrNull { it is HomeItem.Folder && it.id == id }?.let { FolderDialog(it as HomeItem.Folder, state, open) { openFolder = null } } ?: run { openFolder = null } }
-}
-
-@Composable
-private fun FolderBadge(f: HomeItem.Folder, size: Float) {
-    val shape = RoundedCornerShape((size * .28f).dp)
-    Box(Modifier.size(size.dp).clip(shape).background(Color.White.copy(alpha = .22f)).border(1.dp, Color.White.copy(alpha = .35f), shape).padding((size * .09f).dp)) {
-        when (LauncherPrefs.folderStyle) {
-            // three in a row, the first biggest
-            "line" -> Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy((-size * .08f).dp)) { f.apps.take(3).forEach { LaunchAppPicture(it, (size * .4f).dp, T.panel, T.text) } }
-            // piled up: each a little further to the corner
-            "stack" -> f.apps.take(3).reversed().forEachIndexed { i, a -> Box(Modifier.align(Alignment.Center).offset(((i - 1) * size * .09f).dp, ((i - 1) * size * .09f).dp)) { LaunchAppPicture(a, (size * .5f).dp, T.panel, T.text) } }
-            else -> Column(verticalArrangement = Arrangement.spacedBy((size * .04f).dp)) {
-                f.apps.take(4).chunked(2).forEach { r ->
-                    Row(horizontalArrangement = Arrangement.spacedBy((size * .04f).dp)) { r.forEach { LaunchAppPicture(it, (size * .38f).dp, T.panel, T.text) } }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun FolderCell(f: HomeItem.Folder, iconDp: Int) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        FolderBadge(f, iconDp.toFloat())
-        if (LauncherPrefs.labels) Text(f.name, color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-            style = TextStyle(shadow = Shadow(Color.Black.copy(alpha = .7f), Offset(1f, 1f), 3f)), modifier = Modifier.padding(top = 4.dp))
-    }
 }
 
 /** An open folder: its name (editable) and its apps; a tap opens an app, a long press takes it out of the folder. */
@@ -331,7 +307,7 @@ private fun PageOverview(pages: List<List<HomeItem>>, current: Int, perPage: Int
                                         row.forEach { it2 ->
                                             when (it2) {
                                                 is HomeItem.App -> LaunchAppPicture(it2.app, 24.dp, T.panel, T.text)
-                                                is HomeItem.Folder -> Box(Modifier.size(24.dp).clip(RoundedCornerShape(7.dp)).background(T.text.copy(alpha = .2f)))
+                                                is HomeItem.Folder -> LaunchAppPicture(it2.app, 24.dp, T.panel, T.text)
                                             }
                                         }
                                     }
