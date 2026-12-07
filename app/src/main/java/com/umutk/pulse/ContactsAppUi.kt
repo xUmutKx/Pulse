@@ -1206,6 +1206,7 @@ private fun CtSettings(onBack: () -> Unit, onImport: () -> Unit, onExport: () ->
                 SetRow(ig(Icons.Outlined.Person), ctr("Name order", "Ad sırası"), nameOpts.first { it.first == CtPrefs.firstFirst }.second, { dlg = "order" })
                 SetRow(ig(Icons.Outlined.SortByAlpha), ctr("Sort by", "Sırala"), sortOpts.first { it.first == CtPrefs.sortBy }.second, { dlg = "sort" })
                 CtToggle(Icons.Outlined.Animation, ctr("Fade", "Solma"), CtPrefs.fade) { CtPrefs.fade = it; save() }
+                SetRow(ig(Icons.Outlined.Contacts), ctr("Save new contacts to", "Yeni kişileri kaydet"), CtPrefs.saveTo.takeIf { it.contains('|') }?.substringAfter('|') ?: ctr("Phone", "Telefon"), { dlg = "saveTo" })
             }
             sec(ctr("Names", "Adlar"), Icons.Outlined.Badge, false) {
             CtGlyph(Icons.Outlined.Edit, null, tint = T.sub)
@@ -1250,6 +1251,10 @@ private fun CtSettings(onBack: () -> Unit, onImport: () -> Unit, onExport: () ->
         "lang" -> SetPickDialog(ctr("Language", "Dil"), listOf("en" to "English", "tr" to "Türkçe"), CtPrefs.lang, { CtPrefs.lang = it; save() }, { dlg = "" })
         "order" -> SetPickDialog(ctr("Name order", "Ad sırası"), listOf(true to "Ada Lovelace", false to "Lovelace Ada"), CtPrefs.firstFirst, { CtPrefs.firstFirst = it; save() }, { dlg = "" })
         "sort" -> SetPickDialog(ctr("Sort by", "Sırala"), listOf("first" to ctr("First name", "Ad"), "last" to ctr("Surname", "Soyad")), CtPrefs.sortBy, { CtPrefs.sortBy = it; save() }, { dlg = "" })
+        "saveTo" -> {
+            val accs = remember { ctAccounts(ctx) }
+            SetPickDialog(ctr("Save new contacts to", "Yeni kişileri kaydet"), listOf("" to ctr("Phone", "Telefon")) + accs.map { (t, n) -> "$t|$n" to (if (t == "com.google") "Google · $n" else n) }, CtPrefs.saveTo, { CtPrefs.saveTo = it; save() }, { dlg = "" })
+        }
     }
 }
 

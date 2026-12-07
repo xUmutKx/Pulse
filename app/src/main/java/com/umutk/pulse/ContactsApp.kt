@@ -49,6 +49,8 @@ object CtPrefs {
     var firstFirst by mutableStateOf(true)
     var sortBy by mutableStateOf("first")
     var fade by mutableStateOf(true)
+    /** Where a new contact is saved: "" = the phone's own account, else "type|name" of an account (a Google account ...). */
+    var saveTo by mutableStateOf("")
     // extra name fields: shown in the editor / shown in names (an existing value always shows in the editor)
     var showPrefix by mutableStateOf(false); var showMiddle by mutableStateOf(false); var showSuffix by mutableStateOf(true); var showNick by mutableStateOf(false)
     var dispPrefix by mutableStateOf(false); var dispMiddle by mutableStateOf(false); var dispSuffix by mutableStateOf(false)
@@ -59,13 +61,13 @@ object CtPrefs {
         val p = sp(c)
         look = p.getString("look", "material") ?: "material"; dynamic = p.getBoolean("dynamic", true); accent = p.getInt("accent", -1)
         amoled = p.getBoolean("amoled", false); lang = p.getString("lang", "en") ?: "en"
-        firstFirst = p.getBoolean("firstFirst", true); sortBy = p.getString("sortBy", "first") ?: "first"; fade = p.getBoolean("fade", true)
+        firstFirst = p.getBoolean("firstFirst", true); sortBy = p.getString("sortBy", "first") ?: "first"; fade = p.getBoolean("fade", true); saveTo = p.getString("saveTo", "") ?: ""
         showPrefix = p.getBoolean("showPrefix", false); showMiddle = p.getBoolean("showMiddle", false); showSuffix = p.getBoolean("showSuffix", true); showNick = p.getBoolean("showNick", false)
         dispPrefix = p.getBoolean("dispPrefix", false); dispMiddle = p.getBoolean("dispMiddle", false); dispSuffix = p.getBoolean("dispSuffix", false)
     }
     fun save(c: Context) {
         sp(c).edit().putString("look", look).putBoolean("dynamic", dynamic).putInt("accent", accent).putBoolean("amoled", amoled)
-            .putString("lang", lang).putBoolean("firstFirst", firstFirst).putString("sortBy", sortBy).putBoolean("fade", fade)
+            .putString("lang", lang).putBoolean("firstFirst", firstFirst).putString("sortBy", sortBy).putBoolean("fade", fade).putString("saveTo", saveTo)
             .putBoolean("showPrefix", showPrefix).putBoolean("showMiddle", showMiddle).putBoolean("showSuffix", showSuffix).putBoolean("showNick", showNick)
             .putBoolean("dispPrefix", dispPrefix).putBoolean("dispMiddle", dispMiddle).putBoolean("dispSuffix", dispSuffix).apply()
         apply()
@@ -247,12 +249,28 @@ internal fun ctMoveToPhoneAccount(ctx: Context): Int = runCatching {
     moved
 }.getOrDefault(0)
 
+/**
+ * Every account the phone keeps contacts in (Google accounts, the phone's own, a SIM, WhatsApp is left out): the ones that have contacts or groups.
+ * Read from the contacts tables, so no accounts permission is needed.
+ */
+internal fun ctAccounts(ctx: Context): List<Pair<String, String>> = runCatching {
+    val out = LinkedHashSet<Pair<String, String>>()
+    for (uri in listOf(CC.RawContacts.CONTENT_URI, CC.Groups.CONTENT_URI)) {
+        ctx.contentResolver.query(uri, arrayOf(CC.RawContacts.ACCOUNT_TYPE, CC.RawContacts.ACCOUNT_NAME), "${CC.RawContacts.ACCOUNT_TYPE} IS NOT NULL", null, null)?.use { c ->
+            while (c.moveToNext()) { val t = c.getString(0) ?: continue; val n = c.getString(1) ?: t; if (!t.contains("whatsapp") && !t.contains("telegram") && !t.contains("signal")) out += t to n }
+        }
+    }
+    out.sortedWith(compareBy({ it.first != "com.google" }, { it.second }))
+}.getOrDefault(emptyList())
+
 /** Writes [d] (id 0 or no raws = new contact). Only the fields the editor shows are replaced; groups and other data stay. */
 internal fun ctSave(ctx: Context, d: CtDetail, photo: ByteArray?, clearPhoto: Boolean): Boolean = runCatching {
     val ops = ArrayList<ContentProviderOperation>()
     val isNew = d.raws.isEmpty()
     // a new contact goes into the phone's own account where the phone has one (Samsung's "Phone" account), so the dialer, WhatsApp and Beeper see and name it like any other
-    val acc = ctLocalAccount(ctx)
+    // the account chosen in Settings (when it is still on the phone), else the phone's own
+    val chosen = CtPrefs.saveTo.takeIf { it.contains('|') }?.let { it.substringBefore('|') to it.substringAfter('|') }?.takeIf { it in ctAccounts(ctx) }
+    val acc = chosen ?: ctLocalAccount(ctx)
     if (isNew) ops.add(ContentProviderOperation.newInsert(CC.RawContacts.CONTENT_URI).withValue(CC.RawContacts.ACCOUNT_TYPE, acc?.first).withValue(CC.RawContacts.ACCOUNT_NAME, acc?.second).build())
     else {
         val ids = d.raws.joinToString(",")

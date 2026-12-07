@@ -83,7 +83,7 @@
 - (jitter done) Suffix not shown in edit; list jitters sideways when scrolling.
 - WhatsApp photo sync like com.lb.contacts_sync (number match); photo sync broken; fast loading.
 - Google Drive backup: Pulse backup + contacts backup.
-- Save location: all Google accounts listed, choose default; "?" random saves fixed.
+- (done) Save location: all Google accounts listed, choose default; "?" random saves fixed.
 - (done: select all, delete, letter bubble, search above +) Select all, delete, export, duplicates merge; call history in contact; tap = mini row (call, message, ...); fast-scroll letter bubble; top 3x3 favourites; search button above +; simple app name; vnd.sec.contact.phone intent.
 
 ### Gallery
