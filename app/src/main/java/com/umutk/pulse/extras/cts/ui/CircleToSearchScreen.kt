@@ -1089,7 +1089,7 @@ fun CircleToSearchScreen(
         if (webScrolled && !webMerged && secs > 0) { kotlinx.coroutines.delay(secs * 1000L); webScrolled = false }
     }
     val ctsUi = remember { context.getSharedPreferences("cts_ui", android.content.Context.MODE_PRIVATE) }
-    var webMergedLayout by remember { mutableStateOf(ctsUi.getString("merged_layout", "stack") ?: "stack") }
+    var webMergedLayout by remember { mutableStateOf(ctsUi.getString("merged_layout", "own") ?: "own") }
     // the picked words' bounds: the sheet opens just under them so they stay readable; the sheet's top can be dragged
     var webSelBounds by remember { mutableStateOf<android.graphics.Rect?>(null) }
     var webSheetTop by remember { mutableStateOf<Float?>(null) }
@@ -2949,8 +2949,8 @@ fun CircleToSearchScreen(
                                 onSelectionBounds = { webSelBounds = it },
                                 onWebSearch = { query ->
                                     webScrolled = false
-                                    // Google opens at once (its own tab); the merged view stays one tap away
-                                    webMerged = false
+                                    // Pulse's own results page opens first (when it is the chosen layout); otherwise Google at once in its own tab
+                                    webMerged = webMergedLayout == "own"
                                     webOthersOff = !uiPreferences.getOthersOn()
                                     webSheetTop = null
                                     webSearchQuery = query
@@ -2958,6 +2958,8 @@ fun CircleToSearchScreen(
                                     val first = webSearchEngines.firstOrNull() ?: com.umutk.pulse.extras.cts.data.privacyEngineForText(query)
                                     showWebSearchPicker = false
                                     webSearchEngine = first
+                                    // its page is made behind the own view, so a result tapped there opens inside the sheet
+                                    if (!webSearchInitialized.contains(first)) webSearchInitialized.add(first)
                                 },
                             )
                         } else if (!instantOcrDone) {
@@ -4184,7 +4186,7 @@ fun CircleToSearchScreen(
                             if (webMerged) {
                                 Spacer(Modifier.width(6.dp))
                                 // the merged view's layouts, drawn as small diagrams
-                                listOf("stack", "single", "grid").forEach { lay ->
+                                listOf("own", "stack", "single", "grid").forEach { lay ->
                                     Box(
                                         Modifier.size(34.dp).clip(RoundedCornerShape(10.dp))
                                             .border(1.dp, if (webMergedLayout == lay) tabBorderSelected else Color.Transparent, RoundedCornerShape(10.dp))
@@ -4197,6 +4199,8 @@ fun CircleToSearchScreen(
                                             val w = size.width; val h = size.height
                                             fun box(x: Float, y: Float, bw: Float, bh: Float) = drawRoundRect(c, androidx.compose.ui.geometry.Offset(x, y), androidx.compose.ui.geometry.Size(bw, bh), r)
                                             when (lay) {
+                                                // Pulse's own page: a box on top (the answer), lines under it (the results)
+                                                "own" -> { box(0f, 0f, w, h * .4f); box(0f, h * .4f + g, w, h * .14f); box(0f, h * .62f + g, w * .8f, h * .14f); box(0f, h * .84f + g, w * .9f, h * .14f) }
                                                 "stack" -> { box(0f, 0f, w, h * .58f); box(0f, h * .58f + g, (w - g) / 2, h * .42f - g); box((w + g) / 2, h * .58f + g, (w - g) / 2, h * .42f - g) }
                                                 "single" -> { box(0f, 0f, w, (h - g) / 2); box(0f, (h + g) / 2, w, (h - g) / 2) }
                                                 else -> { val s2 = (w - g) / 2; box(0f, 0f, s2, s2); box(s2 + g, 0f, s2, s2); box(0f, s2 + g, s2, s2); box(s2 + g, s2 + g, s2, s2) }
@@ -4271,6 +4275,15 @@ fun CircleToSearchScreen(
                                 }
                                 val gap = 8.dp
                                 when (webMergedLayout) {
+                                    "own" -> CtsOwnResults(currentQuery, { c -> createPrivacyWebView(c) }) { url ->
+                                        // a result opens in the main source's page of this sheet
+                                        val eng = webSearchEngine ?: webSearchEngines.first()
+                                        webSearchEngine = eng
+                                        if (!webSearchInitialized.contains(eng)) webSearchInitialized.add(eng)
+                                        webMerged = false; webScrolled = false
+                                        val wv = webSearchViews[eng]
+                                        if (wv != null) wv.loadUrl(url) else ctsOpenInBrowser(context, url)
+                                    }
                                     "grid" -> Column(Modifier.fillMaxSize().padding(gap), verticalArrangement = Arrangement.spacedBy(gap)) {
                                         webSearchEngines.take(4).chunked(2).forEach { pair ->
                                             Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(gap)) {

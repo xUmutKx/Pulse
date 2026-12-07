@@ -23,7 +23,7 @@
 - Picking picture + text by mistake opens two CTS sheets (picture one white): one sheet, AMOLED.
 - Sometimes one text tap does nothing; search must open AMOLED.
 - Translate: small bar at the bottom "Detect language -> English" (tap to choose Turkish etc.); translation drawn over the text in place (like Lens), no popup.
-- Own results view (AMOLED): Google AI answer on top, image results below (expandable), the rest of Google results below; prompt line on top (ask about the picture / drawn region); answer language = query language; merged-results icon Fluent; source picker one collapsed row.
+- Own results view (AMOLED) (done for text search: question line, Google AI box in the question's language, images 1.5 rows expandable, Pulse-drawn web results; first layout of the merged tab, opens first): Google AI answer on top, image results below (expandable), the rest of Google results below; prompt line on top (ask about the picture / drawn region); answer language = query language; merged-results icon Fluent; source picker one collapsed row.
 - Simple (reader) version of each website by default.
 - Photo upload: pinch zoom; skew (document) correction when text found.
 - Stale old CTS shows after being killed; force-stop of Pulse leaves CTS dead until reopen; the Windows-key/"put the phone back" toggle needed - fix.
