@@ -116,3 +116,59 @@
 - (done) Calculator landscape: scientific keys without filling the whole screen.
 - (done) Emoji presets: fewer weather, more variety; random.
 - Unclear: "bispksee modülü" (file/photo picker replacement with Pulse?), "Android 2 support / watch rewrite".
+
+## Batch of 7 Dec (afternoon)
+
+### System / Pulse settings
+- Port Samsung Good Lock-style features (only those that work without Pixel/Samsung internals): status-bar icon tuning, Samsung "battery icon only" toggle back, update rows moved under quick panel.
+- Screen cover: usable instead of AOD; hold on screen -> draw a rectangle -> that area opens (see-through); double-tap inside closes the hole, double-tap outside closes the cover.
+- Neofetch Android ASCII: lines wrap/shift on the screen -> fix line width.
+- Display size (DPI) and animation scale settings; developer options in a simple, reversible way.
+- SetEdit-like editor inside Pulse (not launcher): normalised names, search, description per key; refresh our GUI.
+- iOS-like modes: choosing a mode changes theme, wallpaper, icons, widgets, widget photos (also from quick panel); per-mode widget picture picking; palette helper; more modes, lots of previews.
+- Nothing-like (ndot) icons by default in the icon pack; icon size; simple app-icon generator.
+- Notification LED.
+- Wear OS integrations.
+- Smart pixels.
+- Advanced adjustment page in mode (wallpaper/photo editing from artcrsft repos).
+- Battery/bug report screen: explain items, fix battery drain; services (CTS voice, CTS a11y, Supernova a11y, music, keyboard, Game menu) stay running 5 h -> stop when idle, restart on open.
+- Crash: NameNotFoundException com.amaze.filemanager in features.E.g (getPackageInfo) -> catch.
+- App manager: hidden (Game Hub) app sizes show 0.0 MB -> read size like Files does.
+
+### CTS
+- Landscape (while gaming): hold the bottom of the screen opens it; sheet only on the bottom-right side, full height; game blur off; floating keyboard in landscape by default (setting, off).
+- With normal keyboard open the search bar must stay visible.
+- Search-with icons bigger; default black/white drawn icons (no letters).
+- Remove Fluent icons from CTS: Material icons by default.
+- Image search: AI answer, then text results, images lower.
+- Own AI box: no Google page at all ("Webpage not available" / Google AI Mode page shown) -> fully our own, scrollable; hide master prompt text ("Explain briefly"); remove "Ask anything" bar; optional device/app info prompt (off by default).
+- Translate: all languages at once by default; bottom bar 10% higher; translate each detected block, skip frame artefacts.
+- No internet: own view (pull bar + search bar), no "Webpage not available"; save it.
+- Bookmark/notes saver shared by Pulse notes, keyboard, CTS and local AI.
+- Local AI: smaller but better models (uncensored and general).
+
+### Keyboard
+- Clipboard: copying the same text again must update the one item (screenshot shows 3 copies).
+- White (light) theme for SwiftKey, Samsung, Google, Material looks.
+- Emoji page: space types the invisible char "ㅤ".
+- Learn/block popup on long-press of a suggestion: smaller touch area, block on the right, learn on the left.
+- Material look rework (key rules, AMOLED touch) for the separate apps.
+
+### Code editor / Game Hub
+- Local AI in code editor: master prompt for code, long output, suggestions; sees my code; suggestion popup like VS Code while typing; dual pane in landscape; preview pane on the right as a slide-out popup.
+- Choosing a language fixes the file extension; home shows "Code editor" banner (one wide row) for projects; long-press delete works.
+- Game Hub in-game menu: one page; brightness/volume sliders like the Files size slider, container behind; hiding games works even with Game Hub notifications off.
+- Game Hub original bookshelf view back from old versions (when WGPU is off).
+- Windows 11 look: theme background translucent.
+
+### Launcher (Supernova)
+- Drawer folder vs app grid size mismatch (screenshot: folder rows misaligned).
+- Drawer drag: replace with home-screen drag code; up/down swipe gesture actions in drawer too.
+- Long-press extra actions off by default; enable per app in edit; same in Windows looks' right-click menu; custom intent/action per app; also via gestures.
+- Gesture picker: 8-direction preview, pick direction by drawing.
+
+### Files / Music / Apps
+- Files recents scrolls by itself: start at the beginning, only scroll when the user scrolls, reset on close.
+- Music: Apple Music animated artwork + Spotify Canvas (sp_dc login with cookie, WebView login), YT Music too; on by default when available; settings text as given.
+- Separate apps became LSPosed modules -> fix (only needed metadata); each app's logo on the release page; release page cleanup (separate apps + notes only).
+- Separate apps keep only Material look, drop other look assets (13 MB) and state it.
