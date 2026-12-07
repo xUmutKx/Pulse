@@ -114,6 +114,8 @@ import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.QrCode
@@ -3125,11 +3127,12 @@ fun CircleToSearchScreen(
                             haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                             showMenu = true
                         }) {
-                            Icon(
-                                Icons.Default.MoreVert,
-                                contentDescription = stringResource(R.string.cts_cd_menu),
-                                tint = Color.White
-                            )
+                            // three thin dots, lighter than the filled Material icon
+                            val cd = stringResource(R.string.cts_cd_menu)
+                            androidx.compose.foundation.Canvas(Modifier.size(20.dp).semantics { contentDescription = cd }) {
+                                val r = 1.5.dp.toPx(); val gap = 5.dp.toPx()
+                                for (k in -1..1) drawCircle(Color.White, r, androidx.compose.ui.geometry.Offset(size.width / 2, size.height / 2 + k * gap))
+                            }
                         }
 
                         androidx.compose.material3.DropdownMenu(
