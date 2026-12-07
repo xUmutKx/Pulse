@@ -27,6 +27,8 @@ object LockLyricsOverlay {
     private var box: LinearLayout? = null
     private var now: TextView? = null
     private var next: TextView? = null
+    /** The lines after the one sung (as many as the setting asks, 0 to 4). */
+    private val more = ArrayList<TextView>()
     private var host: Context? = null
     private var lastSung = -1
     private var params: WindowManager.LayoutParams? = null
@@ -58,9 +60,12 @@ object LockLyricsOverlay {
     /** The PIN entry was left (back to the lock screen) a while ago: the lyrics come back. */
     fun maybeLift() { if (suppressed && android.os.SystemClock.elapsedRealtime() - suppressedAt > 30_000L) suppressed = false }
 
-    /** Shows the window (or updates its two lines). Returns false when no window can be drawn (no accessibility layer, no overlay permission). */
-    fun show(ctx: Context, current: String, upcoming: String?, sung: Int = -1): Boolean {
+    /** Shows the window (or updates its lines): the one sung and [upcoming] after it. Returns false when no window can be drawn (no accessibility layer, no overlay permission). */
+    fun show(ctx: Context, current: String, upcoming: List<String>, sung: Int = -1): Boolean {
         val app = ctx.applicationContext
+        val want = LiveLyrics.lockLines(app) - 1
+        // the number of lines changed in the settings: the window is made again with that many
+        if (box != null && more.size != want) hide(app)
         if (box == null && !add(app)) return false
         // the place follows the setting at once, also while the window is up
         val lp = params
@@ -73,16 +78,31 @@ object LockLyricsOverlay {
         // a line is set only when it changed: the window is not laid out again on every tick
         // the size follows the setting at once, also while the window is up
         val fs = fontSize(app)
-        if (now != null && kotlin.math.abs(now!!.textSize / (app.resources.displayMetrics.scaledDensity.takeIf { it > 0f } ?: 1f) - fs) > .6f) { now?.textSize = fs; next?.textSize = fs - 4f }
-        // a new line fades in instead of jumping in, and the window keeps its height (the views reserve their lines), so nothing shifts on the screen
+        if (now != null && kotlin.math.abs(now!!.textSize / (app.resources.displayMetrics.scaledDensity.takeIf { it > 0f } ?: 1f) - fs) > .6f) { now?.textSize = fs; more.forEach { it.textSize = fs - 4f } }
         // with word times the words sung are white and the ones to come dimmer, so the line fills as it is sung
         val shown: CharSequence = if (sung >= 0) LiveLyrics.sungSpan(current, sung, Color.WHITE, 0x88FFFFFF.toInt()) else current
-        if (now?.text?.toString() != current) { now?.let { v -> v.animate().cancel(); v.alpha = 0f; v.text = shown; v.animate().alpha(1f).setDuration(240).start() }; lastSung = sung }
-        else if (sung != lastSung) { now?.text = shown; lastSung = sung }
-        val n = upcoming?.takeIf { it.isNotBlank() }
-        val nt = n.orEmpty()
-        if (next?.text?.toString() != nt) { next?.let { v -> v.animate().cancel(); v.alpha = 0f; v.text = nt; v.animate().alpha(1f).setStartDelay(120).setDuration(240).start() } }
-        next?.visibility = View.VISIBLE
+        val changed = now?.text?.toString() != current
+        if (changed) {
+            // a new line comes in the way chosen (as LockArt): the lines move up like a list, fade, zoom, or just change
+            val anim = LiveLyrics.lockAnim(app)
+            val d = app.resources.displayMetrics.density
+            val all = listOfNotNull(now) + more
+            all.forEach { v -> v.animate().cancel() }
+            now?.text = shown
+            more.forEachIndexed { i, v -> v.text = upcoming.getOrNull(i).orEmpty() }
+            when (anim) {
+                "none" -> all.forEach { it.alpha = 1f; it.translationY = 0f; it.scaleX = 1f; it.scaleY = 1f }
+                "fade" -> all.forEachIndexed { i, v -> v.alpha = 0f; v.translationY = 0f; v.animate().alpha(1f).setStartDelay(i * 60L).setDuration(260).start() }
+                "zoom" -> all.forEachIndexed { i, v -> v.alpha = 0f; v.scaleX = .86f; v.scaleY = .86f; v.translationY = 0f
+                    v.animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(i * 50L).setDuration(280).setInterpolator(android.view.animation.OvershootInterpolator(1.4f)).start() }
+                else -> all.forEachIndexed { i, v -> v.alpha = if (i == 0) .4f else .2f; v.translationY = 22 * d
+                    v.animate().alpha(1f).translationY(0f).setStartDelay(i * 40L).setDuration(320).setInterpolator(android.view.animation.DecelerateInterpolator()).start() }
+            }
+            lastSung = sung
+        } else {
+            if (sung != lastSung) { now?.text = shown; lastSung = sung }
+            more.forEachIndexed { i, v -> val t = upcoming.getOrNull(i).orEmpty(); if (v.text?.toString() != t) v.text = t }
+        }
         return true
     }
 
@@ -128,21 +148,24 @@ object LockLyricsOverlay {
             setTextColor(Color.WHITE); textSize = size; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; maxLines = 3; minLines = 2
             setShadowLayer(6f, 0f, 2f, 0xE6000000.toInt())
         }
-        val b = TextView(base).apply {
-            setTextColor(0x88FFFFFF.toInt()); textSize = size - 4f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; maxLines = 2; minLines = 1
-            setShadowLayer(6f, 0f, 2f, 0xE6000000.toInt())
-            setPadding(0, (4 * d.density).toInt(), 0, 0)
-        }
         l.addView(a, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-        l.addView(b, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        // the lines after it (the setting: 1 to 5 lines in all), each a little dimmer than the one before
+        val extra = (LiveLyrics.lockLines(app) - 1).coerceIn(0, 4)
+        val made = (0 until extra).map { i ->
+            TextView(base).apply {
+                setTextColor(android.graphics.Color.argb((0x88 - i * 0x18).coerceAtLeast(0x30), 255, 255, 255)); textSize = size - 4f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; maxLines = 2; minLines = 1
+                setShadowLayer(6f, 0f, 2f, 0xE6000000.toInt())
+                setPadding(0, (4 * d.density).toInt(), 0, 0)
+            }.also { l.addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)) }
+        }
         if (runCatching { wm.addView(l, lp) }.isFailure) return false
-        box = l; now = a; next = b; host = base
+        box = l; now = a; next = made.firstOrNull(); more.clear(); more.addAll(made); host = base
         return true
     }
 
     fun hide(ctx: Context) {
         val v = box ?: return
         runCatching { ((host ?: ctx.applicationContext).getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeView(v) }
-        box = null; now = null; next = null; host = null; params = null
+        box = null; now = null; next = null; more.clear(); host = null; params = null
     }
 }

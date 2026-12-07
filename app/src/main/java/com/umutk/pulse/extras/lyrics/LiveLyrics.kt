@@ -101,6 +101,19 @@ object LiveLyrics {
     /** The size of the lock screen lyrics in sp; 0 follows the lyrics size of the music player. */
     fun lockFont(c: Context): Int = prefs(c).getInt("lock_font", 0).let { if (it <= 0) 0 else it.coerceIn(12, 44) }
     fun setLockFont(c: Context, v: Int) = prefs(c).edit().putInt("lock_font", v).apply()
+    /** How many lines the lock screen shows: the one sung and the next ones (1 to 5, 2 by default; as LockArt 4.9). */
+    fun lockLines(c: Context): Int = prefs(c).getInt("lock_lines", 2).coerceIn(1, 5)
+    fun setLockLines(c: Context, v: Int) = prefs(c).edit().putInt("lock_lines", v.coerceIn(1, 5)).apply()
+    /** How a new line comes in on the lock screen: "up" (the lines move up like a list, the default), "fade", "zoom" or "none" (as LockArt). */
+    fun lockAnim(c: Context): String = prefs(c).getString("lock_anim", "up") ?: "up"
+    fun setLockAnim(c: Context, v: String) = prefs(c).edit().putString("lock_anim", v).apply()
+    /** The line at [posMs] and the [n] lines after it. */
+    fun linesFrom(r: LyricsResult?, posMs: Int, n: Int): List<String> {
+        val lines = r?.lines ?: return emptyList()
+        val i = lines.indexOfLast { it.timeMs <= posMs }
+        if (i < 0) return emptyList()
+        return lines.subList(i, minOf(lines.size, i + 1 + n)).map { it.text }
+    }
     fun lockTop(c: Context): Float = prefs(c).getFloat("lock_top", LOCK_ABOVE_BOTTOM).coerceIn(0.10f, 0.90f)
     fun setLockTop(c: Context, v: Float) = prefs(c).edit().putFloat("lock_top", v.coerceIn(0.10f, 0.90f)).apply()
 
@@ -278,6 +291,8 @@ class LiveLyricsTicker(private val ctx: Context, private val engine: MusicPlayer
     private val STILL_MS = 15_000L
     /** The song whose line the lock screen shows. */
     private var lockFor: String? = null
+    /** No window could be drawn over the lock screen (no accessibility layer, no overlay permission): the lyrics notification shows the lines there instead. */
+    private var lockFallback = false
 
     private suspend fun tick() {
         // with the screen off the notification and the lock screen lines are not visible: no lookup, no notify (each notify wakes the system UI)
@@ -293,7 +308,7 @@ class LiveLyricsTicker(private val ctx: Context, private val engine: MusicPlayer
         if (st.isPlaying) lastPlayedAt = android.os.SystemClock.elapsedRealtime()
         // a paused song keeps the lyrics note five seconds, then it goes (it comes back with the music)
         val recent = lastPlayedAt != 0L && android.os.SystemClock.elapsedRealtime() - lastPlayedAt < 5_000L
-        if (LiveLyrics.separate(ctx) && st.current != null && (st.isPlaying || recent)) {
+        if ((LiveLyrics.separate(ctx) || (lockFallback && lockedNow())) && st.current != null && (st.isPlaying || recent)) {
             val res = LiveLyrics.resultFor(ctx, st.current!!)
             val pos = engine.positionMs + AHEAD_MS
             val trio = LiveLyrics.lineAt(res, pos)
@@ -319,7 +334,11 @@ class LiveLyricsTicker(private val ctx: Context, private val engine: MusicPlayer
             val cl = LiveLyrics.currentLine(res, pos)
             val sung = if (cl != null && cl.words.isNotEmpty() && LiveLyrics.wordSync(ctx)) LiveLyrics.sungChars(cl, pos) else -1
             // a gap between two lines keeps the last one on screen instead of blinking the window out
-            if (lines != null && lines.second.isNotBlank()) { LockLyricsOverlay.show(ctx, lines.second, lines.third, sung); lockFor = cur.path }
+            if (lines != null && lines.second.isNotBlank()) {
+                val more = LiveLyrics.linesFrom(res, pos, LiveLyrics.lockLines(ctx) - 1).drop(1).filter { it.isNotBlank() }
+                lockFallback = !LockLyricsOverlay.show(ctx, lines.second, more, sung)
+                lockFor = cur.path
+            }
             // a new song: the line of the one before is taken off at once instead of staying until the new song's first line is sung
             else if (lockFor != cur.path) { LockLyricsOverlay.hide(ctx); lockFor = null }
         } else { LockLyricsOverlay.hide(ctx); lockFor = null }
@@ -456,6 +475,8 @@ private fun LiveLyricsPage(onBack: () -> Unit) {
     var wordSync by remember { mutableStateOf(LiveLyrics.wordSync(c)) }
     var minL by remember { mutableStateOf(LiveLyrics.minLines(c)) }
     var lockFont by remember { mutableStateOf(LiveLyrics.lockFont(c)) }
+    var lockLines by remember { mutableStateOf(LiveLyrics.lockLines(c)) }
+    var lockAnim by remember { mutableStateOf(LiveLyrics.lockAnim(c)) }
     var emph by remember { mutableStateOf(LiveLyrics.emphasis(c)) }
     // where the lock screen window starts (the preview and the slider share it)
     var top by remember { mutableStateOf(LiveLyrics.lockTop(c)) }
@@ -492,6 +513,16 @@ private fun LiveLyricsPage(onBack: () -> Unit) {
                 Text(tr("Least lines to show", "Gösterilecek en az satır"), color = T.sub, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(1, 2, 3).forEach { n -> PChip(minL == n, "$n") { minL = n; LiveLyrics.setMinLines(c, n) } }
+                }
+                Text(tr("Lines on the lock screen", "Kilit ekranında satır"), color = T.sub, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    (1..5).forEach { n -> PChip(lockLines == n, "$n") { lockLines = n; LiveLyrics.setLockLines(c, n) } }
+                }
+                Text(tr("New line", "Yeni satır"), color = T.sub, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("up" to tr("Move up", "Yukarı kay"), "fade" to tr("Fade", "Soldur"), "zoom" to tr("Zoom", "Yakınlaş"), "none" to tr("None", "Yok")).forEach { (k, n) ->
+                        PChip(lockAnim == k, n) { lockAnim = k; LiveLyrics.setLockAnim(c, k) }
+                    }
                 }
                 // two places to start from, then a slider to move the window the rest of the way
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
