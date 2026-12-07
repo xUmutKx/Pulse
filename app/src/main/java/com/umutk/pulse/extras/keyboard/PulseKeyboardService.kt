@@ -207,7 +207,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             // an older copy the system never told the keyboard about still goes into the clipboard list (not the bar), unless it is there already
             val old = clip.getItemAt(0).takeIf { it.uri == null }?.text?.toString()?.trim().orEmpty()
             if (old.isNotEmpty()) scope.launch(Dispatchers.IO) {
-                if (ClipStore.load(this@PulseKeyboardService).none { it.image == null && it.text == old }) {
+                if (ClipStore.load(this@PulseKeyboardService).none { it.image == null && ClipStore.sameText(it.text, old) }) {
                     val l = ClipStore.addText(this@PulseKeyboardService, old)
                     withContext(Dispatchers.Main) { st.clipItems = l }
                 }
@@ -294,7 +294,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             // a copied picture whose text part is only a stand-in ("?", the object mark) is not a text: it is never offered as one (it showed as a "?")
             if (t0 != null && t0.trim().let { it.isEmpty() || it == "?" || it.all { ch -> ch == '\uFFFC' || ch == '?' } }) return
             val t = t0?.let { KbLinks.clean(it) }?.also { c -> if (c != t0) { lastClipSig = "clean|" + c.take(200); runCatching { clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("link", c)) } } } ?: t0
-            if (!t.isNullOrEmpty()) { if (st.clipItems.none { it.image == null && it.text == t }) st.clipItems = listOf(ClipItem(-System.nanoTime(), t, null, System.currentTimeMillis(), false)) + st.clipItems
+            if (!t.isNullOrEmpty()) { st.clipItems.firstOrNull { it.image == null && ClipStore.sameText(it.text, t) }.let { had -> st.clipItems = listOf(ClipItem(had?.id ?: -System.nanoTime(), t, null, System.currentTimeMillis(), had?.pinned == true, had?.src)) + st.clipItems.filter { it !== had } }
                 shotItem = null; shotVideo = null; st.shotVideo = false; st.shotFile = ""; st.shotThumb = null; quickClip = t; quickAt = SystemClock.uptimeMillis(); quickLeft = 1; quickPinned = false; st.quickPinned = false; armQuick(); updateSuggestions()
                 // the clipboard list is written off the main thread: a long copy (a page, a log) took seconds to save there, or failed, and the bar's quick paste never showed
                 scope.launch(Dispatchers.IO) { runCatching { ClipStore.addText(this@PulseKeyboardService, t) }.getOrNull()?.let { l -> withContext(Dispatchers.Main) { st.clipItems = l } } }
@@ -319,7 +319,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         if (s != null) { shotPinned = true; st.clipItems = ClipStore.togglePin(this, s.id); st.quickPinned = true; return }
         val q = quickClip ?: return
         quickPinned = true
-        val it = ClipStore.load(this).firstOrNull { it.image == null && it.text == q }
+        val it = ClipStore.load(this).firstOrNull { it.image == null && ClipStore.sameText(it.text, q) }
         if (it != null && !it.pinned) st.clipItems = ClipStore.togglePin(this, it.id)
         st.quickPinned = true
     }
@@ -2528,7 +2528,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                     takeClip(false)
                     scope.launch(Dispatchers.IO) {
                         val copied = runCatching { clipboard?.primaryClip?.getItemAt(0)?.text?.toString()?.trim() }.getOrNull().orEmpty()
-                        val item = ClipStore.load(this@PulseKeyboardService).firstOrNull { it.image == null && it.text == copied && !it.pinned } ?: return@launch
+                        val item = ClipStore.load(this@PulseKeyboardService).firstOrNull { it.image == null && ClipStore.sameText(it.text, copied) && !it.pinned } ?: return@launch
                         val l = ClipStore.togglePin(this@PulseKeyboardService, item.id)
                         withContext(Dispatchers.Main) { st.clipItems = l; android.widget.Toast.makeText(this@PulseKeyboardService, com.umutk.pulse.tr("Copied and pinned", "Kopyalandı ve sabitlendi"), android.widget.Toast.LENGTH_SHORT).show() }
                     }

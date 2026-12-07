@@ -58,8 +58,24 @@ object ClipStore {
         // a picture whose own copy is gone (the app's storage was cleared, a cleaner took it) would stay as an empty tile: it leaves the list, pinned or not
         val keep = items.filter { (it.pinned || it.time >= (if (it.image != null) imgLimit else limit)) && !(checkGone && it.src != null && originalGone(c, it.src)) && (it.image == null || File(it.image).let { f -> f.isFile && f.length() > 0 }) }
         if (keep.size != items.size) { drop(c, items - keep.toSet()); items = keep; write(c) }
-        // the same text or the same picture copied again shows once (the newest), even when it came from another app or file
-        return sorted(items).distinctBy { sameKey(it) }
+        // the same text or the same picture copied again is one item (the newest time, pinned when any copy was): copies already saved are merged for good
+        val merged = collapse(items)
+        if (merged.size != items.size) { drop(c, items.filter { it.image != null && merged.none { m -> m.image == it.image } }); items = merged; write(c) }
+        return sorted(items)
+    }
+
+    /** One item per text (spaces, invisible marks and Unicode forms not counted) or picture: the newest copy's text and time, the oldest id, the pin kept. */
+    private fun collapse(l: List<ClipItem>): List<ClipItem> {
+        val groups = LinkedHashMap<String, MutableList<ClipItem>>()
+        l.forEach { groups.getOrPut(sameKey(it)) { mutableListOf() }.add(it) }
+        if (groups.size == l.size) return l
+        return groups.values.map { g ->
+            if (g.size == 1) g[0] else {
+                val newest = g.maxByOrNull { it.time }!!
+                val keepId = g.minByOrNull { it.id }!!.id
+                ClipItem(keepId, newest.text, newest.image, newest.time, g.any { it.pinned }, newest.src ?: g.firstNotNullOfOrNull { it.src })
+            }
+        }
     }
 
     private val headKeys = java.util.concurrent.ConcurrentHashMap<String, String>()
@@ -102,7 +118,12 @@ object ClipStore {
         return i >= short * 6 / 10
     }
 
-    private fun squash(s: String) = s.replace(Regex("\\s+"), " ").trim()
+    private val invisible = Regex("[\\p{Cf}\\u00AD\\u034F\\u115F\\u1160\\u3164\\uFFA0\\uFE0E\\uFE0F]")
+    private val anySpace = Regex("[\\s\\p{Z}\\u0085]+")
+    /** The text as compared: one Unicode form (NFC), invisible marks (zero-width, BOM, soft hyphen, filler) out, every kind of space or line break one space, no ends. */
+    fun squash(s: String): String = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFC).replace("\r\n", "\n").replace(invisible, "").replace(anySpace, " ").trim()
+    /** True when two clipboard texts are the same copy. */
+    fun sameText(a: String, b: String): Boolean = a == b || squash(a) == squash(b)
 
     @Synchronized fun addText(c: Context, t: String): List<ClipItem> {
         read(c)
@@ -111,17 +132,21 @@ object ClipStore {
         val now = System.currentTimeMillis()
         // the same text, and (merge on, the default) every shorter copy the new one grows out of: the part copied first, or a copy of a few minutes
         // ago that the new one holds whole (the start the same and more around it); only the new, whole text is kept
-        val gone = items.filter { it.image == null && !it.pinned || it.image == null && it.text == text }.filter { old ->
+        val n = squash(text)
+        if (n.isEmpty()) return load(c)
+        // the same text (pinned or not) is always the one item; the looser merges below never touch a pinned one
+        val gone = items.filter { it.image == null }.filter { old ->
             // spaces and line breaks are not counted (a text written on and copied again often has one more or one less)
-            val o = squash(old.text); val n = squash(text)
-            old.text == text || o == n || (KeyboardPrefs.mergeClipPrefixes && o.length >= 4 && o.length < n.length &&
+            val o = squash(old.text)
+            if (old.pinned) return@filter o == n
+            o == n || (KeyboardPrefs.mergeClipPrefixes && o.length >= 4 && o.length < n.length &&
                 (n.startsWith(o) || (now - old.time < 10 * 60_000L && n.contains(o)))) ||
                 // a new version of the same text (edited and copied again within 10 minutes): it takes the old one's place instead of a fourth and fifth copy
                 (KeyboardPrefs.mergeClipPrefixes && !old.pinned && now - old.time < 10 * 60_000L && sameDraft(o, n))
         }
         // the same thing copied twice in a row (Circle to Search copies the text and then the text once more, a part of it or with a line around it): a text of the last
         // two minutes that already holds the new one whole stays the one item (it only moves to the top), so one copy makes one item
-        val nsq = squash(text)
+        val nsq = n
         val holder = items.filter { it.image == null && it.id !in gone.map { g -> g.id } && now - it.time < 120_000L }.maxByOrNull { it.time }
             ?.takeIf { KeyboardPrefs.mergeClipPrefixes && nsq.length >= 2 && squash(it.text).let { o -> o.length > nsq.length && o.contains(nsq) } }
         if (holder != null) {
@@ -129,7 +154,9 @@ object ClipStore {
             write(c); return load(c)
         }
         val keepPin = gone.any { it.pinned }
-        items = items.filter { it !in gone } + ClipItem(now, text, null, now, keepPin)
+        // the item that held this very text keeps its id (a shortcut or an open menu still points at it); it only gets the new time and goes to the top
+        val same = gone.filter { squash(it.text) == n }.minByOrNull { it.id }
+        items = items.filter { it !in gone } + ClipItem(same?.id ?: now, text, null, now, keepPin, same?.src)
         trim(c); write(c)
         return load(c)
     }
