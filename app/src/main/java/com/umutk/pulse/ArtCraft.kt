@@ -117,6 +117,7 @@ object ArtCraft {
                     .map { Item(appName(it.getString("name")), it.getString("name"), it.getString("browser_download_url"), it.optLong("size"), runCatching { java.time.Instant.parse(it.optString("updated_at")).toEpochMilli() }.getOrDefault(0L)) }
                     .sortedByDescending { it.size }.distinctBy { it.app }
                 ui {
+                    runCatching { androidx.core.content.ContextCompat.getDrawable(c, R.drawable.launch_studio)?.toBitmap(192, 192)?.let { b -> icons[STUDIO.app] = b.asImageBitmap(); colors[STUDIO.app] = dominant(b) } }
                     items.clear(); items.addAll(list); tag = rel.optString("tag_name"); notes = rel.optString("body"); status = ""
                     list.forEach { item -> val f = fileFor(c, item); if (f.exists()) readIcon(c, f, item.app) }
                 }
@@ -282,7 +283,17 @@ object ArtCraft {
      * The state of an app: its APK is on the phone and/or the app is installed (found by package name). An installed app is "Update available" when the release was
      * published after the app was last installed or updated, even if the new APK is not downloaded yet.
      */
+    /** PhotoCraft, FilmCraft and SoundCraft are one entry: Pulse's Studio, their mini versions built in (installed from the start). */
+    val STUDIO_APPS = setOf("photocraft", "filmcraft", "soundcraft")
+    val STUDIO = Item("Studio", "pulse-studio", "", 0L)
+    fun isStudio(item: Item) = item.file == STUDIO.file
+    /** The list as shown: Studio first, the three Craft apps it holds left out (their full builds are on Studio's page). */
+    fun shown(): List<Item> = if (items.isEmpty()) emptyList() else listOf(STUDIO) + items.filter { it.app.lowercase() !in STUDIO_APPS }
+    fun studioFull(): List<Item> = items.filter { it.app.lowercase() in STUDIO_APPS }
+    fun openStudio(c: Context) = com.umutk.pulse.launchExtra(c, "com.umutk.pulse.ExtraToolActivity", "studio")
+
     fun stateOf(c: Context, item: Item): State {
+        if (isStudio(item)) return State.INSTALLED
         val pm = c.packageManager
         val f = fileFor(c, item)
         val fileNew = fileIsCurrent(f, item)
@@ -325,6 +336,7 @@ object ArtCraft {
 
     /** One tap: download, then install or update, then open. */
     fun tap(c: Context, item: Item) {
+        if (isStudio(item)) { openStudio(c); return }
         val f = fileFor(c, item)
         when (stateOf(c, item)) {
             State.NONE -> download(c, item)

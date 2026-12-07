@@ -154,7 +154,8 @@ internal val CRAFT_APPS get() = listOf(
 @Composable
 fun StudioScreen(back: () -> Unit, app: String = "") {
     val c = LocalContext.current
-    LaunchedEffect(Unit) { CraftView.load(c) }
+    // read before the first frame: the home did not open grey first and black after
+    remember { CraftView.load(c) }
     var cur by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(app) }
     // a file opened from the gallery or a player picks its app
     LaunchedEffect(StudioFile.uri, StudioFile.blank) { if (StudioFile.isOpen) cur = when (StudioFile.kind) { "image" -> "photo"; "audio" -> "sound"; else -> "film" } }
@@ -188,9 +189,12 @@ fun StudioScreen(back: () -> Unit, app: String = "") {
 private fun CraftHome(a: CraftApp, onHome: () -> Unit, onNew: () -> Unit, onOpen: () -> Unit) {
     val pal = craftPal(when (a.key) { "film" -> CRAFT_FILM; "sound" -> CRAFT_SOUND; else -> CRAFT_PHOTO })
     val newLabel = when (a.key) { "photo" -> tr("New document…", "Yeni belge…"); "film" -> tr("New project…", "Yeni proje…"); else -> tr("New recording…", "Yeni kayıt…") }
+    val ctx = LocalContext.current
     val menus = listOf(CrMenu(tr("File", "Dosya"), listOf(
         CrItem(newLabel, if (a.key == "sound") "mic" else "file-plus") { onNew() },
         CrItem(tr("Open…", "Aç…"), "folder-open") { onOpen() },
+    )), CrMenu(tr("View", "Görünüm"), listOf(
+        CrItem(tr("AMOLED black", "AMOLED siyah"), "moon", checked = CraftView.amoled) { CraftView.setAmoled(ctx, !CraftView.amoled) },
     )))
     CraftShell(pal, a.name, "", menus, onHome) {
         Canvas(Modifier.fillMaxSize()) {

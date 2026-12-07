@@ -98,17 +98,17 @@ fun ArtScreen() {
         if (ArtCraft.status.isNotEmpty()) Text(ArtCraft.status, color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
         if (ArtCraft.view == "list") {
             LazyColumn(Modifier.fillMaxSize().padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(ArtCraft.items, key = { it.file }) { item -> ArtCard(item, tick) { detail = it } }
+                items(ArtCraft.shown(), key = { it.file }) { item -> ArtCard(item, tick) { detail = it } }
             }
         } else {
             LazyVerticalGrid(GridCells.Fixed(ArtCraft.columns), Modifier.fillMaxSize().padding(top = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                gridItems(ArtCraft.items, key = { it.file }) { item -> ArtTile(item, tick) { detail = it } }
+                gridItems(ArtCraft.shown(), key = { it.file }) { item -> ArtTile(item, tick) { detail = it } }
             }
         }
     }
     if (settings) ArtSettings { settings = false }
-    detail?.let { item -> ArtDetail(item) { detail = null } }
+    detail?.let { item -> if (ArtCraft.isStudio(item)) StudioDetail(tick, { detail = it }) { detail = null } else ArtDetail(item) { detail = null } }
 }
 
 /** The app's colour from its icon, or the look's text colour before the icon is known. */
@@ -260,4 +260,32 @@ private fun ArtSettings(close: () -> Unit) {
             }
         } },
         confirmButton = { TextButton(close) { Text(tr("Close", "Kapat")) } })
+}
+
+
+/** Studio's page: the mini PhotoCraft, FilmCraft and SoundCraft are built into Pulse (installed); their full apps can be downloaded under them. */
+@Composable
+private fun StudioDetail(tick: Int, openItem: (ArtCraft.Item) -> Unit, onClose: () -> Unit) {
+    val c = LocalContext.current
+    BackHandler(onBack = onClose)
+    Column(Modifier.fillMaxSize().background(T.bg).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable { onClose() }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 22.dp) }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            appIcon(ArtCraft.STUDIO, 96.dp)
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Studio", color = T.text, fontSize = 26.sp, fontFamily = artFont())
+                Text(tr("Installed · mini PhotoCraft, FilmCraft and SoundCraft", "Yüklü · mini PhotoCraft, FilmCraft ve SoundCraft"), color = T.sub, fontSize = 13.sp)
+            }
+        }
+        ArtButton(ArtCraft.STUDIO)
+        val full = ArtCraft.studioFull()
+        if (full.isNotEmpty()) {
+            Text(tr("Full apps", "Tam uygulamalar"), color = T.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+            full.forEach { item -> ArtCard(item, tick) { openItem(it) } }
+        }
+    }
 }

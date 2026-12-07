@@ -339,6 +339,8 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
+    "image" to tr("ArtCraft: Photo, Film and SoundCraft are one Studio entry, installed; Studio AMOLED black by default.", "ArtCraft: Photo, Film ve SoundCraft tek Studio öğesi, yüklü; Studio varsayılan AMOLED siyah."),
+    "search" to tr("Circle to Search: screenshots above recents, scrolling photos, smoother picture search.", "Circle to Search: ekran görüntüleri son fotoğrafların üstünde, kayan fotoğraflar, daha akıcı görsel arama."),
     "search" to tr("Circle to Search: the source is picked from Google AI's title, layouts folded on the right, Turkish highlights.", "Circle to Search: kaynak Google AI başlığından seçilir, düzenler sağda katlı, Türkçe vurgular."),
     "download" to tr("Updates: the 32-bit app updates to the 32-bit APK, every build to its own kind.", "Güncellemeler: 32-bit uygulama 32-bit APK'ya güncellenir, her sürüm kendi türüne."),
     "code" to tr("HTML pages: three.js pages work (modules, models, textures); HTML opens from other apps too.", "HTML sayfaları: three.js sayfaları çalışır (modüller, modeller, dokular); HTML başka uygulamalardan da açılır."),
