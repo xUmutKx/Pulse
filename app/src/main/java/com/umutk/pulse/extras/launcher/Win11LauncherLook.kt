@@ -220,9 +220,9 @@ class Win11LauncherLook : LauncherLook {
                             LazyVerticalGrid(GridCells.Fixed(cols), Modifier.fillMaxWidth().weight(1f)) {
                                 if (query.isBlank()) groupedApps(all).filter { groupOpen == null || it.first == groupOpen }.forEach { (g, apps) ->
                                     item(span = { GridItemSpan(cols) }) { Win11Heading(tr(g.en, g.tr), fg) }
-                                    items(apps, key = { it.pkg }) { app -> StartCell(app, state.iconDp, fg, tileC, Modifier.fillMaxWidth().clip(shape).appTap(state, app) { launch(app) }) }
+                                    items(apps, key = { it.pkg }) { app -> StartCell(app, state.iconDp, fg, tileC, Modifier.fillMaxWidth().clip(shape).drawerApp(state, app) { launch(app) }) }
                                 } else items(all, key = { it.pkg }) { app ->
-                                    StartCell(app, state.iconDp, fg, tileC, Modifier.fillMaxWidth().clip(shape).appTap(state, app) { launch(app) })
+                                    StartCell(app, state.iconDp, fg, tileC, Modifier.fillMaxWidth().clip(shape).drawerApp(state, app) { launch(app) })
                                 }
                             }
                         }

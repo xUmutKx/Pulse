@@ -108,9 +108,9 @@ internal fun HomeGrid(look: LauncherLook, state: LauncherState, visible: List<La
     val items = remember(visible, LauncherPrefs.homeOrder, LauncherPrefs.folders, LauncherPrefs.folderOff, LauncherPrefs.folderStyle) { resolveHome(visible) }
     val landNow = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     val perPage = columns * (if (landNow && LauncherPrefs.landRows > 0) LauncherPrefs.landRows else LauncherPrefs.rows)
-    var dragKey by remember { mutableStateOf<String?>(null) }
-    var finger by remember { mutableStateOf(Offset.Zero) }
-    var moved by remember { mutableFloatStateOf(0f) }
+    // the drag is the launcher's one home drag (HomeDrag): the drawer's apps are carried here by the same code
+    val dragKey = HomeDrag.key
+    val finger = HomeDrag.finger
     var rootPos by remember { mutableStateOf(Offset.Zero) }
     var rootW by remember { mutableFloatStateOf(0f) }
     var openFolder by remember { mutableStateOf<String?>(null) }
@@ -144,12 +144,15 @@ internal fun HomeGrid(look: LauncherLook, state: LauncherState, visible: List<La
         }
     }
 
-    fun drop() {
-        val dk = dragKey ?: return
-        dragKey = null
-        val dragged = items.firstOrNull { it.key == dk } ?: return
-        // a press that did not move: the app's menu
-        if (moved < 12f * density) { if (dragged is HomeItem.App) state.longPress(dragged.app); return }
+    /** Puts the carried thing down where the finger is. False when nothing is carried here. */
+    fun drop(): Boolean {
+        val dk = HomeDrag.key ?: return false
+        val fromDrawer = HomeDrag.outside
+        val finger = HomeDrag.finger
+        HomeDrag.key = null
+        val dragged = items.firstOrNull { it.key == dk } ?: fromDrawer?.let { HomeItem.App(it) } ?: return false
+        // an app of the drawer comes onto the home first (not hidden, and among the home's things)
+        if (fromDrawer != null) placeOnHome(ctx, fromDrawer)
         val target = rects.entries.firstOrNull { (k, r) -> k != dk && r.contains(finger) }?.key
         val order = items.map { it.key }.toMutableList()
         val targetItem = items.firstOrNull { it.key == target }
@@ -173,7 +176,11 @@ internal fun HomeGrid(look: LauncherLook, state: LauncherState, visible: List<La
                 commit(ctx, order)
             }
         }
+        return true
     }
+    // the drawer's drag drops through this grid (re-set every composition, so it sees the current items)
+    androidx.compose.runtime.SideEffect { HomeDrag.homeDrop = { drop() } }
+    DisposableEffect(Unit) { onDispose { HomeDrag.homeDrop = null } }
 
     Box(Modifier.fillMaxSize().onGloballyPositioned { rootPos = it.positionInRoot(); rootW = it.size.width.toFloat() }) {
         HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = dragKey == null) { p ->
@@ -186,17 +193,9 @@ internal fun HomeGrid(look: LauncherLook, state: LauncherState, visible: List<La
                             Box(
                                 Modifier.weight(1f).onGloballyPositioned { rects[k] = it.boundsInRoot() }.alpha(if (dragKey == k) .25f else 1f)
                                     .pointerInput(k) { detectTapGestures(onTap = { if (item is HomeItem.App) open(item.app) else if (item is HomeItem.Folder) openFolder = item.id }) }
-                                    .pointerInput(k) {
-                                        detectDragGesturesAfterLongPress(
-                                            onDragStart = { o ->
-                                                if (LauncherPrefs.haptic) view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
-                                                dragKey = k; moved = 0f; finger = (rects[k]?.topLeft ?: Offset.Zero) + o
-                                            },
-                                            onDrag = { c, d -> c.consume(); finger += d; moved += abs(d.x) + abs(d.y) },
-                                            onDragEnd = { drop() },
-                                            onDragCancel = { dragKey = null },
-                                        )
-                                    },
+                                    .homeDrag(k, if (item is HomeItem.App) item.app else (item as HomeItem.Folder).app, fromDrawer = false,
+                                        onMenu = { if (item is HomeItem.App) state.longPress(item.app) },
+                                        onDrop = { drop(); HomeDrag.clear() }),
                             ) {
                                 when (item) {
                                     is HomeItem.App -> look.IconCell(item.app, iconDp, Modifier.fillMaxWidth())
@@ -220,17 +219,6 @@ internal fun HomeGrid(look: LauncherLook, state: LauncherState, visible: List<La
                     if (i in chunks.indices && j in chunks.indices) { val t = chunks[i]; chunks[i] = chunks[j]; chunks[j] = t; commit(ctx, chunks.flatten()) }
                 },
                 onClose = { overview = false })
-        }
-        // the held item follows the finger
-        dragKey?.let { k ->
-            val sz = (iconDp * 1.2f)
-            Box(Modifier.offset { IntOffset((finger.x - rootPos.x - sz * density / 2f).toInt(), (finger.y - rootPos.y - sz * density / 2f).toInt()) }.size(sz.dp).alpha(.92f)) {
-                when (val it = items.firstOrNull { x -> x.key == k }) {
-                    is HomeItem.App -> LaunchAppPicture(it.app, sz.dp, T.panel, T.text)
-                    is HomeItem.Folder -> LaunchAppPicture(it.app, sz.dp, T.panel, T.text)
-                    null -> {}
-                }
-            }
         }
     }
     openFolder?.let { id -> items.firstOrNull { it is HomeItem.Folder && it.id == id }?.let { FolderDialog(it as HomeItem.Folder, state, open) { openFolder = null } } ?: run { openFolder = null } }

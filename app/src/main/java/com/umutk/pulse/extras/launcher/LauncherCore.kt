@@ -64,7 +64,10 @@ class LauncherState(val apps: List<LaunchApp>, val vertical: Boolean, val column
     val open: (LaunchApp) -> Unit, val longPress: (LaunchApp) -> Unit)
 
 /** A tap opens the app, a long press asks for its action sheet. Used by every look's icons, dock and drawer. */
-fun Modifier.appTap(state: LauncherState, app: LaunchApp, onTap: () -> Unit): Modifier = composed {
+fun Modifier.appTap(state: LauncherState, app: LaunchApp, onTap: () -> Unit): Modifier = appTap(state, app, true, onTap)
+
+/** [menu] false: the long press is left to another gesture (the drawer's apps are picked up by the home's drag, see [drawerApp]). */
+fun Modifier.appTap(state: LauncherState, app: LaunchApp, menu: Boolean, onTap: () -> Unit): Modifier = composed {
     // where the finger is in the window, so the long-press menu opens right there like a context menu
     var origin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
     val view = androidx.compose.ui.platform.LocalView.current
@@ -81,7 +84,18 @@ fun Modifier.appTap(state: LauncherState, app: LaunchApp, onTap: () -> Unit): Mo
                 "bounce" -> translationY = -22f * density * kotlin.math.sin(Math.PI.toFloat() * t)
             }
         }
-        .pointerInput(app.pkg) { detectTapGestures(onTap = { if (LauncherPrefs.iconAnim != "none" && !LauncherPrefs.classicWin) anim.launch { prog.snapTo(0f); prog.animateTo(1f, androidx.compose.animation.core.tween(300)) }; onTap() }, onLongPress = { if (LauncherPrefs.haptic) view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); LauncherSession.pressAt = origin + it; state.longPress(app) }) }
+        .pointerInput(app.pkg, menu) { detectTapGestures(onTap = { if (LauncherPrefs.iconAnim != "none" && !LauncherPrefs.classicWin) anim.launch { prog.snapTo(0f); prog.animateTo(1f, androidx.compose.animation.core.tween(300)) }; onTap() }, onLongPress = if (!menu) null else { at -> if (LauncherPrefs.haptic) view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); LauncherSession.pressAt = origin + at; state.longPress(app) }) }
+}
+
+/**
+ * An app of the apps list (drawer): a tap opens it; the long press is the home screen's own drag (HomeDrag): lifted without moving it
+ * opens the app's menu, carried away it closes the drawer and lands on the home where it is dropped. A folder keeps its menu.
+ */
+fun Modifier.drawerApp(state: LauncherState, app: LaunchApp, onTap: () -> Unit): Modifier = composed {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    if (isFolder(app) || app.pkg.startsWith("pulse:")) appTap(state, app, onTap)
+    else appTap(state, app, false, onTap)
+        .homeDrag("app:" + app.pkg, app, fromDrawer = true, onMenu = { state.longPress(app) }, onDrop = { dropFromDrawer(ctx) })
 }
 
 /** A tap opens the app; a long press asks for its menu only when [menuOnLongPress] (the desktop moves an icon with the long press, and opens the menu when the finger lifts without having moved it). */

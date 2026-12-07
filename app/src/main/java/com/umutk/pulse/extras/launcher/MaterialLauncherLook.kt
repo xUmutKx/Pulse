@@ -169,7 +169,7 @@ class MaterialLauncherLook(
                             item(key = "h$l") { Text(l, color = acc(), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 12.dp, top = 10.dp, bottom = 2.dp)) }
                             items(rs.size, key = { "r$l$it" }) { i ->
                                 Row(Modifier.fillMaxWidth()) {
-                                    rs[i].forEach { app -> Box(Modifier.weight(1f).appTap(state, app) { state.open(app); onClose() }) { IconCell(app, state.iconDp, Modifier.fillMaxWidth()) } }
+                                    rs[i].forEach { app -> Box(Modifier.weight(1f).drawerApp(state, app) { state.open(app); onClose() }) { IconCell(app, state.iconDp, Modifier.fillMaxWidth()) } }
                                     repeat(state.columns - rs[i].size) { Spacer(Modifier.weight(1f)) }
                                 }
                             }
@@ -198,7 +198,7 @@ class MaterialLauncherLook(
                         apps.chunked(state.columns).forEach { row ->
                             Row(Modifier.fillMaxWidth()) {
                                 row.forEach { app ->
-                                    Box(Modifier.weight(1f).appTap(state, app) { state.open(app); onClose() }) { IconCell(app, state.iconDp, Modifier.fillMaxWidth()) }
+                                    Box(Modifier.weight(1f).drawerApp(state, app) { state.open(app); onClose() }) { IconCell(app, state.iconDp, Modifier.fillMaxWidth()) }
                                 }
                                 repeat(state.columns - row.size) { Spacer(Modifier.weight(1f)) }
                             }

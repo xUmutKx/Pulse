@@ -144,7 +144,7 @@ internal object NovaMaterial {
     @Composable
     private fun AppRow(row: List<LaunchApp>, cols: Int, state: LauncherState, look: LauncherLook, onOpen: (LaunchApp) -> Unit) {
         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-            row.forEach { app -> Box(Modifier.weight(1f).appTap(state, app) { onOpen(app) }) { look.IconCell(app, state.iconDp, Modifier.fillMaxWidth()) } }
+            row.forEach { app -> Box(Modifier.weight(1f).drawerApp(state, app) { onOpen(app) }) { look.IconCell(app, state.iconDp, Modifier.fillMaxWidth()) } }
             repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
         }
     }

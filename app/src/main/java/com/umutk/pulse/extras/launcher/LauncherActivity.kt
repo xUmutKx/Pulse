@@ -730,8 +730,10 @@ private fun LauncherRoot(look: LauncherLook, apps: List<LaunchApp>) {
             ActionCenterPanel()
         }
         // Windows looks: the menu sits above the taskbar, which is inside the navigation-bar inset
-        if (LauncherSession.startOpen && look.ownSearch) look.StartMenu(state, { LauncherSession.startOpen = false }, Modifier.fillMaxSize().navigationBarsPadding())
-        else if (LauncherSession.startOpen) Column(Modifier.fillMaxSize().background(T.bg)) {
+        // an app carried out of the drawer (the home's drag): the drawer stays composed so the finger's gesture goes on, but see-through and over nothing
+        val drawerAlpha = Modifier.graphicsLayer { alpha = if (HomeDrag.drawerHidden) 0f else 1f }
+        if (LauncherSession.startOpen && look.ownSearch) look.StartMenu(state, { LauncherSession.startOpen = false }, Modifier.fillMaxSize().then(drawerAlpha).navigationBarsPadding())
+        else if (LauncherSession.startOpen) Column(Modifier.fillMaxSize().then(drawerAlpha).background(T.bg)) {
             Box(Modifier.statusBarsPadding()) { DrawerSearch(query) { query = it } }
             Box(Modifier.weight(1f).fillMaxWidth()) { look.StartMenu(state, { LauncherSession.startOpen = false }, Modifier.fillMaxSize()) }
         }
@@ -742,6 +744,7 @@ private fun LauncherRoot(look: LauncherLook, apps: List<LaunchApp>) {
         if (LauncherSession.searchOpen) QuickSearch(state) { LauncherSession.searchOpen = false }
         actionFor?.let { app -> AppActionDialog(app, autoDock) { actionFor = null } }
         deskItemFor?.let { app -> DesktopItemMenu(app, open) { deskItemFor = null } }
+        HomeDragLayer(iconDp)
     }
 }
 
