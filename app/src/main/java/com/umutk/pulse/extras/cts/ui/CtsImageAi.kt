@@ -218,6 +218,29 @@ internal fun CtsImageAi(bmp: Bitmap, makeWeb: (android.content.Context) -> WebVi
                 }
             }
         }
+        // the web about what the picture shows: the best match's title searched on Google, DuckDuckGo, Brave and Mojeek, woven together
+        val about = matches?.firstOrNull { it.title.length > 3 }?.title
+        if (about != null) {
+            var web by remember(about) { mutableStateOf<CtsOwnData.Page?>(null) }
+            LaunchedEffect(about) { web = runCatching { CtsOwnData.load(about) }.getOrNull() }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                PIcon("globe", sub, 18.dp); Spacer(Modifier.width(8.dp))
+                Text(tr("On the web", "Web'de"), color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            }
+            val hits = web?.hits.orEmpty().take(12)
+            if (web == null) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), color = link, trackColor = line)
+            hits.forEach { h ->
+                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp).clip(RoundedCornerShape(18.dp)).background(card).clickable { ctsOpenInBrowser(ctx, h.url) }.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        coil.compose.AsyncImage("https://icons.duckduckgo.com/ip3/${h.host}.ico", null, Modifier.size(16.dp).clip(RoundedCornerShape(4.dp)))
+                        Spacer(Modifier.width(8.dp))
+                        Text(h.host, color = sub, fontSize = 12.sp, maxLines = 1)
+                    }
+                    Text(h.title, color = link, fontSize = 15.sp, maxLines = 2, modifier = Modifier.padding(top = 4.dp))
+                    if (h.snippet.isNotBlank()) Text(h.snippet, color = sub, fontSize = 13.sp, maxLines = 3, modifier = Modifier.padding(top = 3.dp))
+                }
+            }
+        }
         Spacer(Modifier.height(24.dp))
     }
 }

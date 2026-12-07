@@ -63,7 +63,7 @@ import java.net.URLEncoder
 internal object CtsOwnData {
     class Hit(val title: String, val url: String, val snippet: String, val host: String, val src: MutableSet<String> = linkedSetOf())
     class Pic(val thumb: String, val full: String, val page: String, val title: String = "", val source: String = "")
-    class Page(val hits: List<Hit>, val pics: List<Pic>, val abstract: String, val abstractSrc: String)
+    class Page(val hits: List<Hit>, val pics: List<Pic>, val abstract: String, val abstractSrc: String, val by: Map<String, List<Hit>> = emptyMap())
 
     private val http by lazy { okhttp3.OkHttpClient.Builder().callTimeout(12, java.util.concurrent.TimeUnit.SECONDS).build() }
     private const val UA = "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36"
@@ -94,7 +94,10 @@ internal object CtsOwnData {
 
     private fun clean(s: String) = android.text.Html.fromHtml(s, android.text.Html.FROM_HTML_MODE_LEGACY).toString().trim()
 
-    suspend fun load(q: String): Page = cache[q] ?: withContext(Dispatchers.IO) {
+    /** The sources the page can show alone (with their logos); "All" weaves them together. Google is the default. */
+    val SOURCES = listOf("Google" to "google.com", "DuckDuckGo" to "duckduckgo.com", "Brave" to "search.brave.com", "Mojeek" to "mojeek.com")
+
+    suspend fun load(q0: String): Page = CtsLinkFix.fix(q0).let { q -> cache[q] ?: withContext(Dispatchers.IO) {
         coroutineScope {
             val tr = isTurkish(q)
             val enc = URLEncoder.encode(q, "UTF-8")
@@ -106,9 +109,10 @@ internal object CtsOwnData {
             val pics = async { pictures(enc, tr) }
             val abs = async { instant(enc) }
             val (a, src) = abs.await()
-            Page(weave(listOf("Google" to g.await(), "DuckDuckGo" to web.await(), "Brave" to br.await(), "Mojeek" to mj.await())), pics.await(), a, src).also { if (it.hits.isNotEmpty() || it.pics.isNotEmpty()) cache[q] = it }
+            val lists = listOf("Google" to g.await(), "DuckDuckGo" to web.await(), "Brave" to br.await(), "Mojeek" to mj.await())
+            Page(weave(lists), pics.await(), a, src, lists.associate { (n, l) -> n to l.onEach { it.src += n } }).also { if (it.hits.isNotEmpty() || it.pics.isNotEmpty()) cache[q] = it }
         }
-    }
+    } }
 
     private fun hostOf(u: String) = runCatching { android.net.Uri.parse(u).host.orEmpty().removePrefix("www.") }.getOrDefault("")
     private fun key(u: String) = u.substringAfter("://").removePrefix("www.").trimEnd('/').substringBefore('#').lowercase()
@@ -210,7 +214,10 @@ internal object CtsOwnData {
 
 @Composable
 internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> WebView, onOpen: (String) -> Unit) {
-    val ink = Color.White; val sub = Color(0xFFB0B0B0); val card = Color(0xFF111111); val line = Color(0xFF262626); val link = Color(0xFF8AB4F8)
+    // Material 3 on AMOLED: black page, tonal surface cards, Google-blue links
+    val ink = Color(0xFFE8EAED); val sub = Color(0xFF9AA0A6); val card = Color(0xFF16181B); val line = Color(0xFF2A2D31); val link = Color(0xFF8AB4F8)
+    // which source's results are listed: Google by default, "All" weaves every source
+    var source by remember(query) { mutableStateOf("Google") }
     var ask by remember(query) { mutableStateOf("") }
     // what the AI box answers: the search itself, or the question asked about it on the line above
     // a word or two alone: the AI is asked what it is (the search below stays the plain words)
@@ -249,6 +256,21 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                 listOf(tr("All", "Tümü"), tr("Visual matches", "Görsel eşleşmeler"), tr("Web", "Web")).forEachIndexed { i, t ->
                     Text(t, color = if (tab == i) Color.Black else ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(if (tab == i) link else card).border(1.dp, if (tab == i) link else line, RoundedCornerShape(16.dp)).clickable { tab = i }.padding(horizontal = 14.dp, vertical = 7.dp))
+                }
+            }
+        }
+        // the sources, each with its logo: Google first (the default), all of them woven, or one of the others alone
+        if (tab != 1) item(key = "sources") {
+            androidx.compose.foundation.lazy.LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 10.dp)) {
+                val all = listOf("All" to "") + CtsOwnData.SOURCES
+                items(all, key = { "src_" + it.first }) { (name, host) ->
+                    val on = source == name
+                    Row(Modifier.clip(RoundedCornerShape(20.dp)).background(if (on) Color(0xFF263449) else card).border(1.dp, if (on) link else line, RoundedCornerShape(20.dp)).clickable { source = name }.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (host.isEmpty()) PIcon("search", if (on) link else sub, 16.dp)
+                        else coil.compose.AsyncImage("https://icons.duckduckgo.com/ip3/$host.ico", name, Modifier.size(16.dp).clip(RoundedCornerShape(4.dp)))
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (name == "All") tr("All", "Tümü") else name, color = if (on) link else ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                    }
                 }
             }
         }
@@ -329,15 +351,17 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                     }
                 }
             }
-            if (tab != 1) items(p.hits, key = { "h_" + it.url }) { h ->
-                Column(Modifier.fillMaxWidth().clickable { onOpen(h.url) }.padding(horizontal = 16.dp, vertical = 10.dp)) {
+            val shownHits = if (source == "All") p.hits else p.by[source].orEmpty().ifEmpty { p.hits }
+            if (tab != 1) items(shownHits, key = { "h_" + it.url }) { h ->
+                // each result a tonal card (Material 3), the link opens inside CTS
+                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp).clip(RoundedCornerShape(18.dp)).background(card).clickable { onOpen(h.url) }.padding(horizontal = 14.dp, vertical = 12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         coil.compose.AsyncImage("https://icons.duckduckgo.com/ip3/${h.host}.ico", null, Modifier.size(16.dp).clip(RoundedCornerShape(4.dp)))
                         Spacer(Modifier.width(8.dp))
                         Text(h.host, color = sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                         Spacer(Modifier.width(8.dp))
                         // which sources found it
-                        h.src.forEach { s -> Text(s.take(1), color = Color.Black, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 3.dp).size(15.dp).clip(RoundedCornerShape(8.dp)).background(srcColor(s)).padding(top = 1.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
+                        if (source == "All") h.src.forEach { s -> Text(s.take(1), color = Color.Black, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 3.dp).size(15.dp).clip(RoundedCornerShape(8.dp)).background(srcColor(s)).padding(top = 1.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
                     }
                     Text(h.title, color = link, fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
                     if (h.snippet.isNotBlank()) Text(h.snippet, color = sub, fontSize = 13.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
@@ -431,5 +455,25 @@ internal fun CtsAnswerText(text: String, tall: Boolean) {
     androidx.compose.foundation.text.selection.SelectionContainer {
         Text(text, color = Color.White, fontSize = 15.sp, lineHeight = 22.sp, maxLines = if (open) Int.MAX_VALUE else 12, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 14.dp).padding(bottom = 14.dp))
+    }
+}
+
+/** Web addresses the text recognition misread ("reddit.cCom", "site.c0m", "x,com", "www .y.com") are put right before they are shown, searched or opened. */
+internal object CtsLinkFix {
+    private val com = Regex("""([A-Za-z0-9-]{2,})\s?[.,]\s?[cC][cC]?\s?[oO0][mMn]{1,2}\b""")
+    private val corn = Regex("""([A-Za-z0-9-]{2,})[.,]corn\b""")
+    private val org = Regex("""([A-Za-z0-9-]{2,})\s?[.,]\s?[oO0][rR][gGq]\b""")
+    private val net = Regex("""([A-Za-z0-9-]{2,})\s?[.,]\s?[nN][eE3][tT]\b""")
+    private val www = Regex("""\b[wW]{3,4}\s?[.,]\s?""")
+    private val scheme = Regex("""\b(https?)\s?:\s?/\s?/\s?""", RegexOption.IGNORE_CASE)
+    fun fix(s: String): String {
+        if (s.isBlank()) return s
+        var t = scheme.replace(s) { it.groupValues[1].lowercase() + "://" }
+        t = www.replace(t, "www.")
+        t = corn.replace(t) { it.groupValues[1] + ".com" }
+        t = com.replace(t) { it.groupValues[1] + ".com" }
+        t = org.replace(t) { it.groupValues[1] + ".org" }
+        t = net.replace(t) { it.groupValues[1] + ".net" }
+        return t
     }
 }

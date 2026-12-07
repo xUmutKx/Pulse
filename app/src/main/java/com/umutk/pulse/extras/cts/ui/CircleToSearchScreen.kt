@@ -1283,7 +1283,7 @@ fun CircleToSearchScreen(
         // Group recognized words into lines; phone matches map into
         // the line's union bounds by character ratio, like before.
         sourceWords.groupBy { it.lineIndex }.forEach { (_, lineWords) ->
-            val lineText = lineWords.joinToString(" ") { it.text }
+            val lineText = CtsLinkFix.fix(lineWords.joinToString(" ") { it.text })
             var left = Float.MAX_VALUE
             var top = Float.MAX_VALUE
             var right = -Float.MAX_VALUE
@@ -3465,7 +3465,7 @@ fun CircleToSearchScreen(
                                         // Group recognized words into lines; phone matches map into
                                         // the line's union bounds by character ratio, like before.
                                         sourceWords.groupBy { it.lineIndex }.forEach { (_, lineWords) ->
-                                            val lineText = lineWords.joinToString(" ") { it.text }
+                                            val lineText = CtsLinkFix.fix(lineWords.joinToString(" ") { it.text })
                                             var left = Float.MAX_VALUE
                                             var top = Float.MAX_VALUE
                                             var right = -Float.MAX_VALUE
