@@ -337,8 +337,18 @@ private fun CanvasPane(key: String, track: Track, onDismiss: () -> Unit, onDone:
         title = { Text("Canvas") },
         text = {
             Column {
-                Text(tr("A short looping video for this song, shown in place of the cover.", "Bu şarkı için kapağın yerinde dönen kısa bir video."))
-                Spacer(Modifier.height(10.dp))
+                // the song's canvas itself, playing here (its own video first, then the Apple Music / Spotify one)
+                val show = com.umutk.pulse.extras.music.TrackCanvas.get(ctx, key) ?: art
+                if (show != null) {
+                    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().padding(bottom = 10.dp), contentAlignment = Alignment.Center) {
+                        androidx.compose.foundation.layout.Box(Modifier.width(150.dp).height(266.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))) {
+                            com.umutk.pulse.extras.music.ArtCanvasLayer(show, true, Modifier.fillMaxSize(), dim = false)
+                        }
+                    }
+                } else {
+                    Text(tr("A short looping video for this song, shown in place of the cover.", "Bu şarkı için kapağın yerinde dönen kısa bir video."))
+                    Spacer(Modifier.height(10.dp))
+                }
                 Text(
                     when { has -> tr("Now: your video", "Şu an: senin videon"); !allOn -> tr("Now: the cover (canvas is off everywhere)", "Şu an: kapak (canvas her yerde kapalı)")
                         artOn -> tr("Now: the song's canvas (Apple Music / Spotify)", "Şu an: şarkının canvas'ı (Apple Music / Spotify)"); art != null && removed -> tr("Now: the cover (canvas removed)", "Şu an: kapak (canvas kaldırıldı)"); ytOn -> tr("Now: the YouTube video", "Şu an: YouTube videosu"); yt -> tr("Now: the cover (video removed)", "Şu an: kapak (video kaldırıldı)"); else -> tr("Now: the cover", "Şu an: kapak") },

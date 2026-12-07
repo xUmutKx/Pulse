@@ -16,6 +16,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -93,8 +96,35 @@ object ArtCanvas {
 
     /** The short clip kept on the phone for the canvas at [url] (the first seconds, no sound). */
     fun clipOf(c: Context, url: String): java.io.File = java.io.File(java.io.File(c.filesDir, "canvas_clips").apply { mkdirs() }, Integer.toHexString(url.hashCode()) + "_" + url.length + ".mp4")
-    /** The canvas to play: its clip on the phone when it has one, else the address. */
-    private fun local(c: Context, url: String?): String? = url?.let { u -> clipOf(c, u).takeIf { it.length() > 0 }?.let { Uri.fromFile(it).toString() } ?: u }
+    /** A canvas that hardly moves is kept as one picture instead of a video (less data, less room). */
+    fun stillOf(c: Context, url: String): java.io.File = java.io.File(clipOf(c, url).path.removeSuffix(".mp4") + ".jpg")
+    /** The canvas to play: its picture or clip on the phone when it has one, else the address. */
+    private fun local(c: Context, url: String?): String? = url?.let { u -> stillOf(c, u).takeIf { it.length() > 0 }?.let { Uri.fromFile(it).toString() } ?: clipOf(c, u).takeIf { it.length() > 0 }?.let { Uri.fromFile(it).toString() } ?: u }
+
+    /**
+     * Looks at the kept clip: when its frames barely differ (a colour drifting a little), one frame is kept as a picture and the clip is removed.
+     * Blocking; returns true when the clip became a picture.
+     */
+    fun stillIfStatic(c: Context, url: String): Boolean {
+        val f = clipOf(c, url); if (f.length() == 0L) return false
+        val r = android.media.MediaMetadataRetriever()
+        return runCatching {
+            r.setDataSource(f.path)
+            val dur = (r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 3000L).coerceAtLeast(500L)
+            val small = (0..5).mapNotNull { i -> r.getFrameAtTime(dur * 1000L * i / 6, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC)?.let { b -> android.graphics.Bitmap.createScaledBitmap(b, 24, 24, true).also { if (it !== b) b.recycle() } } }
+            if (small.size < 3) return@runCatching false
+            // the largest mean difference between the first frame and any later one, per channel, out of 255
+            val px = { b: android.graphics.Bitmap -> IntArray(24 * 24).also { b.getPixels(it, 0, 24, 0, 0, 24, 24) } }
+            val a0 = px(small[0])
+            val diff = small.drop(1).maxOf { b -> val a = px(b); var s = 0L; for (i in a.indices) { val p = a0[i]; val q = a[i]; s += kotlin.math.abs((p shr 16 and 255) - (q shr 16 and 255)) + kotlin.math.abs((p shr 8 and 255) - (q shr 8 and 255)) + kotlin.math.abs((p and 255) - (q and 255)) }; s / (a.size * 3.0) }
+            small.forEach { it.recycle() }
+            if (diff > 7.0) return@runCatching false
+            val frame = r.getFrameAtTime(dur * 500L, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC) ?: return@runCatching false
+            val out = stillOf(c, url); val tmp = java.io.File(out.path + ".part")
+            tmp.outputStream().use { frame.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, it) }; frame.recycle()
+            if (tmp.length() > 0 && tmp.renameTo(out)) { f.delete(); true } else { tmp.delete(); false }
+        }.getOrDefault(false).also { runCatching { r.release() } }
+    }
 
     private val saving = java.util.Collections.synchronizedSet(HashSet<String>())
     /**
@@ -105,7 +135,7 @@ object ArtCanvas {
     fun saveClip(c: Context, url: String) {
         if (!url.startsWith("http")) return
         val f = clipOf(c, url)
-        if (f.length() > 0 || !saving.add(url)) return
+        if (f.length() > 0 || stillOf(c, url).length() > 0 || !saving.add(url)) return
         val tmp = java.io.File(f.path + ".part").apply { delete() }
         runCatching {
             val item = MediaItem.Builder().setUri(url)
@@ -115,6 +145,7 @@ object ArtCanvas {
                 .addListener(object : androidx.media3.transformer.Transformer.Listener {
                     override fun onCompleted(composition: androidx.media3.transformer.Composition, exportResult: androidx.media3.transformer.ExportResult) {
                         if (tmp.length() > 0) tmp.renameTo(f) else tmp.delete(); saving.remove(url)
+                        if (f.length() > 0) Thread { if (stillIfStatic(c.applicationContext, url)) version.intValue++ }.start()
                     }
                     override fun onError(composition: androidx.media3.transformer.Composition, exportResult: androidx.media3.transformer.ExportResult, exportException: androidx.media3.transformer.ExportException) {
                         tmp.delete(); saving.remove(url)
@@ -387,8 +418,19 @@ object ArtCanvas {
 /** The song's moving art (Spotify Canvas or Apple Music motion art), silent and looping, filling the page behind the player and dimmed. Nothing when the song has none. */
 @OptIn(UnstableApi::class)
 @Composable
-fun ArtCanvasLayer(u: String, playing: Boolean, modifier: Modifier = Modifier) {
+fun ArtCanvasLayer(u: String, playing: Boolean, modifier: Modifier = Modifier, dim: Boolean = true) {
     val ctx = LocalContext.current
+    // a canvas kept as a picture: shown still, drifting very slowly while the song plays
+    if (u.endsWith(".jpg")) {
+        val bmp by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, u) { value = withContext(Dispatchers.IO) { runCatching { android.graphics.BitmapFactory.decodeFile(Uri.parse(u).path)?.asImageBitmap() }.getOrNull() } }
+        val tr = androidx.compose.animation.core.rememberInfiniteTransition(label = "still")
+        val z by tr.animateFloat(1f, 1.08f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(14000), androidx.compose.animation.core.RepeatMode.Reverse), label = "z")
+        Box(modifier.fillMaxSize()) {
+            bmp?.let { androidx.compose.foundation.Image(it, null, Modifier.fillMaxSize().graphicsLayer { val k = if (playing) z else 1f; scaleX = k; scaleY = k }, contentScale = androidx.compose.ui.layout.ContentScale.Crop) }
+            if (dim) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .45f)))
+        }
+        return
+    }
     val player = remember(ctx) { ExoPlayer.Builder(ctx).build().apply { volume = 0f; repeatMode = Player.REPEAT_MODE_ONE } }
     DisposableEffect(player) { onDispose { player.release() } }
     LaunchedEffect(u) {
@@ -400,7 +442,7 @@ fun ArtCanvasLayer(u: String, playing: Boolean, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxSize()) {
         AndroidView({ c -> PlayerView(c).apply { useController = false; this.player = player; resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM; setShutterBackgroundColor(android.graphics.Color.TRANSPARENT) } },
             Modifier.fillMaxSize(), update = { it.player = player })
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .45f)))
+        if (dim) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .45f)))
     }
 }
 
