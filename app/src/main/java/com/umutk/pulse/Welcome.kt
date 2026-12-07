@@ -339,14 +339,12 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "download" to tr("Download and update notifications show a download icon (no more >_).", "İndirme ve güncelleme bildirimlerinde indirme ikonu (artık >_ yok)."),
-    "palette" to tr("Download manager and install window in AMOLED black by default.", "İndirme yöneticisi ve kurulum penceresi varsayılan olarak AMOLED siyah."),
-    "check" to tr("Pulse's own update no longer shows the Xposed box.", "Pulse'un kendi güncellemesinde artık Xposed kutusu çıkmıyor."),
-    "search" to tr("Launcher search: Search with off by default, larger icons.", "Başlatıcı araması: Search with varsayılan kapalı, ikonlar daha büyük."),
-    "apps" to tr("Launcher drawer: hold and move apps again, also inside folders; folder names stay; apps and folders the same size.", "Başlatıcı çekmecesi: uygulamalar yine basılı tutup taşınır, klasör içinde de; klasör adları kalır; uygulama ve klasörler aynı boyda."),
-    "search" to tr("Circle to Search: text and pictures are searched at once, the picture search opens on its AI page.", "Circle to Search: metin ve görseller anında aranır, görsel araması AI sayfasıyla açılır."),
-    "globe" to tr("Circle to Search: picture results on Pulse's own page like text, sources folded into one button.", "Circle to Search: görsel sonuçları metin gibi Pulse'un kendi sayfasında, kaynaklar tek düğmede."),
-    "star" to tr("Circle to Search: one search line, real highlights in the AI answer, Material loading shape.", "Circle to Search: tek arama çubuğu, AI cevabında gerçek vurgu, Material yükleme şekli."),
+    "keyboard" to tr("Keyboard: the old key press is back, long suggestions on two lines, one clipboard item per text, light themes.", "Klavye: eski tuş basma geri geldi, uzun öneriler iki satırda, her metin tek pano öğesi, açık temalar."),
+    "search" to tr("Circle to Search: AI answer on top of All again, pictures listed downward, an opened photo goes to the AI first.", "Circle to Search: AI cevabı yine Tümü'nün en üstünde, görseller aşağı doğru, açılan foto önce AI'a gider."),
+    "image" to tr("Studio: the original ArtCraft apps (PhotoCraft, FilmCraft, SoundCraft) open full screen from Studio.", "Stüdyo: orijinal ArtCraft uygulamaları (PhotoCraft, FilmCraft, SoundCraft) Stüdyo'dan tam ekran açılır."),
+    "rotate" to tr("Rotation tile: a fixed angle is held.", "Döndürme kutucuğu: sabit açı korunur."),
+    "play" to tr("YouTube: the progress cat is never cut; smooth home, channel names.", "YouTube: ilerleme kedisi kesilmez; akıcı ana sayfa, kanal adları."),
+    "tune" to tr("SetEdit scroll bar; Debloater shows all apps by default; shorter ⋮ menu.", "SetEdit kaydırma çubuğu; Debloater varsayılan tüm uygulamalar; daha kısa ⋮ menü."),
 )
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
