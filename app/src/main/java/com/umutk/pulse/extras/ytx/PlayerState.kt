@@ -465,6 +465,8 @@ class PlayerState(private val scope: CoroutineScope) {
                     d.related.forEach { known[it.id] = it }
                     if (!d.playable) error = "No playable stream was found for this video."
                     else if (startPlayback) startPlayback(d.item)
+                    // while this one loads, the one most likely to come next is found and its first seconds are cached, so it starts at once
+                    prefetchNext(d)
 
                     scope.launch(kotlinx.coroutines.Dispatchers.IO) {
                         val dislikes = fetchDislikeCount(item.id)
@@ -641,6 +643,24 @@ class PlayerState(private val scope: CoroutineScope) {
     // the songs played lately: the next song after the end is never one of them (A, B, A, B ... over and over before)
     private val musicPlayed = ArrayDeque<String>()
     private fun notRecent(id: String) = id !in musicPlayed
+
+    /** The video (or song) that will most likely play after [d]: its stream is looked up and its start written to the cache. */
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    private fun prefetchNext(d: VideoDetails) {
+        val currId = d.item.id
+        val next = (if (isMusicMode) musicQueue.firstOrNull() else queue.firstOrNull())
+            ?: d.related.filter { it.id != currId && !(isMusicMode && MusicDislikes.has(it.id)) }.let { l ->
+                if (isMusicMode) l.firstOrNull { isMusicTrack(it) && notRecent(it.id) } ?: l.firstOrNull()
+                else l.firstOrNull { it.channel.equals(d.item.channel, ignoreCase = true) } ?: l.firstOrNull()
+            } ?: return
+        scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            kotlinx.coroutines.delay(1500) // the opened one goes first
+            val info = runCatching { StreamCache.getOrLoad(next.id) }.getOrNull() ?: return@launch
+            val p = StreamSelection.pick(info)
+            val ctx = YTXTubeApplication.appContext
+            listOfNotNull(p.video?.content, p.audio?.content, p.muxed?.content).filter { it.isNotBlank() && it.startsWith("http") }.take(2).forEach { MediaCache.warm(ctx, it) }
+        }
+    }
 
     private fun autoPlayNext() {
         val curr = current ?: return

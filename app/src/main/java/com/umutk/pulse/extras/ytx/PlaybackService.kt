@@ -496,10 +496,8 @@ private class SponsorSkipper(private val player: ExoPlayer) : Player.Listener {
 
 @OptIn(UnstableApi::class)
 private class YouTubeMediaSourceFactory(context: Context) : MediaSource.Factory {
-    private val dataSourceFactory: DataSource.Factory = DefaultDataSource.Factory(
-        context,
-        OkHttpDataSource.Factory(Net.client).setUserAgent(Net.USER_AGENT),
-    )
+    // through the shared disk cache: the next video's start, written there ahead while this one plays, is read from the phone
+    private val dataSourceFactory: DataSource.Factory = MediaCache.dataSourceFactory(context)
     private val fallback = DefaultMediaSourceFactory(dataSourceFactory)
 
     override fun setDrmSessionManagerProvider(provider: DrmSessionManagerProvider): MediaSource.Factory =

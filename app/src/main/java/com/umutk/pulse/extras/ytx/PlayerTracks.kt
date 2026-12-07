@@ -157,6 +157,17 @@ object MediaCache {
         return made
     }
 
+    /** The first [bytes] of [url] written to the cache in the background, so the video plays at once when it is opened (the next one, while this one plays). */
+    fun warm(context: Context, url: String, bytes: Long = 2L * 1024 * 1024) {
+        val f = dataSourceFactory(context) as? CacheDataSource.Factory ?: return
+        Thread {
+            runCatching {
+                val spec = androidx.media3.datasource.DataSpec.Builder().setUri(url).setPosition(0).setLength(bytes).build()
+                androidx.media3.datasource.cache.CacheWriter(f.createDataSource(), spec, null, null).cache()
+            }
+        }.apply { isDaemon = true; priority = Thread.MIN_PRIORITY }.start()
+    }
+
     fun release() {
         runCatching { cache?.release() }
         cache = null
