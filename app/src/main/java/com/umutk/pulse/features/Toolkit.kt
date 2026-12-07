@@ -158,6 +158,8 @@ private val tools = listOf(
     Tool("DNS and TTL", "DNS ve TTL", "globe", flow = true) { BypassTool() },
     Tool("Screen scale", "Ekran ölçeği", "scale") { ScreenScaleTool() },
     Tool("Resolution", "Çözünürlük", "fullscreen") { ResolutionTool() },
+    // every screen check in one place: dead pixels, touch, multi-touch, colour, uniformity, contrast, grid, response time, brightness, burn-in
+    Tool("Screen test", "Ekran testi", "fullscreen", wide = true) { ScreenTestTool() },
     Tool("Finder", "Bulucu", "search") { FinderTool() },
     Tool("Screen rotation", "Ekran yönü", "rotate") { RotationTool() },
     Tool("Show touches", "Dokunma noktaları", "touch") { FlagTool("show_touches", tr("Show a dot under every finger", "Her parmağın altında nokta göster")) },
