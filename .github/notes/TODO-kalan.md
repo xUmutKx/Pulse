@@ -6,7 +6,7 @@ Tam liste ve yapılanlar: `TODO-next.md`. Burada yalnız açık işler var; biti
 - Resim + metin yanlışlıkla seçilince iki sayfa açılıyor (resimli olan beyaz): tek sayfa olsun, AMOLED.
 - Bazen metne tek dokunuş bir şey yapmıyor; arama AMOLED açılmalı.
 - Çeviri: altta küçük bir çubuk "Dili algıla → İngilizce" (dokununca Türkçe vb.); çeviri metnin üstüne yerinde çizilsin (Lens gibi), açılır pencere yok.
-- Kendi sonuç görünümü: metin araması bitti; resim (Lens) araması için de aynısı.
+- Kendi sonuç görünümü: metin araması bitti (Google + DuckDuckGo + Brave + Mojeek birleşik, üstte Google AI, sesli okuma, tarayıcıda aç). Kalan: resim çizince aynı sayfa (üstte resimle ilgili soru kutusu, Google AI resimle, altta tüm kaynakların görselleri); Yandex (captcha istiyor).
 - Her sitenin sade (okuyucu) sürümü varsayılan olsun.
 - Fotoğraf yükleme: iki parmakla yakınlaştırma; metin bulunursa belge eğikliği düzeltme.
 - Kapatılınca eski CTS görünüyor; Pulse durdurmaya zorlanınca CTS yeniden açılana kadar ölü; Windows tuşu / "telefonu geri koy" anahtarı.
