@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.MovieFilter
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.PlayCircle
@@ -164,6 +165,8 @@ object ToolPlace {
         Tool("goodlock", "Good Lock", "Good Lock", "goodlock", true, "gridView", Icons.Outlined.Widgets, "extra"),
         // SetEdit-like system settings, an app of its own in Pulse (on by default)
         Tool("setedit", "SetEdit", "SetEdit", "setedit", true, "tune", Icons.Outlined.Tune, "extra"),
+        // photo, video and sound editor in ArtCraft's look
+        Tool("studio", "Studio", "Stüdyo", "studio", true, "image", Icons.Outlined.MovieFilter, "extra"),
         Tool("buds", "Device manager", "Cihaz yöneticisi", "buds", true, "volume", Icons.Outlined.Headphones, "extra"),
         // the launcher's settings: its Extra apps row (Settings card and the ⋮ Apps group) left with the old "HomeLauncher" alias in 0.10.134 and is back, on by default
         Tool("launcher", "Launcher", "Ana ekran", "launcher", true, "apps", Icons.Outlined.Apps, "extra"),
