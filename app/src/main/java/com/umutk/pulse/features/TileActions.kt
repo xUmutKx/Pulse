@@ -158,7 +158,9 @@ object TileActions {
     fun rotationLabel(r: Int) = if (r < 0) "Auto" else "${r * 90}°"
     fun setRotation(c: Context, r: Int, onDone: (Boolean) -> Unit = {}): Boolean {
         val app = c.applicationContext
-        if (r < 0) return putSystem(app, "accelerometer_rotation", 1, onDone)
+        if (r < 0) { RotationHold.stop(app); return putSystem(app, "accelerometer_rotation", 1, onDone) }
+        // the chosen angle is held: an app or the system turning the screen is turned back (an invisible overlay asks for this angle)
+        RotationHold.start(app, r)
         // pick the angle first, then lock: the lock alone would freeze whatever the screen shows now
         return putSystem(app, "user_rotation", r) { ok -> if (ok) putSystem(app, "accelerometer_rotation", 0, onDone) else onDone(false) }
     }
@@ -171,4 +173,69 @@ object TileActions {
 
     fun volumePanel(c: Context) =
         c.getSystemService(AudioManager::class.java).adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_SAME, AudioManager.FLAG_SHOW_UI)
+}
+
+
+/**
+ * Keeps a fixed screen rotation: a tiny, untouchable overlay window asks the system for that orientation, so an app (or the system)
+ * that turns the screen is turned back at once; the user_rotation setting is also put back if something changes it.
+ */
+object RotationHold {
+    private var view: android.view.View? = null
+    private var observer: android.database.ContentObserver? = null
+    private fun orientationOf(r: Int) = when (r) {
+        1 -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        2 -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT
+        3 -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
+        else -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+    }
+    fun start(c: Context, r: Int) {
+        val app = c.applicationContext
+        app.getSharedPreferences("p", Context.MODE_PRIVATE).edit().putInt("rotation_hold", r).apply()
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            runCatching {
+                stopViews(app)
+                if (android.os.Build.VERSION.SDK_INT >= 23 && !android.provider.Settings.canDrawOverlays(app)) return@runCatching
+                val wm = app.getSystemService(android.view.WindowManager::class.java)
+                val type = if (android.os.Build.VERSION.SDK_INT >= 26) android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else @Suppress("DEPRECATION") android.view.WindowManager.LayoutParams.TYPE_PHONE
+                val lp = android.view.WindowManager.LayoutParams(0, 0, type,
+                    android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or android.view.WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                    android.graphics.PixelFormat.TRANSPARENT).apply { screenOrientation = orientationOf(r) }
+                val v = android.view.View(app)
+                wm.addView(v, lp); view = v
+            }
+            // something put the setting back to auto or another angle: the held one is written again
+            val o = object : android.database.ContentObserver(android.os.Handler(android.os.Looper.getMainLooper())) {
+                override fun onChange(selfChange: Boolean) {
+                    val want = app.getSharedPreferences("p", Context.MODE_PRIVATE).getInt("rotation_hold", -1)
+                    if (want < 0) return
+                    val auto = runCatching { android.provider.Settings.System.getInt(app.contentResolver, "accelerometer_rotation") }.getOrDefault(0)
+                    val cur = runCatching { android.provider.Settings.System.getInt(app.contentResolver, "user_rotation") }.getOrDefault(want)
+                    if (auto == 1 || cur != want) runCatching {
+                        android.provider.Settings.System.putInt(app.contentResolver, "user_rotation", want)
+                        android.provider.Settings.System.putInt(app.contentResolver, "accelerometer_rotation", 0)
+                    }
+                }
+            }
+            runCatching {
+                app.contentResolver.registerContentObserver(android.provider.Settings.System.getUriFor("user_rotation"), false, o)
+                app.contentResolver.registerContentObserver(android.provider.Settings.System.getUriFor("accelerometer_rotation"), false, o)
+                observer = o
+            }
+        }
+    }
+    private fun stopViews(app: Context) {
+        view?.let { v -> runCatching { app.getSystemService(android.view.WindowManager::class.java).removeView(v) } }; view = null
+        observer?.let { o -> runCatching { app.contentResolver.unregisterContentObserver(o) } }; observer = null
+    }
+    fun stop(c: Context) {
+        val app = c.applicationContext
+        app.getSharedPreferences("p", Context.MODE_PRIVATE).edit().putInt("rotation_hold", -1).apply()
+        android.os.Handler(android.os.Looper.getMainLooper()).post { stopViews(app) }
+    }
+    /** At the start of Pulse's process: a held angle is held again. */
+    fun restore(c: Context) {
+        val r = c.applicationContext.getSharedPreferences("p", Context.MODE_PRIVATE).getInt("rotation_hold", -1)
+        if (r >= 0) start(c, r)
+    }
 }
