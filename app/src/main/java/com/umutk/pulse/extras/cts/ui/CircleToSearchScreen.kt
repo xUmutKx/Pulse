@@ -874,7 +874,8 @@ fun CircleToSearchScreen(
     val initializedEngines = remember { mutableStateListOf<SearchEngine>() }
     // four results at once: the first four engines side by side, two over two
     // it is the first tab ("All") and opens first; picking an engine's tab shows that one alone
-    var gridMode by remember { mutableStateOf(true) }
+    var gridMode by remember { mutableStateOf(false) }
+    var imgSrcOpen by remember { mutableStateOf(false) }
     // the drawn part answered by the AI (with Lens's visual matches under it): the first tab of a picture search, open at first
     var aiImage by remember { mutableStateOf<Bitmap?>(null) }
     var aiTab by remember { mutableStateOf(true) }
@@ -2220,40 +2221,40 @@ fun CircleToSearchScreen(
                     horizontalArrangement = Arrangement.spacedBy(0.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // first tab: the AI's answer about the drawn part, with the visual matches under it
-                    if (aiImage != null) Tab(
-                        selected = aiTab,
-                        onClick = { aiTab = true },
-                        text = {
-                            Box(
-                                Modifier
-                                    .background(Color.Black, RoundedCornerShape(16.dp))
-                                    .border(1.5.dp, if (aiTab) Color.White.copy(alpha = .85f) else Color.White.copy(alpha = .12f), RoundedCornerShape(16.dp))
-                                    .padding(horizontal = 14.dp, vertical = 6.dp),
-                                contentAlignment = Alignment.Center,
-                            ) { Text("AI", color = if (aiTab) Color.White else Color.White.copy(alpha = .6f), fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
-                        }
-                    )
-                    // then the four results in one view
+                    // first tab (the sparkle): Pulse's own page for the picture: the AI's answer, the visual matches under it
                     Tab(
-                        selected = gridMode && !aiTab,
+                        selected = aiTab || gridMode,
                         onClick = {
-                            aiTab = false
-                            gridMode = true
-                            searchEngines.take(4).forEach { e -> if (!initializedEngines.contains(e)) initializedEngines.add(e) }
+                            if (aiImage != null) { aiTab = true; gridMode = false }
+                            else { aiTab = false; gridMode = true; searchEngines.take(4).forEach { e -> if (!initializedEngines.contains(e)) initializedEngines.add(e) } }
                         },
                         text = {
                             Box(
                                 Modifier
                                     .background(Color.Black, RoundedCornerShape(16.dp))
-                                    .border(1.5.dp, if (gridMode) Color.White.copy(alpha = .85f) else Color.White.copy(alpha = .12f), RoundedCornerShape(16.dp))
+                                    .border(1.5.dp, if (aiTab || gridMode) Color.White.copy(alpha = .85f) else Color.White.copy(alpha = .12f), RoundedCornerShape(16.dp))
                                     .padding(horizontal = 14.dp, vertical = 6.dp),
                                 contentAlignment = Alignment.Center,
-                            ) { CtsSparkle(Modifier.size(26.dp), lit = gridMode && !aiTab) }
+                            ) { CtsSparkle(Modifier.size(26.dp), lit = aiTab || gridMode) }
+                        }
+                    )
+                    // the sources fold into one button; opened, their logos line up and one is picked
+                    Tab(
+                        selected = false,
+                        onClick = { imgSrcOpen = !imgSrcOpen },
+                        text = {
+                            Box(
+                                Modifier
+                                    .background(Color.Black, RoundedCornerShape(16.dp))
+                                    .border(1.5.dp, Color.White.copy(alpha = if (imgSrcOpen) .85f else .12f), RoundedCornerShape(16.dp))
+                                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                                contentAlignment = Alignment.Center,
+                            ) { CIc(if (imgSrcOpen) "close" else "globe", Color.White, 24.dp) }
                         }
                     )
                     searchEngines.forEach { engine ->
                         val selected = !aiTab && !gridMode && selectedEngine == engine
+                        if (!imgSrcOpen && !selected) return@forEach
                         val transition = androidx.compose.animation.core.updateTransition(targetState = selected, label = "TabSelect")
                         val scale by transition.animateFloat(label = "Scale") { if (it) 1.05f else 1f }
                         val alpha by transition.animateFloat(label = "Alpha") { if (it) 1f else 0.7f }
@@ -2262,7 +2263,7 @@ fun CircleToSearchScreen(
 
                         Tab(
                             selected = selected,
-                            onClick = { aiTab = false; gridMode = false; selectedEngine = engine },
+                            onClick = { aiTab = false; gridMode = false; selectedEngine = engine; imgSrcOpen = false },
                             modifier = Modifier.graphicsLayer {
                                 scaleX = scale
                                 scaleY = scale
@@ -2622,7 +2623,11 @@ fun CircleToSearchScreen(
                         )
                     }
                     // the AI tab covers the engines' pages (they keep loading underneath)
-                    if (aiTab) aiImage?.let { b -> Box(Modifier.fillMaxSize().zIndex(5f).background(Color.Black)) { CtsImageAi(b) { c -> createPrivacyWebView(c) } } }
+                    if (aiTab) aiImage?.let { b -> Box(Modifier.fillMaxSize().zIndex(5f).background(Color.Black)) { CtsImageAi(b, onOpen = { url ->
+                        // a result opens in the browser (the default); in the sheet's own page only when that was chosen
+                        val wv = webViews[selectedEngine]
+                        if (!CtsOpt.openInSheet || wv == null) ctsOpenInBrowser(context, url) else { wv.loadUrl(url); aiTab = false }
+                    }) { c -> createPrivacyWebView(c) } } }
                 }
             }
     }
@@ -4241,11 +4246,16 @@ fun CircleToSearchScreen(
                                     contentAlignment = Alignment.Center,
                                 ) { content() }
                             }
-                            tabBox(webMerged, { webMerged = true; webScrolled = false }) { CIc("apps", tabTextSelected, 22.dp) }
+                            tabBox(webMerged, { webMerged = true; webScrolled = false }) { CtsSparkle(Modifier.size(24.dp), lit = webMerged) }
+                            // the sources fold into one button; opened, their logos line up and one is picked
+                            var srcOpen by remember { mutableStateOf(false) }
+                            tabBox(srcOpen, { srcOpen = !srcOpen }) { CIc(if (srcOpen) "close" else "globe", tabTextSelected, 22.dp) }
                             webSearchEngines.forEach { engine ->
+                                if (!srcOpen && (webMerged || webSearchEngine != engine)) return@forEach
                                 var tabMenu by remember { mutableStateOf(false) }
                                 Box {
                                 tabBox(!webMerged && webSearchEngine == engine, {
+                                    srcOpen = false
                                     webMerged = false
                                     webSearchEngine = engine
                                     webScrolled = false

@@ -117,7 +117,7 @@ internal object CtsImageAsk {
 }
 
 @Composable
-internal fun CtsImageAi(bmp: Bitmap, makeWeb: (android.content.Context) -> WebView) {
+internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb: (android.content.Context) -> WebView) {
     val ink = Color.White; val sub = Color(0xFFB0B0B0); val card = Color(0xFF111111); val line = Color(0xFF262626); val link = Color(0xFF8AB4F8)
     val ctx = LocalContext.current
     val turkish = remember { java.util.Locale.getDefault().language == "tr" }
@@ -147,6 +147,7 @@ internal fun CtsImageAi(bmp: Bitmap, makeWeb: (android.content.Context) -> WebVi
         }
     }
     val matchesNow = rememberLensMatches(lensView)
+    fun open(u: String) { onOpen?.invoke(u) ?: ctsOpenInBrowser(ctx, u) }
     val matches = matchesNow
     fun send() { if (ask.isNotBlank()) { q = CtsImageAsk.prompt(ask, turkish || CtsOwnData.isTurkish(ask)) + CtsOpt.aiNote(ctx, turkish); aiTall = true; tab = 0 } }
 
@@ -215,7 +216,7 @@ internal fun CtsImageAi(bmp: Bitmap, makeWeb: (android.content.Context) -> WebVi
             matches.chunked(2).forEach { row ->
                 Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
                     row.forEach { m ->
-                        Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(card).clickable { ctsOpenInBrowser(ctx, m.href) }) {
+                        Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(card).clickable { open(m.href) }) {
                             m.bmp?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxWidth().height(150.dp), contentScale = ContentScale.Crop) }
                                 ?: coil.compose.AsyncImage(m.img, null, Modifier.fillMaxWidth().height(150.dp), contentScale = ContentScale.Crop)
                             Text(m.host, color = sub, fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp))
@@ -238,7 +239,7 @@ internal fun CtsImageAi(bmp: Bitmap, makeWeb: (android.content.Context) -> WebVi
             val hits = web?.hits.orEmpty().take(12)
             if (web == null) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), color = link, trackColor = line)
             hits.forEach { h ->
-                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp).clip(RoundedCornerShape(18.dp)).background(card).clickable { ctsOpenInBrowser(ctx, h.url) }.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp).clip(RoundedCornerShape(18.dp)).background(card).clickable { open(h.url) }.padding(horizontal = 14.dp, vertical = 12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         coil.compose.AsyncImage("https://icons.duckduckgo.com/ip3/${h.host}.ico", null, Modifier.size(16.dp).clip(RoundedCornerShape(4.dp)))
                         Spacer(Modifier.width(8.dp))

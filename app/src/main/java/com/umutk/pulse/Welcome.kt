@@ -345,6 +345,7 @@ private val WHATS_NEW = listOf(
     "search" to tr("Launcher search: Search with off by default, larger icons.", "Başlatıcı araması: Search with varsayılan kapalı, ikonlar daha büyük."),
     "apps" to tr("Launcher drawer: hold and move apps again, also inside folders; folder names stay; apps and folders the same size.", "Başlatıcı çekmecesi: uygulamalar yine basılı tutup taşınır, klasör içinde de; klasör adları kalır; uygulama ve klasörler aynı boyda."),
     "search" to tr("Circle to Search: text and pictures are searched at once, the picture search opens on its AI page.", "Circle to Search: metin ve görseller anında aranır, görsel araması AI sayfasıyla açılır."),
+    "globe" to tr("Circle to Search: picture results on Pulse's own page like text, sources folded into one button.", "Circle to Search: görsel sonuçları metin gibi Pulse'un kendi sayfasında, kaynaklar tek düğmede."),
     "star" to tr("Circle to Search: one search line, real highlights in the AI answer, Material loading shape.", "Circle to Search: tek arama çubuğu, AI cevabında gerçek vurgu, Material yükleme şekli."),
 )
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
