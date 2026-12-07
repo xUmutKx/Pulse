@@ -37,6 +37,8 @@ class KbState {
     var voiceText by mutableStateOf("")
     /** The text typed in the emoji search (the keys type into it instead of the field); null when the search is not open. */
     var emojiQuery by mutableStateOf<String?>(null)
+    /** The quick note being written in the keyboard's Notes panel (the keys type into it, not into the app's field); null when it is closed. */
+    var noteDraft by mutableStateOf<String?>(null)
     /** The emoji search looks for GIFs instead (with a GIF key set). */
     var gifSearch by mutableStateOf(false)
     var lang by mutableStateOf("en")

@@ -1544,6 +1544,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         if (s.isEmpty()) return
         // the emoji search is open: the keys type into its box
         st.emojiQuery?.let { if (st.panel == "emoji") { st.emojiQuery = it + s; return } }
+        st.noteDraft?.let { if (st.panel == "notes") { st.noteDraft = it + s; return } }
         st.clipName?.let { if (st.panel == "clip") { if (s.all { ch -> ch.isLetterOrDigit() }) st.clipName = it + s; return } }
         st.clipQuery?.let { if (st.panel == "clip") { st.clipQuery = it + s; return } }
         if (st.panel == "vault") { if (s.all { ch -> ch.isLetterOrDigit() || ch in "@.-_ " }) { st.vaultQuery += s; refreshVault() }; return }
@@ -2038,6 +2039,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         termKey(' ')
         captureEmail(c); commitNumber()
         st.emojiQuery?.let { if (st.panel == "emoji") { if (it.isNotEmpty() && !it.endsWith(" ")) st.emojiQuery = "$it "; return } }
+        st.noteDraft?.let { if (st.panel == "notes") { st.noteDraft = "$it "; return } }
         if (st.clipName != null && st.panel == "clip") return
         st.clipQuery?.let { if (st.panel == "clip") { if (it.isNotEmpty() && !it.endsWith(" ")) st.clipQuery = "$it "; return } }
         if (st.panel == "vault") return
@@ -2071,6 +2073,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         endFlash()
         val c = currentInputConnection ?: return
         termKey('\n')
+        st.noteDraft?.let { if (st.panel == "notes") { st.noteDraft = it + "\n"; return } }
         if (st.clipName != null && st.panel == "clip") { clipShortcutSave(); return }
         if (st.clipQuery != null && st.panel == "clip") return
         if (st.panel == "vault") return
@@ -2093,6 +2096,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         val c = currentInputConnection ?: return
         termKey('\b')
         st.emojiQuery?.let { if (st.panel == "emoji") { st.emojiQuery = it.dropLast(1); return } }
+        st.noteDraft?.let { if (st.panel == "notes") { st.noteDraft = it.dropLast(1); return } }
         st.clipName?.let { if (st.panel == "clip") { st.clipName = it.dropLast(1); return } }
         st.clipQuery?.let { if (st.panel == "clip") { st.clipQuery = it.dropLast(1); return } }
         if (st.panel == "vault") { st.vaultQuery = st.vaultQuery.dropLast(1); refreshVault(); return }
@@ -2724,7 +2728,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             // holding the emoji key: the GIF page of the emoji panel
             "gif" -> { finishWord("", false); st.emojiQuery = null; st.gifSearch = false; st.emojiTab = 12; st.panel = "emoji" }
             // Notes opens in the keyboard itself (a list to pick from, and the text of the field saved as a note); the app is one tap away inside it
-            "notes" -> st.panel = if (st.panel == "notes") "keys" else "notes"
+            "notes" -> { st.noteDraft = null; st.panel = if (st.panel == "notes") "keys" else "notes" }
             "aiWrite" -> st.panel = if (st.panel == "aiWrite") "keys" else "aiWrite"
             "notesApp" -> { st.panel = "keys"; runCatching { startActivity(android.content.Intent().setClassName(this, "com.umutk.pulse.ExtraToolActivity").putExtra("route", "notes").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
             // the board's pin (or a swipe on a card): pinned notes stay first, here and in Notes

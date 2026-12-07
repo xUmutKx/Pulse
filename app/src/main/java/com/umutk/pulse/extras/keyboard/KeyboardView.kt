@@ -2931,8 +2931,9 @@ private fun AiWritePanel(th: KbTheme, st: KbState, act: KbActions, keyH: android
 private fun NotesPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.compose.ui.unit.Dp) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val locked = remember { com.umutk.pulse.extras.notes.NotesPrefs.encrypted(ctx) }
-    var composing by remember { mutableStateOf(false) }
-    var quickDraft by remember { mutableStateOf("") }
+    // the quick note lives in the keyboard state: the keyboard's own keys type into it (an IME cannot type into a text field of its own window)
+    val composing = st.noteDraft != null
+    val quickDraft = st.noteDraft.orEmpty()
     var selectedIds by remember { mutableStateOf(emptySet<String>()) }
     // (an encrypted notes file is left to the app: the keyboard does not read it)
     val notes = remember(st.noteRev, st.panel) {
@@ -2946,8 +2947,7 @@ private fun NotesPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.
             val note = com.umutk.pulse.extras.notes.Note(java.util.UUID.randomUUID().toString(), text.lineSequence().first().take(60), text, now, now)
             com.umutk.pulse.extras.notes.NotesStore.save(ctx, listOf(note) + com.umutk.pulse.extras.notes.NotesStore.load(ctx))
         }.onSuccess {
-            quickDraft = ""
-            composing = false
+            st.noteDraft = null
             st.noteRev++
             android.widget.Toast.makeText(ctx, tr("Saved to Notes", "Notlara kaydedildi"), android.widget.Toast.LENGTH_SHORT).show()
         }.onFailure {
@@ -2966,28 +2966,23 @@ private fun NotesPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.
                 Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { selectedIds = emptySet() }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Close, tr("Cancel selection", "Seçimi iptal et"), tint = th.sub, modifier = Modifier.size(20.dp)) }
             } else {
                 if (!locked && !composing) Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { act.menu("notesImport") }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Download, tr("Import", "İçe aktar"), tint = th.sub, modifier = Modifier.size(20.dp)) }
-                if (!locked) Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { composing = !composing; quickDraft = "" }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Add, tr("New note", "Yeni not"), tint = th.accent, modifier = Modifier.size(22.dp)) }
-                Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { st.panel = "keys" }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Close, tr("Close", "Kapat"), tint = th.sub, modifier = Modifier.size(20.dp)) }
+                if (!locked) Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { st.noteDraft = if (composing) null else "" }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Add, tr("New note", "Yeni not"), tint = th.accent, modifier = Modifier.size(22.dp)) }
+                Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { st.noteDraft = null; st.panel = "keys" }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Close, tr("Close", "Kapat"), tint = th.sub, modifier = Modifier.size(20.dp)) }
             }
         }
         if (composing && !locked) {
-            Row(Modifier.fillMaxWidth().height(42.dp).padding(horizontal = 10.dp, vertical = 3.dp).clip(RoundedCornerShape(10.dp)).background(th.key), verticalAlignment = Alignment.CenterVertically) {
-                androidx.compose.foundation.text.BasicTextField(
-                    value = quickDraft,
-                    onValueChange = { quickDraft = it },
-                    modifier = Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 8.dp),
-                    singleLine = true,
-                    textStyle = androidx.compose.ui.text.TextStyle(color = th.text, fontSize = 14.sp),
-                    cursorBrush = androidx.compose.ui.graphics.SolidColor(th.accent),
-                    decorationBox = { inner ->
-                        Box {
-                            if (quickDraft.isEmpty()) Text(tr("Write a quick note…", "Hızlı not yaz…"), color = th.sub, fontSize = 14.sp)
-                            inner()
-                        }
-                    },
-                )
+            Row(Modifier.fillMaxWidth().heightIn(min = 42.dp, max = 84.dp).padding(horizontal = 10.dp, vertical = 3.dp).clip(RoundedCornerShape(10.dp)).background(th.key), verticalAlignment = Alignment.CenterVertically) {
+                // the draft as text with a blinking bar at its end; the keys below type into it
+                val blink = androidx.compose.animation.core.rememberInfiniteTransition(label = "noteCaret").animateFloat(1f, 0f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(530), androidx.compose.animation.core.RepeatMode.Reverse), label = "noteCaretA")
+                Box(Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 8.dp)) {
+                    if (quickDraft.isEmpty()) Text(tr("Write a quick note…", "Hızlı not yaz…"), color = th.sub, fontSize = 14.sp)
+                    Text(androidx.compose.ui.text.buildAnnotatedString {
+                        append(quickDraft)
+                        pushStyle(androidx.compose.ui.text.SpanStyle(color = th.accent.copy(alpha = blink.value))); append("│"); pop()
+                    }, color = th.text, fontSize = 14.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                }
                 Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { saveQuickNote() }, contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Check, tr("Save note", "Notu kaydet"), tint = th.accent, modifier = Modifier.size(20.dp)) }
-                Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { composing = false; quickDraft = "" }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Close, tr("Cancel", "İptal"), tint = th.sub, modifier = Modifier.size(20.dp)) }
+                Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { st.noteDraft = null }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Close, tr("Cancel", "İptal"), tint = th.sub, modifier = Modifier.size(20.dp)) }
             }
         }
         Box(Modifier.fillMaxWidth().height(if (composing) keyH * 1.65f else keyH * 2.2f)) {

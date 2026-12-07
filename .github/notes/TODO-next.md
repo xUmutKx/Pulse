@@ -36,7 +36,7 @@
 - (done: safeFix gate, no glue, splits 4+4, 1-3 letters untouched, back fixes 1-letter dictionary only, neural off, 70%) Revert correction behaviour to the version of 2 releases ago; never merge words (never delete a space) - remove auto-merge; auto-split only when both parts >= 4 letters.
 - (done) Never correct 1-3 letter words; correction starts at 4 letters; previous 2-3 words corrected only if >=90% sure and in the dictionary; next word normal (~70%).
 - Words not in the dictionary (roots) are not corrected; local-AI correction off, manual review only.
-- Keyboard Notes broken (keyboard does not open there).
+- (done: keys type into the quick note) Keyboard Notes broken (keyboard does not open there).
 - (done) Clipboard: the same text copied again overwrites the old entry (setting, on); long-press the icon for history.
 - (done) Extra key rows / toolbar lists: drag to reorder (no up/down arrows), drag handle icon.
 - (done) Performance setting moves from keyboard settings to Pulse settings.
