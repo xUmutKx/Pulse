@@ -674,7 +674,7 @@ private fun CtList(contacts: List<CtContact>, onOpen: (Long) -> Unit, letters: B
                         "win95" -> Text(r.l, color = T.text, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth().background(T.bg).padding(start = 8.dp, top = 1.dp, bottom = 1.dp))
                         else -> Text(r.l, color = ctAcc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 24.dp, top = 12.dp, bottom = 4.dp))
                     }
-                    is CtRow.C -> {
+                    is CtRow.C -> Column(Modifier.fillMaxWidth()) {
                         val small = l == "win95"
                         val deco = if (l == "win11") Modifier.padding(horizontal = 8.dp, vertical = 1.dp).clip(RoundedCornerShape(8.dp)).background(T.panel) else Modifier
                         // the row slides with the finger: green with a phone when it goes right (call), blue with a message when it goes left; let go far enough and it does it
