@@ -9,7 +9,7 @@ while IFS='|' read -r ID ALIAS NAME REPO SRC; do
   [ -f "$APK" ] || { echo "no $APK"; continue; }
   if ! gh api "repos/xUmutKx/$REPO" >/dev/null 2>&1; then echo "::warning::xUmutKx/$REPO does not exist: create it on github.com"; continue; fi
   # the app's icon (.github/release-icons/<id>.png) on its page and its release
-  ICON=""; [ -f ".github/release-icons/$ID.png" ] && ICON="<img src=\"https://raw.githubusercontent.com/xUmutKx/Pulse/${GITHUB_SHA:-main}/.github/release-icons/$ID.png\" width=\"64\" height=\"64\" alt=\"$NAME\">"
+  ICON=""; [ -f ".github/release-icons/$ID.png" ] && ICON="<img src=\"https://raw.githubusercontent.com/xUmutKx/Pulse/${GITHUB_SHA:-main}/.github/release-icons/$ID.png\" width=\"96\" height=\"96\" alt=\"$NAME\">"
   W=$(mktemp -d)
   git clone -q "https://x-access-token:$GH_TOKEN@github.com/xUmutKx/$REPO.git" "$W" 2>/dev/null || git -C "$W" init -q
   ( cd "$W" && git rm -rq --ignore-unmatch . >/dev/null 2>&1 || true )

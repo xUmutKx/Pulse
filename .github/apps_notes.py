@@ -12,7 +12,7 @@ ICON_REF = os.environ.get("GITHUB_SHA") or "main"
 def icon_cell(i, name):
     if not os.path.isfile(f".github/release-icons/{i}.png"):
         return ""
-    return f'<img src="https://raw.githubusercontent.com/xUmutKx/Pulse/{ICON_REF}/.github/release-icons/{i}.png" width="40" height="40" alt="{name}">'
+    return f'<img src="https://raw.githubusercontent.com/xUmutKx/Pulse/{ICON_REF}/.github/release-icons/{i}.png" width="72" height="72" alt="{name}">'
 
 
 rows = []

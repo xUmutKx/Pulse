@@ -1,4 +1,4 @@
-# The icons of Pulse's apps on the release page: .github/release-icons/<id>.png (96 px), one per app of scripts/standalone_apps.txt.
+# The icons of Pulse's apps on the release page: .github/release-icons/<id>.png (192 px, white drawing on black: AMOLED), one per app of scripts/standalone_apps.txt.
 # Made from each app's launcher icon in the main manifest (a picture, a vector or an adaptive icon). Run from the repository root:
 #   pip install cairosvg pillow && python3 -I scripts/gen_release_icons.py
 import io
@@ -12,7 +12,7 @@ from PIL import Image
 A = "http://schemas.android.com/apk/res/android"
 RES = "app/src/main/res"
 OUT = ".github/release-icons"
-SIZE = 96
+SIZE = 192
 
 
 def find(kind, name):
@@ -106,6 +106,36 @@ def icon(ref):
     return None
 
 
+def amoled(im, shape):
+    """Every icon in the AMOLED look: the drawing in white on the black rounded square of the core icon, whatever colours its own icon has.
+    The drawing is what differs from the icon's own background colour (the most common colour inside it)."""
+    im = im.convert("RGBA").resize((SIZE, SIZE), Image.LANCZOS)
+    px = im.load()
+    from collections import Counter
+    sp = shape.resize((SIZE, SIZE)).load()
+    # the plates: every colour that covers a large part of the icon (the background, an inner window, a coloured square)
+    q = lambda p: (p[0] // 24, p[1] // 24, p[2] // 24)
+    inside = [px[x, y] for y in range(SIZE) for x in range(SIZE) if sp[x, y] > 40 and px[x, y][3] > 40]
+    cnt = Counter(q(p) for p in inside)
+    lum = lambda k: (k[0] * 24 * .3 + k[1] * 24 * .59 + k[2] * 24 * .11)
+    # a bright colour is the drawing (white lines) unless it covers half the icon
+    plates = [k for k, n in cnt.items() if (n > len(inside) * .12 and lum(k) < 150) or n > len(inside) * .5] or [cnt.most_common(1)[0][0]]
+    plates = [tuple(v * 24 + 12 for v in k) for k in plates]
+    mask = Image.new("L", (SIZE, SIZE), 0)
+    mp = mask.load()
+    for y in range(SIZE):
+        for x in range(SIZE):
+            r, g, b, a = px[x, y]
+            if a < 40 or sp[x, y] < 40: continue
+            d = min(abs(r - c[0]) + abs(g - c[1]) + abs(b - c[2]) for c in plates)
+            if d > 80: mp[x, y] = min(255, int(a * min(1, (d - 80) / 110 + .35)))
+    out = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
+    plate = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 255))
+    out.paste(plate, (0, 0), shape.resize((SIZE, SIZE)))
+    out.paste(Image.new("RGBA", (SIZE, SIZE), (255, 255, 255, 255)), (0, 0), mask)
+    return out
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     doc = minidom.parse("app/src/main/AndroidManifest.xml")
@@ -116,6 +146,8 @@ def main():
     icons["PulseLauncherIcon"] = icons.get("PulseLauncherIcon") or "@mipmap/ic_ti_11"
     icons["IconDefault"] = "@mipmap/ic_pulse_logo"
     missing = []
+    # the shape every icon is cut to (the AMOLED rounded square of the core app's icon)
+    shape = (icon(icons["IconDefault"]) or Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 255))).getchannel("A")
     for line in open("scripts/standalone_apps.txt", encoding="utf-8"):
         if line.startswith("#") or "|" not in line: continue
         i, alias = line.split("|")[:2]
@@ -123,7 +155,7 @@ def main():
         if im is None:
             missing.append(i)
             continue
-        im.save(f"{OUT}/{i}.png", optimize=True)
+        amoled(im, shape).save(f"{OUT}/{i}.png", optimize=True)
     if missing: print("no icon:", ", ".join(missing), file=sys.stderr)
 
 
