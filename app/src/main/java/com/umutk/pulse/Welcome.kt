@@ -353,12 +353,11 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "play" to tr("VoxelCraft: title screen with a world list and new-world options, new ores, dinosaurs, foxes, deer, wolves, slimes, spiders and backpacks.", "VoxelCraft: dünya listeli başlık ekranı ve yeni dünya seçenekleri, yeni cevherler, dinozorlar, tilki, geyik, kurt, balçık, örümcek ve sırt çantaları."),
-    "search" to tr("Circle to Search: picked text goes straight to the AI, smoother results sheet, codes chipped on the code itself, only real links, scrolling without an extra tap.", "Ekranda Ara: seçilen metin doğrudan yapay zekâya, daha akıcı sonuç sayfası, kodun üstünde çip, yalnızca gerçek linkler, ek dokunuş olmadan kaydırma."),
-    "music" to tr("Music: canvases only from the song itself, with Wrong canvas and Search again; Island shows word-by-word lyrics.", "Müzik: canvas yalnızca şarkının kendisinden, Yanlış canvas ve Tekrar ara; Island kelime kelime sözleri gösterir."),
-    "music" to tr("Song search: Shazam or Google listens at once, Pulse's own as backup, and a new quick panel tile.", "Şarkı bul: Shazam ya da Google hemen dinler, Pulse'unki yedek; yeni hızlı ayarlar kutucuğu."),
-    "edit" to tr("Notes: photos go where you are writing; all tools in one floating card.", "Notlar: fotoğraflar yazdığın yere eklenir; tüm araçlar tek kayan kartta."),
-    "settings" to tr("Spotify sign-in on a full screen, lock screen lyrics wait for the lock screen, YTX progress bar in place.", "Tam ekran Spotify girişi, kilit ekranı sözleri kilit ekranını bekler, YTX ilerleme çubuğu yerinde."),
+    "play" to tr("YTX: swipe down leaves full screen, swipe up brings suggestions; no more lag on a slow connection.", "YTX: aşağı kaydırma tam ekrandan çıkar, yukarı öneriler; yavaş internette kasma yok."),
+    "music" to tr("Lock screen lyrics go when the music stops (30 s) or the phone is unlocked; Spotify sign-in works inside Pulse.", "Kilit ekranı sözleri müzik durunca (30 sn) ya da kilit açılınca gider; Spotify girişi Pulse içinde çalışır."),
+    "search" to tr("Circle to Search: Google AI or Pulse AI, automatic switch when Google blocks, cleaner top row, photos stay visible above the sheet.", "Ekranda Ara: Google AI ya da Pulse AI, Google engellerse otomatik geçiş, sade üst satır, fotoğraf sayfanın üstünde görünür."),
+    "edit" to tr("Keyboard: screenshots stay in the clipboard.", "Klavye: ekran görüntüleri panoda kalır."),
+    "play" to tr("Calradia: fights on foot with your army; VoxelCraft: infinite world, several worlds, solid furniture, creative flight.", "Calradia: ordunla yaya savaş; VoxelCraft: sonsuz dünya, çoklu dünya, sağlam mobilya, yaratıcı modda uçuş."),
 )/** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
 fun WhatsNew(onDone: () -> Unit) {
