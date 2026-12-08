@@ -74,11 +74,11 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.io.File
 
-private val AUDIO = setOf("mp3", "m4a", "aac", "ogg", "opus", "flac", "wav")
+internal val AUDIO = setOf("mp3", "m4a", "aac", "ogg", "opus", "flac", "wav")
 private val VIDEO = setOf("mp4", "mkv", "webm", "3gp", "mov")
 
 /** The songs and videos on the watch: what was copied from the phone, and the watch's own Music / Movies / Download folders. */
-private fun watchFiles(c: Context, ext: Set<String>): List<File> {
+internal fun watchFiles(c: Context, ext: Set<String>): List<File> {
     val roots = listOfNotNull(watchMediaDir(c), c.getExternalFilesDir(null), android.os.Environment.getExternalStorageDirectory())
     val out = LinkedHashMap<String, File>()
     fun walk(d: File, depth: Int) {
@@ -115,69 +115,6 @@ class WatchPlayService : MediaSessionService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
     override fun onTaskRemoved(rootIntent: Intent?) { if (WatchPlayer.current()?.isPlaying != true) stopSelf() }
     override fun onDestroy() { session?.release(); session = null; WatchPlayer.release(); super.onDestroy() }
-}
-
-/** Music on the watch: the songs list, and the player (a ring with the position, the crown is the volume). */
-@Composable
-fun MusicScreen() {
-    val ctx = LocalContext.current
-    var songs by remember { mutableStateOf<List<File>?>(null) }
-    var showPlayer by remember { mutableStateOf(WatchPlayer.current()?.mediaItemCount ?: 0 > 0) }
-    LaunchedEffect(Unit) { songs = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { watchFiles(ctx, AUDIO) } }
-    if (showPlayer) { WatchNowPlaying { showPlayer = false }; return }
-    Page(showTime = false) {
-        val l = songs
-        ScalingLazyColumn(Modifier.fillMaxSize()) {
-            item { Header("Music") }
-            if (WatchPlayer.current()?.mediaItemCount ?: 0 > 0) item { Chip("Now playing", "▶", WatchPlayer.current()?.mediaMetadata?.title?.toString()) { showPlayer = true } }
-            if (l == null) item { T("…", color = W.sub) }
-            else if (l.isEmpty()) item { T("No songs on the watch. Copy them from the phone (Phone files, YouTube).", color = W.sub, size = 12.sp, align = TextAlign.Center) }
-            else {
-                item { Chip("Shuffle all", "🔀") { WatchPlayer.play(ctx, l.shuffled(), 0); showPlayer = true } }
-                items(l.size) { k -> Chip(l[k].nameWithoutExtension, "♪") { WatchPlayer.play(ctx, l, k); showPlayer = true } }
-            }
-        }
-    }
-}
-
-@Composable
-private fun WatchNowPlaying(onList: () -> Unit) {
-    val ctx = LocalContext.current
-    val p = remember { WatchPlayer.get(ctx) }
-    val am = remember { ctx.getSystemService(AudioManager::class.java) }
-    var title by remember { mutableStateOf("") }
-    var playing by remember { mutableStateOf(false) }
-    var pos by remember { mutableLongStateOf(0L) }
-    var dur by remember { mutableLongStateOf(0L) }
-    var vol by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            title = p.mediaMetadata.title?.toString().orEmpty(); playing = p.isPlaying; pos = p.currentPosition; dur = p.duration.coerceAtLeast(0L)
-            vol = am.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
-            delay(500L)
-        }
-    }
-    Page(showTime = false) {
-        Box(Modifier.fillMaxSize().crown { d -> am.adjustStreamVolume(AudioManager.STREAM_MUSIC, if (d > 0) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER, 0); tick(ctx) }) {
-            Canvas(Modifier.fillMaxSize().padding(3.dp)) {
-                val sw = 5.dp.toPx()
-                drawArc(W.card, -90f, 360f, false, style = Stroke(sw))
-                if (dur > 0) drawArc(W.accent, -90f, 360f * (pos.toFloat() / dur).coerceIn(0f, 1f), false, style = Stroke(sw, cap = StrokeCap.Round))
-                drawArc(W.sub.copy(alpha = .6f), 135f, 90f * vol, false, topLeft = androidx.compose.ui.geometry.Offset(sw * 2, sw * 2),
-                    size = androidx.compose.ui.geometry.Size(size.width - sw * 4, size.height - sw * 4), style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
-            }
-            Column(Modifier.fillMaxSize().padding(horizontal = 26.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                T(clock(pos) + " / " + clock(dur), color = W.sub, size = 11.sp)
-                T(title, size = 15.sp, weight = FontWeight.SemiBold, maxLines = 2, align = TextAlign.Center)
-                Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    RoundButton("⏮", size = 40.dp, textSize = 15.sp) { if (p.currentPosition > 3000L) p.seekTo(0L) else p.seekToPreviousMediaItem() }
-                    RoundButton(if (playing) "⏸" else "▶", size = 54.dp, color = W.accent, textColor = W.bg) { if (p.isPlaying) p.pause() else p.play() }
-                    RoundButton("⏭", size = 40.dp, textSize = 15.sp) { p.seekToNextMediaItem() }
-                }
-                T("☰", color = W.sub, size = 16.sp, modifier = Modifier.padding(top = 6.dp).clickable { onList() }.padding(6.dp))
-            }
-        }
-    }
 }
 
 /** Video on the watch: the list, and a full-screen player (a tap pauses, the crown seeks 10 s). */
@@ -222,83 +159,6 @@ private fun VideoPlayerPage(f: File) {
             T("▶", size = 30.sp)
             T(clock(pos) + " / " + clock(dur), color = W.text, size = 12.sp)
             T(if (fit == 0) "Fill" else "Fit", color = W.accent, size = 12.sp, modifier = Modifier.padding(top = 6.dp).clickable { fit = 1 - fit }.padding(6.dp))
-        }
-    }
-}
-
-/** YouTube and YouTube Music through Pulse on the phone: search by voice or keys, play on the phone, or save the song to the watch. */
-@Composable
-fun YouTubeScreen() {
-    val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var music by remember { mutableStateOf(Prefs.int("ytMusic", 1) == 1) }
-    var query by remember { mutableStateOf(Prefs.string("ytLast")) }
-    var results by remember { mutableStateOf<List<JSONObject>?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    var picked by remember { mutableStateOf<JSONObject?>(null) }
-    var note by remember { mutableStateOf("") }
-    fun search(q: String) {
-        if (q.isBlank()) return
-        query = q; Prefs.putString("ytLast", q)
-        scope.launch {
-            busy = true; note = ""
-            val r = PhoneLink.tryAsk(ctx, "yt_search", JSONObject().put("q", q).put("music", music))
-            val a = r?.optJSONArray("items")
-            results = if (a == null) emptyList() else (0 until a.length()).map { a.getJSONObject(it) }
-            if (r == null) note = PhoneLink.error.ifEmpty { "No phone" }
-            busy = false
-        }
-    }
-    val input = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        r.data?.let { RemoteInput.getResultsFromIntent(it)?.getCharSequence("q")?.toString() }?.trim()?.let { search(it) }
-    }
-    fun ask() {
-        val i: Intent = RemoteInputIntentHelper.createActionRemoteInputIntent()
-        RemoteInputIntentHelper.putRemoteInputsExtra(i, listOf(RemoteInput.Builder("q").setLabel("Search").build()))
-        runCatching { input.launch(i) }
-    }
-    LaunchedEffect(Unit) { if (query.isNotBlank() && results == null) search(query) }
-    val pk = picked
-    if (pk != null) {
-        Page {
-            ScalingLazyColumn(Modifier.fillMaxSize()) {
-                item { T(pk.optString("title"), size = 14.sp, weight = FontWeight.SemiBold, maxLines = 3, align = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
-                item { T(pk.optString("ch"), color = W.sub, size = 12.sp, align = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
-                if (note.isNotEmpty()) item { T(note, color = W.accent, size = 12.sp, align = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
-                item { Chip("Play on the phone", "📱") { scope.launch { tick(ctx); PhoneLink.tryAsk(ctx, "yt_play", JSONObject().put("id", pk.optString("id"))); note = "Playing on the phone" } } }
-                item {
-                    Chip("Save to the watch", "⌚", if (busy) "…" else "Audio, for offline") {
-                        if (busy) return@Chip
-                        scope.launch {
-                            busy = true; note = "Phone is downloading…"
-                            val r = PhoneLink.tryAsk(ctx, "yt_save", JSONObject().put("id", pk.optString("id")).put("title", pk.optString("title")))
-                            val path = r?.optString("p").orEmpty()
-                            if (path.isEmpty()) { note = r?.optString("err")?.ifEmpty { null } ?: "Failed"; busy = false; return@launch }
-                            val f = copyFromPhone(ctx, path, r!!.optLong("size")) { note = "Copying ${(it.done * 100).toInt()}%" }
-                            note = if (f != null) "Saved on the watch" else "Copy stopped"
-                            if (f != null) WatchPlayer.play(ctx, listOf(f), 0)
-                            busy = false; tick(ctx, strong = true)
-                        }
-                    }
-                }
-                item { Chip("Back", "↰") { picked = null; note = "" } }
-            }
-        }
-        return
-    }
-    Page(showTime = false) {
-        ScalingLazyColumn(Modifier.fillMaxSize()) {
-            item { Header(if (music) "YouTube Music" else "YouTube") }
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RoundButton("🔍", size = 44.dp, color = W.accent, textColor = W.bg) { ask() }
-                    RoundButton(if (music) "♪" else "▶", size = 44.dp) { music = !music; Prefs.putInt("ytMusic", if (music) 1 else 0); if (query.isNotBlank()) search(query) }
-                }
-            }
-            if (query.isNotBlank()) item { T(query, color = W.sub, size = 12.sp, maxLines = 1) }
-            if (busy) item { T("…", color = W.sub) }
-            if (note.isNotEmpty()) item { T(note, color = W.sub, size = 12.sp, align = TextAlign.Center) }
-            results?.let { l -> items(l) { v -> Chip(v.optString("title"), if (music) "♪" else "▶", v.optString("ch") + "  " + clock(v.optLong("dur") * 1000L)) { picked = v } } }
         }
     }
 }

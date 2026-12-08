@@ -5,6 +5,9 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.text.format.DateFormat
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
@@ -31,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -60,6 +64,21 @@ object W {
     val red = Color(0xFFFF5A5F)
     val green = Color(0xFF5BD68A)
     var accent by mutableStateOf(Color(0xFF4FC3F7))
+    /** The glow at the top of every page: the page's own colour, so no page is a flat black. */
+    var glow by mutableStateOf<Color?>(null)
+
+    /** The colour of each app's round icon, like the icons of a watch's own apps. */
+    val HUES = listOf(0xFF2979FF, 0xFFFF5252, 0xFF00C853, 0xFFFFAB00, 0xFFAA00FF, 0xFF00B8D4, 0xFFFF4081, 0xFF64DD17, 0xFFFF6D00, 0xFF6200EA, 0xFF00BFA5, 0xFFF50057)
+    fun hue(key: String): Color = Color(HUES[(key.hashCode() and 0x7fffffff) % HUES.size])
+}
+
+/** A round icon tile: the colour as a lit gradient (light at the top left), the sign in white. */
+@Composable
+fun IconTile(icon: String, color: Color, size: Dp = 34.dp, textSize: TextUnit = 17.sp) {
+    Box(
+        Modifier.size(size).clip(CircleShape).background(Brush.linearGradient(listOf(lerp(color, Color.White, .28f), color, lerp(color, Color.Black, .35f)))),
+        contentAlignment = Alignment.Center,
+    ) { T(icon, size = textSize) }
 }
 
 /** A line of text in the watch's style (the plain text of Compose, so nothing of a phone theme comes along). */
@@ -91,8 +110,13 @@ fun CurvedTime() {
 
 /** A page of the watch: black, the time curved at the top, the content in the middle. */
 @Composable
-fun Page(showTime: Boolean = true, content: @Composable BoxScope.() -> Unit) {
-    Box(Modifier.fillMaxSize().background(W.bg)) {
+fun Page(showTime: Boolean = true, glow: Color? = null, content: @Composable BoxScope.() -> Unit) {
+    val g = glow ?: W.glow ?: W.accent
+    Box(Modifier.fillMaxSize().background(W.bg).drawBehind {
+        // a light from the top in the page's colour, a softer one from the bottom
+        drawRect(Brush.radialGradient(listOf(g.copy(alpha = .34f), g.copy(alpha = .10f), Color.Transparent), center = androidx.compose.ui.geometry.Offset(size.width / 2, -size.height * .1f), radius = size.width * .85f))
+        drawRect(Brush.radialGradient(listOf(lerp(g, Color(0xFFB388FF), .5f).copy(alpha = .14f), Color.Transparent), center = androidx.compose.ui.geometry.Offset(size.width / 2, size.height * 1.05f), radius = size.width * .6f))
+    }) {
         content()
         if (showTime) CurvedTime()
     }
@@ -100,13 +124,16 @@ fun Page(showTime: Boolean = true, content: @Composable BoxScope.() -> Unit) {
 
 /** A row of a list: a round tile with the icon, the name, and a line under it; wide, rounded, easy to hit with a finger. */
 @Composable
-fun Chip(label: String, icon: String? = null, secondary: String? = null, color: Color = W.card, onClick: () -> Unit) {
+fun Chip(label: String, icon: String? = null, secondary: String? = null, color: Color = W.card, tint: Color? = null, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(color).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 9.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp))
+            .background(Brush.verticalGradient(listOf(lerp(color, Color.White, .07f), color)))
+            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = .14f), Color.White.copy(alpha = .02f))), RoundedCornerShape(26.dp))
+            .clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            Box(Modifier.size(32.dp).clip(CircleShape).background(W.accent.copy(alpha = .22f)), contentAlignment = Alignment.Center) { T(icon, size = 16.sp) }
+            IconTile(icon, tint ?: W.hue(label), 32.dp, 16.sp)
             Spacer(Modifier.width(10.dp))
         }
         Column(Modifier.weight(1f)) {
@@ -119,7 +146,11 @@ fun Chip(label: String, icon: String? = null, secondary: String? = null, color: 
 /** A round button with a word or a sign on it. */
 @Composable
 fun RoundButton(label: String, size: Dp = 52.dp, color: Color = W.card, textColor: Color = W.text, textSize: TextUnit = 18.sp, onClick: () -> Unit) {
-    Box(Modifier.size(size).clip(CircleShape).background(color).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+    Box(
+        Modifier.size(size).clip(CircleShape).background(Brush.linearGradient(listOf(lerp(color, Color.White, .16f), color, lerp(color, Color.Black, .25f))))
+            .border(1.dp, Color.White.copy(alpha = .10f), CircleShape).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
         T(label, color = textColor, size = textSize, weight = FontWeight.SemiBold, align = TextAlign.Center)
     }
 }
