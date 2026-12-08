@@ -3093,6 +3093,12 @@ fun CircleToSearchScreen(
                                 // both with their AI answer on top); the other sources stay as tabs of the same sheet
                                 onSelectionBounds = { webSelBounds = it },
                                 onWebSearch = { query ->
+                                    // a picture's AI page is open: the picked text is asked there, in its own line, not in a second search sheet above it
+                                    if (aiImage != null) {
+                                        CtsAsk.pending = query
+                                        aiTab = true
+                                        scope.launch { scaffoldState.bottomSheetState.expand() }
+                                    } else {
                                     webScrolled = false
                                     // Pulse's own results page opens first (when it is the chosen layout); otherwise Google at once in its own tab
                                     // Pulse's own page (results of every source, Google's AI on top) opens first when it is the chosen layout (the default)
@@ -3107,6 +3113,7 @@ fun CircleToSearchScreen(
                                     webSearchEngine = first
                                     // its page is made behind the own view, so a result tapped there opens inside the sheet
                                     if (!webSearchInitialized.contains(first)) webSearchInitialized.add(first)
+                                    }
                                 },
                             )
                         } else if (!instantOcrDone) {

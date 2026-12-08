@@ -37,6 +37,8 @@ class OverlayActivity : ComponentActivity() {
     
     private val screenshotBitmap = androidx.compose.runtime.mutableStateOf<android.graphics.Bitmap?>(null)
     private val searchModeOverride = androidx.compose.runtime.mutableStateOf<Boolean?>(null)
+    /** A new search over an open one (Circle to Search started from inside itself): the whole screen starts again, so the new capture is on top, not under the old results. */
+    private val session = androidx.compose.runtime.mutableIntStateOf(0)
 
     // Full-kill close: closeOverlay parks this task instead of finishing it
     // (finishing while front-most is what surfaced the launcher). But the parked
@@ -99,7 +101,7 @@ class OverlayActivity : ComponentActivity() {
                     color = Color.Transparent,
                     tonalElevation = 0.dp
                 ) {
-                    CircleToSearchScreen(
+                    androidx.compose.runtime.key(session.intValue) { CircleToSearchScreen(
                         capturedScreenshot = screenshotBitmap.value,
                         searchModeOverride = searchModeOverride.value,
                         onClose = {
@@ -121,7 +123,7 @@ class OverlayActivity : ComponentActivity() {
                                 moveTaskToBack(true)
                             }
                         }
-                    )
+                    ) }
                 }
             }
         }
@@ -142,6 +144,7 @@ class OverlayActivity : ComponentActivity() {
         // IMMEDIATE NULLING to prevent flash of previous screen
         screenshotBitmap.value = null
         searchModeOverride.value = null
+        session.intValue++
         
         loadScreenshot()
         updateOverride(intent)
