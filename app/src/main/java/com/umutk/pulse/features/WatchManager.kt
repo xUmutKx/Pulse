@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -90,14 +91,24 @@ class WatchAdb private constructor(ctx: Context) : AbsAdbConnectionManager() {
         s.openInputStream().readBytes().decodeToString().trim()
     }
 
-    /** Writes the file [f] to the watch's Download folder. */
-    fun push(f: File): String {
-        val name = f.name.replace("'", "")
-        openStream("exec:sh -c 'cat > \"/sdcard/Download/$name\"'").use { s ->
+    /** Writes the file [f] to the watch's Download folder (or [dir]). */
+    fun push(f: File, dir: String = "/sdcard/Download"): String {
+        val name = f.name.replace("'", "").replace("\"", "")
+        val d = dir.replace("'", "").replace("\"", "")
+        openStream("exec:sh -c 'cat > \"$d/$name\"'").use { s ->
             s.openOutputStream().use { o -> f.inputStream().use { it.copyTo(o) } }
             runCatching { s.openInputStream().readBytes() }
         }
-        return "/sdcard/Download/$name"
+        return "$d/$name"
+    }
+
+    /** The folders and files of [dir] on the watch: folders first (a name ending in / is a folder). */
+    fun list(dir: String): List<Pair<String, Boolean>> = shell("ls -1p \"${dir.replace("\"", "")}\" 2>/dev/null").lines().map { it.trim() }.filter { it.isNotEmpty() }
+        .map { it.trimEnd('/') to it.endsWith("/") }.sortedWith(compareBy({ !it.second }, { it.first.lowercase() }))
+
+    /** Copies the watch's file [path] to [out] (the bytes come straight off the ADB stream). */
+    fun pull(path: String, out: File) {
+        openStream("exec:cat \"${path.replace("\"", "")}\"").use { s -> s.openInputStream().use { i -> out.outputStream().use { i.copyTo(it, 256 * 1024) } } }
     }
 
     companion object {
@@ -124,6 +135,9 @@ fun WatchManagerTool() {
     var screen by remember { mutableStateOf<ImageBitmap?>(null) }
     var shellCmd by remember { mutableStateOf("") }
     var shellOut by remember { mutableStateOf("") }
+    // the watch's storage, like an explorer: folders, files, take one to the phone, send one here, delete
+    var wdir by remember { mutableStateOf("/sdcard") }
+    var wlist by remember { mutableStateOf(emptyList<Pair<String, Boolean>>()) }
 
     fun job(what: String, block: suspend (WatchAdb) -> String) = scope.launch {
         busy = true; msg = what
@@ -153,6 +167,10 @@ fun WatchManagerTool() {
     }
     val pickFile = rememberLauncherForActivityResult(com.umutk.pulse.PulsePick.OpenDocument()) { u: Uri? ->
         if (u != null) job(tr("Sending…", "Gönderiliyor…")) { a -> val f = copyIn(u); try { a.push(f) } finally { f.delete() } }
+    }
+    fun browse(d: String) = job("…") { a -> wlist = a.list(d); wdir = d; "" }
+    val pickHere = rememberLauncherForActivityResult(com.umutk.pulse.PulsePick.OpenDocument()) { u: Uri? ->
+        if (u != null) job(tr("Sending…", "Gönderiliyor…")) { a -> val f = copyIn(u); try { a.push(f, wdir) } finally { f.delete() }; wlist = a.list(wdir); tr("Sent", "Gönderildi") }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -203,6 +221,27 @@ fun WatchManagerTool() {
                     PButton(tr("Reboot", "Yeniden başlat"), Modifier.weight(1f), compact = true, danger = true) { job("…") { a -> runCatching { a.shell("reboot") }; "" } }
                 }
                 screen?.let { Image(it, null, Modifier.padding(top = 8.dp).size(200.dp).clip(CircleShape).align(Alignment.CenterHorizontally), contentScale = ContentScale.Crop) }
+            }
+            // the watch's files
+            PCard {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(tr("Watch files", "Saat dosyaları"), color = com.umutk.pulse.Look.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    if (wdir != "/sdcard" && wdir != "/") Box(Modifier.clip(CircleShape).clickable { browse(wdir.substringBeforeLast('/').ifEmpty { "/" }) }.padding(6.dp)) { PIcon("up", T.text, 20.dp) }
+                    Box(Modifier.clip(CircleShape).clickable { pickHere.launch(arrayOf("*/*")) }.padding(6.dp)) { PIcon("upload", T.text, 20.dp) }
+                    Box(Modifier.clip(CircleShape).clickable { browse(wdir) }.padding(6.dp)) { PIcon("refresh", T.text, 20.dp) }
+                }
+                Text(wdir, color = T.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                wlist.take(300).forEach { (n, dir) ->
+                    Row(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).clickable {
+                        if (dir) browse(if (wdir == "/") "/$n" else "$wdir/$n")
+                        else job(tr("Copying…", "Kopyalanıyor…")) { a -> val out = File(saveDir(), n); a.pull("$wdir/$n", out); tr("Saved: ", "Kaydedildi: ") + out.name }
+                    }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PIcon(if (dir) "folder" else "download", if (dir) com.umutk.pulse.Look.accent else T.sub, 18.dp)
+                        Text(n, color = T.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        if (!dir) Box(Modifier.clip(CircleShape).clickable { job("…") { a -> a.shell("rm \"$wdir/$n\""); wlist = a.list(wdir); "" } }.padding(4.dp)) { PIcon("trash", T.sub, 16.dp) }
+                    }
+                }
+                if (wlist.isEmpty()) PButton(tr("Open", "Aç"), compact = true) { browse(wdir) }
             }
             // the shell, the log and the screen recording
             PCard {

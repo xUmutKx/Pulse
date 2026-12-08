@@ -69,6 +69,10 @@ object WatchLink {
         "ringer" -> { runCatching { (c.getSystemService(Context.AUDIO_SERVICE) as AudioManager).ringerMode = b.optInt("m", AudioManager.RINGER_MODE_NORMAL) }; status(c) }
         "list" -> list(b.optString("p"))
         "get" -> piece(b.optString("p"), b.optLong("off"))
+        // watch to phone: a piece of a file over Bluetooth, the size already there (to resume), and the fast way over Wi-Fi
+        "put" -> put(b.optString("n"), b.optLong("off"), b.optString("data"))
+        "putinfo" -> JSONObject().put("have", inbox(b.optString("n"))?.takeIf { it.isFile }?.length() ?: 0L)
+        "fast" -> FastServer.open()
         "yt_search" -> WatchYt.search(c, b.optString("q"), b.optBoolean("music"))
         "yt_play" -> WatchYt.playOnPhone(c, b.optString("id"))
         "yt_save" -> WatchYt.saveAudio(c, b.optString("id"), b.optString("title"))
@@ -198,12 +202,99 @@ object WatchLink {
         return JSONObject().put("p", d.path).put("root", root.path).put("items", arr)
     }
 
+    /** Where the watch's files land on the phone: Download/Pulse/Watch. */
+    fun inboxDir(): File = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Pulse/Watch").apply { mkdirs() }
+    fun inbox(n: String): File? = n.substringAfterLast('/').trim().takeIf { it.isNotEmpty() && it != "." && it != ".." }?.let { File(inboxDir(), it) }
+
+    private fun put(n: String, off: Long, data: String): JSONObject {
+        val f = inbox(n) ?: return JSONObject().put("err", "name")
+        val bytes = Base64.decode(data, Base64.DEFAULT)
+        RandomAccessFile(f, "rw").use { w -> if (off == 0L) w.setLength(0); w.seek(off); w.write(bytes) }
+        return JSONObject().put("have", f.length())
+    }
+
     private fun piece(p: String, off: Long): JSONObject {
         val f = safe(p)?.takeIf { it.isFile } ?: return JSONObject().put("err", "denied")
         return RandomAccessFile(f, "r").use { r ->
             r.seek(off.coerceAtLeast(0L))
             val buf = ByteArray(CHUNK); val n = r.read(buf).coerceAtLeast(0)
             JSONObject().put("size", f.length()).put("off", off).put("n", n).put("data", Base64.encodeToString(buf, 0, n, Base64.NO_WRAP))
+        }
+    }
+}
+
+/**
+ * The fast way between the watch and the phone: a plain TCP socket over Wi-Fi (several MB/s against about 100 KB/s of Bluetooth). The watch asks for it over
+ * the Bluetooth link ("fast"), which gives back the phone's addresses, the port and a one-time key; the socket then carries one request line
+ * {"k", "op": "get"|"put", "p"|"n", "off", "size"} and the raw bytes. It closes itself after two idle minutes.
+ */
+object FastServer {
+    @Volatile private var server: java.net.ServerSocket? = null
+    @Volatile private var key = ""
+    @Volatile private var last = 0L
+
+    @Synchronized fun open(): JSONObject {
+        last = System.currentTimeMillis()
+        val s = server?.takeIf { !it.isClosed } ?: java.net.ServerSocket(0).also { sv ->
+            server = sv
+            key = UUID.randomUUID().toString()
+            Thread({ loop(sv) }, "watch-fast").apply { isDaemon = true; start() }
+            Thread({
+                while (!sv.isClosed) { runCatching { Thread.sleep(15_000L) }; if (System.currentTimeMillis() - last > 120_000L) runCatching { sv.close() } }
+            }, "watch-fast-idle").apply { isDaemon = true; start() }
+        }
+        val ips = JSONArray()
+        runCatching {
+            java.net.NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback }.flatMap { it.inetAddresses.toList() }
+                .filterIsInstance<java.net.Inet4Address>().forEach { ips.put(it.hostAddress) }
+        }
+        return JSONObject().put("ips", ips).put("port", s.localPort).put("key", key)
+    }
+
+    private fun loop(sv: java.net.ServerSocket) {
+        while (!sv.isClosed) {
+            val c = runCatching { sv.accept() }.getOrNull() ?: break
+            Thread({ serve(c) }, "watch-fast-client").apply { isDaemon = true; start() }
+        }
+    }
+
+    private fun readLine(i: java.io.InputStream): String {
+        val b = ByteArrayOutputStream()
+        while (b.size() < 8192) { val x = i.read(); if (x < 0 || x == '\n'.code) break; b.write(x) }
+        return b.toString("UTF-8")
+    }
+
+    private fun serve(c: java.net.Socket) = runCatching {
+        c.use { s ->
+            s.tcpNoDelay = true; s.soTimeout = 30_000
+            val i = java.io.BufferedInputStream(s.getInputStream(), 256 * 1024)
+            val o = java.io.BufferedOutputStream(s.getOutputStream(), 256 * 1024)
+            val q = JSONObject(readLine(i))
+            if (q.optString("k") != key || key.isEmpty()) return@use
+            last = System.currentTimeMillis()
+            val buf = ByteArray(256 * 1024)
+            when (q.optString("op")) {
+                "get" -> {
+                    val f = File(q.optString("p"))
+                    val root = Environment.getExternalStorageDirectory().canonicalPath
+                    val cp = f.canonicalPath
+                    if (!f.isFile || !cp.startsWith(root) || cp.startsWith("$root/Android/data") || cp.startsWith("$root/Android/obb")) return@use
+                    RandomAccessFile(f, "r").use { r ->
+                        r.seek(q.optLong("off").coerceIn(0L, f.length()))
+                        while (true) { val n = r.read(buf); if (n <= 0) break; o.write(buf, 0, n); last = System.currentTimeMillis() }
+                    }
+                    o.flush()
+                }
+                "put" -> {
+                    val f = WatchLink.inbox(q.optString("n")) ?: return@use
+                    val size = q.optLong("size"); var off = q.optLong("off").coerceAtLeast(0L)
+                    RandomAccessFile(f, "rw").use { w ->
+                        w.setLength(off); w.seek(off)
+                        while (off < size) { val n = i.read(buf, 0, minOf(buf.size.toLong(), size - off).toInt()); if (n <= 0) break; w.write(buf, 0, n); off += n; last = System.currentTimeMillis() }
+                    }
+                    o.write("{\"have\":$off}\n".toByteArray()); o.flush()
+                }
+            }
         }
     }
 }
