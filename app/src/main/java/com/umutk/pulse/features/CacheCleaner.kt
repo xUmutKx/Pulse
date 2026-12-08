@@ -174,7 +174,7 @@ private fun CacheCleanerContent(onBack: () -> Unit) {
             if (pk.isNotEmpty() && !com.umutk.pulse.applock.CacheCleanService.running) Button(onClick = {
                 if (!com.umutk.pulse.applock.CacheCleanService.start(pk)) {
                     result = com.umutk.pulse.tr("Switch on \"Pulse · Cache cleaner\" in Accessibility settings, then press again.", "Erişilebilirlik ayarlarında \"Pulse · Cache cleaner\" servisini aç, sonra tekrar bas.")
-                    runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    com.umutk.pulse.features.A11yRepair.enableOrOpen(ctx, "com.umutk.pulse.applock.CacheCleanService")
                 }
             }) { Text(com.umutk.pulse.tr("Clean app by app", "Uygulama uygulama temizle")) }
             if (com.umutk.pulse.applock.CacheCleanService.running) Button(onClick = { com.umutk.pulse.applock.CacheCleanService.stop() }) { Text(com.umutk.pulse.tr("Stop", "Durdur")) }

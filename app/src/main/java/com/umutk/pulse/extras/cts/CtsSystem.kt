@@ -188,7 +188,7 @@ object CtsSystem {
     }
 
     fun openA11ySettings(c: Context) {
-        runCatching { c.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        com.umutk.pulse.features.A11yRepair.enableOrOpen(c, "com.umutk.pulse.extras.cts.CircleToSearchAccessibilityService")
     }
 
     /**

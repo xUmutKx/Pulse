@@ -90,7 +90,10 @@ fun Welcome(onDone: () -> Unit) {
                         Text(tr(s.titleEn, s.titleTr), color = T.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                         Text(tr(s.descEn, s.descTr), color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
                     }
-                    PSwitch(accessOn(ctx, s.cls, accTick), { openAccessibilitySettings(ctx) })
+                    PSwitch(accessOn(ctx, s.cls, accTick), { v ->
+                        // on: switched on in the background with root / Shizuku / the grant (the settings open only without them); off: the settings page
+                        if (v) com.umutk.pulse.features.A11yRepair.enableOrOpen(ctx, s.cls) { accTick++ } else openAccessibilitySettings(ctx)
+                    })
                 }
             }
             WelcomeLine(tr("Pulse reads only what it needs on this phone. Nothing from the screen is sent off the device.",

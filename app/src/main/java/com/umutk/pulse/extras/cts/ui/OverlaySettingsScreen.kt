@@ -775,7 +775,7 @@ private fun ZonesSettingsScreen(
                     }
                     Spacer(modifier = Modifier.width(12.dp))
                     TextButton(onClick = {
-                        context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                        com.umutk.pulse.features.A11yRepair.enableOrOpen(context, "com.umutk.pulse.extras.cts.CircleToSearchAccessibilityService")
                     }) {
                         Text(stringResource(R.string.cts_overlay_a11y_off_enable))
                     }

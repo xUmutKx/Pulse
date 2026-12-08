@@ -380,7 +380,7 @@ private fun KeyboardSettingsBody(back: () -> Unit) {
             Switch(tr("Keyboard anywhere", "Her yerde klavye"), tr("Opens above any app, even without a text box; keeps typed text available to copy. Enable Pulse's Accessibility service when asked.", "Yazı kutusu olmasa da tüm uygulamaların üzerinde açılır; yazılan metni kopyalamak için saklar. Sorulduğunda Pulse Erişilebilirlik hizmetini etkinleştir."), accOn) {
                 accOn = it
                 AccessKeyboard.setOn(accCtx, it)
-                if (it && !AccessKeyboard.serviceEnabled(accCtx)) accCtx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                if (it && !AccessKeyboard.serviceEnabled(accCtx)) com.umutk.pulse.features.A11yRepair.enableOrOpen(accCtx, "com.umutk.pulse.extras.keyboard.AccessKeyboardService")
             }
             var keepAccessButton by remember { mutableStateOf(AccessKeyboard.keepButtonVisible(accCtx)) }
             Switch(tr("Keep floating keyboard button visible", "Yüzen klavye düğmesini göster"), tr("Off by default; when on, the small button stays after closing the keyboard.", "Varsayılan olarak kapalıdır; açılırsa klavyeyi kapattıktan sonra küçük düğme kalır."), keepAccessButton) {

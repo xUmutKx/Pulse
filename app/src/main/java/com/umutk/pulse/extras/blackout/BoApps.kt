@@ -86,7 +86,7 @@ fun openColourBar(ctx: Context, target: String): Boolean {
     val svc = AppWatch.live
     if (svc == null) {
         Toast.makeText(ctx, tr("Turn on BlackOut in Accessibility first", "Önce Erişilebilirlik'te BlackOut'u açın"), Toast.LENGTH_LONG).show()
-        ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        com.umutk.pulse.features.A11yRepair.enableOrOpen(ctx, "com.umutk.pulse.extras.blackout.AppWatch")
         return false
     }
     svc.openBar(target)

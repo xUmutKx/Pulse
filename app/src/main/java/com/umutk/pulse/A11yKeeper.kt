@@ -71,8 +71,11 @@ object A11yKeeper {
                     runCatching { Settings.Secure.putString(app.contentResolver, KEY, list); Settings.Secure.putInt(app.contentResolver, "accessibility_enabled", 1); true }.getOrDefault(false)
                 if (!direct) {
                     if (Privilege.mode == Privilege.Mode.None) Privilege.detect()
-                    if (Privilege.mode != Privilege.Mode.None)
+                    if (Privilege.mode != Privilege.Mode.None) {
                         Privilege.run("settings put secure $KEY '$list'; settings put secure accessibility_enabled 1")
+                        // from now on without root: Pulse gives itself the secure-settings permission once
+                        com.umutk.pulse.features.A11yRepair.selfGrant(app)
+                    }
                 }
             }
         }.start()
