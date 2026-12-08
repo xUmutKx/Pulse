@@ -2243,90 +2243,88 @@ fun CircleToSearchScreen(
                         )
                 )
                 Spacer(modifier = Modifier.height(8.dp))
-                // an opened picture sits on top, in the middle, with the menu right under it
-                aiImage?.takeIf { uploadedImage != null && it === uploadedImage }?.let { pic ->
-                    androidx.compose.foundation.Image(pic.asImageBitmap(), null,
-                        Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp).heightIn(max = 180.dp).widthIn(max = 320.dp).clip(RoundedCornerShape(16.dp)),
-                        contentScale = androidx.compose.ui.layout.ContentScale.Fit)
-                }
-
-                // Tabs - Polished UI
-                // the logos sit close together (a tab row keeps each tab at least 90dp wide, which spread them out)
+                // the top row: the AI (the sparkle) at the left end, the view at the right end; a second tap on the sparkle opens the sources and views folded under it
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(0.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // first tab (the sparkle): Pulse's own page for the picture: the AI's answer, the visual matches under it
-                    Tab(
-                        selected = aiTab || gridMode,
-                        onClick = {
-                            if (aiImage != null) { aiTab = true; gridMode = false }
-                            else { aiTab = false; gridMode = true; searchEngines.take(4).forEach { e -> if (!initializedEngines.contains(e)) initializedEngines.add(e) } }
-                        },
-                        text = {
-                            Box(
-                                Modifier
-                                    .background(Color.Black, RoundedCornerShape(16.dp))
-                                    .border(1.5.dp, if (aiTab || gridMode) Color.White.copy(alpha = .85f) else Color.White.copy(alpha = .12f), RoundedCornerShape(16.dp))
-                                    .padding(horizontal = 14.dp, vertical = 6.dp),
-                                contentAlignment = Alignment.Center,
-                            ) { CtsSparkle(Modifier.size(26.dp), lit = aiTab || gridMode) }
-                        }
-                    )
-                    // the sources sit at the right end, folded into one button; opened, their logos line up towards the left and one is picked
-                    Row(Modifier.weight(1f).horizontalScroll(rememberScrollState(), reverseScrolling = true),
-                        horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                    searchEngines.forEach { engine ->
-                        val selected = !aiTab && !gridMode && selectedEngine == engine
-                        if (!imgSrcOpen && !selected) return@forEach
-                        val transition = androidx.compose.animation.core.updateTransition(targetState = selected, label = "TabSelect")
-                        val scale by transition.animateFloat(label = "Scale") { if (it) 1.05f else 1f }
-                        val alpha by transition.animateFloat(label = "Alpha") { if (it) 1f else 0.7f }
-                        // Quiet cue: tabs of engines with preloading off sit dimmer.
-                        val preloadDim = if (preloadEnabled[engine] == false) 0.55f else 1f
-
-                        Tab(
-                            selected = selected,
-                            onClick = { aiTab = false; gridMode = false; selectedEngine = engine; imgSrcOpen = false; if (!initializedEngines.contains(engine)) initializedEngines.add(engine) },
-                            modifier = Modifier.graphicsLayer {
-                                scaleX = scale
-                                scaleY = scale
-                                this.alpha = alpha * preloadDim
-                            },
-                            text = {
-                                // the engine's own logo, no name
-                                Box(
-                                    Modifier
-                                        .background(Color.Black, RoundedCornerShape(16.dp))
-                                        .border(1.5.dp, if (selected) Color.White.copy(alpha = .85f) else Color.White.copy(alpha = .12f), RoundedCornerShape(16.dp))
-                                        .padding(horizontal = 14.dp, vertical = 6.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Image(
-                                        painter = painterResource(engine.iconRes),
-                                        contentDescription = engine.getDisplayName(context),
-                                        modifier = Modifier.size(26.dp).clip(RoundedCornerShape(7.dp)),
-                                    )
-                                }
+                    val aiOn = aiTab
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color.Black, RoundedCornerShape(16.dp))
+                            .border(1.5.dp, if (aiOn || imgSrcOpen) Color.White.copy(alpha = .85f) else Color.White.copy(alpha = .12f), RoundedCornerShape(16.dp))
+                            .clickable {
+                                if (aiImage != null && !aiOn) { aiTab = true; gridMode = false; imgSrcOpen = false }
+                                else imgSrcOpen = !imgSrcOpen
                             }
-                        )
-                    }
-                    }
-                    Tab(
-                        selected = false,
-                        onClick = { imgSrcOpen = !imgSrcOpen },
-                        text = {
-                            Box(
-                                Modifier
-                                    .background(Color.Black, RoundedCornerShape(16.dp))
-                                    .border(1.5.dp, Color.White.copy(alpha = if (imgSrcOpen) .85f else .12f), RoundedCornerShape(16.dp))
-                                    .padding(horizontal = 14.dp, vertical = 6.dp),
-                                contentAlignment = Alignment.Center,
-                            ) { CIc(if (imgSrcOpen) "close" else "globe", Color.White, 24.dp) }
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CtsSparkle(Modifier.size(26.dp), lit = aiOn)
+                            Spacer(Modifier.width(4.dp))
+                            CIc(if (imgSrcOpen) "up" else "down", Color.White.copy(alpha = .7f), 16.dp)
                         }
+                    }
+                    // the source in use, small, beside it (when it is not the AI)
+                    if (!aiTab && !gridMode) Image(
+                        painter = painterResource(selectedEngine.iconRes),
+                        contentDescription = selectedEngine.getDisplayName(context),
+                        modifier = Modifier.padding(start = 10.dp).size(22.dp).clip(RoundedCornerShape(6.dp)),
                     )
+                    Spacer(Modifier.weight(1f))
+                    // the view: one source's page, or all of them side by side
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color.Black, RoundedCornerShape(16.dp))
+                            .border(1.5.dp, if (gridMode) Color.White.copy(alpha = .85f) else Color.White.copy(alpha = .12f), RoundedCornerShape(16.dp))
+                            .clickable {
+                                if (gridMode) { gridMode = false; if (aiImage != null) aiTab = true }
+                                else { aiTab = false; gridMode = true; searchEngines.take(4).forEach { e -> if (!initializedEngines.contains(e)) initializedEngines.add(e) } }
+                                imgSrcOpen = false
+                            }
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { CIc(if (gridMode) "single" else "grid", Color.White, 22.dp) }
                 }
+                // folded under the sparkle: the AI, every source and the side-by-side view
+                androidx.compose.animation.AnimatedVisibility(imgSrcOpen) {
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp).padding(top = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        @Composable
+                        fun chip(on: Boolean, click: () -> Unit, content: @Composable () -> Unit) = Box(
+                            Modifier
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(if (on) Color.White.copy(alpha = .14f) else Color.Black)
+                                .border(1.dp, if (on) Color.White.copy(alpha = .85f) else Color.White.copy(alpha = .14f), RoundedCornerShape(14.dp))
+                                .clickable { click() }
+                                .padding(horizontal = 12.dp, vertical = 7.dp),
+                            contentAlignment = Alignment.Center,
+                        ) { content() }
+                        if (aiImage != null) chip(aiTab, { aiTab = true; gridMode = false; imgSrcOpen = false }) { CtsSparkle(Modifier.size(22.dp), lit = aiTab) }
+                        searchEngines.forEach { engine ->
+                            val on = !aiTab && !gridMode && selectedEngine == engine
+                            val dim = if (preloadEnabled[engine] == false) 0.55f else 1f
+                            chip(on, {
+                                aiTab = false; gridMode = false; selectedEngine = engine; imgSrcOpen = false
+                                if (!initializedEngines.contains(engine)) initializedEngines.add(engine)
+                            }) {
+                                Image(
+                                    painter = painterResource(engine.iconRes),
+                                    contentDescription = engine.getDisplayName(context),
+                                    modifier = Modifier.size(22.dp).clip(RoundedCornerShape(6.dp)).graphicsLayer { alpha = dim },
+                                )
+                            }
+                        }
+                        chip(gridMode, { aiTab = false; gridMode = true; imgSrcOpen = false; searchEngines.take(4).forEach { e -> if (!initializedEngines.contains(e)) initializedEngines.add(e) } }) { CIc("grid", Color.White, 22.dp) }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
 
                 // Reset everything when bitmap changes (new area selected)
                 LaunchedEffect(selectedBitmap) {
@@ -2708,6 +2706,14 @@ fun CircleToSearchScreen(
                         .fillMaxSize()
                         // Letterbox bars behind the Fit image are solid black, not see-through.
                         .background(Color.Black)
+                        // an opened photo is pushed up into the space above the sheet (it was covered by it): it can still be circled and its text picked;
+                        // read while laying out, so the sheet's drag moves it without recomposing
+                        .then(if (uploadedImage != null && !ctsLand) Modifier.layout { m, c ->
+                            val top = runCatching { scaffoldState.bottomSheetState.requireOffset() }.getOrDefault(c.maxHeight.toFloat())
+                            val h = top.toInt().coerceIn((c.maxHeight * .22f).toInt(), c.maxHeight)
+                            val pl = m.measure(c.copy(minHeight = 0, maxHeight = h))
+                            layout(c.maxWidth, c.maxHeight) { pl.place(0, 0) }
+                        } else Modifier)
                         // View size for the image-fit mapping (crop-to-search, chips).
                         .onSizeChanged { canvasSizePx = it }
                 ) {

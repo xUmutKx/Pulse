@@ -10,6 +10,8 @@ import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.FullscreenExit
 import androidx.compose.material.icons.outlined.BookmarkBorder
@@ -75,6 +77,7 @@ internal fun ctsIconVector(k: String): ImageVector = when (k) {
     "restore" -> Icons.Outlined.Restore; "touch" -> Icons.Outlined.TouchApp; "light" -> Icons.Outlined.LightMode
     "save" -> Icons.Outlined.BookmarkBorder; "offline" -> Icons.Outlined.WifiOff; "rotate" -> Icons.Outlined.ScreenRotation
     "share" -> Icons.Outlined.Share; "keyboard" -> Icons.Outlined.Keyboard; "phone" -> Icons.Outlined.PhoneAndroid; "translate" -> Icons.Outlined.Translate
+    "grid" -> Icons.Outlined.GridView; "single" -> Icons.Outlined.ViewAgenda
     else -> Icons.Outlined.Info
 }
 

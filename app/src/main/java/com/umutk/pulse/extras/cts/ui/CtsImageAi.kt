@@ -39,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -304,7 +305,16 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
     // a question typed on CTS's bottom line is asked about this picture at once
     LaunchedEffect(CtsAsk.pending) { val p = CtsAsk.pending; if (p.isNotBlank()) { CtsAsk.pending = ""; ask = p; if (CtsOwnData.isTurkish(p)) turkish = true; send() } }
 
-    Column(Modifier.fillMaxSize().background(Color.Black).verticalScroll(rememberScrollState())) {
+    // a quick flick back to the top stops there: what is left of the fling never pulls the sheet down (it closed while the options were looked for);
+    // a slow drag at the top still lowers and closes it
+    val keepFling = remember {
+        object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+            override fun onPostScroll(consumed: androidx.compose.ui.geometry.Offset, available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource) =
+                if (source != androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput) available else androidx.compose.ui.geometry.Offset.Zero
+            override suspend fun onPostFling(consumed: androidx.compose.ui.unit.Velocity, available: androidx.compose.ui.unit.Velocity) = available
+        }
+    }
+    Column(Modifier.fillMaxSize().background(Color.Black).then(Modifier.nestedScroll(keepFling)).verticalScroll(rememberScrollState())) {
         // the drawn part, small, and the line to ask about it
         Row(Modifier.fillMaxWidth().padding(12.dp).clip(RoundedCornerShape(24.dp)).background(card).border(1.dp, line, RoundedCornerShape(24.dp)).padding(start = 6.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically) {
