@@ -16,7 +16,24 @@ import kotlinx.coroutines.withContext
 fun ForgetLyricsDialog(path: String?, title: String, artist: String, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    com.umutk.pulse.WinAlert(
+    // the Windows looks keep their own window; the other player skins get the blurred, see-through one of the song menu
+    val win = com.umutk.pulse.LocalWindowLook.current.id in com.umutk.pulse.winButtonLooks
+    if (win) com.umutk.pulse.WinAlert(
+        onDismissRequest = onDismiss,
+        title = { Text(tr("Delete these lyrics?", "Bu sözler silinsin mi?")) },
+        text = { Text(tr("The saved lyrics of this song (and the .lrc / .txt next to the file) are removed.", "Bu şarkının kayıtlı sözleri (ve dosyanın yanındaki .lrc / .txt) silinir.")) },
+        confirmButton = {
+            TextButton(onClick = {
+                onDismiss()
+                scope.launch {
+                    withContext(Dispatchers.IO) { Lyrics.forget(ctx, path, title, artist) }
+                    Toast.makeText(ctx, tr("Lyrics deleted", "Sözler silindi"), Toast.LENGTH_SHORT).show()
+                }
+            }) { Text(tr("Delete", "Sil")) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel", "Vazgeç")) } },
+    ) else com.umutk.pulse.extras.music.BlurAlert(
+        androidx.compose.runtime.remember { com.umutk.pulse.extras.music.blurPanel(null) },
         onDismissRequest = onDismiss,
         title = { Text(tr("Delete these lyrics?", "Bu sözler silinsin mi?")) },
         text = { Text(tr("The saved lyrics of this song (and the .lrc / .txt next to the file) are removed.", "Bu şarkının kayıtlı sözleri (ve dosyanın yanındaki .lrc / .txt) silinir.")) },

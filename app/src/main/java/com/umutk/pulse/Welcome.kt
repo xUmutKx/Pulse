@@ -350,6 +350,7 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
+    "music" to tr("Music: Delete, Delete lyrics, playlist and Canvas windows are blurred and see-through like the song menu.", "Müzik: Sil, Sözleri sil, çalma listesi ve Canvas pencereleri şarkı menüsü gibi bulanık ve şeffaf."),
     "palette" to tr("Music: 50 new cover designs for made covers; Spotify lists inside the Spotify-look library.", "Müzik: yapılan kapaklar için 50 yeni tasarım; Spotify görünümlü kütüphanede Spotify listeleri."),
     "book" to tr("Books: audiobooks and podcasts, tied to the text book; speed, sleep timer, blended player.", "Kitaplar: sesli kitap ve podcast, yazılı kitaba bağlı; hız, uyku zamanlayıcı, blended oynatıcı."),
     "battery" to tr("New battery and performance analyzer in Settings > Monitor: wake-ups, slow frames, crashes; kept only on this phone.", "Yeni pil ve performans analizcisi (Ayarlar > İzleme): uyanmalar, yavaş kareler, çökmeler; sadece bu telefonda tutulur."),
