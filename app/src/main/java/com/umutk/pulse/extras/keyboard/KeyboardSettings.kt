@@ -583,18 +583,19 @@ private fun KeyboardSettingsBody(back: () -> Unit) {
         KbSection("keyboard", tr("Keys and rows", "Tuşlar ve satırlar")) {
             // the layout kind: letters as on a computer or a phone, an old phone keypad, or the PC one with Esc, Ctrl, arrows and F keys
             Text(tr("Layout type", "Düzen türü"), color = T.sub, fontSize = 12.sp)
-            val kind = if (KeyboardPrefs.multiTap) "phone" else if (KeyboardPrefs.arrows) "pc" else "qwerty"
+            val kind = if (KeyboardPrefs.ringPad) "ring" else if (KeyboardPrefs.multiTap) "phone" else if (KeyboardPrefs.arrows) "pc" else "qwerty"
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(
                     Triple("qwerty", "QWERTY", kind == "qwerty"),
                     Triple("phone", tr("Phone (T9)", "Telefon (T9)"), kind == "phone"),
+                    Triple("ring", tr("Ring keypad", "Halka tuşlar"), kind == "ring"),
                     Triple("pc", "PC", kind == "pc"),
                     Triple("gamepad", tr("Gamepad", "Gamepad"), false),
                 ).forEach { (k, label, selected) ->
                     LayoutPreviewTile(label, selected, k, th = KeyboardThemes.of(KeyboardPrefs.theme, dark), onClick = {
                         if (k == "gamepad") { st.panel = "gamepad"; showKb = true }
                         else {
-                            KeyboardPrefs.multiTap = k == "phone"; KeyboardPrefs.arrows = k == "pc"
+                            KeyboardPrefs.multiTap = k == "phone"; KeyboardPrefs.ringPad = k == "ring"; KeyboardPrefs.arrows = k == "pc"
                             if (k == "pc") KeyboardPrefs.proRow = true
                             save()
                         }
@@ -602,7 +603,8 @@ private fun KeyboardSettingsBody(back: () -> Unit) {
                 }
             }
             Switch(tr("Files in the bar", "Çubukta dosyalar"), tr("Five letters of a file's name offer that file at the right of the bar", "Bir dosya adının beş harfi yazılınca o dosya çubuğun sağında önerilir"), KeyboardPrefs.fileSuggest) { KeyboardPrefs.fileSuggest = it; save() }
-            Switch(tr("Phone keypad (multi-tap)", "Telefon tuş takımı (çoklu basış)"), tr("Letters on nine digit keys, as on an old phone", "Harfler dokuz rakam tuşunda, eski telefonlardaki gibi"), KeyboardPrefs.multiTap) { KeyboardPrefs.multiTap = it; save() }
+            Switch(tr("Phone keypad (multi-tap)", "Telefon tuş takımı (çoklu basış)"), tr("Letters on nine digit keys, as on an old phone", "Harfler dokuz rakam tuşunda, eski telefonlardaki gibi"), KeyboardPrefs.multiTap) { KeyboardPrefs.multiTap = it; if (it) KeyboardPrefs.ringPad = false; save() }
+            if (KeyboardPrefs.ringPad) Switch(tr("Extra key row with the ring keypad", "Halka tuşlarda ek tuş satırı"), tr("Esc, Ctrl, Tab, Alt …", "Esc, Ctrl, Tab, Alt …"), KeyboardPrefs.ringExtra) { KeyboardPrefs.ringExtra = it; save() }
             Switch(tr("Animations", "Animasyonlar"), "", KeyboardPrefs.anim) { KeyboardPrefs.anim = it; save() }
             Switch(tr("Smooth mode", "Akıcı mod"), tr("No animations, effects, RGB light or neural weighing", "Animasyon, efekt, RGB ışık ve sinirsel tartım yok"), KeyboardPrefs.smooth) { KeyboardPrefs.smooth = it; save() }
             Switch(tr("Reduce effects while video plays", "Video oynarken efektleri azalt"), tr("Automatically quiets keyboard effects while video playback is active", "Video oynatılırken klavye efektlerini otomatik azaltır"), KeyboardPrefs.autoSmoothVideo) { KeyboardPrefs.autoSmoothVideo = it; save() }
@@ -1554,6 +1556,7 @@ private fun LayoutPreviewTile(
             } else {
                 val rows = when (kind) {
                     "phone" -> listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("*", "0", "#"))
+                    "ring" -> listOf(listOf("·1·", "·2·", "·3·"), listOf("·4·", "·5·", "·6·"), listOf("·7·", "·8·", "·9·"), listOf("⇧", "·0·", "⌫"))
                     "pc" -> listOf(listOf("Esc", "F1", "F2", "F3"), "qwertyuiop".map { it.toString() }, "asdfghjkl".map { it.toString() }, "zxcvbnm".map { it.toString() })
                     else -> listOf("qwertyuiop".map { it.toString() }, "asdfghjkl".map { it.toString() }, "zxcvbnm".map { it.toString() })
                 }
