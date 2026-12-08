@@ -1238,7 +1238,7 @@ object FilesPrefs {
         if (loaded) return
         loaded = true
         val p = sp(c)
-        start = p.getString("ex_start", "") ?: ""; hidden = p.getBoolean("ex_hidden", false); grid = p.getBoolean("ex_grid", false); columns = p.getBoolean("ex_columns", true) || !p.getBoolean("ex_columns_v2", false).also { if (!it) p.edit().putBoolean("ex_columns", true).putBoolean("ex_columns_v2", true).apply() }; selIcons = p.getBoolean("ex_selicons", true)
+        start = p.getString("ex_start", "") ?: ""; hidden = p.getBoolean("ex_hidden", false); grid = p.getBoolean("ex_grid", false); if (!p.getBoolean("ex_columns_v2", false)) p.edit().putBoolean("ex_columns", true).putBoolean("ex_columns_v2", true).apply(); columns = p.getBoolean("ex_columns", true); selIcons = p.getBoolean("ex_selicons", true)
         icon = p.getInt("ex_icon", 1); confirm = p.getBoolean("ex_confirm", true); ext = p.getBoolean("ex_ext", true); sort = p.getInt("ex_sort_all", 0)
         stdFolders = p.getBoolean("ex_std", true); bookmarks = p.getBoolean("ex_bm", true); barMarks = p.getBoolean("ex_barmarks", false); menuActs = (p.getString("ex_menuacts", MENU_DEFAULT) ?: MENU_DEFAULT).let { m ->
             // once: the code editor becomes an icon in the second row, and lock / move-to-locked join the icons
