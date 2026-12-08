@@ -2287,7 +2287,7 @@ function actRoles(){
 function actIcon(r){const d=ACT_ICONS[r];return d?'<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+d+'</svg>':""}
 function actSync(){const roles=actRoles();document.querySelectorAll(".act").forEach(b=>{const k=b.dataset.k,on=ACT_USED.has(k);b.style.display=on?"":"none";if(on){const r=roles[k]||"tap";if(b.dataset.role!==r){b.dataset.role=r;b.innerHTML=actIcon(r)||k.toUpperCase()}}})}
 function actReset(){ACT_USED.clear();actSync()}
-{const raw=IN.act;IN.act=new Proxy(raw,{get(t,k){if(typeof k==="string"&&(k in t)&&!ACT_USED.has(k)&&(ACT.mini||ACT.mod)){ACT_USED.add(k);try{actSync()}catch(e){}}return t[k]}})}
+{const raw=IN.act;IN.actRaw=raw;IN.act=new Proxy(raw,{get(t,k){if(typeof k==="string"&&(k in t)&&!ACT_USED.has(k)&&(ACT.mini||ACT.mod)){ACT_USED.add(k);try{actSync()}catch(e){}}return t[k]}})}
 
 function rewardCoins(n){progress.coins+=n;saveProg();toast("+"+n+" 💰")}
 function rewardRenown(n){progress.renown+=n;saveProg()}
@@ -2352,10 +2352,10 @@ addEventListener("pointerdown",e=>{
 addEventListener("pointermove",e=>{if(e.pointerId===padId)padHit(e)});
 addEventListener("pointerup",padEnd);addEventListener("pointercancel",padEnd);
 let drag3=false,lx=0,ly=0,lookId=null;
-cv3d.addEventListener("pointerdown",e=>{if(inSafeZone(e))return;lookId=e.pointerId;drag3=true;lx=e.clientX;ly=e.clientY});
+cv3d.addEventListener("pointerdown",e=>{if(inSafeZone(e))return;lookId=e.pointerId;drag3=true;lx=e.clientX;ly=e.clientY;if(ACT.mod&&ACT.mod.touchDown)ACT.mod.touchDown(e)});
 addEventListener("pointermove",e=>{if(drag3&&e.pointerId===lookId&&ACT.mod&&ACT.mod.dragLook){ACT.mod.dragLook(e.clientX-lx,e.clientY-ly);lx=e.clientX;ly=e.clientY}});
-addEventListener("pointerup",e=>{if(e.pointerId===lookId){drag3=false;lookId=null}});
-addEventListener("pointercancel",e=>{if(e.pointerId===lookId){drag3=false;lookId=null}});
+addEventListener("pointerup",e=>{if(e.pointerId===lookId){drag3=false;lookId=null;if(ACT.mod&&ACT.mod.touchUp)ACT.mod.touchUp(true)}});
+addEventListener("pointercancel",e=>{if(e.pointerId===lookId){drag3=false;lookId=null;if(ACT.mod&&ACT.mod.touchUp)ACT.mod.touchUp(false)}});
 let miniPointer={id:null,x:0,y:0,t:0};
 cv2d.addEventListener("pointerdown",e=>{miniPointer={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now()};if(ACT.mini&&miniDirectorPointer(e.clientX,e.clientY))return;if(ACT.engine&&ACT.engine.pointer)ACT.engine.pointer(e.clientX,e.clientY);else if(ACT.mod&&ACT.mod.pointer)ACT.mod.pointer(e.clientX,e.clientY)});
 cv2d.addEventListener("pointerup",e=>{if(miniPointer.id!==e.pointerId)return;const dx=e.clientX-miniPointer.x,dy=e.clientY-miniPointer.y,tm=performance.now()-miniPointer.t;if(ACT.engine&&ACT.engine.swipe&&Math.hypot(dx,dy)>30){ACT.engine.swipe(dx,dy);return}if(ACT.engine&&!ACT.engine.pointer&&Math.hypot(dx,dy)<18&&tm<450){const x=e.clientX;IN.act[x<innerWidth/3?"a":x<innerWidth*2/3?"b":"c"]=true}});
@@ -39661,7 +39661,7 @@ const Voxel={
  clock(){const f=(this.time/this.DAYLEN+.25)%1;const m=Math.floor(f*1440);return String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0")+(this.wx&&this.wx.k>.1?(this.wx.snowy?" ❄":this.wx.s==="storm"?" ⛈":" 🌧"):"")},
  /* ---------- first-person hand ---------- */
  refreshHand(){if(!this.hand)return;while(this.hand.children.length){const o=this.hand.children[0];this.hand.remove(o);if(o.geometry)o.geometry.dispose()}
-  const id=this.held();if(!id){const arm=new THREE.Mesh(new THREE.BoxGeometry(.16,.16,.5),new THREE.MeshLambertMaterial({color:0xd8a47c}));arm.position.set(.05,-.05,.05);arm.rotation.x=.3;this.hand.add(arm);return}
+  const id=this.held();if(!id){this.mpart(this.hand,"steve",64,64,4,12,4,40,16,2,-2,-3,0,-1.25,0,-.15);return}
   const B=this.B[id];if(B&&!B.cross){const g=new THREE.BoxGeometry(.26,.26,.26);const uv=g.attributes.uv;const fT=[B.t[1]??B.t[0],B.t[1]??B.t[0],B.t[0],B.t[2]??B.t[0],B.t[1]??B.t[0],B.t[1]??B.t[0]];
    for(let f=0;f<6;f++){const t=fT[f],u0=(t%16)/16,v1=1-(t>>4)/16;for(let k=0;k<4;k++){const i=f*4+k;uv.setXY(i,u0+uv.getX(i)/16,v1-1/16+uv.getY(i)/16)}}
    const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({map:this.atlas,alphaTest:.5}));m.rotation.set(.2,.7,0);this.hand.add(m)}
@@ -39727,6 +39727,10 @@ const Voxel={
   else if(kind==="golem"){const T="iron_golem",P=(...a)=>this.mpart(g,T,128,128,...a);
    P(18,12,11,0,40,0,27,0);P(9,5,6,0,70,0,18.5,0);P(8,10,8,0,0,0,37,2);P(2,4,2,24,0,0,35,7);
    P(4,30,6,60,21,-11,18,0);P(4,30,6,60,58,11,18,0);P(6,16,5,37,0,-5,8,0);P(6,16,5,60,0,5,8,0)}
+  else if(kind==="steve"||kind==="herobrine"){const T=kind,P=(...a)=>this.mpart(g,T,64,64,...a);
+   P(8,8,8,0,0,0,28,0);P(8,12,4,16,16,0,18,0);P(8,12,4,16,32,0,18,0,.5);
+   for(const[x,u,v]of[[-6,40,16],[6,32,48]]){const p=new THREE.Group();p.position.set(x/16,24/16,0);g.add(p);this.mpart(p,T,64,64,4,12,4,u,v,0,-6,0);(g.userData.legs=g.userData.legs||[]).push(p)}
+   for(const[x,u,v]of[[-2,0,16],[2,16,48]])this.mleg(g,T,64,64,4,12,4,u,v,x,12,0)}
   return g},
  makeAnimal(kind){if(kind==="boar")kind="pig";if(this.mobModel&&["pig","cow","sheep","goat","hen"].includes(kind))return this.mobModel(kind);const g=new THREE.Group();
   if(kind==="cow"){this.pbox(.62,.56,1.05,0xf2efe8,0,.86,0,g,0x2a2622,.38);this.pbox(.42,.4,.32,0xf2efe8,0,1.02,.66,g,0x2a2622,.3);this.pbox(.3,.16,.08,0xe8a8a0,0,.9,.83,g);this.eyes(g,1.08,.83,.1);
@@ -39866,7 +39870,38 @@ const Voxel={
     if(b===0){this.set(x+a,y,z+b,10);continue}this.set(x+a,y,z+b,2);this.set(x+a,y+1,z+b,[39,40,31,38][(a+b+8)%4])}
    for(const[a,b]of[[-4,-3],[4,-3],[-4,3],[4,3]]){this.set(x+a,y+1,z+b,4);this.set(x+a,y+2,z+b,7)}
    this.set(x-5,y+1,z,45);this.set(x-5,y+2,z,45);this.set(x+5,y+1,z,45);this.farm={x,z,y}}
+  /* lakes: flat spots turned into ponds with a sand rim */
+  this.lakes=[];for(let n=0,t=0;n<5&&t<500;t++){const rx=randi(3,6),rz=randi(3,6),x=randi(rx+4,S-rx-5),z=randi(rz+4,S-rz-5),w=H(x,z);
+   if(w<=this.SEA+2||w>24||used.some(u=>Math.hypot(u.x-x,u.z-z)<u.r+Math.max(rx,rz)+3))continue;
+   lvl(x-rx-2,z-rz-2,x+rx+2,z+rz+2,w,1,2);
+   for(let i=-rx-1;i<=rx+1;i++)for(let j=-rz-1;j<=rz+1;j++){const d=(i*i)/(rx*rx)+(j*j)/(rz*rz),X=x+i,Z=z+j;
+    if(d<=1){this.set(X,w,Z,10);this.set(X,w-1,Z,10);this.set(X,w-2,Z,9);hm[X+Z*S]=w-2}else if(d<=1.6)this.set(X,w,Z,9)}
+   used.push({x,z,r:Math.max(rx,rz)+2});this.lakes.push({x,z,y:w});n++}
+  /* ruined towers and stone circles */
+  for(let n=0;n<3;n++){const T=spot(null,4);if(!T)break;const x=T.x,z=T.z,y=T.h;lvl(x-3,z-3,x+3,z+3,y,1,2);
+   for(let yy=1;yy<=8;yy++)for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++){const e=Math.abs(a)===2||Math.abs(b)===2;if(!e)continue;if(Math.random()<yy/12)continue;this.set(x+a,y+yy,z+b,Math.random()<.35?32:36)}
+   this.set(x,y+1,z,Math.random()<.5?34:7);this.set(x+2,y+1,z,0);this.set(x+2,y+2,z,0);this.ruin=this.ruin||[];this.ruin.push({x,z,y})}
+  const C=spot(null,6);if(C){const x=C.x,z=C.z,y=C.h;lvl(x-6,z-6,x+6,z+6,y,1,2);for(let k=0;k<8;k++){const a=k/8*Math.PI*2,X=Math.round(x+Math.cos(a)*5),Z=Math.round(z+Math.sin(a)*5);for(let yy=1;yy<=3+(k%2);yy++)this.set(X,y+yy,Z,k%3?32:36)}this.set(x,y+1,z,35);this.circle={x,z,y}}
+  /* dungeons: mossy rooms under the ground with torches, gold and a few guards; a sloped tunnel leads up to the surface */
+  this.dungeons=[];for(let n=0,t=0;n<3&&t<600;t++){const x=randi(10,S-18),z=randi(10,S-18),h=H(x,z);if(h<=this.SEA+3||this.dungeons.some(d=>Math.hypot(d.x-x,d.z-z)<14))continue;const y0=randi(5,Math.max(5,Math.min(11,h-7)));if(h-y0<7)continue;
+   const rw=randi(5,7),rd=randi(5,7);
+   for(let i=-1;i<=rw;i++)for(let j=-1;j<=rd;j++)for(let k=-1;k<=4;k++){const wall=i<0||j<0||i>=rw||j>=rd||k<0||k>3;this.set(x+i,y0+k,z+j,wall?(Math.random()<.45?32:12):0)}
+   for(const[a,b]of[[0,0],[rw-1,0],[0,rd-1],[rw-1,rd-1]])this.set(x+a,y0,z+b,7);
+   this.set(x+(rw>>1),y0,z+(rd>>1),34);if(Math.random()<.5)this.set(x+(rw>>1)+1,y0,z+(rd>>1),23);if(Math.random()<.4)this.set(x+(rw>>1)-1,y0,z+(rd>>1),35);
+   for(let i=0;i<24;i++){const tx=x+rw+i,ty=y0+i;if(tx>=S-1)break;for(let k=0;k<3;k++)this.set(tx,ty+k,z+(rd>>1),0);if(ty>=H(tx,z+(rd>>1)))break}
+   used.push({x,z,r:8});this.dungeons.push({x:x+rw/2,y:y0+1,z:z+rd/2,spawned:false})}
  },
+ spawnAt(x,y,z,kind){const g=new THREE.Group();g.add(this.mobModel(kind));g.position.set(x+.5,y,z+.5);this.scene.add(g);
+  this.mobs.push({mesh:g,kind,hp:kind==="golem"?24:kind==="crawler"?10:12,h:kind==="golem"?2.6:kind==="crawler"?.8:2.4,r:kind==="golem"?1:.8,spd:kind==="golem"?1.3:kind==="crawler"?3.2:2.2,cd:1,vy:0,hit:0})},
+ /* Herobrine: rare, silent, a white-eyed Steve who stares from far away and is gone when you come close or look straight at him */
+ heroTick(dt){const P=this.pl;this._heroT=this._heroT==null?rand(120,300):this._heroT;
+  if(!this.hero){this._heroT-=dt;if(this._heroT>0||this.menu||this.creative&&false)return;
+   const a=P.yaw+rand(-.7,.7),r=rand(16,22),x=Math.floor(clamp(P.x-Math.sin(a)*r,2,this.S-3)),z=Math.floor(clamp(P.z-Math.cos(a)*r,2,this.S-3)),y=this.top(x,z)+1;
+   const g=new THREE.Group();g.add(this.mobModel("herobrine"));g.position.set(x+.5,y,z+.5);this.scene.add(g);this.hero={mesh:g,t:0,seen:0};return}
+  const H=this.hero,p=H.mesh.position,dx=P.x-p.x,dz=P.z-p.z,d=Math.hypot(dx,dz);H.t+=dt;H.mesh.rotation.y=Math.atan2(dx,dz);
+  const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw),dot=((p.x-P.x)*fx+(p.z-P.z)*fz)/(d||1);if(dot>.96)H.seen+=dt;
+  if(d<8||H.seen>1.4||H.t>25){this.scene.remove(H.mesh);this.hero=null;this._heroT=rand(240,600)}},
+
  spawnMob(){const a=rand(0,6.28),r=rand(14,22);const x=Math.floor(clamp(this.pl.x+Math.cos(a)*r,2,this.S-3)),z=Math.floor(clamp(this.pl.z+Math.sin(a)*r,2,this.S-3));const y=this.top(x,z);
   const kind=Math.random()<.18?"golem":Math.random()<.5?"crawler":"wraith",g=new THREE.Group();
   g.add(this.mobModel(kind));
@@ -39882,7 +39917,9 @@ const Voxel={
  collide(x,y,z){const r=.3;for(let bx=Math.floor(x-r);bx<=Math.floor(x+r);bx++)for(let bz=Math.floor(z-r);bz<=Math.floor(z+r);bz++)for(let by=Math.floor(y-1.62);by<=Math.floor(y+.15);by++)if(this.solidAt(bx,by,bz))return true;return false},
  damage(n){if(this.creative||this.pl.hurt>0)return;this.pl.hp-=n;this.pl.hurt=.6;beep(180,60,.18,'sawtooth',.08);try{cv3d.style.boxShadow='inset 0 0 140px rgba(255,0,0,.55)';clearTimeout(this._ft);this._ft=setTimeout(()=>{cv3d.style.boxShadow=''},220)}catch(e){}if(this.pl.hp<=0)this.respawn();this.drawHud()},
  respawn(){const p=this.findSpawn();Object.assign(this.pl,{x:p.x,y:p.y,z:p.z,vy:0,hp:20,food:Math.max(this.pl.food,12),hurt:2,fallY:p.y,air:10});toast(tr?tr("You died","Öldün"):"You died");this.drawHud()},
- dragLook(dx,dy){if(!this.pl||this.menu)return;this.pl.yaw-=dx*.0055;this.pl.pitch=clamp(this.pl.pitch-dy*.0055,-1.5,1.5)},
+ touchDown(e){this._td={t:performance.now(),moved:0}},
+ touchUp(ok){const d=this._td;this._td=null;this._hold=false;if(ok&&d&&!d.held&&d.moved<14&&performance.now()-d.t<320&&!this.menu)this._tap=true},
+ dragLook(dx,dy){if(this._td)this._td.moved+=Math.abs(dx)+Math.abs(dy);if(!this.pl||this.menu)return;this.pl.yaw-=dx*.0055;this.pl.pitch=clamp(this.pl.pitch-dy*.0055,-1.5,1.5)},
  explode(x,y,z){beep(80,30,.5,"sawtooth",.15);for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++)for(let k=-3;k<=3;k++){if(i*i+j*j+k*k>10)continue;const t=this.get(x+i,y+j,z+k);if(!t||t===13||t===25)continue;if(t===24){this.tnts.push({x:x+i,y:y+j,z:z+k,t:.4+Math.random()*.4})}this.set(x+i,y+j,z+k,0);if(Math.random()<.25&&this.B[t]&&!this.B[t].liquid)this.give(this.B[t].drop!=null?this.B[t].drop||t:t,1)}
   const d=Math.hypot(this.pl.x-x-.5,this.pl.y-1-y,this.pl.z-z-.5);if(d<6){this.pl.hurt=0;this.damage(Math.round((6-d)*3));this.pl.vy=7}
   for(const list of[this.mobs,this.animals])for(const m of list.slice()){const dd=m.mesh.position.distanceTo(new THREE.Vector3(x,y,z));if(dd<6)this.hurtEnt(m,list,Math.round((6-dd)*4))}},
@@ -39906,12 +39943,12 @@ const Voxel={
   if(this.get(P.x+.35,P.y-1.2,P.z)===11||this.get(P.x-.35,P.y-1.2,P.z)===11||this.get(P.x,P.y-1.2,P.z+.35)===11||this.get(P.x,P.y-1.2,P.z-.35)===11)this.damage(1);
   if(headWater){P.air-=dt;if(P.air<=0){P.air=1;this.pl.hurt=0;this.damage(2)}}else P.air=Math.min(10,P.air+dt*4);
   // hotbar cycle
-  if(pressed("jump")){this.sel=(this.sel+1)%9;this.refreshHand();this.drawHud()}
+  {const d=this._td;if(d&&!d.held&&d.moved<14&&performance.now()-d.t>320){d.held=true}this._hold=!!(d&&d.held)}
   // aim
   const hit=this.menu?null:this.ray(5);
   if(hit&&hit.t!=null){this.outline.visible=true;this.outline.position.set(hit.x+.5,hit.y+.5,hit.z+.5)}else this.outline.visible=false;
   // A: hold to mine, tap a creature to hit it
-  const aHeld=IN.act.a&&!this.menu;
+  const aHeld=this._hold&&!this.menu;
   if(aHeld){this.swing+=dt*12;
    if(hit&&hit.ent){if(!this._aLatch){this._aLatch=true;this.hurtEnt(hit.ent,hit.list,this.swordDmg())}}
    else if(hit&&hit.t!=null){const key=hit.x+","+hit.y+","+hit.z;if(this.mineAt!==key){this.mineAt=key;this.mineT=0}
@@ -39924,8 +39961,9 @@ const Voxel={
    else{this.mineAt=null;this.crackMesh.visible=false}}
   else{this._aLatch=false;this.mineAt=null;this.crackMesh.visible=false;this.swing=Math.max(0,this.swing-dt*8)}
   // B: use / place / eat
-  if(pressed("b")&&!this.menu){const h=this.held();
-   if(hit&&hit.t===21)this.openPanel("craft",{21:1,22:this.near()[22]});
+  if(this._tap&&!this.menu){this._tap=false;const h=this.held();
+   if(hit&&hit.ent)this.hurtEnt(hit.ent,hit.list,this.swordDmg());
+   else if(hit&&hit.t===21)this.openPanel("craft",{21:1,22:this.near()[22]});
    else if(hit&&hit.t===22)this.openPanel("craft",{21:this.near()[21],22:1});
    else if(hit&&hit.t===24){this.set(hit.x,hit.y,hit.z,0);this.tnts.push({x:hit.x,y:hit.y,z:hit.z,t:3})}
    else if(this.FOOD[h]&&P.food<20){if(this.take(h,1)){P.food=Math.min(20,P.food+this.FOOD[h]/4);P.hp=Math.min(20,P.hp+1);beep(200,400,.12,'sine',.05);this.drawHud()}}
@@ -39933,6 +39971,8 @@ const Voxel={
     if(!ex||this.B[ex]?.liquid||this.B[ex]?.cross&&ex!==7){const inP=Math.abs(pv.x+.5-P.x)<.8&&Math.abs(pv.z+.5-P.z)<.8&&pv.y+1>P.y-1.62&&pv.y<P.y+.2;
      const okC=!this.B[h].cross||this.solidAt(pv.x,pv.y-1,pv.z);
      if((!inP||this.B[h].cross)&&okC&&this.take(h,1)){this.set(pv.x,pv.y,pv.z,h);this.swing=1;beep(130,90,.07,'square',.05);this.checkGoals()}}}}
+  this.heroTick(dt);
+  if(this.dungeons&&!this.creative)for(const D of this.dungeons)if(!D.spawned&&Math.hypot(P.x-D.x,P.z-D.z)<13&&Math.abs(P.y-D.y)<8){D.spawned=true;for(let i=0;i<3;i++)this.spawnAt(Math.floor(D.x)+(i-1),D.y,Math.floor(D.z)+(i%2),i===2?"crawler":"wraith")}
   // TNT
   for(const t of this.tnts.slice()){t.t-=dt;if(t.t<=0){this.tnts.splice(this.tnts.indexOf(t),1);this.explode(t.x,t.y,t.z)}}
   // time of day
