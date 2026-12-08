@@ -193,7 +193,7 @@ fun decodeQrImage(ctx: Context, uri: android.net.Uri): String? = runCatching {
     fun read(b: android.graphics.Bitmap): String? {
         val px = IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }
         val src = com.google.zxing.RGBLuminanceSource(b.width, b.height, px)
-        return runCatching { com.umutk.pulse.extras.cts.utils.QrScanner.decodeLuma(src, deep = true)?.text }.getOrNull()
+        return runCatching { com.umutk.pulse.extras.cts.utils.QrScanner.decodeLuma(src, deep = true, strict = false)?.text }.getOrNull()
             ?: runCatching { zx.decodeWithState(BinaryBitmap(HybridBinarizer(src.invert()))).text }.getOrNull().also { zx.reset() }
     }
     read(bmp) ?: read(android.graphics.Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, android.graphics.Matrix().apply { postRotate(90f) }, true))

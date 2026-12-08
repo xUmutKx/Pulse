@@ -36,6 +36,33 @@ data class QrResultWithBounds(
 
 object QrScanner {
 
+    /** A screen of text: only the codes that are seldom misread in rows of letters (short 1D kinds like EAN-8, UPC-E, Code 39/93 found "barcodes" in plain text). */
+    private val SCREEN_HINTS = mapOf(
+        DecodeHintType.TRY_HARDER to true,
+        DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE, BarcodeFormat.DATA_MATRIX, BarcodeFormat.AZTEC, BarcodeFormat.PDF_417, BarcodeFormat.EAN_13,
+            BarcodeFormat.UPC_A, BarcodeFormat.CODE_128)
+    )
+
+    private val TWO_D = setOf(BarcodeFormat.QR_CODE, BarcodeFormat.DATA_MATRIX, BarcodeFormat.AZTEC, BarcodeFormat.PDF_417)
+
+    /**
+     * A code worth showing: a 2D code always; a 1D one only when it was read more than once (two binarizers or plain and inverted agree),
+     * its digits pass their check and its bars are wider than tall text would be.
+     */
+    private fun plausible(r: Result, hits: Int): Boolean {
+        val f = r.barcodeFormat
+        if (f in TWO_D) return true
+        if (hits < 2) return false
+        val pts = r.resultPoints?.filterNotNull().orEmpty()
+        val span = if (pts.size >= 2) pts.maxOf { it.x } - pts.minOf { it.x } else 0f
+        if (span < 120f) return false
+        return when (f) {
+            BarcodeFormat.EAN_13, BarcodeFormat.UPC_A -> r.text.length >= 12
+            BarcodeFormat.CODE_128 -> r.text.length >= 6 && r.text.any { it.isLetterOrDigit() }
+            else -> false
+        }
+    }
+
     private val HINTS = mapOf(
         DecodeHintType.TRY_HARDER to true,
         // every kind of code: a product barcode (EAN/UPC), Code 128/39/93, ITF, Codabar, Data Matrix, Aztec, PDF417 (QR alone found no barcode at all)
@@ -97,10 +124,14 @@ object QrScanner {
      * The best effort on one picture; null when no code is in it. [deep]: also the slower looks (stretched contrast, the picture as a clean code,
      * the quarters enlarged), for a still picture; a live camera frame takes the quick ones only.
      */
-    fun decodeLuma(src: com.google.zxing.LuminanceSource, deep: Boolean = false): Result? {
+    fun decodeLuma(src: com.google.zxing.LuminanceSource, deep: Boolean = false, strict: Boolean = deep): Result? {
         qrOnce(src)?.let { return it }
         // every other kind of code (barcodes, Data Matrix ...)
-        runCatching { return MultiFormatReader().decode(BinaryBitmap(HybridBinarizer(src)), HINTS) }
+        runCatching {
+            val r = MultiFormatReader().decode(BinaryBitmap(HybridBinarizer(src)), HINTS)
+            val again = runCatching { MultiFormatReader().decode(BinaryBitmap(com.google.zxing.common.GlobalHistogramBinarizer(src)), HINTS) }.getOrNull()
+            if (!strict || plausible(r, if (again?.text == r.text) 2 else 1)) return r
+        }
         val w = src.width; val h = src.height
         // a big picture made smaller: the blur and the screen's pixels between the modules go away
         if (maxOf(w, h) > 900) qrOnce(resample(src, 640f / maxOf(w, h)))?.let { return moved(it, 0, 0, 640f / maxOf(w, h)) }
@@ -202,37 +233,28 @@ object QrScanner {
 
     /** Core scanner: tries Hybrid, Global, and Inverted versions of a source. */
     private fun scanLuminanceSource(source: com.google.zxing.LuminanceSource): List<com.google.zxing.Result> {
-        val results = mutableListOf<com.google.zxing.Result>()
-        val foundTexts = mutableSetOf<String>()
+        val first = LinkedHashMap<String, com.google.zxing.Result>()
+        val hits = HashMap<String, Int>()
         val multiReader = GenericMultipleBarcodeReader(MultiFormatReader())
 
         fun run(binarizer: com.google.zxing.Binarizer) {
             try {
-                val bitmap = BinaryBitmap(binarizer)
-                val raw = multiReader.decodeMultiple(bitmap, HINTS)
-                raw.forEach { r ->
-                    if (!foundTexts.contains(r.text)) {
-                        foundTexts.add(r.text)
-                        results.add(r)
-                    }
+                multiReader.decodeMultiple(BinaryBitmap(binarizer), SCREEN_HINTS).forEach { r ->
+                    first.putIfAbsent(r.text, r); hits[r.text] = (hits[r.text] ?: 0) + 1
                 }
             } catch (e: NotFoundException) {
-                // Ignore
             } catch (e: Exception) {
-                // Log minor errors if needed
             }
         }
 
-        // Try strategies
         run(HybridBinarizer(source))
         run(com.google.zxing.common.GlobalHistogramBinarizer(source))
-        
-        // Try inverted
         val inverted = source.invert()
         run(HybridBinarizer(inverted))
         run(com.google.zxing.common.GlobalHistogramBinarizer(inverted))
 
-        return results
+        // a 1D "code" seen once in rows of text is a misreading: kept only when it holds up
+        return first.values.filter { plausible(it, hits[it.text] ?: 0) }
     }
 
     /** One quick look (the whole picture, plain and inverted, no tiles): for live camera frames. */
