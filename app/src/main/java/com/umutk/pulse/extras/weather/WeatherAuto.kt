@@ -53,9 +53,16 @@ object WeatherAuto {
         WorkManager.getInstance(c).enqueueUniqueWork(if (clearOnly) "weather_now_clear" else "weather_now", androidx.work.ExistingWorkPolicy.KEEP, req)
     }
 
-    /** Queues the periodic refresh once (an existing one is kept). */
+    /** How old the saved forecast may get before the background reads it again: five hours (opening Weather, or its refresh, reads it at once). */
+    const val EVERY_MS = 5 * 60 * 60_000L
+
+    /** Queues the periodic refresh once (every five hours; it was every half hour). */
     fun ensure(c: Context) {
-        val req = PeriodicWorkRequestBuilder<WeatherRefreshWorker>(30, TimeUnit.MINUTES)
+        if (c.getSharedPreferences("weather_auto", Context.MODE_PRIVATE).getInt("every", 0) != 5) {
+            c.getSharedPreferences("weather_auto", Context.MODE_PRIVATE).edit().putInt("every", 5).apply()
+            WorkManager.getInstance(c).cancelUniqueWork(NAME)
+        }
+        val req = PeriodicWorkRequestBuilder<WeatherRefreshWorker>(5, TimeUnit.HOURS)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .build()
         WorkManager.getInstance(c).enqueueUniquePeriodicWork(NAME, ExistingPeriodicWorkPolicy.KEEP, req)

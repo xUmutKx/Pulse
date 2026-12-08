@@ -339,7 +339,7 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "keyboard" to tr("Battery: the keyboard no longer draws while hidden.", "Pil: klavye gizliyken artık çizim yapmıyor."),
+    "keyboard" to tr("Battery: the keyboard no longer draws while hidden; fewer background wake-ups; weather every 5 hours.", "Pil: klavye gizliyken çizim yapmıyor; arka planda daha az uyanma; hava durumu 5 saatte bir."),
     "search" to tr("Circle to Search: Copy stays up while results open; long text searched whole; two backs leave.", "Daire Çiz Ara: sonuçlar açılırken Kopyala kalıyor; uzun metin tamamen aranıyor; iki geri ile çıkılıyor."),
     "music" to tr("YT Music: keeps playing similar songs by itself (your own YouTube recommendations when signed in); no keyboard on opening.", "YT Music: kendi kendine benzer şarkılarla devam ediyor (girişliyse kendi YouTube önerilerin); açılışta klavye yok."),
     "image" to tr("Gallery: one tap deletes from a Delete above the bin; double tap zooms back out; PhotoCraft from the editor.", "Galeri: çöp tuşunun üstündeki Sil ile tek dokunuşta silme; çift dokunuş zoomdan çıkarır; düzenleyiciden PhotoCraft."),

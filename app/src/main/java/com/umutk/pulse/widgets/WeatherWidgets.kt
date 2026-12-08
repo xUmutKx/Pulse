@@ -105,7 +105,7 @@ abstract class WeatherWidgetBase(private val wide: Boolean, private val detail: 
     }
 
     private companion object {
-        const val MAX_AGE_MS = 60 * 60_000L
+        const val MAX_AGE_MS = com.umutk.pulse.extras.weather.WeatherAuto.EVERY_MS
     }
 }
 

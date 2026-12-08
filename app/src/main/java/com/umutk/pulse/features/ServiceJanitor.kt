@@ -37,7 +37,7 @@ object ServiceJanitor {
     /** At night (00:00-07:00), with the phone untouched for an hour, even the services in use are stopped; they come back in the morning or when the phone is used. */
     fun night(c: Context) = sp(c).getBoolean("night", true)
     fun setNight(c: Context, v: Boolean) { sp(c).edit().putBoolean("night", v).apply() }
-    fun setOn(c: Context, v: Boolean) { sp(c).edit().putBoolean("on", v).apply(); if (v) schedule(c) else WorkManager.getInstance(c).cancelUniqueWork(WORK) }
+    fun setOn(c: Context, v: Boolean) { sp(c).edit().putBoolean("on", v).apply(); if (v) schedule(c) else WorkManager.getInstance(c).cancelUniqueWork(WORK); A11yRepair.schedule(c) }
     /** When each service was last seen in use (its feature needed it). */
     fun lastUse(c: Context, cls: String) = sp(c).getLong("u_$cls", 0L)
     /** What the last sweep stopped, for the battery page. */
@@ -112,15 +112,15 @@ object ServiceJanitor {
         return out
     }
 
-    private fun isSweepHour(): Boolean = Calendar.getInstance().let { it.get(Calendar.HOUR_OF_DAY) in SWEEP_HOURS && it.get(Calendar.MINUTE) < 15 }
+    private fun isSweepHour(): Boolean = Calendar.getInstance().let { it.get(Calendar.HOUR_OF_DAY) in SWEEP_HOURS && it.get(Calendar.MINUTE) < 30 }
 
     class Worker(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
-        override suspend fun doWork(): Result { runCatching { run(applicationContext) }; return Result.success() }
+        override suspend fun doWork(): Result { runCatching { run(applicationContext) }; runCatching { A11yRepair.run(applicationContext) }; return Result.success() }
     }
 
-    /** Every quarter of an hour (the shortest WorkManager allows); the pass inside a sweep hour's first quarter stops every unused one. */
+    /** Every half hour (it also does the accessibility repair: one wake-up instead of two every quarter); formerly every quarter of an hour (the shortest WorkManager allows); the pass inside a sweep hour's first quarter stops every unused one. */
     fun schedule(c: Context) {
         if (!on(c)) return
-        WorkManager.getInstance(c).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP, PeriodicWorkRequestBuilder<Worker>(15, TimeUnit.MINUTES).build())
+        WorkManager.getInstance(c).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.UPDATE, PeriodicWorkRequestBuilder<Worker>(30, TimeUnit.MINUTES).build())
     }
 }

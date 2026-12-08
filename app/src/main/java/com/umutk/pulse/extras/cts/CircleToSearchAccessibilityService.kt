@@ -2104,7 +2104,9 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event != null && event.eventType == android.view.accessibility.AccessibilityEvent.TYPE_WINDOWS_CHANGED) checkIme()
+        // the windows are read only when something uses the keyboard's coming and going (the bottom hold strip, the keyboard's home-bar guard): every window change of the phone read them all day
+        if (event != null && event.eventType == android.view.accessibility.AccessibilityEvent.TYPE_WINDOWS_CHANGED &&
+            ((::configManager.isInitialized && configManager.bottomHold) || com.umutk.pulse.extras.keyboard.KeyboardPrefs.blockCts || imeVisible)) checkIme()
         if (event != null &&
             event.eventType == android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
         ) {

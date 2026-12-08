@@ -71,13 +71,7 @@ object A11yRepair {
         val sp = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (!hasPower(c)) return 0
         var cur = list(current(c))
-        // the first time the power is there: Pulse's services are on by default
-        if (!sp.getBoolean("defaulted", false)) {
-            val add = NAMES.map { comp(c, it) }.filter { it !in cur }
-            if (add.isNotEmpty() && write(c, (cur + add).joinToString(":"))) cur = cur + add
-            sp.edit().putBoolean("defaulted", true).apply()
-            return 0
-        }
+        // (Pulse's services are no longer all switched on at the first chance: each comes on when its feature is switched on, ServiceJanitor.wake)
         val up = running(c)
         val dead = NAMES.map { comp(c, it) }.filter { it in cur && it !in up }
         if (dead.isEmpty()) return 0
@@ -92,9 +86,14 @@ object A11yRepair {
         override suspend fun doWork(): Result { runCatching { run(applicationContext) }; return Result.success() }
     }
 
-    /** Checked at every start of the app and then every quarter of an hour. */
+    /**
+     * Checked at every start of the app; after that inside the service janitor's own pass (one wake-up for both, not two every quarter of an hour).
+     * With the janitor off it has its own hourly check.
+     */
     fun schedule(c: Context) {
-        WorkManager.getInstance(c).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP, PeriodicWorkRequestBuilder<Worker>(15, TimeUnit.MINUTES).build())
+        val wm = WorkManager.getInstance(c)
+        if (ServiceJanitor.on(c)) wm.cancelUniqueWork(WORK)
+        else wm.enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.UPDATE, PeriodicWorkRequestBuilder<Worker>(60, TimeUnit.MINUTES).build())
         Thread { runCatching { Thread.sleep(4000); run(c) } }.start()
     }
 }
