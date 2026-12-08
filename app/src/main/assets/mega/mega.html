@@ -2139,6 +2139,8 @@ window.__wbStop=function(){window.__wbActive=false;};
 /* a fight met on the campaign map is fought here, on foot: your soldiers beside you, the enemy army in front */
 let WBB=null;
 window.__wbBattle=function(foe,my,name,bandit){if(!player||!scene)return false;
+ // the fight starts with the usual third-person camera behind the player: out of any interior, no half-zoomed or flat view left from before
+ if(INT.cur)wbLeave();if(settlementMenuOpen)exitSettlementMenu();camYaw=camYawT=(player.faceYaw!=null?player.faceYaw:camYaw);camDist=camDistT=9;camPitch=camPitchT=.55;pointers.clear();pinch.d=0;
  for(const u of units){if(u.g)scene.remove(u.g)}units.length=0;
  const sp={inf:Math.min(my.inf||0,8),arc:Math.min(my.arc||0,5),kni:Math.min(my.kni||0,4)};
  for(let i=0;i<sp.inf;i++)makeUnit('militia');for(let i=0;i<sp.arc;i++)makeUnit('archer');for(let i=0;i<sp.kni;i++)makeUnit('knight');
