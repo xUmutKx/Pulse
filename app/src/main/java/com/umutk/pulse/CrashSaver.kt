@@ -32,6 +32,10 @@ object CrashSaver {
         return listOf(pub, own).filter { runCatching { it.isFile }.getOrDefault(false) }.joinToString("\n") { runCatching { it.readText() }.getOrDefault("") }
     }
 
+    /** The log's entries, newest first by the time on each ("=====" headers; the version lines left out). */
+    fun newestFirst(text: String): List<String> = text.split("\n=====").map { it.removePrefix("=====").trim().lines().filterNot { l -> l.startsWith("# Pulse") }.joinToString("\n").trim() }
+        .filter { it.isNotBlank() && !it.startsWith("#") }.sortedByDescending { it.take(19) }
+
     /** Empties the log (both places it can be). */
     fun clear(app: Context) {
         runCatching { File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Pulse/Crash/crash-log.txt").writeText("") }
@@ -61,7 +65,11 @@ object CrashSaver {
     private val REASONS = mapOf(0 to "UNKNOWN", 1 to "EXIT_SELF", 2 to "SIGNALED", 3 to "LOW_MEMORY", 4 to "CRASH", 5 to "CRASH_NATIVE", 6 to "ANR", 7 to "INITIALIZATION_FAILURE",
         8 to "PERMISSION_CHANGE", 9 to "EXCESSIVE_RESOURCE_USAGE", 10 to "USER_REQUESTED", 11 to "USER_STOPPED", 12 to "DEPENDENCY_DIED", 13 to "OTHER", 14 to "FREEZER", 15 to "PACKAGE_STATE_CHANGE", 16 to "PACKAGE_UPDATED")
 
+    /** Reads the new process ends now (the report question asks after a freeze too); safe to call from any thread of the main process. */
+    fun syncExits(app: Context) { if (processName(app) == app.packageName) runCatching { recordExits(app) } }
+
     /** Android keeps the last reasons a process of the app ended (API 30+). Whatever is new since the last start is written to the log, with the process name and the system's own words. */
+    @Synchronized
     private fun recordExits(app: Context) {
         if (android.os.Build.VERSION.SDK_INT < 30) return
         val sp = app.getSharedPreferences("crash_saver", Context.MODE_PRIVATE)
@@ -84,6 +92,19 @@ object CrashSaver {
                 if (!trace.isNullOrBlank()) out.append(trace.filter { it == '\n' || it == '\t' || it in ' '..'~' }.take(4000)).append('\n')
             }
             out.append('\n')
+        }
+        // a freeze (ANR) or a native crash of a Pulse process asks for a report on the next screen too, like a Java crash does
+        list.lastOrNull { (it.reason == 6 || it.reason == 5) && it.processName.startsWith(app.packageName) }?.let { e ->
+            val trace = runCatching { e.traceInputStream?.use { it.readBytes().take(8000).toByteArray().toString(Charsets.ISO_8859_1) } }.getOrNull().orEmpty()
+                .filter { it == '\n' || it == '\t' || it in ' '..'~' }.lines().filter { it.isNotBlank() }.take(30).joinToString("\n")
+            runCatching {
+                File(app.filesDir, "crash-pending.txt").writeText(
+                    "Pulse " + runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrDefault("?") + "\n" +
+                        "Android " + android.os.Build.VERSION.RELEASE + " (API " + android.os.Build.VERSION.SDK_INT + "), " + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL + "\n" +
+                        (if (e.reason == 6) "ANR" else "Native crash") + " in " + e.processName + " at " + df.format(Date(e.timestamp)) + "\n" +
+                        e.description.orEmpty() + "\n\n" + trace,
+                )
+            }
         }
         out.insert(0, "# Pulse ${runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrDefault("?")}  Android ${android.os.Build.VERSION.RELEASE}  ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}\n")
         appendLog(app, out.toString())

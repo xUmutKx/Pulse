@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import android.content.Context
@@ -44,7 +45,7 @@ object CrashReport {
 
     /** Opens the new GitHub issue with [text] filled in. */
     fun open(c: Context, text: String) {
-        val first = text.lineSequence().firstOrNull { it.contains("Exception") || it.contains("Error") }?.trim()?.take(90) ?: "crash"
+        val first = text.lineSequence().firstOrNull { it.contains("Exception") || it.contains("Error") || it.startsWith("ANR") || it.startsWith("Native crash") }?.trim()?.take(90) ?: "crash"
         val body = "**Pulse crash report**\n\n```\n" + text.take(3000) + "\n```\n\nWhat I was doing when it crashed:\n"
         val url = "https://github.com/xUmutKx/Pulse/issues/new?title=" + Uri.encode("Crash: $first") + "&body=" + Uri.encode(body)
         runCatching { c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
@@ -56,11 +57,11 @@ object CrashReport {
 fun CrashReportPrompt() {
     val ctx = LocalContext.current
     var report by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) { report = withContext(Dispatchers.IO) { CrashReport.takePending(ctx) } }
+    LaunchedEffect(Unit) { report = withContext(Dispatchers.IO) { CrashSaver.syncExits(ctx.applicationContext); CrashReport.takePending(ctx) } }
     report?.let { text ->
         WinAlert(
             onDismissRequest = { report = null },
-            title = { Text(tr("Pulse stopped last time", "Pulse geçen sefer durdu"), color = T.text) },
+            title = { Text(if (text.contains("\nANR in ")) tr("Pulse froze last time", "Pulse geçen sefer dondu") else tr("Pulse stopped last time", "Pulse geçen sefer durdu"), color = T.text) },
             text = {
                 Text(
                     tr(
@@ -124,7 +125,18 @@ fun CrashLogScreen(back: () -> Unit) {
     var rev by remember { mutableStateOf(0) }
     LaunchedEffect(rev) { text = withContext(Dispatchers.IO) { CrashSaver.readNow(ctx.applicationContext) } }
     // the entries start with "=====" (a header line), the newest last in the file: shown newest first
-    val entries = remember(text) { text.orEmpty().split("\n=====").map { it.removePrefix("=====").trim() }.filter { it.isNotBlank() && !it.startsWith("#") }.reversed() }
+    // newest first by the time written on each entry (the file is not in order: the ends Android tells of are added late, in batches)
+    val entries = remember(text) {
+        CrashSaver.newestFirst(text.orEmpty())
+    }
+    // the kinds to show: all, crashes, freezes, memory kills, the rest
+    var kind by remember { mutableStateOf(0) }
+    fun kindOf(head: String): Int = when {
+        head.contains("ANR") -> 2
+        listOf("CRASH", "SIGNALED", "FREEZER", "INITIALIZATION_FAILURE").any { head.contains(it) } -> 1
+        head.contains("LOW_MEMORY") || head.contains("EXCESSIVE_RESOURCE") -> 3
+        else -> 4
+    }
     fun copy(s: String) {
         (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("Pulse log", s))
         android.widget.Toast.makeText(ctx, tr("Copied", "Kopyalandı"), android.widget.Toast.LENGTH_SHORT).show()
@@ -146,10 +158,16 @@ fun CrashLogScreen(back: () -> Unit) {
             }
             PButton(tr("Clear", "Temizle"), danger = true) { CrashSaver.clear(ctx.applicationContext); rev++ }
         }
+        androidx.compose.foundation.layout.Row(androidx.compose.ui.Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+            listOf(tr("All", "Tümü"), tr("Crashes", "Çökmeler"), "ANR", tr("Memory", "Bellek"), tr("Other", "Diğer")).forEachIndexed { i, n ->
+                val count = if (i == 0) entries.size else entries.count { kindOf(it.lineSequence().firstOrNull().orEmpty()) == i }
+                PChip(kind == i, "$n $count") { kind = i }
+            }
+        }
         when {
             text == null -> Text(tr("Reading…", "Okunuyor…"), color = T.sub, fontSize = 13.sp)
             entries.isEmpty() -> Text(tr("Nothing recorded", "Kayıt yok"), color = T.sub, fontSize = 13.sp)
-            else -> entries.take(60).forEach { e ->
+            else -> entries.filter { kind == 0 || kindOf(it.lineSequence().firstOrNull().orEmpty()) == kind }.take(80).forEach { e ->
                 val head = e.lineSequence().firstOrNull().orEmpty()
                 val body = e.substringAfter('\n', "")
                 // a hang (ANR) and a crash stand out; an ordinary end (swiped away, stopped) stays plain

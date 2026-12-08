@@ -363,7 +363,7 @@ object Hw {
             sb.append("\n== ${s.title}\n"); s.rows.forEach { (k, v) -> sb.append("$k: $v\n") }
         }
         // the last crashes and app exits (CrashSaver), so a shared report says why Pulse closed
-        runCatching { CrashSaver.readNow(ctx).trim().takeIf { it.isNotEmpty() } }.getOrNull()?.let { sb.append("\n== Crash log\n").append(it.lines().takeLast(120).joinToString("\n")).append('\n') }
+        runCatching { CrashSaver.readNow(ctx).trim().takeIf { it.isNotEmpty() } }.getOrNull()?.let { sb.append("\n== Crash log (newest first)\n").append(CrashSaver.newestFirst(it).joinToString("\n\n") { e -> "===== " + e }.lines().take(160).joinToString("\n")).append('\n') }
         return sb.toString()
     }
 }
