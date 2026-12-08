@@ -353,11 +353,9 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "play" to tr("VoxelCraft: items held like the original; real tree shapes.", "VoxelCraft: eşyalar orijinaldeki gibi tutulur; gerçek ağaç şekilleri."),
-    "play" to tr("Calradia: grass on the map, a softer ground when walking.", "Calradia: haritada çimen, yürürken daha yumuşak zemin."),
-    "play" to tr("New game covers made from the games.", "Oyunların kendisinden yeni kapaklar."),
-    "home" to tr("Game Hub: games on the home screen with their cover.", "Oyun Merkezi: oyunlar kapaklarıyla ana ekranda."),
-    "battery" to tr("Less battery in the background; a clearer background report.", "Arka planda daha az pil; daha net arka plan raporu."),
+    "play" to tr("VoxelCraft: the sword is held like the original, low at the right edge.", "VoxelCraft: kılıç orijinaldeki gibi tutulur, sağ kenarda alçakta."),
+    "play" to tr("Drift 3D: realistic graphics; neon at top speed.", "Drift 3D: gerçekçi grafik; en yüksek hızda neon."),
+    "play" to tr("New covers for Drift 3D, Dungeon Delvers and the arcade games.", "Drift 3D, Dungeon Delvers ve arcade oyunları için yeni kapaklar."),
 )
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable

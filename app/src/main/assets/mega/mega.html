@@ -39822,7 +39822,7 @@ const Voxel={
   const B=this.B[id];if(B&&!B.cross){const g=new THREE.BoxGeometry(.26,.26,.26);const uv=g.attributes.uv;const fT=[B.t[1]??B.t[0],B.t[1]??B.t[0],B.t[0],B.t[2]??B.t[0],B.t[1]??B.t[0],B.t[1]??B.t[0]];
    for(let f=0;f<6;f++){const t=fT[f],u0=(t%16)/16,v1=1-(t>>4)/16;for(let k=0;k<4;k++){const i=f*4+k;uv.setXY(i,u0+uv.getX(i)/16,v1-1/16+uv.getY(i)/16)}}
    const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({map:this.atlas,alphaTest:.5}));m.rotation.set(.2,.7,0);this.hand.add(m)}
-  else{const img=new Image(),me=this,want=id;img.onload=()=>{if(me.held()!==want||!me.hand)return;const m=me.extrude(img,.46);m.rotation.set(-.25,-.75,.1);m.position.set(0,.06,0);me.hand.add(m);me._hl=-1};img.src=this.icon(id)}
+  else{const img=new Image(),me=this,want=id;img.onload=()=>{if(me.held()!==want||!me.hand)return;const m=me.extrude(img,.46);m.rotation.set(-.1,-.4,.5);m.position.set(innerWidth>innerHeight?.36:.12,-.1,0);m.scale.setScalar(1.7);me.hand.add(m);me._hl=-1};img.src=this.icon(id)}
   this._hl=-1},
  /* a picture made solid: every opaque pixel becomes a box one pixel thick (only the outer faces are kept) */
  extrude(img,size){const N=16,c=document.createElement("canvas");c.width=c.height=N;const x=c.getContext("2d");x.imageSmoothingEnabled=false;x.drawImage(img,0,0,N,N);const d=x.getImageData(0,0,N,N).data;
@@ -40794,10 +40794,17 @@ const Drift3D={
   mesh.geometry.attributes.position.needsUpdate=true;mesh.geometry.computeBoundingSphere()},
  /* asphalt with two dashed lane lines (lanes at u = 1/3 and 2/3), one picture per 12 units along the road */
  roadTex(){if(this._rt)return this._rt;const c=document.createElement("canvas");c.width=256;c.height=256;const x=c.getContext("2d");
-  x.fillStyle="#3b3b46";x.fillRect(0,0,256,256);for(let i=0;i<5000;i++){const v=Math.random();x.fillStyle=v<.5?"rgba(0,0,0,.35)":"rgba(160,160,190,.14)";x.fillRect(Math.random()*256,Math.random()*256,1+Math.random()*2,1+Math.random()*2)}
-  x.fillStyle="rgba(0,0,0,.25)";for(const lx of[40,216])x.fillRect(lx-10,0,20,256);
-  for(const lx of[85,171]){x.fillStyle="#e8f6ff";x.fillRect(lx-3,0,6,128);x.fillStyle="rgba(85,230,255,.35)";x.fillRect(lx-6,0,12,128)}
+  // grey asphalt: grain, two darker wheel tracks, white dashed lane lines and solid white edges (the neon look tints it at speed)
+  x.fillStyle="#55555a";x.fillRect(0,0,256,256);for(let i=0;i<6000;i++){const v=Math.random();x.fillStyle=v<.5?"rgba(0,0,0,.28)":"rgba(200,200,200,.12)";x.fillRect(Math.random()*256,Math.random()*256,1+Math.random()*2,1+Math.random()*2)}
+  x.fillStyle="rgba(0,0,0,.16)";for(const lx of[40,128,216])x.fillRect(lx-14,0,28,256);
+  for(let i=0;i<14;i++){x.strokeStyle="rgba(20,20,20,.35)";x.lineWidth=1;x.beginPath();let px=Math.random()*256,py=Math.random()*256;x.moveTo(px,py);for(let k=0;k<4;k++){px+=Math.random()*20-10;py+=Math.random()*20;x.lineTo(px,py)}x.stroke()}
+  for(const lx of[85,171]){x.fillStyle="#efefe8";x.fillRect(lx-3,0,6,128)}
+  x.fillStyle="#f2f2ea";x.fillRect(4,0,5,256);x.fillRect(247,0,5,256);
   const t=new THREE.CanvasTexture(c);t.wrapS=THREE.ClampToEdgeWrapping;t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;if('encoding' in t)t.encoding=THREE.sRGBEncoding;return this._rt=t},
+ grassTex(){if(this._gs)return this._gs;const N=256,c=document.createElement("canvas");c.width=c.height=N;const x=c.getContext("2d");x.fillStyle="#5d7f3e";x.fillRect(0,0,N,N);
+  for(let i=0;i<90;i++){const px=Math.random()*N,py=Math.random()*N,r=6+Math.random()*18;x.fillStyle=pick(["rgba(80,110,50,.4)","rgba(110,135,70,.35)","rgba(120,110,70,.25)"]);for(const ox of[-N,0,N])for(const oy of[-N,0,N]){x.beginPath();x.arc(px+ox,py+oy,r,0,6.3);x.fill()}}
+  for(let i=0;i<4000;i++){x.strokeStyle=pick(["rgba(60,90,40,.5)","rgba(120,150,80,.45)","rgba(90,120,55,.5)"]);const px=Math.random()*N,py=Math.random()*N;x.beginPath();x.moveTo(px,py);x.lineTo(px+Math.random()*3-1.5,py-2-Math.random()*4);x.stroke()}
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(60,140);t.anisotropy=8;if('encoding' in t)t.encoding=THREE.sRGBEncoding;return this._gs=t},
  gridTex(){if(this._gt)return this._gt;const c=document.createElement("canvas");c.width=c.height=128;const x=c.getContext("2d");x.fillStyle="#07040f";x.fillRect(0,0,128,128);
   x.strokeStyle="rgba(255,79,216,.55)";x.lineWidth=2;x.strokeRect(1,1,126,126);x.strokeStyle="rgba(85,230,255,.18)";x.lineWidth=1;x.beginPath();x.moveTo(64,0);x.lineTo(64,128);x.moveTo(0,64);x.lineTo(128,64);x.stroke();
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(30,70);t.anisotropy=8;return this._gt=t},
@@ -40813,7 +40820,9 @@ const Drift3D={
   this.renderer=new THREE.WebGLRenderer({antialias:true});this.renderer.setSize(innerWidth,innerHeight);cv3d.appendChild(this.renderer.domElement);
   this.scene.add(new THREE.AmbientLight(0x8890c0,.32));this.hemi=new THREE.HemisphereLight(0x6a6aa8,0x141018,.35);this.scene.add(this.hemi);
   this.sun=new THREE.DirectionalLight(0xfff2d8,.7);this.sun.position.set(30,50,-10);this.scene.add(this.sun);
-  this.ground=new THREE.Mesh(new THREE.PlaneGeometry(600,1400),new THREE.MeshBasicMaterial({map:this.gridTex()}));this.ground.rotateX(-Math.PI/2);this.ground.position.y=-.03;this.scene.add(this.ground);
+  // two worlds over each other: a real one (grass, grey asphalt, white lines, daylight) and the neon one; the neon one fades in at very high speed (nitro)
+  this.groundReal=new THREE.Mesh(new THREE.PlaneGeometry(600,1400),new THREE.MeshLambertMaterial({map:this.grassTex()}));this.groundReal.rotateX(-Math.PI/2);this.groundReal.position.y=-.05;this.scene.add(this.groundReal);
+  this.ground=new THREE.Mesh(new THREE.PlaneGeometry(600,1400),new THREE.MeshBasicMaterial({map:this.gridTex(),transparent:true,opacity:0,depthWrite:false}));this.ground.rotateX(-Math.PI/2);this.ground.position.y=-.03;this.scene.add(this.ground);this.neonK=0;
   // the road and its lines are rebuilt around the car every frame, so the curve is always in front of it
   this.road=this.ribbon(0xffffff,13,0,0);
   this.edges=[this.ribbon(0xff4fd8,.16,-12.9,.03,true),this.ribbon(0xff4fd8,.16,12.9,.03,true)];
@@ -40875,9 +40884,20 @@ const Drift3D={
   this.weatherT-=dt;if(this.weatherT<=0){this.weatherT=rand(25,60);this.rain=!this.rain}
   const hue=(this.phase%1)*360;
   const light=this.rain?.4:dayF;
-  this.scene.background=new THREE.Color("hsl("+(230+Math.sin(this.phase)*30)+","+Math.round(35+light*20)+"%,"+Math.round(5+light*30)+"%)");
-  this.scene.fog.color.copy(this.scene.background);this.scene.fog.density=this.rain?.03:.016;
-  this.sun.intensity=Math.max(.15,light*.9);
+  // the real world by default; past 165 km/h (nitro) the neon world fades in, and fades out again when the speed drops
+  this.neonK=lerp(this.neonK||0,Math.min(1,Math.max(0,(this.speed-165)/25)),dt*2.5);const K=this.neonK;
+  const neonBg=new THREE.Color("hsl("+(230+Math.sin(this.phase)*30)+","+Math.round(35+light*20)+"%,"+Math.round(5+light*30)+"%)");
+  const realBg=new THREE.Color().setHSL(.58,this.rain?.12:.45,this.rain?.55:.35+light*.35);
+  this.scene.background=realBg.lerp(neonBg,K);
+  this.scene.fog.color.copy(this.scene.background);this.scene.fog.density=this.rain?.03:lerp(.007,.016,K);
+  this.sun.intensity=lerp(Math.max(.35,light*1.3),Math.max(.15,light*.9),K);
+  if(this.hemi){this.hemi.intensity=lerp(.75,.35,K);this.hemi.color.setHex(K>.5?0x6a6aa8:0xcfe2ff);this.hemi.groundColor.setHex(K>.5?0x141018:0x4a5a30)}
+  this.ground.material.opacity=K;this.groundReal.visible=K<.98;
+  if(this.road)this.road.material.color.setRGB(1-K*.35,1-K*.35,1-K*.2);
+  for(const e of this.edges)e.material.color.setRGB(lerp(.95,1,K),lerp(.95,.31,K),lerp(.92,.85,K));
+  for(const b of this.side){b.material.emissiveIntensity=lerp(.06+(1-light)*.6,.85,K)}
+  if(this.moon)this.moon.visible=K>.3||light<.3;
+  for(const l of this.lamps){if(l.userData.gl)l.userData.gl.material.opacity=Math.max(K,1-light)}
   // the car drives forward (towards -z) along the curve
   this.dist+=this.speed*dt;
   this.steer=lerp(this.steer,-mx*.35+(drifting?-mx*.25:0),dt*6);
