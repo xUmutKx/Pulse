@@ -338,7 +338,7 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
             val ans = rememberCtsAnswer(aiView, "img:" + q + "#" + retry, q)
             // Google's page is never shown: only the text read from it, else Pulse's own answer
             Box(Modifier.fillMaxWidth().height(0.dp).clipToBounds()) {
-                AndroidView(factory = { c -> makeWeb(c).also { aiView = it } }, modifier = Modifier.fillMaxWidth().requiredHeight(760.dp).graphicsLayer { alpha = 0f })
+                AndroidView(factory = { c -> makeWeb(c).also { it.settings.blockNetworkImage = true; aiView = it } }, modifier = Modifier.fillMaxWidth().requiredHeight(760.dp).graphicsLayer { alpha = 0f })
             }
             val seen = matchesNow?.take(8)?.joinToString("\n") { it.title + " (" + it.host + ")" }.orEmpty()
             CtsAiBody(ans, q, seen, aiTall) { retry++; aiView?.url?.let { u -> aiView?.loadUrl(u) } }

@@ -342,6 +342,16 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
     val online = rememberCtsOnline()
     LaunchedEffect(online) { if (online && page == null) page = CtsOwnData.load(cur) }
     if (!online) { CtsOfflinePage(cur) { cur = it; edit = it }; return }
+    // the AI answer's page lives outside the list: it was inside a list row, so scrolling the row away destroyed it and scrolling back loaded Google's
+    // whole page again (the stutter); here it loads once per question, fetches no pictures, and only its text is read
+    var aiRetry by remember(aiUrl) { mutableStateOf(0) }
+    val ans = rememberCtsAnswer(aiView, aiUrl + "#" + aiRetry, aiQ)
+    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxWidth().height(0.dp).clipToBounds()) {
+        AndroidView(factory = { c -> makeWeb(c).apply { settings.blockNetworkImage = true; tag = aiUrl; loadUrl(aiUrl); aiView = this } }, update = { w -> if (w.tag != aiUrl) { w.tag = aiUrl; w.loadUrl(aiUrl) } },
+            onRelease = { w -> runCatching { w.stopLoading(); w.destroy() } },
+            modifier = Modifier.fillMaxWidth().requiredHeight(760.dp).graphicsLayer { alpha = 0f })
+    }
     LazyColumn(Modifier.fillMaxSize().background(Color.Black), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
         // the search itself, on top of everything (the tabs sit under it)
         item(key = "q") {
@@ -420,17 +430,9 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                     }
                 }
                 if (aiOpen) {
-                // the answer page loads unseen; only its answer text is shown, in Pulse's own letters (the page itself shows only if no text could be read)
-                var retry by remember(aiUrl) { mutableStateOf(0) }
-                val ans = rememberCtsAnswer(aiView, aiUrl + "#" + retry, aiQ)
-                // the page always works unseen (Pulse shows only its text); clipped so it never catches the list's touches
-                Box(Modifier.fillMaxWidth().height(0.dp).clipToBounds()) {
-                    AndroidView(factory = { c -> makeWeb(c).apply { tag = aiUrl; loadUrl(aiUrl); aiView = this } }, update = { w -> if (w.tag != aiUrl) { w.tag = aiUrl; w.loadUrl(aiUrl) } },
-                        onRelease = { w -> runCatching { w.stopLoading(); w.destroy() } },
-                        modifier = Modifier.fillMaxWidth().requiredHeight(760.dp).graphicsLayer { alpha = 0f })
-                }
+                // the answer page works unseen outside the list (see above the list); only its answer text is shown, in Pulse's own letters
                 val found = page?.let { pg -> (listOf(pg.abstract) + pg.hits.take(6).map { it.title + ": " + it.snippet }).filter { it.isNotBlank() }.joinToString("\n") }.orEmpty()
-                CtsAiBody(ans, aiQ, found, aiTall) { retry++; aiView?.loadUrl(aiUrl) }
+                CtsAiBody(ans, aiQ, found, aiTall) { aiRetry++; aiView?.loadUrl(aiUrl) }
                 if (ans.text.isNotEmpty()) CtsFollowUps(aiQ, ans.text, tr, makeWeb)
                 }
             }
@@ -520,6 +522,7 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
             }
         }
     }
+    }
 }
 
 
@@ -589,7 +592,7 @@ internal fun rememberCtsAnswer(w: WebView?, url: String, q: String): CtsAnswer {
             "return t.split('\\n').map(function(l){return l.trim()}).filter(function(l){return l.length>1&&l!==q&&ui.indexOf(l)<0&&!/(Explain briefly|Kısaca açıkla|Answer briefly|Kısa ve doğru)/.test(l)}).join('\\n').slice(0,8000)+'\\u0001'+JSON.stringify(SRC.slice(0,20))})()"
         var same = 0; var last = ""; var rawSame = 0; var lastRaw = ""
         repeat(50) { n ->
-            kotlinx.coroutines.delay(if (n == 0) 1500 else 700)
+            kotlinx.coroutines.delay(if (n == 0) 1500 else 900)
             val got0 = kotlinx.coroutines.suspendCancellableCoroutine<String> { cont ->
                 runCatching { wv.evaluateJavascript(js) { raw -> cont.resumeWith(Result.success(runCatching { org.json.JSONArray("[" + raw + "]").getString(0) }.getOrDefault(""))) } }
                     .onFailure { cont.resumeWith(Result.success("")) }
@@ -602,13 +605,12 @@ internal fun rememberCtsAnswer(w: WebView?, url: String, q: String): CtsAnswer {
                 val l = (0 until a.length()).mapNotNull { k -> a.optJSONObject(k)?.let { o -> o.optString("h").takeIf { it.startsWith("http") }?.let { it to o.optString("t") } } }.distinctBy { it.first }
                 if (l.isNotEmpty()) sources = l
             }
-            val raw = ctsJoinBits(parts[0])
-            val got = ctsCleanAnswer(raw)
+            val (raw, got) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { val r = ctsJoinBits(parts[0]); r to ctsCleanAnswer(r) }
             // while Google is still thinking (only its short steps on the page, no full sentence yet) the box keeps loading; a short answer
             // that stays the same for a few reads is the answer
             if (raw == lastRaw) rawSame++ else rawSame = 0; lastRaw = raw
             val real = got.split('\n').any { it.length >= 60 } || rawSame >= 3
-            if (got.length >= 40 && real) { text = got; if (got == last) same++ else same = 0; last = got; if (same >= 4) { finish(); return@LaunchedEffect } }
+            if (got.length >= 40 && real) { if (text != got) text = got; if (got == last) same++ else same = 0; last = got; if (same >= 4) { finish(); return@LaunchedEffect } }
             if (n >= 28 && text.isEmpty()) { failed = true; finish(); return@LaunchedEffect }
         }
         finish()
@@ -955,7 +957,7 @@ internal fun CtsFollowUps(q: String, first: String, turkish: Boolean, makeWeb: (
         androidx.compose.runtime.key(t.url) {
             var view by remember { mutableStateOf<WebView?>(null) }
             Box(Modifier.fillMaxWidth().height(0.dp).clipToBounds()) {
-                AndroidView(factory = { c -> makeWeb(c).apply { loadUrl(t.url); view = this } }, onRelease = { w -> runCatching { w.stopLoading(); w.destroy() } }, modifier = Modifier.fillMaxWidth().requiredHeight(760.dp).graphicsLayer { alpha = 0f })
+                AndroidView(factory = { c -> makeWeb(c).apply { settings.blockNetworkImage = true; loadUrl(t.url); view = this } }, onRelease = { w -> runCatching { w.stopLoading(); w.destroy() } }, modifier = Modifier.fillMaxWidth().requiredHeight(760.dp).graphicsLayer { alpha = 0f })
             }
             val a = rememberCtsAnswer(view, t.url, t.ask)
             LaunchedEffect(a.text, a.failed) { chat.answers[i] = if (a.failed && a.text.isEmpty()) tr("No answer", "Cevap yok") else a.text }
