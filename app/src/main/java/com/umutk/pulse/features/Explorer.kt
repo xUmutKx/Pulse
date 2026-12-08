@@ -3097,7 +3097,7 @@ private fun androidx.compose.foundation.layout.BoxScope.ExSearchBar(top: Boolean
             enter = androidx.compose.animation.expandHorizontally(expandFrom = Alignment.End) + androidx.compose.animation.fadeIn(),
             exit = androidx.compose.animation.shrinkHorizontally(shrinkTowards = Alignment.End) + androidx.compose.animation.fadeOut()) {
             Row(Modifier.fillMaxWidth().height(48.dp).clip(shape).background(T.panel), verticalAlignment = Alignment.CenterVertically) {
-                PField(query, onQuery, tr("Search", "Ara"), Modifier.weight(1f).focusRequester(fr), onSearch)
+                PField(query, onQuery, tr("Search", "Ara"), Modifier.weight(1f).focusRequester(fr), onDone = onSearch)
                 // search the whole storage instead of this folder
                 Box(Modifier.size(44.dp).clickable(onClick = onAll), contentAlignment = Alignment.Center) { ExGlyph(Icons.Outlined.Public, "globe", if (all) Look.accent else T.sub, 22.dp) }
                 // the cross at the right end clears the text first, then closes the field
@@ -3114,7 +3114,7 @@ private fun androidx.compose.foundation.layout.BoxScope.ExSearchBar(top: Boolean
         else {
             Box(Modifier.size(44.dp).clickable(onClick = onClose), contentAlignment = Alignment.Center) { ExIcon("back", T.text, 20.dp) }
             // this folder only (the whole phone is the search at the top)
-            PField(query, onQuery, tr("Search this folder", "Bu klasörde ara"), Modifier.weight(1f).focusRequester(fr), onSearch)
+            PField(query, onQuery, tr("Search this folder", "Bu klasörde ara"), Modifier.weight(1f).focusRequester(fr), onDone = onSearch)
             if (query.isNotEmpty()) Box(Modifier.size(44.dp).clickable { onQuery("") }, contentAlignment = Alignment.Center) { ExIcon("close", T.sub, 20.dp) }
         }
     }

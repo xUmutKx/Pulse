@@ -228,7 +228,7 @@ fun PChip(on: Boolean, label: String, onClick: () -> Unit) {
 }
 
 @Composable
-fun PField(value: String, onChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier, onDone: (() -> Unit)? = null, icon: String? = "search") {
+fun PField(value: String, onChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier, icon: String? = "search", onDone: (() -> Unit)? = null) {
     val t = T
     if (colorOs) { ColorOsField(value, onChange, hint, modifier, onDone); return }
     if (oneUi) { OneUiField(value, onChange, hint, modifier, onDone); return }
