@@ -3,6 +3,10 @@ package com.umutk.pulse
 /** Fluent System Icons (MIT, Microsoft) 24px filled glyphs of the Apps card and its pages: Windows 11 shows these solid, not as outlines. */
 object FluentFilled {
     val map: Map<String, List<String>> = mapOf(
+        // YTXTube (a screen with a play triangle), Circle to Search (a ring round a magnifier) and Good Lock (four tiles): their colour pictures are fc_ytx / fc_cts / fc_goodlock
+        "extraYtx" to listOf("M6 4.5H18A4 4 0 0 1 22 8.5V15.5A4 4 0 0 1 18 19.5H6A4 4 0 0 1 2 15.5V8.5A4 4 0 0 1 6 4.5Z M10 8.6V15.4L15.6 12Z"),
+        "extraCts" to listOf("M12 2A10 10 0 1 1 12 22A10 10 0 1 1 12 2Z M12 4.2A7.8 7.8 0 1 0 12 19.8A7.8 7.8 0 1 0 12 4.2Z M10.6 6.6A4 4 0 1 1 10.6 14.6A4 4 0 1 1 10.6 6.6Z M10.6 8.3A2.3 2.3 0 1 0 10.6 12.9A2.3 2.3 0 1 0 10.6 8.3Z M13.4 12.3L16.9 15.8L15.8 16.9L12.3 13.4Z"),
+        "tool_goodlock" to listOf("M5.6 3H8.6A2.6 2.6 0 0 1 11.2 5.6V8.6A2.6 2.6 0 0 1 8.6 11.2H5.6A2.6 2.6 0 0 1 3 8.6V5.6A2.6 2.6 0 0 1 5.6 3Z M15.4 3H18.4A2.6 2.6 0 0 1 21 5.6V8.6A2.6 2.6 0 0 1 18.4 11.2H15.4A2.6 2.6 0 0 1 12.8 8.6V5.6A2.6 2.6 0 0 1 15.4 3Z M5.6 12.8H8.6A2.6 2.6 0 0 1 11.2 15.4V18.4A2.6 2.6 0 0 1 8.6 21H5.6A2.6 2.6 0 0 1 3 18.4V15.4A2.6 2.6 0 0 1 5.6 12.8Z M15.4 12.8H18.4A2.6 2.6 0 0 1 21 15.4V18.4A2.6 2.6 0 0 1 18.4 21H15.4A2.6 2.6 0 0 1 12.8 18.4V15.4A2.6 2.6 0 0 1 15.4 12.8Z"),
         // the Game Hub: a game controller (its own glyph in the Apps menu and the Extra apps store)
         "extraGameHub" to listOf("M21.58 16.09l-1.09-7.66C20.21 6.46 18.52 5 16.53 5H7.47C5.48 5 3.79 6.46 3.5 8.43l-1.09 7.66C2.2 17.63 3.39 19 4.94 19h0c.68 0 1.32-.27 1.8-.75L9 16h6l2.25 2.25c.48.48 1.13.75 1.8.75h0c1.56 0 2.75-1.37 2.53-2.91zM11 11H9v2H8v-2H6v-1h2V8h1v2h2v1zm4-1c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm2 3c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1z"),
         "tool_relay" to listOf("M3 7.2 H14 V4.5 L21 8.5 L14 12.5 V9.8 H3 Z M21 16.2 H10 V13.5 L3 17.5 L10 21.5 V18.8 H21 Z"),
@@ -97,6 +101,9 @@ object FluentFilled {
         "tool_recap" -> 0xFF6B69D6
         "tool_chargewatts" -> 0xFFF2B01E
         "extraBrowser" -> 0xFF0078D4
+        "extraYtx" -> 0xFFE81123
+        "extraCts" -> 0xFF0078D4
+        "tool_goodlock" -> 0xFF8764B8
         "page_folder" -> 0xFFF2B01E
         else -> 0xFF0078D4
     })
