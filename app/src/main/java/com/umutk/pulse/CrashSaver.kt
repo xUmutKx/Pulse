@@ -17,7 +17,7 @@ object CrashSaver {
     fun install(app: Context) {
         val prev = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
-            runCatching { write(app, t, e) }
+            if (runCatching { com.umutk.pulse.features.PulseDiag.on(app) }.getOrDefault(false)) runCatching { write(app, t, e) }
             prev?.uncaughtException(t, e)
         }
         // the main process also reads, at every start, why the Pulse processes died since last time (a crash while the app was closed, a native crash, a hang, a kill for memory)
@@ -50,6 +50,8 @@ object CrashSaver {
 
     @Synchronized
     private fun appendLog(app: Context, text: String) {
+        // kept only while the analyzer is allowed (the setup asks; on by default in 2.3.1)
+        if (!com.umutk.pulse.features.PulseDiag.on(app)) return
         val f = logFile(app)
         // a log that grows past 300 KB loses its older half
         if (f.length() > 300_000) runCatching { val all = f.readText(); f.writeText("=====" + all.substring(all.length / 2).substringAfter("\n=====", "")) }

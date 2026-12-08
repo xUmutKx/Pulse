@@ -453,6 +453,7 @@ class SearchController(
             com.supernova.launcher.search.FolderSearchProvider.ID -> prefs.searchFolders
             com.supernova.launcher.search.CardSearchProvider.ID -> prefs.searchCards && hasCards
             ContactSearchProvider.ID -> prefs.searchContacts
+            WebSearchProvider.ID -> prefs.searchWeb
             else -> true
         }
     }

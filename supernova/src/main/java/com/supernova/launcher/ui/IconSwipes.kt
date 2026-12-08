@@ -46,6 +46,13 @@ object IconSwipes {
         sp(c).edit().apply { if (o.length() == 0) remove(itemId) else putString(itemId, o.toString()) }.apply()
     }
 
+    /** The key a drawer app's swipes are kept under (an app has no placed item in the drawer). */
+    fun drawerKey(serial: Long, pkg: String, cls: String) = "drawer:$serial/$pkg/$cls"
+    /** The key a drawer folder's swipes are kept under. */
+    fun folderKey(groupId: String) = "drawerfolder:$groupId"
+    /** The profile of a drawer key's app, for what it runs; null for a folder's. */
+    fun serialOf(key: String): Long? = if (key.startsWith("drawer:")) key.removePrefix("drawer:").substringBefore('/').toLongOrNull() else null
+
     /** All the bound directions of an item: its own up / down and the six kept here. */
     fun of(c: Context, item: LauncherItem): Map<String, Bind> = buildMap {
         putAll(extra(c, item.id))
@@ -78,7 +85,11 @@ object IconSwipes {
      * The eight swipes of an icon, on a live picture of it: an arrow on each side, the chosen app's (or action's) icon in it once set.
      * A tap on an arrow picks what it runs ([pick] calls back with the new label, null when cleared).
      */
-    fun showEditor(c: Context, viewModel: LauncherViewModel, item: () -> LauncherItem, icon: Drawable?, pick: (dir: String, done: (String?) -> Unit) -> Unit, onClose: () -> Unit) {
+    fun showEditor(c: Context, viewModel: LauncherViewModel, item: () -> LauncherItem, icon: Drawable?, pick: (dir: String, done: (String?) -> Unit) -> Unit, onClose: () -> Unit) =
+        showEditorFor(c, viewModel, { of(c, item()) }, icon, pick, onClose)
+
+    /** The editor over any set of swipes (a drawer app's or folder's, kept by [drawerKey] / [folderKey]). */
+    fun showEditorFor(c: Context, viewModel: LauncherViewModel, bindsNow: () -> Map<String, Bind>, icon: Drawable?, pick: (dir: String, done: (String?) -> Unit) -> Unit, onClose: () -> Unit) {
         val d = c.resources.displayMetrics.density
         val size = (300 * d).toInt()
         val box = FrameLayout(c).apply { layoutParams = LinearLayout.LayoutParams(size, size).apply { gravity = Gravity.CENTER_HORIZONTAL } }
@@ -87,7 +98,7 @@ object IconSwipes {
         val caption = TextView(c, null, 0, R.style.SheetRowValue).apply { gravity = Gravity.CENTER; setPadding(0, (6 * d).toInt(), 0, (12 * d).toInt()) }
         val arrows = mutableMapOf<String, ArrowView>()
         fun refresh() {
-            val binds = of(c, item())
+            val binds = bindsNow()
             for ((dir, v) in arrows) { val b = binds[dir]; v.icon = b?.let { iconFor(c, viewModel, it.target) }; v.on = b != null; v.invalidate() }
             caption.text = binds.size.takeIf { it > 0 }?.let { "$it / 8" } ?: c.getString(R.string.swipe_none)
         }

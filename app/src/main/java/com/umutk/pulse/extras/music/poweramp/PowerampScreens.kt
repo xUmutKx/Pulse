@@ -207,7 +207,9 @@ fun PowerampTabBar(
                 .alpha(ia).clip(CircleShape).background(ic),
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            PowerampTab.entries.forEach { t ->
+            // in the Spotify look the library sits in the middle of the bar (with the menu button at the end, it is the third of five)
+            val spoti = com.umutk.pulse.extras.music.MusicSettings.spotiLibrary(androidx.compose.ui.platform.LocalContext.current)
+            (if (spoti) listOf(PowerampTab.SEARCH, PowerampTab.EFFECTS, PowerampTab.LIBRARY, PowerampTab.QUEUE) else PowerampTab.entries).forEach { t ->
                 // a light squeeze on press; the icon colour eases between the selected and idle tints
                 val press = remember { MutableInteractionSource() }
                 val pressed by press.collectIsPressedAsState()

@@ -1168,6 +1168,11 @@ object SettingsCatalogue {
                     }
                 ),
                 SettingItem.Toggle(
+                    R.string.search_web,
+                    get = { it.searchWeb },
+                    set = { viewModel.set(Pref.searchWeb, it) }
+                ),
+                SettingItem.Toggle(
                     R.string.search_shortcuts,
                     get = { it.searchShortcuts },
                     set = { viewModel.set(Pref.searchShortcuts, it) }
@@ -1796,6 +1801,11 @@ object SettingsCatalogue {
                     R.string.popup_style, com.supernova.launcher.ui.PopupMenuStyle.entries,
                     { it.popupStyle }, { EnumLabels.of(it) },
                     onPick = { viewModel.set(Pref.popupStyle, it) }
+                ),
+                SettingItem.Toggle(
+                    R.string.popup_app_shortcuts,
+                    get = { it.popupAppShortcuts },
+                    set = { viewModel.set(Pref.popupAppShortcuts, it) }
                 ),
                 SettingItem.Toggle(
                     R.string.popup_group_shortcuts,

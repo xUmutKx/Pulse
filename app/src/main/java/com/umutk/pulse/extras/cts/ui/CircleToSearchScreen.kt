@@ -1062,6 +1062,8 @@ fun CircleToSearchScreen(
 
     // WebView Cache
     val webViews = remember { mutableMapOf<SearchEngine, WebView>() }
+    // the engines' pages go with the screen: left alive, each kept its own renderer (and the phone's memory) after the search was closed
+    DisposableEffect(Unit) { onDispose { webViews.values.forEach { w -> runCatching { w.stopLoading(); w.loadUrl("about:blank"); w.destroy() } }; webViews.clear() } }
 
     // Privacy web search ("Web search" in the text-selection bar): a compact engine picker,
     // then an in-app results sheet with one tab per privacy engine — same tabular UI as the
@@ -1103,6 +1105,8 @@ fun CircleToSearchScreen(
     // the picked words' bounds: the sheet opens just under them so they stay readable; the sheet's top can be dragged
     var webSelBounds by remember { mutableStateOf<android.graphics.Rect?>(null) }
     var webSheetTop by remember { mutableStateOf<Float?>(null) }
+    // the picked text's Copy / Select all bar stays up while the results sheet opens; it goes once the sheet itself is touched (a tap or a drag)
+    var webTouched by remember { mutableStateOf(false) }
     // every text search made in CTS is kept in its history (on by default)
     LaunchedEffect(webSearchQuery) { webSearchQuery?.let { CtsHistory.add(context, it) } }
     // a new picture (uploaded or taken) ends the text search of the old one: its sheet and its picked words do not come back
@@ -1310,7 +1314,7 @@ fun CircleToSearchScreen(
 
         val urlRegex = android.util.Patterns.WEB_URL.toRegex()
         val emailRegex = android.util.Patterns.EMAIL_ADDRESS.toRegex()
-        val phoneRegexLine = Regex("""(\+?[\d\s\-\(\).]{9,20})""")
+        val phoneRegexLine = Regex("""(\+?[\d\s\-\(\)]{9,20})""")
         val upiRegex = Regex("""[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}""")
 
         // Group recognized words into lines; phone matches map into
@@ -1329,7 +1333,7 @@ fun CircleToSearchScreen(
             }
             phoneRegexLine.findAll(lineText).forEach { match ->
                 val phoneCandidate = match.value.trim()
-                if (phoneCandidate.count { it.isDigit() } >= 10) {
+                if (ctsLooksPhone(lineText, match.range, phoneCandidate)) {
                     val startIdx = match.range.first
                     val endIdx = match.range.last + 1
                     val ratioStart = startIdx.toFloat() / lineText.length.coerceAtLeast(1)
@@ -1449,7 +1453,9 @@ fun CircleToSearchScreen(
         // a tap on or near text stays the text's (it selects the word, with copy and the other text actions)
         val near = with(density) { 20.dp.toPx() } / t.scale
         if (instantWords?.sourceWords.orEmpty().any { w -> ix >= w.bounds.left - near && ix <= w.bounds.right + near && iy >= w.bounds.top - near && iy <= w.bounds.bottom + near }) return false
-        val box = com.umutk.pulse.extras.cts.utils.ObjectRegions.at(objectBoxes, ix.toInt(), iy.toInt())
+        // the rectangle the tap is in (card, picture, button) first, then a thing that stands out, then a square around the finger
+        val box = com.umutk.pulse.extras.cts.utils.ObjectRegions.rectAt(bmp, ix.toInt(), iy.toInt())
+            ?: com.umutk.pulse.extras.cts.utils.ObjectRegions.at(objectBoxes, ix.toInt(), iy.toInt())
             ?: android.graphics.Rect((ix.toInt() - half).coerceAtLeast(0), (iy.toInt() - half).coerceAtLeast(0),
                 (ix.toInt() + half).coerceAtMost(bmp.width), (iy.toInt() + half).coerceAtMost(bmp.height))
         if (box.width() < 4 || box.height() < 4) return false
@@ -2196,6 +2202,8 @@ fun CircleToSearchScreen(
             isTranslatorMode = false
             return@BackHandler
         }
+        // picked text (its results sheet already closed by the first back): the second back leaves Circle to Search
+        if (wordSelected && selectedBitmap == null) { onClose(); return@BackHandler }
         val currentWebView = webViews[selectedEngine]
         if (currentWebView != null && currentWebView.canGoBack()) {
             currentWebView.goBack()
@@ -2653,9 +2661,14 @@ fun CircleToSearchScreen(
                                     scope.launch { scaffoldState.bottomSheetState.expand() }
                                 }
                                 .pointerInput(Unit) {
-                                    detectVerticalDragGestures { change, _ ->
+                                    // the drag's own way: up opens the sheet, down lowers it out of the way (it only opened before, whichever way the finger went)
+                                    var sum = 0f; var acted = false
+                                    val upAt = 18.dp.toPx(); val downAt = 48.dp.toPx()
+                                    detectVerticalDragGestures(onDragStart = { sum = 0f; acted = false }) { change, dy ->
                                         change.consume()
-                                        scope.launch { scaffoldState.bottomSheetState.expand() }
+                                        sum += dy
+                                        if (!acted && sum < -upAt) { acted = true; scope.launch { scaffoldState.bottomSheetState.expand() } }
+                                        else if (!acted && sum > downAt) { acted = true; scope.launch { scaffoldState.bottomSheetState.hide() } }
                                     }
                                 },
                         )
@@ -3053,7 +3066,7 @@ fun CircleToSearchScreen(
                                     }
                                 },
                                 clearSelectionSignal = wordSelectionClearSignal,
-                                showMenu = webSearchQuery == null && selectedBitmap == null,
+                                showMenu = (webSearchQuery == null || webSearchEngine == null || !webTouched) && selectedBitmap == null,
                                 // Long-press a word to anchor, drag to extend — the circle
                                 // drag must not fire for the same touch once anchored.
                                 longPressDrag = true,
@@ -3072,6 +3085,7 @@ fun CircleToSearchScreen(
                                     webMerged = webMergedLayout == "own"
                                     webOthersOff = !uiPreferences.getOthersOn()
                                     webSheetTop = null
+                                    webTouched = false
                                     webSearchQuery = query
                                     // the merged tab opens first with its own pages; a single source's tab loads when it is picked
                                     val first = webSearchEngines.firstOrNull() ?: com.umutk.pulse.extras.cts.data.privacyEngineForText(query)
@@ -3417,7 +3431,7 @@ fun CircleToSearchScreen(
                                             textStyle = androidx.compose.ui.text.TextStyle(color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp),
                                             cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
                                             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Send),
-                                            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSend = { sendTyped() }),
+                                            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSend = { sendTyped(); defaultKeyboardAction(androidx.compose.ui.text.input.ImeAction.Done) }),
                                             modifier = Modifier.fillMaxWidth())
                                     }
                                     if (typed.isNotBlank()) IconButton(onClick = { sendTyped() }, modifier = Modifier.size(44.dp)) {
@@ -3593,7 +3607,7 @@ fun CircleToSearchScreen(
 
                                         val urlRegex = android.util.Patterns.WEB_URL.toRegex()
                                         val emailRegex = android.util.Patterns.EMAIL_ADDRESS.toRegex()
-                                        val phoneRegexLine = Regex("""(\+?[\d\s\-\(\).]{9,20})""")
+                                        val phoneRegexLine = Regex("""(\+?[\d\s\-\(\)]{9,20})""")
                                         val upiRegex = Regex("""[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}""")
 
                                         // Group recognized words into lines; phone matches map into
@@ -3612,7 +3626,7 @@ fun CircleToSearchScreen(
                                             }
                                             phoneRegexLine.findAll(lineText).forEach { match ->
                                                 val phoneCandidate = match.value.trim()
-                                                if (phoneCandidate.count { it.isDigit() } >= 10) {
+                                                if (ctsLooksPhone(lineText, match.range, phoneCandidate)) {
                                                     val startIdx = match.range.first
                                                     val endIdx = match.range.last + 1
                                                     val ratioStart = startIdx.toFloat() / lineText.length.coerceAtLeast(1)
@@ -4223,7 +4237,8 @@ fun CircleToSearchScreen(
             // when there is nothing left to go back to.
             BackHandler {
                 val currentWebView = webSearchEngine?.let { webSearchViews[it] }
-                if (currentWebView != null && currentWebView.canGoBack()) {
+                // the search's own redirects are no steps: back goes through the pages only after the sheet was used (a link opened in it)
+                if (webTouched && currentWebView != null && currentWebView.canGoBack()) {
                     currentWebView.goBack()
                 } else {
                     webSearchEngine = null
@@ -4232,8 +4247,9 @@ fun CircleToSearchScreen(
             androidx.compose.foundation.layout.BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
-                    .zIndex(2900f)
-                    .pointerInput(Unit) { detectTapGestures { webSearchEngine = null } },
+                    // no touch handling of its own: a touch on the screen above the sheet goes straight to the words below it (a new pick
+                    // replaces the results; the sheet no longer closes and drops the picked text on that touch)
+                    .zIndex(2900f),
             ) {
                 val density = androidx.compose.ui.platform.LocalDensity.current
                 val fullH = constraints.maxHeight.toFloat()
@@ -4273,7 +4289,9 @@ fun CircleToSearchScreen(
                         .height(with(density) { (fullH - sheetTop).toDp() })
                         .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
                         .background(webSearchPageBg)
-                        // Swallow taps on the chrome so they never reach the scrim.
+                        // the sheet was touched (the Copy bar goes away)
+                        .pointerInput(Unit) { awaitPointerEventScope { while (true) { val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial); if (e.changes.any { it.pressed }) webTouched = true } } }
+                        // Swallow taps on the chrome so they never reach the screen below.
                         .pointerInput(Unit) { detectTapGestures {} },
                 ) {
                     // the pill and the tab strip move the sheet: up for more page, down to see more of the screen, far down closes it
@@ -4823,4 +4841,18 @@ internal fun ctsLooksLikeFileName(t: String): Boolean {
     val l = t.lowercase().trim().trimEnd('.', ',', ')')
     if ("://" in l || "/" in l || l.startsWith("www.")) return false
     return l.substringAfterLast('.', "") in CTS_FILE_EXT
+}
+
+/**
+ * A phone number, not any long number: 10 to 15 digits, with no dot or comma inside a run of digits around it (1.234.567, 3.14159…, 12,500,000,
+ * dates and versions are numbers, never phones), and not a bare year or sum of digit groups split by single spaces only when it starts like a phone.
+ */
+internal fun ctsLooksPhone(line: String, range: IntRange, cand: String): Boolean {
+    val digits = cand.count { it.isDigit() }
+    if (digits !in 10..15) return false
+    fun numberMark(i: Int) = i in line.indices && (line[i] == '.' || line[i] == ',') && ((i - 1 in line.indices && line[i - 1].isDigit()) || (i + 1 in line.indices && line[i + 1].isDigit()))
+    if (numberMark(range.first - 1) || numberMark(range.last + 1)) return false
+    if (range.first - 1 in line.indices && (line[range.first - 1].isLetterOrDigit())) return false
+    if (range.last + 1 in line.indices && line[range.last + 1].isLetterOrDigit()) return false
+    return true
 }

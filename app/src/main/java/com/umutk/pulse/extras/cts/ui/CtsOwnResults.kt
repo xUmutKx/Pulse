@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -310,7 +311,7 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                     if (edit.isEmpty()) Text(tr("Search", "Ara"), color = sub, fontSize = 15.sp)
                     BasicTextField(edit, { edit = it }, singleLine = true, textStyle = TextStyle(color = ink, fontSize = 15.sp), cursorBrush = SolidColor(link),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { if (edit.isNotBlank()) cur = edit.trim() }),
+                        keyboardActions = KeyboardActions(onSearch = { if (edit.isNotBlank()) cur = edit.trim(); defaultKeyboardAction(androidx.compose.ui.text.input.ImeAction.Done) }),
                         modifier = Modifier.fillMaxWidth())
                 }
                 if (edit.isNotEmpty()) Box(Modifier.size(28.dp).clip(RoundedCornerShape(14.dp)).clickable { edit = "" }, contentAlignment = Alignment.Center) { CIc("close", sub, 16.dp) }
@@ -383,6 +384,7 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                 // the page always works unseen (Pulse shows only its text); clipped so it never catches the list's touches
                 Box(Modifier.fillMaxWidth().height(0.dp).clipToBounds()) {
                     AndroidView(factory = { c -> makeWeb(c).apply { tag = aiUrl; loadUrl(aiUrl); aiView = this } }, update = { w -> if (w.tag != aiUrl) { w.tag = aiUrl; w.loadUrl(aiUrl) } },
+                        onRelease = { w -> runCatching { w.stopLoading(); w.destroy() } },
                         modifier = Modifier.fillMaxWidth().requiredHeight(760.dp).graphicsLayer { alpha = 0f })
                 }
                 val found = page?.let { pg -> (listOf(pg.abstract) + pg.hits.take(6).map { it.title + ": " + it.snippet }).filter { it.isNotBlank() }.joinToString("\n") }.orEmpty()
@@ -501,7 +503,7 @@ internal fun ctsPlainWeb(c: android.content.Context): WebView = WebView(c).apply
 
 
 /** The AI answer read out of its page: the text so far, and whether no text could be read (then the page is shown as it is). */
-internal class CtsAnswer(val text: String, val failed: Boolean)
+internal class CtsAnswer(val text: String, val failed: Boolean, val sources: List<Pair<String, String>> = emptyList(), val done: Boolean = false)
 
 private val ctsUiWords = setOf("AI Mode", "All", "Images", "Videos", "News", "Shopping", "More", "Sign in", "Tools", "Share", "Short videos", "Forums", "Web", "Maps", "Books",
     "Yapay Zeka Modu", "Yapay zeka modu", "Tümü", "Görseller", "Videolar", "Haberler", "Alışveriş", "Diğer", "Oturum aç", "Araçlar", "Paylaş", "Kısa videolar", "Forumlar", "Haritalar",
@@ -514,15 +516,20 @@ private val ctsUiWords = setOf("AI Mode", "All", "Images", "Videos", "News", "Sh
 internal fun rememberCtsAnswer(w: WebView?, url: String, q: String): CtsAnswer {
     var text by remember(url) { mutableStateOf("") }
     var failed by remember(url) { mutableStateOf(false) }
+    var sources by remember(url) { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+    var done by remember(url) { mutableStateOf(false) }
     LaunchedEffect(w, url) {
         val wv = w ?: return@LaunchedEffect
+        runCatching { wv.onResume() }
+        // once the answer is read the unseen page sleeps (its scripts and animations stop), so the sheet and the keyboard stay smooth
+        fun finish() { done = true; runCatching { wv.stopLoading(); wv.onPause() } }
         val qs = org.json.JSONObject.quote(q.trim())
         val stops = org.json.JSONArray(listOf("Ask anything", "Ask a follow-up", "Bir şey sor", "AI responses may", "Yapay zekâ yanıtları", "Yapay zeka yanıtları", "AI can make mistakes", "Yapay zeka hata"))
         val ui = org.json.JSONArray(ctsUiWords.toList())
-        val js = "(function(){var q=$qs;" + CTS_TEXT_JS + "var r=document.querySelector('[data-container-id=\"main-col\"]')||document.querySelector('main')||document.querySelector('#rcnt')||document.body;" +
+        val js = "(function(){var q=$qs;var SRC=[];" + CTS_TEXT_JS + "var r=document.querySelector('[data-container-id=\"main-col\"]')||document.querySelector('main')||document.querySelector('#rcnt')||document.body;" +
             "var t=(r?tx(r):'').replace(/[ \\t]*\\n[ \\t]*/g,'\\n').replace(/\\s*\\[\\s*(?:Highlight start|Vurgu ba[şs]lang[ıi]c[ıi])\\s*\\]\\s*/gi,' \u27E6').replace(/\\s*\\[\\s*(?:Highlight end|Vurgu sonu|Vurgu biti[şs][ıi]?)\\s*\\]\\s*/gi,'\u27E7 ');var st=$stops;var i=1e9;st.forEach(function(s){var k=t.indexOf(s);if(k>0&&k<i)i=k});if(i<1e9)t=t.slice(0,i);var ui=$ui;" +
-            "return t.split('\\n').map(function(l){return l.trim()}).filter(function(l){return l.length>1&&l!==q&&ui.indexOf(l)<0&&!/(Explain briefly|Kısaca açıkla|Answer briefly|Kısa ve doğru)/.test(l)}).join('\\n').slice(0,8000)})()"
-        var same = 0; var last = ""
+            "return t.split('\\n').map(function(l){return l.trim()}).filter(function(l){return l.length>1&&l!==q&&ui.indexOf(l)<0&&!/(Explain briefly|Kısaca açıkla|Answer briefly|Kısa ve doğru)/.test(l)}).join('\\n').slice(0,8000)+'\\u0001'+JSON.stringify(SRC.slice(0,20))})()"
+        var same = 0; var last = ""; var rawSame = 0; var lastRaw = ""
         repeat(50) { n ->
             kotlinx.coroutines.delay(if (n == 0) 1500 else 700)
             val got0 = kotlinx.coroutines.suspendCancellableCoroutine<String> { cont ->
@@ -530,12 +537,41 @@ internal fun rememberCtsAnswer(w: WebView?, url: String, q: String): CtsAnswer {
                     .onFailure { cont.resumeWith(Result.success("")) }
             }
             // the question's own words and the page's chrome are dropped; the rest is the answer as it grows
-            val got = ctsJoinBits(got0)
-            if (got.length >= 40) { text = got; if (got == last) same++ else same = 0; last = got; if (same >= 4) return@LaunchedEffect }
-            if (n >= 28 && text.isEmpty()) { failed = true; return@LaunchedEffect }
+            // the links of the page (the sources' cards) come apart from the text: they are shown as chips, never as lines
+            val parts = got0.split('\u0001')
+            runCatching {
+                val a = org.json.JSONArray(parts.getOrElse(1) { "[]" })
+                val l = (0 until a.length()).mapNotNull { k -> a.optJSONObject(k)?.let { o -> o.optString("h").takeIf { it.startsWith("http") }?.let { it to o.optString("t") } } }.distinctBy { it.first }
+                if (l.isNotEmpty()) sources = l
+            }
+            val raw = ctsJoinBits(parts[0])
+            val got = ctsCleanAnswer(raw)
+            // while Google is still thinking (only its short steps on the page, no full sentence yet) the box keeps loading; a short answer
+            // that stays the same for a few reads is the answer
+            if (raw == lastRaw) rawSame++ else rawSame = 0; lastRaw = raw
+            val real = got.split('\n').any { it.length >= 60 } || rawSame >= 3
+            if (got.length >= 40 && real) { text = got; if (got == last) same++ else same = 0; last = got; if (same >= 4) { finish(); return@LaunchedEffect } }
+            if (n >= 28 && text.isEmpty()) { failed = true; finish(); return@LaunchedEffect }
         }
+        finish()
     }
-    return CtsAnswer(text, failed)
+    return CtsAnswer(text, failed, sources, done)
+}
+
+/**
+ * The answer's lines without what is not the answer: the steps Google shows while it thinks (short lines, or ones ending in an ellipsis,
+ * before the answer starts) and lines repeated (a source's name said six times).
+ */
+internal fun ctsCleanAnswer(t: String): String {
+    val lines = t.split('\n')
+    val firstReal = lines.indexOfFirst { it.length >= 60 && !it.trimEnd().endsWith("…") && !it.trimEnd().endsWith("...") }.let { if (it < 0) lines.size else it }
+    val seen = HashSet<String>()
+    return lines.filterIndexed { i, l ->
+        val x = l.trim()
+        val thinking = i < firstReal && (x.endsWith("…") || x.endsWith("...") || x.length < 40)
+        val dup = x.length < 90 && !seen.add(x.lowercase())
+        !thinking && !dup
+    }.joinToString("\n")
 }
 
 /**
@@ -554,6 +590,8 @@ private const val CTS_TEXT_JS = "var SB={'0':'₀','1':'₁','2':'₂','3':'₃'
     "function tx(n){if(n.nodeType==3)return n.nodeValue;if(n.nodeType!=1)return '';var tg=n.tagName.toUpperCase();" +
     "if(/^(SCRIPT|STYLE|NOSCRIPT|SVG|TEMPLATE|BUTTON|ANNOTATION)$/.test(tg))return '';if(tg=='BR')return '\\n';" +
     "if(tg=='IMG'){var al=n.getAttribute('alt')||'';return al.length<60?ltx(al):''}" +
+    "if(tg=='A'&&typeof SRC!=='undefined'){var hr=n.getAttribute('href')||'';try{var U=new URL(hr,location.href);if(/google\\./.test(U.host)&&U.pathname=='/url')U=new URL(U.searchParams.get('q')||U.searchParams.get('url')||'');" +
+    "if(/^https?:/.test(U.href)&&!/(^|\\.)google\\./.test(U.host)&&!/gstatic|googleusercontent/.test(U.host)){var tt=(n.innerText||'').trim().split('\\n').filter(function(z){return z.trim().length>2})[0]||U.host;SRC.push({h:U.href,t:tt.slice(0,80)});return ''}}catch(e){}}" +
     "if(tg=='MATH'){var an=n.querySelector('annotation');return ltx(n.getAttribute('alttext')||(an&&an.textContent)||n.textContent)}" +
     "var cl=n.getAttribute('class')||'';if(/(^|\\s)katex(\\s|$)/.test(cl)){var a2=n.querySelector('annotation');if(a2)return ltx(a2.textContent)}" +
     "var cs=getComputedStyle(n);if(cs.display=='none'||cs.visibility=='hidden')return '';" +
@@ -589,10 +627,12 @@ internal fun CtsAnswerText(text: String, tall: Boolean) {
     var open by remember(text.take(60), tall) { mutableStateOf(tall) }
     val shown = remember(text) { ctsHighlighted(text) }
     androidx.compose.foundation.text.selection.SelectionContainer {
-        Text(shown, color = Color.White, fontSize = 15.sp, lineHeight = 22.sp, maxLines = if (open) Int.MAX_VALUE else 20, overflow = TextOverflow.Ellipsis,
+        Text(shown, color = Color.White, fontSize = 15.sp, lineHeight = 22.sp, maxLines = if (open) Int.MAX_VALUE else 10, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 14.dp).padding(bottom = 14.dp))
     }
 }
+
+private val ctsBold = Regex("""\*\*(.+?)\*\*""")
 
 // Google's reading marks, in English or in the page's language ("[Vurgu başlangıcı]" / "[Vurgu sonu]" in Turkish)
 private val ctsHlStart = Regex("""\s*\[\s*(?:Highlight\s+start|Vurgu\s+ba[şs]lang[ıi]c[ıi]|Vurgu\s+ba[şs]la(?:ng[ıi]c[ıi])?)\s*]\s*""", RegexOption.IGNORE_CASE)
@@ -600,7 +640,9 @@ private val ctsHlEnd = Regex("""\s*\[\s*(?:Highlight\s+end|Vurgu\s+sonu|Vurgu\s+
 
 /** The answer with Google's reading marks turned into a real highlight (the marks themselves are never shown). */
 internal fun ctsHighlighted(raw: String): androidx.compose.ui.text.AnnotatedString {
-    val t = ctsHlEnd.replace(ctsHlStart.replace(raw, " \u27E6"), "\u27E7 ").trim()
+    // markdown's **bold** and "* " bullets, when the answer comes with them
+    val md = ctsBold.replace(raw) { "\u27E6" + it.groupValues[1] + "\u27E7" }.replace(Regex("(?m)^\\s*[*-]\\s+"), "• ")
+    val t = ctsHlEnd.replace(ctsHlStart.replace(md, " \u27E6"), "\u27E7 ").trim()
     val hl = androidx.compose.ui.text.SpanStyle(background = Color(0x40FFFFFF), color = Color.White, fontWeight = FontWeight.SemiBold)
     return androidx.compose.ui.text.buildAnnotatedString {
         var on = false
@@ -726,7 +768,12 @@ internal fun rememberOwnAnswer(enabled: Boolean, q: String, found: String): Stri
 internal fun CtsAiBody(ans: CtsAnswer, q: String, found: String, tall: Boolean, onRetry: () -> Unit) {
     val own = rememberOwnAnswer(ans.failed, q, found)
     when {
-        !ans.failed -> CtsAnswerText(ans.text, tall)
+        !ans.failed -> {
+            CtsAnswerText(ans.text, tall)
+            // still writing: a thin bar under the words until the answer stops growing
+            if (ans.text.isNotEmpty() && !ans.done) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(bottom = 10.dp).height(2.dp), color = Color.White, trackColor = Color(0xFF262626))
+            CtsSources(ans.sources)
+        }
         own != null -> CtsAnswerText(own, tall)
         else -> Row(Modifier.fillMaxWidth().clickable { onRetry() }.padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(tr("No answer", "Cevap yok"), color = Color(0xFF9AA0A6), fontSize = 14.sp, modifier = Modifier.weight(1f))
@@ -735,6 +782,24 @@ internal fun CtsAiBody(ans: CtsAnswer, q: String, found: String, tall: Boolean, 
     }
 }
 
+
+/** The answer's sources as chips: the site's icon and its name or title; a tap opens it. */
+@Composable
+internal fun CtsSources(src: List<Pair<String, String>>) {
+    if (src.isEmpty()) return
+    val c = androidx.compose.ui.platform.LocalContext.current
+    Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 14.dp).padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        src.forEach { (u, t) ->
+            val host = runCatching { android.net.Uri.parse(u).host.orEmpty().removePrefix("www.") }.getOrDefault("")
+            Row(Modifier.clip(RoundedCornerShape(16.dp)).background(Color(0xFF16181B)).border(1.dp, Color(0xFF2A2D31), RoundedCornerShape(16.dp)).clickable { ctsOpenInBrowser(c, u) }
+                .padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                coil.compose.AsyncImage("https://icons.duckduckgo.com/ip3/$host.ico", null, Modifier.size(16.dp).clip(RoundedCornerShape(4.dp)))
+                Spacer(Modifier.width(6.dp))
+                Text(t.ifBlank { host }.take(34), color = Color(0xFFE8EAED), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
 
 /** True while the phone has a connection; follows it as it comes and goes. */
 @Composable
@@ -771,7 +836,7 @@ internal fun CtsOfflinePage(q: String, onSearch: (String) -> Unit) {
             Box(Modifier.weight(1f)) {
                 if (edit.isEmpty()) Text(tr("Search", "Ara"), color = sub, fontSize = 15.sp)
                 BasicTextField(edit, { edit = it }, singleLine = true, textStyle = TextStyle(color = ink, fontSize = 15.sp), cursorBrush = SolidColor(link),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { if (edit.isNotBlank()) onSearch(edit.trim()) }),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { if (edit.isNotBlank()) onSearch(edit.trim()); defaultKeyboardAction(androidx.compose.ui.text.input.ImeAction.Done) }),
                     modifier = Modifier.fillMaxWidth())
             }
             CIc("offline", sub, 18.dp)
@@ -832,7 +897,7 @@ internal fun CtsFollowUps(q: String, first: String, turkish: Boolean, makeWeb: (
         androidx.compose.runtime.key(t.url) {
             var view by remember { mutableStateOf<WebView?>(null) }
             Box(Modifier.fillMaxWidth().height(0.dp).clipToBounds()) {
-                AndroidView(factory = { c -> makeWeb(c).apply { loadUrl(t.url); view = this } }, modifier = Modifier.fillMaxWidth().requiredHeight(760.dp).graphicsLayer { alpha = 0f })
+                AndroidView(factory = { c -> makeWeb(c).apply { loadUrl(t.url); view = this } }, onRelease = { w -> runCatching { w.stopLoading(); w.destroy() } }, modifier = Modifier.fillMaxWidth().requiredHeight(760.dp).graphicsLayer { alpha = 0f })
             }
             val a = rememberCtsAnswer(view, t.url, t.ask)
             LaunchedEffect(a.text, a.failed) { chat.answers[i] = if (a.failed && a.text.isEmpty()) tr("No answer", "Cevap yok") else a.text }
@@ -892,7 +957,7 @@ private fun CtsAskLine(chat: CtsChat, q: String, first: String, turkish: Boolean
         Box(Modifier.weight(1f).padding(vertical = 12.dp)) {
             if (ask.isEmpty()) Text(tr("Ask a follow-up", "Devamını sor"), color = sub, fontSize = 15.sp)
             BasicTextField(ask, { ask = it }, singleLine = false, maxLines = 4, textStyle = TextStyle(color = Color.White, fontSize = 15.sp), cursorBrush = SolidColor(Color.White),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { send() }), modifier = Modifier.fillMaxWidth())
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { send(); defaultKeyboardAction(androidx.compose.ui.text.input.ImeAction.Done) }), modifier = Modifier.fillMaxWidth())
         }
         Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable(enabled = ask.isNotBlank()) { send() }, contentAlignment = Alignment.Center) { CIc("send", if (ask.isNotBlank()) Color.White else sub, 20.dp) }
         if (!inFull) Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable { chat.full = true }, contentAlignment = Alignment.Center) { CIc("fullscreen", sub, 20.dp) }

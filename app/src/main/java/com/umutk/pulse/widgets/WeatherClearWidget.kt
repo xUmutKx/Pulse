@@ -108,7 +108,7 @@ class WeatherClearWidget : PulseWidget() {
     private fun refresh(ctx: Context, ids: IntArray) {
         val places = placesOf(ctx)
         val stale = ids.map { places[indexOf(ctx, it).coerceIn(0, places.lastIndex)] }.distinct().any { pl ->
-            System.currentTimeMillis() - prefs(ctx).getLong("at_" + key(pl), 0L) >= 55_000L || prefs(ctx).getString("raw_" + key(pl), null) == null
+            System.currentTimeMillis() - prefs(ctx).getLong("at_" + key(pl), 0L) >= com.umutk.pulse.extras.weather.WeatherAuto.EVERY_MS || prefs(ctx).getString("raw_" + key(pl), null) == null
         }
         if (stale) com.umutk.pulse.extras.weather.WeatherAuto.fetchNow(ctx, clearOnly = true)
     }

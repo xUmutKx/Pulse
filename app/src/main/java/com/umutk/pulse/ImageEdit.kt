@@ -278,8 +278,7 @@ private fun ColumnScope.ImgEditBody(src: ImgSrc, b0: Bitmap, onClose: () -> Unit
     ImgEditTop(onClose, st.history.isNotEmpty(), { st.undo() }, { st.reset() }, { saveAsk = true }, onCraft = {
         runCatching {
             val u = if (src.file != null) android.net.Uri.fromFile(src.file) else src.uri
-            com.umutk.pulse.extras.studio.studioOpen(craftCtx, u)
-            craftCtx.startActivity(android.content.Intent(craftCtx, MainActivity::class.java).putExtra("start", "studio").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP))
+            com.umutk.pulse.extras.studio.studioLaunch(craftCtx, u)
         }
         onClose()
     })

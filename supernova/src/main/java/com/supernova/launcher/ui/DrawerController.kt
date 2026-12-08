@@ -141,6 +141,11 @@ class DrawerController(
 
         override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) = Unit
 
+        // Pulse: the tile changes place as soon as it is a third over the next one (half was needed: it felt stuck), and the list scrolls faster near its edges
+        override fun getMoveThreshold(viewHolder: RecyclerView.ViewHolder) = .3f
+        override fun interpolateOutOfBoundsScroll(recyclerView: RecyclerView, viewSize: Int, viewSizeOutOfBounds: Int, totalSize: Int, msSinceStartScroll: Long): Int =
+            (super.interpolateOutOfBoundsScroll(recyclerView, viewSize, viewSizeOutOfBounds, totalSize, msSinceStartScroll) * 1.8f).toInt()
+
         override fun onChildDraw(
             c: android.graphics.Canvas, recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder,
             dX: Float, dY: Float, actionState: Int, isCurrentlyActive: Boolean
@@ -235,7 +240,8 @@ class DrawerController(
             } else {
                 reorderMoved = false
                 reorderApp = app
-                holder.itemView.parent?.requestDisallowInterceptTouchEvent(true)
+                // Pulse: the list itself must keep seeing the touch (ItemTouchHelper moves the tile from it): only the sheet and pager above it are told not to steal it
+                (holder.itemView.parent as? View)?.parent?.requestDisallowInterceptTouchEvent(true)
                 reorderHelper.startDrag(holder)
                 // the menu opens when the app is let go where it was (a menu shown at the hold took the touch and the drag stopped)
                 heldMenu = null
@@ -250,7 +256,8 @@ class DrawerController(
                 reorderMoved = false
                 reorderApp = null
                 reorderFolder = folder
-                holder.itemView.parent?.requestDisallowInterceptTouchEvent(true)
+                // Pulse: the list itself must keep seeing the touch (ItemTouchHelper moves the tile from it): only the sheet and pager above it are told not to steal it
+                (holder.itemView.parent as? View)?.parent?.requestDisallowInterceptTouchEvent(true)
                 // felt at the hold, as an app is
                 holder.itemView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
                 reorderHelper.startDrag(holder)

@@ -49,8 +49,8 @@ class IslandView(ctx: Context) : View(ctx) {
     private var softArt: android.graphics.Bitmap? = null; private var softFor: android.graphics.Bitmap? = null
     private val hits = ArrayList<Pair<RectF, () -> Unit>>()
     private val bg = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() }
-    private val txt = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() }
+    private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fg }
+    private val txt = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fg }
     private val rect = RectF()
     private var actAnim: ValueAnimator? = null
     private var expAnim: ValueAnimator? = null
@@ -161,6 +161,64 @@ class IslandView(ctx: Context) : View(ctx) {
         return gestures.onTouchEvent(e)
     }
 
+    /** The look of Pulse the island is drawn in (the pill of the phone looks; a window of the Windows looks). */
+    // read from Pulse's own saved look (not the live one: an extra app open in front puts its own look there for a while)
+    private var lookAt = 0L; private var lookId = "material"
+    private val look: String get() {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - lookAt > 2000L) { lookAt = now; lookId = runCatching { com.umutk.pulse.ownPrefs(context, "pulse_settings").getString("theme", "win11") }.getOrNull() ?: "win11" }
+        return lookId
+    }
+    /** The colour of the words and signs: black on the grey Windows 95 face, white on the dark ones. */
+    private val fg: Int get() = if (look == "win95") 0xFF000000.toInt() else 0xFFFFFFFF.toInt()
+    private fun fgA(a: Int): Int = (fg and 0x00FFFFFF) or (a shl 24)
+
+    /** The island's body, as each look draws a small window or a pill. */
+    private fun drawFrame(c: Canvas, w: Float, h: Float, r: Float) {
+        val p = bg
+        when (look) {
+            "win95" -> {
+                // the grey face with the raised bevel; opened, a navy title bar across the top
+                p.shader = null; p.color = 0xFFC0C0C0.toInt(); c.drawRect(0f, 0f, w, h, p)
+                val e = dp(1.5f)
+                p.color = 0xFFFFFFFF.toInt(); c.drawRect(0f, 0f, w, e, p); c.drawRect(0f, 0f, e, h, p)
+                p.color = 0xFF808080.toInt(); c.drawRect(0f, h - e * 2, w, h - e, p); c.drawRect(w - e * 2, 0f, w - e, h, p)
+                p.color = 0xFF000000.toInt(); c.drawRect(0f, h - e, w, h, p); c.drawRect(w - e, 0f, w, h, p)
+                if (exp > .05f) { p.shader = android.graphics.LinearGradient(0f, 0f, w, 0f, 0xFF000080.toInt(), 0xFF1084D0.toInt(), android.graphics.Shader.TileMode.CLAMP); p.alpha = (255 * exp).toInt(); c.drawRect(e * 2, e * 2, w - e * 2, e * 2 + dp(4f), p); p.shader = null; p.alpha = 255 }
+            }
+            "xp" -> {
+                // Luna blue, the rounded top of an XP window and its light edge
+                val rr = dp(8f)
+                p.shader = android.graphics.LinearGradient(0f, 0f, 0f, h, intArrayOf(0xFF3D95FF.toInt(), 0xFF0058E6.toInt(), 0xFF0046C0.toInt()), floatArrayOf(0f, .45f, 1f), android.graphics.Shader.TileMode.CLAMP)
+                c.drawRoundRect(0f, 0f, w, h, rr, rr, p); p.shader = null
+                p.style = Paint.Style.STROKE; p.strokeWidth = dp(1f); p.color = 0xFF002B8F.toInt(); c.drawRoundRect(0f, 0f, w, h, rr, rr, p); p.style = Paint.Style.FILL
+                p.color = 0x55FFFFFF; c.drawRect(rr, dp(1.5f), w - rr, dp(2.5f), p)
+            }
+            "win7" -> {
+                // Aero glass: dark see-through with a white edge and a sheen over the top half
+                val rr = dp(7f)
+                p.shader = null; p.color = 0xD91B2836.toInt(); c.drawRoundRect(0f, 0f, w, h, rr, rr, p)
+                p.shader = android.graphics.LinearGradient(0f, 0f, 0f, h / 2f, 0x55FFFFFF, 0x08FFFFFF, android.graphics.Shader.TileMode.CLAMP); c.drawRoundRect(0f, 0f, w, h / 2f, rr, rr, p); p.shader = null
+                p.style = Paint.Style.STROKE; p.strokeWidth = dp(1f); p.color = 0x99FFFFFF.toInt(); c.drawRoundRect(dp(.5f), dp(.5f), w - dp(.5f), h - dp(.5f), rr, rr, p); p.style = Paint.Style.FILL
+            }
+            "win10" -> {
+                // flat and square, with the accent along the left edge
+                p.shader = null; p.color = 0xFF1F1F1F.toInt(); c.drawRect(0f, 0f, w, h, p)
+                p.color = runCatching { com.umutk.pulse.Look.accent.let { a -> android.graphics.Color.argb(255, (a.red * 255).toInt(), (a.green * 255).toInt(), (a.blue * 255).toInt()) } }.getOrDefault(0xFF0078D7.toInt())
+                c.drawRect(0f, 0f, dp(3f), h, p)
+            }
+            "win11" -> {
+                // Mica: a softly see-through dark body, the small Windows 11 corner, a thin light edge
+                val rr = minOf(r, dp(12f))
+                p.shader = null; p.color = 0xE6202020.toInt(); c.drawRoundRect(0f, 0f, w, h, rr, rr, p)
+                p.style = Paint.Style.STROKE; p.strokeWidth = dp(1f); p.color = 0x33FFFFFF; c.drawRoundRect(dp(.5f), dp(.5f), w - dp(.5f), h - dp(.5f), rr, rr, p); p.style = Paint.Style.FILL
+            }
+            else -> { p.shader = null; p.color = bgColor(); c.drawRoundRect(0f, 0f, w, h, r, r, p) }
+        }
+    }
+    /** The corner the content is clipped to, as the frame above draws it. */
+    private fun frameCorner(h: Float, r: Float): Float = when (look) { "win95", "win10" -> 0f; "xp" -> dp(8f); "win7" -> dp(7f); "win11" -> minOf(r, dp(12f)); else -> r }
+
     private fun bgColor(): Int {
         val it = cur
         return when (IslandPrefs.style) {
@@ -174,15 +232,15 @@ class IslandView(ctx: Context) : View(ctx) {
     override fun onDraw(c: Canvas) {
         val w = width.toFloat(); val h = height.toFloat()
         val r = lerp(h / 2f, dp(30f), exp).coerceAtMost(h / 2f)
-        bg.color = bgColor()
         rect.set(0f, 0f, w, h)
-        c.drawRoundRect(rect, r, r, bg)
+        drawFrame(c, w, h, r)
         if (calibrating) { bg.style = Paint.Style.STROKE; bg.strokeWidth = dp(1.5f); bg.color = 0xFF8C9EFF.toInt(); rect.inset(dp(.75f), dp(.75f)); c.drawRoundRect(rect, r, r, bg); bg.style = Paint.Style.FILL }
         val it = cur
         if (it == null) { if (pinned() && exp < .05f) drawPinned(c, w, h); return }
         hits.clear()
         // clip to the pill so nothing is drawn outside the rounded shape while it grows
-        val clip = Path().apply { addRoundRect(0f, 0f, w, h, r, r, Path.Direction.CW) }
+        val fc = frameCorner(h, r)
+        val clip = Path().apply { addRoundRect(0f, 0f, w, h, fc, fc, Path.Direction.CW) }
         c.save(); c.clipPath(clip)
         if (exp > .05f && it.kind == "music" && it.icon != null && IslandPrefs.artBack) drawSoftArt(c, it.icon, w, h, ((exp - .2f) / .8f).coerceIn(0f, 1f))
         if (line > .05f && exp < .5f) drawLine(c, it, w, h, (line * (1f - exp * 2f)).coerceIn(0f, 1f))
@@ -203,7 +261,7 @@ class IslandView(ctx: Context) : View(ctx) {
 
     /** Small drawn signs for the alerts that come without a picture. */
     private fun glyph(c: Canvas, kind: String, cx: Float, cy: Float, s: Float, alpha: Float) {
-        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = when (kind) { "charge" -> 0xFF4CD964.toInt(); "torch" -> 0xFFFFD60A.toInt(); "uninstall" -> 0xFFFF453A.toInt(); "bt", "headset" -> 0xFF0A84FF.toInt(); else -> 0xFFFFFFFF.toInt() }; this.alpha = (255 * alpha).toInt(); style = Paint.Style.FILL }
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = when (kind) { "charge" -> 0xFF4CD964.toInt(); "torch" -> 0xFFFFD60A.toInt(); "uninstall" -> 0xFFFF453A.toInt(); "bt", "headset" -> 0xFF0A84FF.toInt(); else -> fg }; this.alpha = (255 * alpha).toInt(); style = Paint.Style.FILL }
         val path = Path()
         when (kind) {
             "charge" -> { path.moveTo(cx + s * .15f, cy - s); path.lineTo(cx - s * .6f, cy + s * .12f); path.lineTo(cx - s * .05f, cy + s * .12f); path.lineTo(cx - s * .2f, cy + s); path.lineTo(cx + s * .6f, cy - s * .15f); path.lineTo(cx + s * .05f, cy - s * .15f); path.close() }
@@ -234,17 +292,17 @@ class IslandView(ctx: Context) : View(ctx) {
                     ink.color = 0xFF30D158.toInt(); ink.alpha = (255 * a).toInt()
                     c.drawRoundRect(x - dp(2f), h / 2f - hh / 2f, x + dp(2f), h / 2f + hh / 2f, dp(2f), dp(2f), ink)
                 }
-                ink.color = 0xFFFFFFFF.toInt()
+                ink.color = fg
             }
-            it.kind == "charge" -> { txt.textSize = dp(13f); txt.typeface = Typeface.DEFAULT_BOLD; txt.color = 0xFF4CD964.toInt(); txt.alpha = (255 * a).toInt(); txt.textAlign = Paint.Align.RIGHT; c.drawText(it.sub, w - pad - dp(2f), h / 2f + dp(4.5f), txt); txt.textAlign = Paint.Align.LEFT; txt.color = 0xFFFFFFFF.toInt() }
-            it.level >= 0f -> { ink.color = 0x55FFFFFF; ink.alpha = (110 * a).toInt(); val bx = w - pad - dp(40f); c.drawRoundRect(bx, h / 2f - dp(2f), bx + dp(40f), h / 2f + dp(2f), dp(2f), dp(2f), ink); ink.color = 0xFFFFFFFF.toInt(); ink.alpha = (255 * a).toInt(); c.drawRoundRect(bx, h / 2f - dp(2f), bx + dp(40f) * it.level, h / 2f + dp(2f), dp(2f), dp(2f), ink) }
-            else -> { ink.color = 0xFF0A84FF.toInt(); ink.alpha = (255 * a).toInt(); c.drawCircle(rx, h / 2f, dp(3.5f), ink); ink.color = 0xFFFFFFFF.toInt() }
+            it.kind == "charge" -> { txt.textSize = dp(13f); txt.typeface = Typeface.DEFAULT_BOLD; txt.color = 0xFF4CD964.toInt(); txt.alpha = (255 * a).toInt(); txt.textAlign = Paint.Align.RIGHT; c.drawText(it.sub, w - pad - dp(2f), h / 2f + dp(4.5f), txt); txt.textAlign = Paint.Align.LEFT; txt.color = fg }
+            it.level >= 0f -> { ink.color = fgA(0x55); ink.alpha = (110 * a).toInt(); val bx = w - pad - dp(40f); c.drawRoundRect(bx, h / 2f - dp(2f), bx + dp(40f), h / 2f + dp(2f), dp(2f), dp(2f), ink); ink.color = fg; ink.alpha = (255 * a).toInt(); c.drawRoundRect(bx, h / 2f - dp(2f), bx + dp(40f) * it.level, h / 2f + dp(2f), dp(2f), dp(2f), ink) }
+            else -> { ink.color = 0xFF0A84FF.toInt(); ink.alpha = (255 * a).toInt(); c.drawCircle(rx, h / 2f, dp(3.5f), ink); ink.color = fg }
         }
     }
 
     // ---- the time and the battery beside the camera while nothing else is shown ----
     private fun drawPinned(c: Canvas, w: Float, h: Float) {
-        txt.textSize = dp(13f); txt.typeface = Typeface.DEFAULT_BOLD; txt.color = 0xFFFFFFFF.toInt(); txt.alpha = 255
+        txt.textSize = dp(13f); txt.typeface = Typeface.DEFAULT_BOLD; txt.color = fg; txt.alpha = 255
         val y = h / 2f + dp(4.5f); val pad = (h - dp(22f)) / 2f + dp(4f)
         if (IslandPrefs.pinClock) { txt.textAlign = Paint.Align.LEFT; c.drawText(android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date()), pad, y, txt) }
         if (IslandPrefs.pinBattery) {
@@ -252,9 +310,9 @@ class IslandView(ctx: Context) : View(ctx) {
             val pct = bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY).coerceIn(0, 100)
             // a small ring that fills with the charge, the number inside it
             val cx = w - pad - dp(9f); val cy = h / 2f; val rr = dp(9f)
-            ink.style = Paint.Style.STROKE; ink.strokeWidth = dp(2.2f); ink.color = 0x44FFFFFF; c.drawCircle(cx, cy, rr, ink)
-            ink.color = if (bm.isCharging) 0xFF4CD964.toInt() else if (pct <= 15) 0xFFFF453A.toInt() else 0xFFFFFFFF.toInt()
-            c.drawArc(cx - rr, cy - rr, cx + rr, cy + rr, -90f, 360f * pct / 100f, false, ink); ink.style = Paint.Style.FILL; ink.color = 0xFFFFFFFF.toInt()
+            ink.style = Paint.Style.STROKE; ink.strokeWidth = dp(2.2f); ink.color = fgA(0x44); c.drawCircle(cx, cy, rr, ink)
+            ink.color = if (bm.isCharging) 0xFF4CD964.toInt() else if (pct <= 15) 0xFFFF453A.toInt() else fg
+            c.drawArc(cx - rr, cy - rr, cx + rr, cy + rr, -90f, 360f * pct / 100f, false, ink); ink.style = Paint.Style.FILL; ink.color = fg
             txt.textSize = dp(8f); txt.textAlign = Paint.Align.CENTER; c.drawText("$pct", cx, cy + dp(3f), txt)
         }
         txt.textAlign = Paint.Align.LEFT
@@ -266,15 +324,15 @@ class IslandView(ctx: Context) : View(ctx) {
         val pad = (h - dp(24f)) / 2f
         icon(c, it, pad + dp(12f), h / 2f, dp(24f), a, .5f)
         val tx = pad + dp(32f); val room = w - tx - pad - dp(6f)
-        txt.typeface = Typeface.DEFAULT_BOLD; txt.textSize = dp(13.5f); txt.color = 0xFFFFFFFF.toInt(); txt.alpha = (255 * a).toInt()
+        txt.typeface = Typeface.DEFAULT_BOLD; txt.textSize = dp(13.5f); txt.color = fg; txt.alpha = (255 * a).toInt()
         val title = ellipsized(it.title, txt, room * .55f)
         c.drawText(title, tx, h / 2f + dp(4.5f), txt)
         val used = txt.measureText(title) + dp(8f)
         if (it.sub.isNotEmpty() && room - used > dp(30f)) {
-            txt.typeface = Typeface.DEFAULT; txt.color = 0xB3FFFFFF.toInt(); txt.alpha = (180 * a).toInt()
+            txt.typeface = Typeface.DEFAULT; txt.color = fgA(0xB3); txt.alpha = (180 * a).toInt()
             c.drawText(ellipsized(it.sub, txt, room - used), tx + used, h / 2f + dp(4.5f), txt)
         }
-        txt.color = 0xFFFFFFFF.toInt()
+        txt.color = fg
     }
 
     // ---- the opened song card's backdrop: its cover made soft (drawn tiny and stretched), darkened so the text stays clear ----
@@ -298,7 +356,7 @@ class IslandView(ctx: Context) : View(ctx) {
         // the number of a bar (volume, charge) stands at the right end of the title row
         var right = w - pad
         if (it.level >= 0f && it.kind != "music") {
-            txt.alpha = (255 * ia).toInt(); txt.typeface = Typeface.DEFAULT_BOLD; txt.textSize = dp(22f); txt.color = if (it.kind == "charge") 0xFF4CD964.toInt() else 0xFFFFFFFF.toInt(); txt.textAlign = Paint.Align.RIGHT
+            txt.alpha = (255 * ia).toInt(); txt.typeface = Typeface.DEFAULT_BOLD; txt.textSize = dp(22f); txt.color = if (it.kind == "charge") 0xFF4CD964.toInt() else fg; txt.textAlign = Paint.Align.RIGHT
             val pct = "${(it.level.coerceIn(0f, 1f) * 100).toInt()}%"
             c.drawText(pct, right, top + artS / 2f + dp(8f), txt); txt.textAlign = Paint.Align.LEFT
             right -= txt.measureText(pct) + dp(10f)
@@ -311,25 +369,25 @@ class IslandView(ctx: Context) : View(ctx) {
                 ink.color = 0xFF30D158.toInt(); ink.alpha = (255 * ia).toInt()
                 c.drawRoundRect(x - dp(2f), top + artS / 2f - hh / 2f, x + dp(2f), top + artS / 2f + hh / 2f, dp(2f), dp(2f), ink)
             }
-            ink.color = 0xFFFFFFFF.toInt()
+            ink.color = fg
             right -= dp(26f)
         }
         val tx = pad + artS + dp(12f); val room = right - tx
-        txt.alpha = (255 * ia).toInt(); txt.typeface = Typeface.DEFAULT_BOLD; txt.textSize = dp(16f); txt.color = 0xFFFFFFFF.toInt()
+        txt.alpha = (255 * ia).toInt(); txt.typeface = Typeface.DEFAULT_BOLD; txt.textSize = dp(16f); txt.color = fg
         val hasSub = it.sub.isNotEmpty()
         c.drawText(ellipsized(it.title, txt, room), tx, top + artS / 2f + (if (hasSub) -dp(2f) else dp(6f)), txt)
-        txt.typeface = Typeface.DEFAULT; txt.textSize = dp(13f); txt.color = 0xB3FFFFFF.toInt(); txt.alpha = (180 * ia).toInt()
+        txt.typeface = Typeface.DEFAULT; txt.textSize = dp(13f); txt.color = fgA(0xB3); txt.alpha = (180 * ia).toInt()
         if (hasSub) c.drawText(ellipsized(it.sub, txt, room), tx, top + artS / 2f + dp(16f), txt)
-        txt.color = 0xFFFFFFFF.toInt()
+        txt.color = fg
         when {
             it.kind == "music" -> {
                 // progress, then previous / play-pause / next
                 val py = top + artS + dp(11f)
-                ink.color = 0x44FFFFFF; ink.alpha = (70 * ia).toInt()
+                ink.color = fgA(0x44); ink.alpha = (70 * ia).toInt()
                 c.drawRoundRect(pad, py, w - pad, py + dp(4f), dp(2f), dp(2f), ink)
-                if (it.progress >= 0f) { ink.color = 0xFFFFFFFF.toInt(); ink.alpha = (255 * ia).toInt(); c.drawRoundRect(pad, py, pad + (w - 2 * pad) * it.progress.coerceIn(0f, 1f), py + dp(4f), dp(2f), dp(2f), ink) }
+                if (it.progress >= 0f) { ink.color = fg; ink.alpha = (255 * ia).toInt(); c.drawRoundRect(pad, py, pad + (w - 2 * pad) * it.progress.coerceIn(0f, 1f), py + dp(4f), dp(2f), dp(2f), ink) }
                 val cy = py + dp(27f); val cx = w / 2f
-                ink.color = 0xFFFFFFFF.toInt(); ink.alpha = (255 * ia).toInt()
+                ink.color = fg; ink.alpha = (255 * ia).toInt()
                 tri(c, cx - dp(70f), cy, dp(11f), false); tri(c, cx - dp(70f) + dp(9f), cy, dp(11f), false)
                 hits.add(RectF(cx - dp(96f), cy - dp(24f), cx - dp(44f), cy + dp(24f)) to { onTransport("prev") })
                 if (it.playing) { c.drawRoundRect(cx - dp(9f), cy - dp(11f), cx - dp(2.5f), cy + dp(11f), dp(2f), dp(2f), ink); c.drawRoundRect(cx + dp(2.5f), cy - dp(11f), cx + dp(9f), cy + dp(11f), dp(2f), dp(2f), ink) } else tri(c, cx - dp(7f), cy, dp(13f), true)
@@ -339,9 +397,9 @@ class IslandView(ctx: Context) : View(ctx) {
             }
             it.level >= 0f -> {
                 val py = top + artS + dp(11f)
-                ink.color = 0x44FFFFFF; ink.alpha = (70 * ia).toInt(); c.drawRoundRect(pad, py, w - pad, py + dp(8f), dp(4f), dp(4f), ink)
-                ink.color = if (it.kind == "charge") 0xFF4CD964.toInt() else 0xFFFFFFFF.toInt(); ink.alpha = (255 * ia).toInt()
-                c.drawRoundRect(pad, py, pad + (w - 2 * pad) * it.level.coerceIn(0f, 1f), py + dp(8f), dp(4f), dp(4f), ink); ink.color = 0xFFFFFFFF.toInt()
+                ink.color = fgA(0x44); ink.alpha = (70 * ia).toInt(); c.drawRoundRect(pad, py, w - pad, py + dp(8f), dp(4f), dp(4f), ink)
+                ink.color = if (it.kind == "charge") 0xFF4CD964.toInt() else fg; ink.alpha = (255 * ia).toInt()
+                c.drawRoundRect(pad, py, pad + (w - 2 * pad) * it.level.coerceIn(0f, 1f), py + dp(8f), dp(4f), dp(4f), ink); ink.color = fg
             }
             it.acts.isNotEmpty() -> {
                 var x = w - pad
@@ -349,12 +407,12 @@ class IslandView(ctx: Context) : View(ctx) {
                 it.acts.reversed().forEach { ac ->
                     val tw = txt.measureText(ac.label); val bw = tw + dp(28f); val by = h - dp(14f) - dp(36f)
                     val r = RectF(x - bw, by, x, by + dp(36f))
-                    ink.color = 0x33FFFFFF; ink.alpha = (60 * ia).toInt(); c.drawRoundRect(r, dp(18f), dp(18f), ink)
-                    txt.color = 0xFFFFFFFF.toInt(); txt.alpha = (255 * ia).toInt(); c.drawText(ac.label, r.left + dp(14f), r.centerY() + dp(5f), txt)
+                    ink.color = fgA(0x33); ink.alpha = (60 * ia).toInt(); c.drawRoundRect(r, dp(18f), dp(18f), ink)
+                    txt.color = fg; txt.alpha = (255 * ia).toInt(); c.drawText(ac.label, r.left + dp(14f), r.centerY() + dp(5f), txt)
                     hits.add(r to { ac.run(); collapse() })
                     x -= bw + dp(8f)
                 }
-                ink.color = 0xFFFFFFFF.toInt()
+                ink.color = fg
             }
         }
     }

@@ -187,7 +187,9 @@ fun SetupScreen(onDone: () -> Unit) {
     var accepted by remember { mutableStateOf(false) }
     // step 1: the terms and permissions; step 2: which apps to use (each one picked gets its own icon on the home screen)
     var step by remember { mutableIntStateOf(1) }
+    var diag by remember { mutableStateOf(com.umutk.pulse.features.PulseDiag.defaultOn(ctx)) }
     fun finish() {
+        com.umutk.pulse.features.PulseDiag.setOn(ctx, diag)
         ctx.getSharedPreferences("p", android.content.Context.MODE_PRIVATE).edit()
             .putLong("terms_accepted_at", System.currentTimeMillis()).putString("terms_version", "1").apply()
         step = 2
@@ -221,6 +223,15 @@ fun SetupScreen(onDone: () -> Unit) {
             }
         }
         PermissionsCard()
+        // the analyzer and the crash log: kept only on this phone, and only when allowed here (Settings > Monitor changes it later)
+        WelcomeCard(tr("Help improve Pulse", "Pulse'u geliştirmeye yardım et")) {
+            Row(Modifier.fillMaxWidth().clickable { diag = !diag }, verticalAlignment = Alignment.CenterVertically) {
+                PCheck(diag, { diag = it })
+                Text(tr("Keep battery, performance and crash records on this phone. Nothing is sent.",
+                    "Pil, performans ve çökme kayıtları bu telefonda tutulsun. Hiçbir şey gönderilmez."),
+                    color = T.text, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp))
+            }
+        }
         WelcomeCard(tr("Root and Shizuku (optional)", "Root ve Shizuku (isteğe bağlı)")) {
             WelcomeLine(tr("Some tools need root or Shizuku: hiding games, Debloat, and keeping Pulse as the default keyboard.",
                 "Bazı araçlar root veya Shizuku ister: oyunları gizlemek, Debloat ve Pulse'u varsayılan klavye olarak tutmak."))
@@ -339,6 +350,25 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
+    "music" to tr("Music: Spotify look next to BitChord, and a Wrapped style in the recap.", "Müzik: BitChord yanında Spotify görünümü ve özette Wrapped tarzı."),
+    "download" to tr("Installer: the morphing Material loader is back in AMOLED; white tick.", "Yükleyici: şekil değiştiren Material yükleyici AMOLED'de geri; tik beyaz."),
+    "search" to tr("Circle to Search: smoother, frees memory on close, AI loads while thinking, dotted numbers are not phones.", "Ekranda ara: daha akıcı, kapanınca bellek boşalır, AI düşünürken yükleniyor, noktalı sayılar telefon sanılmaz."),
+    "keyboard" to tr("Keyboard: e-mail and sentence words back in an empty field; e-mail on two lines.", "Klavye: boş alanda e-posta ve cümle kelimeleri geri; e-posta iki satırda."),
+    "apps" to tr("Supernova drawer: 8-direction swipes on apps and folders.", "Supernova çekmece: uygulama ve klasörlerde 8 yönlü kaydırma."),
+    "search" to tr("Circle to Search: a tap selects the card, picture or button it lands on.", "Ekranda ara: dokunduğun kart, resim veya buton direkt seçilir."),
+    "search" to tr("Circle to Search AI: clean answer, bold text, source links, 6 visual matches with More.", "Ekranda ara AI: temiz cevap, kalın yazı, kaynak linkleri, Daha fazla ile 6 görsel eşleşme."),
+    "wifi" to tr("NetLab: Wi-Fi map, spectrum, services scan, traceroute, WHOIS, Bluetooth LE, bufferbloat.", "Ağ lab: Wi-Fi haritası, spektrum, servis tarama, traceroute, WHOIS, Bluetooth LE, bufferbloat."),
+    "compass" to tr("Toolkit: altimeter with elevation graph, magnetometer, clinometer, tone/DTMF, GNSS sky, sun path, tides and a 3D Earth (quakes, satellites, launches).", "Araç kutusu: yükseklik grafiğiyle altimetre, manyetometre, eğim ölçer, ton/DTMF, GNSS gökyüzü, güneş yolu, gelgit ve 3D Dünya (deprem, uydu, fırlatma)."),
+    "search" to tr("Studio: search free sound and video effects online, preview and add them.", "Studio: internetten ücretsiz ses ve video efekti ara, dinle/izle ve ekle."),
+    "play" to tr("FilmCraft: clip timeline: add videos and photos, split, fade in / out, hold and drag to reorder, one export.", "FilmCraft: klip zaman çizelgesi: video ve foto ekle, böl, fade in / out, basılı tutup sürükleyerek sırala, tek dışa aktarım."),
+    "music" to tr("Music: Delete, Delete lyrics, playlist and Canvas windows are blurred and see-through like the song menu.", "Müzik: Sil, Sözleri sil, çalma listesi ve Canvas pencereleri şarkı menüsü gibi bulanık ve şeffaf."),
+    "palette" to tr("Music: 50 new cover designs for made covers; Spotify lists inside the Spotify-look library.", "Müzik: yapılan kapaklar için 50 yeni tasarım; Spotify görünümlü kütüphanede Spotify listeleri."),
+    "book" to tr("Books: audiobooks and podcasts, tied to the text book; speed, sleep timer, blended player.", "Kitaplar: sesli kitap ve podcast, yazılı kitaba bağlı; hız, uyku zamanlayıcı, blended oynatıcı."),
+    "battery" to tr("New battery and performance analyzer in Settings > Monitor: wake-ups, slow frames, crashes; kept only on this phone.", "Yeni pil ve performans analizcisi (Ayarlar > İzleme): uyanmalar, yavaş kareler, çökmeler; sadece bu telefonda tutulur."),
+    "music" to tr("Lyrics editor: the whole-song buttons say \"Heard song first\" / \"Saw lyrics first\".", "Söz düzenleyici: tüm şarkı butonlarında \"Önce şarkı duyuluyor\" / \"Önce söz görünüyor\" yazıyor."),
+    "keyboard" to tr("Battery: the keyboard no longer draws while hidden; fewer background wake-ups; weather every 5 hours.", "Pil: klavye gizliyken çizim yapmıyor; arka planda daha az uyanma; hava durumu 5 saatte bir."),
+    "search" to tr("Circle to Search: Copy stays up while results open; long text searched whole; two backs leave.", "Daire Çiz Ara: sonuçlar açılırken Kopyala kalıyor; uzun metin tamamen aranıyor; iki geri ile çıkılıyor."),
+    "music" to tr("YT Music: keeps playing similar songs by itself (your own YouTube recommendations when signed in); no keyboard on opening.", "YT Music: kendi kendine benzer şarkılarla devam ediyor (girişliyse kendi YouTube önerilerin); açılışta klavye yok."),
     "image" to tr("Gallery: one tap deletes from a Delete above the bin; double tap zooms back out; PhotoCraft from the editor.", "Galeri: çöp tuşunun üstündeki Sil ile tek dokunuşta silme; çift dokunuş zoomdan çıkarır; düzenleyiciden PhotoCraft."),
     "folder" to tr("Files: Cleanup with suggestions (temporary, cache, large, unused files and more); Home keeps its scroll.", "Files: önerili Temizlik (geçici, önbellek, büyük, kullanılmayan dosyalar ve dahası); Ana sayfa kaydırma yerini koruyor."),
     "keyboard" to tr("Keyboard: long suggestions show two, then one, and only then get smaller.", "Klavye: uzun önerilerde önce iki, sonra tek öneri; ancak sonra yazı küçülüyor."),

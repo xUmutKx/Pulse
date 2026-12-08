@@ -63,6 +63,17 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
         }
         // a crash is written to Download/Pulse/crash.txt, so it can be read on the phone
         CrashSaver.install(this)
+        // the analyzer counts the frames of every Pulse screen while it is in front (only when it is on)
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            private val stops = java.util.WeakHashMap<android.app.Activity, () -> Unit>()
+            override fun onActivityResumed(a: android.app.Activity) { stops[a] = com.umutk.pulse.features.FrameWatch.attach(a, a.window, a.javaClass.simpleName) }
+            override fun onActivityPaused(a: android.app.Activity) { stops.remove(a)?.invoke() }
+            override fun onActivityCreated(a: android.app.Activity, b: android.os.Bundle?) {}
+            override fun onActivityStarted(a: android.app.Activity) {}
+            override fun onActivityStopped(a: android.app.Activity) {}
+            override fun onActivitySaveInstanceState(a: android.app.Activity, b: android.os.Bundle) {}
+            override fun onActivityDestroyed(a: android.app.Activity) { stops.remove(a)?.invoke() }
+        })
         // the player widgets (Poweramp, Winamp, music) redraw when any Pulse app starts, the screen comes on or the phone unlocks, so they never stay blank
         if ((!BuildConfig.SOLO || BuildConfig.STANDALONE == "music") && runCatching { Application.getProcessName() == packageName }.getOrDefault(true))
             runCatching { com.umutk.pulse.extras.music.widgets.WidgetWake.install(this) }

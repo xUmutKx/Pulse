@@ -1,5 +1,10 @@
 package com.umutk.pulse.extras.music
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
 import android.content.ContentValues
 import android.content.Context
 import android.provider.MediaStore
@@ -90,7 +95,7 @@ object MusicTags {
 }
 
 @Composable
-fun TagEditDialog(track: Track, onDone: (Track) -> Unit, onClose: () -> Unit) {
+fun TagEditDialog(track: Track, onDone: (Track) -> Unit, onClose: () -> Unit, panel: androidx.compose.ui.graphics.Color? = null, ink: androidx.compose.ui.graphics.Color? = null, accent: androidx.compose.ui.graphics.Color? = null) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var ti by remember { mutableStateOf(track.title.orEmpty()) }
@@ -99,6 +104,53 @@ fun TagEditDialog(track: Track, onDone: (Track) -> Unit, onClose: () -> Unit) {
     var ge by remember { mutableStateOf(track.genre.orEmpty()) }
     var yr by remember { mutableStateOf(track.year.takeIf { it > 0 }?.toString().orEmpty()) }
     var busy by remember { mutableStateOf(false) }
+    fun save() {
+        MusicTags.set(ctx, track.path, ti, ar, al, ge, yr.toIntOrNull() ?: 0)
+        val now = track.copy(title = ti.ifBlank { null }, artist = ar.ifBlank { null }, album = al.ifBlank { null }, genre = ge.ifBlank { null }, year = yr.toIntOrNull() ?: 0)
+        MusicLibrary.reapplyTags(ctx)
+        runCatching { MusicPlayerEngine.get(ctx).retag(now) }
+        MusicEdits.rev.intValue++
+        onDone(now); onClose()
+    }
+    fun find() {
+        if (busy) return
+        busy = true
+        scope.launch {
+            val f = withContext(Dispatchers.IO) { OnlineTags.lookup(track.copy(title = ti.ifBlank { null }, artist = ar.ifBlank { null })) }
+            busy = false
+            if (f == null) Toast.makeText(ctx, tr("Nothing found", "Bulunamadı"), Toast.LENGTH_SHORT).show()
+            else { f.artist?.let { ar = it }; f.album?.let { al = it }; f.genre?.let { ge = it }; if (f.year > 0) yr = f.year.toString() }
+        }
+    }
+    // inside a player (Poweramp and its looks): the same see-through panel as its Audio info, the player showing through, not an opaque window
+    if (panel != null) {
+        val fg = ink ?: androidx.compose.ui.graphics.Color.White
+        val ac = accent ?: fg
+        androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
+            Column(Modifier.fillMaxWidth(.92f).clip(androidx.compose.foundation.shape.RoundedCornerShape(22.dp)).background(panel).padding(16.dp)) {
+                Text(tr("Tags", "Etiketler"), color = fg, fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                @Composable fun field(label: String, v: String, digits: Boolean = false, on: (String) -> Unit) {
+                    Text(label, color = fg.copy(alpha = .6f), fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp))
+                    androidx.compose.foundation.text.BasicTextField(v, { on(if (digits) it.filter { c -> c.isDigit() }.take(4) else it) }, singleLine = true,
+                        textStyle = androidx.compose.ui.text.TextStyle(color = fg, fontSize = 15.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(ac),
+                        modifier = Modifier.fillMaxWidth().padding(top = 2.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).background(fg.copy(alpha = .08f)).padding(horizontal = 12.dp, vertical = 10.dp))
+                }
+                field(tr("Title", "Başlık"), ti) { ti = it }
+                field(tr("Artist", "Sanatçı"), ar) { ar = it }
+                field(tr("Album", "Albüm"), al) { al = it }
+                field(tr("Genre", "Tür"), ge) { ge = it }
+                field(tr("Year", "Yıl"), yr, true) { yr = it }
+                androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text(if (busy) "…" else tr("Find online", "İnternetten bul"), color = ac, fontSize = 14.sp, modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).clickable { find() }.padding(horizontal = 12.dp, vertical = 8.dp))
+                    androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                    Text(tr("Cancel", "Vazgeç"), color = fg.copy(alpha = .7f), fontSize = 14.sp, modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).clickable { onClose() }.padding(horizontal = 12.dp, vertical = 8.dp))
+                    Text("OK", color = if (ac.luminance() > .5f) androidx.compose.ui.graphics.Color.Black else androidx.compose.ui.graphics.Color.White, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                        modifier = Modifier.padding(start = 6.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).background(ac).clickable { save() }.padding(horizontal = 18.dp, vertical = 8.dp))
+                }
+            }
+        }
+        return
+    }
     WinAlert(
         onDismissRequest = onClose,
         title = { Text(tr("Tags", "Etiketler"), color = T.text) },

@@ -114,7 +114,8 @@ object OnlineMusic {
         // A radio may return entries whose audio URLs have expired. Keep the queue moving with a fresh search in that case.
         if (added.size < 4) {
             val title = queue.getOrNull(state.index)?.title.orEmpty()
-            val query = artistHint.takeIf { it.isNotBlank() }?.let { "$it songs" }
+            // the artist's mix brings the artists like them too (the same scene, the same mood), not only their own songs
+            val query = artistHint.takeIf { it.isNotBlank() }?.let { "$it mix" }
                 ?: title.takeIf { it.isNotBlank() }?.let { "$it similar songs" }
             if (query != null) append(runCatching { youtube(ctx, query) }.getOrDefault(emptyList()))
         }

@@ -30,6 +30,7 @@ import kotlinx.coroutines.withContext
 /** Every 3 hours: a storm, heavy snow or heavy rain in the next 6 hours at the saved place gives one notice. */
 class WeatherAlertWorker(private val app: Context, params: WorkerParameters) : CoroutineWorker(app, params) {
     override suspend fun doWork(): androidx.work.ListenableWorker.Result = withContext(Dispatchers.IO) {
+        com.umutk.pulse.features.PulseDiag.wake(applicationContext, "Weather alerts")
         if (!WeatherStore.alertsOn(app)) return@withContext androidx.work.ListenableWorker.Result.success()
         val place = WeatherStore.savedPlace(app) ?: return@withContext androidx.work.ListenableWorker.Result.success()
         val raw = runCatching { WeatherApi.forecast(place.lat, place.lon) }.getOrNull()

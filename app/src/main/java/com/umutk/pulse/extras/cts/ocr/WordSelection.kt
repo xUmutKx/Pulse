@@ -212,6 +212,8 @@ fun WordSelectionOverlay(
     // false while the results sheet is over the picture: the Copy / Select all bar goes away (the pick itself stays)
     showMenu: Boolean = true,
 ) {
+    // the whole pick goes to the search on one line (a line break cut it to its first line, a few words), up to the length a search takes
+    val onWebSearch: ((String) -> Unit)? = onWebSearch?.let { f -> { q: String -> f(q.replace(Regex("\\s+"), " ").trim().take(2000)) } }
     val context = LocalContext.current
     val view = LocalView.current
     val haptic = LocalHapticFeedback.current

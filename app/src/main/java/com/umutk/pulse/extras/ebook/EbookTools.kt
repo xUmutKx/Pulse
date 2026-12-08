@@ -79,6 +79,9 @@ object EbookPrefs {
     fun setWood(c: Context, on: Boolean) { p(c).edit().putBoolean("wood", on).apply() }
 
     /** The dark themes use pure black. */
+    /** Which pages the library's bottom bar shows (home, find, collections, statistics, audiobooks, podcasts): each on by default. */
+    fun navOn(c: Context, id: String): Boolean = p(c).getBoolean("nav_$id", true)
+    fun setNavOn(c: Context, id: String, on: Boolean) { p(c).edit().putBoolean("nav_$id", on).apply() }
     fun amoled(c: Context): Boolean = p(c).getBoolean("amoled", false)
     fun setAmoled(c: Context, on: Boolean) { p(c).edit().putBoolean("amoled", on).apply() }
 

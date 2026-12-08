@@ -199,6 +199,8 @@ class OverlayActivity : ComponentActivity() {
              com.umutk.pulse.extras.cts.data.BitmapRepository.clear()
              com.umutk.pulse.extras.cts.utils.InstantOcrStore.clear()
              com.umutk.pulse.extras.cts.utils.StorageUtils.clearAppCache(this)
+             // the pictures of the results go too, so nothing of the search stays in memory (the keyboard and the next app get it back)
+             runCatching { coil.Coil.imageLoader(this).memoryCache?.clear() }
         }
     }
 

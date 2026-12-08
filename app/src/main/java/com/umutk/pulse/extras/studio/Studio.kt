@@ -109,7 +109,9 @@ private fun nameOf(c: Context, u: Uri): String = runCatching {
 /** Opens [u] in the Studio and brings the Studio up (from the gallery, the video player or the music player). */
 fun studioLaunch(c: Context, u: Uri) {
     studioOpen(c, u)
-    runCatching { c.startActivity(android.content.Intent(c, com.umutk.pulse.MainActivity::class.java).putExtra("start", "studio").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP)) }
+    // the Studio on its own, full page (its own window and look, not inside Pulse's sidebar); its first-run screen is skipped, a file is already open
+    runCatching { com.umutk.pulse.setIntroSeen(c, "studio") }
+    runCatching { c.startActivity(android.content.Intent(c, com.umutk.pulse.ExtraToolActivity::class.java).putExtra("route", "studio").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 
 /** Opens [u] in the Studio (from a share, the Files app or a viewer). */
@@ -142,6 +144,9 @@ internal class Edit {
     var textSize by mutableFloatStateOf(48f)
     var textPos by mutableStateOf("bottom")
     var textColor by mutableIntStateOf(0xFFFFFFFF.toInt())
+    // SoundCraft: fade in and out of the kept part, ms
+    var fadeIn by mutableIntStateOf(0)
+    var fadeOut by mutableIntStateOf(0)
 }
 
 /** The looks of FilmCraft's Effects panel: key, English and Turkish name, a swatch. */
@@ -358,6 +363,7 @@ internal suspend fun export(c: Context, u: Uri, out: File, e: Edit, dur: Int, au
                 putChannelMixingMatrix(ChannelMixingMatrix.create(1, 1).scaleBy(e.volume))
                 putChannelMixingMatrix(ChannelMixingMatrix.create(2, 2).scaleBy(e.volume))
             })
+            if (e.fadeIn > 0 || e.fadeOut > 0) add(FadeAudio(e.fadeIn.toLong(), e.fadeOut.toLong(), (((e.end - e.start) * dur) / e.speed.coerceAtLeast(.1f)).toLong()))
         }
         val vfx = if (audio || e.audioOnly) emptyList() else videoEffects(e, false)
         val edited = EditedMediaItem.Builder(item).setEffects(Effects(aps, vfx)).setRemoveAudio(e.mute && !audio).setRemoveVideo(audio || e.audioOnly).build()

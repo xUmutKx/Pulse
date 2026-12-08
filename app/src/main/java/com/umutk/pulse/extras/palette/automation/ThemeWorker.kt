@@ -19,6 +19,7 @@ import java.util.concurrent.TimeUnit
  */
 class ThemeWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
+        com.umutk.pulse.features.PulseDiag.wake(applicationContext, "Theme")
         val c = applicationContext
         val spec = PaletteStore.active(c)
         var next = spec

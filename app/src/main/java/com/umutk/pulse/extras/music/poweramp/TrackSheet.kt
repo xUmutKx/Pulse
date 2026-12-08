@@ -94,6 +94,8 @@ internal fun TrackSheet(
     val format = track.path.substringAfterLast('.', "").uppercase().takeIf { !track.path.contains("://") && it.length <= 5 }.orEmpty()
     val duration = track.durationSec.takeIf { it >= 0 }?.let { formatMs(it * 1000) }.orEmpty()
     val close = onDismiss
+    // the sub windows (delete, lyrics, playlist, canvas, value lists): blurred and see-through like the menu itself
+    val paneBg = remember(art) { com.umutk.pulse.extras.music.blurPanel(art) }
 
     // the delete the system must confirm (the file is not the app's own): Android 11+ asks once
     val deleteAsk = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult()) { r ->
@@ -204,8 +206,8 @@ internal fun TrackSheet(
     }
 
     when (pane) {
-        "canvas" -> CanvasPane(track.path, track, onDismiss = { pane = null }, onDone = { pane = null; close() })
-        "forgetLyrics" -> com.umutk.pulse.WinAlert(
+        "canvas" -> CanvasPane(paneBg, track.path, track, onDismiss = { pane = null }, onDone = { pane = null; close() })
+        "forgetLyrics" -> com.umutk.pulse.extras.music.BlurAlert(paneBg,
             onDismissRequest = { pane = null },
             title = { Text(tr("Delete these lyrics?", "Bu sözler silinsin mi?")) },
             text = { Text(tr("The downloaded and saved lyrics of this song (and the .lrc / .txt next to the file) are removed. They are not looked up again for a few days.", "Bu şarkının indirilen ve kaydedilen sözleri (ve dosyanın yanındaki .lrc / .txt) silinir. Birkaç gün yeniden aranmaz.")) },
@@ -220,7 +222,7 @@ internal fun TrackSheet(
             },
             dismissButton = { TextButton(onClick = { pane = null }) { Text(tr("Cancel", "Vazgeç")) } },
         )
-        "delete" -> com.umutk.pulse.WinAlert(
+        "delete" -> com.umutk.pulse.extras.music.BlurAlert(paneBg,
             onDismissRequest = { pane = null },
             title = { Text(tr("Delete this track?", "Bu parça silinsin mi?")) },
             text = { Text(tr("The file is deleted from the phone. This cannot be undone.", "Dosya telefondan silinir. Bu geri alınamaz.")) },
@@ -254,7 +256,7 @@ internal fun TrackSheet(
         )
         "playlist" -> {
             val names = remember { Playlists.names(ctx) }
-            com.umutk.pulse.WinAlert(
+            com.umutk.pulse.extras.music.BlurAlert(paneBg,
                 onDismissRequest = { pane = null },
                 title = { Text(tr("Add to Playlist", "Çalma listesine ekle")) },
                 text = {
@@ -282,7 +284,8 @@ internal fun TrackSheet(
                 else -> File(track.path).parent?.let { p -> library.filter { File(it.path).parent == p } }
             }.orEmpty()
             Dialog(onDismissRequest = { pane = null }) {
-                Column(Modifier.fillMaxWidth(.94f).clip(RoundedCornerShape(28.dp)).background(SheetBg).padding(16.dp)) {
+                com.umutk.pulse.extras.music.BlurWindow()
+                Column(Modifier.fillMaxWidth(.94f).clip(RoundedCornerShape(28.dp)).background(paneBg).padding(16.dp)) {
                     Text(
                         when (pane) { "artist" -> track.artistTag(); "album" -> track.album; "genre" -> track.genre; else -> track.folderName() }
                             ?.takeIf { it.isNotBlank() } ?: tr("Nothing to show", "Gösterilecek bir şey yok"),
@@ -331,7 +334,7 @@ private fun SheetCell(icon: ImageVector, label: String, modifier: Modifier, onLo
 
 /** Canvas: pick a short video for this song (it loops, muted, in the cover's place) or remove the one it has. */
 @Composable
-private fun CanvasPane(key: String, track: Track, onDismiss: () -> Unit, onDone: () -> Unit) {
+private fun CanvasPane(paneBg: Color, key: String, track: Track, onDismiss: () -> Unit, onDone: () -> Unit) {
     val ctx = LocalContext.current
     val picker = androidx.activity.compose.rememberLauncherForActivityResult(com.umutk.pulse.PulsePick.OpenDocument()) { u ->
         if (u != null) { com.umutk.pulse.extras.music.TrackCanvas.keep(ctx, u); com.umutk.pulse.extras.music.TrackCanvas.set(ctx, key, u.toString()); onDone() }
@@ -345,7 +348,7 @@ private fun CanvasPane(key: String, track: Track, onDismiss: () -> Unit, onDone:
     val allOn = com.umutk.pulse.extras.music.MusicSettings.videoCanvas(ctx)
     val artOn = art != null && !has && !removed && allOn
     val ytOn = yt && !has && !removed && art == null && allOn
-    com.umutk.pulse.WinAlert(
+    com.umutk.pulse.extras.music.BlurAlert(paneBg,
         onDismissRequest = onDismiss,
         title = { Text("Canvas") },
         text = {
@@ -381,3 +384,4 @@ private fun CanvasPane(key: String, track: Track, onDismiss: () -> Unit, onDone:
         },
     )
 }
+

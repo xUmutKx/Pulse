@@ -179,6 +179,13 @@ fun NetLabScreen(back: () -> Unit) {
             "router" -> RouterPage()
             "channels" -> ChannelsPage()
             "public" -> PublicPage()
+            "wifimap" -> WifiMapPage()
+            "spectrum" -> SpectrumPage()
+            "services" -> ServicesPage()
+            "ble" -> BlePage()
+            "bloat" -> BloatPage()
+            "trace" -> HostPage(tr("Traceroute", "Traceroute"), tr("Name or address", "Ad veya adres"), "trace") { NetLabMore.traceroute(it) }
+            "whois" -> HostPage("WHOIS", tr("Domain or IP", "Alan adı veya IP"), "whois") { NetLabMore.whois(it) }
             else -> Home { page = it }
         }
     }
@@ -205,6 +212,13 @@ private fun Home(open: (String) -> Unit) {
         Triple("cert", tr("Certificate check", "Sertifika kontrolü"), tr("Who signed a secure page, how long it holds", "Güvenli sayfayı kim imzaladı, ne kadar geçerli")) to "lock",
         Triple("router", tr("Router check", "Yönlendirici kontrolü"), tr("Admin page, Telnet, UPnP", "Yönetim sayfası, Telnet, UPnP")) to "tune",
         Triple("channels", tr("Wi-Fi channels", "Wi-Fi kanalları"), tr("Crowded or clear", "Kalabalık mı, boş mu")) to "sensors",
+        Triple("wifimap", tr("Wi-Fi map", "Wi-Fi haritası"), tr("Signal room by room, roaming", "Oda oda sinyal, dolaşım")) to "wifi",
+        Triple("spectrum", tr("Spectrum", "Spektrum"), "2.4 · 5 · 6 GHz") to "speed",
+        Triple("services", tr("Services", "Servisler"), "SSH · HTTP · MQTT · Home Assistant") to "shield",
+        Triple("trace", "Traceroute", tr("Every hop on the way", "Yoldaki her durak")) to "forward",
+        Triple("whois", "WHOIS", tr("Who owns a domain or IP", "Alan adı veya IP kimin")) to "search",
+        Triple("ble", "Bluetooth LE", tr("Devices and GATT services", "Cihazlar ve GATT servisleri")) to "sensors",
+        Triple("bloat", tr("Latency under load", "Yük altında gecikme"), "Bufferbloat A–F") to "bolt",
     )
     tiles.chunked(2).forEach { row ->
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -73,9 +73,10 @@ fun LyricsEditor(res: LyricsResult, positionMs: Long, onSave: (LyricsResult) -> 
             IconButton(onClick = { save() }) { PIcon("check", T.text, 22.dp) }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(tr("Whole song", "Tüm şarkı"), color = T.text.copy(alpha = .7f), fontSize = 13.sp, modifier = Modifier.weight(1f))
-            EdChip("−.5 s") { shiftAll(-500) }
-            EdChip("+.5 s") { shiftAll(500) }
+            Text(tr("Whole song", "Tüm şarkı"), color = T.text.copy(alpha = .7f), fontSize = 13.sp, maxLines = 1, modifier = Modifier.weight(1f))
+            // each says which case it fixes: the song is heard before its line shows (the lines come sooner), or the line shows before it is sung (later)
+            EdChip("−.5 s · " + tr("Heard song first", "Önce şarkı duyuluyor")) { shiftAll(-500) }
+            EdChip("+.5 s · " + tr("Saw lyrics first", "Önce söz görünüyor")) { shiftAll(500) }
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), listState, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
             itemsIndexed(lines) { i, l ->
@@ -85,8 +86,8 @@ fun LyricsEditor(res: LyricsResult, positionMs: Long, onSave: (LyricsResult) -> 
                     Column(Modifier.width(84.dp)) {
                         Text(if (l.timeMs < 0) "--:--.--" else stamp(l.timeMs), color = T.text.copy(alpha = if (now) 1f else .6f), fontSize = 12.sp)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            EdChip("−.1") { nudge(i, -100) }
-                            EdChip("+.1") { nudge(i, 100) }
+                            EdChip("−.1") { nudge(i, -100) }  // the line shows sooner
+                            EdChip("+.1") { nudge(i, 100) }  // the line shows later
                         }
                     }
                     Box(Modifier.size(32.dp).clickable { setTime(i, positionMs) }, contentAlignment = Alignment.Center) { PIcon("clock", T.text, 18.dp) }

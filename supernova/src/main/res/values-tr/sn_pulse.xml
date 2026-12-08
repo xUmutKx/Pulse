@@ -22,4 +22,7 @@
     <string name="extra_actions_off">Kapalı</string>
     <string name="extra_action_name">Ad</string>
     <string name="extra_action_target">Bağlantı, intent: adresi ya da paket/etkinlik</string>
+    <string name="search_web">Web arama satırı</string>
+    <string name="popup_app_shortcuts">Menüde uygulama kısayolları</string>
+    <string name="select_count">%1$d seçili</string>
 </resources>
