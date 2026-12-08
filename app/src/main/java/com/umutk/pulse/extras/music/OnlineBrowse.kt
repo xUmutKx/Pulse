@@ -110,7 +110,10 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
     // inside the library (embedded) the page takes its place and look: no window background or insets of its own
     val spotiPage = MusicSettings.spotiOnline(ctx) && tab == 0 && query.isBlank() && !played && artist == null && !album
     Box(Modifier.fillMaxSize()) {
-    if (spotiPage) SpotiBackdrop(url = dial.firstOrNull()?.thumb)
+    // the blended backdrop follows the song playing now (its cover), not the first suggestion; with nothing playing, the first suggestion
+    val nowPlaying by MusicPlayerEngine.get(ctx).state.collectAsState()
+    val nowArt = rememberTrackArt(nowPlaying.current)
+    if (spotiPage) SpotiBackdrop(art = nowArt, url = if (nowPlaying.current == null) dial.firstOrNull()?.thumb else null)
     Column(Modifier.fillMaxSize().then(if (embedded || spotiPage) Modifier else Modifier.background(T.bg)).then(if (embedded) Modifier else Modifier.statusBarsPadding().navigationBarsPadding()).padding(horizontal = if (spotiPage) 0.dp else 14.dp)) {
         // the Spotify look fills the screen edge to edge like the app itself: a greeting on top, no back bar (Back still closes it)
         val sp = if (spotiPage) Modifier.padding(horizontal = 12.dp) else Modifier
