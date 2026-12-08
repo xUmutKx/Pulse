@@ -706,7 +706,24 @@ internal object MegaGames {
 
     /** Every game of the page: the first fifty, then all the others, so the shelf shows the whole collection. */
     // the stress toys live inside Stress Toys, not one by one on the shelf
-    val LIST: List<Item> = CURATED + EXTRA.filter { e -> e.cat != "STRESS" && CURATED.none { it.id == e.id } }
+    // the variants of one game are one entry: its skins are picked when it starts (the page's own list does the same, see "one game per engine")
+    private val MERGED = listOf(
+        Item("sortit", "Sort It", icon = "🧪", cat = "PUZZLE") to listOf("p10_tubes", "p10_birds", "p10_balls", "p10_crates", "p10_potions", "p10_jars"),
+        Item("hillrace", "Hill Race", icon = "🏔️", cat = "RACING") to listOf("p12_hill_car", "p12_hill_bmx", "p12_hill_haul", "p12_hill_tank", "p12_hill_moon", "p12_hill_monster", "p12_hill_ice", "hillclimb"),
+        Item("quizzer", "Quiz Show", icon = "❓", cat = "QUIZ") to listOf("p13_mil", "p13_mil_hist", "p13_mil_sci", "p13_mil_geo", "p13_blitz_all", "p13_blitz_sport", "p13_riddle", "p13_duel", "p13_duel_pro"),
+        Item("wordhunt", "Word Hunt", icon = "🔤", cat = "WORD") to listOf("p13_wd5", "p13_wd4", "p13_wd6", "p13_wdanimal", "p13_wdcity", "p13_wdfood", "p13_wdblitz", "p13_wdduo"),
+        Item("wordplay", "Word Play", icon = "🅰️", cat = "WORD") to listOf("wd_rhyme", "wd_rhyme_rush", "wd_sort", "wd_sort_rush", "wd_typing", "wd_typing_blitz"),
+        Item("kidsmatch", "Colour & Match", icon = "🎨", cat = "PUZZLE") to listOf("kd_colour", "kd_shadow", "kd_mirror"),
+        Item("logicbits", "Logic Bits", icon = "🧩", cat = "PUZZLE") to listOf("pz_bin", "pz_roll", "pz_trace"),
+        Item("kitchen", "Kitchen Rush", icon = "🍳", cat = "ARCADE") to listOf("barista", "burger"),
+        Item("digpush", "Dig & Push", icon = "💎", cat = "PUZZLE") to listOf("boulder", "sokoban"),
+        Item("holdline", "Hold the Line", icon = "🏰", cat = "ACTION") to listOf("siege", "td"),
+        Item("tiltfly", "Tilt & Fly", icon = "🌀", cat = "ACTION") to listOf("n16_tilt", "n03_marble_tilt", "n01_thrust_tunnel"),
+    )
+    private val MERGED_OF: Map<String, Item> = MERGED.flatMap { (m, ids) -> ids.map { it to m } }.toMap()
+
+    val LIST: List<Item> = (CURATED + EXTRA.filter { e -> e.cat != "STRESS" && CURATED.none { it.id == e.id } })
+        .map { MERGED_OF[it.id] ?: it }.distinctBy { it.id }
     const val PREFIX = "mega:"
 
     /** What each game is, in a line: English, Turkish (shown on the game's Details). */
@@ -883,7 +900,7 @@ class MegaGameActivity : Activity() {
         if (started || n > 60) return
         val q = JSONObject.quote(id)
         val js = "(function(){try{if(typeof MINIS==='undefined'||typeof launchAAA!=='function')return 'wait';" +
-            (if (big) "launchAAA($q);" else "var g=MINIS.find(function(m){return m.id===$q});if(!g)return 'none';hubOpen(g);") + "return 'ok'}catch(e){return 'err'}})()"
+            (if (big) "launchAAA($q);" else "var g=MINIS.find(function(m){return m.id===$q})||(window.MINI_OLD&&MINI_OLD[$q]);if(!g)return 'none';hubOpen(g);") + "return 'ok'}catch(e){return 'err'}})()"
         w.evaluateJavascript(js) { r ->
             when {
                 r != null && r.contains("ok") -> { w.postDelayed({ started = true; w.animate().alpha(1f).setDuration(150).start() }, 80) }

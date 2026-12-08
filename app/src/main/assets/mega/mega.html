@@ -2293,7 +2293,7 @@ function rewardCoins(n){progress.coins+=n;saveProg();toast("+"+n+" 💰")}
 function rewardRenown(n){progress.renown+=n;saveProg()}
 function completeMini(){if(!ACT.mini)return;
  if(!progress.finished[ACT.mini.id]){const rw=Math.max(10,Math.round((ACT.mini.goal||20)*.8));progress.coins+=rw;beep(600,1200,.15,"triangle");toast("🏁 "+ACT.mini.title+" done! +"+rw+" 💰")}
- progress.finished[ACT.mini.id]=1;saveProg();refreshStats()}
+ progress.finished[ACT.mini.id]=1;if(ACT.mini.skinOf)progress.finished[ACT.mini.skinOf.id]=1;saveProg();refreshStats()}
 function hud(s){$("hudText").textContent=s}
 function refreshStats(){$("hubCoins").textContent=progress.coins;$("hubRenown").textContent=progress.renown;$("hubDone").textContent=Object.keys(progress.finished).length}
 function beep(f0,f1,d,type,v){try{const AC=window.__AC;if(!AC)return;if(AC.state==="suspended")AC.resume();const o=AC.createOscillator(),g=AC.createGain();o.type=type||"sine";o.frequency.setValueAtTime(f0||440,AC.currentTime);o.frequency.exponentialRampToValueAtTime(Math.max(30,f1||880),AC.currentTime+(d||.08));g.gain.setValueAtTime(v||.12,AC.currentTime);g.gain.linearRampToValueAtTime(.001,AC.currentTime+(d||.08));o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+(d||.08)+.02)}catch(e){}}
@@ -9254,7 +9254,7 @@ PACK12_ENGINES.p12_hill=p12_hill;
  ['p12_hill_tank','Tank Climb','🪖','ACTION','Shoot the rocks on the road, drive the tank forward.',{veh:'tank',theme:'mud',dist:420,amp:140,rocks:true},420],
  ['p12_hill_moon','Moon Explorer','🌙','RACING','Low gravity, flips and oxygen: cross the moon\'s surface.',{veh:'buggy',theme:'moon',dist:650,amp:200,grav:340,rough:1.8,canGap:3600},650],
  ['p12_hill_monster','Monster Crush','🦖','ACTION','Crush the scrap cars, destroy 8 cars.',{veh:'monster',theme:'neon',dist:520,amp:120,junk:true,crush:8},520],
- ['p12_hill_ice','Buz Ralli','🧊','RACING','Roll downhill on slippery ice, don\'t lose control.',{veh:'car',theme:'snow',dist:700,amp:110,slope:.16,mu:.32,col:'#4da3ff'},700]
+ ['p12_hill_ice','Ice Rally','🧊','RACING','Roll downhill on slippery ice, don\'t lose control.',{veh:'car',theme:'snow',dist:700,amp:110,slope:.16,mu:.32,col:'#4da3ff'},700]
 ];for(const d of D){PACK12_MINIS.push({id:d[0],title:d[1],icon:d[2],cat:d[3],desc:d[4],engine:'p12_hill',goal:d[6],cfg:d[5]})}})();
 // --- PACK pack12 END ---
 
@@ -43186,6 +43186,71 @@ function renderRows(){const r=$("hubRows");r.innerHTML="";if(catSel!=="ALL"||que
 function renderAAA(){const ag=$("aaaGrid");if(ag.childElementCount===AAA.length)return;ag.innerHTML="";
  AAA.forEach((m,i)=>{const d=document.createElement("div");d.className="aaa-card glass";d.style.animationDelay=(i*50)+"ms";d.innerHTML='<div class="big">'+m.icon+'</div><div class="aaa-tag">'+hubEsc(m.tag)+'</div><b>'+hubEsc(m.title)+'</b><p>'+hubEsc(m.desc)+'</p>';
   d.onclick=()=>{try{beep(500,900,.06)}catch(e){}launchAAA(m.id)};ag.appendChild(d)})}
+/* ===== one game per engine: the variants of the same game are its skins (picked when it starts) ===== */
+(function(){
+ const GROUPS=[
+  ["sortit","Sort It","🧪","PUZZLE","Sort the colours: tubes, birds, balls, crates, potions or candy jars.",["p10_tubes","p10_birds","p10_balls","p10_crates","p10_potions","p10_jars"]],
+  ["hillrace","Hill Race","🏔️","RACING","One hill racer: car, BMX, truck, tank, moon rover, monster truck or ice.",["p12_hill_car","p12_hill_bmx","p12_hill_haul","p12_hill_tank","p12_hill_moon","p12_hill_monster","p12_hill_ice"]],
+  ["quizzer","Quiz Show","❓","QUIZ","Millionaire, blitz rounds, riddles and duels in one quiz.",["p13_mil","p13_mil_hist","p13_mil_sci","p13_mil_geo","p13_blitz_all","p13_blitz_sport","p13_riddle","p13_duel","p13_duel_pro"]],
+  ["wordhunt","Word Hunt","🔤","WORD","Guess the word: 4, 5 or 6 letters, animals, cities, food, blitz or double.",["p13_wd5","p13_wd4","p13_wd6","p13_wdanimal","p13_wdcity","p13_wdfood","p13_wdblitz","p13_wdduo"]],
+  ["wordplay","Word Play","🅰️","WORD","Rhymes, word sorting and typing races, calm or rushed.",["wd_rhyme","wd_rhyme_rush","wd_sort","wd_sort_rush","wd_typing","wd_typing_blitz"]],
+  ["kidsmatch","Colour & Match","🎨","PUZZLE","Fill the blobs, match the shadows, mirror the picture.",["kd_colour","kd_shadow","kd_mirror"]],
+  ["logicbits","Logic Bits","🧩","PUZZLE","Flip the bits, roll the die, trace the route.",["pz_bin","pz_roll","pz_trace"]],
+  ["kitchen","Kitchen Rush","🍳","ARCADE","Serve coffee or stack burgers before the queue runs out.",["barista","burger"]],
+  ["digpush","Dig & Push","💎","PUZZLE","Boulder digging or crate pushing.",["boulder","sokoban"]],
+  ["holdline","Hold the Line","🏰","ACTION","Defend the castle wall or build turrets.",["siege","td"]],
+  ["tiltfly","Tilt & Fly","🌀","ACTION","Tilt the cascade, roll the marble or fly the tunnel.",["n16_tilt","n03_marble_tilt","n01_thrust_tunnel"]]
+ ];
+ const OLD=window.MINI_OLD={};
+ for(const [id,title,icon,cat,desc,from] of GROUPS){
+  const skins=from.map(f=>MINIS.find(m=>m.id===f)).filter(Boolean);
+  if(skins.length<2)continue;
+  const first=MINIS.findIndex(m=>m===skins[0]);
+  const g={id,title,icon,cat,desc,engine:skins[0].engine,goal:skins[0].goal,hue:skins[0].hue,cfg:skins[0].cfg,skins};
+  for(const s of skins){OLD[s.id]=s;s.skinOf=g;const i=MINIS.indexOf(s);if(i>=0)MINIS.splice(i,1)}
+  MINIS.splice(Math.min(first,MINIS.length),0,g);
+ }
+})();
+/* a merged game starts at once with the last skin; the 🎨 button in the game switches the skin (or, for the quiz, mode, topic and difficulty) while playing */
+const QUIZ_AX={
+ mode:[["ladder","💰","Millionaire"],["blitz","⚡","Blitz"],["duel","🥊","Duel"]],
+ cat:[["all","🌐","All"],["general","💡","General"],["geography","🌍","Geography"],["history","🏛️","History"],["science","🔬","Science"],["sports","🏅","Sports"],["arts","🎭","Arts"],["riddles","🧩","Riddles"]],
+ lvl:[["easy","🙂","Easy"],["normal","😐","Normal"],["hard","🔥","Hard"]]};
+function quizPick(){let o={};try{o=JSON.parse(localStorage.getItem("quiz_ax")||"{}")}catch(e){}return{mode:o.mode||"ladder",cat:o.cat||"all",lvl:o.lvl||"normal"}}
+function quizSkin(g){const a=quizPick(),all=["general","geography","history","science","sports","arts"],cats=a.cat==="all"?all:[a.cat];
+ const k={easy:1.4,normal:1,hard:.65}[a.lvl];let cfg,goal;
+ if(a.mode==="ladder"){goal=a.lvl==="easy"?8:a.lvl==="hard"?15:12;cfg={cats,mode:"ladder",steps:goal,time:Math.round(40*k),jokers:a.lvl!=="hard"}}
+ else if(a.mode==="blitz"){goal=a.lvl==="easy"?10:a.lvl==="hard"?20:15;cfg={cats,mode:"blitz",time:Math.round(12*k),lives:a.lvl==="easy"?5:3}}
+ else{goal=a.lvl==="hard"?12:10;cfg={cats,mode:"duel",time:Math.round(13*k),acc:{easy:.45,normal:.6,hard:.8}[a.lvl]}}
+ const L=t=>QUIZ_AX[t].find(x=>x[0]===a[t]);cfg.name=L("mode")[2]+" · "+L("cat")[2];
+ return{id:"quizzer",title:g.title,icon:L("mode")[1],cat:"QUIZ",desc:g.desc,engine:"p13_quiz",goal,hue:g.hue,cfg,skinOf:g,dyn:true}}
+function skinOfGroup(g){if(g.id==="quizzer")return quizSkin(g);const last=localStorage.getItem("skin_"+g.id);return g.skins.find(s=>s.id===last)||g.skins[0]}
+function miniSkinBtn(){let b=document.getElementById("miniSkinBtn");const pb=document.getElementById("miniPauseBtn");
+ if(!b&&pb){b=document.createElement("button");b.id="miniSkinBtn";b.className="glass";b.setAttribute("aria-label","Skin");b.textContent="🎨";
+  b.style.cssText="position:absolute;z-index:60;width:44px;height:44px;border-radius:22px;font-size:20px;border:0;color:#fff";
+  pb.parentNode.insertBefore(b,pb);b.onclick=e=>{e.stopPropagation();miniSkinPanel()}}
+ if(!b)return;const g=ACT.mini&&ACT.mini.skinOf;b.style.display=g?"block":"none";
+ if(g&&pb){const r=pb.getBoundingClientRect(),pr=pb.offsetParent?pb.offsetParent.getBoundingClientRect():{left:0,top:0};b.style.top=(r.top-pr.top)+"px";b.style.left=(r.left-pr.left-52)+"px"}}
+function miniSkinPanel(){const g=ACT.mini&&ACT.mini.skinOf;if(!g)return;
+ let box=document.getElementById("skinPick");
+ if(!box){box=document.createElement("div");box.id="skinPick";
+  box.style.cssText="position:fixed;left:0;right:0;top:0;z-index:9000;background:rgba(12,14,20,.94);padding:10px 10px 12px;border-bottom:1px solid #2c3140;backdrop-filter:blur(6px);max-height:60vh;overflow:auto";
+  document.body.appendChild(box)}
+ if(box.style.display==="block"){box.style.display="none";return}
+ const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+ const chip=(on,key,val,ic,label)=>'<button data-k="'+key+'" data-v="'+esc(val)+'" style="flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:68px;padding:8px 6px;border-radius:14px;border:1px solid '+(on?'#6ea0ff':'#2c3140')+';background:'+(on?'#2b3a5a':'#1d2029')+';color:#fff;font:600 12px system-ui"><span class="ic" data-v="'+esc(val)+'" style="font-size:24px;height:32px;display:flex;align-items:center">'+esc(ic)+'</span>'+esc(label)+'</button>';
+ const row=h=>'<div style="display:flex;gap:8px;overflow-x:auto;padding:4px 0">'+h+'</div>';
+ let h='';
+ if(g.id==="quizzer"){const a=quizPick();for(const t of ["mode","cat","lvl"])h+=row(QUIZ_AX[t].map(x=>chip(a[t]===x[0],t,x[0],x[1],x[2])).join(""))}
+ else h=row(g.skins.map(s=>chip(s.id===ACT.mini.id,"skin",s.id,s.icon,s.title)).join(""));
+ box.innerHTML=h;box.style.display="block";
+ if(g.id!=="quizzer")box.querySelectorAll(".ic").forEach(el=>{try{const s=g.skins.find(x=>x.id===el.dataset.v);el.innerHTML="";window.MegaIcon.lazy(el,s,32)}catch(e){}});
+ box.querySelectorAll("button[data-k]").forEach(b=>b.onclick=()=>{const k=b.dataset.k,v=b.dataset.v;
+  if(k==="skin"){localStorage.setItem("skin_"+g.id,v)}else{const a=quizPick();a[k]=v;localStorage.setItem("quiz_ax",JSON.stringify(a))}
+  box.style.display="none";launchMini(skinOfGroup(g))});
+}
+document.addEventListener("pointerdown",e=>{const box=document.getElementById("skinPick");if(box&&box.style.display==="block"&&!box.contains(e.target)&&e.target.id!=="miniSkinBtn")box.style.display="none"},true);
+
 function renderHub(){
  hubById={};MINIS.forEach(g=>{hubById[g.id]=g});
  if(catSel!=="ALL"&&!HUB_VIRT[catSel]&&!MINIS.some(g=>g.cat===catSel))catSel="ALL";
@@ -43279,13 +43344,13 @@ function miniResult(g,won,title,reason){
  try{if(ACT.engine&&ACT.engine.stop)ACT.engine.stop()}catch(e){}
  const reward=won?Math.max(10,Math.round((g.goal||20)*.8)):0;
  if(won&&!progress.finished[g.id]){progress.coins+=reward;progress.renown+=Math.max(1,Math.round(reward/20))}
- if(won)progress.finished[g.id]=1;progress.best=progress.best||{};
+ if(won){progress.finished[g.id]=1;if(g.skinOf)progress.finished[g.skinOf.id]=1}progress.best=progress.best||{};
  const prev=Number(progress.best[g.id]||0),metric=MINI_Q.elapsed,isBest=!!won&&(!prev||metric<prev);if(isBest)progress.best[g.id]=metric;
  saveProg();refreshStats();try{const ic=$("miniResultIcon");ic.textContent="";const im=document.createElement("img");im.className="lgimg";im.src=window.MegaIcon.url(g,168);ic.appendChild(im);const t=document.createElement("span");t.className="lgTag";t.textContent=won?"🏆":"💥";ic.appendChild(t)}catch(e){$("miniResultIcon").textContent=won?"🏆":"💥"}$("miniResultTitle").textContent=title||(won?"VICTORY":"GAME OVER");$("miniResultSub").textContent=reason||"Run ended. Replay, or continue to another game.";$("miniResultTime").textContent=miniFmt(MINI_Q.elapsed);$("miniResultReward").textContent=won?"+"+reward:"+0";$("miniResultBest").textContent=isBest?"NEW":miniFmt(prev);$("miniPauseSub").textContent="Run time: "+miniFmt(MINI_Q.elapsed);MINI_Q.reward=reward;miniSetOverlay("miniResult",true);
 }
 function miniFail(g,reason){miniResult(g,false,"GAME OVER",reason||"Run ended — try a different strategy.")}
 function completeMini(){if(!ACT.mini||MINI_Q.ended)return;const sec=(performance.now()-MINI_Q.start-MINI_Q.pausedTotal)/1000;if(MINI_D.active&&!MINI_D.missionDone&&MINI_D.mission.includes("time")&&sec<=35){MINI_D.missionDone=true;progress.coins+=12;saveProg();refreshStats();toast("⚡ Speed mission complete! +12 💰")}if(MINI_D.active&&MINI_D.bonus>=3)MINI_D.missionDone=true;miniResult(ACT.mini,true,"VICTORY",MINI_D.missionDone?"Main objective + bonus mission complete!":"Objective complete — great run.")}
-function miniNext(){const i=MINIS.indexOf(ACT.mini),next=MINIS[(i+1+MINIS.length)%MINIS.length];miniSetOverlay("miniResult",false);launchMini(next)}
+function miniNext(){const i=MINIS.indexOf(ACT.mini.skinOf||ACT.mini),next=MINIS[(i+1+MINIS.length)%MINIS.length];miniSetOverlay("miniResult",false);launchMini(next)}
 let MOD_PAUSED=false;
 function miniPauseToggle(force){if(!MINI_Q.active&&ACT.mod){MOD_PAUSED=force===undefined?!MOD_PAUSED:!!force;miniSetOverlay("miniPause",MOD_PAUSED);$("miniPauseBtn").textContent=MOD_PAUSED?"▶":"⏸";return}if(!MINI_Q.active||MINI_Q.ended)return;const next=force===undefined?!MINI_Q.paused:!!force;if(next===MINI_Q.paused)return;if(next){MINI_Q.pauseAt=performance.now()}else if(MINI_Q.pauseAt){MINI_Q.pausedTotal+=performance.now()-MINI_Q.pauseAt;MINI_Q.pauseAt=0}MINI_Q.paused=next;miniSetOverlay("miniPause",MINI_Q.paused);$("miniPauseBtn").textContent=MINI_Q.paused?"▶":"⏸"}
 function miniQualityFrame(){if(!MINI_Q.active)return;MINI_Q.elapsed=(performance.now()-MINI_Q.start-MINI_Q.pausedTotal)/1000;$("miniTimePill").textContent=miniFmt(MINI_Q.elapsed);requestAnimationFrame(miniQualityFrame)}
@@ -43295,10 +43360,13 @@ function miniSetControlHint(g){$("miniModePill").textContent=(g.cat||"ARCADE").t
  $("miniPauseBtn").onclick=()=>miniPauseToggle();$("miniResumeBtn").onclick=()=>miniPauseToggle(false);$("miniAgainBtn").onclick=()=>{miniSetOverlay("miniResult",false);restartCurrent()};$("miniNextBtn").onclick=miniNext;$("miniHubBtn").onclick=goHub;$("miniPauseAgainBtn").onclick=()=>{miniSetOverlay("miniPause",false);restartCurrent()};$("miniPauseHubBtn").onclick=goHub;
 })();
 function launchMini(g){
+ if(g.skins&&g.skins.length){launchMini(skinOfGroup(g));return}
+ {const sp=document.getElementById("skinPick");if(sp)sp.style.display="none"}
  if(g.engine==="warband2launch"){launchWarband2();return}
  closeModuleInternal(true);$("hubScreen").classList.add("hidden");$("gameScreen").classList.remove("hidden");$("gameScreen").classList.add("mini-active");miniSetOverlay("miniResult",false);miniSetOverlay("miniPause",false);showContainers("2d");resize2D();ACT.mini=g;ACT.key=g.id;actReset();MINI_Q={active:true,paused:false,ended:false,start:performance.now(),elapsed:0,g:g,won:false,reward:0,pauseAt:0,pausedTotal:0};progress.played[g.id]=1;saveProg();refreshStats();hudTitle(g.title,g.desc);try{const im=document.createElement("img");im.className="lgimg hudLogo";im.src=window.MegaIcon.url(g,64);$("hudTitle").insertBefore(im,$("hudTitle").firstChild)}catch(e){}miniSetControlHint(g);$("miniProgressFill").style.width="0%";
  try{ACT.engine=(ENGINES[g.engine]||gameSnake)(g);miniInstallEngine(g)}catch(e){console.error(e);ACT.engine=null;toast("Engine error");goHub()}
  requestAnimationFrame(miniQualityFrame);
+ try{miniSkinBtn()}catch(e){}
 }
 function launchWarband2(){
  closeModuleInternal(true);
@@ -43356,7 +43424,7 @@ function closeModuleInternal(toHub){
  $("modOverlay").classList.add("hidden");$("modOverlay").innerHTML="";
  if(toHub){$("gameScreen").classList.add("hidden");$("hubScreen").classList.remove("hidden");renderHub();saveProg()}
 }
-function goHub(){if(window.__stressReturn&&ACT.key!=="stress"&&ACT.key){window.__stressReturn=false;launchAAA("stress");return}window.__stressReturn=false;closeModuleInternal(true);try{AndroidBridge.hubShown()}catch(e){}}
+function goHub(){{const b=document.getElementById("miniSkinBtn");if(b)b.style.display="none";const sp=document.getElementById("skinPick");if(sp)sp.style.display="none"}if(window.__stressReturn&&ACT.key!=="stress"&&ACT.key){window.__stressReturn=false;launchAAA("stress");return}window.__stressReturn=false;closeModuleInternal(true);try{AndroidBridge.hubShown()}catch(e){}}
 function restartCurrent(){
  if(ACT.key==="blade"||ACT.key==="nebula"){toast("This game has its own refresh — go back to the HUB and open it again");return}
  if(ACT.mini){const g=ACT.mini;if(ACT.engine&&ACT.engine.stop)try{ACT.engine.stop()}catch(e){}miniSetOverlay("miniResult",false);miniSetOverlay("miniPause",false);MINI_Q={active:true,paused:false,ended:false,start:performance.now(),elapsed:0,g:g,won:false,reward:0,pauseAt:0,pausedTotal:0};try{ACT.engine=(ENGINES[g.engine]||gameSnake)(g);miniInstallEngine(g);miniSetControlHint(g)}catch(e){ACT.engine=null}}
