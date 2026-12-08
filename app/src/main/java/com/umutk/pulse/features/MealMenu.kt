@@ -88,7 +88,10 @@ object MealMenu {
     }.getOrDefault("")
 
     // ---- the menu last read, kept so the tool and the notice open at once ----
-    fun cached(c: Context): List<Day> = runCatching { fromJson(JSONArray(p(c).getString("menu", "[]"))) }.getOrDefault(emptyList())
+    fun cached(c: Context): List<Day> = runCatching { fromJson(JSONArray(p(c).getString("menu", "[]"))) }.getOrDefault(emptyList()).let { ds ->
+        val sc = school(c).lowercase(java.util.Locale("tr")).trim()
+        ds.map { d -> Day(d.key, d.label, d.dishes.filterNot { x -> val n = x.name.lowercase(java.util.Locale("tr")); placeWords.containsMatchIn(n) || (sc.length > 3 && (n.contains(sc) || sc.contains(n))) }) }.filter { it.dishes.isNotEmpty() }
+    }
     private fun keep(c: Context, days: List<Day>) { p(c).edit().putString("menu", toJson(days).toString()).putLong("at", System.currentTimeMillis()).apply() }
     private fun toJson(days: List<Day>) = JSONArray().also { a -> days.forEach { d -> a.put(JSONObject().put("k", d.key).put("l", d.label).put("d", JSONArray().also { x -> d.dishes.forEach { x.put(JSONObject().put("n", it.name).put("o", it.note).put("c", it.kcal)) } })) } }
     private fun fromJson(a: JSONArray) = (0 until a.length()).map { i -> a.getJSONObject(i).let { o ->
@@ -100,11 +103,12 @@ object MealMenu {
         val u = u0.trim().let { if (it.isNotEmpty() && !it.startsWith("http")) "https://$it" else it }
         if (u.isEmpty()) return@withContext emptyList()
         val html = get(u)
-        var days = parse(html)
+        site(c, html, u)
+        var days = parse(html, school(c))
         if (days.isEmpty()) {
             // the menu is often one link further: "Yemek listesi", "Menü", an iframe
             val links = menuLinks(html, u).take(4)
-            for (l in links) { days = parse(get(l, u)); if (days.isNotEmpty()) break }
+            for (l in links) { days = parse(get(l, u), school(c)); if (days.isNotEmpty()) break }
         }
         if (days.isNotEmpty()) keep(c, days)
         days
@@ -144,9 +148,56 @@ object MealMenu {
                 }
             }
         }.orEmpty()
-        val days = withContext(Dispatchers.Default) { parse(html) }
+        if (school(c).isEmpty()) site(c, html, u)
+        val days = withContext(Dispatchers.Default) { parse(html, school(c)) }
         if (days.isNotEmpty()) keep(c, days)
         return days
+    }
+
+    // ---- the school (or canteen) of the page: its name and logo, shown at the top left, never as a dish ----
+    fun school(c: Context) = p(c).getString("school", "").orEmpty()
+    fun logo(c: Context) = p(c).getString("logo", "").orEmpty()
+    private val placeWords = Regex("""üniversite|universit|okulu?\b|okul |lise(si)?\b|kolej|fakülte|faculty|college|school|akademi|enstitü|institute|hastane|hospital|belediye|müdürlüğü|başkanlığı|daire|sks\b|yemekhane|kafeterya|cafeteria|mensa|kampüs|campus|rektörlük""", RegexOption.IGNORE_CASE)
+
+    private fun site(c: Context, html: String, base: String) {
+        if (html.isBlank()) return
+        fun meta(name: String) = Regex("""<meta\b[^>]*(?:property|name)\s*=\s*["']$name["'][^>]*content\s*=\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE).find(html)?.groupValues?.get(1)
+            ?: Regex("""<meta\b[^>]*content\s*=\s*["']([^"']+)["'][^>]*(?:property|name)\s*=\s*["']$name["']""", RegexOption.IGNORE_CASE).find(html)?.groupValues?.get(1)
+        val title = Regex("""<title[^>]*>(.*?)</title>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)).find(html)?.groupValues?.get(1)?.let { decode(it).replace(Regex("\\s+"), " ").trim() }.orEmpty()
+        val parts = title.split(Regex("""\s+[|–—\-:»]\s+""")).map { it.trim() }.filter { it.length > 2 }
+        val name = (meta("og:site_name")?.let { decode(it).trim() }
+            ?: parts.firstOrNull { placeWords.containsMatchIn(it) } ?: parts.lastOrNull() ?: "").take(70)
+        fun abs(h: String) = runCatching { java.net.URL(java.net.URL(base), decode(h)).toString() }.getOrNull()
+        // the school's logo: an image named "logo", else the touch icon, else the largest icon, else /favicon.ico
+        val img = Regex("""<img\b[^>]*>""", RegexOption.IGNORE_CASE).findAll(html).map { it.value }.firstOrNull { Regex("logo", RegexOption.IGNORE_CASE).containsMatchIn(it) }
+            ?.let { Regex("""\bsrc\s*=\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE).find(it)?.groupValues?.get(1) }
+        val touch = Regex("""<link\b[^>]*rel\s*=\s*["'][^"']*apple-touch-icon[^"']*["'][^>]*>""", RegexOption.IGNORE_CASE).find(html)?.value
+            ?.let { Regex("""href\s*=\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE).find(it)?.groupValues?.get(1) }
+        val icon = Regex("""<link\b[^>]*rel\s*=\s*["'](?:shortcut )?icon["'][^>]*>""", RegexOption.IGNORE_CASE).findAll(html).map { it.value }.toList()
+            .maxByOrNull { Regex("""sizes\s*=\s*["'](\d+)""").find(it)?.groupValues?.get(1)?.toIntOrNull() ?: 0 }
+            ?.let { Regex("""href\s*=\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE).find(it)?.groupValues?.get(1) }
+        val logo = listOfNotNull(img, touch, icon, "/favicon.ico").firstNotNullOfOrNull { h -> abs(h)?.takeIf { it.startsWith("http") && !it.endsWith(".svg", true) } }.orEmpty()
+        p(c).edit().putString("school", name).putString("logo", logo).apply()
+    }
+
+    // ---- calories: the page's own number, else an estimate for a usual portion of the dish ----
+    private val kcalTable = listOf(
+        "mercimek çorba" to 150, "ezogelin" to 140, "tarhana" to 110, "yayla çorba" to 130, "domates çorba" to 110, "işkembe" to 160, "çorba" to 120, "soup" to 120,
+        "bulgur pilav" to 300, "pilav" to 350, "rice" to 350, "mantı" to 400, "makarna" to 330, "spagetti" to 330, "erişte" to 330, "pasta" to 330, "lazanya" to 420,
+        "kuru fasulye" to 300, "taze fasulye" to 160, "nohut" to 280, "barbunya" to 260, "bezelye" to 180, "ıspanak" to 150, "pırasa" to 160, "kabak" to 140, "türlü" to 180, "sebze" to 160,
+        "karnıyarık" to 330, "musakka" to 320, "imam bayıldı" to 250, "dolma" to 220, "sarma" to 200, "güveç" to 350, "kebap" to 400, "döner" to 380, "köfte" to 320, "kavurma" to 380,
+        "haşlama" to 280, "hamburger" to 450, "pizza" to 500, "lahmacun" to 280, "pide" to 450, "börek" to 300, "gözleme" to 300, "menemen" to 220, "omlet" to 200, "yumurta" to 150,
+        "tavuk sote" to 250, "tavuk" to 280, "chicken" to 280, "hindi" to 260, "balık" to 300, "fish" to 300, "et sote" to 330, "biftek" to 350, "beef" to 350,
+        "patates kızartma" to 330, "patates püre" to 200, "püre" to 200, "patates" to 250, "potato" to 250, "kızartma" to 280,
+        "cacık" to 80, "yoğurt" to 110, "yogurt" to 110, "ayran" to 70, "salata" to 90, "salad" to 90, "turşu" to 20, "zeytin" to 60, "ekmek" to 140, "bread" to 140,
+        "sütlaç" to 260, "kazandibi" to 280, "puding" to 220, "muhallebi" to 230, "helva" to 400, "baklava" to 430, "şekerpare" to 380, "kemalpaşa" to 300, "revani" to 330,
+        "tulumba" to 400, "kek" to 300, "kurabiye" to 250, "dondurma" to 200, "tatlı" to 330, "dessert" to 330, "komposto" to 120, "hoşaf" to 120, "meyve suyu" to 110,
+        "meyve" to 80, "fruit" to 80, "elma" to 80, "portakal" to 70, "muz" to 100, "limonata" to 110, "çay" to 2, "kahve" to 5)
+    /** The calories of a dish and whether they are an estimate. */
+    fun kcalOf(d: Dish): Pair<Int, Boolean> {
+        if (d.kcal > 0) return d.kcal to false
+        val n = d.name.lowercase(java.util.Locale("tr"))
+        return (kcalTable.firstOrNull { n.contains(it.first) }?.second ?: 0) to true
     }
 
     private fun menuLinks(html: String, base: String): List<String> {
@@ -250,8 +301,10 @@ object MealMenu {
     }
 
     /** All the days of the menu on the page, in their order (empty when the page shows no menu). */
-    fun parse(html: String): List<Day> {
+    fun parse(html: String, school: String = ""): List<Day> {
         if (html.isBlank()) return emptyList()
+        val schoolL = school.lowercase(java.util.Locale("tr")).trim()
+        fun place(d: Dish): Boolean { val n = d.name.lowercase(java.util.Locale("tr")); return placeWords.containsMatchIn(n) || (schoolL.length > 3 && (n.contains(schoolL) || schoolL.contains(n))) }
         val ls = lines(html)
         val today = Calendar.getInstance()
         class Run(val key: String, val label: String, val items: MutableList<Dish> = ArrayList())
@@ -282,6 +335,7 @@ object MealMenu {
                 if (line.length > 60 || junk.containsMatchIn(line)) { cur = null; header = ArrayList() }
                 lastWasDate = false; continue
             }
+            if (place(d)) { lastWasDate = false; continue }
             if (header.size >= 3) { header[col % header.size].items += d; col++ }
             else if (target.items.size < 14) target.items += d
             lastWasDate = false
@@ -307,7 +361,7 @@ object MealMenu {
         var best = emptyList<Dish>(); var run = ArrayList<Dish>(); var hits = 0; var bestHits = 0
         for (line in ls) {
             val d = dishOf(line)
-            if (d != null && line.length <= 60) { run += d; if (foodHint.containsMatchIn(line)) hits++ }
+            if (d != null && line.length <= 60 && !place(d)) { run += d; if (foodHint.containsMatchIn(line)) hits++ }
             else { if (hits >= 2 && hits > bestHits) { best = run.toList(); bestHits = hits }; run = ArrayList(); hits = 0 }
         }
         if (hits >= 2 && hits > bestHits) best = run.toList()
@@ -544,7 +598,17 @@ internal fun MealMenuTool() {
     fun askTime(cur: Int, set: (Int) -> Unit) {
         android.app.TimePickerDialog(ctx, { _, h, mi -> set(h * 60 + mi) }, cur / 60, cur % 60, true).show()
     }
+    var school by remember { mutableStateOf(MealMenu.school(ctx)) }
+    var logo by remember { mutableStateOf(MealMenu.logo(ctx)) }
+    LaunchedEffect(days) { school = MealMenu.school(ctx); logo = MealMenu.logo(ctx) }
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (school.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(T.radius)).background(androidx.compose.ui.graphics.Color.White), contentAlignment = Alignment.Center) {
+                if (logo.isNotEmpty()) coil.compose.AsyncImage(logo, school, Modifier.size(36.dp), contentScale = ContentScale.Fit) else PIcon("school", T.sub, 22.dp)
+            }
+            Spacer(Modifier.width(10.dp))
+            Text(school, color = T.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        }
         PCard {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PIcon("globe", T.sub, 20.dp)
@@ -565,8 +629,9 @@ internal fun MealMenuTool() {
         if (day != null) PCard(Modifier.animateContentSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(MealMenu.dayTitle(day), color = T.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                val kcal = day.dishes.sumOf { it.kcal }
-                if (kcal > 0) Text("$kcal kcal", color = T.sub, fontSize = 13.sp)
+                val ks = day.dishes.map { MealMenu.kcalOf(it) }
+                val kcal = ks.sumOf { it.first }
+                if (kcal > 0) Text((if (ks.any { it.second && it.first > 0 }) "~" else "") + "$kcal kcal", color = T.sub, fontSize = 13.sp)
                 Spacer(Modifier.width(8.dp))
                 Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable { addDays(listOf(day)) }, contentAlignment = Alignment.Center) { PIcon("calendar", T.text, 20.dp) }
                 // every day of the menu at once
@@ -602,7 +667,8 @@ private fun DishRow(d: MealMenu.Dish) {
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(d.name, color = T.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            val meta = listOfNotNull(d.note.takeIf { it.isNotEmpty() }, d.kcal.takeIf { it > 0 }?.let { "$it kcal" }).joinToString(" · ")
+            val (k, est) = MealMenu.kcalOf(d)
+            val meta = listOfNotNull(d.note.takeIf { it.isNotEmpty() }, k.takeIf { it > 0 }?.let { (if (est) "~" else "") + "$it kcal" }).joinToString(" · ")
             if (meta.isNotEmpty()) Text(meta, color = T.sub, fontSize = 13.sp)
         }
     }
