@@ -225,6 +225,9 @@ fun BatteryPage() {
     val h by Sampler.history.collectAsState()
     NeedFastSamples()
     LiveSections("Battery", 2000, top = {
+        // the level as a big ring with the percentage inside, then which apps used the battery
+        com.umutk.pulse.features.BatteryRingCard()
+        com.umutk.pulse.features.BatteryAppsCard()
         // the charging power is part of the battery, not a tool of its own
         com.umutk.pulse.extras.charging.ChargingPowerSection()
         PCard {
