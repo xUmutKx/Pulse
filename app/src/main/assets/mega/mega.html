@@ -673,6 +673,81 @@ const boxGeo=new THREE.BoxGeometry(1,1,1),cylGeo=new THREE.CylinderGeometry(0.5,
 function box(w,h,d,mat,x,y,z,ry,g){const m=mesh(boxGeo,mat,x,y,z,ry);m.scale.set(w,h,d);(g||scene).add(m);return m;}
 function cyl(r,rt,h,seg,mat,x,y,z,g){const m=mesh(seg?new THREE.CylinderGeometry(r,rt||r,h,seg):cylGeo,mat,x,y,z);if(seg!==8)m.geometry=new THREE.CylinderGeometry(r,rt||r,h,seg);m.scale.set(1,1,1);(g||scene).add(m);return m;}
 function cone(r,h,seg,mat,x,y,z,ry,g){const m=new THREE.Mesh(seg?new THREE.ConeGeometry(r,h,seg):coneGeo,mat);m.position.set(x,y,z);if(ry)m.rotation.y=ry;m.castShadow=true;m.receiveShadow=true;(g||scene).add(m);return m;}
+/* ================= textures (drawn once on canvases) ================= */
+function wbSpeckle(x,S,n,a,cols){for(let i=0;i<n;i++){x.fillStyle=cols?cols[i%cols.length]:(Math.random()<.5?'rgba(0,0,0,'+(Math.random()*a)+')':'rgba(255,255,255,'+(Math.random()*a)+')');x.fillRect(Math.random()*S,Math.random()*S,1+Math.random()*2,1+Math.random()*2)}}
+function wbCanvasTex(draw){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');draw(x,256);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;if('encoding' in t)t.encoding=THREE.sRGBEncoding;return t}
+const TX={};
+TX.stone=wbCanvasTex((x,S)=>{x.fillStyle='#55524d';x.fillRect(0,0,S,S);const rows=7,rh=S/rows;
+ for(let r=0;r<rows;r++){let cx=(r%2)?-24:0;while(cx<S){const w=40+Math.random()*34,g=120+Math.random()*60|0;
+  x.fillStyle='rgb('+g+','+(g-2)+','+(g-8)+')';x.fillRect(cx+3,r*rh+3,w-6,rh-6);
+  const gr=x.createLinearGradient(0,r*rh,0,r*rh+rh);gr.addColorStop(0,'rgba(255,255,255,.16)');gr.addColorStop(1,'rgba(0,0,0,.22)');x.fillStyle=gr;x.fillRect(cx+3,r*rh+3,w-6,rh-6);
+  if(cx+w>S){x.fillStyle='rgb('+g+','+(g-2)+','+(g-8)+')';x.fillRect(cx+3-S,r*rh+3,w-6,rh-6)}cx+=w}}
+ wbSpeckle(x,S,2600,.16)});
+TX.plaster=wbCanvasTex((x,S)=>{x.fillStyle='#e2d6bc';x.fillRect(0,0,S,S);wbSpeckle(x,S,3000,.08);
+ for(let i=0;i<14;i++){x.fillStyle='rgba(120,100,70,.06)';x.beginPath();x.arc(Math.random()*S,Math.random()*S,10+Math.random()*30,0,7);x.fill()}
+ x.fillStyle='#4a3020';const b=16;x.fillRect(0,0,b,S);x.fillRect(S/2-b/2,0,b,S);x.fillRect(0,0,S,b);x.fillRect(0,S-b,S,b);
+ x.save();x.translate(S/2,S/2);x.lineWidth=b;x.strokeStyle='#4a3020';x.beginPath();x.moveTo(-S/2,S/2);x.lineTo(0,-S/2+b);x.stroke();x.restore();
+ x.fillStyle='rgba(0,0,0,.18)';for(let i=0;i<40;i++)x.fillRect(Math.random()*S,Math.random()*S,1,6)});
+TX.wood=wbCanvasTex((x,S)=>{const n=6,h=S/n;for(let i=0;i<n;i++){const g=Math.random()*30|0;x.fillStyle='rgb('+(118+g)+','+(80+g*.7|0)+','+(48+g*.4|0)+')';x.fillRect(0,i*h,S,h);
+  x.strokeStyle='rgba(60,35,18,.35)';for(let k=0;k<5;k++){x.beginPath();const y0=i*h+4+Math.random()*(h-8);x.moveTo(0,y0);for(let xx=0;xx<=S;xx+=16)x.lineTo(xx,y0+Math.sin(xx*.05+k)*2);x.stroke()}
+  x.fillStyle='rgba(30,18,8,.65)';x.fillRect(0,i*h,S,2);const j=Math.random()*S;x.fillRect(j,i*h,2,h);x.fillStyle='#2a1a10';x.fillRect(j+6,i*h+5,3,3);x.fillRect(j+6,i*h+h-8,3,3)}});
+TX.roof=wbCanvasTex((x,S)=>{x.fillStyle='#5a2418';x.fillRect(0,0,S,S);const rows=8,rh=S/rows,tw=S/8;
+ for(let r=0;r<rows;r++)for(let k=-1;k<9;k++){const cx=k*tw+((r%2)?tw/2:0),g=Math.random()*40|0;x.fillStyle='rgb('+(150+g)+','+(66+g/2|0)+','+(44+g/3|0)+')';
+  x.beginPath();x.moveTo(cx+1,r*rh);x.lineTo(cx+tw-1,r*rh);x.lineTo(cx+tw-1,r*rh+rh*.7);x.quadraticCurveTo(cx+tw/2,r*rh+rh+3,cx+1,r*rh+rh*.7);x.closePath();x.fill();
+  x.fillStyle='rgba(0,0,0,.25)';x.fillRect(cx+1,r*rh,tw-2,3)}wbSpeckle(x,S,1200,.12)});
+TX.thatch=wbCanvasTex((x,S)=>{x.fillStyle='#9c7a3c';x.fillRect(0,0,S,S);for(let i=0;i<2600;i++){const v=Math.random();x.strokeStyle=v<.4?'rgba(70,50,20,.5)':v<.8?'rgba(214,180,104,.55)':'rgba(240,214,150,.5)';
+  const px=Math.random()*S,py=Math.random()*S;x.beginPath();x.moveTo(px,py);x.lineTo(px+Math.random()*3-1.5,py+8+Math.random()*10);x.stroke()}
+ for(let r=0;r<6;r++){x.fillStyle='rgba(40,28,10,.35)';x.fillRect(0,r*S/6,S,3)}});
+TX.bark=wbCanvasTex((x,S)=>{x.fillStyle='#5b4430';x.fillRect(0,0,S,S);for(let i=0;i<90;i++){x.strokeStyle=Math.random()<.5?'rgba(30,20,12,.6)':'rgba(140,110,80,.35)';x.lineWidth=1+Math.random()*3;
+  const px=Math.random()*S;x.beginPath();x.moveTo(px,0);for(let y=0;y<=S;y+=16)x.lineTo(px+Math.sin(y*.04+i)*4,y);x.stroke()}});
+TX.leaves=wbCanvasTex((x,S)=>{x.fillStyle='#365e28';x.fillRect(0,0,S,S);const cols=['#2a4c1f','#4b7a33','#5f9440','#22401a','#6ea64a'];
+ for(let i=0;i<1400;i++){x.fillStyle=cols[i%5];x.beginPath();x.ellipse(Math.random()*S,Math.random()*S,2+Math.random()*4,1.5+Math.random()*2.5,Math.random()*3,0,7);x.fill()}});
+TX.grass=wbCanvasTex((x,S)=>{x.fillStyle='#b9cc9e';x.fillRect(0,0,S,S);for(let i=0;i<3200;i++){const v=Math.random();x.strokeStyle=v<.45?'rgba(150,170,120,.55)':v<.85?'rgba(245,250,235,.6)':'rgba(120,110,80,.4)';
+  const px=Math.random()*S,py=Math.random()*S;x.beginPath();x.moveTo(px,py);x.lineTo(px+Math.random()*4-2,py-3-Math.random()*5);x.stroke()}});
+TX.grass.repeat.set(90,90);
+function wbTexR(name,w,h){const t=TX[name].clone();t.needsUpdate=true;t.repeat.set(w/2.5,h/2.5);return t}
+/* materials get their textures; colours turn light so the picture shows */
+mStone.map=TX.stone;mStone.color.set(0xe6e6e6);mStoneD.map=TX.stone;mStoneD.color.set(0xa8aab0);
+mWood.map=TX.wood;mWood.color.set(0xffffff);mRoof.map=TX.roof;mRoof.color.set(0xffffff);
+mWall.map=TX.plaster;mWall.color.set(0xffffff);mRoof2.map=TX.thatch;mRoof2.color.set(0xffffff);
+const mGlass=new THREE.MeshLambertMaterial({color:0x2b2a26,emissive:0x5a3a12});
+/* boxes, cylinders and cones repeat their texture by size (one picture per 2.5 units) instead of stretching it */
+const _tbg={};
+function texBoxGeo(w,h,d){const k=w.toFixed(2)+'_'+h.toFixed(2)+'_'+d.toFixed(2);if(_tbg[k])return _tbg[k];const g=new THREE.BoxGeometry(1,1,1),uv=g.attributes.uv,T=2.5;
+ const sz=[[d,h],[d,h],[w,d],[w,d],[w,h],[w,h]];for(let f=0;f<6;f++)for(let i=0;i<4;i++){const j=f*4+i;uv.setXY(j,uv.getX(j)*sz[f][0]/T,uv.getY(j)*sz[f][1]/T)}return _tbg[k]=g}
+box=function(w,h,d,mat,x,y,z,ry,g){const m=new THREE.Mesh(mat&&mat.map?texBoxGeo(Math.abs(w),Math.abs(h),Math.abs(d)):boxGeo,mat);m.position.set(x,y,z);if(ry)m.rotation.y=ry;m.castShadow=true;m.receiveShadow=true;m.scale.set(w,h,d);(g||scene).add(m);return m};
+function wbScaleUV(geo,U,V){const uv=geo.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*U,uv.getY(i)*V);uv.needsUpdate=true;return geo}
+{const _cyl=cyl,_cone=cone;
+ cyl=function(r,rt,h,seg,mat,x,y,z,g){const m=_cyl(r,rt,h,seg,mat,x,y,z,g);if(mat&&mat.map){m.geometry=wbScaleUV(m.geometry.clone(),2*Math.PI*Math.max(r,rt||r)/2.5,Math.max(.2,h/2.5))}return m};
+ cone=function(r,h,seg,mat,x,y,z,ry,g){const m=_cone(r,h,seg,mat,x,y,z,ry,g);if(mat&&mat.map){m.geometry=wbScaleUV(m.geometry.clone(),2*Math.PI*r/2.5,Math.max(.3,h/2.5))}return m};}
+/* a pitched roof: a triangle across the width pushed along the depth */
+function wbGable(w,d,h,mat,x,y,z,parent){const s=new THREE.Shape();s.moveTo(-w/2,0);s.lineTo(w/2,0);s.lineTo(0,h);s.lineTo(-w/2,0);
+ const geo=new THREE.ExtrudeGeometry(s,{depth:d,bevelEnabled:false});geo.translate(0,0,-d/2);wbScaleUV(geo,.4,.4);
+ const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
+/* a timber house: stone footing, walls, corner posts, a pitched roof, a door and lit windows on the front (+z) */
+function wbHouse(g,x,z,ry,o){const hg=new THREE.Group();hg.position.set(x,0,z);hg.rotation.y=ry;g.add(hg);
+ const W=o.w,D=o.d,H=o.h;let top=.4;
+ box(W+.3,.4,D+.3,mStone,0,.2,0,0,hg);
+ box(W,H,D,o.wall||mWall,0,top+H/2,0,0,hg);
+ for(const sx of[-1,1])for(const sz of[-1,1])box(.24,H,.24,mWood,sx*W/2,top+H/2,sz*D/2,0,hg);
+ top+=H;
+ if(o.upper){box(W+.4,.25,D+.4,mWood,0,top+.12,0,0,hg);top+=.25;box(W+.3,o.upper,D+.3,mWall,0,top+o.upper/2,0,0,hg);
+  for(const sx of[-1,1])for(const sz of[-1,1])box(.24,o.upper,.24,mWood,sx*(W/2+.15),top+o.upper/2,sz*(D/2+.15),0,hg);
+  for(const wx of[-W/3,0,W/3])box(.7,.7,.1,mGlass,wx,top+o.upper*.55,D/2+.2,0,hg);top+=o.upper}
+ box(W+.5,.2,.22,mWood,0,top,D/2+.02,0,hg);box(W+.5,.2,.22,mWood,0,top,-D/2-.02,0,hg);
+ wbGable(W+.9,D+.9,o.rh||1.7,o.roof||mRoof2,0,top,0,hg);
+ if(o.chimney){box(.7,2.4,.7,mStone,W/2-.8,top+.8,-.4,0,hg)}
+ box(1.05,1.9,.14,mWood,0,.4+.95,D/2+.07,0,hg);box(1.3,.14,.2,mWood,0,.4+1.95,D/2+.08,0,hg);
+ box(.75,.65,.1,mGlass,-W/2+1.05,.4+H*.58,D/2+.05,0,hg);box(.75,.65,.1,mGlass,W/2-1.05,.4+H*.58,D/2+.05,0,hg);
+ box(.1,.65,.75,mGlass,W/2+.05,.4+H*.58,0,0,hg);box(.1,.65,.75,mGlass,-W/2-.05,.4+H*.58,0,0,hg);
+ const dd=D/2+1.25;return{x:g.position.x+x+Math.sin(ry)*dd,z:g.position.z+z+Math.cos(ry)*dd,yaw:ry,hg}}
+function wbCone(r,h,seg,y){const g=new THREE.ConeGeometry(r,h,seg);g.translate(0,y,0);return g}
+function wbIco(r,x,y,z){const g=new THREE.IcosahedronGeometry(r,1);g.translate(x,y,z);return g}
+function wbMerge(list){let n=0;const parts=list.map(g=>{const q=g.index?g.toNonIndexed():g;n+=q.attributes.position.count;return q});
+ const P=new Float32Array(n*3),N=new Float32Array(n*3),U=new Float32Array(n*2);let o=0;
+ for(const q of parts){P.set(q.attributes.position.array,o*3);N.set(q.attributes.normal.array,o*3);U.set(q.attributes.uv.array,o*2);o+=q.attributes.position.count}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('normal',new THREE.BufferAttribute(N,3));g.setAttribute('uv',new THREE.BufferAttribute(U,2));return g}
+const WB_DOORS=[];
 function buildWorld(){
  FLATS.forEach(f=>f.h=rawH(f.x,f.z));
  // terrain
@@ -684,25 +759,27 @@ function buildWorld(){
   const v=0.88+hash2(Math.floor(x*2),Math.floor(z*2))*0.24;
   colors[i*3]=tmp.r*v;colors[i*3+1]=tmp.g*v;colors[i*3+2]=tmp.b*v;}
  geo.setAttribute('color',new THREE.BufferAttribute(colors,3));geo.computeVertexNormals();
- terrain=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({vertexColors:true}));terrain.receiveShadow=true;scene.add(terrain);
+ terrain=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({vertexColors:true,map:TX.grass}));terrain.receiveShadow=true;scene.add(terrain);
  waterMesh=new THREE.Mesh(new THREE.PlaneGeometry(WORLD,WORLD),new THREE.MeshLambertMaterial({color:0x3d7fae,transparent:true,opacity:0.72}));
  waterMesh.rotation.x=-Math.PI/2;waterMesh.position.y=WATER_Y;scene.add(waterMesh);
  // trees
  const rng=mulberry(1337);
- const trunkGeo=new THREE.CylinderGeometry(0.12,0.2,1.6,5);trunkGeo.translate(0,0.8,0);
- const canGeo=new THREE.ConeGeometry(0.9,2.4,6);canGeo.translate(0,2.0,0);
- const trunkMat=new THREE.MeshLambertMaterial({color:0x6a4a2c}),canMat=new THREE.MeshLambertMaterial({color:0x2e6b2e});
- const trunks=makeInstanced(trunkGeo,trunkMat,280,true),cans=makeInstanced(canGeo,canMat,280,true);
+ const trunkGeo=new THREE.CylinderGeometry(0.13,0.22,1.7,7);trunkGeo.translate(0,0.85,0);wbScaleUV(trunkGeo,1,1.4);
+ const canGeo=wbScaleUV(wbMerge([wbCone(1.1,1.5,8,1.55),wbCone(.88,1.35,8,2.25),wbCone(.62,1.2,8,2.9),wbCone(.35,.8,7,3.45)]),2,2);
+ const oakGeo=wbScaleUV(wbMerge([wbIco(1,0,2.3,0),wbIco(.78,.65,2.05,.3),wbIco(.78,-.6,2.15,-.25),wbIco(.72,.1,2.95,-.2),wbIco(.65,-.25,2.05,.7),wbIco(.6,.45,2.7,.55)]),2.5,2.5);
+ const trunkMat=new THREE.MeshLambertMaterial({color:0xffffff,map:TX.bark}),canMat=new THREE.MeshLambertMaterial({color:0xffffff,map:TX.leaves});
+ const trunks=makeInstanced(trunkGeo,trunkMat,280,true),cans=makeInstanced(canGeo,canMat,280,true),oaks=makeInstanced(oakGeo,canMat,280,true);
  const cA=new THREE.Color(),cB=new THREE.Color();let ti=0,attempts=0;
  while(ti<280&&attempts<900){attempts++;
   const x=rnd(-160,160),z=rnd(-160,160);let ok=true;
   for(const f of FLATS)if(Math.hypot(x-f.x,z-f.z)<f.r+9){ok=false;break;}
   const h=terrainH(x,z);if(!ok||h<WATER_Y+0.6||h>WATER_Y+11)continue;
-  const s=rnd(0.7,1.7);placeInst(trunks,ti,x,h,z,rnd(0,6.28),s);placeInst(cans,ti,x,h,z,rnd(0,6.28),s);
-  cA.setHex(0x5d4326).offsetHSL(0,0,rnd(-0.08,0.08));cB.setHex(0x2e6b2e).offsetHSL(rnd(-0.04,0.05),0,rnd(-0.08,0.1));
-  trunks.setColorAt(ti,cA);cans.setColorAt(ti,cB);
+  const s=rnd(0.7,1.7),oak=Math.random()<.5;placeInst(trunks,ti,x,h,z,rnd(0,6.28),s,oak?s*1.5:s,s,oak?s*1.5:s);
+  placeInst(oak?oaks:cans,ti,x,h,z,rnd(0,6.28),s);placeInst(oak?cans:oaks,ti,0,-60,0,0,.0001);
+  const v=rnd(.82,1);cA.setRGB(v,v*.97,v*.94);cB.setRGB(rnd(.78,1),rnd(.86,1),rnd(.7,.92));
+  trunks.setColorAt(ti,cA);cans.setColorAt(ti,cB);oaks.setColorAt(ti,cB);
   treeCols.push({x,z,r:0.34*s});ti++;}
- trunks.instanceMatrix.needsUpdate=true;cans.instanceMatrix.needsUpdate=true;trunks.instanceColor.needsUpdate=true;cans.instanceColor.needsUpdate=true;
+ trunks.instanceMatrix.needsUpdate=true;cans.instanceMatrix.needsUpdate=true;oaks.instanceMatrix.needsUpdate=true;trunks.instanceColor.needsUpdate=true;cans.instanceColor.needsUpdate=true;oaks.instanceColor.needsUpdate=true;
  // grass
  const grassGeo=new THREE.ConeGeometry(0.07,0.55,4);grassGeo.translate(0,0.27,0);
  const grassMat=new THREE.MeshLambertMaterial({color:0x4f8a3a});
@@ -743,14 +820,22 @@ function buildCastle(){
  box(2.7,2.9,0.3,mWood,0,1.45,6.1,null,g);box(4,0.4,0.6,mStone,0,0.2,7.5,null,g);
  cyl(0.06,0.06,4,6,mWood,0,8.6,0,g);const flag=new THREE.Mesh(new THREE.PlaneGeometry(1.5,0.9),new THREE.MeshLambertMaterial({color:0xc22,side:THREE.DoubleSide}));flag.position.set(0.75,10.3,0);flag.rotation.y=0.6;flag.castShadow=false;g.add(flag);
  colliders.push({x:gx,z:gz,r:9.6,thick:2.6,gap:Math.atan2(VILLAGE.z-gz,VILLAGE.x-gx),gapHalf:0.34,solid:false});
+ box(1.6,2.6,.2,mWood,0,1.3,3.1,null,g);box(2,.3,.3,mStone,0,2.75,3.12,null,g);
+ colliders.push({x:gx,z:gz,r:3.6,solid:true});WB_DOORS.push({id:'door_hall',kind:'hall',label:'🏰 Great Hall',x:gx,z:gz+4.5,yaw:0});
 }
 function buildVillage(){
  const gx=VILLAGE.x,gz=VILLAGE.z,h=terrainH(gx,gz);const g=new THREE.Group();g.position.set(gx,h,gz);scene.add(g);
  const houses=[[-8,2,0.2],[5,-6,0.9],[-3,-9,2.4],[10,3,4.2],[-11,7,1.7],[0,8,3.3]];
  houses.forEach(hp=>{const x=hp[0],z=hp[1],ry=hp[2];
-  box(4.2,2.6,3.4,mWall,x,1.3,z,ry,g);cone(2.6,1.6,4,mRoof2,x,3.7,z,ry,g);
-  box(0.9,1.7,0.15,mWood,x,z+1.75,z,ry,g);box(0.5,0.5,0.1,mWood,x+1.5,1.8,z+1.7,ry,g);
+  const dr=wbHouse(g,x,z,ry,{w:4.2,d:3.4,h:2.4,roof:(x+z)%2?mRoof:mRoof2,chimney:x>0});
+  WB_DOORS.push({id:'door_house',kind:'house',label:'🏠 House',x:dr.x,z:dr.z,yaw:dr.yaw});
   colliders.push({x:gx+x,z:gz+z,r:2.5,solid:true});});
+ {const tv=wbHouse(g,-13,-8,1.0,{w:7,d:5,h:2.6,wall:mStone,upper:2.2,roof:mRoof,chimney:true,rh:2});
+  colliders.push({x:gx-13,z:gz-8,r:3.9,solid:true});WB_DOORS.push({id:'door_tavern',kind:'tavern',label:'🍺 The Rusty Tankard',x:tv.x,z:tv.z,yaw:tv.yaw});
+  const c=document.createElement('canvas');c.width=256;c.height=96;const x=c.getContext('2d');x.fillStyle='#3a2414';x.fillRect(0,0,256,96);x.strokeStyle='#c8a060';x.lineWidth=6;x.strokeRect(4,4,248,88);
+  x.fillStyle='#f0d890';x.font='bold 30px Georgia,serif';x.textAlign='center';x.fillText('THE RUSTY',128,42);x.fillText('TANKARD',128,80);const t=new THREE.CanvasTexture(c);if('encoding' in t)t.encoding=THREE.sRGBEncoding;
+  const sg=new THREE.Mesh(new THREE.PlaneGeometry(1.8,.68),new THREE.MeshLambertMaterial({map:t,side:THREE.DoubleSide}));sg.position.set(2.3,2.55,2.95);tv.hg.add(sg);
+  box(.08,.08,.6,mWood,2.3,2.95,2.75,0,tv.hg);}
  box(1.4,1,1.4,mStone,2,-7,0.5,0,g);cyl(0.7,0.7,0.4,8,mStone,2,-6.2,0.5,g);cone(1.1,1.1,6,mRoof2,2,-5.4,0.5,null,g);
  colliders.push({x:gx+2,z:gz-7,r:1.1,solid:true});
  const lp=new THREE.MeshLambertMaterial({color:0xffd97a,emissive:0x664400});
@@ -1787,6 +1872,114 @@ function loop(){
  if(!gamePaused)update(dt);
  else{updateSky();drawMini();renderer.render(scene,camera);}
  if(!gamePaused)render();}
+/* ================= rooms you walk into: tavern, the castle's great hall, a village house ================= */
+const INT={cur:null,rooms:{},ret:null,savedDist:10,bg:new THREE.Color(0x140d08)};
+const IBASE={tavern:{x:-150,z:-150},hall:{x:-150,z:-105},house:{x:-105,z:-150}},IY=-40; // rooms sit under the ground (the land is not drawn from below), inside the world's bounds
+function wbFire(g,x,y,z,s){const fl=cone(.38*s,.9*s,7,new THREE.MeshLambertMaterial({color:0xff8a22,emissive:0xff5a00}),x,y,z,null,g);fl.castShadow=false;fires.push({m:fl,base:1});
+ const fl2=cone(.22*s,.6*s,6,new THREE.MeshLambertMaterial({color:0xffe07a,emissive:0xffb020}),x+.05,y-.05,z,null,g);fl2.castShadow=false;fires.push({m:fl2,base:1});return fl}
+function wbSeat(g,x,z,cloth,sitAt){const h=humanoid({cloth,legs:0x3a2f28,skin:pick([0xe8b98a,0xc99a6e,0xf0c8a0])});h.g.position.set(x,-.35,z);h.g.rotation.y=sitAt;
+ h.parts.legL.rotation.x=-1.4;h.parts.legR.rotation.x=-1.4;h.parts.armR.rotation.x=-.9;g.add(h.g);return h}
+function wbRoom(kind){if(INT.rooms[kind])return INT.rooms[kind];const b=IBASE[kind];const g=new THREE.Group();g.position.set(b.x,IY,b.z);scene.add(g);
+ const W=kind==='hall'?16:kind==='tavern'?14:8,D=kind==='hall'?22:kind==='tavern'?11:7,H=kind==='hall'?7:3.6;
+ const floor=new THREE.Mesh(new THREE.PlaneGeometry(W,D),new THREE.MeshLambertMaterial({map:wbTexR(kind==='hall'?'stone':'wood',W,D)}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;g.add(floor);
+ const ceil=new THREE.Mesh(new THREE.PlaneGeometry(W,D),new THREE.MeshLambertMaterial({map:wbTexR('wood',W,D),color:0x8a7a68}));ceil.rotation.x=Math.PI/2;ceil.position.y=H;g.add(ceil);
+ const wm=kind==='hall'?mStone:mWall;
+ box(W,H,.3,wm,0,H/2,-D/2,0,g);box(W,H,.3,wm,0,H/2,D/2,0,g);box(.3,H,D,wm,-W/2,H/2,0,0,g);box(.3,H,D,wm,W/2,H/2,0,0,g);
+ if(kind!=='hall'){box(W-.4,1,.12,mWood,0,.5,-D/2+.2,0,g);box(W-.4,1,.12,mWood,0,.5,D/2-.2,0,g);box(.12,1,D-.4,mWood,-W/2+.2,.5,0,0,g);box(.12,1,D-.4,mWood,W/2-.2,.5,0,0,g)}
+ for(let z=-D/2+1.5;z<D/2;z+=2.5)box(W-.3,.3,.3,mWood,0,H-.15,z,0,g);
+ box(1.3,2.3,.14,mWood,0,1.15,D/2-.2,0,g);
+ const lights=[],its=[],cols=[];const L=(c,i,dist,x,y,z)=>{const l=new THREE.PointLight(c,0,dist,1.6);l.position.set(x,y,z);l.userData.i=i;g.add(l);lights.push(l);return l};
+ const IT=(id,label,x,z)=>its.push({id,label,x:b.x+x,z:b.z+z});
+ const COL=(x,z,r)=>cols.push({x:b.x+x,z:b.z+z,r});
+ // fireplace on the right wall
+ const fx=W/2-.55;box(1,H*.75,2.8,mStone,fx,H*.375,kind==='hall'?-4:-1,0,g);box(1.02,1.2,1.5,mDark,fx-.02,.6,kind==='hall'?-4:-1,0,g);
+ wbFire(g,fx-.35,.5,kind==='hall'?-4:-1,1.2);L(0xff8a3a,1.7,kind==='hall'?16:12,fx-1.2,1.2,kind==='hall'?-4:-1);COL(fx,kind==='hall'?-4:-1,1.4);
+ if(kind==='tavern'){
+  // the bar along the back wall, shelves of bottles, barrels
+  box(6,1.1,.8,mWood,-2.5,.55,-D/2+2.2,0,g);box(6.3,.12,1.05,mWood,-2.5,1.15,-D/2+2.2,0,g);COL(-4.2,-D/2+2.2,.9);COL(-2.5,-D/2+2.2,.9);COL(-.8,-D/2+2.2,.9);
+  for(let s=0;s<3;s++){box(5.5,.08,.35,mWood,-2.5,1.4+s*.6,-D/2+.35,0,g);for(let k=0;k<9;k++){const bt=cyl(.06,.06,.3,6,new THREE.MeshLambertMaterial({color:pick([0x2e6b2e,0x6a2a1a,0x8a6a2a,0x3a4a8a]),emissive:0x111111}),-4.9+k*.6+Math.random()*.2,1.6+s*.6,-D/2+.35,g);bt.castShadow=false}}
+  for(const p of[[-W/2+.8,-D/2+.8],[-W/2+.8,-D/2+1.9],[-W/2+1.9,-D/2+.8]]){cyl(.45,.45,1,10,mWood,p[0],.5,p[1],g);COL(p[0],p[1],.5)}
+  const keep=humanoid({cloth:0x7a3a20,legs:0x3a2f28});keep.g.position.set(-2.5,0,-D/2+1.2);g.add(keep.g);
+  IT('in_bar','🍺 Barkeep',-2.5,-D/2+3);
+  // round tables with stools, mugs and patrons
+  const tabs=[[-3.5,1],[1.5,-.5],[1,3],[-4,3.6]];
+  tabs.forEach((t,i)=>{cyl(.9,.9,.08,14,mWood,t[0],.8,t[1],g);cyl(.1,.14,.8,8,mWood,t[0],.4,t[1],g);COL(t[0],t[1],1.05);
+   for(let k=0;k<3;k++){const a=k/3*6.28+i,sx=t[0]+Math.cos(a)*1.35,sz=t[1]+Math.sin(a)*1.35;cyl(.28,.28,.06,10,mWood,sx,.5,sz,g);cyl(.05,.05,.5,6,mWood,sx,.25,sz,g);
+    if((i+k)%2===0)wbSeat(g,sx,sz,pick([0x2f5a8a,0x6a5a2a,0x3a6a3a,0x7a2a4a]),Math.atan2(t[0]-sx,t[1]-sz)+Math.PI)}
+   cyl(.08,.07,.16,8,new THREE.MeshLambertMaterial({color:0xc8a060}),t[0]+.2,.92,t[1],g)});
+  IT('in_dice','🎲 Dice',1.5,-.5+1.4);IT('in_fire','🔥 Rest by the fire',fx-1.5,-1);
+  // lanterns hanging from the beams
+  for(const p of[[-3,0],[2,2]]){cyl(.02,.02,.8,4,mWood,p[0],H-.6,p[1],g);const ln=mesh(sphGeo,new THREE.MeshLambertMaterial({color:0xffd97a,emissive:0xffa030}),p[0],H-1.1,p[1]);ln.scale.setScalar(.35);ln.castShadow=false;g.add(ln);L(0xffc070,.9,9,p[0],H-1.2,p[1])}
+  // the sign
+ }else if(kind==='hall'){
+  // pillars, banners, the long table and the throne
+  for(const sx of[-1,1])for(let z=-8;z<=6;z+=4.5){cyl(.45,.5,H,10,mStoneD,sx*5.2,H/2,z,g);COL(sx*5.2,z,.6);
+   const ban=new THREE.Mesh(new THREE.PlaneGeometry(1,2.4),new THREE.MeshLambertMaterial({color:0x9a1f1f,side:THREE.DoubleSide}));ban.position.set(sx*(W/2-.2),H-2,z+2.2);ban.rotation.y=sx>0?-Math.PI/2:Math.PI/2;g.add(ban)}
+  box(2,.12,10,mWood,0,.9,0,0,g);for(const sx of[-.8,.8])for(const sz of[-4.5,4.5])box(.15,.9,.15,mWood,sx,.45,sz,0,g);COL(0,-3,1.3);COL(0,0,1.3);COL(0,3,1.3);
+  for(let z=-4;z<=4;z+=2){box(.5,.45,.5,mWood,-1.6,.22,z,0,g);box(.5,.45,.5,mWood,1.6,.22,z,0,g)}
+  box(4,.5,3,mStone,0,.25,-D/2+2,0,g);box(1.4,2.4,.3,mWood,0,1.7,-D/2+1.2,0,g);box(1.4,.2,1.1,new THREE.MeshLambertMaterial({color:0x8a1a1a}),0,.95,-D/2+1.6,0,g);
+  const lord=humanoid({cloth:0x5a1a6a,legs:0x2a2a2a,helmet:false});lord.g.position.set(0,.5,-D/2+2.6);g.add(lord.g);COL(0,-D/2+2,2);
+  IT('in_lord','👑 Lord',0,-D/2+4.3);IT('in_arms','⚔ Armoury',-W/2+1.4,3);
+  box(.3,2,2.4,mWood,-W/2+.4,1,3,0,g);for(let k=0;k<4;k++){const sw=box(.08,1.5,.12,new THREE.MeshLambertMaterial({color:0xc8ccd4}),-W/2+.6,1.2,2.1+k*.6,0,g);sw.rotation.z=.08}
+  for(const p of[[0,-5],[0,3]]){const ch=cyl(1.2,1.2,.12,12,mWood,p[0],H-1.5,p[1],g);for(let k=0;k<6;k++){const a=k/6*6.28;const c=cyl(.05,.05,.25,5,new THREE.MeshLambertMaterial({color:0xfff2d0,emissive:0xffc060}),p[0]+Math.cos(a)*1.1,H-1.3,p[1]+Math.sin(a)*1.1,g);c.castShadow=false}L(0xffd090,1.2,16,p[0],H-1.8,p[1])}
+ }else{
+  // a home: bed, chest, table, a pot on the hearth
+  box(1.6,.45,2.4,mWood,-W/2+1.1,.22,-D/2+1.5,0,g);box(1.4,.18,2.1,new THREE.MeshLambertMaterial({color:0xd8d0c0}),-W/2+1.1,.53,-D/2+1.6,0,g);box(1.4,.25,.5,new THREE.MeshLambertMaterial({color:0x8a3a3a}),-W/2+1.1,.62,-D/2+.7,0,g);COL(-W/2+1.1,-D/2+1.5,1.3);
+  box(1,.6,.6,mWood,W/2-1.6,.3,-D/2+.6,0,g);box(1.05,.08,.65,mWood,W/2-1.6,.62,-D/2+.6,0,g);COL(W/2-1.6,-D/2+.6,.7);
+  box(1.6,.08,1,mWood,-.3,.8,1,0,g);for(const sx of[-.6,.6])for(const sz of[-.35,.35])box(.08,.8,.08,mWood,-.3+sx,.4,1+sz,0,g);COL(-.3,1,1);
+  L(0xffc070,.8,8,0,H-.8,0);
+  IT('in_bed','🛏 Sleep',-W/2+2.2,-D/2+1.5);IT('in_chest','📦 Chest',W/2-1.6,-D/2+1.4);
+ }
+ IT('in_exit','🚪 Leave',0,D/2-1);
+ const R={kind,g,W,D,H,b,lights,its,cols,spawn:{x:b.x,z:b.z+D/2-1.8}};
+ INT.rooms[kind]=R;return R}
+function wbEnter(kind,ret){if(gamePaused||player.dead)return;const R=wbRoom(kind);INT.cur=R;INT.ret=ret;
+ player.pos.x=R.spawn.x;player.pos.z=R.spawn.z;player.pos.y=IY;player.faceYaw=0;
+ camYaw=camYawT=0;INT.savedDist=camDistT;camDistT=camDist=Math.min(camDistT,3.4);INT.savedPitch=camPitchT;camPitchT=camPitch=.3;
+ R.lights.forEach(l=>{l.intensity=l.userData.i});
+ for(const u of units){u.pos.x=R.spawn.x+rnd(-1,1);u.pos.z=R.spawn.z+rnd(-.5,.5);if(u.g)u.g.visible=false}
+ sfx.pickup();notify(kind==='tavern'?'🍺 The Rusty Tankard':kind==='hall'?'🏰 The Great Hall':'🏠 Home')}
+function wbLeave(){const R=INT.cur;if(!R)return;INT.cur=null;R.lights.forEach(l=>{l.intensity=0});const r=INT.ret;
+ player.pos.x=r.x;player.pos.z=r.z;player.faceYaw=r.yaw+Math.PI;camYaw=camYawT=r.yaw+Math.PI;camDistT=INT.savedDist||10;camPitchT=INT.savedPitch||.78;
+ for(const u of units){u.pos.x=r.x+rnd(-2,2);u.pos.z=r.z+rnd(-2,2);if(u.g)u.g.visible=true}
+ sfx.pickup()}
+let wbChestDay=-1,wbFireT=0;
+function wbAct(id){const day=Math.floor(gameTime/DAYLEN);
+ if(id==='in_exit'){wbLeave();return}
+ if(id==='in_bar'){showPanel('<h2>🍺 The Rusty Tankard</h2><p>"What\'ll it be, traveller?"</p>'+
+  '<button class="btn gold" onclick="wbDo(\'ale\')">🍺 Ale — 5g (+30 HP)</button><button class="btn gold" onclick="wbDo(\'stew\')">🍲 Stew — 12g (full HP)</button>'+
+  '<button class="btn" onclick="wbDo(\'room\')">🛏 Rent a room — 20g (sleep till morning)</button><button class="btn" onclick="wbDo(\'rumor\')">👂 Hear a rumour — 3g</button><button class="btn gray" onclick="leavePanel()">Close</button>');return}
+ if(id==='in_dice'){showPanel('<h2>🎲 Dice</h2><p>Roll against the old soldier. Win double your stake.</p><button class="btn gold" onclick="wbDo(\'dice10\')">Bet 10g</button><button class="btn gold" onclick="wbDo(\'dice50\')">Bet 50g</button><button class="btn gray" onclick="leavePanel()">Close</button>');return}
+ if(id==='in_fire'){if(gameTime-wbFireT<30){notify('🔥 You are already warm');return}wbFireT=gameTime;hp=Math.min(maxhp,hp+maxhp*.35);stamina=100;notify('🔥 You rest by the fire');sfx.level();return}
+ if(id==='in_bed'){hp=maxhp;stamina=100;dayT=DAYLEN*.27;gameTime+=DAYLEN*.4;notify('🛏 You wake at dawn, rested');sfx.level();try{saveGame()}catch(e){}return}
+ if(id==='in_chest'){if(wbChestDay===day){notify('📦 Empty for today');return}wbChestDay=day;const g=5+Math.floor(Math.random()*16);gold+=g;if(Math.random()<.35){items.potion=(items.potion||0)+1;notify('📦 +'+g+'g and a potion')}else notify('📦 +'+g+'g');sfx.coin();return}
+ if(id==='in_lord'){talkTo('steward');return}
+ if(id==='in_arms'){openShop();return}}
+window.wbDo=function(a){const pay=n=>{if(gold<n){notify('💰 Not enough gold');return false}gold-=n;sfx.coin();return true};
+ if(a==='ale'&&pay(5)){hp=Math.min(maxhp,hp+30);notify('🍺 +30 HP')}
+ else if(a==='stew'&&pay(12)){hp=maxhp;notify('🍲 Full health')}
+ else if(a==='room'&&pay(20)){hp=maxhp;stamina=100;dayT=DAYLEN*.27;gameTime+=DAYLEN*.4;notify('🛏 You wake at dawn');try{saveGame()}catch(e){}}
+ else if(a==='rumor'&&pay(3)){notify(pick(['👂 Bandits camp to the east, past the river.','👂 The arena pays well for a champion.','👂 The castle steward needs a strong arm.','👂 Wolves come out at night near the ruins.','👂 A merchant was robbed on the north road.']))}
+ else if(a==='dice10'||a==='dice50'){const n=a==='dice10'?10:50;if(pay(n)){const me=1+Math.floor(Math.random()*6)+1+Math.floor(Math.random()*6),him=1+Math.floor(Math.random()*6)+1+Math.floor(Math.random()*6);
+  if(me>him){gold+=n*2;notify('🎲 '+me+' vs '+him+' — you win '+(n*2)+'g')}else if(me===him){gold+=n;notify('🎲 '+me+' vs '+him+' — a draw')}else notify('🎲 '+me+' vs '+him+' — you lose')}}
+ leavePanel();updateHUD()};
+/* hooks: the room's floor and walls, a camera that stays inside, the room's own things to use */
+{const _up=updatePlayer;updatePlayer=function(dt){_up(dt);const R=INT.cur;if(!R||!player)return;const p=player.pos,rr=player.radius||.4;
+  p.y=IY;p.x=clamp(p.x,R.b.x-R.W/2+.5,R.b.x+R.W/2-.5);p.z=clamp(p.z,R.b.z-R.D/2+.5,R.b.z+R.D/2-.5);
+  for(const c of R.cols){const dx=p.x-c.x,dz=p.z-c.z,d=Math.hypot(dx,dz),m=c.r+rr;if(d<m&&d>1e-4){p.x=c.x+dx/d*m;p.z=c.z+dz/d*m}}
+  player.g.position.set(p.x,p.y,p.z)}}
+{const _uc=updateCamera;updateCamera=function(dt){_uc(dt);const R=INT.cur;if(!R)return;const c=camera.position;
+  c.x=clamp(c.x,R.b.x-R.W/2+.35,R.b.x+R.W/2-.35);c.z=clamp(c.z,R.b.z-R.D/2+.35,R.b.z+R.D/2-.35);c.y=clamp(c.y,IY+.6,IY+R.H-.3);
+  camera.lookAt(player.pos.x,player.pos.y+1.4,player.pos.z)}}
+{const _ue=updateEnemy;updateEnemy=function(e,dt){if(INT.cur)return;_ue(e,dt)}}
+{const _uu=updateUnit;updateUnit=function(u,dt,i){if(INT.cur)return;_uu(u,dt,i)}}
+{const _us=updateSky;updateSky=function(){_us();if(!INT.cur)return;scene.background=INT.bg;scene.fog.color.copy(INT.bg);sun.intensity=0;hemi.intensity=.3;playerLight.intensity=.5;stars.material.opacity=0}}
+{const _ia=interactables;interactables=function(){if(INT.cur)return INT.cur.its.slice();const l=_ia();for(const d of WB_DOORS)l.push(d);return l}}
+{const _di=doInteract;doInteract=function(){if(gamePaused||player.dead)return;const it=currentInteract();
+  if(it&&it.id.indexOf('door_')===0){wbEnter(it.kind,{x:it.x,z:it.z,yaw:it.yaw});return}
+  if(it&&it.id.indexOf('in_')===0){wbAct(it.id);return}
+  _di()}}
+{const _cs=checkSettlementEntry;checkSettlementEntry=function(){if(INT.cur)return;_cs()}}
 /* ================= boot ================= */
 let __wbBooted=false;
 function boot(){
@@ -39812,7 +40005,7 @@ const Drift3D={
  /* a strip of road from z0 going back over `segs` pieces, x = centre + offset, half width hw */
  ribbon(color,hw,ox,y,emissive){const segs=this.SEGS;const g=new THREE.BufferGeometry();
   g.setAttribute("position",new THREE.BufferAttribute(new Float32Array((segs+1)*6),3));
-  const idx=[];for(let i=0;i<segs;i++){const a=2*i,b=a+1,c=a+2,d=a+3;idx.push(a,c,b,b,c,d)}g.setIndex(idx);
+  const idx=[];for(let i=0;i<segs;i++){const a=2*i,b=a+1,c=a+2,d=a+3;idx.push(a,b,c,b,d,c)}g.setIndex(idx);
   const m=emissive?new THREE.MeshBasicMaterial({color}):new THREE.MeshStandardMaterial({color,metalness:.35,roughness:.65});
   const mesh=new THREE.Mesh(g,m);mesh.frustumCulled=false;mesh.userData={hw,ox,y};this.scene.add(mesh);return mesh},
  ribbonFill(mesh,z0){const p=mesh.geometry.attributes.position.array,{hw,ox,y}=mesh.userData;
