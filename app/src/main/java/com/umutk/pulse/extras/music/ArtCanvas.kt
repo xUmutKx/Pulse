@@ -539,10 +539,17 @@ fun SpotifyLoginDialog(onDone: (String?) -> Unit) {
         if (page != "web") return@LaunchedEffect
         while (page == "web") { cookieNow()?.let { tryCookie(it); return@LaunchedEffect }; kotlinx.coroutines.delay(1000) }
     }
-    // back from the browser with the cookie copied: it is taken at once
+    // a Spotify session the app already holds (signed in in Pulse's browser or on the sign-in screen): taken as it is, no second sign-in
+    val start = androidx.compose.runtime.remember { ArtCanvas.spDc(ctx) }
+    fun takeSession(): Boolean {
+        val v = cookieNow() ?: ArtCanvas.spDc(ctx).takeIf { it.isNotBlank() && it != start } ?: return false
+        ArtCanvas.setSpDc(ctx, v); state = ""; onDone(v); return true
+    }
+    LaunchedEffect(Unit) { takeSession() }
+    // back from the sign-in screen or the browser: the session (or a copied cookie) is taken at once
     val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     androidx.compose.runtime.DisposableEffect(owner) {
-        val o = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME && page == "menu" && state != "checking") fromClip()?.let { typed = it; tryCookie(it) } }
+        val o = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME && page == "menu" && state != "checking" && !takeSession()) fromClip()?.let { typed = it; tryCookie(it) } }
         owner.lifecycle.addObserver(o); onDispose { owner.lifecycle.removeObserver(o) }
     }
     androidx.activity.compose.BackHandler(enabled = page != "menu") { page = "menu" }
@@ -602,8 +609,9 @@ fun SpotifyLoginDialog(onDone: (String?) -> Unit) {
                         com.umutk.pulse.PIcon(icon, if (fill) Color.Black else Color.White, 20.dp)
                         androidx.compose.material3.Text(label, color = if (fill) Color.Black else Color.White, fontSize = 15.sp, modifier = Modifier.padding(start = 8.dp))
                     }
-                    big("person", tr("Sign in inside Pulse", "Pulse içinde giriş yap"), true) { CookieManager.getInstance().removeAllCookies(null); state = ""; page = "web" }
-                    big("globe", tr("Sign in in the browser", "Tarayıcıda giriş yap"), false) { runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+                    big("person", tr("Sign in inside Pulse", "Pulse içinde giriş yap"), true) { state = ""; runCatching { ctx.startActivity(android.content.Intent(ctx, SpotifyLoginActivity::class.java)) } }
+                    // Pulse's own browser shares the app's cookie jar: signing in there is enough, the session is read when this comes back
+                    big("globe", tr("Sign in in the browser", "Tarayıcıda giriş yap"), false) { runCatching { ctx.startActivity(android.content.Intent().setClassName(ctx, "com.umutk.pulse.ExtraToolActivity").putExtra("route", "browser").putExtra("browser_url", "https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
                     big("info", tr("How do I get the cookie?", "Çerez nasıl alınır?"), false) { page = "help" }
                     androidx.compose.foundation.text.BasicTextField(typed, { typed = it }, singleLine = true,
                         textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 14.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
