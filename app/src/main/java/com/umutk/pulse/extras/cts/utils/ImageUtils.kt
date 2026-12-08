@@ -27,6 +27,18 @@ import java.io.File
 import java.io.FileOutputStream
 
 object ImageUtils {
+    /**
+     * The accessibility screenshot comes back in the first landscape's way even when the phone is turned the other way (and upright when
+     * held upside down): that capture is turned half a circle, so it reads the right way up.
+     */
+    fun uprightShot(context: Context, b: Bitmap): Bitmap {
+        val rot = runCatching {
+            (context.getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager).getDisplay(android.view.Display.DEFAULT_DISPLAY).rotation
+        }.getOrDefault(0)
+        if (rot != android.view.Surface.ROTATION_270 && rot != android.view.Surface.ROTATION_180) return b
+        return runCatching { Bitmap.createBitmap(b, 0, 0, b.width, b.height, android.graphics.Matrix().apply { postRotate(180f) }, true) }.getOrDefault(b)
+    }
+
     private const val SCREENSHOT_FILENAME = "screenshot.png"
 
     fun saveBitmap(context: Context, bitmap: Bitmap, fileName: String = SCREENSHOT_FILENAME): String {

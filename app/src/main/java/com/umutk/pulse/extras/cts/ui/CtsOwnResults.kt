@@ -572,6 +572,8 @@ private val ctsUiWords = setOf("AI Mode", "All", "Images", "Videos", "News", "Sh
     "Copy", "Select all", "Search", "Listen", "Kopyala", "Tümünü seç", "Ara", "Dinle", "Show more", "Show all", "Daha fazla göster", "Tümünü göster",
     "Thank you", "Teşekkürler", "Good response", "Bad response", "Iyi yanıt", "Kötü yanıt")
 
+private val CTS_FAIL = Regex("(olu[şs]turulamad|olu[şs]turam[ıi]yor|kullan[ıi]lam[ıi]yor|bir [şs]eyler ters|bir hata olu[şs]tu|couldn.t (generate|create)|can.t (generate|create)|unable to (generate|create)|not available (right now|for this)|something went wrong|an error occurred|try again later|tekrar deneyin|no response (is )?available|try asking something else|yan[ıi]t (yok|mevcut de[ğg]il)|ba[şs]ka bir [şs]ey sormay[ıi])", RegexOption.IGNORE_CASE)
+
 /** Reads the answer from [w] (loaded with [url]) every moment until it stops growing; gives up (failed) after about 20 seconds with nothing. */
 @Composable
 internal fun rememberCtsAnswer(w: WebView?, url: String, q: String): CtsAnswer {
@@ -605,7 +607,11 @@ internal fun rememberCtsAnswer(w: WebView?, url: String, q: String): CtsAnswer {
                 val l = (0 until a.length()).mapNotNull { k -> a.optJSONObject(k)?.let { o -> o.optString("h").takeIf { it.startsWith("http") }?.let { it to o.optString("t") } } }.distinctBy { it.first }
                 if (l.isNotEmpty()) sources = l
             }
-            val (raw, got) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { val r = ctsJoinBits(parts[0]); r to ctsCleanAnswer(r) }
+            val (raw, got0c) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { val r = ctsJoinBits(parts[0]); r to ctsCleanAnswer(r) }
+            // Google sometimes writes the answer and then swaps it for "couldn't create an answer": the failure lines never replace
+            // an answer already read, and a page with only that line keeps waiting (the other source takes over)
+            val got = got0c.split('\n').filterNot { CTS_FAIL.containsMatchIn(it) && it.length < 160 }.joinToString("\n").trim()
+            if (got.length < 40 && CTS_FAIL.containsMatchIn(got0c) && text.isNotEmpty()) { finish(); return@LaunchedEffect }
             // while Google is still thinking (only its short steps on the page, no full sentence yet) the box keeps loading; a short answer
             // that stays the same for a few reads is the answer
             if (raw == lastRaw) rawSame++ else rawSame = 0; lastRaw = raw

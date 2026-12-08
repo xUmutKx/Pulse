@@ -97,8 +97,12 @@ object ClipStore {
     private fun originalGone(c: Context, src: String): Boolean = runCatching {
         val u = Uri.parse(src)
         when (u.scheme) {
-            "file" -> !File(u.path.orEmpty()).exists()
-            "content" -> c.contentResolver.query(u, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { it.count == 0 } ?: false
+            // a screenshot is first written as ".pending-<time>-name" and renamed when done: the finished name counts as the same picture
+            "file" -> { val f = File(u.path.orEmpty()); !f.exists() && !File(f.parentFile, f.name.replace(Regex("^\\.(pending|trashed)-\\d+-"), "")).exists() && !f.name.startsWith(".pending-") }
+            // only the gallery's own items can be asked: a screenshot's share link (System UI, a screenshot app) stops answering after a while, and the
+            // picture is not gone because of that (the screenshots left the clipboard as soon as its list was opened)
+            "content" -> u.authority == android.provider.MediaStore.AUTHORITY &&
+                (c.contentResolver.query(u, arrayOf(android.provider.MediaStore.MediaColumns._ID), null, null, null)?.use { it.count == 0 } ?: false)
             else -> false
         }
     }.getOrDefault(false)

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -386,8 +387,10 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
                     delay(1500)
                 }
             }
-            if (!pictureWords.isNullOrEmpty()) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.Top) {
-                Box(Modifier.weight(.42f).aspectRatio(bmp.width.toFloat() / bmp.height.coerceAtLeast(1))) {
+            // the answer has the whole width; the picture (already at the top) comes back only small, under it, when the answer uses words read from it
+            CtsAiBody(ans, q, seen, aiTall) { retry++; aiView?.url?.let { u -> aiView?.loadUrl(u) } }
+            if (!pictureWords.isNullOrEmpty() && lit.isNotEmpty() && aiTall) {
+                Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).heightIn(max = 160.dp).aspectRatio(bmp.width.toFloat() / bmp.height.coerceAtLeast(1))) {
                     Image(bmp.asImageBitmap(), null, Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.FillBounds)
                     androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
                         val sx = size.width / bmp.width; val sy = size.height / bmp.height
@@ -398,9 +401,7 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
                         }
                     }
                 }
-                Spacer(Modifier.width(10.dp))
-                Box(Modifier.weight(.58f)) { CtsAiBody(ans, q, seen, aiTall) { retry++; aiView?.url?.let { u -> aiView?.loadUrl(u) } } }
-            } else CtsAiBody(ans, q, seen, aiTall) { retry++; aiView?.url?.let { u -> aiView?.loadUrl(u) } }
+            }
             if (ans.text.isNotEmpty()) CtsFollowUps(q, ans.text, turkish, makeWeb)
         }
         // what Lens finds for the same picture

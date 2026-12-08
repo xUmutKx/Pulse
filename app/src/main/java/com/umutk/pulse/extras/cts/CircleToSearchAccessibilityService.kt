@@ -1244,12 +1244,13 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
                             }
 
                             // Copy to software bitmap
-                            val copy = bitmap.copy(Bitmap.Config.ARGB_8888, false)
+                            val copy0 = bitmap.copy(Bitmap.Config.ARGB_8888, false)
                             hardwareBuffer.close() // Close buffer after copy
 
-                            if (copy == null) {
+                            if (copy0 == null) {
                                 return
                             }
+                            val copy = com.umutk.pulse.extras.cts.utils.ImageUtils.uprightShot(this@CircleToSearchAccessibilityService, copy0)
                             
                             // Store in Repository (In-Memory)
                             BitmapRepository.setScreenshot(copy)
@@ -2493,7 +2494,7 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
                         }
                         val copy = bitmap.copy(Bitmap.Config.ARGB_8888, false)
                         hardwareBuffer.close()
-                        if (copy != null) onCaptured(copy)
+                        if (copy != null) onCaptured(com.umutk.pulse.extras.cts.utils.ImageUtils.uprightShot(this@CircleToSearchAccessibilityService, copy))
                     } catch (e: Exception) {
                         e.printStackTrace()
                     }
