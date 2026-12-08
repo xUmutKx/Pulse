@@ -92,6 +92,25 @@ object SongId {
         return null
     }
 
+    /** Who listens when Pulse found nothing: Shazam first, then Google's song search (the Google app, else the system's music search), then any other recogniser. */
+    fun fallback(c: Context): Pair<String, Intent>? {
+        val pm = c.packageManager
+        fun has(pkg: String) = runCatching { pm.getPackageInfo(pkg, 0) }.isSuccess
+        for (pkg in listOf("com.shazam.android", "com.shazam.encore.android")) if (has(pkg)) {
+            val i = Intent("com.shazam.android.intent.actions.START_TAGGING").setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (i.resolveActivity(pm) != null) return "Shazam" to i
+            pm.getLaunchIntentForPackage(pkg)?.let { return "Shazam" to it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+        }
+        val g = "com.google.android.googlequicksearchbox"
+        if (has(g)) {
+            val i = Intent("com.google.android.googlequicksearchbox.MUSIC_SEARCH").setPackage(g).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (i.resolveActivity(pm) != null) return "Google" to i
+        }
+        val any = Intent("com.google.android.googlequicksearchbox.MUSIC_SEARCH").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (any.resolveActivity(pm) != null) return "Google" to any
+        return installed(c)
+    }
+
     /** Records [seconds] of the microphone as a 16 kHz mono WAV (needs the microphone permission). Runs on the calling thread. */
     @Suppress("MissingPermission")
     fun record(seconds: Int = 8): ByteArray? {
@@ -302,7 +321,15 @@ internal fun SongIdTool() {
             }
             r.getOrNull()?.let { m -> SongHistory.add(ctx, m); history = SongHistory.all(ctx) }
             busy = false; level = 0f
-            r.onSuccess { m -> result = m; if (m == null && !cancel) note = tr("No match", "Eşleşme yok") }
+            r.onSuccess { m ->
+                result = m
+                if (m == null && !cancel) {
+                    // nothing found here: the phone's own recogniser listens next, Shazam when it is installed, else Google's song search
+                    val hand = SongId.fallback(ctx)
+                    if (hand != null && runCatching { ctx.startActivity(hand.second) }.isSuccess) note = tr("No match, asking ", "Eşleşme yok, soruluyor: ") + hand.first
+                    else note = tr("No match", "Eşleşme yok")
+                }
+            }
                 .onFailure { note = tr("No connection", "Bağlantı yok") }
         }
     }
