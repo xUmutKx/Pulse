@@ -53,6 +53,8 @@ private val SpotiTile = Color(0xFF2A2A2A)
 fun SpotiBackdrop(art: androidx.compose.ui.graphics.ImageBitmap? = null, url: String? = null, modifier: Modifier = Modifier) {
     val tone = spotiTone()
     Box(modifier.fillMaxSize().background(if (tone == "black") Color.Black else Color(0xFF121212))) {
+        // Spotify's colours: the cover's own colour fading into its near-black
+        if (tone == "spotify" && art != null) { val c = androidx.compose.runtime.remember(art) { com.umutk.pulse.extras.music.looks.spotiCoverColour(art) }; Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(0f to c, .6f to Color(0xFF121212)))) }
         if (tone == "blended" && (art != null || url != null)) {
             if (art != null) androidx.compose.foundation.Image(art, null, Modifier.fillMaxSize().blur(40.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
             else coil.compose.AsyncImage(url, null, Modifier.fillMaxSize().blur(40.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)

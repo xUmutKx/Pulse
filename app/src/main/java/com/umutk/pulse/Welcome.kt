@@ -350,6 +350,7 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
+    "music" to tr("Music: Spotify look next to BitChord, and a Wrapped style in the recap.", "Müzik: BitChord yanında Spotify görünümü ve özette Wrapped tarzı."),
     "download" to tr("Installer: the morphing Material loader is back in AMOLED; white tick.", "Yükleyici: şekil değiştiren Material yükleyici AMOLED'de geri; tik beyaz."),
     "search" to tr("Circle to Search: smoother, frees memory on close, AI loads while thinking, dotted numbers are not phones.", "Ekranda ara: daha akıcı, kapanınca bellek boşalır, AI düşünürken yükleniyor, noktalı sayılar telefon sanılmaz."),
     "keyboard" to tr("Keyboard: e-mail and sentence words back in an empty field; e-mail on two lines.", "Klavye: boş alanda e-posta ve cümle kelimeleri geri; e-posta iki satırda."),

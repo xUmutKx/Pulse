@@ -96,7 +96,7 @@ import com.umutk.pulse.tr
 import kotlinx.coroutines.delay
 
 /** The four looks, in switcher order. Material is the default. */
-private enum class MusicLook(val label: String) { MATERIAL("Material"), POWERAMP("Poweramp"), WINAMP("Winamp"), WMP("Windows Media Player"), SKINS("Media skins"), BITCHORD("BitChord"), LYRICS("Lyrics"), CASSETTE("Cassette"), IPOD("iPod"), TURNTABLE("Turntable"), SONIC("Sonic") }
+private enum class MusicLook(val label: String) { MATERIAL("Material"), POWERAMP("Poweramp"), WINAMP("Winamp"), WMP("Windows Media Player"), SKINS("Media skins"), BITCHORD("BitChord"), SPOTIFY("Spotify"), LYRICS("Lyrics"), CASSETTE("Cassette"), IPOD("iPod"), TURNTABLE("Turntable"), SONIC("Sonic") }
 
 private fun prefs(c: Context) = c.getSharedPreferences("music_hub", Context.MODE_PRIVATE)
 
@@ -210,12 +210,12 @@ private fun MusicHubBody(onBack: () -> Unit) {
         // one layer: the blurred cover itself, dimmed by its alpha
         // Poweramp draws its own backdrop on the now-playing page, so this one is for the other looks only
         // the song's real moving art (Apple Music motion art, Spotify Canvas; as in BitChord) behind every look, else the blurred cover
-        val realCanvas = if (artBg && look != MusicLook.POWERAMP && look != MusicLook.BITCHORD && MusicSettings.videoCanvas(ctx)) rememberArtCanvas(st.current?.title, st.current?.artist, st.current?.album, st.current?.path) else null
+        val realCanvas = if (artBg && look != MusicLook.POWERAMP && look != MusicLook.BITCHORD && look != MusicLook.SPOTIFY && MusicSettings.videoCanvas(ctx)) rememberArtCanvas(st.current?.title, st.current?.artist, st.current?.album, st.current?.path) else null
         if (realCanvas != null) ArtCanvasLayer(realCanvas, st.isPlaying, Modifier.fillMaxSize())
-        else if (artBg && cover != null && look != MusicLook.POWERAMP && look != MusicLook.BITCHORD) Image(cover, null, Modifier.fillMaxSize().blur(40.dp).alpha(.45f), contentScale = ContentScale.Crop)
+        else if (artBg && cover != null && look != MusicLook.POWERAMP && look != MusicLook.BITCHORD && look != MusicLook.SPOTIFY) Image(cover, null, Modifier.fillMaxSize().blur(40.dp).alpha(.45f), contentScale = ContentScale.Crop)
         // the Material look (its library and its player sheet) and Poweramp take the whole window: no inset, so the library seen under the
         // player while it is pulled down is the same one that stays when it closes (it used to jump in by the inset and lose the cover)
-        val fullNow = look == MusicLook.POWERAMP || look == MusicLook.MATERIAL || look == MusicLook.BITCHORD || (look == MusicLook.WMP && prefs(ctx).getBoolean("wmp12", true))
+        val fullNow = look == MusicLook.POWERAMP || look == MusicLook.MATERIAL || look == MusicLook.BITCHORD || look == MusicLook.SPOTIFY || (look == MusicLook.WMP && prefs(ctx).getBoolean("wmp12", true))
         Column(Modifier.fillMaxSize().padding(horizontal = if (fullNow) 0.dp else 12.dp, vertical = if (fullNow) 0.dp else 8.dp)) {
             // the Winamp look has no bar: its window starts at the top and its SET button sits in the window
             Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -224,6 +224,7 @@ private fun MusicHubBody(onBack: () -> Unit) {
                     lyrics && look != MusicLook.WINAMP -> LyricsPanel(st.current, rememberPosition(engine, st).value.first, Modifier.fillMaxSize(), onSeek = { engine.seekTo(it) })
                     look == MusicLook.MATERIAL -> MaterialPlayer(engine, library, Modifier.fillMaxSize(), artBackground = artBg, onNowPlaying = { nowPlaying = it }, onNoise = { noiseOpen = true }, onRadio = { radioOpen = true }, onRecap = { recapGate { recapOpen = true } }, onSettings = { settingsOpen = true })
                     look == MusicLook.BITCHORD -> com.umutk.pulse.extras.music.looks.BitChordPlayer(engine, library, Modifier.fillMaxSize(), onSettings = { settingsOpen = true })
+                    look == MusicLook.SPOTIFY -> com.umutk.pulse.extras.music.looks.SpotiPlayer(engine, library, Modifier.fillMaxSize(), onSettings = { settingsOpen = true }, onRecap = { MusicNav.yearRecap = true })
                     look == MusicLook.POWERAMP -> PowerampPage(engine, library, artBg, ctx, onSettings = { settingsOpen = true })
                     look == MusicLook.WINAMP -> com.umutk.pulse.extras.music.winamp.WinampScreen(engine, st, onAdd = { pick.launch(arrayOf("audio/*")) }, modifier = Modifier.fillMaxSize(), onGetSkins = { openTool("extrastore") }, startLyrics = lyrics, onSettings = { settingsOpen = true })
                     look == MusicLook.CASSETTE -> ExtraPlayerFrame(onSettings = { settingsOpen = true }) { com.umutk.pulse.extras.music.cassette.CassettePlayer(engine, st, library, onOpen = { pick.launch(arrayOf("audio/*")) }, modifier = Modifier.fillMaxSize(), variant = ExtraThemes.variant) }
@@ -273,7 +274,7 @@ private fun MusicHubBody(onBack: () -> Unit) {
                 // (the year story is no longer at the top of the settings; it opens from the star of the music screen)
                 if (!inCat) Spacer(Modifier.height(8.dp))
                 MusicSettingsSections(
-                    engine, when (look) { MusicLook.MATERIAL, MusicLook.BITCHORD -> SettingsFor.MATERIAL; MusicLook.POWERAMP -> SettingsFor.POWERAMP; MusicLook.WINAMP -> SettingsFor.WINAMP; else -> SettingsFor.WMP },
+                    engine, when (look) { MusicLook.MATERIAL, MusicLook.BITCHORD, MusicLook.SPOTIFY -> SettingsFor.MATERIAL; MusicLook.POWERAMP -> SettingsFor.POWERAMP; MusicLook.WINAMP -> SettingsFor.WINAMP; else -> SettingsFor.WMP },
                     onRescan = { MusicLibrary.refresh(ctx) },
                     onCat = { inCat = it },
                     catContent = { c ->
@@ -470,6 +471,7 @@ private enum class ThemeFamily(val en: String, val turkish: String, val look: Mu
     MATERIAL("Material", "Material", MusicLook.MATERIAL),
     POWERAMP("Poweramp", "Poweramp", MusicLook.POWERAMP),
     BITCHORD("BitChord", "BitChord", MusicLook.BITCHORD),
+    SPOTIFY("Spotify", "Spotify", MusicLook.SPOTIFY),
     WINAMP("Winamp", "Winamp", MusicLook.WINAMP),
     WMP("Windows Media Player 7", "Windows Media Player 7", MusicLook.WMP),
     SKINS("Media Player skins", "Medya oynatıcı kaplamaları", MusicLook.SKINS),
@@ -508,7 +510,7 @@ private fun MusicThemeGallery(look: MusicLook, ink: Color, onLook: (MusicLook) -
         ThemeFamily.WINAMP -> com.umutk.pulse.extras.music.winamp.WinampSkinSettings()
         ThemeFamily.WMP -> WmpSkinGrid(wmp) { wmp = it; prefs(ctx).edit().putInt("wmp_skin", it).apply() }
         // Material, Poweramp, BitChord and Sonic: one look each, shown as its own preview like the others
-        ThemeFamily.MATERIAL, ThemeFamily.POWERAMP, ThemeFamily.BITCHORD, ThemeFamily.SONIC -> familyMini(family, scheme)?.let { m ->
+        ThemeFamily.MATERIAL, ThemeFamily.POWERAMP, ThemeFamily.BITCHORD, ThemeFamily.SPOTIFY, ThemeFamily.SONIC -> familyMini(family, scheme)?.let { m ->
             ThemeGrid(listOf(ThemeItem(family.name, tr(family.en, family.turkish)) { MiniLook(m, Modifier.fillMaxSize()) }), family.name, onSelect = { pick(family) })
         }
         ThemeFamily.SKINS -> ImgSkinGrid(skinPick) { skinPick = it; prefs(ctx).edit().putInt("img_skin", it).apply() }
@@ -535,6 +537,8 @@ private fun familyMini(f: ThemeFamily, scheme: ColorScheme): MiniColors? = when 
     ThemeFamily.POWERAMP -> MiniColors(SolidColor(Color.Black), Color(0xFF14161A), Color(0xFF2E8BFF), Color.White.copy(alpha = .5f))
     // BitChord: the cover-coloured mesh, white text
     ThemeFamily.BITCHORD -> MiniColors(Brush.linearGradient(listOf(Color(0xFF5B2A86), Color(0xFFB0306A), Color(0xFF1A3A6B))), Color.White.copy(alpha = .14f), Color.White, Color.White.copy(alpha = .7f))
+    // Spotify: its near-black, a grey panel, the green
+    ThemeFamily.SPOTIFY -> MiniColors(Brush.verticalGradient(listOf(Color(0xFF3E3E3E), Color(0xFF121212))), Color(0xFF282828), Color(0xFF1DB954), Color.White.copy(alpha = .7f))
     // the cassette look: the yellow deck, the cream label and the dark keys
     ThemeFamily.EXTRA -> MiniColors(SolidColor(Color(0xFFF9C513)), Color(0xFFF4EFDC), Color(0xFF16130A), Color(0xFF3C4147))
 }

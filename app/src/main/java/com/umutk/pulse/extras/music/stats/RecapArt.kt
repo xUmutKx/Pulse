@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -66,7 +67,7 @@ import kotlin.math.sin
  * CARD: a collectible card (bright rim, round photo, big name, sparkles). LIQUID: flowing colour bands over the top, the numbers on a dark ground.
  * COLLAGE: tilted covers thrown together over a glow. POSTER: one flat bright colour inside a thick black frame, two columns of lists.
  */
-internal enum class ArtStyle { CARD, LIQUID, COLLAGE, POSTER, AURORA, RAYS, BUBBLES }
+internal enum class ArtStyle { CARD, LIQUID, COLLAGE, POSTER, AURORA, RAYS, BUBBLES, WRAPPED }
 
 /** The styles whose closing page is the grid of cells (the liquid one's) and whose top songs come as a collage. */
 internal val ArtStyle.gridSummary get() = this == ArtStyle.LIQUID || this == ArtStyle.AURORA || this == ArtStyle.RAYS || this == ArtStyle.BUBBLES
@@ -82,6 +83,13 @@ private val LIQUID_SETS = listOf(
 private val POSTER_SETS = listOf(
     Color(0xFFD9F45B) to Color.Black, Color(0xFF4B2BFF) to Color.White, Color(0xFF8AF3C6) to Color.Black,
     Color(0xFFFF8AD8) to Color.Black, Color(0xFFFF6A3D) to Color.Black, Color(0xFF1C1C1C) to Color(0xFFD9F45B),
+)
+/** Wrapped: loud flat colours, big shapes, a ground of one of them (black in AMOLED). */
+private val WRAPPED_SETS = listOf(
+    Color(0xFF2D46B9) to listOf(Color(0xFF1ED760), Color(0xFFFF6EC7), Color(0xFFF6FF4D), Color(0xFF1ED760)),
+    Color(0xFF6B2CF5) to listOf(Color(0xFFF6FF4D), Color(0xFF1ED760), Color(0xFFFF5A1F), Color(0xFFF6FF4D)),
+    Color(0xFFE91429) to listOf(Color(0xFFFFC864), Color(0xFF2D46B9), Color(0xFFFF6EC7), Color(0xFFFFC864)),
+    Color(0xFF0D7377) to listOf(Color(0xFFCDF564), Color(0xFFFF6EC7), Color(0xFF6B2CF5), Color(0xFFCDF564)),
 )
 private val ACCENTS = listOf(Color(0xFFB9A8FF), Color(0xFFFF9A8B), Color(0xFF9BE7C4), Color(0xFFFFD27A), Color(0xFF8FD3FF))
 private val RIMS = listOf(
@@ -102,7 +110,9 @@ internal fun pickArt(c: Context, look: String): Art {
     val lastSet = p.getInt("lastSet", -1)
     val rnd = java.util.Random()
     val pool = allowed.filter { it.ordinal != last }.ifEmpty { allowed }
-    val st = pool[rnd.nextInt(pool.size)]
+    // the Spotify look of the player: the recap is always its Wrapped
+    val spotify = c.getSharedPreferences("music_hub", Context.MODE_PRIVATE).getString("look", "") == "SPOTIFY"
+    val st = if (spotify && look != "win10") ArtStyle.WRAPPED else pool[rnd.nextInt(pool.size)]
     val black = look == "amoled"
     val accent = ACCENTS[rnd.nextInt(ACCENTS.size)]
     fun idx(n: Int): Int { var i = rnd.nextInt(n); if (n > 1 && i == lastSet) i = (i + 1) % n; return i }
@@ -111,6 +121,7 @@ internal fun pickArt(c: Context, look: String): Art {
         ArtStyle.LIQUID -> { val i = idx(LIQUID_SETS.size); Art(st, LIQUID_SETS[i], if (black) Color.Black else Color(0xFF161616), Color.White, accent, rnd.nextInt()) to i }
         ArtStyle.COLLAGE -> { val i = idx(LIQUID_SETS.size); Art(st, LIQUID_SETS[i], if (black) Color.Black else Color(0xFF1B1B1F), Color.White, accent, rnd.nextInt()) to i }
         ArtStyle.AURORA, ArtStyle.RAYS, ArtStyle.BUBBLES -> { val i = idx(LIQUID_SETS.size); Art(st, LIQUID_SETS[i], if (black) Color.Black else Color(0xFF0E0E14), Color.White, accent, rnd.nextInt()) to i }
+        ArtStyle.WRAPPED -> { val i = idx(WRAPPED_SETS.size); val (g, cs) = WRAPPED_SETS[i]; Art(st, cs, if (black) Color.Black else g, Color.White, cs[0], rnd.nextInt()) to i }
         ArtStyle.POSTER -> {
             // Windows 10 keeps to its own flat colours
             val sets = if (look == "win10") listOf(Color(0xFF0078D7) to Color.White, Color(0xFF107C10) to Color.White, Color(0xFFFFB900) to Color.Black, Color(0xFFE81123) to Color.White) else POSTER_SETS
@@ -166,6 +177,22 @@ internal fun ArtGround(a: Art, drift: Float) {
                 val rad = (10f + (i % 7) * 9f) * density
                 val col = a.cols[i % (a.cols.size - 1)]
                 drawCircle(Brush.radialGradient(listOf(col.copy(alpha = .75f), col.copy(alpha = .1f)), Offset(x * w - rad * .3f, y * h - rad * .3f), rad * 1.2f), rad, Offset(x * w, y * h))
+            }
+            // Wrapped: a huge ring, a stack of thick stripes and a zigzag, in loud flat colours that slide slowly
+            ArtStyle.WRAPPED -> {
+                val sw = w * .09f
+                drawCircle(a.cols[0], w * .42f, Offset(w * (.95f - .15f * drift), h * .16f), style = Stroke(sw))
+                for (k in 0 until 4) {
+                    val y = h * (.78f + k * .055f) + drift * h * .02f
+                    drawLine(a.cols[k % a.cols.size], Offset(-w * .1f + drift * w * .08f, y), Offset(w * (.55f + k * .1f), y - w * .25f), sw * .55f, StrokeCap.Butt)
+                }
+                val zig = Path().apply {
+                    val y0 = h * (.08f + .02f * drift); moveTo(-10f, y0)
+                    var x = 0f; var up = true
+                    while (x < w * .6f) { x += w * .07f; lineTo(x, if (up) y0 - w * .06f else y0); up = !up }
+                }
+                drawPath(zig, a.cols[1], style = Stroke(sw * .35f, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                drawCircle(a.cols[2], w * .07f, Offset(w * .12f, h * (.62f - .04f * drift)))
             }
             ArtStyle.POSTER -> {
                 val inset = 10.dp.toPx()
@@ -353,6 +380,7 @@ internal fun ArtSummary(r: YearRecap, a: Art, page: Int, drift: Float) {
                 Row { ArtCell(a, tr("Top album", "En çok dinlenen albüm"), r.album?.first ?: "—", r.album?.let { "${it.third / 60_000L} " + tr("min", "dakika") }, Modifier.weight(1f))
                     ArtCell(a, tr("Minutes", "Dinlenen dakika"), min, r.genres.firstOrNull()?.first?.replaceFirstChar { it.uppercase() }, Modifier.weight(1f)) }
             }
+            ArtStyle.WRAPPED -> WrappedSummary(r, a, page)
             ArtStyle.COLLAGE -> {
                 Text(tr("Your top songs", "En çok dinlediğin şarkılar"), color = a.accent, fontSize = 24.sp, fontWeight = FontWeight.Black, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
                 ArtCollage(r.songPaths.take(5), page, 270.dp)
@@ -384,5 +412,40 @@ internal fun ArtSummary(r: YearRecap, a: Art, page: Int, drift: Float) {
             }
         }
         ArtFoot(a)
+    }
+}
+
+/** Wrapped's closing card: the top cover big, top artists and top songs side by side, the minutes and the top genre in huge type. */
+@Composable
+private fun WrappedSummary(r: YearRecap, a: Art, page: Int) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(a.ground.copy(alpha = .92f)).padding(18.dp)) {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            ArtCover(artistPath(r, r.artists.firstOrNull()?.first) ?: r.albumPath ?: r.songPaths.firstOrNull(), 170.dp, page, RoundedCornerShape(4.dp))
+        }
+        Spacer(Modifier.height(16.dp))
+        Row(Modifier.fillMaxWidth()) {
+            Column(Modifier.weight(1f)) {
+                Text(tr("Top Artists", "En İyi Sanatçılar"), color = a.ink.copy(alpha = .75f), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                r.artists.take(5).forEachIndexed { i, (n, _) -> Text("${i + 1} $n", color = a.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(tr("Top Songs", "En İyi Şarkılar"), color = a.ink.copy(alpha = .75f), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                r.songs.take(5).forEachIndexed { i, (t, _, _) -> Text("${i + 1} $t", color = a.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.fillMaxWidth()) {
+            Column(Modifier.weight(1f)) {
+                Text(tr("Minutes Listened", "Dinlenen Dakika"), color = a.ink.copy(alpha = .75f), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text("%,d".format(r.minutes), color = a.cols[0], fontSize = 30.sp, fontWeight = FontWeight.Black)
+            }
+            Column(Modifier.weight(1f)) {
+                Text(tr("Top Genre", "En İyi Tür"), color = a.ink.copy(alpha = .75f), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(r.genres.firstOrNull()?.first?.replaceFirstChar { it.uppercase() } ?: "—", color = a.cols[0], fontSize = 24.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Text("PULSE WRAPPED · ${r.year}", color = a.ink.copy(alpha = .8f), fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
     }
 }

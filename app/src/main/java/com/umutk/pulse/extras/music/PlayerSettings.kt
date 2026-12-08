@@ -341,8 +341,8 @@ private fun MusicSettingsBody(engine: MusicPlayerEngine, which: SettingsFor, onR
         if (cat == "look") { var so by remember { mutableStateOf(MusicSettings.spotiOnline(c)) }; SwitchRow(tr("Spotify look for YouTube Music", "YouTube Music için Spotify görünümü"), so) { so = it; MusicSettings.setSpotiOnline(c, it) } }
         if (cat == "look") { var tone by remember { mutableStateOf(MusicSettings.spotiTone(c)) }
             Text(tr("Spotify look: background", "Spotify görünümü: arka plan"), color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("gray" to tr("Grey", "Gri"), "black" to tr("Black", "Siyah"), "blended" to tr("Blended", "Karışık")).forEach { (id, name) -> com.umutk.pulse.PChip(tone == id, name) { tone = id; MusicSettings.setSpotiTone(c, id) } }
+            Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("blended" to tr("Blended", "Karışık"), "black" to tr("Smoked black", "Füme siyah"), "spotify" to tr("Spotify colours", "Spotify renkleri"), "gray" to tr("Grey", "Gri")).forEach { (id, name) -> com.umutk.pulse.PChip(tone == id, name) { tone = id; MusicSettings.setSpotiTone(c, id) } }
             }
         }
         if (cat == "look") { var vc by remember { mutableStateOf(MusicSettings.videoCanvas(c)) }; SwitchRow(tr("Video canvas", "Video tuvali"), vc) { vc = it; MusicSettings.setVideoCanvas(c, it) } }
