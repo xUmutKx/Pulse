@@ -84,7 +84,44 @@ private abstract class Game {
     open fun tilt(x: Float, y: Float) {}
     /** A line under the score (lives, moves, time). */
     open fun info(): String = ""
+
+    // ---- the light of every game: a lit backdrop in the game's colours, sparks on every hit, trails behind the balls ----
+    open val theme: List<Color> = listOf(Color(0xFF16224A), Color(0xFF070A18))
+    class Spark(var x: Float, var y: Float, var vx: Float, var vy: Float, var life: Float, val color: Color)
+    val sparks = ArrayList<Spark>()
+    fun burst(x: Float, y: Float, color: Color, n: Int = 16, speed: Float = .9f) {
+        repeat(n) { val a = Random.nextFloat() * TAU; val v = speed * (.3f + Random.nextFloat()); sparks.add(Spark(x, y, cos(a) * v, sin(a) * v, .5f + Random.nextFloat() * .4f, color)) }
+        if (sparks.size > 220) sparks.subList(0, sparks.size - 220).clear()
+    }
+    var shake = 0f
+    fun stepFx(dt: Float) {
+        shake = (shake - dt * 3f).coerceAtLeast(0f)
+        val it = sparks.iterator()
+        while (it.hasNext()) { val s = it.next(); s.life -= dt; if (s.life <= 0f) { it.remove(); continue }; s.x += s.vx * dt; s.y += s.vy * dt; s.vx *= .96f; s.vy *= .96f }
+    }
+    fun DrawScope.backdrop(c: Offset, r: Float) {
+        drawCircle(Brush.radialGradient(theme + Color.Black, c, r), r, c)
+        val rnd = Random(11)
+        repeat(40) { drawCircle(Color.White.copy(alpha = .08f + rnd.nextFloat() * .25f), r * .006f * (1 + rnd.nextFloat()), Offset(c.x + (rnd.nextFloat() * 2 - 1) * r, c.y + (rnd.nextFloat() * 2 - 1) * r)) }
+    }
+    fun DrawScope.fx(c: Offset, r: Float) {
+        for (s in sparks) {
+            val a = (s.life / .9f).coerceIn(0f, 1f)
+            val p = at(c, r, s.x, s.y)
+            drawCircle(s.color.copy(alpha = a * .35f), r * .035f * a + 1f, p)
+            drawCircle(s.color.copy(alpha = a), r * .012f + 1f, p)
+        }
+    }
+    /** A ball with a halo and a fading trail of its last places. */
+    fun DrawScope.litBall(c: Offset, r: Float, trail: ArrayDeque<Offset>, x: Float, y: Float, br: Float, col: Color) {
+        trail.forEachIndexed { i, t -> val k = (i + 1f) / (trail.size + 1); drawCircle(col.copy(alpha = k * .35f), r * br * (.4f + .6f * k), at(c, r, t.x, t.y)) }
+        val p = at(c, r, x, y)
+        drawCircle(Brush.radialGradient(listOf(col.copy(alpha = .55f), Color.Transparent), p, r * br * 3f), r * br * 3f, p)
+        drawCircle(Brush.radialGradient(listOf(Color.White, col), p - Offset(r * br * .3f, r * br * .3f), r * br * 1.3f), r * br, p)
+    }
 }
+
+private fun ArrayDeque<Offset>.push(x: Float, y: Float, n: Int = 8) { addLast(Offset(x, y)); while (size > n) removeFirst() }
 
 class GameInfo(val id: String, val name: String, val icon: String, val about: String)
 
@@ -139,7 +176,7 @@ private fun GameShell(info: GameInfo, onClose: () -> Unit) {
             withFrameNanos { n ->
                 val dt = if (last == 0L) 1f / 60 else ((n - last) / 1e9f).coerceAtMost(1f / 20)
                 last = n
-                g.step(dt)
+                g.step(dt); g.stepFx(dt)
                 frame = n
             }
             if (g.over) {
@@ -187,7 +224,8 @@ private fun GameShell(info: GameInfo, onClose: () -> Unit) {
         Canvas(Modifier.fillMaxSize()) {
             if (frame < 0L) return@Canvas
             val r = size.minDimension / 2f
-            with(g) { paint(center, r) }
+            val shake = if (g.shake > 0f) Offset((Random.nextFloat() - .5f) * g.shake * 10f, (Random.nextFloat() - .5f) * g.shake * 10f) else Offset.Zero
+            with(g) { backdrop(center, r); paint(center + shake, r); fx(center + shake, r) }
         }
         when (state) {
             1 -> Column(Modifier.align(Alignment.TopCenter).padding(top = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -229,6 +267,7 @@ private class Halo : Game() {
     var speed = 0.42f
     var flash = 0f
     val spin = Spin()
+    override val theme = listOf(Color(0xFF1A2050), Color(0xFF06081A))
     override fun turn(d: Float) { ring += d * 0.006f }
     override fun press(x: Float, y: Float) = spin.press(x, y)
     override fun drag(x: Float, y: Float) { ring += spin.drag(x, y) }
@@ -246,7 +285,7 @@ private class Halo : Game() {
             val o = it.next(); o.d += speed * dt
             if (o.d >= 0.78f) {
                 it.remove()
-                if (colourAt(o.a) == o.col) { score++; flash = 1f } else over = true
+                if (colourAt(o.a) == o.col) { score++; flash = 1f; burst(cos(o.a) * .8f, sin(o.a) * .8f, PALETTE[o.col]) } else { over = true; shake = 1f; burst(cos(o.a) * .8f, sin(o.a) * .8f, Color.White, 30, 1.4f) }
             }
         }
     }
@@ -274,6 +313,7 @@ private class Twist : Game() {
     val glow = FloatArray(n)
     var lastA: Float? = null
     var dragRing = -1
+    override val theme = listOf(Color(0xFF3A1240), Color(0xFF0E0414))
     init { while (clear(false) > 0) Unit; score = 0 }
     override fun info() = "↻ $moves"
     fun rotate(k: Int, dir: Int) {
@@ -289,7 +329,7 @@ private class Twist : Game() {
     fun clear(count: Boolean): Int {
         var hits = 0
         for (i in 0 until n) if (cells[0][i] == cells[1][i] && cells[1][i] == cells[2][i]) {
-            hits++; if (count) glow[i] = 1f
+            hits++; if (count) { glow[i] = 1f; val a = i * TAU / n - PI.toFloat() / 2; for (k in 0 until 3) burst(cos(a) * radii[k], sin(a) * radii[k], PALETTE[cells[k][i]], 10) }
             for (k in 0 until 3) cells[k][i] = Random.nextInt(4)
         }
         if (count && hits > 0) score += 10 * hits * hits
@@ -344,6 +384,8 @@ private class Breaker : Game() {
     val bricks = ArrayList<Brick>()
     val spin = Spin()
     val br = .035f
+    val trail = ArrayDeque<Offset>()
+    override val theme = listOf(Color(0xFF2A1450), Color(0xFF0B0620))
     init { build() }
     override fun info() = "♥".repeat(lives)
     fun build() {
@@ -363,7 +405,7 @@ private class Breaker : Game() {
         repeat(3) { sub(dt / 3) }
     }
     private fun sub(dt: Float) {
-        x += vx * dt; y += vy * dt
+        x += vx * dt; y += vy * dt; trail.push(x, y)
         val d = hypot(x, y)
         val nx = x / d.coerceAtLeast(1e-4f); val ny = y / d.coerceAtLeast(1e-4f)
         val outward = vx * nx + vy * ny
@@ -377,7 +419,7 @@ private class Breaker : Game() {
             }
         }
         if (d > 1.02f) {
-            lives--
+            lives--; shake = 1f
             if (lives <= 0) { over = true; return }
             serve(); return
         }
@@ -388,7 +430,7 @@ private class Breaker : Game() {
             if (d + br < b.r0 || d - br > b.r1) continue
             val m = br / d.coerceAtLeast(.05f)
             if (a < b.a0 - m || a > b.a1 + m) continue
-            b.alive = false; score++
+            b.alive = false; score++; burst(x, y, b.col, 12, .7f)
             // the radial part of the speed turns back (a side hit turns the tangential part)
             if (a in b.a0..b.a1) { val vn = vx * nx + vy * ny; vx -= 2 * vn * nx; vy -= 2 * vn * ny }
             else { val tx = -ny; val ty = nx; val vt = vx * tx + vy * ty; vx -= 2 * vt * tx; vy -= 2 * vt * ty }
@@ -400,7 +442,7 @@ private class Breaker : Game() {
         drawCircle(Color.White.copy(alpha = .06f), r * .88f, c, style = Stroke(1.dp.toPx()))
         for (b in bricks) if (b.alive) arc(c, r, (b.r0 + b.r1) / 2, b.a0, b.a1 - b.a0, b.col, b.r1 - b.r0 - .015f)
         arc(c, r, .92f, pad - padW / 2, padW, W.accent, .05f, StrokeCap.Round)
-        drawCircle(Color.White, r * br, at(c, r, x, y))
+        litBall(c, r, trail, x, y, br, Color(0xFF80D8FF))
     }
 }
 
@@ -418,6 +460,7 @@ private class Marble : Game() {
     var touch: Offset? = null
     val br = .045f
     var sunk = 0f
+    override val theme = listOf(Color(0xFF0E3A3A), Color(0xFF031414))
     init { level() }
     override fun info() = "⏱ ${time.toInt()}"
     fun level() {
@@ -463,7 +506,7 @@ private class Marble : Game() {
         x += vx * dt; y += vy * dt
         val d = hypot(x, y).coerceAtLeast(1e-4f)
         val nx = x / d; val ny = y / d
-        if (d < .12f) { score++; time += 15f; level(); return }
+        if (d < .12f) { score++; time += 15f; burst(0f, 0f, W.accent, 40, 1.2f); level(); return }
         holes.forEach { h -> if (hypot(x - h.x, y - h.y) < .05f) { sunk = .8f; time -= 3f; return } }
         // the outer rim
         if (d > .86f - br) { x = nx * (.86f - br); y = ny * (.86f - br); bounce(nx, ny) }
@@ -528,6 +571,8 @@ private class Pinball : Game() {
     val lit = FloatArray(3)
     var wait = .6f
     var crownHold = 0f
+    val trail = ArrayDeque<Offset>()
+    override val theme = listOf(Color(0xFF0D2850), Color(0xFF040A18))
     init { serve() }
     override fun info() = "●".repeat(balls)
     fun serve() { x = (Random.nextFloat() - .5f) * .3f; y = -.72f; vx = (Random.nextFloat() - .5f) * .8f; vy = 0f; wait = .6f }
@@ -553,10 +598,10 @@ private class Pinball : Game() {
         moveFlip(left, dt); moveFlip(right, dt)
         vy += 1.5f * dt
         val sp = hypot(vx, vy); if (sp > 3.2f) { vx *= 3.2f / sp; vy *= 3.2f / sp }
-        x += vx * dt; y += vy * dt
+        x += vx * dt; y += vy * dt; trail.push(x, y, 6)
         // the drain between the flippers
         if (y > .9f) {
-            balls--
+            balls--; shake = 1f; trail.clear()
             if (balls <= 0) over = true else serve()
             return
         }
@@ -577,7 +622,7 @@ private class Pinball : Game() {
                 val nx = dx / dd; val ny = dy / dd
                 x = b.x + nx * (.1f + br); y = b.y + ny * (.1f + br)
                 vx = nx * 1.9f; vy = ny * 1.9f
-                score += 10; lit[i] = 1f
+                score += 10; lit[i] = 1f; burst(b.x + nx * .1f, b.y + ny * .1f, PALETTE[i + 1], 10)
             }
         }
     }
@@ -598,7 +643,7 @@ private class Pinball : Game() {
         }
     }
     override fun DrawScope.paint(c: Offset, r: Float) {
-        drawCircle(Color(0xFF0B1A2A), r * .92f, c)
+        drawCircle(Brush.radialGradient(listOf(Color(0xFF15365E), Color(0xFF081426)), c, r * .92f), r * .92f, c)
         arc(c, r, .92f, PI.toFloat() / 2 + .45f, TAU - .9f, Color(0xFF3A5A7A), .03f)
         drawLine(Color(0xFF3A5A7A), at(c, r, -.8f, .4f), at(c, r, left.px, left.py), r * .03f, StrokeCap.Round)
         drawLine(Color(0xFF3A5A7A), at(c, r, .8f, .4f), at(c, r, right.px, right.py), r * .03f, StrokeCap.Round)
@@ -608,8 +653,9 @@ private class Pinball : Game() {
             drawCircle(PALETTE[i + 1], r * .1f, p)
             drawCircle(Color.White, r * .04f, p)
         }
+        for (f in listOf(left, right)) drawLine(W.accent.copy(alpha = .3f), at(c, r, f.px, f.py), at(c, r, f.px + cos(f.a) * len, f.py + sin(f.a) * len), r * .11f, StrokeCap.Round)
         for (f in listOf(left, right)) drawLine(W.accent, at(c, r, f.px, f.py), at(c, r, f.px + cos(f.a) * len, f.py + sin(f.a) * len), r * .05f, StrokeCap.Round)
-        if (wait <= 0f) drawCircle(Brush.radialGradient(listOf(Color.White, Color(0xFF9FA8B0)), at(c, r, x - .01f, y - .01f), r * br * 1.3f), r * br, at(c, r, x, y))
+        if (wait <= 0f) litBall(c, r, trail, x, y, br, Color(0xFFE0E0E0))
     }
 }
 
@@ -621,11 +667,13 @@ fun GamePreview(id: String, seconds: Float = 4f) {
         make(id).also { g ->
             g.press(.6f, .6f); g.release()
             var t = 0f
-            while (t < seconds && !g.over) { if (id == "marble") g.tilt(.3f, -.2f); g.step(1f / 60); t += 1f / 60 }
+            while (t < seconds && !g.over) { if (id == "marble") g.tilt(.3f, -.2f); g.step(1f / 60); g.stepFx(1f / 60); t += 1f / 60 }
+            // a burst in the picture, as in play
+            g.burst(.3f, -.2f, PALETTE[1]); g.stepFx(.08f)
         }
     }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        Canvas(Modifier.fillMaxSize()) { with(g) { paint(center, size.minDimension / 2f) } }
+        Canvas(Modifier.fillMaxSize()) { val r = size.minDimension / 2f; with(g) { backdrop(center, r); paint(center, r); fx(center, r) } }
         Column(Modifier.align(Alignment.TopCenter).padding(top = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             T("${g.score}", size = 16.sp, weight = FontWeight.Bold)
             val i = g.info(); if (i.isNotEmpty()) T(i, color = W.sub, size = 10.sp)
