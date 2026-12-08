@@ -353,11 +353,11 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "play" to tr("YTX: swipe down leaves full screen, swipe up brings suggestions; no more lag on a slow connection.", "YTX: aşağı kaydırma tam ekrandan çıkar, yukarı öneriler; yavaş internette kasma yok."),
-    "music" to tr("Lock screen lyrics go when the music stops (30 s) or the phone is unlocked; Spotify sign-in works inside Pulse.", "Kilit ekranı sözleri müzik durunca (30 sn) ya da kilit açılınca gider; Spotify girişi Pulse içinde çalışır."),
-    "search" to tr("Circle to Search: Google AI or Pulse AI, automatic switch when Google blocks, cleaner top row, photos stay visible above the sheet.", "Ekranda Ara: Google AI ya da Pulse AI, Google engellerse otomatik geçiş, sade üst satır, fotoğraf sayfanın üstünde görünür."),
-    "edit" to tr("Keyboard: screenshots stay in the clipboard.", "Klavye: ekran görüntüleri panoda kalır."),
-    "play" to tr("Calradia: fights on foot with your army; VoxelCraft: infinite world, several worlds, solid furniture, creative flight.", "Calradia: ordunla yaya savaş; VoxelCraft: sonsuz dünya, çoklu dünya, sağlam mobilya, yaratıcı modda uçuş."),
+    "play" to tr("VoxelCraft: Twilight Forest, cooking, bigger villages, 195 new blocks; smoother and no freeze on opening.", "VoxelCraft: Twilight Forest, yemek pişirme, büyük köyler, 195 yeni blok; daha akıcı, açılışta donma yok."),
+    "edit" to tr("Keyboard: SMS codes in the bar at once; recent emoji in five full rows.", "Klavye: SMS kodu anında çubukta; son emojiler beş tam satır."),
+    "search" to tr("Circle to Search: new searches start fresh; picked photo text goes to the Ask line.", "Ekranda Ara: yeni arama temiz başlar; fotoğraftan seçilen yazı Sor satırına gider."),
+    "search" to tr("Device > Battery: live current, temperature and use by app.", "Cihaz > Pil: canlı akım, sıcaklık ve uygulama bazlı kullanım."),
+    "music" to tr("Watch: new faces, Messages, Remote, games, music and YouTube on the watch.", "Saat: yeni kadranlar, Mesajlar, Kumanda, oyunlar, müzik ve saatte YouTube."),
 )/** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
 fun WhatsNew(onDone: () -> Unit) {
