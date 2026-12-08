@@ -107,21 +107,27 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
     val spotiPage = MusicSettings.spotiOnline(ctx) && tab == 0 && query.isBlank() && !played && artist == null
     Box(Modifier.fillMaxSize()) {
     if (spotiPage) SpotiBackdrop(url = dial.firstOrNull()?.thumb)
-    Column(Modifier.fillMaxSize().then(if (embedded || spotiPage) Modifier else Modifier.background(T.bg)).then(if (embedded) Modifier else Modifier.statusBarsPadding().navigationBarsPadding()).padding(horizontal = 14.dp)) {
-        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.fillMaxSize().then(if (embedded || spotiPage) Modifier else Modifier.background(T.bg)).then(if (embedded) Modifier else Modifier.statusBarsPadding().navigationBarsPadding()).padding(horizontal = if (spotiPage) 0.dp else 14.dp)) {
+        // the Spotify look fills the screen edge to edge like the app itself: a greeting on top, no back bar (Back still closes it)
+        val sp = if (spotiPage) Modifier.padding(horizontal = 12.dp) else Modifier
+        if (spotiPage) Text(
+            when (java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)) { in 5..11 -> tr("Good morning", "Günaydın"); in 12..17 -> tr("Good afternoon", "Tünaydın"); else -> tr("Good evening", "İyi akşamlar") },
+            color = androidx.compose.ui.graphics.Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 12.dp, top = 14.dp, bottom = 10.dp),
+        )
+        else Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).clickable { onBack() }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 22.dp) }
         }
         // the search opens with the keyboard up (an earlier search keeps its text and results, the keyboard comes with a tap)
         val searchFocus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
         val kb = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-        LaunchedEffect(Unit) { if (query.isBlank()) { kotlinx.coroutines.delay(150); runCatching { searchFocus.requestFocus(); kb?.show() } } }
+        LaunchedEffect(Unit) { if (query.isBlank() && !spotiPage) { kotlinx.coroutines.delay(150); runCatching { searchFocus.requestFocus(); kb?.show() } } }
         BasicTextField(query, { query = it }, singleLine = true, textStyle = TextStyle(color = T.text, fontSize = 16.sp), cursorBrush = SolidColor(Look.accent),
-            modifier = Modifier.fillMaxWidth().focusRequester(searchFocus).clip(RoundedCornerShape(22.dp)).background(T.panel).padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier = sp.fillMaxWidth().focusRequester(searchFocus).clip(RoundedCornerShape(22.dp)).background(T.panel).padding(horizontal = 16.dp, vertical = 12.dp),
             decorationBox = { inner -> if (query.isEmpty()) Text(tr("Search songs", "Şarkı ara"), color = T.sub, fontSize = 16.sp); inner() })
         // your YouTube Music: liked, recent, popular, then your playlists as covers
         if (tab == 0 && query.isBlank()) {
             // one row of equal tiles (an icon over a short word) that always fits the width: the row used to run off the edge and look cut
-            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(sp.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 @Composable fun chip(t: String, icon: String, on: () -> Unit) = Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(T.panel).clickable { on() }.padding(horizontal = 4.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     PIcon(icon, T.text, 20.dp)
                     Text(t, color = T.text, fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
@@ -133,7 +139,7 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
                 chip(tr("History", "Geçmiş"), "history") { played = true; playedKind = 1; title = tr("Played online", "Çevrimiçi dinlediklerin") }
                 chip(tr("Popular", "Popüler"), "flash") { show(tr("Popular now", "Şu an popüler")) { OnlineMusic.youtube(ctx, "top hits this week") } }
             }
-            if (!ytIn) Text(tr("Sign in to YouTube in YTXTube to see your own songs here.", "Kendi şarkıların burada görünsün diye YTXTube'da YouTube'a giriş yap."), color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+            if (!ytIn) Text(tr("Sign in to YouTube in YTXTube to see your own songs here.", "Kendi şarkıların burada görünsün diye YTXTube'da YouTube'a giriş yap."), color = T.sub, fontSize = 12.sp, modifier = sp.padding(top = 6.dp))
             // in the Spotify look your playlists are the last shelf of the page (they stood still on top)
             if (ytLists.isNotEmpty() && !MusicSettings.spotiOnline(ctx)) androidx.compose.foundation.lazy.LazyRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(ytLists) { pl ->
