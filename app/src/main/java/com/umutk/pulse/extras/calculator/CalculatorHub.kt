@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -105,6 +106,18 @@ fun CalculatorHub(back: () -> Unit) {
         try { shoot.launch(uri) } catch (_: Exception) { shot = null; scanNote = tr("No camera app", "Kamera uygulaması yok") }
     }
     val classic = T.tabs && T.id != "win10"
+    // the turn button: the calculator holds the screen sideways or upright while it is open, and lets go when it closes
+    val act = remember(ctx) { var c: android.content.Context? = ctx; while (c is android.content.ContextWrapper && c !is android.app.Activity) c = c.baseContext; c as? android.app.Activity }
+    var turned by remember { mutableStateOf(false) }
+    androidx.compose.runtime.DisposableEffect(act) { onDispose { if (turned) act?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED } }
+    fun rotate() {
+        act ?: return
+        turned = true
+        act.requestedOrientation = if (landscape) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE
+    }
+    // a big screen: the calculator and two panes of the user's choice side by side (three in one)
+    val wide = cfg.screenWidthDp >= 900
+    var sides by remember { mutableStateOf(CalcSides.get(ctx)) }
     BackHandler { if (showHistory) showHistory = false else if (mode != "standard") mode = "standard" else back() }
 
     // a sum with brackets goes through the scientific parser, the plain ones through the simple one
@@ -154,23 +167,26 @@ fun CalculatorHub(back: () -> Unit) {
     val round = T.id == "material" || T.id == "amoled"
     val shown = if (err) tr("Error", "Hata") else e.ifEmpty { "0" }
 
-    Column(Modifier.fillMaxSize().background(com.umutk.pulse.pageBg).padding(horizontal = if (classic) 6.dp else 10.dp)) {
+    Row(Modifier.fillMaxSize().background(com.umutk.pulse.pageBg)) {
+    Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = if (classic) 6.dp else 10.dp)) {
         // title row: back, the mode's name, history (standard) and the menu (the other modes and the look of the window)
         if (round && mode == "standard") Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(44.dp).clickable { showHistory = !showHistory }, contentAlignment = Alignment.Center) { PIcon("history", if (showHistory) Look.accent else T.text, 24.dp) }
             Spacer(Modifier.weight(1f))
             Box(Modifier.size(44.dp).clickable { mode = "convert"; showHistory = false }, contentAlignment = Alignment.Center) { PIcon("scale", T.text, 24.dp) }
             Box(Modifier.size(44.dp).clickable { mode = "scientific"; showHistory = false }, contentAlignment = Alignment.Center) { PIcon("function", T.text, 24.dp) }
-            Box(Modifier.size(44.dp).clickable { scan() }, contentAlignment = Alignment.Center) { PIcon("image", T.text, 24.dp) }
+            Box(Modifier.size(44.dp).clickable { mode = "advanced"; showHistory = false }, contentAlignment = Alignment.Center) { PIcon("calc", T.text, 24.dp) }
+            Box(Modifier.size(44.dp).clickable { rotate() }, contentAlignment = Alignment.Center) { PIcon("rotate", T.text, 24.dp) }
             Box(Modifier.size(44.dp).clickable { menu = true }, contentAlignment = Alignment.Center) { PIcon("menu", T.text, 24.dp) }
         } else Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).clickable { back() }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 22.dp) }
             Text(modeTitle(mode), color = T.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             if (mode == "standard") Box(Modifier.size(40.dp).clickable { showHistory = !showHistory }, contentAlignment = Alignment.Center) { PIcon("history", if (showHistory) Look.accent else T.text, 22.dp) }
-            if (mode == "standard") Box(Modifier.size(40.dp).clickable { scan() }, contentAlignment = Alignment.Center) { PIcon("image", T.text, 22.dp) }
+            if (mode == "standard") Box(Modifier.size(40.dp).clickable { mode = "advanced"; showHistory = false }, contentAlignment = Alignment.Center) { PIcon("calc", T.text, 22.dp) }
+            Box(Modifier.size(40.dp).clickable { rotate() }, contentAlignment = Alignment.Center) { PIcon("rotate", T.text, 22.dp) }
             Box(Modifier.size(40.dp).clickable { menu = true }, contentAlignment = Alignment.Center) { PIcon("menu", T.text, 22.dp) }
         }
-        if (menu) CalcMenu(mode, { mode = it; showHistory = false; menu = false }) { menu = false }
+        if (menu) CalcMenu(mode, { if (it == "scan") scan() else mode = it; showHistory = false; menu = false }, if (wide) sides else null, { sides = it; CalcSides.set(ctx, it) }) { menu = false }
         // the history floats over the calculator in a window of its own: the display and the keys stay where they are and show below it (a tap outside closes it)
         if (showHistory && mode == "standard") {
             val dens = androidx.compose.ui.platform.LocalDensity.current
@@ -192,9 +208,22 @@ fun CalculatorHub(back: () -> Unit) {
                         Box(Modifier.weight(.55f).fillMaxSize()) { SciPane(classic) }
                         Box(Modifier.weight(.45f).fillMaxSize()) { GraphPane() }
                     } else SciPane(classic)
-                    "graph" -> GraphPane(); "convert" -> ConvertPane(); else -> ProgrammerPane(classic)
+                    "graph" -> GraphPane(); "convert" -> ConvertPane(); "advanced" -> AdvancedPane(); else -> ProgrammerPane(classic)
                 }
             }
+            return@Column
+        }
+        if (round && landscape) {
+            // sideways: two panes, the display (and the last sums) on the left, the keys on the right
+            Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.Bottom, horizontalAlignment = Alignment.End) {
+                    history.take(3).reversed().forEach { h -> Text(h, color = T.sub.copy(alpha = .7f), fontSize = 14.sp, maxLines = 1, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth().clickable { e = h.substringAfter("= "); done = true }) }
+                    Text(if (scanNote.isNotEmpty()) scanNote else preview?.let { "= " + grouped(it) } ?: " ", color = T.sub, fontSize = 18.sp, maxLines = 1, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
+                    FitLine(grouped(shown), T.text, 56, Modifier.fillMaxWidth().padding(top = 4.dp))
+                }
+                CalcPad(listOf(listOf("C", "⌫", "%", "÷"), listOf("7", "8", "9", "×"), listOf("4", "5", "6", "−"), listOf("1", "2", "3", "+"), listOf("( )", "0", ".", "=")), false, Modifier.weight(1f).fillMaxHeight().padding(vertical = 6.dp), onLong = { k -> if (k == "( )" && e.isNotEmpty()) { e = "(" + e.trim() + ")"; done = false } }) { press(it) }
+            }
+            Spacer(Modifier.height(8.dp))
             return@Column
         }
         if (round) {
@@ -205,6 +234,26 @@ fun CalculatorHub(back: () -> Unit) {
             }
             RoundPad(listOf(listOf("C", "⌫", "%", "÷"), listOf("7", "8", "9", "×"), listOf("4", "5", "6", "−"), listOf("1", "2", "3", "+"), listOf("( )", "0", ".", "=")), onLong = { k -> if (k == "( )" && e.isNotEmpty()) { e = "(" + e.trim() + ")"; done = false } }) { press(it) }
             Spacer(Modifier.height(48.dp))
+            return@Column
+        }
+        val rowsL = if (classic) listOf(
+            listOf("MC", "MR", "M+", "M−"), listOf("CE", "C", "⌫", "÷"), listOf("7", "8", "9", "×"), listOf("4", "5", "6", "−"), listOf("1", "2", "3", "+"), listOf("±", "0", ".", "="),
+        ) else listOf(
+            listOf("MC", "MR", "M+", "M−"), listOf("%", "CE", "C", "⌫"), listOf("1/x", "x²", "√", "÷"), listOf("7", "8", "9", "×"), listOf("4", "5", "6", "−"), listOf("1", "2", "3", "+"), listOf("±", "0", ".", "="),
+        )
+        if (landscape) {
+            // sideways: the display on the left, the keys on the right
+            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Bottom) {
+                    history.take(4).reversed().forEach { h -> Text(h, color = T.sub, fontSize = 13.sp, maxLines = 1, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth().clickable { e = h.substringAfter("= "); done = true }) }
+                    Column(Modifier.fillMaxWidth().then(if (classic) Modifier.background(Color.White).frame(T, raised = false) else Modifier).padding(horizontal = 12.dp, vertical = 8.dp), horizontalAlignment = Alignment.End) {
+                        Text(if (scanNote.isNotEmpty()) scanNote else preview?.let { "= " + grouped(it) } ?: if (mem != 0.0) "M" else " ", color = if (classic) Color.Black else T.sub, fontSize = 16.sp, maxLines = 1)
+                        FitLine(grouped(shown), if (classic) Color.Black else T.text, 46, Modifier.fillMaxWidth())
+                    }
+                }
+                CalcPad(rowsL, classic, Modifier.weight(1.2f).fillMaxHeight(), onLong = { k -> if (k == "( )" && e.isNotEmpty()) { e = "(" + e.trim() + ")"; done = false } }) { press(it) }
+            }
+            Spacer(Modifier.height(8.dp))
             return@Column
         }
         // display
@@ -224,6 +273,23 @@ fun CalculatorHub(back: () -> Unit) {
         // a long press on the bracket key (or any key of the second row's brackets) puts the whole sum in brackets
         CalcPad(rows, classic, Modifier.weight(1f), onLong = { k -> if (k == "( )" && e.isNotEmpty()) { e = "(" + e.trim() + ")"; done = false } }) { press(it) }
         Spacer(Modifier.height(44.dp))
+    }
+    // the side panes of the big screen (not beside a pane that is already open full)
+    if (wide && mode == "standard") sides.forEach { p ->
+        Box(Modifier.width(1.dp).fillMaxHeight().background(T.sub.copy(alpha = .2f)))
+        Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 8.dp)) {
+            Text(modeTitle(p), color = T.sub, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(vertical = 10.dp))
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                when (p) {
+                    "scientific" -> SciPane(classic); "advanced" -> AdvancedPane(); "graph" -> GraphPane(); "convert" -> ConvertPane(); "programmer" -> ProgrammerPane(classic)
+                    else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                        if (history.isEmpty()) Text(tr("No calculations yet", "Henüz işlem yok"), color = T.sub, fontSize = 13.sp, modifier = Modifier.padding(12.dp))
+                        history.forEach { h -> Text(h, color = T.text, fontSize = 17.sp, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth().clickable { e = h.substringAfter("= "); done = true }.padding(10.dp)) }
+                    }
+                }
+            }
+        }
+    }
     }
 }
 
@@ -282,23 +348,35 @@ internal fun CalcPad(rows: List<List<String>>, classic: Boolean, modifier: Modif
 
 private fun modeTitle(m: String) = when (m) {
     "scientific" -> tr("Scientific", "Bilimsel"); "graph" -> tr("Graphing", "Grafik"); "convert" -> tr("Converter", "Dönüştürücü")
-    "programmer" -> tr("Programmer", "Programcı"); else -> tr("Calculator", "Hesap makinesi")
+    "programmer" -> tr("Programmer", "Programcı"); "advanced" -> tr("Advanced", "Gelişmiş"); "history" -> tr("History", "Geçmiş"); else -> tr("Calculator", "Hesap makinesi")
 }
 
 /** The menu: the modes, and the look of the calculator (Windows 11 / 10 / 7 / XP / 95, Material, AMOLED). */
 @Composable
-private fun CalcMenu(mode: String, onMode: (String) -> Unit, onClose: () -> Unit) {
+private fun CalcMenu(mode: String, onMode: (String) -> Unit, sides: List<String>?, onSides: (List<String>) -> Unit, onClose: () -> Unit) {
     var look by remember { mutableStateOf(false) }
     val c = com.umutk.pulse.LocalExtraLook.current
     if (look && c != null) com.umutk.pulse.SetLookDialog(tr("Look", "Görünüm"), com.umutk.pulse.ExtraToolLook.ids, c.id, { com.umutk.pulse.ExtraToolLook.name(it) }, { c.set(it) }) { look = false; onClose() }
     else com.umutk.pulse.WinAlert(onDismissRequest = onClose, title = { Text(tr("Calculator", "Hesap makinesi")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                listOf("standard" to "calc", "scientific" to "function", "graph" to "performance", "convert" to "scale", "programmer" to "terminal").forEach { (m, icon) ->
+                listOf("standard" to "calc", "scientific" to "function", "advanced" to "calc", "graph" to "performance", "convert" to "scale", "programmer" to "terminal", "scan" to "image").forEach { (m, icon) ->
                     Row(Modifier.fillMaxWidth().clickable { onMode(m) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         PIcon(icon, if (m == mode) Look.accent else T.text, 22.dp)
                         Spacer(Modifier.size(12.dp))
-                        Text(modeTitle(m), color = if (m == mode) Look.accent else T.text, fontSize = 16.sp)
+                        Text(if (m == "scan") tr("Sum from a photo", "Fotoğraftan işlem") else modeTitle(m), color = if (m == mode) Look.accent else T.text, fontSize = 16.sp)
+                    }
+                }
+                // a big screen: the two panes beside the calculator, picked here (two at most)
+                if (sides != null) {
+                    Text(tr("Beside the calculator", "Hesap makinesinin yanında"), color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+                    CalcSides.ALL.forEach { p ->
+                        val on = p in sides
+                        Row(Modifier.fillMaxWidth().clickable { onSides(if (on) sides - p else (sides + p).takeLast(2)) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            com.umutk.pulse.PCheck(on) { onSides(if (on) sides - p else (sides + p).takeLast(2)) }
+                            Spacer(Modifier.size(10.dp))
+                            Text(modeTitle(p), color = T.text, fontSize = 15.sp)
+                        }
                     }
                 }
                 if (c != null) Row(Modifier.fillMaxWidth().clickable { look = true }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
