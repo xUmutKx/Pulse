@@ -1,6 +1,10 @@
 package com.umutk.pulse.extras.music
 
 import android.annotation.SuppressLint
+import com.umutk.pulse.tr
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.size
 import android.content.Context
 import android.net.Uri
 import android.os.Handler
@@ -494,63 +498,124 @@ fun rememberArtCanvas(title: String?, artist: String?, album: String?, path: Str
 }
 
 /**
- * Signing in to Spotify: the sign-in page opens in the phone's browser (Spotify leaves an in-app page blank); the sp_dc cookie
- * comes back by paste (a cookie copied from the browser is taken from the clipboard as soon as Pulse returns). The in-app page is still
- * there as a second way, with the browser's own user agent so Spotify draws it.
+ * Signing in to Spotify, three ways: (1) the sign-in page inside Pulse, whose sp_dc cookie is picked up by itself as soon as it is there
+ * (checked every second, as Spotify moves on without loading a new page); (2) the cookie pasted, with the steps to copy it from a browser;
+ * (3) the browser, then the cookie pasted. A cookie is checked against Spotify before it counts: "connected" only when a token comes back.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun SpotifyLoginDialog(onDone: (String?) -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    var inApp by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var page by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("menu") } // menu, web, help
     var typed by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    var state by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") } // "", checking, fail
+    val green = Color(0xFF1DB954)
     fun fromClip(): String? = runCatching {
         val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
         val t = cm.primaryClip?.getItemAt(0)?.text?.toString().orEmpty().trim()
         Regex("""sp_dc=([^;\s]+)""").find(t)?.groupValues?.get(1) ?: t.takeIf { it.length in 80..400 && !it.contains(' ') && !it.contains('/') }
     }.getOrNull()
+    // a cookie found: tried against Spotify first; only a working one closes the window
+    fun tryCookie(v0: String) {
+        val v = v0.trim().removePrefix("sp_dc=").trim()
+        if (v.isEmpty() || state == "checking") return
+        state = "checking"
+        scope.launch {
+            val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                ArtCanvas.setSpDc(ctx, v)
+                runCatching { ArtCanvas.spotifyToken(ctx) }.getOrNull() != null
+            }
+            if (ok) { state = ""; onDone(v) } else { state = "fail"; typed = v; page = "menu" }
+        }
+    }
+    fun cookieNow(): String? {
+        val cm = CookieManager.getInstance()
+        val ck = listOf("https://open.spotify.com", "https://accounts.spotify.com", "https://www.spotify.com").joinToString(";") { cm.getCookie(it).orEmpty() }
+        return Regex("""sp_dc=([^;\s]+)""").find(ck)?.groupValues?.get(1)
+    }
+    // the in-app page: the cookie is looked for every second while it is open
+    LaunchedEffect(page) {
+        if (page != "web") return@LaunchedEffect
+        while (page == "web") { cookieNow()?.let { tryCookie(it); return@LaunchedEffect }; kotlinx.coroutines.delay(1000) }
+    }
     // back from the browser with the cookie copied: it is taken at once
     val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     androidx.compose.runtime.DisposableEffect(owner) {
-        val o = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) fromClip()?.let { onDone(it) } }
+        val o = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME && page == "menu" && state != "checking") fromClip()?.let { typed = it; tryCookie(it) } }
         owner.lifecycle.addObserver(o); onDispose { owner.lifecycle.removeObserver(o) }
     }
+    androidx.activity.compose.BackHandler(enabled = page != "menu") { page = "menu" }
     androidx.compose.ui.window.Dialog(onDismissRequest = { onDone(null) }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
-            if (inApp) AndroidView({ c ->
-                CookieManager.getInstance().setAcceptCookie(true)
-                WebView(c).apply {
-                    settings.javaScriptEnabled = true; settings.domStorageEnabled = true
-                    // the WebView marks ("; wv", "Version/4.0") make Spotify serve an empty page
-                    settings.userAgentString = settings.userAgentString.replace("; wv", "").replace(Regex("""Version/[\d.]+ """), "")
-                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-                    webViewClient = object : WebViewClient() {
-                        fun check() {
-                            val ck = CookieManager.getInstance().getCookie("https://open.spotify.com").orEmpty() + ";" + CookieManager.getInstance().getCookie("https://accounts.spotify.com").orEmpty()
-                            Regex("""sp_dc=([^;\s]+)""").find(ck)?.groupValues?.get(1)?.let { onDone(it) }
-                        }
-                        override fun onPageFinished(v: WebView, u: String?) { check() }
+            when (page) {
+                "web" -> androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+                    androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().background(Color(0xFF121212)).padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(40.dp).clickable { page = "menu" }, contentAlignment = Alignment.Center) { com.umutk.pulse.PIcon("back", Color.White, 20.dp) }
+                        androidx.compose.material3.Text(if (state == "checking") tr("Connecting…", "Bağlanıyor…") else tr("Sign in with e-mail and password", "E-posta ve şifre ile giriş yap"), color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f).padding(start = 4.dp))
+                        if (state == "checking") androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), color = green, strokeWidth = 2.dp)
                     }
-                    loadUrl("https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F")
+                    AndroidView({ c ->
+                        CookieManager.getInstance().setAcceptCookie(true)
+                        WebView(c).apply {
+                            settings.javaScriptEnabled = true; settings.domStorageEnabled = true
+                            // the WebView marks ("; wv", "Version/4.0") make Spotify serve an empty page
+                            settings.userAgentString = settings.userAgentString.replace("; wv", "").replace(Regex("""Version/[\d.]+ """), "")
+                            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                            webViewClient = object : WebViewClient() {
+                                override fun onPageFinished(v: WebView, u: String?) { CookieManager.getInstance().flush(); cookieNow()?.let { tryCookie(it) } }
+                                override fun doUpdateVisitedHistory(v: WebView, u: String?, r: Boolean) { cookieNow()?.let { tryCookie(it) } }
+                            }
+                            loadUrl("https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F")
+                        }
+                    }, Modifier.fillMaxWidth().weight(1f))
                 }
-            }, Modifier.fillMaxSize())
-            else androidx.compose.foundation.layout.Column(Modifier.align(Alignment.Center).padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                com.umutk.pulse.PIcon("music", Color(0xFF1DB954), 48.dp)
-                androidx.compose.material3.Text("Spotify", color = Color.White, fontSize = 24.sp, modifier = Modifier.padding(top = 10.dp, bottom = 22.dp))
-                androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().height(50.dp).clip(RoundedCornerShape(25.dp)).background(Color(0xFF1DB954))
-                    .clickable { runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } },
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center) {
-                    com.umutk.pulse.PIcon("globe", Color.Black, 20.dp)
-                    androidx.compose.material3.Text(com.umutk.pulse.tr("Sign in in the browser", "Tarayıcıda giriş yap"), color = Color.Black, fontSize = 15.sp, modifier = Modifier.padding(start = 8.dp))
+                "help" -> androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(22.dp)) {
+                    androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(40.dp).clickable { page = "menu" }, contentAlignment = Alignment.Center) { com.umutk.pulse.PIcon("back", Color.White, 20.dp) }
+                        androidx.compose.material3.Text(tr("Getting the sp_dc cookie", "sp_dc çerezini alma"), color = Color.White, fontSize = 20.sp, modifier = Modifier.padding(start = 6.dp))
+                    }
+                    @Composable fun step(n: String, t: String) = androidx.compose.foundation.layout.Row(Modifier.padding(top = 14.dp)) {
+                        Box(Modifier.size(26.dp).clip(androidx.compose.foundation.shape.CircleShape).background(green), contentAlignment = Alignment.Center) { androidx.compose.material3.Text(n, color = Color.Black, fontSize = 13.sp) }
+                        androidx.compose.material3.Text(t, color = Color.White.copy(alpha = .85f), fontSize = 14.sp, modifier = Modifier.padding(start = 12.dp))
+                    }
+                    androidx.compose.material3.Text(tr("On a computer (Chrome, Edge or Firefox)", "Bilgisayarda (Chrome, Edge ya da Firefox)"), color = green, fontSize = 15.sp, modifier = Modifier.padding(top = 18.dp))
+                    step("1", tr("Open open.spotify.com and sign in.", "open.spotify.com'u aç ve giriş yap."))
+                    step("2", tr("Press F12 (or Ctrl+Shift+I) to open the developer tools.", "Geliştirici araçlarını açmak için F12'ye (ya da Ctrl+Shift+I) bas."))
+                    step("3", tr("Chrome/Edge: Application tab → Storage → Cookies → https://open.spotify.com. Firefox: Storage tab → Cookies.", "Chrome/Edge: Application (Uygulama) sekmesi → Storage → Cookies → https://open.spotify.com. Firefox: Storage (Depolama) sekmesi → Cookies."))
+                    step("4", tr("Find the row named sp_dc and copy its Value (a long text, about 150 characters).", "sp_dc adlı satırı bul ve Value (Değer) kısmını kopyala (yaklaşık 150 karakterlik uzun bir yazı)."))
+                    step("5", tr("Send it to the phone (e-mail, notes, Phone Link …), copy it there and come back: Pulse takes it from the clipboard by itself, or paste it into the box.", "Telefona gönder (e-posta, not, Phone Link …), orada kopyala ve geri gel: Pulse panodan kendisi alır, ya da kutuya yapıştır."))
+                    androidx.compose.material3.Text(tr("On the phone", "Telefonda"), color = green, fontSize = 15.sp, modifier = Modifier.padding(top = 22.dp))
+                    step("1", tr("The easiest: \"Sign in inside Pulse\" on the previous page. The cookie is taken by itself.", "En kolayı: önceki sayfadaki \"Pulse içinde giriş yap\". Çerez kendiliğinden alınır."))
+                    step("2", tr("Google, Facebook and Apple sign-in buttons do not work inside apps: use your e-mail (or username) and Spotify password. No password? On the Spotify sign-in page choose \"Log in without password\" and use the code sent to your e-mail.", "Google, Facebook ve Apple ile giriş uygulama içinde çalışmaz: e-posta (ya da kullanıcı adı) ve Spotify şifreni kullan. Şifren yoksa Spotify giriş sayfasında \"Şifresiz giriş yap\" seç ve e-postana gelen kodu kullan."))
+                    step("3", tr("A browser with developer tools on Android (Kiwi, Firefox with a cookie add-on) can show the cookie too, then copy sp_dc as above.", "Android'de geliştirici araçlı bir tarayıcı (Kiwi, çerez eklentili Firefox) da çerezi gösterebilir; sonra yukarıdaki gibi sp_dc'yi kopyala."))
+                    androidx.compose.material3.Text(tr("The cookie is your Spotify sign-in: keep it to yourself. It stays valid for about a year; signing out of Spotify everywhere ends it.", "Çerez senin Spotify girişindir: kimseyle paylaşma. Yaklaşık bir yıl geçerlidir; Spotify'da her yerden çıkış yapınca biter."), color = Color.White.copy(alpha = .55f), fontSize = 12.sp, modifier = Modifier.padding(top = 22.dp))
                 }
-                androidx.compose.foundation.text.BasicTextField(typed, { typed = it }, singleLine = true,
-                    textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 14.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
-                    modifier = Modifier.padding(top = 14.dp).fillMaxWidth().clip(RoundedCornerShape(25.dp)).background(Color.White.copy(alpha = .1f)).padding(horizontal = 18.dp, vertical = 14.dp),
-                    decorationBox = { inner -> Box { if (typed.isEmpty()) androidx.compose.material3.Text("sp_dc", color = Color.White.copy(alpha = .4f), fontSize = 14.sp); inner() } })
-                androidx.compose.foundation.layout.Row(Modifier.padding(top = 14.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
-                    Box(Modifier.clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = .14f)).clickable { inApp = true }.padding(horizontal = 16.dp, vertical = 10.dp)) { com.umutk.pulse.PIcon("apps", Color.White, 18.dp) }
-                    Box(Modifier.clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = .14f)).clickable { fromClip()?.let { typed = it } }.padding(horizontal = 16.dp, vertical = 10.dp)) { com.umutk.pulse.PIcon("paste", Color.White, 18.dp) }
-                    Box(Modifier.clip(RoundedCornerShape(20.dp)).background(if (typed.isNotBlank()) Color.White else Color.White.copy(alpha = .14f)).clickable(enabled = typed.isNotBlank()) { onDone(typed.trim().removePrefix("sp_dc=")) }.padding(horizontal = 16.dp, vertical = 10.dp)) { com.umutk.pulse.PIcon("check", if (typed.isNotBlank()) Color.Black else Color.White, 18.dp) }
+                else -> androidx.compose.foundation.layout.Column(Modifier.align(Alignment.Center).fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    com.umutk.pulse.PIcon("music", green, 48.dp)
+                    androidx.compose.material3.Text("Spotify", color = Color.White, fontSize = 24.sp, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
+                    androidx.compose.material3.Text(
+                        when (state) { "checking" -> tr("Connecting…", "Bağlanıyor…"); "fail" -> tr("Signed in, but Spotify did not give a token with this cookie. Sign in again, or copy a fresh sp_dc.", "Giriş yapıldı ama Spotify bu çerezle jeton vermedi. Yeniden giriş yap ya da yeni bir sp_dc kopyala."); else -> tr("Canvas, lyrics and your lists need your Spotify sign-in", "Canvas, sözler ve listelerin için Spotify girişi gerekir") },
+                        color = if (state == "fail") Color(0xFFFF8A80) else Color.White.copy(alpha = .6f), fontSize = 13.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(bottom = 20.dp))
+                    @Composable fun big(icon: String, label: String, fill: Boolean, on: () -> Unit) = androidx.compose.foundation.layout.Row(Modifier.padding(top = 10.dp).fillMaxWidth().height(50.dp).clip(RoundedCornerShape(25.dp)).background(if (fill) green else Color.White.copy(alpha = .12f)).clickable(onClick = on),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center) {
+                        com.umutk.pulse.PIcon(icon, if (fill) Color.Black else Color.White, 20.dp)
+                        androidx.compose.material3.Text(label, color = if (fill) Color.Black else Color.White, fontSize = 15.sp, modifier = Modifier.padding(start = 8.dp))
+                    }
+                    big("person", tr("Sign in inside Pulse", "Pulse içinde giriş yap"), true) { CookieManager.getInstance().removeAllCookies(null); state = ""; page = "web" }
+                    big("globe", tr("Sign in in the browser", "Tarayıcıda giriş yap"), false) { runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+                    big("info", tr("How do I get the cookie?", "Çerez nasıl alınır?"), false) { page = "help" }
+                    androidx.compose.foundation.text.BasicTextField(typed, { typed = it }, singleLine = true,
+                        textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 14.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
+                        modifier = Modifier.padding(top = 22.dp).fillMaxWidth().clip(RoundedCornerShape(25.dp)).background(Color.White.copy(alpha = .1f)).padding(horizontal = 18.dp, vertical = 14.dp),
+                        decorationBox = { inner -> Box { if (typed.isEmpty()) androidx.compose.material3.Text(tr("sp_dc cookie", "sp_dc çerezi"), color = Color.White.copy(alpha = .4f), fontSize = 14.sp); inner() } })
+                    androidx.compose.foundation.layout.Row(Modifier.padding(top = 14.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
+                        Box(Modifier.clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = .14f)).clickable { fromClip()?.let { typed = it } }.padding(horizontal = 16.dp, vertical = 10.dp)) { com.umutk.pulse.PIcon("paste", Color.White, 18.dp) }
+                        Box(Modifier.clip(RoundedCornerShape(20.dp)).background(if (typed.isNotBlank()) Color.White else Color.White.copy(alpha = .14f)).clickable(enabled = typed.isNotBlank() && state != "checking") { tryCookie(typed) }.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                            if (state == "checking") androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), color = Color.Black, strokeWidth = 2.dp)
+                            else com.umutk.pulse.PIcon("check", if (typed.isNotBlank()) Color.Black else Color.White, 18.dp)
+                        }
+                    }
                 }
             }
         }
