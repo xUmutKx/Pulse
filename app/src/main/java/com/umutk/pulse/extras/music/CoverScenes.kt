@@ -521,7 +521,7 @@ internal object CoverScenes {
         when (style) {
             1 -> c.drawRect(cx - L, cy, cx + L, cy + L, fill(label2))
             2 -> { val rays = 16 + r.nextInt(3) * 8; val p = fill(alpha(label2, 150)); for (k in 0 until rays step 2) c.drawArc(RectF(cx - L, cy - L, cx + L, cy + L), k * 360f / rays, 360f / rays, true, p) }
-            3 -> { val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = L * .05f; color = label2 }; c.drawCircle(cx, cy, L * .92f, p); c.drawCircle(cx, cy, L * .8f, p.apply { strokeWidth = L * .02f }) }
+            3 -> { val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.style = Paint.Style.STROKE; strokeWidth = L * .05f; color = label2 }; c.drawCircle(cx, cy, L * .92f, p); c.drawCircle(cx, cy, L * .8f, p.apply { strokeWidth = L * .02f }) }
             else -> {}
         }
         c.drawCircle(cx, cy, L, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = RadialGradient(cx - L * .25f, cy - L * .25f, L * 1.25f, 0x30FFFFFF, 0x28000000, Shader.TileMode.CLAMP) })
