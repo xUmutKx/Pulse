@@ -39436,6 +39436,7 @@ const Voxel={
   34:{n:"Gold block",t:[23],h:3,tier:3},35:{n:"Diamond block",t:[24],h:5,tier:3},36:{n:"Stone bricks",t:[54],h:1.5,tier:1},37:{n:"Lava",t:[237],h:-1,liquid:1,light:1},
   38:{n:"Sapling",t:[15],h:0,cross:1},39:{n:"Pumpkin",t:[102,118,102],h:1},40:{n:"Melon",t:[137,136,137],h:1}
  },
+ ITEMT:{100:0,101:1,102:2,103:3,104:4,105:5,106:6,107:7,108:8,110:9,111:10,112:11,113:12,120:13,121:14,122:15,123:16},
  /* items that are not blocks */
  I:{100:"Stick",101:"Coal",102:"Iron ingot",103:"Gold ingot",104:"Diamond",105:"Raw meat",106:"Cooked meat",107:"Apple",108:"Melon slice",
   110:"Wooden pickaxe",111:"Stone pickaxe",112:"Iron pickaxe",113:"Diamond pickaxe",120:"Wooden sword",121:"Stone sword",122:"Iron sword",123:"Diamond sword"},
@@ -39477,6 +39478,7 @@ const Voxel={
   this.mobs=[];this.animals=[];this.tnts=[];this.drops=[];this.golems=0;this.goal=0;this.mineT=0;this.mineAt=null;this.swing=0;this.menu=null;this.saveT=0;this.ovT=0;this.creative=false;
   this.inv={};this.hot=[0,0,0,0,0,0,0,0,0];this.sel=0;this.time=this.DAYLEN*.3;
   this.buildHud();
+  const ii=new Image();ii.onload=()=>{this.itemsImg=ii;this._ic={};if(this.ready){this.drawHud();this.refreshHand()}};ii.src="items.png";
   const img=new Image();img.onload=()=>this.start(img);img.onerror=()=>this.start(null);img.src="terrain.png"},
  start(img){if(!this.a)return;
   const c=document.createElement("canvas");c.width=c.height=256;const x=c.getContext("2d");
@@ -39595,6 +39597,7 @@ const Voxel={
     x.save();x.setTransform(1,.5,-1,.5,16,0);x.drawImage(this.atlasCanvas,tp%16*16,(tp>>4)*16,16,16,0,0,16,16);x.restore();
     x.save();x.setTransform(1,.5,0,1,0,8);x.drawImage(this.atlasCanvas,t%16*16,(t>>4)*16,16,16,0,0,16,16);x.fillStyle="rgba(0,0,0,.25)";x.fillRect(0,0,16,16);x.restore();
     x.save();x.setTransform(1,-.5,0,1,16,16);x.drawImage(this.atlasCanvas,t%16*16,(t>>4)*16,16,16,0,0,16,16);x.fillStyle="rgba(0,0,0,.42)";x.fillRect(0,0,16,16);x.restore()}}
+  else if(this.itemsImg&&this.ITEMT[id]!=null){const k=this.ITEMT[id];x.drawImage(this.itemsImg,k%9*16,(k/9|0)*16,16,16,0,0,32,32)}
   else{const P=(col,pts)=>{x.fillStyle=col;for(const p of pts)x.fillRect(p[0]*2,p[1]*2,(p[2]||1)*2,(p[3]||1)*2)};
    const mat={0:"#a8824a",1:"#8f8f8f",2:"#e8e8e8",3:"#5fe8e0"};
    if(id>=110&&id<=113){const m=mat[id-110];for(let i=0;i<9;i++)P("#6b4a24",[[4+i,12-i]]);P(m,[[3,2,10,2],[2,3,2,2],[12,3,2,2],[1,5,2,2],[13,5,2,2]])}
@@ -39683,7 +39686,48 @@ const Voxel={
  pbox(w,h,d,hex,x,y,z,g,spot,sp){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({map:this.pix(hex,spot,sp)}));m.position.set(x,y,z);g.add(m);return m},
  leg(g,w,h,hex,x,z,top){const p=new THREE.Group();p.position.set(x,top,z);g.add(p);const m=this.pbox(w,h,w,hex,0,-h/2,0,p);(g.userData.legs=g.userData.legs||[]).push(p);return p},
  eyes(g,y,z,sx){for(const s of[-1,1]){this.box(.06,.06,.02,0x111111,s*sx,y,z,g);this.box(.04,.06,.021,0xffffff,s*(sx+.04),y,z,g)}},
- makeAnimal(kind){const g=new THREE.Group();
+
+ /* ---------- creatures drawn from the texture pack's own skins (mobs/*.png), boxes laid out as the skins expect ---------- */
+ mtex(n){this._mt=this._mt||{};if(this._mt[n])return this._mt[n];const im=new Image(),t=new THREE.Texture(im);im.onload=()=>{t.needsUpdate=true};im.src="mobs/"+n+".png";t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestFilter;t.generateMipmaps=false;return this._mt[n]=t},
+ /* one skin box: size in pixels (w,h,d), its corner on the skin (u,v), the skin's size; faces take their rectangles as the skin lays them out */
+ mpart(g,tex,tw,th,w,h,d,u,v,x,y,z,grow,rx,ry,rz,alpha){grow=grow||0;const geo=new THREE.BoxGeometry((w+grow)/16,(h+grow)/16,(d+grow)/16),uv=geo.attributes.uv;
+  const R=[[u+d+w,v+d,d,h],[u,v+d,d,h],[u+d,v,w,d],[u+d+w,v,w,d],[u+d,v+d,w,h],[u+2*d+w,v+d,w,h]];
+  for(let f=0;f<6;f++){const r=R[f];for(let k=0;k<4;k++)uv.setXY(f*4+k,(r[0]+(k%2)*r[2])/tw,1-(r[1]+(k>>1)*r[3])/th)}
+  const m=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({map:this.mtex(tex),transparent:!!alpha,alphaTest:alpha?.1:.5,side:alpha?THREE.DoubleSide:THREE.FrontSide}));
+  m.position.set(x/16,y/16,z/16);m.rotation.set(rx||0,ry||0,rz||0);g.add(m);return m},
+ /* a leg that swings: a pivot at its top (px), the box hanging under it */
+ mleg(g,tex,tw,th,w,h,d,u,v,x,top,z,grow){const p=new THREE.Group();p.position.set(x/16,top/16,z/16);g.add(p);this.mpart(p,tex,tw,th,w,h,d,u,v,0,-h/2,0,grow);(g.userData.legs=g.userData.legs||[]).push(p);return p},
+ mobModel(kind){const g=new THREE.Group(),Q=-Math.PI/2;
+  if(kind==="pig"){const T="pig",P=(...a)=>this.mpart(g,T,64,32,...a);
+   P(10,16,8,28,8,0,10,-2,0,Q);P(8,8,8,0,0,0,12,10);P(4,3,1,16,16,0,10.5,15.5);
+   for(const[a,b]of[[-3,-7],[3,-7],[-3,5],[3,5]])this.mleg(g,T,64,32,4,6,4,0,16,a,6,b)}
+  else if(kind==="cow"){const T="cow",P=(...a)=>this.mpart(g,T,64,32,...a);
+   P(12,18,10,18,4,0,17,-1,0,Q);P(8,8,6,0,0,0,21,11);P(1,3,1,22,0,-4.5,25.5,10);P(1,3,1,22,0,4.5,25.5,10);
+   for(const[a,b]of[[-4,-7],[4,-7],[-4,6],[4,6]])this.mleg(g,T,64,32,4,12,4,0,16,a,12,b)}
+  else if(kind==="sheep"||kind==="goat"){const T="sheep",P=(...a)=>this.mpart(g,T,64,32,...a);
+   P(8,16,6,28,8,0,15,-2,0,Q);P(6,6,8,0,0,0,19,10);
+   for(const[a,b]of[[-3,-5],[3,-5],[-3,7],[3,7]])this.mleg(g,T,64,32,4,12,4,0,16,a,12,b);
+   if(kind==="sheep"){const F=(w,h,d,u,v,x,y,z,gr,rx)=>this.mpart(g,"sheep_fur",64,32,w,h,d,u,v,x,y,z,gr,rx,0,0,true);F(8,16,6,28,8,0,15,-2,3.5,Q);F(6,6,6,0,0,0,19,9,1.2)}}
+  else if(kind==="hen"){const T="chicken",P=(...a)=>this.mpart(g,T,64,32,...a);
+   P(6,8,6,0,9,0,8,0,0,Q);P(4,6,3,0,0,0,13,4.5);P(4,2,2,14,0,0,13.5,7.5);P(2,2,2,14,4,0,11,6.5);P(1,4,6,24,13,-3.5,9,0);P(1,4,6,24,13,3.5,9,0);
+   for(const[a,b]of[[-2,-1],[2,-1],[-2,1],[2,1]])this.mleg(g,T,64,32,3,5,3,26,0,a,5,b*.1)}
+  else if(kind==="villager"){const T="villager",P=(...a)=>this.mpart(g,T,64,64,...a);
+   P(8,12,6,16,20,0,18,0);P(8,18,6,0,38,0,15,0,1);P(8,10,8,0,0,0,29,0);P(2,4,2,24,0,0,27,5);P(8,4,4,40,38,0,20,3,0,-.75);
+   this.mleg(g,T,64,64,4,12,4,0,22,-2,12,0);this.mleg(g,T,64,64,4,12,4,0,22,2,12,0);g.scale.setScalar(.9)}
+  else if(kind==="wraith"){const T="zombie",P=(...a)=>this.mpart(g,T,64,64,...a);
+   P(8,8,8,0,0,0,28,0);P(8,12,4,16,16,0,18,0);
+   for(const[x,u,v]of[[-6,40,16],[6,32,48]]){const p=new THREE.Group();p.position.set(x/16,24/16,0);p.rotation.x=-Math.PI/2+.1;g.add(p);this.mpart(p,T,64,64,4,12,4,u,v,0,-6,0)}
+   for(const[x,u,v]of[[-2,0,16],[2,16,48]]){const p=new THREE.Group();p.position.set(x/16,12/16,0);g.add(p);this.mpart(p,T,64,64,4,12,4,u,v,0,-6,0)}
+   g.scale.setScalar(1.15)}
+  else if(kind==="crawler"){const T="spider",P=(...a)=>this.mpart(g,T,64,32,...a);
+   P(6,6,6,0,0,0,9,0);P(8,8,8,32,4,0,9,9);P(10,8,12,0,12,0,9,-11);
+   for(let i=0;i<4;i++)for(const s of[-1,1]){const p=new THREE.Group(),sp=[.7,.25,-.25,-.7][i];p.position.set(s*4/16,9/16,(3-i*2)/16);p.rotation.set(0,s*sp,s*-.5);g.add(p);this.mpart(p,T,64,32,16,2,2,18,0,s*8,0,0)}
+   g.scale.setScalar(.9)}
+  else if(kind==="golem"){const T="iron_golem",P=(...a)=>this.mpart(g,T,128,128,...a);
+   P(18,12,11,0,40,0,27,0);P(9,5,6,0,70,0,18.5,0);P(8,10,8,0,0,0,37,2);P(2,4,2,24,0,0,35,7);
+   P(4,30,6,60,21,-11,18,0);P(4,30,6,60,58,11,18,0);P(6,16,5,37,0,-5,8,0);P(6,16,5,60,0,5,8,0)}
+  return g},
+ makeAnimal(kind){if(kind==="boar")kind="pig";if(this.mobModel&&["pig","cow","sheep","goat","hen"].includes(kind))return this.mobModel(kind);const g=new THREE.Group();
   if(kind==="cow"){this.pbox(.62,.56,1.05,0xf2efe8,0,.86,0,g,0x2a2622,.38);this.pbox(.42,.4,.32,0xf2efe8,0,1.02,.66,g,0x2a2622,.3);this.pbox(.3,.16,.08,0xe8a8a0,0,.9,.83,g);this.eyes(g,1.08,.83,.1);
    this.box(.06,.14,.06,0xe8e0c8,-.2,1.26,.62,g);this.box(.06,.14,.06,0xe8e0c8,.2,1.26,.62,g);this.pbox(.16,.06,.18,0xe8a8a0,0,.56,-.2,g);
    for(const[a,b]of[[-.2,-.36],[.2,-.36],[-.2,.36],[.2,.36]])this.leg(g,.16,.58,0xf2efe8,a,b,.58)}
@@ -39696,7 +39740,8 @@ const Voxel={
   else{this.pbox(.5,.5,.85,0xe6e1d6,0,.74,0,g,0xc8c0b0,.25);this.pbox(.32,.38,.36,0xd6d0c4,0,1,.5,g);this.pbox(.12,.18,.06,0xd6d0c4,0,.78,.66,g);this.eyes(g,1.06,.685,.09);this.box(.06,.24,.06,0x6a5a4a,-.1,1.28,.42,g);this.box(.06,.24,.06,0x6a5a4a,.1,1.28,.42,g);
    for(const[a,b]of[[-.18,-.3],[.18,-.3],[-.18,.3],[.18,.3]])this.leg(g,.12,.5,0xbcb6aa,a,b,.5)}
   return g},
- makeVillager(){const g=new THREE.Group(),robe=pick([0x7a5a3a,0x4a6a3a,0x6a3a5a,0x3a4a7a,0xe8e2d0]);
+ makeVillager(){return this.mobModel("villager")},
+ makeVillagerOld(){const g=new THREE.Group(),robe=pick([0x7a5a3a,0x4a6a3a,0x6a3a5a,0x3a4a7a,0xe8e2d0]);
   this.leg(g,.18,.6,0x4a3a2a,-.11,0,.6);this.leg(g,.18,.6,0x4a3a2a,.11,0,.6);
   this.pbox(.5,.72,.3,robe,0,.96,0,g,0x000000,.05);this.pbox(.46,.46,.46,0xc99a72,0,1.56,0,g);this.pbox(.1,.2,.1,0xb88a62,0,1.48,.26,g);this.eyes(g,1.6,.235,.1);
   this.pbox(.48,.12,.48,pick([0x3a2a1a,0x6a4a2a,0x222222]),0,1.82,0,g);this.pbox(.55,.2,.2,robe,0,1.08,.2,g);return g},
@@ -39748,9 +39793,7 @@ const Voxel={
    for(const[a,b]of[[-1,-1],[1,1],[-1,1],[1,-1]])this.set(x+a,h+2,z+b,20);fill(x-1,h+3,z-1,x+1,h+3,z+1,20);break}},
  spawnMob(){const a=rand(0,6.28),r=rand(14,22);const x=Math.floor(clamp(this.pl.x+Math.cos(a)*r,2,this.S-3)),z=Math.floor(clamp(this.pl.z+Math.sin(a)*r,2,this.S-3));const y=this.top(x,z);
   const kind=Math.random()<.18?"golem":Math.random()<.5?"crawler":"wraith",g=new THREE.Group();
-  if(kind==="golem"){this.box(1.1,1.2,.7,0x8a8f98,0,1.5,0,g);this.box(.6,.6,.6,0x9aa0a8,0,2.4,0,g);this.box(.4,.1,.05,0xff6a2a,0,2.45,.31,g);this.box(.35,1.2,.35,0x7a7f88,-.75,1.4,0,g);this.box(.35,1.2,.35,0x7a7f88,.75,1.4,0,g);this.box(.4,.9,.4,0x6a6f78,-.3,.45,0,g);this.box(.4,.9,.4,0x6a6f78,.3,.45,0,g)}
-  else if(kind==="crawler"){this.box(.9,.5,1.1,0x2a2a32,0,.45,0,g);this.box(.6,.45,.5,0x34343e,0,.5,.7,g);this.box(.1,.08,.04,0xff2a2a,-.15,.58,.96,g);this.box(.1,.08,.04,0xff2a2a,.15,.58,.96,g);for(let i=0;i<4;i++){this.box(1.6,.08,.08,0x1a1a20,0,.45,-.4+i*.27,g)}}
-  else{const b=this.box(.6,1.3,.4,0x5a2aa0,0,1.3,0,g);b.material.emissive=new THREE.Color(0x2a0a55);this.box(.5,.5,.5,0x7a4ac8,0,2.2,0,g);this.box(.32,.07,.04,0xd8f0ff,0,2.25,.26,g);this.box(.2,1,.2,0x4a1a90,-.42,1.4,0,g);this.box(.2,1,.2,0x4a1a90,.42,1.4,0,g)}
+  g.add(this.mobModel(kind));
   g.position.set(x+.5,y+1,z+.5);this.scene.add(g);
   this.mobs.push({mesh:g,kind,hp:kind==="golem"?24:kind==="crawler"?10:12,h:kind==="golem"?2.6:kind==="crawler"?.8:2.4,r:kind==="golem"?1:.8,spd:kind==="golem"?1.3:kind==="crawler"?3.2:2.2,cd:1,vy:0,hit:0})},
  hurtEnt(e,list,n){if(e.villager){if(e.tradeT>0){toast("…");return}e.tradeT=40;const g=pick([[107,3],[106,2],[100,4],[102,1],[7,4],[108,3],[104,1]]);this.give(g[0],g[1]);toast("🤝 +"+g[1]+" "+this.nameOf(g[0]));beep(660,90,.06,"triangle",.05);this.drawHud();return}e.hp-=n;e.hit=.25;const p=e.mesh.position,dx=p.x-this.pl.x,dz=p.z-this.pl.z,d=Math.hypot(dx,dz)||1;e.kx=dx/d*6;e.kz=dz/d*6;e.vy=4;e.flee=4;
