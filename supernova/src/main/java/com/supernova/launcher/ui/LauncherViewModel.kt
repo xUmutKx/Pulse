@@ -115,18 +115,26 @@ class LauncherViewModel(
     // screen that took the default accent color from here drew itself, then
     // found the real one and started over - on every cold start, and every
     // time Settings opened.
+    // Pulse: a phone turned sideways, as its window's width and height in dp (null upright or on a tablet). The home grid then lays out
+    // like a tablet's: fewer, taller rows and more columns, so the icons keep their full size instead of shrinking into short cells.
+    private val landscapeScreen = MutableStateFlow<Pair<Int, Int>?>(null)
+
+    fun setLandscapeScreen(widthDp: Int, heightDp: Int, landscape: Boolean, phone: Boolean) {
+        landscapeScreen.value = if (landscape && phone && widthDp > 0 && heightDp > 0) widthDp to heightDp else null
+    }
+
     private val placeholderState = LauncherUiState(prefs = preferences.latest ?: LauncherPrefs())
 
     val state = combine(
         repository.modelFlow,
         preferences.flow,
         combine(appsFlow, privateSpaceFlow, pausedWorkFlow, ::Triple),
-        currentPageFlow,
+        combine(currentPageFlow, landscapeScreen, ::Pair),
         iconGeneration
-    ) { model, prefs, (apps, privateSpace, pausedWork), page, generation ->
+    ) { model, prefs, (apps, privateSpace, pausedWork), (page, land), generation ->
         LauncherUiState(
             model = model,
-            prefs = prefs,
+            prefs = landscapeGrid(prefs, land),
             apps = apps,
             privateSpace = privateSpace,
             pausedWorkProfiles = pausedWork,
@@ -1880,4 +1888,14 @@ class LauncherViewModel(
         // ...and on a fresh install, nor do ones with more than this.
         const val SMART_FOLDER_FRESH_INSTALL_MAX_APPS = 4
     }
+}
+
+// Pulse: the grid a phone in landscape lays its home screen out in. Rows about 84 dp tall (status bar and dock left out),
+// columns about 104 dp wide across the middle 1.7 heights the page uses; never more rows or fewer columns than upright.
+internal fun landscapeGrid(prefs: LauncherPrefs, land: Pair<Int, Int>?): LauncherPrefs {
+    if (land == null) return prefs
+    val (w, h) = land
+    val rows = ((h - 110) / 84).coerceIn(2, maxOf(2, prefs.gridRows))
+    val cols = (minOf(w.toFloat(), h * 1.7f) / 104f).toInt().coerceIn(prefs.gridCols, maxOf(prefs.gridCols, 9))
+    return if (rows == prefs.gridRows && cols == prefs.gridCols) prefs else prefs.copy(gridRows = rows, gridCols = cols)
 }

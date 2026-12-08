@@ -767,6 +767,8 @@ class LauncherActivity :
         lastConfigOrientation = config.orientation
         lastConfigWidthDp = config.screenWidthDp
         lastConfigHeightDp = config.screenHeightDp
+        viewModel.setLandscapeScreen(config.screenWidthDp, config.screenHeightDp,
+            config.orientation == Configuration.ORIENTATION_LANDSCAPE, config.smallestScreenWidthDp < 600)
     }
 
     // A rotation (or a multi-window resize) with the activity kept alive.
