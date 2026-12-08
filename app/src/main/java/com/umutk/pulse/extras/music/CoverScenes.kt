@@ -22,7 +22,7 @@ import kotlin.random.Random
  * 11 contour lines like a map, 12 pop-art halftone with a bold circle, 13 soft watercolour blots on paper.
  */
 internal object CoverScenes {
-    val KINDS = (8..31).toList() + CoverObjects.KINDS
+    val KINDS = (8..31).toList() + CoverObjects.KINDS + CoverStyles.KINDS
 
     /** The kinds that suit a genre best (the others still come now and then). */
     fun forGenre(g: CoverArt.Genre): List<Int> = when (g) {
@@ -62,6 +62,7 @@ internal object CoverScenes {
             30 -> aurora(c, s, pal, r, name, artist)
             31 -> bubbles(c, s, pal, r, name, artist)
             in CoverObjects.KINDS -> CoverObjects.draw(kind, c, s, pal, r, name, artist)
+            in CoverStyles.KINDS -> CoverStyles.draw(kind, c, s, pal, r, name, artist)
             else -> bokeh(c, s, pal, r, name, artist)
         }
     }
@@ -300,13 +301,20 @@ internal object CoverScenes {
 
     private fun forest(c: Canvas, s: Float, pal: IntArray, r: Random, name: String, artist: String) {
         val night = r.nextInt(3) == 0
+        val treeKind = r.nextInt(4)
         if (night) gradient(c, s, 0f, s, 0xFF0B1426.toInt(), 0xFF1E3350.toInt()) else gradient(c, s, 0f, s, 0xFFD9E4DC.toInt(), 0xFF9DB8A6.toInt())
         for (k in 0 until 4) {
             val col = if (night) shade(0xFF1E3350.toInt(), .8f - k * .15f) else shade(0xFF5C7D68.toInt(), 1.2f - k * .25f)
             val base = s * (.55f + k * .13f)
             repeat(10 + k * 3) {
                 val x = r.nextFloat() * s; val h = s * (.18f + r.nextFloat() * .14f) * (1f + k * .25f); val w = h * .32f
-                c.drawPath(Path().apply { moveTo(x, base - h); lineTo(x + w / 2, base); lineTo(x - w / 2, base); close() }, fill(col))
+                // the trees' kind changes the picture, not only its colour: pines, round crowns, tall poplars, or tiered firs
+                when (treeKind) {
+                    0 -> c.drawPath(Path().apply { moveTo(x, base - h); lineTo(x + w / 2, base); lineTo(x - w / 2, base); close() }, fill(col))
+                    1 -> { c.drawRect(x - w * .06f, base - h * .45f, x + w * .06f, base, fill(col)); c.drawCircle(x, base - h * .6f, w * .75f, fill(col)) }
+                    2 -> { c.drawRect(x - w * .05f, base - h * .3f, x + w * .05f, base, fill(col)); c.drawOval(android.graphics.RectF(x - w * .32f, base - h * 1.1f, x + w * .32f, base - h * .2f), fill(col)) }
+                    else -> for (t in 0 until 3) { val ty = base - h * (t * .28f); val tw = w * (1f - t * .25f); c.drawPath(Path().apply { moveTo(x, ty - h * .45f); lineTo(x + tw / 2 + w * .1f, ty); lineTo(x - tw / 2 - w * .1f, ty); close() }, fill(col)) }
+                }
             }
             c.drawRect(0f, base - 1, s, s, fill(col))
             gradient(c, s, base - s * .1f, base, alpha(if (night) 0xFF1E3350.toInt() else Color.WHITE, 0), alpha(if (night) 0xFF1E3350.toInt() else Color.WHITE, 80))

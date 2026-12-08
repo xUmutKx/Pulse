@@ -244,7 +244,7 @@ internal fun CoverArtDialog(track0: Track, style: PowerampStyle, onSaved: () -> 
             var pPeople by remember { mutableStateOf(com.umutk.pulse.extras.music.MusicSettings.coverPeople(ctx)) }
             val made = remember(track.path, variant, pGenre, pBack, pLay, pTitle, pScene, pPeople) { runCatching {
                 com.umutk.pulse.extras.music.CoverArt.make(track, 512, variant, com.umutk.pulse.extras.music.CoverArt.Pick(
-                    com.umutk.pulse.extras.music.CoverArt.Genre.values().getOrNull(pGenre), pBack.takeIf { it >= 0 }, pLay.takeIf { it >= 0 }, pTitle, pScene.takeIf { it >= 0 }, pPeople))
+                    com.umutk.pulse.extras.music.CoverArt.Genre.values().getOrNull(pGenre), pBack.takeIf { it >= 0 }, pLay.takeIf { it >= 0 }, pTitle, pScene.takeIf { it >= 0 }?.let { if (it < 40) it else 100 + it - 40 }, pPeople))
             }.getOrNull() }
             Column(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 made?.let { androidx.compose.foundation.Image(it.asImageBitmap(), null, Modifier.fillMaxWidth(.72f).aspectRatio(1f).clip(RoundedCornerShape(14.dp))) }
@@ -262,7 +262,8 @@ internal fun CoverArtDialog(track0: Track, style: PowerampStyle, onSaved: () -> 
                         tr("Sky", "Gökyüzü"), tr("Mountains", "Dağlar"), tr("Waves", "Dalgalar"), tr("Forest", "Orman"), tr("Painting", "Tablo"), tr("Oil paint", "Yağlı boya"), "Bauhaus", tr("Minimal", "Minimal"),
                         tr("Drips", "Damlalar"), tr("Desert", "Çöl"), tr("Skyline", "Şehir silueti"), tr("Meadow", "Çayır"), tr("Vinyl", "Plak"), tr("Neon", "Neon"), tr("Bokeh", "Bokeh"), tr("Colour bands", "Renk bantları"),
                         tr("Aurora", "Kutup ışığı"), tr("Bubbles", "Baloncuklar"), tr("Chair in the sea", "Denizde sandalye"), tr("Citrus sun", "Narenciye güneş"), tr("Balloon and stone", "Balon ve taş"),
-                        tr("Door in a field", "Tarlada kapı"), tr("Stair to the moon", "Aya merdiven"), tr("Cactus moon", "Kaktüs ve ay"), tr("Fruit grid", "Meyve ızgarası"), tr("Paper plane", "Kâğıt uçak"))
+                        tr("Door in a field", "Tarlada kapı"), tr("Stair to the moon", "Aya merdiven"), tr("Cactus moon", "Kaktüs ve ay"), tr("Fruit grid", "Meyve ızgarası"), tr("Paper plane", "Kâğıt uçak")) +
+                        com.umutk.pulse.extras.music.CoverStyles.NAMES.map { (en, t) -> tr(en, t) }
                     cyc("users", tr("People", "İnsanlar"), if (pPeople) tr("On", "Açık") else tr("Off", "Kapalı")) { pPeople = !pPeople; if (!pPeople && pScene in 1..4) pScene = -1 }
                     cyc("image", tr("Scene", "Sahne"), scenes.getOrNull(pScene) ?: auto) { pScene = if (pScene + 1 >= scenes.size) -1 else pScene + 1 }
                     cyc("palette", tr("Background", "Arka plan"), if (pBack < 0) auto else "${pBack + 1}") { pBack = if (pBack + 1 >= 9) -1 else pBack + 1 }
