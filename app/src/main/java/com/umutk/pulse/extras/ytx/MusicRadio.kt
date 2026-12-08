@@ -44,6 +44,15 @@ object MusicRadio {
     suspend fun after(videoId: String): List<VideoItem> = withContext(Dispatchers.IO) {
         val out = LinkedHashMap<String, VideoItem>()
         val mix = "RDAMVM$videoId"
+        // first YouTube Music's own radio (music.youtube.com, the WEB_REMIX client): songs only, and with the account signed in
+        // the person's own taste (what YouTube Music itself would play next); the plain YouTube one below only when it gives little
+        runCatching {
+            val m = InnerTube.postMusic("next", JSONObject().put("videoId", videoId).put("playlistId", mix).put("isAudioOnly", true)
+                .put("tunerSettingValue", "AUTOMIX_SETTING_NORMAL").put("enablePersistentPlaylistPanel", true))
+            collect(m, videoId, out)
+            if (out.size <= 3) nestedPlaylist(m, mix)?.let { nested -> collect(InnerTube.postMusic("next", JSONObject().put("videoId", videoId).put("playlistId", nested).put("isAudioOnly", true)), videoId, out) }
+        }
+        if (out.size >= 8) return@withContext out.values.filter { it.title.isNotBlank() }
         runCatching {
             val first = InnerTube.postAny("next", JSONObject().put("videoId", videoId).put("playlistId", mix))
             collect(first, videoId, out)

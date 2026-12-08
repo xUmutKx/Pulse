@@ -341,7 +341,7 @@ private fun PermissionsCard() {
 private val WHATS_NEW = listOf(
     "keyboard" to tr("Battery: the keyboard no longer draws while hidden.", "Pil: klavye gizliyken artık çizim yapmıyor."),
     "search" to tr("Circle to Search: Copy stays up while results open; long text searched whole; two backs leave.", "Daire Çiz Ara: sonuçlar açılırken Kopyala kalıyor; uzun metin tamamen aranıyor; iki geri ile çıkılıyor."),
-    "music" to tr("YT Music: no keyboard on opening; its name beside back.", "YT Music: açılışta klavye yok; adı geri tuşunun yanında."),
+    "music" to tr("YT Music: keeps playing similar songs by itself (your own YouTube recommendations when signed in); no keyboard on opening.", "YT Music: kendi kendine benzer şarkılarla devam ediyor (girişliyse kendi YouTube önerilerin); açılışta klavye yok."),
     "image" to tr("Gallery: one tap deletes from a Delete above the bin; double tap zooms back out; PhotoCraft from the editor.", "Galeri: çöp tuşunun üstündeki Sil ile tek dokunuşta silme; çift dokunuş zoomdan çıkarır; düzenleyiciden PhotoCraft."),
     "folder" to tr("Files: Cleanup with suggestions (temporary, cache, large, unused files and more); Home keeps its scroll.", "Files: önerili Temizlik (geçici, önbellek, büyük, kullanılmayan dosyalar ve dahası); Ana sayfa kaydırma yerini koruyor."),
     "keyboard" to tr("Keyboard: long suggestions show two, then one, and only then get smaller.", "Klavye: uzun önerilerde önce iki, sonra tek öneri; ancak sonra yazı küçülüyor."),
