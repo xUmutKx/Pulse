@@ -285,7 +285,8 @@ fun WordSelectionOverlay(
             val m = magnifier ?: return; val root = (coords ?: return).localToRoot(p)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) m.show(root.x, root.y, root.x, root.y - m.height.toFloat()) else m.show(root.x, root.y)
         }
-        fun handleOf(i: Int, end: Boolean): Offset { val b = words[i].bounds; val tt = t(); return Offset(tt.mapX(if (end) b.right else b.left), tt.mapY(b.bottom)) }
+        // the grab point is the knob under the word (drawn 9 dp below its foot), so a touch on the knob is the grab
+        fun handleOf(i: Int, end: Boolean): Offset { val b = words[i].bounds; val tt = t(); return Offset(tt.mapX(if (end) b.right else b.left), tt.mapY(b.bottom) + 9.dp.toPx()) }
         fun nearest(p: Offset): Int? { val tt = t(); return index.nearestWord(tt.unmapX(p.x), tt.unmapY(p.y)).takeIf { it >= 0 } }
         fun setSel(a: Int, b: Int) {
             val s = min(a, b); val e = max(a, b)
@@ -297,7 +298,7 @@ fun WordSelectionOverlay(
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
             val s0 = selStart; val e0 = selEnd
-            val grab = 28.dp.toPx() / scaleNow.value
+            val grab = 44.dp.toPx() / scaleNow.value // a wide invisible area around each knob
             val handle = if (s0 != null && e0 != null) when {
                 (down.position - handleOf(s0, false)).getDistance() < grab -> 0
                 (down.position - handleOf(e0, true)).getDistance() < grab -> 1

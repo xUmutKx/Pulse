@@ -2682,7 +2682,7 @@ fun CircleToSearchScreen(
         androidx.compose.material3.BottomSheetScaffold(
             scaffoldState = scaffoldState,
             // landscape: the sheet itself is a hair (its state still opens and closes the side panel drawn below)
-            sheetPeekHeight = if (ctsLand) 1.dp else (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.55f), // Dynamic 55% peek
+            sheetPeekHeight = if (ctsLand) 1.dp else (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.7f), // taller peek: the results under a big picture have room
             containerColor = Color.Transparent,
             sheetContainerColor = Color.Transparent,
             sheetContentColor = MaterialTheme.colorScheme.onSurface,
