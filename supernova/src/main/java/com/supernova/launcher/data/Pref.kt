@@ -307,6 +307,7 @@ object Pref {
     val searchWebCustomUrl = text("search_web_custom_url")
     val searchContacts = bool("search_contacts")
     val searchShortcuts = bool("search_shortcuts")
+    val searchWeb = bool("search_web")
     val searchFolders = bool("search_folders")
     val searchWindowMode = choice("search_window_mode", SearchWindowMode.entries)
     val searchAppsOneRow = bool("search_apps_one_row")

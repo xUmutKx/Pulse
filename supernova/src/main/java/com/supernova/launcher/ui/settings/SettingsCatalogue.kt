@@ -1168,6 +1168,11 @@ object SettingsCatalogue {
                     }
                 ),
                 SettingItem.Toggle(
+                    R.string.search_web,
+                    get = { it.searchWeb },
+                    set = { viewModel.set(Pref.searchWeb, it) }
+                ),
+                SettingItem.Toggle(
                     R.string.search_shortcuts,
                     get = { it.searchShortcuts },
                     set = { viewModel.set(Pref.searchShortcuts, it) }

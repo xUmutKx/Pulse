@@ -22,4 +22,5 @@
     <string name="extra_actions_off">Kapalı</string>
     <string name="extra_action_name">Ad</string>
     <string name="extra_action_target">Bağlantı, intent: adresi ya da paket/etkinlik</string>
+    <string name="search_web">Web arama satırı</string>
 </resources>

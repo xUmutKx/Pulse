@@ -460,7 +460,9 @@ data class LauncherPrefs(
     // The search URL for the Custom engine, %s where the query goes.
     val searchWebCustomUrl: String = "",
     val searchContacts: Boolean = false,
-    val searchShortcuts: Boolean = true,
+    // Pulse: the drawer's search finds apps only by default; app shortcuts (chats of WhatsApp, Beeper ...) and the web row are switched on in Search settings.
+    val searchShortcuts: Boolean = false,
+    val searchWeb: Boolean = false,
     // Folder names (workspace and drawer groups) as search results. Off by
     // default.
     val searchFolders: Boolean = false,
