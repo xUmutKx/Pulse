@@ -39740,7 +39740,15 @@ const Voxel={
    for(let f=0;f<6;f++){const t=fT[f],u0=(t%16)/16,v1=1-(t>>4)/16;for(let k=0;k<4;k++){const i=f*4+k;uv.setXY(i,u0+uv.getX(i)/16,v1-1/16+uv.getY(i)/16)}}
    const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({map:this.atlas,alphaTest:.5}));m.rotation.set(.2,.7,0);this.hand.add(m)}
   else{const img=new Image();const tex=new THREE.Texture(img);img.onload=()=>{tex.needsUpdate=true};img.src=this.icon(id);tex.magFilter=THREE.NearestFilter;
-   const m=new THREE.Mesh(new THREE.PlaneGeometry(.4,.4),new THREE.MeshLambertMaterial({map:tex,transparent:true,alphaTest:.3,side:THREE.DoubleSide}));m.rotation.set(0,-.5,.3);this.hand.add(m)}},
+   const m=new THREE.Mesh(new THREE.PlaneGeometry(.46,.46),new THREE.MeshLambertMaterial({map:tex,transparent:true,alphaTest:.3,side:THREE.DoubleSide}));m.scale.x=-1;m.rotation.set(-.1,.55,-.05);m.position.set(-.04,.1,0);this.hand.add(m)}
+  this._hl=-1},
+ /* the held item takes the light of where the player stands: dark in caves and at night, warm by a torch */
+ handLightTick(dt){if(!this.hand||!this.pl)return;const P=this.pl,x=Math.floor(P.x),z=Math.floor(P.z);let y0=Math.floor(P.y)+1,cover=0;
+  for(let y=y0;y<this.SH;y++){const t=this.get(x,y,z);if(t&&!(this.B[t]&&(this.B[t].cross||this.B[t].liquid||this.B[t].cut))){cover=1;break}}
+  const d=this.dim||"o",day=this._day??1;let L=d==="n"?.75:d==="e"?.6:d==="a"?1:cover?.22:.3+.7*day;let warm=0;
+  for(const l of this.torchLights||[])if(l.intensity>0){const q=Math.hypot(l.position.x-P.x,l.position.y-P.y,l.position.z-P.z);const k=Math.max(0,1-q/9);if(k>warm)warm=k}
+  L=Math.max(L,.95*warm);this._hl=this._hl<0?L:this._hl+(L-this._hl)*Math.min(1,dt*6);const v=this._hl;
+  this.hand.traverse(o=>{if(o.material&&o.material.color)o.material.color.setRGB(v,v*(1-.08*warm),v*(1-.2*warm))})},
  /* ---------- ray: first block or creature along the view ---------- */
  ray(maxD){const dir=new THREE.Vector3(0,0,-1).applyEuler(new THREE.Euler(this.pl.pitch,this.pl.yaw,0,"YXZ"));const o=new THREE.Vector3(this.pl.x,this.pl.y,this.pl.z);
   let best=null,bd=maxD;
@@ -40219,7 +40227,7 @@ const Voxel={
   // TNT
   for(const t of this.tnts.slice()){t.t-=dt;if(t.t<=0){this.tnts.splice(this.tnts.indexOf(t),1);this.explode(t.x,t.y,t.z)}}
   // time of day
-  this.time=(this.time+dt)%this.DAYLEN;const sa=this.time/this.DAYLEN*Math.PI*2,sy=Math.sin(sa),day=clamp(sy*2+.3,0,1);
+  this.time=(this.time+dt)%this.DAYLEN;const sa=this.time/this.DAYLEN*Math.PI*2,sy=Math.sin(sa),day=clamp(sy*2+.3,0,1);this._day=day;this.handLightTick(dt);
   this.sun.position.set(Math.cos(sa)*50+P.x,sy*50,P.z+15);this.sun.target.position.set(P.x,0,P.z);this.sun.target.updateMatrixWorld();
   this.sunMesh.position.set(P.x+Math.cos(sa)*120,sy*120,P.z);this.sunMesh.lookAt(P.x,P.y,P.z);this.moonMesh.position.set(P.x-Math.cos(sa)*120,-sy*120,P.z);this.moonMesh.lookAt(P.x,P.y,P.z);
   const W=this.weatherTick(dt,day,P),wk=W.k;
