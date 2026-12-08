@@ -338,11 +338,12 @@ internal fun ClipTrack(pal: CraftPal, p: FilmProject, accent: Color, playhead: C
 
 /** The Clip panel: cut, copy, delete, move, fades, the photo's time and the kept part of a video; add videos and photos. */
 @Composable
-internal fun ColumnScope.ClipPanel(pal: CraftPal, p: FilmProject, addVideo: () -> Unit, addPhoto: () -> Unit, seek: (Long) -> Unit) {
+internal fun ColumnScope.ClipPanel(pal: CraftPal, p: FilmProject, addVideo: () -> Unit, addPhoto: () -> Unit, seek: (Long) -> Unit, effects: () -> Unit = {}) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
         CrText(pal, tr("Video", "Video"), icon = "video-plus") { addVideo() }
         CrText(pal, tr("Photo", "Foto"), icon = "image-plus") { addPhoto() }
         CrText(pal, tr("Split", "Böl"), icon = "scissors") { p.split() }
+        CrText(pal, tr("Effects", "Efektler"), icon = "sparkles") { effects() }
     }
     val c = p.clips.getOrNull(p.sel) ?: return
     CrHeader(pal, "${p.sel + 1} / ${p.clips.size}  ·  " + c.name.take(28))

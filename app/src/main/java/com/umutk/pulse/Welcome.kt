@@ -350,6 +350,7 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
+    "search" to tr("Studio: search free sound and video effects online, preview and add them.", "Studio: internetten ücretsiz ses ve video efekti ara, dinle/izle ve ekle."),
     "play" to tr("FilmCraft: clip timeline: add videos and photos, split, fade in / out, hold and drag to reorder, one export.", "FilmCraft: klip zaman çizelgesi: video ve foto ekle, böl, fade in / out, basılı tutup sürükleyerek sırala, tek dışa aktarım."),
     "music" to tr("Music: Delete, Delete lyrics, playlist and Canvas windows are blurred and see-through like the song menu.", "Müzik: Sil, Sözleri sil, çalma listesi ve Canvas pencereleri şarkı menüsü gibi bulanık ve şeffaf."),
     "palette" to tr("Music: 50 new cover designs for made covers; Spotify lists inside the Spotify-look library.", "Müzik: yapılan kapaklar için 50 yeni tasarım; Spotify görünümlü kütüphanede Spotify listeleri."),

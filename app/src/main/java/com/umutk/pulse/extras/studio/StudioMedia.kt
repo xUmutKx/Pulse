@@ -185,6 +185,13 @@ internal fun FilmCraft(u: Uri, onHome: () -> Unit, onOpen: () -> Unit) {
     }
     val pickVideo = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { addClips(it) }
     val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { addClips(it) }
+    // effects found online: a video joins the sequence as a clip, a sound is kept in Downloads
+    var fx by remember { mutableStateOf(false) }
+    if (fx) FxSearchDialog(pal, true, { fx = false }) { f, isVideo ->
+        fx = false
+        if (isVideo) addClips(listOf(Uri.fromFile(f)))
+        else scope0.launch { keepFx(c, f, false); android.widget.Toast.makeText(c, tr("Saved to Downloads", "İndirilenler'e kaydedildi"), android.widget.Toast.LENGTH_SHORT).show() }
+    }
     var tool by remember { mutableStateOf("select") }
     var playing by remember { mutableStateOf(false) }
     LaunchedEffect(player) { while (true) { playing = player.isPlaying; delay(150) } }
@@ -232,6 +239,7 @@ internal fun FilmCraft(u: Uri, onHome: () -> Unit, onOpen: () -> Unit) {
         CrMenu(tr("Clip", "Klip"), listOf(
             CrItem(tr("Add video…", "Video ekle…"), "video-plus") { pickVideo.launch(arrayOf("video/*")) },
             CrItem(tr("Add photo…", "Foto ekle…"), "image-plus") { pickPhoto.launch(arrayOf("image/*")) },
+            CrItem(tr("Effects online…", "İnternetten efekt…"), "sparkles") { fx = true },
             CrItem(tr("Split at playhead", "Oynatma noktasında böl"), "scissors") { split() },
             CrItem(tr("Duplicate", "Çoğalt"), "copy") { proj.duplicate(proj.sel) },
             CrItem(tr("Delete clip", "Klibi sil"), "trash", enabled = proj.clips.size > 1) { proj.remove(proj.sel); seekProj(proj.pos) },
@@ -314,7 +322,7 @@ internal fun FilmCraft(u: Uri, onHome: () -> Unit, onOpen: () -> Unit) {
         }
     }
     val clipsTab = CrTab("film", tr("Clips", "Klipler")) {
-        ClipPanel(pal, proj, addVideo = { pickVideo.launch(arrayOf("video/*")) }, addPhoto = { pickPhoto.launch(arrayOf("image/*")) }, seek = { seekProj(it) })
+        ClipPanel(pal, proj, addVideo = { pickVideo.launch(arrayOf("video/*")) }, addPhoto = { pickPhoto.launch(arrayOf("image/*")) }, seek = { seekProj(it) }, effects = { fx = true })
     }
     val sound = CrTab("volume", tr("Essential Sound", "Temel ses")) {
         CrSlider(pal, tr("Clip Volume", "Klip ses düzeyi"), e.volume * 100, 0f..300f, { "${it.toInt()}%" }) { e.volume = it / 100f }
@@ -460,10 +468,17 @@ internal fun SoundCraft(u: Uri, onHome: () -> Unit, onOpen: () -> Unit, onRecord
         }
     }
     fun toggle() { if (player.isPlaying) player.pause() else { if (dur > 0 && (pos >= e.end * dur - 50 || pos < e.start * dur)) player.seekTo((e.start * dur).toLong()); player.play() } }
+    // a sound effect found online opens here (and is kept in Downloads)
+    var fx by remember { mutableStateOf(false) }
+    if (fx) FxSearchDialog(pal, false, { fx = false }) { f, isVideo ->
+        fx = false
+        scope.launch { keepFx(c, f, isVideo)?.let { studioOpen(c, it) } }
+    }
 
     val menus = listOf(
         CrMenu(tr("File", "Dosya"), listOf(
             CrItem(tr("New recording…", "Yeni kayıt…"), "mic") { onRecord() },
+            CrItem(tr("Effects online…", "İnternetten efekt…"), "sparkles") { fx = true },
             CrItem(tr("Open…", "Aç…"), "folder-open") { onOpen() },
             CrItem(tr("Bounce Mix…", "Miksi dışa aktar…"), "save") { bounce() },
             CrItem(tr("Close Session", "Oturumu kapat"), "x") { onHome() },
@@ -495,6 +510,7 @@ internal fun SoundCraft(u: Uri, onHome: () -> Unit, onOpen: () -> Unit, onRecord
             modifier = Modifier.background(counterBg).padding(horizontal = 8.dp, vertical = 4.dp))
     }
     val suite = CrTab("sparkles", "AudioSuite") {
+        CrText(pal, tr("Effects online", "İnternetten efekt"), icon = "sparkles") { fx = true }
         CrSlider(pal, tr("Time Shift", "Zaman kaydırma"), e.speed, .25f..3f, { "%.2f×".format(it) }) { e.speed = (it * 20).toInt() / 20f }
         CrSlider(pal, tr("Pitch Shift", "Perde kaydırma"), e.pitch, .5f..2f, { "%.2f".format(it) }) { e.pitch = (it * 20).toInt() / 20f }
         CrHeader(pal, tr("Fades", "Geçişler"))
