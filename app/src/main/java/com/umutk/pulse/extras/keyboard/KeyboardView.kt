@@ -840,6 +840,10 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
                 val shownSlots: Set<Int> = run {
                     val all = st.slots.indices.toSet()
                     if (st.slots.all { !plain(it) || fitsIn(it, 3) }) return@run all
+                    // a single word too long for its third and nothing else in the bar: it takes the whole bar, centred, instead of being squeezed at one side
+                    st.slots.indices.filter { st.slots[it].isNotEmpty() }.let { f -> if (f.size == 1 && plain(st.slots[f[0]])) return@run setOf(f[0]) }
+                    // the right place holds the emojis, the copied text or a picture: the left and middle words stay where they are (their text gets smaller instead)
+                    st.slots.getOrElse(2) { "" }.let { r -> if (r.isNotEmpty() && !plain(r)) return@run all }
                     // two: the right word steps aside, unless it is the copied item / a photo, then the left one
                     val two = if (plain(st.slots.getOrElse(2) { "" }) || st.slots.getOrElse(2) { "" }.isEmpty()) setOf(0, 1) else setOf(1, 2)
                     if (two.all { j -> st.slots.getOrElse(j) { "" }.let { !plain(it) || fitsIn(it, 2) } }) return@run two
@@ -2709,7 +2713,27 @@ private fun ClipPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
             }
         }
         else LazyColumn(listMod.fillMaxWidth()) {
-            items(shown, key = { it.id }) { it2 ->
+            // pictures sit side by side in one row at the top, large and with nothing but the picture
+            val pics = shown.filter { it.image != null }
+            if (pics.isNotEmpty()) item(key = "pics") {
+                androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxWidth().padding(vertical = 4.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(pics, key = { it.id }) { p ->
+                        val bm by androidx.compose.runtime.produceState(KbThumbs.cached(p.image!!), p.image) {
+                            if (value == null) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { KbThumbs.load(p.image!!) }
+                        }
+                        // as wide as the picture's own shape at this height (kept between a narrow and a wide limit)
+                        val ar = bm?.let { (it.width.toFloat() / it.height.coerceAtLeast(1)).coerceIn(.6f, 1.8f) } ?: 1f
+                        Box(Modifier.height(130.dp).width(130.dp * ar).clip(RoundedCornerShape(12.dp)).background(th.key)
+                            .then(if (p.id in sel) Modifier.border(2.dp, th.accent, RoundedCornerShape(12.dp)) else Modifier)
+                            .combinedClickable(onClick = { if (selecting) sel = if (p.id in sel) sel - p.id else sel + p.id else act.pasteClip(p) }, onLongClick = { menuFor = p })) {
+                            bm?.let { androidx.compose.foundation.Image(it, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop) }
+                            if (p.pinned) Icon(kbIcon(th, "PushPin"), null, tint = th.accent, modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(14.dp).rotate(45f))
+                        }
+                    }
+                }
+            }
+            items(shown.filter { it.image == null }, key = { it.id }) { it2 ->
                 // roomy rows; a swipe to the right deletes the item, a swipe to the left makes a shortcut of it
                 var dx by remember(it2.id) { mutableFloatStateOf(0f) }
                 // a pinned item asks a second slide before it goes (the first one marks it red for three seconds)

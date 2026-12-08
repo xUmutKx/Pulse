@@ -25,6 +25,7 @@ internal object MegaGames {
     class Item(val id: String, val name: String, val big: Boolean = false, val icon: String = "", val cat: String = "")
 
     private val CURATED = listOf(
+        Item("lostpath", "Lost Path", true, "🌲", "3D"),
         Item("blade", "Blade Arena", true), Item("nebula", "Nebula Voyager", true), Item("voxel", "VoxelCraft 3D", true), Item("calradia", "Calradia: Warband Conquest", true),
         Item("drift3d", "CyberDrift Highway", true), Item("spellmerge", "SpellMerge Dungeon", true), Item("fighter", "Neon Fighter 2D", true), Item("horde", "Horde Survivors", true),
         Item("bastion", "Bastion Defense", true), Item("dungeon", "Dungeon Delvers", true),
@@ -709,6 +710,7 @@ internal object MegaGames {
 
     /** What each game is, in a line: English, Turkish (shown on the game's Details). */
     private val DESC = mapOf(
+        "lostpath" to ("A night walk on a lost path: find five memories upstairs in the houses and bring them back to where you woke." to "Kayıp bir patikada gece yürüyüşü: evlerin üst katlarındaki beş anıyı bul, uyandığın yere geri getir."),
         "blade" to ("Sword duels against waves of fighters in a 3D arena." to "Üç boyutlu arenada dalga dalga savaşçılara karşı kılıç düellosu."),
         "nebula" to ("Fly a ship through a nebula: shoot and dodge." to "Bir nebulanın içinde gemi uçur: vur ve kaç."),
         "voxel" to ("Mine and build with blocks in a 3D world." to "Üç boyutlu dünyada blok kazı ve inşa et."),
@@ -841,20 +843,36 @@ class MegaGameActivity : Activity() {
         w.isLongClickable = false
         w.setOnLongClickListener { true }
         w.addJavascriptInterface(Bridge(), "AndroidBridge")
+        // Lost Path is a page of its own: its ambience is White Noise's loops (fetched in the background when they are not on the phone yet)
+        val lost = id == "lostpath"
+        if (lost && com.umutk.pulse.extras.whitenoise.ambientMissing(this)) Thread { runCatching { com.umutk.pulse.extras.whitenoise.fetchAmbient(applicationContext) } }.start()
         w.webViewClient = object : WebViewClient() {
             // the page and three.js come from the app itself, under a name of their own (so the games keep their saves between starts)
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 val u = request.url
                 if (u.host != host) return null
                 val name = u.lastPathSegment ?: return null
+                val nf = WebResourceResponse("text/plain", "utf-8", 404, "Not found", emptyMap(), java.io.ByteArrayInputStream(ByteArray(0)))
+                if (lost) {
+                    val path = u.path.orEmpty()
+                    return when {
+                        path == "/lostpath/index.html" -> runCatching { WebResourceResponse("text/html", "utf-8", assets.open("lostpath/index.html")) }.getOrNull()
+                        name == "three.min.js" -> runCatching { WebResourceResponse("application/javascript", "utf-8", assets.open("mega/three.min.js")) }.getOrNull()
+                        path.startsWith("/lostpath/amb/") && name.matches(Regex("[a-z_]+\\.ogg")) -> java.io.File(filesDir, "extras/bundled/ambient/$name").takeIf { it.isFile && it.length() > 0 }
+                            ?.let { WebResourceResponse("audio/ogg", null, java.io.FileInputStream(it)) } ?: nf
+                        else -> nf
+                    }
+                }
                 if (name != "mega.html" && name != "three.min.js") return WebResourceResponse("text/plain", "utf-8", 404, "Not found", emptyMap(), java.io.ByteArrayInputStream(ByteArray(0)))
                 return runCatching { WebResourceResponse(if (name.endsWith(".js")) "application/javascript" else "text/html", "utf-8", assets.open("mega/$name")) }.getOrNull()
             }
-            override fun onPageFinished(view: WebView, url: String?) { launch(id, big, 0) }
+            override fun onPageFinished(view: WebView, url: String?) {
+                if (lost) { started = true; w.animate().alpha(1f).setDuration(200).start() } else launch(id, big, 0)
+            }
         }
         setContentView(w, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         immersive()
-        w.loadUrl("https://$host/mega.html")
+        w.loadUrl(if (lost) "https://$host/lostpath/index.html" else "https://$host/mega.html")
     }
 
     /** Starts the game once the page has its games ready (asked again a few times while it loads). */
@@ -890,6 +908,8 @@ class MegaGameActivity : Activity() {
     override fun onBackPressed() {
         // Back leaves the game (the page closes it, which closes this window); when the page does not answer the window closes itself
         val w = web ?: run { finish(); return }
+        // Lost Path: Back closes its settings or map first
+        if (intent.getStringExtra("id") == "lostpath") { w.evaluateJavascript("(function(){try{return window.__back&&window.__back()?'y':'n'}catch(e){return 'n'}})()") { r -> if (r?.contains("y") != true) finish() }; return }
         w.evaluateJavascript("(function(){try{var h=document.getElementById('hubScreen');if(h&&h.classList.contains('hidden')&&typeof goHub==='function'){goHub();return 'back'}}catch(e){}return 'none'})()") { finish() }
     }
 }

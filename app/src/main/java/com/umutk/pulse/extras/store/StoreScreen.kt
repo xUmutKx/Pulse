@@ -387,9 +387,6 @@ private fun builtinRows(): List<BuiltinRow> {
         BuiltinRow(tr("Calendar", "Takvim"), tr("Events and reminders", "Etkinlikler ve hatırlatıcılar"), "calendar", "app:CalendarLauncher", cls = "com.umutk.pulse.CalendarActivity") { launchExtra(ctx, "com.umutk.pulse.CalendarActivity") },
         BuiltinRow(tr("Contacts", "Kişiler"), tr("Contacts and groups", "Kişiler ve gruplar"), "users", "app:ContactsLauncher", cls = "com.umutk.pulse.ContactsActivity") { launchExtra(ctx, "com.umutk.pulse.ContactsActivity") },
         BuiltinRow("ArtCraft", tr("Drawing", "Çizim"), "menu", "app:ArtCraftLauncher", cls = "com.umutk.pulse.ArtCraftActivity") { launchExtra(ctx, "com.umutk.pulse.ArtCraftActivity") },
-        BuiltinRow("PhotoCraft", tr("Image editing", "Görüntü düzenleme"), "image", "app:PhotoCraftLauncher", cls = "com.umutk.pulse.ExtraToolActivity", route = "studio:photo") { launchExtra(ctx, "com.umutk.pulse.ExtraToolActivity", "studio:photo") },
-        BuiltinRow("FilmCraft", tr("Video editing, color and sound", "Video düzenleme, renk ve ses"), "video", "app:FilmCraftLauncher", cls = "com.umutk.pulse.ExtraToolActivity", route = "studio:film") { launchExtra(ctx, "com.umutk.pulse.ExtraToolActivity", "studio:film") },
-        BuiltinRow("SoundCraft", tr("Recording and audio editing", "Kayıt ve ses düzenleme"), "music", "app:SoundCraftLauncher", cls = "com.umutk.pulse.ExtraToolActivity", route = "studio:sound") { launchExtra(ctx, "com.umutk.pulse.ExtraToolActivity", "studio:sound") },
         BuiltinRow("Studio", tr("PhotoCraft, FilmCraft and SoundCraft together", "PhotoCraft, FilmCraft ve SoundCraft bir arada"), "video", "app:StudioLauncher", cls = "com.umutk.pulse.ExtraToolActivity", route = "studio") { launchExtra(ctx, "com.umutk.pulse.ExtraToolActivity", "studio") },
         BuiltinRow(tr("Browser", "Tarayıcı"), tr("Dark mode and ad blocking, the phone's own WebView", "Dark mode ve reklam engelleme, telefonun kendi WebView'ı"), "globe", "app:BrowserLauncher", cls = "com.umutk.pulse.ExtraToolActivity", route = "browser") { launchExtra(ctx, "com.umutk.pulse.ExtraToolActivity", "browser") },
         BuiltinRow(tr("Office (own app)", "Office (ayrı uygulama)"), tr("Its own launcher icon: Word, Excel, PowerPoint, PDF and PDF tools", "Kendi başlatıcı simgesi: Word, Excel, PowerPoint, PDF ve PDF araçları"), "document", "app:OfficeLauncher", cls = "com.umutk.pulse.ExtraToolActivity", route = "office") { launchExtra(ctx, "com.umutk.pulse.ExtraToolActivity", "office") },
@@ -476,11 +473,18 @@ private fun BuiltinRows() {
         .filter { showHidden || (it.place ?: it.name) !in hidden }
     // tiles or rows: the choice is kept
     var grid by remember { mutableStateOf(ExtraRowsHidden.grid(ctx)) }
+    // every row's icon wears the Apps style, also the rows whose icon is a general glyph (it would otherwise take the menus' style: half colour, half line)
+    val appStyle = com.umutk.pulse.IconStyle.of(com.umutk.pulse.IconCat.APPS)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
         // the eye shows the hidden rows too (dimmed); a long press on a row hides it or brings it back
         Box(Modifier.size(40.dp).clickable { showHidden = !showHidden }, contentAlignment = Alignment.Center) { PIcon(if (showHidden) "eyeOn" else "eyeOff", T.text, 22.dp) }
+        // Windows 11: colour or line icons for every app of the page at once (the Apps icon group), so the page never mixes the two
+        if (T.id == "win11" && !T.material) Box(Modifier.size(40.dp).clickable { com.umutk.pulse.Cfg.setIconStyle(ctx, com.umutk.pulse.IconCat.APPS, if (appStyle == "line") "colour" else "line") }, contentAlignment = Alignment.Center) {
+            androidx.compose.runtime.CompositionLocalProvider(com.umutk.pulse.LocalIconStyleOverride provides (if (appStyle == "line") "colour" else "line")) { PIcon(if (appStyle == "line") "palette" else "edit", T.text, 22.dp) }
+        }
         Box(Modifier.size(40.dp).clickable { grid = !grid; ExtraRowsHidden.setGrid(ctx, grid) }, contentAlignment = Alignment.Center) { PIcon(if (grid) "menu" else "apps", T.text, 22.dp) }
     }
+    androidx.compose.runtime.CompositionLocalProvider(com.umutk.pulse.LocalIconStyleOverride provides appStyle) {
     if (grid) visible.chunked(3).forEach { line ->
         Row(Modifier.fillMaxWidth()) {
             line.forEach { r ->
@@ -510,6 +514,7 @@ private fun BuiltinRows() {
                 Text(r.sub, color = T.sub, fontSize = 12.sp)
             }
         }
+    }
     }
 }
 

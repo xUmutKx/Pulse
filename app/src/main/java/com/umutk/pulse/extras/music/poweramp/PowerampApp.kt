@@ -231,10 +231,19 @@ fun PowerampApp(
         androidx.compose.runtime.DisposableEffect(Unit) { onDispose { videoFront.live = false } }
         if (videoBehind)
             com.umutk.pulse.extras.music.VideoCanvasLayer(st.current?.path, st.isPlaying, { engine.positionMs }, front = false,
-                modifier = Modifier.graphicsLayer { translationY = pullOffset })
+                modifier = Modifier.graphicsLayer { translationY = pullOffset; shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp); clip = pullOffset > 1f; canvasSlide(blendSlide, blendW) })
         // any song without a video: its Spotify Canvas or Apple Music motion art behind the page, when it has one
-        if (artVideo != null && !videoFront.front && !videoFront.off && !videoGone)
-            com.umutk.pulse.extras.music.ArtCanvasLayer(artVideo, st.isPlaying, modifier = Modifier.graphicsLayer { translationY = pullOffset })
+        // as the cover: a sheet with rounded top corners and the pill bar while it is pulled down, and in Blended it fades into the blurred cover below
+        val canvasSheet = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        val canvasShown = artVideo != null && !videoFront.front && !videoFront.off && !videoGone
+        if (canvasShown && artVideo != null)
+            // a swipe to the next or previous song carries the whole canvas page with the finger (it slides out, shrinks a little and fades), like the covers
+            com.umutk.pulse.extras.music.ArtCanvasLayer(artVideo, st.isPlaying, modifier = Modifier.graphicsLayer { translationY = pullOffset; shape = canvasSheet; clip = pullOffset > 1f
+                    canvasSlide(blendSlide, blendW) },
+                dim = !PowerampPrefs.blended(ctx), fade = PowerampPrefs.blended(ctx) && cover != null && tab == null)
+        if ((canvasShown || videoBehind) && tab == null) Box(Modifier.fillMaxWidth().graphicsLayer { translationY = pullOffset + 8.dp.toPx(); alpha = (pullOffset / 60f).coerceIn(0f, 1f) }, contentAlignment = Alignment.TopCenter) {
+            Box(Modifier.size(width = 44.dp, height = 5.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color.White.copy(alpha = .65f)))
+        }
         // the video whole, in the middle (a tap anywhere puts it back behind the page)
         if (tab == null && onlineNow && videoFront.front)
             com.umutk.pulse.extras.music.VideoCanvasLayer(st.current?.path, st.isPlaying, { engine.positionMs }, front = true,
@@ -265,6 +274,7 @@ fun PowerampApp(
                             style = style,
                             onSeek = { engine.seekTo(it); pos = it },
                             onPrev = engine::previous,
+                            onSwipePrev = engine::previousTrack,
                             onPlayPause = engine::togglePlayPause,
                             onNext = engine::next,
                             shuffle = shuffle,
@@ -385,4 +395,15 @@ private fun BlendedCover(cv: androidx.compose.ui.graphics.ImageBitmap, blurDp: I
                 },
             contentScale = ContentScale.Crop)
     }
+}
+
+
+/** The canvas page follows a song swipe: moved by the finger's slide, a little smaller and fainter the further it goes. */
+private fun androidx.compose.ui.graphics.GraphicsLayerScope.canvasSlide(slide: Float, w: Float) {
+    if (w <= 0f || slide == 0f) return
+    val f = (kotlin.math.abs(slide) / w).coerceIn(0f, 1f)
+    translationX = slide * 1.04f
+    scaleX = 1f - .08f * f; scaleY = scaleX
+    alpha = 1f - .6f * f
+    clip = true; shape = androidx.compose.foundation.shape.RoundedCornerShape((28f * f).coerceAtLeast(0f).let { androidx.compose.ui.unit.Dp(it) })
 }

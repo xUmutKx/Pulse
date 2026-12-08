@@ -474,7 +474,7 @@ fun MaterialPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Mo
                             val p = m.measure(c.copy(minWidth = w, maxWidth = w, minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
                             layout(c.maxWidth, p.height) { p.place(-(w - c.maxWidth) / 2, 0) }
                         }.fillMaxWidth().aspectRatio(1f).graphicsLayer { scaleX = coverScale; scaleY = coverScale }) {
-                        CoverCarousel(art, artPrev, artNext, prevIdx >= 0, nextIdx >= 0, { engine.previous() }, { engine.next() },
+                        CoverCarousel(art, artPrev, artNext, prevIdx >= 0, nextIdx >= 0, { engine.previousTrack() }, { engine.next() },
                             Modifier.fillMaxSize(),
                             // a vertical drag on the cover moves the whole player, like anywhere else on it
                             onPageDrag = { pageDrag(it) }, onPageRelease = { pageRelease() }) { a ->

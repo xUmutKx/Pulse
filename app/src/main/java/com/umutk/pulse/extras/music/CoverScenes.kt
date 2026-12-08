@@ -22,17 +22,17 @@ import kotlin.random.Random
  * 11 contour lines like a map, 12 pop-art halftone with a bold circle, 13 soft watercolour blots on paper.
  */
 internal object CoverScenes {
-    val KINDS = (8..31).toList()
+    val KINDS = (8..31).toList() + CoverObjects.KINDS
 
     /** The kinds that suit a genre best (the others still come now and then). */
     fun forGenre(g: CoverArt.Genre): List<Int> = when (g) {
-        CoverArt.Genre.JAZZ -> listOf(18, 19, 22, 24, 26, 28, 21, 13)
-        CoverArt.Genre.ROCK -> listOf(15, 23, 27, 10, 19, 28, 12, 24)
-        CoverArt.Genre.POP -> listOf(25, 14, 12, 8, 13, 28, 20, 21)
-        CoverArt.Genre.ELECTRONIC -> listOf(9, 27, 24, 11, 20, 28, 21, 16)
-        CoverArt.Genre.HIPHOP -> listOf(24, 27, 12, 10, 26, 8, 28, 23)
-        CoverArt.Genre.CLASSICAL -> listOf(18, 19, 22, 17, 16, 13, 25, 15)
-        CoverArt.Genre.OTHER -> listOf(14, 15, 16, 17, 23, 25, 21, 22)
+        CoverArt.Genre.JAZZ -> listOf(32, 36, 18, 19, 22, 24, 26, 28, 21, 13)
+        CoverArt.Genre.ROCK -> listOf(34, 35, 15, 23, 27, 10, 19, 28, 12, 24)
+        CoverArt.Genre.POP -> listOf(38, 33, 25, 14, 12, 8, 13, 28, 20, 21)
+        CoverArt.Genre.ELECTRONIC -> listOf(36, 39, 9, 27, 24, 11, 20, 28, 21, 16)
+        CoverArt.Genre.HIPHOP -> listOf(37, 34, 24, 27, 12, 10, 26, 8, 28, 23)
+        CoverArt.Genre.CLASSICAL -> listOf(32, 35, 18, 19, 22, 17, 16, 13, 25, 15)
+        CoverArt.Genre.OTHER -> listOf(33, 37, 39, 38, 14, 15, 16, 17, 23, 25, 21, 22)
     }
 
     fun draw(kind: Int, c: Canvas, s: Float, pal: IntArray, r: Random, name: String, artist: String) {
@@ -61,6 +61,7 @@ internal object CoverScenes {
             29 -> liquidBands(c, s, pal, r, name, artist)
             30 -> aurora(c, s, pal, r, name, artist)
             31 -> bubbles(c, s, pal, r, name, artist)
+            in CoverObjects.KINDS -> CoverObjects.draw(kind, c, s, pal, r, name, artist)
             else -> bokeh(c, s, pal, r, name, artist)
         }
     }
@@ -463,23 +464,97 @@ internal object CoverScenes {
         cornerTitle(c, s, name, artist, 0xFF1E3A5F.toInt(), Typeface.create("serif", Typeface.BOLD_ITALIC), true, r)
     }
 
-    /** A close look at a record's centre label, as a photograph. */
+    /** Label colours of real pressings: cream, red, yellow, sky, mint, orange, black, white, purple. */
+    private val LABELS = intArrayOf(0xFFF1E6CC.toInt(), 0xFFC62828.toInt(), 0xFFF9C80E.toInt(), 0xFF5BC0EB.toInt(), 0xFF9BE3B4.toInt(),
+        0xFFF2711C.toInt(), 0xFF161616.toInt(), 0xFFF7F7F2.toInt(), 0xFF6A4C93.toInt(), 0xFF2E7D32.toInt())
+
+    /**
+     * A record, every time a little different: the disc (black, coloured see-through, marbled or splattered), how it is shown
+     * (a close-up, the whole disc, or half out of its sleeve) and the centre label (plain, two-tone, sunburst, rings, or the
+     * name written round the edge), with the label's colour, typeface and small print picked on their own.
+     */
     private fun vinylLabel(c: Canvas, s: Float, pal: IntArray, r: Random, name: String, artist: String) {
-        c.drawColor(0xFF0B0B0B.toInt())
-        val cx = s / 2; val cy = s / 2
-        val groove = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1f }
-        var rr = s * .2f
-        while (rr < s * .75f) { groove.color = if (r.nextInt(4) == 0) 0xFF2A2A2A.toInt() else 0xFF161616.toInt(); c.drawCircle(cx, cy, rr, groove); rr += s * .004f }
-        // light across the grooves
-        c.drawCircle(cx, cy, s * .75f, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = android.graphics.SweepGradient(cx, cy, intArrayOf(0, 0x30FFFFFF, 0, 0x30FFFFFF, 0), null) })
-        val label = pal[2 + r.nextInt(3)]
-        c.drawCircle(cx, cy, s * .2f, fill(label))
-        c.drawCircle(cx, cy, s * .2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = RadialGradient(cx - s * .05f, cy - s * .05f, s * .25f, 0x40FFFFFF, 0x30000000, Shader.TileMode.CLAMP) })
-        c.drawCircle(cx, cy, s * .012f, fill(0xFF0B0B0B.toInt()))
+        val view = r.nextInt(3)                         // 0 close-up, 1 whole disc on a table, 2 half out of the sleeve
+        val discKind = r.nextInt(5)                     // 0 black, 1 coloured clear, 2 marbled, 3 splatter, 4 black with a coloured edge
+        val discCol = listOf(pal[2], pal[3], pal[4], 0xFFE53935.toInt(), 0xFF1E88E5.toInt(), 0xFFFFB300.toInt())[r.nextInt(6)]
+        val label = if (r.nextInt(3) == 0) pal[2 + r.nextInt(3)] else LABELS[r.nextInt(LABELS.size)]
+        val label2 = LABELS.filter { it != label }[r.nextInt(LABELS.size - 1)]
+        val bg = when (view) { 0 -> 0xFF0B0B0B.toInt(); 1 -> listOf(0xFFE9E2D6.toInt(), 0xFF2B2B2E.toInt(), shade(pal[1], .5f), 0xFF8D6E63.toInt())[r.nextInt(4)]; else -> shade(pal[0], .35f) }
+        c.drawColor(bg)
+        val cx: Float; val cy: Float; val R: Float
+        when (view) {
+            0 -> { cx = s / 2; cy = s / 2; R = s * .75f }
+            1 -> { cx = s / 2; cy = s * .47f; R = s * .4f }
+            else -> { cx = s * .62f; cy = s / 2; R = s * .4f }
+        }
+        if (view == 1) c.drawCircle(cx + s * .015f, cy + s * .025f, R, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66000000; maskFilter = BlurMaskFilter(s * .03f, BlurMaskFilter.Blur.NORMAL) })
+        // the disc
+        val base = when (discKind) { 1 -> alpha(discCol, 225); 0, 4 -> 0xFF101010.toInt(); else -> shade(discCol, .8f) }
+        c.drawCircle(cx, cy, R, fill(base))
+        c.save(); c.clipPath(Path().apply { addCircle(cx, cy, R, Path.Direction.CW) })
+        when (discKind) {
+            2 -> repeat(9) { val col = listOf(discCol, Color.WHITE, shade(discCol, .5f), pal[(it % 3) + 2])[it % 4]; val a = r.nextFloat() * 6.28f; val d = R * r.nextFloat()
+                c.drawOval(RectF(cx + cos(a) * d - R * .5f, cy + sin(a) * d - R * .12f, cx + cos(a) * d + R * .5f, cy + sin(a) * d + R * .12f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = alpha(col, 150); maskFilter = BlurMaskFilter(R * .08f, BlurMaskFilter.Blur.NORMAL) }) }
+            3 -> repeat(70) { val col = listOf(Color.WHITE, 0xFF111111.toInt(), pal[2 + r.nextInt(3)])[r.nextInt(3)]; c.drawCircle(cx + (r.nextFloat() - .5f) * 2 * R, cy + (r.nextFloat() - .5f) * 2 * R, R * (.005f + r.nextFloat() * .035f), fill(alpha(col, 230))) }
+            4 -> c.drawCircle(cx, cy, R * .97f, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = R * .06f; color = discCol })
+            else -> {}
+        }
+        val groove = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = maxOf(1f, s * .0015f) }
+        var rr = R * .3f
+        // grooves with a few wider gaps between the songs
+        while (rr < R * .96f) { groove.color = if (r.nextInt(4) == 0) 0x26FFFFFF else 0x30000000; c.drawCircle(cx, cy, rr, groove); rr += if (r.nextInt(60) == 0) R * .02f else R * .0065f }
+        c.drawCircle(cx, cy, R, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = android.graphics.SweepGradient(cx, cy, intArrayOf(0, 0x38FFFFFF, 0, 0x38FFFFFF, 0), null) })
+        c.restore()
+        // the label
+        val L = R * (if (view == 0) .27f else .34f)
+        c.drawCircle(cx, cy, L, fill(label))
+        val style = r.nextInt(5)
+        c.save(); c.clipPath(Path().apply { addCircle(cx, cy, L, Path.Direction.CW) })
+        when (style) {
+            1 -> c.drawRect(cx - L, cy, cx + L, cy + L, fill(label2))
+            2 -> { val rays = 16 + r.nextInt(3) * 8; val p = fill(alpha(label2, 150)); for (k in 0 until rays step 2) c.drawArc(RectF(cx - L, cy - L, cx + L, cy + L), k * 360f / rays, 360f / rays, true, p) }
+            3 -> { val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = L * .05f; color = label2 }; c.drawCircle(cx, cy, L * .92f, p); c.drawCircle(cx, cy, L * .8f, p.apply { strokeWidth = L * .02f }) }
+            else -> {}
+        }
+        c.drawCircle(cx, cy, L, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = RadialGradient(cx - L * .25f, cy - L * .25f, L * 1.25f, 0x30FFFFFF, 0x28000000, Shader.TileMode.CLAMP) })
+        c.restore()
+        c.drawCircle(cx, cy, maxOf(s * .008f, L * .055f), fill(bg))
         val ink = ink(label)
-        text(c, name.uppercase(), cx, cy - s * .07f, s * .3f, s * .03f, ink, Typeface.create("sans-serif-condensed", Typeface.BOLD), Paint.Align.CENTER)
-        text(c, artist, cx, cy + s * .09f, s * .28f, s * .022f, alpha(ink, 210), Typeface.create("sans-serif", Typeface.NORMAL), Paint.Align.CENTER)
-        text(c, "33⅓ RPM", cx, cy + s * .135f, s * .2f, s * .016f, alpha(ink, 160), Typeface.create("sans-serif", Typeface.BOLD), Paint.Align.CENTER, .2f)
+        val faces = listOf(Typeface.create("sans-serif-condensed", Typeface.BOLD), Typeface.create("serif", Typeface.BOLD), Typeface.create("serif", Typeface.ITALIC),
+            Typeface.create("sans-serif-black", Typeface.NORMAL), Typeface.create("monospace", Typeface.BOLD), Typeface.create("cursive", Typeface.NORMAL))
+        val face = faces[r.nextInt(faces.size)]
+        val small = listOf("33⅓ RPM", "45 RPM", "STEREO", "SIDE A", "SIDE B", "HIGH FIDELITY", "LONG PLAY", "PROMO · NOT FOR SALE")
+        if (style == 4) {
+            // the name written round the top of the label, the artist round the bottom
+            val pn = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ink; typeface = face; textSize = L * .17f; textAlign = Paint.Align.CENTER; letterSpacing = .08f }
+            val txt = name.uppercase().ifBlank { "♪" }; val arc = Path().apply { addArc(RectF(cx - L * .78f, cy - L * .78f, cx + L * .78f, cy + L * .78f), 180f, 180f) }
+            while (pn.measureText(txt) > PI.toFloat() * L * .74f && pn.textSize > L * .07f) pn.textSize *= .92f
+            c.drawTextOnPath(txt, arc, 0f, 0f, pn)
+            val pa = Paint(pn).apply { textSize = L * .11f; color = alpha(ink, 210) }; val arc2 = Path().apply { addArc(RectF(cx - L * .7f, cy - L * .7f, cx + L * .7f, cy + L * .7f), 180f, -180f) }
+            while (pa.measureText(artist) > PI.toFloat() * L * .66f && pa.textSize > L * .06f) pa.textSize *= .92f
+            c.drawTextOnPath(artist, arc2, 0f, pa.textSize * .8f, pa)
+        } else {
+            val (ty, ay) = if (style == 1) cy - L * .3f to cy + L * .45f else cy - L * .38f to cy + L * .42f
+            text(c, name.uppercase(), cx, ty, L * 1.5f, L * .2f, ink, face, Paint.Align.CENTER)
+            text(c, artist, cx, ay, L * 1.3f, L * .13f, if (style == 1) ink(label2) else alpha(ink, 210), Typeface.create("sans-serif", Typeface.NORMAL), Paint.Align.CENTER)
+        }
+        text(c, small[r.nextInt(small.size)], cx + if (style == 4) 0f else L * .55f, cy + L * (if (style == 4) .3f else .1f), L * .5f, L * .085f, alpha(ink, 170), Typeface.create("sans-serif", Typeface.BOLD), Paint.Align.CENTER, .15f)
+        if (view == 2) {
+            // the sleeve the record slides out of, with its own small print
+            val sleeve = listOf(pal[2], pal[3], 0xFFF1E6CC.toInt(), 0xFF1B1B1B.toInt(), label2)[r.nextInt(5)]
+            val sw = s * .5f
+            c.drawRect(0f, s * .06f, sw, s * .94f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = sleeve; setShadowLayer(s * .03f, s * .012f, 0f, 0x88000000.toInt()) })
+            c.drawRect(sw - s * .012f, s * .06f, sw, s * .94f, fill(0x22000000))
+            val si = ink(sleeve)
+            text(c, name.uppercase(), s * .05f, s * .2f, sw - s * .1f, s * .075f, si, face)
+            text(c, artist, s * .05f, s * .26f, sw - s * .1f, s * .035f, alpha(si, 200), Typeface.create("sans-serif", Typeface.NORMAL))
+            c.drawRect(s * .05f, s * .82f, s * .05f + s * .08f, s * .9f, fill(alpha(si, 60)))
+        }
+        if (view == 1) {
+            text(c, name, s * .06f, s * .93f, s * .6f, s * .05f, ink(bg), face)
+            text(c, artist, s * .94f, s * .93f, s * .3f, s * .03f, alpha(ink(bg), 190), Typeface.create("sans-serif", Typeface.NORMAL), Paint.Align.RIGHT)
+        }
+        grain(c, s, r, 3)
     }
 
     /** The name as a glowing neon sign on a dark wall. */

@@ -10,12 +10,27 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.annotation.OptIn
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -93,8 +108,35 @@ object ArtCanvas {
 
     /** The short clip kept on the phone for the canvas at [url] (the first seconds, no sound). */
     fun clipOf(c: Context, url: String): java.io.File = java.io.File(java.io.File(c.filesDir, "canvas_clips").apply { mkdirs() }, Integer.toHexString(url.hashCode()) + "_" + url.length + ".mp4")
-    /** The canvas to play: its clip on the phone when it has one, else the address. */
-    private fun local(c: Context, url: String?): String? = url?.let { u -> clipOf(c, u).takeIf { it.length() > 0 }?.let { Uri.fromFile(it).toString() } ?: u }
+    /** A canvas that hardly moves is kept as one picture instead of a video (less data, less room). */
+    fun stillOf(c: Context, url: String): java.io.File = java.io.File(clipOf(c, url).path.removeSuffix(".mp4") + ".jpg")
+    /** The canvas to play: its picture or clip on the phone when it has one, else the address. */
+    private fun local(c: Context, url: String?): String? = url?.let { u -> stillOf(c, u).takeIf { it.length() > 0 }?.let { Uri.fromFile(it).toString() } ?: clipOf(c, u).takeIf { it.length() > 0 }?.let { Uri.fromFile(it).toString() } ?: u }
+
+    /**
+     * Looks at the kept clip: when its frames barely differ (a colour drifting a little), one frame is kept as a picture and the clip is removed.
+     * Blocking; returns true when the clip became a picture.
+     */
+    fun stillIfStatic(c: Context, url: String): Boolean {
+        val f = clipOf(c, url); if (f.length() == 0L) return false
+        val r = android.media.MediaMetadataRetriever()
+        return runCatching {
+            r.setDataSource(f.path)
+            val dur = (r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 3000L).coerceAtLeast(500L)
+            val small = (0..5).mapNotNull { i -> r.getFrameAtTime(dur * 1000L * i / 6, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC)?.let { b -> android.graphics.Bitmap.createScaledBitmap(b, 24, 24, true).also { if (it !== b) b.recycle() } } }
+            if (small.size < 3) return@runCatching false
+            // the largest mean difference between the first frame and any later one, per channel, out of 255
+            val px = { b: android.graphics.Bitmap -> IntArray(24 * 24).also { b.getPixels(it, 0, 24, 0, 0, 24, 24) } }
+            val a0 = px(small[0])
+            val diff = small.drop(1).maxOf { b -> val a = px(b); var s = 0L; for (i in a.indices) { val p = a0[i]; val q = a[i]; s += kotlin.math.abs((p shr 16 and 255) - (q shr 16 and 255)) + kotlin.math.abs((p shr 8 and 255) - (q shr 8 and 255)) + kotlin.math.abs((p and 255) - (q and 255)) }; s / (a.size * 3.0) }
+            small.forEach { it.recycle() }
+            if (diff > 7.0) return@runCatching false
+            val frame = r.getFrameAtTime(dur * 500L, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC) ?: return@runCatching false
+            val out = stillOf(c, url); val tmp = java.io.File(out.path + ".part")
+            tmp.outputStream().use { frame.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, it) }; frame.recycle()
+            if (tmp.length() > 0 && tmp.renameTo(out)) { f.delete(); true } else { tmp.delete(); false }
+        }.getOrDefault(false).also { runCatching { r.release() } }
+    }
 
     private val saving = java.util.Collections.synchronizedSet(HashSet<String>())
     /**
@@ -105,7 +147,7 @@ object ArtCanvas {
     fun saveClip(c: Context, url: String) {
         if (!url.startsWith("http")) return
         val f = clipOf(c, url)
-        if (f.length() > 0 || !saving.add(url)) return
+        if (f.length() > 0 || stillOf(c, url).length() > 0 || !saving.add(url)) return
         val tmp = java.io.File(f.path + ".part").apply { delete() }
         runCatching {
             val item = MediaItem.Builder().setUri(url)
@@ -115,6 +157,7 @@ object ArtCanvas {
                 .addListener(object : androidx.media3.transformer.Transformer.Listener {
                     override fun onCompleted(composition: androidx.media3.transformer.Composition, exportResult: androidx.media3.transformer.ExportResult) {
                         if (tmp.length() > 0) tmp.renameTo(f) else tmp.delete(); saving.remove(url)
+                        if (f.length() > 0) Thread { if (stillIfStatic(c.applicationContext, url)) version.intValue++ }.start()
                     }
                     override fun onError(composition: androidx.media3.transformer.Composition, exportResult: androidx.media3.transformer.ExportResult, exportException: androidx.media3.transformer.ExportException) {
                         tmp.delete(); saving.remove(url)
@@ -387,8 +430,19 @@ object ArtCanvas {
 /** The song's moving art (Spotify Canvas or Apple Music motion art), silent and looping, filling the page behind the player and dimmed. Nothing when the song has none. */
 @OptIn(UnstableApi::class)
 @Composable
-fun ArtCanvasLayer(u: String, playing: Boolean, modifier: Modifier = Modifier) {
+fun ArtCanvasLayer(u: String, playing: Boolean, modifier: Modifier = Modifier, dim: Boolean = true, fade: Boolean = false) {
     val ctx = LocalContext.current
+    // a canvas kept as a picture: shown still, drifting very slowly while the song plays
+    if (u.endsWith(".jpg")) {
+        val bmp by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, u) { value = withContext(Dispatchers.IO) { runCatching { android.graphics.BitmapFactory.decodeFile(Uri.parse(u).path)?.asImageBitmap() }.getOrNull() } }
+        val tr = androidx.compose.animation.core.rememberInfiniteTransition(label = "still")
+        val z by tr.animateFloat(1f, 1.08f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(14000), androidx.compose.animation.core.RepeatMode.Reverse), label = "z")
+        Box(modifier.fillMaxSize().then(if (fade) Modifier.canvasFade() else Modifier)) {
+            bmp?.let { androidx.compose.foundation.Image(it, null, Modifier.fillMaxSize().graphicsLayer { val k = if (playing) z else 1f; scaleX = k; scaleY = k }, contentScale = androidx.compose.ui.layout.ContentScale.Crop) }
+            if (dim) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .45f)))
+        }
+        return
+    }
     val player = remember(ctx) { ExoPlayer.Builder(ctx).build().apply { volume = 0f; repeatMode = Player.REPEAT_MODE_ONE } }
     DisposableEffect(player) { onDispose { player.release() } }
     LaunchedEffect(u) {
@@ -397,12 +451,34 @@ fun ArtCanvasLayer(u: String, playing: Boolean, modifier: Modifier = Modifier) {
         if (u.startsWith("http")) { kotlinx.coroutines.delay(1500); ArtCanvas.saveClip(ctx, u) }
     }
     LaunchedEffect(playing) { player.playWhenReady = playing }
-    Box(modifier.fillMaxSize()) {
-        AndroidView({ c -> PlayerView(c).apply { useController = false; this.player = player; resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM; setShutterBackgroundColor(android.graphics.Color.TRANSPARENT) } },
-            Modifier.fillMaxSize(), update = { it.player = player })
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .45f)))
+    // a TextureView, not PlayerView's SurfaceView: a surface ignores the page's rounded sheet corners, its fade and its alpha
+    val vs = remember { mutableStateOf(androidx.media3.common.VideoSize.UNKNOWN) }
+    DisposableEffect(player) {
+        val l = object : Player.Listener { override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) { vs.value = videoSize } }
+        player.addListener(l); onDispose { player.removeListener(l) }
+    }
+    Box(modifier.fillMaxSize().then(if (fade) Modifier.canvasFade() else Modifier)) {
+        AndroidView({ c -> android.view.TextureView(c).also { v -> player.setVideoTextureView(v); v.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> cropZoom(v, vs.value) } } },
+            Modifier.fillMaxSize(), update = { v -> cropZoom(v, vs.value) })
+        if (dim) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .45f)))
     }
 }
+
+/** Fills the view with the video and crops the rest (zoom), keeping the video's own shape. */
+internal fun cropZoom(v: android.view.TextureView, z: androidx.media3.common.VideoSize) {
+    val w = v.width.toFloat(); val h = v.height.toFloat()
+    if (w <= 0f || h <= 0f || z.width <= 0 || z.height <= 0) return
+    val vw = z.width * z.pixelWidthHeightRatio; val vh = z.height.toFloat()
+    val k = maxOf(w / vw, h / vh)
+    v.setTransform(android.graphics.Matrix().apply { setScale(vw * k / w, vh * k / h, w / 2f, h / 2f) })
+}
+
+/** Blended: the canvas is whole at the top and fades out toward the bottom, into the blurred cover under it. */
+fun Modifier.canvasFade(): Modifier = this.graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Black, .5f to Color.Black, .82f to Color.Transparent), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+    }
 
 /** The art video of the song (Apple first, then Spotify), read in the background; null while unknown or when there is none. */
 @Composable
@@ -417,16 +493,36 @@ fun rememberArtCanvas(title: String?, artist: String?, album: String?, path: Str
     return url
 }
 
-/** Signing in to Spotify in a page of its own; the sp_dc cookie is taken as soon as the account page is reached. */
+/**
+ * Signing in to Spotify: the sign-in page opens in the phone's browser (Spotify leaves an in-app page blank); the sp_dc cookie
+ * comes back by paste (a cookie copied from the browser is taken from the clipboard as soon as Pulse returns). The in-app page is still
+ * there as a second way, with the browser's own user agent so Spotify draws it.
+ */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun SpotifyLoginDialog(onDone: (String?) -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var inApp by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var typed by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    fun fromClip(): String? = runCatching {
+        val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        val t = cm.primaryClip?.getItemAt(0)?.text?.toString().orEmpty().trim()
+        Regex("""sp_dc=([^;\s]+)""").find(t)?.groupValues?.get(1) ?: t.takeIf { it.length in 80..400 && !it.contains(' ') && !it.contains('/') }
+    }.getOrNull()
+    // back from the browser with the cookie copied: it is taken at once
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(owner) {
+        val o = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) fromClip()?.let { onDone(it) } }
+        owner.lifecycle.addObserver(o); onDispose { owner.lifecycle.removeObserver(o) }
+    }
     androidx.compose.ui.window.Dialog(onDismissRequest = { onDone(null) }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
-            AndroidView({ c ->
+            if (inApp) AndroidView({ c ->
                 CookieManager.getInstance().setAcceptCookie(true)
                 WebView(c).apply {
                     settings.javaScriptEnabled = true; settings.domStorageEnabled = true
+                    // the WebView marks ("; wv", "Version/4.0") make Spotify serve an empty page
+                    settings.userAgentString = settings.userAgentString.replace("; wv", "").replace(Regex("""Version/[\d.]+ """), "")
                     CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                     webViewClient = object : WebViewClient() {
                         fun check() {
@@ -438,6 +534,25 @@ fun SpotifyLoginDialog(onDone: (String?) -> Unit) {
                     loadUrl("https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F")
                 }
             }, Modifier.fillMaxSize())
+            else androidx.compose.foundation.layout.Column(Modifier.align(Alignment.Center).padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                com.umutk.pulse.PIcon("music", Color(0xFF1DB954), 48.dp)
+                androidx.compose.material3.Text("Spotify", color = Color.White, fontSize = 24.sp, modifier = Modifier.padding(top = 10.dp, bottom = 22.dp))
+                androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().height(50.dp).clip(RoundedCornerShape(25.dp)).background(Color(0xFF1DB954))
+                    .clickable { runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } },
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center) {
+                    com.umutk.pulse.PIcon("globe", Color.Black, 20.dp)
+                    androidx.compose.material3.Text(com.umutk.pulse.tr("Sign in in the browser", "Tarayıcıda giriş yap"), color = Color.Black, fontSize = 15.sp, modifier = Modifier.padding(start = 8.dp))
+                }
+                androidx.compose.foundation.text.BasicTextField(typed, { typed = it }, singleLine = true,
+                    textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 14.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
+                    modifier = Modifier.padding(top = 14.dp).fillMaxWidth().clip(RoundedCornerShape(25.dp)).background(Color.White.copy(alpha = .1f)).padding(horizontal = 18.dp, vertical = 14.dp),
+                    decorationBox = { inner -> Box { if (typed.isEmpty()) androidx.compose.material3.Text("sp_dc", color = Color.White.copy(alpha = .4f), fontSize = 14.sp); inner() } })
+                androidx.compose.foundation.layout.Row(Modifier.padding(top = 14.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = .14f)).clickable { inApp = true }.padding(horizontal = 16.dp, vertical = 10.dp)) { com.umutk.pulse.PIcon("apps", Color.White, 18.dp) }
+                    Box(Modifier.clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = .14f)).clickable { fromClip()?.let { typed = it } }.padding(horizontal = 16.dp, vertical = 10.dp)) { com.umutk.pulse.PIcon("paste", Color.White, 18.dp) }
+                    Box(Modifier.clip(RoundedCornerShape(20.dp)).background(if (typed.isNotBlank()) Color.White else Color.White.copy(alpha = .14f)).clickable(enabled = typed.isNotBlank()) { onDone(typed.trim().removePrefix("sp_dc=")) }.padding(horizontal = 16.dp, vertical = 10.dp)) { com.umutk.pulse.PIcon("check", if (typed.isNotBlank()) Color.Black else Color.White, 18.dp) }
+                }
+            }
         }
     }
 }

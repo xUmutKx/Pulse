@@ -6,6 +6,7 @@ import android.net.Uri
 import android.provider.MediaStore
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -129,12 +131,16 @@ internal fun recentFiles(c: Context, kind: String, n: Int = 8): List<RecentFile>
         "audio" -> MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
         else -> MediaStore.Files.getContentUri("external")
     }
-    val sel = if (kind == "doc") "${MediaStore.MediaColumns.MIME_TYPE} LIKE 'application/%'" else null
+    // songs only: call and voice recordings are audio files too, and the newest one was shown as the music player's first "song"
+    val sel = if (kind == "doc") "${MediaStore.MediaColumns.MIME_TYPE} LIKE 'application/%'"
+        else if (kind == "audio") "${MediaStore.Audio.Media.IS_MUSIC} != 0 AND ${MediaStore.MediaColumns.DATA} NOT LIKE '%/Call%' AND ${MediaStore.MediaColumns.DATA} NOT LIKE '%/Recordings/%' AND ${MediaStore.MediaColumns.DATA} NOT LIKE '%/Recorder/%'"
+        else null
     val out = ArrayList<RecentFile>()
     c.contentResolver.query(base, arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME), sel, null, "${MediaStore.MediaColumns.DATE_MODIFIED} DESC")?.use { cur ->
         while (cur.moveToNext() && out.size < n) {
             val u = android.content.ContentUris.withAppendedId(base, cur.getLong(0))
-            val th = if (kind == "image" || kind == "video") runCatching {
+            val th = if (kind == "audio") (if (android.os.Build.VERSION.SDK_INT >= 29) runCatching { c.contentResolver.loadThumbnail(u, android.util.Size(300, 300), null) }.getOrNull() else null)
+            else if (kind == "image" || kind == "video") runCatching {
                 if (android.os.Build.VERSION.SDK_INT >= 29) c.contentResolver.loadThumbnail(u, android.util.Size(240, 240), null)
                 else @Suppress("DEPRECATION") (if (kind == "image") MediaStore.Images.Thumbnails.getThumbnail(c.contentResolver, cur.getLong(0), MediaStore.Images.Thumbnails.MINI_KIND, null)
                     else MediaStore.Video.Thumbnails.getThumbnail(c.contentResolver, cur.getLong(0), MediaStore.Video.Thumbnails.MINI_KIND, null))
@@ -153,7 +159,8 @@ fun AppIntroGate(key: String, th: PTheme, onRecent: ((Uri) -> Unit)? = null, con
     var show by remember(key) { mutableStateOf(spec != null && !introSeen(c, key)) }
     Box(Modifier.fillMaxSize()) {
         content()
-        if (show && spec != null) AppIntro(spec, th, onRecent = { u -> setIntroSeen(c, key); show = false; onRecent?.invoke(u) }) { setIntroSeen(c, key); show = false }
+        if (show && spec != null && key.substringBefore(':') == "music") MusicIntro(spec, th) { setIntroSeen(c, key); show = false }
+        else if (show && spec != null) AppIntro(spec, th, onRecent = { u -> setIntroSeen(c, key); show = false; onRecent?.invoke(u) }) { setIntroSeen(c, key); show = false }
     }
 }
 
@@ -207,3 +214,58 @@ private fun AppIntro(s: IntroSpec, th: PTheme, onRecent: (Uri) -> Unit, start: (
 }
 
 private fun Color.luminance(): Float = .299f * red + .587f * green + .114f * blue
+
+
+/**
+ * The music player's first screen: the phone's own covers float around the screen at random places and angles, drifting slowly,
+ * with the player's icon and name in the middle and one Start button. Without covers, softly coloured squares float instead.
+ */
+@Composable
+private fun MusicIntro(s: IntroSpec, th: PTheme, start: () -> Unit) {
+    val c = LocalContext.current
+    androidx.activity.compose.BackHandler { start() }
+    val icon = remember(s.icon) { c.resources.getIdentifier(s.icon, "drawable", c.packageName) }
+    val covers by produceState<List<androidx.compose.ui.graphics.ImageBitmap>>(emptyList()) {
+        value = withContext(Dispatchers.IO) { recentFiles(c, "audio", 40).mapNotNull { it.thumb }.distinctBy { it.getPixel(it.width / 2, it.height / 2) xor it.getPixel(it.width / 4, it.height / 3) }.take(14).map { it.asImageBitmap() } }
+    }
+    data class Spot(val x: Float, val y: Float, val rot: Float, val size: Float, val phase: Float, val speed: Float)
+    val spots = remember {
+        val r = kotlin.random.Random(System.nanoTime())
+        // spread over a 4 x 4 grid with jitter, so covers do not pile up; the middle cells stay free for the name
+        (0 until 16).filter { it !in setOf(5, 6, 9, 10) }.shuffled(r).map { cell ->
+            Spot((cell % 4 + .15f + r.nextFloat() * .7f) / 4f, (cell / 4 + .15f + r.nextFloat() * .7f) / 4f, r.nextFloat() * 50f - 25f, 70f + r.nextFloat() * 60f, r.nextFloat() * 6.28f, .6f + r.nextFloat() * .8f)
+        }
+    }
+    val t by androidx.compose.animation.core.rememberInfiniteTransition(label = "float").animateFloat(0f, 6.2832f,
+        androidx.compose.animation.core.infiniteRepeatable(tween(14000, easing = androidx.compose.animation.core.LinearEasing)), label = "t")
+    val rise = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { rise.animateTo(1f, tween(900)) }
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).clickable(indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) {}) {
+        val w = maxWidth; val h = maxHeight
+        spots.forEachIndexed { i, sp ->
+            val img = covers.getOrNull(i % covers.size.coerceAtLeast(1))
+            val dx = kotlin.math.sin(t * sp.speed + sp.phase) * 10f
+            val dy = kotlin.math.cos(t * sp.speed * .8f + sp.phase) * 14f
+            Box(Modifier.offset(w * sp.x - sp.size.dp / 2, h * sp.y - sp.size.dp / 2).size(sp.size.dp)
+                .graphicsLayer {
+                    translationX = dx * density; translationY = dy * density + (1 - rise.value) * 120f * (if (i % 2 == 0) 1 else -1)
+                    rotationZ = sp.rot + kotlin.math.sin(t + sp.phase) * 4f; alpha = rise.value * .9f
+                    shadowElevation = 18f; shape = RoundedCornerShape(10.dp); clip = true
+                }
+                .background(if (img == null) th.accent.copy(alpha = .25f + (i % 4) * .12f) else Color.DarkGray)) {
+                if (img != null) Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            }
+        }
+        // a dark middle so the name reads over the covers
+        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color.Black.copy(alpha = .85f), Color.Black.copy(alpha = .35f), Color.Transparent))))
+        Column(Modifier.align(Alignment.Center).padding(24.dp).graphicsLayer { alpha = rise.value; scaleX = .9f + .1f * rise.value; scaleY = scaleX }, horizontalAlignment = Alignment.CenterHorizontally) {
+            if (icon != 0) Image(painterResource(icon), null, Modifier.size(96.dp).clip(RoundedCornerShape(22.dp)), contentScale = ContentScale.Fit)
+            Text(s.name, color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 16.dp))
+            Text(s.line, color = Color.White.copy(alpha = .7f), fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp).widthIn(max = 320.dp))
+        }
+        Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(24.dp).widthIn(max = 420.dp).fillMaxWidth().height(52.dp)
+            .graphicsLayer { alpha = rise.value }.clip(RoundedCornerShape(26.dp)).background(th.accent).clickable { start() }, contentAlignment = Alignment.Center) {
+            Text(tr("Start", "Başla"), color = if (th.accent.luminance() > .55f) Color.Black else Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}

@@ -255,10 +255,13 @@ private fun MusicHubBody(onBack: () -> Unit) {
             properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
             var inCat by remember { mutableStateOf(false) }
             // Poweramp with "Blended" on: the settings page sits on the song's blurred cover too (dimmed, so the text reads)
-            val blendSet = look == MusicLook.POWERAMP && cover != null && com.umutk.pulse.extras.music.poweramp.PowerampPrefs.blended(ctx)
+            // BitChord: the settings lie on its cover-coloured mesh, white text, like its own settings sheet
+            val bcSet = look == MusicLook.BITCHORD
+            val blendSet = (look == MusicLook.POWERAMP && cover != null && com.umutk.pulse.extras.music.poweramp.PowerampPrefs.blended(ctx)) || bcSet
             val ink = if (blendSet) Color.White else T.text
             Box(Modifier.fillMaxSize().background(Color.Black)) {
-            if (blendSet) cover?.let { Image(it, null, Modifier.fillMaxSize().blur(48.dp).alpha(.5f), contentScale = ContentScale.Crop) }
+            if (bcSet) com.umutk.pulse.extras.music.looks.BitChordBackdrop(cover, Modifier.fillMaxSize())
+            else if (blendSet) cover?.let { Image(it, null, Modifier.fillMaxSize().blur(48.dp).alpha(.5f), contentScale = ContentScale.Crop) }
             // with the art background on, the menu sits on a half-transparent dark layer so its white text reads over the cover
             Column(Modifier.fillMaxSize().background(if (blendSet) Color.Black.copy(alpha = .35f) else T.bg).statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 12.dp, vertical = 8.dp).verticalScroll(rememberScrollState())) {
                 if (!inCat) {
@@ -278,6 +281,17 @@ private fun MusicHubBody(onBack: () -> Unit) {
                         if (c == "look") {
                 MusicThemeGallery(look, ink) { l -> look = l; lyrics = false; prefs(ctx).edit().putString("look", l.name).apply() }
                 com.umutk.pulse.ExtraLookRow(ink)
+                if (look == MusicLook.BITCHORD) {
+                    com.umutk.pulse.extras.music.looks.BitChordPrefs.ver.intValue
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(tr("Mesh background", "Mesh arka plan"), color = ink, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                        com.umutk.pulse.PSwitch(com.umutk.pulse.extras.music.looks.BitChordPrefs.mesh(ctx), { com.umutk.pulse.extras.music.looks.BitChordPrefs.setMesh(ctx, it) })
+                    }
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(tr("Blur unfocused lyrics", "Odak dışı sözleri bulanıklaştır"), color = ink, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                        com.umutk.pulse.PSwitch(com.umutk.pulse.extras.music.looks.BitChordPrefs.lyricsBlur(ctx), { com.umutk.pulse.extras.music.looks.BitChordPrefs.setLyricsBlur(ctx, it) })
+                    }
+                }
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(tr("Art background", "Kapak arka planı"), color = ink, fontSize = 16.sp, modifier = Modifier.weight(1f))
                     com.umutk.pulse.PSwitch(artBg, { artBg = it; prefs(ctx).edit().putBoolean("artBg", it).apply() })

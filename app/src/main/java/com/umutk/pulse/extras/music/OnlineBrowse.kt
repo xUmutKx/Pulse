@@ -119,14 +119,18 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
             decorationBox = { inner -> if (query.isEmpty()) Text(tr("Search songs", "Şarkı ara"), color = T.sub, fontSize = 16.sp); inner() })
         // your YouTube Music: liked, recent, popular, then your playlists as covers
         if (tab == 0 && query.isBlank()) {
-            Row(Modifier.padding(top = 10.dp).horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                @Composable fun chip(t: String, on: () -> Unit) = Text(t, color = T.text, fontSize = 13.sp, maxLines = 1, softWrap = false, modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(T.panel).clickable { on() }.padding(horizontal = 12.dp, vertical = 7.dp))
-                if (ytIn) { chip(tr("Liked", "Beğenilen")) { show(tr("Your liked songs", "Beğendiğin şarkılar")) { OnlineMusic.ytLiked(ctx) } }; chip(tr("Recent", "Son çalınan")) { show(tr("Played lately", "Son çalınanlar")) { OnlineMusic.ytHistory(ctx) } } }
-                chip(tr("For you", "Senin için")) { show(tr("For you", "Senin için")) { OnlineMusic.forYou(ctx) } }
+            // one row of equal tiles (an icon over a short word) that always fits the width: the row used to run off the edge and look cut
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                @Composable fun chip(t: String, icon: String, on: () -> Unit) = Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(T.panel).clickable { on() }.padding(horizontal = 4.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    PIcon(icon, T.text, 20.dp)
+                    Text(t, color = T.text, fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+                }
+                if (ytIn) { chip(tr("Liked", "Beğenilen"), "heart") { show(tr("Your liked songs", "Beğendiğin şarkılar")) { OnlineMusic.ytLiked(ctx) } }; chip(tr("Recent", "Son"), "restore") { show(tr("Played lately", "Son çalınanlar")) { OnlineMusic.ytHistory(ctx) } } }
+                chip(tr("For you", "Senin için"), "radio") { show(tr("For you", "Senin için")) { OnlineMusic.forYou(ctx) } }
                 // History is the page of the songs played online, searched with the box above
                 // (the online songs only: what was played from the phone is not in this history)
-                chip(tr("History", "Geçmiş")) { played = true; playedKind = 1; title = tr("Played online", "Çevrimiçi dinlediklerin") }
-                chip(tr("Popular", "Popüler")) { show(tr("Popular now", "Şu an popüler")) { OnlineMusic.youtube(ctx, "top hits this week") } }
+                chip(tr("History", "Geçmiş"), "history") { played = true; playedKind = 1; title = tr("Played online", "Çevrimiçi dinlediklerin") }
+                chip(tr("Popular", "Popüler"), "flash") { show(tr("Popular now", "Şu an popüler")) { OnlineMusic.youtube(ctx, "top hits this week") } }
             }
             if (!ytIn) Text(tr("Sign in to YouTube in YTXTube to see your own songs here.", "Kendi şarkıların burada görünsün diye YTXTube'da YouTube'a giriş yap."), color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
             // in the Spotify look your playlists are the last shelf of the page (they stood still on top)

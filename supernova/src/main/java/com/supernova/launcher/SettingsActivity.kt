@@ -101,12 +101,12 @@ class SettingsActivity : AppCompatActivity() {
     // sheet's callback is parked here until one answers.
     private var photoPickCallback: ((android.net.Uri?) -> Unit)? = null
     private val pickPhotoLauncher =
-        registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        registerForActivityResult(com.supernova.launcher.ui.PulsePicker.PickVisualMedia()) { uri ->
             photoPickCallback?.invoke(uri)
             photoPickCallback = null
         }
     private val pickPhotoFileLauncher =
-        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        registerForActivityResult(com.supernova.launcher.ui.PulsePicker.OpenDocument()) { uri ->
             photoPickCallback?.invoke(uri)
             photoPickCallback = null
         }
@@ -232,7 +232,7 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     // Labs' Export icons: the zip goes wherever the picker says.
-    private val exportIconsLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+    private val exportIconsLauncher = registerForActivityResult(com.supernova.launcher.ui.PulsePicker.CreateDocument("application/zip")) { uri ->
         if (uri == null) return@registerForActivityResult
         lifecycleScope.launch {
             runLogged("export icons") {

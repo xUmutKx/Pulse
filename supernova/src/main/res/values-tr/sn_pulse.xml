@@ -15,4 +15,11 @@
     <string name="sn_unlock_app">Kilidi aç</string>
     <string name="positions_live">Ana ekranda konumlar (canlı)</string>
     <string name="dock_lift">Alttan yükseklik (dikey)</string>
+    <string name="icon_swipes">Kaydırmalar</string>
+    <string name="extra_action_app">Uygulama</string>
+    <string name="extra_action_link">Bağlantı</string>
+    <string name="extra_actions">Ek eylemler</string>
+    <string name="extra_actions_off">Kapalı</string>
+    <string name="extra_action_name">Ad</string>
+    <string name="extra_action_target">Bağlantı, intent: adresi ya da paket/etkinlik</string>
 </resources>

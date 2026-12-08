@@ -269,7 +269,10 @@ internal fun launchExtra(ctx: Context, cls: String, route: String? = null) {
 
 @Composable
 private fun Item(e: MenuEntry, close: () -> Unit) {
-    ThemedMenuItem(e.label, { close(); e.onClick() }, iconKey = if (T.id == "win11" && !T.material) WIN11_MENU_KEY[e.label] ?: win11KeyOf(e) else e.key, icon = e.icon, checked = e.checked)
+    // every entry of the ⋮ menu (tools and extra apps too) follows the menus-and-buttons icon style, so the menu never mixes colour and line
+    androidx.compose.runtime.CompositionLocalProvider(com.umutk.pulse.LocalIconStyleOverride provides com.umutk.pulse.IconStyle.of(com.umutk.pulse.IconCat.MENU)) {
+        ThemedMenuItem(e.label, { close(); e.onClick() }, iconKey = if (T.id == "win11" && !T.material) WIN11_MENU_KEY[e.label] ?: win11KeyOf(e) else e.key, icon = e.icon, checked = e.checked)
+    }
 }
 
 /** The Windows 11 icon key of a tool or app entry, found by its (English or Turkish) name. */

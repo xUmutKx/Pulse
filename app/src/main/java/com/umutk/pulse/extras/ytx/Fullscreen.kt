@@ -166,7 +166,15 @@ class PipController(private val activity: ComponentActivity) {
         fun act(op: String, icon: Int, title: String, code: Int): android.app.RemoteAction {
             val pi = android.app.PendingIntent.getBroadcast(activity, code, android.content.Intent(PIP_ACTION).setPackage(activity.packageName).putExtra("op", op),
                 android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
-            return android.app.RemoteAction(android.graphics.drawable.Icon.createWithResource(activity, icon), title, title, pi)
+            // drawn here into a sharp bitmap: the vector handed to the system was drawn blurred into blobs by some phones' PiP window
+            val ic = runCatching {
+                val d = androidx.core.content.ContextCompat.getDrawable(activity, icon)!!.mutate()
+                val px = (48 * activity.resources.displayMetrics.density).toInt().coerceAtLeast(96)
+                val bmp = android.graphics.Bitmap.createBitmap(px, px, android.graphics.Bitmap.Config.ARGB_8888)
+                d.setBounds(0, 0, px, px); d.draw(android.graphics.Canvas(bmp))
+                android.graphics.drawable.Icon.createWithBitmap(bmp)
+            }.getOrElse { android.graphics.drawable.Icon.createWithResource(activity, icon) }
+            return android.app.RemoteAction(ic, title, title, pi)
         }
         return listOf(
             act("audio", com.umutk.pulse.R.drawable.ytx_pip_headphones, "Play in the background", 1),

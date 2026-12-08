@@ -455,7 +455,7 @@ fun SettingsPage() {
                     // the ad credit and Premium sit between Monitor and About (play build only)
                     if (c.id == "about") AdPassCard()
                     Row(Modifier.fillMaxWidth().clickable { cat = c.id }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { PIcon(c.icon, T.accent, 26.dp) }
+                        Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { PIcon(c.icon, T.text, 26.dp) }
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) { Text(c.title, color = T.text, fontSize = 16.sp, fontWeight = if (T.material) FontWeight.Medium else null); Text(c.sub, color = T.sub, fontSize = 12.sp) }
                         Text("›", color = T.sub, fontSize = 22.sp)

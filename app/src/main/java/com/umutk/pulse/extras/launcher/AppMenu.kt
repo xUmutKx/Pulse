@@ -63,6 +63,15 @@ internal object ExtraActs {
     }
     fun run(c: Context, target: String) {
         val t = target.trim()
+        // an app's own shortcut picked in the Supernova editor: "shortcut:pkg|id@serial"
+        if (t.startsWith("shortcut:")) {
+            runCatching {
+                val b = t.removePrefix("shortcut:"); val serial = b.substringAfterLast('@', "").toLongOrNull()
+                val user = serial?.let { c.getSystemService(android.os.UserManager::class.java).getUserForSerialNumber(it) } ?: android.os.Process.myUserHandle()
+                c.getSystemService(android.content.pm.LauncherApps::class.java).startShortcut(b.substringBefore('|'), b.substringAfter('|').substringBefore('@'), null, null, user)
+            }
+            return
+        }
         val i = runCatching {
             when {
                 t.startsWith("intent:") || t.startsWith("#Intent") -> Intent.parseUri(t, Intent.URI_INTENT_SCHEME)

@@ -63,6 +63,10 @@ private fun ImageBitmap.asAndroid(): android.graphics.Bitmap = this.asAndroidBit
 
 @Composable
 fun BitChordBackdrop(cover: ImageBitmap?, modifier: Modifier = Modifier) {
+    // BitChord's own mesh (its MeshGradient code); the older grid backdrop stays for when the mesh is switched off
+    BitChordPrefs.ver.intValue
+    val ctx = LocalContext.current
+    if (BitChordPrefs.mesh(ctx)) { MeshGradientBackground(rememberMeshPalette(cover), modifier.background(Color.Black), trackKey = cover); return }
     val mesh = remember(cover) { meshOf(cover) }
     val t by rememberInfiniteTransition(label = "bcMesh").animateFloat(0f, (2 * Math.PI).toFloat(), infiniteRepeatable(tween(28_000, easing = LinearEasing), RepeatMode.Restart), label = "bcT")
     Canvas(modifier.background(Color.Black)) {
@@ -134,7 +138,7 @@ fun BitChordPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Mo
                     Box(Modifier.size(56.dp).clip(CircleShape).clickable { engine.next() }, contentAlignment = Alignment.Center) { SkipGlyph(true, white, 34.dp) }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    listOf("note" to 1, "listView" to 2, "music" to 3).forEach { (ic, p) ->
+                    listOf("note" to 1, "listView" to 2, "music" to 3, "download" to 4).forEach { (ic, p) ->
                         Box(Modifier.size(42.dp).clip(CircleShape).background(if (page == p) white.copy(alpha = .22f) else Color.Transparent).clickable { page = if (page == p) 0 else p }, contentAlignment = Alignment.Center) {
                             PIcon(ic, white.copy(alpha = if (page == p) 1f else .7f), 22.dp)
                         }
@@ -147,14 +151,30 @@ fun BitChordPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Mo
         @Composable fun side(m: Modifier) {
             Box(m) {
                 when (page) {
-                    1 -> com.umutk.pulse.extras.lyrics.LyricsPanel(cur, pos, Modifier.fillMaxSize(), onSeek = { engine.seekTo(it) })
+                    1 -> com.umutk.pulse.extras.lyrics.LyricsPanel(cur, pos, Modifier.fillMaxSize(), onSeek = { engine.seekTo(it) }, lineBlur = BitChordPrefs.ver.intValue.let { BitChordPrefs.lyricsBlur(ctx) })
                     2 -> LazyColumn(Modifier.fillMaxSize()) {
                         itemsIndexed(st.queue) { i, t -> TrackRow(t, i == st.index) { engine.playAt(i) } }
                     }
-                    3 -> LazyColumn(Modifier.fillMaxSize()) {
-                        item { SpotifyShelf(library) { list -> if (list.isNotEmpty()) { engine.playQueue(list, 0); page = 0 } } }
-                        itemsIndexed(library) { i, t -> TrackRow(t, t.path == cur?.path) { engine.playQueue(library, i) } }
+                    3 -> {
+                        // BitChord's search: a frosted pill over the mesh, the list filtered as it is typed (title, artist, album)
+                        var q by remember { androidx.compose.runtime.mutableStateOf("") }
+                        val shown = remember(q, library) { if (q.isBlank()) library else library.filter { t -> listOfNotNull(t.title, t.artist, t.album, t.path.substringAfterLast('/')).any { it.contains(q.trim(), ignoreCase = true) } } }
+                        Column(Modifier.fillMaxSize()) {
+                            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(22.dp)).background(white.copy(alpha = .14f)).padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                                PIcon("search", white.copy(alpha = .75f), 18.dp)
+                                androidx.compose.foundation.text.BasicTextField(q, { q = it }, singleLine = true, modifier = Modifier.weight(1f).padding(start = 10.dp),
+                                    textStyle = androidx.compose.ui.text.TextStyle(color = white, fontSize = 16.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(white),
+                                    decorationBox = { inner -> Box { if (q.isEmpty()) Text(tr("Songs, artists, albums", "Şarkı, sanatçı, albüm"), color = white.copy(alpha = .5f), fontSize = 16.sp); inner() } })
+                                if (q.isNotEmpty()) Box(Modifier.size(24.dp).clickable { q = "" }, contentAlignment = Alignment.Center) { PIcon("close", white.copy(alpha = .75f), 16.dp) }
+                            }
+                            LazyColumn(Modifier.fillMaxSize()) {
+                                if (q.isBlank()) item { SpotifyShelf(library) { list -> if (list.isNotEmpty()) { engine.playQueue(list, 0); page = 0 } } }
+                                itemsIndexed(shown) { i, t -> TrackRow(t, t.path == cur?.path) { engine.playQueue(shown, i) } }
+                            }
+                        }
                     }
+                    // BitChord's addons: lossless search, play and download from the addons added
+                    4 -> com.umutk.pulse.extras.music.addons.AddonsPage(engine, Modifier.fillMaxSize(), white)
                     else -> {}
                 }
             }

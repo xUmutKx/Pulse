@@ -109,7 +109,7 @@ fun FilesSearchPage(root: File, showHidden: Boolean, onOpen: (File) -> Unit, onC
                 Text(if (busy || r == null) tr("Searching…", "Aranıyor…") else tr("Nothing found", "Bulunamadı"), color = T.sub, fontSize = 14.sp, modifier = Modifier.padding(top = 24.dp))
             }
             else -> LazyColumn(Modifier.fillMaxSize()) {
-                items(r, key = { it.path }) { f -> SearchHitRow(f, root, { open(f) }) }
+                items(r.filterNot { FilesLock.hiddenFromSearch(it) }, key = { it.path }) { f -> SearchHitRow(f, root, { open(f) }) }
             }
         }
     }
@@ -139,7 +139,7 @@ internal fun SearchHitRow(f: File, root: File, onOpen: () -> Unit, onFolder: (()
             val th = if (isDir) null else exThumb(f)
             when {
                 th != null -> androidx.compose.foundation.Image(th, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                isDir -> PIcon("folder", T.accent, 26.dp)
+                isDir -> Box { PIcon("folder", T.accent, 26.dp); LockBadge(f, 13.dp, Modifier.align(Alignment.BottomEnd)) }
                 else -> FileTypeBadge(f, size = 30.dp)
             }
         }

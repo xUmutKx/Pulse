@@ -1,5 +1,7 @@
 package com.umutk.pulse.extras.lyrics
 
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.imePadding
@@ -77,7 +79,20 @@ fun LyricsView(result: LyricsResult, positionMs: Long, onSeek: ((Long) -> Unit)?
     val base = com.umutk.pulse.extras.music.MusicSettings.lyricsFont(androidx.compose.ui.platform.LocalContext.current).coerceIn(12, 30) + (if (result.synced) 0 else -4)
     val wordMode = com.umutk.pulse.extras.lyrics.LiveLyrics.wordSync(androidx.compose.ui.platform.LocalContext.current)
     val cur = if (result.synced && positionMs >= 0) result.lines.indexOfLast { it.timeMs <= positionMs } else -1
-    LaunchedEffect(cur) { if (cur >= 0) state.animateScrollToItem(maxOf(0, cur - 2), 0) }
+    // the lines follow the song until the person scrolls them; they stay where they were left, and following starts again
+    // once the person scrolls the line being sung back into view
+    var follow by remember { mutableStateOf(true) }
+    var autoMoving by remember { mutableStateOf(false) }
+    val dragged by state.interactionSource.collectIsDraggedAsState()
+    LaunchedEffect(dragged) { if (dragged) follow = false }
+    LaunchedEffect(state.isScrollInProgress, cur) {
+        if (!state.isScrollInProgress && !follow && cur >= 0) {
+            val vis = state.layoutInfo.visibleItemsInfo
+            val inner = if (vis.size > 4) vis.drop(1).dropLast(1) else vis
+            if (inner.any { it.index == cur }) follow = true
+        }
+    }
+    LaunchedEffect(cur, follow) { if (cur >= 0 && follow && !dragged) { autoMoving = true; runCatching { state.animateScrollToItem(maxOf(0, cur - 2), 0) }; autoMoving = false } }
     // the words (or syllables) of the line being sung fill in one by one; between two reports of the player (about four a second) the position runs on by itself, so the fill is smooth
     val animate = wordMode && mark.isBlank() && positionMs >= 0 && result.lines.getOrNull(cur)?.words?.isNotEmpty() == true
     var anchor by remember { androidx.compose.runtime.mutableLongStateOf(positionMs) }
@@ -93,7 +108,13 @@ fun LyricsView(result: LyricsResult, positionMs: Long, onSeek: ((Long) -> Unit)?
     // a line must fit the width, also the one being sung (it grows a little): the size shrinks for a long word, and the text keeps a margin for the growth
     androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
     val avail = maxWidth.value * 0.88f
-    LazyColumn(Modifier.fillMaxSize(), state = state) {
+    // the top and bottom edges fade out slowly (a long, soft fade, not a hard cut)
+    LazyColumn(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Transparent, .06f to Color.Black.copy(alpha = .35f), .2f to Color.Black, .88f to Color.Black, 1f to Color.Transparent),
+                blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+        }, state = state) {
         itemsIndexed(result.lines) { i, l ->
             val on = i == cur
             if (l.text.isEmpty()) Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) { com.umutk.pulse.extras.ui.TIcon("note", lo, 20.dp) } else {

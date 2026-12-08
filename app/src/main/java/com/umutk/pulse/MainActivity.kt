@@ -145,6 +145,7 @@ open class MainActivity : ComponentActivity() {
         if (this !is FilesActivity) window.decorView.postDelayed({ if (!isFinishing) LookTick.n++ }, 450L)
         // another launcher is the home app now: the wallpaper the phone had before Pulse comes back
         if (this !is FilesActivity) com.umutk.pulse.extras.launcher.PhoneWall.restoreIfLeft(this)
+        if (this !is FilesActivity) com.umutk.pulse.extras.gamehub.unhideTools(this)
         // Folder tree and File types read the same walk of the storage: start it at launch so they open with the numbers ready
         com.umutk.pulse.features.StorageScan.dir = filesDir
         if (com.umutk.pulse.Compat.isStorageManager()) com.umutk.pulse.features.StorageScan.ensure(android.os.Environment.getExternalStorageDirectory())
@@ -180,7 +181,7 @@ open class MainActivity : ComponentActivity() {
         return super.onKeyUp(keyCode, event)
     }
     /** True while any app (this one too) is playing sound on the media stream. */
-    protected fun mediaPlaying() = (getSystemService(android.content.Context.AUDIO_SERVICE) as? android.media.AudioManager)?.isMusicActive == true
+    protected fun mediaPlaying() = MediaNow.playing(this)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -637,7 +638,7 @@ private fun NavItem(icon: String, label: String, on: Boolean, wide: Boolean, onC
         Box(Modifier.width(3.dp).height(if (on) 18.dp else 0.dp).background(Look.accent, RoundedCornerShape(2.dp)))
         Box(Modifier.width(if (wide) 36.dp else 42.dp), contentAlignment = Alignment.Center) {
             // the sidebar's icons take the sidebar's own icon style
-            androidx.compose.runtime.CompositionLocalProvider(LocalInSidebar provides true) { PIcon(icon, tint, 21.dp) }
+            androidx.compose.runtime.CompositionLocalProvider(LocalInSidebar provides true, LocalIconStyleOverride provides IconStyle.of(IconCat.SIDEBAR)) { PIcon(icon, tint, 21.dp) }
         }
         if (wide) Text(label, color = tint, fontSize = 14.sp, maxLines = 1)
     }

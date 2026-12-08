@@ -59,6 +59,8 @@ object CtsGuard {
 
     /** The keyboard went away: the settings come back as they were (tried again a few times: root or Shizuku can answer late, and a failed try left the phone's search off). */
     fun restore(context: Context) {
+        // a Windows look of the launcher is still on screen: its taskbar keeps the hold off (it puts the settings back itself when it goes)
+        if (com.umutk.pulse.extras.cts.LauncherCtsGate.blocked(context)) return
         blockRequested = false
         thread(name = "cts-restore") {
             for (i in 0 until 4) {

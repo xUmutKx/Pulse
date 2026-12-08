@@ -187,6 +187,25 @@ private fun readHiddenInfo(c: Context) {
 }
 
 /** Whether the system still shows the app to Pulse (a hidden app cannot be found by its package name). */
+/**
+ * Termux and its add-ons (Styling, API, Widget, Boot, X11) and Shizuku are tools, never games: when one of them is hidden (pm hide, by an older Game Hub
+ * or from a shell) it is shown again and leaves Game Hub's records. Runs off the main thread; needs root or Shizuku to unhide.
+ */
+fun unhideTools(c: Context) {
+    val app = c.applicationContext
+    Thread {
+        runCatching {
+            val p = prefs(app)
+            p.edit().putStringSet("hidden", hiddenSet(app) - NEVER_HIDE).putStringSet("custom", customSet(app) - NEVER_HIDE).apply()
+            val pm = app.packageManager
+            val there = NEVER_HIDE.filter { pkg -> runCatching { pm.getApplicationInfo(pkg, android.content.pm.PackageManager.MATCH_UNINSTALLED_PACKAGES) }.isSuccess }
+            val stuck = there.filter { !visibleTo(app, it) || runCatching { (pm.getApplicationInfo(it, 0).flags and ApplicationInfo.FLAG_SUSPENDED) != 0 }.getOrDefault(false) }
+            if (stuck.isNotEmpty() && Privilege.mode.let { it == Privilege.Mode.Root || it == Privilege.Mode.Shizuku })
+                Privilege.run(stuck.joinToString("; ") { "pm unhide $it; pm unsuspend $it; pm enable $it" })
+        }
+    }.start()
+}
+
 internal fun visibleTo(c: Context, pkg: String): Boolean = runCatching { c.packageManager.getApplicationInfo(pkg, 0) }.isSuccess
 
 /** Games switched on in the old add list (before a switch meant hiding) are hidden now, once: each one is hidden and leaves that list. */
@@ -212,7 +231,7 @@ private fun onPhone(c: Context, pkg: String): Boolean =
     runCatching { c.packageManager.getApplicationInfo(pkg, android.content.pm.PackageManager.MATCH_UNINSTALLED_PACKAGES) }.isSuccess
 
 /** Apps Game Hub never hides, even when one is added to a list by hand. */
-private val NEVER_HIDE = setOf("com.termux", "com.termux.api", "com.termux.x11", "com.termux.styling", "com.termux.widget", "com.termux.boot", "moe.shizuku.privileged.api")
+internal val NEVER_HIDE = setOf("com.termux", "com.termux.api", "com.termux.x11", "com.termux.styling", "com.termux.widget", "com.termux.boot", "moe.shizuku.privileged.api")
 
 /** Games the system does not always mark as games (their category is missing), so the list names them. */
 private val ALWAYS_GAMES = setOf("com.supercell.clashroyale", "com.supercell.clashofclans", "com.supercell.brawlstars", "com.supercell.hayday", "com.supercell.squad")

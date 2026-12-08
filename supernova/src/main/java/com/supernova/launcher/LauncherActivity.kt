@@ -461,7 +461,7 @@ class LauncherActivity :
 
     // An icon swipe waiting on an app's shortcut screen (the action picker's
     // Shortcuts tab), and where its answer goes.
-    private class PendingSwipeShortcut(val itemId: String, val down: Boolean, val onPicked: (String?) -> Unit)
+    private class PendingSwipeShortcut(val itemId: String, val down: Boolean, val onPicked: (String?) -> Unit, val dir: String = if (down) "d" else "u")
     private var pendingSwipeShortcut: PendingSwipeShortcut? = null
 
     private val createSwipeShortcutLauncher =
@@ -478,7 +478,8 @@ class LauncherActivity :
                 is com.supernova.launcher.ui.CreatedShortcut.Pinned -> created.target
                 is com.supernova.launcher.ui.CreatedShortcut.Legacy -> created.intentUri
             }
-            viewModel.setSwipeAction(pending.itemId, target, created.label, pending.down)
+            if (pending.dir == "u" || pending.dir == "d") viewModel.setSwipeAction(pending.itemId, target, created.label, pending.down)
+            else com.supernova.launcher.ui.IconSwipes.setExtra(this, pending.itemId, pending.dir, target, created.label)
             pending.onPicked(created.label)
         }
 
@@ -508,7 +509,7 @@ class LauncherActivity :
     // behind the picker (a theme flip at sunset) keeps it. The picker has
     // made the file by the time it answers: when the process died meanwhile
     // and the image with it, that empty file goes again.
-    private val exportPngLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
+    private val exportPngLauncher = registerForActivityResult(com.supernova.launcher.ui.PulsePicker.CreateDocument("image/png")) { uri ->
         val bitmap = viewModel.pendingExportPng
         viewModel.pendingExportPng = null
         if (uri == null) return@registerForActivityResult
@@ -554,7 +555,7 @@ class LauncherActivity :
     // up front; the sheet that wants the result parks its callback here.
     private var photoPickCallback: ((android.net.Uri?) -> Unit)? = null
     private val pickPhotoLauncher =
-        registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        registerForActivityResult(com.supernova.launcher.ui.PulsePicker.PickVisualMedia()) { uri ->
             photoPickCallback?.invoke(uri)
             photoPickCallback = null
         }
@@ -562,7 +563,7 @@ class LauncherActivity :
     // The system file picker reaches every storage provider and file manager,
     // where the photo picker shows only the media library.
     private val pickPhotoFileLauncher =
-        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        registerForActivityResult(com.supernova.launcher.ui.PulsePicker.OpenDocument()) { uri ->
             photoPickCallback?.invoke(uri)
             photoPickCallback = null
         }
@@ -584,12 +585,12 @@ class LauncherActivity :
     // every storage provider and file manager, where the photo picker shows
     // only the media library.
     private val pickWallpaperFileLauncher =
-        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        registerForActivityResult(com.supernova.launcher.ui.PulsePicker.OpenDocument()) { uri ->
             if (uri != null) openWallpaperCrop(uri)
         }
 
     private val saveApkLauncher = registerForActivityResult(
-        ActivityResultContracts.CreateDocument("application/vnd.android.package-archive")
+        com.supernova.launcher.ui.PulsePicker.CreateDocument("application/vnd.android.package-archive")
     ) { uri ->
         val pending = pendingApk
         pendingApk = null
@@ -3963,8 +3964,24 @@ class LauncherActivity :
                 val live = viewModel.state.value.model.items.firstOrNull { it.id == item.id }
                 if (down) live?.swipeLabelDown else live?.swipeLabel
             },
-            onEditSwipe = { down, onPicked -> showSwipeActionPicker(item, down) { onPicked(it) } }
+            onEditSwipe = { down, onPicked -> showSwipeActionPicker(item, down) { onPicked(it) } },
+            onEditSwipes = { icon, done -> showIconSwipes(item, icon, done) },
+            swipeCount = { com.supernova.launcher.ui.IconSwipes.of(this, liveItem(item)).size }
         )
+    }
+
+    // Pulse: the latest copy of a placed item (a pick commits asynchronously)
+    private fun liveItem(item: LauncherItem): LauncherItem = viewModel.state.value.model.items.firstOrNull { it.id == item.id } ?: item
+
+    // Pulse: the eight swipes of an icon, on a live picture of it
+    private fun showIconSwipes(item: LauncherItem, icon: android.graphics.drawable.Drawable?, done: () -> Unit) {
+        com.supernova.launcher.ui.IconSwipes.showEditor(this, viewModel, { liveItem(item) }, icon,
+            pick = { dir, cb -> showSwipeActionPickerDir(item, dir, cb) }, onClose = {
+                done()
+                // the icons take their new swipes: the home pages and the dock are drawn again
+                workspaceAdapter.invalidateAll()
+                renderDock(viewModel.state.value, force = true)
+            })
     }
 
     // The name an app gives its pinned shortcut, for Edit's Reset; null when
@@ -4296,7 +4313,11 @@ class LauncherActivity :
     // page included), any app or one of its shortcuts, or an app's shortcut
     // screen. Targets are stored as LaunchTarget strings, action uris
     // (ActionShortcut) or intent URIs (CreatedShortcuts).
-    private fun showSwipeActionPicker(item: LauncherItem, down: Boolean, onPicked: (String?) -> Unit = {}) {
+    private fun showSwipeActionPicker(item: LauncherItem, down: Boolean, onPicked: (String?) -> Unit = {}) =
+        showSwipeActionPickerDir(item, if (down) "d" else "u", onPicked)
+
+    private fun showSwipeActionPickerDir(item: LauncherItem, dir: String, onPicked: (String?) -> Unit = {}) {
+        val down = dir == "d"
         val actions = com.supernova.launcher.gesture.ActionShortcut.choices + GestureAction.JUMP_TO_PAGE
         com.supernova.launcher.ui.ActionPickerSheet.show(
             this,
@@ -4305,7 +4326,8 @@ class LauncherActivity :
             actions
         ) { pick ->
             fun save(target: String?, label: String?) {
-                viewModel.setSwipeAction(item.id, target, label, down)
+                if (dir == "u" || dir == "d") viewModel.setSwipeAction(item.id, target, label, down)
+                else com.supernova.launcher.ui.IconSwipes.setExtra(this, item.id, dir, target, label)
                 onPicked(label)
             }
             when (pick) {
@@ -4326,7 +4348,7 @@ class LauncherActivity :
                 is com.supernova.launcher.ui.ActionPick.Shortcut ->
                     save("${pick.app.packageName}|${pick.shortcutId}@${pick.app.userSerial}", pick.label)
                 is com.supernova.launcher.ui.ActionPick.Legacy -> {
-                    pendingSwipeShortcut = PendingSwipeShortcut(item.id, down, onPicked)
+                    pendingSwipeShortcut = PendingSwipeShortcut(item.id, down, onPicked, dir)
                     val create = Intent(Intent.ACTION_CREATE_SHORTCUT).setComponent(pick.component)
                     runLogged("open shortcut creator") { createSwipeShortcutLauncher.launch(create) }.onFailure {
                         pendingSwipeShortcut = null
@@ -5177,7 +5199,7 @@ class LauncherActivity :
         // icon's foreground so it costs no layout and can't move the label.
         // A swipe-to-open folder has a swipe too.
         iconBinding.icon.foreground =
-            if (prefs.iconSwipeIndicator && (item.swipeAction != null || item.swipeActionDown != null || item.swipeToOpen)) {
+            if (prefs.iconSwipeIndicator && (item.swipeAction != null || item.swipeActionDown != null || item.swipeToOpen || com.supernova.launcher.ui.IconSwipes.extra(this, item.id).isNotEmpty())) {
                 com.supernova.launcher.ui.SwipeIndicatorDrawable(
                     resources.displayMetrics.density,
                     LabelStyler.parseColor(prefs.labelColor, getColor(R.color.onWallpaper))
@@ -5281,9 +5303,12 @@ class LauncherActivity :
         // A swipe-to-open folder's swipe up is its own: it opens the folder,
         // whatever swipe-up action it still holds.
         val opensOnSwipe = item.itemType == ItemType.FOLDER && item.swipeToOpen
-        val claimsUp = opensOnSwipe || item.swipeAction != null
-        val claimsDown = item.swipeActionDown != null
-        if (!claimsUp && !claimsDown) return
+        // Pulse: eight directions; the diagonals count with their side of up / down for the home detector
+        val binds = com.supernova.launcher.ui.IconSwipes.of(this, item)
+        val claimsUp = opensOnSwipe || binds.keys.any { it == "u" || it == "ul" || it == "ur" }
+        val claimsDown = binds.keys.any { it == "d" || it == "dl" || it == "dr" }
+        val claimsSide = binds.keys.any { it.length == 2 || it == "l" || it == "r" }
+        if (!claimsUp && !claimsDown && !claimsSide) return
         var startY = 0f
         var startX = 0f
         // The swipe ran: the rest of the stream is the icon's, so the lift
@@ -5302,6 +5327,8 @@ class LauncherActivity :
                     // An open folder's window never feeds the home detector
                     // or the drawer pull.
                     if (hold == null) claimHomeSwipe(claimsUp, claimsDown)
+                    // a sideways swipe of this icon is its own, not the page's
+                    if (claimsSide) v.parent?.requestDisallowInterceptTouchEvent(true)
                 }
                 // Decided as the finger crosses the home swipe's distance,
                 // not on the lift: waiting for the lift needed twice that
@@ -5309,10 +5336,14 @@ class LauncherActivity :
                 // as a tap, a slow one as a long-press.
                 // The lift too, for a flick whose last move fell just short.
                 MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP -> if (!swiped) {
-                    val up = iconSwipeAt(event.rawX - startX, startY - event.rawY, claimsUp, claimsDown)
-                    if (up != null) {
+                    val dx = event.rawX - startX
+                    val dy = startY - event.rawY
+                    val dir = com.supernova.launcher.ui.IconSwipes.dirOf(dx, dy, gestureDetector.minSwipeDistance.toFloat())
+                    val bound = dir?.takeIf { it in binds || (it == "u" && opensOnSwipe) }
+                        ?: iconSwipeAt(dx, dy, claimsUp && ("u" in binds || opensOnSwipe), claimsDown && "d" in binds)?.let { if (it) "u" else "d" }
+                    if (bound != null) {
                         swiped = true
-                        runIconSwipe(v, event, item, up, inFolder)
+                        runIconSwipe(v, event, item, bound, binds, inFolder)
                     }
                 }
             }
@@ -5350,7 +5381,8 @@ class LauncherActivity :
         v: View,
         event: MotionEvent,
         item: LauncherItem,
-        up: Boolean,
+        dir: String,
+        binds: Map<String, com.supernova.launcher.ui.IconSwipes.Bind>,
         inFolder: (() -> Unit)?
     ) {
         val opensOnSwipe = item.itemType == ItemType.FOLDER && item.swipeToOpen
@@ -5364,9 +5396,8 @@ class LauncherActivity :
         v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
         inFolder?.invoke()
         when {
-            up && opensOnSwipe -> showFolderPopup(v, item)
-            up -> launchSwipeAction(item, item.swipeAction, item.swipeLabel)
-            else -> launchSwipeAction(item, item.swipeActionDown, item.swipeLabelDown)
+            dir == "u" && opensOnSwipe -> showFolderPopup(v, item)
+            else -> binds[dir]?.let { launchSwipeAction(item, it.target, it.label) }
         }
     }
 

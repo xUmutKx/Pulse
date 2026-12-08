@@ -257,7 +257,12 @@ internal fun CoverArtDialog(track0: Track, style: PowerampStyle, onSaved: () -> 
                     }
                     val genres = com.umutk.pulse.extras.music.CoverArt.Genre.values()
                     cyc("music", tr("Style", "Tarz"), genres.getOrNull(pGenre)?.name?.lowercase()?.replaceFirstChar { it.uppercase() } ?: auto) { pGenre = if (pGenre + 1 >= genres.size) -1 else pGenre + 1 }
-                    val scenes = listOf(tr("Graphic", "Grafik"), tr("Smoke", "Duman"), tr("Stage", "Sahne"), tr("Horizon", "Ufuk"), tr("Concert", "Konser"), tr("Instruments", "Enstrümanlar"), tr("Classic", "Klasik"), tr("Graffiti", "Grafiti"))
+                    val scenes = listOf(tr("Graphic", "Grafik"), tr("Smoke", "Duman"), tr("Stage", "Sahne"), tr("Horizon", "Ufuk"), tr("Concert", "Konser"), tr("Instruments", "Enstrümanlar"), tr("Classic", "Klasik"), tr("Graffiti", "Grafiti"),
+                        tr("Swiss poster", "İsviçre afişi"), tr("Retro sun", "Retro güneş"), tr("Torn paper", "Yırtık kâğıt"), tr("Contours", "Eş yükselti"), tr("Pop art", "Pop art"), tr("Watercolour", "Suluboya"),
+                        tr("Sky", "Gökyüzü"), tr("Mountains", "Dağlar"), tr("Waves", "Dalgalar"), tr("Forest", "Orman"), tr("Painting", "Tablo"), tr("Oil paint", "Yağlı boya"), "Bauhaus", tr("Minimal", "Minimal"),
+                        tr("Drips", "Damlalar"), tr("Desert", "Çöl"), tr("Skyline", "Şehir silueti"), tr("Meadow", "Çayır"), tr("Vinyl", "Plak"), tr("Neon", "Neon"), tr("Bokeh", "Bokeh"), tr("Colour bands", "Renk bantları"),
+                        tr("Aurora", "Kutup ışığı"), tr("Bubbles", "Baloncuklar"), tr("Chair in the sea", "Denizde sandalye"), tr("Citrus sun", "Narenciye güneş"), tr("Balloon and stone", "Balon ve taş"),
+                        tr("Door in a field", "Tarlada kapı"), tr("Stair to the moon", "Aya merdiven"), tr("Cactus moon", "Kaktüs ve ay"), tr("Fruit grid", "Meyve ızgarası"), tr("Paper plane", "Kâğıt uçak"))
                     cyc("users", tr("People", "İnsanlar"), if (pPeople) tr("On", "Açık") else tr("Off", "Kapalı")) { pPeople = !pPeople; if (!pPeople && pScene in 1..4) pScene = -1 }
                     cyc("image", tr("Scene", "Sahne"), scenes.getOrNull(pScene) ?: auto) { pScene = if (pScene + 1 >= scenes.size) -1 else pScene + 1 }
                     cyc("palette", tr("Background", "Arka plan"), if (pBack < 0) auto else "${pBack + 1}") { pBack = if (pBack + 1 >= 9) -1 else pBack + 1 }

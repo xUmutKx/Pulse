@@ -276,6 +276,10 @@ object Downloads {
             val cols = row.split('\t')
             if (cols.size < 4) return@mapNotNull null
             val f = File(cols[3])
+            // a finished download whose file is gone (an update APK is removed after it is installed, or the file was deleted) is not a failure: it leaves the list
+            if (cols[1] == DlState.DONE.name && !f.isFile) return@mapNotNull null
+            // the older lists turned such an installed update into "Failed: interrupted": a Pulse update in the Updates folder with no file left goes too
+            if (cols[1] == DlState.FAILED.name && !f.isFile && f.name.startsWith("Pulse-") && f.name.endsWith(".apk") && f.parentFile?.name == "Updates") return@mapNotNull null
             DlTask(cols[2], f).also { t ->
                 t.resumable = cols.getOrNull(4) == "1"
                 t.partPos = cols.getOrNull(5)?.takeIf { it.isNotBlank() }?.split(',')?.map { it.toLong() }?.toLongArray()
@@ -1119,7 +1123,7 @@ private suspend fun DlTask.fetch() {
             val refused = Regex("HTTP 4\\d\\d").matches(e.message.orEmpty()) && e.message != "HTTP 408" && e.message != "HTTP 429"
             if (tries >= RETRIES && !refused) { park(); return }
             if (tries >= RETRIES) {
-                error.value = e.message ?: e.javaClass.simpleName
+                error.value = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
                 state.value = DlState.FAILED
                 Downloads.persist()
                 return
@@ -1480,11 +1484,14 @@ private fun category(f: File): String = when (f.extension.lowercase()) {
 fun DownloadsPage() {
     // the download manager's own look: AMOLED black by default (Downloads.amoled), else the app's look; swapped into Look.resolved
     // while the page is on screen and put back when it leaves (the same way the Files page does it)
-    @Suppress("UNUSED_EXPRESSION") com.umutk.pulse.Look.theme
-    val savedLook = remember { com.umutk.pulse.Look.resolved }
-    com.umutk.pulse.Look.resolved = if (Downloads.amoled) com.umutk.pulse.amoledWindow() else savedLook
-    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { com.umutk.pulse.Look.resolved = savedLook } }
-    if (Downloads.amoled) androidx.compose.runtime.CompositionLocalProvider(
+    // Only a Material look turns AMOLED black here: a Windows look (95 ... 11) keeps its own windows, controls and colours (swapping it in made
+    // the page, and the Pulse rail beside it, Material)
+    val th = com.umutk.pulse.Look.theme
+    val savedLook = remember(th) { com.umutk.pulse.Look.resolved }
+    val black = Downloads.amoled && (savedLook ?: th).material
+    if (black) com.umutk.pulse.Look.resolved = com.umutk.pulse.amoledWindow()
+    androidx.compose.runtime.DisposableEffect(th, black) { onDispose { if (black) com.umutk.pulse.Look.resolved = savedLook } }
+    if (black) androidx.compose.runtime.CompositionLocalProvider(
         com.umutk.pulse.LocalWindowLook provides com.umutk.pulse.amoledBlackWindow(),
         androidx.compose.material3.LocalContentColor provides Color.White,
     ) { Box(Modifier.fillMaxSize().background(Color.Black)) { DownloadsPageBody() } } else DownloadsPageBody()

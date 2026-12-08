@@ -439,12 +439,16 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     val scope = rememberCoroutineScope()
     val top = remember { Environment.getExternalStorageDirectory() }
     FilesPrefs.load(ctx)
+    FilesLock.load(ctx)
     var here by rememberSaveable { mutableStateOf(ExNav.lastHere?.takeIf { File(it).isDirectory && it.startsWith(top.path) } ?: FilesPrefs.start.takeIf { it.isNotEmpty() && File(it).isDirectory } ?: top.path) }
     LaunchedEffect(here) { ExNav.lastHere = here; if (standalone && here != top.path) com.umutk.pulse.files.home.RecentDirs.add(ctx, here) }
     var clip by remember { mutableStateOf<Clip?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
     var dialog by remember { mutableStateOf<Pair<String, File>?>(null) }
     var apkAsk by remember { mutableStateOf<File?>(null) }
+    // the hide choices of one file (Pulse only, galleries, every app) and the locked folder to move a file into
+    var hideAsk by remember { mutableStateOf<File?>(null) }
+    var lockPick by remember { mutableStateOf<File?>(null) }
     // a file whose type nobody knows: asked how to open it
     var openAsAsk by remember { mutableStateOf<File?>(null) }
     var saveAsFile by remember { mutableStateOf<File?>(null) }
@@ -616,8 +620,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     androidx.compose.runtime.DisposableEffect(lifeOwner) {
         var paused = false
         val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
-            if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) paused = true
-            if (e == androidx.lifecycle.Lifecycle.Event.ON_START && paused) { paused = false; AppDataFolders.forget(); refresh++ }
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) { paused = true; FilesLock.relock() }
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_START && paused) { paused = false; if (FilesLock.gate(here) != null) here = top.path; AppDataFolders.forget(); refresh++ }
         }
         lifeOwner.lifecycle.addObserver(obs)
         onDispose { lifeOwner.lifecycle.removeObserver(obs) }
@@ -697,7 +701,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     val bookmarks = marks.filter { File(it).isDirectory }
     val picked = sel.map { File(it) }
 
-    fun go(p: String) { ExScroll.live?.let { ExScroll.memo[here] = it.value }; freq = exBump(ctx, p); arcFile = null; arcCwd = ""; arcSel = emptySet(); here = p; sel = emptySet(); query = ""; recentView = false; searchOpen = false }
+    fun go(p: String) { FilesLock.gate(p)?.let { l -> FilesLock.ask(ctx, l) { go(p) }; return }; ExScroll.live?.let { ExScroll.memo[here] = it.value }; freq = exBump(ctx, p); arcFile = null; arcCwd = ""; arcSel = emptySet(); here = p; sel = emptySet(); query = ""; recentView = false; searchOpen = false }
     // Browse pressed again in the bottom bar: back to the top folder from wherever we went into
     // the three lines on the home page open this drawer (the Browse tab's side list)
     // a folder picked in the home page's folder list opens here
@@ -1428,36 +1432,12 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                             do { t = File(f.parentFile, "$base (${if (n == 1) tr("copy", "kopya") else "${tr("copy", "kopya")} $n"})$ext"); n++ } while (t.exists())
                             if (f.isDirectory) f.copyRecursively(t) else f.copyTo(t); tr("Made ${t.name}", "${t.name} yapıldı")
                         } }
-                        put("hide") { bg {
-                            // Pulse-only hiding keeps the name (other apps still see it); the system-wide way puts a dot in front of the name
-                            if (!FilesPrefs.hideSystem || (f.path in FilesPrefs.appHidden && !(FilesPrefs.hideNoDot && File(f, ".nomedia").exists()))) {
-                                val was = f.path in FilesPrefs.appHidden
-                                FilesPrefs.appHidden = if (was) FilesPrefs.appHidden - f.path else FilesPrefs.appHidden + f.path
-                                FilesPrefs.save(ctx)
-                                if (was) tr("Shown", "Gösterildi") else tr("Hidden", "Gizlendi")
-                            } else if (FilesPrefs.hideNoDot) {
-                                // every app, name unchanged: a folder gets a ".nomedia" (galleries and players skip it); a file goes into a ".nomedia" folder beside it
-                                fun rescan(p: String) = runCatching { android.media.MediaScannerConnection.scanFile(ctx, arrayOf(p), null, null) }
-                                if (f.isDirectory) {
-                                    val nm = File(f, ".nomedia")
-                                    if (nm.exists()) { nm.delete(); FilesPrefs.appHidden = FilesPrefs.appHidden - f.path; FilesPrefs.save(ctx); rescan(f.path); tr("Shown", "Gösterildi") }
-                                    else { runCatching { nm.createNewFile() }; FilesPrefs.appHidden = FilesPrefs.appHidden + f.path; FilesPrefs.save(ctx); rescan(f.path); tr("Hidden", "Gizlendi") }
-                                } else {
-                                    val par = f.parentFile
-                                    if (par != null && par.name == ".hidden" && File(par, ".nomedia").exists()) {
-                                        val back = File(par.parentFile, f.name)
-                                        if (!back.exists() && f.renameTo(back)) { rescan(back.path); tr("Shown", "Gösterildi") } else tr("Not changed", "Değişmedi")
-                                    } else {
-                                        val box = File(par, ".hidden"); box.mkdirs(); runCatching { File(box, ".nomedia").createNewFile() }
-                                        val t = File(box, f.name)
-                                        if (!t.exists() && f.renameTo(t)) { rescan(f.path); tr("Hidden", "Gizlendi") } else tr("Not changed", "Değişmedi")
-                                    }
-                                }
-                            } else {
-                                val t = File(f.parentFile, if (f.name.startsWith(".")) f.name.removePrefix(".") else "." + f.name)
-                                if (!t.exists() && f.renameTo(t)) (if (t.name.startsWith(".")) tr("Hidden", "Gizlendi") else tr("Shown", "Gösterildi")) else tr("Not changed", "Değişmedi")
-                            }
-                        } }
+                        put("hide") { hideAsk = f }
+                        if (f.isDirectory) put("lock") { if (FilesLock.isLocked(f.path)) FilesLock.ask(ctx, f.path) { note = FilesLock.toggle(ctx, f); refresh++ } else { note = FilesLock.toggle(ctx, f); refresh++ } }
+                        if (!FilesLock.isLocked(f.path)) put("moveLocked") {
+                            val boxes = FilesLock.locked.map(::File).filter { it.isDirectory && !f.path.startsWith(it.path + "/") && it.path != f.path }
+                            if (boxes.size > 1) lockPick = f else bg { val b = boxes.firstOrNull() ?: FilesLock.defaultBox(ctx); FilesLock.moveInto(ctx, f, b) }
+                        }
                         if (f.isFile) put("checksum") { bg {
                             val md = java.security.MessageDigest.getInstance("SHA-256"); f.inputStream().use { i -> val buf = ByteArray(1 shl 16); while (true) { val r = i.read(buf); if (r < 0) break; md.update(buf, 0, r) } }
                             val hex = md.digest().joinToString("") { "%02x".format(it) }
@@ -1485,7 +1465,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                                     val label = FilesPrefs.menuName(k)
                                     Box(Modifier.size(42.dp).clip(androidx.compose.foundation.shape.CircleShape)
                                         .combinedClickable(onLongClick = { android.widget.Toast.makeText(ctx, label, android.widget.Toast.LENGTH_SHORT).show() }, onClick = { menuOf = null; act() }), contentAlignment = Alignment.Center) {
-                                        if (k == "secure") Box(contentAlignment = Alignment.Center) {
+                                        if (k == "secure" || k == "moveLocked") Box(contentAlignment = Alignment.Center) {
                                             // a padlock with an arrow going in: the file moves into the Secure Folder
                                             ExIcon("lock", st.ink, 18.dp)
                                             Box(Modifier.align(Alignment.BottomEnd).size(12.dp).clip(androidx.compose.foundation.shape.CircleShape).background(st.ink), contentAlignment = Alignment.Center) { ExIcon("forward", st.bg, 9.dp) }
@@ -1740,7 +1720,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                 Box(Modifier.size(44.dp).clickable { resultsFor = null; searchOpen = false; query = "" }, contentAlignment = Alignment.Center) { ExIcon("back", T.text, 22.dp) }
                 Text(q, Modifier.weight(1f), color = T.text, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            val hits = found
+            val hits = found?.filterNot { FilesLock.hiddenFromSearch(it) }
             Box(Modifier.fillMaxWidth().height(3.dp)) { if (finding) com.umutk.pulse.Busy(modifier = Modifier.fillMaxWidth()) }
             if (hits.isNullOrEmpty()) Text(if (finding || hits == null) tr("Searching…", "Aranıyor…") else tr("Nothing found", "Bulunamadı"), Modifier.padding(16.dp), color = T.sub, fontSize = 13.sp)
             else androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 96.dp)) {
@@ -1847,6 +1827,48 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     }
 
     // the Windows looks: the same Properties window as the desktop's (General, Security, Details tabs)
+    // hide: which way, as a small window of its own (and "show again" when it is hidden)
+    hideAsk?.let { f ->
+        val now = remember(f.path) { exHideState(f) }
+        @Composable fun opt(mode: Int, icon: String, title: String, sub: String) {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable {
+                hideAsk = null; scope.launch { note = withContext(Dispatchers.IO) { runCatching { exHide(ctx, f, mode) }.getOrElse { it.message ?: "Error" } }; refresh++ }
+            }.padding(horizontal = 6.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                ExIcon(icon, if (mode == now) Look.accent else T.text, 22.dp)
+                Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                    Text(title, color = if (mode == now) Look.accent else T.text, fontSize = 15.sp)
+                    if (sub.isNotEmpty()) Text(sub, color = T.sub, fontSize = 12.sp)
+                }
+                if (mode == now) ExIcon("check", Look.accent, 18.dp)
+            }
+        }
+        com.umutk.pulse.WinAlert(onDismissRequest = { hideAsk = null }, title = { Text(f.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }, iconKey = "eyeOff", text = {
+            Column {
+                opt(0, "eyeOff", tr("Hide in Pulse Files", "Pulse Dosyalar'da gizle"), tr("Other apps still see it", "Diğer uygulamalar görür"))
+                opt(1, "photos", tr("Hide from gallery and players", "Galeri ve oynatıcılardan gizle"), tr("Name stays the same", "Adı değişmez"))
+                opt(2, "apps", tr("Hide from every app", "Tüm uygulamalardan gizle"), tr("A dot before the name", "Adın önüne nokta"))
+                if (now >= 0) opt(-1, "view", tr("Show again", "Yeniden göster"), "")
+            }
+        }, confirmButton = { com.umutk.pulse.PButton(tr("Cancel", "İptal")) { hideAsk = null } })
+    }
+    // more than one locked folder: which one the file goes into
+    lockPick?.let { f ->
+        com.umutk.pulse.WinAlert(onDismissRequest = { lockPick = null }, title = { Text(tr("Move to locked folder", "Kilitli klasöre taşı")) }, iconKey = "lock", text = {
+            Column {
+                FilesLock.locked.map(::File).filter { it.isDirectory && it.path != f.path && !f.path.startsWith(it.path + "/") }.forEach { b ->
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable {
+                        lockPick = null; scope.launch { note = withContext(Dispatchers.IO) { FilesLock.moveInto(ctx, f, b) }; refresh++ }
+                    }.padding(horizontal = 6.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box { ExIcon("folder", Look.accent, 24.dp); LockBadge(b, 12.dp, Modifier.align(Alignment.BottomEnd)) }
+                        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                            Text(b.name, color = T.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(exRel(b, top), color = T.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+        }, confirmButton = { com.umutk.pulse.PButton(tr("Cancel", "İptal")) { lockPick = null } })
+    }
     if (T.id in com.umutk.pulse.winButtonLooks) propsOf?.let { f -> com.umutk.pulse.extras.launcher.FilePropertiesDialog(f, { propsOf = null }) { refresh++ } }
     else propsOf?.let { f ->
         var p by remember(f) { mutableStateOf<ExProps?>(null) }

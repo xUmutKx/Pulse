@@ -142,7 +142,7 @@ class FolderMemberAdapter(
         // The same mark a home icon with a swipe shows, in the folder's
         // label color.
         private fun swipeMark(item: LauncherItem): Drawable? {
-            val swipes = item.swipeAction != null || item.swipeActionDown != null
+            val swipes = item.swipeAction != null || item.swipeActionDown != null || com.supernova.launcher.ui.IconSwipes.extra(binding.root.context, item.id).isNotEmpty()
             if (!swipes || attachSwipe == null || labelPrefs?.iconSwipeIndicator == false) return null
             return SwipeIndicatorDrawable(binding.root.resources.displayMetrics.density, binding.label.currentTextColor)
         }

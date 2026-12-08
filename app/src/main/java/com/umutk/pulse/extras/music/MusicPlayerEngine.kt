@@ -420,6 +420,8 @@ class MusicPlayerEngine private constructor(context: Context) {
 
     /** Restarts the track when more than 3 seconds in, otherwise goes to the previous one. */
     fun previous() { cancelCrossfade(); player.seekToPrevious() }
+    /** The song before this one, always (a swipe that shows the previous cover must land on it, not restart the song playing). */
+    fun previousTrack() { cancelCrossfade(); if (player.hasPreviousMediaItem()) player.seekToPreviousMediaItem() else player.seekTo(0) }
 
     fun seekTo(ms: Int) { cancelCrossfade(); player.seekTo(ms.toLong()) }
 

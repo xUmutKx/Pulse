@@ -1177,22 +1177,22 @@ object FilesPrefs {
     var barMarks by mutableStateOf(false)    // the bookmarked folders as chips above the list (off by default)
     /** The ⋮ menu of a file: its actions in order, each "key" (an icon), "key:w" (a word in the list under the icons); an action not in the list is hidden. */
     var menuActs by mutableStateOf(MENU_DEFAULT)
-    const val MENU_DEFAULT = "cut,copy,rename,delete,archive,info,shortcut,bookmark,share,openWith,saveAs,secure,hide,code:w"
+    const val MENU_DEFAULT = "cut,copy,rename,delete,archive,info,code,share,openWith,saveAs,hide,lock,moveLocked,shortcut,bookmark,secure"
     /** Every action the menu can hold: the defaults above and ten more that are off at first (Settings > File menu). */
     val MENU_ALL = listOf("cut", "copy", "rename", "delete", "archive", "info", "shortcut", "bookmark", "share", "openWith", "saveAs", "secure", "code",
-        "copyPath", "copyName", "duplicate", "hide", "checksum", "touch", "intoFolder", "useAs", "calcSize", "openParent")
+        "copyPath", "copyName", "duplicate", "hide", "lock", "moveLocked", "checksum", "touch", "intoFolder", "useAs", "calcSize", "openParent")
     fun menuName(k: String): String = when (k) {
         "cut" -> tr("Cut", "Kes"); "copy" -> tr("Copy", "Kopyala"); "rename" -> tr("Rename", "Yeniden adlandır"); "delete" -> tr("Delete", "Sil")
         "archive" -> tr("Archive", "Arşiv"); "info" -> tr("Properties", "Özellikler"); "shortcut" -> tr("Create shortcut", "Kısayol oluştur"); "bookmark" -> tr("Bookmark", "Yer imi")
         "share" -> tr("Share", "Paylaş"); "openWith" -> tr("Open with", "Birlikte aç"); "saveAs" -> tr("Save as", "Farklı kaydet"); "secure" -> tr("Move to Secure Folder", "Güvenli Klasör'e taşı")
         "code" -> tr("Code editor", "Kod düzenleyici"); "copyPath" -> tr("Copy path", "Yolu kopyala"); "copyName" -> tr("Copy name", "Adı kopyala"); "duplicate" -> tr("Duplicate", "Çoğalt")
-        "hide" -> tr("Hide / show", "Gizle / göster"); "checksum" -> tr("SHA-256", "SHA-256"); "touch" -> tr("Date to now", "Tarihi şimdi yap"); "intoFolder" -> tr("Into a new folder", "Yeni klasöre koy")
+        "hide" -> tr("Hide", "Gizle"); "lock" -> tr("Lock folder", "Klasörü kilitle"); "moveLocked" -> tr("Move to locked folder", "Kilitli klasöre taşı"); "checksum" -> tr("SHA-256", "SHA-256"); "touch" -> tr("Date to now", "Tarihi şimdi yap"); "intoFolder" -> tr("Into a new folder", "Yeni klasöre koy")
         "useAs" -> tr("Use as", "Farklı kullan"); "calcSize" -> tr("Size", "Boyut"); "openParent" -> tr("Open its folder", "Klasörünü aç"); else -> k
     }
     /** The picture of each action (ExIcon keys). */
     fun menuIcon(k: String): String = when (k) {
         "cut" -> "move"; "rename" -> "rename"; "archive" -> "zip"; "shortcut" -> "link"; "saveAs" -> "save"; "secure" -> "lock"; "copyPath" -> "link"; "copyName" -> "ext"
-        "duplicate" -> "dupes"; "hide" -> "eyeOff"; "checksum" -> "check"; "touch" -> "sortDate"; "intoFolder" -> "newFolder"; "useAs" -> "useAs"; "calcSize" -> "sizes"; "openParent" -> "openFolder"; else -> k
+        "duplicate" -> "dupes"; "hide" -> "eyeOff"; "lock" -> "lock"; "moveLocked" -> "lock"; "checksum" -> "check"; "touch" -> "sortDate"; "intoFolder" -> "newFolder"; "useAs" -> "useAs"; "calcSize" -> "sizes"; "openParent" -> "openFolder"; else -> k
     }
     var sort by mutableStateOf(0)            // 0..5: name/size/date x asc/desc
     var previews by mutableStateOf(true)     // PDF / Office / video / audio / APK previews and type badges
@@ -1238,7 +1238,16 @@ object FilesPrefs {
         val p = sp(c)
         start = p.getString("ex_start", "") ?: ""; hidden = p.getBoolean("ex_hidden", false); grid = p.getBoolean("ex_grid", false); columns = p.getBoolean("ex_columns", true); selIcons = p.getBoolean("ex_selicons", true)
         icon = p.getInt("ex_icon", 1); confirm = p.getBoolean("ex_confirm", true); ext = p.getBoolean("ex_ext", true); sort = p.getInt("ex_sort_all", 0)
-        stdFolders = p.getBoolean("ex_std", true); bookmarks = p.getBoolean("ex_bm", true); barMarks = p.getBoolean("ex_barmarks", false); menuActs = p.getString("ex_menuacts", MENU_DEFAULT) ?: MENU_DEFAULT
+        stdFolders = p.getBoolean("ex_std", true); bookmarks = p.getBoolean("ex_bm", true); barMarks = p.getBoolean("ex_barmarks", false); menuActs = (p.getString("ex_menuacts", MENU_DEFAULT) ?: MENU_DEFAULT).let { m ->
+            // once: the code editor becomes an icon in the second row, and lock / move-to-locked join the icons
+            if (p.getBoolean("ex_menu_v3", false)) m else {
+                val l = m.split(',').filter { it.isNotBlank() && it.substringBefore(':') != "code" }.toMutableList()
+                l.add((l.indexOfFirst { it.startsWith("info") }.takeIf { it >= 0 } ?: (l.size.coerceAtMost(5) - 1).coerceAtLeast(0)) + 1, "code")
+                if (l.none { it.startsWith("lock") }) l.add("lock"); if (l.none { it.startsWith("moveLocked") }) l.add("moveLocked")
+                if (l.none { it.startsWith("hide") }) l.add("hide")
+                l.joinToString(",").also { p.edit().putString("ex_menuacts", it).putBoolean("ex_menu_v3", true).apply() }
+            }
+        }
         thumbs = p.getBoolean("ex_thumbs", true); previews = p.getBoolean("ex_prev", true); binary = p.getBoolean("ex_bin", false); dateFmt = p.getInt("ex_datefmt", 0); folderSize = p.getBoolean("ex_fold_size", true); folderDate = p.getBoolean("ex_fold_date", true); fileSize = p.getBoolean("ex_file_size", true); fileDate = p.getBoolean("ex_file_date", true); infoCount = p.getBoolean("ex_info_count", true)
         foldersFirst = p.getBoolean("ex_ff", true); openAsk = p.getBoolean("ex_ask", false); secure = p.getBoolean("ex_secure", false); openRecent = p.getBoolean("ex_openrecent", false); storageInfo = p.getBoolean("ex_sinfo", true)
         cards = p.getBoolean("ex_cards", true); folderCards = p.getBoolean("ex_fcards", false); rowSep = p.getBoolean("ex_rowsep", false); alt = p.getBoolean("ex_alt", false); radius = p.getInt("ex_rad", 1)

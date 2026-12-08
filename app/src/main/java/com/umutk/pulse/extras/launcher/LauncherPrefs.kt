@@ -231,7 +231,7 @@ object LauncherPrefs {
     /** The room between the desktop icons, as a percent of the grid cell (smaller packs them closer). */
     var iconSpace by mutableStateOf(110)
     /** Extra blur: the flyouts and the Windows 11 taskbar show the desktop picture blurred behind a tint in every Windows look; [blurAmt] is the blur in dp. */
-    var blurAll by mutableStateOf(false)
+    var blurAll by mutableStateOf(true)
     /** The glass of the Windows 11 taskbar, flyouts and menus: "pulse" (the blurred picture, as it was), "dark", "soft" (a little blur) or "clear". */
     var glassStyle by mutableStateOf("pulse")
     /** "Windows Material" (glassStyle "material"): the tone from -100 (darker) over 0 to +100 (lighter), and how see-through it is (0 solid ... 90 almost clear). */
@@ -291,7 +291,7 @@ object LauncherPrefs {
         val tab = c.resources.configuration.smallestScreenWidthDp >= 600
         deskColsPort = p.getProperty("deskColsPort")?.toIntOrNull()?.coerceIn(2, 16) ?: if (tab) 6 else 4; deskRowsPort = p.getProperty("deskRowsPort")?.toIntOrNull()?.coerceIn(2, 24) ?: if (tab) 12 else 8
         deskColsLand = p.getProperty("deskColsLand")?.toIntOrNull()?.coerceIn(2, 24) ?: if (tab) 16 else 8; deskRowsLand = p.getProperty("deskRowsLand")?.toIntOrNull()?.coerceIn(2, 16) ?: if (tab) 8 else 4
-        glassStyle = p.getProperty("glassStyle")?.takeIf { it in setOf("pulse", "dark", "soft", "clear", "material") } ?: "pulse"; matTone = p.getProperty("matTone")?.toIntOrNull()?.coerceIn(-100, 100) ?: 0; matClear = p.getProperty("matClear")?.toIntOrNull()?.coerceIn(0, 90) ?: 45; blurAll = p.getProperty("blurAll") == "true"; blurAmt = p.getProperty("blurAmt")?.toIntOrNull()?.coerceIn(6, 60) ?: 30
+        glassStyle = p.getProperty("glassStyle")?.takeIf { it in setOf("pulse", "dark", "soft", "clear", "material") } ?: "pulse"; matTone = p.getProperty("matTone")?.toIntOrNull()?.coerceIn(-100, 100) ?: 0; matClear = p.getProperty("matClear")?.toIntOrNull()?.coerceIn(0, 90) ?: 45; blurAll = p.getProperty("blurAll") != "false"; blurAmt = p.getProperty("blurAmt")?.toIntOrNull()?.coerceIn(6, 60) ?: 30
         bootEvery = p.getProperty("bootEvery") == "true"
         taskbarAutoHide = p.getProperty("taskbarAutoHide") == "true"
         iconSpace = p.getProperty("iconSpace2")?.toIntOrNull()?.coerceIn(60, 160) ?: 110

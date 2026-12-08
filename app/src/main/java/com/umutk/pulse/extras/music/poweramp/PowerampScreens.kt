@@ -245,6 +245,7 @@ fun NowPlayingScreen(
     style: PowerampStyle,
     onSeek: (Int) -> Unit,
     onPrev: () -> Unit,
+    onSwipePrev: () -> Unit = onPrev,
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
@@ -358,8 +359,8 @@ fun NowPlayingScreen(
             ) {
                 // swipe left or right to change track: the neighbour cover slides in from the side of the drag
                 CoverCarousel(
-                    art, artPrev, artNext, hasPrev, hasNext, onPrev, onNext, Modifier.fillMaxSize(),
-                    onShown = if (PowerampPrefs.blended(ctx)) onCoverSlide else null,
+                    art, artPrev, artNext, hasPrev, hasNext, onSwipePrev, onNext, Modifier.fillMaxSize(),
+                    onShown = onCoverSlide,
                     onPageDrag = { dy ->
                         if (dy < 0f) upAcc += -dy else upAcc = (upAcc - dy).coerceAtLeast(0f)
                         pageY = (pageY + dy).coerceAtLeast(0f)

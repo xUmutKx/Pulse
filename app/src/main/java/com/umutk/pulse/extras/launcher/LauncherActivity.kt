@@ -286,8 +286,8 @@ class LauncherActivity : ComponentActivity() {
         else winCombo(code, LauncherPrefs.look, DesktopWindows.list.filter { !it.min }.maxByOrNull { it.z })
     }
     override fun onStart() { enter(); super.onStart() }
-    override fun onResume() { enter(); super.onResume(); SupernovaHome.open(this); PhoneWall.restoreIfLeft(this); PhoneWall.sync(this, LauncherPrefs.look); LauncherPrefs.dailyBackupIfDue(this) }
-    override fun onStop() { super.onStop(); LauncherPrefs.restorePulse(); AppLookGuard.leave(this) }
+    override fun onResume() { enter(); super.onResume(); com.umutk.pulse.extras.cts.LauncherCtsGate.shown(this, LauncherPrefs.look); SupernovaHome.open(this); PhoneWall.restoreIfLeft(this); PhoneWall.sync(this, LauncherPrefs.look); LauncherPrefs.dailyBackupIfDue(this) }
+    override fun onStop() { super.onStop(); com.umutk.pulse.extras.cts.LauncherCtsGate.leave(this); LauncherPrefs.restorePulse(); AppLookGuard.leave(this) }
     override fun onDestroy() { super.onDestroy(); AppLookGuard.leave(this) }
 }
 
