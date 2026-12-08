@@ -1195,6 +1195,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         if (st.lang !in KeyboardPrefs.langList()) st.lang = primary
         // per-app language (a setting): the language last used in this app comes back
         if (KeyboardPrefs.perAppLang) info.packageName?.let { pk -> getSharedPreferences("pulse_kb_perapp", MODE_PRIVATE).getString(pk, null)?.takeIf { it in KeyboardPrefs.langList() }?.let { saved -> if (saved != st.lang) { st.lang = saved; scope.launch(Dispatchers.IO) { KeyboardDictionary.load(this@PulseKeyboardService, saved) } } } }
+        KeyboardPrefs.setLastLang(this, st.lang)
         st.dark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         val cls = info.inputType and InputType.TYPE_MASK_CLASS
         val v = info.inputType and InputType.TYPE_MASK_VARIATION
@@ -2209,6 +2210,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         val l = KeyboardPrefs.langList()
         finishWord("", false)
         st.lang = l[(l.indexOf(st.lang) + 1).mod(l.size)]
+        KeyboardPrefs.setLastLang(this, st.lang)
         scope.launch(Dispatchers.IO) { KeyboardDictionary.load(this@PulseKeyboardService, st.lang); withContext(Dispatchers.Main) { updateSuggestions() } }
         if (KeyboardPrefs.perAppLang) currentInputEditorInfo?.packageName?.let { pk -> getSharedPreferences("pulse_kb_perapp", MODE_PRIVATE).edit().putString(pk, st.lang).apply() }
     }

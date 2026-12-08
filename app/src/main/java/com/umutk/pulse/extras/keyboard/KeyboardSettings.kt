@@ -108,7 +108,7 @@ private fun KeyboardSettingsBody(back: () -> Unit) {
     // read once when the page opens: read again on every redraw it put back what a slider was just moved to (and the preview and tones did not follow)
     remember { KeyboardPrefs.load(ctx); KeyboardThemes.loadSystem(ctx); 0 }
     val save = { KeyboardPrefs.save(ctx) }
-    val st = remember { KbState().also { it.slots = listOf("to", "the", "that"); it.lang = KeyboardPrefs.langList().firstOrNull() ?: "en" } }
+    val st = remember { KbState().also { it.slots = listOf("to", "the", "that"); it.lang = KeyboardPrefs.langNow() } }
     var test by remember { mutableStateOf("") }
     var askReset by remember { mutableStateOf(false) }
     var askForget by remember { mutableStateOf(false) }
@@ -1115,11 +1115,23 @@ private fun KeyboardSettingsBody(back: () -> Unit) {
             // the suggestions blocked from the bar (a word, a name or an e-mail address held and blocked): a tap brings one back
             Text(tr("Blocked suggestions", "Engellenen öneriler"), color = T.sub, fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp, bottom = 2.dp))
             var blocked by remember { mutableStateOf(KeyboardDictionary.bannedList(ctx)) }
+            var blockedQ by remember { mutableStateOf("") }
             if (blocked.isEmpty()) Text(tr("None", "Yok"), color = T.sub, fontSize = 13.sp)
-            blocked.forEach { w ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(w, color = T.text, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                    Box(Modifier.size(36.dp).clickable { KeyboardDictionary.unban(ctx, w); blocked = KeyboardDictionary.bannedList(ctx) }, contentAlignment = Alignment.Center) { com.umutk.pulse.PIcon("restore", T.accent, 20.dp) }
+            else {
+                if (blocked.size > 6) PField(blockedQ, { blockedQ = it }, tr("Search", "Ara"), Modifier.fillMaxWidth().padding(bottom = 4.dp))
+                val shown = if (blockedQ.isBlank()) blocked else blocked.filter { it.contains(blockedQ.trim(), ignoreCase = true) }
+                if (shown.isEmpty()) Text("—", color = T.sub, fontSize = 13.sp)
+                // two columns: each word with its restore button
+                shown.chunked(2).forEach { pair ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        pair.forEach { w ->
+                            Row(Modifier.weight(1f).padding(vertical = 2.dp).clip(RoundedCornerShape(8.dp)).background(T.text.copy(alpha = .06f)).padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(w, color = T.text, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                Box(Modifier.size(36.dp).clickable { KeyboardDictionary.unban(ctx, w); blocked = KeyboardDictionary.bannedList(ctx) }, contentAlignment = Alignment.Center) { com.umutk.pulse.PIcon("restore", T.accent, 18.dp) }
+                            }
+                        }
+                        if (pair.size == 1) Box(Modifier.weight(1f))
+                    }
                 }
             }
         }
@@ -1283,7 +1295,7 @@ private fun OrientPreview(land: Boolean, dark: Boolean) {
         orientation = if (land) android.content.res.Configuration.ORIENTATION_LANDSCAPE else android.content.res.Configuration.ORIENTATION_PORTRAIT
         screenWidthDp = if (land) long else short; screenHeightDp = if (land) short else long
     } }
-    val st = remember { KbState().also { it.slots = listOf("to", "the", "that"); it.lang = KeyboardPrefs.langList().firstOrNull() ?: "en" } }
+    val st = remember { KbState().also { it.slots = listOf("to", "the", "that"); it.lang = KeyboardPrefs.langNow() } }
     st.dark = dark
     val acts = remember { PreviewKbActions(st) }
     val dens = androidx.compose.ui.platform.LocalDensity.current.density

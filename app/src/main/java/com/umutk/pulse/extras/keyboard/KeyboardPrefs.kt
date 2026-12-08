@@ -342,7 +342,13 @@ object KeyboardPrefs {
 
     fun langList(): List<String> = langs.split(',').filter { it in KeyboardLayouts.languages }.ifEmpty { listOf("en") }
 
+    /** The language the keyboard was last typing in (kept by the keyboard), so the previews in the settings show the same one. */
+    var lastLang = ""
+    fun langNow(): String = lastLang.takeIf { it in langList() } ?: langList().first()
+    fun setLastLang(c: Context, l: String) { if (l != lastLang) { lastLang = l; c.getSharedPreferences("pulse_kb_cur", Context.MODE_PRIVATE).edit().putString("lang", l).apply() } }
+
     fun load(c: Context) {
+        lastLang = c.getSharedPreferences("pulse_kb_cur", Context.MODE_PRIVATE).getString("lang", "") ?: ""
         if (loaded) return
         loaded = true
         runCatching { KbCustomLayouts.all(c) }
