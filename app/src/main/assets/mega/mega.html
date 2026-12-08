@@ -39530,7 +39530,7 @@ const Voxel={
   this.scene=new THREE.Scene();this._skyD=new THREE.Color(0x8cc4ff);this._skyN=new THREE.Color(0x05081a);this._skyC=new THREE.Color(0x8cc4ff);
   this.scene.background=this._skyC;this.scene.fog=new THREE.Fog(this._skyC,24,62);
   this.camera=new THREE.PerspectiveCamera(this.optGet().fov,innerWidth/innerHeight,.05,200);this.camera.rotation.order='YXZ';this.scene.add(this.camera);
-  this.renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:"high-performance"});this.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.6));this.renderer.setSize(innerWidth,innerHeight);
+  this.renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:"high-performance"});this.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.3));this.renderer.setSize(innerWidth,innerHeight);
   this._w=innerWidth;this._h=innerHeight;cv3d.appendChild(this.renderer.domElement);
   this.amb=new THREE.AmbientLight(0xffffff,.55);this.scene.add(this.amb);
   this.sun=new THREE.DirectionalLight(0xfff4e0,.8);this.scene.add(this.sun);this.scene.add(this.sun.target);
@@ -39683,7 +39683,12 @@ const Voxel={
  /* ---------- meshing: faces only where a neighbour shows through, with corner shading ---------- */
  buildChunk(cx,cz){const key=cx+","+cz;const old=this.chunks[key];if(old){for(const m of old){this.world.remove(m);m.geometry.dispose()}}const CK=this.cks.get(cx*65536+cz);if(!CK){delete this.chunks[key];return}
   const C=this.CH,SH=this.SH,out={s:{p:[],n:[],u:[],c:[],i:[]},p:{p:[],n:[],u:[],c:[],i:[]},w:{p:[],n:[],u:[],c:[],i:[]},l:{p:[],n:[],u:[],c:[],i:[]}};
-  const occ=(x,y,z)=>this.opaque(this.get(x,y,z))?1:0;
+  // which ids hide what is behind them, as a table; a block inside this chunk is read straight from it (most of the meshing's time went to get())
+  const OP=this._opq||(this._opq=(()=>{const a=new Uint8Array(256);for(let i=1;i<256;i++)a[i]=this.opaque(i)?1:0;return a})());
+  const fast=!this._ox&&!this._oz,bx=cx*C,bz=cz*C;
+  const gt=(x,y,z)=>{const lx=x-bx,lz=z-bz;return fast&&lx>=0&&lx<16&&lz>=0&&lz<16&&y>=0&&y<SH?CK[lx|(lz<<4)|(y<<8)]:this.get(x,y,z)};
+  const occ=(x,y,z)=>OP[gt(x,y,z)];
+  let topY=0;for(let i=CK.length-1;i>=0;i--)if(CK[i]){topY=(i>>8)+1;break}
   const uvOf=(tile)=>{const u0=(tile%16)/16+.0005,v1=1-(tile>>4)/32-.0003,u1=u0+1/16-.001,v0=v1-1/32+.0006;return[u0,v0,u1,v1]};
   const quad=(o,vs,nrm,tile,shade,flipU)=>{const b=o.p.length/3;const [u0,v0,u1,v1]=uvOf(tile);
    const uv=flipU?[[u1,v0],[u0,v0],[u1,v1],[u0,v1]]:[[u0,v0],[u1,v0],[u0,v1],[u1,v1]];
@@ -39691,7 +39696,8 @@ const Voxel={
    if(shade[0]+shade[3]<shade[1]+shade[2])o.i.push(b,b+1,b+3,b,b+3,b+2);else o.i.push(b,b+1,b+2,b+2,b+1,b+3)};
   const AO=[.42,.6,.8,1];
   const DIRS=[[0,1,0],[0,-1,0],[1,0,0],[-1,0,0],[0,0,1],[0,0,-1]];
-  for(let y=0;y<SH;y++)for(let lz=0;lz<C;lz++)for(let lx=0;lx<C;lx++){const x=cx*C+lx,z=cz*C+lz,t=CK[lx|(lz<<4)|(y<<8)];if(!t)continue;const B=this.B[t];if(!B)continue;
+  for(let y=0;y<topY;y++)for(let lz=0;lz<C;lz++)for(let lx=0;lx<C;lx++){const x=cx*C+lx,z=cz*C+lz,ci=lx|(lz<<4)|(y<<8),t=CK[ci];if(!t)continue;const B=this.B[t];if(!B)continue;
+   if(OP[t]&&lx>0&&lx<15&&lz>0&&lz<15&&y>0&&y<SH-1&&OP[CK[ci+1]]&&OP[CK[ci-1]]&&OP[CK[ci+16]]&&OP[CK[ci-16]]&&OP[CK[ci+256]]&&OP[CK[ci-256]])continue;
    if(B.portal){const tile=B.t[0],o=out.w,s=[1,1,1,1];quad(o,[[x,y,z+.5],[x+1,y,z+.5],[x,y+1,z+.5],[x+1,y+1,z+.5]],[0,0,1],tile,s);quad(o,[[x+1,y,z+.5],[x,y,z+.5],[x+1,y+1,z+.5],[x,y+1,z+.5]],[0,0,-1],tile,s);quad(o,[[x+.5,y,z+1],[x+.5,y,z],[x+.5,y+1,z+1],[x+.5,y+1,z]],[1,0,0],tile,s);quad(o,[[x+.5,y,z],[x+.5,y,z+1],[x+.5,y+1,z],[x+.5,y+1,z+1]],[-1,0,0],tile,s);continue}
    if(B.cross){const tile=B.t[0],o=out.p,s=[1,1,1,1];
     if(t===7){// torch: thin post
@@ -39703,8 +39709,8 @@ const Voxel={
     quad(o,[[x+.15,y,z+.15],[x+.85,y,z+.85],[x+.15,y+.9,z+.15],[x+.85,y+.9,z+.85]],[.7,0,-.7],tile,s);
     quad(o,[[x+.15,y,z+.85],[x+.85,y,z+.15],[x+.15,y+.9,z+.85],[x+.85,y+.9,z+.15]],[.7,0,.7],tile,s);continue}
    const o=B.liquid?(t===37?out.l:out.w):B.light?out.l:out.s;
-   for(let f=0;f<6;f++){const d=DIRS[f],nt=this.get(x+d[0],y+d[1],z+d[2]);
-    if(this.opaque(nt))continue;if(nt===t&&(B.liquid||t===19||t===27||t===5&&false))continue;if(B.liquid&&nt&&!this.B[nt].cross&&!this.B[nt].liquid)continue;
+   for(let f=0;f<6;f++){const d=DIRS[f],nt=gt(x+d[0],y+d[1],z+d[2]);
+    if(OP[nt])continue;if(nt===t&&(B.liquid||t===19||t===27||t===5&&false))continue;if(B.liquid&&nt&&!this.B[nt].cross&&!this.B[nt].liquid)continue;
     let tile=f===0?B.t[0]:f===1?(B.t[2]!=null?B.t[2]:B.t[0]):(B.t[1]!=null?B.t[1]:B.t[0]);if(B.front&&f===4)tile=B.front;
     // the face's tangent axes and four corners
     const ax=d[0]?0:d[1]?1:2,u=ax===0?2:0,v=ax===1?2:1,s=d[ax]>0?1:0;
@@ -39770,10 +39776,10 @@ const Voxel={
   '#vxGoal{display:none}'+
   '#vxPause{position:absolute;right:12px;top:calc(60px + var(--safe-top,0px));width:44px;height:44px;pointer-events:auto;background:rgba(0,0,0,.35);border:2px solid rgba(255,255,255,.55);display:flex;align-items:center;justify-content:center;gap:6px}#vxPause i{width:5px;height:18px;background:#fff}'+
   '#vxMore{position:absolute;bottom:4px;pointer-events:auto;image-rendering:pixelated;background:url(gui/widgets.png) 0 0 no-repeat;display:flex;align-items:center;justify-content:center;gap:3px}#vxMore i{width:4px;height:4px;background:#fff;box-shadow:1px 1px 0 #3f3f3f}'+
-  '#vxPanel .mm{display:flex;flex-direction:column;align-items:center;gap:8px;width:min(400px,90vw)}#vxPanel .mm h2{font:700 15px monospace;color:#fff;text-shadow:2px 2px 0 #3f3f3f;margin:0 0 10px}#vxPanel .mm .r{display:flex;gap:8px;width:100%}'+
+  '#vxPanel .mm{display:flex;flex-direction:column;align-items:center;gap:10px;width:min(400px,90vw)}#vxPanel .mm h2{font:700 15px monospace;color:#fff;text-shadow:2px 2px 0 #3f3f3f;margin:0 0 10px}#vxPanel .mm .r{display:flex;gap:10px;width:100%}'+
   '#vxPanel .mb{flex:1;width:100%;height:40px;font:700 14px monospace;color:#e0e0e0;text-shadow:2px 2px 0 #3f3f3f;background:#6f6f6f;border:2px solid #000;box-shadow:inset 2px 2px 0 #aaa,inset -2px -2px 0 #555;image-rendering:pixelated}#vxPanel .mb:active{background:#7f86b8;box-shadow:inset 2px 2px 0 #bcc4ff,inset -2px -2px 0 #4a5288}'+
   '#vxPanel.menu{background:rgba(16,16,16,.72)}#vxPanel.ttl{background:radial-gradient(ellipse at center,rgba(0,0,0,.05),rgba(0,0,0,.45))}#vxHud.ttl>:not(#vxPanel):not(style){visibility:hidden}'+
-  '#vxPanel .lg{position:relative;font:900 clamp(34px,9vw,64px)/1 monospace;letter-spacing:2px;color:#d8d8d8;-webkit-text-stroke:2px #222;text-shadow:3px 3px 0 #555,6px 6px 0 #2a2a2a;margin:0 0 6px;text-align:center}#vxPanel .lg i{position:absolute;right:-18px;bottom:-14px;font:700 13px monospace;color:#ff5;-webkit-text-stroke:0;text-shadow:2px 2px 0 #3f3f00;transform:rotate(-18deg);animation:vxSp .5s ease-in-out infinite alternate;white-space:nowrap}@keyframes vxSp{to{transform:rotate(-18deg) scale(1.08)}}'+
+  '#vxPanel .lg{position:relative;margin:0 0 6px;text-align:center;line-height:0}#vxPanel .lg img{width:min(560px,86vw);max-height:30vh;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 4px 10px rgba(0,0,0,.35))}#vxPanel .lg i{position:absolute;right:2%;bottom:-6px;line-height:1;font:700 13px monospace;color:#ff5;-webkit-text-stroke:0;text-shadow:2px 2px 0 #3f3f00;transform:rotate(-18deg);animation:vxSp .5s ease-in-out infinite alternate;white-space:nowrap}@keyframes vxSp{to{transform:rotate(-18deg) scale(1.08)}}'+
   '#vxPanel .ver{position:absolute;left:8px;bottom:6px;font:600 11px monospace;color:#fff;text-shadow:1px 1px 0 #3f3f3f}#vxPanel .fl{display:flex;flex-direction:column;gap:3px;width:100%;color:#a0a0a0;font:600 12px monospace}#vxPanel .fl input{height:36px;background:#000;border:2px solid #a0a0a0;color:#fff;font:600 14px monospace;padding:0 8px;outline:none}#vxPanel .wl{display:flex;flex-direction:column;gap:6px;width:100%;max-height:46vh;overflow:auto}'+
   '#vxPanel .mb.full{width:100%;flex:none}'+
   '#vxPanel .adv{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;min-width:260px}#vxPanel .adv div{display:flex;gap:8px;align-items:center;background:#8b8b8b;border:2px solid #373737;padding:6px;color:#fff;font-size:12px}#vxPanel .adv div.no{opacity:.45;filter:grayscale(1)}#vxPanel .adv img{width:28px;height:28px;image-rendering:pixelated}#vxPanel .adv small{display:block;font-weight:400;color:#eee}'+
@@ -40540,10 +40546,11 @@ const Voxel={
    fallE(m);m.cd-=dt;if(d<(m.reach||(m.kind==="golem"?1.8:1.3))&&Math.abs(p.y-(P.y-1.6))<(m.dino?3:2)&&m.cd<=0){m.cd=m.kind==="raptor"?.8:1.1;this.damage(m.dmg||(m.kind==="golem"?6:m.kind==="crawler"?3:4));if(m.dino&&m.kind!=="raptor")beep(90,50,.35,"sawtooth",.12);const k=m.kind==="golem"?10:5;P.vy=5;this._kx=dx/d*k;this._kz=dz/d*k}}
   if(this._kx){const nx=P.x+this._kx*dt,nz=P.z+this._kz*dt;if(!this.collide(nx,P.y,P.z))P.x=nx;if(!this.collide(P.x,P.y,nz))P.z=nz;this._kx*=.85;this._kz*=.85;if(Math.abs(this._kx)+Math.abs(this._kz)<.2)this._kx=this._kz=0}
   // rebuild what changed
-  let n=0;for(const k of this.dirty){if(n>=2)break;this.dirty.delete(k);if(!this.chunks[k])continue;n++;const[a,b]=k.split(",").map(Number);this.buildChunk(a,b)}this.pump(n?3:6)
+  let n=0;for(const k of this.dirty){if(n>=1)break;this.dirty.delete(k);if(!this.chunks[k])continue;n++;const[a,b]=k.split(",").map(Number);this.buildChunk(a,b)}if(!n)this.pump(5)
   // camera + hand bob
   const bob=(IN.joyX||IN.joyY)&&P.onGround?Math.sin(performance.now()/110)*.04:0;
-  this.camera.position.set(P.x,P.y+bob,P.z);this.camera.rotation.set(P.pitch,P.yaw,0);
+  // the title's panorama looks out over the land from above the player (from the player's own eyes it was the inside of a block, flat brown)
+  if(this._inTitle&&this.menu){this.camera.position.set(P.x,P.y+16,P.z);this.camera.rotation.set(-.32,P.yaw,0)}else{this.camera.position.set(P.x,P.y+bob,P.z);this.camera.rotation.set(P.pitch,P.yaw,0)}
   const sw=Math.sin(Math.min(1,this.swing)*Math.PI),sw2=Math.sin(Math.sqrt(Math.min(1,this.swing))*Math.PI);this._bobT=(this._bobT||0)+dt*((IN.joyX||IN.joyY)?7:0);
   this.hand.position.set(.42-sw2*.16+Math.sin(this._bobT)*.015,-.38+bob*.5-sw*.1+Math.abs(Math.cos(this._bobT))*.012,-.62-sw*.06);this.hand.rotation.set(-sw*.9,sw2*.45,sw*.35);
   this.ovT-=dt;if(this.ovT<=0){this.ovT=1;this.drawHud();this.checkGoals();$("hudText").textContent=this.creative?"Creative":""}
@@ -40588,10 +40595,29 @@ const Voxel={
    if(o){const id=+o.dataset.o;this.give(id,this.bp[id]);delete this.bp[id]}
    else if(i){const id=+i.dataset.i;if(!this.bp[id]&&ks.length>=n){toast(T("Backpack is full","Çanta dolu"));return}const c=this.inv[id];this.take(id,c);this.bp[id]=(this.bp[id]||0)+c;const hi=this.hot.indexOf(id);if(hi>=0&&!this.inv[id])this.hot[hi]=0}
    else return;beep(500,500,.03,"square",.03);this.refreshHand();this.drawHud();this.renderBp(p,T)}},
+ /* the title's logo as on the cover: VOXEL CRAFT in cobblestone blocks (the atlas's own tile), a black edge and a dark block shadow; two lines when held upright */
+ logoImg(){const up=innerHeight>innerWidth,key=up?"u":"w";this._logo=this._logo||{};if(this._logo[key]&&this._logoA===!!this.atlasCanvas)return this._logo[key];this._logoA=!!this.atlasCanvas;
+  const G={V:"X...XX...XX...X.X.X...X..",O:".XXX.X...XX...XX...X.XXX.",X:"X...X.X.X...X...X.X.X...X",E:"XXXXXX....XXXX.X....XXXXX",L:"X....X....X....X....XXXXX",
+   C:".XXXXX....X....X.....XXXX",R:"XXXX.X...XXXXX.X..X.X...X",A:".XXX.X...XXXXXXX...XX...X",F:"XXXXXX....XXXX.X....X....",T:"XXXXX..X....X....X....X.."};
+  const lines=up?["VOXEL","CRAFT"]:["VOXEL CRAFT"],c=14,pad=3,cols=Math.max(...lines.map(l=>l.length*6-1)),rows=lines.length*6-1,W=(cols+pad*2)*c,H=(rows+pad*2)*c;
+  const m=document.createElement("canvas");m.width=W;m.height=H;const mx=m.getContext("2d");mx.fillStyle="#fff";
+  lines.forEach((l,li)=>{const lw=l.length*6-1,ox=pad+((cols-lw)>>1),oy=pad+li*6;[...l].forEach((ch,i)=>{const g=G[ch];if(!g)return;for(let k=0;k<25;k++)if(g[k]==="X")mx.fillRect((ox+i*6+k%5)*c,(oy+(k/5|0))*c,c,c)})});
+  // the stone: the atlas's cobblestone tile (16), one tile over two blocks; drawn grey noise when the atlas is not there yet
+  const t=document.createElement("canvas");t.width=t.height=c*2;const tx=t.getContext("2d");tx.imageSmoothingEnabled=false;
+  if(this.atlasCanvas)tx.drawImage(this.atlasCanvas,0,16,16,16,0,0,c*2,c*2);else{for(let y=0;y<16;y++)for(let x=0;x<16;x++){const v=95+((x*7+y*13)%5)*18;tx.fillStyle="rgb("+v+","+v+","+v+")";tx.fillRect(x*c/8,y*c/8,c/8,c/8)}}
+  const st=document.createElement("canvas");st.width=W;st.height=H;const sx=st.getContext("2d");sx.fillStyle=sx.createPattern(t,"repeat");sx.fillRect(0,0,W,H);sx.globalCompositeOperation="destination-in";sx.drawImage(m,0,0);
+  sx.globalCompositeOperation="source-atop";sx.fillStyle="rgba(255,255,255,.10)";sx.fillRect(0,0,W,H*.45);
+  const o=document.createElement("canvas");o.width=W;o.height=H;const ox=o.getContext("2d");
+  const tint=(col)=>{const q=document.createElement("canvas");q.width=W;q.height=H;const qx=q.getContext("2d");qx.drawImage(m,0,0);qx.globalCompositeOperation="source-in";qx.fillStyle=col;qx.fillRect(0,0,W,H);return q};
+  const dark=tint("#2a2a2a"),black=tint("#000");
+  for(let k=c*.9;k>=1;k-=1)ox.drawImage(dark,k,k);
+  const e=3;for(const[dx,dy]of[[-e,0],[e,0],[0,-e],[0,e],[-e,-e],[e,e],[-e,e],[e,-e]])ox.drawImage(black,dx,dy);
+  ox.drawImage(st,0,0);
+  const u=o.toDataURL();[m,t,st,o,dark,black].forEach(q=>{q.width=q.height=0});return this._logo[key]=u},
  renderTitle(p,T){const b=(k,t,c)=>'<button class="mb'+(c?" full":"")+'" data-m="'+k+'">'+t+'</button>';
   const sp=[T("Now with dinosaurs!","Artık dinozorlarla!"),T("Infinite!","Sonsuz!"),T("Pixels!","Pikseller!"),T("Made in Pulse!","Pulse'ta yapıldı!"),T("Backpacks!","Sırt çantaları!"),"100% blocks!"];this._spl=this._spl||sp[(Math.random()*sp.length)|0];
   const me=this.worlds().find(q=>q.id===this.wid);
-  p.innerHTML='<div class="mm"><div class="lg">VOXELCRAFT<i>'+this._spl+'</i></div><div style="height:18px"></div>'+
+  p.innerHTML='<div class="mm"><div class="lg"><img alt="VoxelCraft" src="'+this.logoImg()+'"><i>'+this._spl+'</i></div><div style="height:22px"></div>'+
    b("play",T("Play","Oyna")+(me?' <small style="opacity:.7">· '+me.name+'</small>':""),1)+b("worlds",T("Singleplayer","Tek Oyunculu"),1)+
    '<div class="r">'+b("set",T("Options...","Ayarlar..."))+b("qt",T("Quit Game","Oyundan Çık"))+'</div></div><div class="ver">VoxelCraft 2.3.6</div>';
   p.onclick=e=>{const k=e.target.closest("[data-m]")?.dataset.m;if(!k)return;beep(600,600,.03,"square",.03);
