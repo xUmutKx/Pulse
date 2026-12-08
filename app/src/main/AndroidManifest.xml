@@ -1121,6 +1121,10 @@
         <service android:name="com.umutk.pulse.extras.video.VideoSessionService" android:exported="false" android:foregroundServiceType="mediaPlayback">
             <intent-filter><action android:name="androidx.media3.session.MediaSessionService" /></intent-filter>
         </service>
+        <!-- Media3 session service of the Book reader's audiobooks and podcasts (ListenEngine) -->
+        <service android:name="com.umutk.pulse.extras.ebook.ListenService" android:exported="false" android:foregroundServiceType="mediaPlayback">
+            <intent-filter><action android:name="androidx.media3.session.MediaSessionService" /></intent-filter>
+        </service>
         <!-- Media3 session service the player binds to (MusicPlayerEngine) -->
         <service android:name="com.umutk.pulse.extras.music.MusicPlaybackService" android:exported="false" android:foregroundServiceType="mediaPlayback">
             <intent-filter><action android:name="androidx.media3.session.MediaSessionService" /></intent-filter>

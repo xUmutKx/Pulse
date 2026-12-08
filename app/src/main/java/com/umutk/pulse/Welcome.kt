@@ -350,6 +350,7 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
+    "book" to tr("Books: audiobooks and podcasts, tied to the text book; speed, sleep timer, blended player.", "Kitaplar: sesli kitap ve podcast, yazılı kitaba bağlı; hız, uyku zamanlayıcı, blended oynatıcı."),
     "battery" to tr("New battery and performance analyzer in Settings > Monitor: wake-ups, slow frames, crashes; kept only on this phone.", "Yeni pil ve performans analizcisi (Ayarlar > İzleme): uyanmalar, yavaş kareler, çökmeler; sadece bu telefonda tutulur."),
     "music" to tr("Lyrics editor: the whole-song buttons say \"Heard song first\" / \"Saw lyrics first\".", "Söz düzenleyici: tüm şarkı butonlarında \"Önce şarkı duyuluyor\" / \"Önce söz görünüyor\" yazıyor."),
     "keyboard" to tr("Battery: the keyboard no longer draws while hidden; fewer background wake-ups; weather every 5 hours.", "Pil: klavye gizliyken çizim yapmıyor; arka planda daha az uyanma; hava durumu 5 saatte bir."),

@@ -204,9 +204,15 @@ fun paginate(measurer: androidx.compose.ui.text.TextMeasurer, paras: List<Para>,
 fun EbookHub(onBack: () -> Unit) {
     var open by remember { mutableStateOf<Book?>(null) }
     val rt = READER_THEMES.getOrElse(autoIndex()) { READER_THEMES.first() }
+    val ctx = LocalContext.current
+    // a text book tied to an audiobook opens in the reader (the one on the shelf, or straight from its file)
+    val openText: (String) -> Unit = { u -> ListenNav.open = false; open = shelfLoad(ctx).firstOrNull { it.uri == u } ?: Book(u, "", "", u.endsWith(".pdf", true), emptyList()) }
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (open != null) ReaderScreen(open!!) { open = null } else Shelf(onBack = onBack, onOpen = { open = it })
+            if (open != null) ReaderScreen(open!!, onListen = { a -> ListenEngine.play(ctx, a); ListenNav.open = true }) { open = null } else Shelf(onBack = onBack, onOpen = { open = it }, onOpenText = openText)
+            // the listening player over the shelf or the reader, in the shelf's colours (or the cover, blended)
+            if (ListenNav.open) ListenPlayer(listenColors(shelfTheme(rp(ctx).getInt("theme", DAY_THEME) == DAY_THEME, EbookPrefs.amoled(ctx))),
+                shelfLoad(ctx).map { it.uri to it.title }, openText) { ListenNav.open = false }
         }
         // the ad strip under the shelf and the reader (play build): see-through, in the reader's own colours
     }
@@ -221,7 +227,7 @@ private fun shelfTheme(day: Boolean, amoled: Boolean) = when {
 
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-private fun Shelf(onBack: () -> Unit, onOpen: (Book) -> Unit) {
+private fun Shelf(onBack: () -> Unit, onOpen: (Book) -> Unit, onOpenText: (String) -> Unit) {
     val ctx = LocalContext.current
     var shelf by remember { mutableStateOf(shelfLoad(ctx)) }
     var note by remember { mutableStateOf("") }
@@ -245,6 +251,7 @@ private fun Shelf(onBack: () -> Unit, onOpen: (Book) -> Unit) {
     var renameFor by remember { mutableStateOf<Book?>(null) }
     // "" the shelf, "options" the options page
     var screen by remember { mutableStateOf("") }
+    var navTick by remember { mutableStateOf(0) }
     var drawer by remember { mutableStateOf(false) }
     // the removal of one book asks first (the file itself stays on the phone)
     var askRemove by remember { mutableStateOf<Book?>(null) }
@@ -369,12 +376,21 @@ private fun Shelf(onBack: () -> Unit, onOpen: (Book) -> Unit) {
                             PButton(tr("Empty shelf", "Rafı boşalt"), compact = true) { shelf.forEach { Ebook.forget(ctx, it.uri) }; shelf = emptyList(); shelfSave(ctx, emptyList()); note = "" }
                         }
                     }
+                    item { SectionTitle(tr("Bottom bar", "Alt çubuk"), th) }
+                    NAV_PAGES.filter { it.first != "" }.forEach { (id, _) ->
+                        item {
+                            var on by remember { mutableStateOf(EbookPrefs.navOn(ctx, id)) }
+                            SettingRow(navName(id), th) { PSwitch(on, { on = it; EbookPrefs.setNavOn(ctx, id, it); navTick++ }) }
+                        }
+                    }
                     item { SectionTitle(tr("Color", "Renk"), th) }
                     item { SettingRow(tr("Use AMOLED dark mode", "AMOLED koyu mod"), th) { PSwitch(amoled, { amoled = it; EbookPrefs.setAmoled(ctx, it) }) } }
                     item { SectionTitle(tr("App", "Uygulama"), th) }
                     item { ReaderRow(tr("Page animation", "Sayfa animasyonu"), th, animName(animStyle)) { animStyle = (animStyle + 1) % 4; EbookPrefs.setAnimStyle(ctx, animStyle) } }
                     item { SettingRow(tr("E-ink screen mode", "E-mürekkep ekran"), th) { PSwitch(eink, { eink = it; EbookPrefs.setEink(ctx, it) }) } }
                 }
+            } else if (screen == "audio" || screen == "podcast") Box(Modifier.weight(1f)) {
+                ListenPage(listenColors(th), if (screen == "audio") 0 else 1, shelf.map { it.uri to it.title }, onOpenText) { ListenNav.open = true }
             } else if (screen == "home") HomePage(th, ctx, shelf) { onOpen(it) }
             else if (screen == "collections") CollectionsPage(th, ctx, shelf, colls, online, onlineBusy,
                 onNew = { newColl = true },
@@ -427,9 +443,11 @@ private fun Shelf(onBack: () -> Unit, onOpen: (Book) -> Unit) {
         }
         // the floating bar: home, find, library, collections, statistics
         if (picked.isEmpty() && screen != "options" && !drawer) LibNav(th, when {
-            screen == "" -> ""; screen == "home" -> "home"; screen == "find" -> "find"; screen == "stats" -> "stats"
+            screen == "" -> ""; screen == "home" -> "home"; screen == "find" -> "find"; screen == "stats" -> "stats"; screen == "audio" -> "audio"; screen == "podcast" -> "podcast"
             screen == "collections" || screen.startsWith("coll:") || screen.startsWith("cat:") -> "collections"; else -> ""
-        }) { screen = it; searching = false }
+        }, remember(navTick) { NAV_PAGES.filter { it.first == "" || EbookPrefs.navOn(ctx, it.first) } }) { screen = it; searching = false }
+        // what is playing, over the bar
+        if (picked.isEmpty() && screen != "options" && !drawer) ListenMiniBar(listenColors(th), 104) { ListenNav.open = true }
         if (drawer) ShelfDrawer(
             tab = tab,
             amoled = amoled,
@@ -582,7 +600,7 @@ private fun scanBooks(): List<Book> {
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun ReaderScreen(start: Book, onClose: () -> Unit) {
+private fun ReaderScreen(start: Book, onListen: (LItem) -> Unit = {}, onClose: () -> Unit) {
     val ctx = LocalContext.current
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
@@ -870,6 +888,9 @@ private fun ReaderScreen(start: Book, onClose: () -> Unit) {
             Row(Modifier.fillMaxWidth().background(th.bg).padding(horizontal = 6.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(40.dp).clickable { save(); onClose() }, contentAlignment = Alignment.Center) { PIcon("back", th.ink, 22.dp) }
                 Text(b.title, color = th.ink, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 4.dp))
+                // the audiobook tied to this book: listen from here
+                val audio = remember(start.uri) { ListenStore.audioFor(ctx, start.uri) }
+                if (audio != null) Box(Modifier.size(40.dp).clickable { onListen(audio) }, contentAlignment = Alignment.Center) { PIcon("volume", th.ink, 22.dp) }
                 Box(Modifier.size(40.dp).clickable { bookmarked = Ebook.toggleBookmark(ctx, start.uri, chapter, page) }, contentAlignment = Alignment.Center) {
                     PIcon("bookmark", if (bookmarked) th.ink else th.sub, 22.dp)
                 }
@@ -1812,10 +1833,19 @@ private fun ColumnScope.CategoryBooks(th: Theme, ctx: Context, topic: String, on
     }
 }
 
-/** The floating bar at the bottom: home, search for free books, the library, the collections, the statistics. */
+/** The pages of the floating bar (id to icon); each but the library can be turned off in Options. */
+private val NAV_PAGES = listOf("home" to "home", "find" to "search", "" to "book", "audio" to "volume", "podcast" to "music", "collections" to "folder", "stats" to "person")
+private fun navName(id: String) = when (id) {
+    "home" -> tr("Home", "Ana sayfa"); "find" -> tr("Find free books", "Ücretsiz kitap bul"); "audio" -> tr("Audiobooks", "Sesli kitaplar")
+    "podcast" -> tr("Podcasts", "Podcastler"); "collections" -> tr("Collections", "Koleksiyonlar"); "stats" -> tr("Statistics", "İstatistikler"); else -> tr("Library", "Kitaplık")
+}
+private fun listenColors(th: Theme) = if (th.light()) ListenColors(th.bg, th.ink, th.sub, th.card(), LIB_DARK, Color.White) else ListenColors(th.bg, th.ink, th.sub, th.card(), LIB_YELLOW, LIB_DARK)
+
+/** The floating bar at the bottom: home, search for free books, the library, audiobooks, podcasts, the collections, the statistics. */
 @Composable
-private fun BoxScope.LibNav(th: Theme, current: String, onSelect: (String) -> Unit) {
-    val items = listOf("home" to "home", "find" to "search", "" to "book", "collections" to "folder", "stats" to "person")
+private fun BoxScope.LibNav(th: Theme, current: String, items: List<Pair<String, String>>, onSelect: (String) -> Unit) {
+    // more pages: smaller buttons, so they all fit
+    val big = if (items.size > 5) 52.dp else 62.dp; val small = if (items.size > 5) 42.dp else 52.dp; val ic = if (items.size > 5) 24.dp else 28.dp
     Row(
         Modifier.align(Alignment.BottomCenter).padding(start = 24.dp, end = 24.dp, bottom = 20.dp).fillMaxWidth().height(74.dp)
             .shadow(14.dp, CircleShape).clip(CircleShape).background(th.pill()).padding(horizontal = 10.dp),
@@ -1823,8 +1853,8 @@ private fun BoxScope.LibNav(th: Theme, current: String, onSelect: (String) -> Un
     ) {
         items.forEach { (id, icon) ->
             val on = id == current
-            Box(Modifier.size(if (on) 62.dp else 52.dp).clip(CircleShape).background(if (on) LIB_YELLOW else Color.Transparent).clickable { onSelect(id) }, contentAlignment = Alignment.Center) {
-                PIcon(icon, if (on) LIB_DARK else Color(0xFF9A9AA2), 28.dp)
+            Box(Modifier.size(if (on) big else small).clip(CircleShape).background(if (on) LIB_YELLOW else Color.Transparent).clickable { onSelect(id) }, contentAlignment = Alignment.Center) {
+                PIcon(icon, if (on) LIB_DARK else Color(0xFF9A9AA2), ic)
             }
         }
     }
