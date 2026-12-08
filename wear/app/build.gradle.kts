@@ -46,7 +46,13 @@ android {
     buildFeatures { compose = true }
     lint { checkReleaseBuilds = false }
     // the screenshots of the watch (WatchShots): Robolectric draws each page on a round 454 px screen
-    testOptions { unitTests { isIncludeAndroidResources = true } }
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            // Robolectric reads the address of direct buffers (the curved text's paths) through the JDK's internals
+            all { it.jvmArgs("--add-opens=java.base/java.nio=ALL-UNNAMED", "--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED", "--add-exports=java.base/jdk.internal.misc=ALL-UNNAMED", "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED") }
+        }
+    }
 }
 
 dependencies {
