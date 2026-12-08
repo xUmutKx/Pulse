@@ -39816,7 +39816,7 @@ const Voxel={
   const B=this.B[id];if(B&&!B.cross){const g=new THREE.BoxGeometry(.26,.26,.26);const uv=g.attributes.uv;const fT=[B.t[1]??B.t[0],B.t[1]??B.t[0],B.t[0],B.t[2]??B.t[0],B.t[1]??B.t[0],B.t[1]??B.t[0]];
    for(let f=0;f<6;f++){const t=fT[f],u0=(t%16)/16,v1=1-(t>>4)/16;for(let k=0;k<4;k++){const i=f*4+k;uv.setXY(i,u0+uv.getX(i)/16,v1-1/16+uv.getY(i)/16)}}
    const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({map:this.atlas,alphaTest:.5}));m.rotation.set(.2,.7,0);this.hand.add(m)}
-  else{const img=new Image(),me=this,want=id;img.onload=()=>{if(me.held()!==want||!me.hand)return;const m=me.extrude(img,.46);m.rotation.set(-.08,.38,.12);m.position.set(-.02,.1,0);me.hand.add(m);me._hl=-1};img.src=this.icon(id)}
+  else{const img=new Image(),me=this,want=id;img.onload=()=>{if(me.held()!==want||!me.hand)return;const m=me.extrude(img,.46);m.rotation.set(.1,-.55,Math.PI/2);m.position.set(-.06,.12,0);me.hand.add(m);me._hl=-1};img.src=this.icon(id)}
   this._hl=-1},
  /* a picture made solid: every opaque pixel becomes a box one pixel thick (only the outer faces are kept) */
  extrude(img,size){const N=16,c=document.createElement("canvas");c.width=c.height=N;const x=c.getContext("2d");x.imageSmoothingEnabled=false;x.drawImage(img,0,0,N,N);const d=x.getImageData(0,0,N,N).data;
