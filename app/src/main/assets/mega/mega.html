@@ -39565,7 +39565,7 @@ const Voxel={
   this.crackMesh=new THREE.Mesh(new THREE.BoxGeometry(1.006,1.006,1.006),this.crack[0]);this.crackMesh.visible=false;this.scene.add(this.crackMesh);
   this.outline=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.004,1.004,1.004)),new THREE.LineBasicMaterial({color:0x000000,transparent:true,opacity:.6}));this.outline.visible=false;this.scene.add(this.outline);
   this.hand=new THREE.Group();this.hand.position.set(.42,-.38,-.62);this.camera.add(this.hand);
-  if(!this.load()){this.portal=null;if(this.dim==='n')this.genNether();else if(this.dim==='e')this.genEnd();else if(this.dim==='a')this.genAether();else this.gen();this.inv={};this.hot=[0,0,0,0,0,0,0,0,0];this.pl=null;this.furn=this.furn||[]}
+  if(!this.load()){this.portal=null;if(this.dim==='n')this.genNether();else if(this.dim==='e')this.genEnd();else if(this.dim==='a')this.genAether();else if(this.dim==='t')this.genTwilight();else this.gen();this.inv={};this.hot=[0,0,0,0,0,0,0,0,0];this.pl=null;this.furn=this.furn||[]}
   if(this.dim!=='o'&&!this.furn)this.furn=[];
   const C=this._carry;const showT=!C&&!this._skipT;this._skipT=false;if(C){this._carry=null;this.inv=C.inv;this.hot=C.hot;this.creative=C.cr;const q=this.portal||this.findSpawn();this.pl=Object.assign({},C.pl,{x:q.x+.5,y:q.y+1.62,z:q.z+.5,vy:0,fallY:q.y+1.62,sit:null,hurt:1})}
   if(this.dim==='o')this.seedInit();
@@ -39894,7 +39894,7 @@ const Voxel={
  optApply(){const o=this.optGet();if(this.camera){this.camera.fov=o.fov;this.camera.updateProjectionMatrix()}this.shaderApply()},
  /* "shaders": richer colour grading on the canvas and a soft vignette, tinted by the dimension (hot red in the Nether, violet in the End) */
  shaderApply(){const o=this.optGet(),c=this.renderer&&this.renderer.domElement;if(!c)return;const d=this.dim||"o";
-  c.style.filter=o.shd?(d==="n"?"saturate(1.3) contrast(1.12) brightness(1.04)":d==="e"?"saturate(1.2) contrast(1.15)":d==="a"?"saturate(1.15) brightness(1.05)":"saturate(1.22) contrast(1.08)"):"";
+  c.style.filter=o.shd?(d==="n"?"saturate(1.3) contrast(1.12) brightness(1.04)":d==="e"?"saturate(1.2) contrast(1.15)":d==="a"?"saturate(1.15) brightness(1.05)":d==="t"?"saturate(1.25) contrast(1.1) hue-rotate(-6deg)":"saturate(1.22) contrast(1.08)"):"";
   let v=document.getElementById("vxVig");if(!v){v=document.createElement("div");v.id="vxVig";v.style.cssText="position:absolute;inset:0;pointer-events:none;z-index:1";cv3d.appendChild(v)}
   v.style.background=o.shd?"radial-gradient(ellipse at center,transparent 55%,"+(d==="n"?"rgba(120,20,0,.45)":d==="e"?"rgba(40,0,60,.5)":"rgba(0,0,0,.38)")+" 100%)":"none"},
  /* the game menu, as in the original: back to the game, inventory, crafting, advancements, statistics, options, save and quit */
@@ -39954,7 +39954,7 @@ const Voxel={
   ["build","Builder","Place 100 blocks",6,s=>(s.st.placed||0)>=100],["miner","Miner","Break 500 blocks",3,s=>(s.st.mined||0)>=500],
   ["walk","Wanderer","Walk 1 km",1,s=>(s.st.walked||0)>=1000],["deep","Deep Down","Reach the bottom of the world",13,s=>s.pl&&s.pl.y<4],
   ["sky","Sky High","Climb above the clouds",46,s=>s.pl&&s.pl.y>s.SH-4],["nether","We Need to Go Deeper","Enter the Nether",52,s=>s.dim==="n"],
-  ["end","The End?","Enter the End",57,s=>s.dim==="e"],["aether","Into the Clouds","Enter the Aether",61,s=>s.dim==="a"],
+  ["end","The End?","Enter the End",57,s=>s.dim==="e"],["aether","Into the Clouds","Enter the Aether",61,s=>s.dim==="a"],["twilight","Into the Woods","Enter the Twilight Forest",243,s=>s.dim==="t"],["chef","Chef","Cook a meal in the cooking pot",515,s=>[513,514,515,516,517,518,519,520,521,528,532,537].some(i=>s.has(i))],
   ["egg","The Next Generation","Hold the dragon egg",60,s=>s.inv[60]>0],["sleep","Sweet Dreams","Sleep in a bed",130,s=>(s.st.slept||0)>0],
   ["boat","All Aboard","Row a boat",129,s=>(s.st.rowed||0)>0],["village","Neighbours","Find a village",20,s=>!!s.village&&s.pl&&Math.hypot(s.pl.x-s.village.x,s.pl.z-s.village.z)<14],
   ["hero","He Is Here","See Herobrine",94,s=>(s.st.hero||0)>0],["die","Oops","Die for the first time",13,s=>(s.st.deaths||0)>0]],
@@ -39984,7 +39984,7 @@ const Voxel={
  /* the held item takes the light of where the player stands: dark in caves and at night, warm by a torch */
  handLightTick(dt){if(!this.hand||!this.pl)return;const P=this.pl,x=Math.floor(P.x),z=Math.floor(P.z);let y0=Math.floor(P.y)+1,cover=0;
   for(let y=y0;y<this.SH;y++){const t=this.get(x,y,z);if(t&&!(this.B[t]&&(this.B[t].cross||this.B[t].liquid||this.B[t].cut))){cover=1;break}}
-  const d=this.dim||"o",day=this._day??1;let L=d==="n"?.75:d==="e"?.6:d==="a"?1:cover?.22:.3+.7*day;let warm=0;
+  const d=this.dim||"o",day=this._day??1;let L=d==="n"?.75:d==="e"?.6:d==="a"?1:d==="t"?.62:cover?.22:.3+.7*day;let warm=0;
   for(const l of this.torchLights||[])if(l.intensity>0){const q=Math.hypot(l.position.x-P.x,l.position.y-P.y,l.position.z-P.z);const k=Math.max(0,1-q/9);if(k>warm)warm=k}
   L=Math.max(L,.95*warm);this._hl=!(this._hl>=0)?L:this._hl+(L-this._hl)*Math.min(1,(dt||.016)*6);const v=this._hl;
   this.hand.traverse(o=>{if(o.material&&o.material.color)o.material.color.setRGB(v,v*(1-.08*warm),v*(1-.2*warm))})},
@@ -40023,7 +40023,7 @@ const Voxel={
   const from=this.dim||"o",target=from===to?"o":to;if(from==="o")this.portal={x:Math.floor(this.pl.x),y:Math.floor(this.pl.y-1.62),z:Math.floor(this.pl.z)};
   cv3d.style.transition="filter .6s";cv3d.style.filter="brightness(0) saturate(3)";beep(90,40,1.2,"sawtooth",.08);
   setTimeout(()=>{this.save();this.destroy(true);this.dim=target;try{localStorage.setItem("vxDim",target)}catch(e){}this.pl=null;this.init();this._trv=false;cv3d.style.filter="";
-   toast(target==="n"?"🔥 Nether":target==="e"?"🌌 The End":target==="a"?"☁️ Aether":"🌍 "+T("Overworld","Dünya"))},650)},
+   toast(target==="n"?"🔥 Nether":target==="e"?"🌌 The End":target==="a"?"☁️ Aether":target==="t"?"🌲 "+T("Twilight Forest","Alacakaranlık Ormanı"):"🌍 "+T("Overworld","Dünya"))},650)},
  /* light a frame: flint and steel on obsidian makes a Nether portal, a water bottle on glowstone an Aether portal */
  lightFrame(x,y,z,frame,fill){for(const ax of[[1,0],[0,1]]){for(let ox=-3;ox<=0;ox++)for(let oy=-4;oy<=0;oy++){const bx=x+ax[0]*ox,bz=z+ax[1]*ox,by=y+oy;
     // a frame 4 wide, 5 tall with a 2x3 inside
@@ -40031,9 +40031,9 @@ const Voxel={
      const b=this.get(X,Y,Z);if(corner)continue;if(edge){if(b!==frame)ok=false}else{if(b&&!this.B[b]?.cross&&b!==fill)ok=false;inside.push([X,Y,Z])}}
     if(ok){inside.forEach(p=>this.set(p[0],p[1],p[2],fill));this.remeshAround(bx,bz);beep(200,600,.5,"sine",.06);return true}}}return false},
  remeshAround(x,z){const c=this.CH;for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const cx=Math.floor(x/c)+a,cz=Math.floor(z/c)+b;if(this.chunks[cx+","+cz])this.buildChunk(cx,cz)}},
- portalAt(x,y,z,t,w,h,ax){for(let i=0;i<w+2;i++)for(let j=0;j<h+2;j++){const X=x+(ax?0:i),Z=z+(ax?i:0),edge=i===0||i===w+1||j===0||j===h+1;this.set(X,y+j,Z,edge?(t===56?25:t===75?43:58):t)}},
+ portalAt(x,y,z,t,w,h,ax){for(let i=0;i<w+2;i++)for(let j=0;j<h+2;j++){const X=x+(ax?0:i),Z=z+(ax?i:0),edge=i===0||i===w+1||j===0||j===h+1;this.set(X,y+j,Z,edge?(t===56?25:t===75?43:t===249?32:58):t)}},
  dimLook(){const d=this.dim||"o";this.scene.background=this._skyC;
-  if(d==="n"){this.scene.fog=new THREE.Fog(0x3a0b06,6,38)}else if(d==="e"){this.scene.fog=new THREE.Fog(0x0b0812,14,60)}else if(d==="a"){this.scene.fog=new THREE.Fog(0xbfe2ff,30,80)}},
+  if(d==="n"){this.scene.fog=new THREE.Fog(0x3a0b06,6,38)}else if(d==="e"){this.scene.fog=new THREE.Fog(0x0b0812,14,60)}else if(d==="a"){this.scene.fog=new THREE.Fog(0xbfe2ff,30,80)}else if(d==="t"){this.scene.fog=new THREE.Fog(0x24382f,12,52)}},
  genBase(){const S=this.S;this.cks.clear();this.cs.clear();this.loadedK.clear();this.rdone.clear();this._lcx=NaN;for(let a=0;a<6;a++)for(let b=0;b<6;b++){const k=a*65536+b;this.cks.set(k,new Uint8Array(256*this.SH));this.cs.set(k,2);this.cmod.add(k)}this.furn=[];this.dungeons=[];this.lakes=[];this.village=null;this.harbour=null;this.mines=[];PerlinNoise.init();return(a,b)=>PerlinNoise.noise2D(a,b)},
  /* the Nether: a closed cave of netherrack with lava seas, soul sand, glowstone hanging from the roof, quartz, and a fortress bridge */
  genNether(){const S=this.S,SH=this.SH,N=this.genBase(),L=12;
@@ -40078,6 +40078,37 @@ const Voxel={
     if(d<.8&&Math.random()<.03&&!this.get(x,top+1,z)){const th=randi(4,6),gold=Math.random()<.2;for(let j=1;j<=th;j++)this.set(x,top+j,z,65);for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++)for(let c2=th-1;c2<=th+1;c2++)if(Math.abs(a)+Math.abs(b)+(c2>th?1:0)<=3&&!this.get(x+a,top+c2,z+b))this.set(x+a,top+c2,z+b,gold?76:66)}}}
   for(let i=0;i<16;i++){const x=randi(4,S-10),z=randi(4,S-10),y=randi(12,40),t=Math.random()<.2?70:Math.random()<.25?69:68;for(let a=0;a<randi(4,8);a++)for(let b=0;b<randi(3,6);b++)if(!this.get(x+a,y,z+b))this.set(x+a,y,z+b,t)}
   const c=S/2;let ty=26;for(let y=40;y>10;y--)if(this.get(c+3,y,c)){ty=y+1;break}this.portalAt(c+3,ty,c,75,2,3,true);this.portal={x:c+1,y:this.top(c+1,c+1)+1,z:c+1};this.hm=new Int16Array(S*S)},
+ /* the Twilight Forest: always dusk, rolling hills of twilight grass under a roof of canopy trees, fireflies and glowing mushrooms, a hedge maze of mazestone and a ruined tower */
+ genTwilight(){const S=this.S,N=this.genBase(),c=S/2;
+  const H=(x,z)=>18+Math.round(N(x*.035,z*.035)*4+N(x*.11+40,z*.11)*1.5);
+  for(let x=0;x<S;x++)for(let z=0;z<S;z++){const h=H(x,z);this.set(x,0,z,13);for(let y=1;y<=h;y++)this.set(x,y,z,y===h?227:y>h-4?2:(Math.random()<.01?17:3))}
+  // small dark lakes
+  for(let k=0;k<3;k++){const lx=randi(12,S-12),lz=randi(12,S-12),r=randi(4,7);if(Math.hypot(lx-c,lz-c)<16)continue;for(let x=lx-r;x<=lx+r;x++)for(let z=lz-r;z<=lz+r;z++){const d=Math.hypot(x-lx,z-lz)/r;if(d>1)continue;const h=H(x,z),dep=Math.round((1-d)*3)+1;for(let y=h-dep+1;y<=h;y++)this.set(x,y,z,y>=h-dep+1&&y>h-1-dep?10:10);this.set(x,h-dep,z,2)}}
+  // the hedge maze: corridors cut in mazestone, walls of maze bricks
+  const mx=10,mz=S-30,cells=5,cw=4,gy=H(mx+10,mz+10);const vis={},walls=new Set();
+  for(let x=0;x<=cells*cw;x++)for(let z=0;z<=cells*cw;z++){for(let y=gy-1;y<=gy+4;y++)this.set(mx+x,y,mz+z,y===gy-1?244:y===gy+4?0:245)}
+  const carve=(i,j)=>{vis[i+","+j]=1;const ds=[[1,0],[-1,0],[0,1],[0,-1]].sort(()=>Math.random()-.5);
+   for(let x=1;x<cw;x++)for(let z=1;z<cw;z++)for(let y=gy;y<=gy+3;y++)this.set(mx+i*cw+x,y,mz+j*cw+z,0);
+   for(const[a,b]of ds){const ni=i+a,nj=j+b;if(ni<0||nj<0||ni>=cells||nj>=cells||vis[ni+","+nj])continue;
+    for(let q=1;q<cw;q++)for(let y=gy;y<=gy+3;y++){const X=a?mx+(a>0?(i+1)*cw:i*cw):mx+i*cw+q,Z=b?mz+(b>0?(j+1)*cw:j*cw):mz+j*cw+q;this.set(X,y,Z,0)}carve(ni,nj)}};
+  carve(0,0);for(let y=gy;y<=gy+3;y++)for(let q=1;q<cw;q++)this.set(mx,y,mz+q,0);
+  {const X=mx+(cells-1)*cw+2,Z=mz+(cells-1)*cw+2;this.set(X,gy,Z,54);this.set(X,gy+1,Z,104);this.set(X+1,gy,Z,248)}
+  // a ruined tower of towerwood
+  {const tx=S-22,tz=14,g=H(tx,tz);for(let y=g;y<g+18;y++)for(let a=-3;a<=3;a++)for(let b=-3;b<=3;b++){const ring=Math.max(Math.abs(a),Math.abs(b))===3;if(!ring){if((y-g)%6===0)this.set(tx+a,y,tz+b,246);else if(this.get(tx+a,y,tz+b)!==246)this.set(tx+a,y,tz+b,0);continue}
+    if(y>g+12&&Math.random()<.4)continue;this.set(tx+a,y,tz+b,(a===0&&b===-3&&y<g+3)?0:Math.random()<.15?226:246)}
+   for(let y=g+1;y<g+18;y+=3)this.set(tx+2,y,tz+2,247)}
+  // trees: canopy giants, dark oaks, huge mushrooms, and the forest floor
+  const blob=(cx,cy,cz,rx,ry,rz,L)=>{for(let a=-rx;a<=rx;a++)for(let b=-ry;b<=ry;b++)for(let q=-rz;q<=rz;q++){const d=a*a/(rx*rx+.01)+b*b/(ry*ry+.01)+q*q/(rz*rz+.01);if(d>1||(d>.7&&Math.random()<.35))continue;if(!this.get(cx+a,cy+b,cz+q))this.set(cx+a,cy+b,cz+q,L)}};
+  const free=(x,z)=>!(x>mx-3&&x<mx+cells*cw+3&&z>mz-3&&z<mz+cells*cw+3)&&!(x>S-27&&z<20)&&Math.hypot(x-c,z-c)>7;
+  for(let x=3;x<S-3;x++)for(let z=3;z<S-3;z++){if(!free(x,z))continue;const h=H(x,z);if(this.get(x,h,z)!==227||this.get(x,h+1,z))continue;const r=Math.random();
+   if(r<.012){const th=randi(14,20);for(let j=1;j<=th;j++)this.set(x,h+j,z,242);for(let k=0;k<3;k++){const an=Math.random()*6.28,L=randi(3,5),by=h+th-randi(2,6);let ex=x,ez=x;for(let q=1;q<=L;q++){ex=Math.round(x+Math.cos(an)*q);ez=Math.round(z+Math.sin(an)*q);this.set(ex,by+(q>>1),ez,242)}blob(ex,by+(L>>1)+1,ez,3,1,3,243)}
+    blob(x,h+th+1,z,5,2,5,243);if(Math.random()<.6)this.set(x+1,h+randi(2,5),z,247)}
+   else if(r<.026){const th=randi(5,7);for(let a=0;a<2;a++)for(let b=0;b<2;b++)for(let j=1;j<=th;j++)this.set(x+a,h+j,z+b,224);blob(x,h+th+1,z,4,2,4,225)}
+   else if(r<.03){const th=randi(4,7),cap=Math.random()<.5?91:90;for(let j=1;j<=th;j++)this.set(x,h+j,z,92);for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++)if(Math.abs(a)+Math.abs(b)<4)this.set(x+a,h+th+1,z+b,cap)}
+   else if(r<.06)this.set(x,h+1,z,31);else if(r<.068)this.set(x,h+1,z,248);else if(r<.075)this.set(x,h+1,z,247);else if(r<.082)this.set(x,h+1,z,r<.078?39:40);else if(r<.09)this.set(x,h+1,z,r<.086?29:28)}
+  // the way home: a mossy portal near the middle
+  const ph=H(c+3,c);for(let x=c-4;x<=c+6;x++)for(let z=c-4;z<=c+6;z++){const h=H(x,z);for(let y=h+1;y<=ph+6;y++)if(this.get(x,y,z)!==10)this.set(x,y,z,0);for(let y=h;y<ph;y++)this.set(x,y+1,z,2);if(this.get(x,ph,z)!==10)this.set(x,ph,z,227)}
+  this.portalAt(c+3,ph,c,249,2,3,true);this.portal={x:c+1,y:this.top(c+1,c+1)+1,z:c+1};this.hm=new Int16Array(S*S)},
  /* water you look at, for drinking and filling bottles */
  waterAhead(){const d=new THREE.Vector3(0,0,-1).applyEuler(new THREE.Euler(this.pl.pitch,this.pl.yaw,0,"YXZ"));for(let t=.3;t<4.5;t+=.2){const x=this.pl.x+d.x*t,y=this.pl.y+d.y*t,z=this.pl.z+d.z*t,b=this.get(x,y,z);if(b===10)return true;if(b&&!this.B[b]?.cross)return false}return false},
  consume(h){const U=this.USE[h],P=this.pl,T=(e,t)=>typeof tr==="function"?tr(e,t):e;if(!U)return false;
@@ -40516,6 +40547,7 @@ const Voxel={
    if(hit&&hit.ent)this.hurtEnt(hit.ent,hit.list,this.swordDmg());
    else if(hit&&hit.furn)this.useFurn(hit.furn);
    else if(h===134&&hit&&hit.t===25&&this.lightFrame(hit.prev.x,hit.prev.y,hit.prev.z,25,56)){}
+   else if(h===104&&hit&&hit.t===32&&this.lightFrame(hit.prev.x,hit.prev.y,hit.prev.z,32,249)){this.take(104,1)}
    else if(h===114&&hit&&hit.t===43&&this.lightFrame(hit.prev.x,hit.prev.y,hit.prev.z,43,75)){this.take(114,1);this.give(115,1)}
    else if((h===115||!h||(!this.B[h]&&!this.USE[h]&&!this.FURN[h]))&&this.waterAhead()&&(!hit||hit.t==null||hit.d>1.5)){if(h===115){if(this.take(115,1)){this.give(114,1);beep(500,300,.12,"sine",.04)}}else{P.water=Math.min(20,(P.water??20)+3);beep(300,180,.15,"sine",.05);this.drawHud()}}
    else if(h>=470&&h<=473){this.openPanel("bp");beep(300,200,.08,"triangle",.04)}
@@ -40550,6 +40582,7 @@ const Voxel={
   if(this.dim==='n'){this._skyC.set(0x3a0b06);this.scene.fog.color.set(0x3a0b06);this.scene.fog.near=6;this.scene.fog.far=38;this.sun.intensity=0;this.amb.intensity=.6;this.hemi.intensity=.25;this.stars.material.opacity=0;this.sunMesh.visible=this.moonMesh.visible=false;this.clouds.visible=false}
   else if(this.dim==='e'){this._skyC.set(0x0b0812);this.scene.fog.color.set(0x0b0812);this.scene.fog.near=20;this.scene.fog.far=70;this.sun.intensity=.15;this.amb.intensity=.5;this.stars.material.opacity=1;this.sunMesh.visible=this.moonMesh.visible=false;this.clouds.visible=false}
   else if(this.dim==='a'){this._skyC.set(0x9fd4ff);this.scene.fog.color.set(0xbfe2ff);this.scene.fog.near=30;this.scene.fog.far=90;this.sun.intensity=.7;this.amb.intensity=.55;this.stars.material.opacity=0;this.clouds.visible=true}
+  else if(this.dim==='t'){this._skyC.set(0x2f4660);this.scene.fog.color.set(0x24382f);this.scene.fog.near=12;this.scene.fog.far=52;this.sun.intensity=.25;this.amb.intensity=.55;this.stars.material.opacity=.7;this.sunMesh.visible=this.moonMesh.visible=false;this.clouds.visible=false}
   else{this.sunMesh.visible=this.moonMesh.visible=true;this.clouds.visible=true}
   if(this.fx&&this.renderer.shadowMap.enabled){this._shT=(this._shT||0)+1;this.renderer.shadowMap.needsUpdate=this._shT%2===0}
   if(sy>-.05&&sy<.18){const k=1-Math.abs(sy-.06)/.12;this._skyC.lerp(new THREE.Color(0xff9a5a),clamp(k,0,1)*.35)}
