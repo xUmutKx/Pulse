@@ -56,7 +56,8 @@ object SpotifyAuth {
         val challenge = b64(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray()))
         val url = "https://accounts.spotify.com/authorize?client_id=${enc(clientId(c))}&response_type=code&redirect_uri=${enc(REDIRECT)}" +
             "&code_challenge_method=S256&code_challenge=$challenge&scope=${enc(SCOPES)}&state=$state"
-        c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        // inside Pulse's own login page: a plain link was taken by the Spotify app (or Pulse's browser) and never came back with the login
+        c.startActivity(Intent(c, SpotifyLoginActivity::class.java).putExtra("url", url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     /** Called by [SpotifyAuthActivity] with the redirect. */
@@ -116,4 +117,38 @@ class SpotifyAuthActivity : Activity() {
             finish()
         }
     }
+}
+
+/** Spotify's login page in Pulse's own window; the redirect back (pulse-spotify://callback) is caught here and finishes the login. */
+class SpotifyLoginActivity : Activity() {
+    private var web: android.webkit.WebView? = null
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        val url = intent.getStringExtra("url") ?: return finish()
+        val w = android.webkit.WebView(this)
+        web = w
+        android.webkit.CookieManager.getInstance().setAcceptCookie(true)
+        android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(w, true)
+        w.settings.javaScriptEnabled = true
+        w.settings.domStorageEnabled = true
+        w.webViewClient = object : android.webkit.WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: android.webkit.WebView, req: android.webkit.WebResourceRequest): Boolean {
+                val u = req.url
+                if (u.scheme == "pulse-spotify") { done(u); return true }
+                // other app links (the Spotify app, a store) stay in this page
+                return u.scheme != "http" && u.scheme != "https"
+            }
+        }
+        setContentView(w)
+        w.loadUrl(url)
+    }
+    private fun done(u: Uri) {
+        val app = applicationContext
+        CoroutineScope(Dispatchers.Main).launch {
+            SpotifyAuth.finish(app, u)
+            finish()
+        }
+    }
+    override fun onBackPressed() { val w = web; if (w != null && w.canGoBack()) w.goBack() else super.onBackPressed() }
+    override fun onDestroy() { web?.let { runCatching { it.stopLoading(); it.destroy() } }; web = null; super.onDestroy() }
 }
