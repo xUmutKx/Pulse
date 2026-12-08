@@ -191,7 +191,10 @@ internal fun weaveMatches(a: List<LensMatch>?, b: List<LensMatch>?): List<LensMa
 }
 
 internal object CtsImageAsk {
-    fun prompt(extra: String, turkish: Boolean): String {
+    /** Nothing is added to the picture: only what the person typed goes with it (Google answers the picture alone otherwise). */
+    fun prompt(extra: String, @Suppress("UNUSED_PARAMETER") turkish: Boolean): String = extra.trim()
+
+    @Suppress("unused") private fun oldPrompt(extra: String, turkish: Boolean): String {
         val base = if (turkish) "Bu görselde ne var? Bir soru, problem veya ödevse adım adım doğru şekilde çöz; değilse ne olduğunu kısaca açıkla."
         else "What is in this image? If it is a question, problem or exercise, solve it correctly step by step; otherwise briefly explain what it is. Answer in the language of the text in the image."
         val e = extra.trim()
@@ -229,7 +232,7 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
     val phoneTr = remember { java.util.Locale.getDefault().language == "tr" }
     var turkish by remember(bmp) { mutableStateOf(phoneTr) }
     var ask by remember(bmp) { mutableStateOf("") }
-    var q by remember(bmp) { mutableStateOf(CtsImageAsk.prompt("", turkish) + CtsOpt.aiNote(ctx, turkish)) }
+    var q by remember(bmp) { mutableStateOf(CtsImageAsk.prompt("", turkish)) }
     var aiTall by remember(bmp) { mutableStateOf(false) }
     // Lens-like tabs: everything (the AI folded on top), only the visual matches, only the web
     var tab by remember(bmp) { mutableStateOf(0) }
@@ -268,7 +271,7 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
     LaunchedEffect(bmp) {
         if (!turkish) {
             val read = kotlinx.coroutines.withTimeoutOrNull(2500) { runCatching { com.umutk.pulse.ai.Ocr.read(ctx, bmp) }.getOrNull() }.orEmpty()
-            if (read.isNotBlank() && CtsOwnData.isTurkish(read)) { turkish = true; q = CtsImageAsk.prompt(ask, true) + CtsOpt.aiNote(ctx, true) }
+            if (read.isNotBlank() && CtsOwnData.isTurkish(read)) { turkish = true; q = CtsImageAsk.prompt(ask, true) }
         }
         val enc = withContext(Dispatchers.Default) { ImageSearchUploader.encode(bmp) }
         page = withContext(Dispatchers.Default) { ImageSearchUploader.uploadPage(SearchEngine.Google, enc, if (turkish) "tr" else "en") }
@@ -303,7 +306,7 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
     val matchesNow = if (!useWeb) yx else weaveMatches(lensMatches, if (bingPage == null) emptyList() else bingMatches)
     fun open(u: String) { onOpen?.invoke(u) ?: ctsOpenInBrowser(ctx, u) }
     val matches = matchesNow
-    fun send() { if (ask.isNotBlank()) { q = CtsImageAsk.prompt(ask, turkish || CtsOwnData.isTurkish(ask)) + CtsOpt.aiNote(ctx, turkish); aiTall = true; tab = 0 } }
+    fun send() { if (ask.isNotBlank()) { q = CtsImageAsk.prompt(ask, turkish || CtsOwnData.isTurkish(ask)); aiTall = true; tab = 0 } }
     // a question typed on CTS's bottom line is asked about this picture at once
     LaunchedEffect(CtsAsk.pending) { val p = CtsAsk.pending; if (p.isNotBlank()) { CtsAsk.pending = ""; ask = p; if (CtsOwnData.isTurkish(p)) turkish = true; send() } }
 

@@ -602,7 +602,7 @@ internal fun rememberCtsAnswer(w: WebView?, url: String, q: String): CtsAnswer {
         // once the answer is read the unseen page sleeps (its scripts and animations stop), so the sheet and the keyboard stay smooth
         fun finish() { done = true; runCatching { wv.stopLoading(); wv.onPause() } }
         val qs = org.json.JSONObject.quote(q.trim())
-        val stops = org.json.JSONArray(listOf("Ask anything", "Ask a follow-up", "Bir şey sor", "AI responses may", "Yapay zekâ yanıtları", "Yapay zeka yanıtları", "AI can make mistakes", "Yapay zeka hata"))
+        val stops = org.json.JSONArray(listOf("Ask anything", "Ask a follow-up", "Bir şey sor", "AI responses may", "Yapay zekâ yanıtları", "Yapay zeka yanıtları", "AI can make mistakes", "Yapay zeka hata", "Here are top web results", "Here are some top web results", "İşte bu konuyu keşfetmek", "İşte en iyi web sonuçları", "Konuyu keşfetmek için"))
         val ui = org.json.JSONArray(ctsUiWords.toList())
         val js = "(function(){var q=$qs;var SRC=[];" + CTS_TEXT_JS + "var r=document.querySelector('[data-container-id=\"main-col\"]')||document.querySelector('main')||document.querySelector('#rcnt')||document.body;" +
             "var t=(r?tx(r):'').replace(/[ \\t]*\\n[ \\t]*/g,'\\n').replace(/\\s*\\[\\s*(?:Highlight start|Vurgu ba[şs]lang[ıi]c[ıi])\\s*\\]\\s*/gi,' \u27E6').replace(/\\s*\\[\\s*(?:Highlight end|Vurgu sonu|Vurgu biti[şs][ıi]?)\\s*\\]\\s*/gi,'\u27E7 ');var st=$stops;var i=1e9;st.forEach(function(s){var k=t.indexOf(s);if(k>0&&k<i)i=k});if(i<1e9)t=t.slice(0,i);var ui=$ui;" +
@@ -637,6 +637,9 @@ internal fun rememberCtsAnswer(w: WebView?, url: String, q: String): CtsAnswer {
             // that stays the same for a few reads is the answer
             if (raw == lastRaw) rawSame++ else rawSame = 0; lastRaw = raw
             val real = got.split('\n').any { it.length >= 60 } || rawSame >= 3
+            // an answer already shown is only ever grown: when the page swaps it for something else (web results, a different text for a
+            // random photo) the first answer stays and the reading stops
+            if (text.length >= 40 && got.length >= 40 && !got.startsWith(text.take(40)) && !text.startsWith(got.take(40))) { finish(); return@LaunchedEffect }
             if (got.length >= 40 && real) { if (text != got) text = got; if (got == last) same++ else same = 0; last = got; if (same >= 4) { finish(); return@LaunchedEffect } }
             if (n >= 28 && text.isEmpty()) { failed = true; finish(); return@LaunchedEffect }
         }
