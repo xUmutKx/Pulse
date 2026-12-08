@@ -153,7 +153,8 @@ body.padfloat .actions .act.hot{opacity:1;background:rgba(255,255,255,.3);border
 #modOverlay .row button{display:inline-block;width:auto;margin:0;padding:6px 10px}
 #modOverlay .btnrow{display:flex;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:2px;margin-top:6px}
 #modOverlay .btnrow button{display:inline-block;width:auto;flex:none;white-space:nowrap;margin-top:0}
-#modOverlay.wb-bottom{left:8px;right:8px;top:auto;bottom:150px;font-size:11px}
+#modOverlay.wb-bottom{left:50%;right:auto;transform:translateX(-50%);top:calc(64px + var(--safe-top,0px));bottom:auto;width:min(560px,62vw);font-size:11px}
+#modOverlay .wbstat button{display:inline-block;width:auto;margin:0 0 0 6px;padding:2px 10px;vertical-align:middle}
 #modOverlay.wb-bottom .panel{max-width:none;padding:8px 10px;margin-bottom:6px}
 #modOverlay.wb-bottom .wbstat{font-size:11.5px;line-height:1.55}
 #modOverlay.wb-bottom .wbstat small{opacity:.75;font-size:9px}
@@ -704,11 +705,15 @@ TX.bark=wbCanvasTex((x,S)=>{x.fillStyle='#5b4430';x.fillRect(0,0,S,S);for(let i=
 TX.leaves=wbCanvasTex((x,S)=>{x.fillStyle='#365e28';x.fillRect(0,0,S,S);const cols=['#2a4c1f','#4b7a33','#5f9440','#22401a','#6ea64a'];
  for(let i=0;i<1400;i++){x.fillStyle=cols[i%5];x.beginPath();x.ellipse(Math.random()*S,Math.random()*S,2+Math.random()*4,1.5+Math.random()*2.5,Math.random()*3,0,7);x.fill()}});
 // the grass is multiplied by the ground's own colour: a light, low-contrast tile (soft clumps and short blades), so the ground reads as grass without dark stripes
-TX.grass=wbCanvasTex((x,S)=>{x.fillStyle='#c9d9b3';x.fillRect(0,0,S,S);
-  for(let i=0;i<120;i++){const px=Math.random()*S,py=Math.random()*S,r=6+Math.random()*16;x.fillStyle=Math.random()<.5?'rgba(180,200,155,.35)':'rgba(214,228,196,.4)';for(const ox of[-S,0,S])for(const oy of[-S,0,S]){x.beginPath();x.arc(px+ox,py+oy,r,0,6.3);x.fill()}}
-  for(let i=0;i<2600;i++){const v=Math.random();x.strokeStyle=v<.5?'rgba(170,192,140,.5)':v<.9?'rgba(222,234,204,.45)':'rgba(150,168,120,.35)';
-  const px=Math.random()*S,py=Math.random()*S;x.beginPath();x.moveTo(px,py);x.lineTo(px+Math.random()*3-1.5,py-2-Math.random()*4);x.stroke()}});
-TX.grass.repeat.set(70,70);
+// the same meadow as the campaign map (clumps, blades and a few flowers, seamless), so walking out of the map looks like the map
+{const N=512,gc=document.createElement('canvas');gc.width=gc.height=N;const gx=gc.getContext('2d'),R=(a,b)=>a+Math.random()*(b-a),P=l=>l[Math.floor(Math.random()*l.length)];
+ gx.fillStyle='#4f8f3e';gx.fillRect(0,0,N,N);
+ const wrap=f=>{for(const ox of[-N,0,N])for(const oy of[-N,0,N]){gx.save();gx.translate(ox,oy);f();gx.restore()}};
+ for(let i=0;i<260;i++){const x=Math.random()*N,y=Math.random()*N,r=R(6,22),c=P(["rgba(70,125,50,.35)","rgba(95,150,62,.3)","rgba(58,108,44,.32)","rgba(120,165,70,.22)"]);wrap(()=>{gx.fillStyle=c;gx.beginPath();gx.arc(x,y,r,0,6.3);gx.fill()})}
+ for(let i=0;i<9000;i++){const x=Math.random()*N,y=Math.random()*N,h=R(4,11),l=R(-2.5,2.5),c=P(["rgba(52,100,38,.55)","rgba(78,135,52,.5)","rgba(118,170,72,.45)","rgba(150,190,90,.35)"]);
+  wrap(()=>{gx.strokeStyle=c;gx.lineWidth=R(1,1.8);gx.beginPath();gx.moveTo(x,y);gx.quadraticCurveTo(x+l*.3,y-h*.6,x+l,y-h);gx.stroke()})}
+ for(let i=0;i<70;i++){const x=Math.random()*N,y=Math.random()*N,c=P(["#f6f2da","#f2d54a","#e07ac8","#9fc8ff"]);wrap(()=>{gx.fillStyle=c;gx.fillRect(x,y,3,3);gx.fillStyle="rgba(255,255,255,.5)";gx.fillRect(x+1,y,1,1)})}
+ TX.grass=new THREE.CanvasTexture(gc);TX.grass.wrapS=TX.grass.wrapT=THREE.RepeatWrapping;TX.grass.anisotropy=8;if('encoding' in TX.grass)TX.grass.encoding=THREE.sRGBEncoding;TX.grass.repeat.set(60,60)}
 function wbTexR(name,w,h){const t=TX[name].clone();t.needsUpdate=true;t.repeat.set(w/2.5,h/2.5);return t}
 /* materials get their textures; colours turn light so the picture shows */
 mStone.map=TX.stone;mStone.color.set(0xe6e6e6);mStoneD.map=TX.stone;mStoneD.color.set(0xa8aab0);
@@ -837,13 +842,24 @@ function buildWorld(){
  // terrain
  const geo=new THREE.PlaneGeometry(WORLD,WORLD,96,96);geo.rotateX(-Math.PI/2);
  const pos=geo.attributes.position;const colors=new Float32Array(pos.count*3);
- const cGrass=new THREE.Color(0x5a8f3c),cGrass2=new THREE.Color(0x88ad4d),cSand=new THREE.Color(0xcbb976),cRock=new THREE.Color(0x8a8478),tmp=new THREE.Color();
+ const cGrass=new THREE.Color(0xf4f8ee),cGrass2=new THREE.Color(0xffffff),cSand=new THREE.Color(0xffe9a8),cRock=new THREE.Color(0xb8b0a4),tmp=new THREE.Color();
  for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i),h=terrainH(x,z);pos.setY(i,h);
   if(h<WATER_Y+0.15){tmp.copy(cSand);}else{const t=clamp01((h-WATER_Y)/9);tmp.copy(cGrass).lerp(cRock,t*0.65);if(h<WATER_Y+2)tmp.lerp(cSand,0.4);}
   const v=0.88+hash2(Math.floor(x*2),Math.floor(z*2))*0.24;
   colors[i*3]=tmp.r*v;colors[i*3+1]=tmp.g*v;colors[i*3+2]=tmp.b*v;}
  geo.setAttribute('color',new THREE.BufferAttribute(colors,3));geo.computeVertexNormals();
  terrain=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({vertexColors:true,map:TX.grass}));terrain.receiveShadow=true;scene.add(terrain);
+ // grass on the ground: thin blade clumps scattered over the meadow (one instanced mesh, swaying is left to the wind of the trees)
+ {const bg=new THREE.BufferGeometry(),V=[],C=[],cl=[[.2,.42,.12],[.26,.5,.15],[.17,.36,.1],[.32,.55,.17]];
+  for(let k=0;k<7;k++){const a=k/7*Math.PI*2+Math.random()*.4,r=.12+Math.random()*.16,bx=Math.cos(a)*r,bz=Math.sin(a)*r,h=.35+Math.random()*.4,l=.13+Math.random()*.1,lx=Math.cos(a)*.12,lz=Math.sin(a)*.12,px=-Math.sin(a)*.045,pz=Math.cos(a)*.045,c=cl[k%4];
+   V.push(bx-px,0,bz-pz, bx+px,0,bz+pz, bx+lx,h,bz+lz);C.push(c[0]*.6,c[1]*.6,c[2]*.6, c[0]*.6,c[1]*.6,c[2]*.6, c[0]*1.1,c[1]*1.1,c[2]);void l}
+  bg.setAttribute('position',new THREE.Float32BufferAttribute(V,3));bg.setAttribute('color',new THREE.Float32BufferAttribute(C,3));bg.computeVertexNormals();
+  const n=9000,im=new THREE.InstancedMesh(bg,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}),n),m4=new THREE.Matrix4(),q=new THREE.Quaternion(),sc=new THREE.Vector3(),ps=new THREE.Vector3(),up=new THREE.Vector3(0,1,0),gr=mulberry(4242);
+  let k=0;for(let t=0;t<n*3&&k<n;t++){const x=(gr()-.5)*(WORLD-20),z=(gr()-.5)*(WORLD-20),h=terrainH(x,z);if(h<WATER_Y+.35||h>WATER_Y+7)continue;
+   // clumps: denser where a slow noise is high, none in the middle of the towns' squares
+   if(hash2(Math.floor(x/9),Math.floor(z/9))<.35)continue;if(FLATS.some(f=>f.town&&Math.hypot(x-f.x,z-f.z)<f.r*.55))continue;
+   q.setFromAxisAngle(up,gr()*6.28);const s0=.8+gr()*.9;sc.set(s0,s0*(.8+gr()*.6),s0);ps.set(x,h-.02,z);m4.compose(ps,q,sc);im.setMatrixAt(k++,m4)}
+  im.count=k;im.instanceMatrix.needsUpdate=true;im.frustumCulled=false;im.receiveShadow=true;scene.add(im)}
  waterMesh=new THREE.Mesh(new THREE.PlaneGeometry(WORLD,WORLD),new THREE.MeshLambertMaterial({color:0x3d7fae,transparent:true,opacity:0.72}));
  waterMesh.rotation.x=-Math.PI/2;waterMesh.position.y=WATER_Y;scene.add(waterMesh);
  // trees
@@ -1983,6 +1999,7 @@ function loop(){
  const dt=Math.min(clock.getDelta(),0.05);
  if(!gamePaused)update(dt);
  else{updateSky();drawMini();renderer.render(scene,camera);}
+ wbBattleTick();
  if(!gamePaused)render();}
 /* ================= rooms you walk into: tavern, the castle's great hall, a village house ================= */
 const INT={cur:null,rooms:{},ret:null,savedDist:10,bg:new THREE.Color(0x140d08)};
@@ -2118,6 +2135,26 @@ window.__wbPlace=function(x,z,msg){if(!player)return;if(INT.cur)wbLeave();if(set
  const T=WB_TOWNS.find(t=>Math.hypot(t.x-x,t.z-z)<20);if(T){camYaw=camYawT=Math.atan2(x-T.x,z-T.z)}
  inSettlement=null;if(msg)notify(msg)};
 window.__wbStop=function(){window.__wbActive=false;};
+/* a fight met on the campaign map is fought here, on foot: your soldiers beside you, the enemy army in front */
+let WBB=null;
+window.__wbBattle=function(foe,my,name,bandit){if(!player||!scene)return false;
+ for(const u of units){if(u.g)scene.remove(u.g)}units.length=0;
+ const sp={inf:Math.min(my.inf||0,8),arc:Math.min(my.arc||0,5),kni:Math.min(my.kni||0,4)};
+ for(let i=0;i<sp.inf;i++)makeUnit('militia');for(let i=0;i<sp.arc;i++)makeUnit('archer');for(let i=0;i<sp.kni;i++)makeUnit('knight');
+ const a=camYaw+Math.PI,cx=player.pos.x+Math.sin(a)*20,cz=player.pos.z+Math.cos(a)*20,list=[];
+ const add=(t,k)=>{const r=rnd(0,5),b=rnd(0,6.28),x=clamp(cx+Math.cos(b)*r,-158,158),z=clamp(cz+Math.sin(b)*r,-158,158);const e=spawnEnemy(t,x,z,'battle');e.aggro=true;e.agr=80;if(k){e.hp=e.maxhp=Math.round(e.maxhp*1.8);e.dmg=Math.round(e.dmg*1.4)}list.push(e)};
+ for(let i=0;i<Math.min(foe.inf||0,10);i++)add(bandit?'bandit':'raider');
+ for(let i=0;i<Math.min(foe.arc||0,6);i++)add(bandit?'banditArcher':'skeletonArcher');
+ for(let i=0;i<Math.min(foe.kni||0,4);i++)add('raider',true);
+ if(!list.length)add('bandit');
+ WBB={list,sp,my:{inf:my.inf||0,arc:my.arc||0,kni:my.kni||0},t:0};notify('⚔ '+(name||''));return true};
+function wbBattleTick(){if(!WBB)return;WBB.t++;if(WBB.t%15)return;
+ const lost=player.dead,won=WBB.list.every(e=>e.dead);if(!lost&&!won)return;
+ const alive=t=>units.filter(u=>!u.dead&&u.utype===t).length,B=WBB;WBB=null;
+ const left={inf:B.my.inf-B.sp.inf+alive('militia'),arc:B.my.arc-B.sp.arc+alive('archer'),kni:B.my.kni-B.sp.kni+alive('knight')};
+ for(const e of B.list)if(!e.dead){e.dead=true;scene.remove(e.g)}
+ if(lost){const d=document.getElementById('wbDeath');if(d)d.style.display='none';gamePaused=false;player.dead=false;player.g.visible=true;hp=Math.max(1,Math.round(maxhp*.3));updateHUD()}
+ setTimeout(()=>{if(window.__wbBattleEnd)window.__wbBattleEnd(won&&!lost,left)},won?1600:400)}
 // expose functions referenced by inline onclick="" strings generated via innerHTML
 window.acceptQuest=acceptQuest;window.buyCosmetic=buyCosmetic;window.buyItem=buyItem;
 window.captureHideout=captureHideout;window.dismissUnit=dismissUnit;window.enterTourney=enterTourney;
@@ -40688,7 +40725,7 @@ const Calradia={
    const dx=this.pos.x-l.pos.x,dz=this.pos.z-l.pos.z,d=Math.hypot(dx,dz)||1;
    if(d>10&&l!==this.hunt){l.pos.x+=dx/d*6*dt;l.pos.z+=dz/d*6*dt;l.mesh.position.copy(l.pos);l.mesh.position.y=.2;l.mesh.rotation.y=Math.atan2(dx,dz)}
    if(l.mesh&&l.mesh.userData.flag)l.mesh.userData.flag.rotation.y=Math.sin(performance.now()/300+l.pos.x)*.35;
-   if(d<3&&!started){started=true;this.openBattlePrep(l)}});
+   if(d<3&&!started){started=true;this.fieldBattle(l)}});
   if(started)return;
   const target=this.pos.clone().add(new THREE.Vector3(0,2,0));
   this.camera.position.set(target.x+Math.sin(this.orbit)*this.zoom,target.y+this.zoom*.7,target.z+Math.cos(this.orbit)*this.zoom);
@@ -40697,6 +40734,17 @@ const Calradia={
   this.ovT-=dt;if(this.ovT<=0){this.ovT=.4;this.overlay()}
   this.renderer.render(this.scene,this.camera);
   if(this.lords.filter(l=>!l.isBandit).length===0&&!this.won){this.won=true;rewardRenown(80);rewardCoins(300);toast("🏆 CAMPAIGN WON!")}},
+ fieldBattle(l){this.mode="field";this.fieldFoe=l;const me=this;
+  window.__wbBattleEnd=(won,left)=>{window.__wbBattleEnd=null;
+   me.army={inf:Math.max(0,left.inf),arc:Math.max(0,left.arc),kni:Math.max(0,left.kni)};
+   if(won){const g2=randi(80,150);me.gold+=g2;me.loot=Math.min(9,me.loot+randi(1,3));rewardRenown(25);me.lords=me.lords.filter(q=>q!==l);if(l.mesh)me.scene.remove(l.mesh);
+    if(l===me.hunt){me.hunt=null;me.gold+=100}toast("Victory! +"+g2+" gold");if(me.lords.filter(q=>!q.isBandit).length===0&&!me.won){me.won=true;rewardRenown(80);rewardCoins(300);toast("🏆 CAMPAIGN WON!")}}
+   else{if(me.army.inf+me.army.arc+me.army.kni<=0)me.army.inf=1;me.gold=Math.max(0,me.gold-40);toast("Defeat");
+    // the winner moves on, so the map does not open the same fight again at once
+    const dx=l.pos.x-me.pos.x,dz=l.pos.z-me.pos.z,d=Math.hypot(dx,dz)||1;l.pos.x=me.pos.x+dx/d*14;l.pos.z=me.pos.z+dz/d*14;if(l.mesh)l.mesh.position.set(l.pos.x,.2,l.pos.z)}
+   me.mode="map";if(typeof exitWarband==="function"&&window.__wbReturnCalradia)exitWarband()};
+  enterVillageFromCalradia(null,"here");
+  let n=0;const go=()=>{if(window.__wbBattle&&window.__wbBattle(l.army,this.army,l.name,!!l.isBandit))return;if(++n<80)setTimeout(go,100)};setTimeout(go,120)},
  openBattlePrep(lord){this.prepLord=lord;this.mode="prep";
   this.deploy={inf:this.army.inf,arc:this.army.arc,kni:this.army.kni};
   hudTitle("PREPARE FOR BATTLE","vs "+lord.name);
@@ -40819,7 +40867,10 @@ const Calradia={
    if(this.army.inf+this.army.arc+this.army.kni<=0)this.army.inf=1;
    this.gold=Math.max(0,this.gold-40);this.initMap()}},
  damageArmy(a,d,line){for(let i=0;i<Math.ceil(d);i++){const keys2=Object.keys(a).filter(k=>a[k]>0);if(!keys2.length)break;const t=pick(keys2);a[t]--;if(line)this.hideUnitInstance(line,t)}},
- update(dt){if(this.mode==="battle")this.updateBattle(dt);else if(this.mode==="map")this.updateMap(dt)},
+ update(dt){if(this.mode==="battle")this.updateBattle(dt);else if(this.mode==="map")this.updateMap(dt);
+  // back on the map while the fight on foot was not over: a retreat (the enemy moves off a little)
+  else if(this.mode==="field"){const l=this.fieldFoe;window.__wbBattleEnd=null;this.mode="map";
+   if(l){const dx=l.pos.x-this.pos.x,dz=l.pos.z-this.pos.z,d=Math.hypot(dx,dz)||1;l.pos.x=this.pos.x+dx/d*14;l.pos.z=this.pos.z+dz/d*14;if(l.mesh)l.mesh.position.set(l.pos.x,.2,l.pos.z)}}},
  destroy(){this.a=false;cv3d.innerHTML="";$("modOverlay").classList.add("hidden");$("modOverlay").innerHTML="";$("modOverlay").classList.remove("wb-bottom")}
 };
 
