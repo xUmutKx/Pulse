@@ -31,7 +31,8 @@ jobs:
           test -n "$(ls app/build/shots 2>/dev/null)"
       - name: Errors as annotations
         if: failure()
-        run: grep -E '^e: |What went wrong|FAILED|Exception' -A3 shots.log | head -60 | while IFS= read -r l; do echo "::error::$l"; done
+        run: |
+          grep -E '^e: |What went wrong|FAILED|Exception' -A3 shots.log | head -60 | while IFS= read -r l; do echo "::error::$l"; done
       - uses: actions/upload-artifact@v5
         if: always()
         with:
