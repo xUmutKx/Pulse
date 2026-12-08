@@ -239,8 +239,15 @@ private fun MusicPlayer(onQueue: () -> Unit, onLibrary: () -> Unit) {
     var seeking by remember { mutableStateOf<Float?>(null) }
     LaunchedEffect(Unit) {
         while (true) {
-            val f = p.currentMediaItem?.localConfiguration?.uri?.path?.let { File(it) }
-            if (f?.path != file?.path) { file = f; song = f?.let { withContext(Dispatchers.IO) { Library.song(it) } } }
+            val uri = p.currentMediaItem?.localConfiguration?.uri
+            if (uri?.scheme?.startsWith("http") == true) {
+                // a song streamed from YouTube: its tags come with it
+                file = null; val md = p.mediaMetadata
+                song = Song(File(""), md.title?.toString().orEmpty(), md.artist?.toString().orEmpty(), "YouTube", 0L)
+            } else {
+                val f = uri?.path?.let { File(it) }
+                if (f?.path != file?.path) { file = f; song = f?.let { withContext(Dispatchers.IO) { Library.song(it) } } }
+            }
             playing = p.isPlaying; pos = p.currentPosition; dur = p.duration.coerceAtLeast(0L)
             vol = am.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
             delay(250L)
@@ -295,7 +302,8 @@ private fun MusicPlayer(onQueue: () -> Unit, onLibrary: () -> Unit) {
                     for (k in 1..5) drawCircle(Color.White.copy(alpha = .05f), size.minDimension / 2f * (1f - k * .07f), style = Stroke(1f))
                     drawArc(Color.White.copy(alpha = .10f), -60f, 40f, false, style = Stroke(3.dp.toPx()))
                 }
-                Cover(file, 56.dp)
+                val yt = WatchPlayer.ytId
+                if (file == null && yt != null) Thumb(yt, 56.dp, 56.dp, round = true) else Cover(file, 56.dp)
                 Box(Modifier.size(8.dp).clip(CircleShape).background(Color.Black))
             }
             Spacer(Modifier.size(4.dp))
@@ -396,6 +404,25 @@ fun YouTubeScreen() {
         RemoteInputIntentHelper.putRemoteInputsExtra(i, listOf(RemoteInput.Builder("q").setLabel("Search").build()))
         runCatching { input.launch(i) }
     }
+    var video by remember { mutableStateOf<String?>(null) }
+    video?.let { u -> androidx.activity.compose.BackHandler { video = null }; VideoPlayerPage(url = u); return }
+    var playerOpen by remember { mutableStateOf(false) }
+    if (playerOpen) { androidx.activity.compose.BackHandler { playerOpen = false }; MusicPlayer(onQueue = {}, onLibrary = { playerOpen = false }); return }
+    /** Plays the pick on the watch itself: the phone finds the stream, the watch plays it over its own internet. */
+    fun playHere(v: JSONObject) {
+        if (busy) return
+        scope.launch {
+            busy = true; note = "…"
+            val r = PhoneLink.tryAsk(ctx, "yt_stream", JSONObject().put("id", v.optString("id")).put("video", !music))
+            busy = false
+            val a = r?.optString("audio").orEmpty(); val vid = r?.optString("video").orEmpty()
+            when {
+                !music && vid.isNotEmpty() -> { WatchPlayer.current()?.pause(); note = ""; video = vid }
+                a.isNotEmpty() -> { WatchPlayer.playStream(ctx, a, v.optString("title"), v.optString("ch"), v.optString("id")); note = ""; playerOpen = true }
+                else -> note = r?.optString("err")?.ifEmpty { null } ?: PhoneLink.error.ifEmpty { "✕" }
+            }
+        }
+    }
     val pk = picked
     if (pk != null) {
         androidx.activity.compose.BackHandler { picked = null; note = "" }
@@ -411,13 +438,17 @@ fun YouTubeScreen() {
                 }
                 if (note.isNotEmpty()) item { T(note, color = W.accent, size = 11.sp, align = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
                 item {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            RoundButton("▶", size = 48.dp, color = Color.White, textColor = Color.Black) { playHere(pk) }
+                            T("Play", color = W.sub, size = 10.sp)
+                        }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             RoundButton("📱", size = 48.dp, color = Color(0xFF2979FF)) { scope.launch { tick(ctx); PhoneLink.tryAsk(ctx, "yt_play", JSONObject().put("id", pk.optString("id"))); note = "▶ Phone" } }
                             T("Phone", color = W.sub, size = 10.sp)
                         }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            RoundButton("⌚", size = 48.dp, color = YT_RED) {
+                            RoundButton("⬇", size = 48.dp, color = YT_RED) {
                                 if (busy) return@RoundButton
                                 scope.launch {
                                     busy = true; note = "…"; saving = 0f
@@ -431,7 +462,7 @@ fun YouTubeScreen() {
                                     busy = false; tick(ctx, strong = true)
                                 }
                             }
-                            T("Watch", color = W.sub, size = 10.sp)
+                            T("Save", color = W.sub, size = 10.sp)
                         }
                     }
                 }
@@ -470,7 +501,7 @@ fun YouTubeScreen() {
                 items(recent.value) { q -> Chip(q, "🕘", tint = Color(0xFF455A64)) { search(q) } }
             } else items(l) { v ->
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF1E1E26)).clickable { picked = v }.padding(5.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF1E1E26)).clickable { playHere(v) }.padding(5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Thumb(v.optString("id"), if (music) 40.dp else 64.dp, if (music) 40.dp else 36.dp, round = music)
@@ -479,6 +510,7 @@ fun YouTubeScreen() {
                         T(v.optString("title"), size = 12.sp, weight = FontWeight.Medium, maxLines = 2)
                         T(v.optString("ch") + "  " + clock(v.optLong("dur") * 1000L), color = W.sub, size = 10.sp, maxLines = 1)
                     }
+                    T("⋮", color = W.sub, size = 16.sp, modifier = Modifier.clickable { picked = v }.padding(horizontal = 8.dp, vertical = 4.dp))
                 }
             }
         }

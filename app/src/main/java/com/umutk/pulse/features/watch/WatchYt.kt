@@ -34,6 +34,28 @@ object WatchYt {
         return JSONObject().put("ok", runCatching { c.startActivity(i) }.isSuccess)
     }
 
+    /**
+     * Played on the watch itself: the address of the audio (and of a small video with sound for the video mode) that the watch streams straight
+     * from YouTube over its own internet (Wi-Fi or the phone's Bluetooth). The addresses last some hours.
+     */
+    fun stream(c: Context, id: String, video: Boolean): JSONObject {
+        YTXTubeApplication.init(c)
+        val info = StreamCache.getOrLoad(id)
+        val o = JSONObject().put("title", info.name).put("ch", info.uploaderName.orEmpty().removeSuffix(" - Topic")).put("dur", info.duration)
+        // the audio: m4a first (every watch decodes AAC), the smallest bitrate above 100 kbps
+        val audios = info.audioStreams.filter { it.isUrl && it.deliveryMethod == org.schabi.newpipe.extractor.stream.DeliveryMethod.PROGRESSIVE_HTTP }
+        val a = audios.filter { it.format?.suffix == "m4a" }.ifEmpty { audios }.sortedBy { it.averageBitrate }.let { l -> l.firstOrNull { it.averageBitrate >= 100 } ?: l.lastOrNull() }
+        a?.let { o.put("audio", it.content) }
+        if (video) {
+            // a muxed stream (video and sound in one file, 360p): one stream is all a watch should decode
+            val v = info.videoStreams.filter { it.isUrl && it.deliveryMethod == org.schabi.newpipe.extractor.stream.DeliveryMethod.PROGRESSIVE_HTTP && it.format?.suffix == "mp4" }
+                .sortedBy { it.height }.let { l -> l.firstOrNull { it.height >= 240 } ?: l.firstOrNull() }
+            v?.let { o.put("video", it.content) }
+        }
+        if (!o.has("audio") && !o.has("video")) o.put("err", "no stream")
+        return o
+    }
+
     fun saveAudio(c: Context, id: String, title: String): JSONObject {
         YTXTubeApplication.init(c)
         val info = StreamCache.getOrLoad(id)

@@ -75,6 +75,7 @@ object WatchLink {
         "fast" -> FastServer.open()
         "yt_search" -> WatchYt.search(c, b.optString("q"), b.optBoolean("music"))
         "yt_play" -> WatchYt.playOnPhone(c, b.optString("id"))
+        "yt_stream" -> WatchYt.stream(c, b.optString("id"), b.optBoolean("video"))
         "yt_save" -> WatchYt.saveAudio(c, b.optString("id"), b.optString("title"))
         else -> JSONObject().put("err", "unknown")
     }

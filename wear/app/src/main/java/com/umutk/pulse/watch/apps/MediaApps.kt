@@ -100,9 +100,20 @@ object WatchPlayer {
 
     fun play(c: Context, files: List<File>, start: Int) {
         val p = get(c)
+        ytId = null
         p.setMediaItems(files.map { f -> MediaItem.Builder().setUri(Uri.fromFile(f)).setMediaMetadata(MediaMetadata.Builder().setTitle(f.nameWithoutExtension).build()).build() }, start, 0L)
         p.prepare(); p.play()
         // a controller starts the session service, which keeps the player alive and shows the media notification
+        if (controller == null) controller = MediaController.Builder(c.applicationContext, SessionToken(c.applicationContext, ComponentName(c, WatchPlayService::class.java))).buildAsync()
+    }
+
+    /** A song straight from YouTube (its address from the phone), played by the watch over its own internet; [ytId] gives the cover. */
+    var ytId by mutableStateOf<String?>(null)
+    fun playStream(c: Context, url: String, title: String, artist: String, id: String) {
+        val p = get(c)
+        ytId = id
+        p.setMediaItem(MediaItem.Builder().setUri(url).setMediaId("yt:$id").setMediaMetadata(MediaMetadata.Builder().setTitle(title).setArtist(artist).setArtworkUri(Uri.parse("https://i.ytimg.com/vi/$id/hqdefault.jpg")).build()).build())
+        p.prepare(); p.play()
         if (controller == null) controller = MediaController.Builder(c.applicationContext, SessionToken(c.applicationContext, ComponentName(c, WatchPlayService::class.java))).buildAsync()
     }
 
@@ -137,9 +148,9 @@ fun VideoScreen() {
 }
 
 @Composable
-private fun VideoPlayerPage(f: File) {
+internal fun VideoPlayerPage(f: File? = null, url: String? = null) {
     val ctx = LocalContext.current
-    val p = remember { ExoPlayer.Builder(ctx).build().apply { setMediaItem(MediaItem.fromUri(Uri.fromFile(f))); repeatMode = Player.REPEAT_MODE_OFF; prepare(); play() } }
+    val p = remember { ExoPlayer.Builder(ctx).build().apply { setMediaItem(MediaItem.fromUri(if (url != null) Uri.parse(url) else Uri.fromFile(f!!))); repeatMode = Player.REPEAT_MODE_OFF; prepare(); play() } }
     var pos by remember { mutableLongStateOf(0L) }
     var dur by remember { mutableLongStateOf(0L) }
     var paused by remember { mutableStateOf(false) }
