@@ -223,21 +223,22 @@ fun MusicScreen() {
 
 /** The player: the cover turns like a record in the middle, the position is a ring round the edge (a finger drags it), the crown is the volume. */
 @Composable
-private fun MusicPlayer(onQueue: () -> Unit, onLibrary: () -> Unit) {
+private fun MusicPlayer(onQueue: () -> Unit, onLibrary: () -> Unit, preview: Song? = null) {
     val ctx = LocalContext.current
     val p = remember { WatchPlayer.get(ctx) }
     val am = remember { ctx.getSystemService(AudioManager::class.java) }
     var file by remember { mutableStateOf<File?>(null) }
-    var song by remember { mutableStateOf<Song?>(null) }
-    var playing by remember { mutableStateOf(false) }
-    var pos by remember { mutableLongStateOf(0L) }
-    var dur by remember { mutableLongStateOf(0L) }
+    var song by remember { mutableStateOf(preview) }
+    var playing by remember { mutableStateOf(preview != null) }
+    var pos by remember { mutableLongStateOf(if (preview != null) 83_000L else 0L) }
+    var dur by remember { mutableLongStateOf(preview?.dur ?: 0L) }
     var vol by remember { mutableFloatStateOf(0f) }
     var volShown by remember { mutableLongStateOf(0L) }
     var shuffle by remember { mutableStateOf(p.shuffleModeEnabled) }
     var repeat by remember { mutableIntStateOf(p.repeatMode) }
     var seeking by remember { mutableStateOf<Float?>(null) }
     LaunchedEffect(Unit) {
+        if (preview != null) return@LaunchedEffect
         while (true) {
             val uri = p.currentMediaItem?.localConfiguration?.uri
             if (uri?.scheme?.startsWith("http") == true) {
@@ -276,7 +277,7 @@ private fun MusicPlayer(onQueue: () -> Unit, onLibrary: () -> Unit) {
             val img by produceState<ImageBitmap?>(null, f) { value = withContext(Dispatchers.IO) { Library.cover(f) } }
             img?.let { Image(it, null, Modifier.fillMaxSize().blur(24.dp).alpha(.45f), contentScale = ContentScale.Crop) }
         }
-        Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(hue.copy(alpha = .35f), Color.Black.copy(alpha = .55f), Color.Black.copy(alpha = .9f)))))
+        Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(hue.copy(alpha = if (W.glowOn) .35f else .12f), Color.Black.copy(alpha = .7f), Color.Black))))
         // the position ring and the volume arc
         Canvas(Modifier.fillMaxSize().padding(4.dp)) {
             val sw = 7.dp.toPx()
@@ -324,6 +325,10 @@ private fun MusicPlayer(onQueue: () -> Unit, onLibrary: () -> Unit) {
         }
     }
 }
+
+/** The player as it looks with a song playing (the screenshots of the watch). */
+@Composable
+fun MusicPlayerPreview() = MusicPlayer({}, {}, Song(File(""), "Midnight Drive", "Neon Avenue", "Night Tapes", 214_000L))
 
 /** 0..1 round the screen from the top, clockwise, of the point [o]. */
 private fun frac(o: Offset, c: Offset): Float {

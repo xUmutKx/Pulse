@@ -71,6 +71,9 @@ object WatchLink {
         "open" -> JSONObject().put("ok", open(c, b.optString("what")))
         "key" -> { val k = when (b.optString("k")) { "left" -> 21; "right" -> 22; "up" -> 19; "down" -> 20; else -> 66 }
             JSONObject().put("ok", runCatching { com.umutk.pulse.extras.blackout.Privilege.run("input keyevent $k") }.isSuccess) }
+        "sms_threads" -> WatchSms.threads(c)
+        "sms_thread" -> WatchSms.thread(c, b.optLong("t"))
+        "sms_send" -> WatchSms.send(c, b.optString("to"), b.optString("b"))
         "list" -> list(b.optString("p"))
         "get" -> piece(b.optString("p"), b.optLong("off"))
         // watch to phone: a piece of a file over Bluetooth, the size already there (to resume), and the fast way over Wi-Fi

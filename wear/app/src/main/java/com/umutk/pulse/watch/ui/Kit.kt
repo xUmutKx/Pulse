@@ -64,8 +64,15 @@ object W {
     val red = Color(0xFFFF5A5F)
     val green = Color(0xFF5BD68A)
     var accent by mutableStateOf(Color(0xFF4FC3F7))
-    /** The glow at the top of every page: the page's own colour, so no page is a flat black. */
+    /** The glow at the top of every page (Settings > Glow). Off by default: AMOLED black, the screen is off where it is black. */
     var glow by mutableStateOf<Color?>(null)
+    var glowOn by mutableStateOf(false)
+    /** The font of the whole watch (Settings > Font). */
+    var font by mutableStateOf(0)
+    val FONTS = listOf("Default" to "sans-serif", "Light" to "sans-serif-light", "Condensed" to "sans-serif-condensed", "Medium" to "sans-serif-medium",
+        "Serif" to "serif", "Mono" to "monospace", "Rounded" to "casual", "Thin" to "sans-serif-thin", "Smallcaps" to "sans-serif-smallcaps", "Black" to "sans-serif-black")
+    fun typeface(bold: Boolean = false): android.graphics.Typeface = android.graphics.Typeface.create(FONTS[font.coerceIn(0, FONTS.size - 1)].second, if (bold) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+    val family: androidx.compose.ui.text.font.FontFamily get() = androidx.compose.ui.text.font.FontFamily(typeface())
 
     /** The colour of each app's round icon, like the icons of a watch's own apps. */
     val HUES = listOf(0xFF2979FF, 0xFFFF5252, 0xFF00C853, 0xFFFFAB00, 0xFFAA00FF, 0xFF00B8D4, 0xFFFF4081, 0xFF64DD17, 0xFFFF6D00, 0xFF6200EA, 0xFF00BFA5, 0xFFF50057)
@@ -91,7 +98,7 @@ fun T(
     weight: FontWeight = FontWeight.Normal,
     align: TextAlign = TextAlign.Start,
     maxLines: Int = Int.MAX_VALUE,
-) = BasicText(text, modifier, style = TextStyle(color = color, fontSize = size, fontWeight = weight, textAlign = align), overflow = TextOverflow.Ellipsis, maxLines = maxLines)
+) = BasicText(text, modifier, style = TextStyle(color = color, fontSize = size, fontWeight = weight, textAlign = align, fontFamily = W.family), overflow = TextOverflow.Ellipsis, maxLines = maxLines)
 
 /** How far content keeps from the edge: a round screen loses its corners, so the content of a page is narrower at the top and bottom. */
 @Composable
@@ -113,6 +120,7 @@ fun CurvedTime() {
 fun Page(showTime: Boolean = true, glow: Color? = null, content: @Composable BoxScope.() -> Unit) {
     val g = glow ?: W.glow ?: W.accent
     Box(Modifier.fillMaxSize().background(W.bg).drawBehind {
+        if (!W.glowOn) return@drawBehind
         // a light from the top in the page's colour, a softer one from the bottom
         drawRect(Brush.radialGradient(listOf(g.copy(alpha = .34f), g.copy(alpha = .10f), Color.Transparent), center = androidx.compose.ui.geometry.Offset(size.width / 2, -size.height * .1f), radius = size.width * .85f))
         drawRect(Brush.radialGradient(listOf(lerp(g, Color(0xFFB388FF), .5f).copy(alpha = .14f), Color.Transparent), center = androidx.compose.ui.geometry.Offset(size.width / 2, size.height * 1.05f), radius = size.width * .6f))

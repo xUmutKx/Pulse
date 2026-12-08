@@ -34,7 +34,7 @@ class WatchShots(private val name: String) {
     companion object {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
-        fun pages(): List<Array<Any>> = (listOf("home") + Apps.all.map { it.route } + listOf("game_halo", "game_twist", "game_breaker", "game_marble", "game_pinball") + (0 until FACE_COUNT).map { "face_$it" })
+        fun pages(): List<Array<Any>> = (listOf("home") + Apps.all.map { it.route } + listOf("game_halo", "game_twist", "game_breaker", "game_marble", "game_pinball") + (0 until FACE_COUNT).map { "face_$it" } + listOf("music_player", "messages_chat", "settings_glow"))
             .map { arrayOf<Any>(it) }
     }
 
@@ -45,6 +45,9 @@ class WatchShots(private val name: String) {
         rule.setContent {
             when {
                 name == "home" -> HomeScreen(onOpen = {})
+                name == "music_player" -> com.umutk.pulse.watch.apps.MusicPlayerPreview()
+                name == "messages_chat" -> com.umutk.pulse.watch.apps.MessagesPreview()
+                name == "settings_glow" -> { com.umutk.pulse.watch.ui.W.glowOn = true; HomeScreen(onOpen = {}) }
                 name.startsWith("game_") -> GamePreview(name.removePrefix("game_"))
                 // the faces at 10:09:30 with sample values
                 name.startsWith("face_") -> WatchFace(name.removePrefix("face_").toInt(), java.util.Calendar.getInstance().apply { set(2026, 11, 8, 10, 9, 30) }.timeInMillis,

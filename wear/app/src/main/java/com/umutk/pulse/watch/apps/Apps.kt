@@ -19,6 +19,7 @@ object Apps {
         WatchApp("music", "Music", "🎧", "Songs on the watch") { MusicScreen() },
         WatchApp("video", "Video", "🎬", "Videos on the watch") { VideoScreen() },
         WatchApp("youtube", "YouTube", "▶", "Search, play, save to the watch") { YouTubeScreen() },
+        WatchApp("messages", "Messages", "💬", "The phone's SMS, answer by voice") { MessagesScreen() },
         WatchApp("remote", "Remote", "🎛", "The phone's music, volume, camera, slides") { RemoteScreen() },
         WatchApp("calendar", "Calendar", "📅", "The month and the day's events") { CalendarScreen() },
         WatchApp("games", "Games", "🎮", "Five games for the round screen") { GameHubScreen() },
@@ -62,8 +63,12 @@ object Prefs {
         val s = c.getSharedPreferences("watch", Context.MODE_PRIVATE); p = s
         crownTicks = s.getBoolean("crownTicks", true)
         W.accent = Color(s.getLong("accent", ACCENTS[0]))
+        W.glowOn = s.getBoolean("glow", false)
+        W.font = s.getInt("font", 0)
     }
     fun setAccent(v: Long) { W.accent = Color(v); p?.edit()?.putLong("accent", v)?.apply() }
+    fun setGlow(v: Boolean) { W.glowOn = v; p?.edit()?.putBoolean("glow", v)?.apply() }
+    fun setFont(v: Int) { W.font = v; p?.edit()?.putInt("font", v)?.apply() }
     fun changeCrownTicks(v: Boolean) { crownTicks = v; p?.edit()?.putBoolean("crownTicks", v)?.apply() }
     fun string(key: String, def: String = ""): String = p?.getString(key, def) ?: def
     fun putString(key: String, v: String) { p?.edit()?.putString(key, v)?.apply() }

@@ -57,7 +57,8 @@ fun WatchFace(style: Int, now: Long, info: FaceInfo, modifier: Modifier = Modifi
 private fun DrawScope.text(s: String, x: Float, y: Float, px: Float, color: Color, bold: Boolean = false, light: Boolean = false, align: android.graphics.Paint.Align = android.graphics.Paint.Align.CENTER, mono: Boolean = false) {
     val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
         textSize = px; this.color = color.toArgb(); textAlign = align
-        typeface = android.graphics.Typeface.create(if (mono) "monospace" else if (light) "sans-serif-light" else if (bold) "sans-serif-medium" else "sans-serif", if (bold) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+        // the watch's font (Settings > Font); the faces' own light / bold weights only with the default font
+        typeface = if (W.font != 0) W.typeface(bold) else android.graphics.Typeface.create(if (mono) "monospace" else if (light) "sans-serif-light" else if (bold) "sans-serif-medium" else "sans-serif", if (bold) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
     }
     drawContext.canvas.nativeCanvas.drawText(s, x, y - (p.ascent() + p.descent()) / 2, p)
 }

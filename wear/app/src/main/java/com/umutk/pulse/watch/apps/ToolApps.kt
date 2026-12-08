@@ -213,7 +213,12 @@ fun SettingsScreen() {
                     }
                 }
             }
-            item { T("Pulse Watch 1.0", color = W.sub, size = 11.sp, align = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) }
+            item { Chip("Glow", icon = if (W.glowOn) "✨" else "⚫", secondary = if (W.glowOn) "Coloured light on the pages" else "AMOLED black") { Prefs.setGlow(!W.glowOn) } }
+            item { T("Font", color = W.sub, size = 13.sp, align = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) }
+            items(W.FONTS.size) { i ->
+                Chip(W.FONTS[i].first, icon = if (W.font == i) "●" else "Aa", color = if (W.font == i) W.accent.copy(alpha = .25f) else W.card) { Prefs.setFont(i) }
+            }
+            item { T("Pulse Watch 1.2", color = W.sub, size = 11.sp, align = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) }
         }
     }
 }
