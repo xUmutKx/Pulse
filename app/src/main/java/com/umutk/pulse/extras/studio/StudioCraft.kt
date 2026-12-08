@@ -77,7 +77,13 @@ internal data class CraftPal(
     val app: Color, val bar: Color, val panel: Color, val panel2: Color, val field: Color, val border: Color,
     val text: Color, val dim: Color, val faint: Color, val icon: Color, val hover: Color, val sel: Color,
     val accent: Color, val canvas: Color, val tab: Color,
+    /** Corner of buttons and fields; the dialogs' is a little larger. Material rounds them, the Craft looks keep 4 dp. */
+    val round: androidx.compose.ui.unit.Dp = 4.dp,
 )
+
+/** Material 3 dark surfaces with rounded controls: the Studio's default look (the Craft apps' own greys stay a choice in View). */
+internal val CRAFT_MATERIAL = CraftPal(Color(0xFF121316), Color(0xFF1B1C20), Color(0xFF1E1F23), Color(0xFF26272C), Color(0xFF2C2D32), Color(0xFF3A3B41),
+    Color(0xFFE4E2E6), Color(0xFFC6C5CC), Color(0xFF919096), Color(0xFFC6C5CC), Color(0xFF2E2F35), Color(0xFF384664), Color(0xFF4C82F0), Color(0xFF0E0F11), Color(0xFF1E1F23), 18.dp)
 
 /** PhotoCraft's default "Pro" theme (Photoshop's second brightness, blue accent). */
 internal val CRAFT_PHOTO = CraftPal(Color(0xFF535353), Color(0xFF535353), Color(0xFF424242), Color(0xFF4A4A4A), Color(0xFF454545), Color(0xFF3E3E3E),
@@ -95,16 +101,20 @@ internal object CraftView {
     /** AMOLED black: the same layout with pure black chrome (View > AMOLED black), kept across launches. */
     var amoled by mutableStateOf(true)
     // AMOLED black by default, as every dark page of Pulse (a new key: an older grey choice is not kept); the grey of the Craft apps stays a choice
-    fun load(c: Context) { amoled = c.getSharedPreferences("studio", 0).getBoolean("amoled2", true) }
+    fun load(c: Context) { amoled = c.getSharedPreferences("studio", 0).getBoolean("amoled2", true); loadMaterial(c) }
     fun setAmoled(c: Context, on: Boolean) { amoled = on; c.getSharedPreferences("studio", 0).edit().putBoolean("amoled2", on).apply() }
+    /** Material look (default); off: the Craft apps' own themes. */
+    var material by mutableStateOf(true)
+    fun loadMaterial(c: Context) { material = c.getSharedPreferences("studio", 0).getBoolean("material", true) }
+    fun setMaterial(c: Context, on: Boolean) { material = on; c.getSharedPreferences("studio", 0).edit().putBoolean("material", on).apply() }
     var panels by mutableStateOf(true)
     var tools by mutableStateOf(true)
 }
 
 /** [p] in AMOLED black when that is on. */
-internal fun craftPal(p: CraftPal): CraftPal = if (!CraftView.amoled) p else p.copy(
+internal fun craftPal(p0: CraftPal): CraftPal { val p = if (CraftView.material) CRAFT_MATERIAL else p0; return if (!CraftView.amoled) p else p.copy(
     app = Color.Black, bar = Color.Black, panel = Color.Black, panel2 = Color(0xFF0A0A0A), field = Color(0xFF111111), border = Color(0xFF262626),
-    hover = Color(0xFF1C1C1C), sel = Color(0xFF2A2A2A), canvas = Color.Black, tab = Color(0xFF0A0A0A))
+    hover = Color(0xFF1C1C1C), sel = if (CraftView.material) Color(0xFF26324A) else Color(0xFF2A2A2A), canvas = Color.Black, tab = Color(0xFF0A0A0A)) }
 
 private val CR_PATHS: Map<String, String> = mapOf(
     "move" to "M12 2v20 M0 0m15 19-3 3-3-3 M0 0m19 9 3 3-3 3 M2 12h20 M0 0m5 9-3 3 3 3 M0 0m9 5 3-3 3 3",
@@ -183,15 +193,15 @@ internal fun CrIcon(name: String, tint: Color, size: Dp = 20.dp, modifier: Modif
 
 @Composable
 internal fun CrBtn(pal: CraftPal, icon: String, on: Boolean = false, enabled: Boolean = true, tint: Color? = null, size: Dp = 36.dp, click: () -> Unit) {
-    Box(Modifier.size(size).clip(RoundedCornerShape(4.dp)).background(if (on) pal.sel else Color.Transparent).clickable(enabled = enabled) { click() }, contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size).clip(RoundedCornerShape(minOf(pal.round, size / 2))).background(if (on) pal.sel else Color.Transparent).clickable(enabled = enabled) { click() }, contentAlignment = Alignment.Center) {
         CrIcon(icon, tint ?: if (!enabled) pal.faint else if (on) pal.text else pal.icon, size * .52f)
     }
 }
 
 @Composable
 internal fun CrText(pal: CraftPal, text: String, primary: Boolean = false, on: Boolean = false, icon: String? = null, click: () -> Unit) {
-    Row(Modifier.clip(RoundedCornerShape(4.dp)).background(if (primary) pal.accent else if (on) pal.sel else pal.field)
-        .border(1.dp, if (primary) pal.accent else pal.border, RoundedCornerShape(4.dp)).clickable { click() }.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.clip(RoundedCornerShape(pal.round)).background(if (primary) pal.accent else if (on) pal.sel else pal.field)
+        .border(1.dp, if (primary) pal.accent else pal.border, RoundedCornerShape(pal.round)).clickable { click() }.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) { CrIcon(icon, if (primary) Color.White else pal.icon, 15.dp); Spacer(Modifier.width(6.dp)) }
         Text(text, color = if (primary) Color.White else pal.text, fontSize = 12.sp, maxLines = 1)
     }
@@ -229,7 +239,8 @@ internal fun CrHeader(pal: CraftPal, text: String) {
 @Composable
 internal fun CrDialog(pal: CraftPal, title: String, dismiss: () -> Unit, body: @Composable ColumnScope.() -> Unit) {
     Dialog(onDismissRequest = dismiss) {
-        Column(Modifier.widthIn(max = 420.dp).clip(RoundedCornerShape(6.dp)).background(pal.panel2).border(1.dp, pal.border, RoundedCornerShape(6.dp))) {
+        val dr = if (pal.round > 6.dp) 28.dp else 6.dp
+        Column(Modifier.widthIn(max = 440.dp).clip(RoundedCornerShape(dr)).background(pal.panel2).border(1.dp, pal.border, RoundedCornerShape(dr))) {
             Row(Modifier.fillMaxWidth().background(pal.bar).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(title, color = pal.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 CrBtn(pal, "x", size = 34.dp) { dismiss() }
@@ -296,8 +307,9 @@ internal fun CraftShell(
         CrItem(tr("Panels", "Paneller"), "layers", checked = CraftView.panels) { CraftView.panels = !CraftView.panels },
         CrItem(tr("Tools", "Araçlar"), "brush", checked = CraftView.tools) { CraftView.tools = !CraftView.tools },
         CrItem(tr("AMOLED black", "AMOLED siyah"), "moon", checked = CraftView.amoled) { CraftView.setAmoled(view.context, !CraftView.amoled) },
+        CrItem("Material", "palette", checked = CraftView.material) { CraftView.setMaterial(view.context, !CraftView.material) },
     )
-    val all = if (menus.any { it.title == viewTitle }) menus.map { if (it.title == viewTitle) CrMenu(it.title, it.items + viewItems) else it } else menus + CrMenu(viewTitle, viewItems)
+    val all = if (menus.any { it.title == viewTitle }) menus.map { if (it.title == viewTitle) CrMenu(it.title, it.items + viewItems.filter { v -> it.items.none { x -> x.label == v.label } }) else it } else menus + CrMenu(viewTitle, viewItems)
 
     Column(Modifier.fillMaxSize().background(pal.app)) {
         // menu bar

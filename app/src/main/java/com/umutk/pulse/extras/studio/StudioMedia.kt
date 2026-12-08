@@ -125,7 +125,7 @@ internal fun FilmCraft(u: Uri, onHome: () -> Unit, onOpen: () -> Unit) {
     val c = LocalContext.current
     val pal = craftPal(CRAFT_FILM)
     val hot = Color(0xFF4096F3); val playhead = Color(0xFF5895EC); val shade = Color(0xFF3F3F3F); val clipBar = Color(0xFF3A3A46); val audioClip = Color(0xFF1C7A5E)
-    val e = remember(u) { Edit() }
+    val e = remember(u) { Edit().also { ed -> StudioFile.pendingAspect?.let { ed.aspect = it; StudioFile.pendingAspect = null } } }
     val (player, durF, posF) = rememberEditPlayer(u, e)
     val dur = durF(); val pos = posF()
     // the sequence (OpenCut-like): clips cut, faded, reordered, more videos and photos added

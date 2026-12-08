@@ -89,6 +89,8 @@ object StudioFile {
     var blank by mutableStateOf<IntArray?>(null)
     val isOpen get() = uri != null || blank != null
     fun close() { uri = null; blank = null }
+    /** The frame picked in New project, given to the next video opened in FilmCraft (null: none). */
+    var pendingAspect: String? = null
     fun newBlank(w: Int, h: Int, bg: Int) { uri = null; blank = intArrayOf(w, h, bg); kind = "image"; name = "" }
 }
 
@@ -230,7 +232,8 @@ fun StudioScreen(back: () -> Unit, app: String = "") {
     fun open(kind: String) { pick.launch(when (kind) { "image" -> arrayOf("image/*"); "video" -> arrayOf("video/*"); "audio" -> arrayOf("audio/*"); else -> arrayOf("image/*", "video/*", "audio/*") }) }
     var rec by remember { mutableStateOf(false) }
     var newPhoto by remember { mutableStateOf(false) }
-    fun newFile(key: String) { when (key) { "photo" -> newPhoto = true; "sound" -> rec = true; else -> open("video") } }
+    var newFilm by remember { mutableStateOf(false) }
+    fun newFile(key: String) { when (key) { "photo" -> newPhoto = true; "sound" -> rec = true; else -> newFilm = true } }
     // the house button: from a file to its app's Home, from an app's Home to the Studio (or out, when the app runs on its own)
     val home: () -> Unit = { if (StudioFile.isOpen) StudioFile.close() else if (app.isEmpty() && cur.isNotEmpty()) cur = "" else back() }
     // Back always walks the same steps as the house button, and on the Studio's own start page it leaves at once
@@ -247,6 +250,8 @@ fun StudioScreen(back: () -> Unit, app: String = "") {
             else -> StudioHome(back, pickApp = { cur = it }, newFile = { newFile(it) }, open = { open(it) })
         }
     }
+    // FilmCraft's New: the frame first, then the video; the frame is set on the project when it opens
+    if (newFilm) NewFilmDialog(craftPal(CRAFT_FILM), { newFilm = false }) { frame -> newFilm = false; StudioFile.pendingAspect = frame; open("video") }
     if (newPhoto) NewCanvasDialog(craftPal(CRAFT_PHOTO), { newPhoto = false }) { w, h, col -> newPhoto = false; StudioFile.newBlank(w, h, col) }
     if (rec) RecordDialog(craftPal(CRAFT_SOUND), { rec = false }) { f -> rec = false; studioOpen(c, Uri.fromFile(f)); StudioFile.name = f.name; StudioFile.kind = "audio" }
 }
@@ -272,7 +277,7 @@ private fun CraftHome(a: CraftApp, onHome: () -> Unit, onNew: () -> Unit, onOpen
         }
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
             val side = maxWidth >= 190.dp * 2 + 12.dp + 32.dp
-            Column(Modifier.width(minOf(maxWidth, 460.dp)).clip(RoundedCornerShape(8.dp)).background(pal.panel).border(1.dp, pal.border, RoundedCornerShape(8.dp)).padding(vertical = 28.dp, horizontal = 20.dp),
+            Column(Modifier.width(minOf(maxWidth, 460.dp)).clip(RoundedCornerShape(if (pal.round > 6.dp) 28.dp else 8.dp)).background(pal.panel).border(1.dp, pal.border, RoundedCornerShape(if (pal.round > 6.dp) 28.dp else 8.dp)).padding(vertical = 28.dp, horizontal = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(a.name, color = pal.text, fontSize = 38.sp, fontWeight = FontWeight.SemiBold)
@@ -284,10 +289,10 @@ private fun CraftHome(a: CraftApp, onHome: () -> Unit, onNew: () -> Unit, onOpen
                     else -> tr("Record something new or open a sound file.", "Yeni bir kayıt yapın ya da bir ses dosyası açın.")
                 }, color = pal.dim, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp, bottom = 22.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 val newBtn: @Composable (Modifier) -> Unit = { m ->
-                    Box(m.height(40.dp).clip(RoundedCornerShape(4.dp)).background(pal.accent).clickable { onNew() }, contentAlignment = Alignment.Center) { Text(newLabel, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium) }
+                    Box(m.height(40.dp).clip(RoundedCornerShape(pal.round)).background(pal.accent).clickable { onNew() }, contentAlignment = Alignment.Center) { Text(newLabel, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium) }
                 }
                 val openBtn: @Composable (Modifier) -> Unit = { m ->
-                    Box(m.height(40.dp).clip(RoundedCornerShape(4.dp)).background(pal.field).border(1.dp, pal.border, RoundedCornerShape(4.dp)).clickable { onOpen() }, contentAlignment = Alignment.Center) { Text(tr("Open…", "Aç…"), color = pal.text, fontSize = 14.sp) }
+                    Box(m.height(40.dp).clip(RoundedCornerShape(pal.round)).background(pal.field).border(1.dp, pal.border, RoundedCornerShape(pal.round)).clickable { onOpen() }, contentAlignment = Alignment.Center) { Text(tr("Open…", "Aç…"), color = pal.text, fontSize = 14.sp) }
                 }
                 if (side) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { newBtn(Modifier.width(190.dp)); openBtn(Modifier.width(190.dp)) }
                 else Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { newBtn(Modifier.width(220.dp)); openBtn(Modifier.width(220.dp)) }
