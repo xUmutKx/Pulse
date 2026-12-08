@@ -52,9 +52,12 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.umutk.pulse.extras.cts.data.SearchEngine
 import com.umutk.pulse.extras.cts.utils.ImageSearchUploader
 import com.umutk.pulse.tr
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 
 /**
  * The drawn part of the screen, answered like Google's AI Mode with a picture: the picture goes to Lens, and the Lens page is turned into
@@ -123,6 +126,56 @@ internal fun rememberLensMatches(w: WebView?, js: String = LENS_JS, key: Int = 0
     return out
 }
 
+/**
+ * The light way to the visual matches: the picture goes once to Yandex's picture search over plain HTTP and its "sites with this
+ * picture" list (server-made HTML) is read, with no hidden browser page drawing and scrolling behind the results. The links lose
+ * their tracking tails. Pages after the first come from the same search (p=1, 2, ...).
+ */
+internal object CtsYandexMatches {
+    private val http by lazy { okhttp3.OkHttpClient.Builder().callTimeout(20, java.util.concurrent.TimeUnit.SECONDS).followRedirects(true).build() }
+    private const val UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36"
+    private val ids = java.util.WeakHashMap<Bitmap, Pair<String, String>>()
+
+    private fun clean(s: String) = android.text.Html.fromHtml(s, android.text.Html.FROM_HTML_MODE_LEGACY).toString().trim()
+    /** utm_* and Yandex's own marks taken off the address. */
+    fun untrack(u: String): String = runCatching {
+        val uri = Uri.parse(u); val b = uri.buildUpon().clearQuery()
+        uri.queryParameterNames.filter { !it.startsWith("utm_") && it != "yclid" && it != "from" }.forEach { k -> uri.getQueryParameters(k).forEach { v -> b.appendQueryParameter(k, v) } }
+        b.build().toString()
+    }.getOrDefault(u)
+
+    private fun upload(bmp: Bitmap): Pair<String, String>? {
+        synchronized(ids) { ids[bmp] }?.let { return it }
+        val small = com.umutk.pulse.extras.cts.utils.ImageUtils.resizeBitmap(bmp, 900)
+        val out = java.io.ByteArrayOutputStream(); small.compress(Bitmap.CompressFormat.JPEG, 85, out)
+        val body = out.toByteArray().toRequestBody("image/jpeg".toMediaType())
+        val req = okhttp3.Request.Builder().url("https://yandex.com/images-apphost/image-download?cbird=111&images_avatars_size=preview&images_avatars_namespace=images-cbir")
+            .header("User-Agent", UA).post(body).build()
+        val j = http.newCall(req).execute().use { org.json.JSONObject(it.body?.string().orEmpty()) }
+        val id = j.optString("cbir_id"); val path = j.optJSONObject("sizes")?.optJSONObject("orig")?.optString("path").orEmpty()
+        if (id.isEmpty() || path.isEmpty()) return null
+        return (id to path).also { synchronized(ids) { ids[bmp] = it } }
+    }
+
+    /** One page (0, 1, ...) of the sites showing the picture; null when the search could not be made. */
+    fun page(bmp: Bitmap, n: Int, turkish: Boolean): List<LensMatch>? = runCatching {
+        val (id, path) = upload(bmp) ?: return null
+        val url = "https://yandex.com/images/touch/search?rpt=imageview&cbir_page=sites&url=" + Uri.encode(path) + "&cbir_id=" + Uri.encode(id) +
+            (if (n > 0) "&p=$n" else "") + (if (turkish) "&lang=tr" else "&lang=en")
+        val html = http.newCall(okhttp3.Request.Builder().url(url).header("User-Agent", UA).header("Accept-Language", if (turkish) "tr-TR,tr;q=0.9" else "en-US,en;q=0.9").build())
+            .execute().use { it.body?.string().orEmpty() }
+        Regex("""<li class="CbirSites-Item">(.*?)</li>""", RegexOption.DOT_MATCHES_ALL).findAll(html).mapNotNull { m ->
+            val b = m.groupValues[1]
+            val img = Regex("""<img[^>]+src="([^"]+)"""").find(b)?.groupValues?.get(1)?.let { if (it.startsWith("//")) "https:$it" else it } ?: return@mapNotNull null
+            val a = Regex("""CbirSites-ItemTitle"><a href="([^"]+)"[^>]*>(.*?)</a>""", RegexOption.DOT_MATCHES_ALL).find(b) ?: return@mapNotNull null
+            val href = untrack(clean(a.groupValues[1]))
+            if (!href.startsWith("http")) return@mapNotNull null
+            val host = runCatching { Uri.parse(href).host.orEmpty().removePrefix("www.") }.getOrDefault("")
+            LensMatch(clean(img), href, clean(a.groupValues[2]), host, null)
+        }.toList()
+    }.getOrNull()
+}
+
 /** Lens's and Bing's matches woven together, one of each in turn, with no page twice. */
 internal fun weaveMatches(a: List<LensMatch>?, b: List<LensMatch>?): List<LensMatch>? {
     if (a == null && b == null) return null
@@ -172,6 +225,31 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
     var bingPage by remember(bmp) { mutableStateOf<Pair<String, String>?>(null) }
     var again by remember(bmp) { mutableStateOf(0) }
     var moreMatches by remember(bmp) { mutableStateOf(false) }
+    // the visual matches the light way (Yandex over plain HTTP, page by page); the hidden Lens/Bing pages only when it gives nothing
+    var yx by remember(bmp) { mutableStateOf<List<LensMatch>?>(null) }
+    var yFailed by remember(bmp) { mutableStateOf(false) }
+    var yPage by remember(bmp) { mutableStateOf(0) }
+    var yEnd by remember(bmp) { mutableStateOf(false) }
+    var yBusy by remember(bmp) { mutableStateOf(false) }
+    val scopeY = androidx.compose.runtime.rememberCoroutineScope()
+    LaunchedEffect(bmp, again) {
+        yx = null; yFailed = false; yPage = 0; yEnd = false
+        val r = withContext(Dispatchers.IO) { CtsYandexMatches.page(bmp, 0, turkish) }
+        if (r == null) { yFailed = true; yx = emptyList() } else { yx = r; yEnd = r.size < 10 }
+    }
+    fun nextPage() {
+        if (yBusy || yEnd) return
+        yBusy = true
+        scopeY.launch {
+            val n = yPage + 1
+            val r = withContext(Dispatchers.IO) { CtsYandexMatches.page(bmp, n, turkish) }.orEmpty()
+            val have = yx.orEmpty().map { it.href }.toHashSet()
+            val add = r.filter { have.add(it.href) }
+            if (add.isEmpty()) yEnd = true else { yx = yx.orEmpty() + add; yPage = n; moreMatches = true }
+            yBusy = false
+        }
+    }
+    val useWeb = yFailed || yx?.isEmpty() == true
     LaunchedEffect(bmp) {
         if (!turkish) {
             val read = kotlinx.coroutines.withTimeoutOrNull(2500) { runCatching { com.umutk.pulse.ai.Ocr.read(ctx, bmp) }.getOrNull() }.orEmpty()
@@ -203,9 +281,9 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
             if (w.url?.contains("udm=50") == true) return@LaunchedEffect
         }
     }
-    val lensMatches = rememberLensMatches(lensView, key = again)
-    val bingMatches = rememberLensMatches(bingView, BING_JS, again)
-    val matchesNow = weaveMatches(lensMatches, if (bingPage == null) emptyList() else bingMatches)
+    val lensMatches = rememberLensMatches(if (useWeb) lensView else null, key = again)
+    val bingMatches = rememberLensMatches(if (useWeb) bingView else null, BING_JS, again)
+    val matchesNow = if (!useWeb) yx else weaveMatches(lensMatches, if (bingPage == null) emptyList() else bingMatches)
     fun open(u: String) { onOpen?.invoke(u) ?: ctsOpenInBrowser(ctx, u) }
     val matches = matchesNow
     fun send() { if (ask.isNotBlank()) { q = CtsImageAsk.prompt(ask, turkish || CtsOwnData.isTurkish(ask)) + CtsOpt.aiNote(ctx, turkish); aiTall = true; tab = 0 } }
@@ -274,12 +352,13 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
         }
         // Lens works unseen too: its matches are read out and drawn as Pulse's own cards
         Box(Modifier.fillMaxWidth().height(0.dp).clipToBounds()) {
+            // only made when the light way found nothing; they fetch no pictures (the addresses are read, not drawn)
             val pg = page
-            if (pg != null) AndroidView(factory = { c -> makeWeb(c).also { lensView = it; it.loadDataWithBaseURL(pg.first, pg.second, "text/html", "utf-8", null) } },
-                modifier = Modifier.fillMaxWidth().requiredHeight(1400.dp).graphicsLayer { alpha = 0f })
+            if (useWeb && pg != null) AndroidView(factory = { c -> makeWeb(c).also { lensView = it; it.settings.blockNetworkImage = true; it.loadDataWithBaseURL(pg.first, pg.second, "text/html", "utf-8", null) } },
+                modifier = Modifier.fillMaxWidth().requiredHeight(900.dp).graphicsLayer { alpha = 0f })
             val bp = bingPage
-            if (bp != null) AndroidView(factory = { c -> makeWeb(c).also { bingView = it; it.loadDataWithBaseURL(bp.first, bp.second, "text/html", "utf-8", null) } },
-                modifier = Modifier.fillMaxWidth().requiredHeight(1400.dp).graphicsLayer { alpha = 0f })
+            if (useWeb && bp != null) AndroidView(factory = { c -> makeWeb(c).also { bingView = it; it.settings.blockNetworkImage = true; it.loadDataWithBaseURL(bp.first, bp.second, "text/html", "utf-8", null) } },
+                modifier = Modifier.fillMaxWidth().requiredHeight(900.dp).graphicsLayer { alpha = 0f })
         }
         if (tab == 2) Unit
         else if (matches == null) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), color = link, trackColor = line)
@@ -296,7 +375,7 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
                     row.forEach { m ->
                         Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(card).clickable { open(m.href) }) {
                             m.bmp?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxWidth().height(150.dp), contentScale = ContentScale.Crop) }
-                                ?: coil.compose.AsyncImage(m.img, null, Modifier.fillMaxWidth().height(150.dp), contentScale = ContentScale.Crop)
+                                ?: coil.compose.AsyncImage(coil.request.ImageRequest.Builder(ctx).data(m.img).size(360).crossfade(false).build(), null, Modifier.fillMaxWidth().height(150.dp), contentScale = ContentScale.Crop)
                             Text(m.host, color = sub, fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp))
                             // the page's own title: from the match when Lens gives one, else read from the page itself (never the bare address)
                             val title = rememberPageTitle(m.href, m.title)
@@ -308,6 +387,11 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
             }
             if (tab != 1 && !moreMatches && matches.size > 6) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(card).clickable { moreMatches = true }.padding(vertical = 10.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 Text(tr("More", "Daha fazla"), color = ink, fontSize = 14.sp); Spacer(Modifier.width(6.dp)); CIc("down", ink, 16.dp)
+            }
+            // the next page of matches, added under these
+            if ((tab == 1 || moreMatches || matches.size <= 6) && !useWeb && !yEnd) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(card).clickable { nextPage() }.padding(vertical = 10.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                if (yBusy) androidx.compose.material3.CircularProgressIndicator(Modifier.size(16.dp), color = ink, strokeWidth = 2.dp)
+                else { Text(tr("Continue", "Devam et"), color = ink, fontSize = 14.sp); Spacer(Modifier.width(6.dp)); CIc("next", ink, 16.dp) }
             }
         }
         // the web about what the picture shows: the best match's title searched on Google, DuckDuckGo, Brave and Mojeek, woven together

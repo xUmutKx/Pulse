@@ -1793,7 +1793,7 @@ fun CircleToSearchScreen(
                 autoLoadEngines = searchEngines.filter { preloadEnabled[it] ?: true }.toSet()
 
                 // First, ensure selected engine is initialized
-                if (selectedEngine in autoLoadEngines && !initializedEngines.contains(selectedEngine)) {
+                if (!aiTab && selectedEngine in autoLoadEngines && !initializedEngines.contains(selectedEngine)) {
                     initializedEngines.add(selectedEngine)
                 }
                 // "All": the four engines of the first tab load at once
@@ -1801,17 +1801,8 @@ fun CircleToSearchScreen(
 
                 isLoading = false
 
-                // Then, load others sequentially
-                scope.launch {
-                    searchEngines.forEach { engine ->
-                        if (engine != selectedEngine && engine in autoLoadEngines) {
-                            delay(300) // Reduced from 800ms for faster loading
-                            if (!initializedEngines.contains(engine)) {
-                                initializedEngines.add(engine)
-                            }
-                        }
-                    }
-                }
+                // the other engines are not loaded behind the first page any more (each was a full image-search page drawing unseen,
+                // which made the results stutter): a tab loads when it is opened
             }
 
             // Skip when this capture+method already ran (each bitmap+method pair
@@ -2307,7 +2298,7 @@ fun CircleToSearchScreen(
 
                         Tab(
                             selected = selected,
-                            onClick = { aiTab = false; gridMode = false; selectedEngine = engine; imgSrcOpen = false },
+                            onClick = { aiTab = false; gridMode = false; selectedEngine = engine; imgSrcOpen = false; if (!initializedEngines.contains(engine)) initializedEngines.add(engine) },
                             modifier = Modifier.graphicsLayer {
                                 scaleX = scale
                                 scaleY = scale

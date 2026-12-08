@@ -54,6 +54,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.net.URLDecoder
 import java.net.URLEncoder
@@ -68,6 +69,8 @@ internal object CtsOwnData {
     class Page(val hits: List<Hit>, val pics: List<Pic>, val abstract: String, val abstractSrc: String, val by: Map<String, List<Hit>> = emptyMap())
 
     private val http by lazy { okhttp3.OkHttpClient.Builder().callTimeout(12, java.util.concurrent.TimeUnit.SECONDS).build() }
+    // Google's own client: no cookies kept or sent, and redirects are not followed (a consent or sign-in page is not walked into)
+    private val googleHttp by lazy { http.newBuilder().cookieJar(okhttp3.CookieJar.NO_COOKIES).followRedirects(false).build() }
     private const val UA = "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36"
     private val cache = java.util.concurrent.ConcurrentHashMap<String, Page>()
 
@@ -129,6 +132,38 @@ internal object CtsOwnData {
         }
     }
 
+    /**
+     * Page [n] (1, 2, ...) of the same search from Google, DuckDuckGo, Brave and Mojeek, woven the same way (Google leading) and
+     * added under [base]; a page already shown is not listed again. Null when no source had anything more.
+     */
+    suspend fun next(q0: String, n: Int, base: Page): Page? = withContext(Dispatchers.IO) {
+        val q = CtsLinkFix.fix(q0)
+        val tr = isTurkish(q)
+        val enc = URLEncoder.encode(q, "UTF-8")
+        coroutineScope {
+            val g = async { googleHits(enc, tr, n) }
+            val web = async { webHits(enc, tr, n) }
+            val br = async { braveHits(enc, n) }
+            val mj = async { mojeekHits(enc, n) }
+            val lists = listOf("Google" to g.await(), "DuckDuckGo" to web.await(), "Brave" to br.await(), "Mojeek" to mj.await())
+            val seen = base.hits.map { key(it.url) }.toHashSet()
+            val fresh = weave(lists).filter { seen.add(key(it.url)) }
+            if (fresh.isEmpty()) null
+            else Page(base.hits + fresh, base.pics, base.abstract, base.abstractSrc,
+                (base.by.keys + lists.map { it.first }).associateWith { name -> base.by[name].orEmpty() + lists.firstOrNull { it.first == name }?.second.orEmpty().onEach { it.src += name } })
+        }
+    }
+
+    /** Tracking tails (utm_*, click ids) taken off a result's address, so the page opened does not learn where the click came from. */
+    fun untrack(u: String): String = runCatching {
+        val uri = android.net.Uri.parse(u)
+        if (uri.query.isNullOrEmpty()) return u
+        val drop = setOf("gclid", "fbclid", "yclid", "msclkid", "ved", "usg", "sa", "ei", "oq", "gs_lcp", "sca_esv", "_ga", "mc_cid", "mc_eid")
+        val b = uri.buildUpon().clearQuery()
+        uri.queryParameterNames.filter { !it.startsWith("utm_") && it !in drop }.forEach { k -> uri.getQueryParameters(k).forEach { v -> b.appendQueryParameter(k, v) } }
+        b.build().toString()
+    }.getOrDefault(u)
+
     // Bing: each result a b_algo item, its link (sometimes Bing's own redirect, with the address inside it) and the text under it
     private fun bingHits(enc: String, tr: Boolean): List<Hit> {
         val html = get("https://www.bing.com/search?q=$enc&setlang=" + (if (tr) "tr" else "en") + "&cc=" + (if (tr) "TR" else "US"))
@@ -173,18 +208,20 @@ internal object CtsOwnData {
             val k = key(h.url)
             val have = out[k]
             if (have != null) { have.src += name; if (have.snippet.isBlank() && h.snippet.isNotBlank()) out[k] = Hit(have.title, have.url, h.snippet, have.host, have.src) }
-            else out[k] = Hit(h.title, h.url, h.snippet, h.host, linkedSetOf(name))
+            else out[k] = Hit(h.title, untrack(h.url), h.snippet, h.host, linkedSetOf(name))
         }
-        return out.values.take(40)
+        return out.values.take(60)
     }
 
     // Google's plain page (the one it serves to simple browsers): each result is a /url?q= link with its title and a text under it
-    private fun googleHits(enc: String, tr: Boolean): List<Hit> {
+    // Google gets the words and nothing else: no cookie (the client keeps none), no account, no personal results (pws=0),
+    // a common old browser name shared by many phones, and the links are read out of its /url?q= wrappers so a tap never passes through Google
+    private fun googleHits(enc: String, tr: Boolean, n: Int = 0): List<Hit> {
         val html = runCatching {
-            val req = okhttp3.Request.Builder().url("https://www.google.com/search?q=$enc&hl=" + (if (tr) "tr" else "en") + "&gbv=1&num=20")
+            val req = okhttp3.Request.Builder().url("https://www.google.com/search?q=$enc&hl=" + (if (tr) "tr" else "en") + "&gbv=1&num=20&pws=0&safe=off" + (if (n > 0) "&start=${n * 20}" else ""))
                 .header("User-Agent", "Mozilla/5.0 (Linux; U; Android 4.0.3; en-us) AppleWebKit/534.30 (KHTML, like Gecko) Version/4.0 Mobile Safari/534.30")
-                .header("Accept-Language", if (tr) "tr-TR,tr;q=0.9" else "en-US,en;q=0.9").header("Cookie", "CONSENT=YES+1").build()
-            http.newCall(req).execute().use { it.body?.string().orEmpty() }
+                .header("Accept-Language", if (tr) "tr-TR,tr;q=0.9" else "en-US,en;q=0.9").header("DNT", "1").build()
+            googleHttp.newCall(req).execute().use { it.body?.string().orEmpty() }
         }.getOrDefault("")
         val out = ArrayList<Hit>()
         val a = Regex("""<a href="/url\?q=([^&"]+)[^"]*"[^>]*>(.*?)</a>(.*?)(?=<a href="/url\?q=|$)""", RegexOption.DOT_MATCHES_ALL)
@@ -201,8 +238,8 @@ internal object CtsOwnData {
     }
 
     // Brave Search: each web result is a snippet block with its link, title and description
-    private fun braveHits(enc: String): List<Hit> {
-        val html = get("https://search.brave.com/search?q=$enc&source=web")
+    private fun braveHits(enc: String, n: Int = 0): List<Hit> {
+        val html = get("https://search.brave.com/search?q=$enc&source=web" + (if (n > 0) "&offset=$n" else ""))
         val out = ArrayList<Hit>()
         Regex("""<div class="snippet[^"]*"[^>]*data-type="web"[^>]*>(.*?)(?=<div class="snippet[^"]*"[^>]*data-type=|$)""", RegexOption.DOT_MATCHES_ALL).findAll(html).forEach { m ->
             val b = m.groupValues[1]
@@ -216,8 +253,8 @@ internal object CtsOwnData {
     }
 
     // Mojeek: a list of results, each with a title link and a text paragraph
-    private fun mojeekHits(enc: String): List<Hit> {
-        val html = get("https://www.mojeek.com/search?q=$enc")
+    private fun mojeekHits(enc: String, n: Int = 0): List<Hit> {
+        val html = get("https://www.mojeek.com/search?q=$enc" + (if (n > 0) "&s=${n * 10 + 1}" else ""))
         val out = ArrayList<Hit>()
         Regex("""<a class="title" href="(https?://[^"]+)"[^>]*>(.*?)</a>.*?<p class="s">(.*?)</p>""", RegexOption.DOT_MATCHES_ALL).findAll(html).forEach { m ->
             out += Hit(clean(m.groupValues[2]), m.groupValues[1], clean(m.groupValues[3]).take(300), hostOf(m.groupValues[1]))
@@ -226,8 +263,8 @@ internal object CtsOwnData {
     }
 
     // DuckDuckGo's plain HTML page: title, link and the text under each result
-    private fun webHits(enc: String, tr: Boolean): List<Hit> {
-        val html = get("https://html.duckduckgo.com/html/?q=$enc&kl=" + if (tr) "tr-tr" else "us-en")
+    private fun webHits(enc: String, tr: Boolean, n: Int = 0): List<Hit> {
+        val html = get("https://html.duckduckgo.com/html/?q=$enc&kl=" + (if (tr) "tr-tr" else "us-en") + (if (n > 0) "&s=${n * 30 - 5}&dc=${n * 30 - 4}" else ""))
         val out = ArrayList<Hit>()
         val block = Regex("""<a[^>]+class="result__a"[^>]+href="([^"]+)"[^>]*>(.*?)</a>.*?(?:<a[^>]+class="result__snippet"[^>]*>(.*?)</a>|</div>)""", RegexOption.DOT_MATCHES_ALL)
         block.findAll(html).forEach { m ->
@@ -269,8 +306,13 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
     LaunchedEffect(cur) { if (cur.isNotBlank()) CtsHistory.add(ctxH, cur) }
     // Material 3 on AMOLED: black page, tonal surface cards, Google-blue links
     val ink = Color(0xFFE8EAED); val sub = Color(0xFF9AA0A6); val card = Color(0xFF16181B); val line = Color(0xFF2A2D31); val link = Color.White
-    // which source's results are listed: Google by default, "All" weaves every source
-    var source by remember(cur) { mutableStateOf("Google") }
+    // which source's results are listed: all of them woven by default (Google leading), or one picked
+    var source by remember(cur) { mutableStateOf("All") }
+    // the pages after the first, added under the list one at a time
+    var pageNo by remember(cur) { mutableStateOf(0) }
+    var pageBusy by remember(cur) { mutableStateOf(false) }
+    var pageEnd by remember(cur) { mutableStateOf(false) }
+    val pageScope = androidx.compose.runtime.rememberCoroutineScope()
     // what the AI box answers: the search itself, or the question asked about it on the line above
     // a word or two alone: the AI is asked what it is (the search below stays the plain words)
     var aiQ by remember(cur) { mutableStateOf(CtsOwnData.explainAsk(cur) + CtsOpt.aiNote(ctxH, CtsOwnData.isTurkish(cur))) }
@@ -416,6 +458,21 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                     if (h.snippet.isNotBlank()) Text(h.snippet, color = sub, fontSize = 13.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
                 }
             }
+            // the next page of the same search, added under these (Google leading again)
+            if ((tab == 0 || tab == 2) && shownHits.isNotEmpty() && !pageEnd) item(key = "next_$pageNo") {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).clip(RoundedCornerShape(20.dp)).background(card).clickable(enabled = !pageBusy) {
+                    val base = page ?: return@clickable
+                    pageBusy = true
+                    pageScope.launch {
+                        val nx = runCatching { CtsOwnData.next(cur, pageNo + 1, base) }.getOrNull()
+                        if (nx == null) pageEnd = true else { page = nx; pageNo++ }
+                        pageBusy = false
+                    }
+                }.padding(vertical = 12.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    if (pageBusy) androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), color = ink, strokeWidth = 2.dp)
+                    else { Text(tr("Continue", "Devam et") + " · " + (pageNo + 2), color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold); Spacer(Modifier.width(6.dp)); CIc("next", ink, 18.dp) }
+                }
+            }
             // the pictures come after the text results (AI, then the web, then pictures)
             // the pictures: a row and a half, all of them once opened
             // the pictures as Google Lens shows its visual matches: two columns of rounded cards, the picture over its site and title;
@@ -435,13 +492,14 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     row.forEach { pic ->
                                         Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(card).clickable { onOpen(pic.page.ifEmpty { pic.full }) }) {
-                                            coil.compose.AsyncImage(pic.thumb, null, Modifier.fillMaxWidth().aspectRatio(1f), contentScale = ContentScale.Crop)
+                                            coil.compose.AsyncImage(coil.request.ImageRequest.Builder(ctxH).data(pic.thumb).size(360).crossfade(false).build(), null, Modifier.fillMaxWidth().aspectRatio(1f), contentScale = ContentScale.Crop)
                                             Row(Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                                 coil.compose.AsyncImage("https://icons.duckduckgo.com/ip3/${pic.source.removePrefix("www.")}.ico", null, Modifier.size(14.dp).clip(RoundedCornerShape(3.dp)))
                                                 Spacer(Modifier.width(6.dp))
                                                 Text(pic.source, color = sub, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             }
-                                            val pt = if (pic.page.startsWith("http")) rememberPageTitle(pic.page, pic.title) else pic.title
+                                            // the picture's own title; the page is fetched for one only when the source gave none
+                                            val pt = if (pic.title.isBlank() && pic.page.startsWith("http")) rememberPageTitle(pic.page, pic.title) else pic.title
                                             Text(pt.ifBlank { pic.source }, color = ink, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 10.dp))
                                         }
                                     }

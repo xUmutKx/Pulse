@@ -5,6 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
@@ -61,6 +62,7 @@ import androidx.compose.ui.unit.dp
 
 /** Circle to Search draws Material icons in every look (the user asked for no Fluent icons here). */
 internal fun ctsIconVector(k: String): ImageVector = when (k) {
+    "next" -> Icons.AutoMirrored.Outlined.ArrowForward
     "apps" -> Icons.Outlined.Apps; "back" -> Icons.AutoMirrored.Outlined.ArrowBack; "chat" -> Icons.AutoMirrored.Outlined.Chat
     "check" -> Icons.Outlined.Check; "chevron", "down" -> Icons.Outlined.ExpandMore; "up" -> Icons.Outlined.ExpandLess
     "close" -> Icons.Outlined.Close; "copy" -> Icons.Outlined.ContentCopy; "delete" -> Icons.Outlined.Delete
