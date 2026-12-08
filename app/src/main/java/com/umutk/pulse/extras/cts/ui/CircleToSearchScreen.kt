@@ -3350,7 +3350,8 @@ fun CircleToSearchScreen(
                     targetOffsetY = { it }, // slides back down
                     animationSpec = tween(200, easing = androidx.compose.animation.core.CubicBezierEasing(0.4f, 0f, 1f, 1f))
                 ) + fadeOut(animationSpec = tween(200)),
-                modifier = Modifier.align(Alignment.BottomCenter).zIndex(2000f)
+                // landscape: the bar stands in the right third, at the bottom, like the results; the rest of the screen stays free
+                modifier = Modifier.align(if (ctsLand) Alignment.BottomEnd else Alignment.BottomCenter).then(if (ctsLand) Modifier.fillMaxWidth(1f / 3f) else Modifier).zIndex(2000f)
             ) {
                 // ── Outer card container ──────────────────────────────────────────
                 androidx.compose.material3.Surface(
@@ -3532,9 +3533,10 @@ fun CircleToSearchScreen(
                                             )
                                         ) { icon() }
                                         
-                                        Spacer(modifier = Modifier.height(4.dp))
+                                        // (sideways the bar is a third of the screen: the icons alone, no names under them)
+                                        if (!ctsLand) Spacer(modifier = Modifier.height(4.dp))
                                         
-                                        Text(
+                                        if (!ctsLand) Text(
                                             text = label, 
                                             style = MaterialTheme.typography.labelSmall.copy(
                                                 fontSize = 10.5.sp, 
