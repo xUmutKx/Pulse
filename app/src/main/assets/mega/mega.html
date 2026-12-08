@@ -322,6 +322,7 @@ body.padfloat .actions .act.hot{opacity:1;background:rgba(255,255,255,.3);border
 #bAtkR{right:44px;bottom:120px;width:86px;height:86px;background:rgba(255,60,90,.28)}
 #bBlk{right:122px;bottom:34px;width:64px;height:64px;background:rgba(120,220,255,.2)}
 #bJet{right:16px;bottom:212px;width:62px;height:62px;background:rgba(60,190,255,.2)}
+#bJump{right:18px;bottom:286px;width:60px;height:60px;background:rgba(120,255,160,.2)}
 #bDash{right:44px;bottom:34px;width:60px;height:60px}#bSw{right:200px;bottom:214px;width:54px;height:54px;font-size:10px}
 #bThr{right:196px;bottom:34px;width:54px;height:54px;font-size:10px}#bCam{right:16px;top:70px;width:52px;height:52px;font-size:10px}
 #bGfx{right:16px;top:128px;width:52px;height:52px;font-size:10px}#bPix{right:16px;top:186px;width:52px;height:52px;font-size:10px}
@@ -470,7 +471,7 @@ body.padfloat .actions .act.hot{opacity:1;background:rgba(255,255,255,.3);border
 <div class="hud" id="msg"></div>
 <div class="tc" id="stick"><div id="knob"></div></div>
 <div class="btn" id="bAtkL">&#9664;<br>SLASH</div><div class="btn" id="bAtk">CHOP</div><div class="btn" id="bAtkR">SLASH<br>&#9654;</div>
-<div class="btn" id="bBlk">BLOCK</div><div class="btn" id="bJet">JET</div><div class="btn" id="bDash">DASH</div>
+<div class="btn" id="bBlk">BLOCK</div><div class="btn" id="bJet">JET</div><div class="btn" id="bJump">JUMP</div><div class="btn" id="bDash">DASH</div>
 <div class="btn" id="bSw">SWORD</div><div class="btn" id="bThr">THROW</div><div class="btn" id="bCam">CAM</div>
 <div class="btn" id="bGfx">WORLD</div><div class="btn" id="bPix">PIXEL</div>
 <div class="screen" id="menu">
@@ -45496,7 +45497,7 @@ function startGame(){
  humSound(WEAPONS[player.wIdx].kind==='laser',62);
  if(IS_TOUCH){
   document.getElementById('stick').style.display='block';
-  ['bAtk','bAtkL','bAtkR','bBlk','bJet','bDash','bSw','bThr','bCam','bGfx','bPix'].forEach(function(id){
+  ['bAtk','bAtkL','bAtkR','bBlk','bJet','bJump','bDash','bSw','bThr','bCam','bGfx','bPix'].forEach(function(id){
    var el=document.getElementById(id);if(el)el.style.display='flex';});
  } else if(canvas.requestPointerLock){try{canvas.requestPointerLock();}catch(e){}}
  sfxWave();showMsg('WAVE '+wave,1100);
@@ -45620,6 +45621,7 @@ bind('bAtkL',function(){doAttackDir(Math.PI);});
 bind('bAtkR',function(){doAttackDir(0);});
 bind('bBlk',function(){if(!player.blocking)player.blockT=0;player.blocking=true;},function(){player.blocking=false;});
 bind('bJet',function(){touchJet=true;},function(){touchJet=false;});
+bind('bJump',function(){if(player.onGround&&!player.crawl){player.vel.y=10;player.onGround=false;noise(.12,500,900,1.2,.1);}});
 bind('bDash',function(){keys.ShiftLeft=true;setTimeout(function(){keys.ShiftLeft=false;},90);});
 bind('bSw',function(){nextWeapon(1);});
 bind('bThr',throwWeapon);
