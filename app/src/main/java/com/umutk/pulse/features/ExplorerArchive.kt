@@ -1399,6 +1399,8 @@ fun FilesSettings() {
                 if (!fp.hideSystem) 0 else if (fp.hideNoDot) 2 else 1) { fp.hideSystem = it > 0; fp.hideNoDot = it == 2 }
             run { var sysShare by remember { mutableStateOf(ShareMenuPref.system(ctx)) }
                 SwRow(tr("Use the phone's own Share menu", "Telefonun kendi paylaş menüsünü kullan"), "share", sysShare) { sysShare = it; ShareMenuPref.set(ctx, it) } }
+            run { var quick by remember { mutableStateOf(ShareMenuPref.people(ctx)) }
+                SwRow(tr("Quick share to people", "Kişilere hızlı paylaşım"), "contacts", quick) { quick = it; ShareMenuPref.setPeople(ctx, it) } }
             SwRow(tr("Open on the Browse page", "Gözat sayfasında aç"), "folder", fp.startBrowse) { fp.startBrowse = it }
             SwRow(tr("Size, type and cleanup icons in the header", "Başlıkta boyut, tür ve temizlik simgeleri"), "disk", fp.analysis) { fp.analysis = it }
             SwRow(tr("Show file extensions", "Dosya uzantılarını göster"), "notes", fp.ext) { fp.ext = it }
