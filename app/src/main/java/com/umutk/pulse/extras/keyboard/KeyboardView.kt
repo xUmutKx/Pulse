@@ -836,7 +836,9 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
                 // does its text get smaller, down to two lines at the worst
                 fun plain(x: String) = x.isNotEmpty() && x[0] !in "\u0001\u0002\u0003" && !x.startsWith(EmojiData.EMOJI_PACK)
                 val barDp = with(dens) { barW.toDp().value }
-                fun fitsIn(x: String, slots: Int) = barDp <= 0f || x.length * 20f * .56f <= barDp / slots - 14f
+                // an e-mail address goes on two lines (the name, then @ and the domain), so it never pushes the other words off the bar
+                fun mailOf(x: String) = x.length > 3 && '@' in x && ' ' !in x && x.indexOf('@') > 0
+                fun fitsIn(x: String, slots: Int) = mailOf(x) || barDp <= 0f || x.length * 20f * .56f <= barDp / slots - 14f
                 val shownSlots: Set<Int> = run {
                     val all = st.slots.indices.toSet()
                     if (st.slots.all { !plain(it) || fitsIn(it, 3) }) return@run all
@@ -934,6 +936,13 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
                             // a long word goes on two smaller lines (whole, not cut)
                             // whole size while it fits its place; else smaller (to 13 sp) on one line; past that two lines
                             val room = if (barDp > 0f) barDp / shownN - 14f else 0f
+                            if (mailOf(s)) {
+                                val at = s.indexOf('@')
+                                val longest = maxOf(at, s.length - at)
+                                val mfs = if (room <= 0f) 14f else (room / (longest * .56f)).coerceIn(10f, 15f)
+                                Text(s.substring(0, at) + "\n" + s.substring(at), color = if (i == 1) th.text else th.sub, fontSize = mfs.sp, lineHeight = (mfs + 2f).sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                                return@Row
+                            }
                             val need = s.length * .56f
                             val fs = if (room <= 0f || need * 20f <= room) 20f else (room / need).coerceIn(13f, 20f)
                             val twoLines = room > 0f && need * fs > room
