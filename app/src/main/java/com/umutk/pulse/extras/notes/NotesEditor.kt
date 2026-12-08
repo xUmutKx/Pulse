@@ -113,6 +113,9 @@ fun NoteEditor(
     var finger by remember { mutableStateOf(InkPrefs.finger(ctx)) }
     var snap by remember { mutableStateOf(InkPrefs.snap(ctx)) }
     var palm by remember { mutableStateOf(InkPrefs.palm(ctx)) }
+    // the pen-only ways (a finger scrolls instead of drawing, palm rejection, the pen switching tools by itself) wait until a pen has really touched
+    // the screen; on a phone with no pen the note works with a finger: text with the keyboard, drawing with the pen tools
+    var penSeen by remember { mutableStateOf(InkPrefs.penSeen(ctx)) }
     val inkUndo = remember(note.id) { mutableStateListOf<String>() }
     val inkRedo = remember(note.id) { mutableStateListOf<String>() }
     val textRedo = remember(note.id) { mutableStateListOf<String>() }
@@ -374,7 +377,7 @@ fun NoteEditor(
             onColor = { c -> if (mode == InkMode.MARKER) { markerColor = c; InkPrefs.setMarkerColor(ctx, c) } else { penColor = c; InkPrefs.setPenColor(ctx, c) } },
             size = when (mode) { InkMode.MARKER -> markerSize; InkMode.ERASER -> eraserSize; else -> penSize },
             onSize = { v -> when (mode) { InkMode.MARKER -> { markerSize = v; InkPrefs.setMarkerSize(ctx, v) }; InkMode.ERASER -> { eraserSize = v; InkPrefs.setEraserSize(ctx, v) }; else -> { penSize = v; InkPrefs.setPenSize(ctx, v) } } },
-            finger = finger, onFinger = { finger = it; InkPrefs.setFinger(ctx, it) }, snap = snap, onSnap = { snap = it; InkPrefs.setSnap(ctx, it) }, palm = palm, onPalm = { palm = it; InkPrefs.setPalm(ctx, it) },
+            finger = finger, onFinger = { finger = it; InkPrefs.setFinger(ctx, it) }, snap = snap, onSnap = { snap = it; InkPrefs.setSnap(ctx, it) }, palm = palm, onPalm = { palm = it; InkPrefs.setPalm(ctx, it) }, penSeen = penSeen,
             onClearAll = { editInk { emptyList() }; selected = emptySet() }, autoColor = ink,
         ) }
         if (mode == InkMode.LASSO && selected.isNotEmpty()) InkSelection(
@@ -394,7 +397,19 @@ fun NoteEditor(
                 .clip(shape).background(surface, shape).then(edge)
                 .verticalScroll(rememberScrollState()).padding(14.dp),
         ) {
-            Box(Modifier.fillMaxWidth().heightIn(min = pageMin)) {
+            Box(Modifier.fillMaxWidth().heightIn(min = pageMin).pointerInput(Unit) {
+                // watches without taking anything: a pen touching the page is noted once, and in the keyboard mode it picks the last pen tool
+                awaitPointerEventScope {
+                    while (true) {
+                        val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                        val pen = e.changes.any { it.pressed && (it.type == androidx.compose.ui.input.pointer.PointerType.Stylus || it.type == androidx.compose.ui.input.pointer.PointerType.Eraser) }
+                        if (pen) {
+                            if (!penSeen) { penSeen = true; InkPrefs.setPenSeen(ctx) }
+                            if (mode == InkMode.KEYBOARD) pick(lastDraw)
+                        }
+                    }
+                }
+            }) {
             Column(Modifier.fillMaxWidth()) {
             NField(note.title, { v -> onEdit { it.copy(title = v) } }, tr("Title", "Başlık"), ink, inkSub, size + 4, true, true, Modifier.fillMaxWidth())
             if (note.remindAt > 0) Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -430,7 +445,8 @@ fun NoteEditor(
             Text(tr("$words words · ${note.body.length} characters", "$words kelime · ${note.body.length} karakter"), color = inkSub, fontSize = 12.sp, modifier = Modifier.padding(top = 14.dp))
             }
             InkLayer(
-                modifier = Modifier.matchParentSize(), strokes = inkList, tool = drawTool, penOnly = mode == InkMode.KEYBOARD, finger = finger, palm = palm,
+                modifier = Modifier.matchParentSize(), strokes = inkList, tool = drawTool, penOnly = mode == InkMode.KEYBOARD, finger = finger || !penSeen, palm = palm && penSeen,
+                input = mode != InkMode.KEYBOARD,
                 color = strokeColor, width = strokeWidth, kind = strokeKind, gain = strokeGain, eraser = 16f * eraserSize * density, snap = snap,
                 accent = T.accent, selected = selected,
                 onStroke = { st -> editInk { it + st } },
