@@ -159,7 +159,7 @@ private fun DrawScope.ultra(c: Calendar, i: FaceInfo) {
     }
     // the time
     text(hours(c, i) + ":" + two(c.get(Calendar.MINUTE)), o.x, o.y - r * .02f, r * .32f, Color.White, bold = true, mono = false)
-    text(two(c.get(Calendar.SECOND)), o.x + r * .43f, o.y + r * .04f, r * .1f, Color(0xFFFF6D00), bold = true)
+    text(two(c.get(Calendar.SECOND)), o.x + r * .6f, o.y - r * .02f, r * .09f, Color(0xFFFF6D00), bold = true)
     text("${DAYS[c.get(Calendar.DAY_OF_WEEK) - 1]}  ${c.get(Calendar.DAY_OF_MONTH)} ${MONTHS[c.get(Calendar.MONTH)]}", o.x, o.y - r * .25f, r * .085f, Color(0xFFFFAB00), bold = true)
     // the four rings
     val g = r * .17f
