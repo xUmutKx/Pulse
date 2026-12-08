@@ -40092,7 +40092,7 @@ const Voxel={
    for(const[a,b]of ds){const ni=i+a,nj=j+b;if(ni<0||nj<0||ni>=cells||nj>=cells||vis[ni+","+nj])continue;
     for(let q=1;q<cw;q++)for(let y=gy;y<=gy+3;y++){const X=a?mx+(a>0?(i+1)*cw:i*cw):mx+i*cw+q,Z=b?mz+(b>0?(j+1)*cw:j*cw):mz+j*cw+q;this.set(X,y,Z,0)}carve(ni,nj)}};
   carve(0,0);for(let y=gy;y<=gy+3;y++)for(let q=1;q<cw;q++)this.set(mx,y,mz+q,0);
-  {const X=mx+(cells-1)*cw+2,Z=mz+(cells-1)*cw+2;this.set(X,gy,Z,54);this.set(X,gy+1,Z,104);this.set(X+1,gy,Z,248)}
+  {const X=mx+(cells-1)*cw+2,Z=mz+(cells-1)*cw+2;this.set(X,gy,Z,36);this.set(X,gy+1,Z,35);this.set(X+1,gy,Z,248);this.set(X-1,gy,Z,34)}
   // a ruined tower of towerwood
   {const tx=S-22,tz=14,g=H(tx,tz);for(let y=g;y<g+18;y++)for(let a=-3;a<=3;a++)for(let b=-3;b<=3;b++){const ring=Math.max(Math.abs(a),Math.abs(b))===3;if(!ring){if((y-g)%6===0)this.set(tx+a,y,tz+b,246);else if(this.get(tx+a,y,tz+b)!==246)this.set(tx+a,y,tz+b,0);continue}
     if(y>g+12&&Math.random()<.4)continue;this.set(tx+a,y,tz+b,(a===0&&b===-3&&y<g+3)?0:Math.random()<.15?226:246)}
@@ -40292,7 +40292,7 @@ const Voxel={
   const home=!!this._home,wild=!home&&Math.random()<.3;let bud=home?2:wild?(Math.random()<.4?1:0):(Math.random()<.6?2:1);const P=p=>{if(bud<=0)return false;const ok=Math.random()<Math.min(1,p*(home?1.2:1.6));if(ok)bud--;return ok};
   const fill=(x0,y0,z0,x1,y1,z1,t)=>{for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)for(let z=z0;z<=z1;z++)this.set(x,y,z,t)};
   const flat=(x0,z0,x1,z1,y)=>{for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++){for(let yy=1;yy<y;yy++)if(!this.get(x,yy,z)||this.B[this.get(x,yy,z)]?.liquid)this.set(x,yy,z,2);this.set(x,y,z,1);for(let yy=y+1;yy<y+12&&yy<this.SH;yy++)this.set(x,yy,z,0);hm[x+z*S]=y}};
-  const STY={oak:[4,6,20,6,4],spruce:[51,50,50,51,50],stone:[36,12,36,12,6],brick:[4,20,20,6,4],sand:[41,41,42,41,6]};
+  const STY={oak:[4,6,20,6,4],spruce:[51,50,50,51,50],stone:[36,12,36,12,6],brick:[4,20,20,6,4],sand:[41,41,42,41,6],cherry:[220,222,222,6,222],dark:[224,226,226,50,226]};
   const house=(x0,z0,y,w,d,door,st,role)=>{const M=STY[st||"oak"];fill(x0,y,z0,x0+w-1,y,z0+d-1,st==="stone"?36:12);
    for(let yy=y+1;yy<=y+3;yy++)for(let x=x0;x<x0+w;x++)for(let z=z0;z<z0+d;z++){const edge=x===x0||x===x0+w-1||z===z0||z===z0+d-1;if(!edge){this.set(x,yy,z,0);continue}
     const corner=(x===x0||x===x0+w-1)&&(z===z0||z===z0+d-1);this.set(x,yy,z,corner?M[0]:(yy===y+2&&((x-x0)%2===0)!==((z-z0)%2===0)&&!corner?19:M[1]))}
@@ -40306,19 +40306,48 @@ const Voxel={
    if(role==="smith"){this.set(x0+1,y+1,fz,22);this.set(x0+2,y+1,fz,33);this.set(x0+w-2,y+1,fz,21)}
    else if(role==="library"){for(let x=x0+1;x<x0+w-1;x++){if(x===dx)continue;this.set(x,y+1,fz,23);this.set(x,y+2,fz,23)}}
    else if(role==="farmer"){this.set(x0+1,y+1,fz,45);this.set(x0+1,y+2,fz,45);this.set(x0+2,y+1,fz,39)}
+   else if(role==="cook"){this.set(x0+1,y+1,fz,229);this.set(x0+2,y+1,fz,228);this.set(x0+w-2,y+1,fz,240);this.set(x0+w-2,y+2,fz,240)}
    else this.set(x0+1,y+1,fz,21)};
+  /* a secret cellar under a house: two floor boards hide a stair down to a stone room with something worth finding */
+  const cellar=(x0,z0,y,w,d)=>{if(w<6||d<5)return;const ry=y-5,zs=z0+(d>>1),xs=x0+w-2;
+   for(let x=x0;x<x0+w;x++)for(let z=z0;z<z0+d;z++)for(let yy=ry;yy<=y-1;yy++){const edge=x===x0||x===x0+w-1||z===z0||z===z0+d-1||yy===ry||yy===y-1;this.set(x,yy,z,edge?(Math.random()<.3?32:36):0)}
+   for(let k=0;k<4;k++){const X=xs-k;this.set(X,y-1-k,zs,k===3?36:36);this.set(X,y-k,zs,0);this.set(X,y+1-k,zs,0)}
+   const fl=this.get(x0+1,y,z0+1)||12;this.set(xs,y,zs,fl);this.set(xs-1,y,zs,fl);
+   const inner=[];for(let x=x0+1;x<x0+w-1;x++)for(let z=z0+1;z<z0+d-1;z++)if(z!==zs)inner.push([x,z]);
+   const goods=[23,23,34,33,45,240,228,21,Math.random()<.35?35:34];for(let k=0;k<Math.min(5,inner.length);k++){const[i]=inner.splice(randi(0,inner.length-1),1);this.set(i[0],ry+1,i[1],pick(goods))}
+   if(inner.length){const[i]=inner.splice(0,1);this.set(i[0],ry+1,i[1],7)}};
+  /* a market stall: four posts, a striped wool roof and goods on the counter */
+  const stall=(x,z,y,g)=>{for(const[a,b]of[[0,0],[2,0],[0,2],[2,2]]){this.set(x+a,y+1,z+b,4);this.set(x+a,y+2,z+b,4)}for(let a=0;a<3;a++)for(let b=0;b<3;b++)this.set(x+a,y+3,z+b,a%2?47:48);
+   this.set(x+1,y+1,z,6);this.set(x+1,y+2,z,g)};
   // pick the flattest plains spot for the village
-  let best=null;for(let t=0;t<220;t++){const x=randi(14,S-15),z=randi(14,S-15),h=H(x,z);if(bio[x+z*S]!==0||h<=this.SEA+1)continue;let v=0;
-   for(let i=-9;i<=9;i+=3)for(let j=-9;j<=9;j+=3)v+=Math.abs(H(x+i,z+j)-h);if(!best||v<best.v)best={x,z,h,v}}
+  let best=null;for(let t=0;t<220;t++){const x=randi(22,S-23),z=randi(22,S-23),h=H(x,z),bb=bio[x+z*S];if(!(bb===0||bb===4||bb===7||bb===8||home&&bb!==1&&bb!==6)||h<=this.SEA+1||h>27)continue;let v=0;
+   for(let i=-15;i<=15;i+=3)for(let j=-15;j<=15;j+=3)v+=Math.abs(H(x+i,z+j)-h);if(!best||v<best.v)best={x,z,h,v}}
   if(wild||!(home||Math.random()<.3))best=null;if(best)bud--;
-  if(best){const {x:vx,z:vz,h:vy}=best;flat(vx-15,vz-15,vx+15,vz+15,vy);this.village={x:vx,z:vz,y:vy};
-   for(let i=-14;i<=14;i++){this.set(vx+i,vy,vz,14);this.set(vx,vy,vz+i,14)}
+  if(best){const {x:vx,z:vz,h:vy}=best;flat(vx-21,vz-21,vx+21,vz+21,vy);this.village={x:vx,z:vz,y:vy};
+   for(let i=-20;i<=20;i++){this.set(vx+i,vy,vz,14);this.set(vx,vy,vz+i,14)}for(let i=-20;i<=20;i++){this.set(vx+i,vy,vz-15,14);this.set(vx-15,vy,vz+i,i>-16?14:1)}
    fill(vx-1,vy-3,vz-1,vx+1,vy,vz+1,12);fill(vx,vy-2,vz,vx,vy,vz,10);for(const[a,b]of[[-1,-1],[1,-1],[-1,1],[1,1]]){this.set(vx+a,vy+1,vz+b,4);this.set(vx+a,vy+2,vz+b,4)}fill(vx-1,vy+3,vz-1,vx+1,vy+3,vz+1,6);
    house(vx-9,vz-9,vy,6,6,"s","oak");house(vx+3,vz-9,vy,6,6,"s","spruce","smith");house(vx-9,vz+4,vy,6,6,"n","stone","library");house(vx+3,vz+5,vy,7,6,"n","brick");
    house(vx-15,vz-3,vy,5,5,"s","spruce","farmer");house(vx+10,vz-3,vy,5,6,"s","oak");house(vx+10,vz+5,vy,5,5,"n","stone");
    F("table",vx+2,vy+1,vz+2,0);F("chair",vx+2,vy+1,vz+3,0);F("chair",vx+3,vy+1,vz+2,1);
    for(let x=vx-9;x<=vx-4;x++)for(let z=vz+1;z<=vz+2;z++){this.set(x,vy,z,2);this.set(x,vy+1,z,pick([39,40,31,38]))}
-   for(const[a,b]of[[-2,-2],[2,2],[-2,2],[2,-2]]){this.set(vx+a*3,vy+1,vz+b,12);this.set(vx+a*3,vy+2,vz+b,7)}}
+   for(const[a,b]of[[-2,-2],[2,2],[-2,2],[2,-2]]){this.set(vx+a*3,vy+1,vz+b,12);this.set(vx+a*3,vy+2,vz+b,7)}
+   // the outer ring: a kitchen, market stalls, a bell tower, a big farm, a dark oak house, a cherry house and a watchtower
+   house(vx-21,vz-21,vy,6,5,"s","cherry","cook");
+   stall(vx-11,vz-20,vy,39);stall(vx-6,vz-20,vy,40);stall(vx+3,vz-20,vy,240);
+   {const bx=vx+15,bz=vz-21;fill(bx,vy,bz,bx+4,vy,bz+4,36);for(let yy=vy+1;yy<=vy+10;yy++)for(let a=0;a<5;a++)for(let b=0;b<5;b++){const e=a===0||a===4||b===0||b===4;if(!e){this.set(bx+a,yy,bz+b,0);continue}
+     const corner=(a===0||a===4)&&(b===0||b===4),open=yy>=vy+8&&!corner;this.set(bx+a,yy,bz+b,open?0:corner?12:(yy===vy+4&&(a===2||b===2))?19:36)}
+    this.set(bx+2,vy+1,bz+4,0);this.set(bx+2,vy+2,bz+4,0);fill(bx,vy+11,bz,bx+4,vy+11,bz+4,36);this.set(bx+2,vy+12,bz+2,36);this.set(bx+2,vy+10,bz+2,34);this.set(bx+1,vy+7,bz+1,7);
+    for(let k=0;k<8;k++){const p=[[1,1],[2,1],[3,1],[3,2],[3,3],[2,3],[1,3],[1,2]][k];this.set(bx+p[0],vy+1+k,bz+p[1],k%2?36:12)}}
+   {const fx=vx-21,fz=vz+16;for(let x=fx;x<fx+13;x++)for(let z=fz;z<fz+6;z++){const edge=x===fx||x===fx+12||z===fz||z===fz+5;if(edge){this.set(x,vy,z,4);continue}
+     if(x===fx+6){this.set(x,vy,z,10);continue}this.set(x,vy,z,241);this.set(x,vy+1,z,x<fx+6?pick([31,38]):(z%2?39:40))}this.set(fx+6,vy+1,fz,7);this.set(fx+6,vy+1,fz+5,7)}
+   house(vx+3,vz+15,vy,7,6,"n","dark");cellar(vx+3,vz+15,vy,7,6);
+   house(vx+15,vz+15,vy,6,6,"n","cherry");
+   house(vx+16,vz+3,vy,5,6,"n","oak");
+   {const tx=vx-20,tz=vz+5;for(let yy=vy;yy<=vy+7;yy++)for(let a=0;a<3;a++)for(let b=0;b<3;b++){const e=a!==1||b!==1;this.set(tx+a,yy,tz+b,e&&yy<vy+7?(a!==1&&b!==1?4:yy>vy+1&&yy<vy+6?0:6):6)}
+    for(let a=-1;a<=3;a++)for(let b=-1;b<=3;b++)if(a<0||a>2||b<0||b>2){this.set(tx+a,vy+7,tz+b,6);if(a===-1||a===3||b===-1||b===3)this.set(tx+a,vy+8,tz+b,(a+b)%2?4:0)}this.set(tx+1,vy+8,tz+1,7)}
+   // secret cellars under two of the old houses too
+   if(Math.random()<.7)cellar(vx-9,vz-9,vy,6,6);if(Math.random()<.5)cellar(vx+3,vz+5,vy,7,6);
+   for(let i=-20;i<=20;i+=5)for(const s of[-1,1]){const X=vx+i,Z=vz+s*2;if(!this.get(X,vy+1,Z)&&Math.abs(i)>3){this.set(X,vy+1,Z,4);this.set(X,vy+2,Z,7)}}}
   // a ruined tower with something shiny on top
   if(!wild&&P(.22))for(let t=0;t<200;t++){const x=randi(6,S-7),z=randi(6,S-7),h=H(x,z);if(h<=this.SEA+1||(best&&Math.hypot(x-best.x,z-best.z)<20))continue;
    const top=h+9;for(let y=h;y<=top;y++)for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++){const edge=Math.abs(i)===2||Math.abs(j)===2;if(!edge){if(y>h)this.set(x+i,y,z+j,0);continue}
