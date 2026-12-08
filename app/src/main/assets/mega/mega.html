@@ -39463,7 +39463,7 @@ const Voxel={
   hudTitle("VOXELCRAFT","");
   this.scene=new THREE.Scene();this._skyD=new THREE.Color(0x8cc4ff);this._skyN=new THREE.Color(0x05081a);this._skyC=new THREE.Color(0x8cc4ff);
   this.scene.background=this._skyC;this.scene.fog=new THREE.Fog(this._skyC,24,62);
-  this.camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.05,200);this.camera.rotation.order='YXZ';this.scene.add(this.camera);
+  this.camera=new THREE.PerspectiveCamera(this.optGet().fov,innerWidth/innerHeight,.05,200);this.camera.rotation.order='YXZ';this.scene.add(this.camera);
   this.renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:"high-performance"});this.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.6));this.renderer.setSize(innerWidth,innerHeight);
   this._w=innerWidth;this._h=innerHeight;cv3d.appendChild(this.renderer.domElement);
   this.amb=new THREE.AmbientLight(0xffffff,.55);this.scene.add(this.amb);
@@ -39617,12 +39617,12 @@ const Voxel={
  buildHud(){const h=document.createElement("div");h.id="vxHud";h.innerHTML=
   '<style>#vxHud{position:absolute;inset:0;pointer-events:none;z-index:40;font:600 12px system-ui;color:#fff}'+
   '#vxHud .x{position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px;opacity:.85}#vxHud .x:before,#vxHud .x:after{content:"";position:absolute;background:#fff;mix-blend-mode:difference}#vxHud .x:before{left:8px;top:0;width:2px;height:18px}#vxHud .x:after{top:8px;left:0;height:2px;width:18px}'+
-  '#vxBar{position:absolute;left:50%;transform:translateX(-50%);bottom:6px;display:flex;gap:2px;padding:3px;background:rgba(0,0,0,.45);border:2px solid rgba(0,0,0,.6);border-radius:4px;pointer-events:auto}'+
-  '#vxBar .s{width:38px;height:38px;position:relative;border:2px solid rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center}#vxBar .s.on{border-color:#fff;background:rgba(255,255,255,.18)}#vxBar img{width:28px;height:28px;image-rendering:pixelated}#vxBar .s b,#vxPanel .it b{position:absolute;right:2px;bottom:0;font-size:11px;text-shadow:1px 1px 0 #000}'+
-  '#vxStats{position:absolute;left:50%;transform:translateX(-50%);bottom:56px;display:flex;gap:16px;text-shadow:1px 1px 0 #000}#vxStats .bar{display:flex;gap:1px}#vxStats i{display:block;width:9px;height:9px;border-radius:2px}'+
+  '#vxBar{position:absolute;left:50%;transform:translateX(-50%);bottom:4px;pointer-events:auto;image-rendering:pixelated;background:url(gui/widgets.png) 0 0 no-repeat}#vxBar .s{position:absolute;top:0;height:100%;image-rendering:pixelated}#vxBar .s.on{background:url(gui/widgets.png) 0 -22px no-repeat}#vxBar img{position:absolute;image-rendering:pixelated}#vxBar .s b,#vxPanel .it b{position:absolute;right:2px;bottom:0;font-size:11px;text-shadow:1px 1px 0 #000}'+
+  '#vxStats{position:absolute;left:50%;transform:translateX(-50%);display:block;pointer-events:none}#vxStats i{position:absolute;image-rendering:pixelated;background-image:url(gui/icons.png)}'+
+  '#vxPanel .set{display:flex;flex-direction:column;gap:8px;min-width:250px;font-size:13px}#vxPanel .set label{display:flex;align-items:center;justify-content:space-between;gap:12px}#vxPanel .set input[type=range]{width:140px}#vxPanel .set button{padding:6px 12px;background:#8b8b8b;color:#fff;border:2px solid #373737;font-weight:700}#vxPanel .set button.on{background:#4a8a3a}'+
   '#vxGoal{position:absolute;left:10px;top:calc(60px + var(--safe-top,0px));background:rgba(0,0,0,.4);padding:5px 9px;border-radius:8px;max-width:60%}'+
   '#vxTools{position:absolute;right:10px;top:calc(60px + var(--safe-top,0px));display:flex;gap:6px;pointer-events:auto}#vxTools button{width:40px;height:40px;border-radius:10px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.25);color:#fff;display:flex;align-items:center;justify-content:center}'+
-  '#vxName{position:absolute;left:50%;transform:translateX(-50%);bottom:76px;text-shadow:1px 1px 0 #000;transition:opacity .4s}'+
+  '#vxName{position:absolute;left:50%;transform:translateX(-50%);bottom:104px;text-shadow:1px 1px 0 #000;transition:opacity .4s}'+
   '#vxPanel{position:absolute;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;pointer-events:auto;z-index:60}#vxPanel.on{display:flex}'+
   '#vxPanel .w{background:#c6c6c6;color:#222;border:3px solid #fff;border-right-color:#555;border-bottom-color:#555;padding:10px;max-width:94vw;max-height:80vh;overflow:auto;border-radius:3px}'+
   '#vxPanel h3{margin:2px 0 8px;font-size:14px;display:flex;justify-content:space-between;align-items:center}#vxPanel .g{display:grid;grid-template-columns:repeat(auto-fill,44px);gap:3px;min-width:260px}'+
@@ -39631,24 +39631,60 @@ const Voxel={
   '#vxVig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 58%,rgba(0,0,0,.38) 100%)}#vxPanel .rc{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:12px}#vxPanel .rc img{width:22px;height:22px;image-rendering:pixelated}</style>'+
   '<div id="vxVig"></div><div class="x"></div><div id="vxGoal"></div><div id="vxName"></div><div id="vxStats"></div><div id="vxBar" data-nojoy="1"></div>'+
   '<div id="vxTools" data-nojoy="1"><button data-p="inv"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg></button>'+
-  '<button data-p="fx"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></button><button data-p="craft"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4l6 6-3 3-6-6zM11 7l-8 8 3 3 8-8"/></svg></button></div><div id="vxPanel" data-nojoy="1"></div>';
+  '<button data-p="set"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></button><button data-p="craft"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4l6 6-3 3-6-6zM11 7l-8 8 3 3 8-8"/></svg></button></div><div id="vxPanel" data-nojoy="1"></div>';
   $("gameScreen").appendChild(h);this.hud=h;this.vig=h.querySelector("#vxVig");this.applyFx();
-  h.querySelector("#vxTools").addEventListener("click",e=>{const b=e.target.closest("button");if(b){if(b.dataset.p==="fx"){this.fx=!this.fx;localStorage.setItem("vxFx",this.fx?"1":"0");this.applyFx();toast(this.fx?"✨ Light effects on":"Light effects off")}else this.openPanel(b.dataset.p)}});
+  h.querySelector("#vxTools").addEventListener("click",e=>{const b=e.target.closest("button");if(b)this.openPanel(b.dataset.p)});
   h.querySelector("#vxBar").addEventListener("pointerdown",e=>{const s=e.target.closest(".s");if(s){e.stopPropagation();this.sel=+s.dataset.i;this.refreshHand();this.drawHud()}});
   h.querySelector("#vxPanel").addEventListener("pointerdown",e=>e.stopPropagation())},
- drawHud(){if(!this.hud)return;const bar=this.hud.querySelector("#vxBar");let s="";
-  for(let i=0;i<9;i++){const id=this.hot[i];s+='<div class="s'+(i===this.sel?" on":"")+'" data-i="'+i+'">'+(id?'<img src="'+this.icon(id)+'"><b>'+(this.creative&&this.B[id]?"":(this.inv[id]||0)>1?this.inv[id]:"")+'</b>':"")+'</div>'}
+ drawHud(){if(!this.hud)return;const bar=this.hud.querySelector("#vxBar"),k=Math.round(clamp(innerWidth/440,1.5,2.5)*2)/2,st=this.hud.querySelector("#vxStats");let s="";
+  bar.style.width=182*k+"px";bar.style.height=22*k+"px";bar.style.backgroundSize=256*k+"px "+256*k+"px";
+  for(let i=0;i<9;i++){const id=this.hot[i],on=i===this.sel;s+='<div class="s" data-i="'+i+'" style="left:'+(on?-1:3)*k+'px;width:'+20*k+'px;'+(on?'left:'+(i*20-1)*k+'px;top:'+-1*k+'px;width:'+24*k+'px;height:'+24*k+'px;background:url(gui/widgets.png) 0 '+-22*k+'px/'+256*k+'px '+256*k+'px no-repeat;':'left:'+(i*20+1)*k+'px;')+'">'+(id?'<img src="'+this.icon(id)+'" style="left:'+(on?4:2)*k+'px;top:'+(on?4:3)*k+'px;width:'+16*k+'px;height:'+16*k+'px"><b>'+(this.creative&&this.B[id]?"":(this.inv[id]||0)>1?this.inv[id]:"")+'</b>':"")+'</div>'}
   bar.innerHTML=s;
-  if(this.pl){const hp=Math.max(0,Math.ceil(this.pl.hp)),fd=Math.max(0,Math.ceil(this.pl.food));let a='<div class="bar">',b='<div class="bar">';
-   for(let i=0;i<10;i++){a+='<i style="background:'+(hp>=i*2+2?"#e8302c":hp>=i*2+1?"linear-gradient(90deg,#e8302c 50%,#3a1010 50%)":"#3a1010")+'"></i>';b+='<i style="background:'+(fd>=i*2+2?"#c8782c":fd>=i*2+1?"linear-gradient(90deg,#c8782c 50%,#3a2410 50%)":"#3a2410")+'"></i>'}
-   this.hud.querySelector("#vxStats").innerHTML=this.creative?"":a+'</div>'+b+'</div>'+(this.pl.air<10?'<div class="bar">'+'<i style="background:#7ac8ff;border-radius:50%"></i>'.repeat(Math.max(0,Math.ceil(this.pl.air)))+'</div>':"")}
+  if(this.pl&&!this.creative){const hp=Math.max(0,Math.ceil(this.pl.hp)),fd=Math.max(0,Math.ceil(this.pl.food)),sp=(x,y,w,xx,yy)=>'<i style="left:'+xx*k+'px;top:'+yy*k+'px;width:'+w*k+'px;height:'+w*k+'px;background-size:'+256*k+'px '+256*k+'px;background-position:'+-x*k+'px '+-y*k+'px"></i>';let h="";
+   const sh=this.pl.hp<=6?Math.round(Math.random()*k):0;
+   for(let i=0;i<10;i++){h+=sp(16,0,9,i*8,0+(i%3===0?sh/k:0));if(hp>=i*2+2)h+=sp(52,0,9,i*8,0);else if(hp>=i*2+1)h+=sp(61,0,9,i*8,0);
+    const fx=182-9-i*8;h+=sp(16,27,9,fx,0);if(fd>=i*2+2)h+=sp(52,27,9,fx,0);else if(fd>=i*2+1)h+=sp(61,27,9,fx,0)}
+   if(this.pl.air<10)for(let i=0;i<Math.ceil(this.pl.air);i++)h+=sp(16,18,9,182-9-i*8,-10);
+   st.style.width=182*k+"px";st.style.height=10*k+"px";st.style.bottom=(4+22*k+3)+"px";st.innerHTML=h}else st.innerHTML="";
   const g=this.GOALS[this.goal];this.hud.querySelector("#vxGoal").textContent=g?("◆ "+g[0]+"  "+this.clock()):this.clock();
   const n=this.hud.querySelector("#vxName");n.textContent=this.held()?this.nameOf(this.held()):"";n.style.opacity=1;clearTimeout(this._nt);this._nt=setTimeout(()=>{n.style.opacity=0},1500)},
  openPanel(kind,at){this.menu=kind;this.menuAt=at||this.near();const p=this.hud.querySelector("#vxPanel");p.classList.add("on");this.renderPanel()},
  closePanel(){this.menu=null;this.hud.querySelector("#vxPanel").classList.remove("on")},
  near(){const r={};const px=Math.floor(this.pl.x),py=Math.floor(this.pl.y),pz=Math.floor(this.pl.z);for(let x=-3;x<=3;x++)for(let y=-3;y<=2;y++)for(let z=-3;z<=3;z++){const t=this.get(px+x,py+y,pz+z);if(t===21||t===22)r[t]=1}return r},
  canCraft(r){if(r.at&&!this.menuAt[r.at]&&!this.creative)return false;for(const k in r.i){if(k==="fuel"){if(!this.has(101)&&!this.has(4)&&!this.has(6))return false}else if((this.inv[k]||0)<r.i[k])return false}return true},
- renderPanel(){const p=this.hud.querySelector("#vxPanel"),T=(e,t)=>tr?tr(e,t):e;let h='<div class="w"><div class="tabs"><button data-t="inv" class="'+(this.menu==="inv"?"on":"")+'">'+T("Inventory","Envanter")+'</button><button data-t="craft" class="'+(this.menu==="craft"?"on":"")+'">'+T("Craft","Üret")+'</button><button data-t="x" style="margin-left:auto">✕</button></div>';
+ matOf(t){if([4,6,21,23,39,40].includes(t))return"wood";if([9,14,41].includes(t))return"sand";if([1,2,5,8,30,31,38,11].includes(t))return"grass";if(t===46)return"snow";if(t===19)return"glass";return"stone"},
+ /* block sounds: filtered noise shaped like the material */
+ sfx(mat,vol,dur){const AC=window.__AC;if(!AC||!this.optGet().snd)return;try{if(AC.state==="suspended")AC.resume();
+  if(!this._nb){const n=AC.sampleRate,b=AC.createBuffer(1,n,n),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;this._nb=b}
+  const t=AC.currentTime,src=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();src.buffer=this._nb;src.playbackRate.value=.8+Math.random()*.4;
+  const M={stone:["bandpass",1500,4,.5],wood:["bandpass",520,3,.55],sand:["highpass",2600,.7,.25],grass:["lowpass",1100,.8,.4],snow:["lowpass",1800,.6,.3],glass:["highpass",3800,2,.35]}[mat]||["bandpass",1200,2,.4];
+  f.type=M[0];f.frequency.value=M[1]*(.85+Math.random()*.3);f.Q.value=M[2];g.gain.setValueAtTime(M[3]*vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  src.connect(f);f.connect(g);g.connect(AC.destination);src.start(t,Math.random()*.5);src.stop(t+dur+.02);
+  if(mat==="wood"||mat==="stone"){const o=AC.createOscillator(),g2=AC.createGain();o.type="triangle";o.frequency.setValueAtTime(mat==="wood"?180:120,t);o.frequency.exponentialRampToValueAtTime(60,t+dur*.6);g2.gain.setValueAtTime(.12*vol,t);g2.gain.exponentialRampToValueAtTime(.001,t+dur*.6);o.connect(g2);g2.connect(AC.destination);o.start(t);o.stop(t+dur)}}catch(e){}},
+ /* ambience: now and then a far-off, uneasy sound; deeper and stranger underground and at night */
+ ambTick(dt){const o=this.optGet(),AC=window.__AC;if(!o.amb||!AC||this.menu)return;this._ambT=this._ambT==null?rand(15,30):this._ambT-dt;if(this._ambT>0)return;
+  const P=this.pl,under=P.y<this.top(Math.floor(P.x),Math.floor(P.z))-3,night=Math.sin(this.time/this.DAYLEN*Math.PI*2)<0;this._ambT=under?rand(14,35):night?rand(25,55):rand(45,110);
+  try{const t=AC.currentTime,out=AC.createGain(),dl=AC.createDelay(2),fb=AC.createGain();out.gain.value=.5;dl.delayTime.value=.37;fb.gain.value=under?.55:.35;out.connect(AC.destination);out.connect(dl);dl.connect(fb);fb.connect(dl);dl.connect(AC.destination);
+   const kind=under?pick(["drone","knock","drone","whisper"]):night?pick(["chime","drone","knock"]):pick(["chime","wind"]);
+   const osc=(type,f0,f1,a,d,v)=>{const x=AC.createOscillator(),g=AC.createGain();x.type=type;x.frequency.setValueAtTime(f0,t+a);x.frequency.linearRampToValueAtTime(f1,t+a+d);g.gain.setValueAtTime(.0001,t+a);g.gain.linearRampToValueAtTime(v,t+a+d*.4);g.gain.linearRampToValueAtTime(.0001,t+a+d);x.connect(g);g.connect(out);x.start(t+a);x.stop(t+a+d+.05)};
+   const nz=(a,d,ft,ff,v)=>{if(!this._nb)this.sfx("stone",0,.01);const sr=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();sr.buffer=this._nb;sr.loop=true;f.type=ft;f.frequency.value=ff;g.gain.setValueAtTime(.0001,t+a);g.gain.linearRampToValueAtTime(v,t+a+d*.5);g.gain.linearRampToValueAtTime(.0001,t+a+d);sr.connect(f);f.connect(g);g.connect(out);sr.start(t+a);sr.stop(t+a+d+.05)};
+   if(kind==="drone"){const b=rand(42,62);osc("sine",b,b*.94,0,7,.16);osc("sine",b*1.5,b*1.41,.5,6.5,.06);osc("triangle",b*2.01,b*1.89,1,5,.03);nz(0,7,"lowpass",220,.05)}
+   else if(kind==="knock"){for(let i=0;i<3;i++){const a=i*.45+Math.random()*.1;nz(a,.18,"lowpass",260,.35);osc("sine",90,50,a,.2,.12)}}
+   else if(kind==="whisper"){nz(0,3,"bandpass",2400,.05);nz(.6,2.4,"bandpass",1700,.04)}
+   else if(kind==="wind"){nz(0,6,"lowpass",500,.07)}
+   else{const sc=[0,3,7,10,6,1],r=rand(300,420);for(let i=0;i<4;i++){const n=sc[(Math.random()*sc.length)|0];osc("triangle",r*Math.pow(2,n/12),r*Math.pow(2,n/12)*.995,i*.7,1.6,.045)}}}catch(e){}},
+ optGet(){if(!this.opt){let o={};try{o=JSON.parse(localStorage.getItem("vxOpt")||"{}")}catch(e){}this.opt=Object.assign({fov:85,snd:1,amb:1,sens:1},o)}return this.opt},
+ optSave(){try{localStorage.setItem("vxOpt",JSON.stringify(this.opt))}catch(e){}},
+ optApply(){const o=this.optGet();if(this.camera){this.camera.fov=o.fov;this.camera.updateProjectionMatrix()}},
+ renderSet(p,T){const o=this.optGet(),B=(k,on,a,b)=>'<label>'+a+'<button data-o="'+k+'" class="'+(on?"on":"")+'">'+(on?T("On","Açık"):T("Off","Kapalı"))+'</button></label>';
+  p.innerHTML='<div class="w"><h3>'+T("Settings","Ayarlar")+'<button data-o="x">✕</button></h3><div class="set">'+
+   '<label>'+T("Field of view","Görüş alanı")+' <b id="vxFovV">'+o.fov+'</b><input type="range" min="60" max="110" value="'+o.fov+'" data-r="fov"></label>'+
+   '<label>'+T("Look speed","Bakış hızı")+' <b id="vxSensV">'+o.sens.toFixed(1)+'</b><input type="range" min="0.4" max="2.5" step="0.1" value="'+o.sens+'" data-r="sens"></label>'+
+   B("fx",this.fx,T("Shadows and light","Gölge ve ışık"))+B("snd",o.snd,T("Sounds","Sesler"))+B("amb",o.amb,T("Ambience","Ortam sesleri"))+'</div></div>';
+  p.oninput=e=>{const r=e.target.dataset.r;if(!r)return;o[r]=+e.target.value;if(r==="fov"){p.querySelector("#vxFovV").textContent=o.fov;this.optApply()}else p.querySelector("#vxSensV").textContent=o.sens.toFixed(1);this.optSave()};
+  p.onclick=e=>{const b=e.target.closest("[data-o]");if(!b)return;const k=b.dataset.o;if(k==="x"){this.closePanel();return}
+   if(k==="fx"){this.fx=!this.fx;localStorage.setItem("vxFx",this.fx?"1":"0");this.applyFx()}else{o[k]=o[k]?0:1;this.optSave()}this.renderSet(p,T)}},
+ renderPanel(){const p=this.hud.querySelector("#vxPanel"),T=(e,t)=>typeof tr==="function"?tr(e,t):e;if(this.menu==="set"){this.renderSet(p,T);return}let h='<div class="w"><div class="tabs"><button data-t="inv" class="'+(this.menu==="inv"?"on":"")+'">'+T("Inventory","Envanter")+'</button><button data-t="craft" class="'+(this.menu==="craft"?"on":"")+'">'+T("Craft","Üret")+'</button><button data-t="x" style="margin-left:auto">✕</button></div>';
   if(this.menu==="inv"){const ids=this.creative?Object.keys(this.B).map(Number).filter(i=>i!==13&&i!==10&&i!==37).concat(Object.keys(this.I).map(Number)):Object.keys(this.inv).map(Number);
    h+='<div class="g">'+ids.map(id=>'<div class="it'+(this.hot[this.sel]===id?" sel":"")+'" data-id="'+id+'" title="'+this.nameOf(id)+'"><img src="'+this.icon(id)+'"><b>'+(this.creative?"":this.inv[id]>1?this.inv[id]:"")+'</b></div>').join("")+'</div>';
    h+='<div class="row"><button data-t="creative">'+(this.creative?T("Survival","Hayatta kalma"):T("Creative","Yaratıcı"))+'</button><button data-t="new">'+T("New world","Yeni dünya")+'</button></div>'}
@@ -39663,7 +39699,7 @@ const Voxel={
  clock(){const f=(this.time/this.DAYLEN+.25)%1;const m=Math.floor(f*1440);return String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0")+(this.wx&&this.wx.k>.1?(this.wx.snowy?" ❄":this.wx.s==="storm"?" ⛈":" 🌧"):"")},
  /* ---------- first-person hand ---------- */
  refreshHand(){if(!this.hand)return;while(this.hand.children.length){const o=this.hand.children[0];this.hand.remove(o);if(o.geometry)o.geometry.dispose()}
-  const id=this.held();if(!id){this.mpart(this.hand,"steve",64,64,4,12,4,40,16,2,-2,-3,0,-1.25,0,-.15);return}
+  const id=this.held();if(!id){this.mpart(this.hand,"steve",64,64,4,12,4,40,16,2,-4.5,-2,0,1.3,.15,.2);return}
   const B=this.B[id];if(B&&!B.cross){const g=new THREE.BoxGeometry(.26,.26,.26);const uv=g.attributes.uv;const fT=[B.t[1]??B.t[0],B.t[1]??B.t[0],B.t[0],B.t[2]??B.t[0],B.t[1]??B.t[0],B.t[1]??B.t[0]];
    for(let f=0;f<6;f++){const t=fT[f],u0=(t%16)/16,v1=1-(t>>4)/16;for(let k=0;k<4;k++){const i=f*4+k;uv.setXY(i,u0+uv.getX(i)/16,v1-1/16+uv.getY(i)/16)}}
    const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({map:this.atlas,alphaTest:.5}));m.rotation.set(.2,.7,0);this.hand.add(m)}
@@ -39715,7 +39751,7 @@ const Voxel={
    P(6,8,6,0,9,0,8,0,0,Q);P(4,6,3,0,0,0,13,4.5);P(4,2,2,14,0,0,13.5,7.5);P(2,2,2,14,4,0,11,6.5);P(1,4,6,24,13,-3.5,9,0);P(1,4,6,24,13,3.5,9,0);
    for(const[a,b]of[[-2,-1],[2,-1],[-2,1],[2,1]])this.mleg(g,T,64,32,3,5,3,26,0,a,5,b*.1)}
   else if(kind==="villager"){const T="villager",P=(...a)=>this.mpart(g,T,64,64,...a);
-   P(8,12,6,16,20,0,18,0);P(8,18,6,0,38,0,15,0,1);P(8,10,8,0,0,0,29,0);P(2,4,2,24,0,0,27,5);P(8,4,4,40,38,0,20,3,0,-.75);
+   P(8,12,6,16,20,0,18,0);P(8,18,6,0,38,0,15,0,1);P(8,10,8,0,0,0,29,0);P(2,4,2,24,0,0,27,5);P(8,4,4,40,38,0,20,4,2.6,-.75);
    this.mleg(g,T,64,64,4,12,4,0,22,-2,12,0);this.mleg(g,T,64,64,4,12,4,0,22,2,12,0);g.scale.setScalar(.9)}
   else if(kind==="wraith"){const T="zombie",P=(...a)=>this.mpart(g,T,64,64,...a);
    P(8,8,8,0,0,0,28,0);P(8,12,4,16,16,0,18,0);
@@ -39918,10 +39954,10 @@ const Voxel={
  /* ---------- player ---------- */
  collide(x,y,z){const r=.3;for(let bx=Math.floor(x-r);bx<=Math.floor(x+r);bx++)for(let bz=Math.floor(z-r);bz<=Math.floor(z+r);bz++)for(let by=Math.floor(y-1.62);by<=Math.floor(y+.15);by++)if(this.solidAt(bx,by,bz))return true;return false},
  damage(n){if(this.creative||this.pl.hurt>0)return;this.pl.hp-=n;this.pl.hurt=.6;beep(180,60,.18,'sawtooth',.08);try{cv3d.style.boxShadow='inset 0 0 140px rgba(255,0,0,.55)';clearTimeout(this._ft);this._ft=setTimeout(()=>{cv3d.style.boxShadow=''},220)}catch(e){}if(this.pl.hp<=0)this.respawn();this.drawHud()},
- respawn(){const p=this.findSpawn();Object.assign(this.pl,{x:p.x,y:p.y,z:p.z,vy:0,hp:20,food:Math.max(this.pl.food,12),hurt:2,fallY:p.y,air:10});toast(tr?tr("You died","Öldün"):"You died");this.drawHud()},
+ respawn(){const p=this.findSpawn();Object.assign(this.pl,{x:p.x,y:p.y,z:p.z,vy:0,hp:20,food:Math.max(this.pl.food,12),hurt:2,fallY:p.y,air:10});toast(typeof tr==="function"?tr("You died","Öldün"):"You died");this.drawHud()},
  touchDown(e){this._td={t:performance.now(),moved:0}},
  touchUp(ok){const d=this._td;this._td=null;this._hold=false;if(ok&&d&&!d.held&&d.moved<14&&performance.now()-d.t<320&&!this.menu)this._tap=true},
- dragLook(dx,dy){if(this._td)this._td.moved+=Math.abs(dx)+Math.abs(dy);if(!this.pl||this.menu)return;this.pl.yaw-=dx*.0055;this.pl.pitch=clamp(this.pl.pitch-dy*.0055,-1.5,1.5)},
+ dragLook(dx,dy){if(this._td)this._td.moved+=Math.abs(dx)+Math.abs(dy);if(!this.pl||this.menu)return;const k=.0055*this.optGet().sens;this.pl.yaw-=dx*k;this.pl.pitch=clamp(this.pl.pitch-dy*k,-1.5,1.5)},
  explode(x,y,z){beep(80,30,.5,"sawtooth",.15);for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++)for(let k=-3;k<=3;k++){if(i*i+j*j+k*k>10)continue;const t=this.get(x+i,y+j,z+k);if(!t||t===13||t===25)continue;if(t===24){this.tnts.push({x:x+i,y:y+j,z:z+k,t:.4+Math.random()*.4})}this.set(x+i,y+j,z+k,0);if(Math.random()<.25&&this.B[t]&&!this.B[t].liquid)this.give(this.B[t].drop!=null?this.B[t].drop||t:t,1)}
   const d=Math.hypot(this.pl.x-x-.5,this.pl.y-1-y,this.pl.z-z-.5);if(d<6){this.pl.hurt=0;this.damage(Math.round((6-d)*3));this.pl.vy=7}
   for(const list of[this.mobs,this.animals])for(const m of list.slice()){const dd=m.mesh.position.distanceTo(new THREE.Vector3(x,y,z));if(dd<6)this.hurtEnt(m,list,Math.round((6-dd)*4))}},
@@ -39935,7 +39971,7 @@ const Voxel={
    if(mz){if(!this.collide(P.x,P.y,P.z+mz))P.z+=mz;else blocked=true}
    // walking into a one-block step hops up it
    if(blocked&&P.onGround&&!this.collide(P.x+mx*4,P.y+1.05,P.z+mz*4))P.vy=7.6;
-   if((mx||mz)&&P.onGround){this.stepT=(this.stepT||0)-dt;if(this.stepT<=0){this.stepT=.38;beep(90,60,.04,'triangle',.02)}}}
+   if((mx||mz)&&P.onGround){this.stepT=(this.stepT||0)-dt;if(this.stepT<=0){this.stepT=.38;this.sfx(this.matOf(this.get(P.x,P.y-1.7,P.z)),.22,.07)}}}
   const jumpHeld=IN.act.c;
   if(inWater){P.vy=Math.max(P.vy-9*dt,-3);if(jumpHeld)P.vy=3.2}else{if(jumpHeld&&P.onGround){P.vy=7.8;P.onGround=false}P.vy=Math.max(P.vy-25*dt,-40)}
   const ny=P.y+P.vy*dt;if(!this.collide(P.x,ny,P.z)){P.y=ny;P.onGround=false}else{if(P.vy<0){P.onGround=true;const fall=P.fallY-P.y;if(fall>3.6&&!inWater)this.damage(Math.floor(fall-3));P.y=Math.floor(P.y-1.62)+1.62+0.0001;if(this.collide(P.x,P.y,P.z))P.y=ny-P.vy*dt}P.vy=0}
@@ -39955,11 +39991,11 @@ const Voxel={
    if(hit&&hit.ent){if(!this._aLatch){this._aLatch=true;this.hurtEnt(hit.ent,hit.list,this.swordDmg())}}
    else if(hit&&hit.t!=null){const key=hit.x+","+hit.y+","+hit.z;if(this.mineAt!==key){this.mineAt=key;this.mineT=0}
     const B=this.B[hit.t],need=B.tier||0,tier=this.pickTier();let time=B.h<0?Infinity:B.h*(need&&tier<need?5:1)/(tier&&need?[1,2,4,6,8][tier]:1)*.75;if(this.creative)time=.12;
-    this.mineT+=dt;const st=Math.min(9,Math.floor(this.mineT/time*10));this.crackMesh.visible=time>.06;this.crackMesh.material=this.crack[st];this.crackMesh.position.set(hit.x+.5,hit.y+.5,hit.z+.5);
+    this.mineT+=dt;this._digT=(this._digT||0)-dt;if(this._digT<=0&&time>.06){this._digT=.24;this.sfx(this.matOf(hit.t),.45,.09)}const st=Math.min(9,Math.floor(this.mineT/time*10));this.crackMesh.visible=time>.06;this.crackMesh.material=this.crack[st];this.crackMesh.position.set(hit.x+.5,hit.y+.5,hit.z+.5);
     if(this.mineT>=time){this.crackMesh.visible=false;this.mineAt=null;this.set(hit.x,hit.y,hit.z,0);
      if(hit.t===24){this.tnts.push({x:hit.x,y:hit.y,z:hit.z,t:3})}
      else if(!this.creative&&!(need&&tier<need)){let d=B.drop!=null?B.drop:hit.t;if(hit.t===5&&Math.random()<.06)d=Math.random()<.5?107:38;if(hit.t===31&&Math.random()<.1)d=38;if(d)this.give(d,1)}
-     beep(hit.t===3||hit.t===12?160:hit.t===4||hit.t===6?220:300,90,.08,'square',.05);this.checkGoals()}}
+     this.sfx(this.matOf(hit.t),1,.22);this.checkGoals()}}
    else{this.mineAt=null;this.crackMesh.visible=false}}
   else{this._aLatch=false;this.mineAt=null;this.crackMesh.visible=false;this.swing=Math.max(0,this.swing-dt*8)}
   // B: use / place / eat
@@ -39972,8 +40008,8 @@ const Voxel={
    else if(h&&this.B[h]&&hit&&hit.t!=null&&(this.inv[h]||this.creative)){const pv=hit.prev,ex=this.get(pv.x,pv.y,pv.z);
     if(!ex||this.B[ex]?.liquid||this.B[ex]?.cross&&ex!==7){const inP=Math.abs(pv.x+.5-P.x)<.8&&Math.abs(pv.z+.5-P.z)<.8&&pv.y+1>P.y-1.62&&pv.y<P.y+.2;
      const okC=!this.B[h].cross||this.solidAt(pv.x,pv.y-1,pv.z);
-     if((!inP||this.B[h].cross)&&okC&&this.take(h,1)){this.set(pv.x,pv.y,pv.z,h);this.swing=1;beep(130,90,.07,'square',.05);this.checkGoals()}}}}
-  this.heroTick(dt);
+     if((!inP||this.B[h].cross)&&okC&&this.take(h,1)){this.set(pv.x,pv.y,pv.z,h);this.swing=1;this.sfx(this.matOf(h),.8,.12);this.checkGoals()}}}}
+  this.heroTick(dt);this.ambTick(dt);
   if(this.dungeons&&!this.creative)for(const D of this.dungeons)if(!D.spawned&&Math.hypot(P.x-D.x,P.z-D.z)<13&&Math.abs(P.y-D.y)<8){D.spawned=true;for(let i=0;i<3;i++)this.spawnAt(Math.floor(D.x)+(i-1),D.y,Math.floor(D.z)+(i%2),i===2?"crawler":"wraith")}
   // TNT
   for(const t of this.tnts.slice()){t.t-=dt;if(t.t<=0){this.tnts.splice(this.tnts.indexOf(t),1);this.explode(t.x,t.y,t.z)}}
