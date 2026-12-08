@@ -717,11 +717,16 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                             val cam = path.contains("/dcim/", true) || path.contains("/camera/", true)
                             // a picture just downloaded (the Download folder) is offered the same way
                             // (directly in the Download folder: what a zip is unpacked into is a folder of its own, those pictures are not offered)
-                            val down = java.io.File(path).parentFile?.name.equals("Download", true) == true
+                            // (also an app's own folder in it, Download/Telegram, Download/Pulse; and pictures saved into Pictures by an app: Pictures/Instagram, Pictures/Telegram)
+                            val pl = path.lowercase(Locale.ROOT)
+                            val dIdx = pl.indexOf("/download/")
+                            val down = (dIdx >= 0 && pl.substring(dIdx + 10).count { it == '/' } <= 1) || (pl.contains("/pictures/") && !shot)
+                            // a downloaded or saved file keeps the date the server or the sender gave it (often days old): it counts from when it reached the phone
+                            val ageD = nowS - c.getLong(2)
                             // only what is new: a picture made in the last moments, never the older ones of the gallery
                             // (when the keyboard comes up, e.g. back from the camera or from the recent apps, a wider look: a photo made in the last quarter of an hour)
-                            if (shot && age <= (if (fromStart) 180 else 45) || cam && age <= (if (fromStart) 900 else 30) || down && age <= (if (fromStart) 180 else 45)) {
-                                out += Triple(c.getLong(0), age, path)
+                            if (shot && age <= (if (fromStart) 180 else 45) || cam && age <= (if (fromStart) 900 else 30) || down && ageD <= (if (fromStart) 180 else 45)) {
+                                out += Triple(c.getLong(0), if (down && !shot && !cam) ageD else age, path)
                                 if (!shot && (down || cam)) plainIds += c.getLong(0)
                             }
                         }
@@ -747,7 +752,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         if (hit.second > (if (fromStart) 900 else 40)) return
         val file = java.io.File(hit.third)
         // pictures of the same kind taken together wait as one stack: one tap sends them all
-        fun kind(p: String) = if (p.contains("/dcim/", true) || p.contains("/camera/", true)) 1 else if (p.contains("/download", true)) 2 else 0
+        fun kind(p: String) = if (p.contains("/dcim/", true) || p.contains("/camera/", true)) 1 else if (p.contains("/download", true) || p.contains("/pictures/", true)) 2 else 0
         val same = batchPaths.filter { kind(it) == kind(hit.third) }.map { java.io.File(it) }.filter { it.isFile && it.length() > 0 }
         // many pictures at once that are not from the camera or a screenshot (a zip opened, a folder copied) are not a thing to paste: nothing shows in the bar
         if (kind(hit.third) == 2 && same.size > 5) return
@@ -810,7 +815,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 val q = android.os.Bundle().apply {
                     putStringArray(android.content.ContentResolver.QUERY_ARG_SORT_COLUMNS, arrayOf(android.provider.MediaStore.Video.Media.DATE_MODIFIED))
                     putInt(android.content.ContentResolver.QUERY_ARG_SORT_DIRECTION, android.content.ContentResolver.QUERY_SORT_DIRECTION_DESCENDING)
-                    putInt(android.content.ContentResolver.QUERY_ARG_LIMIT, 4)
+                    putInt(android.content.ContentResolver.QUERY_ARG_LIMIT, 6)
                 }
                 var out: Triple<Long, String, String>? = null
                 (if (android.os.Build.VERSION.SDK_INT >= 26) contentResolver.query(V, cols, q, null)
@@ -850,17 +855,18 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         val hit = withContext(Dispatchers.IO) {
             // the whole file list first (a file made in any folder), the Downloads list when the phone does not show that one
             listOf(android.provider.MediaStore.Files.getContentUri("external"), android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI).firstNotNullOfOrNull { D -> runCatching {
-                val cols = arrayOf(android.provider.MediaStore.Downloads._ID, android.provider.MediaStore.Downloads.DISPLAY_NAME, android.provider.MediaStore.Downloads.DATE_MODIFIED, android.provider.MediaStore.Downloads.MIME_TYPE, android.provider.MediaStore.Downloads.DATA, android.provider.MediaStore.Downloads.SIZE)
+                val cols = arrayOf(android.provider.MediaStore.Downloads._ID, android.provider.MediaStore.Downloads.DISPLAY_NAME, android.provider.MediaStore.Downloads.DATE_MODIFIED, android.provider.MediaStore.Downloads.MIME_TYPE, android.provider.MediaStore.Downloads.DATA, android.provider.MediaStore.Downloads.SIZE, android.provider.MediaStore.Downloads.DATE_ADDED)
                 val q = android.os.Bundle().apply {
-                    putStringArray(android.content.ContentResolver.QUERY_ARG_SORT_COLUMNS, arrayOf(android.provider.MediaStore.Downloads.DATE_MODIFIED))
+                    putStringArray(android.content.ContentResolver.QUERY_ARG_SORT_COLUMNS, arrayOf(android.provider.MediaStore.Downloads.DATE_ADDED))
                     putInt(android.content.ContentResolver.QUERY_ARG_SORT_DIRECTION, android.content.ContentResolver.QUERY_SORT_DIRECTION_DESCENDING)
-                    putInt(android.content.ContentResolver.QUERY_ARG_LIMIT, 4)
+                    putInt(android.content.ContentResolver.QUERY_ARG_LIMIT, 6)
                 }
                 var out: Triple<Long, String, String>? = null
                 contentResolver.query(D, cols, q, null)?.use { c ->
                     while (c.moveToNext() && out == null) {
                         val id = c.getLong(0); val name = c.getString(1).orEmpty(); val mime = c.getString(3) ?: "application/octet-stream"; val path = c.getString(4).orEmpty()
-                        val age = System.currentTimeMillis() / 1000 - c.getLong(2)
+                        // a download keeps the server's date as its "modified" time: the time it reached the phone counts
+                        val age = System.currentTimeMillis() / 1000 - maxOf(c.getLong(2), c.getLong(6))
                         // pictures and videos have their own lookups; half-written downloads and Pulse's own temporary files are left alone
                         val partial = name.startsWith(".") || name.startsWith("temp_") || listOf(".part", ".crdownload", ".tmp", ".pending").any { name.endsWith(it, true) }
                         if (id !in filesTaken && age in 0..60 && !partial && !mime.startsWith("image/") && !mime.startsWith("video/") && c.getLong(5) > 0 && java.io.File(path).isFile) out = Triple(id, path, mime)

@@ -1829,13 +1829,13 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     if (about) WinAlert(onDismissRequest = { about = false }, title = { Text("Pulse Files") },
         text = { Text(tr("Files for Pulse. Browse, search, archives, bookmarks.", "Pulse için dosyalar. Gezin, arayın, arşivler, yer imleri."), color = T.sub, fontSize = 13.sp) },
         confirmButton = { TextButton({ about = false }) { Text(tr("Close", "Kapat")) } })
-    viewing?.let { f -> FileViewer(f, { openFile(it) }) { viewing = null } }
-
     arc?.let { r ->
         ArchiveHost(r, { arc = null }, { note = it }, { refresh++ }) { v ->
             if (v.extension.lowercase() in TEXT_EXT || v.extension.lowercase() in IMAGE_EXT) viewing = v else Downloads.openFile(ctx, v)
         }
     }
+    // after the archive window, so a picture opened from inside a zip / 7z shows above that window
+    viewing?.let { f -> FileViewer(f, { openFile(it) }) { viewing = null } }
 
     // the Windows looks: the same Properties window as the desktop's (General, Security, Details tabs)
     // hide: which way, as a small window of its own (and "show again" when it is hidden)

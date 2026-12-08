@@ -873,6 +873,53 @@ private fun AddDialog(files: List<File>, dir: File, onClose: () -> Unit, onNote:
         dismissButton = { TextButton(onClose) { Text(tr("Cancel", "Vazgeç")) } })
 }
 
+private val ARC_IMG = setOf("jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "heif")
+private val arcThumbGate = kotlinx.coroutines.sync.Semaphore(2)
+
+/** A small picture of one image inside an archive: a plain zip is read straight at that entry, other kinds (7z, rar, tar, a locked zip) are walked to it. */
+private suspend fun arcThumb(ctx: android.content.Context, f: File, path: String, size: Long): androidx.compose.ui.graphics.ImageBitmap? = withContext(Dispatchers.IO) {
+    if (size > (25L shl 20)) return@withContext null
+    arcThumbGate.acquire()
+    try {
+        runCatching {
+            val out = File(ctx.cacheDir, "arc/t/${(f.path + "|" + path).hashCode().toUInt()}.${path.substringAfterLast('.', "img")}")
+            if (!out.isFile || out.length() == 0L) {
+                out.parentFile?.mkdirs()
+                val fast = kindOf(f) == "zip" && !isEncryptedZip(f) && runCatching {
+                    java.util.zip.ZipFile(f).use { z -> val e = z.getEntry(path); if (e == null) false else { z.getInputStream(e).use { i -> out.outputStream().use { i.copyTo(it) } }; true } }
+                }.getOrDefault(false)
+                if (!fast && !archiveExtractOne(f, path, out)) return@runCatching null
+            }
+            val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            android.graphics.BitmapFactory.decodeFile(out.path, o)
+            var k = 1; while (o.outWidth / (k * 2) >= 96 && o.outHeight / (k * 2) >= 96) k *= 2
+            val b = android.graphics.BitmapFactory.decodeFile(out.path, android.graphics.BitmapFactory.Options().apply { inSampleSize = k })
+                ?: if (android.os.Build.VERSION.SDK_INT >= 28) android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(out)) { d, info, _ ->
+                    d.setTargetSampleSize(maxOf(1, maxOf(info.size.width, info.size.height) / 128)); d.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE } else null
+            b?.asImageBitmap()
+        }.getOrNull()
+    } finally { arcThumbGate.release() }
+}
+
+/** A file inside an archive: a picture shows its own thumbnail. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun ArcFileRow(f: File, path: String, size: Long, name: String, sub: String, onClick: () -> Unit, onLong: () -> Unit) {
+    val ctx = LocalContext.current
+    val img = name.substringAfterLast('.', "").lowercase() in ARC_IMG
+    val thumb by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, f, path) { if (img && FilesPrefs.thumbs) value = arcThumb(ctx, f, path, size) }
+    Row(Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLong).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
+            val t = thumb
+            if (t != null) Image(t, null, Modifier.size(34.dp).clip(RoundedCornerShape(6.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            else PIcon(if (img) "image" else "filetypes", Look.accent, 20.dp)
+        }
+        Spacer(Modifier.width(10.dp))
+        Text(name, Modifier.weight(1f), color = T.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (sub.isNotEmpty()) Text(sub, color = T.sub, fontSize = 11.sp)
+    }
+}
+
 @Composable
 private fun ArcRow(icon: String, name: String, sub: String, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1086,12 +1133,13 @@ private fun ArcBrowser(f: File, onClose: () -> Unit, onNote: (String) -> Unit, o
                         // shortcut: only the first 400 rows of a folder are drawn, a lazy list is the upgrade
                         else -> rows.take(400).forEach { r ->
                             val sub = (if (r.dir) "" else Guard.gb(r.size) + "  ") + (if (r.time > 0) fmt.format(Date(r.time)) else "")
-                            ArcRow(if (r.dir) "folder" else "filetypes", r.name, sub.trim()) {
-                                val p = cwd + r.name
-                                if (r.dir) cwd = "$p/"
-                                else if (r.name.endsWith(".apk", true)) toCache(p) { out -> if (out != null) apk = out else onNote(tr("Could not read the entry", "Öğe okunamadı")) }
-                                else pick = p
-                            }
+                            val p = cwd + r.name
+                            if (r.dir) ArcRow("folder", r.name, sub.trim()) { cwd = "$p/" }
+                            // a file opens straight away (a picture, a text, a video in the viewer); holding it offers View / Extract
+                            else ArcFileRow(f, p, r.size, r.name, sub.trim(), onClick = {
+                                if (r.name.endsWith(".apk", true)) toCache(p) { out -> if (out != null) apk = out else onNote(tr("Could not read the entry", "Öğe okunamadı")) }
+                                else toCache(p) { out -> if (out != null) onView(out) else onNote(tr("Could not read the entry", "Öğe okunamadı")) }
+                            }, onLong = { pick = p })
                         }
                     }
                     if (rows.size > 400) Text("+${rows.size - 400}", color = T.sub, fontSize = 11.sp)
