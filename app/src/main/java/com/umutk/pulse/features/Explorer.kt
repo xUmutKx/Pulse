@@ -205,6 +205,8 @@ object FilesLaunch {
 
 /** When set, tapping a file hands it to this callback instead of opening it (the Office "Open file" picker). */
 val LocalFilePick = androidx.compose.runtime.staticCompositionLocalOf<((File) -> Unit)?> { null }
+/** The picker of an app that takes several files: the selection is handed back in one go with the check at the top. */
+val LocalFilePickMany = androidx.compose.runtime.staticCompositionLocalOf<((List<File>) -> Unit)?> { null }
 /** True when Files is open as another app's file picker: any file can be picked, not only documents. */
 val LocalPickAny = androidx.compose.runtime.staticCompositionLocalOf { false }
 /** The kind of file the asking app wants (all pictures, a PDF ...), or null for any: the other files are greyed out and cannot be picked. */
@@ -460,6 +462,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     var bulkRepl by remember { mutableStateOf("") }
     var newExt by remember { mutableStateOf("docx") }
     val filePick = LocalFilePick.current
+    val filePickMany = LocalFilePickMany.current
     val pickAny = LocalPickAny.current
     val pickMime = LocalPickMime.current
     var note by remember { mutableStateOf("") }
@@ -938,6 +941,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                 DenseSelSquare(T.sub, { sel = emptySet() }) { ExIcon("close", T.sub, 24.dp) }
                 Text("${sel.size}", (if (FilesPrefs.selIcons) Modifier.padding(start = 4.dp, end = 8.dp) else Modifier.weight(1f).padding(start = 4.dp)), color = T.text, fontSize = 11.sp, maxLines = 1)
                 DenseSelSquare(T.text, { sel = shown.map { it.path }.toSet() }) { ExIcon("selectAll", T.text, 24.dp) }
+                // picking for another app: the check sends every selected file back
+                if (filePickMany != null) { val files = picked.filter { it.isFile && pickMatches(pickMime, it) }; if (files.isNotEmpty()) DenseSelSquare(Look.accent, { filePickMany(files); sel = emptySet() }, big = true) { ExIcon("check", Look.accent, 24.dp) } }
                 // several APKs picked: one button (left of cut) installs them all in one go, in the installer
                 if (picked.size >= 2 && picked.all { it.isFile && it.extension.lowercase() in setOf("apk", "xapk", "apks", "apkm") }) DenseSelSquare(Look.accent, {
                     val i = Intent().setClassName(ctx, "com.umutk.pulse.features.InstallActivity").putStringArrayListExtra("apks", ArrayList(picked.map { it.path })).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

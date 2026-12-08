@@ -26,6 +26,8 @@ class FilePickActivity : ComponentActivity() {
             LookHost(transparent = false, lookId = look.takeIf { it != "app" }) {
                 CompositionLocalProvider(
                     com.umutk.pulse.features.LocalFilePick provides { f: File -> deliver(f) },
+                    // an app that takes several files: a long press starts a selection and the check sends them all
+                    com.umutk.pulse.features.LocalFilePickMany provides (if (intent?.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false) == true) { l: List<File> -> deliverAll(l) } else { l: List<File> -> l.firstOrNull()?.let { deliver(it) } }),
                     com.umutk.pulse.features.LocalPickAny provides true,
                     // the kinds the app asks for: the list it gives (EXTRA_MIME_TYPES), else the one type of the request
                     com.umutk.pulse.features.LocalPickMime provides (intent?.getStringArrayExtra(Intent.EXTRA_MIME_TYPES)?.takeIf { it.isNotEmpty() }?.joinToString(",") ?: intent?.type),
@@ -49,6 +51,16 @@ class FilePickActivity : ComponentActivity() {
         const val STALE_MS = 60_000L
         /** When a picker was last left (0 = never in this process: the first one opens on the Recent files). */
         @Volatile var leftAt = 0L
+    }
+
+    private fun deliverAll(l: List<File>) {
+        val uris = l.mapNotNull { runCatching { FileProvider.getUriForFile(this, "$packageName.files", it) }.getOrNull() }
+        if (uris.isEmpty()) return
+        val out = Intent().setData(uris[0]).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val clip = ClipData.newRawUri(l[0].name, uris[0]); uris.drop(1).forEach { clip.addItem(ClipData.Item(it)) }
+        out.clipData = clip
+        setResult(RESULT_OK, out)
+        finish()
     }
 
     private fun deliver(f: File) {

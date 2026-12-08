@@ -39421,7 +39421,7 @@ const PerlinNoise={
 PerlinNoise.init();
 
 const Voxel={
- a:false,S:64,SH:48,CH:16,SEA:14,DAYLEN:600,
+ a:false,S:96,SH:48,CH:16,SEA:14,DAYLEN:600,
  buttons:{a:"mine",b:"place",c:"jump",jump:"cycle"},
  /* block table: tiles in terrain.png (16x16 grid) for [top, side, bottom], hardness, which pick tier it needs to drop, what it drops */
  B:{
@@ -39437,12 +39437,18 @@ const Voxel={
   38:{n:"Sapling",t:[15],h:0,cross:1},39:{n:"Pumpkin",t:[102,118,102],h:1},40:{n:"Melon",t:[137,136,137],h:1},41:{n:"Sandstone",t:[176,192,208],h:.8},42:{n:"Chiseled sandstone",t:[176,229,208],h:.8},43:{n:"Glowstone",t:[105],h:.3,light:1},44:{n:"Lapis block",t:[25],h:3,tier:2},
   45:{n:"Hay bale",t:[231,230,231],h:.5},46:{n:"Snow block",t:[66],h:.2},47:{n:"White wool",t:[64],h:.4},48:{n:"Red wool",t:[232],h:.4},49:{n:"Quartz",t:[234,233,235],h:.8},50:{n:"Spruce planks",t:[236],h:2},51:{n:"Spruce log",t:[239,238,239],h:2}
  },
- ITEMT:{100:0,101:1,102:2,103:3,104:4,105:5,106:6,107:7,108:8,110:9,111:10,112:11,113:12,120:13,121:14,122:15,123:16},
+ ITEMT:{100:0,101:1,102:2,103:3,104:4,105:5,106:6,107:7,108:8,110:9,111:10,112:11,113:12,120:13,121:14,122:15,123:16,114:17,115:18,116:19,117:20,118:21,119:22,109:23,124:24,125:25,126:26,127:27,128:28,131:29},
  /* items that are not blocks */
  I:{100:"Stick",101:"Coal",102:"Iron ingot",103:"Gold ingot",104:"Diamond",105:"Raw meat",106:"Cooked meat",107:"Apple",108:"Melon slice",
-  110:"Wooden pickaxe",111:"Stone pickaxe",112:"Iron pickaxe",113:"Diamond pickaxe",120:"Wooden sword",121:"Stone sword",122:"Iron sword",123:"Diamond sword"},
+  109:"Bread",114:"Water bottle",115:"Glass bottle",116:"Potion of healing",117:"Potion of swiftness",118:"Potion of poison",119:"Golden apple",124:"Spider eye",125:"Poisonous potato",126:"Raw fish",127:"Cooked fish",128:"Boat",129:"Chair",130:"Table",131:"Bed",110:"Wooden pickaxe",111:"Stone pickaxe",112:"Iron pickaxe",113:"Diamond pickaxe",120:"Wooden sword",121:"Stone sword",122:"Iron sword",123:"Diamond sword"},
  FOOD:{105:12,106:40,107:20,108:14},
+ /* what eating or drinking each thing does: food, water, health, effects, and what is left in the hand */
+ USE:{105:{f:3},106:{f:10},107:{f:5},108:{f:3,w:2},109:{f:6},126:{f:2,ps:.3,pt:4},127:{f:7},119:{f:6,hp:6,rg:12},124:{f:1,ps:1,pt:6},125:{f:1,ps:.6,pt:5},
+  114:{w:8,back:115,drink:1},116:{hp:10,back:115,drink:1},117:{sp:60,back:115,drink:1},118:{ps:1,pt:10,back:115,drink:1}},
+ FURN:{129:"chair",130:"table",131:"bed",128:"boat"},
  RECIPES:[
+  {o:115,n:3,i:{19:3},at:21},{o:116,i:{114:1,108:1}},{o:117,i:{114:1,103:1}},{o:118,i:{114:1,124:1}},{o:119,i:{107:1,103:8},at:21},{o:109,n:3,i:{45:1}},{o:127,i:{126:1,fuel:1},at:22},
+  {o:129,i:{6:4,100:2},at:21},{o:130,i:{6:3,100:4},at:21},{o:131,i:{47:3,6:3},at:21},{o:128,i:{6:5},at:21},
   {o:6,n:4,i:{4:1}},{o:100,n:4,i:{6:2}},{o:21,n:1,i:{6:4}},{o:7,n:4,i:{100:1,101:1}},
   {o:110,i:{6:3,100:2},at:21},{o:120,i:{6:2,100:1},at:21},
   {o:111,i:{12:3,100:2},at:21},{o:121,i:{12:2,100:1},at:21},
@@ -39498,7 +39504,7 @@ const Voxel={
   if(!this.load()){this.gen();this.inv={};this.hot=[0,0,0,0,0,0,0,0,0]}
   for(let cx=0;cx<this.S/this.CH;cx++)for(let cz=0;cz<this.S/this.CH;cz++)this.buildChunk(cx,cz);
   if(!this.pl){const p=this.findSpawn();this.pl={x:p.x,y:p.y,z:p.z,vy:0,yaw:0,pitch:-.1,hp:20,food:20,hurt:0,onGround:false,fallY:p.y,air:10}}
-  if(!this.loadedOnce)this.village=this.village||null;this.spawnAnimals(14);if(this.village)this.spawnAnimals(5,this.village.x,this.village.z,12);this.spawnVillagers();this.makeLife();this.ready=true;this.refreshHand();this.drawHud()},
+  if(!this.loadedOnce)this.village=this.village||null;this.spawnAnimals(14);if(this.village)this.spawnAnimals(5,this.village.x,this.village.z,12);this.spawnVillagers();this.makeLife();this.buildFurn();this.ready=true;this.refreshHand();this.drawHud()},
  /* ---------- world ---------- */
  idx(x,y,z){if(x<0||x>=this.S||y<0||y>=this.SH||z<0||z>=this.S)return -1;return x+z*this.S+y*this.S*this.S},
  get(x,y,z){x=Math.floor(x);y=Math.floor(y);z=Math.floor(z);if(y<0)return 13;const i=this.idx(x,y,z);return i<0?0:this.vox[i]},
@@ -39601,7 +39607,9 @@ const Voxel={
   else if(this.itemsImg&&this.ITEMT[id]!=null){const k=this.ITEMT[id];x.drawImage(this.itemsImg,k%9*16,(k/9|0)*16,16,16,0,0,32,32)}
   else{const P=(col,pts)=>{x.fillStyle=col;for(const p of pts)x.fillRect(p[0]*2,p[1]*2,(p[2]||1)*2,(p[3]||1)*2)};
    const mat={0:"#a8824a",1:"#8f8f8f",2:"#e8e8e8",3:"#5fe8e0"};
-   if(id>=110&&id<=113){const m=mat[id-110];for(let i=0;i<9;i++)P("#6b4a24",[[4+i,12-i]]);P(m,[[3,2,10,2],[2,3,2,2],[12,3,2,2],[1,5,2,2],[13,5,2,2]])}
+   if(id===129){P("#8a6236",[[4,2,2,12],[4,8,9,2],[11,8,2,6],[4,2,8,2]]);P("#5c3f1f",[[4,10,9,1]])}
+   else if(id===130){P("#9a6e3c",[[1,4,14,3]]);P("#6b4a24",[[2,7,2,7],[12,7,2,7],[1,7,14,1]])}
+   else if(id>=110&&id<=113){const m=mat[id-110];for(let i=0;i<9;i++)P("#6b4a24",[[4+i,12-i]]);P(m,[[3,2,10,2],[2,3,2,2],[12,3,2,2],[1,5,2,2],[13,5,2,2]])}
    else if(id>=120&&id<=123){const m=mat[id-120];for(let i=0;i<9;i++)P(m,[[5+i,10-i,2,2]]);P("#6b4a24",[[2,12,3,2],[3,13,2,2]]);P("#3b2a14",[[4,9,4,2],[6,11,2,1]])}
    else if(id===100){for(let i=0;i<10;i++)P("#7a5428",[[4+i,13-i]])}
    else if(id===101){P("#1d1d1d",[[4,5,8,7],[5,4,6,9]]);P("#444",[[6,6,2,2],[9,8,1,1]])}
@@ -39640,9 +39648,12 @@ const Voxel={
   bar.innerHTML=s;
   if(this.pl&&!this.creative){const hp=Math.max(0,Math.ceil(this.pl.hp)),fd=Math.max(0,Math.ceil(this.pl.food)),sp=(x,y,w,xx,yy)=>'<i style="left:'+xx*k+'px;top:'+yy*k+'px;width:'+w*k+'px;height:'+w*k+'px;background-size:'+256*k+'px '+256*k+'px;background-position:'+-x*k+'px '+-y*k+'px"></i>';let h="";
    const sh=this.pl.hp<=6?Math.round(Math.random()*k):0;
-   for(let i=0;i<10;i++){h+=sp(16,0,9,i*8,0+(i%3===0?sh/k:0));if(hp>=i*2+2)h+=sp(52,0,9,i*8,0);else if(hp>=i*2+1)h+=sp(61,0,9,i*8,0);
+   const pz=this.eff&&this.eff.ps>0?36:0,wt=Math.max(0,Math.ceil(this.pl.water??20));
+   for(let i=0;i<10;i++){h+=sp(16,0,9,i*8,0+(i%3===0?sh/k:0));if(hp>=i*2+2)h+=sp(52+pz,0,9,i*8,0);else if(hp>=i*2+1)h+=sp(61+pz,0,9,i*8,0);
+    {const wx=182-9-i*8;h+='<i style="left:'+wx*k+'px;top:'+-10*k+'px;width:'+9*k+'px;height:'+9*k+'px;background-size:'+256*k+'px '+256*k+'px;background-position:'+-(wt>=i*2+1?16:25)*k+'px '+-18*k+'px;filter:'+(wt>=i*2+1?'none':'grayscale(1) brightness(.5)')+'"></i>'}
     const fx=182-9-i*8;h+=sp(16,27,9,fx,0);if(fd>=i*2+2)h+=sp(52,27,9,fx,0);else if(fd>=i*2+1)h+=sp(61,27,9,fx,0)}
-   if(this.pl.air<10)for(let i=0;i<Math.ceil(this.pl.air);i++)h+=sp(16,18,9,182-9-i*8,-10);
+   if(this.pl.air<10)for(let i=0;i<Math.ceil(this.pl.air);i++)h+=sp(16,18,9,i*8,-10);
+   if(this.eff){let ex=0;for(const[k2,c]of[["sp","💨"],["ps","🤢"],["rg","💗"]])if(this.eff[k2]>0){h+='<b style="position:absolute;left:'+(ex*14)*k+'px;top:'+-22*k+'px;font-size:'+9*k+'px">'+c+'</b>';ex++}}
    st.style.width=182*k+"px";st.style.height=10*k+"px";st.style.bottom=(4+22*k+3)+"px";st.innerHTML=h}else st.innerHTML="";
   const g=this.GOALS[this.goal];this.hud.querySelector("#vxGoal").textContent=g?("◆ "+g[0]+"  "+this.clock()):this.clock();
   const n=this.hud.querySelector("#vxName");n.textContent=this.held()?this.nameOf(this.held()):"";n.style.opacity=1;clearTimeout(this._nt);this._nt=setTimeout(()=>{n.style.opacity=0},1500)},
@@ -39707,12 +39718,45 @@ const Voxel={
  ray(maxD){const dir=new THREE.Vector3(0,0,-1).applyEuler(new THREE.Euler(this.pl.pitch,this.pl.yaw,0,"YXZ"));const o=new THREE.Vector3(this.pl.x,this.pl.y,this.pl.z);
   let best=null,bd=maxD;
   for(const list of[this.mobs,this.animals])for(const m of list){const p=m.mesh.position,c=new THREE.Vector3(p.x,p.y+m.h*.5,p.z),t=c.clone().sub(o).dot(dir);if(t<0||t>bd)continue;const d=o.clone().addScaledVector(dir,t).distanceTo(c);if(d<m.r){bd=t;best={ent:m,list}}}
+  if(this.furn&&this.furn.length){const R=new THREE.Ray(o,dir),bx=new THREE.Box3(),hp=new THREE.Vector3();for(const f of this.furn){const H=f.type==='table'?.95:f.type==='bed'?.6:f.type==='boat'?.6:1.1;bx.min.set(f.x+.05,f.y,f.z+.05);bx.max.set(f.x+.95,f.y+H,f.z+.95);if(R.intersectBox(bx,hp)){const t=hp.distanceTo(o);if(t<bd){bd=t;best={furn:f,d:t}}}}}
   let x=Math.floor(o.x),y=Math.floor(o.y),z=Math.floor(o.z);const sx=Math.sign(dir.x),sy=Math.sign(dir.y),sz=Math.sign(dir.z);
   const tdx=Math.abs(1/dir.x),tdy=Math.abs(1/dir.y),tdz=Math.abs(1/dir.z);
   let tx=(sx>0?x+1-o.x:o.x-x)*tdx,ty=(sy>0?y+1-o.y:o.y-y)*tdy,tz=(sz>0?z+1-o.z:o.z-z)*tdz;let px=x,py=y,pz=z,t=0;
   while(t<=bd){const b=this.get(x,y,z);if(b&&!(this.B[b]&&this.B[b].liquid))return{x,y,z,t:b,prev:{x:px,y:py,z:pz},d:t};
    px=x;py=y;pz=z;if(tx<ty&&tx<tz){x+=sx;t=tx;tx+=tdx}else if(ty<tz){y+=sy;t=ty;ty+=tdy}else{z+=sz;t=tz;tz+=tdz}}
   return best},
+ /* ---------- furniture: chairs to sit on, tables, beds to sleep through the night, boats to row ---------- */
+ ftex(t){this._ft=this._ft||{};if(this._ft[t])return this._ft[t];const c=document.createElement("canvas");c.width=c.height=16;if(this.atlasCanvas)c.getContext("2d").drawImage(this.atlasCanvas,t%16*16,(t>>4)*16,16,16,0,0,16,16);const x=new THREE.CanvasTexture(c);x.magFilter=THREE.NearestFilter;x.minFilter=THREE.NearestFilter;x.generateMipmaps=false;return this._ft[t]=x},
+ furnMesh(f){const g=new THREE.Group(),M=t=>new THREE.MeshLambertMaterial({map:this.ftex(t)}),B=(w,h,d,x,y,z,t)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M(t));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;g.add(m);return m};
+  const wd=f.wood&&this.B[f.wood]?this.B[f.wood].t[0]:4;
+  if(f.type==="chair"){B(.8,.12,.8,0,.5,0,wd);for(const[a,b]of[[-.32,-.32],[.32,-.32],[-.32,.32],[.32,.32]])B(.12,.45,.12,a,.22,b,wd);B(.8,.6,.12,0,.86,.34,wd)}
+  else if(f.type==="table"){B(1,.12,1,0,.88,0,wd);for(const[a,b]of[[-.38,-.38],[.38,-.38],[-.38,.38],[.38,.38]])B(.14,.82,.14,a,.41,b,wd)}
+  else if(f.type==="bed"){B(.96,.32,1.96,0,.36,.5,232);B(.96,.08,.7,0,.56,-.1,64);B(1,.22,2,0,.11,.5,wd)}
+  else if(f.type==="boat"){B(1.4,.18,2.2,0,.1,0,wd);B(1.4,.45,.14,0,.35,1.04,wd);B(1.4,.45,.14,0,.35,-1.04,wd);B(.14,.45,2.2,.63,.35,0,wd);B(.14,.45,2.2,-.63,.35,0,wd);B(1.2,.08,.3,0,.32,.3,wd)}
+  g.position.set(f.x+.5,f.y,f.z+.5);g.rotation.y=(f.r||0)*Math.PI/2;return g},
+ buildFurn(){if(this.furnG)this.scene.remove(this.furnG);this.furnG=new THREE.Group();this.scene.add(this.furnG);this.furn=this.furn||[];for(const f of this.furn){f.mesh=this.furnMesh(f);this.furnG.add(f.mesh)}},
+ addFurn(f){this.furn.push(f);if(this.furnG){f.mesh=this.furnMesh(f);this.furnG.add(f.mesh)}},
+ delFurn(f){const i=this.furn.indexOf(f);if(i>=0)this.furn.splice(i,1);if(f.mesh&&this.furnG)this.furnG.remove(f.mesh);if(this.pl.sit===f)this.pl.sit=null},
+ useFurn(f){const P=this.pl,T=(e,t)=>typeof tr==="function"?tr(e,t):e;
+  if(f.type==="chair"||f.type==="boat"){P.sit=f;P.vy=0;this.sfx("wood",.6,.12)}
+  else if(f.type==="bed"){const sy=Math.sin(this.time/this.DAYLEN*Math.PI*2);if(sy>.05){toast("🛏️ "+T("You can only sleep at night","Sadece gece uyuyabilirsin"));return}
+   this.spawnPt={x:f.x+.5,y:f.y+1.7,z:f.z+.5};const v=this.vig;cv3d.style.transition="filter .8s";cv3d.style.filter="brightness(0)";setTimeout(()=>{this.time=this.DAYLEN*.02;this.mobs.slice().forEach(m=>{if(m.kind!=="golem"){this.scene.remove(m.mesh);this.mobs.splice(this.mobs.indexOf(m),1)}});cv3d.style.filter="";toast("☀️ "+T("Good morning","Günaydın"))},1300)}},
+ /* water you look at, for drinking and filling bottles */
+ waterAhead(){const d=new THREE.Vector3(0,0,-1).applyEuler(new THREE.Euler(this.pl.pitch,this.pl.yaw,0,"YXZ"));for(let t=.3;t<4.5;t+=.2){const x=this.pl.x+d.x*t,y=this.pl.y+d.y*t,z=this.pl.z+d.z*t,b=this.get(x,y,z);if(b===10)return true;if(b&&!this.B[b]?.cross)return false}return false},
+ consume(h){const U=this.USE[h],P=this.pl,T=(e,t)=>typeof tr==="function"?tr(e,t):e;if(!U)return false;
+  if(!U.drink&&U.f&&P.food>=20&&!U.hp&&!U.rg)return false;if(!this.take(h,1))return false;
+  if(U.f)P.food=Math.min(20,P.food+U.f);if(U.w)P.water=Math.min(20,(P.water??20)+U.w);if(U.hp)P.hp=Math.min(20,P.hp+U.hp);
+  this.eff=this.eff||{};if(U.sp){this.eff.sp=U.sp;toast("💨 "+T("Swiftness","Hız"))}if(U.rg)this.eff.rg=U.rg;
+  if(U.ps&&Math.random()<U.ps){this.eff.ps=U.pt||6;toast("🤢 "+T("Poisoned","Zehirlendin"))}
+  if(U.back)this.give(U.back,1);
+  if(U.drink){beep(300,180,.15,"sine",.05);setTimeout(()=>beep(260,160,.12,"sine",.04),160)}else beep(200,400,.12,"sine",.05);
+  this.drawHud();return true},
+ effTick(dt){const P=this.pl,E=this.eff=this.eff||{};
+  if(!this.creative){P.water=P.water??20;P.water=Math.max(0,P.water-dt*((IN.joyX||IN.joyY)?.018:.01));if(P.water<=0){this._th=(this._th||0)+dt;if(this._th>4){this._th=0;this.pl.hurt=0;this.damage(1)}}}
+  if(E.ps>0){E.ps-=dt;this._pt=(this._pt||0)+dt;if(this._pt>1.25){this._pt=0;if(P.hp>1){P.hp-=1;beep(140,90,.1,"sawtooth",.04);this.drawHud()}}}
+  if(E.rg>0){E.rg-=dt;if(P.hp<20)P.hp=Math.min(20,P.hp+dt*.8)}
+  if(E.sp>0)E.sp-=dt;
+  this._hudT=(this._hudT||0)+dt;if(this._hudT>1){this._hudT=0;this.drawHud()}},
  /* ---------- creatures ---------- */
  box(w,h,d,col,x,y,z,parent){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color:col}));m.position.set(x,y,z);parent.add(m);return m},
  /* pixel skins drawn here: a base colour with a little noise, optional patches */
@@ -39830,22 +39874,33 @@ const Voxel={
  spawnVillagers(){if(!this.village)return;const V=this.village;for(let i=0;i<4;i++){const x=V.x+randi(-6,6),z=V.z+randi(-6,6),y=this.top(x,z);const g=this.makeVillager();g.position.set(x+.5,y+1,z+.5);this.scene.add(g);
   this.animals.push({mesh:g,kind:"villager",villager:true,hp:999,h:1.9,r:.6,dir:rand(0,6.28),t:0,vy:0,flee:0,home:{x:V.x,z:V.z},tradeT:0})}},
  /* villages, a ruined tower and a desert well, written into the block grid */
- genStructures(hm,bio){const S=this.S,H=(x,z)=>hm[x+z*S];
+ genStructures(hm,bio){const S=this.S,H=(x,z)=>hm[x+z*S];this.furn=[];const F=(type,x,y,z,r,wood)=>this.furn.push({type,x,y,z,r:r||0,wood});
   const fill=(x0,y0,z0,x1,y1,z1,t)=>{for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)for(let z=z0;z<=z1;z++)this.set(x,y,z,t)};
   const flat=(x0,z0,x1,z1,y)=>{for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++){for(let yy=1;yy<y;yy++)if(!this.get(x,yy,z)||this.B[this.get(x,yy,z)]?.liquid)this.set(x,yy,z,2);this.set(x,y,z,1);for(let yy=y+1;yy<y+12&&yy<this.SH;yy++)this.set(x,yy,z,0);hm[x+z*S]=y}};
-  const house=(x0,z0,y,w,d,door)=>{fill(x0,y,z0,x0+w-1,y,z0+d-1,12);
+  const STY={oak:[4,6,20,6,4],spruce:[51,50,50,51,50],stone:[36,12,36,12,6],brick:[4,20,20,6,4],sand:[41,41,42,41,6]};
+  const house=(x0,z0,y,w,d,door,st,role)=>{const M=STY[st||"oak"];fill(x0,y,z0,x0+w-1,y,z0+d-1,st==="stone"?36:12);
    for(let yy=y+1;yy<=y+3;yy++)for(let x=x0;x<x0+w;x++)for(let z=z0;z<z0+d;z++){const edge=x===x0||x===x0+w-1||z===z0||z===z0+d-1;if(!edge){this.set(x,yy,z,0);continue}
-    const corner=(x===x0||x===x0+w-1)&&(z===z0||z===z0+d-1);this.set(x,yy,z,corner?4:(yy===y+2&&((x-x0)%2===0)!==((z-z0)%2===0)&&!corner?19:6))}
-   const dx=x0+(w>>1);if(door==="s"){this.set(dx,y+1,z0+d-1,0);this.set(dx,y+2,z0+d-1,0)}else{this.set(dx,y+1,z0,0);this.set(dx,y+2,z0,0)}
-   for(let k=0;k<=Math.ceil(Math.min(w,d)/2);k++){for(let x=x0-1+k;x<=x0+w-k;x++)for(let z=z0-1+k;z<=z0+d-k;z++){const edge=x===x0-1+k||x===x0+w-k||z===z0-1+k||z===z0+d-k;if(edge||k===Math.ceil(Math.min(w,d)/2))this.set(x,y+4+k,z,k%2?20:6)}}
-   this.set(x0+1,y+1,z0+1,21);this.set(x0+w-2,y+3,z0+1,7);if(w>5)this.set(x0+w-2,y+1,z0+d-2,23)};
+    const corner=(x===x0||x===x0+w-1)&&(z===z0||z===z0+d-1);this.set(x,yy,z,corner?M[0]:(yy===y+2&&((x-x0)%2===0)!==((z-z0)%2===0)&&!corner?19:M[1]))}
+   const dx=x0+(w>>1),dz=door==="s"?z0+d-1:z0;this.set(dx,y+1,dz,0);this.set(dx,y+2,dz,0);this.set(dx,y,dz+(door==="s"?1:-1),36);
+   for(let k=0;k<=Math.ceil(Math.min(w,d)/2);k++){for(let x=x0-1+k;x<=x0+w-k;x++)for(let z=z0-1+k;z<=z0+d-k;z++){const edge=x===x0-1+k||x===x0+w-k||z===z0-1+k||z===z0+d-k;if(edge||k===Math.ceil(Math.min(w,d)/2))this.set(x,y+4+k,z,k%2?M[2]:M[3])}}
+   // inside: a table with chairs, a bed against the back wall, and the work of whoever lives here
+   const bz=door==="s"?z0+1:z0+d-2,fz=door==="s"?z0+d-2:z0+1,wd=st==="spruce"?50:6;
+   F("bed",x0+1,y+1,door==="s"?z0+1:z0+d-3,door==="s"?0:2,wd);
+   if(w>=5){F("table",x0+w-2,y+1,bz,0,wd);F("chair",x0+w-3,y+1,bz,1,wd);if(d>=6)F("chair",x0+w-2,y+1,bz+(door==="s"?1:-1),door==="s"?0:2,wd)}
+   this.set(x0+w-2,y+3,fz,7);
+   if(role==="smith"){this.set(x0+1,y+1,fz,22);this.set(x0+2,y+1,fz,33);this.set(x0+w-2,y+1,fz,21)}
+   else if(role==="library"){for(let x=x0+1;x<x0+w-1;x++){if(x===dx)continue;this.set(x,y+1,fz,23);this.set(x,y+2,fz,23)}}
+   else if(role==="farmer"){this.set(x0+1,y+1,fz,45);this.set(x0+1,y+2,fz,45);this.set(x0+2,y+1,fz,39)}
+   else this.set(x0+1,y+1,fz,21)};
   // pick the flattest plains spot for the village
   let best=null;for(let t=0;t<220;t++){const x=randi(14,S-15),z=randi(14,S-15),h=H(x,z);if(bio[x+z*S]!==0||h<=this.SEA+1)continue;let v=0;
    for(let i=-9;i<=9;i+=3)for(let j=-9;j<=9;j+=3)v+=Math.abs(H(x+i,z+j)-h);if(!best||v<best.v)best={x,z,h,v}}
-  if(best){const {x:vx,z:vz,h:vy}=best;flat(vx-11,vz-11,vx+11,vz+11,vy);this.village={x:vx,z:vz,y:vy};
-   for(let i=-10;i<=10;i++){this.set(vx+i,vy,vz,14);this.set(vx,vy,vz+i,14)}
+  if(best){const {x:vx,z:vz,h:vy}=best;flat(vx-15,vz-15,vx+15,vz+15,vy);this.village={x:vx,z:vz,y:vy};
+   for(let i=-14;i<=14;i++){this.set(vx+i,vy,vz,14);this.set(vx,vy,vz+i,14)}
    fill(vx-1,vy-3,vz-1,vx+1,vy,vz+1,12);fill(vx,vy-2,vz,vx,vy,vz,10);for(const[a,b]of[[-1,-1],[1,-1],[-1,1],[1,1]]){this.set(vx+a,vy+1,vz+b,4);this.set(vx+a,vy+2,vz+b,4)}fill(vx-1,vy+3,vz-1,vx+1,vy+3,vz+1,6);
-   house(vx-9,vz-9,vy,6,5,"s");house(vx+3,vz-9,vy,5,5,"s");house(vx-9,vz+4,vy,5,5,"n");house(vx+3,vz+5,vy,7,5,"n");
+   house(vx-9,vz-9,vy,6,6,"s","oak");house(vx+3,vz-9,vy,6,6,"s","spruce","smith");house(vx-9,vz+4,vy,6,6,"n","stone","library");house(vx+3,vz+5,vy,7,6,"n","brick");
+   house(vx-15,vz-3,vy,5,5,"s","spruce","farmer");house(vx+10,vz-3,vy,5,6,"s","oak");house(vx+10,vz+5,vy,5,5,"n","stone");
+   F("table",vx+2,vy+1,vz+2,0);F("chair",vx+2,vy+1,vz+3,0);F("chair",vx+3,vy+1,vz+2,1);
    for(let x=vx-9;x<=vx-4;x++)for(let z=vz+1;z<=vz+2;z++){this.set(x,vy,z,2);this.set(x,vy+1,z,pick([39,40,31,38]))}
    for(const[a,b]of[[-2,-2],[2,2],[-2,2],[2,-2]]){this.set(vx+a*3,vy+1,vz+b,12);this.set(vx+a*3,vy+2,vz+b,7)}}
   // a ruined tower with something shiny on top
@@ -39858,7 +39913,7 @@ const Voxel={
   for(let t=0;t<120;t++){const x=randi(4,S-5),z=randi(4,S-5),h=H(x,z);if(bio[x+z*S]!==1)continue;fill(x-1,h,z-1,x+1,h+1,z+1,20);this.set(x,h+1,z,10);this.set(x,h,z,10);
    for(const[a,b]of[[-1,-1],[1,1],[-1,1],[1,-1]])this.set(x+a,h+2,z+b,20);fill(x-1,h+3,z-1,x+1,h+3,z+1,20);break}
   /* more places: a desert pyramid with a treasure chamber, an igloo, a windmill, a lighthouse and a farm */
-  const used=[];if(best)used.push({x:best.x,z:best.z,r:12});if(this.tower)used.push({x:this.tower.x,z:this.tower.z,r:6});
+  const used=[];if(best)used.push({x:best.x,z:best.z,r:18});if(this.tower)used.push({x:this.tower.x,z:this.tower.z,r:6});
   const spot=(b0,r,near)=>{let b=null;for(let t=0;t<500;t++){const x=randi(r+3,S-r-4),z=randi(r+3,S-r-4),h=H(x,z);if(h<=this.SEA+1||h>27)continue;
     if(used.some(u=>Math.hypot(u.x-x,u.z-z)<u.r+r-3))continue;if(b0!=null&&bio[x+z*S]!==b0)continue;
     if(near){let w=false;for(let i=-r-5;i<=r+5&&!w;i+=2)for(let j=-r-5;j<=r+5;j+=2){const xx=x+i,zz=z+j;if(xx>0&&zz>0&&xx<S&&zz<S&&H(xx,zz)<=this.SEA){w=true;break}}if(!w)continue}
@@ -39918,6 +39973,43 @@ const Voxel={
    for(let yy=1;yy<=8;yy++)for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++){const e=Math.abs(a)===2||Math.abs(b)===2;if(!e)continue;if(Math.random()<yy/12)continue;this.set(x+a,y+yy,z+b,Math.random()<.35?32:36)}
    this.set(x,y+1,z,Math.random()<.5?34:7);this.set(x+2,y+1,z,0);this.set(x+2,y+2,z,0);this.ruin=this.ruin||[];this.ruin.push({x,z,y})}
   const C=spot(null,6);if(C){const x=C.x,z=C.z,y=C.h;lvl(x-6,z-6,x+6,z+6,y,1,2);for(let k=0;k<8;k++){const a=k/8*Math.PI*2,X=Math.round(x+Math.cos(a)*5),Z=Math.round(z+Math.sin(a)*5);for(let yy=1;yy<=3+(k%2);yy++)this.set(X,y+yy,Z,k%3?32:36)}this.set(x,y+1,z,35);this.circle={x,z,y}}
+  /* a harbour: a wooden pier out over the sea with a moored ship (hull, mast, sail, cabin) and a boat */
+  {let hb=null;const findHb=()=>{for(let t=0;t<900&&!hb;t++){const x=randi(10,S-11),z=randi(10,S-11);if(H(x,z)<this.SEA+1||H(x,z)>this.SEA+7)continue;
+    for(const[dx,dz]of[[1,0],[-1,0],[0,1],[0,-1]]){let ok=true;for(let k=3;k<=15&&ok;k++){const X=x+dx*k,Z=z+dz*k;if(X<2||Z<2||X>S-3||Z>S-3||H(X,Z)>this.SEA-1)ok=false;for(let q=-2;q<=2&&ok;q++){const X2=X+dz*q,Z2=Z+dx*q;if(X2<1||Z2<1||X2>S-2||Z2>S-2||H(X2,Z2)>this.SEA-1)ok=false}}
+     if(ok&&!used.some(u=>Math.hypot(u.x-x,u.z-z)<u.r+6)){hb={x,z,dx,dz};break}}}
+   };findHb();
+   // no open sea on this map: a bay is cut in from the edge furthest from the village
+   if(!hb){const vx=best?best.x:S/2,side=vx<S/2?1:-1,ex=side>0?S-1:0,cz=randi(24,S-25);
+    for(let i=0;i<24;i++)for(let j=-14;j<=14;j++){const X=ex-side*i,Z=cz+j,e=Math.max(i/24,Math.abs(j)/14);if(e>1)continue;const depth=e<.7?this.SEA-4:this.SEA-1;
+     for(let y=this.SH-1;y>depth;y--){const c=this.get(X,y,Z);if(c===13)continue;this.set(X,y,Z,y<=this.SEA?10:0)}this.set(X,depth,Z,9);hm[X+Z*S]=depth}
+    findHb()}
+   if(hb){const {x,z,dx,dz}=hb,y=this.SEA+1,sx=dz,sz=dx;
+    for(let k=-1;k<=9;k++)for(let q=-1;q<=1;q++){const X=x+dx*k+sx*q,Z=z+dz*k+sz*q;this.set(X,y,Z,6);for(let yy=y+1;yy<y+5;yy++)if(this.get(X,yy,Z)&&!this.B[this.get(X,yy,Z)]?.liquid)this.set(X,yy,Z,0);if(Math.abs(q)===1&&k%3===0){for(let yy=y-4;yy<y;yy++)this.set(X,yy,Z,4);this.set(X,y+1,Z,4);if(k%6===0)this.set(X,y+2,Z,7)}}
+    for(let k=0;k<3;k++)this.set(x+dx*k+sx*2,y+1,z+dz*k+sz*2,45);
+    // the ship lies along the pier, two blocks off it
+    const o={x:x+dx*10+sx*3,z:z+dz*10+sz*3},L=7;const at=(a,b)=>({X:o.x+dx*a+sx*b,Z:o.z+dz*a+sz*b});
+    for(let a=-L;a<=L;a++){const wdt=a===-L||a===L?0:Math.abs(a)>=L-1?1:2;for(let b=-wdt;b<=wdt;b++){const{X,Z}=at(a,b);this.set(X,this.SEA,Z,51);const side=Math.abs(b)===wdt;if(side){this.set(X,this.SEA+1,Z,50);this.set(X,this.SEA+2,Z,50)}else{this.set(X,this.SEA+1,Z,50);this.set(X,this.SEA+2,Z,0)}}}
+    for(let a=-L+1;a<=L-1;a++)for(let b=-1;b<=1;b++){const{X,Z}=at(a,b);this.set(X,this.SEA-1,Z,50)}
+    {const{X,Z}=at(0,0);for(let yy=this.SEA+2;yy<this.SEA+11;yy++)this.set(X,yy,Z,51);for(let b=-2;b<=2;b++)for(let yy=this.SEA+4+Math.abs(b);yy<this.SEA+10;yy++){const q=at(1,b);this.set(q.X,yy,q.Z,47)}}
+    {for(let a=-L+2;a<=-L+4;a++)for(let b=-1;b<=1;b++){const{X,Z}=at(a,b);for(let yy=this.SEA+2;yy<=this.SEA+3;yy++)this.set(X,yy,Z,(Math.abs(b)===1||a===-L+2)?50:0);this.set(X,this.SEA+4,Z,51)}const c=at(-L+3,0);F("table",c.X,this.SEA+2,c.Z,0,50);const c2=at(-L+4,0);this.set(c2.X,this.SEA+2,c2.Z,0);this.set(c2.X,this.SEA+3,c2.Z,0);const c3=at(-L+3,1);F("chair",c3.X,this.SEA+2,c3.Z,0,50)}
+    const bt=at(2,-4);F("boat",bt.X,this.SEA+.85,bt.Z,0,6);
+    used.push({x,z,r:8});used.push({x:o.x,z:o.z,r:9});this.harbour={x,z,y}}}
+  /* a mineshaft: plank-floored tunnels with log frames and torches under the hills, with a way down from the surface */
+  {for(let n=0,t=0;n<2&&t<400;t++){const x=randi(12,S-13),z=randi(12,S-13),h=H(x,z);if(h<this.SEA+6)continue;const y=randi(6,Math.min(14,h-8));if(used.some(u=>Math.hypot(u.x-x,u.z-z)<u.r+2))continue;
+    const dig=(X,Z,dirx,dirz,len)=>{for(let k=0;k<len;k++){const a=X+dirx*k,b=Z+dirz*k;if(a<2||b<2||a>S-3||b>S-3)break;for(let q=-1;q<=1;q++)for(let yy=y+1;yy<=y+3;yy++)this.set(a+dirz*q,yy,b+dirx*q,0);for(let q=-1;q<=1;q++)this.set(a+dirz*q,y,b+dirx*q,Math.random()<.8?6:0);
+      if(k%4===0){for(let q of[-1,1])for(let yy=y+1;yy<=y+2;yy++)this.set(a+dirz*q,yy,b+dirx*q,4);for(let q=-1;q<=1;q++)this.set(a+dirz*q,y+3,b+dirx*q,6);if(k%8===0)this.set(a,y+3,b,7)}}};
+    dig(x-12,z,1,0,25);dig(x,z-12,0,1,25);dig(x-6,z+6,1,0,12);
+    for(let yy=y+1;yy<=h+1;yy++){this.set(x+1,yy,z+1,0);this.set(x+2,yy,z+1,0);this.set(x+1,yy,z+2,0);this.set(x+2,yy,z+2,0);if((yy-y)%2===0)this.set(x+2,yy,z+2,6)}
+    used.push({x,z,r:4});(this.mines=this.mines||[]).push({x,y,z});n++}}
+  /* deep caverns with stalactites hanging from the roof and stalagmites rising from the floor, and a ravine cut down from the surface */
+  for(let n=0;n<4;n++){const cx=randi(10,S-11),cz=randi(10,S-11),cy=randi(7,13),rx=randi(5,8),ry=randi(3,5),rz=randi(5,8);if(H(cx,cz)<cy+ry+4)continue;
+   for(let i=-rx;i<=rx;i++)for(let j=-ry;j<=ry;j++)for(let k=-rz;k<=rz;k++){const d=i*i/(rx*rx)+j*j/(ry*ry)+k*k/(rz*rz)+Math.sin(i*.9+cx)*Math.cos(k*.8+cz)*.22;if(d<1&&cy+j>1){const X=cx+i,Y=cy+j,Z=cz+k;if(this.get(X,Y,Z)!==13)this.set(X,Y,Z,cy+j<3?37:0)}}
+   for(let q=0;q<rx*rz/2;q++){const X=cx+randi(-rx+1,rx-1),Z=cz+randi(-rz+1,rz-1);let Y=cy+ry;while(Y>cy&&!this.get(X,Y,Z))Y++;let yy=cy+ry+1;while(yy>cy-ry&&this.get(X,yy,Z))yy--;
+    if(!this.get(X,yy,Z)&&this.get(X,yy+1,Z)){const L2=randi(1,3);for(let l=0;l<L2;l++)if(!this.get(X,yy-l,Z))this.set(X,yy-l,Z,l===L2-1&&Math.random()<.12?43:3)}
+    let fy=cy-ry;while(fy<cy+ry&&!this.get(X,fy,Z))fy--;while(fy<cy+ry&&this.get(X,fy+1,Z))fy++;if(this.get(X,fy,Z)&&!this.get(X,fy+1,Z)&&Math.random()<.5){const L3=randi(1,2);for(let l=1;l<=L3;l++)this.set(X,fy+l,Z,3)}}
+   if(Math.random()<.5){const X=cx+randi(-2,2),Z=cz+randi(-2,2);this.set(X,cy-ry+1,Z,10)}}
+  {const x0=randi(10,S-30),z0=randi(10,S-11),len=randi(16,26),a=rand(-.5,.5);for(let k=0;k<len;k++){const x=Math.round(x0+k),z=Math.round(z0+Math.sin(k*.25)*3+k*a);if(x<3||z<3||x>S-4||z>S-4)break;const w=1+Math.round(Math.sin(k/len*Math.PI)*2),h=H(x,z);
+    if(used.some(u=>Math.hypot(u.x-x,u.z-z)<u.r))continue;for(let q=-w;q<=w;q++){const deep=Math.max(4,h-randi(14,18));for(let y=h;y>=deep;y--)if(this.get(x,y,z+q)!==13)this.set(x,y,z+q,y<=deep+1&&k%5===0?10:0);hm[x+(z+q)*S]=deep-1}}}
   /* dungeons: mossy rooms under the ground with torches, gold and a few guards; a sloped tunnel leads up to the surface */
   this.dungeons=[];for(let n=0,t=0;n<3&&t<600;t++){const x=randi(10,S-18),z=randi(10,S-18),h=H(x,z);if(h<=this.SEA+3||this.dungeons.some(d=>Math.hypot(d.x-x,d.z-z)<14))continue;const y0=randi(5,Math.max(5,Math.min(11,h-7)));if(h-y0<7)continue;
    const rw=randi(5,7),rd=randi(5,7);
@@ -39925,7 +40017,7 @@ const Voxel={
    for(const[a,b]of[[0,0],[rw-1,0],[0,rd-1],[rw-1,rd-1]])this.set(x+a,y0,z+b,7);
    this.set(x+(rw>>1),y0,z+(rd>>1),34);if(Math.random()<.5)this.set(x+(rw>>1)+1,y0,z+(rd>>1),23);if(Math.random()<.4)this.set(x+(rw>>1)-1,y0,z+(rd>>1),35);
    for(let i=0;i<24;i++){const tx=x+rw+i,ty=y0+i;if(tx>=S-1)break;for(let k=0;k<3;k++)this.set(tx,ty+k,z+(rd>>1),0);if(ty>=H(tx,z+(rd>>1)))break}
-   used.push({x,z,r:8});this.dungeons.push({x:x+rw/2,y:y0+1,z:z+rd/2,spawned:false})}
+   used.push({x,z,r:8});this.dungeons.push({x:x+rw/2,y:y0+1,z:z+rd/2,spawned:false});n++}
  },
  spawnAt(x,y,z,kind){const g=new THREE.Group();g.add(this.mobModel(kind));g.position.set(x+.5,y,z+.5);this.scene.add(g);
   this.mobs.push({mesh:g,kind,hp:kind==="golem"?24:kind==="crawler"?10:12,h:kind==="golem"?2.6:kind==="crawler"?.8:2.4,r:kind==="golem"?1:.8,spd:kind==="golem"?1.3:kind==="crawler"?3.2:2.2,cd:1,vy:0,hit:0})},
@@ -39943,16 +40035,16 @@ const Voxel={
   g.add(this.mobModel(kind));
   g.position.set(x+.5,y+1,z+.5);this.scene.add(g);
   this.mobs.push({mesh:g,kind,hp:kind==="golem"?24:kind==="crawler"?10:12,h:kind==="golem"?2.6:kind==="crawler"?.8:2.4,r:kind==="golem"?1:.8,spd:kind==="golem"?1.3:kind==="crawler"?3.2:2.2,cd:1,vy:0,hit:0})},
- hurtEnt(e,list,n){if(e.villager){if(e.tradeT>0){toast("…");return}e.tradeT=40;const g=pick([[107,3],[106,2],[100,4],[102,1],[7,4],[108,3],[104,1]]);this.give(g[0],g[1]);toast("🤝 +"+g[1]+" "+this.nameOf(g[0]));beep(660,90,.06,"triangle",.05);this.drawHud();return}e.hp-=n;e.hit=.25;const p=e.mesh.position,dx=p.x-this.pl.x,dz=p.z-this.pl.z,d=Math.hypot(dx,dz)||1;e.kx=dx/d*6;e.kz=dz/d*6;e.vy=4;e.flee=4;
+ hurtEnt(e,list,n){if(e.villager){if(e.tradeT>0){toast("…");return}e.tradeT=40;const g=pick([[107,3],[106,2],[100,4],[102,1],[7,4],[108,3],[104,1],[109,3],[127,2],[126,3],[114,2],[116,1],[117,1],[115,3],[119,1],[129,1],[131,1],[128,1]]);this.give(g[0],g[1]);toast("🤝 +"+g[1]+" "+this.nameOf(g[0]));beep(660,90,.06,"triangle",.05);this.drawHud();return}e.hp-=n;e.hit=.25;const p=e.mesh.position,dx=p.x-this.pl.x,dz=p.z-this.pl.z,d=Math.hypot(dx,dz)||1;e.kx=dx/d*6;e.kz=dz/d*6;e.vy=4;e.flee=4;
   beep(220,120,.08,"square",.05);
   if(e.hp<=0){this.scene.remove(e.mesh);const i=list.indexOf(e);if(i>=0)list.splice(i,1);
    if(list===this.animals)this.give(105,e.kind==="hen"?1:2);
-   else{if(e.kind==="golem"){this.give(102,3);this.golems++}else if(e.kind==="wraith"){this.give(101,2);if(Math.random()<.15)this.give(104,1)}else this.give(105,1);try{rewardCoins(e.kind==="golem"?10:3)}catch(x){}}
+   else{if(e.kind==="golem"){this.give(102,3);this.golems++}else if(e.kind==="wraith"){this.give(101,2);if(Math.random()<.15)this.give(104,1);if(Math.random()<.2)this.give(125,1)}else if(e.kind==="crawler"){this.give(124,1)}else this.give(105,1);try{rewardCoins(e.kind==="golem"?10:3)}catch(x){}}
    this.checkGoals()}},
  /* ---------- player ---------- */
  collide(x,y,z){const r=.3;for(let bx=Math.floor(x-r);bx<=Math.floor(x+r);bx++)for(let bz=Math.floor(z-r);bz<=Math.floor(z+r);bz++)for(let by=Math.floor(y-1.62);by<=Math.floor(y+.15);by++)if(this.solidAt(bx,by,bz))return true;return false},
  damage(n){if(this.creative||this.pl.hurt>0)return;this.pl.hp-=n;this.pl.hurt=.6;beep(180,60,.18,'sawtooth',.08);try{cv3d.style.boxShadow='inset 0 0 140px rgba(255,0,0,.55)';clearTimeout(this._ft);this._ft=setTimeout(()=>{cv3d.style.boxShadow=''},220)}catch(e){}if(this.pl.hp<=0)this.respawn();this.drawHud()},
- respawn(){const p=this.findSpawn();Object.assign(this.pl,{x:p.x,y:p.y,z:p.z,vy:0,hp:20,food:Math.max(this.pl.food,12),hurt:2,fallY:p.y,air:10});toast(typeof tr==="function"?tr("You died","Öldün"):"You died");this.drawHud()},
+ respawn(){const p=this.spawnPt||this.findSpawn();this.eff={};this.pl.sit=null;Object.assign(this.pl,{x:p.x,y:p.y,z:p.z,vy:0,hp:20,water:20,food:Math.max(this.pl.food,12),hurt:2,fallY:p.y,air:10});toast(typeof tr==="function"?tr("You died","Öldün"):"You died");this.drawHud()},
  touchDown(e){this._td={t:performance.now(),moved:0}},
  touchUp(ok){const d=this._td;this._td=null;this._hold=false;if(ok&&d&&!d.held&&d.moved<14&&performance.now()-d.t<320&&!this.menu)this._tap=true},
  dragLook(dx,dy){if(this._td)this._td.moved+=Math.abs(dx)+Math.abs(dy);if(!this.pl||this.menu)return;const k=.0055*this.optGet().sens;this.pl.yaw-=dx*k;this.pl.pitch=clamp(this.pl.pitch-dy*k,-1.5,1.5)},
@@ -39963,7 +40055,12 @@ const Voxel={
   if(this._w!==innerWidth||this._h!==innerHeight){this._w=innerWidth;this._h=innerHeight;this.renderer.setSize(innerWidth,innerHeight);this.camera.aspect=innerWidth/innerHeight;this.camera.updateProjectionMatrix()}
   const inWater=this.B[this.get(P.x,P.y-1.2,P.z)]?.liquid,headWater=this.get(P.x,P.y,P.z)===10,inLava=this.get(P.x,P.y-1.2,P.z)===37;
   // move
-  if(!this.menu){const mv={x:AX(),y:AY()},sp=(inWater?3:4.6)*dt,f=[-Math.sin(P.yaw),-Math.cos(P.yaw)],r=[Math.cos(P.yaw),-Math.sin(P.yaw)];
+  if(P.sit){const f=P.sit;if(f.type==="boat"){f.fx=f.fx??f.x+.5;f.fz=f.fz??f.z+.5;const mv={x:AX(),y:AY()},f0=[-Math.sin(P.yaw),-Math.cos(P.yaw)],r0=[Math.cos(P.yaw),-Math.sin(P.yaw)],k=4*dt,nx=f.fx+(-mv.y*f0[0]+mv.x*r0[0])*k,nz=f.fz+(-mv.y*f0[1]+mv.x*r0[1])*k;
+    if(this.get(nx,f.y-.5,nz)===10&&!this.solidAt(nx,f.y+.3,nz)){f.fx=nx;f.fz=nz}else if(mv.x||mv.y){if(!this.solidAt(nx,f.y+1,nz)){P.sit=null;P.x=nx;P.z=nz;P.y=f.y+2.7}}
+    if(f.mesh){f.mesh.position.set(f.fx,f.y+Math.sin(performance.now()/600)*.04,f.fz);f.mesh.rotation.y=P.yaw+Math.PI/2*0}f.x=Math.floor(f.fx);f.z=Math.floor(f.fz);if(P.sit){P.x=f.fx;P.z=f.fz;P.y=f.y+1.55}}
+   else{P.x=f.x+.5;P.z=f.z+.5;P.y=f.y+.55+1.2;if(Math.hypot(AX(),AY())>.6||IN.act.c){P.sit=null;P.y=f.y+1.65}}
+   P.vy=0;P.onGround=true;P.fallY=P.y}
+  else if(!this.menu){const mv={x:AX(),y:AY()},sp=(inWater?3:4.6)*(this.eff&&this.eff.sp>0?1.45:1)*dt,f=[-Math.sin(P.yaw),-Math.cos(P.yaw)],r=[Math.cos(P.yaw),-Math.sin(P.yaw)];
    const mx=(-mv.y*f[0]+mv.x*r[0])*sp,mz=(-mv.y*f[1]+mv.x*r[1])*sp;let blocked=false;
    if(mx){if(!this.collide(P.x+mx,P.y,P.z))P.x+=mx;else blocked=true}
    if(mz){if(!this.collide(P.x,P.y,P.z+mz))P.z+=mz;else blocked=true}
@@ -39972,7 +40069,7 @@ const Voxel={
    if((mx||mz)&&P.onGround){this.stepT=(this.stepT||0)-dt;if(this.stepT<=0){this.stepT=.38;this.sfx(this.matOf(this.get(P.x,P.y-1.7,P.z)),.22,.07)}}}
   const jumpHeld=IN.act.c;
   if(inWater){P.vy=Math.max(P.vy-9*dt,-3);if(jumpHeld)P.vy=3.2}else{if(jumpHeld&&P.onGround){P.vy=7.8;P.onGround=false}P.vy=Math.max(P.vy-25*dt,-40)}
-  const ny=P.y+P.vy*dt;if(!this.collide(P.x,ny,P.z)){P.y=ny;P.onGround=false}else{if(P.vy<0){P.onGround=true;const fall=P.fallY-P.y;if(fall>3.6&&!inWater)this.damage(Math.floor(fall-3));P.y=Math.floor(P.y-1.62)+1.62+0.0001;if(this.collide(P.x,P.y,P.z))P.y=ny-P.vy*dt}P.vy=0}
+  const ny=P.y+P.vy*dt;if(P.sit){}else if(!this.collide(P.x,ny,P.z)){P.y=ny;P.onGround=false}else{if(P.vy<0){P.onGround=true;const fall=P.fallY-P.y;if(fall>3.6&&!inWater)this.damage(Math.floor(fall-3));P.y=Math.floor(P.y-1.62)+1.62+0.0001;if(this.collide(P.x,P.y,P.z))P.y=ny-P.vy*dt}P.vy=0}
   if(P.onGround||inWater)P.fallY=P.y;else P.fallY=Math.max(P.fallY,P.y);
   if(P.y<-10)this.respawn();
   if(inLava){this.damage(4);P.vy=Math.min(P.vy,1)}
@@ -39982,11 +40079,12 @@ const Voxel={
   {const d=this._td;if(d&&!d.held&&d.moved<14&&performance.now()-d.t>320){d.held=true}this._hold=!!(d&&d.held)}
   // aim
   const hit=this.menu?null:this.ray(5);
-  if(hit&&hit.t!=null){this.outline.visible=true;this.outline.position.set(hit.x+.5,hit.y+.5,hit.z+.5)}else this.outline.visible=false;
+  if(hit&&hit.furn){this.outline.visible=true;this.outline.position.set(hit.furn.x+.5,hit.furn.y+.5,hit.furn.z+.5)}else if(hit&&hit.t!=null){this.outline.visible=true;this.outline.position.set(hit.x+.5,hit.y+.5,hit.z+.5)}else this.outline.visible=false;
   // A: hold to mine, tap a creature to hit it
   const aHeld=this._hold&&!this.menu;
   if(aHeld){this.swing+=dt*12;
    if(hit&&hit.ent){if(!this._aLatch){this._aLatch=true;this.hurtEnt(hit.ent,hit.list,this.swordDmg())}}
+   else if(hit&&hit.furn){this._fm=(this._fm||0)+dt;if(this._fm>.7){this._fm=0;const f=hit.furn,id=+Object.keys(this.FURN).find(k=>this.FURN[k]===f.type);this.delFurn(f);if(!this.creative)this.give(id,1);this.sfx("wood",1,.2)}}
    else if(hit&&hit.t!=null){const key=hit.x+","+hit.y+","+hit.z;if(this.mineAt!==key){this.mineAt=key;this.mineT=0}
     const B=this.B[hit.t],need=B.tier||0,tier=this.pickTier();let time=B.h<0?Infinity:B.h*(need&&tier<need?5:1)/(tier&&need?[1,2,4,6,8][tier]:1)*.75;if(this.creative)time=.12;
     this.mineT+=dt;this._digT=(this._digT||0)-dt;if(this._digT<=0&&time>.06){this._digT=.24;this.sfx(this.matOf(hit.t),.45,.09)}const st=Math.min(9,Math.floor(this.mineT/time*10));this.crackMesh.visible=time>.06;this.crackMesh.material=this.crack[st];this.crackMesh.position.set(hit.x+.5,hit.y+.5,hit.z+.5);
@@ -39995,10 +40093,15 @@ const Voxel={
      else if(!this.creative&&!(need&&tier<need)){let d=B.drop!=null?B.drop:hit.t;if(hit.t===5&&Math.random()<.06)d=Math.random()<.5?107:38;if(hit.t===31&&Math.random()<.1)d=38;if(d)this.give(d,1)}
      this.sfx(this.matOf(hit.t),1,.22);this.checkGoals()}}
    else{this.mineAt=null;this.crackMesh.visible=false}}
-  else{this._aLatch=false;this.mineAt=null;this.crackMesh.visible=false;this.swing=Math.max(0,this.swing-dt*8)}
+  else{this._aLatch=false;this._fm=0;this.mineAt=null;this.crackMesh.visible=false;this.swing=Math.max(0,this.swing-dt*8)}
   // B: use / place / eat
   if(this._tap&&!this.menu){this._tap=false;const h=this.held();
    if(hit&&hit.ent)this.hurtEnt(hit.ent,hit.list,this.swordDmg());
+   else if(hit&&hit.furn)this.useFurn(hit.furn);
+   else if((h===115||!h||(!this.B[h]&&!this.USE[h]&&!this.FURN[h]))&&this.waterAhead()&&(!hit||hit.t==null||hit.d>1.5)){if(h===115){if(this.take(115,1)){this.give(114,1);beep(500,300,.12,"sine",.04)}}else{P.water=Math.min(20,(P.water??20)+3);beep(300,180,.15,"sine",.05);this.drawHud()}}
+   else if(this.USE[h]&&(this.USE[h].drink||this.USE[h].hp||this.USE[h].rg||P.food<20)&&this.consume(h)){}
+   else if(this.FURN[h]&&hit&&hit.t!=null){const pv=hit.prev,ex=this.get(pv.x,pv.y,pv.z),tp=this.FURN[h];
+    if(tp==="boat"?(hit.t===10||ex===10||this.get(pv.x,pv.y-1,pv.z)===10):(!ex||this.B[ex]?.cross)){if(this.take(h,1)){const r=((Math.round(-P.yaw/(Math.PI/2))%4)+4)%4;let y=pv.y;if(tp==="boat"){y=this.SEA+.85}this.addFurn({type:tp,x:pv.x,y,z:pv.z,r:tp==="boat"?0:r});this.sfx("wood",.8,.12)}}}
    else if(hit&&hit.t===21)this.openPanel("craft",{21:1,22:this.near()[22]});
    else if(hit&&hit.t===22)this.openPanel("craft",{21:this.near()[21],22:1});
    else if(hit&&hit.t===24){this.set(hit.x,hit.y,hit.z,0);this.tnts.push({x:hit.x,y:hit.y,z:hit.z,t:3})}
@@ -40007,7 +40110,7 @@ const Voxel={
     if(!ex||this.B[ex]?.liquid||this.B[ex]?.cross&&ex!==7){const inP=Math.abs(pv.x+.5-P.x)<.8&&Math.abs(pv.z+.5-P.z)<.8&&pv.y+1>P.y-1.62&&pv.y<P.y+.2;
      const okC=!this.B[h].cross||this.solidAt(pv.x,pv.y-1,pv.z);
      if((!inP||this.B[h].cross)&&okC&&this.take(h,1)){this.set(pv.x,pv.y,pv.z,h);this.swing=1;this.sfx(this.matOf(h),.8,.12);this.checkGoals()}}}}
-  this.heroTick(dt);this.ambTick(dt);
+  this.heroTick(dt);this.ambTick(dt);this.effTick(dt);
   if(this.dungeons&&!this.creative)for(const D of this.dungeons)if(!D.spawned&&Math.hypot(P.x-D.x,P.z-D.z)<13&&Math.abs(P.y-D.y)<8){D.spawned=true;for(let i=0;i<3;i++)this.spawnAt(Math.floor(D.x)+(i-1),D.y,Math.floor(D.z)+(i%2),i===2?"crawler":"wraith")}
   // TNT
   for(const t of this.tnts.slice()){t.t-=dt;if(t.t<=0){this.tnts.splice(this.tnts.indexOf(t),1);this.explode(t.x,t.y,t.z)}}
@@ -40064,10 +40167,10 @@ const Voxel={
  /* ---------- save ---------- */
  save(){if(!this.ready)return;try{const v=this.vox,out=[];for(let i=0;i<v.length;){let j=i;while(j<v.length&&v[j]===v[i]&&j-i<255)j++;out.push(j-i,v[i]);i=j}
   let s="";const u=new Uint8Array(out);for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));
-  localStorage.setItem("voxel4",JSON.stringify({w:btoa(s),inv:this.inv,hot:this.hot,pl:this.pl,time:this.time,goal:this.goal,cr:this.creative,golems:this.golems,village:this.village||null,S:this.S,SH:this.SH}))}catch(e){}},
+  localStorage.setItem("voxel4",JSON.stringify({w:btoa(s),inv:this.inv,hot:this.hot,pl:this.pl,time:this.time,goal:this.goal,cr:this.creative,golems:this.golems,village:this.village||null,furn:this.furn||[],dun:this.dungeons||[],S:this.S,SH:this.SH}))}catch(e){}},
  load(){try{const d=JSON.parse(localStorage.getItem("voxel4")||"null");if(!d||d.S!==this.S||d.SH!==this.SH)return false;this.village=d.village||null;const s=atob(d.w);let k=0;
   for(let i=0;i<s.length;i+=2){const n=s.charCodeAt(i),v=s.charCodeAt(i+1);this.vox.fill(v,k,k+n);k+=n}
-  if(k!==this.vox.length)return false;this.inv=d.inv||{};this.hot=d.hot||[0,0,0,0,0,0,0,0,0];this.pl=d.pl;this.pl.hurt=1;this.time=d.time||0;this.goal=d.goal||0;this.creative=!!d.cr;this.golems=d.golems||0;return true}catch(e){return false}},
+  if(k!==this.vox.length)return false;this.inv=d.inv||{};this.hot=d.hot||[0,0,0,0,0,0,0,0,0];this.pl=d.pl;this.pl.hurt=1;this.time=d.time||0;this.goal=d.goal||0;this.creative=!!d.cr;this.golems=d.golems||0;this.furn=d.furn||[];this.dungeons=d.dun||[];return true}catch(e){return false}},
  destroy(keep){if(this.ready)this.save();this.a=false;this.ready=false;
   try{cv3d.style.boxShadow="";if(this.renderer){this.renderer.dispose();if(this.renderer.forceContextLoss)this.renderer.forceContextLoss()}}catch(e){}
   if(!keep){this.pl=null}cv3d.innerHTML="";if(this.hud){this.hud.remove();this.hud=null}this.menu=null;$("modOverlay").classList.add("hidden");$("modOverlay").innerHTML=""}
