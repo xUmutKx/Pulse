@@ -37,7 +37,19 @@ class FilePickActivity : ComponentActivity() {
     /** Closing the picker (back at the top, or the window's close button) gives the asking app "nothing picked", never a half-closed window. */
     fun cancel() { setResult(RESULT_CANCELED); finish() }
 
-    override fun onStop() { super.onStop(); AppLookGuard.leave(this) }
+    // a picker left for over a minute comes back on the Recent files, not in the folder it was left in
+    override fun onStart() {
+        super.onStart()
+        if (System.currentTimeMillis() - leftAt > STALE_MS) com.umutk.pulse.files.home.FilesHomeNav.openRecent = true
+    }
+    override fun onStop() { super.onStop(); leftAt = System.currentTimeMillis(); AppLookGuard.leave(this) }
+    override fun onDestroy() { super.onDestroy(); leftAt = System.currentTimeMillis() }
+
+    companion object {
+        const val STALE_MS = 60_000L
+        /** When a picker was last left (0 = never in this process: the first one opens on the Recent files). */
+        @Volatile var leftAt = 0L
+    }
 
     private fun deliver(f: File) {
         val uri = runCatching { FileProvider.getUriForFile(this, "$packageName.files", f) }.getOrNull() ?: return

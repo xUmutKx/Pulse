@@ -537,7 +537,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     var showHidden by remember { mutableStateOf(FilesPrefs.hidden) }
     // the plain list shows names only: sizes and dates belong to the Detailed list (the menu switch below turns them on in the plain list too)
     var showSizes by rememberSaveable { mutableStateOf(false) }
-    var recentView by rememberSaveable { mutableStateOf(FilesPrefs.openRecent && filePick == null) }
+    var recentView by rememberSaveable { mutableStateOf(if (filePick == null) FilesPrefs.openRecent else ctx is com.umutk.pulse.FilePickActivity && System.currentTimeMillis() - com.umutk.pulse.FilePickActivity.leftAt > com.umutk.pulse.FilePickActivity.STALE_MS) }
     LaunchedEffect(com.umutk.pulse.files.home.FilesHomeNav.openRecent) {
         if (com.umutk.pulse.files.home.FilesHomeNav.openRecent) { com.umutk.pulse.files.home.FilesHomeNav.openRecent = false; recentView = true }
     }
