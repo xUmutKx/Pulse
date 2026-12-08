@@ -350,6 +350,7 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
+    "compass" to tr("Toolkit: altimeter with elevation graph, magnetometer, clinometer, tone/DTMF, GNSS sky, sun path, tides and a 3D Earth (quakes, satellites, launches).", "Araç kutusu: yükseklik grafiğiyle altimetre, manyetometre, eğim ölçer, ton/DTMF, GNSS gökyüzü, güneş yolu, gelgit ve 3D Dünya (deprem, uydu, fırlatma)."),
     "search" to tr("Studio: search free sound and video effects online, preview and add them.", "Studio: internetten ücretsiz ses ve video efekti ara, dinle/izle ve ekle."),
     "play" to tr("FilmCraft: clip timeline: add videos and photos, split, fade in / out, hold and drag to reorder, one export.", "FilmCraft: klip zaman çizelgesi: video ve foto ekle, böl, fade in / out, basılı tutup sürükleyerek sırala, tek dışa aktarım."),
     "music" to tr("Music: Delete, Delete lyrics, playlist and Canvas windows are blurred and see-through like the song menu.", "Müzik: Sil, Sözleri sil, çalma listesi ve Canvas pencereleri şarkı menüsü gibi bulanık ve şeffaf."),
