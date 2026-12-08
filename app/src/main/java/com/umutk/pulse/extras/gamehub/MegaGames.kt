@@ -28,7 +28,7 @@ internal object MegaGames {
         Item("lostpath", "Lost Path", true, "🌲", "3D"),
         Item("blade", "Blade Arena", true), Item("nebula", "Nebula Voyager", true), Item("voxel", "VoxelCraft 3D", true), Item("calradia", "Calradia: Warband Conquest", true),
         Item("drift3d", "CyberDrift Highway", true), Item("spellmerge", "SpellMerge Dungeon", true), Item("fighter", "Neon Fighter 2D", true), Item("horde", "Horde Survivors", true),
-        Item("bastion", "Bastion Defense", true), Item("dungeon", "Dungeon Delvers", true),
+        Item("bastion", "Bastion Defense", true), Item("dungeon", "Dungeon Delvers", true), Item("stress", "Stress Toys", true, "🫧", "STRESS"),
         Item("2048", "2048 Neon"), Item("tetris", "Tetris"), Item("sudoku", "Sudoku Mini"), Item("minesweeper", "Minesweeper"), Item("watersort", "Water Sort"), Item("sokoban", "Sokoban"),
         Item("checkers", "Checkers"), Item("othello", "Othello"), Item("connect4", "Connect 4"), Item("battleship", "Battleship"), Item("bubble", "Bubble Shooter"), Item("samegame", "Same Game"),
         Item("pipes", "Pipe Mania"), Item("td", "Turret Defense"), Item("village", "Pixel Village"), Item("colony", "Moon Colony"), Item("p3empire", "Empire"), Item("p3roads", "Road City"),
@@ -705,7 +705,8 @@ internal object MegaGames {
     )
 
     /** Every game of the page: the first fifty, then all the others, so the shelf shows the whole collection. */
-    val LIST: List<Item> = CURATED + EXTRA.filter { e -> CURATED.none { it.id == e.id } }
+    // the stress toys live inside Stress Toys, not one by one on the shelf
+    val LIST: List<Item> = CURATED + EXTRA.filter { e -> e.cat != "STRESS" && CURATED.none { it.id == e.id } }
     const val PREFIX = "mega:"
 
     /** What each game is, in a line: English, Turkish (shown on the game's Details). */

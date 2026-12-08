@@ -2306,7 +2306,7 @@ updateSafeZone();addEventListener("resize",updateSafeZone);
 function inSafeZone(e){return e.clientX>=SAFE_ZONE.x&&e.clientX<=SAFE_ZONE.x+SAFE_ZONE.w&&e.clientY>=SAFE_ZONE.y&&e.clientY<=SAFE_ZONE.y+SAFE_ZONE.h}
 /* Nebula Voyager joystick, ported 1:1: base spawns exactly under the finger, follows once dragged past max radius, no pointer capture, relies on touch-action:none like Nebula's own canvas */
 let joyBx=0,joyBy=0;const JOY_MAX=84,JOY_RING=84,JOY_KNOB_TRAVEL=60;
-addEventListener("pointerdown",e=>{if(ACT.key==="blade"||ACT.key==="nebula")return;if(!inSafeZone(e)||e.target.closest(".act"))return;
+addEventListener("pointerdown",e=>{if(ACT.key==="blade"||ACT.key==="nebula"||(ACT.mod&&ACT.mod.noJoy))return;if(!inSafeZone(e)||e.target.closest(".act,[data-nojoy]"))return;
   joyId=e.pointerId;joyZone.classList.add("active");
   joyBx=e.clientX;joyBy=e.clientY;joyZone.style.transform="translate3d("+(joyBx-JOY_RING)+"px,"+(joyBy-JOY_RING)+"px,0)";
   IN.joyX=0;IN.joyY=0;joyKnob.style.transform="";
@@ -39397,8 +39397,6 @@ window.__AG_puzzle = (function () {
 
 window.__AG_PACKS=[window.__AG_action,window.__AG_ajan5_batch,window.__AG_ajan5_packs3,window.__AG_bigB,window.__AG_fix_00,window.__AG_fix_01,window.__AG_fix_02,window.__AG_fix_03,window.__AG_fix_04,window.__AG_fix_05,window.__AG_fix_06,window.__AG_fix_07,window.__AG_fix_08,window.__AG_fix_09,window.__AG_fix_10,window.__AG_fix_11,window.__AG_fix_12,window.__AG_fix_13,window.__AG_fix_14,window.__AG_fix_15,window.__AG_fix_16,window.__AG_fix_17,window.__AG_fix_18,window.__AG_fix_19,window.__AG_new_01,window.__AG_new_02,window.__AG_new_03,window.__AG_new_04,window.__AG_new_05,window.__AG_new_06,window.__AG_new_07,window.__AG_new_08,window.__AG_new_09,window.__AG_new_10,window.__AG_new_11,window.__AG_new_12,window.__AG_new_13,window.__AG_new_14,window.__AG_new_15,window.__AG_new_16,window.__AG_new_17,window.__AG_new_18,window.__AG_new_19,window.__AG_new_20,window.__AG_puzzle];
 (function(){for(const r of window.__AG_PACKS){if(!r)continue;Object.assign(ENGINES,r.engines||{});for(const m of (r.minis||[])){const i=MINIS.findIndex(x=>x.id===m.id);if(i>=0)MINIS[i]=Object.assign({},MINIS[i],m);else MINIS.push(m)}}})();
-/* mindless fidget toys are dropped from the shelf; the few with a real goal stay */
-{const KEEP=new Set("Fruit Slice|Domino Chain|Card Match|Color Sorter|Untangle|Light Tracker|Rain Bucket|Bell Sequence|Switch Sequence|Lock Dial|Mix Colors|Symmetry Drawing".split("|"));for(let i=MINIS.length-1;i>=0;i--)if(MINIS[i].cat==="STRESS"&&!KEEP.has(MINIS[i].title))MINIS.splice(i,1)}
 /* ===== AGENT PACKS END ===== */
 
 
@@ -42484,7 +42482,138 @@ const LavaLamp={
  destroy(){this.a=false}
 };
 /* ============ HUB UI ============ */
+/* ==================== STRESS TOYS: one 3D toy box (slime, stress ball, bubble wrap, pop-it, spinner, clicky keys, Newton's cradle) and every classic stress toy inside it ==================== */
+const StressToys={
+ a:false,noJoy:true,
+ TOYS:[["slime","🟢","Slime","Slime"],["ball","🔴","Stress ball","Stres topu"],["wrap","🫧","Bubble wrap","Balonlu naylon"],["popit","🌈","Pop it","Pop it"],["spinner","🌀","Spinner","Çark"],["keys","⌨️","Clicky keys","Tık tuşlar"],["cradle","⚪","Newton's cradle","Newton beşiği"]],
+ T(e,t){return typeof tr==="function"?tr(e,t):e},
+ init(){this.a=true;window.__stressReturn=true;cv3d.innerHTML="";
+  const r=this.renderer=new THREE.WebGLRenderer({antialias:true});r.setPixelRatio(Math.min(2,devicePixelRatio||1));r.setSize(innerWidth,innerHeight);r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFSoftShadowMap;r.outputEncoding=THREE.sRGBEncoding;r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=.92;cv3d.appendChild(r.domElement);
+  this.scene=new THREE.Scene();this.scene.background=new THREE.Color(0x1b1d2e);
+  this.camera=new THREE.PerspectiveCamera(45,innerWidth/innerHeight,.05,60);
+  this.scene.add(new THREE.HemisphereLight(0xdfe8ff,0x40304a,.7));
+  const d=new THREE.DirectionalLight(0xffffff,1.1);d.position.set(3,6,4);d.castShadow=true;d.shadow.mapSize.set(1024,1024);d.shadow.camera.left=-4;d.shadow.camera.right=4;d.shadow.camera.top=4;d.shadow.camera.bottom=-4;d.shadow.radius=4;this.scene.add(d);
+  const p=new THREE.PointLight(0xff9adf,.5,12);p.position.set(-3,2,2);this.scene.add(p);
+  const tab=new THREE.Mesh(new THREE.CylinderGeometry(5,5,.2,64),new THREE.MeshStandardMaterial({color:0x2a2d44,roughness:.85}));tab.position.y=-.1;tab.receiveShadow=true;this.scene.add(tab);
+  this.ray=new THREE.Raycaster();this.v2=new THREE.Vector2();
+  this.ui();this.bindInput();this.show("slime")},
+ /* ---------- UI: toy chips along the bottom, a button to the classic toys ---------- */
+ ui(){const h=document.createElement("div");h.id="stHud";
+  h.innerHTML='<style>#stHud{position:absolute;inset:0;pointer-events:none;z-index:40;font:600 12px system-ui;color:#fff}#stHud .bar{position:absolute;height:62px;box-sizing:border-box;left:50%;transform:translateX(-50%);bottom:10px;display:flex;gap:6px;pointer-events:auto;background:rgba(0,0,0,.35);padding:6px;border-radius:16px;backdrop-filter:blur(8px);max-width:96vw;overflow-x:auto}'+
+   '#stHud .bar button{width:48px;height:48px;border-radius:12px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.08);font-size:24px;flex:none}#stHud .bar button.on{background:rgba(255,255,255,.3);border-color:#fff}'+
+   '#stHud .ttl{position:absolute;left:50%;transform:translateX(-50%);top:calc(16px + var(--safe-top,0px));font:800 15px system-ui;text-shadow:0 1px 4px #000;opacity:.9}'+
+   '#stHud .cl{position:absolute;right:12px;top:calc(60px + var(--safe-top,0px));pointer-events:auto;height:40px;padding:0 14px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.45);color:#fff;font:700 13px system-ui}'+
+   '#stList{position:absolute;inset:0;background:rgba(10,10,20,.92);display:none;pointer-events:auto;overflow:auto;padding:70px 14px 20px}#stList.on{display:block}#stList h3{margin:4px 4px 10px;font-size:15px;display:flex;justify-content:space-between}#stList .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}'+
+   '#stList .g button{height:84px;border-radius:14px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);color:#fff;font:600 11px system-ui;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}#stList .g button span{font-size:28px}#stList .x{background:none;border:0;color:#fff;font-size:20px}</style>'+
+   '<div class="ttl"></div><button class="cl">🧸 '+this.T("Classic toys","Klasik oyuncaklar")+'</button><div class="bar">'+this.TOYS.map(t=>'<button data-t="'+t[0]+'" title="'+this.T(t[2],t[3])+'">'+t[1]+'</button>').join("")+'</div><div id="stList"></div>';
+  $("gameScreen").appendChild(h);this.hud=h;
+  h.querySelector(".bar").addEventListener("click",e=>{const b=e.target.closest("[data-t]");if(b)this.show(b.dataset.t)});
+  h.querySelector(".cl").addEventListener("click",()=>this.openList());
+  ["pointerdown","pointermove","pointerup"].forEach(k=>h.querySelector(".bar").addEventListener(k,e=>e.stopPropagation()))},
+ openList(){const L=this.hud.querySelector("#stList"),minis=(typeof MINIS!=="undefined"?MINIS:[]).filter(m=>m.cat==="STRESS"),relax=AAA.filter(a=>/^RELAX/.test(a.tag||""));
+  L.innerHTML='<h3>'+this.T("Classic toys","Klasik oyuncaklar")+'<button class="x">✕</button></h3><div class="g">'+relax.map(a=>'<button data-a="'+a.id+'"><span>'+a.icon+'</span>'+a.title+'</button>').join("")+minis.map(m=>'<button data-m="'+m.id+'"><span>'+(m.icon||"🧸")+'</span>'+m.title+'</button>').join("")+'</div>';
+  L.classList.add("on");
+  L.onclick=e=>{if(e.target.closest(".x")){L.classList.remove("on");return}const a=e.target.closest("[data-a]"),m=e.target.closest("[data-m]");
+   if(a){window.__stressReturn=true;launchAAA(a.dataset.a)}else if(m){const g=MINIS.find(x=>x.id===m.dataset.m);if(g){window.__stressReturn=true;launchMini(g)}}};
+  ["pointerdown","pointermove","pointerup"].forEach(k=>L.addEventListener(k,e=>e.stopPropagation()))},
+ /* ---------- sound: soft noise and clicks ---------- */
+ snd(kind,v){const AC=window.__AC;if(!AC)return;try{if(AC.state==="suspended")AC.resume();const t=AC.currentTime;
+  if(!this._nb){const n=AC.sampleRate,b=AC.createBuffer(1,n,n),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;this._nb=b}
+  const nz=(ft,f,q,vol,dur)=>{const s=AC.createBufferSource(),fl=AC.createBiquadFilter(),g=AC.createGain();s.buffer=this._nb;fl.type=ft;fl.frequency.value=f;fl.Q.value=q;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);s.connect(fl);fl.connect(g);g.connect(AC.destination);s.start(t,Math.random()*.5);s.stop(t+dur+.02)};
+  const tone=(ty,f0,f1,vol,dur)=>{const o=AC.createOscillator(),g=AC.createGain();o.type=ty;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+dur);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+dur+.02)};
+  v=v==null?1:v;
+  if(kind==="squish"){nz("lowpass",420+Math.random()*200,3,.25*v,.28);tone("sine",140,70,.12*v,.25)}
+  else if(kind==="pop"){nz("bandpass",2200+Math.random()*900,1.5,.6*v,.07);tone("square",900,200,.05*v,.05)}
+  else if(kind==="popit"){tone("sine",320+Math.random()*60,160,.25*v,.09);nz("lowpass",900,1,.1*v,.05)}
+  else if(kind==="click"){nz("highpass",3000,1,.5*v,.03);tone("square",2400,1800,.04*v,.02)}
+  else if(kind==="clack"){tone("sine",1900+Math.random()*200,1600,.25*v,.12);nz("bandpass",4000,4,.15*v,.04)}
+  else if(kind==="whir"){nz("bandpass",300+v*500,6,.05,.15)}}catch(e){}},
+ /* ---------- toys ---------- */
+ clear(){if(this.g){this.scene.remove(this.g);this.g.traverse(o=>{if(o.geometry)o.geometry.dispose()})}this.g=new THREE.Group();this.scene.add(this.g);this.parts=[];this.hit=null},
+ show(k){this.toy=k;this.clear();this.hud.querySelectorAll(".bar button").forEach(b=>b.classList.toggle("on",b.dataset.t===k));const t=this.TOYS.find(x=>x[0]===k);this.hud.querySelector(".ttl").textContent=t?this.T(t[2],t[3]):"";
+  const cam=this.camera;cam.position.set(0,3.4,4.4);cam.lookAt(0,.4,0);this["mk_"+k]()},
+ mat(c,o){return new THREE.MeshPhysicalMaterial(Object.assign({color:c,roughness:.35,metalness:0,clearcoat:.6,clearcoatRoughness:.2},o||{}))},
+ // slime: a soft blob whose surface dents where pressed, stretches when dragged and wobbles back
+ mk_slime(){const geo=new THREE.IcosahedronGeometry(1,5);geo.scale(1.4,.75,1.4);geo.translate(0,.72,0);
+  const cols=[0x6dff9b,0xff7ad9,0x7ad7ff,0xffd36b,0xb18cff];this._sc=(this._sc||0)%cols.length;
+  const m=new THREE.Mesh(geo,this.mat(cols[this._sc],{roughness:.15,clearcoat:1,transmission:.25,thickness:1}));m.castShadow=true;m.receiveShadow=true;this.g.add(m);
+  const P=geo.attributes.position;this.sl={m,base:Float32Array.from(P.array),off:new Float32Array(P.array.length),vel:new Float32Array(P.array.length)}},
+ tick_slime(dt){const S=this.sl,P=S.m.geometry.attributes.position,a=P.array,b=S.base,o=S.off,v=S.vel,k=60,dmp=Math.exp(-6*dt);
+  if(this.press&&this.press.pt){const h=this.press.pt,drag=this.press.drag;for(let i=0;i<a.length;i+=3){const dx=b[i]+o[i]-h.x,dy=b[i+1]+o[i+1]-h.y,dz=b[i+2]+o[i+2]-h.z,d2=dx*dx+dy*dy+dz*dz;if(d2>.9)continue;const f=Math.exp(-d2*5);
+   // press: push the surface in along its normal; drag: pull it with the finger
+   const nx=b[i],ny=b[i+1]-.72,nz=b[i+2],nl=Math.hypot(nx,ny,nz)||1;const dep=this.press.depth||0;
+   v[i]+=(-nx/nl*dep*f*.6+drag.x*f*1.4-o[i]*.0)*dt*k;v[i+1]+=(-ny/nl*dep*f*.6+drag.y*f*1.4)*dt*k;v[i+2]+=(-nz/nl*dep*f*.6+drag.z*f*1.4)*dt*k}}
+  for(let i=0;i<a.length;i++){v[i]=(v[i]-o[i]*k*dt)*dmp;o[i]+=v[i]*dt;a[i]=b[i]+o[i]}P.needsUpdate=true;S.m.geometry.computeVertexNormals();
+  if(this.press)this.press.depth=Math.min(.5,(this.press.depth||0)+dt*1.5)},
+ down_slime(h){this.snd("squish")},
+ // stress ball: squashes under the finger and bulges at the sides
+ mk_ball(){const m=new THREE.Mesh(new THREE.SphereGeometry(.9,64,48),this.mat(0xff4d6d,{roughness:.6,clearcoat:.3}));m.position.y=.9;m.castShadow=true;this.g.add(m);
+  const face=document.createElement("canvas");face.width=256;face.height=128;const c=face.getContext("2d");c.fillStyle="#ff4d6d";c.fillRect(0,0,256,128);c.fillStyle="#222";c.beginPath();c.arc(108,52,8,0,7);c.arc(148,52,8,0,7);c.fill();c.lineWidth=5;c.strokeStyle="#222";c.beginPath();c.arc(128,66,18,.2,Math.PI-.2);c.stroke();
+  const t=new THREE.CanvasTexture(face);t.encoding=THREE.sRGBEncoding;m.material.map=t;m.material.color.set(0xffffff);m.rotation.y=-Math.PI/2;this.bl={m,s:0,v:0}},
+ tick_ball(dt){const B=this.bl,tg=this.press?.55:0;B.v+=((tg-B.s)*90-B.v*7)*dt;B.s+=B.v*dt;const s=B.s;B.m.scale.set(1+s*.55,1-s,1+s*.55);B.m.position.y=.9*(1-s)},
+ down_ball(){this.snd("squish",.7)},up_ball(){this.snd("squish",.4)},
+ // bubble wrap: a sheet of domes; each pops flat with a snap; the sheet comes back once it is all popped
+ mk_wrap(){const sheet=new THREE.Mesh(new THREE.BoxGeometry(4.2,.04,3),this.mat(0xcfe8ff,{transmission:.6,roughness:.1,transparent:true,opacity:.7}));sheet.position.y=.02;sheet.receiveShadow=true;this.g.add(sheet);
+  const dg=new THREE.SphereGeometry(.17,20,10,0,Math.PI*2,0,Math.PI/2),mt=this.mat(0xe8f6ff,{transmission:.7,roughness:.05,transparent:true,opacity:.75,clearcoat:1});
+  for(let x=-5;x<=5;x++)for(let z=-3;z<=3;z++){const m=new THREE.Mesh(dg,mt);m.position.set(x*.38+(z%2?.19:0),.04,z*.38);m.castShadow=true;m.userData.pop=0;this.g.add(m);this.parts.push(m)}},
+ tap_wrap(o){if(!o||o.userData.pop)return;o.userData.pop=1;o.scale.y=.12;o.material=o.material.clone();o.material.opacity=.45;this.snd("pop");try{AndroidBridge.vibrate(12)}catch(e){}
+  if(this.parts.every(p=>p.userData.pop))setTimeout(()=>{if(this.toy==="wrap")this.show("wrap")},900)},
+ // pop it: rainbow silicone domes that click in; when every one is in, it flips over
+ mk_popit(){const cols=[0xff5a5a,0xffa04a,0xffe14a,0x6ee36e,0x4ab6ff,0x9a6bff];const base=new THREE.Mesh(new THREE.BoxGeometry(3.6,.12,3.6),this.mat(0xffffff,{roughness:.7}));base.position.y=.06;base.castShadow=true;base.receiveShadow=true;this.g.add(base);
+  const geo=new THREE.SphereGeometry(.24,24,12,0,Math.PI*2,0,Math.PI/2);geo.scale(1,.7,1);
+  for(let r=0;r<6;r++){const mt=this.mat(cols[r],{roughness:.55,clearcoat:.2});base.material.color.set(0xeeeeee);for(let c=0;c<6;c++){const m=new THREE.Mesh(geo,mt);m.position.set(-1.5+c*.6,.12,-1.5+r*.6);m.castShadow=true;m.userData.pop=0;this.g.add(m);this.parts.push(m)}
+   const strip=new THREE.Mesh(new THREE.BoxGeometry(3.5,.02,.56),this.mat(cols[r],{roughness:.7}));strip.position.set(0,.125,-1.5+r*.6);this.g.add(strip)}
+  this.pflip=0},
+ tap_popit(o){if(!o)return;o.userData.pop=o.userData.pop?0:1;o.scale.y=o.userData.pop?-.6:1;this.snd("popit");try{AndroidBridge.vibrate(8)}catch(e){}
+  if(this.parts.every(p=>p.userData.pop)){this.pflip=1;setTimeout(()=>{this.parts.forEach(p=>{p.userData.pop=0;p.scale.y=1})},500)}},
+ tick_popit(dt){if(this.pflip>0){this.pflip=Math.max(0,this.pflip-dt);this.g.rotation.z=Math.sin((1-this.pflip)*Math.PI)*.6}else this.g.rotation.z=0},
+ // spinner: flick it; it spins on, slowing, with a soft whir
+ mk_spinner(){const g=new THREE.Group();g.position.y=.35;this.g.add(g);const mt=this.mat(0x3fd0ff,{metalness:.8,roughness:.25}),steel=this.mat(0xdddddd,{metalness:1,roughness:.2});
+  const hub=new THREE.Mesh(new THREE.CylinderGeometry(.42,.42,.22,40),mt);hub.castShadow=true;g.add(hub);const cap=new THREE.Mesh(new THREE.CylinderGeometry(.24,.24,.3,32),steel);g.add(cap);
+  for(let i=0;i<3;i++){const a=i/3*Math.PI*2,arm=new THREE.Mesh(new THREE.BoxGeometry(.36,.2,1),mt);arm.position.set(Math.sin(a)*.6,0,Math.cos(a)*.6);arm.rotation.y=a;arm.castShadow=true;g.add(arm);
+   const w=new THREE.Mesh(new THREE.CylinderGeometry(.36,.36,.24,40),mt);w.position.set(Math.sin(a)*1.15,0,Math.cos(a)*1.15);w.castShadow=true;g.add(w);const bb=new THREE.Mesh(new THREE.CylinderGeometry(.2,.2,.27,24),steel);bb.position.copy(w.position);g.add(bb)}
+  this.sp={g,w:0}},
+ tick_spinner(dt){const S=this.sp;S.w*=Math.exp(-.18*dt);S.g.rotation.y+=S.w*dt;if(Math.abs(S.w)>2){this._wh=(this._wh||0)-dt;if(this._wh<=0){this._wh=.12;this.snd("whir",Math.min(1,Math.abs(S.w)/40))}}},
+ drag_spinner(dx){this.sp.w+=dx*.12},
+ // clicky keys: mechanical key caps that travel down with a click
+ mk_keys(){const cols=[0xf4f1ea,0xf4f1ea,0xff7a59,0xf4f1ea,0x59c3ff,0xf4f1ea,0xf4f1ea,0xffd84a,0xf4f1ea];const plate=new THREE.Mesh(new THREE.BoxGeometry(3,.25,3),this.mat(0x30333f,{metalness:.6,roughness:.4}));plate.position.y=.12;plate.receiveShadow=true;this.g.add(plate);
+  const geo=new THREE.BoxGeometry(.82,.36,.82);for(let i=0;i<9;i++){const m=new THREE.Mesh(geo,this.mat(cols[i],{roughness:.5,clearcoat:.2}));m.position.set((i%3-1)*.95,.45,(Math.floor(i/3)-1)*.95);m.castShadow=true;m.userData.y=0;this.g.add(m);this.parts.push(m)}},
+ tap_keys(o){if(!o)return;o.userData.y=1;this.snd("click");try{AndroidBridge.vibrate(6)}catch(e){}},
+ tick_keys(dt){for(const m of this.parts){const tg=(this.press&&this.press.obj===m)?1:0;m.userData.y+=(tg-m.userData.y)*Math.min(1,dt*25);m.position.y=.45-m.userData.y*.16}},
+ up_keys(){if(this.press&&this.press.obj)this.snd("click",.5)},
+ // Newton's cradle: pull an end ball and let go
+ mk_cradle(){const steel=this.mat(0xe0e0e0,{metalness:1,roughness:.12}),frame=this.mat(0x222533,{metalness:.7,roughness:.3});
+  for(const x of[-1.6,1.6])for(const z of[-.5,.5]){const p=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,2.2,10),frame);p.position.set(x,1.1,z);p.castShadow=true;this.g.add(p)}
+  for(const z of[-.5,.5]){const r=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,3.2,10),frame);r.rotation.z=Math.PI/2;r.position.set(0,2.2,z);this.g.add(r)}
+  this.cr=[];for(let i=0;i<5;i++){const piv=new THREE.Group();piv.position.set((i-2)*.42,2.2,0);this.g.add(piv);const ball=new THREE.Mesh(new THREE.SphereGeometry(.21,32,24),steel);ball.position.y=-1.5;ball.castShadow=true;piv.add(ball);
+   for(const z of[-.5,.5]){const s=new THREE.Mesh(new THREE.CylinderGeometry(.006,.006,1.58,4),frame);const v=new THREE.Vector3(0,-1.5,0).sub(new THREE.Vector3(0,0,z));s.position.set(0,-.75,z/2);s.lookAt(new THREE.Vector3(0,-1.5,0).add(piv.position));s.rotation.set(Math.atan2(z,1.5),0,0);piv.add(s)}
+   ball.userData.i=i;this.parts.push(ball);this.cr.push({piv,a:0,w:0})}
+  this.camera.position.set(0,2.2,5.2);this.camera.lookAt(0,1.1,0)},
+ tick_cradle(dt){const C=this.cr,n=6;for(let s=0;s<n;s++){const h=dt/n;
+   for(const b of C){if(b.held)continue;b.w+=-9.8/1.5*Math.sin(b.a)*h;b.w*=1-.08*h;b.a+=b.w*h}
+   for(let i=0;i<C.length-1;i++){const A=C[i],B=C[i+1];if(A.a>B.a+1e-4&&A.w>B.w){const t=A.w;A.w=B.w;B.w=t;if(Math.abs(t)>.4)this.snd("clack",Math.min(1,Math.abs(t)/3));const m=(A.a+B.a)/2;A.a=B.a=m}}}
+  for(const b of C)b.piv.rotation.z=b.a},
+ drag_cradle(dx){const h=this.press&&this.press.obj;if(!h)return;const b=this.cr[h.userData.i];b.held=true;b.a=clamp(b.a+dx*.006,-1.1,1.1);b.w=0;
+  const i=h.userData.i;if(b.a<0)for(let j=0;j<i;j++)this.cr[j].a=Math.min(this.cr[j].a,b.a);else for(let j=i+1;j<5;j++)this.cr[j].a=Math.max(this.cr[j].a,b.a)},
+ up_cradle(){for(const b of this.cr){b.held=false}},
+ /* ---------- input ---------- */
+ pick(e,list){const r=this.renderer.domElement.getBoundingClientRect();this.v2.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);this.ray.setFromCamera(this.v2,this.camera);const h=this.ray.intersectObjects(list||this.g.children,true);return h[0]||null},
+ bindInput(){const el=this.renderer.domElement;el.style.touchAction="none";
+  this._dn=e=>{if(!this.a)return;const h=this.pick(e,this.toy==="slime"?[this.sl.m]:this.parts.length?this.parts:null),o=h&&h.object;
+   this.press={x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,pt:h&&h.point.clone(),obj:o,drag:new THREE.Vector3(),depth:0};
+   const f=this["down_"+this.toy];if(f)f.call(this,h);const t=this["tap_"+this.toy];if(t&&o)t.call(this,o)};
+  this._mv=e=>{if(!this.press)return;const dx=e.clientX-this.press.lx,dy=e.clientY-this.press.ly;this.press.lx=e.clientX;this.press.ly=e.clientY;
+   if(this.toy==="slime"&&this.press.pt){this.press.drag.set((e.clientX-this.press.x)*.004,-(e.clientY-this.press.y)*.004,0).clampLength(0,.9)}
+   if(this.toy==="wrap"){const h=this.pick(e,this.parts);if(h)this.tap_wrap(h.object)}
+   const f=this["drag_"+this.toy];if(f)f.call(this,dx,dy)};
+  this._up=()=>{if(!this.press)return;const f=this["up_"+this.toy];if(f)f.call(this);if(this.toy==="slime"&&this.press.depth>.15)this.snd("squish",.5);this.press=null};
+  el.addEventListener("pointerdown",this._dn);addEventListener("pointermove",this._mv);addEventListener("pointerup",this._up);addEventListener("pointercancel",this._up)},
+ update(dt){if(!this.a)return;dt=Math.min(dt,.05);if(this._w!==innerWidth||this._h!==innerHeight){this._w=innerWidth;this._h=innerHeight;this.renderer.setSize(innerWidth,innerHeight);this.camera.aspect=innerWidth/innerHeight;this.camera.updateProjectionMatrix()}
+  const f=this["tick_"+this.toy];if(f)f.call(this,dt);if(this.toy==="slime"&&!this.press)this.sl.m.rotation.y+=dt*.05;this.renderer.render(this.scene,this.camera)},
+ destroy(){this.a=false;removeEventListener("pointermove",this._mv);removeEventListener("pointerup",this._up);removeEventListener("pointercancel",this._up);if(this.hud)this.hud.remove();this.hud=null;if(this.renderer){this.renderer.dispose();this.renderer.forceContextLoss&&this.renderer.forceContextLoss()}cv3d.innerHTML=""}
+};
 const AAA=[
+{id:"stress",icon:"🫧",title:"Stress Toys",tag:"3D • STRESS TOYS",desc:"Slime, stress ball, bubble wrap, pop it, spinner, clicky keys and Newton's cradle in 3D, with every classic stress toy inside."},
 {id:"blade",icon:"⚔️",title:"Blade Arena",tag:"AAA • SWORD COMBAT",desc:"Full 3D sword fighting: limb-by-limb dismemberment, 6 worlds, 10 weapons, jetpack, parries, upgrades."},
 {id:"nebula",icon:"🌌",title:"Nebula Voyager",tag:"AAA • SPACE EXPLORER",desc:"Procedural universe: mine asteroids, land on 6 planet types with unique events, wormholes, station upgrades."},
 {id:"voxel",icon:"🧊",title:"VoxelCraft 3D",tag:"AAA • SURVIVAL SANDBOX",desc:"Biomes, mining & building, day/night, hunger, animals, wraiths & golems."},
@@ -42518,6 +42647,7 @@ const AAA=[
 ];
 /* ===== AGENT AAA BEGIN ===== */
 window.AAA_MODS={};(function(){for(const r of (window.__AG_PACKS||[])){if(!r)continue;for(const a of (r.aaa||[])){const e=Object.assign({},a);delete e.mod;if(!AAA.some(x=>x.id===e.id))AAA.push(e);window.AAA_MODS[a.id]=a.mod}}})();
+window.AAA_MODS.stress=StressToys;
 /* ===== AGENT AAA END ===== */
 
 
@@ -42735,7 +42865,7 @@ function launchAAA(key){
  $("gameScreen").classList.remove("hidden");
  ACT.key=key;actReset();
  const mod=(window.AAA_MODS&&window.AAA_MODS[key])||(key==="voxel"?Voxel:key==="calradia"?Calradia:key==="drift3d"?Drift3D:key==="spellmerge"?SpellMerge:key==="horde"?Horde:key==="bastion"?Bastion:key==="gravity"?Gravity:key==="bubblewrap"?BubbleWrap:key==="sandgarden"?SandGarden:key==="fidget"?FidgetSpin:key==="slime"?SlimeStretch:key==="zenripple"?ZenRipple:key==="kinetic"?KineticSand:key==="stickyball"?StickyDrop:key==="pottery"?PotteryWheel:key==="inkwater"?InkWater:key==="marblerun"?MarbleRun:key==="popcorn"?PopcornPop:key==="balloon"?BalloonFloat:key==="paintmix"?PaintMix:key==="windchimes"?WindChimes:key==="soapbubbles"?SoapBubbles:key==="snowglobe"?SnowGlobe:key==="koipond"?KoiPond:key==="rainwindow"?RainWindow:key==="ballpit"?BallPit:key==="lavalamp"?LavaLamp:NeonFighter);
- showContainers((key==="voxel"||key==="calradia"||key==="drift3d")?"3d":"2d");
+ showContainers((key==="voxel"||key==="calradia"||key==="drift3d"||key==="stress")?"3d":"2d");
  resize2D();
  ACT.mod=mod;try{mod.init()}catch(e){console.error(e);toast("Module error");goHub()}
 }
@@ -42843,7 +42973,7 @@ function closeModuleInternal(toHub){
  $("modOverlay").classList.add("hidden");$("modOverlay").innerHTML="";
  if(toHub){$("gameScreen").classList.add("hidden");$("hubScreen").classList.remove("hidden");renderHub();saveProg()}
 }
-function goHub(){closeModuleInternal(true);try{AndroidBridge.hubShown()}catch(e){}}
+function goHub(){if(window.__stressReturn&&ACT.key!=="stress"&&ACT.key){window.__stressReturn=false;launchAAA("stress");return}window.__stressReturn=false;closeModuleInternal(true);try{AndroidBridge.hubShown()}catch(e){}}
 function restartCurrent(){
  if(ACT.key==="blade"||ACT.key==="nebula"){toast("This game has its own refresh — go back to the HUB and open it again");return}
  if(ACT.mini){const g=ACT.mini;if(ACT.engine&&ACT.engine.stop)try{ACT.engine.stop()}catch(e){}miniSetOverlay("miniResult",false);miniSetOverlay("miniPause",false);MINI_Q={active:true,paused:false,ended:false,start:performance.now(),elapsed:0,g:g,won:false,reward:0,pauseAt:0,pausedTotal:0};try{ACT.engine=(ENGINES[g.engine]||gameSnake)(g);miniInstallEngine(g);miniSetControlHint(g)}catch(e){ACT.engine=null}}
