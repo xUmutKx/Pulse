@@ -39434,7 +39434,8 @@ const Voxel={
   25:{n:"Obsidian",t:[37],h:15,tier:4},27:{n:"Ice",t:[67],h:.5,cut:1},28:{n:"Clay",t:[72],h:.6},29:{n:"Rose",t:[12],h:0,cross:1},
   30:{n:"Dandelion",t:[13],h:0,cross:1},31:{n:"Tall grass",t:[39],h:0,cross:1,drop:0},32:{n:"Mossy stone",t:[36],h:2,tier:1},33:{n:"Iron block",t:[22],h:5,tier:2},
   34:{n:"Gold block",t:[23],h:3,tier:3},35:{n:"Diamond block",t:[24],h:5,tier:3},36:{n:"Stone bricks",t:[54],h:1.5,tier:1},37:{n:"Lava",t:[237],h:-1,liquid:1,light:1},
-  38:{n:"Sapling",t:[15],h:0,cross:1},39:{n:"Pumpkin",t:[102,118,102],h:1},40:{n:"Melon",t:[137,136,137],h:1}
+  38:{n:"Sapling",t:[15],h:0,cross:1},39:{n:"Pumpkin",t:[102,118,102],h:1},40:{n:"Melon",t:[137,136,137],h:1},41:{n:"Sandstone",t:[176,192,208],h:.8},42:{n:"Chiseled sandstone",t:[176,229,208],h:.8},43:{n:"Glowstone",t:[105],h:.3,light:1},44:{n:"Lapis block",t:[25],h:3,tier:2},
+  45:{n:"Hay bale",t:[231,230,231],h:.5},46:{n:"Snow block",t:[66],h:.2},47:{n:"White wool",t:[64],h:.4},48:{n:"Red wool",t:[232],h:.4},49:{n:"Quartz",t:[234,233,235],h:.8},50:{n:"Spruce planks",t:[236],h:2},51:{n:"Spruce log",t:[239,238,239],h:2}
  },
  ITEMT:{100:0,101:1,102:2,103:3,104:4,105:5,106:6,107:7,108:8,110:9,111:10,112:11,113:12,120:13,121:14,122:15,123:16},
  /* items that are not blocks */
@@ -39451,7 +39452,7 @@ const Voxel={
   {o:112,i:{102:3,100:2},at:21},{o:122,i:{102:2,100:1},at:21},
   {o:113,i:{104:3,100:2},at:21},{o:123,i:{104:2,100:1},at:21},
   {o:36,n:4,i:{3:4},at:21},{o:23,i:{6:6},at:21},{o:24,i:{9:4,14:4},at:21},
-  {o:33,i:{102:9},at:21},{o:34,i:{103:9},at:21},{o:35,i:{104:9},at:21},{o:32,i:{12:1,5:1},at:21},{o:108,n:4,i:{40:1}}
+  {o:33,i:{102:9},at:21},{o:34,i:{103:9},at:21},{o:35,i:{104:9},at:21},{o:32,i:{12:1,5:1},at:21},{o:108,n:4,i:{40:1}},{o:41,n:4,i:{9:4},at:21},{o:50,n:4,i:{51:1},at:21}
  ],
  GOALS:[["Punch a tree",s=>s.inv[4]>0],["Make a crafting table",s=>s.has(21)],["Craft a wooden pickaxe",s=>s.has(110)],["Mine stone",s=>s.inv[12]>0],
   ["Craft a stone pickaxe",s=>s.has(111)],["Build a furnace",s=>s.has(22)],["Find coal",s=>s.inv[101]>0],["Light a torch",s=>s.has(7)],["Smelt iron",s=>s.inv[102]>0],
@@ -39464,14 +39465,14 @@ const Voxel={
   this.renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:"high-performance"});this.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.6));this.renderer.setSize(innerWidth,innerHeight);
   this._w=innerWidth;this._h=innerHeight;cv3d.appendChild(this.renderer.domElement);
   this.amb=new THREE.AmbientLight(0xffffff,.55);this.scene.add(this.amb);
-  this.sun=new THREE.DirectionalLight(0xfff4e0,.8);this.scene.add(this.sun);
+  this.sun=new THREE.DirectionalLight(0xfff4e0,.8);this.scene.add(this.sun);this.scene.add(this.sun.target);
+  this._skyGr=new THREE.Color(0x707a86);this._skyG=new THREE.Color();this._white=new THREE.Color(0xffffff);
+  this.fx=localStorage.getItem("vxFx")!=="0";this.sun.shadow.mapSize.set(1024,1024);{const sc=this.sun.shadow.camera;sc.left=sc.bottom=-26;sc.right=sc.top=26;sc.near=1;sc.far=140}this.sun.shadow.bias=-.0006;this.sun.shadow.normalBias=.04;this.applyFx();
   this.hemi=new THREE.HemisphereLight(0xbfdcff,0x6b5a40,.3);this.scene.add(this.hemi);
-  const sunM=new THREE.Mesh(new THREE.PlaneGeometry(10,10),new THREE.MeshBasicMaterial({color:0xfff6b0,fog:false}));this.sunMesh=sunM;this.scene.add(sunM);
-  const moonM=new THREE.Mesh(new THREE.PlaneGeometry(7,7),new THREE.MeshBasicMaterial({color:0xdfe8f6,fog:false}));this.moonMesh=moonM;this.scene.add(moonM);
+  const sunM=new THREE.Mesh(new THREE.PlaneGeometry(26,26),new THREE.MeshBasicMaterial({map:this.etex("sun"),blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,fog:false}));this.sunMesh=sunM;this.scene.add(sunM);
+  const mt=this.etex("moon_phases","m");mt.repeat.set(.25,.5);const ph=randi(0,7);mt.offset.set((ph%4)/4,ph<4?.5:0);const moonM=new THREE.Mesh(new THREE.PlaneGeometry(18,18),new THREE.MeshBasicMaterial({map:mt,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,fog:false}));this.moonMesh=moonM;this.scene.add(moonM);
   this.stars=(()=>{const g=new THREE.BufferGeometry(),p=[];for(let i=0;i<500;i++){const u=Math.random()*6.28,v=Math.random()*1.4;p.push(Math.cos(u)*Math.cos(v)*150,Math.sin(v)*150,Math.sin(u)*Math.cos(v)*150)}g.setAttribute("position",new THREE.Float32BufferAttribute(p,3));const m=new THREE.Points(g,new THREE.PointsMaterial({color:0xffffff,size:1.2,fog:false,transparent:true,opacity:0}));this.scene.add(m);return m})();
-  this.clouds=(()=>{const c=document.createElement("canvas");c.width=c.height=64;const x=c.getContext("2d");for(let i=0;i<64;i++)for(let j=0;j<64;j++)if(PerlinNoise.noise2D(i*.15,j*.15)>.18){x.fillStyle="#fff";x.fillRect(i,j,1,1)}
-   const t=new THREE.CanvasTexture(c);t.magFilter=THREE.NearestFilter;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(3,3);
-   const m=new THREE.Mesh(new THREE.PlaneGeometry(400,400),new THREE.MeshBasicMaterial({map:t,transparent:true,opacity:.75,depthWrite:false,fog:false,side:THREE.DoubleSide}));m.rotation.x=-Math.PI/2;m.position.y=this.SH+14;this.scene.add(m);return m})();
+  this.clouds=(()=>{const t=this.etex("clouds","c");t.repeat.set(1,1);const m=new THREE.Mesh(new THREE.PlaneGeometry(640,640),new THREE.MeshBasicMaterial({map:t,transparent:true,opacity:.8,depthWrite:false,fog:false,side:THREE.DoubleSide}));m.rotation.x=-Math.PI/2;m.position.y=this.SH+14;this.scene.add(m);return m})();
   this.world=new THREE.Group();this.scene.add(this.world);this.chunks={};this.dirty=new Set();
   this.torchLights=[];for(let i=0;i<5;i++){const l=new THREE.PointLight(0xffb060,0,11,1.6);this.scene.add(l);this.torchLights.push(l)}
   this.vox=new Uint8Array(this.S*this.SH*this.S);
@@ -39518,7 +39519,7 @@ const Voxel={
     if(y===0)t=13;else if(y===h)t=beach?(h<SEA-2?14:9):b===1?9:b===2?8:1;else if(y>h-4)t=(beach||b===1)?9:2;
     if(t===3&&h>26&&y>h-2)t=3;this.set(x,y,z,t)}
    for(let y=h+1;y<=SEA;y++)this.set(x,y,z,(y===SEA&&b===2)?27:10)}
-  this.hm=hm;
+  this.hm=hm;this.bio=bio;
   // caves: two noise sheets meeting make worm tunnels, plus a few caverns low down
   for(let x=0;x<S;x++)for(let z=0;z<S;z++){const h=hm[x+z*S];for(let y=1;y<h-1;y++){
    const a=N(x*.07+y*.05,z*.07-y*.03),b=N(z*.07+33+y*.04,x*.07-y*.05);
@@ -39578,7 +39579,7 @@ const Voxel={
   for(const [k,mat] of [["s",this.matSolid],["p",this.matPlant],["w",this.matWater],["l",this.matLava]]){const o=out[k];if(!o.i.length)continue;
    const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(o.p,3));g.setAttribute("normal",new THREE.Float32BufferAttribute(o.n,3));
    g.setAttribute("uv",new THREE.Float32BufferAttribute(o.u,2));g.setAttribute("color",new THREE.Float32BufferAttribute(o.c,3));g.setIndex(o.i);g.computeBoundingSphere();
-   const m=new THREE.Mesh(g,mat);if(k==="w")m.renderOrder=2;this.world.add(m);meshes.push(m)}
+   const m=new THREE.Mesh(g,mat);if(k==="w")m.renderOrder=2;if(k==="s"){m.castShadow=true;m.receiveShadow=true}else if(k==="p")m.receiveShadow=true;this.world.add(m);meshes.push(m)}
   this.chunks[key]=meshes},
  /* ---------- inventory ---------- */
  nameOf(id){return(this.B[id]&&this.B[id].n)||this.I[id]||"?"},
@@ -39625,12 +39626,12 @@ const Voxel={
   '#vxPanel h3{margin:2px 0 8px;font-size:14px;display:flex;justify-content:space-between;align-items:center}#vxPanel .g{display:grid;grid-template-columns:repeat(auto-fill,44px);gap:3px;min-width:260px}'+
   '#vxPanel .it{width:44px;height:44px;background:#8b8b8b;border:2px solid #373737;border-right-color:#fff;border-bottom-color:#fff;position:relative;display:flex;align-items:center;justify-content:center;color:#fff}#vxPanel .it img{width:32px;height:32px;image-rendering:pixelated}#vxPanel .it.no{opacity:.35}#vxPanel .it.sel{outline:2px solid #ff0}'+
   '#vxPanel .tabs{display:flex;gap:4px;margin-bottom:8px}#vxPanel .tabs button,#vxPanel .row button{padding:6px 10px;background:#8b8b8b;color:#fff;border:2px solid #373737;font-weight:700}#vxPanel .tabs button.on{background:#555}#vxPanel .row{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}'+
-  '#vxPanel .rc{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:12px}#vxPanel .rc img{width:22px;height:22px;image-rendering:pixelated}</style>'+
-  '<div class="x"></div><div id="vxGoal"></div><div id="vxName"></div><div id="vxStats"></div><div id="vxBar" data-nojoy="1"></div>'+
+  '#vxVig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 58%,rgba(0,0,0,.38) 100%)}#vxPanel .rc{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:12px}#vxPanel .rc img{width:22px;height:22px;image-rendering:pixelated}</style>'+
+  '<div id="vxVig"></div><div class="x"></div><div id="vxGoal"></div><div id="vxName"></div><div id="vxStats"></div><div id="vxBar" data-nojoy="1"></div>'+
   '<div id="vxTools" data-nojoy="1"><button data-p="inv"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg></button>'+
-  '<button data-p="craft"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4l6 6-3 3-6-6zM11 7l-8 8 3 3 8-8"/></svg></button></div><div id="vxPanel" data-nojoy="1"></div>';
-  $("gameScreen").appendChild(h);this.hud=h;
-  h.querySelector("#vxTools").addEventListener("click",e=>{const b=e.target.closest("button");if(b)this.openPanel(b.dataset.p)});
+  '<button data-p="fx"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></button><button data-p="craft"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4l6 6-3 3-6-6zM11 7l-8 8 3 3 8-8"/></svg></button></div><div id="vxPanel" data-nojoy="1"></div>';
+  $("gameScreen").appendChild(h);this.hud=h;this.vig=h.querySelector("#vxVig");this.applyFx();
+  h.querySelector("#vxTools").addEventListener("click",e=>{const b=e.target.closest("button");if(b){if(b.dataset.p==="fx"){this.fx=!this.fx;localStorage.setItem("vxFx",this.fx?"1":"0");this.applyFx();toast(this.fx?"✨ Light effects on":"Light effects off")}else this.openPanel(b.dataset.p)}});
   h.querySelector("#vxBar").addEventListener("pointerdown",e=>{const s=e.target.closest(".s");if(s){e.stopPropagation();this.sel=+s.dataset.i;this.refreshHand();this.drawHud()}});
   h.querySelector("#vxPanel").addEventListener("pointerdown",e=>e.stopPropagation())},
  drawHud(){if(!this.hud)return;const bar=this.hud.querySelector("#vxBar");let s="";
@@ -39657,7 +39658,7 @@ const Voxel={
    if(it){const id=+it.dataset.id;if(this.creative&&!this.inv[id])this.inv[id]=this.B[id]?1:1;const e2=this.hot.indexOf(id);if(e2>=0)this.hot[e2]=this.hot[this.sel];this.hot[this.sel]=id;this.refreshHand();this.drawHud();this.renderPanel();return}
    if(rc){const i=+rc.dataset.r,r=this.RECIPES[i];this._ri=i;if(this.canCraft(r)){for(const k in r.i){if(k==="fuel"){this.take(this.has(101)?101:this.has(6)?6:4,1)}else this.take(+k,r.i[k])}this.give(r.o,r.n||1);beep(500,800,.08,"square",.04);this.checkGoals()}this.renderPanel()}}},
  checkGoals(){let g=this.GOALS[this.goal];while(g&&g[1](this)){this.goal++;toast("✔ "+g[0]);try{rewardCoins(5)}catch(e){}g=this.GOALS[this.goal]}},
- clock(){const f=(this.time/this.DAYLEN+.25)%1;const m=Math.floor(f*1440);return String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0")},
+ clock(){const f=(this.time/this.DAYLEN+.25)%1;const m=Math.floor(f*1440);return String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0")+(this.wx&&this.wx.k>.1?(this.wx.snowy?" ❄":this.wx.s==="storm"?" ⛈":" 🌧"):"")},
  /* ---------- first-person hand ---------- */
  refreshHand(){if(!this.hand)return;while(this.hand.children.length){const o=this.hand.children[0];this.hand.remove(o);if(o.geometry)o.geometry.dispose()}
   const id=this.held();if(!id){const arm=new THREE.Mesh(new THREE.BoxGeometry(.16,.16,.5),new THREE.MeshLambertMaterial({color:0xd8a47c}));arm.position.set(.05,-.05,.05);arm.rotation.x=.3;this.hand.add(arm);return}
@@ -39694,7 +39695,7 @@ const Voxel={
   const R=[[u+d+w,v+d,d,h],[u,v+d,d,h],[u+d,v,w,d],[u+d+w,v,w,d],[u+d,v+d,w,h],[u+2*d+w,v+d,w,h]];
   for(let f=0;f<6;f++){const r=R[f];for(let k=0;k<4;k++)uv.setXY(f*4+k,(r[0]+(k%2)*r[2])/tw,1-(r[1]+(k>>1)*r[3])/th)}
   const m=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({map:this.mtex(tex),transparent:!!alpha,alphaTest:alpha?.1:.5,side:alpha?THREE.DoubleSide:THREE.FrontSide}));
-  m.position.set(x/16,y/16,z/16);m.rotation.set(rx||0,ry||0,rz||0);g.add(m);return m},
+  m.position.set(x/16,y/16,z/16);m.rotation.set(rx||0,ry||0,rz||0);m.castShadow=true;m.receiveShadow=true;g.add(m);return m},
  /* a leg that swings: a pivot at its top (px), the box hanging under it */
  mleg(g,tex,tw,th,w,h,d,u,v,x,top,z,grow){const p=new THREE.Group();p.position.set(x/16,top/16,z/16);g.add(p);this.mpart(p,tex,tw,th,w,h,d,u,v,0,-h/2,0,grow);(g.userData.legs=g.userData.legs||[]).push(p);return p},
  mobModel(kind){const g=new THREE.Group(),Q=-Math.PI/2;
@@ -39756,6 +39757,31 @@ const Voxel={
   const fc=document.createElement("canvas");fc.width=fc.height=32;const fx=fc.getContext("2d");const gr=fx.createRadialGradient(16,16,0,16,16,16);gr.addColorStop(0,"rgba(230,255,140,1)");gr.addColorStop(1,"rgba(230,255,140,0)");fx.fillStyle=gr;fx.fillRect(0,0,32,32);
   const fm=new THREE.SpriteMaterial({map:new THREE.CanvasTexture(fc),blending:THREE.AdditiveBlending,depthWrite:false,transparent:true});
   this.flies=[];for(let i=0;i<24;i++){const s=new THREE.Sprite(fm);s.scale.set(.35,.35,1);s.visible=false;this.scene.add(s);this.flies.push({s,o:new THREE.Vector3(rand(-10,10),rand(.5,3),rand(-10,10)),ph:rand(0,6)})}},
+
+ /* ---------- weather: clear, rain, storm (thunder and lightning), snow where it is cold; the pack's rain / snow skins fall around the player ---------- */
+ etex(n,rep){this._et=this._et||{};const k=n+(rep||"");if(this._et[k])return this._et[k];const im=new Image(),t=new THREE.Texture(im);im.onload=()=>{t.needsUpdate=true};im.src="env/"+n+".png";t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestFilter;t.generateMipmaps=false;if(rep)t.wrapS=t.wrapT=THREE.RepeatWrapping;return this._et[k]=t},
+ mkPrecip(name,n,w,h){const g=new THREE.Group(),mats=[0,1,2].map(i=>new THREE.MeshBasicMaterial({map:this.etex(name,"r"+i),transparent:true,depthWrite:false,opacity:0,side:THREE.DoubleSide})),geo=new THREE.PlaneGeometry(w,h);
+  for(let i=0;i<n;i++){const m=new THREE.Mesh(geo,mats[i%3]),a=rand(0,6.28),r=Math.sqrt(Math.random())*11;m.userData.o=[Math.cos(a)*r,Math.sin(a)*r,rand(0,6.28)];g.add(m)}
+  g.userData.mats=mats;g.visible=false;this.scene.add(g);return g},
+ bolt(P){const a=rand(0,6.28),r=rand(18,40),x=clamp(P.x+Math.cos(a)*r,2,this.S-3),z=clamp(P.z+Math.sin(a)*r,2,this.S-3),y=this.top(x|0,z|0)+1,pts=[];let px=x,pz=z;
+  for(let yy=70;yy>y;yy-=5){pts.push(new THREE.Vector3(px,yy,pz));px+=rand(-1.6,1.6);pz+=rand(-1.6,1.6)}pts.push(new THREE.Vector3(x,y,z));
+  const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0xe8f0ff,fog:false}));this.scene.add(l);this.wx.flash=1;
+  setTimeout(()=>{this.scene.remove(l);l.geometry.dispose()},170);const d=Math.hypot(x-P.x,z-P.z);setTimeout(()=>{beep(70,32,.9,"sawtooth",.2);beep(110,40,.5,"square",.07)},Math.min(1800,d*35))},
+ weatherTick(dt,day,P){const w=this.wx=this.wx||{s:"clear",t:rand(50,100),k:0,flash:0,nf:rand(6,12),snowy:false,roof:false,ck:0};
+  w.t-=dt;if(w.t<=0){const r=Math.random();if(w.s==="clear"){w.s=r<.6?"rain":"clear";w.t=w.s==="rain"?rand(70,140):rand(90,200)}else if(w.s==="rain"){w.s=r<.3?"storm":"clear";w.t=w.s==="storm"?rand(40,80):rand(120,220)}else{w.s=r<.5?"rain":"clear";w.t=rand(60,120)}this.drawHud()}
+  const tgt=w.s==="clear"?0:w.s==="rain"?.65:1;w.k+=clamp(tgt-w.k,-dt*.12,dt*.12);
+  w.ck-=dt;if(w.ck<=0){w.ck=1;const x=Math.floor(P.x),z=Math.floor(P.z),tp=this.top(x,z),b=this.get(x,tp,z);w.snowy=b===8||b===27||b===46;w.roof=tp>Math.floor(P.y)}
+  w.flash=Math.max(0,w.flash-dt*3);if(w.s==="storm"&&w.k>.8){w.nf-=dt;if(w.nf<=0){w.nf=rand(5,13);this.bolt(P)}}
+  if(!this.pRain){this.pRain=this.mkPrecip("rain",110,4,12);this.pSnow=this.mkPrecip("snow",90,4,10)}
+  const T=performance.now()/1000;
+  for(const[g,on,sp]of[[this.pRain,w.k>.02&&!w.snowy,2.4],[this.pSnow,w.k>.02&&w.snowy,.5]]){g.visible=on&&!w.roof;if(!g.visible)continue;
+   g.userData.mats.forEach((m,i)=>{m.opacity=clamp(w.k*.9,0,.85);m.map.offset.y=(m.map.offset.y-dt*sp*(1+i*.17))%1});
+   for(const q of g.children){const o=q.userData.o;q.position.set(P.x+o[0]+(sp<1?Math.sin(T*.6+o[2])*.5:0),P.y+1,P.z+o[1]);q.rotation.y=P.yaw}}
+  if(this.sunMesh){this.sunMesh.material.opacity=1-w.k*.85;this.moonMesh.material.opacity=1-w.k*.7}
+  return w},
+ /* light effects ("shaders"): film-like tone mapping, sun shadows and a soft vignette; on by default, the sparkle button turns them off */
+ applyFx(){const r=this.renderer;if(!r)return;r.shadowMap.enabled=this.fx;r.shadowMap.type=THREE.PCFShadowMap;r.shadowMap.autoUpdate=false;r.toneMapping=this.fx?THREE.ACESFilmicToneMapping:THREE.NoToneMapping;r.toneMappingExposure=1.05;
+  this.sun.castShadow=this.fx;if(this.vig)this.vig.style.display=this.fx?"block":"none";if(this.world)this.world.traverse(o=>{if(o.material)o.material.needsUpdate=true})},
  lifeTick(dt,night){const T=performance.now()/1000,P=this.pl;
   for(const b of this.birds||[]){b.a+=b.sp*dt;const x=b.cx+Math.cos(b.a)*b.r,z=b.cz+Math.sin(b.a)*b.r;b.g.position.set(x,b.cy+Math.sin(T+b.ph)*.6,z);b.g.rotation.y=-b.a;const f=Math.sin(T*9+b.ph)*.7;b.wl.rotation.z=f;b.wr.rotation.z=-f;b.g.visible=!night}
   for(const f of this.flies||[]){f.s.visible=night;if(!night)continue;f.s.position.set(P.x+f.o.x+Math.sin(T*.7+f.ph)*1.5,Math.floor(P.y-1.6)+f.o.y+Math.sin(T*1.3+f.ph)*.4,P.z+f.o.z+Math.cos(T*.6+f.ph)*1.5);f.s.material.opacity=.5+.5*Math.sin(T*3+f.ph)}
@@ -39790,7 +39816,57 @@ const Voxel={
    this.set(x,h+1,z+2,0);this.set(x,h+2,z+2,0);this.set(x,top-1,z,34);this.set(x+1,top-1,z,7);this.tower={x,z};break}
   // a desert well
   for(let t=0;t<120;t++){const x=randi(4,S-5),z=randi(4,S-5),h=H(x,z);if(bio[x+z*S]!==1)continue;fill(x-1,h,z-1,x+1,h+1,z+1,20);this.set(x,h+1,z,10);this.set(x,h,z,10);
-   for(const[a,b]of[[-1,-1],[1,1],[-1,1],[1,-1]])this.set(x+a,h+2,z+b,20);fill(x-1,h+3,z-1,x+1,h+3,z+1,20);break}},
+   for(const[a,b]of[[-1,-1],[1,1],[-1,1],[1,-1]])this.set(x+a,h+2,z+b,20);fill(x-1,h+3,z-1,x+1,h+3,z+1,20);break}
+  /* more places: a desert pyramid with a treasure chamber, an igloo, a windmill, a lighthouse and a farm */
+  const used=[];if(best)used.push({x:best.x,z:best.z,r:12});if(this.tower)used.push({x:this.tower.x,z:this.tower.z,r:6});
+  const spot=(b0,r,near)=>{let b=null;for(let t=0;t<500;t++){const x=randi(r+3,S-r-4),z=randi(r+3,S-r-4),h=H(x,z);if(h<=this.SEA+1||h>27)continue;
+    if(used.some(u=>Math.hypot(u.x-x,u.z-z)<u.r+r-3))continue;if(b0!=null&&bio[x+z*S]!==b0)continue;
+    if(near){let w=false;for(let i=-r-5;i<=r+5&&!w;i+=2)for(let j=-r-5;j<=r+5;j+=2){const xx=x+i,zz=z+j;if(xx>0&&zz>0&&xx<S&&zz<S&&H(xx,zz)<=this.SEA){w=true;break}}if(!w)continue}
+    let v=0;for(let i=-r;i<=r;i+=3)for(let j=-r;j<=r;j+=3)v+=Math.abs(H(x+i,z+j)-h);if(!b||v<b.v)b={x,z,h,v}}
+   if(b)used.push({x:b.x,z:b.z,r});return b};
+  const lvl=(x0,z0,x1,z1,y,top,under)=>{for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++){for(let yy=1;yy<y;yy++){const c=this.get(x,yy,z);if(!c||this.B[c]?.liquid)this.set(x,yy,z,yy>y-3?under:3)}this.set(x,y,z,top);for(let yy=y+1;yy<y+16&&yy<this.SH;yy++)this.set(x,yy,z,0);hm[x+z*S]=y}};
+  // desert pyramid: stepped sandstone, a chamber with a lapis pedestal and gold, TNT under the floor
+  const PY=spot(1,9)||spot(null,9);
+  if(PY){const x=PY.x,z=PY.z,y=PY.h;lvl(x-9,z-9,x+9,z+9,y,9,9);
+   for(let k=0;k<8;k++){const r=7-k;fill(x-r,y+1+k,z-r,x+r,y+1+k,z+r,41)}
+   fill(x-3,y+1,z-3,x+3,y+4,z+3,0);
+   for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++)this.set(x+i,y,z+j,(Math.abs(i)+Math.abs(j))%2?42:44);
+   for(const[a,b]of[[-3,-3],[3,-3],[-3,3],[3,3]])fill(x+a,y+1,z+b,x+a,y+3,z+b,42);
+   fill(x-1,y+1,z+3,x+1,y+3,z+7,0);for(let i=-1;i<=1;i++)this.set(x+i,y,z+5,42);
+   this.set(x,y-1,z,24);this.set(x,y-2,z,24);this.set(x,y,z,44);this.set(x,y+1,z,34);
+   for(const[a,b]of[[-2,-2],[2,-2],[-2,2],[2,2]])this.set(x+a,y+1,z+b,7);
+   this.set(x,y+9,z,34);this.pyramid={x,z,y}}
+  // igloo: a dome of snow blocks, planks inside, a table and a torch
+  const IG=spot(2,5)||spot(null,5);
+  if(IG){const x=IG.x,z=IG.z,y=IG.h;lvl(x-5,z-5,x+5,z+5,y,8,2);
+   for(let a=-4;a<=4;a++)for(let b=-4;b<=4;b++)for(let c=0;c<=4;c++){const d=Math.sqrt(a*a+b*b+c*c);if(d<=4.4&&d>3.3)this.set(x+a,y+1+c,z+b,46)}
+   fill(x-3,y,z-3,x+3,y,z+3,6);fill(x,y+1,z+3,x,y+2,z+5,0);for(let i=3;i<=5;i++)this.set(x,y,z+i,6);
+   this.set(x-2,y+1,z-2,21);this.set(x+2,y+1,z-2,23);this.set(x-2,y+1,z+2,7);this.set(x+2,y+1,z+2,7);this.igloo={x,z,y}}
+  // windmill: a brick-and-timber tower, a spruce roof and four sails of wool
+  const WM=spot(0,5)||spot(null,5);
+  if(WM){const x=WM.x,z=WM.z,y=WM.h;lvl(x-4,z-4,x+4,z+4,y,1,2);
+   for(let k=0;k<9;k++){const r=k<6?2:1;for(let a=-r;a<=r;a++)for(let b=-r;b<=r;b++){const edge=Math.abs(a)===r||Math.abs(b)===r;this.set(x+a,y+1+k,z+b,edge?(k<3?36:Math.abs(a)===r&&Math.abs(b)===r?51:50):0)}}
+   for(let k=0;k<3;k++){const r=2-k;fill(x-r,y+10+k,z-r,x+r,y+10+k,z+r,50)}
+   fill(x,y+1,z+2,x,y+2,z+2,0);this.set(x,y+4,z+2,19);this.set(x-2,y+4,z,19);this.set(x+2,y+4,z,19);this.set(x,y+1,z,21);this.set(x+1,y+1,z-1,7);
+   const hy=y+7,hz=z+2;this.set(x,hy,hz,51);
+   for(let i=1;i<=5;i++){for(const[dx,dy]of[[i,0],[-i,0],[0,i],[0,-i]]){this.set(x+dx,hy+dy,hz,i%2?50:51);if(i>=2){const px=dx?0:1,py=dx?1:0;this.set(x+dx+px,hy+dy+py,hz,47);this.set(x+dx-px,hy+dy-py,hz,i%2?47:48)}}}
+   this.mill={x,z,y}}
+  // lighthouse on the shore: quartz with red bands and a glowstone lamp
+  const LH=spot(null,3,true)||spot(null,3);
+  if(LH){const x=LH.x,z=LH.z,y=LH.h;lvl(x-3,z-3,x+3,z+3,y,12,3);
+   for(let k=0;k<13;k++){const r=2;for(let a=-r;a<=r;a++)for(let b=-r;b<=r;b++){const edge=Math.abs(a)===r||Math.abs(b)===r;
+     if(!edge){this.set(x+a,y+1+k,z+b,k===11?43:0);continue}
+     this.set(x+a,y+1+k,z+b,k>=10&&k<=12?19:(Math.floor(k/3)%2)?48:49)}}
+   fill(x-2,y+14,z-2,x+2,y+14,z+2,49);this.set(x,y+15,z,7);fill(x,y+1,z+2,x,y+2,z+2,0);for(let k=0;k<10;k++){const a=[[1,0],[0,1],[-1,0],[0,-1]][k%4];this.set(x+a[0],y+1+k,z+a[1],k<10?49:0)}
+   this.lighthouse={x,z,y}}
+  // farm: a fenced plot with a water channel, crops, hay and a lantern post
+  const FM=spot(0,5)||spot(null,5);
+  if(FM){const x=FM.x,z=FM.z,y=FM.h;lvl(x-5,z-4,x+5,z+4,y,1,2);
+   for(let a=-4;a<=4;a++)for(let b=-3;b<=3;b++){const wall=Math.abs(a)===4||Math.abs(b)===3;if(wall){this.set(x+a,y,z+b,2);continue}
+    if(b===0){this.set(x+a,y,z+b,10);continue}this.set(x+a,y,z+b,2);this.set(x+a,y+1,z+b,[39,40,31,38][(a+b+8)%4])}
+   for(const[a,b]of[[-4,-3],[4,-3],[-4,3],[4,3]]){this.set(x+a,y+1,z+b,4);this.set(x+a,y+2,z+b,7)}
+   this.set(x-5,y+1,z,45);this.set(x-5,y+2,z,45);this.set(x+5,y+1,z,45);this.farm={x,z,y}}
+ },
  spawnMob(){const a=rand(0,6.28),r=rand(14,22);const x=Math.floor(clamp(this.pl.x+Math.cos(a)*r,2,this.S-3)),z=Math.floor(clamp(this.pl.z+Math.sin(a)*r,2,this.S-3));const y=this.top(x,z);
   const kind=Math.random()<.18?"golem":Math.random()<.5?"crawler":"wraith",g=new THREE.Group();
   g.add(this.mobModel(kind));
@@ -39863,14 +39939,19 @@ const Voxel={
   this.time=(this.time+dt)%this.DAYLEN;const sa=this.time/this.DAYLEN*Math.PI*2,sy=Math.sin(sa),day=clamp(sy*2+.3,0,1);
   this.sun.position.set(Math.cos(sa)*50+P.x,sy*50,P.z+15);this.sun.target.position.set(P.x,0,P.z);this.sun.target.updateMatrixWorld();
   this.sunMesh.position.set(P.x+Math.cos(sa)*120,sy*120,P.z);this.sunMesh.lookAt(P.x,P.y,P.z);this.moonMesh.position.set(P.x-Math.cos(sa)*120,-sy*120,P.z);this.moonMesh.lookAt(P.x,P.y,P.z);
-  this.sun.intensity=.75*day;this.amb.intensity=.14+.46*day;this.hemi.intensity=.06+.26*day;this.stars.material.opacity=1-day;this.stars.position.set(P.x,0,P.z);
-  this._skyC.copy(this._skyN).lerp(this._skyD,day);if(headWater){this.scene.fog.near=1;this.scene.fog.far=14;this.scene.fog.color.set(0x1a3a8a)}else{this.scene.fog.near=26;this.scene.fog.far=64;this.scene.fog.color.copy(this._skyC)}
+  const W=this.weatherTick(dt,day,P),wk=W.k;
+  this.sun.intensity=.6*day*(1-.55*wk);this.amb.intensity=(.1+.3*day)*(1-.15*wk)+W.flash*.9;this.hemi.intensity=.05+.17*day;this.stars.material.opacity=(1-day)*(1-wk);this.stars.position.set(P.x,0,P.z);
+  this._skyC.copy(this._skyN).lerp(this._skyD,day);
+  if(wk>0)this._skyC.lerp(this._skyG.copy(this._skyGr).multiplyScalar(.3+.7*day),wk*.8);
+  if(W.flash>0)this._skyC.lerp(this._white,clamp(W.flash*3,0,.85));
+  if(headWater){this.scene.fog.near=1;this.scene.fog.far=14;this.scene.fog.color.set(0x1a3a8a)}else{this.scene.fog.near=26-16*wk;this.scene.fog.far=64-30*wk;this.scene.fog.color.copy(this._skyC)}
+  if(this.fx&&this.renderer.shadowMap.enabled){this._shT=(this._shT||0)+1;this.renderer.shadowMap.needsUpdate=this._shT%2===0}
   if(sy>-.05&&sy<.18){const k=1-Math.abs(sy-.06)/.12;this._skyC.lerp(new THREE.Color(0xff9a5a),clamp(k,0,1)*.35)}
   this.clouds.position.x=(this.clouds.position.x+dt*.6)%100;
   // torch lights nearest the player
   if(!this._tl||(this._tlT=(this._tlT||0)+dt)>.5){this._tlT=0;const ts=[];const px=Math.floor(P.x),py=Math.floor(P.y),pz=Math.floor(P.z);
-   for(let x=-10;x<=10;x++)for(let y=-6;y<=6;y++)for(let z=-10;z<=10;z++){const t=this.get(px+x,py+y,pz+z);if(t===7||t===37&&ts.length<3)ts.push([px+x,py+y,pz+z,x*x+y*y+z*z,t])}
-   ts.sort((a,b)=>a[3]-b[3]);this._tl=1;this.torchLights.forEach((l,i)=>{const t=ts[i];if(t){l.position.set(t[0]+.5,t[1]+.7,t[2]+.5);l.intensity=t[4]===37?1.1:1.5;l.color.set(t[4]===37?0xff6020:0xffb060)}else l.intensity=0})}
+   for(let x=-10;x<=10;x++)for(let y=-6;y<=6;y++)for(let z=-10;z<=10;z++){const t=this.get(px+x,py+y,pz+z);if((t===7||t===37||t===43)&&ts.length<40)ts.push([px+x,py+y,pz+z,x*x+y*y+z*z,t])}
+   ts.sort((a,b)=>a[3]-b[3]);this._tl=1;this.torchLights.forEach((l,i)=>{const t=ts[i];if(t){l.position.set(t[0]+.5,t[1]+.7,t[2]+.5);l.intensity=t[4]===37?1.1:1.5;l.color.set(t[4]===37?0xff6020:t[4]===43?0xffe49a:0xffb060)}else l.intensity=0})}
   this.torchLights.forEach(l=>{if(l.intensity>0)l.intensity=clamp(l.intensity+(Math.random()-.5)*.08,1.2,1.7)});
   // hunger and healing
   if(!this.creative){P.food=Math.max(0,P.food-dt*((IN.joyX||IN.joyY)?.022:.012));if(P.food>=18&&P.hp<20){P.hp=Math.min(20,P.hp+dt*.5)}if(P.food<=0){this._st=(this._st||0)+dt;if(this._st>3){this._st=0;this.pl.hurt=0;this.damage(1)}}}
@@ -39885,7 +39966,7 @@ const Voxel={
   const fallE=e=>{const p=e.mesh.position;if(e.kx){p.x=clamp(p.x+e.kx*dt,1,this.S-1);p.z=clamp(p.z+e.kz*dt,1,this.S-1);e.kx*=.85;e.kz*=.85;if(Math.abs(e.kx)<.1)e.kx=e.kz=0}
    e.vy-=22*dt;let ny=p.y+e.vy*dt;e.ground=false;if(this.solidAt(p.x,ny,p.z)){ny=Math.floor(ny)+1;e.vy=0;e.ground=true}p.y=ny;if(p.y<-5)p.y=this.top(p.x,p.z)+1;
    if(e.hit>0){e.hit-=dt;e.mesh.traverse(o=>{if(o.material)o.material.emissive&&o.material.emissive.setRGB(e.hit>0?.6:0,0,0)})}};
-  this.lifeTick(dt,night);
+  this.lifeTick(dt,night||(this.wx&&this.wx.k>.3));
   for(const a of this.animals){a.t-=dt;a.flee-=dt;if(a.villager)a.flee=0;if(a.t<=0){a.t=rand(2,5);a.dir=Math.random()<.3?null:rand(0,6.28)}
    let vx=0,vz=0;if(a.flee>0){const dx=a.mesh.position.x-P.x,dz=a.mesh.position.z-P.z,d=Math.hypot(dx,dz)||1;vx=dx/d;vz=dz/d}else if(a.dir!=null){vx=Math.sin(a.dir);vz=Math.cos(a.dir)}
    walk(a,vx,vz,a.flee>0?3.4:1.1);fallE(a)}
