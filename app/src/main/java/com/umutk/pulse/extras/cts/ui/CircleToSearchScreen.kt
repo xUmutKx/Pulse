@@ -1314,7 +1314,7 @@ fun CircleToSearchScreen(
         lastScanGeneration = entityScanGeneration
         val entities = mutableListOf<SmartEntity>()
 
-        val urlRegex = android.util.Patterns.WEB_URL.toRegex()
+        val urlRegex = CTS_URL_RE
         val emailRegex = android.util.Patterns.EMAIL_ADDRESS.toRegex()
         val phoneRegexLine = Regex("""(\+?[\d\s\-\(\)]{9,20})""")
         val upiRegex = Regex("""[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}""")
@@ -1605,7 +1605,7 @@ fun CircleToSearchScreen(
                 // a part picked by hand is read for every kind
                 val photo = openedFromHome || uploadedImage != null
                 val res = QrScanner.scanBitmapAll(screenshot!!).filter { r ->
-                    photo || r.format == null || r.format in setOf(com.google.zxing.BarcodeFormat.QR_CODE, com.google.zxing.BarcodeFormat.DATA_MATRIX,
+                    (photo && r.format in setOf(com.google.zxing.BarcodeFormat.CODE_128) && r.rawText.length >= 8) || r.format == null || r.format in setOf(com.google.zxing.BarcodeFormat.QR_CODE, com.google.zxing.BarcodeFormat.DATA_MATRIX,
                         com.google.zxing.BarcodeFormat.AZTEC, com.google.zxing.BarcodeFormat.PDF_417) ||
                         (r.format in setOf(com.google.zxing.BarcodeFormat.EAN_13, com.google.zxing.BarcodeFormat.UPC_A) && r.rawText.length >= 12)
                 }
@@ -3618,7 +3618,7 @@ fun CircleToSearchScreen(
                                         }
                                         val entities = mutableListOf<SmartEntity>()
 
-                                        val urlRegex = android.util.Patterns.WEB_URL.toRegex()
+                                        val urlRegex = CTS_URL_RE
                                         val emailRegex = android.util.Patterns.EMAIL_ADDRESS.toRegex()
                                         val phoneRegexLine = Regex("""(\+?[\d\s\-\(\)]{9,20})""")
                                         val upiRegex = Regex("""[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}""")
@@ -3972,15 +3972,18 @@ fun CircleToSearchScreen(
 
         // Pulse: every code found on the screen also stands in a row at the top, readable at once (a link opens with one tap, anything else opens its sheet)
         if (screenshot != null && !isTranslatorMode && detectedQrCodes.isNotEmpty()) {
-            Row(
-                Modifier.fillMaxWidth().statusBarsPadding().padding(top = 56.dp, start = 12.dp, end = 12.dp).zIndex(2600f)
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-            ) {
-                detectedQrCodes.forEach { qr ->
+            // each code's chip stands on the code itself (centred over it); a code with no known place sits at the top
+            BoxWithConstraints(Modifier.fillMaxSize().zIndex(2600f)) {
+                val tq = fitMapping(maxWidth.value, maxHeight.value, screenshot.width.toFloat(), screenshot.height.toFloat())
+                detectedQrCodes.forEachIndexed { qi, qr ->
                     val url = (qr.result as? QrResult.Url)?.url
+                    val bq = qr.bounds
+                    if (bq != null) return@forEachIndexed
+                    val qx = if (bq != null) tq.offsetX + bq.centerX() * tq.scale else maxWidth.value / 2f
+                    val qy = if (bq != null) tq.offsetY + bq.centerY() * tq.scale else 90f + qi * 44f
                     Row(
-                        Modifier.clip(RoundedCornerShape(18.dp)).background(Color.Black).border(1.dp, Color.White.copy(alpha = .35f), RoundedCornerShape(18.dp))
+                        Modifier.layout { m, c -> val p = m.measure(c.copy(minWidth = 0, minHeight = 0)); layout(c.maxWidth, c.maxHeight) { p.place((qx.dp.roundToPx() - p.width / 2).coerceIn(8, (c.maxWidth - p.width - 8).coerceAtLeast(8)), (qy.dp.roundToPx() - p.height / 2).coerceAtLeast(0)) } }
+                            .clip(RoundedCornerShape(18.dp)).background(Color.Black).border(1.dp, Color.White.copy(alpha = .35f), RoundedCornerShape(18.dp))
                             .clickable {
                                 if (!com.umutk.pulse.extras.cts.utils.QrScanner.open(context, qr.result)) { selectedQrResult = qr; qrScanBitmap = null; showQrSheet = true }
                             }
@@ -4111,8 +4114,25 @@ fun CircleToSearchScreen(
 
         liveTranslate?.let { b -> CtsLiveTranslate(b) { liveTranslate = null } }
 
-        // QR Code Result Sheet
-        if (showQrSheet) {
+        // no window for a code any more: a link (phone, place) opens at once, anything else (a product number, text) is searched in CTS's own results
+        LaunchedEffect(showQrSheet) {
+            if (!showQrSheet) return@LaunchedEffect
+            val q = selectedQrResult ?: detectedQrCodes.firstOrNull()
+            showQrSheet = false; selectedQrResult = null
+            if (q == null || com.umutk.pulse.extras.cts.utils.QrScanner.open(context, q.result)) return@LaunchedEffect
+            val query = q.rawText.trim().ifEmpty { return@LaunchedEffect }
+            webScrolled = false
+            webMerged = webMergedLayout == "own"
+            webOthersOff = !uiPreferences.getOthersOn()
+            webSheetTop = null; webTouched = false; webSelBounds = null
+            webSearchQuery = query
+            val first = webSearchEngines.firstOrNull() ?: com.umutk.pulse.extras.cts.data.privacyEngineForText(query)
+            showWebSearchPicker = false
+            webSearchEngine = first
+            if (!webSearchInitialized.contains(first)) webSearchInitialized.add(first)
+        }
+        // QR Code Result Sheet (no longer shown)
+        if (showQrSheet && false) {
             // Full-screen invisible overlay to catch "click outside"
             Box(
                 modifier = Modifier
@@ -4871,3 +4891,6 @@ internal fun ctsLooksPhone(line: String, range: IntRange, cand: String): Boolean
     if (range.last + 1 in line.indices && line[range.last + 1].isLetterOrDigit()) return false
     return true
 }
+
+/** A link in recognised text: with its scheme or "www.", or a host ending in a real top-level domain (ASCII), so "57.Aşağıdaki" or "3.5" is no link. */
+internal val CTS_URL_RE = Regex("""(?i)\b(?:https?://|www\.)[^\s]+|\b[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*\.(?:com|net|org|io|tr|gov|edu|co|app|dev|me|info|uk|de|ru|fr|it|es|nl|ai|tv|xyz|ly|gl|gg|link|site|online|shop|store|biz|us|eu|az|be|ch|at|pl|jp|cn|in|br|ca|au)(?:\.[a-z]{2})?\b(?:/[^\s]*)?""")
