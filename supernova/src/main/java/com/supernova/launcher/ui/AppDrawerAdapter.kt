@@ -670,10 +670,7 @@ class AppDrawerAdapter(
             // Pulse: while apps are being picked, the ones not picked are dimmed
             binding.root.alpha = if (DrawerSelect.active && !DrawerSelect.isPicked(app)) .4f else 1f
             binding.root.setOnClickListener { onClick(it, app) }
-            binding.root.setOnLongClickListener {
-                if (reorderStart?.invoke(this, app) != true) onLongPress(it, app)
-                true
-            }
+            QuickHold.attach(binding.root) { if (reorderStart?.invoke(this, app) != true) onLongPress(it, app) }
         }
     }
 
@@ -692,10 +689,7 @@ class AppDrawerAdapter(
             bindIcon(binding.appIcon, app)
             binding.root.alpha = if (DrawerSelect.active && !DrawerSelect.isPicked(app)) .4f else 1f
             binding.root.setOnClickListener { onClick(it, app) }
-            binding.root.setOnLongClickListener {
-                if (reorderStart?.invoke(this, app) != true) onLongPress(it, app)
-                true
-            }
+            QuickHold.attach(binding.root) { if (reorderStart?.invoke(this, app) != true) onLongPress(it, app) }
         }
     }
 
@@ -727,10 +721,7 @@ class AppDrawerAdapter(
             binding.root.setOnClickListener { onFolderClick(it, folder) }
             // Pulse: a folder tile is an app tile - the same cell, icon box, padding and label line (applyTileFit above),
             // with no extra top padding of its own, so folders and apps line up in every row and their labels share a baseline.
-            binding.root.setOnLongClickListener {
-                if (folderReorderStart?.invoke(this, folder) != true) onFolderLongPress(it, folder)
-                true
-            }
+            QuickHold.attach(binding.root) { if (folderReorderStart?.invoke(this, folder) != true) onFolderLongPress(it, folder) }
         }
     }
 
@@ -749,10 +740,7 @@ class AppDrawerAdapter(
             binding.appIcon.setImageDrawable(decorateFolderIcon(folder.icon, folder))
             binding.root.setOnClickListener { onFolderClick(it, folder) }
             // Pulse: a folder in the list view moves by a hold and drag as in the grid
-            binding.root.setOnLongClickListener {
-                if (folderReorderStart?.invoke(this, folder) != true) onFolderLongPress(it, folder)
-                true
-            }
+            QuickHold.attach(binding.root) { if (folderReorderStart?.invoke(this, folder) != true) onFolderLongPress(it, folder) }
         }
     }
 

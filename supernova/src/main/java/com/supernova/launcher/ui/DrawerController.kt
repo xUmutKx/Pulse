@@ -141,6 +141,11 @@ class DrawerController(
 
         override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) = Unit
 
+        // Pulse: the tile changes place as soon as it is a third over the next one (half was needed: it felt stuck), and the list scrolls faster near its edges
+        override fun getMoveThreshold(viewHolder: RecyclerView.ViewHolder) = .3f
+        override fun interpolateOutOfBoundsScroll(recyclerView: RecyclerView, viewSize: Int, viewSizeOutOfBounds: Int, totalSize: Int, msSinceStartScroll: Long): Int =
+            (super.interpolateOutOfBoundsScroll(recyclerView, viewSize, viewSizeOutOfBounds, totalSize, msSinceStartScroll) * 1.8f).toInt()
+
         override fun onChildDraw(
             c: android.graphics.Canvas, recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder,
             dX: Float, dY: Float, actionState: Int, isCurrentlyActive: Boolean
