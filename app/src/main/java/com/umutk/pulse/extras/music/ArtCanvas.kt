@@ -92,12 +92,12 @@ object ArtCanvas {
     private fun key(title: String, artist: String) = (artist.trim() + "|" + title.trim()).lowercase()
 
     /** A name made comparable: lower case, no "(…)", "[…]", "feat." part, only letters and digits. */
-    private fun norm(s: String) = s.lowercase().replace(Regex("""[(\[].*?[)\]]"""), " ").replace(Regex("""\b(feat\.?|ft\.|featuring)\b.*"""), " ")
+    private fun cnorm(s: String) = s.lowercase().replace(Regex("""[(\[].*?[)\]]"""), " ").replace(Regex("""\b(feat\.?|ft\.|featuring)\b.*"""), " ")
         .filter { it.isLetterOrDigit() }
     /** The same song name: equal once made comparable, or one is the other with a short addition ("Kaç!" and "Kaç (Live)"). */
-    private fun sameName(a: String, b: String): Boolean { val x = norm(a); val y = norm(b); if (x.isEmpty() || y.isEmpty()) return false
+    private fun sameName(a: String, b: String): Boolean { val x = cnorm(a); val y = cnorm(b); if (x.isEmpty() || y.isEmpty()) return false
         return x == y || ((x.startsWith(y) || y.startsWith(x)) && minOf(x.length, y.length) >= 0.75 * maxOf(x.length, y.length)) }
-    private fun sameArtist(a: String, b: String): Boolean { val x = norm(a); val y = norm(b); return x.isNotEmpty() && y.isNotEmpty() && (x == y || x.contains(y) || y.contains(x)) }
+    private fun sameArtist(a: String, b: String): Boolean { val x = cnorm(a); val y = cnorm(b); return x.isNotEmpty() && y.isNotEmpty() && (x == y || x.contains(y) || y.contains(x)) }
 
     private fun rejects(c: Context) = c.getSharedPreferences("art_canvas_reject", Context.MODE_PRIVATE)
     private fun rejected(c: Context, k: String): Set<String> = rejects(c).getStringSet(k, emptySet()) ?: emptySet()

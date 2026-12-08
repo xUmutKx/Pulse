@@ -377,7 +377,7 @@ private fun AnimatedNeonBorder(
             initialValue = 0f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
-                animation = tween(7000, easing = LinearEasing),
+                animation = tween(9000, easing = LinearEasing),
                 repeatMode = RepeatMode.Restart
             ),
             label = "BorderFlow"
@@ -395,10 +395,10 @@ private fun AnimatedNeonBorder(
         // Glow brightness breathes. Read inside graphicsLayer = draw phase
         // only, so the pulse never triggers recomposition by itself.
         val glowAlpha by transition.animateFloat(
-            initialValue = 0.6f,
-            targetValue = 1f,
+            initialValue = 0.45f,
+            targetValue = .85f,
             animationSpec = infiniteRepeatable(
-                animation = tween(1500, easing = androidx.compose.animation.core.EaseInOut),
+                animation = tween(2200, easing = androidx.compose.animation.core.EaseInOut),
                 repeatMode = RepeatMode.Reverse
             ),
             label = "BorderPulse"
@@ -413,7 +413,8 @@ private fun AnimatedNeonBorder(
                 val raw = kotlin.math.abs(t - chasePhase)
                 val d = minOf(raw, 1f - raw)
                 val c = (1f - d / 0.09f).coerceIn(0f, 1f)
-                val smooth = 0f
+                // a soft white light runs round the edge over the colours
+                val smooth = c * c * .6f
                 t to (if (smooth <= 0.001f) base else Color(
                     red = base.red + (1f - base.red) * smooth,
                     green = base.green + (1f - base.green) * smooth,
@@ -431,18 +432,18 @@ private fun AnimatedNeonBorder(
                         .graphicsLayer {
                             alpha = glowAlpha
                             renderEffect = android.graphics.RenderEffect
-                                .createBlurEffect(12f, 12f, android.graphics.Shader.TileMode.CLAMP)
+                                .createBlurEffect(20f, 20f, android.graphics.Shader.TileMode.CLAMP)
                                 .asComposeRenderEffect()
                             compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
                         }
-                        .border(width = 3.dp, brush = borderBrush, shape = shape)
+                        .border(width = 5.dp, brush = borderBrush, shape = shape)
                 )
             }
             // Same old thin crisp line on top, flowing with the same colors
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .border(width = 2.dp, brush = borderBrush, shape = shape)
+                    .border(width = 1.5.dp, brush = borderBrush, shape = shape)
             )
         }
     }
@@ -1612,8 +1613,7 @@ fun CircleToSearchScreen(
                 res
             }
             detectedQrCodes = found
-            // an opened photo (not a screen) shows what its code says at once, without the Scan QR button
-            if (found.isNotEmpty() && (openedFromHome || uploadedImage != null)) { qrScanBitmap = screenshot; showQrSheet = true }
+            // the code found shows only as the chip at the top (tapped, it opens); no window comes up by itself over the results
         } else {
             detectedQrCodes = emptyList()
         }
@@ -4272,12 +4272,13 @@ fun CircleToSearchScreen(
                 val sheetTop = (webSheetTop ?: autoTop).coerceIn(0f, fullH * .9f)
                 // the sheet rises slowly when it opens (about 3.5 times slower than before)
                 var sheetOpened by remember { mutableStateOf(false) }
-                LaunchedEffect(Unit) { sheetOpened = true }
-                val slide by androidx.compose.animation.core.animateFloatAsState(if (sheetOpened) 0f else 1f, androidx.compose.animation.core.tween(700, easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "sheetRise")
+                // one frame drawn closed first, so the rise is always seen; a soft ease-out with no snap at the end
+                LaunchedEffect(Unit) { androidx.compose.runtime.withFrameNanos { }; kotlinx.coroutines.delay(40); sheetOpened = true }
+                val slide by androidx.compose.animation.core.animateFloatAsState(if (sheetOpened) 0f else 1f, androidx.compose.animation.core.tween(760, easing = androidx.compose.animation.core.CubicBezierEasing(.16f, 1f, .3f, 1f)), label = "sheetRise")
                 // a light dim with a clear window around the picked words; the page behind is softened, the words are not
                 val hole = webSelBounds
                 androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                    val dim = Color.Black.copy(alpha = 0.32f)
+                    val dim = Color.Black.copy(alpha = 0.32f * (1f - slide))
                     if (hole == null) drawRect(dim) else {
                         val pad = 6.dp.toPx()
                         val path = androidx.compose.ui.graphics.Path().apply {
