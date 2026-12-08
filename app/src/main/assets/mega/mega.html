@@ -40597,16 +40597,15 @@ const Voxel={
    else return;beep(500,500,.03,"square",.03);this.refreshHand();this.drawHud();this.renderBp(p,T)}},
  /* the title's logo as on the cover: VOXEL CRAFT in cobblestone blocks (the atlas's own tile), a black edge and a dark block shadow; two lines when held upright */
  logoImg(){const up=innerHeight>innerWidth,key=up?"u":"w";this._logo=this._logo||{};if(this._logo[key]&&this._logoA===!!this.atlasCanvas)return this._logo[key];this._logoA=!!this.atlasCanvas;
-  const G={V:"X...XX...XX...X.X.X...X..",O:".XXX.X...XX...XX...X.XXX.",X:"X...X.X.X...X...X.X.X...X",E:"XXXXXX....XXXX.X....XXXXX",L:"X....X....X....X....XXXXX",
-   C:".XXXXX....X....X.....XXXX",R:"XXXX.X...XXXXX.X..X.X...X",A:".XXX.X...XXXXXXX...XX...X",F:"XXXXXX....XXXX.X....X....",T:"XXXXX..X....X....X....X.."};
-  const lines=up?["VOXEL","CRAFT"]:["VOXEL CRAFT"],c=14,pad=3,cols=Math.max(...lines.map(l=>l.length*6-1)),rows=lines.length*6-1,W=(cols+pad*2)*c,H=(rows+pad*2)*c;
+  const G={V:"XX..XXXX..XXXX..XXXX..XX.XXXX..XXXX...XX..",O:".XXXX.XX..XXXX..XXXX..XXXX..XXXX..XX.XXXX.",X:"XX..XXXX..XX.XXXX...XX...XXXX.XX..XXXX..XX",E:"XXXXXXXX....XX....XXXXX.XX....XX....XXXXXX",L:"XX....XX....XX....XX....XX....XX....XXXXXX",C:".XXXXXXX....XX....XX....XX....XX.....XXXXX",R:"XXXXX.XX..XXXX..XXXXXXX.XX.XX.XX..XXXX..XX",A:".XXXX.XX..XXXX..XXXXXXXXXX..XXXX..XXXX..XX",F:"XXXXXXXX....XX....XXXXX.XX....XX....XX....",T:"XXXXXXXXXXXX..XX....XX....XX....XX....XX.."};
+  const lines=up?["VOXEL","CRAFT"]:["VOXEL CRAFT"],c=up?12:9,pad=3,cols=Math.max(...lines.map(l=>l.length*7-1)),rows=lines.length*8-1,W=(cols+pad*2)*c,H=(rows+pad*2)*c;
   const m=document.createElement("canvas");m.width=W;m.height=H;const mx=m.getContext("2d");mx.fillStyle="#fff";
-  lines.forEach((l,li)=>{const lw=l.length*6-1,ox=pad+((cols-lw)>>1),oy=pad+li*6;[...l].forEach((ch,i)=>{const g=G[ch];if(!g)return;for(let k=0;k<25;k++)if(g[k]==="X")mx.fillRect((ox+i*6+k%5)*c,(oy+(k/5|0))*c,c,c)})});
+  lines.forEach((l,li)=>{const lw=l.length*7-1,ox=pad+((cols-lw)>>1),oy=pad+li*8;[...l].forEach((ch,i)=>{const g=G[ch];if(!g)return;for(let k=0;k<42;k++)if(g[k]==="X")mx.fillRect((ox+i*7+k%6)*c,(oy+(k/6|0))*c,c,c)})});
   // the stone: the atlas's cobblestone tile (16), one tile over two blocks; drawn grey noise when the atlas is not there yet
   const t=document.createElement("canvas");t.width=t.height=c*2;const tx=t.getContext("2d");tx.imageSmoothingEnabled=false;
   if(this.atlasCanvas)tx.drawImage(this.atlasCanvas,0,16,16,16,0,0,c*2,c*2);else{for(let y=0;y<16;y++)for(let x=0;x<16;x++){const v=95+((x*7+y*13)%5)*18;tx.fillStyle="rgb("+v+","+v+","+v+")";tx.fillRect(x*c/8,y*c/8,c/8,c/8)}}
   const st=document.createElement("canvas");st.width=W;st.height=H;const sx=st.getContext("2d");sx.fillStyle=sx.createPattern(t,"repeat");sx.fillRect(0,0,W,H);sx.globalCompositeOperation="destination-in";sx.drawImage(m,0,0);
-  sx.globalCompositeOperation="source-atop";sx.fillStyle="rgba(255,255,255,.10)";sx.fillRect(0,0,W,H*.45);
+  sx.globalCompositeOperation="source-atop";sx.fillStyle="rgba(30,30,30,.22)";sx.fillRect(0,0,W,H);sx.fillStyle="rgba(255,255,255,.10)";sx.fillRect(0,0,W,H*.45);
   const o=document.createElement("canvas");o.width=W;o.height=H;const ox=o.getContext("2d");
   const tint=(col)=>{const q=document.createElement("canvas");q.width=W;q.height=H;const qx=q.getContext("2d");qx.drawImage(m,0,0);qx.globalCompositeOperation="source-in";qx.fillStyle=col;qx.fillRect(0,0,W,H);return q};
   const dark=tint("#2a2a2a"),black=tint("#000");
