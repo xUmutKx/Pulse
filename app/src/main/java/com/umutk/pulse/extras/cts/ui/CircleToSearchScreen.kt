@@ -2708,6 +2708,14 @@ fun CircleToSearchScreen(
         ) {
             // Close button for Copy Mode (Top Left)
 
+            // an opened photo is pushed up into the space above the sheet (it was covered by it); the word layer gets the same box,
+            // so its text is picked right where it is shown while the sheet is half open
+            val photoAboveSheet = if (uploadedImage != null && !ctsLand) Modifier.layout { m, c ->
+                val top = runCatching { scaffoldState.bottomSheetState.requireOffset() }.getOrDefault(c.maxHeight.toFloat())
+                val h = top.toInt().coerceIn((c.maxHeight * .22f).toInt(), c.maxHeight)
+                val pl = m.measure(c.copy(minHeight = 0, maxHeight = h))
+                layout(c.maxWidth, c.maxHeight) { pl.place(0, 0) }
+            } else Modifier
             // 1. Screenshot Layer
             if (screenshot != null) {
                 Box(
@@ -2717,12 +2725,7 @@ fun CircleToSearchScreen(
                         .background(Color.Black)
                         // an opened photo is pushed up into the space above the sheet (it was covered by it): it can still be circled and its text picked;
                         // read while laying out, so the sheet's drag moves it without recomposing
-                        .then(if (uploadedImage != null && !ctsLand) Modifier.layout { m, c ->
-                            val top = runCatching { scaffoldState.bottomSheetState.requireOffset() }.getOrDefault(c.maxHeight.toFloat())
-                            val h = top.toInt().coerceIn((c.maxHeight * .22f).toInt(), c.maxHeight)
-                            val pl = m.measure(c.copy(minHeight = 0, maxHeight = h))
-                            layout(c.maxWidth, c.maxHeight) { pl.place(0, 0) }
-                        } else Modifier)
+                        .then(photoAboveSheet)
                         // View size for the image-fit mapping (crop-to-search, chips).
                         .onSizeChanged { canvasSizePx = it }
                 ) {
@@ -3032,6 +3035,7 @@ fun CircleToSearchScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
+                        .then(photoAboveSheet)
                         .pointerInput(Unit) {
                             detectDragGestures(
                                 onDragStart = { beginCircleDrag(it) },
