@@ -353,9 +353,10 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "play" to tr("VoxelCraft: the sword is held like the original, low at the right edge.", "VoxelCraft: kılıç orijinaldeki gibi tutulur, sağ kenarda alçakta."),
-    "play" to tr("Drift 3D: realistic graphics; neon at top speed.", "Drift 3D: gerçekçi grafik; en yüksek hızda neon."),
-    "play" to tr("New covers for Drift 3D, Dungeon Delvers and the arcade games.", "Drift 3D, Dungeon Delvers ve arcade oyunları için yeni kapaklar."),
+    "play" to tr("VoxelCraft: new ores and metals up to nebular and endurium, fossils, a dwarven forge, coloured crafting tables and flowering trees.", "VoxelCraft: nebular ve endurium'a kadar yeni cevherler ve metaller, fosiller, cüce ocağı, renkli çalışma masaları ve çiçekli ağaçlar."),
+    "play" to tr("VoxelCraft: T-rex and raptors by day; the Tyrant guards the boss arena and drops the hilt of Andúril.", "VoxelCraft: gündüz T-rex ve raptorlar; Tiran boss arenasını korur ve Andúril'in kabzasını düşürür."),
+    "search" to tr("Circle to Search: pick Google AI or Pulse AI and sign in to Google in its settings.", "Ekranda Ara: ayarlarda Google AI ya da Pulse AI seçimi ve Google'a giriş."),
+    "settings" to tr("Toolkit: Apply beside Close in Resolution; the screen cover shows its charging animations.", "Araç kutusu: Çözünürlük'te Uygula, Kapat'ın yanında; ekran kapağında şarj animasyonları görünür."),
 )
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
