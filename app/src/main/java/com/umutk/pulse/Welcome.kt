@@ -187,7 +187,9 @@ fun SetupScreen(onDone: () -> Unit) {
     var accepted by remember { mutableStateOf(false) }
     // step 1: the terms and permissions; step 2: which apps to use (each one picked gets its own icon on the home screen)
     var step by remember { mutableIntStateOf(1) }
+    var diag by remember { mutableStateOf(com.umutk.pulse.features.PulseDiag.defaultOn(ctx)) }
     fun finish() {
+        com.umutk.pulse.features.PulseDiag.setOn(ctx, diag)
         ctx.getSharedPreferences("p", android.content.Context.MODE_PRIVATE).edit()
             .putLong("terms_accepted_at", System.currentTimeMillis()).putString("terms_version", "1").apply()
         step = 2
@@ -221,6 +223,15 @@ fun SetupScreen(onDone: () -> Unit) {
             }
         }
         PermissionsCard()
+        // the analyzer and the crash log: kept only on this phone, and only when allowed here (Settings > Monitor changes it later)
+        WelcomeCard(tr("Help improve Pulse", "Pulse'u geliştirmeye yardım et")) {
+            Row(Modifier.fillMaxWidth().clickable { diag = !diag }, verticalAlignment = Alignment.CenterVertically) {
+                PCheck(diag, { diag = it })
+                Text(tr("Keep battery, performance and crash records on this phone. Nothing is sent.",
+                    "Pil, performans ve çökme kayıtları bu telefonda tutulsun. Hiçbir şey gönderilmez."),
+                    color = T.text, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp))
+            }
+        }
         WelcomeCard(tr("Root and Shizuku (optional)", "Root ve Shizuku (isteğe bağlı)")) {
             WelcomeLine(tr("Some tools need root or Shizuku: hiding games, Debloat, and keeping Pulse as the default keyboard.",
                 "Bazı araçlar root veya Shizuku ister: oyunları gizlemek, Debloat ve Pulse'u varsayılan klavye olarak tutmak."))
@@ -339,6 +350,8 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
+    "battery" to tr("New battery and performance analyzer in Settings > Monitor: wake-ups, slow frames, crashes; kept only on this phone.", "Yeni pil ve performans analizcisi (Ayarlar > İzleme): uyanmalar, yavaş kareler, çökmeler; sadece bu telefonda tutulur."),
+    "music" to tr("Lyrics editor: the whole-song buttons say \"Heard song first\" / \"Saw lyrics first\".", "Söz düzenleyici: tüm şarkı butonlarında \"Önce şarkı duyuluyor\" / \"Önce söz görünüyor\" yazıyor."),
     "keyboard" to tr("Battery: the keyboard no longer draws while hidden; fewer background wake-ups; weather every 5 hours.", "Pil: klavye gizliyken çizim yapmıyor; arka planda daha az uyanma; hava durumu 5 saatte bir."),
     "search" to tr("Circle to Search: Copy stays up while results open; long text searched whole; two backs leave.", "Daire Çiz Ara: sonuçlar açılırken Kopyala kalıyor; uzun metin tamamen aranıyor; iki geri ile çıkılıyor."),
     "music" to tr("YT Music: keeps playing similar songs by itself (your own YouTube recommendations when signed in); no keyboard on opening.", "YT Music: kendi kendine benzer şarkılarla devam ediyor (girişliyse kendi YouTube önerilerin); açılışta klavye yok."),

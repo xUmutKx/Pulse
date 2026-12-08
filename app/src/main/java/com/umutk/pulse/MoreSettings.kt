@@ -305,6 +305,7 @@ fun MonitorSettings() {
         }
     }
     PCard { SwitchRow("Ask before ending", "Prevents ending a process by accident", Cfg.confirmKill) { Cfg.setConfirm(ctx, it) } }
+    com.umutk.pulse.features.PulseDiagCard()
     com.umutk.pulse.features.BatteryUsageCard()
     // the keyboard's own battery and performance numbers (moved here from the keyboard settings)
     PCard {

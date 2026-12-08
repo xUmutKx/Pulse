@@ -16,6 +16,7 @@ import java.util.concurrent.TimeUnit
 /** Every 30 minutes, in the background: the forecast of the saved place is read again, so the page and the widgets open with fresh numbers. */
 class WeatherRefreshWorker(private val app: Context, params: WorkerParameters) : CoroutineWorker(app, params) {
     override suspend fun doWork(): androidx.work.ListenableWorker.Result = withContext(Dispatchers.IO) {
+        com.umutk.pulse.features.PulseDiag.wake(applicationContext, "Weather")
         // a widget asking only for the transparent clock-weather widget's places (its minute alarm) skips the main forecast
         val clearOnly = inputData.getBoolean(CLEAR_ONLY, false)
         val place = WeatherStore.savedPlace(app)

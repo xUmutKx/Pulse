@@ -83,7 +83,8 @@ object A11yRepair {
     }
 
     class Worker(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
-        override suspend fun doWork(): Result { runCatching { run(applicationContext) }; return Result.success() }
+        override suspend fun doWork(): Result {
+        com.umutk.pulse.features.PulseDiag.wake(applicationContext, "Accessibility repair"); runCatching { run(applicationContext) }; return Result.success() }
     }
 
     /**

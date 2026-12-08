@@ -115,7 +115,8 @@ object ServiceJanitor {
     private fun isSweepHour(): Boolean = Calendar.getInstance().let { it.get(Calendar.HOUR_OF_DAY) in SWEEP_HOURS && it.get(Calendar.MINUTE) < 30 }
 
     class Worker(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
-        override suspend fun doWork(): Result { runCatching { run(applicationContext) }; runCatching { A11yRepair.run(applicationContext) }; return Result.success() }
+        override suspend fun doWork(): Result {
+        com.umutk.pulse.features.PulseDiag.wake(applicationContext, "Service janitor"); runCatching { run(applicationContext) }; runCatching { A11yRepair.run(applicationContext) }; return Result.success() }
     }
 
     /** Every half hour (it also does the accessibility repair: one wake-up instead of two every quarter); formerly every quarter of an hour (the shortest WorkManager allows); the pass inside a sweep hour's first quarter stops every unused one. */

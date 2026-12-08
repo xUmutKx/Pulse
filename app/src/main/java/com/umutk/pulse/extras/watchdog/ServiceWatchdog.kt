@@ -57,6 +57,7 @@ object ServiceWatchdog {
      */
     class CheckWorker(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
         override suspend fun doWork(): Result {
+        com.umutk.pulse.features.PulseDiag.wake(applicationContext, "Watchdog")
             val c = applicationContext
             val now = System.currentTimeMillis()
             for (cls in wantedClasses(c)) {

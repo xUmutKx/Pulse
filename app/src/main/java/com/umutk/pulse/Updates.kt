@@ -200,6 +200,7 @@ class UpdateDownloadReceiver : BroadcastReceiver() {
 
 class UpdateCheckWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result {
+        com.umutk.pulse.features.PulseDiag.wake(applicationContext, "Update check")
         val release = Updates.fetch() ?: return Result.retry()
         Updates.notifyAvailable(applicationContext, release)
         return Result.success()
