@@ -794,6 +794,10 @@ internal object MegaGames {
 
     fun isMega(pkg: String) = pkg.startsWith(PREFIX)
 
+    /** The picture inside a game's case and on its disc (assets/megacovers/<id>_in.webp), where a game has one: a second picture, not the cover again. */
+    fun inner(c: Context, pkg: String): android.graphics.Bitmap? = if (!isMega(pkg)) null else
+        runCatching { c.assets.open("megacovers/${pkg.removePrefix(PREFIX)}_in.webp").use { android.graphics.BitmapFactory.decodeStream(it) } }.getOrNull()
+
     /** The picture of a game of the page: its own (assets/megacovers), or for the others one made from its mark and name on a colour, kept in the cache. Null for an unknown id. */
     fun cover(c: Context, id: String): android.graphics.Bitmap? {
         runCatching { c.assets.open("megacovers/$id.webp").use { android.graphics.BitmapFactory.decodeStream(it) } }.getOrNull()?.let { return it }

@@ -836,14 +836,14 @@ private fun shotFiles(c: android.content.Context, pkg: String): List<java.io.Fil
 
 /** The disc's picture: the game's wide hero art, else its first screenshot; null keeps the cover. */
 private fun discArt(c: android.content.Context, pkg: String): androidx.compose.ui.graphics.ImageBitmap? =
-    steamHeroFile(c, pkg).takeIf { it.isFile }?.let { readArt(it, 420) } ?: shotFiles(c, pkg).firstOrNull()?.let { readArt(it, 420) }
+    MegaGames.inner(c, pkg)?.asImageBitmap() ?: steamHeroFile(c, pkg).takeIf { it.isFile }?.let { readArt(it, 420) } ?: shotFiles(c, pkg).firstOrNull()?.let { readArt(it, 420) }
 
 /** The booklet inside the case: each screenshot a spread, the hero art on its back. */
 private suspend fun booklet(c: android.content.Context, pkg: String): com.umutk.pulse.extras.gamehub.cdshelf.CdManual = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
     // the inside of the case (the back of the cover) is never plain white: the game's wide Steam picture, else one of its screenshots (the same one each time),
     // else its banner, its wide art or its cover
     val shots = shotFiles(c, pkg)
-    val back = steamHeroFile(c, pkg).takeIf { it.isFile }?.let { readArt(it, 600) }
+    val back = MegaGames.inner(c, pkg)?.asImageBitmap() ?: steamHeroFile(c, pkg).takeIf { it.isFile }?.let { readArt(it, 600) }
         ?: shots.shuffled(kotlin.random.Random(pkg.hashCode())).firstNotNullOfOrNull { readArt(it, 600) }
         ?: runCatching { GameArt.banner(c, pkg, 600) }.getOrNull()
         ?: CdArt.disc[pkg] ?: CdArt.cache[pkg]
