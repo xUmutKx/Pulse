@@ -123,6 +123,9 @@ private class Tool(val label: String, val trLabel: String, val icon: String, val
 /** The tool a Quick Settings tile asked for ("toolkit:<tool>"); ToolkitPage opens it and clears this. */
 object ToolkitOpen { var tool by mutableStateOf("") }
 
+/** A tool's main action, shown beside Close in the tool's window (Resolution: Apply). The tool sets it while it is open. */
+object ToolkitAction { var label by mutableStateOf(""); var run: (() -> Unit)? = null }
+
 private val tools = listOf(
     Tool("Compass", "Pusula", "compass") { Compass() },
     Tool("Level", "Su terazisi", "level") { Level() },
@@ -165,7 +168,7 @@ private val tools = listOf(
     Tool("Network type", "Ağ türü", "globe") { NetworkModeTool() },
     Tool("DNS and TTL", "DNS ve TTL", "globe", flow = true) { BypassTool() },
     Tool("Screen scale", "Ekran ölçeği", "scale") { ScreenScaleTool() },
-    Tool("Resolution", "Çözünürlük", "fullscreen") { ResolutionTool() },
+    Tool("Resolution", "Çözünürlük", "fullscreen", flow = true) { ResolutionTool() },
     // every screen check in one place: dead pixels, touch, multi-touch, colour, uniformity, contrast, grid, response time, brightness, burn-in
     Tool("Screen test", "Ekran testi", "fullscreen", wide = true, flow = true) { ScreenTestTool() },
     Tool("Finder", "Bulucu", "search") { FinderTool() },
@@ -175,7 +178,7 @@ private val tools = listOf(
     Tool("Motion cues", "Hareket noktaları", "motion") { MotionCueTool() },
     Tool("Power menu", "Güç menüsü", "power") { PowerMenuTool() },
     Tool("Dink", "Dink", "dink") { Dink() },
-    Tool("Screen cover", "Ekran kapağı", "lock") { CoverTool() },
+    Tool("Screen cover", "Ekran kapağı", "lock", flow = true) { CoverTool() },
     Tool("Floating timer", "Yüzen sayaç", "pin") { FloatingTimerTool() },
     Tool("Big text", "Büyük yazı", "document") { BigTextTool() },
     // a canteen, school or hospital menu page read into Pulse's own menu, a picture for each dish, notices twice a day
@@ -275,6 +278,7 @@ fun ToolkitPage() {
                 }
             },
             confirmButton = { androidx.compose.material3.TextButton({ open = -1 }) { Text(tr("Close", "Kapat")) } },
+            dismissButton = if (ToolkitAction.label.isNotEmpty()) ({ androidx.compose.material3.TextButton({ ToolkitAction.run?.invoke() }) { Text(ToolkitAction.label) } }) else null,
         )
     }
     Column(Modifier.fillMaxSize().boundedHeight().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

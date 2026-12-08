@@ -213,6 +213,11 @@ private fun CtsHome(close: () -> Unit) {
             SetSection(tr("AI answer", "Yapay zekâ cevabı"), ic("chat")) {
                 LaunchedEffect(Unit) { com.umutk.pulse.extras.cts.ui.CtsOpt.load(ctx) }
                 val o = com.umutk.pulse.extras.cts.ui.CtsOpt
+                SetRow(ic("sparkle"), tr("Answer from", "Cevap kaynağı"), if (o.aiSource == "pulse") "Pulse AI" else "Google AI", { dlg = "aisrc" })
+                SetRow(ic("account"), if (o.googleSignedIn) tr("Signed in to Google", "Google'a giriş yapıldı") else tr("Sign in to Google", "Google'a giriş yap"),
+                    if (o.googleSignedIn) tr("Sign out", "Çıkış yap") else null, {
+                        if (o.googleSignedIn) { CtsCookies.signOut(); o.googleSignedIn = false; o.save(ctx) } else dlg = "glogin"
+                    })
                 SetRow(ic("search"), tr("Search with", "Şununla ara"), null, { o.searchWith = !o.searchWith; o.save(ctx) }) {
                     PSwitch(o.searchWith, { o.searchWith = it; o.save(ctx) })
                 }
@@ -246,6 +251,14 @@ private fun CtsHome(close: () -> Unit) {
     }
     if (dlg == "lang") SetLookDialog(tr("Translate to", "Çevrilecek dil"), CtsTranslate.LANGS.map { it.first }, CtsTranslate.target(ctx), { id -> CtsTranslate.LANGS.first { it.first == id }.second },
         { id -> CtsTranslate.setTarget(ctx, id) }) { dlg = "" }
+    if (dlg == "aisrc") SetLookDialog(tr("Answer from", "Cevap kaynağı"), listOf("google", "pulse"), com.umutk.pulse.extras.cts.ui.CtsOpt.aiSource,
+        { id -> if (id == "pulse") "Pulse AI" else "Google AI" },
+        { id -> val o = com.umutk.pulse.extras.cts.ui.CtsOpt; o.aiSource = id; o.save(ctx) }) { dlg = "" }
+    if (dlg == "glogin") GoogleLoginDialog { ok ->
+        val o = com.umutk.pulse.extras.cts.ui.CtsOpt
+        if (ok) { o.googleSignedIn = true; o.save(ctx) }
+        dlg = ""
+    }
     if (dlg == "look") CtsLookDialog(CtsPrefs.look, { id -> CtsPrefs.look = id; CtsPrefs.save(ctx); CtsPrefs.apply() }) { dlg = "" }
 }
 
@@ -277,4 +290,39 @@ private fun CtsLookDialog(cur: String, onPick: (String) -> Unit, onDismiss: () -
             }
         },
         confirmButton = { androidx.compose.material3.TextButton(onDismiss) { CIc("check", if (lightBody) androidx.compose.ui.graphics.Color.Black else com.umutk.pulse.Look.accent, 20.dp) } })
+}
+
+/**
+ * Google's own sign-in page in a full-screen window. When it lands back on google.com with a session cookie the user is signed in;
+ * the search pages then keep that session (see [CtsCookies.prepare]).
+ */
+@Composable
+private fun GoogleLoginDialog(onDone: (Boolean) -> Unit) {
+    androidx.compose.ui.window.Dialog({ onDone(false) }, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        Column(Modifier.fillMaxSize().background(if (CtsPrefs.amoled) androidx.compose.ui.graphics.Color.Black else T.bg).statusBarsPadding().navigationBarsPadding()) {
+            Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(44.dp).clickable { onDone(false) }, contentAlignment = Alignment.Center) { CIc("close", T.text, 22.dp) }
+                CIc("account", T.text, 22.dp, Modifier.padding(start = 4.dp))
+                Text(tr("Sign in to Google", "Google'a giriş yap"), 16.sp, true)
+            }
+            androidx.compose.ui.viewinterop.AndroidView({ c ->
+                android.webkit.WebView(c).apply {
+                    settings.javaScriptEnabled = true; settings.domStorageEnabled = true
+                    // Google refuses sign-in inside a page that says it is a WebView; the plain mobile Chrome agent is used
+                    settings.userAgentString = settings.userAgentString.replace("; wv", "").replace(Regex("Version/[0-9.]+ "), "")
+                    CtsCookies.attach(this)
+                    webViewClient = object : android.webkit.WebViewClient() {
+                        override fun onPageFinished(v: android.webkit.WebView, url: String?) {
+                            val u = url.orEmpty()
+                            val ck = android.webkit.CookieManager.getInstance().getCookie("https://www.google.com/").orEmpty()
+                            if (!u.contains("accounts.google.") && u.contains("google.") && (ck.contains("SAPISID=") || ck.contains("__Secure-1PSID=") || ck.contains("SID="))) {
+                                CtsCookies.flush(); onDone(true)
+                            }
+                        }
+                    }
+                    loadUrl("https://accounts.google.com/ServiceLogin?continue=https://www.google.com")
+                }
+            }, Modifier.fillMaxSize(), onRelease = { it.stopLoading(); it.destroy() })
+        }
+    }
 }

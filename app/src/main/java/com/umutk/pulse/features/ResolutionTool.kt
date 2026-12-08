@@ -136,12 +136,12 @@ fun ResolutionTool() {
     PCard {
         Text(tr("Your own values", "Kendi değerlerin"), color = T.text, fontSize = 14.sp)
         Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PField(wT, { v ->
+            com.umutk.pulse.PNameField(wT, { v ->
                 wT = v.filter { it.isDigit() }
                 val nw = wT.toIntOrNull()
                 if (keepRatio && nw != null) { hT = even(nw * d.nH / d.nW.toFloat()).toString(); dT = (d.nDpi * nw / d.nW.toFloat()).roundToInt().toString() }
             }, tr("Width", "Genişlik"), Modifier.weight(1f))
-            PField(hT, { v ->
+            com.umutk.pulse.PNameField(hT, { v ->
                 hT = v.filter { c -> c.isDigit() }
                 val nh = hT.toIntOrNull()
                 if (keepRatio && nh != null) {
@@ -149,7 +149,7 @@ fun ResolutionTool() {
                     dT = (d.nDpi * nh / d.nH.toFloat()).roundToInt().toString()
                 }
             }, tr("Height", "Yükseklik"), Modifier.weight(1f))
-            PField(dT, { v ->
+            com.umutk.pulse.PNameField(dT, { v ->
                 dT = v.filter { c -> c.isDigit() }
                 val nd = dT.toIntOrNull()
                 if (keepRatio && nd != null && nd > 0) {
@@ -171,7 +171,9 @@ fun ResolutionTool() {
             if (warn.isNotEmpty()) Text(warn, color = T.sub, fontSize = 13.sp)
         }
     }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { ToolkitAction.label = ""; ToolkitAction.run = null } }
     if (pendRestore.isNotEmpty()) {
+        androidx.compose.runtime.SideEffect { ToolkitAction.label = ""; ToolkitAction.run = null }
         WinAlert(
             onDismissRequest = { putBack() },
             title = { Text(tr("Keep these settings?", "Bu ayarlar kalsın mı?") + "  ($left s)", color = T.text) },
@@ -185,9 +187,8 @@ fun ResolutionTool() {
             dismissButton = { PButton(tr("Go back now", "Şimdi geri dön"), danger = true) { putBack() } },
         )
     } else {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PButton(tr("Apply", "Uygula"), Modifier.weight(1f)) {
-                if (!valid || w == null || h == null || dpi == null) return@PButton
+        val applyNow: () -> Unit = applyNow@{
+                if (!valid || w == null || h == null || dpi == null) return@applyNow
                 val restore = restoreLine(d)
                 val until = System.currentTimeMillis() + GRACE_S * 1000L
                 sp.edit().putString("restore", restore).putLong("deadline", until).apply()
@@ -201,6 +202,10 @@ fun ResolutionTool() {
                     reload++
                 }
             }
+        // Apply sits beside Close in the tool's window
+        val applyLabel = tr("Apply", "Uygula")
+        androidx.compose.runtime.SideEffect { ToolkitAction.label = applyLabel; ToolkitAction.run = applyNow }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PButton(tr("Reset to own", "Kendine sıfırla"), Modifier.weight(1f), danger = true) {
                 scope.launch { withContext(Dispatchers.IO) { Shell.run("wm size reset; wm density reset; rm -f $MARK") }; fill(d.nW, d.nH, d.nDpi); reload++ }
             }

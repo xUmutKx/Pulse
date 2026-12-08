@@ -228,7 +228,7 @@ fun PChip(on: Boolean, label: String, onClick: () -> Unit) {
 }
 
 @Composable
-fun PField(value: String, onChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier, onDone: (() -> Unit)? = null) {
+fun PField(value: String, onChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier, onDone: (() -> Unit)? = null, icon: String? = "search") {
     val t = T
     if (colorOs) { ColorOsField(value, onChange, hint, modifier, onDone); return }
     if (oneUi) { OneUiField(value, onChange, hint, modifier, onDone); return }
@@ -247,7 +247,7 @@ fun PField(value: String, onChange: (String) -> Unit, hint: String, modifier: Mo
     BasicTextField(value, onChange, modifier.background(fill, shape).then(edge),
         singleLine = true, keyboardOptions = KeyboardOptions(imeAction = if (onDone != null) ImeAction.Send else ImeAction.Default), keyboardActions = KeyboardActions(onSend = { onDone?.invoke() }), textStyle = TextStyle(color = if (t.material || t.dark) t.text else Color.Black, fontSize = if (t.material) 16.sp else 14.sp), cursorBrush = SolidColor(Look.accent),
         decorationBox = { inner -> Row(Modifier.padding(horizontal = 10.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-            PIcon("search", t.sub, 16.dp); Spacer(Modifier.width(8.dp))
+            if (icon != null) { PIcon(icon, t.sub, 16.dp); Spacer(Modifier.width(8.dp)) }
             Box(Modifier.weight(1f)) { if (value.isEmpty()) Text(hint, color = t.sub, fontSize = 14.sp); inner() }
             // an × empties the field
             if (value.isNotEmpty()) Box(Modifier.padding(start = 6.dp).size(22.dp).clip(CircleShape).clickable { onChange("") }, contentAlignment = Alignment.Center) { PIcon("close", t.sub, 16.dp) }
@@ -261,7 +261,7 @@ fun PNameField(value: String, onChange: (String) -> Unit, label: String, modifie
         androidx.compose.material3.OutlinedTextField(value, onChange, modifier, singleLine = true, label = { Text(label) },
             colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedTextColor = T.text, unfocusedTextColor = T.text, focusedBorderColor = Look.accent, focusedLabelColor = Look.accent, cursorColor = Look.accent,
                 unfocusedBorderColor = T.sub, unfocusedLabelColor = T.sub))
-    } else PField(value, onChange, label, modifier)
+    } else PField(value, onChange, label, modifier, icon = null)
 }
 
 /*
