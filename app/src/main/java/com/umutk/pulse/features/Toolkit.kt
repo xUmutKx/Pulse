@@ -258,7 +258,7 @@ private fun ToolTile(modifier: Modifier, icon: String, label: String, onClick: (
 fun ToolkitPage() {
     var open by rememberSaveable { mutableStateOf(-1) }
     val ctx0 = LocalContext.current
-    LaunchedEffect(ToolkitOpen.tool) { if (ToolkitOpen.tool.isNotEmpty()) { if (ToolkitOpen.tool == "qr") { startQrReader(ctx0); open = -1 } else open = if (ToolkitOpen.tool == "wifi") allTools.indexOfFirst { it.label == "DNS and TTL" } else allTools.indexOfFirst { it.icon == ToolkitOpen.tool }; ToolkitOpen.tool = "" } }
+    LaunchedEffect(ToolkitOpen.tool) { if (ToolkitOpen.tool.isNotEmpty()) { if (ToolkitOpen.tool == "qr") { startQrReader(ctx0); open = -1 } else open = if (ToolkitOpen.tool == "wifi") allTools.indexOfFirst { it.label == "DNS and TTL" } else if (ToolkitOpen.tool == "song") allTools.indexOfFirst { it.label == "Song search" } else allTools.indexOfFirst { it.icon == ToolkitOpen.tool }; ToolkitOpen.tool = "" } }
     com.umutk.pulse.InnerBackStep(open >= 0) { open = -1 }
     // a tool opens in a window over the Toolkit (not the whole screen): the grid stays behind it, and a tap outside or the back button closes it
     if (open >= 0) {
