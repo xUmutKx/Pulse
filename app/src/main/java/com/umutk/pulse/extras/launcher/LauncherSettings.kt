@@ -473,6 +473,9 @@ private fun LauncherSettingsPages(back: () -> Unit, fromLauncher: Boolean, start
                 runCatching { ctx.startActivity(Intent(ctx, LauncherActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             }
             ValueRow("apps", tr("Open another launcher", "Başka ana ekranı aç"), "") { pickHome = true }
+            // the phone takes the home back by itself on some models: Pulse puts itself back (root or Shizuku)
+            var keep by remember { mutableStateOf(HomeKeeper.enabled(ctx)) }
+            SwitchLine("lock", tr("Keep Pulse as home app", "Pulse ana ekran olarak kalsın"), keep) { keep = it; HomeKeeper.setEnabled(ctx, it) }
         }
         if (cat == "backup") Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             ValueRow("save", tr("Export launcher settings", "Ana ekran ayarlarını dışa aktar"), "Download/PulseLauncher.properties") {

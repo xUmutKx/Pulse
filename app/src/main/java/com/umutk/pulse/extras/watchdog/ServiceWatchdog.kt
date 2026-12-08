@@ -59,6 +59,8 @@ object ServiceWatchdog {
         override suspend fun doWork(): Result {
         com.umutk.pulse.features.PulseDiag.wake(applicationContext, "Watchdog")
             val c = applicationContext
+            // the home app taken back by the phone (issue #49) is put back here too, while no Pulse screen is open
+            runCatching { com.umutk.pulse.extras.launcher.HomeKeeper.check(c) }
             val now = System.currentTimeMillis()
             for (cls in wantedClasses(c)) {
                 if (!ServiceHealth.isStale(c, cls)) continue

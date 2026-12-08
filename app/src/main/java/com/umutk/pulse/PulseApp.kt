@@ -31,6 +31,18 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
 
     override fun onCreate() {
         super.onCreate()
+        // Android's "override force-dark" (developer options) repaints every screen, also the ones whose theme is Android's own: Pulse's text came out
+        // unreadable (issue #51). Each window turns it off before its first frame; Pulse draws its own dark looks.
+        if (android.os.Build.VERSION.SDK_INT >= 29) registerActivityLifecycleCallbacks(object : android.app.Application.ActivityLifecycleCallbacks {
+            override fun onActivityCreated(a: android.app.Activity, b: android.os.Bundle?) { runCatching { a.window.decorView.isForceDarkAllowed = false } }
+            override fun onActivityStarted(a: android.app.Activity) {}
+            // the home app check (issue #49): each time a Pulse screen comes up
+            override fun onActivityResumed(a: android.app.Activity) { runCatching { com.umutk.pulse.extras.launcher.HomeKeeper.check(a) } }
+            override fun onActivityPaused(a: android.app.Activity) {}
+            override fun onActivityStopped(a: android.app.Activity) {}
+            override fun onActivitySaveInstanceState(a: android.app.Activity, b: android.os.Bundle) {}
+            override fun onActivityDestroyed(a: android.app.Activity) {}
+        })
         // a screen angle held from the quick tile is held again after the process restarts (main process only: one overlay)
         if (android.os.Build.VERSION.SDK_INT < 28 || runCatching { android.app.Application.getProcessName() == packageName }.getOrDefault(true)) runCatching { com.umutk.pulse.features.RotationHold.restore(this) }
         // the decorative fonts fetched on first use are kept here (BundledFonts.kt)

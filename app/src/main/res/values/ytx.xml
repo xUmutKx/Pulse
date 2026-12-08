@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <!-- YTXTube (extras/ytx): black window from the first frame (AMOLED), drawn edge to edge by the activity -->
     <style name="Theme.Ytx" parent="android:Theme.Material.NoActionBar">
+        <!-- Android\'s "override force-dark" repaints our own colours (unreadable text): Pulse draws its own dark looks -->
+        <item name="android:forceDarkAllowed" tools:targetApi="q">false</item>
         <item name="android:windowBackground">@android:color/black</item>
         <item name="android:colorBackground">@android:color/black</item>
     </style>
