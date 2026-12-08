@@ -292,12 +292,12 @@ private fun MusicPlayer(onQueue: () -> Unit, onLibrary: () -> Unit, preview: Son
                 drawArc(Color.White, 210f - 60f * vol, 60f * vol, false, Offset(i, i), Size(size.width - i * 2, size.height - i * 2), style = Stroke(4.dp.toPx(), cap = StrokeCap.Round))
             }
         }
-        Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             T(song?.title ?: "—", size = 14.sp, weight = FontWeight.Bold, maxLines = 1, align = TextAlign.Center)
             T(song?.artist ?: "", color = W.sub, size = 11.sp, maxLines = 1, align = TextAlign.Center)
-            Spacer(Modifier.size(6.dp))
+            Spacer(Modifier.size(3.dp))
             // the record: the cover in the middle of a black disc with grooves, turning while it plays
-            Box(Modifier.size(92.dp).graphicsLayer { rotationZ = angle }.clickable { if (p.isPlaying) p.pause() else p.play() }, contentAlignment = Alignment.Center) {
+            Box(Modifier.size(78.dp).graphicsLayer { rotationZ = angle }.clickable { if (p.isPlaying) p.pause() else p.play() }, contentAlignment = Alignment.Center) {
                 Canvas(Modifier.fillMaxSize()) {
                     drawCircle(Color(0xFF0D0D0D))
                     for (k in 1..5) drawCircle(Color.White.copy(alpha = .05f), size.minDimension / 2f * (1f - k * .07f), style = Stroke(1f))
@@ -309,18 +309,19 @@ private fun MusicPlayer(onQueue: () -> Unit, onLibrary: () -> Unit, preview: Son
             }
             Spacer(Modifier.size(4.dp))
             T(clock(seeking?.let { (it * dur).toLong() } ?: pos) + "  ·  " + clock(dur), color = W.sub, size = 10.sp)
-            Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                RoundButton("🔀", size = 26.dp, textSize = 11.sp, color = if (shuffle) Color(0xFFFF4081) else Color.Transparent) { p.shuffleModeEnabled = !p.shuffleModeEnabled; shuffle = p.shuffleModeEnabled }
+            Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 RoundButton("⏮", size = 34.dp, textSize = 14.sp) { if (p.currentPosition > 3000L) p.seekTo(0L) else p.seekToPreviousMediaItem() }
                 RoundButton(if (playing) "⏸" else "▶", size = 42.dp, textSize = 18.sp, color = Color.White, textColor = Color.Black) { if (p.isPlaying) p.pause() else p.play() }
                 RoundButton("⏭", size = 34.dp, textSize = 14.sp) { p.seekToNextMediaItem() }
-                RoundButton(if (repeat == Player.REPEAT_MODE_ONE) "🔂" else "🔁", size = 26.dp, textSize = 11.sp, color = if (repeat != Player.REPEAT_MODE_OFF) W.accent else Color.Transparent) {
+            }
+            // the small switches under the buttons, where the round screen is still wide enough
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                RoundButton("🔀", size = 24.dp, textSize = 10.sp, color = if (shuffle) Color(0xFFFF4081) else Color.Transparent) { p.shuffleModeEnabled = !p.shuffleModeEnabled; shuffle = p.shuffleModeEnabled }
+                RoundButton("☰", size = 24.dp, textSize = 11.sp, color = Color.Transparent) { onQueue() }
+                RoundButton("♫", size = 24.dp, textSize = 11.sp, color = Color.Transparent) { onLibrary() }
+                RoundButton(if (repeat == Player.REPEAT_MODE_ONE) "🔂" else "🔁", size = 24.dp, textSize = 10.sp, color = if (repeat != Player.REPEAT_MODE_OFF) W.accent else Color.Transparent) {
                     p.repeatMode = (p.repeatMode + 1) % 3; repeat = p.repeatMode
                 }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                T("☰", color = W.sub, size = 15.sp, modifier = Modifier.clickable { onQueue() }.padding(5.dp))
-                T("♫", color = W.sub, size = 15.sp, modifier = Modifier.clickable { onLibrary() }.padding(5.dp))
             }
         }
     }
