@@ -234,6 +234,8 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        // a turn of the screen can come before the service is connected: nothing is drawn yet, so there is nothing to move
+        if (!::configManager.isInitialized) return
         updateOverlay()
         updateBottomEdgeOverlays()
         updateStatusBarOverlay()

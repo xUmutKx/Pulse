@@ -3146,8 +3146,18 @@ fun CircleToSearchScreen(
                     Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
                         Box(Modifier.size(40.dp).background(Color.Black.copy(alpha = 0.35f), CircleShape))
                         IconButton(modifier = Modifier.size(56.dp), onClick = {
-                            val currentUrl = webViews[selectedEngine]?.url ?: searchUrl
-                            if (currentUrl != null) ctsOpenInBrowser(context, currentUrl)
+                            // whatever is open now goes out: a text search as a search, the AI page's picture to Lens, else the source's page
+                            val q = webSearchQuery
+                            val pageUrl = (webViews[selectedEngine]?.url ?: searchUrl)?.takeIf { it.startsWith("http") }
+                            val pic = aiImage ?: selectedBitmap
+                            when {
+                                q != null -> ctsOpenInBrowser(context, "https://www.google.com/search?q=" + android.net.Uri.encode(q))
+                                (aiTab || pageUrl == null) && pic != null -> runCatching {
+                                    val path = com.umutk.pulse.extras.cts.utils.ImageUtils.saveBitmap(context, pic)
+                                    com.umutk.pulse.extras.cts.ui.components.searchWithGoogleLens(android.net.Uri.fromFile(java.io.File(path)), context)
+                                }
+                                pageUrl != null -> ctsOpenInBrowser(context, pageUrl)
+                            }
                         }) { Icon(Icons.Default.OpenInNew, contentDescription = stringResource(R.string.cts_menu_open_in_browser), tint = Color.White) }
                     }
 

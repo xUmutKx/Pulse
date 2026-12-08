@@ -345,10 +345,10 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
     // the AI answer's page lives outside the list: it was inside a list row, so scrolling the row away destroyed it and scrolling back loaded Google's
     // whole page again (the stutter); here it loads once per question, fetches no pictures, and only its text is read
     var aiRetry by remember(aiUrl) { mutableStateOf(0) }
-    val ans = rememberCtsAnswer(aiView, aiUrl + "#" + aiRetry, aiQ)
+    val ans = rememberCtsAnswer(aiView, aiUrl + "#" + aiRetry + "#" + CtsOpt.aiSource, aiQ)
     Box(Modifier.fillMaxSize()) {
     Box(Modifier.fillMaxWidth().height(0.dp).clipToBounds()) {
-        AndroidView(factory = { c -> makeWeb(c).apply { settings.blockNetworkImage = true; tag = aiUrl; loadUrl(aiUrl); aiView = this } }, update = { w -> if (w.tag != aiUrl) { w.tag = aiUrl; w.loadUrl(aiUrl) } },
+        AndroidView(factory = { c -> makeWeb(c).apply { settings.blockNetworkImage = true; tag = aiUrl; if (CtsOpt.googleAi()) loadUrl(aiUrl); aiView = this } }, update = { w -> if (w.tag != aiUrl && CtsOpt.googleAi()) { w.tag = aiUrl; w.loadUrl(aiUrl) } },
             onRelease = { w -> runCatching { w.stopLoading(); w.destroy() } },
             modifier = Modifier.fillMaxWidth().requiredHeight(760.dp).graphicsLayer { alpha = 0f })
     }
@@ -397,18 +397,21 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                     var srcMenu by remember { mutableStateOf(false) }
                     Box(Modifier.weight(1f)) {
                         Row(Modifier.clip(RoundedCornerShape(12.dp)).clickable { srcMenu = true }.padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(if (source == "Google") "Google AI" else "Google AI · " + (if (source == "All") tr("All", "Tümü") else source), color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(if (CtsOpt.aiSource == "pulse") "Pulse AI" else "Google AI", color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Spacer(Modifier.width(4.dp))
                             CIc("down", sub, 14.dp)
                         }
                         androidx.compose.material3.DropdownMenu(srcMenu, { srcMenu = false }, containerColor = Color(0xFF111111),
                             border = androidx.compose.foundation.BorderStroke(1.dp, line), tonalElevation = 0.dp) {
-                            (listOf("All" to "") + CtsOwnData.SOURCES).forEach { (name, host) ->
+                            listOf("google" to "Google AI", "pulse" to "Pulse AI").forEach { (id, name) ->
                                 androidx.compose.material3.DropdownMenuItem(
-                                    leadingIcon = { if (host.isEmpty()) CIc("search", ink, 18.dp) else coil.compose.AsyncImage("https://icons.duckduckgo.com/ip3/$host.ico", name, Modifier.size(18.dp).clip(RoundedCornerShape(4.dp))) },
-                                    trailingIcon = { if (source == name) CIc("check", ink, 18.dp) },
-                                    text = { Text(if (name == "All") tr("All", "Tümü") else name, color = ink) },
-                                    onClick = { source = name; srcMenu = false },
+                                    leadingIcon = { if (id == "google") coil.compose.AsyncImage("https://icons.duckduckgo.com/ip3/google.com.ico", name, Modifier.size(18.dp).clip(RoundedCornerShape(4.dp))) else CtsSparkle(Modifier.size(18.dp), true) },
+                                    trailingIcon = { if (CtsOpt.aiSource == id) CIc("check", ink, 18.dp) },
+                                    text = { Text(name, color = ink) },
+                                    onClick = {
+                                        CtsOpt.aiSource = id; CtsOpt.save(ctxH); srcMenu = false
+                                        if (id == "google") { CtsOpt.googleBlockedUntil = 0L; aiView?.let { w -> w.tag = aiUrl; w.loadUrl(aiUrl) } }
+                                    },
                                 )
                             }
                         }
@@ -572,6 +575,8 @@ private val ctsUiWords = setOf("AI Mode", "All", "Images", "Videos", "News", "Sh
     "Copy", "Select all", "Search", "Listen", "Kopyala", "Tümünü seç", "Ara", "Dinle", "Show more", "Show all", "Daha fazla göster", "Tümünü göster",
     "Thank you", "Teşekkürler", "Good response", "Bad response", "Iyi yanıt", "Kötü yanıt")
 
+private val CTS_BLOCK = Regex("(unusual traffic|olağan ?dışı trafik|not a robot|robot olmad[ıi][ğg]|automated queries|otomatik sorgu)", RegexOption.IGNORE_CASE)
+
 private val CTS_FAIL = Regex("(olu[şs]turulamad|olu[şs]turam[ıi]yor|kullan[ıi]lam[ıi]yor|bir [şs]eyler ters|bir hata olu[şs]tu|couldn.t (generate|create)|can.t (generate|create)|unable to (generate|create)|not available (right now|for this)|something went wrong|an error occurred|try again later|tekrar deneyin|no response (is )?available|try asking something else|yan[ıi]t (yok|mevcut de[ğg]il)|ba[şs]ka bir [şs]ey sormay[ıi])", RegexOption.IGNORE_CASE)
 
 /** Reads the answer from [w] (loaded with [url]) every moment until it stops growing; gives up (failed) after about 20 seconds with nothing. */
@@ -582,6 +587,8 @@ internal fun rememberCtsAnswer(w: WebView?, url: String, q: String): CtsAnswer {
     var sources by remember(url) { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     var done by remember(url) { mutableStateOf(false) }
     LaunchedEffect(w, url) {
+        // Pulse's own AI chosen, or Google refused this phone for a while: nothing is asked of Google, the own answer comes at once
+        if (!CtsOpt.googleAi()) { failed = true; done = true; return@LaunchedEffect }
         val wv = w ?: return@LaunchedEffect
         runCatching { wv.onResume() }
         // once the answer is read the unseen page sleeps (its scripts and animations stop), so the sheet and the keyboard stay smooth
@@ -601,6 +608,12 @@ internal fun rememberCtsAnswer(w: WebView?, url: String, q: String): CtsAnswer {
             }
             // the question's own words and the page's chrome are dropped; the rest is the answer as it grows
             // the links of the page (the sources' cards) come apart from the text: they are shown as chips, never as lines
+            // "unusual traffic" (Google's robot check): Google is left alone for 20 minutes and Pulse's own AI answers
+            if (CTS_BLOCK.containsMatchIn(got0) || wv.url?.contains("/sorry/") == true) {
+                CtsOpt.googleBlockedUntil = System.currentTimeMillis() + 20 * 60_000L
+                if (text.isEmpty()) failed = true
+                finish(); return@LaunchedEffect
+            }
             val parts = got0.split('\u0001')
             runCatching {
                 val a = org.json.JSONArray(parts.getOrElse(1) { "[]" })

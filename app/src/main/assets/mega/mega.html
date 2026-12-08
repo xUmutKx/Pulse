@@ -153,9 +153,10 @@ body.padfloat .actions .act.hot{opacity:1;background:rgba(255,255,255,.3);border
 #modOverlay .row button{display:inline-block;width:auto;margin:0;padding:6px 10px}
 #modOverlay .btnrow{display:flex;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:2px;margin-top:6px}
 #modOverlay .btnrow button{display:inline-block;width:auto;flex:none;white-space:nowrap;margin-top:0}
-#modOverlay.wb-bottom{left:50%;right:auto;transform:translateX(-50%);top:calc(64px + var(--safe-top,0px));bottom:auto;width:min(560px,62vw);font-size:11px}
+#modOverlay.wb-bottom{left:auto;right:12px;transform:none;top:calc(64px + var(--safe-top,0px));bottom:auto;width:auto;max-width:min(320px,46vw);font-size:11px;pointer-events:none}
+#modOverlay.wb-bottom .panel{pointer-events:auto;background:rgba(10,14,24,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border-color:rgba(255,255,255,.14);border-radius:16px;box-shadow:0 6px 18px rgba(0,0,0,.35)}
 #modOverlay .wbstat button{display:inline-block;width:auto;margin:0 0 0 6px;padding:2px 10px;vertical-align:middle}
-#modOverlay.wb-bottom .panel{max-width:none;padding:8px 10px;margin-bottom:6px}
+#modOverlay.wb-bottom .panel{max-width:none;padding:6px 10px;margin-bottom:6px}
 #modOverlay.wb-bottom .wbstat{font-size:11.5px;line-height:1.55}
 #modOverlay.wb-bottom .wbstat small{opacity:.75;font-size:9px}
 #toast{position:fixed;z-index:99;left:50%;bottom:175px;transform:translateX(-50%);padding:9px 15px;border-radius:13px;background:rgba(12,14,20,.95);border:1px solid rgba(255,255,255,.14);font-size:11px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}

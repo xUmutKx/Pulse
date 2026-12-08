@@ -283,8 +283,10 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
     }
     DisposableEffect(Unit) { onDispose { CtsSpeak.stop(); aiView?.destroy(); lensView?.destroy(); bingView?.destroy() } }
     // the Lens page the picture lands on is turned into the AI answer (once per question); a new question asks again with the same picture
-    LaunchedEffect(aiView, q, page) {
+    LaunchedEffect(aiView, q, page, CtsOpt.aiSource) {
         val w = aiView ?: return@LaunchedEffect
+        // Pulse's own AI chosen (or Google refused for a while): the picture is not sent to Google at all
+        if (!CtsOpt.googleAi()) return@LaunchedEffect
         val pg = page ?: return@LaunchedEffect
         val cur = w.url
         if (cur != null && cur.contains("vsrid=")) { CtsImageAsk.toAi(cur, q)?.let { w.loadUrl(it) } }
@@ -338,7 +340,23 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
             Row(Modifier.fillMaxWidth().clickable { aiTall = !aiTall }.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 CtsSparkle(Modifier.size(18.dp), true)
                 Spacer(Modifier.width(8.dp))
-                Text(tr("AI answer", "Yapay zekâ cevabı"), color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                var srcMenu by remember { mutableStateOf(false) }
+                Box(Modifier.weight(1f)) {
+                    Row(Modifier.clip(RoundedCornerShape(12.dp)).clickable { srcMenu = true }.padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (CtsOpt.aiSource == "pulse") "Pulse AI" else "Google AI", color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.width(4.dp)); CIc("down", sub, 14.dp)
+                    }
+                    androidx.compose.material3.DropdownMenu(srcMenu, { srcMenu = false }, containerColor = Color(0xFF111111),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, line), tonalElevation = 0.dp) {
+                        listOf("google" to "Google AI", "pulse" to "Pulse AI").forEach { (id, name) ->
+                            androidx.compose.material3.DropdownMenuItem(
+                                trailingIcon = { if (CtsOpt.aiSource == id) CIc("check", ink, 18.dp) },
+                                text = { Text(name, color = ink) },
+                                onClick = { CtsOpt.aiSource = id; CtsOpt.save(ctx); if (id == "google") CtsOpt.googleBlockedUntil = 0L; srcMenu = false },
+                            )
+                        }
+                    }
+                }
                 Box(Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).clickable {
                     val w = aiView ?: return@clickable
                     if (CtsSpeak.speaking) CtsSpeak.stop() else w.evaluateJavascript("(function(){var m=document.querySelector('main,#rcnt')||document.body;return m.innerText.slice(0,4000);})()") { raw ->
@@ -362,7 +380,7 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
             // 1: the picture's answer was slow, so the question goes to another source: the AI asked in words (the text read from the picture
             // and what the visual matches are), which needs no upload and answers in a few seconds
             var alt by remember(q) { mutableStateOf(0) }
-            val ans = rememberCtsAnswer(aiView, "img:" + q + "#" + retry + "#" + alt, q)
+            val ans = rememberCtsAnswer(aiView, "img:" + q + "#" + retry + "#" + alt + "#" + CtsOpt.aiSource, q)
             // Google's page is never shown: only the text read from it, else Pulse's own answer
             Box(Modifier.fillMaxWidth().height(0.dp).clipToBounds()) {
                 AndroidView(factory = { c -> makeWeb(c).also { it.settings.blockNetworkImage = true; aiView = it } }, modifier = Modifier.fillMaxWidth().requiredHeight(760.dp).graphicsLayer { alpha = 0f })
@@ -377,7 +395,7 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
             val wordsNow by androidx.compose.runtime.rememberUpdatedState(pictureWords)
             val matchesLatest by androidx.compose.runtime.rememberUpdatedState(matchesNow)
             LaunchedEffect(q, retry) {
-                if (alt > 0) return@LaunchedEffect
+                if (alt > 0 || !CtsOpt.googleAi()) return@LaunchedEffect
                 // a few seconds for the picture's own answer; nothing yet: the other source
                 delay(8000)
                 repeat(10) {
@@ -398,7 +416,7 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
                 }
             }
             // the answer has the whole width; the picture (already at the top) comes back only small, under it, when the answer uses words read from it
-            CtsAiBody(ans, q, seen, aiTall) { retry++; aiView?.url?.let { u -> aiView?.loadUrl(u) } }
+            CtsAiBody(ans, q, (pictureWords?.joinToString(" ") { it.text }?.take(700)?.let { if (it.isBlank()) "" else (if (turkish) "Resimdeki yazı: " else "Text in the picture: ") + it + "\n" }.orEmpty()) + seen, aiTall) { retry++; aiView?.url?.let { u -> aiView?.loadUrl(u) } }
             if (!pictureWords.isNullOrEmpty() && lit.isNotEmpty() && aiTall) {
                 Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).heightIn(max = 160.dp).aspectRatio(bmp.width.toFloat() / bmp.height.coerceAtLeast(1))) {
                     Image(bmp.asImageBitmap(), null, Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.FillBounds)

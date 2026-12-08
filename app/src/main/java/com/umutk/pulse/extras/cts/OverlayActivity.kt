@@ -48,6 +48,15 @@ class OverlayActivity : ComponentActivity() {
     private var killWhenHidden = false
     private val killHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private val finishWhenHidden = Runnable { finish() }
+    /** Swiped away (home, another app) and not covered by something it opened itself (the photo picker, the camera): it closes for good, so its pages stop working unseen. */
+    private val closeIfLeft = Runnable {
+        if (isFinishing || isChangingConfigurations || shownNow) return@Runnable
+        val top = runCatching {
+            (getSystemService(android.app.ActivityManager::class.java)).appTasks.firstOrNull { it.taskInfo.taskId == taskId }?.taskInfo?.topActivity
+        }.getOrNull()
+        if (top == null || top.className == javaClass.name) runCatching { finishAndRemoveTask() }.onFailure { finish() }
+    }
+    private var shownNow = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         alive = true
@@ -208,6 +217,7 @@ class OverlayActivity : ComponentActivity() {
             killWhenHidden = false
             killHandler.postDelayed(finishWhenHidden, KILL_AFTER_HIDE_DELAY_MS)
         }
+        else if (!isChangingConfigurations) killHandler.postDelayed(closeIfLeft, 1500L)
     }
 
     override fun onResume() {
@@ -216,12 +226,20 @@ class OverlayActivity : ComponentActivity() {
         // parked kill must never fire.
         killWhenHidden = false
         killHandler.removeCallbacks(finishWhenHidden)
+        killHandler.removeCallbacks(closeIfLeft)
+        shownNow = true
+    }
+
+    override fun onPause() {
+        super.onPause()
+        shownNow = false
     }
 
     override fun onDestroy() {
         super.onDestroy()
         alive = false
         killHandler.removeCallbacks(finishWhenHidden)
+        killHandler.removeCallbacks(closeIfLeft)
         if (relaunching) { relaunching = false; return }
         if (isFinishing) {
              com.umutk.pulse.extras.cts.data.BitmapRepository.clear()

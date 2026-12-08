@@ -104,6 +104,11 @@ internal object CtsOpt {
     var searchWith by mutableStateOf(false)
     /** A result opens inside the search sheet (off: in the browser, the default). */
     var openInSheet by mutableStateOf(false)
+    /** Who answers in the AI box: "google" (Google's AI page) or "pulse" (Pulse's own AI; nothing is sent to Google). */
+    var aiSource by mutableStateOf("google")
+    /** Google asked whether this is a robot ("unusual traffic"): its AI is skipped until then and Pulse's own answers. */
+    @Volatile var googleBlockedUntil = 0L
+    fun googleAi(): Boolean = aiSource == "google" && System.currentTimeMillis() > googleBlockedUntil
     private var loaded = false
     fun load(c: Context) {
         if (loaded) return
@@ -111,11 +116,12 @@ internal object CtsOpt {
         landDim = s.getBoolean("land_dim", false); landFloatKb = s.getBoolean("land_float_kb", false)
         aiDeviceInfo = s.getBoolean("ai_device", false); colourLogos = s.getBoolean("colour_logos", false)
         translateAll = s.getBoolean("translate_all", true); searchWith = s.getBoolean("search_with", false); openInSheet = s.getBoolean("open_in_sheet", false)
+        aiSource = s.getString("ai_source", "google") ?: "google"
         loaded = true
     }
     fun save(c: Context) {
         p(c).edit().putBoolean("land_dim", landDim).putBoolean("land_float_kb", landFloatKb).putBoolean("ai_device", aiDeviceInfo)
-            .putBoolean("colour_logos", colourLogos).putBoolean("translate_all", translateAll).putBoolean("search_with", searchWith).putBoolean("open_in_sheet", openInSheet).apply()
+            .putBoolean("colour_logos", colourLogos).putBoolean("translate_all", translateAll).putBoolean("search_with", searchWith).putBoolean("open_in_sheet", openInSheet).putString("ai_source", aiSource).apply()
     }
 
     /** Searches made with no connection: kept to run later. */
