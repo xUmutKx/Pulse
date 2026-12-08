@@ -315,9 +315,11 @@ private fun MaterialLoader(color: Color) {
 /** The loading indicator while an APK is read or installed: the Material layout uses its own shape, the other looks the chosen style in the accent (Material/AMOLED) or white (Windows). Round by default, a rounded bar or a thick short wave; style from Settings > Installer. */
 @Composable
 private fun BusyLine(w: PTheme) {
-    val color = if (w.material) w.accent else Color.White
+    // AMOLED is black and white: its marks are white, never the accent's green
+    val color = if (w.material && w.id != "amoled") w.accent else Color.White
     val track = color.copy(alpha = .2f)
-    if (w.id == "material") { MaterialLoader(color); return }
+    // Material and Material AMOLED: the morphing shape (AMOLED lost it and showed a plain ring)
+    if (w.id == "material" || w.id == "amoled") { MaterialLoader(color); return }
     if (w.id in winButtonLooks) { WinProgress(w, null); return }
     when (InstallShow.loader) {
         "bar" -> LinearProgressIndicator(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)), color = color, trackColor = track)
@@ -373,7 +375,7 @@ fun ApkCopying(progress: Float, onCancel: () -> Unit = {}) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 BusyLine(w)
                 Text("Copying the APK... ${(progress * 100).toInt()}%", color = w.sub, fontSize = 13.sp)
-                val color = if (w.material) w.accent else Color.White
+                val color = if (w.material && w.id != "amoled") w.accent else Color.White
                 LinearProgressIndicator(progress = { progress }, Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)), color = color, trackColor = color.copy(alpha = .2f))
             }
         }, confirmButton = {})
@@ -386,7 +388,7 @@ private fun DoneMark() {
     val grow = remember { Animatable(0f) }
     LaunchedEffect(Unit) { grow.animateTo(1f, spring(dampingRatio = .5f)) }
     val w = LocalWindowLook.current
-    Icon(Icons.Outlined.CheckCircle, null, Modifier.size(48.dp).graphicsLayer { scaleX = grow.value; scaleY = grow.value }, tint = if (w.material) w.accent else Look.accent)
+    Icon(Icons.Outlined.CheckCircle, null, Modifier.size(48.dp).graphicsLayer { scaleX = grow.value; scaleY = grow.value }, tint = if (w.id == "amoled") Color.White else if (w.material) w.accent else Look.accent)
 }
 
 /**
@@ -585,7 +587,7 @@ private fun InstallMultiBody(paths: List<String>, onDone: () -> Unit) {
                             Text(pk.version + "  ·  " + (if (pk.pkg in Installer.black) tr("blacklisted", "kara listede") else st.label), color = if (blocked) Warn else w.sub, fontSize = 11.sp, maxLines = 1)
                         }
                         when {
-                            r == true -> Text(tr("Installed", "Kuruldu"), color = Color(0xFF2E7D32), fontSize = 12.sp)
+                            r == true -> Text(tr("Installed", "Kuruldu"), color = if (w.id == "amoled") Color.White else Color(0xFF2E7D32), fontSize = 12.sp)
                             r == false -> Text(tr("Failed", "Başarısız"), color = Warn, fontSize = 12.sp)
                             running && pk in sel -> Text("...", color = w.sub, fontSize = 14.sp)
                             blocked -> Unit
