@@ -923,6 +923,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     }.getOrNull()
 
     override fun onDestroy() {
+        KbOtp.listener = null
         runCatching { unregisterReceiver(videoPlaybackReceiver) }
         CtsGuard.restore(this)
         runCatching { recognizer?.destroy() }; recognizer = null
@@ -1178,6 +1179,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         val perfT0 = SystemClock.elapsedRealtime()
+        // a code that comes while the keyboard is open goes into the bar at once
+        KbOtp.listener = { if (currentInputConnection != null) { updateSuggestions() } }
         KeyboardPrefs.videoPlaying = KeyboardPrefs.readVideoPlayback(this)
         if (!restarting) shownAt = android.os.SystemClock.uptimeMillis()
         // the phone's colours again (a new wallpaper changes them) for the "System colours" tone
@@ -3540,7 +3543,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         // a one-time code that just came in a notification (a setting): it waits at the right, a tap types it
         if (KeyboardPrefs.otpOn && word.isEmpty()) KbOtp.fresh()?.let { otp ->
             slotWords = arrayOf(slotWords[0], slotWords[1], otp)
-            st.slots = listOf(st.slots.getOrElse(0) { "" }, st.slots.getOrElse(1) { "" }, "\u0001🔑 $otp")
+            st.slots = listOf(st.slots.getOrElse(0) { "" }, st.slots.getOrElse(1) { "" }, "\u0001🔑$otp")
             return
         }
         val q = quickClip ?: return
@@ -3641,6 +3644,16 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     private fun updateSuggestions() {
 
         KbPerf.time(this, "bar") { updateSuggestions0() }
+
+        // a one-time code that just came (SMS or a notification) is first in line, in the number pad too: a tap types it
+        if (currentInputConnection != null && KeyboardPrefs.otpOn && word.isEmpty()) KbOtp.fresh()?.let { otp ->
+            val typed = currentInputConnection?.getTextBeforeCursor(12, 0)?.toString().orEmpty()
+            if (!otp.startsWith(typed) || typed == otp) return@let
+            if (slotWords.size < 3) slotWords = (slotWords.toList() + listOf("", "", "")).take(3).toTypedArray()
+            slotWords = arrayOf(slotWords[0], slotWords[1], otp) + slotWords.drop(3)
+            st.slots = listOf(st.slots.getOrElse(0) { "" }, st.slots.getOrElse(1) { "" }, "\u0001🔑$otp") + st.slots.drop(3)
+            return
+        }
 
         // the copied text (quick paste) waits at the right in the middle of a text too: whatever filled the bar, an empty right slot takes it
 

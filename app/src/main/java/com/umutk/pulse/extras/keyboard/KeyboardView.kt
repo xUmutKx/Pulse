@@ -931,6 +931,11 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
                             }
                             Text(fname, color = th.sub, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp))
                         }
+                        else if (s.startsWith("\u0001🔑")) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                            // the code that just came: a lock-key mark and the digits, large and in one piece
+                            Icon(kbIcon(th, "Pin"), null, tint = th.accent, modifier = Modifier.size(18.dp))
+                            Text(s.removePrefix("\u0001🔑").trim(), color = th.accent, fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = 1.5.sp, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
+                        }
                         else if (s.startsWith("\u0001")) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                             Icon(kbIcon(th, "ContentPaste"), null, tint = th.sub, modifier = Modifier.size(16.dp))
                             Text(s.drop(1).replace('\n', ' ').take(14) + if (s.length > 15) "…" else "", color = th.sub, fontSize = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp))

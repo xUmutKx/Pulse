@@ -55,7 +55,12 @@ object KbOtp {
         if (!near.containsMatchIn(text)) return
         val m = digits.findAll(text).map { it.value }.firstOrNull { it.length in 4..8 && !(it.length == 4 && (it.startsWith("19") || it.startsWith("20"))) } ?: return
         code = m; at = System.currentTimeMillis(); from = pkg
+        // the keyboard is open waiting for it: its bar shows the code at once
+        listener?.let { l -> android.os.Handler(android.os.Looper.getMainLooper()).post { runCatching { l() } } }
     }
+
+    /** Set by the open keyboard: called when a code comes in. */
+    @Volatile var listener: (() -> Unit)? = null
 
     fun fresh(): String? = code?.takeIf { System.currentTimeMillis() - at < 120_000L }
 }
