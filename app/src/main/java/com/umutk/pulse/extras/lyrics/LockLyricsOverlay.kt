@@ -58,6 +58,9 @@ object LockLyricsOverlay {
     }
 
     /** The PIN entry was left (back to the lock screen) a while ago: the lyrics come back. */
+    /** When the window may first show after the lock screen came up (0: not locked yet). */
+    @Volatile var readyAt = 0L
+
     fun maybeLift() { if (suppressed && android.os.SystemClock.elapsedRealtime() - suppressedAt > 30_000L) suppressed = false }
 
     /** Shows the window (or updates its lines): the one sung and [upcoming] after it. Returns false when no window can be drawn (no accessibility layer, no overlay permission). */
