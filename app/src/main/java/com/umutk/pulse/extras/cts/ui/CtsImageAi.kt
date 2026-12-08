@@ -317,18 +317,8 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
         }
     }
     Column(Modifier.fillMaxSize().background(Color.Black).then(Modifier.nestedScroll(keepFling)).verticalScroll(rememberScrollState())) {
-        // the drawn part, small, and the line to ask about it
-        Row(Modifier.fillMaxWidth().padding(12.dp).clip(RoundedCornerShape(24.dp)).background(card).border(1.dp, line, RoundedCornerShape(24.dp)).padding(start = 6.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Image(bmp.asImageBitmap(), null, Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)), contentScale = ContentScale.Crop)
-            Spacer(Modifier.width(10.dp))
-            Box(Modifier.weight(1f)) {
-                if (ask.isEmpty()) Text(tr("Ask about this", "Bununla ilgili sor"), color = sub, fontSize = 15.sp)
-                BasicTextField(ask, { ask = it }, singleLine = true, textStyle = TextStyle(color = ink, fontSize = 15.sp), cursorBrush = SolidColor(link),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { send(); defaultKeyboardAction(androidx.compose.ui.text.input.ImeAction.Done) }), modifier = Modifier.fillMaxWidth())
-            }
-            if (ask.isNotBlank()) Box(Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).background(link).clickable { send() }, contentAlignment = Alignment.Center) { CIc("send", Color.Black, 16.dp) }
-        }
+        // no picture-and-ask row on top: CTS's own bottom line asks about the picture; the space goes to the answer
+        Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 10.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
             listOf(tr("All", "Tümü"), tr("Visual matches", "Görsel eşleşmeler"), tr("Web", "Web")).forEachIndexed { i, t ->
                 Text(t, color = if (tab == i) Color.Black else ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
@@ -415,21 +405,21 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
                     delay(1500)
                 }
             }
-            // the answer has the whole width; the picture (already at the top) comes back only small, under it, when the answer uses words read from it
-            CtsAiBody(ans, q, (pictureWords?.joinToString(" ") { it.text }?.take(700)?.let { if (it.isBlank()) "" else (if (turkish) "Resimdeki yazı: " else "Text in the picture: ") + it + "\n" }.orEmpty()) + seen, aiTall) { retry++; aiView?.url?.let { u -> aiView?.loadUrl(u) } }
-            if (!pictureWords.isNullOrEmpty() && lit.isNotEmpty() && aiTall) {
-                Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).heightIn(max = 160.dp).aspectRatio(bmp.width.toFloat() / bmp.height.coerceAtLeast(1))) {
+            // the picture on top (small, the words the answer uses lit on it), then the answer over the whole width
+            run {
+                Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(bottom = 10.dp), contentAlignment = Alignment.Center) { Box(Modifier.heightIn(max = 150.dp).aspectRatio(bmp.width.toFloat() / bmp.height.coerceAtLeast(1))) {
                     Image(bmp.asImageBitmap(), null, Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.FillBounds)
                     androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
                         val sx = size.width / bmp.width; val sy = size.height / bmp.height
-                        for (i in lit) {
+                        if (aiTall) for (i in lit) {
                             val b = (pictureWords ?: return@Canvas)[i].box
                             drawRoundRect(Color(0x66FFD400), topLeft = androidx.compose.ui.geometry.Offset(b.left * sx, b.top * sy),
                                 size = androidx.compose.ui.geometry.Size(b.width() * sx, b.height() * sy), cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()))
                         }
                     }
                 }
-            }
+            } }
+            CtsAiBody(ans, q, (pictureWords?.joinToString(" ") { it.text }?.take(700)?.let { if (it.isBlank()) "" else (if (turkish) "Resimdeki yazı: " else "Text in the picture: ") + it + "\n" }.orEmpty()) + seen, aiTall) { retry++; aiView?.url?.let { u -> aiView?.loadUrl(u) } }
             if (ans.text.isNotEmpty()) CtsFollowUps(q, ans.text, turkish, makeWeb)
         }
         // what Lens finds for the same picture

@@ -1851,9 +1851,15 @@ fun CircleToSearchScreen(
             // own text selection keeps working. Shared helpers live at screen scope.
             var touchX = 0f
             var touchY = 0f
-            setOnTouchListener { _, event ->
+            setOnTouchListener { v, event ->
                 touchX = event.x
                 touchY = event.y
+                // every new finger keeps the page: the Compose host must not hold the previous gesture's lock,
+                // otherwise the second scroll only worked after a tap
+                when (event.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN -> { v.parent?.requestDisallowInterceptTouchEvent(true); if (!v.hasFocus()) v.requestFocus() }
+                    android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> v.parent?.requestDisallowInterceptTouchEvent(false)
+                }
                 false
             }
 
@@ -2640,7 +2646,10 @@ fun CircleToSearchScreen(
                     // expands the sheet on the first touch; once expanded it
                     // disappears and the page is fully interactive. Not shown in the
                     // preload-placeholder state (that state has its own shield).
-                    if (!ctsLand && scaffoldState.bottomSheetState.targetValue != SheetValue.Expanded &&
+                    // once the sheet was opened (or the page scrolled) the shield never comes back: a second scroll goes straight to the page, no tap first
+                    var sheetOpenedOnce by remember { mutableStateOf(false) }
+                    LaunchedEffect(scaffoldState.bottomSheetState.currentValue) { if (scaffoldState.bottomSheetState.currentValue == SheetValue.Expanded) sheetOpenedOnce = true }
+                    if (!ctsLand && !sheetOpenedOnce && scaffoldState.bottomSheetState.targetValue != SheetValue.Expanded &&
                         (selectedInitialized || selectedPendingAuto)
                     ) {
                         Box(
@@ -4893,4 +4902,4 @@ internal fun ctsLooksPhone(line: String, range: IntRange, cand: String): Boolean
 }
 
 /** A link in recognised text: with its scheme or "www.", or a host ending in a real top-level domain (ASCII), so "57.Aşağıdaki" or "3.5" is no link. */
-internal val CTS_URL_RE = Regex("""(?i)\b(?:https?://|www\.)[^\s]+|\b[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*\.(?:com|net|org|io|tr|gov|edu|co|app|dev|me|info|uk|de|ru|fr|it|es|nl|ai|tv|xyz|ly|gl|gg|link|site|online|shop|store|biz|us|eu|az|be|ch|at|pl|jp|cn|in|br|ca|au)(?:\.[a-z]{2})?\b(?:/[^\s]*)?""")
+internal val CTS_URL_RE = Regex("""(?i)\b(?:https?://|www\.)[^\s]+|\b(?=[a-z0-9-]*[a-z])[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*\.(?:com|net|org|edu|gov|co|io|me|tr|de|uk|app|dev|info|tv|ai)(?:\.(?:tr|uk|de|jp|au|br|in))?(?![a-z0-9-])(?:/[^\s]*)?""")

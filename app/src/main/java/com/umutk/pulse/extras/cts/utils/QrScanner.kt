@@ -289,7 +289,7 @@ object QrScanner {
                 val display = text.removePrefix("http://").removePrefix("https://").trimEnd('/')
                 QrResult.Url(text, display)
             }
-            Regex("^(www\\.)?[a-z0-9-]+(\\.[a-z0-9-]+)*\\.[a-z]{2,}(/\\S*)?$", RegexOption.IGNORE_CASE).matches(text.trim()) && !text.trim().contains(' ') ->
+            com.umutk.pulse.extras.cts.ui.CTS_URL_RE.matchEntire(text.trim()) != null ->
                 QrResult.Url("https://" + text.trim(), text.trim().trimEnd('/'))
             text.startsWith("WIFI:", ignoreCase = true) -> parseWifi(text)
             text.startsWith("tel:", ignoreCase = true) -> QrResult.Phone(text.removePrefix("tel:").trim())
