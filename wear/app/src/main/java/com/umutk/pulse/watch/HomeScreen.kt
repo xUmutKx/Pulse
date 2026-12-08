@@ -45,6 +45,7 @@ import com.umutk.pulse.watch.ui.T
 import com.umutk.pulse.watch.ui.W
 import com.umutk.pulse.watch.ui.edge
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import java.util.Date
 
 /** The three pages of the home: quick controls (left), the time (middle, where it opens), every app (right). Dots at the bottom show the page. */
@@ -65,75 +66,60 @@ fun HomeScreen(onOpen: (String) -> Unit) {
     }
 }
 
-/** The time large in the middle, the date under it and the battery as a ring round the edge of the screen. */
+/** The watch face: six faces (Glow, Classic, Ultra, Modular, Orbit, Neon); a tap goes to the next, with the battery, steps, heart, phone and next event. */
 @Composable
 private fun FacePage(onOpen: (String) -> Unit) {
     val ctx = LocalContext.current
-    val now by produceState(System.currentTimeMillis()) { while (true) { value = System.currentTimeMillis(); delay(1000L) } }
-    val battery by produceState(-1, now / 60_000L) {
-        value = ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.let { i ->
-            val l = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1); val s = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
-            if (l >= 0 && s > 0) l * 100 / s else -1
-        } ?: -1
+    val now by produceState(System.currentTimeMillis()) { while (true) { value = System.currentTimeMillis(); delay(if (com.umutk.pulse.watch.apps.Prefs.int("face", 0) in setOf(0, 1, 4)) 100L else 1000L) } }
+    val info by produceState(FaceInfo(), now / 30_000L) { value = withContext(kotlinx.coroutines.Dispatchers.IO) { faceInfo(ctx) } }
+    var face by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(com.umutk.pulse.watch.apps.Prefs.int("face", 0) % FACE_COUNT) }
+    var shownName by androidx.compose.runtime.remember { androidx.compose.runtime.mutableLongStateOf(0L) }
+    Box(Modifier.fillMaxSize().background(W.bg).clickable { face = (face + 1) % FACE_COUNT; com.umutk.pulse.watch.apps.Prefs.putInt("face", face); shownName = System.currentTimeMillis() }) {
+        WatchFace(face, now, info)
+        if (now - shownName < 1200L) T(FACE_NAMES[face], color = W.accent, size = 13.sp, weight = FontWeight.Bold, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp))
     }
-    // a tap on the face changes it: digital, analog, analog with the digital time under the hands
-    var face by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(com.umutk.pulse.watch.apps.Prefs.int("face", 0)) }
-    Page(showTime = false) {
-        Box(Modifier.fillMaxSize().clickable { face = (face + 1) % 3; com.umutk.pulse.watch.apps.Prefs.putInt("face", face) })
-        if (face > 0) Canvas(Modifier.fillMaxSize().padding(14.dp)) {
-            val c = center; val r = size.minDimension / 2f
-            // the hour marks: long at 12, 3, 6 and 9
-            for (k in 0 until 60) {
-                val a = Math.toRadians(k * 6.0 - 90.0); val long = k % 15 == 0; val hour = k % 5 == 0
-                val r1 = r * (if (long) .82f else if (hour) .88f else .94f)
-                drawLine(if (hour) W.text else W.sub.copy(alpha = .5f), Offset(c.x + r1 * Math.cos(a).toFloat(), c.y + r1 * Math.sin(a).toFloat()), Offset(c.x + r * Math.cos(a).toFloat(), c.y + r * Math.sin(a).toFloat()), if (hour) 3.dp.toPx() else 1.dp.toPx(), StrokeCap.Round)
+}
+
+/** The battery of the watch, today's steps (from the Steps page's count), the last heart rate, the phone's battery and the next calendar event. */
+internal fun faceInfo(ctx: android.content.Context): FaceInfo {
+    val bat = ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+    val l = bat?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1; val sc = bat?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
+    val chg = (bat?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
+    val P = com.umutk.pulse.watch.apps.Prefs
+    val day = (System.currentTimeMillis() / 86_400_000L).toInt()
+    val steps = if (P.int("stepsDay", -1) == day) P.int("stepsToday", -1) else -1
+    val ev = runCatching {
+        if (ctx.checkSelfPermission(android.Manifest.permission.READ_CALENDAR) != android.content.pm.PackageManager.PERMISSION_GRANTED) return@runCatching ""
+        val t = System.currentTimeMillis()
+        val uri = android.provider.CalendarContract.Instances.CONTENT_URI.buildUpon().also { android.content.ContentUris.appendId(it, t); android.content.ContentUris.appendId(it, t + 2 * 86_400_000L) }.build()
+        ctx.contentResolver.query(uri, arrayOf(android.provider.CalendarContract.Instances.TITLE, android.provider.CalendarContract.Instances.BEGIN), null, null, android.provider.CalendarContract.Instances.BEGIN + " ASC")?.use { c ->
+            if (c.moveToFirst()) DateFormat.getTimeFormat(ctx).format(Date(c.getLong(1))) + "  " + c.getString(0).orEmpty() else ""
+        } ?: ""
+    }.getOrDefault("")
+    return FaceInfo(if (l >= 0 && sc > 0) l * 100 / sc else -1, chg, steps, P.int("lastHeart", -1), P.int("phoneBat", -1), ev, DateFormat.is24HourFormat(ctx))
+}
+
+/** The quick controls: lit round buttons for what is used most. */
+@Composable
+private fun QuickPage(onOpen: (String) -> Unit) {
+    Page(glow = androidx.compose.ui.graphics.Color(0xFF7C4DFF)) {
+        Column(Modifier.align(Alignment.Center).padding(horizontal = edge()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                QuickButton("🎧", "music", onOpen); QuickButton("▶", "youtube", onOpen); QuickButton("🎮", "games", onOpen)
             }
-            val cal = java.util.Calendar.getInstance().apply { timeInMillis = now }
-            val sec = cal.get(java.util.Calendar.SECOND); val min = cal.get(java.util.Calendar.MINUTE) + sec / 60f; val hr = cal.get(java.util.Calendar.HOUR) + min / 60f
-            fun hand(deg: Float, len: Float, wd: Float, col: androidx.compose.ui.graphics.Color) {
-                val a = Math.toRadians(deg - 90.0)
-                drawLine(col, Offset(c.x - r * .1f * Math.cos(a).toFloat(), c.y - r * .1f * Math.sin(a).toFloat()), Offset(c.x + r * len * Math.cos(a).toFloat(), c.y + r * len * Math.sin(a).toFloat()), wd, StrokeCap.Round)
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                QuickButton("🎛", "remote", onOpen); QuickButton("📱", "phone", onOpen); QuickButton("📅", "calendar", onOpen); QuickButton("🔦", "light", onOpen)
             }
-            hand(hr * 30f, .5f, 6.dp.toPx(), W.text)
-            hand(min * 6f, .74f, 4.dp.toPx(), W.text)
-            hand(sec * 6f, .84f, 1.5.dp.toPx(), W.accent)
-            drawCircle(W.accent, 4.dp.toPx(), c)
-        }
-        // the battery ring: the part that is left, in the accent, round the edge (red under 20 %)
-        Canvas(Modifier.fillMaxSize().padding(4.dp)) {
-            val w = 5.dp.toPx()
-            drawArc(W.card, -90f, 360f, false, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), style = Stroke(w))
-            if (battery >= 0) drawArc(if (battery < 20) W.red else W.accent, -90f, 360f * battery / 100f, false, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), style = Stroke(w, cap = StrokeCap.Round))
-        }
-        if (face == 1) Column(Modifier.align(Alignment.Center).padding(top = 70.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            T(DateFormat.format("EEE d", now).toString(), color = W.sub, size = 13.sp, align = TextAlign.Center)
-        } else Column(Modifier.align(if (face == 2) Alignment.BottomCenter else Alignment.Center).padding(bottom = if (face == 2) 34.dp else 0.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (face == 0) T(DateFormat.getTimeFormat(ctx).format(Date(now)), size = 46.sp, weight = FontWeight.Light, align = TextAlign.Center)
-            else T(DateFormat.getTimeFormat(ctx).format(Date(now)), size = 15.sp, weight = FontWeight.Medium, align = TextAlign.Center)
-            T(DateFormat.format("EEE d MMM", now).toString(), color = W.sub, size = 15.sp, align = TextAlign.Center)
-            if (battery >= 0) T("$battery %", color = if (battery < 20) W.red else W.sub, size = 13.sp, align = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                QuickButton("⏱", "stopwatch", onOpen); QuickButton("⏲", "timer", onOpen); QuickButton("⚙", "settings", onOpen)
+            }
         }
     }
 }
 
-/** The quick controls: the apps used most, as big round buttons. */
 @Composable
-private fun QuickPage(onOpen: (String) -> Unit) {
-    Page {
-        Column(Modifier.align(Alignment.Center).padding(horizontal = edge()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            T("Quick", color = W.accent, size = 14.sp, weight = FontWeight.SemiBold)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                RoundButton("🔦", size = 54.dp) { onOpen("light") }
-                RoundButton("⏱", size = 54.dp) { onOpen("stopwatch") }
-                RoundButton("⏲", size = 54.dp) { onOpen("timer") }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                RoundButton("📱", size = 54.dp) { onOpen("phone") }
-                RoundButton("🎵", size = 54.dp) { onOpen("nowplaying") }
-                RoundButton("⚙", size = 54.dp) { onOpen("settings") }
-            }
-        }
-    }
+private fun QuickButton(icon: String, route: String, onOpen: (String) -> Unit) {
+    Box(Modifier.clip(CircleShape).clickable { onOpen(route) }) { com.umutk.pulse.watch.ui.IconTile(icon, W.hue(route), 44.dp, 19.sp) }
 }
 
 /** Every app of the watch in a list that bends to the round screen; the crown scrolls it. */
@@ -149,12 +135,12 @@ private fun AppsPage(onOpen: (String) -> Unit) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     row.forEach { app ->
                         Column(Modifier.size(width = 50.dp, height = 66.dp).clickable { onOpen(app.route) }, horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(Modifier.size(46.dp).clip(CircleShape).background(W.accent.copy(alpha = .22f)), contentAlignment = Alignment.Center) { T(app.icon, size = 20.sp) }
+                            com.umutk.pulse.watch.ui.IconTile(app.icon, W.hue(app.route), 46.dp, 20.sp)
                             T(app.name, color = W.sub, size = 9.sp, align = TextAlign.Center, maxLines = 1, modifier = Modifier.padding(top = 2.dp))
                         }
                     }
                 }
-            } else items(Apps.all) { app -> Chip(app.name, icon = app.icon, secondary = app.about) { onOpen(app.route) } }
+            } else items(Apps.all) { app -> Chip(app.name, icon = app.icon, secondary = app.about, tint = W.hue(app.route)) { onOpen(app.route) } }
         }
     }
 }

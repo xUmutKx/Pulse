@@ -96,6 +96,7 @@ fun HeartScreen() {
     val ok = permitted(Manifest.permission.BODY_SENSORS)
     val v = sensorValues(Sensor.TYPE_HEART_RATE, ok)
     val bpm = v?.firstOrNull()?.roundToInt()?.takeIf { it > 0 }
+    LaunchedEffect(bpm) { bpm?.let { Prefs.putInt("lastHeart", it) } }
     // the heart beats on the screen at the measured rate
     val beat = remember { Animatable(1f) }
     LaunchedEffect(bpm) { while (bpm != null) { beat.animateTo(1.18f, tween(120)); beat.animateTo(1f, tween(220)); delay((60_000L / bpm - 340L).coerceAtLeast(60L)) } }
@@ -121,7 +122,7 @@ fun StepsScreen() {
         if (total == null) null else {
             val day = (System.currentTimeMillis() / 86_400_000L).toInt()
             if (Prefs.int("stepsDay", -1) != day || Prefs.int("stepsBase", 0) > total) { Prefs.putInt("stepsDay", day); Prefs.putInt("stepsBase", total) }
-            total - Prefs.int("stepsBase", total)
+            (total - Prefs.int("stepsBase", total)).also { Prefs.putInt("stepsToday", it) }
         }
     }
     val goal = 8000

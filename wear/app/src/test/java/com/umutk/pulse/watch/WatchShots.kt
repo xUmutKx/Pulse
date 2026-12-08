@@ -34,7 +34,7 @@ class WatchShots(private val name: String) {
     companion object {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
-        fun pages(): List<Array<Any>> = (listOf("home") + Apps.all.map { it.route } + listOf("game_halo", "game_twist", "game_breaker", "game_marble", "game_pinball"))
+        fun pages(): List<Array<Any>> = (listOf("home") + Apps.all.map { it.route } + listOf("game_halo", "game_twist", "game_breaker", "game_marble", "game_pinball") + (0 until FACE_COUNT).map { "face_$it" })
             .map { arrayOf<Any>(it) }
     }
 
@@ -46,6 +46,9 @@ class WatchShots(private val name: String) {
             when {
                 name == "home" -> HomeScreen(onOpen = {})
                 name.startsWith("game_") -> GamePreview(name.removePrefix("game_"))
+                // the faces at 10:09:30 with sample values
+                name.startsWith("face_") -> WatchFace(name.removePrefix("face_").toInt(), java.util.Calendar.getInstance().apply { set(2026, 11, 8, 10, 9, 30) }.timeInMillis,
+                    FaceInfo(battery = 76, steps = 6420, heart = 72, phoneBattery = 54, nextEvent = "14:00  Design review"))
                 else -> Apps.all.first { it.route == name }.screen()
             }
         }

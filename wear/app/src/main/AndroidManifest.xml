@@ -22,6 +22,8 @@
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Calendar and the next event on the faces -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
 
     <application
         android:allowBackup="true"
@@ -86,6 +88,16 @@
             <meta-data android:name="route" android:value="phone" />
         </activity-alias>
 
+        <service android:name=".tiles.QuickTile" android:exported="true" android:label="Pulse" android:icon="@drawable/ic_launcher"
+            android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+            <intent-filter><action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" /></intent-filter>
+            <meta-data android:name="androidx.wear.tiles.PREVIEW" android:resource="@drawable/ic_launcher" />
+        </service>
+        <service android:name=".tiles.InfoTile" android:exported="true" android:label="Pulse · Today" android:icon="@drawable/ic_launcher"
+            android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+            <intent-filter><action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" /></intent-filter>
+            <meta-data android:name="androidx.wear.tiles.PREVIEW" android:resource="@drawable/ic_launcher" />
+        </service>
         <receiver android:name=".apps.InstallResult" android:exported="false" />
         <activity-alias android:name=".GamesApp" android:targetActivity=".MainActivity" android:exported="true"
             android:label="Games" android:icon="@drawable/ic_games" android:taskAffinity="com.umutk.pulse.watch.games">

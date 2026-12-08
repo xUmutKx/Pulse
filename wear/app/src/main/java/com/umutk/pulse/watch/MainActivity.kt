@@ -16,7 +16,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         Prefs.load(this)
         // the extra apps (Music, Video, YouTube, Toolkit, Phone) are launcher icons of their own: an alias of this activity names the page to open
-        val start = runCatching { packageManager.getActivityInfo(componentName, android.content.pm.PackageManager.GET_META_DATA).metaData?.getString("route") }.getOrNull() ?: "home"
+        // a tile opens a page directly ("route" in the intent)
+        val start = intent?.getStringExtra("route")?.takeIf { r -> (Apps.all + Apps.inner).any { it.route == r } }
+            ?: runCatching { packageManager.getActivityInfo(componentName, android.content.pm.PackageManager.GET_META_DATA).metaData?.getString("route") }.getOrNull() ?: "home"
         setContent { WatchApp(start) }
     }
 }

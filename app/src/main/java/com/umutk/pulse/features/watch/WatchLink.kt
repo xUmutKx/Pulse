@@ -67,6 +67,10 @@ object WatchLink {
         "find" -> { Finder.set(c, b.optBoolean("on")); JSONObject().put("on", Finder.on) }
         "torch" -> { torch(c, b.optBoolean("on")); JSONObject().put("on", torchOn) }
         "ringer" -> { runCatching { (c.getSystemService(Context.AUDIO_SERVICE) as AudioManager).ringerMode = b.optInt("m", AudioManager.RINGER_MODE_NORMAL) }; status(c) }
+        // the remote: open the camera (and press its shutter), keys for slides (with root or Shizuku)
+        "open" -> JSONObject().put("ok", open(c, b.optString("what")))
+        "key" -> { val k = when (b.optString("k")) { "left" -> 21; "right" -> 22; "up" -> 19; "down" -> 20; else -> 66 }
+            JSONObject().put("ok", runCatching { com.umutk.pulse.extras.blackout.Privilege.run("input keyevent $k") }.isSuccess) }
         "list" -> list(b.optString("p"))
         "get" -> piece(b.optString("p"), b.optLong("off"))
         // watch to phone: a piece of a file over Bluetooth, the size already there (to resume), and the fast way over Wi-Fi
@@ -132,6 +136,7 @@ object WatchLink {
         when (cmd) {
             "volup" -> { am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, 0); return }
             "voldn" -> { am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, 0); return }
+            "mute" -> { am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_TOGGLE_MUTE, 0); return }
         }
         val t = controller(c)?.transportControls ?: return
         when (cmd) {
@@ -139,6 +144,13 @@ object WatchLink {
             "toggle" -> if (controller(c)?.playbackState?.state == PlaybackState.STATE_PLAYING) t.pause() else t.play()
         }
     }
+
+    private fun open(c: Context, what: String): Boolean = runCatching {
+        c.startActivity(Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        // the shutter: the camera key once the camera is up
+        if (what == "shutter") Thread { Thread.sleep(1500L); runCatching { com.umutk.pulse.extras.blackout.Privilege.run("input keyevent 27") } }.start()
+        true
+    }.getOrDefault(false)
 
     // ---- torch ----
     @Volatile var torchOn = false

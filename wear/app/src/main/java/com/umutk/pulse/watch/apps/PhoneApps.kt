@@ -102,7 +102,7 @@ fun PhoneScreen(onOpen: (String) -> Unit) = NeedsLink {
     var st by remember { mutableStateOf<JSONObject?>(null) }
     var retry by remember { mutableStateOf(0) }
     LaunchedEffect(retry) {
-        while (true) { PhoneLink.tryAsk(ctx, "status")?.let { st = it }; delay(10_000L) }
+        while (true) { PhoneLink.tryAsk(ctx, "status")?.let { st = it; Prefs.putInt("phoneBat", it.optInt("bat", -1)) }; delay(10_000L) }
     }
     fun send(t: String, b: JSONObject) = scope.launch { tick(ctx); PhoneLink.tryAsk(ctx, t, b)?.let { if (it.has("bat")) st = it }; PhoneLink.tryAsk(ctx, "status")?.let { st = it } }
     Page {
