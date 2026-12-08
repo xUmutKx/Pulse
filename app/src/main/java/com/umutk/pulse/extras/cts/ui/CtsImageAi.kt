@@ -67,13 +67,13 @@ internal class LensMatch(val img: String, val href: String, val title: String, v
 private const val LENS_JS = "(function(){var r=[];function out(h){try{var u=new URL(h);if(/google\\./.test(u.host)){var q=u.searchParams.get('url')||u.searchParams.get('q')||u.searchParams.get('imgrefurl');return q&&q.indexOf('http')===0?q:''}return h}catch(e){return ''}}" +
     "document.querySelectorAll('a[href]').forEach(function(a){var im=a.querySelector('img');if(!im)return;var h=out(a.href||'');if(!h)return;var s=im.currentSrc||im.src||im.getAttribute('data-src')||'';if(!s||s.length<20)return;" +
     "var w=im.naturalWidth||im.width;if(w&&w<48)return;var t=((a.innerText||'')+'\\n'+(a.getAttribute('aria-label')||'')+'\\n'+(im.alt||'')).split('\\n').map(function(x){return x.trim()}).filter(function(x){return x.length>2&&x.indexOf('http')!==0&&x.indexOf('www.')!==0&&x.indexOf('\u203A')<0&&!/^[\\w.-]+\\.[a-z]{2,}(\\/\\S*)?$/i.test(x)});" +
-    "t.sort(function(a,b){return b.length-a.length});r.push({i:s,h:h,t:t[0]||'',s:new URL(h).host.replace('www.','')})});return JSON.stringify(r.slice(0,30))})()"
+    "t.sort(function(a,b){return b.length-a.length});r.push({i:s,h:h,t:t[0]||'',s:new URL(h).host.replace('www.','')})});return JSON.stringify(r.slice(0,80))})()"
 
 /** Reads Bing's visual search: its picture cards carry their page and title in the m attribute; other linked pictures to outside sites too. */
 private const val BING_JS = "(function(){var r=[];document.querySelectorAll('a[m]').forEach(function(a){try{var m=JSON.parse(a.getAttribute('m'));var h=m.purl||'';if(h.indexOf('http')!==0)return;" +
     "r.push({i:m.turl||m.murl||'',h:h,t:(m.t||'').replace(/[\\ue000\\ue001]/g,''),s:new URL(h).host.replace('www.','')})}catch(e){}});" +
     "document.querySelectorAll('a[href]').forEach(function(a){var im=a.querySelector('img');if(!im)return;var h=a.href||'';try{var u=new URL(h);if(/bing\\.|microsoft\\.|msn\\./.test(u.host)||h.indexOf('http')!==0)return;" +
-    "var s=im.currentSrc||im.src||'';if(!s||s.length<20)return;r.push({i:s,h:h,t:(a.innerText||im.alt||'').trim().split('\\n')[0],s:u.host.replace('www.','')})}catch(e){}});return JSON.stringify(r.slice(0,30))})()"
+    "var s=im.currentSrc||im.src||'';if(!s||s.length<20)return;r.push({i:s,h:h,t:(a.innerText||im.alt||'').trim().split('\\n')[0],s:u.host.replace('www.','')})}catch(e){}});return JSON.stringify(r.slice(0,80))})()"
 
 /** The visual matches of the Lens page in [w]: each linked picture with its title and site (null while the page still loads). */
 @Composable
@@ -90,6 +90,8 @@ internal fun rememberLensMatches(w: WebView?, js: String = LENS_JS, key: Int = 0
             // a slow line gets time: up to about a minute, and the empty answer only after the page has really loaded for a while
             for (n in 0 until 70) {
                 delay(if (n == 0) 2000 else 900)
+                // the page lists more matches as it is scrolled: the hidden page is scrolled on so they all come
+                runCatching { wv.evaluateJavascript("window.scrollBy(0,2400)", null) }
                 val raw = kotlinx.coroutines.suspendCancellableCoroutine<String> { cont ->
                     runCatching { wv.evaluateJavascript(onlyNew) { r -> if (cont.isActive) cont.resumeWith(Result.success(runCatching { org.json.JSONArray("[" + r + "]").getString(0) }.getOrDefault("[]"))) } }
                         .onFailure { if (cont.isActive) cont.resumeWith(Result.success("[]")) }
@@ -108,7 +110,7 @@ internal fun rememberLensMatches(w: WebView?, js: String = LENS_JS, key: Int = 0
                 }
                 val add = fresh.filter { f -> best.none { it.href == f.href } }
                 if (add.isNotEmpty()) { best = best + add; same = 0; out = best } else same++
-                if (best.isNotEmpty() && same >= 4) break
+                if (best.isNotEmpty() && same >= 7) break
                 val loaded = wv.progress >= 100 && wv.url?.startsWith("http") == true
                 if (best.isEmpty() && ((loaded && n >= 25) || n >= 60)) break
             }
@@ -169,6 +171,7 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
     var page by remember(bmp) { mutableStateOf<Pair<String, String>?>(null) }
     var bingPage by remember(bmp) { mutableStateOf<Pair<String, String>?>(null) }
     var again by remember(bmp) { mutableStateOf(0) }
+    var moreMatches by remember(bmp) { mutableStateOf(false) }
     LaunchedEffect(bmp) {
         if (!turkish) {
             val read = kotlinx.coroutines.withTimeoutOrNull(2500) { runCatching { com.umutk.pulse.ai.Ocr.read(ctx, bmp) }.getOrNull() }.orEmpty()
@@ -286,7 +289,9 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
             Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).background(card).clickable { again++ }, contentAlignment = Alignment.Center) { CIc("redo", ink, 18.dp) }
         }
         else Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
-            matches.chunked(2).forEach { row ->
+            // six at first (the visual matches tab shows all); the rest under More
+            val shownM = if (tab == 1 || moreMatches) matches else matches.take(6)
+            shownM.chunked(2).forEach { row ->
                 Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
                     row.forEach { m ->
                         Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(card).clickable { open(m.href) }) {
@@ -300,6 +305,9 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
                     }
                     if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
+            }
+            if (tab != 1 && !moreMatches && matches.size > 6) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(card).clickable { moreMatches = true }.padding(vertical = 10.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("More", "Daha fazla"), color = ink, fontSize = 14.sp); Spacer(Modifier.width(6.dp)); CIc("down", ink, 16.dp)
             }
         }
         // the web about what the picture shows: the best match's title searched on Google, DuckDuckGo, Brave and Mojeek, woven together
