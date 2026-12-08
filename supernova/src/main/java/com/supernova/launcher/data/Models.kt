@@ -522,6 +522,8 @@ data class LauncherPrefs(
     // "Visually group shortcuts": the shortcut and notification rows
     // stand apart from the menu as tiles of their own.
     val popupGroupShortcuts: Boolean = false,
+    // Pulse: the app's own shortcuts (Check in, New chat…) in its hold menu: off, the menu stays short; one can still be added as the app's own action in Edit
+    val popupAppShortcuts: Boolean = false,
     // The menu's own actions (Remove, Widgets, App info...) as one row of
     // icons, named by their tooltips, instead of a labelled row each.
     // Pulse: one row of icons by default

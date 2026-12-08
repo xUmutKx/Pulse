@@ -448,6 +448,8 @@
     <string name="transition_zoom">Zoom</string>
     <string name="transition_fade">Fade</string>
     <string name="popup_card_bg">Group shortcuts in a card</string>
+    <string name="popup_app_shortcuts">App shortcuts in the menu</string>
+    <string name="select_count">%1$d selected</string>
     <string name="popup_group_shortcuts">Visually group shortcuts</string>
     <string name="popup_action_icons">Actions as icons</string>
     <string name="popup_action_icons_summary">Menu actions as one row of icons</string>

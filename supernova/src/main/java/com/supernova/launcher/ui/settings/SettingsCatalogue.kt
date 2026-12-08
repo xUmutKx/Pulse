@@ -1803,6 +1803,11 @@ object SettingsCatalogue {
                     onPick = { viewModel.set(Pref.popupStyle, it) }
                 ),
                 SettingItem.Toggle(
+                    R.string.popup_app_shortcuts,
+                    get = { it.popupAppShortcuts },
+                    set = { viewModel.set(Pref.popupAppShortcuts, it) }
+                ),
+                SettingItem.Toggle(
                     R.string.popup_group_shortcuts,
                     get = { it.popupGroupShortcuts },
                     set = { viewModel.set(Pref.popupGroupShortcuts, it) },

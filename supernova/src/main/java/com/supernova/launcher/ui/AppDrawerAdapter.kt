@@ -668,7 +668,7 @@ class AppDrawerAdapter(
             TileHighlight.attach(binding.root, binding.appIcon, binding.appLabel)
             bindIcon(binding.appIcon, app)
             // Pulse: while apps are being picked, the ones not picked are dimmed
-            binding.root.alpha = if (DrawerSelect.active && !DrawerSelect.isPicked(app)) .4f else 1f
+            DrawerSelect.dress(binding.root, app)
             binding.root.setOnClickListener { onClick(it, app) }
             QuickHold.attach(binding.root) { if (reorderStart?.invoke(this, app) != true) onLongPress(it, app) }
         }
@@ -687,7 +687,7 @@ class AppDrawerAdapter(
             binding.appIcon.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             sizeIcon(binding.root, binding.appIcon, baseIconPx, keepInsideTile = false)
             bindIcon(binding.appIcon, app)
-            binding.root.alpha = if (DrawerSelect.active && !DrawerSelect.isPicked(app)) .4f else 1f
+            DrawerSelect.dress(binding.root, app)
             binding.root.setOnClickListener { onClick(it, app) }
             QuickHold.attach(binding.root) { if (reorderStart?.invoke(this, app) != true) onLongPress(it, app) }
         }

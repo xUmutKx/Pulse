@@ -46,7 +46,35 @@ object DrawerSelect {
         onChanged?.invoke()
     }
 
-    private fun refresh() { count?.text = picked.size.toString(); onChanged?.invoke() }
+    private fun refresh() { count?.text = count?.context?.getString(R.string.select_count, picked.size) ?: picked.size.toString(); onChanged?.invoke() }
+
+    /** The tick on a tile while picking: an empty ring on every tile, a filled circle with a check on the picked ones. */
+    private class Badge(val on: Boolean, val d: Float) : android.graphics.drawable.Drawable() {
+        private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        override fun draw(c: android.graphics.Canvas) {
+            val b = bounds; val r = 11 * d; val cx = b.right - r - 6 * d; val cy = b.top + r + 6 * d
+            p.style = android.graphics.Paint.Style.FILL; p.color = if (on) Color.rgb(0x3D, 0x8B, 0xFF) else Color.argb(90, 0, 0, 0)
+            c.drawCircle(cx, cy, r, p)
+            p.style = android.graphics.Paint.Style.STROKE; p.strokeWidth = 2 * d; p.color = Color.WHITE
+            c.drawCircle(cx, cy, r, p)
+            if (on) {
+                p.strokeCap = android.graphics.Paint.Cap.ROUND; p.strokeJoin = android.graphics.Paint.Join.ROUND
+                val path = android.graphics.Path().apply { moveTo(cx - r * .45f, cy); lineTo(cx - r * .1f, cy + r * .38f); lineTo(cx + r * .5f, cy - r * .35f) }
+                c.drawPath(path, p)
+            }
+        }
+        override fun setAlpha(alpha: Int) {}
+        override fun setColorFilter(cf: android.graphics.ColorFilter?) {}
+        @Deprecated("old") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
+    }
+
+    /** How a tile looks while picking: its tick, and the picked ones a little smaller (pressed in). */
+    fun dress(v: View, app: LaunchableApp) {
+        if (android.os.Build.VERSION.SDK_INT >= 23) v.foreground = if (active) Badge(isPicked(app), v.resources.displayMetrics.density) else null
+        val s = if (active && isPicked(app)) .9f else 1f
+        v.animate().scaleX(s).scaleY(s).setDuration(120).start()
+        v.alpha = 1f
+    }
 
     private fun showBar(act: Activity, uninstall: (LaunchableApp) -> Intent) {
         bar?.let { (it.parent as? android.view.ViewGroup)?.removeView(it) }
@@ -58,7 +86,7 @@ object DrawerSelect {
             background = GradientDrawable().apply { cornerRadius = px(28).toFloat(); setColor(Color.argb(235, 18, 18, 18)); setStroke(px(1), Color.argb(60, 255, 255, 255)) }
             setPadding(px(18), px(8), px(10), px(8)); elevation = px(8).toFloat()
         }
-        val n = TextView(act).apply { setTextColor(Color.WHITE); textSize = 16f; setPadding(0, 0, px(14), 0) }
+        val n = TextView(act).apply { setTextColor(Color.WHITE); textSize = 15f; setPadding(px(4), 0, px(14), 0); typeface = android.graphics.Typeface.DEFAULT_BOLD }
         fun btn(icon: Int, desc: String, click: () -> Unit) = android.widget.ImageView(act).apply {
             setImageResource(icon); setColorFilter(Color.WHITE); contentDescription = desc
             setPadding(px(12), px(12), px(12), px(12)); setOnClickListener { click() }

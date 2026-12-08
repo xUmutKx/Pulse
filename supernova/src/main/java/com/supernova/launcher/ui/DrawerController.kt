@@ -240,7 +240,8 @@ class DrawerController(
             } else {
                 reorderMoved = false
                 reorderApp = app
-                holder.itemView.parent?.requestDisallowInterceptTouchEvent(true)
+                // Pulse: the list itself must keep seeing the touch (ItemTouchHelper moves the tile from it): only the sheet and pager above it are told not to steal it
+                (holder.itemView.parent as? View)?.parent?.requestDisallowInterceptTouchEvent(true)
                 reorderHelper.startDrag(holder)
                 // the menu opens when the app is let go where it was (a menu shown at the hold took the touch and the drag stopped)
                 heldMenu = null
@@ -255,7 +256,8 @@ class DrawerController(
                 reorderMoved = false
                 reorderApp = null
                 reorderFolder = folder
-                holder.itemView.parent?.requestDisallowInterceptTouchEvent(true)
+                // Pulse: the list itself must keep seeing the touch (ItemTouchHelper moves the tile from it): only the sheet and pager above it are told not to steal it
+                (holder.itemView.parent as? View)?.parent?.requestDisallowInterceptTouchEvent(true)
                 // felt at the hold, as an app is
                 holder.itemView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
                 reorderHelper.startDrag(holder)
