@@ -2185,7 +2185,13 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             }
         }
         if (commaSpace && tb.length >= 2 && tb.last() == ' ' && tb[tb.length - 2] in ",;:!?." && c.getSelectedText(0).isNullOrEmpty()) { commaSpace = false; c.deleteSurroundingText(1, 0); dotEnd = false; dotFix = false; punctTyped = false }
-        else if (c.getSelectedText(0)?.isNotEmpty() == true) c.commitText("", 1) else sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
+        else if (c.getSelectedText(0)?.isNotEmpty() == true) c.commitText("", 1)
+        else {
+            // an emoji (two UTF-16 halves, a skin tone, a ZWJ family, a flag) goes whole: a DEL key event per half, sent fast, could
+            // leave one half behind, which the app shows as "?"
+            val g = lastGrapheme(tb)
+            if (g.length > 1) c.deleteSurroundingText(g.length, 0) else sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
+        }
         // text was deleted that the remembered words may have belonged to: they are forgotten, so no old prediction is written back
         prevWord = null; prevWord2 = null; lastCorrection = null; lastGlide = null
         updateCaps(); updateSuggestions()
@@ -4173,6 +4179,14 @@ private const val NN_SHORT = 4f
 private const val NN_USER = 3f
 private const val NN_FREQ = 1f
 private const val NN_SLACK = 4f
+
+/** The last user-perceived character of [s] (an emoji sequence counts as one). */
+internal fun lastGrapheme(s: String): String {
+    if (s.isEmpty()) return ""
+    val it = android.icu.text.BreakIterator.getCharacterInstance(); it.setText(s)
+    val end = it.last(); val start = it.previous()
+    return if (start == android.icu.text.BreakIterator.DONE) s else s.substring(start, end)
+}
 
 /** A picture made of characters (block shading, several lines): not an emoji, so it is left out of the recent list. */
 private fun isArt(s: String): Boolean =

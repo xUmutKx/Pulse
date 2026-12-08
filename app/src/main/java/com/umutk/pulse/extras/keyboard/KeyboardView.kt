@@ -2252,11 +2252,26 @@ private fun EmojiPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.
                         val cols = (maxWidth / 44.dp).toInt().coerceAtLeast(4)
                         val cellW = maxWidth / cols
                         val cellH = maxHeight / 5
-                        LazyVerticalGrid(GridCells.Fixed(cols), Modifier.fillMaxSize()) {
-                            items(rec, span = { e ->
-                                val n = if (e.group >= 10 || graphemes(e.e) > 1) kotlin.math.ceil((graphemes(e.e) * 9f + 16f) / cellW.value).toInt() else 1
-                                androidx.compose.foundation.lazy.grid.GridItemSpan(n.coerceIn(1, cols))
-                            }) { it2 -> EmojiCell(it2, th, act, cellH = cellH) }
+                        // rows are packed: a wide one that does not fit the rest of a row waits, and the next ones that fit fill the gap;
+                        // a row nothing more fits in is closed by widening its last cell, so all five rows end at the right edge
+                        val packed = remember(rec, cols, cellW) {
+                            fun need(e: EmojiItem) = (if (e.group >= 10 || graphemes(e.e) > 1) kotlin.math.ceil((graphemes(e.e) * 9f + 16f) / cellW.value).toInt() else 1).coerceIn(1, cols)
+                            val left = rec.toMutableList(); val out = ArrayList<Pair<EmojiItem, Int>>()
+                            var row = 0
+                            while (left.isNotEmpty() && row < 5) {
+                                var room = cols
+                                while (room > 0) {
+                                    val i = left.indexOfFirst { need(it) <= room }
+                                    if (i < 0) break
+                                    val e = left.removeAt(i); out += e to need(e); room -= need(e)
+                                }
+                                if (room > 0 && out.isNotEmpty()) { val (e, n) = out.last(); out[out.size - 1] = e to (n + room) }
+                                row++
+                            }
+                            out
+                        }
+                        LazyVerticalGrid(GridCells.Fixed(cols), Modifier.fillMaxSize(), userScrollEnabled = false) {
+                            items(packed.size, span = { i -> androidx.compose.foundation.lazy.grid.GridItemSpan(packed[i].second) }) { i -> EmojiCell(packed[i].first, th, act, cellH = cellH) }
                         }
                     }
                     return@HorizontalPager
