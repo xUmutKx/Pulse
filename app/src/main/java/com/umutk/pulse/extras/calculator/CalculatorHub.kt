@@ -373,7 +373,7 @@ private fun CalcMenu(mode: String, onMode: (String) -> Unit, sides: List<String>
                     CalcSides.ALL.forEach { p ->
                         val on = p in sides
                         Row(Modifier.fillMaxWidth().clickable { onSides(if (on) sides - p else (sides + p).takeLast(2)) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            com.umutk.pulse.PCheck(on) { onSides(if (on) sides - p else (sides + p).takeLast(2)) }
+                            com.umutk.pulse.PCheck(on, { _ -> onSides(if (on) sides - p else (sides + p).takeLast(2)) })
                             Spacer(Modifier.size(10.dp))
                             Text(modeTitle(p), color = T.text, fontSize = 15.sp)
                         }

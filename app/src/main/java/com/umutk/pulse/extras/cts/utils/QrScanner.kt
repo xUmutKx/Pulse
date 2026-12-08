@@ -44,6 +44,84 @@ object QrScanner {
             BarcodeFormat.RSS_14, BarcodeFormat.RSS_EXPANDED)
     )
 
+    // ---- a stronger reading of one grey picture: QR with its own reader first (the multi-format one gives up on many real photos), with two
+    // binarizers, inverted, as a clean picture of a code alone, then smaller (a blurry or very big code) and its middle made bigger (a small code far away)
+    private val QR_ONLY = mapOf(DecodeHintType.TRY_HARDER to true, DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE))
+
+    /** [src] resampled by [f] (bilinear): 0.5 averages, 2 enlarges. */
+    private fun resample(src: com.google.zxing.LuminanceSource, f: Float): com.google.zxing.LuminanceSource {
+        val w = src.width; val h = src.height; val m = src.matrix
+        val nw = maxOf(1, (w * f).toInt()); val nh = maxOf(1, (h * f).toInt())
+        val out = ByteArray(nw * nh)
+        for (y in 0 until nh) {
+            val sy = ((y + .5f) / f - .5f).coerceIn(0f, (h - 1).toFloat()); val y0 = sy.toInt(); val y1 = minOf(h - 1, y0 + 1); val fy = sy - y0
+            for (x in 0 until nw) {
+                val sx = ((x + .5f) / f - .5f).coerceIn(0f, (w - 1).toFloat()); val x0 = sx.toInt(); val x1 = minOf(w - 1, x0 + 1); val fx = sx - x0
+                val a = (m[y0 * w + x0].toInt() and 255) * (1 - fx) + (m[y0 * w + x1].toInt() and 255) * fx
+                val b = (m[y1 * w + x0].toInt() and 255) * (1 - fx) + (m[y1 * w + x1].toInt() and 255) * fx
+                out[y * nw + x] = (a * (1 - fy) + b * fy).toInt().toByte()
+            }
+        }
+        return com.google.zxing.PlanarYUVLuminanceSource(out, nw, nh, 0, 0, nw, nh, false)
+    }
+
+    /** The grey values stretched to the full range (a pale code on a grey screen, a dim camera picture). */
+    private fun stretch(src: com.google.zxing.LuminanceSource): com.google.zxing.LuminanceSource {
+        val m = src.matrix; val hist = IntArray(256); m.forEach { hist[it.toInt() and 255]++ }
+        val cut = m.size / 100; var lo = 0; var acc = 0
+        while (lo < 255 && acc + hist[lo] <= cut) { acc += hist[lo]; lo++ }
+        var hi = 255; acc = 0
+        while (hi > 0 && acc + hist[hi] <= cut) { acc += hist[hi]; hi-- }
+        if (hi - lo < 12 || (lo < 8 && hi > 247)) return src
+        val k = 255f / (hi - lo)
+        val out = ByteArray(m.size) { (((m[it].toInt() and 255) - lo) * k).toInt().coerceIn(0, 255).toByte() }
+        return com.google.zxing.PlanarYUVLuminanceSource(out, src.width, src.height, 0, 0, src.width, src.height, false)
+    }
+
+    private fun qrOnce(src: com.google.zxing.LuminanceSource): Result? {
+        val r = com.google.zxing.qrcode.QRCodeReader()
+        for (s in listOf(src, src.invert())) {
+            for (bin in 0..1) {
+                runCatching { return r.decode(BinaryBitmap(if (bin == 0) HybridBinarizer(s) else com.google.zxing.common.GlobalHistogramBinarizer(s)), QR_ONLY) }
+                r.reset()
+            }
+        }
+        return null
+    }
+
+    /** A result read on a resampled/cropped picture, its corner points put back on the original. */
+    private fun moved(r: Result, left: Int, top: Int, f: Float): Result =
+        Result(r.text, r.rawBytes, r.resultPoints?.map { p -> p?.let { ResultPoint(left + it.x / f, top + it.y / f) } }?.toTypedArray(), r.barcodeFormat)
+
+    /**
+     * The best effort on one picture; null when no code is in it. [deep]: also the slower looks (stretched contrast, the picture as a clean code,
+     * the quarters enlarged), for a still picture; a live camera frame takes the quick ones only.
+     */
+    fun decodeLuma(src: com.google.zxing.LuminanceSource, deep: Boolean = false): Result? {
+        qrOnce(src)?.let { return it }
+        // every other kind of code (barcodes, Data Matrix ...)
+        runCatching { return MultiFormatReader().decode(BinaryBitmap(HybridBinarizer(src)), HINTS) }
+        val w = src.width; val h = src.height
+        // a big picture made smaller: the blur and the screen's pixels between the modules go away
+        if (maxOf(w, h) > 900) qrOnce(resample(src, 640f / maxOf(w, h)))?.let { return moved(it, 0, 0, 640f / maxOf(w, h)) }
+        // the middle enlarged: a small code far from the camera
+        val cw = (w * .56f).toInt(); val ch = (h * .56f).toInt(); val cl = (w - cw) / 2; val ct = (h - ch) / 2
+        val mid = src.crop(cl, ct, cw, ch)
+        val up = if (maxOf(cw, ch) < 1100) 2f else 1f
+        qrOnce(if (up > 1f) resample(mid, up) else mid)?.let { return moved(it, cl, ct, up) }
+        qrOnce(stretch(src))?.let { return it }
+        if (!deep) return null
+        runCatching { return com.google.zxing.qrcode.QRCodeReader().decode(BinaryBitmap(HybridBinarizer(src)), QR_ONLY + (DecodeHintType.PURE_BARCODE to true)) }
+        // the four quarters (with overlap), each enlarged
+        val qw = (w * .6f).toInt(); val qh = (h * .6f).toInt()
+        for ((ql, qt) in listOf(0 to 0, w - qw to 0, 0 to h - qh, w - qw to h - qh)) {
+            val f = if (maxOf(qw, qh) < 1000) 1.8f else 1f
+            val q = src.crop(ql, qt, qw, qh)
+            qrOnce(stretch(if (f > 1f) resample(q, f) else q))?.let { return moved(it, ql, qt, f) }
+        }
+        return null
+    }
+
     /** Scan for all barcodes / QR codes in the given bitmap. Returns empty list when none found. */
     fun scanBitmapAll(bitmap: Bitmap): List<QrResultWithBounds> {
         val allResults = mutableListOf<QrResultWithBounds>()
@@ -112,6 +190,8 @@ object QrScanner {
                 }
             }
 
+            // nothing in the tiles: the stronger look (QR's own reader, contrast, enlarged parts)
+            if (allResults.isEmpty()) decodeLuma(baseSource, deep = true)?.let { processResults(listOf(it), 0, 0) }
             android.util.Log.d("CircleToSearch", "QrScanner: Multi-res scan COMPLETE. Total codes: ${allResults.size}")
             return allResults
         } catch (e: Exception) {
@@ -159,8 +239,34 @@ object QrScanner {
     fun scanFast(bitmap: Bitmap): List<QrResultWithBounds> = runCatching {
         val w = bitmap.width; val h = bitmap.height
         val px = IntArray(w * h).also { bitmap.getPixels(it, 0, w, 0, 0, w, h) }
-        scanLuminanceSource(RGBLuminanceSource(w, h, px)).map { QrResultWithBounds(parseResult(it.text), it.text, computeBounds(it.resultPoints)) }
+        val src = RGBLuminanceSource(w, h, px)
+        // one code (the usual case) by the strong single reader first; several codes only when it finds none
+        val one = decodeLuma(src)
+        (if (one != null) listOf(one) else scanLuminanceSource(src)).map { QrResultWithBounds(parseResult(it.text), it.text, computeBounds(it.resultPoints), it.barcodeFormat) }
     }.getOrDefault(emptyList())
+
+    /**
+     * Opens a code at once: a link in the browser, a number in the dialer, a place on the map. The Circle to Search window closes after it,
+     * so the page opened is in front (it opened behind the window before). False when the code has nothing to open (Wi-Fi, a contact, text).
+     */
+    fun open(ctx: android.content.Context, r: QrResult): Boolean {
+        val uri = when (r) {
+            is QrResult.Url -> android.net.Uri.parse(if (r.url.contains("://")) r.url else "https://" + r.url)
+            is QrResult.Phone -> android.net.Uri.parse("tel:" + r.number)
+            is QrResult.GeoPoint -> android.net.Uri.parse("geo:${r.lat},${r.lng}?q=${r.lat},${r.lng}")
+            else -> return false
+        }
+        val i = android.content.Intent(if (r is QrResult.Phone) android.content.Intent.ACTION_DIAL else android.content.Intent.ACTION_VIEW, uri)
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (r is QrResult.Url) i.addCategory(android.content.Intent.CATEGORY_BROWSABLE)
+        val ok = runCatching { ctx.startActivity(i) }.isSuccess ||
+            runCatching { ctx.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_VIEW, uri), null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+        if (!ok) { android.widget.Toast.makeText(ctx, com.umutk.pulse.tr("No app can open this", "Bunu açacak uygulama yok"), android.widget.Toast.LENGTH_SHORT).show(); return true }
+        var c: android.content.Context? = ctx
+        while (c is android.content.ContextWrapper && c !is android.app.Activity) c = c.baseContext
+        if (c is com.umutk.pulse.extras.cts.OverlayActivity) c.finish()
+        return true
+    }
 
     /** Compatibility single-result scan (kept for backward compat). */
     fun scanBitmap(bitmap: Bitmap): QrResult? = scanBitmapAll(bitmap).firstOrNull()?.result
@@ -183,6 +289,8 @@ object QrScanner {
                 val display = text.removePrefix("http://").removePrefix("https://").trimEnd('/')
                 QrResult.Url(text, display)
             }
+            Regex("^(www\\.)?[a-z0-9-]+(\\.[a-z0-9-]+)*\\.[a-z]{2,}(/\\S*)?$", RegexOption.IGNORE_CASE).matches(text.trim()) && !text.trim().contains(' ') ->
+                QrResult.Url("https://" + text.trim(), text.trim().trimEnd('/'))
             text.startsWith("WIFI:", ignoreCase = true) -> parseWifi(text)
             text.startsWith("tel:", ignoreCase = true) -> QrResult.Phone(text.removePrefix("tel:").trim())
             text.startsWith("BEGIN:VCARD", ignoreCase = true) -> parseVCard(text)

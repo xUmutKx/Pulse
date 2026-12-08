@@ -3963,8 +3963,7 @@ fun CircleToSearchScreen(
                     Row(
                         Modifier.clip(RoundedCornerShape(18.dp)).background(Color.Black).border(1.dp, Color.White.copy(alpha = .35f), RoundedCornerShape(18.dp))
                             .clickable {
-                                if (url != null) runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                                else { selectedQrResult = qr; qrScanBitmap = null; showQrSheet = true }
+                                if (!com.umutk.pulse.extras.cts.utils.QrScanner.open(context, qr.result)) { selectedQrResult = qr; qrScanBitmap = null; showQrSheet = true }
                             }
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,

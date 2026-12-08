@@ -3269,7 +3269,7 @@ private fun exSharePeople(ctx: Context, installed: Set<String>): List<SharePerso
             .setQueryFlags(android.content.pm.LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or android.content.pm.LauncherApps.ShortcutQuery.FLAG_MATCH_CACHED or android.content.pm.LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED)
         val list = la.getShortcuts(q, android.os.Process.myUserHandle()).orEmpty()
             // the chats: shortcuts that are conversations or share targets, the app's own ranking
-            .filter { s -> s.isEnabled && (s.isLongLived || s.categories?.any { it.contains("share", true) || it.contains("conversation", true) } == true) }
+            .filter { s -> s.isEnabled && (runCatching { s.javaClass.getMethod("isLongLived").invoke(s) == true }.getOrDefault(false) || s.categories?.any { it.contains("share", true) || it.contains("conversation", true) } == true) }
             .sortedBy { it.rank }.take(4)
         val ai = appIcon(p)
         list.forEach { s ->

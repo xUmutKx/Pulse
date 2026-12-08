@@ -137,6 +137,7 @@ internal fun searchHitPlace(f: File, root: File): String {
 }
 
 /** One search result: the file's picture (or its type mark), its name, and the folder it lies in on one line; [onFolder] adds a button that opens that folder. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun SearchHitRow(f: File, root: File, onOpen: () -> Unit, onFolder: (() -> Unit)? = null, onLong: (() -> Unit)? = null, picked: Boolean = false) {
     Row(Modifier.fillMaxWidth().background(if (picked) T.accent.copy(alpha = .18f) else androidx.compose.ui.graphics.Color.Transparent).combinedClickable(onLongClick = onLong, onClick = onOpen).padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {

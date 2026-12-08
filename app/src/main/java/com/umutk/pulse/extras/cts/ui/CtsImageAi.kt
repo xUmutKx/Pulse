@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.matchParentSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -221,6 +220,7 @@ internal fun ctsLitWords(words: List<com.umutk.pulse.ai.OcrWordBox>?, answer: St
     }.toSet()
 }
 
+@androidx.compose.runtime.Composable
 internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb: (android.content.Context) -> WebView) {
     val ink = Color.White; val sub = Color(0xFFB0B0B0); val card = Color(0xFF111111); val line = Color(0xFF262626); val link = Color.White
     val ctx = LocalContext.current
@@ -366,7 +366,7 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
                     androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
                         val sx = size.width / bmp.width; val sy = size.height / bmp.height
                         for (i in lit) {
-                            val b = pictureWords[i].box
+                            val b = (pictureWords ?: return@Canvas)[i].box
                             drawRoundRect(Color(0x66FFD400), topLeft = androidx.compose.ui.geometry.Offset(b.left * sx, b.top * sy),
                                 size = androidx.compose.ui.geometry.Size(b.width() * sx, b.height() * sy), cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()))
                         }

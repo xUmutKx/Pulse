@@ -91,13 +91,8 @@ private fun openUrl(context: Context, url: String, toastMessage: String) {
     if (!finalUrl.startsWith("http://") && !finalUrl.startsWith("https://")) {
         finalUrl = "https://" + finalUrl
     }
-    try {
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(finalUrl)).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        })
-    } catch (e: Exception) {
-        Toast.makeText(context, toastMessage, Toast.LENGTH_SHORT).show()
-    }
+    // the shared opener: the browser comes in front (the Circle to Search window closes after it)
+    if (!com.umutk.pulse.extras.cts.utils.QrScanner.open(context, QrResult.Url(finalUrl, finalUrl))) Toast.makeText(context, toastMessage, Toast.LENGTH_SHORT).show()
 }
 
 fun qrResultShortLabel(result: QrResult, context: Context): String = when (result) {

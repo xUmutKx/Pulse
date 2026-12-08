@@ -93,10 +93,8 @@ private class QrCamera(ctx: Context, private val preview: Surface, private val s
             val data = ByteArray(buf.remaining()).also { buf.get(it) }
             // the Y plane is the grey picture; rows may be padded, so the row stride is the data width
             val src = PlanarYUVLuminanceSource(data, p.rowStride, img.height, 0, 0, img.width, img.height, false)
-            var text = runCatching { zx.decodeWithState(BinaryBitmap(HybridBinarizer(src))).text }.getOrNull()
-            zx.reset()
-            // light-on-dark codes (inverted) are tried when the normal read finds nothing
-            if (text == null) { text = runCatching { zx.decodeWithState(BinaryBitmap(HybridBinarizer(src.invert()))).text }.getOrNull(); zx.reset() }
+            // the strong reading (QR's own reader, two binarizers, inverted, smaller, the middle enlarged, contrast), every code kind too
+            var text = runCatching { com.umutk.pulse.extras.cts.utils.QrScanner.decodeLuma(src)?.text }.getOrNull()
             // a barcode held across the screen lies upright in the camera's (landscape) picture: every other frame is read turned a quarter
             if (text == null && (++frameNo and 1) == 0) {
                 val w = img.width; val h = img.height; val rs = p.rowStride
@@ -195,7 +193,7 @@ fun decodeQrImage(ctx: Context, uri: android.net.Uri): String? = runCatching {
     fun read(b: android.graphics.Bitmap): String? {
         val px = IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }
         val src = com.google.zxing.RGBLuminanceSource(b.width, b.height, px)
-        return runCatching { zx.decodeWithState(BinaryBitmap(HybridBinarizer(src))).text }.getOrNull().also { zx.reset() }
+        return runCatching { com.umutk.pulse.extras.cts.utils.QrScanner.decodeLuma(src, deep = true)?.text }.getOrNull()
             ?: runCatching { zx.decodeWithState(BinaryBitmap(HybridBinarizer(src.invert()))).text }.getOrNull().also { zx.reset() }
     }
     read(bmp) ?: read(android.graphics.Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, android.graphics.Matrix().apply { postRotate(90f) }, true))

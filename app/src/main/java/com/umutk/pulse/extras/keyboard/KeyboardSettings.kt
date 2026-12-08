@@ -1,5 +1,6 @@
 package com.umutk.pulse.extras.keyboard
 
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
@@ -1268,7 +1269,7 @@ private fun KeyboardSettingsBody(back: () -> Unit) {
         Column(Modifier.fillMaxWidth().graphicsLayer { translationY = pull; alpha = 1f - (pull / 900f).coerceIn(0f, .6f) }.clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))) {
             Box(
                 Modifier.fillMaxWidth().height(22.dp).background(T.panel).pointerInput(Unit) {
-                    androidx.compose.foundation.gestures.detectVerticalDragGestures(
+                    detectVerticalDragGestures(
                         onDragEnd = { if (pull > 120.dp.toPx()) showKb = false; pull = 0f },
                         onDragCancel = { pull = 0f },
                     ) { change, dy -> change.consume(); pull = (pull + dy).coerceAtLeast(0f) }

@@ -304,7 +304,7 @@ internal fun CtsLensHome(amoled: Boolean, onSettings: () -> Unit, onClose: () ->
             var misses = 0
             if (!camOk || photosOpen) { codes = emptyList(); return@LaunchedEffect }
             while (true) {
-                kotlinx.coroutines.delay(450)
+                kotlinx.coroutines.delay(280)
                 val v = tvRef ?: continue
                 if (!v.isAvailable) continue
                 val frame = runCatching { v.getBitmap(720, 960) }.getOrNull() ?: continue
@@ -324,8 +324,7 @@ internal fun CtsLensHome(amoled: Boolean, onSettings: () -> Unit, onClose: () ->
                     codes.take(3).forEach { qr ->
                         val url = (qr.result as? com.umutk.pulse.extras.cts.utils.QrResult.Url)?.url
                         Row(Modifier.clip(RoundedCornerShape(18.dp)).background(Color.Black.copy(alpha = .78f)).clickable {
-                            if (url != null) runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                            else {
+                            if (!com.umutk.pulse.extras.cts.utils.QrScanner.open(ctx, qr.result)) {
                                 (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("code", qr.rawText))
                                 android.widget.Toast.makeText(ctx, com.umutk.pulse.tr("Copied", "Kopyalandı"), android.widget.Toast.LENGTH_SHORT).show()
                             }
@@ -345,6 +344,14 @@ internal fun CtsLensHome(amoled: Boolean, onSettings: () -> Unit, onClose: () ->
                 // the shutter: the frame on screen is searched
                 if (camOk) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp).size(72.dp).clip(CircleShape).border(4.dp, Color.White, CircleShape).padding(7.dp)
                     .clip(CircleShape).background(if (busy) Color.White.copy(alpha = .5f) else Color.White).clickable {
+                        // a code in view: the shutter opens it (a link at once), no search over the picture
+                        codes.firstOrNull()?.let { qr ->
+                            if (!com.umutk.pulse.extras.cts.utils.QrScanner.open(ctx, qr.result)) {
+                                (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("code", qr.rawText))
+                                android.widget.Toast.makeText(ctx, com.umutk.pulse.tr("Copied", "Kopyalandı"), android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                            return@clickable
+                        }
                         val frame0 = runCatching { tvRef?.bitmap }.getOrNull()
                         // the texture is read as the camera gives it: turned half a turn when the screen is
                         val frame = if (frame0 != null && flipped) Bitmap.createBitmap(frame0, 0, 0, frame0.width, frame0.height, android.graphics.Matrix().apply { postRotate(180f) }, true) else frame0
