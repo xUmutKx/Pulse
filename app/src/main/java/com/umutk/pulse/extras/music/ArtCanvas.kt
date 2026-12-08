@@ -116,11 +116,11 @@ object ArtCanvas {
 
     /** The video for the song: Apple Music's motion art first, then Spotify's canvas (the YouTube video comes after both, in the player). Cached per song (also "none"). Blocking. */
     fun find(c: Context, title: String, artist: String, album: String?): String? {
-        if (title.isBlank()) return null
+        if (title.isBlank() || artist.isBlank() || artist.equals("<unknown>", true)) return null
         val k = key(title, artist)
         val cache = c.getSharedPreferences("art_canvas_cache", Context.MODE_PRIVATE)
         // songs matched by the older, looser search are looked up again once
-        if (cache.getInt("_match", 0) < 2) cache.edit().clear().putInt("_match", 2).apply()
+        if (cache.getInt("_match", 0) < 3) cache.edit().clear().putInt("_match", 3).apply()
         val old = cache.getString(k, null)
         val oldUrl = old?.substringAfter('|')?.ifEmpty { null }
         old?.let { v -> val at = v.substringBefore('|'); if (System.currentTimeMillis() - (at.toLongOrNull() ?: 0) < 7 * 86_400_000L) return local(c, oldUrl) }
@@ -316,15 +316,22 @@ object ArtCanvas {
     }
 
     /** The Spotify id of the song, by search. */
-    fun spotifyTrackId(tok: String, title: String, artist: String): String? {
+    fun spotifyTrackId(tok: String, title: String, artist: String, strict: Boolean = false): String? {
         val q = URLEncoder.encode("track:$title artist:$artist", "UTF-8")
         val js = get("https://api.spotify.com/v1/search?type=track&limit=5&q=$q", tok) ?: return null
         val items = JSONObject(js).optJSONObject("tracks")?.optJSONArray("items") ?: return null
         for (i in 0 until items.length()) {
             val o = items.optJSONObject(i) ?: continue
             val a = o.optJSONArray("artists")?.optJSONObject(0)?.optString("name").orEmpty()
+            // for a canvas the song must be this one: its own name and one of its artists (no nearest guess)
+            if (strict) {
+                val arts = o.optJSONArray("artists")?.let { ar -> (0 until ar.length()).map { ar.optJSONObject(it)?.optString("name").orEmpty() } } ?: listOf(a)
+                if (sameName(o.optString("name"), title) && arts.any { sameArtist(it, artist) }) return o.optString("id")
+                continue
+            }
             if (a.contains(artist.trim(), true) || artist.contains(a, true) || artist.isBlank()) return o.optString("id")
         }
+        if (strict) return null
         return items.optJSONObject(0)?.optString("id")
     }
 
@@ -347,7 +354,8 @@ object ArtCanvas {
 
     private fun spotifyCanvas(c: Context, title: String, artist: String): String? {
         val tok = spotifyToken(c) ?: return null
-        val id = spotifyTrackId(tok, title, artist) ?: return null
+        if (artist.isBlank()) return null
+        val id = spotifyTrackId(tok, title, artist, strict = true) ?: return null
         val uri = "spotify:track:$id"
         val ct = clientToken(c)
         // the way today's web player asks: the "canvas" query of Pathfinder

@@ -27,7 +27,7 @@ private val BlurSheetBg = Color(0xFF222222)
 /** The cover's colour blended into the dark sheet, see-through: the panel of the song menu's sub windows. */
 internal fun blurPanel(art: ImageBitmap?): Color {
     val tint = art?.let { a -> runCatching { val b = android.graphics.Bitmap.createScaledBitmap(a.asAndroidBitmap(), 1, 1, true); Color(b.getPixel(0, 0)) }.getOrNull() }
-    return (if (tint != null) androidx.compose.ui.graphics.lerp(BlurSheetBg, tint, .3f) else BlurSheetBg).copy(alpha = .74f)
+    return (if (tint != null) androidx.compose.ui.graphics.lerp(BlurSheetBg, tint, .3f) else BlurSheetBg).copy(alpha = .94f)
 }
 
 /** The dialog window blurs what is behind it (Android 12+), else it is lightly dimmed. */

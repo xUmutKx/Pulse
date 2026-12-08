@@ -186,6 +186,8 @@ fun IslandHub(onBack: () -> Unit) {
                 BoSwitchRow(tr("Clock beside the camera", "Kamera yanında saat"), "", IslandPrefs.pinClock) { IslandPrefs.pinClock = it; save(); IslandService.calibrate(calibrating) }
                 BoSwitchRow(tr("Battery beside the camera", "Kamera yanında pil"), "", IslandPrefs.pinBattery) { IslandPrefs.pinBattery = it; save(); IslandService.calibrate(calibrating) }
                 BoSwitchRow(tr("Song cover behind the card", "Kartın arkasında şarkı kapağı"), "", IslandPrefs.artBack) { IslandPrefs.artBack = it; save() }
+                BoSwitchRow(tr("Song lyrics", "Şarkı sözleri"), "", IslandPrefs.lyrics) { IslandPrefs.lyrics = it; save() }
+                if (IslandPrefs.lyrics) BoSwitchRow(tr("Word-synced only", "Yalnız kelime senkronlu"), "", IslandPrefs.lyricsWords) { IslandPrefs.lyricsWords = it; save() }
                 BoSwitchRow(tr("Away in landscape", "Yatayda gizle"), "", IslandPrefs.hideWide) { IslandPrefs.hideWide = it; save() }
                 BoText(tr("A tap opens the island, a swipe up closes it, a long press opens this page.", "Dokunmak adayı açar, yukarı kaydırmak kapatır, uzun basmak bu sayfayı açar."), modifier = Modifier.padding(top = 6.dp))
             }

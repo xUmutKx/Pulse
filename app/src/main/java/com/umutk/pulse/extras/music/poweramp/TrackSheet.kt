@@ -117,7 +117,7 @@ internal fun TrackSheet(
                 } else w.setDimAmount(if (canvasLive) .6f else .88f)
             }
         }
-        val bg = if (canvasLive && tint != null) androidx.compose.ui.graphics.lerp(SheetBg, tint, .32f).copy(alpha = .78f) else SheetBg
+        val bg = if (canvasLive && tint != null) androidx.compose.ui.graphics.lerp(SheetBg, tint, .32f).copy(alpha = .95f) else SheetBg
         Box(Modifier.fillMaxWidth(.94f).clip(RoundedCornerShape(28.dp)).background(bg)) {
             if (art != null && !canvasLive) {
                 Image(art, null, Modifier.matchParentSize().blur(40.dp).alpha(.45f), contentScale = ContentScale.Crop)
