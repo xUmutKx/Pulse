@@ -58,6 +58,8 @@ import androidx.compose.runtime.LaunchedEffect
 import com.umutk.pulse.extras.keyboard.KeyboardEffects.keyWash
 import com.umutk.pulse.extras.keyboard.KeyboardEffects.boardWash
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -106,7 +108,7 @@ private fun KeyboardSettingsBody(back: () -> Unit) {
     // read once when the page opens: read again on every redraw it put back what a slider was just moved to (and the preview and tones did not follow)
     remember { KeyboardPrefs.load(ctx); KeyboardThemes.loadSystem(ctx); 0 }
     val save = { KeyboardPrefs.save(ctx) }
-    val st = remember { KbState().also { it.slots = listOf("to", "the", "that") } }
+    val st = remember { KbState().also { it.slots = listOf("to", "the", "that"); it.lang = KeyboardPrefs.langList().firstOrNull() ?: "en" } }
     var test by remember { mutableStateOf("") }
     var askReset by remember { mutableStateOf(false) }
     var askForget by remember { mutableStateOf(false) }
@@ -1246,7 +1248,22 @@ private fun KeyboardSettingsBody(back: () -> Unit) {
         }
         Spacer(Modifier.height(24.dp))
     }
-    if (showKb) Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))) { KeyboardView(st, acts) }
+    if (showKb) {
+        // pulled down by the grip (or anywhere above the keys) it slides away and closes
+        var pull by remember { mutableFloatStateOf(0f) }
+        Column(Modifier.fillMaxWidth().graphicsLayer { translationY = pull; alpha = 1f - (pull / 900f).coerceIn(0f, .6f) }.clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))) {
+            Box(
+                Modifier.fillMaxWidth().height(22.dp).background(T.panel).pointerInput(Unit) {
+                    androidx.compose.foundation.gestures.detectVerticalDragGestures(
+                        onDragEnd = { if (pull > 120.dp.toPx()) showKb = false; pull = 0f },
+                        onDragCancel = { pull = 0f },
+                    ) { change, dy -> change.consume(); pull = (pull + dy).coerceAtLeast(0f) }
+                },
+                contentAlignment = Alignment.Center,
+            ) { Box(Modifier.size(width = 36.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(T.sub.copy(alpha = .6f))) }
+            KeyboardView(st, acts)
+        }
+    }
     }
     if (askForget) PDialog(tr("Forget the learned words?", "Öğrenilen kelimeler unutulsun mu?"), "", tr("Forget", "Unut"), { KeyboardDictionary.forgetUser(ctx); learned = 0; askForget = false }, { askForget = false })
     if (askReset) PDialog(tr("Back to factory settings?", "Fabrika ayarlarına dönülsün mü?"), tr("Theme, size, typing options and learned words are reset.", "Tema, boyut, yazım seçenekleri ve öğrenilen kelimeler sıfırlanır."), tr("Reset", "Sıfırla"), { KeyboardPrefs.factoryReset(ctx); learned = 0; askReset = false }, { askReset = false })
@@ -1264,7 +1281,7 @@ private fun OrientPreview(land: Boolean, dark: Boolean) {
         orientation = if (land) android.content.res.Configuration.ORIENTATION_LANDSCAPE else android.content.res.Configuration.ORIENTATION_PORTRAIT
         screenWidthDp = if (land) long else short; screenHeightDp = if (land) short else long
     } }
-    val st = remember { KbState().also { it.slots = listOf("to", "the", "that") } }
+    val st = remember { KbState().also { it.slots = listOf("to", "the", "that"); it.lang = KeyboardPrefs.langList().firstOrNull() ?: "en" } }
     st.dark = dark
     val acts = remember { PreviewKbActions(st) }
     val dens = androidx.compose.ui.platform.LocalDensity.current.density
@@ -1604,50 +1621,42 @@ private fun ItemPicker(all: List<Pair<String, String>>, csv: String, previewIcon
     var drag by remember { mutableStateOf<String?>(null) }
     var off by remember { mutableFloatStateOf(0f) }
     fun name(id: String) = all.firstOrNull { it.first == id }?.second ?: id
-    Column(
+    // drawn as the row looks on the keyboard: one line of keys; hold a key and slide it sideways to move it, × takes it out
+    val fits = chosen.size <= 10
+    Row(
         Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(10.dp))
-            .background(T.text.copy(alpha = .06f)).padding(6.dp),
-        verticalArrangement = Arrangement.spacedBy(3.dp),
+            .background(T.text.copy(alpha = .06f)).padding(4.dp)
+            .then(if (fits) Modifier else Modifier.horizontalScroll(rememberScrollState())),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        chosen.forEachIndexed { index, id ->
+        chosen.forEach { id ->
             val dragging = drag == id
             key(id) {
-                Row(
-                    Modifier.fillMaxWidth().height(40.dp)
-                        .graphicsLayer { translationY = if (dragging) off else 0f; alpha = if (dragging) .75f else 1f; scaleX = if (dragging) 1.03f else 1f; scaleY = if (dragging) 1.03f else 1f }
-                        .clip(RoundedCornerShape(8.dp)).background(T.text.copy(alpha = .14f))
+                var kw by remember { mutableFloatStateOf(1f) }
+                Box(
+                    Modifier.then(if (fits) Modifier.weight(1f) else Modifier.width(52.dp)).height(48.dp)
+                        .onSizeChanged { kw = it.width.toFloat() }
+                        .zIndex(if (dragging) 1f else 0f)
+                        .graphicsLayer { translationX = if (dragging) off else 0f; alpha = if (dragging) .8f else 1f; scaleX = if (dragging) 1.12f else 1f; scaleY = if (dragging) 1.12f else 1f }
+                        .clip(RoundedCornerShape(6.dp)).background(if (dragging) T.accent.copy(alpha = .35f) else T.text.copy(alpha = .14f))
                         .pointerInput(id) {
                             detectDragGesturesAfterLongPress(
                                 onDragStart = { drag = id; off = 0f },
                                 onDragEnd = { drag = null; off = 0f }, onDragCancel = { drag = null; off = 0f },
                             ) { change, d ->
-                                change.consume(); off += d.y
-                                val h = 43.dp.toPx()
+                                change.consume(); off += d.x
+                                val h = kw + 3.dp.toPx()
                                 val l = cur; val i = l.indexOf(id)
                                 if (off > h * .55f && i < l.lastIndex) { push(l.toMutableList().also { it.add(i + 1, it.removeAt(i)) }.joinToString(",")); off -= h }
                                 else if (off < -h * .55f && i > 0) { push(l.toMutableList().also { it.add(i - 1, it.removeAt(i)) }.joinToString(",")); off += h }
                             }
                         },
-                    verticalAlignment = Alignment.CenterVertically,
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Text("${index + 1}", color = T.sub, fontSize = 11.sp, modifier = Modifier.width(28.dp).padding(start = 8.dp))
-                    if (previewIcons) Icon(toolIcon(keyboardThemeNow(), id), null, tint = T.sub, modifier = Modifier.size(18.dp))
-                    Text(name(id), color = T.text, fontSize = 13.sp, maxLines = 1, modifier = Modifier.weight(1f).padding(start = 4.dp))
-                    // the handle moves the row at once (no hold needed): up and down the list, where it is let go it stays
-                    Box(Modifier.size(40.dp).pointerInput(id) {
-                        detectDragGestures(
-                            onDragStart = { drag = id; off = 0f },
-                            onDragEnd = { drag = null; off = 0f }, onDragCancel = { drag = null; off = 0f },
-                        ) { change, d ->
-                            change.consume(); off += d.y
-                            val h = 43.dp.toPx()
-                            val l = cur; val i = l.indexOf(id)
-                            if (off > h * .55f && i < l.lastIndex) { push(l.toMutableList().also { it.add(i + 1, it.removeAt(i)) }.joinToString(",")); off -= h }
-                            else if (off < -h * .55f && i > 0) { push(l.toMutableList().also { it.add(i - 1, it.removeAt(i)) }.joinToString(",")); off += h }
-                        }
-                    }, contentAlignment = Alignment.Center) { Text("≡", color = T.sub, fontSize = 20.sp) }
-                    Box(Modifier.size(34.dp).clickable { push((chosen - id).joinToString(",")) }, contentAlignment = Alignment.Center) {
-                        Text("×", color = Color(0xFFC42B1C), fontSize = 17.sp)
+                    if (previewIcons) Icon(toolIcon(keyboardThemeNow(), id), null, tint = T.text, modifier = Modifier.size(20.dp))
+                    else Text(name(id), color = T.text, fontSize = 11.sp, maxLines = 1, softWrap = false, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(horizontal = 2.dp))
+                    Box(Modifier.align(Alignment.TopEnd).size(16.dp).clickable { push((chosen - id).joinToString(",")) }, contentAlignment = Alignment.Center) {
+                        Text("×", color = Color(0xFFC42B1C), fontSize = 11.sp)
                     }
                 }
             }
