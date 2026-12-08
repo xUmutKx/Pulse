@@ -107,6 +107,12 @@ class AppDrawerAdapter(
     // long-pressed app is handed to this to be dragged to a new place (true
     // when it took the press), instead of opening its menu at once.
     var reorderStart: ((RecyclerView.ViewHolder, LaunchableApp) -> Boolean)? = null
+    // Pulse: an app's or folder's eight swipes (by IconSwipes.drawerKey / folderKey) and what runs one
+    var swipesOf: ((String) -> Map<String, IconSwipes.Bind>)? = null
+    var onSwipe: ((View, String, IconSwipes.Bind) -> Unit)? = null
+    private fun appKey(app: LaunchableApp) = IconSwipes.drawerKey(app.userSerial, app.packageName, app.className)
+    private fun holdOf(v: View, key: String, onHold: (View) -> Unit) =
+        QuickHold.attach(v, swipes = swipesOf?.let { f -> { f(key) } }, onSwipe = onSwipe?.let { f -> { _: String, b: IconSwipes.Bind -> f(v, key, b) } }, onHold = onHold)
     // Pulse: the drawer's folders move among themselves the same way (held, then dragged)
     var folderReorderStart: ((RecyclerView.ViewHolder, FolderEntry) -> Boolean)? = null
 
@@ -670,7 +676,7 @@ class AppDrawerAdapter(
             // Pulse: while apps are being picked, the ones not picked are dimmed
             DrawerSelect.dress(binding.root, app)
             binding.root.setOnClickListener { onClick(it, app) }
-            QuickHold.attach(binding.root) { if (reorderStart?.invoke(this, app) != true) onLongPress(it, app) }
+            holdOf(binding.root, appKey(app)) { if (reorderStart?.invoke(this, app) != true) onLongPress(it, app) }
         }
     }
 
@@ -689,7 +695,7 @@ class AppDrawerAdapter(
             bindIcon(binding.appIcon, app)
             DrawerSelect.dress(binding.root, app)
             binding.root.setOnClickListener { onClick(it, app) }
-            QuickHold.attach(binding.root) { if (reorderStart?.invoke(this, app) != true) onLongPress(it, app) }
+            holdOf(binding.root, appKey(app)) { if (reorderStart?.invoke(this, app) != true) onLongPress(it, app) }
         }
     }
 
@@ -721,7 +727,7 @@ class AppDrawerAdapter(
             binding.root.setOnClickListener { onFolderClick(it, folder) }
             // Pulse: a folder tile is an app tile - the same cell, icon box, padding and label line (applyTileFit above),
             // with no extra top padding of its own, so folders and apps line up in every row and their labels share a baseline.
-            QuickHold.attach(binding.root) { if (folderReorderStart?.invoke(this, folder) != true) onFolderLongPress(it, folder) }
+            holdOf(binding.root, IconSwipes.folderKey(folder.group.id)) { if (folderReorderStart?.invoke(this, folder) != true) onFolderLongPress(it, folder) }
         }
     }
 
@@ -740,7 +746,7 @@ class AppDrawerAdapter(
             binding.appIcon.setImageDrawable(decorateFolderIcon(folder.icon, folder))
             binding.root.setOnClickListener { onFolderClick(it, folder) }
             // Pulse: a folder in the list view moves by a hold and drag as in the grid
-            QuickHold.attach(binding.root) { if (folderReorderStart?.invoke(this, folder) != true) onFolderLongPress(it, folder) }
+            holdOf(binding.root, IconSwipes.folderKey(folder.group.id)) { if (folderReorderStart?.invoke(this, folder) != true) onFolderLongPress(it, folder) }
         }
     }
 

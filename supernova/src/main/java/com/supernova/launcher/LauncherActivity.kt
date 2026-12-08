@@ -461,7 +461,7 @@ class LauncherActivity :
 
     // An icon swipe waiting on an app's shortcut screen (the action picker's
     // Shortcuts tab), and where its answer goes.
-    private class PendingSwipeShortcut(val itemId: String, val down: Boolean, val onPicked: (String?) -> Unit, val dir: String = if (down) "d" else "u")
+    private class PendingSwipeShortcut(val itemId: String, val down: Boolean, val onPicked: (String?) -> Unit, val dir: String = if (down) "d" else "u", val extraOnly: Boolean = false)
     private var pendingSwipeShortcut: PendingSwipeShortcut? = null
 
     private val createSwipeShortcutLauncher =
@@ -478,7 +478,7 @@ class LauncherActivity :
                 is com.supernova.launcher.ui.CreatedShortcut.Pinned -> created.target
                 is com.supernova.launcher.ui.CreatedShortcut.Legacy -> created.intentUri
             }
-            if (pending.dir == "u" || pending.dir == "d") viewModel.setSwipeAction(pending.itemId, target, created.label, pending.down)
+            if (!pending.extraOnly && (pending.dir == "u" || pending.dir == "d")) viewModel.setSwipeAction(pending.itemId, target, created.label, pending.down)
             else com.supernova.launcher.ui.IconSwipes.setExtra(this, pending.itemId, pending.dir, target, created.label)
             pending.onPicked(created.label)
         }
@@ -1669,6 +1669,9 @@ class LauncherActivity :
         // Pulse: an app put down at the bottom of the screen while it was moved in the drawer goes on the home screen
         // one menu at a time: the one held before closes, and the new one is the host's (an outside tap closes it once the finger is up)
         drawer.onAppMenu = { v, app -> drawer.hideKeyboardIfShowing(); drag.activeItemPopup?.dismiss(); showDrawerItemMenu(v, app).also { drag.activeItemPopup = it } }
+        // Pulse: drawer apps and folders run their own eight swipes
+        drawer.adapter.swipesOf = { key -> com.supernova.launcher.ui.IconSwipes.extra(this, key) }
+        drawer.adapter.onSwipe = { _, key, b -> launchSwipeTarget(com.supernova.launcher.ui.IconSwipes.serialOf(key) ?: 0L, b.target, b.label) }
         drawer.onFolderMenu = { v, group, apps -> drawer.hideKeyboardIfShowing(); drag.activeItemPopup?.dismiss(); showDrawerFolderMenu(v, group, apps).also { drag.activeItemPopup = it } }
         drawer.onDropToHome = { app ->
             if (!desktopLocked && !app.privateSpace) placeTapped(viewModel.state.value.currentPage) { spot ->
@@ -3590,6 +3593,12 @@ class LauncherActivity :
             source?.dismiss()
             AppEditSheet.show(this, lifecycleScope, viewModel, app, ::pickPhoto, fromDrawer = true)
         }
+        // Pulse: an app's eight swipes in the drawer
+        if (!drawerShortcut) menu.addRow(getString(R.string.icon_swipes), R.drawable.ic_gesture_swipe_up) {
+            source?.dismiss()
+            val icon = (anchor.findViewById<android.widget.ImageView>(R.id.appIcon))?.drawable?.constantState?.newDrawable()?.mutate()
+            showDrawerSwipes(com.supernova.launcher.ui.IconSwipes.drawerKey(app.userSerial, app.packageName, app.className), icon)
+        }
         // Pulse: pick more apps after this one and remove them together
         if (!drawerShortcut && !app.privateSpace) menu.addRow(getString(R.string.select_apps), R.drawable.ic_menu_select_apps) {
             source?.dismiss()
@@ -3691,6 +3700,11 @@ class LauncherActivity :
         // A drawer folder lists its apps in the drawer's order, so it has no
         // order of its own to Sort.
         menu.addRow(getString(R.string.select_apps), R.drawable.ic_menu_select_apps) { showDrawerGroupChecklist(group) }
+        // Pulse: the folder's eight swipes
+        menu.addRow(getString(R.string.icon_swipes), R.drawable.ic_gesture_swipe_up) {
+            val icon = (anchor.findViewById<android.widget.ImageView>(R.id.appIcon))?.drawable?.constantState?.newDrawable()?.mutate()
+            showDrawerSwipes(com.supernova.launcher.ui.IconSwipes.folderKey(group.id), icon)
+        }
         // Its page in Settings > Drawer groups: name, icon, tab or folder,
         // apps, and Delete.
         menu.addRow(getString(R.string.edit), R.drawable.ic_menu_edit) { openDrawerGroupSettings(group.id) }
@@ -3970,13 +3984,20 @@ class LauncherActivity :
         )
     }
 
+    // Pulse: the eight swipes of a drawer app or folder (kept by key, as they have no placed item)
+    private fun showDrawerSwipes(key: String, icon: android.graphics.drawable.Drawable?) {
+        com.supernova.launcher.ui.IconSwipes.showEditorFor(this, viewModel, { com.supernova.launcher.ui.IconSwipes.extra(this, key) }, icon,
+            pick = { dir, cb -> showSwipeActionPickerDir(key, dir, cb, extraOnly = true) },
+            onClose = { drawer.adapter.notifyDataSetChanged() })
+    }
+
     // Pulse: the latest copy of a placed item (a pick commits asynchronously)
     private fun liveItem(item: LauncherItem): LauncherItem = viewModel.state.value.model.items.firstOrNull { it.id == item.id } ?: item
 
     // Pulse: the eight swipes of an icon, on a live picture of it
     private fun showIconSwipes(item: LauncherItem, icon: android.graphics.drawable.Drawable?, done: () -> Unit) {
         com.supernova.launcher.ui.IconSwipes.showEditor(this, viewModel, { liveItem(item) }, icon,
-            pick = { dir, cb -> showSwipeActionPickerDir(item, dir, cb) }, onClose = {
+            pick = { dir, cb -> showSwipeActionPickerDir(item.id, dir, cb) }, onClose = {
                 done()
                 // the icons take their new swipes: the home pages and the dock are drawn again
                 workspaceAdapter.invalidateAll()
@@ -4314,9 +4335,9 @@ class LauncherActivity :
     // screen. Targets are stored as LaunchTarget strings, action uris
     // (ActionShortcut) or intent URIs (CreatedShortcuts).
     private fun showSwipeActionPicker(item: LauncherItem, down: Boolean, onPicked: (String?) -> Unit = {}) =
-        showSwipeActionPickerDir(item, if (down) "d" else "u", onPicked)
+        showSwipeActionPickerDir(item.id, if (down) "d" else "u", onPicked)
 
-    private fun showSwipeActionPickerDir(item: LauncherItem, dir: String, onPicked: (String?) -> Unit = {}) {
+    private fun showSwipeActionPickerDir(itemId: String, dir: String, onPicked: (String?) -> Unit = {}, extraOnly: Boolean = false) {
         val down = dir == "d"
         val actions = com.supernova.launcher.gesture.ActionShortcut.choices + GestureAction.JUMP_TO_PAGE
         com.supernova.launcher.ui.ActionPickerSheet.show(
@@ -4326,8 +4347,8 @@ class LauncherActivity :
             actions
         ) { pick ->
             fun save(target: String?, label: String?) {
-                if (dir == "u" || dir == "d") viewModel.setSwipeAction(item.id, target, label, down)
-                else com.supernova.launcher.ui.IconSwipes.setExtra(this, item.id, dir, target, label)
+                if (!extraOnly && (dir == "u" || dir == "d")) viewModel.setSwipeAction(itemId, target, label, down)
+                else com.supernova.launcher.ui.IconSwipes.setExtra(this, itemId, dir, target, label)
                 onPicked(label)
             }
             when (pick) {
@@ -4348,7 +4369,7 @@ class LauncherActivity :
                 is com.supernova.launcher.ui.ActionPick.Shortcut ->
                     save("${pick.app.packageName}|${pick.shortcutId}@${pick.app.userSerial}", pick.label)
                 is com.supernova.launcher.ui.ActionPick.Legacy -> {
-                    pendingSwipeShortcut = PendingSwipeShortcut(item.id, down, onPicked, dir)
+                    pendingSwipeShortcut = PendingSwipeShortcut(itemId, down, onPicked, dir, extraOnly)
                     val create = Intent(Intent.ACTION_CREATE_SHORTCUT).setComponent(pick.component)
                     runLogged("open shortcut creator") { createSwipeShortcutLauncher.launch(create) }.onFailure {
                         pendingSwipeShortcut = null
@@ -5412,7 +5433,10 @@ class LauncherActivity :
         launchItem(first, anchor)
     }
 
-    private fun launchSwipeAction(item: LauncherItem, action: String?, label: String?) {
+    private fun launchSwipeAction(item: LauncherItem, action: String?, label: String?) = launchSwipeTarget(item.userSerial, action, label)
+
+    // Pulse: a swipe's target run with [serial] as the profile when the target names none (a drawer app's swipe: the app's own profile)
+    private fun launchSwipeTarget(serialDefault: Long, action: String?, label: String?) {
         action ?: return
         // A launcher-action uri runs through the shared action dispatcher.
         com.supernova.launcher.gesture.ActionShortcut.decode(action)?.let {
@@ -5429,7 +5453,7 @@ class LauncherActivity :
         // Either carries its app's profile ("@serial"); older ones don't,
         // and open in the swiped icon's.
         val (target, storedSerial) = com.supernova.launcher.data.LaunchTarget.parse(action)
-        val serial = storedSerial ?: item.userSerial
+        val serial = storedSerial ?: serialDefault
         if (target.contains('|')) {
             launchShortcut(target.substringBefore('|'), target.substringAfter('|'), serial)
             return

@@ -350,6 +350,7 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
+    "apps" to tr("Supernova drawer: 8-direction swipes on apps and folders.", "Supernova çekmece: uygulama ve klasörlerde 8 yönlü kaydırma."),
     "search" to tr("Circle to Search: a tap selects the card, picture or button it lands on.", "Ekranda ara: dokunduğun kart, resim veya buton direkt seçilir."),
     "search" to tr("Circle to Search AI: clean answer, bold text, source links, 6 visual matches with More.", "Ekranda ara AI: temiz cevap, kalın yazı, kaynak linkleri, Daha fazla ile 6 görsel eşleşme."),
     "wifi" to tr("NetLab: Wi-Fi map, spectrum, services scan, traceroute, WHOIS, Bluetooth LE, bufferbloat.", "Ağ lab: Wi-Fi haritası, spektrum, servis tarama, traceroute, WHOIS, Bluetooth LE, bufferbloat."),
