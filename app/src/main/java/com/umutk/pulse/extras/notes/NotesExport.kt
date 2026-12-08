@@ -19,7 +19,7 @@ object NotesExport {
     private const val PW = 595; private const val PH = 842; private const val M = 40
 
     /** The body without its markdown marks, with bullets and boxes drawn as signs. */
-    fun plain(body: String): String = body.split("\n").joinToString("\n") { l ->
+    fun plain(body: String): String = body.split("\n").filter { !it.startsWith("![](") }.joinToString("\n") { l ->
         var s = l
         s = s.replace(Regex("^\\s*(?:[-*] )?\\[( )] "), "☐ ").replace(Regex("^\\s*(?:[-*] )?\\[[xX]] "), "☑ ")
         s = s.replace(Regex("^#{1,2} "), "").replace(Regex("^[-*] "), "•  ").replace(Regex("^> "), "│ ")

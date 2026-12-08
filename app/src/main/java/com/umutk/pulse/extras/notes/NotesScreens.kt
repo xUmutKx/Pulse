@@ -92,7 +92,7 @@ private fun RecentNotes(recent: List<Note>, onOpen: (String) -> Unit, onNew: () 
                     if (isNew) Text(tr("Notes", "Notlar"), color = T.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     else if (note != null) Column(Modifier.fillMaxSize().padding(10.dp)) {
                         Text(NotesStore.titleOf(note).ifBlank { tr("Untitled", "Adsız") }, color = T.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(note.body.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.drop(1).joinToString(" ").take(120), color = T.sub, fontSize = 11.sp, maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+                        Text(note.body.lineSequence().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("![](") }.drop(1).joinToString(" ").take(120), color = T.sub, fontSize = 11.sp, maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
                     }
                 }
             }
@@ -300,7 +300,7 @@ private fun NoteCard(n: Note, query: String, grid: Boolean, showDates: Boolean, 
     val hidden = n.locked
     val title = if (hidden) tr("Locked note", "Kilitli not") else NotesStore.titleOf(n).ifBlank { tr("Untitled", "Adsız") }
     // without a title, the first line is the title and the preview starts after it
-    val lines = if (hidden) emptyList() else n.body.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
+    val lines = if (hidden) emptyList() else n.body.lineSequence().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("![](") }.toList()
     val preview = (if (n.title.isBlank()) lines.drop(1) else lines).take(2).joinToString("  ")
     val checks = if (hidden) null else Regex("\\[[ xX]]").findAll(n.body).toList().takeIf { it.isNotEmpty() }?.let { all -> all.count { it.value != "[ ]" } to all.size }
     // a coloured note tints its card; the pen drawing of the note shows small on the card, as in the Samsung notes
@@ -431,6 +431,7 @@ fun SettingsView(
         item { ExtraLookRow() }
         item { NRow("view", tr("Transparent background", "Şeffaf arka plan"), trailing = { PSwitch(NotesPrefs.transparent(ctx), { NotesPrefs.setTransparent(ctx, it); com.umutk.pulse.PageBg.transparent = it; onChanged() }) }) }
         item { NRow("view", tr("Black background", "Siyah arka plan"), trailing = { PSwitch(NotesPrefs.black(ctx), { NotesPrefs.setBlack(ctx, it); onChanged() }) }) }
+        item { NRow("image", tr("Photos under the note", "Fotoğraflar notun altına"), trailing = { PSwitch(NotesPrefs.imagesAtEnd(ctx), { NotesPrefs.setImagesAtEnd(ctx, it); onChanged() }) }) }
         item { NRow("view", tr("Palm rejection", "Avuç reddi"), trailing = { PSwitch(com.umutk.pulse.extras.notes.InkPrefs.palm(ctx), { com.umutk.pulse.extras.notes.InkPrefs.setPalm(ctx, it) }) }) }
         item {
             NSection(tr("List", "Liste"), "list" in open, { toggle("list") }) {
@@ -588,7 +589,7 @@ private fun NoteBookCard(n: Note, selected: Boolean, onTap: () -> Unit, onLong: 
     val date = remember { SimpleDateFormat("d MMM", Locale.getDefault()) }
     val hidden = n.locked
     val title = if (hidden) tr("Locked note", "Kilitli not") else NotesStore.titleOf(n).ifBlank { tr("Untitled", "Adsız") }
-    val lines = if (hidden) emptyList() else n.body.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
+    val lines = if (hidden) emptyList() else n.body.lineSequence().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("![](") }.toList()
     val text = (if (n.title.isBlank()) lines.drop(1) else lines).take(8).joinToString("\n")
     // a page in 3D: pressed, it leans towards the finger and lifts a little less; the spine on its left edge stays dark
     var pressed by remember(n.id) { mutableStateOf(false) }

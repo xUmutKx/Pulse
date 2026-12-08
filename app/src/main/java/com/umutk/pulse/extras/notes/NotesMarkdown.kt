@@ -1,5 +1,7 @@
 package com.umutk.pulse.extras.notes
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,6 +56,12 @@ fun NoteBody(body: String, size: Int, ink: Color, accent: Color, onBody: (String
                 }
                 line.startsWith("> ") -> Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
                     Box(Modifier.width(3.dp).fillMaxHeight().background(accent)); Text(mdInline(line.drop(2)), color = ink.copy(alpha = .8f), fontSize = size.sp, modifier = Modifier.padding(start = 8.dp))
+                }
+                NOTE_IMG.matches(line) -> {
+                    val c = androidx.compose.ui.platform.LocalContext.current
+                    val name = NOTE_IMG.find(line)!!.groupValues[1]
+                    val bmp = androidx.compose.runtime.remember(name) { NotesMedia.image(c, name) }
+                    if (bmp != null) androidx.compose.foundation.Image(bmp.asImageBitmap(), null, Modifier.fillMaxWidth().heightIn(max = 280.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
                 }
                 line.isBlank() -> Spacer(Modifier.height((size / 2).dp))
                 else -> Text(mdInline(line), color = ink, fontSize = size.sp, modifier = Modifier.fillMaxWidth())
