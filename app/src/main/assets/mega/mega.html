@@ -138,6 +138,7 @@ button,input{font:inherit}button{color:#fff;cursor:pointer}
 .arow{display:flex;gap:8px}
 .act{width:52px;height:52px;border-radius:50%;font-weight:800;font-size:11px;border:1.5px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);opacity:.85;transition:opacity .1s;touch-action:none}
 .act:active{opacity:1}
+.act{display:flex;align-items:center;justify-content:center;color:#fff;padding:0}.act svg{width:24px;height:24px;pointer-events:none}
 /* floating action pad (the default): the A B C and jump buttons are not fixed in the corner, they open in an arc around the finger where it touches the right half of the screen and are chosen by sliding onto one; "fixed" brings the old corner buttons back (pause menu) */
 body.padfloat .actions{position:fixed;left:0;top:0;right:auto;bottom:auto;display:block;width:0;height:0;opacity:0;pointer-events:none;transition:opacity .12s}
 body.padfloat .actions.on{opacity:1}
@@ -1937,6 +1938,50 @@ function key(k){return IN.keys.has(k)}
 function AX(){let x=IN.joyX;if(key("a")||key("arrowleft"))x-=1;if(key("d")||key("arrowright"))x+=1;return clamp(x,-1,1)}
 function AY(){let y=IN.joyY;if(key("w")||key("arrowup"))y-=1;if(key("s")||key("arrowdown"))y+=1;return clamp(y,-1,1)}
 function pressed(k){if(IN.act[k]){IN.act[k]=false;return true}return false}
+/* ---- per-game action buttons: a button is shown only once the running game reads that key, with an icon for its role ---- */
+const ACT_USED=new Set();
+const ACT_ICONS={
+ attack:'<path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/>',
+ fire:'<path d="M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-3 2-4 2-6 1 1 2 2 2 3 1-2 1-5 1-7z"/>',
+ jump:'<path d="M6 14l6-6 6 6M6 19l6-6 6 6"/>',
+ mine:'<path d="M4 8c4-4 12-4 16 0M12 5v15"/><path d="M10 20h4"/>',
+ place:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z M12 12l8-4.5M12 12L4 7.5M12 12v9"/>',
+ cycle:'<path d="M4 12a8 8 0 0 1 14-5l2 2M20 12a8 8 0 0 1-14 5l-2-2M20 4v5h-5M4 20v-5h5"/>',
+ shield:'<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/>',
+ boost:'<path d="M13 2L5 14h6l-1 8 8-12h-6z"/>',
+ gas:'<path d="M12 4v12M6 10l6-6 6 6"/><path d="M6 20h12"/>',
+ brake:'<rect x="6" y="6" width="12" height="12" rx="2"/>',
+ use:'<path d="M8 11V5a2 2 0 0 1 4 0v5m0-2a2 2 0 0 1 4 0v3m0-1a2 2 0 0 1 4 0v4a7 7 0 0 1-7 7h-1a7 7 0 0 1-6-3l-3-5a2 2 0 0 1 3-2l2 2"/>',
+ tap:'<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/>',
+ rotate:'<path d="M20 12a8 8 0 1 1-3-6.3M20 4v5h-5"/>',
+ eat:'<path d="M7 3v8a3 3 0 0 0 6 0V3M10 3v18M17 3c-2 2-2 7 0 9v9"/>',
+ map:'<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z M9 3v15M15 6v15"/>',
+ dash:'<path d="M4 12h10M10 6l6 6-6 6M18 6v12"/>',
+ throw:'<circle cx="16" cy="8" r="3"/><path d="M4 20l9-9"/>',
+ kick:'<circle cx="12" cy="12" r="8"/><path d="M12 4l3 5-3 3-3-3zM12 12l4 4M12 12l-4 4"/>',
+ swap:'<path d="M4 8h14l-4-4M20 16H6l4 4"/>'
+};
+function actRoles(){
+ const m=ACT.mod,g=ACT.mini;
+ if(m&&m.buttons)return m.buttons;if(g&&g.buttons)return g.buttons;
+ const key=ACT.key||"";
+ const FIX={voxel:{a:"mine",b:"place",c:"jump",jump:"cycle"},calradia:{a:"attack",b:"shield",c:"use",jump:"map"},drift3d:{a:"gas",b:"brake",c:"boost",jump:"swap"},fighter:{a:"fire",b:"boost",c:"shield",jump:"swap"},horde:{a:"dash",b:"shield",c:"boost",jump:"swap"}};
+ if(FIX[key])return FIX[key];
+ const aa=(typeof AAA!=="undefined"&&AAA.find(x=>x.id===key))||{};const t=((g&&(g.title+" "+(g.desc||"")+" "+(g.cat||"")))||((aa.title||"")+" "+(aa.tag||"")+" "+(aa.desc||""))).toLowerCase();
+ const has=r=>r.test(t);
+ if(has(/rac|drive|drift|kart|car\b|truck|moto|bike/))return{a:"gas",b:"brake",c:"boost",jump:"swap"};
+ if(has(/shoot|fire|blast|laser|gun|invader|asteroid|tank/))return{a:"fire",b:"boost",c:"shield",jump:"swap"};
+ if(has(/sword|slash|fight|punch|attack|ninja|boxing|brawl|knight|kill/))return{a:"attack",b:"shield",c:"dash",jump:"jump"};
+ if(has(/jump|flap|hop|platform|runner|run\b/))return{a:"jump",b:"dash",c:"use",jump:"jump"};
+ if(has(/football|soccer|kick|ball|golf|basket|tennis|bowl|throw|dart/))return{a:"kick",b:"throw",c:"dash",jump:"jump"};
+ if(has(/tetris|block|rotate|stack/))return{a:"rotate",b:"dash",c:"swap",jump:"jump"};
+ return{a:"tap",b:"use",c:"boost",jump:"jump"};
+}
+function actIcon(r){const d=ACT_ICONS[r];return d?'<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+d+'</svg>':""}
+function actSync(){const roles=actRoles();document.querySelectorAll(".act").forEach(b=>{const k=b.dataset.k,on=ACT_USED.has(k);b.style.display=on?"":"none";if(on){const r=roles[k]||"tap";if(b.dataset.role!==r){b.dataset.role=r;b.innerHTML=actIcon(r)||k.toUpperCase()}}})}
+function actReset(){ACT_USED.clear();actSync()}
+{const raw=IN.act;IN.act=new Proxy(raw,{get(t,k){if(typeof k==="string"&&(k in t)&&!ACT_USED.has(k)&&(ACT.mini||ACT.mod)){ACT_USED.add(k);try{actSync()}catch(e){}}return t[k]}})}
+
 function rewardCoins(n){progress.coins+=n;saveProg();toast("+"+n+" 💰")}
 function rewardRenown(n){progress.renown+=n;saveProg()}
 function completeMini(){if(!ACT.mini)return;
@@ -1976,26 +2021,26 @@ function joyEnd(e){if(joyId===null)return;if(e&&e.pointerId!==joyId)return;joyId
 addEventListener("pointerup",joyEnd);addEventListener("pointercancel",joyEnd);
 document.querySelectorAll(".act").forEach(b=>{const k=b.dataset.k;b.addEventListener("pointerdown",e=>{IN.act[k]=true});b.addEventListener("pointerup",e=>{IN.act[k]=false});b.addEventListener("pointerleave",e=>{IN.act[k]=false})});
 /* ---- floating action pad ---- */
-const padMode=()=>{try{return localStorage.getItem("megaPadMode")||"float"}catch(e){return"float"}};
+const padMode=()=>{try{return localStorage.getItem("megaPadMode2")||"fixed"}catch(e){return"fixed"}};
 function padApply(){document.body.classList.toggle("padfloat",padMode()==="float");const b=$("miniPadBtn");if(b)b.textContent="🎮 Buttons: "+(padMode()==="float"?"around the finger":"fixed")}
 padApply();
-{const pb=$("miniPadBtn");if(pb)pb.addEventListener("click",()=>{try{localStorage.setItem("megaPadMode",padMode()==="float"?"fixed":"float")}catch(e){}padApply()})}
+{const pb=$("miniPadBtn");if(pb)pb.addEventListener("click",()=>{try{localStorage.setItem("megaPadMode2",padMode()==="float"?"fixed":"float")}catch(e){}padApply()})}
 const PAD_AT={b:[-76,-22],a:[-40,-70],jump:[40,-70],c:[76,-22]};
 let padId=null,padCx=0,padCy=0;const padEl=document.querySelector(".actions"),padBtns=[...document.querySelectorAll(".act")];
 function padShow(x,y){
   padCx=Math.max(90,Math.min(innerWidth-90,x));padCy=Math.max(90,Math.min(innerHeight-24,y));
-  padBtns.forEach(b=>{const o=PAD_AT[b.dataset.k]||[0,-70];b.style.transform="translate3d("+(padCx+o[0])+"px,"+(padCy+o[1])+"px,0)";b.classList.remove("hot")});
+  padBtns.forEach(b=>{const o=PAD_AT[b.dataset.k]||[0,-70];b.style.display=ACT_USED.has(b.dataset.k)?"":"none";b.style.transform="translate3d("+(padCx+o[0])+"px,"+(padCy+o[1])+"px,0)";b.classList.remove("hot")});
   padEl.classList.add("on");
 }
 function padHit(e){
-  padBtns.forEach(b=>{const o=PAD_AT[b.dataset.k]||[0,-70],d=Math.hypot(e.clientX-(padCx+o[0]),e.clientY-(padCy+o[1])),on=d<40;IN.act[b.dataset.k]=on;b.classList.toggle("hot",on)});
+  padBtns.forEach(b=>{if(!ACT_USED.has(b.dataset.k))return;const o=PAD_AT[b.dataset.k]||[0,-70],d=Math.hypot(e.clientX-(padCx+o[0]),e.clientY-(padCy+o[1])),on=d<40;IN.act[b.dataset.k]=on;b.classList.toggle("hot",on)});
 }
 function padEnd(e){if(padId===null)return;if(e&&e.pointerId!==padId)return;padId=null;padBtns.forEach(b=>{IN.act[b.dataset.k]=false;b.classList.remove("hot")});padEl.classList.remove("on")}
 addEventListener("pointerdown",e=>{
   if(padMode()!=="float"||padId!==null)return;
   if(!ACT.mini||e.clientX<innerWidth*0.5||e.target.closest("button,.mini-panel,.glass"))return;
   const hub=$("hubScreen");if(hub&&!hub.classList.contains("hidden"))return;
-  padId=e.pointerId;padShow(e.clientX,e.clientY);
+  if(!ACT_USED.size)return;padId=e.pointerId;padShow(e.clientX,e.clientY);
 },true);
 addEventListener("pointermove",e=>{if(e.pointerId===padId)padHit(e)});
 addEventListener("pointerup",padEnd);addEventListener("pointercancel",padEnd);
@@ -41769,7 +41814,7 @@ function launchAAA(key){
  if(key==="warband2"){launchWarband2();return}
  if(window.__threeMissing){toast("three.js CDN failed to load — internet required");return}
  $("gameScreen").classList.remove("hidden");
- ACT.key=key;
+ ACT.key=key;actReset();
  const mod=(window.AAA_MODS&&window.AAA_MODS[key])||(key==="voxel"?Voxel:key==="calradia"?Calradia:key==="drift3d"?Drift3D:key==="spellmerge"?SpellMerge:key==="horde"?Horde:key==="bastion"?Bastion:key==="gravity"?Gravity:key==="bubblewrap"?BubbleWrap:key==="sandgarden"?SandGarden:key==="fidget"?FidgetSpin:key==="slime"?SlimeStretch:key==="zenripple"?ZenRipple:key==="kinetic"?KineticSand:key==="stickyball"?StickyDrop:key==="pottery"?PotteryWheel:key==="inkwater"?InkWater:key==="marblerun"?MarbleRun:key==="popcorn"?PopcornPop:key==="balloon"?BalloonFloat:key==="paintmix"?PaintMix:key==="windchimes"?WindChimes:key==="soapbubbles"?SoapBubbles:key==="snowglobe"?SnowGlobe:key==="koipond"?KoiPond:key==="rainwindow"?RainWindow:key==="ballpit"?BallPit:key==="lavalamp"?LavaLamp:NeonFighter);
  showContainers((key==="voxel"||key==="calradia"||key==="drift3d")?"3d":"2d");
  resize2D();
@@ -41819,7 +41864,7 @@ function miniSetControlHint(g){$("miniModePill").textContent=(g.cat||"ARCADE").t
 })();
 function launchMini(g){
  if(g.engine==="warband2launch"){launchWarband2();return}
- closeModuleInternal(true);$("hubScreen").classList.add("hidden");$("gameScreen").classList.remove("hidden");$("gameScreen").classList.add("mini-active");miniSetOverlay("miniResult",false);miniSetOverlay("miniPause",false);showContainers("2d");resize2D();ACT.mini=g;ACT.key=g.id;MINI_Q={active:true,paused:false,ended:false,start:performance.now(),elapsed:0,g:g,won:false,reward:0,pauseAt:0,pausedTotal:0};progress.played[g.id]=1;saveProg();refreshStats();hudTitle(g.title,g.desc);try{const im=document.createElement("img");im.className="lgimg hudLogo";im.src=window.MegaIcon.url(g,64);$("hudTitle").insertBefore(im,$("hudTitle").firstChild)}catch(e){}miniSetControlHint(g);$("miniProgressFill").style.width="0%";
+ closeModuleInternal(true);$("hubScreen").classList.add("hidden");$("gameScreen").classList.remove("hidden");$("gameScreen").classList.add("mini-active");miniSetOverlay("miniResult",false);miniSetOverlay("miniPause",false);showContainers("2d");resize2D();ACT.mini=g;ACT.key=g.id;actReset();MINI_Q={active:true,paused:false,ended:false,start:performance.now(),elapsed:0,g:g,won:false,reward:0,pauseAt:0,pausedTotal:0};progress.played[g.id]=1;saveProg();refreshStats();hudTitle(g.title,g.desc);try{const im=document.createElement("img");im.className="lgimg hudLogo";im.src=window.MegaIcon.url(g,64);$("hudTitle").insertBefore(im,$("hudTitle").firstChild)}catch(e){}miniSetControlHint(g);$("miniProgressFill").style.width="0%";
  try{ACT.engine=(ENGINES[g.engine]||gameSnake)(g);miniInstallEngine(g)}catch(e){console.error(e);ACT.engine=null;toast("Engine error");goHub()}
  requestAnimationFrame(miniQualityFrame);
 }
@@ -41856,7 +41901,7 @@ function exitWarband(){
   window.__wbReturnCalradia=false;
   $("gameScreen").classList.remove("hidden");
   showContainers("3d");
-  ACT.key="calradia";ACT.mod=Calradia;
+  ACT.key="calradia";ACT.mod=Calradia;actReset();
   Calradia.a=true;
   Calradia.overlay();
   return;
@@ -41865,7 +41910,7 @@ function exitWarband(){
 }
 function closeModuleInternal(toHub){
  if(ACT.engine&&ACT.engine.stop)try{ACT.engine.stop()}catch(e){}
- ACT.engine=null;ACT.mini=null;MINI_Q.active=false;MINI_D.active=false;MINI_Q.paused=false;MINI_Q.ended=true;MOD_PAUSED=false;$("miniPauseBtn").textContent="⏸";miniSetOverlay("miniResult",false);miniSetOverlay("miniPause",false);$("gameScreen").classList.remove("mini-active");
+ ACT.engine=null;ACT.mini=null;actReset();MINI_Q.active=false;MINI_D.active=false;MINI_Q.paused=false;MINI_Q.ended=true;MOD_PAUSED=false;$("miniPauseBtn").textContent="⏸";miniSetOverlay("miniResult",false);miniSetOverlay("miniPause",false);$("gameScreen").classList.remove("mini-active");
  if(ACT.mod){try{ACT.mod.destroy()}catch(e){}ACT.mod=null}
  if($("bladeRoot")&&!$("bladeRoot").classList.contains("hidden")){$("bladeRoot").classList.add("hidden");if(window.__bladeSetPaused)window.__bladeSetPaused(true);if(document.exitPointerLock)document.exitPointerLock()}
  if($("nebulaRoot")&&!$("nebulaRoot").classList.contains("hidden")){$("nebulaRoot").classList.add("hidden");window.__nebulaVisible=false;if(window.__nebulaSetPaused)window.__nebulaSetPaused(true)}
