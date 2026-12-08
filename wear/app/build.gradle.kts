@@ -45,6 +45,8 @@ android {
     }
     buildFeatures { compose = true }
     lint { checkReleaseBuilds = false }
+    // the screenshots of the watch (WatchShots): Robolectric draws each page on a round 454 px screen
+    testOptions { unitTests { isIncludeAndroidResources = true } }
 }
 
 dependencies {
@@ -62,4 +64,10 @@ dependencies {
     // music and video on the watch: the player, and the media session (plays with the screen off, earbuds' buttons)
     implementation("androidx.media3:media3-exoplayer:1.4.1")
     implementation("androidx.media3:media3-session:1.4.1")
+    // the screenshots of every page (a unit test; nothing of it goes into the APK but the test activity of the debug build)
+    testImplementation(platform("androidx.compose:compose-bom:2026.09.00"))
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.16")
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

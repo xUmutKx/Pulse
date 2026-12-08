@@ -1,0 +1,42 @@
+name: Watch screenshots
+# every page of Pulse Watch drawn on a round watch screen (Robolectric), kept as PNGs in the "watch-shots" artifact
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['wear/**', '.github/workflows/watch-shots.yml']
+permissions:
+  contents: read
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: SDK licences
+        run: yes | "$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin | tail -1)/sdkmanager" --licenses > /dev/null || true
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: 9.6.0
+      - name: Draw the pages
+        shell: bash
+        run: |
+          set -o pipefail
+          cd wear
+          gradle :app:testDebugUnitTest --tests '*WatchShots*' --continue -Dorg.gradle.jvmargs='-Xmx5g -Dfile.encoding=UTF-8' --no-daemon 2>&1 | tee ../shots.log || true
+          ls app/build/shots || true
+          test -n "$(ls app/build/shots 2>/dev/null)"
+      - name: Errors as annotations
+        if: failure()
+        run: grep -E '^e: |What went wrong|FAILED|Exception' -A3 shots.log | head -60 | while IFS= read -r l; do echo "::error::$l"; done
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: watch-shots
+          path: |
+            wear/app/build/shots/*.png
+            wear/app/build/reports/tests/
+          if-no-files-found: warn

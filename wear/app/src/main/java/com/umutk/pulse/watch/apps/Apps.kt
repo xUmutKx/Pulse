@@ -19,6 +19,7 @@ object Apps {
         WatchApp("music", "Music", "🎧", "Songs on the watch") { MusicScreen() },
         WatchApp("video", "Video", "🎬", "Videos on the watch") { VideoScreen() },
         WatchApp("youtube", "YouTube", "▶", "Search, play, save to the watch") { YouTubeScreen() },
+        WatchApp("games", "Games", "🎮", "Five games for the round screen") { GameHubScreen() },
         WatchApp("toolkit", "Toolkit", "🧰", "All the small tools") { ToolkitScreen() },
         WatchApp("stopwatch", "Stopwatch", "⏱", "Laps, to the hundredth") { StopwatchScreen() },
         WatchApp("timer", "Timer", "⏲", "Turn the crown to set it") { TimerScreen() },
