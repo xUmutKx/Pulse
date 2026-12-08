@@ -1055,14 +1055,18 @@ fun FullscreenPlayer(state: PlayerState, onExit: () -> Unit) {
                 if (dir == 0 && kotlin.math.abs(dy) > 24.dp.toPx() && dx < kotlin.math.abs(dy) * 0.6f) dir = if (dy > 0) 1 else -1
                 if (dir != 0) {
                     last = (dy * dir).coerceAtLeast(0f)
-                    // only the panel follows the finger (up, or down while it is closed), the video stays where it is
-                    if (!suggestions) pullScope.launch { pullUp.snapTo(last) }
+                    // only the suggestions panel follows an upward finger; a downward one only leaves full screen at the end
+                    if (!suggestions && dir == -1) pullScope.launch { pullUp.snapTo(last) }
                 }
             }
             if (dir != 0) {
-                // the picture never moves: a swipe up or down brings the suggested videos (a swipe down while they show puts them away)
+                // up: the suggested videos; down: they go away when open, otherwise full screen is left at once
                 if (last > need * 0.5f) {
-                    if (suggestions && dir == 1) suggestions = false else suggestions = true
+                    when {
+                        dir == -1 -> suggestions = true
+                        suggestions -> suggestions = false
+                        else -> exitNow()
+                    }
                 }
                 pullScope.launch { pullUp.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 500f)) }
             }

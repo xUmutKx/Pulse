@@ -665,6 +665,13 @@ class PlayerState(private val scope: CoroutineScope) {
                 if (isMusicMode) l.firstOrNull { isMusicTrack(it) && notRecent(it.id) } ?: l.firstOrNull()
                 else l.firstOrNull { it.channel.equals(d.item.channel, ignoreCase = true) } ?: l.firstOrNull()
             } ?: return
+        // a slow line keeps all of itself for the video being watched: the next one is not fetched ahead
+        val slow = runCatching {
+            val cm = YTXTubeApplication.appContext.getSystemService(android.net.ConnectivityManager::class.java)
+            val caps = cm.getNetworkCapabilities(cm.activeNetwork)
+            caps == null || caps.linkDownstreamBandwidthKbps in 1..4000
+        }.getOrDefault(false)
+        if (slow) return
         scope.launch(kotlinx.coroutines.Dispatchers.IO) {
             kotlinx.coroutines.delay(1500) // the opened one goes first
             val info = runCatching { StreamCache.getOrLoad(next.id) }.getOrNull() ?: return@launch

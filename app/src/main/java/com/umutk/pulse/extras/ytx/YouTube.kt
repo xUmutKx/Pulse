@@ -615,11 +615,19 @@ object StreamCache {
      * used to make the tapped video wait behind an unrelated prefetch. Four lanes keep the
      * critical one moving without hammering YouTube.
      */
-    private val prefetcher = Executors.newFixedThreadPool(4)
+    // a slow line: the guesses (next video, a pressed thumbnail, Shorts ahead) piled up in an endless queue, each fetching again and again, and the phone
+    // crawled; now two run at most, eight wait (the oldest guess is dropped for a newer one), and a failed guess pauses guessing for 30 s
+    private val prefetcher = java.util.concurrent.ThreadPoolExecutor(2, 2, 30L, java.util.concurrent.TimeUnit.SECONDS,
+        java.util.concurrent.ArrayBlockingQueue(8), java.util.concurrent.ThreadPoolExecutor.DiscardOldestPolicy()).apply { allowCoreThreadTimeOut(true) }
+    @Volatile private var pauseUntil = 0L
 
     fun prefetch(id: String) {
         if (get(id) != null || inflight.containsKey(id)) return
-        prefetcher.execute { runCatching { getOrLoad(id) } }
+        if (System.currentTimeMillis() < pauseUntil || inflight.size >= 3) return
+        prefetcher.execute {
+            if (System.currentTimeMillis() < pauseUntil || get(id) != null) return@execute
+            runCatching { getOrLoad(id) }.onFailure { pauseUntil = System.currentTimeMillis() + 30_000L }
+        }
     }
 
     fun prefetchAll(ids: Iterable<String>) {
