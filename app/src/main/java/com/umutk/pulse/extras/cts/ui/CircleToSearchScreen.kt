@@ -1103,6 +1103,8 @@ fun CircleToSearchScreen(
     // the picked words' bounds: the sheet opens just under them so they stay readable; the sheet's top can be dragged
     var webSelBounds by remember { mutableStateOf<android.graphics.Rect?>(null) }
     var webSheetTop by remember { mutableStateOf<Float?>(null) }
+    // the picked text's Copy / Select all bar stays up while the results sheet opens; it goes once the sheet itself is touched (a tap or a drag)
+    var webTouched by remember { mutableStateOf(false) }
     // every text search made in CTS is kept in its history (on by default)
     LaunchedEffect(webSearchQuery) { webSearchQuery?.let { CtsHistory.add(context, it) } }
     // a new picture (uploaded or taken) ends the text search of the old one: its sheet and its picked words do not come back
@@ -2196,6 +2198,8 @@ fun CircleToSearchScreen(
             isTranslatorMode = false
             return@BackHandler
         }
+        // picked text (its results sheet already closed by the first back): the second back leaves Circle to Search
+        if (wordSelected && selectedBitmap == null) { onClose(); return@BackHandler }
         val currentWebView = webViews[selectedEngine]
         if (currentWebView != null && currentWebView.canGoBack()) {
             currentWebView.goBack()
@@ -3053,7 +3057,7 @@ fun CircleToSearchScreen(
                                     }
                                 },
                                 clearSelectionSignal = wordSelectionClearSignal,
-                                showMenu = webSearchQuery == null && selectedBitmap == null,
+                                showMenu = (webSearchQuery == null || webSearchEngine == null || !webTouched) && selectedBitmap == null,
                                 // Long-press a word to anchor, drag to extend — the circle
                                 // drag must not fire for the same touch once anchored.
                                 longPressDrag = true,
@@ -3072,6 +3076,7 @@ fun CircleToSearchScreen(
                                     webMerged = webMergedLayout == "own"
                                     webOthersOff = !uiPreferences.getOthersOn()
                                     webSheetTop = null
+                                    webTouched = false
                                     webSearchQuery = query
                                     // the merged tab opens first with its own pages; a single source's tab loads when it is picked
                                     val first = webSearchEngines.firstOrNull() ?: com.umutk.pulse.extras.cts.data.privacyEngineForText(query)
@@ -4223,7 +4228,8 @@ fun CircleToSearchScreen(
             // when there is nothing left to go back to.
             BackHandler {
                 val currentWebView = webSearchEngine?.let { webSearchViews[it] }
-                if (currentWebView != null && currentWebView.canGoBack()) {
+                // the search's own redirects are no steps: back goes through the pages only after the sheet was used (a link opened in it)
+                if (webTouched && currentWebView != null && currentWebView.canGoBack()) {
                     currentWebView.goBack()
                 } else {
                     webSearchEngine = null
@@ -4233,6 +4239,7 @@ fun CircleToSearchScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .zIndex(2900f)
+                    .pointerInput(Unit) { awaitPointerEventScope { while (true) { val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial); if (e.changes.any { it.pressed }) webTouched = true } } }
                     .pointerInput(Unit) { detectTapGestures { webSearchEngine = null } },
             ) {
                 val density = androidx.compose.ui.platform.LocalDensity.current
