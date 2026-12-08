@@ -35,7 +35,7 @@ object HomeKeeper {
         Thread {
             runCatching {
                 val P = com.umutk.pulse.extras.blackout.Privilege
-                if (P.mode == P.Mode.None) return@runCatching
+                if (P.mode == com.umutk.pulse.extras.blackout.Privilege.Mode.None && P.detect() == com.umutk.pulse.extras.blackout.Privilege.Mode.None) return@runCatching
                 val comp = app.packageName + "/" + LauncherActivity::class.java.name
                 if (android.os.Build.VERSION.SDK_INT >= 29) P.run("cmd role add-role-holder --user 0 android.app.role.HOME ${app.packageName} 0 || cmd role add-role-holder android.app.role.HOME ${app.packageName}")
                 if (!isHome(app)) P.run("cmd package set-home-activity --user 0 $comp || cmd package set-home-activity $comp")

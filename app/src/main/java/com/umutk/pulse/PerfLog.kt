@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -258,11 +259,43 @@ fun PerfLogPage() {
                     runCatching { ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, bg.take(90_000)), "Pulse background report").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                 }
             }
-            if (bg.isNotEmpty()) androidx.compose.foundation.text.selection.SelectionContainer { Text(bg, color = T.sub, fontSize = 10.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(top = 8.dp)) }
+            if (bg.isNotEmpty()) {
+                // one fold per part of the report (battery, services, ...): the first two are open, the long system dumps stay closed
+                val parts = remember(bg) { reportParts(bg) }
+                parts.forEachIndexed { i, (title, body) -> ReportFold(title, body, i < 2) }
+            }
         }
         if (lines.isEmpty()) Text(if (on) tr("Nothing yet: use the app for a while, then refresh", "Henüz yok: bir süre kullan, sonra yenile") else tr("The log is off", "Kayıt kapalı"), color = T.sub, fontSize = 13.sp)
         else PCard(Modifier.fillMaxWidth()) {
-            Text(lines.joinToString("\n"), color = T.sub, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
+            ReportFold(tr("Latest", "Son kayıtlar") + " · " + minOf(lines.size, 30), lines.take(30).joinToString("\n"), true)
+            if (lines.size > 30) ReportFold(tr("Older", "Daha eski") + " · " + (lines.size - 30), lines.drop(30).joinToString("\n"), false)
+        }
+    }
+}
+
+/** The report cut at its "== title ==" lines; the text before the first one is the head. */
+private fun reportParts(t: String): List<Pair<String, String>> {
+    val out = ArrayList<Pair<String, String>>()
+    var title = "Pulse"; val body = StringBuilder()
+    for (l in t.lines()) {
+        val m = Regex("^== (.+) ==$").find(l.trim())
+        if (m != null) { if (body.isNotBlank()) out += title to body.toString().trim(); title = m.groupValues[1]; body.clear() } else body.append(l).append('\n')
+    }
+    if (body.isNotBlank()) out += title to body.toString().trim()
+    return out
+}
+
+@Composable
+private fun ReportFold(title: String, body: String, open0: Boolean) {
+    var open by remember(title) { mutableStateOf(open0) }
+    Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+        Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, color = T.text, fontSize = 13.sp, modifier = Modifier.weight(1f))
+            Text(body.lines().size.toString(), color = T.sub, fontSize = 11.sp, modifier = Modifier.padding(end = 6.dp))
+            PIcon("chevron", T.sub, 18.dp, Modifier.graphicsLayer { rotationZ = if (open) 180f else 0f })
+        }
+        if (open) androidx.compose.foundation.text.selection.SelectionContainer {
+            Text(body, color = T.sub, fontSize = 10.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(bottom = 4.dp))
         }
     }
 }

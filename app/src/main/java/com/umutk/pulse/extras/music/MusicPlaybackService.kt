@@ -189,6 +189,8 @@ class MusicPlaybackService : MediaSessionService() {
             com.umutk.pulse.widgets.music.LyricsWidget.refresh(this)
         }.also { it.start() }
         live = this
+        // started (or bound by a widget, the launcher or the lock screen) but nothing plays: it does not stay for hours; two minutes later it ends unless music started
+        idleHandler.postDelayed(idleStop, 2 * 60_000L)
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session

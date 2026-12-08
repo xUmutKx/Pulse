@@ -393,7 +393,9 @@ class CoverAccessibilityService : android.accessibilityservice.AccessibilityServ
             // the launcher (another process) asks for a system action: lock the screen, open the notification shade
             if (i.action == "com.umutk.pulse.action.GLOBAL") { performGlobalAction(i.getIntExtra("g", 0)); return }
             // the screen went off: the cover can stand in for the always-on display
-            if (i.action == Intent.ACTION_SCREEN_OFF) { CoverService.onScreenOff(this@CoverAccessibilityService); return }
+            if (i.action == Intent.ACTION_SCREEN_OFF) { tick.removeCallbacks(idleCheck); CoverService.onScreenOff(this@CoverAccessibilityService); return }
+            // the idle count only runs while the screen is on: with it off the service does not wake the phone every few seconds
+            if (i.action == Intent.ACTION_SCREEN_ON) { tick.removeCallbacks(idleCheck); tick.postDelayed(idleCheck, 3000) }
             if (i.action == Intent.ACTION_SCREEN_ON) { com.umutk.pulse.extras.lyrics.LockLyricsOverlay.screenOnAt = android.os.SystemClock.elapsedRealtime(); com.umutk.pulse.extras.lyrics.LockLyricsOverlay.suppressed = false; lastTouch = android.os.SystemClock.uptimeMillis(); lastTrigger = false }
             autoCheck()
             // the charger plugged in: the animation of the cover's setting plays over everything (the cover, if it starts, is under it); with the screen off it waits for the screen
@@ -416,6 +418,7 @@ class CoverAccessibilityService : android.accessibilityservice.AccessibilityServ
         override fun run() {
             val now = android.os.SystemClock.uptimeMillis()
             val sec = StandByPrefs.idleSec(this@CoverAccessibilityService)
+            touchEvents(sec > 0)
             if (StandBy.showing) lastTouch = now
             else if (sec > 0 && now - lastTouch >= sec * 1000L) {
                 val pm = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
@@ -424,9 +427,24 @@ class CoverAccessibilityService : android.accessibilityservice.AccessibilityServ
                 lastTouch = now
             }
             // the charger and the turn are looked at every few seconds too: a broadcast alone missed a phone that was laid down sideways after it was plugged in
-            runCatching { val pm = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager; if (pm.isInteractive) autoCheck() }
+            val on = runCatching { (getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isInteractive }.getOrDefault(true)
+            if (!on) return
+            runCatching { autoCheck() }
             // nothing to watch (no idle time, no charger trigger): look again only once a minute, a setting turned on is seen within it
             tick.postDelayed(this, if (sec > 0 || StandByPrefs.autoCharge(this@CoverAccessibilityService)) 3000L else 60_000L)
+        }
+    }
+
+    // the touch start/end events come only while the idle trigger is on: without it every touch on the phone would wake this service for nothing
+    private var touchOn: Boolean? = null
+    private fun touchEvents(on: Boolean) {
+        if (touchOn == on) return
+        runCatching {
+            val i = serviceInfo ?: return
+            val t = android.view.accessibility.AccessibilityEvent.TYPE_TOUCH_INTERACTION_START or android.view.accessibility.AccessibilityEvent.TYPE_TOUCH_INTERACTION_END
+            i.eventTypes = if (on) i.eventTypes or t else i.eventTypes and t.inv()
+            serviceInfo = i
+            touchOn = on
         }
     }
 

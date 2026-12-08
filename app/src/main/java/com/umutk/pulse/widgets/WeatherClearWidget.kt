@@ -54,7 +54,9 @@ class WeatherClearWidget : PulseWidget() {
         val app = ctx.applicationContext
         if (intent.action == ACTION_MINUTE) {
             // the clock moves with the minute: the widgets are drawn again from the saved forecast on the widget thread (no network, nothing on the main thread)
-            WidgetAsync.run(this) {
+            // the screen is off: nobody sees the clock, it is drawn again the minute the screen is on
+            if (!(app.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isInteractive) return
+            WidgetAsync.run(this, "weather_minute") {
                 val mgr = AppWidgetManager.getInstance(app)
                 val ids = mgr.getAppWidgetIds(ComponentName(app, WeatherClearWidget::class.java))
                 if (ids.isEmpty()) app.getSystemService(AlarmManager::class.java)?.cancel(minutePending(app))

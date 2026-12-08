@@ -279,7 +279,7 @@ class LiveLyricsTicker(private val ctx: Context, private val engine: MusicPlayer
                 // a line must reach the notification as it is sung: twice a second while playing, five times a second for the lock screen lyrics
                 val lockLyrics = LiveLyrics.lockScreen(ctx) && engine.state.value.isPlaying && lockedNow()
                 // screen off: nobody sees the line, so nothing is redrawn (battery); it catches up at once when the screen comes on
-                delay(if (!pm.isInteractive) 3_000L else if (lockLyrics) 200L else if (engine.state.value.isPlaying) 500L else 2_000L)
+                delay(if (!pm.isInteractive) (if (engine.state.value.isPlaying) 3_000L else 30_000L) else if (lockLyrics) 200L else if (engine.state.value.isPlaying) 500L else 2_000L)
             }
         }
     }

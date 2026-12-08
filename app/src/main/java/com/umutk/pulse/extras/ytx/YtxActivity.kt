@@ -179,6 +179,17 @@ class YtxActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         YtxLook.apply()
+        idle.removeCallbacks(sleep)
+        if (timersPaused) { timersPaused = false; runCatching { android.webkit.WebView(this).apply { resumeTimers(); destroy() } } }
+    }
+
+    // in the background with nothing playing the page's scripts (the token page, ads of the web player) stop after a minute: the system logged the ytx process using a whole core there
+    private val idle = android.os.Handler(android.os.Looper.getMainLooper())
+    private var timersPaused = false
+    private val sleep = Runnable {
+        if (playerHolder?.isPlaying == true || isInPictureInPictureMode) return@Runnable
+        timersPaused = true
+        runCatching { android.webkit.WebView(this).apply { pauseTimers(); destroy() } }
     }
 
     override fun onResume() {
@@ -202,6 +213,7 @@ class YtxActivity : ComponentActivity() {
         super.onStop()
         shortsPlayerHolder?.pause()
         stoppedAt = android.os.SystemClock.elapsedRealtime()
+        idle.removeCallbacks(sleep); idle.postDelayed(sleep, 60_000L)
     }
 
     // back after a while away (not a moment in another screen of Pulse or the share sheet): YTXTube opens on Home, not on the page it was left on
