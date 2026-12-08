@@ -425,7 +425,8 @@ class CoverAccessibilityService : android.accessibilityservice.AccessibilityServ
             }
             // the charger and the turn are looked at every few seconds too: a broadcast alone missed a phone that was laid down sideways after it was plugged in
             runCatching { val pm = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager; if (pm.isInteractive) autoCheck() }
-            tick.postDelayed(this, 3000)
+            // nothing to watch (no idle time, no charger trigger): look again only once a minute, a setting turned on is seen within it
+            tick.postDelayed(this, if (sec > 0 || StandByPrefs.autoCharge(this@CoverAccessibilityService)) 3000L else 60_000L)
         }
     }
 

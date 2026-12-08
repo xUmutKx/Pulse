@@ -202,6 +202,9 @@ internal class StandByOwner : LifecycleOwner, SavedStateRegistryOwner {
     override val savedStateRegistry: SavedStateRegistry get() = ctl.savedStateRegistry
     fun start() { ctl.performRestore(Bundle()); reg.currentState = Lifecycle.State.RESUMED }
     fun stop() { reg.currentState = Lifecycle.State.DESTROYED }
+    /** Hidden window: below STARTED, Compose pauses its frame clock, so endless animations stop drawing while nothing is seen. */
+    fun pause() { if (reg.currentState.isAtLeast(Lifecycle.State.STARTED)) reg.currentState = Lifecycle.State.CREATED }
+    fun resume() { if (reg.currentState != Lifecycle.State.DESTROYED) reg.currentState = Lifecycle.State.RESUMED }
 }
 
 /** The advanced cover window: a full-screen black overlay that swipes between the chosen pages; a double tap closes it. */

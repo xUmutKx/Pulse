@@ -1283,6 +1283,9 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         stopShotWatch()
         CtsGuard.restore(this)
         super.onWindowHidden(); backToKeys(); st.floatArmed = false
+        // the keyboard's lifecycle stops with its window: its frame clock pauses, the RGB glow, the caret and the other endless animations no longer
+        // draw 60 frames a second behind the other apps all day (the lifecycle stayed RESUMED and they ran on, the main drain on the battery)
+        owner?.pause()
         mirrorPrefs()
         // the touch area is asked again at once: a hidden keyboard takes no touches
         runCatching { window.window?.decorView?.requestLayout() }
@@ -1302,6 +1305,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
 
     override fun onWindowShown() {
         kbUp = true
+        owner?.resume()
         // the copied text: away for over a minute, it is gone; otherwise it stays ten more seconds with the keyboard up
         if (quickClip != null && !quickPinned) { if (SystemClock.uptimeMillis() - quickAt > 180_000L) { quickClip = null; quickDeadline = 0L } else armQuick() }
         applyCtsBlock()
