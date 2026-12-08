@@ -491,20 +491,51 @@ private fun KeyboardSettingsBody(back: () -> Unit) {
             Switch(tr("Corner swipes", "Köşe kaydırmaları"), tr("Swipe a letter toward a corner for the symbol or key written there (Esc, Tab, Copy ...). Turns swipe typing off", "Harfi köşesine kaydırınca orada yazan sembol ya da tuş çalışır (Esc, Tab, Kopyala ...). Kaydırarak yazmayı kapatır"), KeyboardPrefs.corners) { KeyboardPrefs.corners = it; save() }
             if (KeyboardPrefs.corners) Switch(tr("Symbols on the corners", "Köşelerde semboller"), tr("The small labels around each letter", "Her harfin çevresindeki küçük yazılar"), KeyboardPrefs.cornerHints) { KeyboardPrefs.cornerHints = it; save() }
             Text(tr("Assign your own result to a key and swipe direction. Use @copy, @paste, or another key action for commands.", "Bir tuş ve kaydırma yönü için kendi sonucunu ata. Komutlar için @copy, @paste veya başka bir tuş işlemi kullan."), color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                PField(cornerKeyText, { cornerKeyText = it.filter(Char::isLetterOrDigit).take(1).lowercase() }, tr("Key", "Tuş"), Modifier.weight(1f))
-                PField(cornerValue, { cornerValue = it; cornerNote = "" }, tr("Text or @action", "Metin veya @işlem"), Modifier.weight(2f))
-            }
-            val cornerDirections = listOf("nw" to 45f, "n" to 90f, "ne" to 135f, "w" to 0f, "e" to 180f, "sw" to 315f, "s" to 270f, "se" to 225f)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                cornerDirections.forEach { (id, rotation) ->
-                    val selected = cornerDirection == id
-                    Box(Modifier.size(32.dp).clip(RoundedCornerShape(9.dp))
-                        .background(if (selected) T.accent else T.sub.copy(alpha = .12f))
-                        .clickable { cornerDirection = id }, contentAlignment = Alignment.Center) {
-                        PIcon("back", if (selected) T.bg else T.text, 16.dp, Modifier.graphicsLayer(rotationZ = rotation))
+            // the keyboard itself to pick the key: a tap opens that key big, with its eight directions around it (what each one gives now)
+            val rowsK = listOf("1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm")
+            Column(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).background(T.sub.copy(alpha = .08f)).padding(4.dp)) {
+                rowsK.forEach { row ->
+                    Row(Modifier.fillMaxWidth().padding(horizontal = ((10 - row.length) * 8).dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        row.forEach { ch ->
+                            val on = cornerKeyText == ch.toString()
+                            val has = KeyCorners.of(ch.toString())?.slots?.isNotEmpty() == true
+                            Box(Modifier.weight(1f).padding(vertical = 2.dp).height(34.dp).clip(RoundedCornerShape(6.dp))
+                                .background(if (on) T.accent else T.panel).clickable { cornerKeyText = ch.toString(); cornerNote = "" }, contentAlignment = Alignment.Center) {
+                                Text(ch.toString(), color = if (on) T.bg else T.text, fontSize = 15.sp)
+                                // a dot: the key has corner swipes
+                                if (has) Box(Modifier.align(Alignment.TopEnd).padding(3.dp).size(4.dp).clip(RoundedCornerShape(2.dp)).background(if (on) T.bg else T.accent))
+                            }
+                        }
                     }
                 }
+            }
+            if (cornerKeyText.length == 1) {
+                val cc = KeyCorners.of(cornerKeyText)
+                val grid = listOf(listOf("nw", "n", "ne"), listOf("w", "", "e"), listOf("sw", "s", "se"))
+                fun now(d: String) = when (d) { "nw" -> cc?.nw; "n" -> cc?.n; "ne" -> cc?.ne; "w" -> cc?.w; "e" -> cc?.e; "sw" -> cc?.sw; "s" -> cc?.s; "se" -> cc?.se; else -> null }.orEmpty()
+                val arrow = mapOf("nw" to 45f, "n" to 90f, "ne" to 135f, "w" to 0f, "e" to 180f, "sw" to 315f, "s" to 270f, "se" to 225f)
+                // the key, big: its letter in the middle, the eight directions around it
+                Box(Modifier.fillMaxWidth().padding(top = 10.dp), contentAlignment = Alignment.Center) {
+                    Column(Modifier.size(216.dp).clip(RoundedCornerShape(22.dp)).background(T.panel).border(1.dp, T.sub.copy(alpha = .25f), RoundedCornerShape(22.dp)).padding(6.dp)) {
+                        grid.forEach { r ->
+                            Row(Modifier.weight(1f)) {
+                                r.forEach { d ->
+                                    Box(Modifier.weight(1f).fillMaxHeight().padding(3.dp).clip(RoundedCornerShape(12.dp))
+                                        .then(if (d.isEmpty()) Modifier else Modifier.background(if (cornerDirection == d) T.accent else T.sub.copy(alpha = .10f)).clickable { cornerDirection = d; cornerValue = now(d); cornerNote = "" }),
+                                        contentAlignment = Alignment.Center) {
+                                        if (d.isEmpty()) Text(cornerKeyText, color = T.text, fontSize = 34.sp, fontWeight = FontWeight.Medium)
+                                        else {
+                                            val v = now(d); val sel = cornerDirection == d
+                                            if (v.isNotEmpty()) Text(KeyCorners.show(v), color = if (sel) T.bg else T.text, fontSize = if (KeyCorners.show(v).length > 2) 11.sp else 16.sp, maxLines = 1)
+                                            else PIcon("back", (if (sel) T.bg else T.sub).copy(alpha = .6f), 14.dp, Modifier.graphicsLayer(rotationZ = arrow[d] ?: 0f))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                PField(cornerValue, { cornerValue = it; cornerNote = "" }, tr("Text or @action", "Metin veya @işlem"), Modifier.fillMaxWidth().padding(top = 8.dp))
             }
             if (cornerNote.isNotEmpty()) Text(cornerNote, color = T.sub, fontSize = 12.sp)
             PButton(tr("Add swipe shortcut", "Kaydırma kısayolu ekle"), compact = true, modifier = Modifier.padding(top = 6.dp)) {
