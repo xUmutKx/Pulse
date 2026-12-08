@@ -39397,6 +39397,8 @@ window.__AG_puzzle = (function () {
 
 window.__AG_PACKS=[window.__AG_action,window.__AG_ajan5_batch,window.__AG_ajan5_packs3,window.__AG_bigB,window.__AG_fix_00,window.__AG_fix_01,window.__AG_fix_02,window.__AG_fix_03,window.__AG_fix_04,window.__AG_fix_05,window.__AG_fix_06,window.__AG_fix_07,window.__AG_fix_08,window.__AG_fix_09,window.__AG_fix_10,window.__AG_fix_11,window.__AG_fix_12,window.__AG_fix_13,window.__AG_fix_14,window.__AG_fix_15,window.__AG_fix_16,window.__AG_fix_17,window.__AG_fix_18,window.__AG_fix_19,window.__AG_new_01,window.__AG_new_02,window.__AG_new_03,window.__AG_new_04,window.__AG_new_05,window.__AG_new_06,window.__AG_new_07,window.__AG_new_08,window.__AG_new_09,window.__AG_new_10,window.__AG_new_11,window.__AG_new_12,window.__AG_new_13,window.__AG_new_14,window.__AG_new_15,window.__AG_new_16,window.__AG_new_17,window.__AG_new_18,window.__AG_new_19,window.__AG_new_20,window.__AG_puzzle];
 (function(){for(const r of window.__AG_PACKS){if(!r)continue;Object.assign(ENGINES,r.engines||{});for(const m of (r.minis||[])){const i=MINIS.findIndex(x=>x.id===m.id);if(i>=0)MINIS[i]=Object.assign({},MINIS[i],m);else MINIS.push(m)}}})();
+/* mindless fidget toys are dropped from the shelf; the few with a real goal stay */
+{const KEEP=new Set("Fruit Slice|Domino Chain|Card Match|Color Sorter|Untangle|Light Tracker|Rain Bucket|Bell Sequence|Switch Sequence|Lock Dial|Mix Colors|Symmetry Drawing".split("|"));for(let i=MINIS.length-1;i>=0;i--)if(MINIS[i].cat==="STRESS"&&!KEEP.has(MINIS[i].title))MINIS.splice(i,1)}
 /* ===== AGENT PACKS END ===== */
 
 
