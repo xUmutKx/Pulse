@@ -2593,7 +2593,7 @@ function cxOrb(x,y,r,col,glow){if(glow){ctx2d.save();ctx2d.shadowColor=col;ctx2d
  const g=ctx2d.createRadialGradient(x-r*.35,y-r*.4,r*.1,x,y,r);g.addColorStop(0,cxMix(col,.65));g.addColorStop(.45,col);g.addColorStop(1,cxMix(col,-.5));ctx2d.fillStyle=g;ctx2d.beginPath();ctx2d.arc(x,y,r,0,6.283);ctx2d.fill();
  ctx2d.fillStyle="rgba(255,255,255,.55)";ctx2d.beginPath();ctx2d.ellipse(x-r*.3,y-r*.42,r*.28,r*.16,-.6,0,6.283);ctx2d.fill()}
 function cxPanel(x,y,w,h,r){rect(x,y,w,h,"rgba(255,255,255,.05)",r||12);ctx2d.strokeStyle="rgba(255,255,255,.1)";ctx2d.lineWidth=1;ctx2d.beginPath();if(ctx2d.roundRect)ctx2d.roundRect(x+.5,y+.5,w-1,h-1,r||12);else ctx2d.rect(x,y,w,h);ctx2d.stroke()}
-function cxLayout(cols,rows,o){o=o||{};const top=o.top==null?112:o.top,bot=o.bot==null?H()-130:o.bot,pad=o.pad==null?14:o.pad;const s=Math.max(10,Math.min(o.max||64,(W()-pad*2)/cols,(bot-top)/rows));return{s,ox:(W()-s*cols)/2,oy:top+Math.max(0,(bot-top-s*rows)/2)}}
+function cxLayout(cols,rows,o){o=o||{};const land=W()>H()*1.15;/* landscape: the board uses the whole height like Tetris (the controls sit beside it) */const top=land?Math.min(112,o.top==null?112:o.top):(o.top==null?112:o.top),bot=land?H()-8:(o.bot==null?H()-130:o.bot),pad=o.pad==null?14:o.pad;const s=Math.max(10,Math.min(o.max||64,(W()-pad*2)/cols,(bot-top)/rows));return{s,ox:(W()-s*cols)/2,oy:top+Math.max(0,(bot-top-s*rows)/2)}}
 function cxFx(){const P=[],T=[];let sh=0;return{
  burst(x,y,c,n,spd,g){n=n||12;spd=spd||160;for(let i=0;i<n;i++){const a=rand(0,6.283),v=rand(spd*.3,spd),l=rand(.4,.9);P.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:l,max:l,r:rand(1.5,4),c:c||C.cyan,g:g||0})}},
  float(s,x,y,c,sz){T.push({s:String(s),x,y,c:c||"#fff",sz:sz||18,life:1})},
@@ -2717,8 +2717,9 @@ function game2048(g){
   pointer(x,y){const k=bar.hit(x,y);if(k==="restart"){restart();cxSnd("tap")}else if(k==="undo"&&undoStack.length&&!over){const s=undoStack.pop();load(s.g,s.score);anim=0;cxSnd("tap")}else if(k==="hint")hint()},
   draw(){cxBG("#10131f","#05060b");fx.begin();const lay=cxLayout(N,N,{top:176,max:92}),s=lay.s,ox=lay.ox,oy=lay.oy;
    bar.items[0].off=!undoStack.length;bar.draw();
-   cxPanel(ox-8,74+40,s*1.6,46,10);text("SCORE",ox-8+s*.8,74+40+16,10,"#8fa3c8","center",800);text(score,ox-8+s*.8,74+40+38,18,"#fff","center",900);
-   cxPanel(ox+s*4+8-s*1.6,74+40,s*1.6,46,10);text("BEST",ox+s*4+8-s*.8,74+40+16,10,"#8fa3c8","center",800);text(best,ox+s*4+8-s*.8,74+40+38,18,C.gold,"center",900);
+   {const ld=W()>H()*1.15,pw=Math.max(s*1.6,96),ax=ld?ox-24-pw:ox-8,bx=ld?ox+s*4+24:ox+s*4+8-pw,py=ld?oy:114;
+   cxPanel(ax,py,pw,46,10);text("SCORE",ax+pw/2,py+16,10,"#8fa3c8","center",800);text(score,ax+pw/2,py+38,18,"#fff","center",900);
+   cxPanel(bx,py,pw,46,10);text("BEST",bx+pw/2,py+16,10,"#8fa3c8","center",800);text(best,bx+pw/2,py+38,18,C.gold,"center",900);}
    rect(ox-8,oy-8,s*4+16,s*4+16,"rgba(0,0,0,.5)",16);for(let r=0;r<N;r++)for(let c=0;c<N;c++)rect(ox+c*s+4,oy+r*s+4,s-8,s-8,"rgba(255,255,255,.055)",s*.12);
    const p=anim>0?cxOut(1-anim/.13):1;
    const ord=tiles.slice().sort((a,b)=>(a.dead?0:1)-(b.dead?0:1));
@@ -2726,7 +2727,7 @@ function game2048(g){
     if(t.dead&&p>=1)continue;const col=COLS[t.v]||"#ffffff";ctx2d.save();if(t.v>=128){ctx2d.shadowColor=col;ctx2d.shadowBlur=14+(t.v>=1024?10:0)}
     cxTile(x-w/2,y-w/2-2,w,w,col,s*.12,3);ctx2d.restore();text(t.v,x,y+w*.05+s*.1,(t.v<100?s*.42:t.v<1000?s*.34:s*.27)*sc,t.v<8?"#06101c":"#fff","center",900)}
    if(hintDir>=0){const a=[[-1,0],[1,0],[0,-1],[0,1]][hintDir],cx=W()/2,cy=oy+s*4+22;const pu=.5+.5*Math.sin(performance.now()/160);text(["◀ LEFT","RIGHT ▶","▲ UP","▼ DOWN"][hintDir],cx,cy+6,16,"rgba(255,227,110,"+(.5+pu*.5)+")","center",900)}
-   fx.draw();fx.end();text("Swipe or use the arrow keys to merge",W()/2,H()-82,10,"#7e8aa3","center",600)},
+   fx.draw();fx.end()},
   stop(){}}}
 function gameStack(g){let blocks=[{x:W()/2-55,y:H()-145,w:110,c:C.cyan}],cur={x:10,y:H()-170,w:110,v:280,c:C.pink},dir=1,score=0,combo=0,camY=0,shake=0,parts=[];
  return{update(dt){
