@@ -64,8 +64,52 @@ object LockLyricsOverlay {
     fun maybeLift() { if (suppressed && android.os.SystemClock.elapsedRealtime() - suppressedAt > 30_000L) suppressed = false }
 
     /** Shows the window (or updates its lines): the one sung and [upcoming] after it. Returns false when no window can be drawn (no accessibility layer, no overlay permission). */
+    // ---- its own watch: the player's state can stay "playing" when the sound stopped (Bluetooth headphones taken off), so the window
+    // checks the phone's audio itself: 30 s with no music playing, or the phone unlocked, and it goes (and stays away until music plays again)
+    private val watch = android.os.Handler(android.os.Looper.getMainLooper())
+    private var quietSince = 0L
+    @Volatile private var quietHidden = false
+    private var unlockRx: android.content.BroadcastReceiver? = null
+    private var watchCtx: Context? = null
+    private fun musicOn(app: Context): Boolean =
+        runCatching { (app.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).isMusicActive }.getOrDefault(true)
+    private fun lockedNow(app: Context): Boolean =
+        runCatching { (app.getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager).isKeyguardLocked }.getOrDefault(true)
+    private val tick = object : Runnable {
+        override fun run() {
+            val app = watchCtx ?: return
+            if (box == null) return
+            val t = android.os.SystemClock.elapsedRealtime()
+            if (!lockedNow(app)) { hide(app); return }
+            if (musicOn(app)) quietSince = 0L else if (quietSince == 0L) quietSince = t
+            if (quietSince != 0L && t - quietSince > 30_000L) { quietHidden = true; hide(app); return }
+            watch.postDelayed(this, 2000L)
+        }
+    }
+    private fun startWatch(app: Context) {
+        watchCtx = app; quietSince = 0L
+        watch.removeCallbacks(tick); watch.postDelayed(tick, 2000L)
+        if (unlockRx == null) {
+            val rx = object : android.content.BroadcastReceiver() { override fun onReceive(c: Context, i: android.content.Intent) { hide(app) } }
+            runCatching {
+                val f = android.content.IntentFilter(android.content.Intent.ACTION_USER_PRESENT)
+                if (android.os.Build.VERSION.SDK_INT >= 33) app.registerReceiver(rx, f, Context.RECEIVER_NOT_EXPORTED) else app.registerReceiver(rx, f)
+                unlockRx = rx
+            }
+        }
+    }
+    private fun stopWatch() {
+        watch.removeCallbacks(tick)
+        val app = watchCtx; val rx = unlockRx
+        if (app != null && rx != null) runCatching { app.unregisterReceiver(rx) }
+        unlockRx = null
+    }
+
     fun show(ctx: Context, current: String, upcoming: List<String>, sung: Int = -1): Boolean {
         val app = ctx.applicationContext
+        // put away for silence: back only when music really plays again (true: nothing to fall back to)
+        if (quietHidden) { if (musicOn(app)) quietHidden = false else return true }
+        if (!lockedNow(app)) { hide(app); return true }
         val want = LiveLyrics.lockLines(app) - 1
         // the number of lines changed in the settings: the window is made again with that many
         if (box != null && more.size != want) hide(app)
@@ -163,10 +207,12 @@ object LockLyricsOverlay {
         }
         if (runCatching { wm.addView(l, lp) }.isFailure) return false
         box = l; now = a; next = made.firstOrNull(); more.clear(); more.addAll(made); host = base
+        startWatch(app)
         return true
     }
 
     fun hide(ctx: Context) {
+        stopWatch()
         val v = box ?: return
         runCatching { ((host ?: ctx.applicationContext).getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeView(v) }
         box = null; now = null; next = null; more.clear(); host = null; params = null
