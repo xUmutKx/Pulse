@@ -820,7 +820,8 @@ internal object MegaGames {
     }
 
     fun open(c: Context, pkg: String) {
-        val it = LIST.firstOrNull { PREFIX + it.id == pkg } ?: return
+        // an old shortcut of a game that is now a skin of a merged one still starts it (the page finds the skin by its old id)
+        val it = LIST.firstOrNull { PREFIX + it.id == pkg } ?: (CURATED + EXTRA).firstOrNull { PREFIX + it.id == pkg } ?: return
         runCatching { c.startActivity(Intent(c, MegaGameActivity::class.java).putExtra("id", it.id).putExtra("big", it.big).apply { if (c !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }) }
     }
 }

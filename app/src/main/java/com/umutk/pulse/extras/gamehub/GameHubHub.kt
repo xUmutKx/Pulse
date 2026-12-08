@@ -364,8 +364,19 @@ internal fun setGameHidden(c: Context, pkg: String, hide: Boolean, quiet: Boolea
 
 /** A shortcut of the game for the home screen: a tap starts it through [GameLaunch], which shows a hidden game for its start. */
 internal fun pinGame(c: Context, pkg: String): Boolean {
-    val name = prefs(c).getString("name_$pkg", null) ?: runCatching { c.packageManager.let { it.getApplicationLabel(it.getApplicationInfo(pkg, 0)).toString() } }.getOrDefault(pkg)
-    val bmp = runCatching { android.graphics.BitmapFactory.decodeFile(iconFile(c, pkg).path) }.getOrNull()
+    val live = MegaGames.isMega(pkg) || HtmlGames.isHtml(pkg)
+    val name = (if (MegaGames.isMega(pkg)) MegaGames.LIST.firstOrNull { MegaGames.PREFIX + it.id == pkg }?.name else if (HtmlGames.isHtml(pkg)) HtmlGames.get(c, pkg)?.name else null)
+        ?: prefs(c).getString("name_$pkg", null) ?: runCatching { c.packageManager.let { it.getApplicationLabel(it.getApplicationInfo(pkg, 0)).toString() } }.getOrDefault(pkg)
+    // a built-in or web game: its cover, cut to a rounded square, is the icon
+    val cover = if (!live) null else runCatching {
+        val art = if (MegaGames.isMega(pkg)) MegaGames.cover(c, pkg.removePrefix(MegaGames.PREFIX))
+            else HtmlGames.coverFile(c, HtmlGames.idOf(pkg)).takeIf { it.isFile }?.let { android.graphics.BitmapFactory.decodeFile(it.absolutePath) }
+        art?.let { a ->
+            val side = minOf(a.width, a.height); val sq = android.graphics.Bitmap.createBitmap(a, (a.width - side) / 2, (a.height - side) / 2, side, side)
+            android.graphics.Bitmap.createScaledBitmap(sq, 192, 192, true)
+        }
+    }.getOrNull()
+    val bmp = cover ?: runCatching { android.graphics.BitmapFactory.decodeFile(iconFile(c, pkg).path) }.getOrNull()
         ?: runCatching { c.packageManager.getApplicationIcon(pkg).toBitmap(128, 128) }.getOrNull()
     val info = androidx.core.content.pm.ShortcutInfoCompat.Builder(c, "game_$pkg").setShortLabel(name)
         .setIntent(android.content.Intent(c, GameLaunch::class.java).setAction(android.content.Intent.ACTION_VIEW).putExtra("pkg", pkg))
@@ -399,6 +410,8 @@ private fun launchNote(c: Context, pkg: String) {
 }
 
 internal fun openGame(c: Context, pkg: String) {
+    if (MegaGames.isMega(pkg)) { MegaGames.open(c, pkg); return }
+    if (HtmlGames.isHtml(pkg)) { HtmlGames.open(c, pkg); return }
     runCatching { prepareGame(c, pkg) }
     val pm = c.packageManager
     // the launch activity; when the system gives none, the launcher activity of the package; else the root or Shizuku shell starts it
