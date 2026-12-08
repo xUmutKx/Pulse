@@ -259,16 +259,19 @@ private fun MusicHubBody(onBack: () -> Unit) {
             // BitChord: the settings lie on its cover-coloured mesh, white text, like its own settings sheet
             val bcSet = look == MusicLook.BITCHORD
             val blendSet = (look == MusicLook.POWERAMP && cover != null && com.umutk.pulse.extras.music.poweramp.PowerampPrefs.blended(ctx)) || bcSet
-            val ink = if (blendSet) Color.White else T.text
-            Box(Modifier.fillMaxSize().background(Color.Black)) {
+            // Spotify: the settings in Spotify's own dark grey with white text, like its settings page
+            // (only over a dark look: the rows keep the look's own text colour, which a light look draws dark)
+            val spSet = look == MusicLook.SPOTIFY && (0.299f * T.bg.red + 0.587f * T.bg.green + 0.114f * T.bg.blue) < .3f
+            val ink = if (blendSet || spSet) Color.White else T.text
+            Box(Modifier.fillMaxSize().background(if (spSet) Color(0xFF121212) else Color.Black)) {
             if (bcSet) com.umutk.pulse.extras.music.looks.BitChordBackdrop(cover, Modifier.fillMaxSize())
             else if (blendSet) cover?.let { Image(it, null, Modifier.fillMaxSize().blur(48.dp).alpha(.5f), contentScale = ContentScale.Crop) }
             // with the art background on, the menu sits on a half-transparent dark layer so its white text reads over the cover
-            Column(Modifier.fillMaxSize().background(if (blendSet) Color.Black.copy(alpha = .35f) else T.bg).statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 12.dp, vertical = 8.dp).verticalScroll(rememberScrollState())) {
+            Column(Modifier.fillMaxSize().background(if (spSet) Color(0xFF121212) else if (blendSet) Color.Black.copy(alpha = .35f) else T.bg).statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 12.dp, vertical = 8.dp).verticalScroll(rememberScrollState())) {
                 if (!inCat) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(40.dp).clickable { settingsOpen = false; rev++ }, contentAlignment = Alignment.Center) { PIcon("back", ink, 22.dp) }
-                    Text(tr("Player settings", "Oynatıcı ayarları"), color = ink, fontSize = 18.sp, modifier = Modifier.padding(start = 8.dp))
+                    Text(if (spSet) tr("Settings", "Ayarlar") else tr("Player settings", "Oynatıcı ayarları"), color = ink, fontSize = if (spSet) 22.sp else 18.sp, fontWeight = if (spSet) FontWeight.Bold else null, modifier = Modifier.padding(start = 8.dp))
                 }
                 }
                 // (the year story is no longer at the top of the settings; it opens from the star of the music screen)
