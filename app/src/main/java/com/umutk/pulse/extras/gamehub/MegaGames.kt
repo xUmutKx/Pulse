@@ -882,8 +882,11 @@ class MegaGameActivity : Activity() {
                         else -> nf
                     }
                 }
-                if (name == "terrain.png") return runCatching { WebResourceResponse("image/png", null, assets.open("mega/terrain.png")) }.getOrNull()
-                if (name != "mega.html" && name != "three.min.js") return WebResourceResponse("text/plain", "utf-8", 404, "Not found", emptyMap(), java.io.ByteArrayInputStream(ByteArray(0)))
+                // the textures next to the page (terrain, items, gui/, env/, mobs/): VoxelCraft's hotbar, hearts, sky and creatures were missing when only terrain.png came through
+                val path = u.path.orEmpty().trimStart('/')
+                if (name.endsWith(".png") && !path.contains("..") && path.matches(Regex("[a-z_]+(/[a-z_]+)?\\.png")))
+                    return runCatching { WebResourceResponse("image/png", null, assets.open("mega/$path")) }.getOrNull() ?: nf
+                if (name != "mega.html" && name != "three.min.js") return nf
                 return runCatching { WebResourceResponse(if (name.endsWith(".js")) "application/javascript" else "text/html", "utf-8", assets.open("mega/$name")) }.getOrNull()
             }
             override fun onPageFinished(view: WebView, url: String?) {
