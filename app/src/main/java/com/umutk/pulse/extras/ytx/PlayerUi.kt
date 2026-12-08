@@ -580,6 +580,13 @@ private fun VideoStage(
             modifier = stage,
         )
     } else {
+        // the progress bar sat low until the cinema view was opened and closed once: the same rebuild is done by itself
+        // once the player rests open and the video's size is known (once per video and size, never while dragging)
+        var relayout by remember(state.current?.id) { androidx.compose.runtime.mutableIntStateOf(0) }
+        LaunchedEffect(state.current?.id, state.stageAspect, StageMorph.settled, fill) {
+            if (!fill && StageMorph.settled && state.current != null) { kotlinx.coroutines.delay(450); relayout++ }
+        }
+        androidx.compose.runtime.key(relayout) {
         VideoContent(
             state = state,
             fullscreen = false,
@@ -594,6 +601,7 @@ private fun VideoStage(
             showCaptionOverlay = !interactive || fill,
             modifier = stage,
         )
+        }
     }
 }
 

@@ -78,6 +78,7 @@ import kotlinx.coroutines.withContext
  * One note open for editing. The toolbar holds the actions, the paper holds the title, the body (raw text, or the
  * markdown-lite view), the links, the attachments and the counts. Each change is saved at once.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun NoteEditor(
     note: Note, notes: List<Note>, onEdit: ((Note) -> Note) -> Unit, onDlg: (NDlg) -> Unit,
@@ -144,9 +145,12 @@ fun NoteEditor(
     val pickFile = rememberLauncherForActivityResult(com.umutk.pulse.PulsePick.OpenDocument()) { uri ->
         if (uri != null) { val entry = NotesFileLink.make(ctx, uri); onEdit { it.copy(files = it.files + entry) } }
     }
+    // where a photo goes: at the cursor (in the text, the default), or under the note like Keep (a setting)
+    val insertImageRef = remember(note.id) { arrayOfNulls<(String) -> Unit>(1) }
+    fun insertImage(name: String) { insertImageRef[0]?.invoke(name) ?: onEdit { it.copy(files = it.files + name) } }
     val pickImage = rememberLauncherForActivityResult(com.umutk.pulse.PulsePick.OpenDocument()) { uri ->
         val name = uri?.let { NotesMedia.copyIn(ctx, it) }
-        if (name != null) onEdit { it.copy(files = it.files + name) }
+        if (name != null) insertImage(name)
     }
     val dictate = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val said = r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
@@ -201,6 +205,18 @@ fun NoteEditor(
     // the body with its selection, so the text row formats the selected words (or the place of the cursor)
     var bodyField by remember(note.id) { mutableStateOf(TextFieldValue(note.body, TextRange(note.body.length))) }
     LaunchedEffect(note.body) { if (bodyField.text != note.body) bodyField = TextFieldValue(note.body, TextRange(note.body.length)) }
+    insertImageRef[0] = { name ->
+        if (NotesPrefs.imagesAtEnd(ctx)) onEdit { it.copy(files = it.files + name) }
+        else {
+            val t = bodyField.text
+            val at = bodyField.selection.max.coerceIn(0, t.length)
+            val pre = t.substring(0, at).let { if (it.isEmpty() || it.endsWith("\n")) it else it + "\n" }
+            val token = "![](" + name + ")\n"
+            val next = pre + token + t.substring(at)
+            bodyField = TextFieldValue(next, TextRange(pre.length + token.length))
+            changeBody(next)
+        }
+    }
     fun applyFmt(kind: String) {
         val t = bodyField.text
         val lo = minOf(bodyField.selection.min, bodyField.selection.max).coerceIn(0, t.length)
@@ -282,7 +298,8 @@ fun NoteEditor(
             textOn = fmt, onText = { fmt = !fmt }, onPhoto = { pickImage.launch(arrayOf("image/*")) }, moreOn = more, onMore = { more = !more },
             penTint = if (penColor == 0) ink else Color(penColor), markerTint = Color(markerColor),
         )
-        if (more) Row(Modifier.fillMaxWidth().padding(top = 6.dp).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+        // every tool of the note at once, wrapped over a few lines in a floating card: nothing to scroll for
+        if (more) androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(18.dp)).background(T.panel.copy(alpha = .97f)).padding(start = 8.dp, top = 8.dp, end = 0.dp, bottom = 0.dp)) {
             NChip(tr("Write with AI", "Yapay zekâyla yaz"), T.accent) { aiDialog = true; aiPrompt = ""; aiResult = "" }
             NChip(tr("Undo", "Geri al"), fg) { undo.removeLastOrNull()?.let { prev -> onEdit { it.copy(body = prev) } } }
             NChip(if (preview) tr("Edit", "Düzenle") else tr("Preview", "Önizleme"), fg) { preview = !preview }
@@ -421,7 +438,36 @@ fun NoteEditor(
             Spacer(Modifier.height(10.dp))
             if (codeOn) com.umutk.pulse.extras.code.NoteCodeBody(note.id, note.body, { changeBody(it) })
             else if (preview) NoteBody(note.body, size, ink, T.accent) { changeBody(it) }
-            else NFieldTV(bodyField, { tv -> bodyField = tv; if (tv.text != note.body) changeBody(tv.text) }, tr("Write here", "Buraya yaz"), ink, inkSub, size, Modifier.fillMaxWidth().heightIn(min = 180.dp))
+            else if (!NOTE_IMG.containsMatchIn(bodyField.text)) NFieldTV(bodyField, { tv -> bodyField = tv; if (tv.text != note.body) changeBody(tv.text) }, tr("Write here", "Buraya yaz"), ink, inkSub, size, Modifier.fillMaxWidth().heightIn(min = 180.dp))
+            else {
+                // pictures sit in the text where they were added: the text around them is written in its own pieces, one body underneath
+                val full = bodyField.text
+                val segs = remember(full) { noteSegments(full) }
+                segs.forEachIndexed { i, sg ->
+                    if (sg.img != null) Box(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                        ImageRow(ctx, sg.img, ink) {
+                            val t = bodyField.text
+                            val cut = t.substring(0, sg.start) + t.substring((sg.end + 1).coerceAtMost(t.length))
+                            bodyField = TextFieldValue(cut, TextRange(sg.start.coerceAtMost(cut.length)))
+                            changeBody(cut); NotesMedia.remove(ctx, sg.img)
+                        }
+                    } else androidx.compose.runtime.key(i) {
+                        val sel = bodyField.selection
+                        val local = if (sel.max in sg.start..sg.end) TextRange((sel.start - sg.start).coerceIn(0, sg.end - sg.start), (sel.end - sg.start).coerceIn(0, sg.end - sg.start)) else TextRange(sg.end - sg.start)
+                        val comp = bodyField.composition?.takeIf { it.min >= sg.start && it.max <= sg.end }?.let { TextRange(it.start - sg.start, it.end - sg.start) }
+                        val last = i == segs.lastIndex
+                        NFieldTV(TextFieldValue(full.substring(sg.start, sg.end), local, comp), { tv ->
+                            val t = bodyField.text
+                            // text typed after a picture on the last line starts a line of its own, so the picture line stays whole
+                            val glue = if (sg.start > 0 && sg.start >= t.length && t.last() != '\n' && tv.text.isNotEmpty()) "\n" else ""
+                            val at = sg.start.coerceAtMost(t.length) + glue.length
+                            val next = t.substring(0, sg.start.coerceAtMost(t.length)) + glue + tv.text + t.substring(sg.end.coerceAtMost(t.length))
+                            bodyField = TextFieldValue(next, TextRange(at + tv.selection.start, at + tv.selection.end), tv.composition?.let { TextRange(at + it.start, at + it.end) })
+                            if (next != note.body) changeBody(next)
+                        }, if (i == 0) tr("Write here", "Buraya yaz") else "", ink, inkSub, size, Modifier.fillMaxWidth().then(if (last) Modifier.heightIn(min = 120.dp) else Modifier))
+                    }
+                }
+            }
 
             if (links.isNotEmpty()) {
                 Text(tr("Links", "Bağlantılar"), color = inkSub, fontSize = 12.sp, modifier = Modifier.padding(top = 12.dp))
@@ -520,7 +566,7 @@ private fun AudioRow(ctx: Context, name: String, ink: Color, onRemove: () -> Uni
 /** A named action in the "more" row: the words show what it does, so no icon has to be guessed. */
 @Composable
 private fun NChip(label: String, tint: Color, onClick: () -> Unit) {
-    Box(Modifier.padding(end = 8.dp).clip(RoundedCornerShape(16.dp)).background(T.panel.copy(alpha = .9f)).clickable { onClick() }.padding(horizontal = 12.dp, vertical = 8.dp)) {
+    Box(Modifier.padding(end = 8.dp, bottom = 8.dp).clip(RoundedCornerShape(16.dp)).background(T.bg.copy(alpha = .9f)).clickable { onClick() }.padding(horizontal = 12.dp, vertical = 8.dp)) {
         Text(label, color = tint, fontSize = 13.sp, fontWeight = FontWeight.Medium)
     }
 }
@@ -591,4 +637,26 @@ private fun FileLinkRow(ctx: Context, entry: String, ink: Color, onRemove: () ->
         }
         Box(Modifier.size(36.dp).clickable { onRemove() }, contentAlignment = Alignment.Center) { PIcon("close", T.sub, 16.dp) }
     }
+}
+
+
+/** A picture placed in the text: one line of its own, "![](file)". */
+internal val NOTE_IMG = Regex("""(?m)^!\[]\(([^)\s]+)\)$""")
+
+/** A piece of the body: text from [start] to [end], or a picture line ([img] set) from [start] to [end]. */
+internal class NoteSeg(val start: Int, val end: Int, val img: String?)
+
+/** The body cut into text pieces and the picture lines between them. */
+internal fun noteSegments(t: String): List<NoteSeg> {
+    val out = ArrayList<NoteSeg>()
+    var from = 0
+    for (m in NOTE_IMG.findAll(t)) {
+        val ls = m.range.first
+        // the text before the picture (its closing line break left out); a picture at the very top still gets an empty piece above it
+        if (ls > from) out += NoteSeg(from, ls - 1, null) else if (out.isEmpty()) out += NoteSeg(0, 0, null)
+        out += NoteSeg(ls, m.range.last + 1, m.groupValues[1])
+        from = (m.range.last + 2).coerceAtMost(t.length)
+    }
+    out += NoteSeg(from, t.length, null)
+    return out
 }

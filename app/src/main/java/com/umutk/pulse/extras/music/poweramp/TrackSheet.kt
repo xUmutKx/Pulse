@@ -117,7 +117,7 @@ internal fun TrackSheet(
                 } else w.setDimAmount(if (canvasLive) .6f else .88f)
             }
         }
-        val bg = if (canvasLive && tint != null) androidx.compose.ui.graphics.lerp(SheetBg, tint, .32f).copy(alpha = .78f) else SheetBg
+        val bg = if (canvasLive && tint != null) androidx.compose.ui.graphics.lerp(SheetBg, tint, .32f).copy(alpha = .95f) else SheetBg
         Box(Modifier.fillMaxWidth(.94f).clip(RoundedCornerShape(28.dp)).background(bg)) {
             if (art != null && !canvasLive) {
                 Image(art, null, Modifier.matchParentSize().blur(40.dp).alpha(.45f), contentScale = ContentScale.Crop)
@@ -370,6 +370,11 @@ private fun CanvasPane(paneBg: Color, key: String, track: Track, onDismiss: () -
                         artOn -> tr("Now: the song's canvas (Apple Music / Spotify)", "Şu an: şarkının canvas'ı (Apple Music / Spotify)"); art != null && removed -> tr("Now: the cover (canvas removed)", "Şu an: kapak (canvas kaldırıldı)"); ytOn -> tr("Now: the YouTube video", "Şu an: YouTube videosu"); yt -> tr("Now: the cover (video removed)", "Şu an: kapak (video kaldırıldı)"); else -> tr("Now: the cover", "Şu an: kapak") },
                     fontWeight = FontWeight.Bold,
                 )
+                // a canvas of another song came: marked wrong, the next match is looked for; or the search is made again
+                if (allOn && !has) androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
+                    if (art != null && !removed) TextButton(onClick = { com.umutk.pulse.extras.music.ArtCanvas.reject(ctx, track.title.orEmpty(), track.artist.orEmpty()) }) { Text(tr("Wrong canvas", "Yanlış canvas")) }
+                    TextButton(onClick = { com.umutk.pulse.extras.music.VideoCanvas.setRemoved(ctx, key, false); com.umutk.pulse.extras.music.ArtCanvas.searchAgain(ctx, track.title.orEmpty(), track.artist.orEmpty()) }) { Text(tr("Search again", "Tekrar ara")) }
+                }
             }
         },
         confirmButton = { TextButton(onClick = { picker.launch(arrayOf("video/*")) }) { Text(tr("Choose video", "Video seç")) } },

@@ -606,6 +606,7 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
     }
 
     private fun updateOverlay() {
+        if (!::configManager.isInitialized) return
         val config0 = configManager.getConfig()
         // Pulse: a custom strip at the very top would take the status-bar pull the same way: those are left out
         val topLimit = (48 * resources.displayMetrics.density).toInt()
@@ -760,6 +761,7 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
      */
     private fun updateBottomEdgeOverlays() {
         val wm = windowManager ?: return
+        if (!::configManager.isInitialized) return
         val cfg = configManager.getBottomEdgeConfig()
 
         // Drop everything and rebuild: simplest correct approach for max 3 views.

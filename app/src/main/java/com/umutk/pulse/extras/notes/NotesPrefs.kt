@@ -13,6 +13,10 @@ object NotesPrefs {
     fun transparent(c: Context) = sp(c).getBoolean("transparent", true)
     fun setTransparent(c: Context, on: Boolean) = sp(c).edit().putBoolean("transparent", on).apply()
 
+    /** Photos go under the note (like Keep) instead of at the cursor. Off by default. */
+    fun imagesAtEnd(c: Context) = sp(c).getBoolean("images_end", false)
+    fun setImagesAtEnd(c: Context, on: Boolean) = sp(c).edit().putBoolean("images_end", on).apply()
+
     /** Folders made from the list's "new folder" button, kept even while they hold no note (path like "Ders/Matematik"). */
     fun extraFolders(c: Context): Set<String> = sp(c).getStringSet("extra_folders", emptySet()).orEmpty()
     fun addFolder(c: Context, path: String) {

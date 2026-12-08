@@ -1197,6 +1197,10 @@
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
         </service>
+        <service android:name=".SongTile" android:exported="true" android:label="Song search" android:icon="@drawable/ic_notif_music"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
         <service android:name=".EightBallTile" android:exported="true" android:label="Magic 8 ball" android:icon="@drawable/ic_qs_8ball"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
@@ -1979,6 +1983,8 @@
         <!-- Series and movies opened from YTXTube: in YTXTube's own task (Back returns to it), labelled YTXTube in the recent apps -->
         <activity android:name=".YtxSeriesActivity" android:exported="false" android:theme="@style/Theme.Pulse" android:label="YTXTube" android:icon="@drawable/ytx_ic_brand" android:taskAffinity="com.umutk.pulse.ytx"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" android:windowSoftInputMode="adjustResize" />
+        <!-- Spotify sign-in on a whole screen (a WebView in a dialog stayed grey); sp_dc is taken from the app's cookie jar -->
+        <activity android:name=".extras.music.SpotifyLoginActivity" android:exported="false" android:theme="@style/Theme.Pulse" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" />
         <activity android:name=".ExtraToolActivity" android:exported="false" android:theme="@style/Theme.Pulse" android:documentLaunchMode="always" android:taskAffinity="com.umutk.pulse.tools"
             android:supportsPictureInPicture="true" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" android:windowSoftInputMode="adjustResize" />
 

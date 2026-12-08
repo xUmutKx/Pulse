@@ -353,11 +353,13 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "play" to tr("VoxelCraft: the sword is held like the original, low at the right edge.", "VoxelCraft: kılıç orijinaldeki gibi tutulur, sağ kenarda alçakta."),
-    "play" to tr("Drift 3D: realistic graphics; neon at top speed.", "Drift 3D: gerçekçi grafik; en yüksek hızda neon."),
-    "play" to tr("New covers for Drift 3D, Dungeon Delvers and the arcade games.", "Drift 3D, Dungeon Delvers ve arcade oyunları için yeni kapaklar."),
-)
-/** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
+    "play" to tr("VoxelCraft: title screen with a world list and new-world options, new ores, dinosaurs, foxes, deer, wolves, slimes, spiders and backpacks.", "VoxelCraft: dünya listeli başlık ekranı ve yeni dünya seçenekleri, yeni cevherler, dinozorlar, tilki, geyik, kurt, balçık, örümcek ve sırt çantaları."),
+    "search" to tr("Circle to Search: picked text goes straight to the AI, smoother results sheet, codes chipped on the code itself, only real links, scrolling without an extra tap.", "Ekranda Ara: seçilen metin doğrudan yapay zekâya, daha akıcı sonuç sayfası, kodun üstünde çip, yalnızca gerçek linkler, ek dokunuş olmadan kaydırma."),
+    "music" to tr("Music: canvases only from the song itself, with Wrong canvas and Search again; Island shows word-by-word lyrics.", "Müzik: canvas yalnızca şarkının kendisinden, Yanlış canvas ve Tekrar ara; Island kelime kelime sözleri gösterir."),
+    "music" to tr("Song search: Shazam or Google listens at once, Pulse's own as backup, and a new quick panel tile.", "Şarkı bul: Shazam ya da Google hemen dinler, Pulse'unki yedek; yeni hızlı ayarlar kutucuğu."),
+    "edit" to tr("Notes: photos go where you are writing; all tools in one floating card.", "Notlar: fotoğraflar yazdığın yere eklenir; tüm araçlar tek kayan kartta."),
+    "settings" to tr("Spotify sign-in on a full screen, lock screen lyrics wait for the lock screen, YTX progress bar in place.", "Tam ekran Spotify girişi, kilit ekranı sözleri kilit ekranını bekler, YTX ilerleme çubuğu yerinde."),
+)/** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
 fun WhatsNew(onDone: () -> Unit) {
     val ctx = LocalContext.current

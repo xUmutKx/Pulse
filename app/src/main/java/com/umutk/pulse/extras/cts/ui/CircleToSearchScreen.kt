@@ -377,7 +377,7 @@ private fun AnimatedNeonBorder(
             initialValue = 0f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
-                animation = tween(7000, easing = LinearEasing),
+                animation = tween(9000, easing = LinearEasing),
                 repeatMode = RepeatMode.Restart
             ),
             label = "BorderFlow"
@@ -395,10 +395,10 @@ private fun AnimatedNeonBorder(
         // Glow brightness breathes. Read inside graphicsLayer = draw phase
         // only, so the pulse never triggers recomposition by itself.
         val glowAlpha by transition.animateFloat(
-            initialValue = 0.6f,
-            targetValue = 1f,
+            initialValue = 0.45f,
+            targetValue = .85f,
             animationSpec = infiniteRepeatable(
-                animation = tween(1500, easing = androidx.compose.animation.core.EaseInOut),
+                animation = tween(2200, easing = androidx.compose.animation.core.EaseInOut),
                 repeatMode = RepeatMode.Reverse
             ),
             label = "BorderPulse"
@@ -413,7 +413,8 @@ private fun AnimatedNeonBorder(
                 val raw = kotlin.math.abs(t - chasePhase)
                 val d = minOf(raw, 1f - raw)
                 val c = (1f - d / 0.09f).coerceIn(0f, 1f)
-                val smooth = 0f
+                // a soft white light runs round the edge over the colours
+                val smooth = c * c * .6f
                 t to (if (smooth <= 0.001f) base else Color(
                     red = base.red + (1f - base.red) * smooth,
                     green = base.green + (1f - base.green) * smooth,
@@ -431,18 +432,18 @@ private fun AnimatedNeonBorder(
                         .graphicsLayer {
                             alpha = glowAlpha
                             renderEffect = android.graphics.RenderEffect
-                                .createBlurEffect(12f, 12f, android.graphics.Shader.TileMode.CLAMP)
+                                .createBlurEffect(20f, 20f, android.graphics.Shader.TileMode.CLAMP)
                                 .asComposeRenderEffect()
                             compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
                         }
-                        .border(width = 3.dp, brush = borderBrush, shape = shape)
+                        .border(width = 5.dp, brush = borderBrush, shape = shape)
                 )
             }
             // Same old thin crisp line on top, flowing with the same colors
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .border(width = 2.dp, brush = borderBrush, shape = shape)
+                    .border(width = 1.5.dp, brush = borderBrush, shape = shape)
             )
         }
     }
@@ -1313,7 +1314,7 @@ fun CircleToSearchScreen(
         lastScanGeneration = entityScanGeneration
         val entities = mutableListOf<SmartEntity>()
 
-        val urlRegex = android.util.Patterns.WEB_URL.toRegex()
+        val urlRegex = CTS_URL_RE
         val emailRegex = android.util.Patterns.EMAIL_ADDRESS.toRegex()
         val phoneRegexLine = Regex("""(\+?[\d\s\-\(\)]{9,20})""")
         val upiRegex = Regex("""[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}""")
@@ -1604,7 +1605,7 @@ fun CircleToSearchScreen(
                 // a part picked by hand is read for every kind
                 val photo = openedFromHome || uploadedImage != null
                 val res = QrScanner.scanBitmapAll(screenshot!!).filter { r ->
-                    photo || r.format == null || r.format in setOf(com.google.zxing.BarcodeFormat.QR_CODE, com.google.zxing.BarcodeFormat.DATA_MATRIX,
+                    (photo && r.format in setOf(com.google.zxing.BarcodeFormat.CODE_128) && r.rawText.length >= 8) || r.format == null || r.format in setOf(com.google.zxing.BarcodeFormat.QR_CODE, com.google.zxing.BarcodeFormat.DATA_MATRIX,
                         com.google.zxing.BarcodeFormat.AZTEC, com.google.zxing.BarcodeFormat.PDF_417) ||
                         (r.format in setOf(com.google.zxing.BarcodeFormat.EAN_13, com.google.zxing.BarcodeFormat.UPC_A) && r.rawText.length >= 12)
                 }
@@ -1612,8 +1613,7 @@ fun CircleToSearchScreen(
                 res
             }
             detectedQrCodes = found
-            // an opened photo (not a screen) shows what its code says at once, without the Scan QR button
-            if (found.isNotEmpty() && (openedFromHome || uploadedImage != null)) { qrScanBitmap = screenshot; showQrSheet = true }
+            // the code found shows only as the chip at the top (tapped, it opens); no window comes up by itself over the results
         } else {
             detectedQrCodes = emptyList()
         }
@@ -1851,9 +1851,15 @@ fun CircleToSearchScreen(
             // own text selection keeps working. Shared helpers live at screen scope.
             var touchX = 0f
             var touchY = 0f
-            setOnTouchListener { _, event ->
+            setOnTouchListener { v, event ->
                 touchX = event.x
                 touchY = event.y
+                // every new finger keeps the page: the Compose host must not hold the previous gesture's lock,
+                // otherwise the second scroll only worked after a tap
+                when (event.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN -> { v.parent?.requestDisallowInterceptTouchEvent(true); if (!v.hasFocus()) v.requestFocus() }
+                    android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> v.parent?.requestDisallowInterceptTouchEvent(false)
+                }
                 false
             }
 
@@ -2640,7 +2646,10 @@ fun CircleToSearchScreen(
                     // expands the sheet on the first touch; once expanded it
                     // disappears and the page is fully interactive. Not shown in the
                     // preload-placeholder state (that state has its own shield).
-                    if (!ctsLand && scaffoldState.bottomSheetState.targetValue != SheetValue.Expanded &&
+                    // once the sheet was opened (or the page scrolled) the shield never comes back: a second scroll goes straight to the page, no tap first
+                    var sheetOpenedOnce by remember { mutableStateOf(false) }
+                    LaunchedEffect(scaffoldState.bottomSheetState.currentValue) { if (scaffoldState.bottomSheetState.currentValue == SheetValue.Expanded) sheetOpenedOnce = true }
+                    if (!ctsLand && !sheetOpenedOnce && scaffoldState.bottomSheetState.targetValue != SheetValue.Expanded &&
                         (selectedInitialized || selectedPendingAuto)
                     ) {
                         Box(
@@ -2699,6 +2708,14 @@ fun CircleToSearchScreen(
         ) {
             // Close button for Copy Mode (Top Left)
 
+            // an opened photo is pushed up into the space above the sheet (it was covered by it); the word layer gets the same box,
+            // so its text is picked right where it is shown while the sheet is half open
+            val photoAboveSheet = if (uploadedImage != null && !ctsLand) Modifier.layout { m, c ->
+                val top = runCatching { scaffoldState.bottomSheetState.requireOffset() }.getOrDefault(c.maxHeight.toFloat())
+                val h = top.toInt().coerceIn((c.maxHeight * .22f).toInt(), c.maxHeight)
+                val pl = m.measure(c.copy(minHeight = 0, maxHeight = h))
+                layout(c.maxWidth, c.maxHeight) { pl.place(0, 0) }
+            } else Modifier
             // 1. Screenshot Layer
             if (screenshot != null) {
                 Box(
@@ -2708,12 +2725,7 @@ fun CircleToSearchScreen(
                         .background(Color.Black)
                         // an opened photo is pushed up into the space above the sheet (it was covered by it): it can still be circled and its text picked;
                         // read while laying out, so the sheet's drag moves it without recomposing
-                        .then(if (uploadedImage != null && !ctsLand) Modifier.layout { m, c ->
-                            val top = runCatching { scaffoldState.bottomSheetState.requireOffset() }.getOrDefault(c.maxHeight.toFloat())
-                            val h = top.toInt().coerceIn((c.maxHeight * .22f).toInt(), c.maxHeight)
-                            val pl = m.measure(c.copy(minHeight = 0, maxHeight = h))
-                            layout(c.maxWidth, c.maxHeight) { pl.place(0, 0) }
-                        } else Modifier)
+                        .then(photoAboveSheet)
                         // View size for the image-fit mapping (crop-to-search, chips).
                         .onSizeChanged { canvasSizePx = it }
                 ) {
@@ -3023,6 +3035,7 @@ fun CircleToSearchScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
+                        .then(photoAboveSheet)
                         .pointerInput(Unit) {
                             detectDragGestures(
                                 onDragStart = { beginCircleDrag(it) },
@@ -3618,7 +3631,7 @@ fun CircleToSearchScreen(
                                         }
                                         val entities = mutableListOf<SmartEntity>()
 
-                                        val urlRegex = android.util.Patterns.WEB_URL.toRegex()
+                                        val urlRegex = CTS_URL_RE
                                         val emailRegex = android.util.Patterns.EMAIL_ADDRESS.toRegex()
                                         val phoneRegexLine = Regex("""(\+?[\d\s\-\(\)]{9,20})""")
                                         val upiRegex = Regex("""[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}""")
@@ -3972,15 +3985,18 @@ fun CircleToSearchScreen(
 
         // Pulse: every code found on the screen also stands in a row at the top, readable at once (a link opens with one tap, anything else opens its sheet)
         if (screenshot != null && !isTranslatorMode && detectedQrCodes.isNotEmpty()) {
-            Row(
-                Modifier.fillMaxWidth().statusBarsPadding().padding(top = 56.dp, start = 12.dp, end = 12.dp).zIndex(2600f)
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-            ) {
-                detectedQrCodes.forEach { qr ->
+            // each code's chip stands on the code itself (centred over it); a code with no known place sits at the top
+            BoxWithConstraints(Modifier.fillMaxSize().zIndex(2600f)) {
+                val tq = fitMapping(maxWidth.value, maxHeight.value, screenshot.width.toFloat(), screenshot.height.toFloat())
+                detectedQrCodes.forEachIndexed { qi, qr ->
                     val url = (qr.result as? QrResult.Url)?.url
+                    val bq = qr.bounds
+                    if (bq != null) return@forEachIndexed
+                    val qx = if (bq != null) tq.offsetX + bq.centerX() * tq.scale else maxWidth.value / 2f
+                    val qy = if (bq != null) tq.offsetY + bq.centerY() * tq.scale else 90f + qi * 44f
                     Row(
-                        Modifier.clip(RoundedCornerShape(18.dp)).background(Color.Black).border(1.dp, Color.White.copy(alpha = .35f), RoundedCornerShape(18.dp))
+                        Modifier.layout { m, c -> val p = m.measure(c.copy(minWidth = 0, minHeight = 0)); layout(c.maxWidth, c.maxHeight) { p.place((qx.dp.roundToPx() - p.width / 2).coerceIn(8, (c.maxWidth - p.width - 8).coerceAtLeast(8)), (qy.dp.roundToPx() - p.height / 2).coerceAtLeast(0)) } }
+                            .clip(RoundedCornerShape(18.dp)).background(Color.Black).border(1.dp, Color.White.copy(alpha = .35f), RoundedCornerShape(18.dp))
                             .clickable {
                                 if (!com.umutk.pulse.extras.cts.utils.QrScanner.open(context, qr.result)) { selectedQrResult = qr; qrScanBitmap = null; showQrSheet = true }
                             }
@@ -4111,8 +4127,25 @@ fun CircleToSearchScreen(
 
         liveTranslate?.let { b -> CtsLiveTranslate(b) { liveTranslate = null } }
 
-        // QR Code Result Sheet
-        if (showQrSheet) {
+        // no window for a code any more: a link (phone, place) opens at once, anything else (a product number, text) is searched in CTS's own results
+        LaunchedEffect(showQrSheet) {
+            if (!showQrSheet) return@LaunchedEffect
+            val q = selectedQrResult ?: detectedQrCodes.firstOrNull()
+            showQrSheet = false; selectedQrResult = null
+            if (q == null || com.umutk.pulse.extras.cts.utils.QrScanner.open(context, q.result)) return@LaunchedEffect
+            val query = q.rawText.trim().ifEmpty { return@LaunchedEffect }
+            webScrolled = false
+            webMerged = webMergedLayout == "own"
+            webOthersOff = !uiPreferences.getOthersOn()
+            webSheetTop = null; webTouched = false; webSelBounds = null
+            webSearchQuery = query
+            val first = webSearchEngines.firstOrNull() ?: com.umutk.pulse.extras.cts.data.privacyEngineForText(query)
+            showWebSearchPicker = false
+            webSearchEngine = first
+            if (!webSearchInitialized.contains(first)) webSearchInitialized.add(first)
+        }
+        // QR Code Result Sheet (no longer shown)
+        if (showQrSheet && false) {
             // Full-screen invisible overlay to catch "click outside"
             Box(
                 modifier = Modifier
@@ -4272,12 +4305,13 @@ fun CircleToSearchScreen(
                 val sheetTop = (webSheetTop ?: autoTop).coerceIn(0f, fullH * .9f)
                 // the sheet rises slowly when it opens (about 3.5 times slower than before)
                 var sheetOpened by remember { mutableStateOf(false) }
-                LaunchedEffect(Unit) { sheetOpened = true }
-                val slide by androidx.compose.animation.core.animateFloatAsState(if (sheetOpened) 0f else 1f, androidx.compose.animation.core.tween(700, easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "sheetRise")
+                // one frame drawn closed first, so the rise is always seen; a soft ease-out with no snap at the end
+                LaunchedEffect(Unit) { androidx.compose.runtime.withFrameNanos { }; kotlinx.coroutines.delay(40); sheetOpened = true }
+                val slide by androidx.compose.animation.core.animateFloatAsState(if (sheetOpened) 0f else 1f, androidx.compose.animation.core.tween(760, easing = androidx.compose.animation.core.CubicBezierEasing(.16f, 1f, .3f, 1f)), label = "sheetRise")
                 // a light dim with a clear window around the picked words; the page behind is softened, the words are not
                 val hole = webSelBounds
                 androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                    val dim = Color.Black.copy(alpha = 0.32f)
+                    val dim = Color.Black.copy(alpha = 0.32f * (1f - slide))
                     if (hole == null) drawRect(dim) else {
                         val pad = 6.dp.toPx()
                         val path = androidx.compose.ui.graphics.Path().apply {
@@ -4870,3 +4904,6 @@ internal fun ctsLooksPhone(line: String, range: IntRange, cand: String): Boolean
     if (range.last + 1 in line.indices && line[range.last + 1].isLetterOrDigit()) return false
     return true
 }
+
+/** A link in recognised text: with its scheme or "www.", or a host ending in a real top-level domain (ASCII), so "57.Aşağıdaki" or "3.5" is no link. */
+internal val CTS_URL_RE = Regex("""(?i)\b(?:https?://|www\.)[^\s]+|\b(?=[a-z0-9-]*[a-z])[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*\.(?:com|net|org|edu|gov|co|io|me|tr|de|uk|app|dev|info|tv|ai)(?:\.(?:tr|uk|de|jp|au|br|in))?(?![a-z0-9-])(?:/[^\s]*)?""")

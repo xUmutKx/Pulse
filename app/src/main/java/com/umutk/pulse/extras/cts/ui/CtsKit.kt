@@ -10,6 +10,8 @@ import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.material.icons.outlined.Fullscreen
@@ -78,6 +80,7 @@ internal fun ctsIconVector(k: String): ImageVector = when (k) {
     "save" -> Icons.Outlined.BookmarkBorder; "offline" -> Icons.Outlined.WifiOff; "rotate" -> Icons.Outlined.ScreenRotation
     "share" -> Icons.Outlined.Share; "keyboard" -> Icons.Outlined.Keyboard; "phone" -> Icons.Outlined.PhoneAndroid; "translate" -> Icons.Outlined.Translate
     "grid" -> Icons.Outlined.GridView; "single" -> Icons.Outlined.ViewAgenda
+    "account" -> Icons.Outlined.AccountCircle; "sparkle" -> Icons.Outlined.AutoAwesome
     else -> Icons.Outlined.Info
 }
 
@@ -108,6 +111,8 @@ internal object CtsOpt {
     var aiSource by mutableStateOf("google")
     /** Google asked whether this is a robot ("unusual traffic"): its AI is skipped until then and Pulse's own answers. */
     @Volatile var googleBlockedUntil = 0L
+    /** Signed in to Google inside the search pages: its session cookies (SID, HSID, SSID, APISID, SAPISID, __Secure-*PSID*) are kept between searches. */
+    @Volatile var googleSignedIn = false
     fun googleAi(): Boolean = aiSource == "google" && System.currentTimeMillis() > googleBlockedUntil
     private var loaded = false
     fun load(c: Context) {
@@ -117,11 +122,12 @@ internal object CtsOpt {
         aiDeviceInfo = s.getBoolean("ai_device", false); colourLogos = s.getBoolean("colour_logos", false)
         translateAll = s.getBoolean("translate_all", true); searchWith = s.getBoolean("search_with", false); openInSheet = s.getBoolean("open_in_sheet", false)
         aiSource = s.getString("ai_source", "google") ?: "google"
+        googleSignedIn = s.getBoolean("google_signed_in", false)
         loaded = true
     }
     fun save(c: Context) {
         p(c).edit().putBoolean("land_dim", landDim).putBoolean("land_float_kb", landFloatKb).putBoolean("ai_device", aiDeviceInfo)
-            .putBoolean("colour_logos", colourLogos).putBoolean("translate_all", translateAll).putBoolean("search_with", searchWith).putBoolean("open_in_sheet", openInSheet).putString("ai_source", aiSource).apply()
+            .putBoolean("colour_logos", colourLogos).putBoolean("translate_all", translateAll).putBoolean("search_with", searchWith).putBoolean("open_in_sheet", openInSheet).putString("ai_source", aiSource).putBoolean("google_signed_in", googleSignedIn).apply()
     }
 
     /** Searches made with no connection: kept to run later. */

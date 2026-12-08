@@ -45,6 +45,7 @@ class IslandView(ctx: Context) : View(ctx) {
     private val endPeek = Runnable { animLine(0f) }
     private var downX = 0f; private var downY = 0f; private var slid = false
     private var wide = false
+    private var cur0Lyric: String? = null
     private val clockTick = object : Runnable { override fun run() { if (cur == null && pinned()) { apply(); main.postDelayed(this, 20_000) } } }
     private var softArt: android.graphics.Bitmap? = null; private var softFor: android.graphics.Bitmap? = null
     private val hits = ArrayList<Pair<RectF, () -> Unit>>()
@@ -96,6 +97,10 @@ class IslandView(ctx: Context) : View(ctx) {
         if (changed && next != null && next.kind != "music" && !expanded && IslandPrefs.haptic) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
         // a new alert (not a song, which stays) peeks as one wide line first, then settles into the pill
         if (changed && next != null && next.kind != "music" && !expanded && IslandPrefs.peek) { animLine(1f); main.removeCallbacks(endPeek); main.postDelayed(endPeek, 2600) }
+        // a song with a line being sung stays wide, the line across it; when the lyrics pause it settles back into the pill
+        if (next?.kind == "music" && !expanded) { if (next.lyric != null) { main.removeCallbacks(endPeek); animLine(1f) } else if (line > 0f && lineAnim?.isRunning != true) animLine(0f) }
+        if (next?.kind == "music" && next.lyric != null && next.lyric != cur0Lyric) invalidate()
+        cur0Lyric = next?.lyric
         if (next == null) { main.removeCallbacks(endPeek); animLine(0f); main.removeCallbacks(clockTick); if (pinned()) main.post(clockTick) }
         main.removeCallbacks(tick); if (next?.kind == "music" && next.playing) main.post(tick)
         apply()
@@ -324,6 +329,7 @@ class IslandView(ctx: Context) : View(ctx) {
         val pad = (h - dp(24f)) / 2f
         icon(c, it, pad + dp(12f), h / 2f, dp(24f), a, .5f)
         val tx = pad + dp(32f); val room = w - tx - pad - dp(6f)
+        if (it.kind == "music" && it.lyric != null) { drawLyric(c, it.lyric, it.sung, tx, h / 2f + dp(4.5f), room, dp(13.5f), a); return }
         txt.typeface = Typeface.DEFAULT_BOLD; txt.textSize = dp(13.5f); txt.color = fg; txt.alpha = (255 * a).toInt()
         val title = ellipsized(it.title, txt, room * .55f)
         c.drawText(title, tx, h / 2f + dp(4.5f), txt)
@@ -333,6 +339,27 @@ class IslandView(ctx: Context) : View(ctx) {
             c.drawText(ellipsized(it.sub, txt, room - used), tx + used, h / 2f + dp(4.5f), txt)
         }
         txt.color = fg
+    }
+
+    /**
+     * A lyric line: the letters sung are full colour, the rest dim (with word times); a whole line without word times is full colour.
+     * A line too long for the room is shrunk a little first, then slides so the word being sung stays in sight.
+     */
+    private fun drawLyric(c: Canvas, s: String, sung: Int, x: Float, y: Float, room: Float, size: Float, a: Float) {
+        txt.typeface = Typeface.DEFAULT_BOLD; txt.textSize = size
+        var full = txt.measureText(s)
+        if (full > room) { txt.textSize = max(size * .82f, size * room / full); full = txt.measureText(s) }
+        val k = sung.coerceIn(0, s.length)
+        val litW = if (sung >= 0) txt.measureText(s, 0, k) else full
+        val shift = if (full <= room) 0f else (litW - room * .6f).coerceIn(0f, full - room)
+        c.save(); c.clipRect(x, 0f, x + room, height.toFloat())
+        if (sung < 0) { txt.color = fg; txt.alpha = (255 * a).toInt(); c.drawText(s, x - shift, y, txt) }
+        else {
+            txt.color = fgA(0x66); txt.alpha = (110 * a).toInt(); c.drawText(s, x - shift, y, txt)
+            txt.color = fg; txt.alpha = (255 * a).toInt()
+            c.save(); c.clipRect(x - shift, 0f, x - shift + litW, height.toFloat()); c.drawText(s, x - shift, y, txt); c.restore()
+        }
+        c.restore(); txt.color = fg
     }
 
     // ---- the opened song card's backdrop: its cover made soft (drawn tiny and stretched), darkened so the text stays clear ----
@@ -377,7 +404,8 @@ class IslandView(ctx: Context) : View(ctx) {
         val hasSub = it.sub.isNotEmpty()
         c.drawText(ellipsized(it.title, txt, room), tx, top + artS / 2f + (if (hasSub) -dp(2f) else dp(6f)), txt)
         txt.typeface = Typeface.DEFAULT; txt.textSize = dp(13f); txt.color = fgA(0xB3); txt.alpha = (180 * ia).toInt()
-        if (hasSub) c.drawText(ellipsized(it.sub, txt, room), tx, top + artS / 2f + dp(16f), txt)
+        if (it.kind == "music" && it.lyric != null) drawLyric(c, it.lyric, it.sung, tx, top + artS / 2f + dp(16f), room, dp(13f), ia)
+        else if (hasSub) c.drawText(ellipsized(it.sub, txt, room), tx, top + artS / 2f + dp(16f), txt)
         txt.color = fg
         when {
             it.kind == "music" -> {

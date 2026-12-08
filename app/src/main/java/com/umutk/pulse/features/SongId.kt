@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -90,6 +91,31 @@ object SongId {
             pm.getLaunchIntentForPackage(pkg)?.let { return name to it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
         }
         return null
+    }
+
+    /** Pulse's own recogniser first (off by default: Shazam, else Google listens; Pulse's is the backup when neither is on the phone). */
+    fun ownFirst(c: Context) = p(c).getBoolean("own_first", false)
+    fun setOwnFirst(c: Context, v: Boolean) = p(c).edit().putBoolean("own_first", v).apply()
+    /** Set by the quick panel tile when no app can listen: the page starts listening as soon as it opens. */
+    @Volatile var autoListen = false
+
+    /** Who listens when Pulse found nothing: Shazam first, then Google's song search (the Google app, else the system's music search), then any other recogniser. */
+    fun fallback(c: Context): Pair<String, Intent>? {
+        val pm = c.packageManager
+        fun has(pkg: String) = runCatching { pm.getPackageInfo(pkg, 0) }.isSuccess
+        for (pkg in listOf("com.shazam.android", "com.shazam.encore.android")) if (has(pkg)) {
+            val i = Intent("com.shazam.android.intent.actions.START_TAGGING").setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (i.resolveActivity(pm) != null) return "Shazam" to i
+            pm.getLaunchIntentForPackage(pkg)?.let { return "Shazam" to it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+        }
+        val g = "com.google.android.googlequicksearchbox"
+        if (has(g)) {
+            val i = Intent("com.google.android.googlequicksearchbox.MUSIC_SEARCH").setPackage(g).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (i.resolveActivity(pm) != null) return "Google" to i
+        }
+        val any = Intent("com.google.android.googlequicksearchbox.MUSIC_SEARCH").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (any.resolveActivity(pm) != null) return "Google" to any
+        return installed(c)
     }
 
     /** Records [seconds] of the microphone as a 16 kHz mono WAV (needs the microphone permission). Runs on the calling thread. */
@@ -268,8 +294,11 @@ internal fun SongIdTool() {
     var mic by remember { mutableStateOf(ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) }
     val turkish = tr("en", "tr") == "tr"
     // like Shazam: one tap listens and recognises with no key (the fingerprint is made here); AudD and ACRCloud are the next tries
+    var ownFirst by remember { mutableStateOf(SongId.ownFirst(ctx)) }
     fun listen() {
         if (busy) { cancel = true; return }
+        // the fast way by default: Shazam (else Google's song search) listens at once; Pulse's own recogniser is the backup
+        if (!ownFirst) SongId.fallback(ctx)?.let { h -> if (runCatching { ctx.startActivity(h.second) }.isSuccess) { note = tr("Listening with ", "Dinliyor: ") + h.first; return } }
         busy = true; cancel = false; note = ""; result = null; srcNote = ""
         scope.launch {
             val r = withContext(Dispatchers.IO) {
@@ -302,11 +331,21 @@ internal fun SongIdTool() {
             }
             r.getOrNull()?.let { m -> SongHistory.add(ctx, m); history = SongHistory.all(ctx) }
             busy = false; level = 0f
-            r.onSuccess { m -> result = m; if (m == null && !cancel) note = tr("No match", "Eşleşme yok") }
+            r.onSuccess { m ->
+                result = m
+                if (m == null && !cancel) {
+                    // nothing found here: the phone's own recogniser listens next, Shazam when it is installed, else Google's song search
+                    val hand = if (ownFirst) SongId.fallback(ctx) else null
+                    if (hand != null && runCatching { ctx.startActivity(hand.second) }.isSuccess) note = tr("No match, asking ", "Eşleşme yok, soruluyor: ") + hand.first
+                    else note = tr("No match", "Eşleşme yok")
+                }
+            }
                 .onFailure { note = tr("No connection", "Bağlantı yok") }
         }
     }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { mic = it; if (it) listen() }
+    // opened from the quick panel tile with no app to listen: Pulse listens at once
+    LaunchedEffect(Unit) { if (SongId.autoListen) { SongId.autoListen = false; if (mic) listen() else ask.launch(Manifest.permission.RECORD_AUDIO) } }
     val wave by rememberInfiniteTransition(label = "listen").animateFloat(0f, 1f, infiniteRepeatable(tween(1400), RepeatMode.Restart), label = "w")
     PCard {
         Box(Modifier.fillMaxWidth().padding(vertical = 22.dp), contentAlignment = Alignment.Center) {
@@ -352,6 +391,10 @@ internal fun SongIdTool() {
             PIcon("chevron", T.sub, 16.dp, Modifier.graphicsLayer { rotationZ = if (keysOpen) 180f else 0f })
         }
         if (keysOpen) {
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("Pulse's own first", "Önce Pulse'un kendisi"), color = T.text, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                com.umutk.pulse.PSwitch(ownFirst, { ownFirst = it; SongId.setOwnFirst(ctx, it) })
+            }
             PField(key, { key = it; SongId.setKey(ctx, it) }, tr("AudD key", "AudD anahtarı"), Modifier.fillMaxWidth().padding(top = 6.dp))
             PField(acrHost, { acrHost = it; SongId.setAcr(ctx, acrHost, acrKey, acrSecret) }, tr("ACRCloud host", "ACRCloud host"), Modifier.fillMaxWidth().padding(top = 6.dp))
             PField(acrKey, { acrKey = it; SongId.setAcr(ctx, acrHost, acrKey, acrSecret) }, tr("ACRCloud access key", "ACRCloud erişim anahtarı"), Modifier.fillMaxWidth().padding(top = 6.dp))

@@ -12,6 +12,60 @@
   api.ghGet = k => { try { return H.ghGet(k); } catch (e) { return ''; } };
   api.ghSet = (k, v) => { try { H.ghSet(k, String(v)); } catch (e) {} };
   const list = () => { try { return JSON.parse(H.games()); } catch (e) { return []; } };
+  // Pulse's built-in games have one picture (the cover): their disc print and the booklet inside the lid are drawn from it here,
+  // so the disc is not the cover again: a round cut of the art with the title running round the edge, and an inner card of its own
+  const made = {}, wait = {}, live = {};
+  const loadImg = u => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = u; });
+  const drawCover = (x, im, cx, cy, w, h) => { const k = Math.max(w / im.width, h / im.height); x.drawImage(im, cx - im.width * k / 2, cy - im.height * k / 2, im.width * k, im.height * k); };
+  // text round a circle; on the bottom half ([under]) it runs the other way, so it is read upright from left to right
+  const ring = (x, text, cx, cy, r, size, start, color, under) => {
+    x.save(); x.font = '800 ' + size + 'px system-ui, sans-serif'; x.fillStyle = color; x.textAlign = 'center'; x.textBaseline = 'middle';
+    const gap = size * .12, ws = [...text].map(ch => x.measureText(ch).width + gap), tot = ws.reduce((a, b) => a + b, 0);
+    const dir = under ? -1 : 1; let ang = start - dir * tot / r / 2;
+    [...text].forEach((ch, i) => { const a2 = ang + dir * ws[i] / r / 2; x.save(); x.translate(cx + Math.cos(a2) * r, cy + Math.sin(a2) * r); x.rotate(a2 + (under ? -Math.PI / 2 : Math.PI / 2)); x.fillText(ch, 0, 0); x.restore(); ang += dir * ws[i] / r; });
+    x.restore();
+  };
+  const makeDisc = (im, title) => {
+    const N = 1024, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'), m = N / 2;
+    x.save(); x.beginPath(); x.arc(m, m, m - 2, 0, Math.PI * 2); x.clip();
+    // the art fills the disc from its upper middle (where a cover's picture is), a little bigger than the case shows it
+    drawCover(x, im, m, m * 1.1, N * 1.25, N * 1.25);
+    const g = x.createRadialGradient(m, m, m * .55, m, m, m); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(.72, 'rgba(0,0,0,.35)'); g.addColorStop(1, 'rgba(0,0,0,.82)');
+    x.fillStyle = g; x.fillRect(0, 0, N, N);
+    // the title and the label run round the rim, top and bottom
+    ring(x, String(title || '').toUpperCase(), m, m, m * .84, 46, -Math.PI / 2, '#fff');
+    ring(x, 'PULSE LIBRARY  \u00B7  ' + new Date().getFullYear(), m, m, m * .85, 26, Math.PI / 2, 'rgba(255,255,255,.8)', true);
+    // the clear hub and the hole
+    x.fillStyle = 'rgba(210,214,222,.92)'; x.beginPath(); x.arc(m, m, m * .27, 0, Math.PI * 2); x.fill();
+    x.strokeStyle = 'rgba(120,124,132,.9)'; x.lineWidth = 3; [.27, .2].forEach(r => { x.beginPath(); x.arc(m, m, m * r, 0, Math.PI * 2); x.stroke(); });
+    x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.arc(m, m, m * .085, 0, Math.PI * 2); x.fill();
+    x.restore(); return c.toDataURL('image/png');
+  };
+  const makeInner = (im, title) => {
+    const W = 760, Hh = 1080, c = document.createElement('canvas'); c.width = W; c.height = Hh; const x = c.getContext('2d');
+    x.fillStyle = '#0b0d12'; x.fillRect(0, 0, W, Hh);
+    // the art again, from its other end and soft, with the title set over it: the inside of the case is not the front
+    x.save(); x.filter = 'blur(10px) saturate(1.3)'; drawCover(x, im, W / 2, Hh * .25, W * 1.9, Hh * 1.9); x.restore();
+    const g = x.createLinearGradient(0, 0, 0, Hh); g.addColorStop(0, 'rgba(8,10,16,.15)'); g.addColorStop(.55, 'rgba(8,10,16,.78)'); g.addColorStop(1, 'rgba(8,10,16,.96)');
+    x.fillStyle = g; x.fillRect(0, 0, W, Hh);
+    x.save(); x.beginPath(); x.roundRect ? x.roundRect(W * .3, Hh * .14, W * .4, W * .6, 18) : x.rect(W * .3, Hh * .14, W * .4, W * .6); x.clip(); drawCover(x, im, W / 2, Hh * .14 + W * .3, W * .4, W * .6); x.restore();
+    x.fillStyle = '#fff'; x.textAlign = 'center'; x.font = '800 56px system-ui, sans-serif';
+    const words = String(title || '').split(' '); let line = '', y = Hh * .66; const lines = [];
+    words.forEach(w => { const t = line ? line + ' ' + w : w; if (x.measureText(t).width > W * .84 && line) { lines.push(line); line = w; } else line = t; }); if (line) lines.push(line);
+    lines.slice(0, 3).forEach(l => { x.fillText(l, W / 2, y); y += 64; });
+    x.fillStyle = 'rgba(255,255,255,.55)'; x.font = '600 24px system-ui, sans-serif'; x.fillText('PULSE LIBRARY', W / 2, y + 10);
+    x.strokeStyle = 'rgba(255,255,255,.18)'; x.lineWidth = 2; for (let i = 0; i < 4; i++) { const yy = Hh * .86 + i * 26; x.beginPath(); x.moveTo(W * .14, yy); x.lineTo(W * (.86 - (i % 2) * .18), yy); x.stroke(); }
+    return c.toDataURL('image/jpeg', .86);
+  };
+  const artFor = (pkg, cover, title, art) => {
+    if (!/^mega:/.test(String(pkg)) || !cover) return art;
+    live[pkg] = art;
+    if (made[pkg]) { art.disc = made[pkg].disc; art.manual = [made[pkg].inner]; return art; }
+    if (!wait[pkg]) wait[pkg] = loadImg(cover).then(im => {
+      try { made[pkg] = { disc: makeDisc(im, title), inner: makeInner(im, title) }; const a = live[pkg]; if (a) { a.disc = made[pkg].disc; a.manual = [made[pkg].inner]; } } catch (e) {}
+    }, () => {});
+    return art;
+  };
   const entry = g => ({
     kind: 'app', id: 'app-' + g.pkg, appId: g.pkg, title: g.name, path: g.pkg, pulse: true,
     // the Steam screenshots for the back of the box (up to four URLs; none until the covers were looked for)
@@ -21,7 +75,7 @@
     hidden: !!g.hidden, minutes: Math.round((g.playMs || 0) / 60000), lastPlayed: g.lastUsed ? g.lastUsed / 1000 : 0,
     // the picture of a game is its cover from the internet (Steam, SteamGridDB, Google Play) or its wide art; the app's icon is never used as the cover
     // appIcon is only for the title line (not 'icon': the shelf builds a cover from that one when there is none)
-    art: Object.assign({}, g.cover || g.hero ? { front: g.cover || g.hero } : {}, g.hero ? { hero: g.hero } : {}, g.icon ? { appIcon: g.icon } : {}, g.logo ? { logo: g.logo } : {}),
+    art: artFor(g.pkg, g.cover, g.name, Object.assign({}, g.cover || g.hero ? { front: g.cover || g.hero } : {}, g.hero ? { hero: g.hero } : {}, g.icon ? { appIcon: g.icon } : {}, g.logo ? { logo: g.logo } : {})),
     rating: g.rating || '',
   });
   // the look of the cases: the id of one of Boxshelf's own case styles (pc = a Steam-like case, custom, ps5, ps4, x360, sw ...), chosen in Game Hub

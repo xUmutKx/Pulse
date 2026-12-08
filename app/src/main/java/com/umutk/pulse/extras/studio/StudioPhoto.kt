@@ -14,6 +14,12 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
@@ -154,7 +160,8 @@ private fun adjMatrix(bright: Float, contrast: Float, sat: Float, hue: Float, wa
     return m
 }
 
-private fun bake(b: Bitmap, m: android.graphics.ColorMatrix): Bitmap {
+private fun bake(b0: Bitmap, m: android.graphics.ColorMatrix): Bitmap {
+    val b = if (android.os.Build.VERSION.SDK_INT >= 26 && b0.config == Bitmap.Config.HARDWARE) b0.copy(Bitmap.Config.ARGB_8888, false) else b0
     val out = Bitmap.createBitmap(b.width, b.height, Bitmap.Config.ARGB_8888)
     android.graphics.Canvas(out).drawBitmap(b, 0f, 0f, Paint().apply { colorFilter = ColorMatrixColorFilter(m) })
     return out
@@ -273,8 +280,9 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
     fun applyAdj() {
         if (!adjOn) return
         val m = adjMatrix(aB, aC, aS, aH, aW)
-        d.push(tr("Adjustments", "Ayarlar")); d.setTarget(bake(d.target(), m))
+        // baked off the main thread and guarded: a big picture (or a hardware bitmap) closed the app here
         aB = 0f; aC = 0f; aS = 0f; aH = 0f; aW = 0f
+        runFx(tr("Adjustments", "Ayarlamalar")) { bake(it, m) }
     }
     fun export(png: Boolean) {
         busy = true
@@ -669,25 +677,101 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
     }
 }
 
-/** File > New: a blank canvas of a common size, white, black or transparent. */
+/** File > New, as Photoshop's: presets by kind (social, screen, paper at 300 dpi, photo, icon), width and height of its own, portrait or landscape,
+ *  the background, and a preview of the page at its real proportions. */
 @Composable
 internal fun NewCanvasDialog(pal: CraftPal, dismiss: () -> Unit, create: (Int, Int, Int) -> Unit) {
-    var sz by remember { mutableIntStateOf(0) }
+    val groups = listOf(
+        tr("Social", "Sosyal") to listOf(Triple(1080, 1080, tr("Post", "Gönderi")), Triple(1080, 1350, tr("Portrait post", "Dikey gönderi")), Triple(1080, 1920, tr("Story", "Hikâye")), Triple(1280, 720, tr("Thumbnail", "Küçük resim"))),
+        tr("Screen", "Ekran") to listOf(Triple(1920, 1080, "HD"), Triple(2560, 1440, "QHD"), Triple(3840, 2160, "4K"), Triple(1080, 2400, tr("Phone", "Telefon"))),
+        tr("Paper", "Kâğıt") to listOf(Triple(2480, 3508, "A4"), Triple(1748, 2480, "A5"), Triple(3508, 4961, "A3"), Triple(2550, 3300, "Letter"), Triple(2550, 4200, "Legal")),
+        tr("Photo", "Fotoğraf") to listOf(Triple(1200, 1800, "10×15"), Triple(1500, 2100, "13×18"), Triple(2048, 1536, "4:3"), Triple(1800, 1200, "3:2")),
+        tr("Icon", "Simge") to listOf(Triple(512, 512, "512"), Triple(1024, 1024, "1024"), Triple(192, 192, "192")),
+    )
+    var g by remember { mutableIntStateOf(0) }
+    var w by remember { mutableIntStateOf(1080) }
+    var h by remember { mutableIntStateOf(1080) }
+    var wt by remember { mutableStateOf("1080") }
+    var ht by remember { mutableStateOf("1080") }
     var bgc by remember { mutableIntStateOf(0) }
-    val sizes = listOf(Triple(1080, 1080, "1080 × 1080"), Triple(1920, 1080, "1920 × 1080"), Triple(1080, 1920, "1080 × 1920"), Triple(2048, 1536, "2048 × 1536"), Triple(1200, 1600, "1200 × 1600"), Triple(512, 512, "512 × 512"))
     val bgs = listOf(android.graphics.Color.WHITE to tr("White", "Beyaz"), android.graphics.Color.BLACK to tr("Black", "Siyah"), 0 to tr("Transparent", "Saydam"))
+    fun set(nw: Int, nh: Int) { w = nw.coerceIn(1, 8192); h = nh.coerceIn(1, 8192); wt = w.toString(); ht = h.toString() }
     CrDialog(pal, tr("New document", "Yeni belge"), dismiss) {
-        CrHeader(pal, tr("Size", "Boyut"))
-        sizes.chunked(2).forEach { row ->
-            Row(Modifier.padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                row.forEach { (w, h, n) -> val i = sizes.indexOfFirst { it.first == w && it.second == h }; CrText(pal, n, on = sz == i, icon = if (w > h) "rectangle-horizontal" else "square") { sz = i } }
+        Column(Modifier.heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .72f).dp).verticalScroll(rememberScrollState())) {
+            // the page as it will be: its proportions, its background (a checkerboard for transparent) and its size
+            Box(Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(pal.round)).background(pal.canvas), contentAlignment = Alignment.Center) {
+                val ar = w.toFloat() / h.coerceAtLeast(1)
+                Box(Modifier.padding(14.dp).then(if (ar >= 1f) Modifier.fillMaxWidth() else Modifier.fillMaxHeight()).aspectRatio(ar.coerceIn(.2f, 5f)).border(1.dp, pal.border)) {
+                    if (bgc == 2) androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                        val k = 8.dp.toPx(); var y = 0f; var row = 0
+                        while (y < size.height) { var x = if (row % 2 == 0) 0f else k; while (x < size.width) { drawRect(Color(0xFF9E9E9E), androidx.compose.ui.geometry.Offset(x, y), androidx.compose.ui.geometry.Size(k, k)); x += 2 * k }; y += k; row++ }
+                    } else Box(Modifier.fillMaxSize().background(Color(bgs[bgc].first)))
+                }
+                Text("$w × $h px", color = pal.dim, fontSize = 11.sp, modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp))
             }
+            Row(Modifier.padding(top = 10.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                groups.forEachIndexed { i, (n, _) -> CrText(pal, n, on = g == i) { g = i } }
+            }
+            groups[g].second.chunked(2).forEach { row ->
+                Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    row.forEach { (pw, ph, n) -> CrText(pal, "$n  $pw×$ph", on = (w == pw && h == ph) || (w == ph && h == pw), icon = if (pw > ph) "rectangle-horizontal" else "square") { set(pw, ph) } }
+                }
+            }
+            CrHeader(pal, tr("Size", "Boyut"))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                @Composable fun num(v: String, on: (String) -> Unit) = androidx.compose.foundation.text.BasicTextField(v, { t -> on(t.filter { it.isDigit() }.take(4)) }, singleLine = true,
+                    textStyle = androidx.compose.ui.text.TextStyle(color = pal.text, fontSize = 14.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(pal.accent),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                    modifier = Modifier.width(76.dp).clip(RoundedCornerShape(pal.round)).background(pal.field).border(1.dp, pal.border, RoundedCornerShape(pal.round)).padding(horizontal = 10.dp, vertical = 8.dp))
+                num(wt) { wt = it; it.toIntOrNull()?.let { v -> if (v > 0) w = v.coerceAtMost(8192) } }
+                Text("×", color = pal.dim, fontSize = 14.sp)
+                num(ht) { ht = it; it.toIntOrNull()?.let { v -> if (v > 0) h = v.coerceAtMost(8192) } }
+                // portrait / landscape
+                CrBtn(pal, "rotate-cw") { set(h, w) }
+            }
+            CrHeader(pal, tr("Background", "Arka plan"))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { bgs.forEachIndexed { i, (_, n) -> CrText(pal, n, on = bgc == i) { bgc = i } } }
         }
-        CrHeader(pal, tr("Background", "Arka plan"))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { bgs.forEachIndexed { i, (_, n) -> CrText(pal, n, on = bgc == i) { bgc = i } } }
         Row(Modifier.padding(top = 12.dp)) {
             Spacer(Modifier.weight(1f))
-            CrText(pal, tr("Create", "Oluştur"), primary = true, icon = "file-plus") { create(sizes[sz].first, sizes[sz].second, bgs[bgc].first) }
+            CrText(pal, tr("Create", "Oluştur"), primary = true, icon = "file-plus") { create(w, h, bgs[bgc].first) }
+        }
+    }
+}
+
+/** FilmCraft's File > New project: the frame first (landscape, vertical, square…) shown as a preview, then the video to put in it. */
+@Composable
+internal fun NewFilmDialog(pal: CraftPal, dismiss: () -> Unit, create: (String) -> Unit) {
+    val frames = listOf(
+        Triple("16:9", "1920 × 1080", tr("Landscape · YouTube", "Yatay · YouTube")),
+        Triple("9:16", "1080 × 1920", tr("Vertical · Reels, Shorts, TikTok", "Dikey · Reels, Shorts, TikTok")),
+        Triple("1:1", "1080 × 1080", tr("Square · post", "Kare · gönderi")),
+        Triple("4:5", "1080 × 1350", tr("Portrait · post", "Dikey gönderi")),
+        Triple("orig", tr("As the video", "Video gibi"), tr("Keep the video's own frame", "Videonun kendi karesi")),
+    )
+    var sel by remember { mutableIntStateOf(0) }
+    CrDialog(pal, tr("New project", "Yeni proje"), dismiss) {
+        Box(Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(pal.round)).background(pal.canvas), contentAlignment = Alignment.Center) {
+            val ar = when (frames[sel].first) { "9:16" -> 9f / 16f; "1:1" -> 1f; "4:5" -> .8f; else -> 16f / 9f }
+            Box(Modifier.padding(14.dp).then(if (ar >= 1f) Modifier.fillMaxWidth() else Modifier.fillMaxHeight()).aspectRatio(ar).clip(RoundedCornerShape(4.dp)).background(Color(0xFF1A1A1A)).border(1.dp, pal.accent, RoundedCornerShape(4.dp)), contentAlignment = Alignment.Center) {
+                CrIcon("film", pal.faint, 28.dp)
+            }
+            Text(frames[sel].second, color = pal.dim, fontSize = 11.sp, modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp))
+        }
+        frames.forEachIndexed { i, (k, size, what) ->
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(pal.round)).background(if (sel == i) pal.sel else pal.field).clickable { sel = i }.padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(if (k == "orig") "—" else k, color = pal.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(52.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(what, color = pal.text, fontSize = 13.sp)
+                    Text(size, color = pal.faint, fontSize = 11.sp)
+                }
+                if (sel == i) CrIcon("check", pal.accent, 16.dp)
+            }
+        }
+        Row(Modifier.padding(top = 12.dp)) {
+            Spacer(Modifier.weight(1f))
+            CrText(pal, tr("Choose video", "Video seç"), primary = true, icon = "file-plus") { create(frames[sel].first) }
         }
     }
 }

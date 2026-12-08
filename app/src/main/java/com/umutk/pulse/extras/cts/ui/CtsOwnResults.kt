@@ -300,7 +300,10 @@ internal object CtsOwnData {
 internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> WebView, onOpen: (String) -> Unit) {
     // the search on top can be changed: what is typed there is searched in place of the picked words
     var cur by remember(query) { mutableStateOf(query) }
-    var edit by remember(query) { mutableStateOf(query) }
+    // picked text (more than a few words) is not written into the box: the AI answers it by itself, and what is typed there ("summarise", "translate")
+    // is asked about that text; a word or two stays in the box as the search
+    val picked = remember(query) { query.trim().split(Regex("\\s+")).size > 3 }
+    var edit by remember(query) { mutableStateOf(if (picked) "" else query) }
     val ctxH = androidx.compose.ui.platform.LocalContext.current
     remember { CtsOpt.load(ctxH) }
     LaunchedEffect(cur) { if (cur.isNotBlank()) CtsHistory.add(ctxH, cur) }
@@ -360,10 +363,15 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                 CIc("search", sub, 18.dp)
                 Spacer(Modifier.width(10.dp))
                 Box(Modifier.weight(1f)) {
-                    if (edit.isEmpty()) Text(tr("Search", "Ara"), color = sub, fontSize = 15.sp)
+                    if (edit.isEmpty()) Text(if (picked && cur == query) tr("Ask about it", "Bunu sor") else tr("Search", "Ara"), color = sub, fontSize = 15.sp, maxLines = 1)
                     BasicTextField(edit, { edit = it }, singleLine = true, textStyle = TextStyle(color = ink, fontSize = 15.sp), cursorBrush = SolidColor(link),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { if (edit.isNotBlank()) cur = edit.trim(); defaultKeyboardAction(androidx.compose.ui.text.input.ImeAction.Done) }),
+                        keyboardActions = KeyboardActions(onSearch = {
+                            if (edit.isNotBlank()) {
+                                if (picked && cur == query) { aiQ = edit.trim() + ":\n\n\"" + query.trim() + "\"" + CtsOpt.aiNote(ctxH, CtsOwnData.isTurkish(edit + " " + query)); tab = 0; aiTall = true }
+                                else cur = edit.trim()
+                            }
+                            defaultKeyboardAction(androidx.compose.ui.text.input.ImeAction.Done) }),
                         modifier = Modifier.fillMaxWidth())
                 }
                 if (edit.isNotEmpty()) Box(Modifier.size(28.dp).clip(RoundedCornerShape(14.dp)).clickable { edit = "" }, contentAlignment = Alignment.Center) { CIc("close", sub, 16.dp) }

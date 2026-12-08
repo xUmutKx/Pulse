@@ -327,7 +327,12 @@ class LiveLyricsTicker(private val ctx: Context, private val engine: MusicPlayer
         // the screen went off: the next unlock starts with the lyrics again (see LockLyricsOverlay.suppress)
         if (!pm.isInteractive) LockLyricsOverlay.suppressed = false
         LockLyricsOverlay.maybeLift()
-        if (LiveLyrics.lockScreen(ctx) && st.isPlaying && cur != null && lockedNow() && !LockLyricsOverlay.suppressed) {
+        // the window comes at least 1.5 s after the lock screen shows (drawn at once it raced the lock screen and stuck)
+        val lockedOn = pm.isInteractive && lockedNow()
+        val tNow = android.os.SystemClock.elapsedRealtime()
+        if (!lockedOn) LockLyricsOverlay.readyAt = 0L else if (LockLyricsOverlay.readyAt == 0L) LockLyricsOverlay.readyAt = tNow + 1500L
+        val lockReady = lockedOn && tNow >= LockLyricsOverlay.readyAt
+        if (LiveLyrics.lockScreen(ctx) && st.isPlaying && cur != null && lockReady && !LockLyricsOverlay.suppressed) {
             val res = LiveLyrics.resultFor(ctx, cur)
             val pos = engine.positionMs + AHEAD_MS
             val lines = LiveLyrics.lineAt(res, pos)

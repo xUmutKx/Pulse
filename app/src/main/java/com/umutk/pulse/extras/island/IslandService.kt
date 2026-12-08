@@ -108,7 +108,19 @@ class IslandService : Service() {
     private var torchOn = false
     private var torchId: String? = null
     internal var led: NotifLed? = null
-    private val poll = object : Runnable { override fun run() { pollMusic(); main.postDelayed(this, 700) } }
+    // the song's timed lyrics, looked up once per song (any player); while a line is shown the island is read more often, so the words light in time
+    @Volatile private var lyrKey = ""
+    @Volatile private var lyrRes: com.umutk.pulse.extras.lyrics.LyricsResult? = null
+    private fun lyricsFor(key: String, title: String, artist: String, album: String?, dur: Long) {
+        if (key == lyrKey) return
+        lyrKey = key; lyrRes = null
+        val ctx = applicationContext
+        Thread {
+            val r = runCatching { kotlinx.coroutines.runBlocking { com.umutk.pulse.extras.lyrics.Lyrics.forTrack(ctx, title, artist, album, dur, null) } }.getOrNull()
+            if (lyrKey == key) lyrRes = r?.takeIf { it.synced && it.lines.size >= 3 }
+        }.start()
+    }
+    private val poll = object : Runnable { override fun run() { pollMusic(); main.postDelayed(this, if (items["music"]?.lyric != null) 200 else 700) } }
 
     override fun onBind(i: Intent?): IBinder? = null
 
@@ -222,8 +234,22 @@ class IslandService : Service() {
         val pos = ps.position + if (playing) ((SystemClock.elapsedRealtime() - ps.lastPositionUpdateTime) * ps.playbackSpeed).toLong() else 0L
         val pkg = c.packageName
         val old = items["music"]
+        var lyric: String? = null; var sung = -1
+        if (IslandPrefs.lyrics) {
+            lyricsFor(key, title, artist, m.getString(MediaMetadata.METADATA_KEY_ALBUM), dur)
+            val res = lyrRes
+            val ln = if (playing) com.umutk.pulse.extras.lyrics.LiveLyrics.currentLine(res, (pos + 150).toInt()) else null
+            val words = ln != null && ln.words.isNotEmpty()
+            if (ln != null && ln.text.isNotBlank() && (words || !IslandPrefs.lyricsWords)) {
+                lyric = ln.text; sung = if (words) com.umutk.pulse.extras.lyrics.LiveLyrics.sungChars(ln, (pos + 150).toInt()) else -1
+            } else if (playing && res != null && old?.lyric != null && (!IslandPrefs.lyricsWords || res.lines.any { it.words.isNotEmpty() })) {
+                // the short gap between two lines keeps the last one up
+                lyric = old.lyric; sung = if (old.sung >= 0) old.lyric.length else -1
+            }
+        }
         main.post {
             items["music"] = IslandItem("music", "music", title, artist, lastArt, lastColor, if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else -1f, playing = playing, prio = 2, at = old?.at ?: System.currentTimeMillis(),
+                lyric = lyric, sung = sung,
                 onTap = { packageManager.getLaunchIntentForPackage(pkg)?.let { startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } })
             refresh()
         }

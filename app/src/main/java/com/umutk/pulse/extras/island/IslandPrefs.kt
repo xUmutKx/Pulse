@@ -41,6 +41,8 @@ object IslandPrefs {
     var pinBattery by mutableStateOf(false)     // the battery beside the camera while nothing else is shown
     var hideWide by mutableStateOf(true)        // away while the phone lies on its side (games, videos)
     var artBack by mutableStateOf(true)         // the opened song card has its cover, softened, behind it
+    var lyrics by mutableStateOf(true)          // the line being sung, word by word when the lyrics have word times, on the island
+    var lyricsWords by mutableStateOf(false)    // only lyrics with word times (karaoke) are shown
     // the sources after Essentials (ess/EssSources)
     var otp by mutableStateOf(true)             // one-time codes with Copy
     var progress by mutableStateOf(true)        // downloads, uploads, installs
@@ -58,7 +60,7 @@ object IslandPrefs {
         led = p.getBoolean("led", false); ledStyle = p.getString("ledStyle", "ring") ?: "ring"; ledAnim = p.getString("ledAnim", "pulse") ?: "pulse"; ledAuto = p.getBoolean("ledAuto", true)
         ledColor = p.getInt("ledColor", 0xFFFFFFFF.toInt()); ledWidth = p.getFloat("ledWidth", 3f); ledSilent = p.getBoolean("ledSilent", false)
         peek = p.getBoolean("peek", true); slide = p.getBoolean("slide", true); pinClock = p.getBoolean("pinClock", false); pinBattery = p.getBoolean("pinBattery", false)
-        hideWide = p.getBoolean("hideWide", true); artBack = p.getBoolean("artBack", true)
+        hideWide = p.getBoolean("hideWide", true); artBack = p.getBoolean("artBack", true); lyrics = p.getBoolean("lyrics", true); lyricsWords = p.getBoolean("lyricsWords", false)
         otp = p.getBoolean("otp", true); progress = p.getBoolean("progress", true); call = p.getBoolean("call", true); timer = p.getBoolean("timer", true)
         nav = p.getBoolean("nav", true); system = p.getBoolean("system", true)
     }
@@ -68,7 +70,7 @@ object IslandPrefs {
             .putBoolean("music", music).putBoolean("notif", notif).putBoolean("charge", charge).putBoolean("headset", headset).putBoolean("volume", volume)
             .putBoolean("torch", torch).putBoolean("uninstall", uninstall).putBoolean("shot", shot).putString("style", style).putInt("collapse", collapse).putBoolean("haptic", haptic)
             .putBoolean("led", led).putString("ledStyle", ledStyle).putString("ledAnim", ledAnim).putBoolean("ledAuto", ledAuto).putInt("ledColor", ledColor).putFloat("ledWidth", ledWidth).putBoolean("ledSilent", ledSilent)
-            .putBoolean("peek", peek).putBoolean("slide", slide).putBoolean("pinClock", pinClock).putBoolean("pinBattery", pinBattery).putBoolean("hideWide", hideWide).putBoolean("artBack", artBack)
+            .putBoolean("peek", peek).putBoolean("slide", slide).putBoolean("pinClock", pinClock).putBoolean("pinBattery", pinBattery).putBoolean("hideWide", hideWide).putBoolean("artBack", artBack).putBoolean("lyrics", lyrics).putBoolean("lyricsWords", lyricsWords)
             .putBoolean("otp", otp).putBoolean("progress", progress).putBoolean("call", call).putBoolean("timer", timer).putBoolean("nav", nav).putBoolean("system", system).apply()
     }
 

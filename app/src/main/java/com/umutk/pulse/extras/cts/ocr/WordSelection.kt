@@ -259,10 +259,10 @@ fun WordSelectionOverlay(
         onSelectRegionHandled()
     }
 
-    // the panel comes as soon as the finger lifts (a short pause only, so a second tap can still widen the pick)
+    // the panel waits a moment after the finger lifts (the pick can still be widened or moved by its handles), then slides up
     LaunchedEffect(autoSearch, selStart, selEnd, dragging) {
         if (autoSearch == 0 || dragging || selStart == null) return@LaunchedEffect
-        kotlinx.coroutines.delay(150)
+        kotlinx.coroutines.delay(750)
         val q = textNow.value
         if (q.isNotBlank() && !dragging) onWebSearch?.invoke(q)
     }

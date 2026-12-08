@@ -819,6 +819,13 @@ internal object MegaGames {
         return bmp
     }
 
+    /** The big 3D games whose name (or a word people search them by) holds [q]: they are listed in the launchers' search. */
+    fun searchBig(q: String): List<Item> {
+        val t = q.trim().lowercase(); if (t.length < 2) return emptyList()
+        val also = mapOf("voxel" to listOf("minecraft", "mine", "craft", "blok", "block", "voxel"), "calradia" to listOf("warband", "bannerlord"), "lostpath" to listOf("forest", "orman"))
+        return CURATED.filter { it.big && (it.name.lowercase().contains(t) || also[it.id].orEmpty().any { w -> w.startsWith(t) || t.startsWith(w) }) }
+    }
+
     fun open(c: Context, pkg: String) {
         // an old shortcut of a game that is now a skin of a merged one still starts it (the page finds the skin by its old id)
         val it = LIST.firstOrNull { PREFIX + it.id == pkg } ?: (CURATED + EXTRA).firstOrNull { PREFIX + it.id == pkg } ?: return
