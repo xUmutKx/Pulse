@@ -1062,6 +1062,8 @@ fun CircleToSearchScreen(
 
     // WebView Cache
     val webViews = remember { mutableMapOf<SearchEngine, WebView>() }
+    // the engines' pages go with the screen: left alive, each kept its own renderer (and the phone's memory) after the search was closed
+    DisposableEffect(Unit) { onDispose { webViews.values.forEach { w -> runCatching { w.stopLoading(); w.loadUrl("about:blank"); w.destroy() } }; webViews.clear() } }
 
     // Privacy web search ("Web search" in the text-selection bar): a compact engine picker,
     // then an in-app results sheet with one tab per privacy engine — same tabular UI as the
@@ -1312,7 +1314,7 @@ fun CircleToSearchScreen(
 
         val urlRegex = android.util.Patterns.WEB_URL.toRegex()
         val emailRegex = android.util.Patterns.EMAIL_ADDRESS.toRegex()
-        val phoneRegexLine = Regex("""(\+?[\d\s\-\(\).]{9,20})""")
+        val phoneRegexLine = Regex("""(\+?[\d\s\-\(\)]{9,20})""")
         val upiRegex = Regex("""[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}""")
 
         // Group recognized words into lines; phone matches map into
@@ -1331,7 +1333,7 @@ fun CircleToSearchScreen(
             }
             phoneRegexLine.findAll(lineText).forEach { match ->
                 val phoneCandidate = match.value.trim()
-                if (phoneCandidate.count { it.isDigit() } >= 10) {
+                if (ctsLooksPhone(lineText, match.range, phoneCandidate)) {
                     val startIdx = match.range.first
                     val endIdx = match.range.last + 1
                     val ratioStart = startIdx.toFloat() / lineText.length.coerceAtLeast(1)
@@ -2659,9 +2661,14 @@ fun CircleToSearchScreen(
                                     scope.launch { scaffoldState.bottomSheetState.expand() }
                                 }
                                 .pointerInput(Unit) {
-                                    detectVerticalDragGestures { change, _ ->
+                                    // the drag's own way: up opens the sheet, down lowers it out of the way (it only opened before, whichever way the finger went)
+                                    var sum = 0f; var acted = false
+                                    val upAt = 18.dp.toPx(); val downAt = 48.dp.toPx()
+                                    detectVerticalDragGestures(onDragStart = { sum = 0f; acted = false }) { change, dy ->
                                         change.consume()
-                                        scope.launch { scaffoldState.bottomSheetState.expand() }
+                                        sum += dy
+                                        if (!acted && sum < -upAt) { acted = true; scope.launch { scaffoldState.bottomSheetState.expand() } }
+                                        else if (!acted && sum > downAt) { acted = true; scope.launch { scaffoldState.bottomSheetState.hide() } }
                                     }
                                 },
                         )
@@ -3600,7 +3607,7 @@ fun CircleToSearchScreen(
 
                                         val urlRegex = android.util.Patterns.WEB_URL.toRegex()
                                         val emailRegex = android.util.Patterns.EMAIL_ADDRESS.toRegex()
-                                        val phoneRegexLine = Regex("""(\+?[\d\s\-\(\).]{9,20})""")
+                                        val phoneRegexLine = Regex("""(\+?[\d\s\-\(\)]{9,20})""")
                                         val upiRegex = Regex("""[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}""")
 
                                         // Group recognized words into lines; phone matches map into
@@ -3619,7 +3626,7 @@ fun CircleToSearchScreen(
                                             }
                                             phoneRegexLine.findAll(lineText).forEach { match ->
                                                 val phoneCandidate = match.value.trim()
-                                                if (phoneCandidate.count { it.isDigit() } >= 10) {
+                                                if (ctsLooksPhone(lineText, match.range, phoneCandidate)) {
                                                     val startIdx = match.range.first
                                                     val endIdx = match.range.last + 1
                                                     val ratioStart = startIdx.toFloat() / lineText.length.coerceAtLeast(1)
@@ -4834,4 +4841,18 @@ internal fun ctsLooksLikeFileName(t: String): Boolean {
     val l = t.lowercase().trim().trimEnd('.', ',', ')')
     if ("://" in l || "/" in l || l.startsWith("www.")) return false
     return l.substringAfterLast('.', "") in CTS_FILE_EXT
+}
+
+/**
+ * A phone number, not any long number: 10 to 15 digits, with no dot or comma inside a run of digits around it (1.234.567, 3.14159…, 12,500,000,
+ * dates and versions are numbers, never phones), and not a bare year or sum of digit groups split by single spaces only when it starts like a phone.
+ */
+internal fun ctsLooksPhone(line: String, range: IntRange, cand: String): Boolean {
+    val digits = cand.count { it.isDigit() }
+    if (digits !in 10..15) return false
+    fun numberMark(i: Int) = i in line.indices && (line[i] == '.' || line[i] == ',') && ((i - 1 in line.indices && line[i - 1].isDigit()) || (i + 1 in line.indices && line[i + 1].isDigit()))
+    if (numberMark(range.first - 1) || numberMark(range.last + 1)) return false
+    if (range.first - 1 in line.indices && (line[range.first - 1].isLetterOrDigit())) return false
+    if (range.last + 1 in line.indices && line[range.last + 1].isLetterOrDigit()) return false
+    return true
 }

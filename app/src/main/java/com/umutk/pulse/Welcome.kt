@@ -350,6 +350,7 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
+    "search" to tr("Circle to Search: smoother, frees memory on close, AI loads while thinking, dotted numbers are not phones.", "Ekranda ara: daha akıcı, kapanınca bellek boşalır, AI düşünürken yükleniyor, noktalı sayılar telefon sanılmaz."),
     "keyboard" to tr("Keyboard: e-mail and sentence words back in an empty field; e-mail on two lines.", "Klavye: boş alanda e-posta ve cümle kelimeleri geri; e-posta iki satırda."),
     "apps" to tr("Supernova drawer: 8-direction swipes on apps and folders.", "Supernova çekmece: uygulama ve klasörlerde 8 yönlü kaydırma."),
     "search" to tr("Circle to Search: a tap selects the card, picture or button it lands on.", "Ekranda ara: dokunduğun kart, resim veya buton direkt seçilir."),

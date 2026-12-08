@@ -384,6 +384,7 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                 // the page always works unseen (Pulse shows only its text); clipped so it never catches the list's touches
                 Box(Modifier.fillMaxWidth().height(0.dp).clipToBounds()) {
                     AndroidView(factory = { c -> makeWeb(c).apply { tag = aiUrl; loadUrl(aiUrl); aiView = this } }, update = { w -> if (w.tag != aiUrl) { w.tag = aiUrl; w.loadUrl(aiUrl) } },
+                        onRelease = { w -> runCatching { w.stopLoading(); w.destroy() } },
                         modifier = Modifier.fillMaxWidth().requiredHeight(760.dp).graphicsLayer { alpha = 0f })
                 }
                 val found = page?.let { pg -> (listOf(pg.abstract) + pg.hits.take(6).map { it.title + ": " + it.snippet }).filter { it.isNotBlank() }.joinToString("\n") }.orEmpty()
@@ -502,7 +503,7 @@ internal fun ctsPlainWeb(c: android.content.Context): WebView = WebView(c).apply
 
 
 /** The AI answer read out of its page: the text so far, and whether no text could be read (then the page is shown as it is). */
-internal class CtsAnswer(val text: String, val failed: Boolean, val sources: List<Pair<String, String>> = emptyList())
+internal class CtsAnswer(val text: String, val failed: Boolean, val sources: List<Pair<String, String>> = emptyList(), val done: Boolean = false)
 
 private val ctsUiWords = setOf("AI Mode", "All", "Images", "Videos", "News", "Shopping", "More", "Sign in", "Tools", "Share", "Short videos", "Forums", "Web", "Maps", "Books",
     "Yapay Zeka Modu", "Yapay zeka modu", "Tümü", "Görseller", "Videolar", "Haberler", "Alışveriş", "Diğer", "Oturum aç", "Araçlar", "Paylaş", "Kısa videolar", "Forumlar", "Haritalar",
@@ -516,15 +517,19 @@ internal fun rememberCtsAnswer(w: WebView?, url: String, q: String): CtsAnswer {
     var text by remember(url) { mutableStateOf("") }
     var failed by remember(url) { mutableStateOf(false) }
     var sources by remember(url) { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+    var done by remember(url) { mutableStateOf(false) }
     LaunchedEffect(w, url) {
         val wv = w ?: return@LaunchedEffect
+        runCatching { wv.onResume() }
+        // once the answer is read the unseen page sleeps (its scripts and animations stop), so the sheet and the keyboard stay smooth
+        fun finish() { done = true; runCatching { wv.stopLoading(); wv.onPause() } }
         val qs = org.json.JSONObject.quote(q.trim())
         val stops = org.json.JSONArray(listOf("Ask anything", "Ask a follow-up", "Bir şey sor", "AI responses may", "Yapay zekâ yanıtları", "Yapay zeka yanıtları", "AI can make mistakes", "Yapay zeka hata"))
         val ui = org.json.JSONArray(ctsUiWords.toList())
         val js = "(function(){var q=$qs;var SRC=[];" + CTS_TEXT_JS + "var r=document.querySelector('[data-container-id=\"main-col\"]')||document.querySelector('main')||document.querySelector('#rcnt')||document.body;" +
             "var t=(r?tx(r):'').replace(/[ \\t]*\\n[ \\t]*/g,'\\n').replace(/\\s*\\[\\s*(?:Highlight start|Vurgu ba[şs]lang[ıi]c[ıi])\\s*\\]\\s*/gi,' \u27E6').replace(/\\s*\\[\\s*(?:Highlight end|Vurgu sonu|Vurgu biti[şs][ıi]?)\\s*\\]\\s*/gi,'\u27E7 ');var st=$stops;var i=1e9;st.forEach(function(s){var k=t.indexOf(s);if(k>0&&k<i)i=k});if(i<1e9)t=t.slice(0,i);var ui=$ui;" +
             "return t.split('\\n').map(function(l){return l.trim()}).filter(function(l){return l.length>1&&l!==q&&ui.indexOf(l)<0&&!/(Explain briefly|Kısaca açıkla|Answer briefly|Kısa ve doğru)/.test(l)}).join('\\n').slice(0,8000)+'\\u0001'+JSON.stringify(SRC.slice(0,20))})()"
-        var same = 0; var last = ""
+        var same = 0; var last = ""; var rawSame = 0; var lastRaw = ""
         repeat(50) { n ->
             kotlinx.coroutines.delay(if (n == 0) 1500 else 700)
             val got0 = kotlinx.coroutines.suspendCancellableCoroutine<String> { cont ->
@@ -539,12 +544,18 @@ internal fun rememberCtsAnswer(w: WebView?, url: String, q: String): CtsAnswer {
                 val l = (0 until a.length()).mapNotNull { k -> a.optJSONObject(k)?.let { o -> o.optString("h").takeIf { it.startsWith("http") }?.let { it to o.optString("t") } } }.distinctBy { it.first }
                 if (l.isNotEmpty()) sources = l
             }
-            val got = ctsCleanAnswer(ctsJoinBits(parts[0]))
-            if (got.length >= 40) { text = got; if (got == last) same++ else same = 0; last = got; if (same >= 4) return@LaunchedEffect }
-            if (n >= 28 && text.isEmpty()) { failed = true; return@LaunchedEffect }
+            val raw = ctsJoinBits(parts[0])
+            val got = ctsCleanAnswer(raw)
+            // while Google is still thinking (only its short steps on the page, no full sentence yet) the box keeps loading; a short answer
+            // that stays the same for a few reads is the answer
+            if (raw == lastRaw) rawSame++ else rawSame = 0; lastRaw = raw
+            val real = got.split('\n').any { it.length >= 60 } || rawSame >= 3
+            if (got.length >= 40 && real) { text = got; if (got == last) same++ else same = 0; last = got; if (same >= 4) { finish(); return@LaunchedEffect } }
+            if (n >= 28 && text.isEmpty()) { failed = true; finish(); return@LaunchedEffect }
         }
+        finish()
     }
-    return CtsAnswer(text, failed, sources)
+    return CtsAnswer(text, failed, sources, done)
 }
 
 /**
@@ -757,7 +768,12 @@ internal fun rememberOwnAnswer(enabled: Boolean, q: String, found: String): Stri
 internal fun CtsAiBody(ans: CtsAnswer, q: String, found: String, tall: Boolean, onRetry: () -> Unit) {
     val own = rememberOwnAnswer(ans.failed, q, found)
     when {
-        !ans.failed -> { CtsAnswerText(ans.text, tall); CtsSources(ans.sources) }
+        !ans.failed -> {
+            CtsAnswerText(ans.text, tall)
+            // still writing: a thin bar under the words until the answer stops growing
+            if (ans.text.isNotEmpty() && !ans.done) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(bottom = 10.dp).height(2.dp), color = Color.White, trackColor = Color(0xFF262626))
+            CtsSources(ans.sources)
+        }
         own != null -> CtsAnswerText(own, tall)
         else -> Row(Modifier.fillMaxWidth().clickable { onRetry() }.padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(tr("No answer", "Cevap yok"), color = Color(0xFF9AA0A6), fontSize = 14.sp, modifier = Modifier.weight(1f))
@@ -881,7 +897,7 @@ internal fun CtsFollowUps(q: String, first: String, turkish: Boolean, makeWeb: (
         androidx.compose.runtime.key(t.url) {
             var view by remember { mutableStateOf<WebView?>(null) }
             Box(Modifier.fillMaxWidth().height(0.dp).clipToBounds()) {
-                AndroidView(factory = { c -> makeWeb(c).apply { loadUrl(t.url); view = this } }, modifier = Modifier.fillMaxWidth().requiredHeight(760.dp).graphicsLayer { alpha = 0f })
+                AndroidView(factory = { c -> makeWeb(c).apply { loadUrl(t.url); view = this } }, onRelease = { w -> runCatching { w.stopLoading(); w.destroy() } }, modifier = Modifier.fillMaxWidth().requiredHeight(760.dp).graphicsLayer { alpha = 0f })
             }
             val a = rememberCtsAnswer(view, t.url, t.ask)
             LaunchedEffect(a.text, a.failed) { chat.answers[i] = if (a.failed && a.text.isEmpty()) tr("No answer", "Cevap yok") else a.text }
