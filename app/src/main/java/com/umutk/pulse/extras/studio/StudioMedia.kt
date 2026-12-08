@@ -111,6 +111,7 @@ private fun rememberEditPlayer(u: Uri, e: Edit): Triple<ExoPlayer, () -> Int, ()
 
 private fun reset(e: Edit) {
     e.start = 0f; e.end = 1f; e.speed = 1f; e.pitch = 1f; e.volume = 1f; e.rotate = 0; e.bright = 0f; e.contrast = 0f; e.sat = 0f; e.filter = "none"; e.mute = false; e.audioOnly = false
+    e.fadeIn = 0; e.fadeOut = 0
     e.hue = 0f; e.light = 0f; e.flipH = false; e.flipV = false; e.zoom = 1f; e.aspect = "orig"; e.look = "none"; e.text = ""; e.textSize = 48f; e.textPos = "bottom"; e.textColor = 0xFFFFFFFF.toInt()
 }
 
@@ -496,6 +497,18 @@ internal fun SoundCraft(u: Uri, onHome: () -> Unit, onOpen: () -> Unit, onRecord
     val suite = CrTab("sparkles", "AudioSuite") {
         CrSlider(pal, tr("Time Shift", "Zaman kaydırma"), e.speed, .25f..3f, { "%.2f×".format(it) }) { e.speed = (it * 20).toInt() / 20f }
         CrSlider(pal, tr("Pitch Shift", "Perde kaydırma"), e.pitch, .5f..2f, { "%.2f".format(it) }) { e.pitch = (it * 20).toInt() / 20f }
+        CrHeader(pal, tr("Fades", "Geçişler"))
+        val maxF = (((e.end - e.start) * dur) / 2f).coerceIn(100f, 10000f)
+        CrSlider(pal, tr("Fade in", "Fade in"), e.fadeIn.toFloat().coerceAtMost(maxF), 0f..maxF, { "%.1f s".format(it / 1000f) }) { e.fadeIn = (it / 100).toInt() * 100 }
+        CrSlider(pal, tr("Fade out", "Fade out"), e.fadeOut.toFloat().coerceAtMost(maxF), 0f..maxF, { "%.1f s".format(it / 1000f) }) { e.fadeOut = (it / 100).toInt() * 100 }
+        CrHeader(pal, tr("Presets", "Hazır ayarlar"))
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            CrText(pal, "Nightcore") { e.speed = 1.25f; e.pitch = 1.25f }
+            CrText(pal, "Slowed") { e.speed = .8f; e.pitch = .85f }
+            CrText(pal, tr("Chipmunk", "Sincap")) { e.pitch = 1.8f }
+            CrText(pal, tr("Deep", "Kalın")) { e.pitch = .7f }
+            CrText(pal, tr("Ringtone 30 s", "Zil sesi 30 sn")) { if (dur > 0) { e.end = (e.start + 30000f / dur).coerceAtMost(1f) }; e.fadeIn = 500; e.fadeOut = 2000 }
+        }
     }
 
     CraftShell(

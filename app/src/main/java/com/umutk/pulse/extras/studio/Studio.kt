@@ -144,6 +144,9 @@ internal class Edit {
     var textSize by mutableFloatStateOf(48f)
     var textPos by mutableStateOf("bottom")
     var textColor by mutableIntStateOf(0xFFFFFFFF.toInt())
+    // SoundCraft: fade in and out of the kept part, ms
+    var fadeIn by mutableIntStateOf(0)
+    var fadeOut by mutableIntStateOf(0)
 }
 
 /** The looks of FilmCraft's Effects panel: key, English and Turkish name, a swatch. */
@@ -360,6 +363,7 @@ internal suspend fun export(c: Context, u: Uri, out: File, e: Edit, dur: Int, au
                 putChannelMixingMatrix(ChannelMixingMatrix.create(1, 1).scaleBy(e.volume))
                 putChannelMixingMatrix(ChannelMixingMatrix.create(2, 2).scaleBy(e.volume))
             })
+            if (e.fadeIn > 0 || e.fadeOut > 0) add(FadeAudio(e.fadeIn.toLong(), e.fadeOut.toLong(), (((e.end - e.start) * dur) / e.speed.coerceAtLeast(.1f)).toLong()))
         }
         val vfx = if (audio || e.audioOnly) emptyList() else videoEffects(e, false)
         val edited = EditedMediaItem.Builder(item).setEffects(Effects(aps, vfx)).setRemoveAudio(e.mute && !audio).setRemoveVideo(audio || e.audioOnly).build()

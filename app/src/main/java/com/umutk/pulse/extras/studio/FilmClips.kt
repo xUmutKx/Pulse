@@ -181,7 +181,7 @@ private class FadeMatrix(val inUs: Long, val outUs: Long, val lenUs: Long) : Rgb
 
 /** The sound fades in and out with the picture (16-bit PCM, gain per frame). */
 @OptIn(UnstableApi::class)
-private class FadeAudio(val inMs: Long, val outMs: Long, val lenMs: Long) : BaseAudioProcessor() {
+internal class FadeAudio(val inMs: Long, val outMs: Long, val lenMs: Long) : BaseAudioProcessor() {
     private var frames = 0L
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT) throw AudioProcessor.UnhandledAudioFormatException(inputAudioFormat)
