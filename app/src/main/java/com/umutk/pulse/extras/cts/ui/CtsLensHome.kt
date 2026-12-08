@@ -363,7 +363,12 @@ internal fun CtsLensHome(amoled: Boolean, onSettings: () -> Unit, onClose: () ->
                 val shortH = cell * 1.5f + 4.dp + 12.dp
                 val gridMod = if (photosOpen) Modifier.fillMaxSize() else Modifier.fillMaxWidth().height(shortH)
                 // the short grid scrolls too; opened, the screenshots come first (two rows, a chevron opens them all), then every recent photo
-                if (photos.isNotEmpty()) LazyVerticalGrid(GridCells.Fixed(cols), gridMod, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 0.dp, bottom = 12.dp),
+                // a new grid state each time the photos open or close: the list starts at its top (the screenshots), never kept on the first recent photo
+                val gridState = remember(photosOpen) { androidx.compose.foundation.lazy.grid.LazyGridState() }
+                // opened, a screenshot already listed above is not listed again under Recents
+                val shotSet = remember(shots) { shots.toHashSet() }
+                val recentShown = if (photosOpen && shots.isNotEmpty()) photos.filter { it !in shotSet } else photos
+                if (photos.isNotEmpty()) LazyVerticalGrid(GridCells.Fixed(cols), gridMod, state = gridState, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 0.dp, bottom = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     val full = androidx.compose.foundation.lazy.grid.GridItemSpan(cols)
                     if (photosOpen && shots.isNotEmpty()) {
@@ -379,7 +384,7 @@ internal fun CtsLensHome(amoled: Boolean, onSettings: () -> Unit, onClose: () ->
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp))
                         }
                     }
-                    items(photos, key = { it.toString() }) { uri -> PhotoCell(uri, panel) { search { ImageUtils.loadImageUri(ctx, uri, 6_000_000) } } }
+                    items(recentShown, key = { it.toString() }) { uri -> PhotoCell(uri, panel) { search { ImageUtils.loadImageUri(ctx, uri, 6_000_000) } } }
                 }
                 else Box(Modifier.fillMaxWidth().height(if (photosOpen) 200.dp else 96.dp), contentAlignment = Alignment.Center) {
                     Box(Modifier.size(64.dp).clip(CircleShape).background(panel).clickable {
