@@ -353,12 +353,11 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "battery" to tr("Less battery: the cover, lyrics, music and YT rest in the background.", "Daha az pil: kapak, sözler, müzik ve YT arka planda dinlenir."),
-    "speed" to tr("Background report: battery drain, freezes, foldable parts.", "Arka plan raporu: pil tüketimi, donmalar, katlanır bölümler."),
-    "play" to tr("Game Hub: one game per engine, skins changed inside the game.", "Oyun Merkezi: motor başına tek oyun, skin oyun içinde değişir."),
-    "home" to tr("Pulse stays the home app.", "Pulse ana ekran uygulaması olarak kalır."),
-    "play" to tr("YTXTube: 3 columns in landscape, suggestions in full screen.", "YTXTube: yatayda 3 sütun, tam ekranda öneriler."),
-    "search" to tr("Circle to Search: sources at the right, faster AI answers.", "Ekranda ara: kaynaklar sağda, daha hızlı yapay zeka yanıtı."),
+    "play" to tr("VoxelCraft: items held like the original; real tree shapes.", "VoxelCraft: eşyalar orijinaldeki gibi tutulur; gerçek ağaç şekilleri."),
+    "play" to tr("Calradia: grass on the map, a softer ground when walking.", "Calradia: haritada çimen, yürürken daha yumuşak zemin."),
+    "play" to tr("New game covers made from the games.", "Oyunların kendisinden yeni kapaklar."),
+    "home" to tr("Game Hub: games on the home screen with their cover.", "Oyun Merkezi: oyunlar kapaklarıyla ana ekranda."),
+    "battery" to tr("Less battery in the background; a clearer background report.", "Arka planda daha az pil; daha net arka plan raporu."),
 )
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
