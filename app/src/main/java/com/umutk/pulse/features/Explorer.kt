@@ -515,6 +515,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     // an HTML page shown in the app
     var htmlView by remember { mutableStateOf<File?>(null) }
     var binView by remember { mutableStateOf<File?>(null) }
+    var imgView by remember { mutableStateOf<File?>(null) }
+    var hitSel by remember { mutableStateOf(emptySet<String>()) }
     // the code editor (extras/code): a code file opens in it, and any text file can be opened in it from its menu
     var codeView by remember { mutableStateOf<File?>(null) }
     var lrcView by remember { mutableStateOf<File?>(null) }
@@ -637,6 +639,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         }
     }
     var resultsFor by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(resultsFor) { hitSel = emptySet() }
     // the search looks under this folder; the button beside the field widens it to the whole storage
     var searchAll by remember { mutableStateOf(false) }
     // the Search tab of the standalone app opens the search over every folder
@@ -713,8 +716,9 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     }
     LaunchedEffect(com.umutk.pulse.files.home.FilesHomeNav.toRoot) { if (com.umutk.pulse.files.home.FilesHomeNav.toRoot) { com.umutk.pulse.files.home.FilesHomeNav.toRoot = false; resultsFor = null; go(top.path) } }
     // Back steps out of the current view first (selection, search, recents), then up one folder; only at the top does it leave the page
-    androidx.activity.compose.BackHandler(enabled = resultsFor != null || searchOpen || arcFile != null || sel.isNotEmpty() || query.isNotBlank() || recentView || dir != top) {
+    androidx.activity.compose.BackHandler(enabled = hitSel.isNotEmpty() || resultsFor != null || searchOpen || arcFile != null || sel.isNotEmpty() || query.isNotBlank() || recentView || dir != top) {
         when {
+            hitSel.isNotEmpty() -> hitSel = emptySet()
             resultsFor != null -> resultsFor = null
             searchOpen -> { searchOpen = false; query = "" }
             arcFile != null -> if (arcCwd.isEmpty()) arcFile = null else arcCwd = arcCwd.trimEnd('/').substringBeforeLast('/', "").let { if (it.isEmpty()) "" else "$it/" }
@@ -744,8 +748,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         if (f.extension.lowercase() in com.umutk.pulse.OF_EXTS) { recents = exAddRecent(ctx, f); com.umutk.pulse.ofOpen(ctx, f, if (ctx is com.umutk.pulse.FilesActivity) "material" else null); return }
         if (f.extension.lowercase() in com.umutk.pulse.RAW_EXTS) { recents = exAddRecent(ctx, f); com.umutk.pulse.rawOpen(ctx, f); return }
         if (f.extension.lowercase() in com.umutk.pulse.IMG_EXTS || f.extension.lowercase() in setOf("heic", "heif", "avif")) {
-            recents = exAddRecent(ctx, f)
-            if (!exOpenInGallery(ctx, f)) com.umutk.pulse.imgOpen(ctx, f)
+            // a picture opens in Pulse's own viewer on top of Files: quick, and Back returns to the same folder, selection and scroll
+            recents = exAddRecent(ctx, f); imgView = f
             return
         }
         // lyrics with times: the lyrics editor (the song of the same name plays beside it)
@@ -1721,13 +1725,18 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                 Text(q, Modifier.weight(1f), color = T.text, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             val hits = found?.filterNot { FilesLock.hiddenFromSearch(it) }
+            if (hitSel.isNotEmpty()) SearchSelectBar(hitSel.size, hits.orEmpty().size, { hitSel = emptySet() }, { hitSel = hits.orEmpty().map { it.path }.toSet() }) {
+                val n = searchTrash(ctx, hits.orEmpty().filter { it.path in hitSel }); found = found?.filterNot { it.path in hitSel }; hitSel = emptySet(); refresh++
+                note = tr("$n moved to the bin", "$n öğe geri dönüşüme taşındı")
+            }
             Box(Modifier.fillMaxWidth().height(3.dp)) { if (finding) com.umutk.pulse.Busy(modifier = Modifier.fillMaxWidth()) }
             if (hits.isNullOrEmpty()) Text(if (finding || hits == null) tr("Searching…", "Aranıyor…") else tr("Nothing found", "Bulunamadı"), Modifier.padding(16.dp), color = T.sub, fontSize = 13.sp)
             else androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 96.dp)) {
                 items(hits.size, key = { hits[it].path }) { i ->
                     val f = hits[i]
-                    SearchHitRow(f, top, { if (f.isDirectory) { resultsFor = null; searchOpen = false; go(f.path) } else openFile(f) },
-                        { resultsFor = null; searchOpen = false; go(if (f.isDirectory) f.path else f.parentFile?.path ?: top.path) })
+                    SearchHitRow(f, top, { if (hitSel.isNotEmpty()) hitSel = if (f.path in hitSel) hitSel - f.path else hitSel + f.path else if (f.isDirectory) { resultsFor = null; searchOpen = false; go(f.path) } else openFile(f) },
+                        { resultsFor = null; searchOpen = false; go(if (f.isDirectory) f.path else f.parentFile?.path ?: top.path) },
+                        onLong = { hitSel = if (f.path in hitSel) hitSel - f.path else hitSel + f.path }, picked = f.path in hitSel)
                 }
             }
         }
@@ -1738,6 +1747,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     if (fsPage) FilesSearchPage(top, showHidden, onOpen = { f -> fsPage = false; if (f.isDirectory) go(f.path) else { f.parentFile?.let { go(it.path) }; openFile(f) } }, onClose = { fsPage = false })
     htmlView?.let { h -> ExHtmlViewer(h, { htmlView = null }) { htmlView = null; com.umutk.pulse.ofOpenText(ctx, h) } }
     binView?.let { b -> ExBinViewer(b) { binView = null } }
+    imgView?.let { f -> ExImgOverlay(f) { imgView = null; refresh++ } }
     codeView?.let { c -> com.umutk.pulse.extras.code.CodeEditorDialog(c) { codeView = null } }
     lrcView?.let { c -> com.umutk.pulse.extras.code.LrcEditorDialog(c) { lrcView = null } }
     arcInfo?.let { p ->
@@ -3387,4 +3397,19 @@ private fun ExPeek(f: File, top: File) {
 internal fun exColumnsFit(): Boolean {
     val c = androidx.compose.ui.platform.LocalConfiguration.current
     return c.screenWidthDp >= 840 || (c.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE && c.screenWidthDp >= 560)
+}
+
+/** A picture opened from Files: Pulse's viewer lies over the page (the pictures of its folder can be swiped); Back or the close button returns to the same place. */
+@Composable
+private fun ExImgOverlay(f: File, onClose: () -> Unit) {
+    val items = remember(f.path) {
+        androidx.compose.runtime.mutableStateListOf<com.umutk.pulse.ImgSrc>().also { l ->
+            val sib = f.parentFile?.let { com.umutk.pulse.imgSiblingsOf(it) }.orEmpty()
+            val list = if (sib.any { it.absolutePath == f.absolutePath }) sib else listOf(f)
+            list.forEach { l.add(com.umutk.pulse.ImgSrc(android.net.Uri.fromFile(it), it, it.name)) }
+        }
+    }
+    val start = items.indexOfFirst { it.file?.absolutePath == f.absolutePath }.coerceAtLeast(0)
+    androidx.activity.compose.BackHandler { onClose() }
+    Box(Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) { detectTapGestures { } }) { com.umutk.pulse.ImgViewerScreen(items, start, onClose) }
 }

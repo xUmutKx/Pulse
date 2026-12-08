@@ -3,6 +3,7 @@ package com.umutk.pulse.features
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -58,8 +59,9 @@ fun FilesSearchPage(root: File, showHidden: Boolean, onOpen: (File) -> Unit, onC
     var results by remember { mutableStateOf<List<File>?>(null) }
     var busy by remember { mutableStateOf(false) }
     var history by remember { mutableStateOf(FileSearch.history(ctx)) }
+    var picked by remember { mutableStateOf(emptySet<String>()) }
     val focus = remember { FocusRequester() }
-    BackHandler { onClose() }
+    BackHandler { if (picked.isNotEmpty()) picked = emptySet() else onClose() }
     LaunchedEffect(Unit) { delay(150); runCatching { focus.requestFocus() } }
     LaunchedEffect(query, showHidden) {
         val q = query.trim()
@@ -70,10 +72,15 @@ fun FilesSearchPage(root: File, showHidden: Boolean, onOpen: (File) -> Unit, onC
         FileSearch.stream(ctx, root, q, showHidden).collect { results = it.files; if (it.done) busy = false }
         busy = false
     }
+    LaunchedEffect(query) { picked = emptySet() }
     fun open(f: File) { FileSearch.remember(ctx, query); history = FileSearch.history(ctx); onOpen(f) }
     val bg = if (T.material && T.dark) androidx.compose.ui.graphics.Color.Black else T.bg
     Column(Modifier.fillMaxSize().background(bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        val shownHits = results.orEmpty().filterNot { FilesLock.hiddenFromSearch(it) }
+        if (picked.isNotEmpty()) SearchSelectBar(picked.size, shownHits.size, { picked = emptySet() }, { picked = shownHits.map { it.path }.toSet() }) {
+            val n = searchTrash(ctx, shownHits.filter { it.path in picked }); results = results?.filterNot { it.path in picked }; picked = emptySet()
+            android.widget.Toast.makeText(ctx, tr("$n moved to the bin", "$n öğe geri dönüşüme taşındı"), android.widget.Toast.LENGTH_SHORT).show()
+        } else Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).clickable { onClose() }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 22.dp) }
             BasicTextField(
                 query, { query = it }, singleLine = true, textStyle = TextStyle(color = T.text, fontSize = 16.sp), cursorBrush = SolidColor(T.accent),
@@ -109,7 +116,7 @@ fun FilesSearchPage(root: File, showHidden: Boolean, onOpen: (File) -> Unit, onC
                 Text(if (busy || r == null) tr("Searching…", "Aranıyor…") else tr("Nothing found", "Bulunamadı"), color = T.sub, fontSize = 14.sp, modifier = Modifier.padding(top = 24.dp))
             }
             else -> LazyColumn(Modifier.fillMaxSize()) {
-                items(r.filterNot { FilesLock.hiddenFromSearch(it) }, key = { it.path }) { f -> SearchHitRow(f, root, { open(f) }) }
+                items(r.filterNot { FilesLock.hiddenFromSearch(it) }, key = { it.path }) { f -> SearchHitRow(f, root, { if (picked.isNotEmpty()) picked = if (f.path in picked) picked - f.path else picked + f.path else open(f) }, onLong = { picked = if (f.path in picked) picked - f.path else picked + f.path }, picked = f.path in picked) }
             }
         }
     }
@@ -131,8 +138,8 @@ internal fun searchHitPlace(f: File, root: File): String {
 
 /** One search result: the file's picture (or its type mark), its name, and the folder it lies in on one line; [onFolder] adds a button that opens that folder. */
 @Composable
-internal fun SearchHitRow(f: File, root: File, onOpen: () -> Unit, onFolder: (() -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+internal fun SearchHitRow(f: File, root: File, onOpen: () -> Unit, onFolder: (() -> Unit)? = null, onLong: (() -> Unit)? = null, picked: Boolean = false) {
+    Row(Modifier.fillMaxWidth().background(if (picked) T.accent.copy(alpha = .18f) else androidx.compose.ui.graphics.Color.Transparent).combinedClickable(onLongClick = onLong, onClick = onOpen).padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
         val shape = RoundedCornerShape(if (T.material) 8.dp else 0.dp)
         Box(Modifier.size(44.dp).clip(shape).background(T.panel), contentAlignment = Alignment.Center) {
             val isDir = remember(f.path) { f.isDirectory }
@@ -142,6 +149,7 @@ internal fun SearchHitRow(f: File, root: File, onOpen: () -> Unit, onFolder: (()
                 isDir -> Box { PIcon("folder", T.accent, 26.dp); LockBadge(f, 13.dp, Modifier.align(Alignment.BottomEnd)) }
                 else -> FileTypeBadge(f, size = 30.dp)
             }
+            if (picked) Box(Modifier.fillMaxSize().background(T.accent.copy(alpha = .55f)), contentAlignment = Alignment.Center) { PIcon("check", androidx.compose.ui.graphics.Color.White, 24.dp) }
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
@@ -150,4 +158,22 @@ internal fun SearchHitRow(f: File, root: File, onOpen: () -> Unit, onFolder: (()
         }
         if (onFolder != null) Box(Modifier.size(40.dp).clickable(onClick = onFolder), contentAlignment = Alignment.Center) { PIcon("openFolder", T.sub, 20.dp) }
     }
+}
+
+/** The top bar while results are picked: close, how many, select all, delete (to the bin, so it can be restored). */
+@Composable
+internal fun SearchSelectBar(count: Int, total: Int, onClear: () -> Unit, onAll: () -> Unit, onDelete: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(40.dp).clickable(onClick = onClear), contentAlignment = Alignment.Center) { PIcon("close", T.text, 22.dp) }
+        Text("$count", color = T.text, fontSize = 17.sp, modifier = Modifier.weight(1f).padding(start = 6.dp))
+        if (count < total) Box(Modifier.size(44.dp).clickable(onClick = onAll), contentAlignment = Alignment.Center) { PIcon("selectAll", T.text, 22.dp) }
+        Box(Modifier.size(44.dp).clickable(onClick = onDelete), contentAlignment = Alignment.Center) { PIcon("delete", androidx.compose.ui.graphics.Color(0xFFE5484D), 22.dp) }
+    }
+}
+
+/** Sends the picked results to the bin; returns how many went. */
+internal fun searchTrash(ctx: android.content.Context, files: List<File>): Int {
+    val n = files.count { RecycleBin.trash(it) }
+    runCatching { android.media.MediaScannerConnection.scanFile(ctx, files.map { it.absolutePath }.toTypedArray(), null, null) }
+    return n
 }
