@@ -109,7 +109,9 @@ private fun nameOf(c: Context, u: Uri): String = runCatching {
 /** Opens [u] in the Studio and brings the Studio up (from the gallery, the video player or the music player). */
 fun studioLaunch(c: Context, u: Uri) {
     studioOpen(c, u)
-    runCatching { c.startActivity(android.content.Intent(c, com.umutk.pulse.MainActivity::class.java).putExtra("start", "studio").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP)) }
+    // the Studio on its own, full page (its own window and look, not inside Pulse's sidebar); its first-run screen is skipped, a file is already open
+    runCatching { com.umutk.pulse.setIntroSeen(c, "studio") }
+    runCatching { c.startActivity(android.content.Intent(c, com.umutk.pulse.ExtraToolActivity::class.java).putExtra("route", "studio").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 
 /** Opens [u] in the Studio (from a share, the Files app or a viewer). */

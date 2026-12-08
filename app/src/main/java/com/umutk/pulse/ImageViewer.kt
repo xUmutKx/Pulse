@@ -461,8 +461,7 @@ internal fun ImgViewerScreen(items: SnapshotStateList<ImgSrc>, start: Int, onFin
         // the picture into Pulse's Studio (its quick editor; the ArtCraft apps are listed on its home)
         onStudio = { cur?.let { s -> runCatching {
             val u = if (s.file != null) android.net.Uri.fromFile(s.file) else s.uri
-            com.umutk.pulse.extras.studio.studioOpen(ctx, u)
-            ctx.startActivity(android.content.Intent(ctx, MainActivity::class.java).putExtra("start", "studio").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP))
+            com.umutk.pulse.extras.studio.studioLaunch(ctx, u)
         } } },
     )
     val rows = remember(info, cur, rev) { if (info && cur != null) imgInfoRows(ctx, cur) else emptyList() }

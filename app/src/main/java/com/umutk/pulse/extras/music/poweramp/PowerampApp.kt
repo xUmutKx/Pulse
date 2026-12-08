@@ -128,7 +128,7 @@ fun PowerampApp(
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     // the song as just edited: the album art search uses its new tags at once (the library catches up after the media scan)
     var edited by remember { mutableStateOf<Track?>(null) }
-    if (tagEdit && track != null) com.umutk.pulse.extras.music.TagEditDialog(edited?.takeIf { it.path == track.path } ?: track, onDone = { t -> edited = t; scope.launch { kotlinx.coroutines.delay(1500); com.umutk.pulse.extras.music.MusicLibrary.refresh(ctx) } }, onClose = { tagEdit = false })
+    if (tagEdit && track != null) com.umutk.pulse.extras.music.TagEditDialog(edited?.takeIf { it.path == track.path } ?: track, onDone = { t -> edited = t; scope.launch { kotlinx.coroutines.delay(1500); com.umutk.pulse.extras.music.MusicLibrary.refresh(ctx) } }, onClose = { tagEdit = false }, panel = style.panel, ink = style.onBackdrop, accent = style.accent)
     BackHandler(enabled = lyricsOpen) { lyricsOpen = false }
     BackHandler(enabled = tab != null && !lyricsOpen) { tab = null }
     DisposableEffect(engine) {

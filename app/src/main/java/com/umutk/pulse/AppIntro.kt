@@ -119,7 +119,7 @@ internal fun introSpec(key: String): IntroSpec? = when (key.substringBefore(':')
 }
 
 private fun introSeen(c: Context, key: String) = c.getSharedPreferences("app_intro", 0).getBoolean(key, false)
-private fun setIntroSeen(c: Context, key: String) = c.getSharedPreferences("app_intro", 0).edit().putBoolean(key, true).apply()
+internal fun setIntroSeen(c: Context, key: String) = c.getSharedPreferences("app_intro", 0).edit().putBoolean(key, true).apply()
 
 /** A newest file of a kind on the phone: its name, its picture (images and videos) and its uri. */
 internal class RecentFile(val name: String, val uri: Uri, val thumb: Bitmap?)
