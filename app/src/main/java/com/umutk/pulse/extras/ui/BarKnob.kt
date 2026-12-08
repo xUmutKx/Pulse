@@ -106,7 +106,8 @@ fun DrawScope.drawCatRainbow(left: Float, x: Float, y: Float, h: Float, frame: I
     var k = 0
     while (x1 > left) {
         val x0 = maxOf(left, x1 - step)
-        val dy = if (((k + frame / 2) and 1) == 0) 0f else band * .5f
+        // the steps go as far up as down, so the rainbow's middle stays on [y] (the bar's line)
+        val dy = if (((k + frame / 2) and 1) == 0) -band * .25f else band * .25f
         bands.forEachIndexed { b, col -> drawRect(Color(col), Offset(x0, y - h / 2f + b * band + dy), Size(x1 - x0 + .5f, band + .5f)) }
         x1 = x0; k++
     }

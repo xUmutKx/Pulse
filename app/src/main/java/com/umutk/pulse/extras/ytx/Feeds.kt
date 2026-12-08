@@ -413,9 +413,10 @@ fun FeedList(
     LaunchedEffect(nearEnd, listVideos.size, feed.loading, hasStaged, retryOpen) {
         if (nearEnd && retryOpen && listVideos.isNotEmpty() && !feed.loading) feed.loadMore()
     }
-    // a tablet: the cards stand side by side (2 across upright, 4 lying down), not one card over the whole screen
+    // cards side by side, never one card over a wide screen: a phone lying down 3 across, a tablet 2 upright and 4 lying down
     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
-    val cols = if (compact || cfg.smallestScreenWidthDp < 600) 1 else if (cfg.screenWidthDp > cfg.screenHeightDp) 4 else 2
+    val wide = cfg.screenWidthDp > cfg.screenHeightDp
+    val cols = if (compact) 1 else if (cfg.smallestScreenWidthDp < 600) (if (wide) 3 else 1) else if (wide) 4 else 2
     // the rows of a grid are made once per list, not on every pass of the list's content
     val gridRows = remember(listVideos, cols) { if (cols > 1) listVideos.chunked(cols) else emptyList() }
     if (preview && !compact && cols == 1) HomePreviewEffects(list, listVideos)

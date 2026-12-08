@@ -1031,8 +1031,7 @@ fun Modifier.aspectFit(aspect: Float, cover: Boolean = false) = layout { measura
 @Composable
 fun FullscreenPlayer(state: PlayerState, onExit: () -> Unit) {
     val exitNow by rememberUpdatedState(onExit)
-    // a vertical swipe in the middle (the sides are brightness and volume, two fingers zoom): down, the video follows the finger and shrinks,
-    // let go past the line it leaves full screen (springs back before it); up, the suggested videos rise from the bottom
+    // a vertical swipe in the middle (the sides are brightness and volume, two fingers zoom): the suggested videos rise from the bottom, the picture stays still
     val pull = remember { androidx.compose.animation.core.Animatable(0f) }
     val pullUp = remember { androidx.compose.animation.core.Animatable(0f) }
     var suggestions by remember { mutableStateOf(false) }
@@ -1056,25 +1055,18 @@ fun FullscreenPlayer(state: PlayerState, onExit: () -> Unit) {
                 if (dir == 0 && kotlin.math.abs(dy) > 24.dp.toPx() && dx < kotlin.math.abs(dy) * 0.6f) dir = if (dy > 0) 1 else -1
                 if (dir != 0) {
                     last = (dy * dir).coerceAtLeast(0f)
-                    pullScope.launch { (if (dir == 1) pull else pullUp).snapTo(last) }
+                    // only the panel follows the finger (up, or down while it is closed), the video stays where it is
+                    if (!suggestions) pullScope.launch { pullUp.snapTo(last) }
                 }
             }
             if (dir != 0) {
-                val motion = if (dir == 1) pull else pullUp
-                if (last > need) {
-                    if (dir == 1) { exitNow(); pullScope.launch { motion.snapTo(0f) } }
-                    else { suggestions = true; pullScope.launch { motion.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 500f)) } }
-                } else pullScope.launch { motion.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 500f)) }
+                // the picture never moves: a swipe up or down brings the suggested videos (a swipe down while they show puts them away)
+                if (last > need * 0.5f) {
+                    if (suggestions && dir == 1) suggestions = false else suggestions = true
+                }
+                pullScope.launch { pullUp.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 500f)) }
             }
         }
-    }
-    val pullLayer = Modifier.graphicsLayer {
-        val p = maxOf(pull.value, pullUp.value * 0.4f)
-        translationY = pull.value - pullUp.value * 0.4f
-        val k = 1f - (p / size.height.coerceAtLeast(1f)).coerceIn(0f, 1f) * 0.25f
-        scaleX = k; scaleY = k
-        // the closing swipe fades the picture towards the page under it (as the back gesture does)
-        alpha = 1f - (pull.value / size.height.coerceAtLeast(1f)).coerceIn(0f, 1f) * 0.5f
     }
     Box(Modifier.fillMaxSize()) {
         VideoContent(
@@ -1082,7 +1074,7 @@ fun FullscreenPlayer(state: PlayerState, onExit: () -> Unit) {
             fullscreen = true,
             onCollapse = onExit,
             onToggleFullscreen = onExit,
-            modifier = Modifier.fillMaxSize().then(exitSwipe).then(pullLayer),
+            modifier = Modifier.fillMaxSize().then(exitSwipe),
         )
         FullscreenSuggestions(state, visible = suggestions, rise = pullUp.value, onClose = { suggestions = false })
     }
@@ -1096,7 +1088,7 @@ private fun androidx.compose.foundation.layout.BoxScope.FullscreenSuggestions(st
     if (!shown || list.isEmpty()) return
     if (visible) androidx.activity.compose.BackHandler { onClose() }
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val panelH = 210.dp
+    val panelH = 262.dp
     val offset by androidx.compose.animation.core.animateFloatAsState(if (visible) 0f else 1f, androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 420f), label = "fsSuggest")
     val follow = if (visible) 0f else (1f - (rise / with(density) { panelH.toPx() }).coerceIn(0f, 1f))
     if (visible) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { onClose() } })
@@ -1111,6 +1103,14 @@ private fun androidx.compose.foundation.layout.BoxScope.FullscreenSuggestions(st
             .padding(bottom = 12.dp),
         verticalArrangement = Arrangement.Bottom,
     ) {
+        // the channel of the video playing at the left, Subscribe at the right
+        val item = state.details?.item ?: state.current
+        if (item != null) Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            ChannelAvatar(state.details?.item?.avatar ?: item.avatar, item.channel, size = 30)
+            Text(item.channel, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 10.dp))
+            state.accountState?.subscribed?.let { subscribed -> SubscribeButton(subscribed, onClick = state::toggleSubscribe) }
+        }
         androidx.compose.foundation.lazy.LazyRow(
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -1889,9 +1889,8 @@ internal fun Scrubber(
         // under the video the bar lies on the video's very bottom edge; the knob stands on it, whole, inside the video
         val centerY = if (edgeToEdge) edgeTouchPadAbove.toPx() - trackH / 2f else size.height / 2f
         val knobY = when {
-            // the cat runs through the middle of the bar (not above it, as if flying)
-            // under the video the cat stands on the bar, whole inside the picture (its lower half was hidden by the page under the video)
-            catLike && edgeToEdge -> edgeTouchPadAbove.toPx() - knobHalf * .62f
+            // the cat and its rainbow run on the bar's own line, their middle on the middle of the bar, upright and lying down alike
+            // (the stage draws over the page under it, so the lower half stays in view)
             catLike -> centerY
             edgeToEdge -> edgeTouchPadAbove.toPx() - maxOf(trackH / 2f, knobHalf)
             else -> centerY

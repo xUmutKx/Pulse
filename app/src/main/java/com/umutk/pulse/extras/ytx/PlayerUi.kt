@@ -65,6 +65,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -352,8 +353,13 @@ fun PlayerScreen(
                         .verticalScroll(rememberScrollState())
                 ) {
                     Spacer(Modifier.height(top))
-                    Box(Modifier.zIndex(2f)) {
-                        VideoStage(state, morph, onCollapse, onFullscreen, interactive, onPullDrag = ::dragPlayer, onPullEnd = ::settlePlayerDrag)
+                    // lying down the picture is never taller than about two thirds of the screen (back from full screen it fit the column's width and
+                    // filled the whole height): narrower, in the middle of its column, with the title under it in view
+                    val maxStageW = (screenConfig.screenHeightDp * 0.66f * state.stageAspect.coerceIn(0.4f, 2.4f)).dp
+                    Box(Modifier.fillMaxWidth().zIndex(2f), contentAlignment = Alignment.TopCenter) {
+                        Box(Modifier.widthIn(max = maxStageW)) {
+                            VideoStage(state, morph, onCollapse, onFullscreen, interactive, onPullDrag = ::dragPlayer, onPullEnd = ::settlePlayerDrag)
+                        }
                     }
                     if (showDetails) {
                         VideoDetailsBlock(state, item, details, c, descriptionOpen, { descriptionOpen = !descriptionOpen }, isLiveStream)
@@ -593,7 +599,7 @@ private fun VideoStage(
 
 
 @Composable
-private fun SubscribeButton(subscribed: Boolean, onClick: () -> Unit) {
+internal fun SubscribeButton(subscribed: Boolean, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val reduced = rememberReducedMotion()
 
