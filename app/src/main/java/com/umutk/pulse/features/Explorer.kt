@@ -1046,6 +1046,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                     row(tr("Empty folders", "Boş klasörler"), Icons.Outlined.FolderOff) { finder = "empty" }
                     row(tr("Large files", "Büyük dosyalar"), Icons.Outlined.SdStorage) { finder = "large" }
                     row(tr("Same names", "Aynı adlılar"), Icons.Outlined.ContentCopy) { finder = "dupes" }
+                    // the private (locked) folder: reachable from here, it opens after the unlock
+                    row(tr("Private folder", "Özel klasör"), Icons.Outlined.VisibilityOff) { go(FilesLock.defaultBox(ctx).path) }
                     sep()
                     row(tr("Select all", "Tümünü seç"), Icons.Outlined.SelectAll) { sel = shown.map { it.path }.toSet() }
                     row(tr("Invert selection", "Seçimi ters çevir"), Icons.Outlined.Deselect) { sel = shown.map { it.path }.toSet() - sel }
@@ -1455,6 +1457,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                         }.onFailure { note = tr("No app can use it", "Kullanabilecek uygulama yok") } }
                         put("calcSize") { bg { "${f.name}: " + exSize(if (f.isDirectory) f.walkTopDown().filter { it.isFile }.sumOf { it.length() } else f.length()) } }
                         f.parentFile?.let { par -> if (par.path != dir.path) put("openParent") { go(par.path) } }
+                        // the private (locked) folder itself: opens after the unlock
+                        put("private") { go(FilesLock.defaultBox(ctx).path) }
                     }
                     val chosen = FilesPrefs.menuActs.split(',').filter { it.isNotBlank() }.mapNotNull { e -> val k = e.substringBefore(':'); acts[k]?.let { Triple(k, e.endsWith(":w"), it) } }
                     ThemedMenu(menuOf == f, { menuOf = null }) {
@@ -1475,13 +1479,16 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                                 }
                             }
                         }
-                        val icons = chosen.filter { !it.second }.chunked(5)
+                        val icons = chosen.filter { !it.second }.chunked(6)
                         icons.forEachIndexed { i, r -> if (i > 0) Box(Modifier.fillMaxWidth().padding(vertical = 2.dp).height(1.dp).background(st.sub.copy(alpha = .25f))); iconRow(r) }
                         val words = chosen.filter { it.second }
                         if (words.isNotEmpty()) {
                             if (icons.isNotEmpty()) Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(1.dp).background(st.sub.copy(alpha = .25f)))
                             words.forEach { (k, _, act) -> ThemedMenuItem(FilesPrefs.menuName(k), { menuOf = null; act() }, leading = { ExIcon(FilesPrefs.menuIcon(k), st.sub, 18.dp) }) }
                         }
+                        // the menu's own editor, from inside it
+                        Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(1.dp).background(st.sub.copy(alpha = .25f)))
+                        ThemedMenuItem(tr("Edit menu", "Menüyü düzenle"), { menuOf = null; ExMenuEdit.open = true }, leading = { ExIcon("edit", st.sub, 18.dp) })
                     }
                     // every archive job in one place: compress, and for an archive open / extract / add / info, for a split file join the parts
                     ThemedMenu(archiveOpen, { archiveOpen = false }) {
@@ -1935,6 +1942,9 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     zipAsk?.let { files ->
         ZipAskDialog(files, { zipAsk = null }) { name, kind, bytes, pw -> zipAsk = null; note = ""; ZipJobs.clearLast(); ZipJobs.start(ctx, files, name, dir, kind, bytes, pw) }
     }
+    if (ExMenuEdit.open) com.umutk.pulse.WinAlert(onDismissRequest = { ExMenuEdit.open = false }, title = { Text(tr("File menu", "Dosya menüsü")) },
+        text = { Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) { ExMenuEditor() } },
+        confirmButton = { androidx.compose.material3.TextButton({ ExMenuEdit.open = false }) { Text(tr("Close", "Kapat")) } })
     shareSheet?.let { picks ->
         ExShareSheet(picks, { shareSheet = null }, { note = it })
     }
@@ -3179,6 +3189,9 @@ object ShareMenuPref {
         "jp.naver.line.android", "com.viber.voip", "com.Slack", "com.microsoft.teams", "com.snapchat.android", "com.twitter.android",
     )
 }
+
+/** Whether the file menu's editor is open (from "Edit menu" at the end of the menu). */
+internal object ExMenuEdit { var open by mutableStateOf(false) }
 
 /** A person to send to directly: a chat of a messaging app (its sharing shortcut, or a WhatsApp contact). */
 private class SharePerson(val name: String, val pkg: String, val icon: androidx.compose.ui.graphics.ImageBitmap?, val appIcon: androidx.compose.ui.graphics.ImageBitmap?, val shortcutId: String? = null, val jid: String? = null)

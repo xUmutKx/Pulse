@@ -1177,22 +1177,24 @@ object FilesPrefs {
     var barMarks by mutableStateOf(false)    // the bookmarked folders as chips above the list (off by default)
     /** The ⋮ menu of a file: its actions in order, each "key" (an icon), "key:w" (a word in the list under the icons); an action not in the list is hidden. */
     var menuActs by mutableStateOf(MENU_DEFAULT)
-    const val MENU_DEFAULT = "cut,copy,rename,delete,archive,info,code,share,openWith,saveAs,hide,lock,moveLocked,shortcut,bookmark,secure"
+    // two rows of six icons, the rest as words under them
+    const val MENU_DEFAULT = "cut,copy,rename,delete,archive,info,share,openWith,code,hide,moveLocked,private,saveAs:w,lock:w,shortcut:w,bookmark:w,secure:w"
     /** Every action the menu can hold: the defaults above and ten more that are off at first (Settings > File menu). */
     val MENU_ALL = listOf("cut", "copy", "rename", "delete", "archive", "info", "shortcut", "bookmark", "share", "openWith", "saveAs", "secure", "code",
-        "copyPath", "copyName", "duplicate", "hide", "lock", "moveLocked", "checksum", "touch", "intoFolder", "useAs", "calcSize", "openParent")
+        "copyPath", "copyName", "duplicate", "hide", "lock", "moveLocked", "checksum", "touch", "intoFolder", "useAs", "calcSize", "openParent", "private")
+    val MENU_DEFAULT_V3 = setOf("cut", "copy", "rename", "delete", "archive", "info", "code", "share", "openWith", "saveAs", "hide", "lock", "moveLocked", "shortcut", "bookmark", "secure")
     fun menuName(k: String): String = when (k) {
         "cut" -> tr("Cut", "Kes"); "copy" -> tr("Copy", "Kopyala"); "rename" -> tr("Rename", "Yeniden adlandır"); "delete" -> tr("Delete", "Sil")
         "archive" -> tr("Archive", "Arşiv"); "info" -> tr("Properties", "Özellikler"); "shortcut" -> tr("Create shortcut", "Kısayol oluştur"); "bookmark" -> tr("Bookmark", "Yer imi")
         "share" -> tr("Share", "Paylaş"); "openWith" -> tr("Open with", "Birlikte aç"); "saveAs" -> tr("Save as", "Farklı kaydet"); "secure" -> tr("Move to Secure Folder", "Güvenli Klasör'e taşı")
         "code" -> tr("Code editor", "Kod düzenleyici"); "copyPath" -> tr("Copy path", "Yolu kopyala"); "copyName" -> tr("Copy name", "Adı kopyala"); "duplicate" -> tr("Duplicate", "Çoğalt")
         "hide" -> tr("Hide", "Gizle"); "lock" -> tr("Lock folder", "Klasörü kilitle"); "moveLocked" -> tr("Move to locked folder", "Kilitli klasöre taşı"); "checksum" -> tr("SHA-256", "SHA-256"); "touch" -> tr("Date to now", "Tarihi şimdi yap"); "intoFolder" -> tr("Into a new folder", "Yeni klasöre koy")
-        "useAs" -> tr("Use as", "Farklı kullan"); "calcSize" -> tr("Size", "Boyut"); "openParent" -> tr("Open its folder", "Klasörünü aç"); else -> k
+        "useAs" -> tr("Use as", "Farklı kullan"); "calcSize" -> tr("Size", "Boyut"); "openParent" -> tr("Open its folder", "Klasörünü aç"); "private" -> tr("Private folder", "Özel klasör"); else -> k
     }
     /** The picture of each action (ExIcon keys). */
     fun menuIcon(k: String): String = when (k) {
         "cut" -> "move"; "rename" -> "rename"; "archive" -> "zip"; "shortcut" -> "link"; "saveAs" -> "save"; "secure" -> "lock"; "copyPath" -> "link"; "copyName" -> "ext"
-        "duplicate" -> "dupes"; "hide" -> "eyeOff"; "lock" -> "lock"; "moveLocked" -> "lock"; "checksum" -> "check"; "touch" -> "sortDate"; "intoFolder" -> "newFolder"; "useAs" -> "useAs"; "calcSize" -> "sizes"; "openParent" -> "openFolder"; else -> k
+        "duplicate" -> "dupes"; "hide" -> "eyeOff"; "lock" -> "lock"; "moveLocked" -> "lock"; "checksum" -> "check"; "touch" -> "sortDate"; "intoFolder" -> "newFolder"; "useAs" -> "useAs"; "calcSize" -> "sizes"; "openParent" -> "openFolder"; "private" -> "eyeOff"; else -> k
     }
     var sort by mutableStateOf(0)            // 0..5: name/size/date x asc/desc
     var previews by mutableStateOf(true)     // PDF / Office / video / audio / APK previews and type badges
@@ -1246,6 +1248,14 @@ object FilesPrefs {
                 if (l.none { it.startsWith("lock") }) l.add("lock"); if (l.none { it.startsWith("moveLocked") }) l.add("moveLocked")
                 if (l.none { it.startsWith("hide") }) l.add("hide")
                 l.joinToString(",").also { p.edit().putString("ex_menuacts", it).putBoolean("ex_menu_v3", true).apply() }
+            }
+        }.let { m ->
+            // once: the menu becomes two rows of six icons; the private (locked) folder fills the last place, the rest of the old icons become words
+            if (p.getBoolean("ex_menu_v4", false)) m else {
+                val old = m.split(',').filter { it.isNotBlank() }
+                val out = if (old.map { it.substringBefore(':') }.toSet() == FilesPrefs.MENU_DEFAULT_V3) MENU_DEFAULT
+                    else (old + if (old.none { it.substringBefore(':') == "private" }) listOf("private") else emptyList()).joinToString(",")
+                out.also { p.edit().putString("ex_menuacts", it).putBoolean("ex_menu_v4", true).apply() }
             }
         }
         thumbs = p.getBoolean("ex_thumbs", true); previews = p.getBoolean("ex_prev", true); binary = p.getBoolean("ex_bin", false); dateFmt = p.getInt("ex_datefmt", 0); folderSize = p.getBoolean("ex_fold_size", true); folderDate = p.getBoolean("ex_fold_date", true); fileSize = p.getBoolean("ex_file_size", true); fileDate = p.getBoolean("ex_file_date", true); infoCount = p.getBoolean("ex_info_count", true)
@@ -1452,49 +1462,7 @@ fun FilesSettings() {
                 Chips(tr("Row corner radius", "Satır köşe yarıçapı"), "gridView", listOf(tr("Small", "Küçük"), tr("Medium", "Orta"), tr("Large", "Büyük")), fp.radius) { fp.radius = it }
             }
         }
-        Sec(tr("File menu", "Dosya menüsü"), "more") {
-            val list = fp.menuActs.split(',').filter { it.isNotBlank() }
-            fun modeOf(k: String) = list.firstOrNull { it.substringBefore(':') == k }?.let { if (it.endsWith(":w")) 1 else 0 } ?: 2
-            val order = list.map { it.substringBefore(':') } + FilesPrefs.MENU_ALL.filter { k -> list.none { it.substringBefore(':') == k } }
-            var editing by remember { mutableStateOf<String?>(null) }
-            order.forEach { k ->
-                val m = modeOf(k)
-                Row(Modifier.fillMaxWidth().clickable { editing = k }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.alpha(if (m == 2) .4f else 1f)) { Ic(FilesPrefs.menuIcon(k)) }
-                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                        Text(FilesPrefs.menuName(k), color = if (m == 2) T.sub else T.text, fontSize = 15.sp)
-                        Text(listOf(tr("Icon", "Simge"), tr("Word", "Yazı"), tr("Hidden", "Gizli"))[m], color = T.sub, fontSize = 12.sp)
-                    }
-                }
-            }
-            editing?.let { k ->
-                fun write(mode: Int, move: Int = 0) {
-                    val cur = fp.menuActs.split(',').filter { it.isNotBlank() }.toMutableList()
-                    var at = cur.indexOfFirst { it.substringBefore(':') == k }
-                    val entry = when (mode) { 0 -> k; 1 -> "$k:w"; else -> null }
-                    if (at >= 0) { if (entry == null) cur.removeAt(at) else cur[at] = entry } else if (entry != null) { cur.add(entry); at = cur.lastIndex }
-                    if (move != 0 && at >= 0 && entry != null) { val to = (at + move).coerceIn(0, cur.lastIndex); cur.add(to, cur.removeAt(at)) }
-                    fp.menuActs = cur.joinToString(","); fp.save(ctx)
-                }
-                val m = modeOf(k)
-                WinAlert(onDismissRequest = { editing = null }, title = { Text(FilesPrefs.menuName(k)) },
-                    text = { Column {
-                        listOf(tr("Icon", "Simge"), tr("Word", "Yazı"), tr("Hidden", "Gizli")).forEachIndexed { i, n ->
-                            Row(Modifier.fillMaxWidth().clickable { write(i); editing = null }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                androidx.compose.material3.RadioButton(m == i, null); Spacer(Modifier.width(10.dp)); Text(n, color = T.text, fontSize = 14.sp)
-                            }
-                        }
-                        if (m != 2) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            com.umutk.pulse.PButton(tr("Earlier", "Öne"), compact = true) { write(m, -1) }
-                            com.umutk.pulse.PButton(tr("Later", "Sona"), compact = true) { write(m, 1) }
-                        }
-                    } },
-                    confirmButton = { TextButton({ editing = null }) { Text(tr("Close", "Kapat")) } })
-            }
-            Row(Modifier.fillMaxWidth().clickable { fp.menuActs = FilesPrefs.MENU_DEFAULT; fp.save(ctx) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Ic("restore"); Text(tr("Back to the first set", "İlk hâline döndür"), Modifier.padding(start = 12.dp), color = T.text, fontSize = 15.sp)
-            }
-        }
+        Sec(tr("File menu", "Dosya menüsü"), "more") { ExMenuEditor() }
         Sec(tr("Drawer", "Çekmece"), "bookmark") {
             SwRow(tr("Standard folders", "Standart klasörler"), "folder", fp.stdFolders, tr("DCIM, Downloads, Movies… in the menu", "DCIM, İndirilenler, Filmler… menüde")) { fp.stdFolders = it }
             SwRow(tr("Bookmarks", "Yer imleri"), "bookmark", fp.bookmarks, tr("Your saved folders in the menu", "Kayıtlı klasörlerin menüde")) { fp.bookmarks = it }
@@ -1688,4 +1656,53 @@ private fun archiveExtractEachTree(
     }
     val summary = tr("Extracted $succeeded of ${archives.size} archives", "$succeeded/${archives.size} arşiv çıkarıldı")
     return if (errors.isEmpty()) summary else "$summary · ${errors.take(3).joinToString("; ")}"
+}
+
+/** The editor of a file's ⋮ menu (Settings > File menu, and "Edit menu" at the end of the menu itself): each action as an icon, a word or hidden, and its place. */
+@Composable
+internal fun ExMenuEditor() {
+    val fp = FilesPrefs
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    @Composable fun Ic(k: String) = PIcon(k, T.text, 22.dp)
+        val list = fp.menuActs.split(',').filter { it.isNotBlank() }
+        fun modeOf(k: String) = list.firstOrNull { it.substringBefore(':') == k }?.let { if (it.endsWith(":w")) 1 else 0 } ?: 2
+        val order = list.map { it.substringBefore(':') } + FilesPrefs.MENU_ALL.filter { k -> list.none { it.substringBefore(':') == k } }
+        var editing by remember { mutableStateOf<String?>(null) }
+        order.forEach { k ->
+            val m = modeOf(k)
+            Row(Modifier.fillMaxWidth().clickable { editing = k }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.alpha(if (m == 2) .4f else 1f)) { Ic(FilesPrefs.menuIcon(k)) }
+                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                    Text(FilesPrefs.menuName(k), color = if (m == 2) T.sub else T.text, fontSize = 15.sp)
+                    Text(listOf(tr("Icon", "Simge"), tr("Word", "Yazı"), tr("Hidden", "Gizli"))[m], color = T.sub, fontSize = 12.sp)
+                }
+            }
+        }
+        editing?.let { k ->
+            fun write(mode: Int, move: Int = 0) {
+                val cur = fp.menuActs.split(',').filter { it.isNotBlank() }.toMutableList()
+                var at = cur.indexOfFirst { it.substringBefore(':') == k }
+                val entry = when (mode) { 0 -> k; 1 -> "$k:w"; else -> null }
+                if (at >= 0) { if (entry == null) cur.removeAt(at) else cur[at] = entry } else if (entry != null) { cur.add(entry); at = cur.lastIndex }
+                if (move != 0 && at >= 0 && entry != null) { val to = (at + move).coerceIn(0, cur.lastIndex); cur.add(to, cur.removeAt(at)) }
+                fp.menuActs = cur.joinToString(","); fp.save(ctx)
+            }
+            val m = modeOf(k)
+            WinAlert(onDismissRequest = { editing = null }, title = { Text(FilesPrefs.menuName(k)) },
+                text = { Column {
+                    listOf(tr("Icon", "Simge"), tr("Word", "Yazı"), tr("Hidden", "Gizli")).forEachIndexed { i, n ->
+                        Row(Modifier.fillMaxWidth().clickable { write(i); editing = null }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material3.RadioButton(m == i, null); Spacer(Modifier.width(10.dp)); Text(n, color = T.text, fontSize = 14.sp)
+                        }
+                    }
+                    if (m != 2) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        com.umutk.pulse.PButton(tr("Earlier", "Öne"), compact = true) { write(m, -1) }
+                        com.umutk.pulse.PButton(tr("Later", "Sona"), compact = true) { write(m, 1) }
+                    }
+                } },
+                confirmButton = { TextButton({ editing = null }) { Text(tr("Close", "Kapat")) } })
+        }
+        Row(Modifier.fillMaxWidth().clickable { fp.menuActs = FilesPrefs.MENU_DEFAULT; fp.save(ctx) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Ic("restore"); Text(tr("Back to the first set", "İlk hâline döndür"), Modifier.padding(start = 12.dp), color = T.text, fontSize = 15.sp)
+        }
 }
