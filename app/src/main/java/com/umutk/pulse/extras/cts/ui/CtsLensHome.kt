@@ -103,7 +103,7 @@ internal fun ctsSearchPicture(ctx: Context, bmp: Bitmap) {
     // the app the search closes back to is Circle to Search itself
     CircleToSearchAccessibilityService.instance?.seedForegroundPackageFromActiveWindow()
     runCatching {
-        ctx.startActivity(Intent(ctx, OverlayActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION).putExtra("triggered_by", "app"))
+        OverlayActivity.start(ctx, Intent(ctx, OverlayActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION).putExtra("triggered_by", "app"))
     }
 }
 

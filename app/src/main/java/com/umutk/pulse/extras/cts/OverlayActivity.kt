@@ -59,6 +59,7 @@ class OverlayActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
         android.util.Log.d("CircleToSearch", "OverlayActivity onCreate")
+        if (relaunchIfWindowed()) return
         
         // Allow chrome://inspect attachment for diagnosing engine tabs (debug builds only)
         if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
@@ -123,6 +124,7 @@ class OverlayActivity : ComponentActivity() {
         super.onNewIntent(intent)
         android.util.Log.d("CircleToSearch", "OverlayActivity onNewIntent - Resetting state")
         setIntent(intent)
+        if (relaunchIfWindowed()) return
 
         // Re-triggered before the pending kill fired: this instance stays.
         killWhenHidden = false
@@ -134,6 +136,31 @@ class OverlayActivity : ComponentActivity() {
         
         loadScreenshot()
         updateOverride(intent)
+    }
+
+    /**
+     * Opened as a pop-up or split window (Samsung did this for a picture searched from inside the app): finish and start again full screen once,
+     * by reflection, else by root or Shizuku; the picture is kept for the new start. True when it restarted.
+     */
+    private fun relaunchIfWindowed(): Boolean {
+        if (!isInMultiWindowMode || isInPictureInPictureMode || intent.getBooleanExtra("cts_full", false)) return false
+        val again = android.content.Intent(intent).putExtra("cts_full", true)
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION)
+        relaunching = true
+        alive = false
+        finish()
+        overridePendingTransition(0, 0)
+        val app = applicationContext
+        val h = android.os.Handler(android.os.Looper.getMainLooper())
+        h.postDelayed({
+            start(app, again)
+            h.postDelayed({
+                if (!alive && CtsSystem.privileged()) kotlin.concurrent.thread {
+                    runCatching { com.umutk.pulse.extras.blackout.Privilege.run("am start --windowingMode 1 -n ${app.packageName}/${OverlayActivity::class.java.name} --ez cts_full true --es triggered_by app -f 0x10010000") }
+                }
+            }, 700L)
+        }, 150L)
+        return true
     }
 
     private fun updateOverride(intent: android.content.Intent) {
@@ -195,6 +222,7 @@ class OverlayActivity : ComponentActivity() {
         super.onDestroy()
         alive = false
         killHandler.removeCallbacks(finishWhenHidden)
+        if (relaunching) { relaunching = false; return }
         if (isFinishing) {
              com.umutk.pulse.extras.cts.data.BitmapRepository.clear()
              com.umutk.pulse.extras.cts.utils.InstantOcrStore.clear()
@@ -207,6 +235,23 @@ class OverlayActivity : ComponentActivity() {
     companion object {
         /** The search screen is up (the assistant's root fallback starts it only when nothing else did). */
         @Volatile @JvmStatic var alive = false
+        /** Finishing only to start again full screen: the picture and the caches stay. */
+        @Volatile private var relaunching = false
+        /**
+         * Options that ask for a full-screen window: on Samsung phones a search started from inside the app (a picked picture) was opened
+         * as a pop-up window over half the screen, which then slid back and stayed there. The windowing mode is set by reflection (no public API); where that is
+         * refused, nothing changes.
+         */
+        @JvmStatic fun fullOptions(): android.os.Bundle? = runCatching {
+            val o = android.app.ActivityOptions.makeBasic()
+            android.app.ActivityOptions::class.java.getMethod("setLaunchWindowingMode", Int::class.javaPrimitiveType).invoke(o, 1)
+            o.toBundle()
+        }.getOrNull()
+
+        /** Starts the search full screen. */
+        @JvmStatic fun start(ctx: android.content.Context, i: android.content.Intent) {
+            runCatching { ctx.startActivity(i, fullOptions()) }.onFailure { runCatching { ctx.startActivity(i) } }
+        }
         /** Grace after being hidden before the parked task is finished, so the
          *  kill never lands mid task-transition. */
         private const val KILL_AFTER_HIDE_DELAY_MS = 500L

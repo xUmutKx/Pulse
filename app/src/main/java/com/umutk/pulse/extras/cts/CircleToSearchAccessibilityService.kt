@@ -1295,7 +1295,7 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
             addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION) // Disable animation for faster feel
             searchModeOverride?.let { putExtra("EXTRA_SEARCH_MODE_OVERRIDE", it) }
         }
-        startActivity(intent)
+        OverlayActivity.start(this, intent)
     }
 
     // Custom ImageView that clips to rounded corners on the Canvas level.
