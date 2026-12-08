@@ -260,6 +260,18 @@ object LauncherPrefs {
         if (f.exists()) runCatching { f.inputStream().use { p.load(it) } }
         // first start after the change: keep the settings saved in the old SharedPreferences file
         else c.getSharedPreferences("launcher", Context.MODE_PRIVATE).all.forEach { (k, v) -> if (v != null) p.setProperty(k, v.toString()) }
+        fromProps(c, p)
+        synchronized(this) { snap = Properties().apply { putAll(p) } }
+    }
+
+    /**
+     * What this process last read or wrote. The launcher (its own process) and Pulse's settings (the main process) share one file: a save writes only the
+     * keys this process changed since then, and keeps what the other process wrote meanwhile. Before, the whole in-memory copy was written, so a process
+     * holding an old copy (the launcher recording an app launch, the daily backup) put the old look and choices back: the home screen kept reverting.
+     */
+    private var snap: Properties? = null
+
+    private fun fromProps(c: Context, p: Properties) {
         look = p.getProperty("look") ?: "win11"
         vertical = p.getProperty("vertical") == "true"
         columns = p.getProperty("columns")?.toIntOrNull() ?: 5
@@ -367,7 +379,25 @@ object LauncherPrefs {
         walls.forEach { (lookId, i) -> p.setProperty(WALL + lookId, i.toString()) }
         p.setProperty("widgets", widgets.joinToString(";"))
         val f = file(c); val tmp = File(f.path + ".tmp")
-        runCatching { tmp.outputStream().use { p.store(it, null) }; tmp.renameTo(f) }
+        synchronized(this) {
+            val base = snap
+            val disk = Properties().apply { if (f.exists()) runCatching { f.inputStream().use { load(it) } } }
+            val out = Properties()
+            if (base == null || !f.exists()) out.putAll(p)
+            else {
+                val keys = (p.stringPropertyNames() + disk.stringPropertyNames() + base.stringPropertyNames()).toSet()
+                for (k in keys) {
+                    val mine = p.getProperty(k); val old = base.getProperty(k); val there = disk.getProperty(k)
+                    // changed (or removed) here since the last read: this process's value wins; otherwise the file's (the other process's) value stays
+                    val v = if (mine != old) mine else there
+                    if (v != null) out.setProperty(k, v)
+                }
+            }
+            runCatching { tmp.outputStream().use { out.store(it, null) }; tmp.renameTo(f) }
+            snap = Properties().apply { putAll(out) }
+            // what the other process wrote becomes this process's state too
+            if (out != p) runCatching { fromProps(c, out) }
+        }
     }
 
     /** Records a launch (the quick search shows the apps opened last, and the sort by last opened uses it). Stays on the phone, in the launcher's own file. */

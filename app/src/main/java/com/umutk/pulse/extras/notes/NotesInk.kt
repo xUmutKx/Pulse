@@ -89,6 +89,9 @@ object InkPrefs {
     /** A pen held still at the end of a stroke makes it a straight line. */
     fun snap(c: Context) = sp(c).getBoolean("snap", true)
     fun setSnap(c: Context, v: Boolean) = sp(c).edit().putBoolean("snap", v).apply()
+    /** A pen (S Pen or any stylus) has touched this phone's screen at least once: only then are the pen-only ways on (a finger scrolls, palm rejection). */
+    fun penSeen(c: Context) = sp(c).getBoolean("pen_seen", false)
+    fun setPenSeen(c: Context) { if (!penSeen(c)) sp(c).edit().putBoolean("pen_seen", true).apply() }
 }
 
 /** The ink of a note, kept as JSON in the note's own field. */
@@ -190,6 +193,7 @@ fun InkLayer(
     onMove: (Set<Int>, Offset) -> Unit,
     onPenUsed: () -> Unit,
     onPenMenu: () -> Unit = {},
+    input: Boolean = true,
 ) {
     val live = remember { mutableStateListOf<Offset>() }
     val liveRel = remember { mutableStateListOf<Float>() }
@@ -204,7 +208,8 @@ fun InkLayer(
     fun pressureOf(c: PointerInputChange): Float = if (c.type == PointerType.Stylus) (1f + gain * (2f * c.pressure.coerceIn(0f, 1f) - 1f) * 0.75f) else 1f
 
     Canvas(
-        modifier.pointerInput(tool, penOnly, finger, palm, color, width, kind, gain, eraser, snap) {
+        // with no input (the keyboard mode) the layer only shows the ink: the title and the text under it get every touch
+        modifier.then(if (!input) Modifier else Modifier.pointerInput(tool, penOnly, finger, palm, color, width, kind, gain, eraser, snap) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
                 val byPen = down.type == PointerType.Stylus || down.type == PointerType.Eraser
@@ -322,7 +327,7 @@ fun InkLayer(
                     }
                 }
             }
-        },
+        }),
     ) {
         strokes.forEachIndexed { i, st -> if (i !in gone && i !in selected) drawInkStroke(st, Offset.Zero) }
         selected.forEach { i -> strokes.getOrNull(i)?.let { drawInkStroke(it, drag) } }

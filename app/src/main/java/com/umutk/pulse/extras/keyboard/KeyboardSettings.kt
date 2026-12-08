@@ -58,6 +58,8 @@ import androidx.compose.runtime.LaunchedEffect
 import com.umutk.pulse.extras.keyboard.KeyboardEffects.keyWash
 import com.umutk.pulse.extras.keyboard.KeyboardEffects.boardWash
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -106,7 +108,7 @@ private fun KeyboardSettingsBody(back: () -> Unit) {
     // read once when the page opens: read again on every redraw it put back what a slider was just moved to (and the preview and tones did not follow)
     remember { KeyboardPrefs.load(ctx); KeyboardThemes.loadSystem(ctx); 0 }
     val save = { KeyboardPrefs.save(ctx) }
-    val st = remember { KbState().also { it.slots = listOf("to", "the", "that") } }
+    val st = remember { KbState().also { it.slots = listOf("to", "the", "that"); it.lang = KeyboardPrefs.langNow() } }
     var test by remember { mutableStateOf("") }
     var askReset by remember { mutableStateOf(false) }
     var askForget by remember { mutableStateOf(false) }
@@ -378,7 +380,7 @@ private fun KeyboardSettingsBody(back: () -> Unit) {
             Switch(tr("Keyboard anywhere", "Her yerde klavye"), tr("Opens above any app, even without a text box; keeps typed text available to copy. Enable Pulse's Accessibility service when asked.", "Yazı kutusu olmasa da tüm uygulamaların üzerinde açılır; yazılan metni kopyalamak için saklar. Sorulduğunda Pulse Erişilebilirlik hizmetini etkinleştir."), accOn) {
                 accOn = it
                 AccessKeyboard.setOn(accCtx, it)
-                if (it && !AccessKeyboard.serviceEnabled(accCtx)) accCtx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                if (it && !AccessKeyboard.serviceEnabled(accCtx)) com.umutk.pulse.features.A11yRepair.enableOrOpen(accCtx, "com.umutk.pulse.extras.keyboard.AccessKeyboardService")
             }
             var keepAccessButton by remember { mutableStateOf(AccessKeyboard.keepButtonVisible(accCtx)) }
             Switch(tr("Keep floating keyboard button visible", "Yüzen klavye düğmesini göster"), tr("Off by default; when on, the small button stays after closing the keyboard.", "Varsayılan olarak kapalıdır; açılırsa klavyeyi kapattıktan sonra küçük düğme kalır."), keepAccessButton) {
@@ -491,20 +493,51 @@ private fun KeyboardSettingsBody(back: () -> Unit) {
             Switch(tr("Corner swipes", "Köşe kaydırmaları"), tr("Swipe a letter toward a corner for the symbol or key written there (Esc, Tab, Copy ...). Turns swipe typing off", "Harfi köşesine kaydırınca orada yazan sembol ya da tuş çalışır (Esc, Tab, Kopyala ...). Kaydırarak yazmayı kapatır"), KeyboardPrefs.corners) { KeyboardPrefs.corners = it; save() }
             if (KeyboardPrefs.corners) Switch(tr("Symbols on the corners", "Köşelerde semboller"), tr("The small labels around each letter", "Her harfin çevresindeki küçük yazılar"), KeyboardPrefs.cornerHints) { KeyboardPrefs.cornerHints = it; save() }
             Text(tr("Assign your own result to a key and swipe direction. Use @copy, @paste, or another key action for commands.", "Bir tuş ve kaydırma yönü için kendi sonucunu ata. Komutlar için @copy, @paste veya başka bir tuş işlemi kullan."), color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                PField(cornerKeyText, { cornerKeyText = it.filter(Char::isLetterOrDigit).take(1).lowercase() }, tr("Key", "Tuş"), Modifier.weight(1f))
-                PField(cornerValue, { cornerValue = it; cornerNote = "" }, tr("Text or @action", "Metin veya @işlem"), Modifier.weight(2f))
-            }
-            val cornerDirections = listOf("nw" to 45f, "n" to 90f, "ne" to 135f, "w" to 0f, "e" to 180f, "sw" to 315f, "s" to 270f, "se" to 225f)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                cornerDirections.forEach { (id, rotation) ->
-                    val selected = cornerDirection == id
-                    Box(Modifier.size(32.dp).clip(RoundedCornerShape(9.dp))
-                        .background(if (selected) T.accent else T.sub.copy(alpha = .12f))
-                        .clickable { cornerDirection = id }, contentAlignment = Alignment.Center) {
-                        PIcon("back", if (selected) T.bg else T.text, 16.dp, Modifier.graphicsLayer(rotationZ = rotation))
+            // the keyboard itself to pick the key: a tap opens that key big, with its eight directions around it (what each one gives now)
+            val rowsK = listOf("1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm")
+            Column(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).background(T.sub.copy(alpha = .08f)).padding(4.dp)) {
+                rowsK.forEach { row ->
+                    Row(Modifier.fillMaxWidth().padding(horizontal = ((10 - row.length) * 8).dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        row.forEach { ch ->
+                            val on = cornerKeyText == ch.toString()
+                            val has = KeyCorners.of(ch.toString())?.slots?.isNotEmpty() == true
+                            Box(Modifier.weight(1f).padding(vertical = 2.dp).height(34.dp).clip(RoundedCornerShape(6.dp))
+                                .background(if (on) T.accent else T.panel).clickable { cornerKeyText = ch.toString(); cornerNote = "" }, contentAlignment = Alignment.Center) {
+                                Text(ch.toString(), color = if (on) T.bg else T.text, fontSize = 15.sp)
+                                // a dot: the key has corner swipes
+                                if (has) Box(Modifier.align(Alignment.TopEnd).padding(3.dp).size(4.dp).clip(RoundedCornerShape(2.dp)).background(if (on) T.bg else T.accent))
+                            }
+                        }
                     }
                 }
+            }
+            if (cornerKeyText.length == 1) {
+                val cc = KeyCorners.of(cornerKeyText)
+                val grid = listOf(listOf("nw", "n", "ne"), listOf("w", "", "e"), listOf("sw", "s", "se"))
+                fun now(d: String) = when (d) { "nw" -> cc?.nw; "n" -> cc?.n; "ne" -> cc?.ne; "w" -> cc?.w; "e" -> cc?.e; "sw" -> cc?.sw; "s" -> cc?.s; "se" -> cc?.se; else -> null }.orEmpty()
+                val arrow = mapOf("nw" to 45f, "n" to 90f, "ne" to 135f, "w" to 0f, "e" to 180f, "sw" to 315f, "s" to 270f, "se" to 225f)
+                // the key, big: its letter in the middle, the eight directions around it
+                Box(Modifier.fillMaxWidth().padding(top = 10.dp), contentAlignment = Alignment.Center) {
+                    Column(Modifier.size(216.dp).clip(RoundedCornerShape(22.dp)).background(T.panel).border(1.dp, T.sub.copy(alpha = .25f), RoundedCornerShape(22.dp)).padding(6.dp)) {
+                        grid.forEach { r ->
+                            Row(Modifier.weight(1f)) {
+                                r.forEach { d ->
+                                    Box(Modifier.weight(1f).fillMaxHeight().padding(3.dp).clip(RoundedCornerShape(12.dp))
+                                        .then(if (d.isEmpty()) Modifier else Modifier.background(if (cornerDirection == d) T.accent else T.sub.copy(alpha = .10f)).clickable { cornerDirection = d; cornerValue = now(d); cornerNote = "" }),
+                                        contentAlignment = Alignment.Center) {
+                                        if (d.isEmpty()) Text(cornerKeyText, color = T.text, fontSize = 34.sp, fontWeight = FontWeight.Medium)
+                                        else {
+                                            val v = now(d); val sel = cornerDirection == d
+                                            if (v.isNotEmpty()) Text(KeyCorners.show(v), color = if (sel) T.bg else T.text, fontSize = if (KeyCorners.show(v).length > 2) 11.sp else 16.sp, maxLines = 1)
+                                            else PIcon("back", (if (sel) T.bg else T.sub).copy(alpha = .6f), 14.dp, Modifier.graphicsLayer(rotationZ = arrow[d] ?: 0f))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                PField(cornerValue, { cornerValue = it; cornerNote = "" }, tr("Text or @action", "Metin veya @işlem"), Modifier.fillMaxWidth().padding(top = 8.dp))
             }
             if (cornerNote.isNotEmpty()) Text(cornerNote, color = T.sub, fontSize = 12.sp)
             PButton(tr("Add swipe shortcut", "Kaydırma kısayolu ekle"), compact = true, modifier = Modifier.padding(top = 6.dp)) {
@@ -550,18 +583,19 @@ private fun KeyboardSettingsBody(back: () -> Unit) {
         KbSection("keyboard", tr("Keys and rows", "Tuşlar ve satırlar")) {
             // the layout kind: letters as on a computer or a phone, an old phone keypad, or the PC one with Esc, Ctrl, arrows and F keys
             Text(tr("Layout type", "Düzen türü"), color = T.sub, fontSize = 12.sp)
-            val kind = if (KeyboardPrefs.multiTap) "phone" else if (KeyboardPrefs.arrows) "pc" else "qwerty"
+            val kind = if (KeyboardPrefs.ringPad) "ring" else if (KeyboardPrefs.multiTap) "phone" else if (KeyboardPrefs.arrows) "pc" else "qwerty"
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(
                     Triple("qwerty", "QWERTY", kind == "qwerty"),
                     Triple("phone", tr("Phone (T9)", "Telefon (T9)"), kind == "phone"),
+                    Triple("ring", tr("Ring keypad", "Halka tuşlar"), kind == "ring"),
                     Triple("pc", "PC", kind == "pc"),
                     Triple("gamepad", tr("Gamepad", "Gamepad"), false),
                 ).forEach { (k, label, selected) ->
                     LayoutPreviewTile(label, selected, k, th = KeyboardThemes.of(KeyboardPrefs.theme, dark), onClick = {
                         if (k == "gamepad") { st.panel = "gamepad"; showKb = true }
                         else {
-                            KeyboardPrefs.multiTap = k == "phone"; KeyboardPrefs.arrows = k == "pc"
+                            KeyboardPrefs.multiTap = k == "phone"; KeyboardPrefs.ringPad = k == "ring"; KeyboardPrefs.arrows = k == "pc"
                             if (k == "pc") KeyboardPrefs.proRow = true
                             save()
                         }
@@ -569,7 +603,8 @@ private fun KeyboardSettingsBody(back: () -> Unit) {
                 }
             }
             Switch(tr("Files in the bar", "Çubukta dosyalar"), tr("Five letters of a file's name offer that file at the right of the bar", "Bir dosya adının beş harfi yazılınca o dosya çubuğun sağında önerilir"), KeyboardPrefs.fileSuggest) { KeyboardPrefs.fileSuggest = it; save() }
-            Switch(tr("Phone keypad (multi-tap)", "Telefon tuş takımı (çoklu basış)"), tr("Letters on nine digit keys, as on an old phone", "Harfler dokuz rakam tuşunda, eski telefonlardaki gibi"), KeyboardPrefs.multiTap) { KeyboardPrefs.multiTap = it; save() }
+            Switch(tr("Phone keypad (multi-tap)", "Telefon tuş takımı (çoklu basış)"), tr("Letters on nine digit keys, as on an old phone", "Harfler dokuz rakam tuşunda, eski telefonlardaki gibi"), KeyboardPrefs.multiTap) { KeyboardPrefs.multiTap = it; if (it) KeyboardPrefs.ringPad = false; save() }
+            if (KeyboardPrefs.ringPad) Switch(tr("Extra key row with the ring keypad", "Halka tuşlarda ek tuş satırı"), tr("Esc, Ctrl, Tab, Alt …", "Esc, Ctrl, Tab, Alt …"), KeyboardPrefs.ringExtra) { KeyboardPrefs.ringExtra = it; save() }
             Switch(tr("Animations", "Animasyonlar"), "", KeyboardPrefs.anim) { KeyboardPrefs.anim = it; save() }
             Switch(tr("Smooth mode", "Akıcı mod"), tr("No animations, effects, RGB light or neural weighing", "Animasyon, efekt, RGB ışık ve sinirsel tartım yok"), KeyboardPrefs.smooth) { KeyboardPrefs.smooth = it; save() }
             Switch(tr("Reduce effects while video plays", "Video oynarken efektleri azalt"), tr("Automatically quiets keyboard effects while video playback is active", "Video oynatılırken klavye efektlerini otomatik azaltır"), KeyboardPrefs.autoSmoothVideo) { KeyboardPrefs.autoSmoothVideo = it; save() }
@@ -1080,11 +1115,23 @@ private fun KeyboardSettingsBody(back: () -> Unit) {
             // the suggestions blocked from the bar (a word, a name or an e-mail address held and blocked): a tap brings one back
             Text(tr("Blocked suggestions", "Engellenen öneriler"), color = T.sub, fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp, bottom = 2.dp))
             var blocked by remember { mutableStateOf(KeyboardDictionary.bannedList(ctx)) }
+            var blockedQ by remember { mutableStateOf("") }
             if (blocked.isEmpty()) Text(tr("None", "Yok"), color = T.sub, fontSize = 13.sp)
-            blocked.forEach { w ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(w, color = T.text, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                    Box(Modifier.size(36.dp).clickable { KeyboardDictionary.unban(ctx, w); blocked = KeyboardDictionary.bannedList(ctx) }, contentAlignment = Alignment.Center) { com.umutk.pulse.PIcon("restore", T.accent, 20.dp) }
+            else {
+                if (blocked.size > 6) PField(blockedQ, { blockedQ = it }, tr("Search", "Ara"), Modifier.fillMaxWidth().padding(bottom = 4.dp))
+                val shown = if (blockedQ.isBlank()) blocked else blocked.filter { it.contains(blockedQ.trim(), ignoreCase = true) }
+                if (shown.isEmpty()) Text("—", color = T.sub, fontSize = 13.sp)
+                // two columns: each word with its restore button
+                shown.chunked(2).forEach { pair ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        pair.forEach { w ->
+                            Row(Modifier.weight(1f).padding(vertical = 2.dp).clip(RoundedCornerShape(8.dp)).background(T.text.copy(alpha = .06f)).padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(w, color = T.text, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                Box(Modifier.size(36.dp).clickable { KeyboardDictionary.unban(ctx, w); blocked = KeyboardDictionary.bannedList(ctx) }, contentAlignment = Alignment.Center) { com.umutk.pulse.PIcon("restore", T.accent, 18.dp) }
+                            }
+                        }
+                        if (pair.size == 1) Box(Modifier.weight(1f))
+                    }
                 }
             }
         }
@@ -1215,7 +1262,22 @@ private fun KeyboardSettingsBody(back: () -> Unit) {
         }
         Spacer(Modifier.height(24.dp))
     }
-    if (showKb) Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))) { KeyboardView(st, acts) }
+    if (showKb) {
+        // pulled down by the grip (or anywhere above the keys) it slides away and closes
+        var pull by remember { mutableFloatStateOf(0f) }
+        Column(Modifier.fillMaxWidth().graphicsLayer { translationY = pull; alpha = 1f - (pull / 900f).coerceIn(0f, .6f) }.clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))) {
+            Box(
+                Modifier.fillMaxWidth().height(22.dp).background(T.panel).pointerInput(Unit) {
+                    androidx.compose.foundation.gestures.detectVerticalDragGestures(
+                        onDragEnd = { if (pull > 120.dp.toPx()) showKb = false; pull = 0f },
+                        onDragCancel = { pull = 0f },
+                    ) { change, dy -> change.consume(); pull = (pull + dy).coerceAtLeast(0f) }
+                },
+                contentAlignment = Alignment.Center,
+            ) { Box(Modifier.size(width = 36.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(T.sub.copy(alpha = .6f))) }
+            KeyboardView(st, acts)
+        }
+    }
     }
     if (askForget) PDialog(tr("Forget the learned words?", "Öğrenilen kelimeler unutulsun mu?"), "", tr("Forget", "Unut"), { KeyboardDictionary.forgetUser(ctx); learned = 0; askForget = false }, { askForget = false })
     if (askReset) PDialog(tr("Back to factory settings?", "Fabrika ayarlarına dönülsün mü?"), tr("Theme, size, typing options and learned words are reset.", "Tema, boyut, yazım seçenekleri ve öğrenilen kelimeler sıfırlanır."), tr("Reset", "Sıfırla"), { KeyboardPrefs.factoryReset(ctx); learned = 0; askReset = false }, { askReset = false })
@@ -1233,7 +1295,7 @@ private fun OrientPreview(land: Boolean, dark: Boolean) {
         orientation = if (land) android.content.res.Configuration.ORIENTATION_LANDSCAPE else android.content.res.Configuration.ORIENTATION_PORTRAIT
         screenWidthDp = if (land) long else short; screenHeightDp = if (land) short else long
     } }
-    val st = remember { KbState().also { it.slots = listOf("to", "the", "that") } }
+    val st = remember { KbState().also { it.slots = listOf("to", "the", "that"); it.lang = KeyboardPrefs.langNow() } }
     st.dark = dark
     val acts = remember { PreviewKbActions(st) }
     val dens = androidx.compose.ui.platform.LocalDensity.current.density
@@ -1506,6 +1568,7 @@ private fun LayoutPreviewTile(
             } else {
                 val rows = when (kind) {
                     "phone" -> listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("*", "0", "#"))
+                    "ring" -> listOf(listOf("·1·", "·2·", "·3·"), listOf("·4·", "·5·", "·6·"), listOf("·7·", "·8·", "·9·"), listOf("⇧", "·0·", "⌫"))
                     "pc" -> listOf(listOf("Esc", "F1", "F2", "F3"), "qwertyuiop".map { it.toString() }, "asdfghjkl".map { it.toString() }, "zxcvbnm".map { it.toString() })
                     else -> listOf("qwertyuiop".map { it.toString() }, "asdfghjkl".map { it.toString() }, "zxcvbnm".map { it.toString() })
                 }
@@ -1573,50 +1636,42 @@ private fun ItemPicker(all: List<Pair<String, String>>, csv: String, previewIcon
     var drag by remember { mutableStateOf<String?>(null) }
     var off by remember { mutableFloatStateOf(0f) }
     fun name(id: String) = all.firstOrNull { it.first == id }?.second ?: id
-    Column(
+    // drawn as the row looks on the keyboard: one line of keys; hold a key and slide it sideways to move it, × takes it out
+    val fits = chosen.size <= 10
+    Row(
         Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(10.dp))
-            .background(T.text.copy(alpha = .06f)).padding(6.dp),
-        verticalArrangement = Arrangement.spacedBy(3.dp),
+            .background(T.text.copy(alpha = .06f)).padding(4.dp)
+            .then(if (fits) Modifier else Modifier.horizontalScroll(rememberScrollState())),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        chosen.forEachIndexed { index, id ->
+        chosen.forEach { id ->
             val dragging = drag == id
             key(id) {
-                Row(
-                    Modifier.fillMaxWidth().height(40.dp)
-                        .graphicsLayer { translationY = if (dragging) off else 0f; alpha = if (dragging) .75f else 1f; scaleX = if (dragging) 1.03f else 1f; scaleY = if (dragging) 1.03f else 1f }
-                        .clip(RoundedCornerShape(8.dp)).background(T.text.copy(alpha = .14f))
+                var kw by remember { mutableFloatStateOf(1f) }
+                Box(
+                    Modifier.then(if (fits) Modifier.weight(1f) else Modifier.width(52.dp)).height(48.dp)
+                        .onSizeChanged { kw = it.width.toFloat() }
+                        .zIndex(if (dragging) 1f else 0f)
+                        .graphicsLayer { translationX = if (dragging) off else 0f; alpha = if (dragging) .8f else 1f; scaleX = if (dragging) 1.12f else 1f; scaleY = if (dragging) 1.12f else 1f }
+                        .clip(RoundedCornerShape(6.dp)).background(if (dragging) T.accent.copy(alpha = .35f) else T.text.copy(alpha = .14f))
                         .pointerInput(id) {
                             detectDragGesturesAfterLongPress(
                                 onDragStart = { drag = id; off = 0f },
                                 onDragEnd = { drag = null; off = 0f }, onDragCancel = { drag = null; off = 0f },
                             ) { change, d ->
-                                change.consume(); off += d.y
-                                val h = 43.dp.toPx()
+                                change.consume(); off += d.x
+                                val h = kw + 3.dp.toPx()
                                 val l = cur; val i = l.indexOf(id)
                                 if (off > h * .55f && i < l.lastIndex) { push(l.toMutableList().also { it.add(i + 1, it.removeAt(i)) }.joinToString(",")); off -= h }
                                 else if (off < -h * .55f && i > 0) { push(l.toMutableList().also { it.add(i - 1, it.removeAt(i)) }.joinToString(",")); off += h }
                             }
                         },
-                    verticalAlignment = Alignment.CenterVertically,
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Text("${index + 1}", color = T.sub, fontSize = 11.sp, modifier = Modifier.width(28.dp).padding(start = 8.dp))
-                    if (previewIcons) Icon(toolIcon(keyboardThemeNow(), id), null, tint = T.sub, modifier = Modifier.size(18.dp))
-                    Text(name(id), color = T.text, fontSize = 13.sp, maxLines = 1, modifier = Modifier.weight(1f).padding(start = 4.dp))
-                    // the handle moves the row at once (no hold needed): up and down the list, where it is let go it stays
-                    Box(Modifier.size(40.dp).pointerInput(id) {
-                        detectDragGestures(
-                            onDragStart = { drag = id; off = 0f },
-                            onDragEnd = { drag = null; off = 0f }, onDragCancel = { drag = null; off = 0f },
-                        ) { change, d ->
-                            change.consume(); off += d.y
-                            val h = 43.dp.toPx()
-                            val l = cur; val i = l.indexOf(id)
-                            if (off > h * .55f && i < l.lastIndex) { push(l.toMutableList().also { it.add(i + 1, it.removeAt(i)) }.joinToString(",")); off -= h }
-                            else if (off < -h * .55f && i > 0) { push(l.toMutableList().also { it.add(i - 1, it.removeAt(i)) }.joinToString(",")); off += h }
-                        }
-                    }, contentAlignment = Alignment.Center) { Text("≡", color = T.sub, fontSize = 20.sp) }
-                    Box(Modifier.size(34.dp).clickable { push((chosen - id).joinToString(",")) }, contentAlignment = Alignment.Center) {
-                        Text("×", color = Color(0xFFC42B1C), fontSize = 17.sp)
+                    if (previewIcons) Icon(toolIcon(keyboardThemeNow(), id), null, tint = T.text, modifier = Modifier.size(20.dp))
+                    else Text(name(id), color = T.text, fontSize = 11.sp, maxLines = 1, softWrap = false, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(horizontal = 2.dp))
+                    Box(Modifier.align(Alignment.TopEnd).size(16.dp).clickable { push((chosen - id).joinToString(",")) }, contentAlignment = Alignment.Center) {
+                        Text("×", color = Color(0xFFC42B1C), fontSize = 11.sp)
                     }
                 }
             }

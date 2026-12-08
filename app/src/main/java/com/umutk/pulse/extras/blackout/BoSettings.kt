@@ -240,7 +240,7 @@ fun SetupFlow(st: SetupState, mode: Privilege.Mode, prefs: SharedPreferences, on
         when {
             mode != Privilege.Mode.None -> scope.launch { withContext(Dispatchers.IO) { AppWatch.enableWithPower() }; st.recheck() }
             AppWatch.canSelfEnable(ctx) -> { AppWatch.enableSelf(ctx); st.recheck() }
-            else -> ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            else -> com.umutk.pulse.features.A11yRepair.enableOrOpen(ctx, "com.umutk.pulse.extras.blackout.AppWatch")
         }
     }
     fun grantPower() {

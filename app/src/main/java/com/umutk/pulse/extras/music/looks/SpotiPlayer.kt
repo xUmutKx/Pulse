@@ -10,6 +10,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Slider
@@ -47,6 +49,11 @@ import com.umutk.pulse.extras.music.Track
 import com.umutk.pulse.extras.music.rememberTrackArt
 import com.umutk.pulse.tr
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 
 /**
  * The Spotify look: Now Playing as Spotify draws it. The song's canvas (or its cover) fills the screen; "Playing from" and the source at the
@@ -75,14 +82,71 @@ fun SpotiPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Modif
         }
     }
     var fav by remember(cur?.path) { mutableStateOf(cur?.path?.let { com.umutk.pulse.extras.music.stats.MusicStats.isFavourite(ctx, it) } ?: false) }
-    var page by remember { mutableIntStateOf(0) } // 0 player, 1 lyrics, 2 queue, 3 library
+    var page by remember { mutableIntStateOf(0) } // 0 player, 1 lyrics, 2 queue (the library is the page under the player)
     var menu by remember { mutableStateOf(false) }
+    // the player is a sheet over the full-screen library, as in Spotify: pulled down it follows the finger and leaves the library with the mini bar;
+    // the chevron does the same, a tap (or a pull up) on the mini bar brings it back
+    val scope = rememberCoroutineScope()
+    val sheet = remember { androidx.compose.animation.core.Animatable(0f) }
+    var sheetH by remember { mutableFloatStateOf(1f) }
+    var libOpen by remember { mutableStateOf(false) }
+    fun openLib() { scope.launch { libOpen = true; sheet.animateTo(sheetH, androidx.compose.animation.core.tween(320, easing = androidx.compose.animation.core.CubicBezierEasing(.2f, 0f, 0f, 1f))) } }
+    fun openPlayer() { scope.launch { sheet.animateTo(0f, androidx.compose.animation.core.tween(340, easing = androidx.compose.animation.core.CubicBezierEasing(.2f, 0f, 0f, 1f))); libOpen = false } }
+    fun dragBy(d: Float) { libOpen = true; scope.launch { sheet.snapTo((sheet.value + d).coerceIn(0f, sheetH)) } }
+    fun release(v: Float) { if (sheet.value > sheetH * .22f || v > 1800f) openLib() else openPlayer() }
     androidx.activity.compose.BackHandler(enabled = page != 0) { page = 0 }
+    androidx.activity.compose.BackHandler(enabled = page == 0 && libOpen && sheet.value >= sheetH - 1f) { openPlayer() }
+    // pulled down: the library; pulled up on the open player: the lyrics (as before)
+    val dragMod = Modifier.pointerInput(Unit) {
+        val vt = androidx.compose.ui.input.pointer.util.VelocityTracker()
+        var up = 0f
+        detectVerticalDragGestures(
+            onDragStart = { vt.resetTracking(); up = 0f },
+            onDragEnd = {
+                val v = vt.calculateVelocity().y
+                if (up < -90f || (up < 0f && v < -1200f)) { page = 1; up = 0f } else release(v)
+            },
+            onDragCancel = { up = 0f; release(0f) },
+        ) { c, d ->
+            vt.addPosition(c.uptimeMillis, c.position); c.consume()
+            if (sheet.value <= 0f && !libOpen && (d < 0f || up < 0f)) up += d else dragBy(d)
+        }
+    }
     val land = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     val white = Color.White
     val tone = MusicSettings.spotiTone(ctx)
 
-    Box(modifier.fillMaxSize().background(Color(0xFF121212))) {
+    Box(modifier.fillMaxSize().background(Color(0xFF121212)).onSizeChanged { sheetH = it.height.toFloat().coerceAtLeast(1f) }) {
+    // the library: the whole screen, edge to edge, with the mini player at the bottom
+    if (libOpen) Box(Modifier.fillMaxSize()) {
+        com.umutk.pulse.extras.music.SpotiMusicHome(library, onPlayTracks = { l, i -> engine.playQueue(l, i) }, Modifier.fillMaxSize(), current = cur, header = { Column {
+            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(34.dp).clip(CircleShape).background(SpotiGreen), contentAlignment = Alignment.Center) { PIcon("music", Color.Black, 18.dp) }
+                Text(tr("Your Library", "Kitaplığın"), color = white, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(start = 12.dp))
+                Box(Modifier.size(44.dp).clip(CircleShape).clickable { onSettings() }, contentAlignment = Alignment.Center) { PIcon("settings", white, 22.dp) }
+            }
+            // most of the player's ⋮ menu, here too: round Spotify pills in one row
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                @Composable fun pill(ic: String, en: String, trk: String, go: () -> Unit) = Row(
+                    Modifier.clip(CircleShape).background(Color(0xFF2A2A2A)).clickable { go() }.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PIcon(ic, white, 18.dp); Text(tr(en, trk), color = white, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
+                }
+                if (cur != null) {
+                    pill("notes", "Lyrics", "Sözler") { page = 1; openPlayer() }
+                    pill("listView", "Queue", "Sıra") { page = 2; openPlayer() }
+                    pill("heart", if (fav) "Liked" else "Like", if (fav) "Beğenildi" else "Beğen") { cur?.path?.let { com.umutk.pulse.extras.music.stats.MusicStats.toggleFavourite(ctx, it); fav = !fav } }
+                    pill("share", "Share", "Paylaş") { spotiShare(ctx, title, artist) }
+                    pill("open", "Open in Spotify", "Spotify'da aç") { Thread { com.umutk.pulse.extras.music.ArtCanvas.playOnSpotify(ctx.applicationContext, title, artist) }.start() }
+                }
+                pill("timer", "Sleep 30 min", "Uyku 30 dk") { engine.setSleep(30) }
+                pill("star", "Wrapped", "Wrapped") { onRecap() }
+            }
+        } })
+        if (cur != null) SpotiMiniBar(title, artist, cover, st.isPlaying, if (dur > 0) pos.toFloat() / dur else 0f,
+            onPlay = { engine.togglePlayPause() }, onOpen = { openPlayer() },
+            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp).then(dragMod))
+    }
+    if (!libOpen || sheet.value < sheetH - 1f) Box(Modifier.fillMaxSize().graphicsLayer { translationY = sheet.value }) {
         SpotiPlayerGround(cover, tone, Modifier.fillMaxSize())
         // the canvas fills the whole screen behind everything, darkened towards the bottom so the words read
         if (page == 0 && canvas != null) {
@@ -91,11 +155,11 @@ fun SpotiPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Modif
         }
 
         Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 20.dp, vertical = 8.dp)) {
-            // top: the chevron (the library), what plays from, the ⋮ with every function
-            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(40.dp).clip(CircleShape).clickable { page = if (page == 3) 0 else 3 }, contentAlignment = Alignment.Center) { PIcon(if (page == 3) "up" else "down", white, 24.dp) }
+            // top: the chevron (down to the library), what plays from, the ⋮ with every function
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).then(dragMod), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(40.dp).clip(CircleShape).clickable { page = 0; openLib() }, contentAlignment = Alignment.Center) { PIcon("down", white, 24.dp) }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(tr("PLAYING FROM", "ÇALINAN YER").let { if (page == 1) tr("LYRICS", "SÖZLER") else if (page == 2) tr("QUEUE", "SIRA") else if (page == 3) tr("YOUR LIBRARY", "KİTAPLIĞIN") else it },
+                    Text(tr("PLAYING FROM", "ÇALINAN YER").let { if (page == 1) tr("LYRICS", "SÖZLER") else if (page == 2) tr("QUEUE", "SIRA") else it },
                         color = white.copy(alpha = .75f), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                     Text(cur?.album?.takeIf { it.isNotBlank() && !it.equals("<unknown>", true) } ?: tr("Your library", "Kitaplığın"), color = white, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -106,7 +170,7 @@ fun SpotiPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Modif
                             text = { Text(tr(en, trk), color = white, fontSize = 15.sp) }, leadingIcon = { PIcon(ic, white, 20.dp) }, onClick = { menu = false; go() })
                         item("notes", "Lyrics", "Sözler") { page = if (page == 1) 0 else 1 }
                         item("listView", "Queue", "Sıra") { page = if (page == 2) 0 else 2 }
-                        item("music", "Your library", "Kitaplığın") { page = 3 }
+                        item("music", "Your library", "Kitaplığın") { page = 0; openLib() }
                         item("heart", if (fav) "Remove from Liked Songs" else "Add to Liked Songs", if (fav) "Beğenilenlerden çıkar" else "Beğenilen şarkılara ekle") {
                             cur?.path?.let { com.umutk.pulse.extras.music.stats.MusicStats.toggleFavourite(ctx, it); fav = !fav }
                         }
@@ -120,11 +184,10 @@ fun SpotiPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Modif
             }
 
             // the middle: the cover (none when the canvas plays), else the page asked for
-            Box(Modifier.weight(1f).fillMaxWidth()) {
+            Box(Modifier.weight(1f).fillMaxWidth().then(if (page == 0) dragMod else Modifier)) {
                 when (page) {
                     1 -> com.umutk.pulse.extras.lyrics.LyricsPanel(cur, pos, Modifier.fillMaxSize(), onSeek = { engine.seekTo(it) })
                     2 -> LazyColumn(Modifier.fillMaxSize()) { itemsIndexed(st.queue) { i, t -> SpotiRow(t, i == st.index) { engine.playAt(i) } } }
-                    3 -> com.umutk.pulse.extras.music.SpotiMusicHome(library, onPlayTracks = { l, i -> engine.playQueue(l, i); page = 0 }, Modifier.fillMaxSize(), current = cur)
                     else -> if (canvas == null && !land) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(8.dp)).background(white.copy(alpha = .08f)), contentAlignment = Alignment.Center) {
                             if (cover != null) Image(cover, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else PIcon("music", white.copy(alpha = .5f), 72.dp)
@@ -138,7 +201,7 @@ fun SpotiPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Modif
                 Column(Modifier.weight(1f)) {
                     Text(title, color = white, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (artist.isNotEmpty()) Text(artist, color = white.copy(alpha = .7f), fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.clickable { MusicNav.artist = artist; page = 3 })
+                        modifier = Modifier.clickable { MusicNav.artist = artist; page = 0; openLib() })
                 }
                 Box(Modifier.size(40.dp).clip(CircleShape).clickable { cur?.path?.let { com.umutk.pulse.extras.music.stats.MusicStats.toggleFavourite(ctx, it); fav = !fav } }, contentAlignment = Alignment.Center) {
                     if (fav) Box(Modifier.size(26.dp).clip(CircleShape).background(SpotiGreen), contentAlignment = Alignment.Center) { PIcon("check", Color.Black, 16.dp) }
@@ -182,6 +245,27 @@ fun SpotiPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Modif
                 Box(Modifier.size(40.dp).clip(CircleShape).clickable { page = if (page == 2) 0 else 2 }, contentAlignment = Alignment.Center) { PIcon("listView", if (page == 2) SpotiGreen else white.copy(alpha = .85f), 20.dp) }
             }
         }
+    }
+    }
+}
+
+/** Spotify's mini player over the library: the cover, the song and the artist, play / pause, a thin progress line under it. */
+@Composable
+private fun SpotiMiniBar(title: String, artist: String, cover: ImageBitmap?, playing: Boolean, progress: Float, onPlay: () -> Unit, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val col = remember(cover) { spotiCoverColour(cover) }
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(androidx.compose.ui.graphics.lerp(col, Color.Black, .35f)).clickable(onClick = onOpen)) {
+        Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(4.dp)).background(Color.White.copy(alpha = .1f))) { cover?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) } }
+            Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                Text(title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (artist.isNotEmpty()) Text(artist, color = Color.White.copy(alpha = .7f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Box(Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onPlay), contentAlignment = Alignment.Center) { PIcon(if (playing) "pause" else "play", Color.White, 26.dp) }
+        }
+        Box(Modifier.padding(horizontal = 8.dp).fillMaxWidth().height(2.dp).clip(RoundedCornerShape(1.dp)).background(Color.White.copy(alpha = .25f))) {
+            Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).fillMaxHeight().background(Color.White))
+        }
+        Spacer(Modifier.height(2.dp))
     }
 }
 

@@ -263,7 +263,7 @@ object KbThumbs {
             android.graphics.BitmapFactory.decodeFile(path, o)
             var ss = 1
             while (maxOf(o.outWidth, o.outHeight) / (ss * 2) >= max) ss *= 2
-            android.graphics.BitmapFactory.decodeFile(path, android.graphics.BitmapFactory.Options().apply { inSampleSize = ss; inPreferredConfig = android.graphics.Bitmap.Config.RGB_565 })
+            android.graphics.BitmapFactory.decodeFile(path, android.graphics.BitmapFactory.Options().apply { inSampleSize = ss; inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888; if (android.os.Build.VERSION.SDK_INT >= 26) inPreferredColorSpace = android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.SRGB) })
                 ?: if (android.os.Build.VERSION.SDK_INT >= 28) android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(File(path))) { d, info, _ ->
                     d.setTargetSampleSize(maxOf(1, maxOf(info.size.width, info.size.height) / max)); d.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE } else null
         }.getOrNull() ?: return null

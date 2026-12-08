@@ -16,7 +16,7 @@ class KeyCorner(val nw: String = "", val n: String = "", val ne: String = "", va
 object KeyCorners {
     // The QWERTY (US) symbols are the layout of Unexpected Keyboard (srcs/layouts/latn_qwerty_us.xml, https://github.com/Julow/Unexpected-Keyboard),
     // whose layout definitions are released under CC0 1.0 (public domain): the same symbols on the same corners. Added here: Select all, Cut, Copy
-    // and Paste on the bottom of A, X, C and V.
+    // and Paste on the bottom-right corner of A, X, C and V (a corner swipe, drawn on that corner).
     private val map: Map<Char, KeyCorner> = mapOf(
         'q' to KeyCorner(ne = "1", se = "@esc"),
         'w' to KeyCorner(nw = "~", ne = "2", sw = "@"),
@@ -28,7 +28,7 @@ object KeyCorners {
         'i' to KeyCorner(ne = "8", sw = "*"),
         'o' to KeyCorner(ne = "9", sw = "(", se = ")"),
         'p' to KeyCorner(ne = "0"),
-        'a' to KeyCorner(nw = "@tab", ne = "`", s = "@selectAll"),
+        'a' to KeyCorner(nw = "@tab", ne = "`", se = "@selectAll"),
         's' to KeyCorner(ne = "§", sw = "ß"),
         'd' to KeyCorner(),
         'f' to KeyCorner(),
@@ -38,9 +38,9 @@ object KeyCorners {
         'k' to KeyCorner(sw = "[", se = "]"),
         'l' to KeyCorner(ne = "|", sw = "\\"),
         'z' to KeyCorner(),
-        'x' to KeyCorner(ne = "†", s = "@cut"),
-        'c' to KeyCorner(ne = "<", sw = ".", s = "@copy"),
-        'v' to KeyCorner(ne = ">", sw = ",", s = "@paste"),
+        'x' to KeyCorner(ne = "†", se = "@cut"),
+        'c' to KeyCorner(ne = "<", sw = ".", se = "@copy"),
+        'v' to KeyCorner(ne = ">", sw = ",", se = "@paste"),
         'b' to KeyCorner(ne = "?", sw = "/"),
         'n' to KeyCorner(ne = ":", sw = ";"),
         'm' to KeyCorner(ne = "\"", sw = "'"),

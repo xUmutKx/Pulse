@@ -158,6 +158,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
@@ -1793,7 +1794,7 @@ fun CircleToSearchScreen(
                 autoLoadEngines = searchEngines.filter { preloadEnabled[it] ?: true }.toSet()
 
                 // First, ensure selected engine is initialized
-                if (selectedEngine in autoLoadEngines && !initializedEngines.contains(selectedEngine)) {
+                if (!aiTab && selectedEngine in autoLoadEngines && !initializedEngines.contains(selectedEngine)) {
                     initializedEngines.add(selectedEngine)
                 }
                 // "All": the four engines of the first tab load at once
@@ -1801,17 +1802,8 @@ fun CircleToSearchScreen(
 
                 isLoading = false
 
-                // Then, load others sequentially
-                scope.launch {
-                    searchEngines.forEach { engine ->
-                        if (engine != selectedEngine && engine in autoLoadEngines) {
-                            delay(300) // Reduced from 800ms for faster loading
-                            if (!initializedEngines.contains(engine)) {
-                                initializedEngines.add(engine)
-                            }
-                        }
-                    }
-                }
+                // the other engines are not loaded behind the first page any more (each was a full image-search page drawing unseen,
+                // which made the results stutter): a tab loads when it is opened
             }
 
             // Skip when this capture+method already ran (each bitmap+method pair
@@ -2307,7 +2299,7 @@ fun CircleToSearchScreen(
 
                         Tab(
                             selected = selected,
-                            onClick = { aiTab = false; gridMode = false; selectedEngine = engine; imgSrcOpen = false },
+                            onClick = { aiTab = false; gridMode = false; selectedEngine = engine; imgSrcOpen = false; if (!initializedEngines.contains(engine)) initializedEngines.add(engine) },
                             modifier = Modifier.graphicsLayer {
                                 scaleX = scale
                                 scaleY = scale
@@ -2690,7 +2682,7 @@ fun CircleToSearchScreen(
         androidx.compose.material3.BottomSheetScaffold(
             scaffoldState = scaffoldState,
             // landscape: the sheet itself is a hair (its state still opens and closes the side panel drawn below)
-            sheetPeekHeight = if (ctsLand) 1.dp else (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.55f), // Dynamic 55% peek
+            sheetPeekHeight = if (ctsLand) 1.dp else (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.7f), // taller peek: the results under a big picture have room
             containerColor = Color.Transparent,
             sheetContainerColor = Color.Transparent,
             sheetContentColor = MaterialTheme.colorScheme.onSurface,
@@ -3350,7 +3342,8 @@ fun CircleToSearchScreen(
                     targetOffsetY = { it }, // slides back down
                     animationSpec = tween(200, easing = androidx.compose.animation.core.CubicBezierEasing(0.4f, 0f, 1f, 1f))
                 ) + fadeOut(animationSpec = tween(200)),
-                modifier = Modifier.align(Alignment.BottomCenter).zIndex(2000f)
+                // landscape: the bar stands in the right third, at the bottom, like the results; the rest of the screen stays free
+                modifier = Modifier.align(if (ctsLand) Alignment.BottomEnd else Alignment.BottomCenter).then(if (ctsLand) Modifier.fillMaxWidth(1f / 3f) else Modifier).zIndex(2000f)
             ) {
                 // ── Outer card container ──────────────────────────────────────────
                 androidx.compose.material3.Surface(
@@ -3532,9 +3525,10 @@ fun CircleToSearchScreen(
                                             )
                                         ) { icon() }
                                         
-                                        Spacer(modifier = Modifier.height(4.dp))
+                                        // (sideways the bar is a third of the screen: the icons alone, no names under them)
+                                        if (!ctsLand) Spacer(modifier = Modifier.height(4.dp))
                                         
-                                        Text(
+                                        if (!ctsLand) Text(
                                             text = label, 
                                             style = MaterialTheme.typography.labelSmall.copy(
                                                 fontSize = 10.5.sp, 
@@ -4298,18 +4292,20 @@ fun CircleToSearchScreen(
                     // a quick flick up opens the sheet over the whole screen with Pulse's own results; a slow drag just moves it
                     var dragStartAt by remember { mutableStateOf(0L) }
                     var dragFrom by remember { mutableStateOf(0f) }
+                    // the gesture reads the latest start position: captured once, a later selection moved it and the drag jumped or did not move
+                    val autoTopNow by rememberUpdatedState(autoTop)
                     val dragMod = Modifier.pointerInput(fullH) {
                         detectVerticalDragGestures(
-                            onDragStart = { dragStartAt = System.currentTimeMillis(); dragFrom = webSheetTop ?: autoTop },
+                            onDragStart = { dragStartAt = System.currentTimeMillis(); dragFrom = webSheetTop ?: autoTopNow },
                             onDragEnd = {
-                                val now = webSheetTop ?: autoTop
+                                val now = webSheetTop ?: autoTopNow
                                 val quick = System.currentTimeMillis() - dragStartAt < 320 && dragFrom - now > 40f
                                 when {
                                     now > fullH * .82f -> { webSearchEngine = null; webSheetTop = null }
                                     quick || now < fullH * .1f -> { webSheetTop = 0f; webMerged = true; webMergedLayout = "own"; webScrolled = false }
                                 }
                             },
-                        ) { _, dy: Float -> webSheetTop = ((webSheetTop ?: autoTop) + dy).coerceIn(0f, fullH * .9f) }
+                        ) { _, dy: Float -> webSheetTop = ((webSheetTop ?: autoTopNow) + dy).coerceIn(0f, fullH * .9f) }
                     }
                     Column(Modifier.fillMaxWidth().background(Color.Black).then(dragMod)) {
                         // the pill has a wide, unseen grip around it: the whole strip moves the sheet

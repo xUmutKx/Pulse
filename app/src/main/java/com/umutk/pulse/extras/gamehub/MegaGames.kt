@@ -863,6 +863,7 @@ class MegaGameActivity : Activity() {
                         else -> nf
                     }
                 }
+                if (name == "terrain.png") return runCatching { WebResourceResponse("image/png", null, assets.open("mega/terrain.png")) }.getOrNull()
                 if (name != "mega.html" && name != "three.min.js") return WebResourceResponse("text/plain", "utf-8", 404, "Not found", emptyMap(), java.io.ByteArrayInputStream(ByteArray(0)))
                 return runCatching { WebResourceResponse(if (name.endsWith(".js")) "application/javascript" else "text/html", "utf-8", assets.open("mega/$name")) }.getOrNull()
             }

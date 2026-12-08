@@ -57,7 +57,7 @@ object KbAnywhere {
             if (!AccessKeyboard.serviceEnabled(c) || AccessKeyboardService.instance == null) {
                 Handler(Looper.getMainLooper()).post {
                     Toast.makeText(c, tr("Enable Pulse Keyboard in Accessibility settings", "Erişilebilirlik ayarlarından Pulse Klavye'yi etkinleştir"), Toast.LENGTH_LONG).show()
-                    runCatching { c.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    com.umutk.pulse.features.A11yRepair.enableOrOpen(c, "com.umutk.pulse.extras.keyboard.AccessKeyboardService")
                 }
             }
         }.start()

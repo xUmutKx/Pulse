@@ -274,7 +274,7 @@ fun AppLockPage() {
     // the page opens the accessibility settings by itself the first time it shows with the service off, so it can be switched on
     var asked by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(a11y) {
-        if (!a11y && !asked) { asked = true; runCatching { ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+        if (!a11y && !asked) { asked = true; com.umutk.pulse.features.A11yRepair.enableOrOpen(ctx, "com.umutk.pulse.applock.LockService") }
     }
     val usage = remember(tick) { AppLock.usageGranted(ctx) }
     val draw = remember(tick) { AppLock.canDraw(ctx) }
@@ -327,7 +327,7 @@ fun AppLockPage() {
                     Text(tr("Permissions", "İzinler"), color = t.text, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     StatusRow(tr("Accessibility service", "Erişilebilirlik servisi"), a11y && LockService.instance != null,
                         if (a11y && LockService.instance == null) tr("Listed but not running: switch it off and on", "Listede ama çalışmıyor: kapatıp tekrar açın") else null) {
-                        ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        com.umutk.pulse.features.A11yRepair.enableOrOpen(ctx, "com.umutk.pulse.applock.LockService")
                     }
                     StatusRow(tr("Usage access (backup detection)", "Kullanım erişimi (yedek algılama)"), usage) {
                         ctx.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, android.net.Uri.parse("package:" + ctx.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

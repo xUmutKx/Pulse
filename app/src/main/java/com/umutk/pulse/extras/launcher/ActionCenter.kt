@@ -147,7 +147,7 @@ internal val QUICK = listOf(
     QTile(Icons.Outlined.HourglassEmpty, "Floating timer", "Yüzen zamanlayıcı", { c -> if (com.umutk.pulse.features.FloatingTimer.showing) com.umutk.pulse.features.FloatingTimer.hide(c) else com.umutk.pulse.features.FloatingTimer.show(c) }, { com.umutk.pulse.features.FloatingTimer.showing }),
     QTile(Icons.Outlined.TouchApp, "Auto clicker", "Otomatik tıklayıcı", { c ->
         val sv = com.umutk.pulse.features.AutoClickService.instance
-        if (sv != null) sv.tileToggle() else runCatching { c.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        if (sv != null) sv.tileToggle() else com.umutk.pulse.features.A11yRepair.enableOrOpen(c, "com.umutk.pulse.features.AutoClickService") { com.umutk.pulse.features.AutoClickService.instance?.tileToggle() }
     }, { com.umutk.pulse.features.AutoClickService.instance != null && com.umutk.pulse.features.AutoClick.running }),
     QTile(Icons.Outlined.BatterySaver, "Battery saver", "Pil tasarrufu", ::batterySaver, ::saverOn),
     QTile(Icons.Outlined.FlashlightOn, "Flashlight", "El feneri", state = { ActionCenter.torch }, run = { c ->

@@ -142,7 +142,7 @@ object MusicSettings {
     fun setSpotiOnline(c: Context, v: Boolean) = sp(c).edit().putBoolean("spotiOnline", v).apply()
     /** The page behind the Spotify look: "gray" (Spotify's own), "black" or "blended" (the blurred cover). */
     // blended by default (the cover, blurred); "black" is smoked black, "spotify" the cover's own colour as Spotify fades it, "gray" Spotify's grey
-    fun spotiTone(c: Context): String = sp(c).getString("spotiTone", "blended")?.takeIf { it in listOf("gray", "black", "blended", "spotify") } ?: "blended"
+    fun spotiTone(c: Context): String = sp(c).getString("spotiTone", "spotify")?.takeIf { it in listOf("gray", "black", "blended", "spotify") } ?: "spotify"
     fun setSpotiTone(c: Context, v: String) = sp(c).edit().putString("spotiTone", v).apply()
     /** Bumped when the canvas is turned on or off, so every player follows at once. */
     val canvasVer = androidx.compose.runtime.mutableIntStateOf(0)

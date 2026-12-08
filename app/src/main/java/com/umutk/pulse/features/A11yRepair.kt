@@ -26,6 +26,7 @@ object A11yRepair {
         "com.umutk.pulse.extras.keyboard.AccessKeyboardService",
         "com.umutk.pulse.extras.blackout.AppWatch",
         "com.umutk.pulse.extras.cts.CircleToSearchAccessibilityService",
+        "com.umutk.pulse.applock.CacheCleanService",
     )
 
     private fun comp(c: Context, n: String) = "${c.packageName}/$n"
@@ -46,7 +47,51 @@ object A11yRepair {
         return true
     }
 
-    private fun hasPower(c: Context) = canWrite(c) || Privilege.mode != Privilege.Mode.None || runCatching { Privilege.detect() != Privilege.Mode.None }.getOrDefault(false)
+    private fun hasPower(c: Context): Boolean {
+        if (canWrite(c)) return true
+        val p = Privilege.mode != Privilege.Mode.None || runCatching { Privilege.detect() != Privilege.Mode.None }.getOrDefault(false)
+        if (p) selfGrant(c)
+        return p
+    }
+
+    /**
+     * With root or Shizuku, Pulse gives itself the secure-settings permission once (pm grant): from then on it switches its services on
+     * directly, also when root is slow to answer or Shizuku is not running.
+     */
+    fun selfGrant(c: Context) {
+        if (canWrite(c)) return
+        runCatching { Privilege.run("pm grant ${c.packageName} android.permission.WRITE_SECURE_SETTINGS") }
+    }
+
+    /**
+     * What a tap on "turn on" does for one of Pulse's services: it is switched on in the background (the grant, root or Shizuku), and only when
+     * that cannot be done, or the service does not come up, the phone's accessibility page opens. [onDone] runs on the main thread once it is on.
+     */
+    /** Switches the service on and waits until it runs (blocking, off the main thread); false when Pulse has no power or it did not come up. */
+    fun tryEnable(c0: Context, cls: String): Boolean {
+        val c = c0.applicationContext
+        return runCatching {
+            if (!setOn(c, cls, true)) false
+            else {
+                // a service killed by a force stop stays listed but dead: off and on again brings it back
+                var up = false
+                for (i in 0 until 12) { Thread.sleep(200); if (running(c).any { it.endsWith("/$cls") }) { up = true; break } }
+                if (!up) { run(c); Thread.sleep(600); up = running(c).any { it.endsWith("/$cls") } }
+                up
+            }
+        }.getOrDefault(false)
+    }
+
+    fun enableOrOpen(c0: Context, cls: String?, onDone: (() -> Unit)? = null) {
+        val c = c0.applicationContext
+        Thread {
+            val ok = cls != null && tryEnable(c, cls)
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                if (ok) onDone?.invoke()
+                else runCatching { c.startActivity(android.content.Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }
+        }.start()
+    }
 
     private fun running(c: Context): Set<String> =
         (c.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager)

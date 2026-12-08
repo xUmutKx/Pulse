@@ -1050,6 +1050,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                     row(tr("Empty folders", "Boş klasörler"), Icons.Outlined.FolderOff) { finder = "empty" }
                     row(tr("Large files", "Büyük dosyalar"), Icons.Outlined.SdStorage) { finder = "large" }
                     row(tr("Same names", "Aynı adlılar"), Icons.Outlined.ContentCopy) { finder = "dupes" }
+                    // the private (locked) folder: reachable from here, it opens after the unlock
+                    row(tr("Private folder", "Özel klasör"), Icons.Outlined.VisibilityOff) { go(FilesLock.defaultBox(ctx).path) }
                     sep()
                     row(tr("Select all", "Tümünü seç"), Icons.Outlined.SelectAll) { sel = shown.map { it.path }.toSet() }
                     row(tr("Invert selection", "Seçimi ters çevir"), Icons.Outlined.Deselect) { sel = shown.map { it.path }.toSet() - sel }
@@ -1459,6 +1461,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                         }.onFailure { note = tr("No app can use it", "Kullanabilecek uygulama yok") } }
                         put("calcSize") { bg { "${f.name}: " + exSize(if (f.isDirectory) f.walkTopDown().filter { it.isFile }.sumOf { it.length() } else f.length()) } }
                         f.parentFile?.let { par -> if (par.path != dir.path) put("openParent") { go(par.path) } }
+                        // the private (locked) folder itself: opens after the unlock
+                        put("private") { go(FilesLock.defaultBox(ctx).path) }
                     }
                     val chosen = FilesPrefs.menuActs.split(',').filter { it.isNotBlank() }.mapNotNull { e -> val k = e.substringBefore(':'); acts[k]?.let { Triple(k, e.endsWith(":w"), it) } }
                     ThemedMenu(menuOf == f, { menuOf = null }) {
@@ -1468,7 +1472,11 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                                 items.forEach { (k, _, act) ->
                                     val label = FilesPrefs.menuName(k)
                                     Box(Modifier.size(42.dp).clip(androidx.compose.foundation.shape.CircleShape)
-                                        .combinedClickable(onLongClick = { android.widget.Toast.makeText(ctx, label, android.widget.Toast.LENGTH_SHORT).show() }, onClick = { menuOf = null; act() }), contentAlignment = Alignment.Center) {
+                                        .combinedClickable(onLongClick = {
+                                            // Copy held: a file's path is copied at once; a folder asks: its path, or its tree (every folder and file name under it)
+                                            if (k == "copy") { menuOf = null; if (f.isDirectory) ExCopyTree.dir = f else { exCopy(ctx, f.path); note = tr("Path copied", "Yol kopyalandı") } }
+                                            else android.widget.Toast.makeText(ctx, label, android.widget.Toast.LENGTH_SHORT).show()
+                                        }, onClick = { menuOf = null; act() }), contentAlignment = Alignment.Center) {
                                         if (k == "secure" || k == "moveLocked") Box(contentAlignment = Alignment.Center) {
                                             // a padlock with an arrow going in: the file moves into the Secure Folder
                                             ExIcon("lock", st.ink, 18.dp)
@@ -1479,13 +1487,16 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                                 }
                             }
                         }
-                        val icons = chosen.filter { !it.second }.chunked(5)
+                        val icons = chosen.filter { !it.second }.chunked(6)
                         icons.forEachIndexed { i, r -> if (i > 0) Box(Modifier.fillMaxWidth().padding(vertical = 2.dp).height(1.dp).background(st.sub.copy(alpha = .25f))); iconRow(r) }
                         val words = chosen.filter { it.second }
                         if (words.isNotEmpty()) {
                             if (icons.isNotEmpty()) Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(1.dp).background(st.sub.copy(alpha = .25f)))
                             words.forEach { (k, _, act) -> ThemedMenuItem(FilesPrefs.menuName(k), { menuOf = null; act() }, leading = { ExIcon(FilesPrefs.menuIcon(k), st.sub, 18.dp) }) }
                         }
+                        // the menu's own editor, from inside it
+                        Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(1.dp).background(st.sub.copy(alpha = .25f)))
+                        ThemedMenuItem(tr("Edit menu", "Menüyü düzenle"), { menuOf = null; ExMenuEdit.open = true }, leading = { ExIcon("edit", st.sub, 18.dp) })
                     }
                     // every archive job in one place: compress, and for an archive open / extract / add / info, for a split file join the parts
                     ThemedMenu(archiveOpen, { archiveOpen = false }) {
@@ -1828,13 +1839,13 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     if (about) WinAlert(onDismissRequest = { about = false }, title = { Text("Pulse Files") },
         text = { Text(tr("Files for Pulse. Browse, search, archives, bookmarks.", "Pulse için dosyalar. Gezin, arayın, arşivler, yer imleri."), color = T.sub, fontSize = 13.sp) },
         confirmButton = { TextButton({ about = false }) { Text(tr("Close", "Kapat")) } })
-    viewing?.let { f -> FileViewer(f, { openFile(it) }) { viewing = null } }
-
     arc?.let { r ->
         ArchiveHost(r, { arc = null }, { note = it }, { refresh++ }) { v ->
             if (v.extension.lowercase() in TEXT_EXT || v.extension.lowercase() in IMAGE_EXT) viewing = v else Downloads.openFile(ctx, v)
         }
     }
+    // after the archive window, so a picture opened from inside a zip / 7z shows above that window
+    viewing?.let { f -> FileViewer(f, { openFile(it) }) { viewing = null } }
 
     // the Windows looks: the same Properties window as the desktop's (General, Security, Details tabs)
     // hide: which way, as a small window of its own (and "show again" when it is hidden)
@@ -1945,6 +1956,24 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     zipAsk?.let { files ->
         ZipAskDialog(files, { zipAsk = null }) { name, kind, bytes, pw -> zipAsk = null; note = ""; ZipJobs.clearLast(); ZipJobs.start(ctx, files, name, dir, kind, bytes, pw) }
     }
+    ExCopyTree.dir?.let { d ->
+        val treeScope = androidx.compose.runtime.rememberCoroutineScope()
+        com.umutk.pulse.WinAlert(onDismissRequest = { ExCopyTree.dir = null }, title = { Text(d.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            text = { Column {
+                ThemedMenuItem(tr("Copy path", "Yolu kopyala"), { exCopy(ctx, d.path); note = tr("Path copied", "Yol kopyalandı"); ExCopyTree.dir = null }, leading = { ExIcon("link", T.text, 20.dp) })
+                ThemedMenuItem(tr("Copy tree (names)", "Ağacı kopyala (adlar)"), {
+                    ExCopyTree.dir = null
+                    treeScope.launch {
+                        val t = withContext(Dispatchers.IO) { exTree(d) }
+                        exCopy(ctx, t); note = tr("Tree copied", "Ağaç kopyalandı")
+                    }
+                }, leading = { ExIcon("folder", T.text, 20.dp) })
+            } },
+            confirmButton = { androidx.compose.material3.TextButton({ ExCopyTree.dir = null }) { Text(tr("Close", "Kapat")) } })
+    }
+    if (ExMenuEdit.open) com.umutk.pulse.WinAlert(onDismissRequest = { ExMenuEdit.open = false }, title = { Text(tr("File menu", "Dosya menüsü")) },
+        text = { Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) { ExMenuEditor() } },
+        confirmButton = { androidx.compose.material3.TextButton({ ExMenuEdit.open = false }) { Text(tr("Close", "Kapat")) } })
     shareSheet?.let { picks ->
         ExShareSheet(picks, { shareSheet = null }, { note = it })
     }
@@ -3171,6 +3200,95 @@ private fun exZipForShare(ctx: Context, picks: List<File>): File {
 object ShareMenuPref {
     fun system(c: android.content.Context): Boolean = c.getSharedPreferences("pulse_share", android.content.Context.MODE_PRIVATE).getBoolean("system", false)
     fun set(c: android.content.Context, on: Boolean) = c.getSharedPreferences("pulse_share", android.content.Context.MODE_PRIVATE).edit().putBoolean("system", on).apply()
+    private fun sp(c: android.content.Context) = c.getSharedPreferences("pulse_share", android.content.Context.MODE_PRIVATE)
+    /** People of the messaging apps in a row over the apps, one tap sends straight to that chat (off by default). */
+    fun people(c: android.content.Context): Boolean = sp(c).getBoolean("people", false)
+    fun setPeople(c: android.content.Context, on: Boolean) = sp(c).edit().putBoolean("people", on).apply()
+    /** The apps shared to, the last one first ("package/activity"). */
+    fun recent(c: android.content.Context): List<String> = sp(c).getString("recent", "").orEmpty().split('|').filter { it.isNotBlank() }
+    fun used(c: android.content.Context, comp: android.content.ComponentName) {
+        val k = comp.packageName + "/" + comp.className
+        sp(c).edit().putString("recent", (listOf(k) + recent(c).filter { it != k }).take(12).joinToString("|")).apply()
+    }
+    /** The messaging apps, in the order they come after the recent ones: Beeper first, then the others. */
+    val MESSAGING = listOf(
+        "com.beeper.android", "com.beeper.chat", "com.beeper.ios",
+        "com.whatsapp", "com.whatsapp.w4b", "org.telegram.messenger", "org.telegram.messenger.web", "org.thunderdog.challegram", "org.thoughtcrime.securesms",
+        "com.facebook.orca", "com.instagram.android", "com.discord", "com.google.android.apps.messaging", "com.samsung.android.messaging",
+        "jp.naver.line.android", "com.viber.voip", "com.Slack", "com.microsoft.teams", "com.snapchat.android", "com.twitter.android",
+    )
+}
+
+/** The folder whose Copy was held: a choice between its path and its tree. */
+internal object ExCopyTree { var dir by mutableStateOf<File?>(null) }
+
+/**
+ * The names under [root] drawn as a tree (as the `tree` command prints it): folders first, then files, each sorted by name.
+ * Stops after [max] lines so a huge folder does not fill the clipboard.
+ */
+internal fun exTree(root: File, max: Int = 20000): String {
+    val sb = StringBuilder(root.name).append('\n')
+    var lines = 1
+    fun walk(d: File, pre: String) {
+        val kids = (d.listFiles() ?: return).sortedWith(compareBy<File>({ !it.isDirectory }, { it.name.lowercase() }))
+        kids.forEachIndexed { i, c ->
+            if (lines >= max) return
+            val last = i == kids.lastIndex
+            sb.append(pre).append(if (last) "└── " else "├── ").append(c.name).append(if (c.isDirectory) "/" else "").append('\n'); lines++
+            if (c.isDirectory && !java.nio.file.Files.isSymbolicLink(c.toPath())) walk(c, pre + if (last) "    " else "│   ")
+        }
+    }
+    walk(root, "")
+    if (lines >= max) sb.append("…\n")
+    return sb.toString().trimEnd()
+}
+
+/** Whether the file menu's editor is open (from "Edit menu" at the end of the menu). */
+internal object ExMenuEdit { var open by mutableStateOf(false) }
+
+/** A person to send to directly: a chat of a messaging app (its sharing shortcut, or a WhatsApp contact). */
+private class SharePerson(val name: String, val pkg: String, val icon: androidx.compose.ui.graphics.ImageBitmap?, val appIcon: androidx.compose.ui.graphics.ImageBitmap?, val shortcutId: String? = null, val jid: String? = null)
+
+/**
+ * The people of the messaging apps: the chats they offer for sharing (read as the launcher, when Pulse is the home app), and WhatsApp's contacts from
+ * the phone's contacts (needs the contacts permission). The apps are taken in [ShareMenuPref.MESSAGING] order, a few chats each.
+ */
+private fun exSharePeople(ctx: Context, installed: Set<String>): List<SharePerson> {
+    val out = ArrayList<SharePerson>()
+    val pm = ctx.packageManager
+    fun appIcon(p: String) = runCatching { pm.getApplicationIcon(p).toBitmap(48, 48).asImageBitmap() }.getOrNull()
+    val la = ctx.getSystemService(Context.LAUNCHER_APPS_SERVICE) as android.content.pm.LauncherApps
+    val host = android.os.Build.VERSION.SDK_INT >= 30 && runCatching { la.hasShortcutHostPermission() }.getOrDefault(false)
+    if (host && android.os.Build.VERSION.SDK_INT >= 30) for (p in ShareMenuPref.MESSAGING.filter { it in installed }) runCatching {
+        val q = android.content.pm.LauncherApps.ShortcutQuery().setPackage(p)
+            .setQueryFlags(android.content.pm.LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or android.content.pm.LauncherApps.ShortcutQuery.FLAG_MATCH_CACHED or android.content.pm.LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED)
+        val list = la.getShortcuts(q, android.os.Process.myUserHandle()).orEmpty()
+            // the chats: shortcuts that are conversations or share targets, the app's own ranking
+            .filter { s -> s.isEnabled && (s.isLongLived || s.categories?.any { it.contains("share", true) || it.contains("conversation", true) } == true) }
+            .sortedBy { it.rank }.take(4)
+        val ai = appIcon(p)
+        list.forEach { s ->
+            val ic = runCatching { la.getShortcutIconDrawable(s, 0)?.toBitmap(96, 96)?.asImageBitmap() }.getOrNull()
+            out += SharePerson((s.shortLabel ?: s.longLabel ?: "").toString(), p, ic, ai, shortcutId = s.id)
+        }
+    }
+    // WhatsApp's people from the phone's contacts (a chat opens straight away with the "jid" the contact carries)
+    if ("com.whatsapp" in installed && out.none { it.pkg == "com.whatsapp" } &&
+        ctx.checkSelfPermission(android.Manifest.permission.READ_CONTACTS) == android.content.pm.PackageManager.PERMISSION_GRANTED) runCatching {
+        val ai = appIcon("com.whatsapp")
+        ctx.contentResolver.query(android.provider.ContactsContract.Data.CONTENT_URI,
+            arrayOf(android.provider.ContactsContract.Data.DISPLAY_NAME, android.provider.ContactsContract.Data.DATA1, android.provider.ContactsContract.Data.TIMES_CONTACTED),
+            android.provider.ContactsContract.Data.MIMETYPE + "=?", arrayOf("vnd.android.cursor.item/vnd.com.whatsapp.profile"),
+            android.provider.ContactsContract.Data.STARRED + " DESC, " + android.provider.ContactsContract.Data.LAST_TIME_CONTACTED + " DESC")?.use { c ->
+            val seen = HashSet<String>()
+            while (c.moveToNext() && seen.size < 8) {
+                val jid = c.getString(1) ?: continue
+                if (!jid.contains("@") || !seen.add(jid)) continue
+                out += SharePerson(c.getString(0) ?: jid.substringBefore('@'), "com.whatsapp", null, ai, jid = jid)
+            }
+        }
+    }
+    return out.take(16)
 }
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
@@ -3205,26 +3323,73 @@ private fun ExShareSheet(picks: List<File>, onDismiss: () -> Unit, note: (String
             val nearby = listOf(
                 ShareTarget(tr("Share", "Paylaş"), null, android.content.ComponentName(ctx, "com.umutk.pulse.extras.share.ShareTargetActivity"), "send"),
             )
-            nearby + runCatching {
+            val recent = ShareMenuPref.recent(ctx)
+            val apps = runCatching {
                 pm.queryIntentActivities(sendIntent(files), 0).filter { !it.activityInfo.name.endsWith("ShareTargetActivity") }.distinctBy { it.activityInfo.packageName }
-                    // the nearby-device senders come first: Pulse's LocalSend, the LocalSend app, Quick Share
-                    .sortedBy { ri -> val n = ri.activityInfo.name; val pk = ri.activityInfo.packageName
-                        when { n.endsWith("ShareTargetActivity") -> 0; pk == "org.localsend.localsend_app" -> 1; n.contains("nearby.sharing") -> 2; pk == "com.samsung.android.app.sharelive" -> 3; else -> 4 } }
-                    .take(12).map { ri ->
-                    ShareTarget(ri.loadLabel(pm).toString(), runCatching { ri.loadIcon(pm).toBitmap(96, 96).asImageBitmap() }.getOrNull(),
-                        android.content.ComponentName(ri.activityInfo.packageName, ri.activityInfo.name))
-                }
+                    .map { ri ->
+                        ShareTarget(ri.loadLabel(pm).toString(), runCatching { ri.loadIcon(pm).toBitmap(96, 96).asImageBitmap() }.getOrNull(),
+                            android.content.ComponentName(ri.activityInfo.packageName, ri.activityInfo.name))
+                    }
             }.getOrDefault(emptyList())
+            // the order: the apps shared to lately (the last one first), then the messaging apps (Beeper first), then Pulse's Share and the
+            // nearby-device senders (the LocalSend app, Quick Share), then the rest
+            fun rank(t: ShareTarget): Int {
+                val pk = t.comp.packageName; val n = t.comp.className
+                val r = recent.indexOf(pk + "/" + n)
+                if (r >= 0) return r
+                val m = ShareMenuPref.MESSAGING.indexOf(pk)
+                if (m >= 0) return 100 + m
+                return when { n.endsWith("ShareTargetActivity") -> 200; pk == "org.localsend.localsend_app" -> 201; n.contains("nearby.sharing") -> 202; pk == "com.samsung.android.app.sharelive" -> 203; else -> 300 }
+            }
+            (nearby + apps).sortedBy { rank(it) }.take(16)
         }
+    }
+    // the people of the messaging apps (Settings > Quick share to people, off by default)
+    var people by remember { mutableStateOf<List<SharePerson>>(emptyList()) }
+    LaunchedEffect(files) {
+        if (files.isEmpty() || !ShareMenuPref.people(ctx)) return@LaunchedEffect
+        people = withContext(Dispatchers.IO) {
+            val installed = ShareMenuPref.MESSAGING.filter { runCatching { ctx.packageManager.getPackageInfo(it, 0); true }.getOrDefault(false) }.toSet()
+            runCatching { exSharePeople(ctx, installed) }.getOrDefault(emptyList())
+        }
+    }
+    fun sendTo(p: SharePerson) {
+        val i = sendIntent(files).setPackage(p.pkg)
+        if (p.jid != null) i.putExtra("jid", p.jid)
+        if (p.shortcutId != null) {
+            i.putExtra(Intent.EXTRA_SHORTCUT_ID, p.shortcutId)
+            // the app's own share screen takes the chat's id (as the phone's Share menu sends it)
+            ctx.packageManager.queryIntentActivities(i, 0).firstOrNull()?.activityInfo?.let { a -> i.setClassName(a.packageName, a.name) }
+        }
+        val ok = runCatching { ctx.startActivity(i) }.isSuccess
+        i.component?.let { ShareMenuPref.used(ctx, it) }
+        done(if (ok) "" else tr("Could not share", "Paylaşılamadı"))
     }
     androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss, containerColor = T.panel) {
         Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
             Text(if (picks.size == 1) picks[0].name else tr("${picks.size} items", "${picks.size} öğe"), Modifier.padding(horizontal = 20.dp, vertical = 4.dp), color = T.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (people.isNotEmpty()) androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxWidth().padding(top = 8.dp), contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(people.size) { n ->
+                    val p = people[n]
+                    Column(Modifier.width(72.dp).clip(RoundedCornerShape(12.dp)).clickable { sendTo(p) }.padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.size(48.dp)) {
+                            val face = p.icon
+                            if (face != null) Image(face, null, Modifier.size(44.dp).clip(androidx.compose.foundation.shape.CircleShape))
+                            else Box(Modifier.size(44.dp).clip(androidx.compose.foundation.shape.CircleShape).background(T.accent.copy(alpha = .25f)), contentAlignment = Alignment.Center) {
+                                Text(p.name.take(1).uppercase(), color = T.text, fontSize = 18.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                            }
+                            p.appIcon?.let { Image(it, null, Modifier.size(18.dp).align(Alignment.BottomEnd).clip(androidx.compose.foundation.shape.CircleShape)) }
+                        }
+                        Text(p.name, color = T.text, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
+                    }
+                }
+            }
             if (targets.isNotEmpty()) androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(targets.size) { n ->
                     val t = targets[n]
                     Column(Modifier.width(72.dp).clip(RoundedCornerShape(12.dp)).clickable {
                         val ok = runCatching { ctx.startActivity(sendIntent(files).setComponent(t.comp)) }.isSuccess
+                        if (ok) ShareMenuPref.used(ctx, t.comp)
                         done(if (ok) (if (folders) tr("Folders were left out", "Klasörler paylaşıma alınmadı") else "") else tr("Could not share", "Paylaşılamadı"))
                     }.padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         val ic = t.icon
@@ -3396,7 +3561,8 @@ private fun ExPeek(f: File, top: File) {
 @Composable
 internal fun exColumnsFit(): Boolean {
     val c = androidx.compose.ui.platform.LocalConfiguration.current
-    return c.screenWidthDp >= 840 || (c.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE && c.screenWidthDp >= 560)
+    // a phone held sideways too (any phone is wide enough on its side); upright only a big screen
+    return c.screenWidthDp >= 840 || (c.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE && c.screenWidthDp >= 480)
 }
 
 /** A picture opened from Files: Pulse's viewer lies over the page (the pictures of its folder can be swiped); Back or the close button returns to the same place. */

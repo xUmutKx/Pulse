@@ -167,7 +167,7 @@ private fun BarBtn(on: Boolean, desc: String, enabled: Boolean, onClick: () -> U
 @Composable
 fun InkPanel(
     mode: InkMode, style: Int, onStyle: (Int) -> Unit, color: Int, onColor: (Int) -> Unit, size: Float, onSize: (Float) -> Unit,
-    finger: Boolean, onFinger: (Boolean) -> Unit, snap: Boolean, onSnap: (Boolean) -> Unit, palm: Boolean, onPalm: (Boolean) -> Unit,
+    finger: Boolean, onFinger: (Boolean) -> Unit, snap: Boolean, onSnap: (Boolean) -> Unit, palm: Boolean, onPalm: (Boolean) -> Unit, penSeen: Boolean = true,
     onClearAll: () -> Unit, autoColor: Color,
 ) {
     var more by remember(mode) { mutableStateOf(false) }
@@ -195,9 +195,9 @@ fun InkPanel(
                 if (mode == InkMode.PEN) Row(Modifier.fillMaxWidth().padding(top = 4.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PEN_STYLES.forEach { s -> PanelChip(tr(s.en, s.tr), style == s.id) { onStyle(s.id) } }
                 }
-                PanelSwitch(tr("Finger draws", "Parmak çizer"), finger, onFinger)
+                if (penSeen) PanelSwitch(tr("Finger draws", "Parmak çizer"), finger, onFinger)
                 if (mode == InkMode.PEN) PanelSwitch(tr("Straight line (hold)", "Düz çizgi (basılı tut)"), snap, onSnap)
-                PanelSwitch(tr("Palm rejection", "Avuç reddi"), palm, onPalm)
+                if (penSeen) PanelSwitch(tr("Palm rejection", "Avuç reddi"), palm, onPalm)
             }
         }
     }

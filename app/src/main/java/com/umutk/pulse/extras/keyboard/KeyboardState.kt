@@ -151,6 +151,8 @@ class KbState {
     /** The finger's path while a word is swiped over the letters, in the window's pixels. */
     /** The finger of this touch swiped down to close the keyboard: the key under it must not type. */
     @Volatile var swiped = false
+    /** A ring-keypad key is held: a swipe down there types a letter and must not close the keyboard. */
+    @Volatile var ringHeld = false
     // the space key is being slid to move the cursor: a slide down then does not close the keyboard
     @Volatile var cursorDrag = false
     // counts the keys typed: the private-typing hat shows again after each one

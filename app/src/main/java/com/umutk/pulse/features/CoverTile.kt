@@ -140,7 +140,7 @@ fun CoverSettings() {
     }
     // the topmost layer: an accessibility overlay, above the bars and the keyboard
     val layerOn = CoverAccessibilityService.instance != null
-    Row(Modifier.fillMaxWidth().clickable { ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clickable { com.umutk.pulse.features.A11yRepair.enableOrOpen(ctx, "com.umutk.pulse.features.CoverAccessibilityService") }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(tr("Cover above everything", "Her şeyin üstünde kapak"), color = T.text, fontSize = 15.sp)
             Text(if (layerOn) tr("On: drawn as the topmost layer", "Açık: en üst katman olarak çizilir") else tr("Off: switch on \"Pulse · Screen cover layer\" in Accessibility", "Kapalı: Erişilebilirlik'te \"Pulse · Screen cover layer\" açılmalı"), color = T.sub, fontSize = 12.sp)

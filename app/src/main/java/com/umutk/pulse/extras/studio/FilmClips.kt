@@ -244,7 +244,7 @@ internal suspend fun exportProject(c: Context, p: FilmProject, e: Edit, out: Fil
         }
     }
     val comp = Composition.Builder(listOf(EditedMediaItemSequence(items))).experimentalSetForceAudioTrack(!e.mute).build()
-    suspendCancellableCoroutine { k ->
+    suspendCancellableCoroutine<String?> { k ->
         val t = Transformer.Builder(c).setAudioMimeType(MimeTypes.AUDIO_AAC).setVideoMimeType(MimeTypes.VIDEO_H264)
             .addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: Composition, exportResult: ExportResult) { if (k.isActive) k.resume(null) }

@@ -435,7 +435,7 @@ private fun rowKey(r: BuiltinRow): String {
     val p = r.place ?: return r.icon
     // Good Lock has no tool_ glyph of its own: the Fluent grid stands for it (as in the ⋮ menu's icon map)
     val k = when {
-        p == "tool:goodlock" -> "gridView"
+        p == "tool:goodlock" -> "tool_goodlock"
         p.startsWith("tool:") -> "tool_" + p.removePrefix("tool:")
         else -> "extra" + p.removePrefix("app:").removeSuffix("Launcher")
     }
@@ -478,10 +478,6 @@ private fun BuiltinRows() {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
         // the eye shows the hidden rows too (dimmed); a long press on a row hides it or brings it back
         Box(Modifier.size(40.dp).clickable { showHidden = !showHidden }, contentAlignment = Alignment.Center) { PIcon(if (showHidden) "eyeOn" else "eyeOff", T.text, 22.dp) }
-        // Windows 11: colour or line icons for every app of the page at once (the Apps icon group), so the page never mixes the two
-        if (T.id == "win11" && !T.material) Box(Modifier.size(40.dp).clickable { com.umutk.pulse.Cfg.setIconStyle(ctx, com.umutk.pulse.IconCat.APPS, if (appStyle == "line") "colour" else "line") }, contentAlignment = Alignment.Center) {
-            androidx.compose.runtime.CompositionLocalProvider(com.umutk.pulse.LocalIconStyleOverride provides (if (appStyle == "line") "colour" else "line")) { PIcon(if (appStyle == "line") "palette" else "edit", T.text, 22.dp) }
-        }
         Box(Modifier.size(40.dp).clickable { grid = !grid; ExtraRowsHidden.setGrid(ctx, grid) }, contentAlignment = Alignment.Center) { PIcon(if (grid) "menu" else "apps", T.text, 22.dp) }
     }
     androidx.compose.runtime.CompositionLocalProvider(com.umutk.pulse.LocalIconStyleOverride provides appStyle) {

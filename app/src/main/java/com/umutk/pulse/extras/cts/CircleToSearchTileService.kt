@@ -43,7 +43,10 @@ class CircleToSearchTileService : TileService() {
                 startActivityAndCollapse(intent)
             }
         } else {
-            // Guide user to enable accessibility
+            // with root, Shizuku or the secure-settings grant the service is switched on right here; the settings page opens only when that cannot be done
+            var up = false
+            Thread { up = com.umutk.pulse.features.A11yRepair.tryEnable(this, "com.umutk.pulse.extras.cts.CircleToSearchAccessibilityService") }.also { it.start(); it.join(4000) }
+            if (up && isAccessibilityServiceEnabled()) { onClick(); return }
             Toast.makeText(this, getString(R.string.cts_toast_enable_accessibility_tile), Toast.LENGTH_LONG).show()
             val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

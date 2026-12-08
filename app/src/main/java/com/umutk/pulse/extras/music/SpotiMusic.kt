@@ -46,7 +46,7 @@ private fun SpTile(mark: String, m: Modifier) {
  * the tiles are the most recent songs, the shelves are albums, artists and the rest of the songs.
  */
 @Composable
-fun SpotiMusicHome(tracks: List<Track>, onPlayTracks: (List<Track>, Int) -> Unit, modifier: Modifier = Modifier, current: Track? = null) {
+fun SpotiMusicHome(tracks: List<Track>, onPlayTracks: (List<Track>, Int) -> Unit, modifier: Modifier = Modifier, current: Track? = null, header: @Composable () -> Unit = {}) {
     var chip by rememberSaveable { mutableIntStateOf(0) }
     val labels = listOf(tr("All", "Tümü"), tr("Songs", "Şarkılar"), tr("Albums", "Albümler"), tr("Artists", "Sanatçılar"), "Spotify")
     // the Spotify account (once signed in) is part of this same library: its playlists and Liked Songs are a shelf here, played from the songs on the phone

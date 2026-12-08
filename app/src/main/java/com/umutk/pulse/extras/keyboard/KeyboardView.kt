@@ -276,7 +276,7 @@ private fun KeyboardViewBody(th: KbTheme, st: KbState, act: KbActions, modifier:
     androidx.compose.runtime.SideEffect { if (st.land != land) st.land = land }
     // (the Samsung look: its rows are a little lower than ours, as measured on the real keyboard)
     // the phone keypad has four rows, not five: its keys take the room, and the Old phone look is taller still
-    val keyH = (61f * scale * (if (th.samsung) .85f else 1f) * (if (KeyboardPrefs.multiTap) 1.2f else 1f) * (if (th.id == "retro") 1.1f else 1f) *
+    val keyH = (61f * scale * (if (th.samsung) .85f else 1f) * (if (KeyboardPrefs.multiTap) 1.2f else if (KeyboardPrefs.ringPad) 1.35f else 1f) * (if (th.id == "retro") 1.1f else 1f) *
         (if (LocalOverlayKb.current) LocalOverlayScaleY.current else if (KeyboardPrefs.floatNow) KeyboardPrefs.floatScale else 1f)).dp
     val one = KeyboardPrefs.oneHand
     // a pull down on the bar: the keys follow the finger, and let go far enough they go away
@@ -359,7 +359,7 @@ private fun KeyboardViewBody(th: KbTheme, st: KbState, act: KbActions, modifier:
                 val c = ev.changes.firstOrNull { it.id == d.id } ?: break
                 if (!c.pressed) break
                 val dy = c.position.y - d.position.y; val dx = c.position.x - d.position.x
-                if (!float && st.panel in setOf("keys", "gamepad", "keyset") && !st.cursorDrag && dy > 70.dp.toPx() && abs(dx) < dy * .5f && c.uptimeMillis - t0 < 600 && st.preview?.alts.isNullOrEmpty()) {
+                if (!float && st.panel in setOf("keys", "gamepad", "keyset") && !st.cursorDrag && dy > 70.dp.toPx() && abs(dx) < dy * .5f && c.uptimeMillis - t0 < 600 && st.preview?.alts.isNullOrEmpty() && !st.ringHeld) {
                     done = true; c.consume(); st.trail = emptyList(); st.swiped = true; st.preview = null
                     act.hide()
                 }
@@ -546,6 +546,7 @@ private fun LayoutPanel(th: KbTheme, st: KbState, keyH: androidx.compose.ui.unit
     val options = listOf(
         Triple(null, tr("Default", "Varsayılan"), "Keyboard"),
         Triple("phone", tr("Old phone (T9)", "Eski telefon (T9)"), "Keyboard"),
+        Triple("ring", tr("Ring keypad", "Halka tuşlar"), "Keyboard"),
         Triple("numpad", tr("Numbers", "Sayılar"), "Pin"),
         Triple("game", tr("Game controls", "Oyun tuşları"), "SportsEsports"),
         Triple("gamepad", tr("Gamepad", "Gamepad"), "SportsEsports"),
@@ -556,16 +557,18 @@ private fun LayoutPanel(th: KbTheme, st: KbState, keyH: androidx.compose.ui.unit
             // the gamepad is one of the layouts: it opens its own panel
             val on = when (v) {
                 "phone" -> KeyboardPrefs.multiTap
+                "ring" -> KeyboardPrefs.ringPad
                 "gamepad" -> st.panel == "gamepad"
-                else -> !KeyboardPrefs.multiTap && st.forceLayout == v
+                else -> !KeyboardPrefs.multiTap && !KeyboardPrefs.ringPad && st.forceLayout == v
             }
             Row(
                 Modifier.fillMaxWidth().clickable {
                     if (v == "gamepad") st.panel = "gamepad"
                     else {
                         KeyboardPrefs.multiTap = v == "phone"
+                        KeyboardPrefs.ringPad = v == "ring"
                         KeyboardPrefs.save(ctx)
-                        st.forceLayout = if (v == "phone") null else v
+                        st.forceLayout = if (v == "phone" || v == "ring") null else v
                         st.panel = "keys"
                     }
                 }.padding(horizontal = 14.dp),
@@ -644,6 +647,7 @@ private fun HandMiniPreview(th: KbTheme, mode: String) {
 private fun LayoutMiniPreview(th: KbTheme, kind: String?, lang: String) {
     val rows = when (kind) {
         "phone" -> listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("*", "0", "#"))
+        "ring" -> listOf(listOf("·1·", "·2·", "·3·"), listOf("·4·", "·5·", "·6·"), listOf("·7·", "·8·", "·9·"), listOf("⇧", "·0·", "⌫"))
         "numpad" -> listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("+", "0", "⌫"), listOf("*", "#", "↵"))
         "game" -> listOf(listOf("W", "Q", "E"), listOf("A", "S", "D", "⇧", "Ctrl"), listOf("Space", "↵"))
         "gamepad" -> listOf(listOf("▲", "Y", "A"), listOf("◀", "●", "X"), listOf("▼", "▶", "B"))
@@ -1234,7 +1238,7 @@ private fun KeysPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
     if (KeyboardPrefs.dirLayout && st.page == 0) { ThumbPanel(th, st, act, keyH); return }
     // the user's own Esc / Ctrl row (top or bottom) always stays where it is set: the terminal rows never take its place;
     // they come only in a real terminal app and only when that row is off
-    val extraRow = if (th.samsung) KeyboardPrefs.samProRow else KeyboardPrefs.proRowAt(land)
+    val extraRow = (if (th.samsung) KeyboardPrefs.samProRow else KeyboardPrefs.proRowAt(land)) && (!KeyboardPrefs.ringPad || KeyboardPrefs.ringExtra)
     val terminalKeys = st.terminal && st.plain && st.termKeys && !extraRow
     if (extraRow && !KeyboardPrefs.proBottom) ExtraRow(th, st, act, keyH)
     if (terminalKeys) {
@@ -1277,7 +1281,15 @@ private fun KeysPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
             }
         }
     }
-    if (st.page == 0 && KeyboardPrefs.multiTap) {
+    if (st.page == 0 && KeyboardPrefs.ringPad) {
+        // the ring keypad: each digit's letters around it, a swipe towards one types it
+        RingPad.rows(lang.code).forEach { r -> Row(Modifier.fillMaxWidth()) { r.forEach { (dg, ls) -> RingKey(th, st, act, dg, ls, keyH) } } }
+        Row(Modifier.fillMaxWidth()) {
+            Key(th, st, act, KbKey("", KeyKind.SHIFT, n1 / 3f), keyH)
+            RingKey(th, st, act, "0", RingPad.ZERO, keyH, n1 / 3f)
+            Key(th, st, act, KbKey("", KeyKind.DELETE, n1 / 3f), keyH)
+        }
+    } else if (st.page == 0 && KeyboardPrefs.multiTap) {
         // the phone keypad: three keys a row, the same key again gives the next letter on it
         MultiTap.rows(lang.code).forEach { r -> Row(Modifier.fillMaxWidth()) { r.forEach { chars -> Key(th, st, act, KbKey(chars, KeyKind.MULTI, n1 / 3f), keyH) } } }
         Row(Modifier.fillMaxWidth()) {
@@ -1876,6 +1888,9 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                         if (cc.sw.isNotEmpty()) Text(KeyCorners.glyph(cc.sw) ?: KeyCorners.show(cc.sw), color = ink, fontSize = if (KeyCorners.glyph(cc.sw) != null) 11.sp else 9.sp, fontFamily = if (KeyCorners.glyph(cc.sw) != null) kbIconFont else null, maxLines = 1, modifier = Modifier.align(Alignment.BottomStart).padding(bottom = 1.dp, start = 4.dp))
                         if (cc.se.isNotEmpty()) Text(KeyCorners.glyph(cc.se) ?: KeyCorners.show(cc.se), color = ink, fontSize = if (KeyCorners.glyph(cc.se) != null) 11.sp else 9.sp, fontFamily = if (KeyCorners.glyph(cc.se) != null) kbIconFont else null, maxLines = 1, modifier = Modifier.align(Alignment.BottomEnd).padding(bottom = 1.dp, end = 4.dp))
                         if (cc.s.isNotEmpty()) Text(KeyCorners.glyph(cc.s) ?: KeyCorners.show(cc.s), color = ink, fontSize = if (KeyCorners.glyph(cc.s) != null) 11.sp else 9.sp, fontFamily = if (KeyCorners.glyph(cc.s) != null) kbIconFont else null, maxLines = 1, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 1.dp))
+                        if (cc.n.isNotEmpty()) Text(KeyCorners.glyph(cc.n) ?: KeyCorners.show(cc.n), color = ink, fontSize = if (KeyCorners.glyph(cc.n) != null) 11.sp else 9.sp, fontFamily = if (KeyCorners.glyph(cc.n) != null) kbIconFont else null, maxLines = 1, modifier = Modifier.align(Alignment.TopCenter).padding(top = 2.dp))
+                        if (cc.w.isNotEmpty()) Text(KeyCorners.glyph(cc.w) ?: KeyCorners.show(cc.w), color = ink, fontSize = if (KeyCorners.glyph(cc.w) != null) 11.sp else 9.sp, fontFamily = if (KeyCorners.glyph(cc.w) != null) kbIconFont else null, maxLines = 1, modifier = Modifier.align(Alignment.CenterStart).padding(start = 4.dp))
+                        if (cc.e.isNotEmpty()) Text(KeyCorners.glyph(cc.e) ?: KeyCorners.show(cc.e), color = ink, fontSize = if (KeyCorners.glyph(cc.e) != null) 11.sp else 9.sp, fontFamily = if (KeyCorners.glyph(cc.e) != null) kbIconFont else null, maxLines = 1, modifier = Modifier.align(Alignment.CenterEnd).padding(end = 4.dp))
                     }
                     if (!KeyboardPrefs.corners && !special && k.alts.isNotEmpty() && KeyboardPrefs.longPressSymbols && !small && k.alts.first().length == 1 && k.alts.first()[0].isDigit()) {
                         Text(k.alts.first(), color = th.text.copy(alpha = .75f), fontSize = 11.sp, modifier = Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 5.dp))

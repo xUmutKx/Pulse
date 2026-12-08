@@ -65,9 +65,13 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
     var albums by remember { mutableStateOf<List<OnlineArtists.Album>>(emptyList()) }
     LaunchedEffect(artist) { albums = emptyList(); artist?.let { a -> albums = OnlineArtists.albums(ctx, a.name) } }
     var played by remember { mutableStateOf(false) }
-    BackHandler { if (artist != null) artist = null else onBack() }
+    // a mix, a suggestion or a playlist opened from the home: a page of its own like an album (cover, name, play), Back returns to the home as it was
+    var album by remember { mutableStateOf(false) }
+    var albumCover by remember { mutableStateOf<String?>(null) }
+    BackHandler { if (album) { album = false; list = OnlineHomeCache.list; title = OnlineHomeCache.title } else if (artist != null) artist = null else onBack() }
     var playedKind by remember { mutableIntStateOf(0) }   // 0 all, 1 online, 2 on the phone
     fun show(t: String, load: suspend () -> List<OnlineMusic.Hit>) { played = false; title = t; busy = true; scope.launch { list = runCatching { load() }.getOrDefault(emptyList()); busy = false } }
+    fun openAlbum(t: String, cover: String?, load: suspend () -> List<OnlineMusic.Hit>) { albumCover = cover; album = true; list = emptyList(); show(t, load) }
     LaunchedEffect(tab) {
         // the home of the last visit shows at once (no empty flash, no tiles sliding in); the fresh one replaces it when it comes
         if (tab == 0 && OnlineHomeCache.dial.isNotEmpty()) { list = OnlineHomeCache.list; dial = OnlineHomeCache.dial; title = OnlineHomeCache.title; ytLists = OnlineHomeCache.yt; ytIn = OnlineHomeCache.ytIn }
@@ -104,23 +108,35 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
     LaunchedEffect(Unit) { com.umutk.pulse.extras.spotify.SpotifyAuth.restore(ctx) }
     if (tab == 1 && !com.umutk.pulse.extras.spotify.SpotifyAuth.loggedIn) { com.umutk.pulse.extras.spotify.LoginPage(onBack); return }
     // inside the library (embedded) the page takes its place and look: no window background or insets of its own
-    val spotiPage = MusicSettings.spotiOnline(ctx) && tab == 0 && query.isBlank() && !played && artist == null
+    val spotiPage = MusicSettings.spotiOnline(ctx) && tab == 0 && query.isBlank() && !played && artist == null && !album
     Box(Modifier.fillMaxSize()) {
-    if (spotiPage) SpotiBackdrop(url = dial.firstOrNull()?.thumb)
-    Column(Modifier.fillMaxSize().then(if (embedded || spotiPage) Modifier else Modifier.background(T.bg)).then(if (embedded) Modifier else Modifier.statusBarsPadding().navigationBarsPadding()).padding(horizontal = 14.dp)) {
-        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).clickable { onBack() }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 22.dp) }
-            Text(if (tab == 1) "Spotify" else "YT Music", color = T.text, fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp))
+    // the blended backdrop follows the song playing now (its cover), not the first suggestion; with nothing playing, the first suggestion
+    val nowPlaying by MusicPlayerEngine.get(ctx).state.collectAsState()
+    val nowArt = rememberTrackArt(nowPlaying.current)
+    if (spotiPage) SpotiBackdrop(art = nowArt, url = if (nowPlaying.current == null) dial.firstOrNull()?.thumb else null)
+    Column(Modifier.fillMaxSize().then(if (embedded || spotiPage) Modifier else Modifier.background(T.bg)).then(if (embedded) Modifier else Modifier.statusBarsPadding().navigationBarsPadding()).padding(horizontal = if (spotiPage) 0.dp else 14.dp)) {
+        // the Spotify look fills the screen edge to edge like the app itself: a greeting on top, no back bar (Back still closes it)
+        val sp = if (spotiPage) Modifier.padding(horizontal = 12.dp) else Modifier
+        if (spotiPage) Row(Modifier.padding(start = 12.dp, top = 14.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            YtMusicMark(Modifier.padding(end = 8.dp).size(22.dp))
+            Text(
+            when (java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)) { in 5..11 -> tr("Good morning", "Günaydın"); in 12..17 -> tr("Good afternoon", "Tünaydın"); else -> tr("Good evening", "İyi akşamlar") },
+            color = androidx.compose.ui.graphics.Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold,
+        ) }
+        else Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).clickable { if (album) { album = false; list = OnlineHomeCache.list; title = OnlineHomeCache.title } else onBack() }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 22.dp) }
+            if (tab == 0) YtMusicMark(Modifier.padding(start = 4.dp).size(22.dp))
+            Text(if (tab == 1) "Spotify" else "YT Music", color = T.text, fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
         }
         // the keyboard stays down when the page opens; a tap on the search box brings it
         val searchFocus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
         BasicTextField(query, { query = it }, singleLine = true, textStyle = TextStyle(color = T.text, fontSize = 16.sp), cursorBrush = SolidColor(Look.accent),
-            modifier = Modifier.fillMaxWidth().focusRequester(searchFocus).clip(RoundedCornerShape(22.dp)).background(T.panel).padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier = sp.fillMaxWidth().focusRequester(searchFocus).clip(RoundedCornerShape(22.dp)).background(T.panel).padding(horizontal = 16.dp, vertical = 12.dp),
             decorationBox = { inner -> if (query.isEmpty()) Text(tr("Search songs", "Şarkı ara"), color = T.sub, fontSize = 16.sp); inner() })
         // your YouTube Music: liked, recent, popular, then your playlists as covers
-        if (tab == 0 && query.isBlank()) {
+        if (tab == 0 && query.isBlank() && !album) {
             // one row of equal tiles (an icon over a short word) that always fits the width: the row used to run off the edge and look cut
-            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(sp.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 @Composable fun chip(t: String, icon: String, on: () -> Unit) = Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(T.panel).clickable { on() }.padding(horizontal = 4.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     PIcon(icon, T.text, 20.dp)
                     Text(t, color = T.text, fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
@@ -132,12 +148,12 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
                 chip(tr("History", "Geçmiş"), "history") { played = true; playedKind = 1; title = tr("Played online", "Çevrimiçi dinlediklerin") }
                 chip(tr("Popular", "Popüler"), "flash") { show(tr("Popular now", "Şu an popüler")) { OnlineMusic.youtube(ctx, "top hits this week") } }
             }
-            if (!ytIn) Text(tr("Sign in to YouTube in YTXTube to see your own songs here.", "Kendi şarkıların burada görünsün diye YTXTube'da YouTube'a giriş yap."), color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+            if (!ytIn) Text(tr("Sign in to YouTube in YTXTube to see your own songs here.", "Kendi şarkıların burada görünsün diye YTXTube'da YouTube'a giriş yap."), color = T.sub, fontSize = 12.sp, modifier = sp.padding(top = 6.dp))
             // in the Spotify look your playlists are the last shelf of the page (they stood still on top)
             if (ytLists.isNotEmpty() && !MusicSettings.spotiOnline(ctx)) androidx.compose.foundation.lazy.LazyRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(ytLists) { pl ->
                     // a speed dial: the square cover alone, no title under it
-                    Box(Modifier.size(104.dp).clip(RoundedCornerShape(14.dp)).background(T.panel).clickable { show(pl.title) { OnlineMusic.ytPlaylist(ctx, pl.id) } }) {
+                    Box(Modifier.size(104.dp).clip(RoundedCornerShape(14.dp)).background(T.panel).clickable { openAlbum(pl.title, pl.thumbnail) { OnlineMusic.ytPlaylist(ctx, pl.id) } }) {
                         coil.compose.AsyncImage(pl.thumbnail, pl.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                     }
                 }
@@ -181,17 +197,30 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
                 }
             }
         }
-        val homeNow = tab == 0 && query.isBlank() && !played && artist == null
-        if (!homeNow) Text(if (busy) tr("Loading…", "Yükleniyor…") else title, color = T.sub, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+        val homeNow = tab == 0 && query.isBlank() && !played && artist == null && !album
+        if (!homeNow && !album) Text(if (busy) tr("Loading…", "Yükleniyor…") else title, color = T.sub, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
         // filtered as you type, at once; the online search then brings the rest
         val shown = remember(list, query) { val q = query.trim(); if (q.isEmpty()) list else list.filter { it.title.contains(q, true) || it.artist.contains(q, true) }.ifEmpty { list } }
         if (played) Box(Modifier.weight(1f)) { PlayedList(query, playedKind, onlyOnline = tab == 0) { playedKind = it } } else LazyColumn(Modifier.weight(1f)) {
+            if (album) item(key = "albumHead") {
+                // the opened mix or list: its cover, its name, how many songs, and play / shuffle
+                Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    coil.compose.AsyncImage(albumCover ?: list.firstOrNull()?.thumb, null, Modifier.size(180.dp).clip(RoundedCornerShape(16.dp)).background(T.panel), contentScale = ContentScale.Crop)
+                    Text(title, color = T.text, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 12.dp))
+                    Text(if (busy) tr("Loading…", "Yükleniyor…") else tr("${list.size} songs", "${list.size} şarkı"), color = T.sub, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))
+                    Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).background(T.panel).clickable { if (list.isNotEmpty()) { val sh = list.shuffled(); OnlineMusic.start(ctx, sh, 0) } }, contentAlignment = Alignment.Center) { PIcon("shuffle", T.text, 22.dp) }
+                        Box(Modifier.size(56.dp).clip(RoundedCornerShape(28.dp)).background(Look.accent).clickable { if (list.isNotEmpty()) OnlineMusic.start(ctx, list, 0) }, contentAlignment = Alignment.Center) { PIcon("play", androidx.compose.ui.graphics.Color.White, 26.dp) }
+                    }
+                }
+            }
             if (homeNow) {
                 @Composable fun head(t: String, top: Int = 14) = Text(t, color = T.sub, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = top.dp, bottom = 6.dp))
                 val spoti = MusicSettings.spotiOnline(ctx)
                 if (spoti) {
                     // the Spotify look: quick tiles of the first songs, then shelves of covers
                     if (dial.isNotEmpty()) item(key = "sdial") {
+                        Spacer(Modifier.height(14.dp))
                         SpotiQuickGrid(dial.take(8).mapIndexed { i, h -> SpotiItem("d$i", h.title, h.artist, { com.umutk.pulse.extras.music.OnlineMusic.start(ctx, dial, i) }) { m -> coil.compose.AsyncImage(h.thumb, null, m.background(androidx.compose.ui.graphics.Color(0xFF333333)), contentScale = ContentScale.Crop) } })
                     }
                     // "Made for you": daily mixes cut from the suggested songs, each with the first song's cover and its mix name on it
@@ -201,7 +230,7 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
                         SpotiShelfBlock(SpotiShelfData(tr("Made for you", "Senin için"), mixes.mapIndexed { i, l ->
                             SpotiItem("m$i", tr("Daily Mix ${i + 1}", "Günlük Mix ${i + 1}"), l.map { it.artist }.filter { it.isNotBlank() }.distinct().take(3).joinToString(", "),
                                 // a mix opens as a list of its own, like a playlist
-                                { val n = tr("Daily Mix ${i + 1}", "Günlük Mix ${i + 1}"); show(n) { l } }) { m ->
+                                { val n = tr("Daily Mix ${i + 1}", "Günlük Mix ${i + 1}"); openAlbum(n, l.first().thumb) { l } }) { m ->
                                 Box(m.background(androidx.compose.ui.graphics.Color(0xFF333333))) {
                                     coil.compose.AsyncImage(l.first().thumb, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                                     Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.Transparent, androidx.compose.ui.graphics.Color(0xCC000000)))))
@@ -211,13 +240,13 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
                         }))
                     }
                     if (lists.isNotEmpty()) item(key = "slists") {
-                        SpotiShelfBlock(SpotiShelfData(tr("Suggestions", "Öneriler"), lists.mapIndexed { i, al -> SpotiItem("l$i", al.title, al.artist, { show(al.title) { OnlineArtists.albumSongs(ctx, al) } }) { m -> coil.compose.AsyncImage(al.thumb, null, m.background(androidx.compose.ui.graphics.Color(0xFF333333)), contentScale = ContentScale.Crop) } }))
+                        SpotiShelfBlock(SpotiShelfData(tr("Suggestions", "Öneriler"), lists.mapIndexed { i, al -> SpotiItem("l$i", al.title, al.artist, { openAlbum(al.title, al.thumb) { OnlineArtists.albumSongs(ctx, al) } }) { m -> coil.compose.AsyncImage(al.thumb, null, m.background(androidx.compose.ui.graphics.Color(0xFF333333)), contentScale = ContentScale.Crop) } }))
                     }
                     if (recent.isNotEmpty()) item(key = "srecent") {
                         SpotiShelfBlock(SpotiShelfData(tr("Jump back in", "Kaldığın yerden"), recent.mapIndexed { i, h -> SpotiItem("r$i", h.title, h.artist, { com.umutk.pulse.extras.music.OnlineMusic.start(ctx, recent, i) }) { m -> coil.compose.AsyncImage(h.thumb, null, m.background(androidx.compose.ui.graphics.Color(0xFF333333)), contentScale = ContentScale.Crop) } }))
                     }
                     if (ytLists.isNotEmpty()) item(key = "sytlists") {
-                        SpotiShelfBlock(SpotiShelfData(tr("Your YouTube playlists", "YouTube çalma listelerin"), ytLists.mapIndexed { i, pl -> SpotiItem("y$i", pl.title, "", { show(pl.title) { OnlineMusic.ytPlaylist(ctx, pl.id) } }) { m -> coil.compose.AsyncImage(pl.thumbnail, null, m.background(androidx.compose.ui.graphics.Color(0xFF333333)), contentScale = ContentScale.Crop) } }))
+                        SpotiShelfBlock(SpotiShelfData(tr("Your YouTube playlists", "YouTube çalma listelerin"), ytLists.mapIndexed { i, pl -> SpotiItem("y$i", pl.title, "", { openAlbum(pl.title, pl.thumbnail) { OnlineMusic.ytPlaylist(ctx, pl.id) } }) { m -> coil.compose.AsyncImage(pl.thumbnail, null, m.background(androidx.compose.ui.graphics.Color(0xFF333333)), contentScale = ContentScale.Crop) } }))
                     }
                 }
                 // the speed dial: nine suggested songs, three by three
@@ -245,7 +274,7 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
                         androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             items(lists.size) { i ->
                                 val al = lists[i]
-                                Column(Modifier.width(120.dp).clickable { show(al.title) { OnlineArtists.albumSongs(ctx, al) } }) {
+                                Column(Modifier.width(120.dp).clickable { openAlbum(al.title, al.thumb) { OnlineArtists.albumSongs(ctx, al) } }) {
                                     coil.compose.AsyncImage(al.thumb, al.title, Modifier.size(120.dp).clip(RoundedCornerShape(16.dp)).background(T.panel), contentScale = ContentScale.Crop)
                                     Text(al.title, color = T.text, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
                                     Text(al.artist, color = T.sub, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -339,4 +368,19 @@ internal object OnlineHomeCache {
     var title = ""
     var yt: List<com.umutk.pulse.extras.ytx.PlaylistRef> = emptyList()
     var ytIn = false
+}
+
+
+/** The small YouTube Music mark before the page's name: a red disc with a white ring and a play triangle. */
+@Composable
+internal fun YtMusicMark(modifier: Modifier) {
+    androidx.compose.foundation.Canvas(modifier) {
+        val r = size.minDimension / 2f
+        drawCircle(androidx.compose.ui.graphics.Color(0xFFFF0033), r, center)
+        drawCircle(androidx.compose.ui.graphics.Color.White, r * 0.56f, center, style = androidx.compose.ui.graphics.drawscope.Stroke(r * 0.09f))
+        val p = androidx.compose.ui.graphics.Path().apply {
+            moveTo(center.x - r * 0.18f, center.y - r * 0.28f); lineTo(center.x + r * 0.30f, center.y); lineTo(center.x - r * 0.18f, center.y + r * 0.28f); close()
+        }
+        drawPath(p, androidx.compose.ui.graphics.Color.White)
+    }
 }

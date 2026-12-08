@@ -108,7 +108,7 @@ fun AccessRow(mode: Privilege.Mode) {
                 }
             }
             if (AppWatch.canSelfEnable(ctx)) BoBtn(tr("Turn on (one tap)", "Aç (tek dokunuş)")) { AppWatch.enableSelf(ctx); on = AppWatch.enabled(ctx); if (!on) msg = tr("Android did not switch it on. Open settings instead.", "Android açmadı. Bunun yerine ayarları açın.") }
-            BoBtn(tr("Open settings", "Ayarları aç")) { ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            BoBtn(tr("Open settings", "Ayarları aç")) { com.umutk.pulse.features.A11yRepair.enableOrOpen(ctx, "com.umutk.pulse.extras.blackout.AppWatch") }
             BoLink(tr("Refresh", "Yenile")) { on = AppWatch.enabled(ctx) }
         }
         msg?.let { BoText(it, 13, BadRed) }
@@ -309,7 +309,7 @@ fun CrushCard(pkg: String, mode: Privilege.Mode) {
                     watching = AppWatch.enabled(ctx); msg = if (watching) null else tr("Could not switch it on: ", "Açılamadı: ") + o.text.take(120)
                 }
             }
-            BoBtn(tr("Open accessibility", "Erişilebilirliği aç")) { ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            BoBtn(tr("Open accessibility", "Erişilebilirliği aç")) { com.umutk.pulse.features.A11yRepair.enableOrOpen(ctx, "com.umutk.pulse.extras.blackout.AppWatch") }
         }
         msg?.let { BoText(it, 13, BadRed) }
     }
