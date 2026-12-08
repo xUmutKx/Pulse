@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.matchParentSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -207,6 +209,18 @@ internal object CtsImageAsk {
 }
 
 @Composable
+/** Indices of the words read from the picture that the answer uses (words of three letters or more, common ones left out). */
+internal fun ctsLitWords(words: List<com.umutk.pulse.ai.OcrWordBox>?, answer: String): Set<Int> {
+    if (words.isNullOrEmpty() || answer.isBlank()) return emptySet()
+    val stop = setOf("the", "and", "for", "with", "that", "this", "are", "is", "was", "from", "ve", "ile", "bir", "bu", "için", "olan", "olarak", "gibi", "daha", "çok", "var", "yok", "da", "de", "ki", "mi", "ama", "veya")
+    val toks = answer.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.length >= 3 && it !in stop }.toSet()
+    if (toks.isEmpty()) return emptySet()
+    return words.indices.filter { i ->
+        val w = words[i].text.lowercase().filter { it.isLetterOrDigit() }
+        w.length >= 3 && toks.any { t -> t == w || (w.length >= 5 && t.startsWith(w)) }
+    }.toSet()
+}
+
 internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb: (android.content.Context) -> WebView) {
     val ink = Color.White; val sub = Color(0xFFB0B0B0); val card = Color(0xFF111111); val line = Color(0xFF262626); val link = Color.White
     val ctx = LocalContext.current
@@ -341,7 +355,26 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
                 AndroidView(factory = { c -> makeWeb(c).also { it.settings.blockNetworkImage = true; aiView = it } }, modifier = Modifier.fillMaxWidth().requiredHeight(760.dp).graphicsLayer { alpha = 0f })
             }
             val seen = matchesNow?.take(8)?.joinToString("\n") { it.title + " (" + it.host + ")" }.orEmpty()
-            CtsAiBody(ans, q, seen, aiTall) { retry++; aiView?.url?.let { u -> aiView?.loadUrl(u) } }
+            // the words read from the picture: when there are some, the picture sits beside the answer and the words the answer uses are lit on it
+            val pictureWords by androidx.compose.runtime.produceState<List<com.umutk.pulse.ai.OcrWordBox>?>(null, bmp) {
+                value = withContext(Dispatchers.IO) { runCatching { com.umutk.pulse.ai.Ocr.words(ctx.applicationContext, bmp) }.getOrNull() }
+            }
+            val lit = remember(pictureWords, ans.text) { ctsLitWords(pictureWords, ans.text) }
+            if (!pictureWords.isNullOrEmpty()) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.Top) {
+                Box(Modifier.weight(.42f).aspectRatio(bmp.width.toFloat() / bmp.height.coerceAtLeast(1))) {
+                    Image(bmp.asImageBitmap(), null, Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.FillBounds)
+                    androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
+                        val sx = size.width / bmp.width; val sy = size.height / bmp.height
+                        for (i in lit) {
+                            val b = pictureWords[i].box
+                            drawRoundRect(Color(0x66FFD400), topLeft = androidx.compose.ui.geometry.Offset(b.left * sx, b.top * sy),
+                                size = androidx.compose.ui.geometry.Size(b.width() * sx, b.height() * sy), cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()))
+                        }
+                    }
+                }
+                Spacer(Modifier.width(10.dp))
+                Box(Modifier.weight(.58f)) { CtsAiBody(ans, q, seen, aiTall) { retry++; aiView?.url?.let { u -> aiView?.loadUrl(u) } } }
+            } else CtsAiBody(ans, q, seen, aiTall) { retry++; aiView?.url?.let { u -> aiView?.loadUrl(u) } }
             if (ans.text.isNotEmpty()) CtsFollowUps(q, ans.text, turkish, makeWeb)
         }
         // what Lens finds for the same picture

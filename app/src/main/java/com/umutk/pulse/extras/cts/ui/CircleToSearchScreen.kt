@@ -158,6 +158,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
@@ -4291,18 +4292,20 @@ fun CircleToSearchScreen(
                     // a quick flick up opens the sheet over the whole screen with Pulse's own results; a slow drag just moves it
                     var dragStartAt by remember { mutableStateOf(0L) }
                     var dragFrom by remember { mutableStateOf(0f) }
+                    // the gesture reads the latest start position: captured once, a later selection moved it and the drag jumped or did not move
+                    val autoTopNow by rememberUpdatedState(autoTop)
                     val dragMod = Modifier.pointerInput(fullH) {
                         detectVerticalDragGestures(
-                            onDragStart = { dragStartAt = System.currentTimeMillis(); dragFrom = webSheetTop ?: autoTop },
+                            onDragStart = { dragStartAt = System.currentTimeMillis(); dragFrom = webSheetTop ?: autoTopNow },
                             onDragEnd = {
-                                val now = webSheetTop ?: autoTop
+                                val now = webSheetTop ?: autoTopNow
                                 val quick = System.currentTimeMillis() - dragStartAt < 320 && dragFrom - now > 40f
                                 when {
                                     now > fullH * .82f -> { webSearchEngine = null; webSheetTop = null }
                                     quick || now < fullH * .1f -> { webSheetTop = 0f; webMerged = true; webMergedLayout = "own"; webScrolled = false }
                                 }
                             },
-                        ) { _, dy: Float -> webSheetTop = ((webSheetTop ?: autoTop) + dy).coerceIn(0f, fullH * .9f) }
+                        ) { _, dy: Float -> webSheetTop = ((webSheetTop ?: autoTopNow) + dy).coerceIn(0f, fullH * .9f) }
                     }
                     Column(Modifier.fillMaxWidth().background(Color.Black).then(dragMod)) {
                         // the pill has a wide, unseen grip around it: the whole strip moves the sheet
