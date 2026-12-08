@@ -1468,7 +1468,11 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                                 items.forEach { (k, _, act) ->
                                     val label = FilesPrefs.menuName(k)
                                     Box(Modifier.size(42.dp).clip(androidx.compose.foundation.shape.CircleShape)
-                                        .combinedClickable(onLongClick = { android.widget.Toast.makeText(ctx, label, android.widget.Toast.LENGTH_SHORT).show() }, onClick = { menuOf = null; act() }), contentAlignment = Alignment.Center) {
+                                        .combinedClickable(onLongClick = {
+                                            // Copy held: a file's path is copied at once; a folder asks: its path, or its tree (every folder and file name under it)
+                                            if (k == "copy") { menuOf = null; if (f.isDirectory) ExCopyTree.dir = f else { exCopy(ctx, f.path); note = tr("Path copied", "Yol kopyalandı") } }
+                                            else android.widget.Toast.makeText(ctx, label, android.widget.Toast.LENGTH_SHORT).show()
+                                        }, onClick = { menuOf = null; act() }), contentAlignment = Alignment.Center) {
                                         if (k == "secure" || k == "moveLocked") Box(contentAlignment = Alignment.Center) {
                                             // a padlock with an arrow going in: the file moves into the Secure Folder
                                             ExIcon("lock", st.ink, 18.dp)
@@ -1941,6 +1945,21 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
 
     zipAsk?.let { files ->
         ZipAskDialog(files, { zipAsk = null }) { name, kind, bytes, pw -> zipAsk = null; note = ""; ZipJobs.clearLast(); ZipJobs.start(ctx, files, name, dir, kind, bytes, pw) }
+    }
+    ExCopyTree.dir?.let { d ->
+        val treeScope = androidx.compose.runtime.rememberCoroutineScope()
+        com.umutk.pulse.WinAlert(onDismissRequest = { ExCopyTree.dir = null }, title = { Text(d.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            text = { Column {
+                ThemedMenuItem(tr("Copy path", "Yolu kopyala"), { exCopy(ctx, d.path); note = tr("Path copied", "Yol kopyalandı"); ExCopyTree.dir = null }, leading = { ExIcon("link", T.text, 20.dp) })
+                ThemedMenuItem(tr("Copy tree (names)", "Ağacı kopyala (adlar)"), {
+                    ExCopyTree.dir = null
+                    treeScope.launch {
+                        val t = withContext(Dispatchers.IO) { exTree(d) }
+                        exCopy(ctx, t); note = tr("Tree copied", "Ağaç kopyalandı")
+                    }
+                }, leading = { ExIcon("folder", T.text, 20.dp) })
+            } },
+            confirmButton = { androidx.compose.material3.TextButton({ ExCopyTree.dir = null }) { Text(tr("Close", "Kapat")) } })
     }
     if (ExMenuEdit.open) com.umutk.pulse.WinAlert(onDismissRequest = { ExMenuEdit.open = false }, title = { Text(tr("File menu", "Dosya menüsü")) },
         text = { Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) { ExMenuEditor() } },
@@ -3190,6 +3209,30 @@ object ShareMenuPref {
     )
 }
 
+/** The folder whose Copy was held: a choice between its path and its tree. */
+internal object ExCopyTree { var dir by mutableStateOf<File?>(null) }
+
+/**
+ * The names under [root] drawn as a tree (as the `tree` command prints it): folders first, then files, each sorted by name.
+ * Stops after [max] lines so a huge folder does not fill the clipboard.
+ */
+internal fun exTree(root: File, max: Int = 20000): String {
+    val sb = StringBuilder(root.name).append('\n')
+    var lines = 1
+    fun walk(d: File, pre: String) {
+        val kids = (d.listFiles() ?: return).sortedWith(compareBy<File>({ !it.isDirectory }, { it.name.lowercase() }))
+        kids.forEachIndexed { i, c ->
+            if (lines >= max) return
+            val last = i == kids.lastIndex
+            sb.append(pre).append(if (last) "└── " else "├── ").append(c.name).append(if (c.isDirectory) "/" else "").append('\n'); lines++
+            if (c.isDirectory && !java.nio.file.Files.isSymbolicLink(c.toPath())) walk(c, pre + if (last) "    " else "│   ")
+        }
+    }
+    walk(root, "")
+    if (lines >= max) sb.append("…\n")
+    return sb.toString().trimEnd()
+}
+
 /** Whether the file menu's editor is open (from "Edit menu" at the end of the menu). */
 internal object ExMenuEdit { var open by mutableStateOf(false) }
 
@@ -3508,5 +3551,6 @@ private fun ExPeek(f: File, top: File) {
 @Composable
 internal fun exColumnsFit(): Boolean {
     val c = androidx.compose.ui.platform.LocalConfiguration.current
-    return c.screenWidthDp >= 840 || (c.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE && c.screenWidthDp >= 560)
+    // a phone held sideways too (any phone is wide enough on its side); upright only a big screen
+    return c.screenWidthDp >= 840 || (c.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE && c.screenWidthDp >= 480)
 }
