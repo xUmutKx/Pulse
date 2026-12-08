@@ -156,20 +156,3 @@ fun AppsScreen() {
     }
 }
 
-@Composable
-fun FilesScreen() {
-    val root = remember { android.os.Environment.getExternalStorageDirectory() }
-    var dir by remember { mutableStateOf(root) }
-    val list = remember(dir) { dir.listFiles()?.sortedWith(compareBy({ !it.isDirectory }, { it.name.lowercase() })) ?: emptyList() }
-    Page(showTime = false) {
-        androidx.wear.compose.foundation.lazy.ScalingLazyColumn(Modifier.fillMaxSize()) {
-            item { T(if (dir == root) "Files" else dir.name, color = W.accent, size = 14.sp, weight = FontWeight.SemiBold) }
-            if (dir != root) item { T("↰ back", color = W.sub, size = 14.sp, modifier = Modifier.clickable { dir = dir.parentFile ?: root }.padding(vertical = 6.dp)) }
-            items(list.size) { k ->
-                val f = list[k]
-                T((if (f.isDirectory) "▸ " else "") + f.name + if (f.isFile) "  ${f.length() / 1024} KB" else "", size = 14.sp, maxLines = 1,
-                    modifier = Modifier.clickable { if (f.isDirectory) dir = f }.padding(vertical = 5.dp))
-            }
-        }
-    }
-}

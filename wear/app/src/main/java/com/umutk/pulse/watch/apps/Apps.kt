@@ -15,7 +15,7 @@ object Apps {
     val all = listOf(
         WatchApp("phone", "Phone", "📱", "Find it, its music and files") { PhoneScreen(onOpen = { Apps.open(it) }) },
         WatchApp("nowplaying", "Now playing", "🎵", "The phone's music") { NowPlayingScreen() },
-        WatchApp("phonefiles", "Phone files", "📂", "Copy from the phone") { PhoneFilesScreen() },
+        WatchApp("phonefiles", "Phone files", "📂", "Explore the phone, copy fast") { PhoneFilesScreen() },
         WatchApp("music", "Music", "🎧", "Songs on the watch") { MusicScreen() },
         WatchApp("video", "Video", "🎬", "Videos on the watch") { VideoScreen() },
         WatchApp("youtube", "YouTube", "▶", "Search, play, save to the watch") { YouTubeScreen() },
@@ -37,12 +37,16 @@ object Apps {
         WatchApp("metronome", "Metronome", "🎵", "Beats on the wrist") { MetronomeScreen() },
         WatchApp("light", "Flashlight", "🔦", "The whole screen white") { FlashlightScreen() },
         WatchApp("apps", "Apps", "📱", "Open what is on the watch") { AppsScreen() },
-        WatchApp("files", "Files", "📁", "Browse the watch's storage") { FilesScreen() },
+        WatchApp("files", "Files", "📁", "Explorer, send to the phone, APKs") { FilesScreen() },
         WatchApp("water", "Water", "💧", "Glasses today") { WaterScreen() },
         WatchApp("tip", "Tip", "💵", "Bill, tip and split") { TipScreen() },
         WatchApp("reaction", "Reaction", "⚡", "Tap on green") { ReactionScreen() },
         WatchApp("convert", "Convert", "🔁", "°C °F, km mi, kg lb, cm in") { ConvertScreen() },
         WatchApp("settings", "Settings", "⚙", "Accent, crown ticks, clock") { SettingsScreen() },
+    )
+    /** Pages opened from inside another page only (not in the list of apps). */
+    val inner = listOf(
+        WatchApp("files_rename", "Rename", "✏", "") { RenameScreen() },
     )
 }
 

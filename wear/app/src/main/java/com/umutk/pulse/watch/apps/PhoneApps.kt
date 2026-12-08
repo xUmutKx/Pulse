@@ -63,7 +63,7 @@ import java.io.RandomAccessFile
 
 /** Asks for the Bluetooth permission once, then [content]; without it a page that says so. */
 @Composable
-private fun NeedsLink(content: @Composable () -> Unit) {
+internal fun NeedsLink(content: @Composable () -> Unit) {
     val ctx = LocalContext.current
     fun granted() = Build.VERSION.SDK_INT < 31 || ContextCompat.checkSelfPermission(ctx, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
     var ok by remember { mutableStateOf(granted()) }
@@ -184,64 +184,3 @@ fun NowPlayingScreen() = NeedsLink {
     }
 }
 
-/** The phone's shared storage: folders first; a tap on a file copies it to the watch (Download/Phone), with its progress. */
-@Composable
-fun PhoneFilesScreen() = NeedsLink {
-    val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var path by remember { mutableStateOf("") }
-    var root by remember { mutableStateOf("") }
-    var list by remember { mutableStateOf<List<JSONObject>?>(null) }
-    var retry by remember { mutableStateOf(0) }
-    var copying by remember { mutableStateOf<Pair<String, Float>?>(null) }
-    var note by remember { mutableStateOf("") }
-    LaunchedEffect(path, retry) {
-        list = null
-        val r = PhoneLink.tryAsk(ctx, "list", JSONObject().put("p", path)) ?: return@LaunchedEffect
-        root = r.optString("root"); if (path.isEmpty()) path = r.optString("p")
-        val a = r.optJSONArray("items"); list = if (a == null) emptyList() else (0 until a.length()).map { a.getJSONObject(it) }
-    }
-    fun copy(name: String, size: Long) {
-        if (copying != null) return
-        scope.launch {
-            val dir = File(ctx.getExternalFilesDir(null), "Phone").apply { mkdirs() }
-            val out = File(dir, name)
-            copying = name to 0f; note = ""
-            val ok = withContext(Dispatchers.IO) {
-                runCatching {
-                    // resumes where an earlier copy stopped (the watch may have slept)
-                    RandomAccessFile(out, "rw").use { w ->
-                        var off = if (out.length() in 1 until size) out.length() else 0L
-                        w.setLength(off)
-                        while (off < size) {
-                            val r = PhoneLink.tryAsk(ctx, "get", JSONObject().put("p", "$path/$name").put("off", off)) ?: return@runCatching false
-                            val n = r.optInt("n"); if (n <= 0) return@runCatching false
-                            w.seek(off); w.write(Base64.decode(r.optString("data"), Base64.DEFAULT)); off += n
-                            copying = name to off.toFloat() / size
-                        }
-                    }
-                    true
-                }.getOrDefault(false)
-            }
-            note = if (ok) "Copied to the watch" else "Copy stopped"
-            copying = null
-            tick(ctx, strong = true)
-        }
-    }
-    Page(showTime = false) {
-        val l = list
-        if (l == null) { if (PhoneLink.state == PhoneLink.State.FAILED) LinkState { retry++ } else T("…", color = W.sub, modifier = Modifier.align(Alignment.Center)); return@Page }
-        ScalingLazyColumn(Modifier.fillMaxSize()) {
-            item { Header(if (path == root) "Phone" else path.substringAfterLast('/')) }
-            copying?.let { (n, f) -> item { T("$n  ${(f * 100).toInt()}%", color = W.accent, size = 12.sp, maxLines = 1) } }
-            if (note.isNotEmpty()) item { T(note, color = W.sub, size = 12.sp) }
-            if (path != root && path.isNotEmpty()) item { Chip("Up", "↰") { path = path.substringBeforeLast('/') } }
-            items(l) { f ->
-                val dirF = f.optBoolean("d")
-                Chip(f.optString("n"), if (dirF) "📁" else "📄", if (dirF) null else gb(f.optLong("s"))) {
-                    if (dirF) path = path + "/" + f.optString("n") else copy(f.optString("n"), f.optLong("s"))
-                }
-            }
-        }
-    }
-}

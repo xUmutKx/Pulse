@@ -274,7 +274,7 @@ fun YouTubeScreen() {
                             val r = PhoneLink.tryAsk(ctx, "yt_save", JSONObject().put("id", pk.optString("id")).put("title", pk.optString("title")))
                             val path = r?.optString("p").orEmpty()
                             if (path.isEmpty()) { note = r?.optString("err")?.ifEmpty { null } ?: "Failed"; busy = false; return@launch }
-                            val f = copyFromPhone(ctx, path, r!!.optLong("size")) { note = "Copying ${(it * 100).toInt()}%" }
+                            val f = copyFromPhone(ctx, path, r!!.optLong("size")) { note = "Copying ${(it.done * 100).toInt()}%" }
                             note = if (f != null) "Saved on the watch" else "Copy stopped"
                             if (f != null) WatchPlayer.play(ctx, listOf(f), 0)
                             busy = false; tick(ctx, strong = true)

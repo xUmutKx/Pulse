@@ -27,6 +27,6 @@ private fun WatchApp(start: String) {
     Apps.open = { route -> nav.navigate(route) }
     SwipeDismissableNavHost(navController = nav, startDestination = start) {
         composable("home") { HomeScreen(onOpen = { route -> nav.navigate(route) }) }
-        Apps.all.forEach { app -> composable(app.route) { app.screen() } }
+        (Apps.all + Apps.inner).forEach { app -> composable(app.route) { app.screen() } }
     }
 }

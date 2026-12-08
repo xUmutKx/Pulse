@@ -15,6 +15,13 @@
     <!-- heart rate and steps: asked for when those pages open -->
     <uses-permission android:name="android.permission.BODY_SENSORS" />
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <!-- Files: the fast copy over Wi-Fi (asked for only while a copy runs), the whole storage, and installing an APK sent from the phone -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:allowBackup="true"
@@ -77,6 +84,16 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
             <meta-data android:name="route" android:value="phone" />
+        </activity-alias>
+
+        <receiver android:name=".apps.InstallResult" android:exported="false" />
+        <activity-alias android:name=".GamesApp" android:targetActivity=".MainActivity" android:exported="true"
+            android:label="Games" android:icon="@drawable/ic_games" android:taskAffinity="com.umutk.pulse.watch.games">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="route" android:value="games" />
         </activity-alias>
 
         <service android:name=".apps.WatchPlayService" android:exported="true" android:foregroundServiceType="mediaPlayback">
