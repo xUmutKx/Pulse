@@ -2253,7 +2253,7 @@ fun CircleToSearchScreen(
                 // Tabs - Polished UI
                 // the logos sit close together (a tab row keeps each tab at least 90dp wide, which spread them out)
                 Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(0.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -2274,20 +2274,9 @@ fun CircleToSearchScreen(
                             ) { CtsSparkle(Modifier.size(26.dp), lit = aiTab || gridMode) }
                         }
                     )
-                    // the sources fold into one button; opened, their logos line up and one is picked
-                    Tab(
-                        selected = false,
-                        onClick = { imgSrcOpen = !imgSrcOpen },
-                        text = {
-                            Box(
-                                Modifier
-                                    .background(Color.Black, RoundedCornerShape(16.dp))
-                                    .border(1.5.dp, Color.White.copy(alpha = if (imgSrcOpen) .85f else .12f), RoundedCornerShape(16.dp))
-                                    .padding(horizontal = 14.dp, vertical = 6.dp),
-                                contentAlignment = Alignment.Center,
-                            ) { CIc(if (imgSrcOpen) "close" else "globe", Color.White, 24.dp) }
-                        }
-                    )
+                    // the sources sit at the right end, folded into one button; opened, their logos line up towards the left and one is picked
+                    Row(Modifier.weight(1f).horizontalScroll(rememberScrollState(), reverseScrolling = true),
+                        horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                     searchEngines.forEach { engine ->
                         val selected = !aiTab && !gridMode && selectedEngine == engine
                         if (!imgSrcOpen && !selected) return@forEach
@@ -2323,6 +2312,20 @@ fun CircleToSearchScreen(
                             }
                         )
                     }
+                    }
+                    Tab(
+                        selected = false,
+                        onClick = { imgSrcOpen = !imgSrcOpen },
+                        text = {
+                            Box(
+                                Modifier
+                                    .background(Color.Black, RoundedCornerShape(16.dp))
+                                    .border(1.5.dp, Color.White.copy(alpha = if (imgSrcOpen) .85f else .12f), RoundedCornerShape(16.dp))
+                                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                                contentAlignment = Alignment.Center,
+                            ) { CIc(if (imgSrcOpen) "close" else "globe", Color.White, 24.dp) }
+                        }
+                    )
                 }
 
                 // Reset everything when bitmap changes (new area selected)

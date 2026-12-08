@@ -348,7 +348,10 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
             }
             // the answer page works unseen; its answer text is shown in Pulse's own letters (the page shows only when no text could be read)
             var retry by remember(q) { mutableStateOf(0) }
-            val ans = rememberCtsAnswer(aiView, "img:" + q + "#" + retry, q)
+            // 1: the picture's answer was slow, so the question goes to another source: the AI asked in words (the text read from the picture
+            // and what the visual matches are), which needs no upload and answers in a few seconds
+            var alt by remember(q) { mutableStateOf(0) }
+            val ans = rememberCtsAnswer(aiView, "img:" + q + "#" + retry + "#" + alt, q)
             // Google's page is never shown: only the text read from it, else Pulse's own answer
             Box(Modifier.fillMaxWidth().height(0.dp).clipToBounds()) {
                 AndroidView(factory = { c -> makeWeb(c).also { it.settings.blockNetworkImage = true; aiView = it } }, modifier = Modifier.fillMaxWidth().requiredHeight(760.dp).graphicsLayer { alpha = 0f })
@@ -359,6 +362,30 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
                 value = withContext(Dispatchers.IO) { runCatching { com.umutk.pulse.ai.Ocr.words(ctx.applicationContext, bmp) }.getOrNull() }
             }
             val lit = remember(pictureWords, ans.text) { ctsLitWords(pictureWords, ans.text) }
+            val ansNow by androidx.compose.runtime.rememberUpdatedState(ans)
+            val wordsNow by androidx.compose.runtime.rememberUpdatedState(pictureWords)
+            val matchesLatest by androidx.compose.runtime.rememberUpdatedState(matchesNow)
+            LaunchedEffect(q, retry) {
+                if (alt > 0) return@LaunchedEffect
+                // a few seconds for the picture's own answer; nothing yet: the other source
+                delay(8000)
+                repeat(10) {
+                    if (ansNow.text.isNotEmpty()) return@LaunchedEffect
+                    val words = wordsNow?.joinToString(" ") { it.text }?.take(700).orEmpty()
+                    val titles = matchesLatest?.take(4)?.joinToString("; ") { it.title }.orEmpty()
+                    if (words.isNotBlank() || titles.isNotBlank()) {
+                        val tr = turkish
+                        val ctxLine = buildString {
+                            if (words.isNotBlank()) append(if (tr) "\n\nResimdeki yazı: " else "\n\nText in the picture: ").append(words)
+                            if (titles.isNotBlank()) append(if (tr) "\n\nResim şunlara benziyor: " else "\n\nThe picture looks like: ").append(titles)
+                        }
+                        aiView?.loadUrl("https://www.google.com/search?udm=50&hl=" + (if (tr) "tr" else "en") + "&q=" + Uri.encode((q + ctxLine).take(1800)))
+                        alt = 1
+                        return@LaunchedEffect
+                    }
+                    delay(1500)
+                }
+            }
             if (!pictureWords.isNullOrEmpty()) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.Top) {
                 Box(Modifier.weight(.42f).aspectRatio(bmp.width.toFloat() / bmp.height.coerceAtLeast(1))) {
                     Image(bmp.asImageBitmap(), null, Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.FillBounds)
