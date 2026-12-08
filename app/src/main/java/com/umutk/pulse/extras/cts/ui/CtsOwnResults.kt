@@ -310,7 +310,7 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                     if (edit.isEmpty()) Text(tr("Search", "Ara"), color = sub, fontSize = 15.sp)
                     BasicTextField(edit, { edit = it }, singleLine = true, textStyle = TextStyle(color = ink, fontSize = 15.sp), cursorBrush = SolidColor(link),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { if (edit.isNotBlank()) cur = edit.trim() }),
+                        keyboardActions = KeyboardActions(onSearch = { if (edit.isNotBlank()) cur = edit.trim(); defaultKeyboardAction(androidx.compose.ui.text.input.ImeAction.Done) }),
                         modifier = Modifier.fillMaxWidth())
                 }
                 if (edit.isNotEmpty()) Box(Modifier.size(28.dp).clip(RoundedCornerShape(14.dp)).clickable { edit = "" }, contentAlignment = Alignment.Center) { CIc("close", sub, 16.dp) }
@@ -771,7 +771,7 @@ internal fun CtsOfflinePage(q: String, onSearch: (String) -> Unit) {
             Box(Modifier.weight(1f)) {
                 if (edit.isEmpty()) Text(tr("Search", "Ara"), color = sub, fontSize = 15.sp)
                 BasicTextField(edit, { edit = it }, singleLine = true, textStyle = TextStyle(color = ink, fontSize = 15.sp), cursorBrush = SolidColor(link),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { if (edit.isNotBlank()) onSearch(edit.trim()) }),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { if (edit.isNotBlank()) onSearch(edit.trim()); defaultKeyboardAction(androidx.compose.ui.text.input.ImeAction.Done) }),
                     modifier = Modifier.fillMaxWidth())
             }
             CIc("offline", sub, 18.dp)
@@ -892,7 +892,7 @@ private fun CtsAskLine(chat: CtsChat, q: String, first: String, turkish: Boolean
         Box(Modifier.weight(1f).padding(vertical = 12.dp)) {
             if (ask.isEmpty()) Text(tr("Ask a follow-up", "Devamını sor"), color = sub, fontSize = 15.sp)
             BasicTextField(ask, { ask = it }, singleLine = false, maxLines = 4, textStyle = TextStyle(color = Color.White, fontSize = 15.sp), cursorBrush = SolidColor(Color.White),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { send() }), modifier = Modifier.fillMaxWidth())
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { send(); defaultKeyboardAction(androidx.compose.ui.text.input.ImeAction.Done) }), modifier = Modifier.fillMaxWidth())
         }
         Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable(enabled = ask.isNotBlank()) { send() }, contentAlignment = Alignment.Center) { CIc("send", if (ask.isNotBlank()) Color.White else sub, 20.dp) }
         if (!inFull) Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable { chat.full = true }, contentAlignment = Alignment.Center) { CIc("fullscreen", sub, 20.dp) }

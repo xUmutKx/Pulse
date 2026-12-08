@@ -3422,7 +3422,7 @@ fun CircleToSearchScreen(
                                             textStyle = androidx.compose.ui.text.TextStyle(color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp),
                                             cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
                                             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Send),
-                                            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSend = { sendTyped() }),
+                                            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSend = { sendTyped(); defaultKeyboardAction(androidx.compose.ui.text.input.ImeAction.Done) }),
                                             modifier = Modifier.fillMaxWidth())
                                     }
                                     if (typed.isNotBlank()) IconButton(onClick = { sendTyped() }, modifier = Modifier.size(44.dp)) {
@@ -4238,9 +4238,9 @@ fun CircleToSearchScreen(
             androidx.compose.foundation.layout.BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
-                    .zIndex(2900f)
-                    .pointerInput(Unit) { awaitPointerEventScope { while (true) { val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial); if (e.changes.any { it.pressed }) webTouched = true } } }
-                    .pointerInput(Unit) { detectTapGestures { webSearchEngine = null } },
+                    // no touch handling of its own: a touch on the screen above the sheet goes straight to the words below it (a new pick
+                    // replaces the results; the sheet no longer closes and drops the picked text on that touch)
+                    .zIndex(2900f),
             ) {
                 val density = androidx.compose.ui.platform.LocalDensity.current
                 val fullH = constraints.maxHeight.toFloat()
@@ -4280,7 +4280,9 @@ fun CircleToSearchScreen(
                         .height(with(density) { (fullH - sheetTop).toDp() })
                         .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
                         .background(webSearchPageBg)
-                        // Swallow taps on the chrome so they never reach the scrim.
+                        // the sheet was touched (the Copy bar goes away)
+                        .pointerInput(Unit) { awaitPointerEventScope { while (true) { val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial); if (e.changes.any { it.pressed }) webTouched = true } } }
+                        // Swallow taps on the chrome so they never reach the screen below.
                         .pointerInput(Unit) { detectTapGestures {} },
                 ) {
                     // the pill and the tab strip move the sheet: up for more page, down to see more of the screen, far down closes it

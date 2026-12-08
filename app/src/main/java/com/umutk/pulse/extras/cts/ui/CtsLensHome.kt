@@ -404,7 +404,7 @@ internal fun CtsLensHome(amoled: Boolean, onSettings: () -> Unit, onClose: () ->
                         textStyle = androidx.compose.ui.text.TextStyle(color = T.text, fontSize = 16.sp),
                         cursorBrush = androidx.compose.ui.graphics.SolidColor(T.text),
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
-                        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { go() }),
+                        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { go(); defaultKeyboardAction(androidx.compose.ui.text.input.ImeAction.Done) }),
                         modifier = Modifier.fillMaxWidth())
                 }
                 if (q.isNotBlank()) Box(Modifier.size(36.dp).clip(CircleShape).clickable { go() }, contentAlignment = Alignment.Center) { CIc("send", T.text, 20.dp) }
