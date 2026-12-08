@@ -91,21 +91,47 @@ object ArtCanvas {
 
     private fun key(title: String, artist: String) = (artist.trim() + "|" + title.trim()).lowercase()
 
+    /** A name made comparable: lower case, no "(…)", "[…]", "feat." part, only letters and digits. */
+    private fun norm(s: String) = s.lowercase().replace(Regex("""[(\[].*?[)\]]"""), " ").replace(Regex("""\b(feat\.?|ft\.|featuring)\b.*"""), " ")
+        .filter { it.isLetterOrDigit() }
+    /** The same song name: equal once made comparable, or one is the other with a short addition ("Kaç!" and "Kaç (Live)"). */
+    private fun sameName(a: String, b: String): Boolean { val x = norm(a); val y = norm(b); if (x.isEmpty() || y.isEmpty()) return false
+        return x == y || ((x.startsWith(y) || y.startsWith(x)) && minOf(x.length, y.length) >= 0.75 * maxOf(x.length, y.length)) }
+    private fun sameArtist(a: String, b: String): Boolean { val x = norm(a); val y = norm(b); return x.isNotEmpty() && y.isNotEmpty() && (x == y || x.contains(y) || y.contains(x)) }
+
+    private fun rejects(c: Context) = c.getSharedPreferences("art_canvas_reject", Context.MODE_PRIVATE)
+    private fun rejected(c: Context, k: String): Set<String> = rejects(c).getStringSet(k, emptySet()) ?: emptySet()
+    /** The canvas found for this song is not this song's: it is never used for it again, and the next match is looked for. */
+    fun reject(c: Context, title: String, artist: String) {
+        val k = key(title, artist); val cache = c.getSharedPreferences("art_canvas_cache", Context.MODE_PRIVATE)
+        val url = cache.getString(k, null)?.substringAfter('|')?.ifEmpty { null }
+        if (url != null) { rejects(c).edit().putStringSet(k, rejected(c, k) + url).apply(); clipOf(c, url).delete(); stillOf(c, url).delete() }
+        cache.edit().remove(k).apply(); version.intValue++
+    }
+    /** Looks for the song's canvas again now (also the ones marked wrong before). */
+    fun searchAgain(c: Context, title: String, artist: String) {
+        val k = key(title, artist)
+        c.getSharedPreferences("art_canvas_cache", Context.MODE_PRIVATE).edit().remove(k).apply(); rejects(c).edit().remove(k).apply(); version.intValue++
+    }
+
     /** The video for the song: Apple Music's motion art first, then Spotify's canvas (the YouTube video comes after both, in the player). Cached per song (also "none"). Blocking. */
     fun find(c: Context, title: String, artist: String, album: String?): String? {
         if (title.isBlank()) return null
         val k = key(title, artist)
         val cache = c.getSharedPreferences("art_canvas_cache", Context.MODE_PRIVATE)
+        // songs matched by the older, looser search are looked up again once
+        if (cache.getInt("_match", 0) < 2) cache.edit().clear().putInt("_match", 2).apply()
         val old = cache.getString(k, null)
         val oldUrl = old?.substringAfter('|')?.ifEmpty { null }
         old?.let { v -> val at = v.substringBefore('|'); if (System.currentTimeMillis() - (at.toLongOrNull() ?: 0) < 7 * 86_400_000L) return local(c, oldUrl) }
         // a song whose short clip is already on the phone plays it at once, online or not
         if (oldUrl != null && clipOf(c, oldUrl).length() > 0) return local(c, oldUrl)
         var url: String? = null
-        if (apple(c)) url = runCatching { appleMotion(title, artist, album) }.getOrNull()
-        if (url == null && spotify(c) && spDc(c).isNotBlank()) url = runCatching { spotifyCanvas(c, title, artist) }.getOrNull()
+        val skip = rejected(c, k)
+        if (apple(c)) url = runCatching { appleMotion(title, artist, album, skip) }.getOrNull()
+        if (url == null && spotify(c) && spDc(c).isNotBlank()) url = runCatching { spotifyCanvas(c, title, artist) }.getOrNull()?.takeIf { it !in skip }
         // nothing came back (offline, or the service did not answer): the address known before stays
-        if (url == null && oldUrl != null) return local(c, oldUrl)
+        if (url == null && oldUrl != null && oldUrl !in skip) return local(c, oldUrl)
         cache.edit().putString(k, "${System.currentTimeMillis()}|${url.orEmpty()}").apply()
         return local(c, url)
     }
@@ -208,7 +234,7 @@ object ArtCanvas {
         return link("motionDetailTall") ?: link("motionTallVideo3x4") ?: link("motionDetailSquare") ?: link("motionSquareVideo1x1") ?: link("motionDetailRaw")
     }
 
-    private fun appleMotion(title: String, artist: String, album: String?): String? {
+    private fun appleMotion(title: String, artist: String, album: String?, skip: Set<String> = emptySet()): String? {
         appleToken()?.let { tok ->
             val sf = java.util.Locale.getDefault().country.takeIf { it.length == 2 }?.lowercase() ?: "us"
             val term = URLEncoder.encode(buildString { if (!title.contains(artist, true)) append(artist).append(' '); append(title); if (!album.isNullOrBlank() && !title.contains(album, true)) append(' ').append(album) }, "UTF-8")
@@ -220,25 +246,26 @@ object ArtCanvas {
                 val song = songs.optJSONObject(i) ?: continue
                 val at = song.optJSONObject("attributes") ?: continue
                 val an = at.optString("artistName"); val sn = at.optString("name")
-                if (!(an.contains(artist.trim(), true) || artist.contains(an, true))) continue
-                if (!(sn.contains(title.trim(), true) || title.contains(sn, true))) continue
-                motion(at.optJSONObject("editorialVideo"))?.let { return it }
+                if (!sameArtist(an, artist)) continue
+                if (!sameName(sn, title)) continue
+                motion(at.optJSONObject("editorialVideo"))?.takeIf { it !in skip }?.let { return it }
                 val albumId = song.optJSONObject("relationships")?.optJSONObject("albums")?.optJSONArray("data")?.optJSONObject(0)?.optString("id")?.takeIf { it.isNotBlank() } ?: continue
                 val ab = webGet("https://amp-api.music.apple.com/v1/catalog/$sf/albums/$albumId?extend=editorialVideo", h).second ?: continue
-                motion(runCatching { JSONObject(ab).optJSONArray("data")?.optJSONObject(0)?.optJSONObject("attributes")?.optJSONObject("editorialVideo") }.getOrNull())?.let { return it }
+                motion(runCatching { JSONObject(ab).optJSONArray("data")?.optJSONObject(0)?.optJSONObject("attributes")?.optJSONObject("editorialVideo") }.getOrNull())?.takeIf { it !in skip }?.let { return it }
             }
         }
         // no token: the album's page carries the same video address
-        val term = URLEncoder.encode("$artist ${album?.takeIf { it.isNotBlank() } ?: title}", "UTF-8")
-        val js = get("https://itunes.apple.com/search?term=$term&entity=${if (album.isNullOrBlank()) "song" else "album"}&limit=5") ?: return null
+        // the song itself is looked up (its own name and artist must match), then its album's page
+        val term = URLEncoder.encode("$artist $title", "UTF-8")
+        val js = get("https://itunes.apple.com/search?term=$term&entity=song&limit=10") ?: return null
         val res = JSONObject(js).optJSONArray("results") ?: return null
         for (i in 0 until res.length()) {
             val o = res.optJSONObject(i) ?: continue
-            if (!o.optString("artistName").contains(artist.trim(), true) && !artist.contains(o.optString("artistName"), true)) continue
+            if (!sameArtist(o.optString("artistName"), artist) || !sameName(o.optString("trackName"), title)) continue
             val page = o.optString("collectionViewUrl").substringBefore('?').ifBlank { continue }
             val html = get(page) ?: continue
             val m = Regex("""https://mvod\.itunes\.apple\.com/[^"'\s\\]+?\.m3u8""").findAll(html).map { it.value }.toList()
-            m.firstOrNull()?.let { return it }
+            m.firstOrNull { it !in skip }?.let { return it }
         }
         return null
     }

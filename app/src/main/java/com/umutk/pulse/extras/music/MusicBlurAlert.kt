@@ -39,8 +39,8 @@ internal fun BlurWindow() {
             if (android.os.Build.VERSION.SDK_INT >= 31) {
                 w.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
                 w.attributes = w.attributes.apply { blurBehindRadius = 60 }
-                w.setDimAmount(.3f)
-            } else w.setDimAmount(.6f)
+                w.setDimAmount(.55f)
+            } else w.setDimAmount(.75f)
         }
     }
 }
@@ -57,7 +57,7 @@ internal fun BlurAlert(
         androidx.compose.runtime.CompositionLocalProvider(
             androidx.compose.material3.LocalContentColor provides Color.White,
         ) {
-            Column(Modifier.fillMaxWidth(.94f).clip(RoundedCornerShape(28.dp)).background(bg).padding(start = 22.dp, end = 14.dp, top = 20.dp, bottom = 10.dp)) {
+            Column(Modifier.fillMaxWidth(.94f).clip(RoundedCornerShape(28.dp)).background(Color(0xFF101010)).background(bg.copy(alpha = maxOf(bg.alpha, .9f))).padding(start = 22.dp, end = 14.dp, top = 20.dp, bottom = 10.dp)) {
                 androidx.compose.material3.ProvideTextStyle(androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)) { title() }
                 Spacer(Modifier.height(12.dp))
                 Box(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(end = 8.dp)) {
