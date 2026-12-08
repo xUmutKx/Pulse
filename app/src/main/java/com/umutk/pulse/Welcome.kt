@@ -353,12 +353,12 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "qr" to tr("QR: a much stronger reader; small, far, pale and blurry codes read.", "QR: çok daha güçlü okuyucu; küçük, uzak, soluk ve bulanık kodlar okunur."),
-    "search" to tr("Circle to Search camera: codes read live without the shutter; a tap opens a link at once.", "Ekranda ara kamera: kodlar deklanşörsüz canlı okunur; dokununca link direkt açılır."),
-    "play" to tr("VoxelCraft: game menu, advancements, statistics, 8 biomes, armor, 3D held items, lights.", "VoxelCraft: oyun menüsü, başarımlar, istatistikler, 8 biyom, zırh, 3D eldeki eşyalar, ışıklar."),
-    "play" to tr("VoxelCraft: Nether biomes, thirst as water drops, Shaders.", "VoxelCraft: Nether biyomları, damla olarak susuzluk, Gölgelendiriciler."),
-    "meal" to tr("Meal menu: school name and logo at the top; calories for each dish.", "Yemek menüsü: üstte okul adı ve logosu; her yemeğin kalorisi."),
-    "search" to tr("Circle to Search: a pop-up or split window opens full screen again.", "Ekranda ara: açılır ya da bölünmüş pencere tekrar tam ekran açılır."),
+    "battery" to tr("Less battery: the cover, lyrics, music and YT rest in the background.", "Daha az pil: kapak, sözler, müzik ve YT arka planda dinlenir."),
+    "speed" to tr("Background report: battery drain, freezes, foldable parts.", "Arka plan raporu: pil tüketimi, donmalar, katlanır bölümler."),
+    "play" to tr("Game Hub: one game per engine, skins changed inside the game.", "Oyun Merkezi: motor başına tek oyun, skin oyun içinde değişir."),
+    "home" to tr("Pulse stays the home app.", "Pulse ana ekran uygulaması olarak kalır."),
+    "play" to tr("YTXTube: 3 columns in landscape, suggestions in full screen.", "YTXTube: yatayda 3 sütun, tam ekranda öneriler."),
+    "search" to tr("Circle to Search: sources at the right, faster AI answers.", "Ekranda ara: kaynaklar sağda, daha hızlı yapay zeka yanıtı."),
 )
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
