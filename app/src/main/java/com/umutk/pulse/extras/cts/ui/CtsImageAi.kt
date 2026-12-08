@@ -207,7 +207,6 @@ internal object CtsImageAsk {
     }
 }
 
-@Composable
 /** Indices of the words read from the picture that the answer uses (words of three letters or more, common ones left out). */
 internal fun ctsLitWords(words: List<com.umutk.pulse.ai.OcrWordBox>?, answer: String): Set<Int> {
     if (words.isNullOrEmpty() || answer.isBlank()) return emptySet()
