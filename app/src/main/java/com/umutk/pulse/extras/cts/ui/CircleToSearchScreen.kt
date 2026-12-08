@@ -1451,7 +1451,9 @@ fun CircleToSearchScreen(
         // a tap on or near text stays the text's (it selects the word, with copy and the other text actions)
         val near = with(density) { 20.dp.toPx() } / t.scale
         if (instantWords?.sourceWords.orEmpty().any { w -> ix >= w.bounds.left - near && ix <= w.bounds.right + near && iy >= w.bounds.top - near && iy <= w.bounds.bottom + near }) return false
-        val box = com.umutk.pulse.extras.cts.utils.ObjectRegions.at(objectBoxes, ix.toInt(), iy.toInt())
+        // the rectangle the tap is in (card, picture, button) first, then a thing that stands out, then a square around the finger
+        val box = com.umutk.pulse.extras.cts.utils.ObjectRegions.rectAt(bmp, ix.toInt(), iy.toInt())
+            ?: com.umutk.pulse.extras.cts.utils.ObjectRegions.at(objectBoxes, ix.toInt(), iy.toInt())
             ?: android.graphics.Rect((ix.toInt() - half).coerceAtLeast(0), (iy.toInt() - half).coerceAtLeast(0),
                 (ix.toInt() + half).coerceAtMost(bmp.width), (iy.toInt() + half).coerceAtMost(bmp.height))
         if (box.width() < 4 || box.height() < 4) return false

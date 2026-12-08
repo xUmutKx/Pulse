@@ -82,6 +82,70 @@ object ObjectRegions {
         kept
     }.getOrDefault(emptyList())
 
+    /**
+     * The rectangle a tap lands in, like the phone's own Circle to Search: from the tapped point, the straight edges to the left, right,
+     * above and below are looked for (card borders, a picture's frame, a button's outline), and the smallest box whose four sides are
+     * really edges along their whole length is taken. A side may lie on the capture's border (a picture as wide as the screen).
+     * Returns the box in the capture's own pixels, or null when nothing rectangular holds the point.
+     */
+    fun rectAt(src: Bitmap, tx: Int, ty: Int): Rect? = runCatching {
+        if (src.width < 16 || src.height < 16) return null
+        val rw = 360
+        val sc = rw.toFloat() / src.width
+        val rh = max(16, (src.height * sc).toInt())
+        val small = Bitmap.createScaledBitmap(if (src.config == Bitmap.Config.HARDWARE) src.copy(Bitmap.Config.ARGB_8888, false) else src, rw, rh, true)
+        val px = IntArray(rw * rh); small.getPixels(px, 0, rw, 0, 0, rw, rh)
+        if (small !== src) small.recycle()
+        fun d(a: Int, b: Int) = abs(((a shr 16) and 0xFF) - ((b shr 16) and 0xFF)) + abs(((a shr 8) and 0xFF) - ((b shr 8) and 0xFF)) + abs((a and 0xFF) - (b and 0xFF))
+        val th = 36
+        // vertical edges (a change from column x to x+1) and horizontal ones (row y to y+1), widened by a pixel for slightly soft borders
+        val ev = BooleanArray(rw * rh); val eh = BooleanArray(rw * rh)
+        for (y in 0 until rh) for (x in 0 until rw) {
+            val i = y * rw + x
+            if (x + 1 < rw && d(px[i], px[i + 1]) > th) { ev[i] = true; ev[i + 1] = true }
+            if (y + 1 < rh && d(px[i], px[i + rw]) > th) { eh[i] = true; eh[i + rw] = true }
+        }
+        // prefix sums: down each column of ev, along each row of eh
+        val cs = IntArray(rw * (rh + 1)); for (x in 0 until rw) for (y in 0 until rh) cs[x * (rh + 1) + y + 1] = cs[x * (rh + 1) + y] + if (ev[y * rw + x]) 1 else 0
+        val rs = IntArray(rh * (rw + 1)); for (y in 0 until rh) for (x in 0 until rw) rs[y * (rw + 1) + x + 1] = rs[y * (rw + 1) + x] + if (eh[y * rw + x]) 1 else 0
+        fun colCov(c: Int, a: Int, b: Int): Float { val lo = a.coerceIn(0, rh); val hi = b.coerceIn(0, rh); if (hi <= lo) return 0f; return (cs[c * (rh + 1) + hi] - cs[c * (rh + 1) + lo]).toFloat() / (hi - lo) }
+        fun rowCov(r: Int, a: Int, b: Int): Float { val lo = a.coerceIn(0, rw); val hi = b.coerceIn(0, rw); if (hi <= lo) return 0f; return (rs[r * (rw + 1) + hi] - rs[r * (rw + 1) + lo]).toFloat() / (hi - lo) }
+        // a border is a line: edgy along it, smooth on at least one side of it (a photo's own texture is edgy everywhere and makes no sides)
+        fun cC(c: Int, a: Int, b: Int) = colCov(c, a, b) - min(if (c >= 3) colCov(c - 3, a, b) else 0f, if (c + 3 < rw) colCov(c + 3, a, b) else 0f)
+        fun rC(r: Int, a: Int, b: Int) = rowCov(r, a, b) - min(if (r >= 3) rowCov(r - 3, a, b) else 0f, if (r + 3 < rh) rowCov(r + 3, a, b) else 0f)
+        val x0 = (tx * sc).toInt().coerceIn(1, rw - 2); val y0 = (ty * sc).toInt().coerceIn(1, rh - 2)
+        val win = 10
+        // candidate sides: the nearest columns/rows with an edge running through the tap's height/width; the capture's border is one too
+        fun cands(range: IntProgression, ok: (Int) -> Boolean, border: Int): List<Int> {
+            val out = ArrayList<Int>(); var skip = -9
+            for (c in range) { if (out.size >= 7) break; if (abs(c - skip) <= 2) continue; if (ok(c)) { out += c; skip = c } }
+            out += border; return out
+        }
+        val lefts = cands(x0 - 2 downTo 0, { cC(it, y0 - win, y0 + win) >= .6f }, 0)
+        val rights = cands(x0 + 2 until rw, { cC(it, y0 - win, y0 + win) >= .6f }, rw - 1)
+        val tops = cands(y0 - 2 downTo 0, { rC(it, x0 - win, x0 + win) >= .6f }, 0)
+        val bottoms = cands(y0 + 2 until rh, { rC(it, x0 - win, x0 + win) >= .6f }, rh - 1)
+        val minW = rw * .08f; val minH = rh * .035f; val maxArea = rw * rh * .6f
+        var best: Rect? = null; var bestArea = Float.MAX_VALUE
+        for (l in lefts) for (r in rights) {
+            val w = r - l; if (w < minW) continue
+            for (t in tops) for (b in bottoms) {
+                val h = b - t; if (h < minH) continue
+                val area = w.toFloat() * h; if (area > maxArea || area >= bestArea) continue
+                if (w > h * 12 || h > w * 12) continue
+                val bl = l == 0; val br = r == rw - 1; val bt = t == 0; val bb = b == rh - 1
+                if ((if (bl) 1 else 0) + (if (br) 1 else 0) + (if (bt) 1 else 0) + (if (bb) 1 else 0) > 2) continue
+                val need = .55f
+                if (!bl && cC(l, t, b) < need) continue
+                if (!br && cC(r, t, b) < need) continue
+                if (!bt && rC(t, l, r) < need) continue
+                if (!bb && rC(b, l, r) < need) continue
+                best = Rect(l, t, r + 1, b + 1); bestArea = area
+            }
+        }
+        best?.let { Rect((it.left / sc).toInt(), (it.top / sc).toInt(), (it.right / sc).toInt().coerceAtMost(src.width), (it.bottom / sc).toInt().coerceAtMost(src.height)) }
+    }.getOrNull()
+
     /** The smallest box under a point, or null. */
     fun at(boxes: List<Rect>, x: Int, y: Int): Rect? = boxes.filter { it.contains(x, y) }.minByOrNull { it.width() * it.height() }
 }
