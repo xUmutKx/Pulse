@@ -304,9 +304,15 @@ open class ExtraToolActivity : ComponentActivity() {
             else -> return
         }
         val id = resources.getIdentifier(res, "drawable", packageName)
-        if (id == 0) return
         runCatching {
-            val bmp = android.graphics.BitmapFactory.decodeResource(resources, id, android.graphics.BitmapFactory.Options().apply { inSampleSize = 2 })
+            // the icon of the tool's launcher entry that is switched on (the icon set picked for it: glass, colours...), else its own picture;
+            // vector pictures are drawn into a bitmap too (BitmapFactory read them as nothing, so Office and Studio showed Pulse's logo)
+            val pm = packageManager
+            val entry = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(packageName), 0)
+                .firstOrNull { it.activityInfo.targetActivity?.endsWith("ExtraToolActivity") == true && routeOf(Intent().setClassName(packageName, it.activityInfo.name)) == route }
+            val dr = entry?.loadIcon(pm) ?: (if (id != 0) androidx.core.content.ContextCompat.getDrawable(this, id) else null) ?: return
+            val bmp = android.graphics.Bitmap.createBitmap(192, 192, android.graphics.Bitmap.Config.ARGB_8888)
+            dr.setBounds(0, 0, 192, 192); dr.draw(android.graphics.Canvas(bmp))
             @Suppress("DEPRECATION") setTaskDescription(android.app.ActivityManager.TaskDescription(label, bmp))
         }
     }
