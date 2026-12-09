@@ -239,7 +239,9 @@ fun StudioScreen(back: () -> Unit, app: String = "") {
     // Back always walks the same steps as the house button, and on the Studio's own start page it leaves at once
     androidx.activity.compose.BackHandler(true) { home() }
     // a file left open when the Studio was closed is not opened again the next time (Back landed on that editor's page, not out)
-    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { if ((c as? android.app.Activity)?.isFinishing != false) { if (StudioFile.isOpen) StudioFile.close(); CraftView.full = false } } }
+    // (the page's context can be a themed wrapper of the activity: it is unwrapped, or every rebuild of the page, e.g. a change of look, closed the file just opened from the gallery)
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { var a: Context? = c; while (a is android.content.ContextWrapper && a !is android.app.Activity) a = a.baseContext
+        if ((a as? android.app.Activity)?.isFinishing == true) { if (StudioFile.isOpen) StudioFile.close(); CraftView.full = false } } }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         val u = StudioFile.uri
         when {
