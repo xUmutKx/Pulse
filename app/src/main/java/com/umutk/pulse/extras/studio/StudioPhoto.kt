@@ -81,6 +81,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.umutk.pulse.tr
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -331,6 +332,7 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
     var textAt by remember { mutableStateOf<Offset?>(null) }
     var penErase by remember { mutableStateOf(false) }
     var newDlg by remember { mutableStateOf(false) }
+    var adjDlg by remember { mutableStateOf<PhotoAdjust.A?>(null) }
     var sizeDlg by remember { mutableStateOf(false) }
 
     val d = doc
@@ -457,7 +459,7 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
             CrItem(tr("Flip vertical", "Dikey çevir"), "arrow-left-right") { both(tr("Flip", "Çevir")) { transform(it, Matrix().apply { preScale(1f, -1f) }) } },
             CrItem(tr("Image size…", "Görüntü boyutu…"), "scan-line") { sizeDlg = true },
             CrItem(tr("Crop", "Kırp"), "crop", enabled = crop != null) { applyCrop() },
-        )),
+        ) + PhotoAdjust.ALL.filter { !it.filter }.map { a -> CrItem(tr(a.en, a.tr) + if (a.ps.isEmpty()) "" else "…", a.icon) { if (a.ps.isEmpty()) runFx(tr(a.en, a.tr)) { PhotoAdjust.apply(it, a.key, FloatArray(0)) } else adjDlg = a } }),
         CrMenu(tr("Layer", "Katman"), listOf(
             CrItem(tr("New layer", "Yeni katman"), "plus") { d.addLayer() },
             CrItem(tr("Duplicate layer", "Katmanı çoğalt"), "copy") { d.duplicate() },
@@ -481,7 +483,8 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
             },
         )),
         CrMenu(tr("Filter", "Filtre"), CLASSIC.map { (k, n) -> CrItem(tr(n.first, n.second), "sparkles") { runFx(tr(n.first, n.second)) { classic(it, k) } } } +
-            PhotoCraftFx.ALL.map { f -> CrItem(tr(f.en, f.tr), "wand") { runFx(tr(f.en, f.tr)) { PhotoCraftFx.apply(it, f.key, 4096).mut() } } }),
+            PhotoCraftFx.ALL.map { f -> CrItem(tr(f.en, f.tr), "wand") { runFx(tr(f.en, f.tr)) { PhotoCraftFx.apply(it, f.key, 4096).mut() } } } +
+            PhotoAdjust.ALL.filter { it.filter }.map { a -> CrItem(tr(a.en, a.tr) + "…", a.icon) { adjDlg = a } }),
         CrMenu(tr("View", "Görünüm"), listOf(
             CrItem(tr("Zoom in", "Yakınlaştır"), "zoom-in") { zoom = (zoom * 1.5f).coerceAtMost(32f) },
             CrItem(tr("Zoom out", "Uzaklaştır"), "minus") { zoom = (zoom / 1.5f).coerceAtLeast(.1f) },
@@ -502,6 +505,19 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
         Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             CrText(pal, tr("Apply", "Uygula"), primary = true, icon = "check") { applyAdj() }
             CrText(pal, tr("Reset", "Sıfırla"), icon = "undo-2") { aB = 0f; aC = 0f; aS = 0f; aH = 0f; aW = 0f }
+        }
+        // the rest of Image > Adjustments and the Filter menu, each with its own window
+        PhotoAdjust.ALL.chunked(2).forEach { row ->
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                row.forEach { a ->
+                    Row(Modifier.weight(1f).clip(RoundedCornerShape(pal.round.coerceAtMost(8.dp))).background(pal.field).clickable { if (a.ps.isEmpty()) runFx(tr(a.en, a.tr)) { PhotoAdjust.apply(it, a.key, FloatArray(0)) } else adjDlg = a }
+                        .padding(horizontal = 8.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                        CrIcon(a.icon, pal.dim, 16.dp); Spacer(Modifier.width(6.dp))
+                        Text(tr(a.en, a.tr), color = pal.text, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
         }
     }
     val layersTab = CrTab("layers", tr("Layers", "Katmanlar")) {
@@ -812,6 +828,7 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
             }
         }
     }
+    adjDlg?.let { a -> AdjustDialog(pal, a, d.target(), { adjDlg = null }) { vals -> adjDlg = null; runFx(tr(a.en, a.tr)) { PhotoAdjust.apply(it, a.key, vals) } } }
     if (newDlg) NewCanvasDialog(pal, { newDlg = false }) { w, h, col -> newDlg = false; StudioFile.newBlank(w, h, col); onNew() }
     if (sizeDlg) {
         var pct by remember { mutableFloatStateOf(100f) }
@@ -924,6 +941,34 @@ internal fun NewFilmDialog(pal: CraftPal, dismiss: () -> Unit, create: (String) 
         Row(Modifier.padding(top = 12.dp)) {
             Spacer(Modifier.weight(1f))
             CrText(pal, tr("Choose video", "Video seç"), primary = true, icon = "file-plus") { create(frames[sel].first) }
+        }
+    }
+}
+
+/** one adjustment's window: its sliders over a small live preview of the layer */
+@Composable
+internal fun AdjustDialog(pal: CraftPal, a: PhotoAdjust.A, src: Bitmap, dismiss: () -> Unit, apply: (FloatArray) -> Unit) {
+    val vals = remember(a.key) { mutableStateListOf(*a.ps.map { it.def }.toTypedArray()) }
+    val small = remember(src) { val k = min(1f, 360f / max(src.width, src.height)); if (k < 1f) Bitmap.createScaledBitmap(src, max(1, (src.width * k).toInt()), max(1, (src.height * k).toInt()), true) else src }
+    val prev by produceState<Bitmap?>(null, a.key, vals.toList()) {
+        delay(60)
+        // blur sizes are in pixels of the page: the preview's are made smaller in the same measure
+        val k = small.width.toFloat() / src.width
+        val v = FloatArray(vals.size) { i -> if (a.filter && a.ps[i].en in setOf("Radius", "Distance")) max(a.ps[i].min.coerceAtMost(.5f), vals[i] * k) else vals[i] }
+        value = withContext(Dispatchers.Default) { runCatching { PhotoAdjust.apply(small, a.key, v) }.getOrNull() } ?: value
+    }
+    CrDialog(pal, tr(a.en, a.tr), dismiss) {
+        Box(Modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(pal.round)).background(pal.canvas), contentAlignment = Alignment.Center) {
+            val b = prev ?: small
+            Image(remember(b) { b.asImageBitmap() }, null, Modifier.fillMaxSize().padding(6.dp), contentScale = ContentScale.Fit)
+        }
+        a.ps.forEachIndexed { i, p ->
+            CrSlider(pal, tr(p.en, p.tr), vals[i], p.min..p.max, { if (p.max - p.min <= 4f) String.format("%.2f", it) else it.toInt().toString() }) { vals[i] = it }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+            CrText(pal, tr("Reset", "Sıfırla"), icon = "undo-2") { a.ps.forEachIndexed { i, p -> vals[i] = p.def } }
+            CrText(pal, tr("Cancel", "Vazgeç"), icon = "x") { dismiss() }
+            CrText(pal, "OK", primary = true, icon = "check") { apply(vals.toFloatArray()) }
         }
     }
 }
