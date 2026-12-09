@@ -714,13 +714,47 @@ internal fun ctsJoinBits(t: String): String {
 
 /** The answer in Pulse's own letters on black: a loading bar until the first words come, paragraphs after; long answers fold until opened. */
 @Composable
-internal fun CtsAnswerText(text: String, tall: Boolean) {
+internal fun CtsAnswerText(text: String, tall: Boolean, thumb: androidx.compose.ui.graphics.ImageBitmap? = null) {
     if (text.isEmpty()) {
         androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 18.dp), color = Color.White, trackColor = Color(0xFF262626))
         return
     }
     var open by remember(text.take(60), tall) { mutableStateOf(tall) }
     val shown = remember(text) { ctsHighlighted(text) }
+    // the picture asked about: a small photo at the top left, the first lines of the answer run beside it, the lines under it take the whole width
+    if (thumb != null) {
+        val style = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 15.sp, lineHeight = 22.sp)
+        val tm = androidx.compose.ui.text.rememberTextMeasurer()
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 14.dp).padding(bottom = 14.dp)) {
+            val d = androidx.compose.ui.platform.LocalDensity.current
+            val tw = 76.dp
+            val th = (tw * (thumb.height.toFloat() / thumb.width.coerceAtLeast(1))).coerceIn(52.dp, 110.dp)
+            val gap = 10.dp
+            val sideW = with(d) { (maxWidth - tw - gap).roundToPx() }.coerceAtLeast(1)
+            val thPx = with(d) { th.toPx() }
+            val cut = remember(shown, sideW, thPx) {
+                val r = tm.measure(shown, style, constraints = androidx.compose.ui.unit.Constraints(maxWidth = sideW))
+                var last = -1
+                for (i in 0 until r.lineCount) if (r.getLineTop(i) < thPx - 4f) last = i
+                (if (last < 0) 0 else r.getLineEnd(last)).coerceIn(0, shown.length) to (last + 1)
+            }
+            val head = shown.subSequence(0, cut.first)
+            var restStart = cut.first
+            while (restStart < shown.length && shown[restStart].isWhitespace()) restStart++
+            val rest = shown.subSequence(restStart, shown.length)
+            androidx.compose.foundation.text.selection.SelectionContainer {
+                Column {
+                    Row {
+                        androidx.compose.foundation.Image(thumb, null, Modifier.width(tw).height(th).clip(RoundedCornerShape(10.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                        Spacer(Modifier.width(gap))
+                        Text(head, style = style, modifier = Modifier.weight(1f))
+                    }
+                    if (rest.isNotEmpty()) Text(rest, style = style, maxLines = if (open) Int.MAX_VALUE else (10 - cut.second).coerceAtLeast(2), overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth())
+                }
+            }
+        }
+        return
+    }
     androidx.compose.foundation.text.selection.SelectionContainer {
         Text(shown, color = Color.White, fontSize = 15.sp, lineHeight = 22.sp, maxLines = if (open) Int.MAX_VALUE else 10, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 14.dp).padding(bottom = 14.dp))
@@ -886,16 +920,16 @@ internal fun rememberOwnAnswer(enabled: Boolean, q: String, found: String): Stri
 
 /** The AI box's body: the read answer, else Pulse's own (the phone's model), else a quiet "no answer" with a retry. */
 @Composable
-internal fun CtsAiBody(ans: CtsAnswer, q: String, found: String, tall: Boolean, onRetry: () -> Unit) {
+internal fun CtsAiBody(ans: CtsAnswer, q: String, found: String, tall: Boolean, thumb: androidx.compose.ui.graphics.ImageBitmap? = null, onRetry: () -> Unit) {
     val own = rememberOwnAnswer(ans.failed, q, found)
     when {
         !ans.failed -> {
-            CtsAnswerText(ans.text, tall)
+            CtsAnswerText(ans.text, tall, thumb)
             // still writing: a thin bar under the words until the answer stops growing
             if (ans.text.isNotEmpty() && !ans.done) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(bottom = 10.dp).height(2.dp), color = Color.White, trackColor = Color(0xFF262626))
             CtsSources(ans.sources)
         }
-        own != null -> CtsAnswerText(own, tall)
+        own != null -> CtsAnswerText(own, tall, thumb)
         else -> Row(Modifier.fillMaxWidth().clickable { onRetry() }.padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(tr("No answer", "Cevap yok"), color = Color(0xFF9AA0A6), fontSize = 14.sp, modifier = Modifier.weight(1f))
             CIc("redo", Color(0xFF9AA0A6), 18.dp)

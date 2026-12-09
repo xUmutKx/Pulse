@@ -427,21 +427,9 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
                     delay(1500)
                 }
             }
-            // the picture on top (small, the words the answer uses lit on it), then the answer over the whole width
-            run {
-                Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(bottom = 10.dp), contentAlignment = Alignment.Center) { Box(Modifier.heightIn(max = 150.dp).aspectRatio(bmp.width.toFloat() / bmp.height.coerceAtLeast(1))) {
-                    Image(bmp.asImageBitmap(), null, Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.FillBounds)
-                    androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
-                        val sx = size.width / bmp.width; val sy = size.height / bmp.height
-                        if (aiTall) for (i in lit) {
-                            val b = (pictureWords ?: return@Canvas)[i].box
-                            drawRoundRect(Color(0x66FFD400), topLeft = androidx.compose.ui.geometry.Offset(b.left * sx, b.top * sy),
-                                size = androidx.compose.ui.geometry.Size(b.width() * sx, b.height() * sy), cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()))
-                        }
-                    }
-                }
-            } }
-            CtsAiBody(ans, q, (pictureWords?.joinToString(" ") { it.text }?.take(700)?.let { if (it.isBlank()) "" else (if (turkish) "Resimdeki yazı: " else "Text in the picture: ") + it + "\n" }.orEmpty()) + seen, aiTall) { retry++; aiView?.url?.let { u -> aiView?.loadUrl(u) } }
+            // the picture is a small photo at the answer's top left (the answer's lines run beside it); no second big picture here
+            val thumbBmp = remember(bmp) { bmp.asImageBitmap() }
+            CtsAiBody(ans, q, (pictureWords?.joinToString(" ") { it.text }?.take(700)?.let { if (it.isBlank()) "" else (if (turkish) "Resimdeki yazı: " else "Text in the picture: ") + it + "\n" }.orEmpty()) + seen, aiTall, thumbBmp) { retry++; aiView?.url?.let { u -> aiView?.loadUrl(u) } }
             if (ans.text.isNotEmpty()) CtsFollowUps(q, ans.text, turkish, makeWeb)
         }
         // what Lens finds for the same picture
