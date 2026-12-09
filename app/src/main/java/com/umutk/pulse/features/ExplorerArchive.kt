@@ -1226,7 +1226,7 @@ object FilesPrefs {
     /** The ⋮ menu of a file: its actions in order, each "key" (an icon), "key:w" (a word in the list under the icons); an action not in the list is hidden. */
     var menuActs by mutableStateOf(MENU_DEFAULT)
     // two rows of six icons, the rest as words under them
-    const val MENU_DEFAULT = "cut,copy,rename,delete,archive,info,share,openWith,code,hide,moveLocked,private,saveAs:w,lock:w,shortcut:w,bookmark:w,secure:w"
+    const val MENU_DEFAULT = "cut,copy,rename,delete,archive,info,share,openWith,code,hide,moveLocked,private,lock:w,shortcut:w,bookmark:w,secure:w"
     /** Every action the menu can hold: the defaults above and ten more that are off at first (Settings > File menu). */
     val MENU_ALL = listOf("cut", "copy", "rename", "delete", "archive", "info", "shortcut", "bookmark", "share", "openWith", "saveAs", "secure", "code",
         "copyPath", "copyName", "duplicate", "hide", "lock", "moveLocked", "checksum", "touch", "intoFolder", "useAs", "calcSize", "openParent", "private")
@@ -1305,6 +1305,10 @@ object FilesPrefs {
                     else (old + if (old.none { it.substringBefore(':') == "private" }) listOf("private") else emptyList()).joinToString(",")
                 out.also { p.edit().putString("ex_menuacts", it).putBoolean("ex_menu_v4", true).apply() }
             }
+        }.let { m ->
+            // once: "Save as" leaves the menu (the user adds it back in Settings > File menu)
+            if (p.getBoolean("ex_menu_v5", false)) m else m.split(',').filter { it.isNotBlank() && it.substringBefore(':') != "saveAs" }.joinToString(",")
+                .also { p.edit().putString("ex_menuacts", it).putBoolean("ex_menu_v5", true).apply() }
         }
         thumbs = p.getBoolean("ex_thumbs", true); previews = p.getBoolean("ex_prev", true); binary = p.getBoolean("ex_bin", false); dateFmt = p.getInt("ex_datefmt", 0); folderSize = p.getBoolean("ex_fold_size", true); folderDate = p.getBoolean("ex_fold_date", true); fileSize = p.getBoolean("ex_file_size", true); fileDate = p.getBoolean("ex_file_date", true); infoCount = p.getBoolean("ex_info_count", true)
         foldersFirst = p.getBoolean("ex_ff", true); openAsk = p.getBoolean("ex_ask", false); secure = p.getBoolean("ex_secure", false); openRecent = p.getBoolean("ex_openrecent", false); storageInfo = p.getBoolean("ex_sinfo", true)
@@ -1706,7 +1710,7 @@ private fun archiveExtractEachTree(
     return if (errors.isEmpty()) summary else "$summary · ${errors.take(3).joinToString("; ")}"
 }
 
-/** The editor of a file's ⋮ menu (Settings > File menu, and "Edit menu" at the end of the menu itself): each action as an icon, a word or hidden, and its place. */
+/** The editor of a file's ⋮ menu (Settings > File menu): each action as an icon, a word or hidden, and its place. */
 @Composable
 internal fun ExMenuEditor() {
     val fp = FilesPrefs
@@ -1740,7 +1744,7 @@ internal fun ExMenuEditor() {
                 text = { Column {
                     listOf(tr("Icon", "Simge"), tr("Word", "Yazı"), tr("Hidden", "Gizli")).forEachIndexed { i, n ->
                         Row(Modifier.fillMaxWidth().clickable { write(i); editing = null }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            androidx.compose.material3.RadioButton(m == i, null); Spacer(Modifier.width(10.dp)); Text(n, color = T.text, fontSize = 14.sp)
+                            com.umutk.pulse.PRadio(m == i) { write(i); editing = null }; Spacer(Modifier.width(10.dp)); Text(n, color = T.text, fontSize = 14.sp)
                         }
                     }
                     if (m != 2) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

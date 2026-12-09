@@ -1499,9 +1499,6 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                             if (icons.isNotEmpty()) Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(1.dp).background(st.sub.copy(alpha = .25f)))
                             words.forEach { (k, _, act) -> ThemedMenuItem(FilesPrefs.menuName(k), { menuOf = null; act() }, leading = { ExIcon(FilesPrefs.menuIcon(k), st.sub, 18.dp) }) }
                         }
-                        // the menu's own editor, from inside it
-                        Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(1.dp).background(st.sub.copy(alpha = .25f)))
-                        ThemedMenuItem(tr("Edit menu", "Menüyü düzenle"), { menuOf = null; ExMenuEdit.open = true }, leading = { ExIcon("edit", st.sub, 18.dp) })
                     }
                     // every archive job in one place: compress, and for an archive open / extract / add / info, for a split file join the parts
                     ThemedMenu(archiveOpen, { archiveOpen = false }) {
