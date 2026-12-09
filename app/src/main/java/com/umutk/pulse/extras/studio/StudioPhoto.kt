@@ -66,6 +66,11 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
@@ -152,6 +157,20 @@ internal class PhotoDoc(base: Bitmap) {
     fun setBoth(b: Bitmap, p: Bitmap) { val keep = layers[0]; keep.bmp = b.mut(); val top = PLayer(layers.getOrNull(1)?.name ?: "Layer 1", p.mut()); layers.clear(); layers.add(keep); layers.add(top); active = 1; rev++ }
 
     fun addLayer() { pushOrder("New layer"); made++; layers.add(active + 1, PLayer("Layer $made", Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888))); active += 1; rev++ }
+    /** a picture pasted in as a new layer, centred on the page */
+    fun addPicture(name: String, b: Bitmap) {
+        pushOrder("Paste"); made++
+        val l = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val k = min(1f, min(w.toFloat() / b.width, h.toFloat() / b.height))
+        val bw = b.width * k; val bh = b.height * k
+        android.graphics.Canvas(l).drawBitmap(b, null, RectF((w - bw) / 2f, (h - bh) / 2f, (w + bw) / 2f, (h + bh) / 2f), Paint(Paint.FILTER_BITMAP_FLAG))
+        layers.add(active + 1, PLayer(name, l)); active += 1; rev++
+    }
+    /** the active layer moved by [dx],[dy] pixels */
+    fun nudge(dx: Int, dy: Int) {
+        val o = cur.bmp; val n = Bitmap.createBitmap(o.width, o.height, Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(n).drawBitmap(o, dx.toFloat(), dy.toFloat(), null); cur.bmp = n; rev++
+    }
     fun duplicate() { pushOrder("Duplicate"); val l = cur; layers.add(active + 1, PLayer(l.name + " copy", l.bmp.copy(Bitmap.Config.ARGB_8888, true)).also { it.alpha = l.alpha }); active += 1; rev++ }
     fun deleteLayer() {
         if (layers.size <= 1) return
@@ -260,6 +279,9 @@ private fun flood(ref: IntArray, w: Int, h: Int, x0: Int, y0: Int, tol: Int): Bo
 private val SWATCHES = listOf(0xFF000000, 0xFFFFFFFF, 0xFF7F7F7F, 0xFFC3C3C3, 0xFFED1C24, 0xFFFF7F27, 0xFFFFF200, 0xFF22B14C,
     0xFF00A2E8, 0xFF3F48CC, 0xFFA349A4, 0xFFFFAEC9, 0xFFB97A57, 0xFFB5E61D, 0xFF99D9EA, 0xFF7092BE).map { Color(it) }
 
+/** what Ctrl+C / Ctrl+X keep for Ctrl+V */
+internal object PhotoClip { var bmp: Bitmap? = null }
+
 @Composable
 internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: () -> Unit, onNew: () -> Unit) {
     val c = LocalContext.current
@@ -298,6 +320,7 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
     val pts = remember { mutableStateListOf<Offset>() }
     var crop by remember { mutableStateOf<Pair<Offset, Offset>?>(null) }
     var textAt by remember { mutableStateOf<Offset?>(null) }
+    var penErase by remember { mutableStateOf(false) }
     var newDlg by remember { mutableStateOf(false) }
     var sizeDlg by remember { mutableStateOf(false) }
 
@@ -344,12 +367,12 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE; strokeWidth = brush; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
             color = fg.copy(alpha = opacity).toArgb()
-            if (tool == "eraser") { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT); color = android.graphics.Color.argb((opacity * 255).toInt(), 0, 0, 0) }
+            if (tool == "eraser" || penErase) { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT); color = android.graphics.Color.argb((opacity * 255).toInt(), 0, 0, 0) }
         }
         val path = android.graphics.Path(); path.moveTo(pts[0].x, pts[0].y)
         if (pts.size == 1) path.lineTo(pts[0].x + .1f, pts[0].y)
         for (i in 1 until pts.size) { val a = pts[i - 1]; val b = pts[i]; path.quadTo(a.x, a.y, (a.x + b.x) / 2, (a.y + b.y) / 2) }
-        d.push(if (tool == "eraser") tr("Eraser", "Silgi") else tr("Brush", "Fırça"))
+        d.push(if (tool == "eraser" || penErase) tr("Eraser", "Silgi") else tr("Brush", "Fırça"))
         android.graphics.Canvas(t).drawPath(path, p); pts.clear(); d.bump()
     }
     fun commitShape() {
@@ -559,11 +582,66 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
         }
     }
 
+    fun selRect(): android.graphics.Rect? = crop?.let { (a, b) ->
+        android.graphics.Rect(min(a.x, b.x).toInt().coerceIn(0, d.w), min(a.y, b.y).toInt().coerceIn(0, d.h), max(a.x, b.x).toInt().coerceIn(0, d.w), max(a.y, b.y).toInt().coerceIn(0, d.h))
+    }?.takeIf { it.width() > 0 && it.height() > 0 }
+    fun copySel(): Boolean {
+        val r = selRect(); val t = d.target()
+        PhotoClip.bmp = if (r != null) Bitmap.createBitmap(t, r.left, r.top, r.width(), r.height()) else t.copy(Bitmap.Config.ARGB_8888, false)
+        return true
+    }
+    fun clearSel() {
+        val r = selRect(); d.push(tr("Clear", "Temizle"))
+        if (r != null) android.graphics.Canvas(d.target()).drawRect(android.graphics.RectF(r), Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) })
+        else d.target().eraseColor(android.graphics.Color.TRANSPARENT)
+        d.bump()
+    }
+    fun paste() {
+        PhotoClip.bmp?.let { d.addPicture(tr("Pasted", "Yapıştırılan"), it); return }
+        val cm = c.getSystemService(android.content.ClipboardManager::class.java)
+        val uri = runCatching { cm?.primaryClip?.getItemAt(0)?.uri }.getOrNull() ?: return
+        scope.launch {
+            val b = withContext(Dispatchers.IO) { runCatching { c.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) } }.getOrNull() }
+            if (b != null) d.addPicture(tr("Pasted", "Yapıştırılan"), b)
+        }
+    }
+    fun onKey(e: androidx.compose.ui.input.key.KeyEvent): Boolean {
+        if (textAt != null || e.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) return false
+        val ctrl = e.isCtrlPressed; val sh = e.isShiftPressed
+        val step = if (sh) 10 else 1
+        fun nudge(x: Int, y: Int): Boolean { d.push(tr("Move", "Taşı")); d.nudge(x, y); return true }
+        return when (e.key) {
+            Key.Z -> if (ctrl) { if (sh) d.redo() else d.undo(); true } else false
+            Key.Y -> if (ctrl) { d.redo(); true } else false
+            Key.A -> if (ctrl) { tool = "marquee"; crop = Offset.Zero to Offset(d.w.toFloat(), d.h.toFloat()); true } else false
+            Key.D -> if (ctrl) { crop = null; true } else false
+            Key.S -> if (ctrl) { export(true); true } else false
+            Key.C -> if (ctrl) copySel() else false
+            Key.X -> if (ctrl) { copySel(); clearSel(); true } else false
+            Key.V -> if (ctrl) { paste(); true } else false
+            Key.J -> if (ctrl) { d.duplicate(); true } else false
+            Key.N -> if (ctrl && sh) { d.addLayer(); true } else false
+            Key.Delete, Key.Backspace -> { clearSel(); true }
+            Key.Escape -> if (crop != null) { crop = null; true } else false
+            Key.DirectionLeft -> nudge(-step, 0)
+            Key.DirectionRight -> nudge(step, 0)
+            Key.DirectionUp -> nudge(0, -step)
+            Key.DirectionDown -> nudge(0, step)
+            Key.LeftBracket -> { brush = (brush - 2f).coerceAtLeast(1f); true }
+            Key.RightBracket -> { brush = (brush + 2f).coerceAtMost(400f); true }
+            Key.B -> if (!ctrl) { tool = "brush"; true } else false
+            Key.E -> if (!ctrl) { tool = "eraser"; true } else false
+            Key.M -> if (!ctrl) { tool = "marquee"; true } else false
+            else -> false
+        }
+    }
+
     val k = toolKey.entries.firstOrNull { it.value == tool }?.key
     CraftShell(
         pal, "PhotoCraft", (StudioFile.name.ifBlank { tr("Untitled", "Adsız") }) + "  ${d.w}×${d.h}", menus, onHome,
         undo = { d.undo() }, canUndo = d.canUndo, redo = { d.redo() }, canRedo = d.canRedo,
         actions = { CrBtn(pal, "save") { export(true) } },
+        keys = { onKey(it) },
         rail = {
             sections.forEachIndexed { si, sec ->
                 if (si > 0) Box(Modifier.padding(vertical = 3.dp).width(26.dp).height(1.dp).background(pal.border))
@@ -614,6 +692,9 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
         Canvas(Modifier.fillMaxSize().pointerInput(d, tool) {
             awaitEachGesture {
                 val first = awaitFirstDown(requireUnconsumed = false)
+                // the S Pen's side button (or the pen's eraser end) rubs out while held
+                penErase = first.type == androidx.compose.ui.input.pointer.PointerType.Eraser ||
+                    (first.type == androidx.compose.ui.input.pointer.PointerType.Stylus && (currentEvent.buttons.isPrimaryPressed || currentEvent.buttons.isSecondaryPressed))
                 fun img(p: Offset): Offset { val (o, s) = geo(size.width.toFloat(), size.height.toFloat()); return (p - o) / s }
                 var multi = false
                 val drawTool = tool != "hand"
@@ -673,7 +754,7 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
                     if (pts.isNotEmpty()) when (tool) {
                         "brush", "eraser" -> {
                             val path = androidx.compose.ui.graphics.Path().apply { moveTo(pts[0].x, pts[0].y); for (i in 1 until pts.size) lineTo(pts[i].x, pts[i].y); if (pts.size == 1) lineTo(pts[0].x + .1f, pts[0].y) }
-                            drawPath(path, if (tool == "eraser") Color.White.copy(alpha = .6f) else col, style = Stroke(brush, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                            drawPath(path, if (tool == "eraser" || penErase) Color.White.copy(alpha = .6f) else col, style = Stroke(brush, cap = StrokeCap.Round, join = StrokeJoin.Round))
                         }
                         "line" -> if (pts.size > 1) drawLine(col, pts[0], pts[1], brush, StrokeCap.Round)
                         "rect", "ellipse" -> if (pts.size > 1) {

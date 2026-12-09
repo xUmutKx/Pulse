@@ -4,6 +4,10 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.focusable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -290,6 +294,7 @@ internal fun CraftShell(
     groups: List<List<CrTab>> = emptyList(),
     status: String = "",
     bottom: (@Composable () -> Unit)? = null,
+    keys: ((androidx.compose.ui.input.key.KeyEvent) -> Boolean)? = null,
     canvas: @Composable BoxScope.() -> Unit,
 ) {
     val land = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
@@ -313,7 +318,9 @@ internal fun CraftShell(
     )
     val all = if (menus.any { it.title == viewTitle }) menus.map { if (it.title == viewTitle) CrMenu(it.title, it.items + viewItems.filter { v -> it.items.none { x -> x.label == v.label } }) else it } else menus + CrMenu(viewTitle, viewItems)
 
-    Column(Modifier.fillMaxSize().background(pal.app)) {
+    val keyFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    if (keys != null) LaunchedEffect(Unit) { runCatching { keyFocus.requestFocus() } }
+    Column(Modifier.fillMaxSize().background(pal.app).then(if (keys != null) Modifier.focusRequester(keyFocus).focusable().onPreviewKeyEvent { keys(it) } else Modifier)) {
         // menu bar
         Row(Modifier.fillMaxWidth().height(42.dp).background(pal.bar).padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             CrBtn(pal, "house") { onHome() }
