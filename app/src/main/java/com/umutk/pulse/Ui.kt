@@ -393,7 +393,11 @@ private val FC_PIC = mapOf("processes" to "processes", "performance" to "perform
     "services" to "services", "apps" to "apps", "download" to "download", "folder" to "files", "office" to "office", "recycle" to "recycle", "phone" to "device",
     "heart" to "health", "run" to "terminal", "settings" to "settings")
 
-private val FC_NAMED = mapOf("extraYtx" to "ytx", "extraCts" to "cts", "extraOffice" to "office", "extraLocalSend" to "localsend", "extraKeyboard" to "keyboard", "extraPalette" to "palette", "extraBlackOut" to "blackout", "extraIsland" to "island", "extraFiles" to "files", "extraPhotos" to "photos", "extraCalendar" to "calendar", "extraContacts" to "contacts", "extraPaint" to "paint", "extraArtCraft" to "artcraft",
+/** The extra apps that wear a many-colour gradient picture (fc_x_*.xml): one main colour and two or three accents. */
+val FC_GRADIENT = mapOf("extraClock" to "x_clock", "tool_clock" to "x_clock", "extraOffice" to "x_office", "tool_office" to "x_office", "extraStudio" to "x_studio", "extraGameHub" to "x_gamehub",
+    "extraCalculator" to "x_calc", "extraEbook" to "x_book", "extraCode" to "x_code", "extraAi" to "x_ai")
+
+private val FC_NAMED = FC_GRADIENT + mapOf("extraYtx" to "ytx", "extraCts" to "cts", "extraLocalSend" to "localsend", "extraKeyboard" to "keyboard", "extraPalette" to "palette", "extraBlackOut" to "blackout", "extraIsland" to "island", "extraFiles" to "files", "extraPhotos" to "photos", "extraCalendar" to "calendar", "extraContacts" to "contacts", "extraPaint" to "paint", "extraArtCraft" to "artcraft",
     "extraMusic" to "music", "extraVideo" to "video", "extraWhiteNoise" to "whitenoise", "extraVoice" to "voice", "extraNotes" to "notes", "extraWeather" to "weather", "extraMessages" to "messages",
     "extraLauncher" to "launcher", "extraScreenRec" to "screenrec", "extraNotifHist" to "notifhist", "extraLocalSend" to "localsend", "extraStore" to "store")
 

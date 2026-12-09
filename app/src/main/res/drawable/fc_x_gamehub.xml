@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Game Hub: indigo controller, white d-pad, green red yellow blue buttons (a Fluent colour style picture: one main gradient and accent colours) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="48dp" android:height="48dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M7.2,5.5 H16.8 C19,5.5 20.4,7 20.8,9.2 L21.9,15.8 C22.3,18 20.9,19.5 19.2,19.5 C18.3,19.5 17.6,19 17,18.3 L15.2,16 H8.8 L7,18.3 C6.4,19 5.7,19.5 4.8,19.5 C3.1,19.5 1.7,18 2.1,15.8 L3.2,9.2 C3.6,7 5,5.5 7.2,5.5 Z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="3" android:startY="5" android:endX="21" android:endY="20"><item android:offset="0.00" android:color="#FF8C7BFF" /><item android:offset="0.50" android:color="#FF5B3DF5" /><item android:offset="1.00" android:color="#FF2E1A9E" /></gradient></aapt:attr></path>
+    <path android:fillColor="#FFFFFFFF" android:pathData="M7,9 H8.4 V10.6 H10 V12 H8.4 V13.6 H7 V12 H5.4 V10.6 H7 Z" />
+    <path android:fillColor="#FF34D058" android:pathData="M16,8.4 A1.05,1.05 0 1 1 16,10.5 A1.05,1.05 0 1 1 16,8.4 Z" />
+    <path android:fillColor="#FFFF4D5E" android:pathData="M18.1,10.5 A1.05,1.05 0 1 1 18.1,12.6 A1.05,1.05 0 1 1 18.1,10.5 Z" />
+    <path android:fillColor="#FF4FC3FF" android:pathData="M13.9,10.5 A1.05,1.05 0 1 1 13.9,12.6 A1.05,1.05 0 1 1 13.9,10.5 Z" />
+    <path android:fillColor="#FFFFC83D" android:pathData="M16,12.6 A1.05,1.05 0 1 1 16,14.7 A1.05,1.05 0 1 1 16,12.6 Z" />
+</vector>

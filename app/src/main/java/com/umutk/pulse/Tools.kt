@@ -74,6 +74,7 @@ fun SubScreen(id: String, back: () -> Unit) {
         (id == "health") && (BuildConfig.APP_HEALTH || BuildConfig.APP_CORE) -> HealthScreen(back)
         (id == "qr") && (BuildConfig.APP_CORE) -> { com.umutk.pulse.features.QrPage(back) }
         (id == "toolkit") && (BuildConfig.APP_CORE) -> { androidx.activity.compose.BackHandler { back() }; com.umutk.pulse.features.ToolkitPage() }
+        (id == "downloads") && (BuildConfig.APP_CORE) -> { androidx.activity.compose.BackHandler { back() }; com.umutk.pulse.features.DownloadsPage() }
         // the App lock page: opened from the More menu and the Extra apps group (it had no route, so it showed a blank screen)
         (id == "applock") && (BuildConfig.APP_CORE) -> { androidx.activity.compose.BackHandler { back() }; com.umutk.pulse.features.AppLockPage() }
         // Series and movies as a screen of its own (YTXTube's card opens it): not the downloads page with a window over it
