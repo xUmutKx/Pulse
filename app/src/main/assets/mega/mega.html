@@ -40038,13 +40038,13 @@ const Voxel={
  btnApply(){const on=this.optGet().btn;["a","b","jump"].forEach(k=>{if(on)ACT_USED.add(k);else ACT_USED.delete(k)});try{actSync()}catch(e){}},
  /* ---------- first-person hand ---------- */
  refreshHand(){if(!this.hand)return;while(this.hand.children.length){const o=this.hand.children[0];this.hand.remove(o);if(o.geometry)o.geometry.dispose()}
-  const id=this.held();if(!id){this.mpart(this.hand,"steve",64,64,4,12,4,40,16,2,-4.5,-2,0,1.3,.15,.2);return}
+  const id=this.held();if(!id){this.mpart(this.hand,"steve",64,64,4,12,4,40,16,2,-4.5+2.6,-2,0,1.3,.15,.2);return}
   const B=this.B[id];if(B&&!B.cross){const g=new THREE.BoxGeometry(.26,.26,.26);const uv=g.attributes.uv;const fT=[B.t[1]??B.t[0],B.t[1]??B.t[0],B.t[0],B.t[2]??B.t[0],B.t[1]??B.t[0],B.t[1]??B.t[0]];
    for(let f=0;f<6;f++){const t=fT[f],u0=(t%16)/16,v1=1-(t>>4)/48;for(let k=0;k<4;k++){const i=f*4+k;uv.setXY(i,u0+uv.getX(i)/16,v1-1/48+uv.getY(i)/48)}}
    const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({map:this.atlas,alphaTest:.5}));m.rotation.set(.2,.7,0);this.hand.add(m)}
   else{const img=new Image(),me=this,want=id;img.onload=()=>{if(me.held()!==want||!me.hand)return;const m=me.extrude(img,.46);/* held as in the Items in Hands pack: the right arm comes up from the lower right and its fist grips the handle; the head is up at the left, its point ahead */
    const g=new THREE.Group();me.hand.add(g);m.rotation.set(0,0,Math.PI/2);m.scale.setScalar(1.25);
-   if(me.optGet().arm){const arm=me.mpart(g,"steve",64,64,4,12,4,40,16,2,-4.5,-2,0,1.3,.15,.2);arm.updateMatrix();const t=new THREE.Group();t.position.copy(new THREE.Vector3(0,-.33,-.06).applyMatrix4(arm.matrix));t.rotation.set(-.25,.3,.1);m.position.set(-.2,.2,0);t.add(m);g.add(t)}
+   if(me.optGet().arm){g.position.set(.04,.16,0);const arm=me.mpart(g,"steve",64,64,4,12,4,40,16,2,-4.5,-2,0,1.3,.15,.2);arm.updateMatrix();const t=new THREE.Group();t.position.copy(new THREE.Vector3(0,-.33,-.06).applyMatrix4(arm.matrix));t.rotation.set(-.25,.3,.1);m.position.set(-.2,.2,0);t.add(m);g.add(t)}
    else{/* no arm: the handle runs off the lower right corner of the screen and the head stands up ahead, its point forward (turned on the upright axis) */const t=new THREE.Group();t.rotation.order="YXZ";t.rotation.set(-.2,-1.35,0);t.position.set(.16,-.2,.05);m.position.set(-.23,.23,0);t.add(m);g.add(t)}
    me._hl=-1};img.src=this.icon(id)}
   this._hl=-1},
@@ -41583,7 +41583,7 @@ const Drift3D={
  /* police: they come when the heat rises, chase, ram and push; held still beside them for 10 s is BUSTED */
  copSpawn(){const P=this.pv,C=this.cityC,ext=this.cityExt,a=Math.random()*6.28,d=rand(70,110);let x=P.x+Math.cos(a)*d,z=P.z+Math.sin(a)*d;
   if(Math.random()<.5)x=Math.round(x/C)*C+3.5;else z=Math.round(z/C)*C+3.5;x=clamp(x,-ext+5,ext-5);z=clamp(z,-ext+5,ext-5);
-  const m=this.kcar("police")||this.buildCar(0xf4f4f8,{police:true,neon:0xff2255});
+  const m=this.rcar(0x0d0d10)||this.buildCar(0xf4f4f8,{police:true,neon:0xff2255});
   if(!m.userData.lights){const r=new THREE.Mesh(new THREE.BoxGeometry(.5,.16,.3),new THREE.MeshBasicMaterial({color:0xff0000,fog:false})),b=r.clone();b.material=new THREE.MeshBasicMaterial({color:0x2244ff,fog:false});const bb=new THREE.Box3().setFromObject(m),top=isFinite(bb.max.y)?bb.max.y+.06:1.62;r.position.set(-.3,top,0);b.position.set(.3,top,0);r.scale.set(1.4,1.2,1.4);b.scale.set(1.4,1.2,1.4);m.add(r,b);
     const gl=this.glowTex();for(const[q,c]of[[r,0xff2020],[b,0x3355ff]]){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:gl,color:c,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true}));sp.scale.set(2.4,2.4,1);sp.position.copy(q.position);m.add(sp);q.userData.sp=sp}m.userData.lights=[r,b];m.userData.lightT=0}
   m.traverse(o=>{if(o.isMesh)o.castShadow=true});this.scene.add(m);this.cops.push({m,x,z,h:Math.atan2(-(P.x-x),-(P.z-z)),v:0})},
