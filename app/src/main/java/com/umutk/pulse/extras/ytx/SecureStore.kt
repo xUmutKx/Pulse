@@ -15,8 +15,10 @@ import javax.crypto.spec.GCMParameterSpec
 
 
 
-class SecureStore(context: Context, name: String) {
-    private val prefs = context.getSharedPreferences(name, Context.MODE_PRIVATE)
+class SecureStore(context: Context, name: String, multiProcess: Boolean = false) {
+    // multiProcess: read again from disk each time it is opened in another process (YTXTube writes, Circle to Search reads)
+    @Suppress("DEPRECATION")
+    private val prefs = context.getSharedPreferences(name, if (multiProcess) Context.MODE_MULTI_PROCESS else Context.MODE_PRIVATE)
 
     fun put(key: String, value: String?) {
         if (value == null) {

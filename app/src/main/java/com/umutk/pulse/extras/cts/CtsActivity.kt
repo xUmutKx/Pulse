@@ -218,6 +218,9 @@ private fun CtsHome(close: () -> Unit) {
                     if (o.googleSignedIn) tr("Sign out", "Çıkış yap") else null, {
                         if (o.googleSignedIn) { CtsCookies.signOut(); o.googleSignedIn = false; o.save(ctx) } else dlg = "glogin"
                     })
+                SetRow(ic("account"), tr("YTXTube account", "YTXTube hesabı"), null, { o.ytxLogin = !o.ytxLogin; o.save(ctx) }) {
+                    PSwitch(o.ytxLogin, { o.ytxLogin = it; o.save(ctx) })
+                }
                 SetRow(ic("search"), tr("Search with", "Şununla ara"), null, { o.searchWith = !o.searchWith; o.save(ctx) }) {
                     PSwitch(o.searchWith, { o.searchWith = it; o.save(ctx) })
                 }

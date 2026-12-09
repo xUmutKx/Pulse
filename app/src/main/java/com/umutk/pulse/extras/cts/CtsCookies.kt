@@ -43,6 +43,23 @@ object CtsCookies {
         runCatching { cm.flush() }
     }
 
+    /** The YTXTube account's Google sign-in cookies (written by YTXTube, encrypted in the app's own storage), put on the Google domains. True when there was one. */
+    fun importYtx(c: android.content.Context): Boolean {
+        val raw = runCatching { com.umutk.pulse.extras.ytx.SecureStore(c, "google_session", multiProcess = true).get("cookies") }.getOrNull().orEmpty()
+        if (raw.isBlank()) return false
+        val cm = runCatching { CookieManager.getInstance() }.getOrNull() ?: return false
+        for (d in GOOGLE + listOf("accounts.google.com")) {
+            val host = if (d.startsWith("accounts.")) "https://$d/" else "https://www.$d/"
+            val dom = d.removePrefix("accounts.")
+            raw.split(';').map { it.trim() }.filter { '=' in it }.forEach { pair ->
+                val secure = pair.startsWith("__Secure-") || pair.startsWith("SAPISID") || pair.startsWith("SSID")
+                runCatching { cm.setCookie(host, "$pair; Domain=.$dom; Path=/; Max-Age=34190000" + if (secure) "; Secure" else "") }
+            }
+        }
+        runCatching { cm.flush() }
+        return true
+    }
+
     /** Every result WebView: first- and third-party cookies on (a consent stored by a framework's own domain then counts on the page too). */
     fun attach(view: WebView) {
         runCatching {

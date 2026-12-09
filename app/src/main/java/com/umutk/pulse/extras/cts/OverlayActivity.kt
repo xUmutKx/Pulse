@@ -80,7 +80,11 @@ class OverlayActivity : ComponentActivity() {
         // The result pages' cookies are kept between searches (an answered cookie banner or "verify you are human" check is not asked again);
         // only Google's own session cookies are dropped (a trust-flagged Google jar broke Lens) and Google's consent is set.
         // off the main thread: the capture shows at once, the jar is ready long before a result page loads
-        kotlin.concurrent.thread(name = "cts-cookies") { com.umutk.pulse.extras.cts.ui.CtsOpt.load(applicationContext); CtsCookies.prepare(com.umutk.pulse.extras.cts.ui.CtsOpt.googleSignedIn) }
+        kotlin.concurrent.thread(name = "cts-cookies") { com.umutk.pulse.extras.cts.ui.CtsOpt.load(applicationContext); val o = com.umutk.pulse.extras.cts.ui.CtsOpt
+            // signed in to YTXTube: the same Google account here too, without a second sign-in
+            val ytx = o.ytxLogin && !o.googleSignedIn && runCatching { com.umutk.pulse.extras.ytx.SecureStore(applicationContext, "google_session", multiProcess = true).get("cookies") }.getOrNull()?.isNotBlank() == true
+            CtsCookies.prepare(o.googleSignedIn || ytx)
+            if (ytx) CtsCookies.importYtx(applicationContext) }
 
         // Ensure the activity can receive touches and focus properly
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL)

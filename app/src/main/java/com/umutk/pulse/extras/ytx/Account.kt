@@ -146,9 +146,12 @@ object Account {
     private var clientVersion = FALLBACK_CLIENT_VERSION
     private var visitorData: String? = null
 
+    private var share: SecureStore? = null
+
     fun init(context: Context) {
         val s = SecureStore(context, "account")
         store = s
+        share = SecureStore(context, "google_session", multiProcess = true)
         entries.clear()
         var accountsSanitized = false
         parseAccounts(s.get(KEY_ACCOUNTS)).let { list ->
@@ -510,6 +513,7 @@ object Account {
     }
 
         private fun publish() {
+        shareSession()
         accounts = entries.map {
             val cleanName = if (isCleanAccountName(it.name)) it.name else (it.email ?: it.handle ?: "Google Account")
             AccountSummary(it.id, cleanName, it.handle ?: it.email, it.avatar, it.email)
@@ -566,6 +570,14 @@ object Account {
         }
         store?.put(KEY_ACCOUNTS, array.toString())
         store?.put(KEY_ACTIVE, activeAccountId)
+        shareSession()
+    }
+
+    /** The signed-in Google session (only its sign-in cookies) for Circle to Search on this phone, encrypted in the app's own storage; never sent anywhere. */
+    private fun shareSession() {
+        val names = setOf("SID", "HSID", "SSID", "APISID", "SAPISID", "__Secure-1PSID", "__Secure-3PSID", "__Secure-1PAPISID", "__Secure-3PAPISID", "__Secure-1PSIDTS", "__Secure-3PSIDTS")
+        val keep = synchronized(cookies) { cookies.filterKeys { it in names }.entries.joinToString("; ") { "${it.key}=${it.value}" } }
+        runCatching { share?.put("cookies", keep.ifEmpty { null }) }
     }
 
     private fun accountId(cookieHeader: String): String {
