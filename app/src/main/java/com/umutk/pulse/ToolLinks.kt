@@ -58,17 +58,22 @@ fun ToolRows(vararg tools: ToolLink) {
 @Composable
 fun StorageAccessCard() {
     val ctx = LocalContext.current
-    var granted by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(Build.VERSION.SDK_INT < 30 || com.umutk.pulse.Compat.isStorageManager()) }
+    var granted by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(com.umutk.pulse.Compat.isStorageManager()) }
     // back from the system screen: look again, so the card goes away once allowed
     val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
     androidx.compose.runtime.DisposableEffect(owner) {
         val ob = androidx.lifecycle.LifecycleEventObserver { _, e ->
-            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) granted = Build.VERSION.SDK_INT < 30 || com.umutk.pulse.Compat.isStorageManager()
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) granted = com.umutk.pulse.Compat.isStorageManager()
         }
         owner.lifecycle.addObserver(ob)
         onDispose { owner.lifecycle.removeObserver(ob) }
     }
-    fun ask() = ctx.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${ctx.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    fun ask() {
+        // Android 10 and older: the storage permission itself (there is no all-files screen there)
+        if (Build.VERSION.SDK_INT < 30) { var c: android.content.Context? = ctx; while (c is android.content.ContextWrapper && c !is android.app.Activity) c = c.baseContext
+            (c as? android.app.Activity)?.let { if (Build.VERSION.SDK_INT >= 23) it.requestPermissions(arrayOf(android.Manifest.permission.READ_EXTERNAL_STORAGE, android.Manifest.permission.WRITE_EXTERNAL_STORAGE), 4052) }; return }
+        ctx.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${ctx.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
     // the first time the files page opens without access, the system screen opens by itself
     androidx.compose.runtime.LaunchedEffect(granted) {
         val sp = ctx.getSharedPreferences("p", android.content.Context.MODE_PRIVATE)

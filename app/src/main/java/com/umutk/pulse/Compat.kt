@@ -15,7 +15,24 @@ object Compat {
     fun canOverlay(c: Context) = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(c)
 
     /** All-files access exists from Android 11; before it the storage permission is the nearest thing. */
-    fun isStorageManager() = Build.VERSION.SDK_INT >= 30 && Environment.isExternalStorageManager()
+    fun isStorageManager() = if (Build.VERSION.SDK_INT >= 30) Environment.isExternalStorageManager() else legacyStorage()
+
+    /** Android 10 and older: the read and write storage permissions (Android 5 grants them at install). */
+    var app: Context? = null
+    fun legacyStorage(c: Context? = app): Boolean {
+        if (Build.VERSION.SDK_INT < 23) return true
+        val ctx = c ?: return false
+        return ctx.checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED &&
+            (Build.VERSION.SDK_INT >= 30 || ctx.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+    }
+
+    /** Asked once per start, from the first Pulse screen that comes up (no file or folder could be read or made without it on a 32-bit phone: issue #52). */
+    private var askedLegacy = false
+    fun askLegacyStorage(a: android.app.Activity) {
+        if (Build.VERSION.SDK_INT !in 23..29 || askedLegacy || legacyStorage(a)) return
+        askedLegacy = true
+        runCatching { a.requestPermissions(arrayOf(android.Manifest.permission.READ_EXTERNAL_STORAGE, android.Manifest.permission.WRITE_EXTERNAL_STORAGE), 4052) }
+    }
 
     @Suppress("DEPRECATION")
     fun longVersion(i: PackageInfo): Long = if (Build.VERSION.SDK_INT >= 28) i.longVersionCode else i.versionCode.toLong()

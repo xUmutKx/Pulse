@@ -31,6 +31,17 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
 
     override fun onCreate() {
         super.onCreate()
+        Compat.app = this
+        // Android 10 and older: the storage permission is asked from the first screen (files, folders and picked pictures need it)
+        if (android.os.Build.VERSION.SDK_INT in 23..29) registerActivityLifecycleCallbacks(object : android.app.Application.ActivityLifecycleCallbacks {
+            override fun onActivityCreated(a: android.app.Activity, b: android.os.Bundle?) {}
+            override fun onActivityStarted(a: android.app.Activity) {}
+            override fun onActivityResumed(a: android.app.Activity) { if (a.javaClass.name.startsWith("com.umutk.pulse") && !a.isFinishing) Compat.askLegacyStorage(a) }
+            override fun onActivityPaused(a: android.app.Activity) {}
+            override fun onActivityStopped(a: android.app.Activity) {}
+            override fun onActivitySaveInstanceState(a: android.app.Activity, b: android.os.Bundle) {}
+            override fun onActivityDestroyed(a: android.app.Activity) {}
+        })
         // Android's "override force-dark" (developer options) repaints every screen, also the ones whose theme is Android's own: Pulse's text came out
         // unreadable (issue #51). Each window turns it off before its first frame; Pulse draws its own dark looks.
         if (android.os.Build.VERSION.SDK_INT >= 29) registerActivityLifecycleCallbacks(object : android.app.Application.ActivityLifecycleCallbacks {

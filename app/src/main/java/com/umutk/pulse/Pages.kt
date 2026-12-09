@@ -360,9 +360,20 @@ fun DevicePage() {
     var secs by remember { mutableStateOf<List<Section>>(emptyList()) }
     LaunchedVisible(Unit) { while (true) { secs = withContext(Dispatchers.IO) { Device.sections(ctx) }; delay(3000) } }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = pageGutter), verticalArrangement = Arrangement.spacedBy(if (T.material) 12.dp else 10.dp)) {
-        Header("Device")
-        secs.forEach { sc -> PCard { Text(sc.title, color = Look.accent, fontSize = if (T.material) 16.sp else 15.sp, fontWeight = if (T.material) FontWeight.Medium else FontWeight.SemiBold); InfoRows(sc.rows) } }
-        PCard { Text("CPU", color = Look.accent, fontSize = if (T.material) 16.sp else 15.sp, fontWeight = if (T.material) FontWeight.Medium else FontWeight.SemiBold); InfoRows(remember { Extra.cpuRows() }) }
+        // a copy of all of it (and of each card) for a bug report
+        val cpu = remember { Extra.cpuRows() }
+        fun txt(l: List<Section>) = l.joinToString("\n\n") { sc -> "== " + sc.title + "\n" + sc.rows.joinToString("\n") { (k, v) -> "$k: $v" } }
+        fun copy(t: String) { (ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("Pulse", t)); android.widget.Toast.makeText(ctx, tr("Copied", "Kopyalandı"), android.widget.Toast.LENGTH_SHORT).show() }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { Header("Device") }
+            Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable { copy(txt(secs + Section("CPU", cpu))) }, contentAlignment = Alignment.Center) { PIcon("copy", T.text, 20.dp) }
+        }
+        @Composable fun Title(t: String, rows: List<Pair<String, String>>) = Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(t, color = Look.accent, fontSize = if (T.material) 16.sp else 15.sp, fontWeight = if (T.material) FontWeight.Medium else FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Box(Modifier.size(32.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable { copy(txt(listOf(Section(t, rows)))) }, contentAlignment = Alignment.Center) { PIcon("copy", T.sub, 16.dp) }
+        }
+        secs.forEach { sc -> PCard { Title(sc.title, sc.rows); InfoRows(sc.rows) } }
+        PCard { Title("CPU", cpu); InfoRows(cpu) }
         Spacer(Modifier.height(12.dp))
     }
 }

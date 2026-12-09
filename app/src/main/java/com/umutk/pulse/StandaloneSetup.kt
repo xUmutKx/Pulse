@@ -75,7 +75,8 @@ object StandaloneSetup {
     private val notifications = Item("bell", tr("Notifications", "Bildirimler"), tr("Progress, controls and reminders of this app.", "Bu uygulamanın ilerleme, kontrol ve hatırlatmaları."),
         if (Build.VERSION.SDK_INT >= 33) listOf(Manifest.permission.POST_NOTIFICATIONS) else emptyList())
     private fun files() = Item("folder", tr("All files", "Tüm dosyalar"), tr("Browse and change every file on the phone.", "Telefondaki tüm dosyalara bakma ve değiştirme."),
-        granted = { if (Build.VERSION.SDK_INT >= 30) Environment.isExternalStorageManager() else true },
+        if (Build.VERSION.SDK_INT in 23..29) listOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE) else emptyList(),
+        granted = { c -> if (Build.VERSION.SDK_INT >= 30) Environment.isExternalStorageManager() else com.umutk.pulse.Compat.legacyStorage(c) },
         open = { c -> if (Build.VERSION.SDK_INT >= 30) settings(c, Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION) })
     private fun overlay(why: String) = Item("window", tr("Show over other apps", "Diğer uygulamaların üzerinde göster"), why,
         granted = { c -> Settings.canDrawOverlays(c) }, open = { c -> settings(c, Settings.ACTION_MANAGE_OVERLAY_PERMISSION) })

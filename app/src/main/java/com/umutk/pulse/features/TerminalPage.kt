@@ -89,7 +89,8 @@ private object TermSession {
     fun appendOut(s: String) { append(if (s.endsWith("\n") || s.isEmpty()) s else s + "\n") }
 
     /** Text shown: anything after an unfinished cwd marker is held back. */
-    val shown get() = text.substringBefore('\u0001')
+    // (at most the last 60 000 characters: a long output laid out whole went past what one text can measure with a large font or display size, and stopped scrolling)
+    val shown get() = text.substringBefore('\u0001').let { if (it.length > 60_000) it.takeLast(60_000).substringAfter('\n') else it }
 
     @Synchronized fun send(c: String, echo: Boolean = true) {
         lastActive = android.os.SystemClock.elapsedRealtime()
@@ -237,7 +238,10 @@ fun TerminalPage(windows: Boolean = false) {
         // the session goes on in the background, with its notification and wake lock
         runCatching { androidx.core.content.ContextCompat.startForegroundService(ctx, android.content.Intent(ctx, TermService::class.java)) }
     }
-    LaunchedEffect(TermSession.text.length) { scroll.animateScrollTo(scroll.maxValue) }
+    // new output follows the end only while the end is in view: scrolled up to read, the page stays where it is (it was pulled down at every line)
+    var follow by remember { mutableStateOf(true) }
+    LaunchedEffect(scroll.value, scroll.maxValue, scroll.isScrollInProgress) { if (scroll.isScrollInProgress) follow = scroll.value >= scroll.maxValue - 24 }
+    LaunchedEffect(TermSession.text.length, scroll.maxValue) { if (follow) scroll.scrollTo(scroll.maxValue) }
     val fg = Color(0xFFE6E6E6); val green = Color(0xFF3DDC84)
     var hi by remember { mutableStateOf(-1) }
     // favourites (a star keeps the command in the line) and a history that survives a restart; both are kept on the phone
@@ -278,8 +282,10 @@ fun TerminalPage(windows: Boolean = false) {
     val cm = remember { ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager }
     Column(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (glass) .36f else .62f)).imePadding().padding(horizontal = 10.dp, vertical = 8.dp)) {
         // the window's title line and its few buttons
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text("pulse@phone" + if (TermSession.asRoot) " (root)" else if (TermSession.asShizuku) " (shizuku)" else "", color = green, fontSize = 12.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f), maxLines = 1)
+        // (the buttons scroll sideways: with a large font or display size they went off the edge and pushed the title out)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("pulse@phone" + if (TermSession.asRoot) " (root)" else if (TermSession.asShizuku) " (shizuku)" else "", color = green, fontSize = 12.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f, fill = false).widthIn(max = 140.dp), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
             // copy the whole output, paste into the command line, and the text size (the output itself can be selected by holding a word)
             Text("copy", color = fg, fontSize = 13.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.clickable { cm.setPrimaryClip(android.content.ClipData.newPlainText("terminal", TermSession.shown)); android.widget.Toast.makeText(ctx, "Copied", android.widget.Toast.LENGTH_SHORT).show() }.padding(4.dp))
             Text("paste", color = fg, fontSize = 13.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.clickable { cmd += cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(ctx)?.toString().orEmpty().replace('\n', ' ') }.padding(4.dp))
@@ -294,6 +300,7 @@ fun TerminalPage(windows: Boolean = false) {
             Text("clear", color = fg, fontSize = 13.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.clickable { TermSession.text = "" }.padding(4.dp))
             if (com.umutk.pulse.BuildConfig.ROOT_ALLOWED && Shell.shizuku == 2) Text(if (TermSession.asShizuku) "sh" else "shz", color = fg, fontSize = 13.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.clickable { TermSession.start(TermSession.cwd.ifEmpty { home }, false, !TermSession.asShizuku) }.padding(4.dp))
             if (Shell.root == true) Text(if (TermSession.asRoot) "sh" else "su", color = fg, fontSize = 13.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.clickable { TermSession.start(TermSession.cwd.ifEmpty { home }, !TermSession.asRoot) }.padding(4.dp))
+            }
         }
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(top = 6.dp)) {
             androidx.compose.foundation.text.BasicTextField(
