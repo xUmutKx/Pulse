@@ -39575,7 +39575,7 @@ const Voxel={
   const C=this._carry;const showT=!C&&!this._skipT;this._skipT=false;if(C){this._carry=null;this.inv=C.inv;this.hot=C.hot;this.creative=C.cr;const q=this.portal||this.findSpawn();this.pl=Object.assign({},C.pl,{x:q.x+.5,y:q.y+1.62,z:q.z+.5,vy:0,fallY:q.y+1.62,sit:null,hurt:1})}
   if(this.dim==='o')this.seedInit();
   if(!this.pl){const p=this.findSpawn();this.pl={x:p.x,y:p.y,z:p.z,vy:0,yaw:0,pitch:-.1,hp:20,food:20,hurt:0,onGround:false,fallY:p.y,air:10}}this.pl.sit=null;this.pumpSync(2);
-  if(!this.loadedOnce)this.village=this.village||null;if(this.dim==='o')this.spawnAnimals(14);if(this.village&&this.dim==='o')this.spawnAnimals(5,this.village.x,this.village.z,12);if(this.dim==='o'){if(!this.villages.length&&this.village)this.villages.push(this.village);this.villages.forEach(v=>this.spawnVillagersAt(v))}this.makeLife();this.buildFurn();this.dimLook();this.shaderApply();this.ready=true;this.applyWorldOpts();this.refreshHand();this.drawHud();if(showT&&this.dim==='o')this.openPanel("title")},
+  if(!this.loadedOnce)this.village=this.village||null;if(this.dim==='o')this.spawnAnimals(14);if(this.village&&this.dim==='o'){this.spawnAnimals(5,this.village.x,this.village.z,12);if(this._pen)this.spawnAnimals(4,this._pen.x,this._pen.z,2)}if(this.dim==='o'){if(!this.villages.length&&this.village)this.villages.push(this.village);this.villages.forEach(v=>this.spawnVillagersAt(v))}this.makeLife();this.buildFurn();this.dimLook();this.shaderApply();this.ready=true;this.applyWorldOpts();this.refreshHand();this.drawHud();if(showT&&this.dim==='o')this.openPanel("title")},
  /* ---------- world ---------- */
  idx(x,y,z){return -1},
  /* ---------- an endless world, kept in 16x16 columns of chunks like the original ---------- */
@@ -40084,6 +40084,7 @@ const Voxel={
  /* where furniture stands, and how high its top is: chairs and tables can be stood on, a bed fills two cells */
  furnIdx(){const m=new Map();for(const f of this.furn||[]){const DD=this.DECO[f.type],H=DD?DD.h:f.type==='table'?.94:f.type==='bed'?.58:f.type==='chair'?.56:0;if(!H)continue;m.set(f.x+","+f.y+","+f.z,H);if(f.type==='bed'||DD&&DD.two){const a=(f.r||0)*Math.PI/2;m.set((f.x+Math.round(Math.sin(a)))+","+f.y+","+(f.z+Math.round(Math.cos(a))),H)}}this._fi=m},
  addFurn(f){this.furn.push(f);if(this.furnG){f.mesh=this.furnMesh(f);this.furnG.add(f.mesh)}this.cmod.add(Math.floor(f.x/16)*65536+Math.floor(f.z/16));this.furnIdx()},
+ rooster(){const n=[[620,820,.11],[820,1050,.11],[1050,1250,.13],[1250,700,.7]];let t=0;for(let r=0;r<2;r++){n.forEach(([a,b,d])=>{setTimeout(()=>{beep(a,b,d,"sawtooth",.05);beep(a*1.5,b*1.5,d,"square",.015)},t*1000);t+=d+.03});t+=1.6}},
  delFurn(f){const i=this.furn.indexOf(f);if(i>=0)this.furn.splice(i,1);if(f.mesh&&this.furnG)this.furnG.remove(f.mesh);if(this.pl.sit===f)this.pl.sit=null;this.cmod.add(Math.floor(f.x/16)*65536+Math.floor(f.z/16));this.furnIdx()},
  useFurn(f){const P=this.pl,T=(e,t)=>typeof tr==="function"?tr(e,t):e;
   if(f.type==="chair"||f.type==="boat"){P.sit=f;P.vy=0;this.sfx("wood",.6,.12);if(f.type==="boat")this.stat("rowed")}
@@ -40391,11 +40392,11 @@ const Voxel={
   const fill=(x0,y0,z0,x1,y1,z1,t)=>{for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)for(let z=z0;z<=z1;z++)this.set(x,y,z,t)};
   const flat=(x0,z0,x1,z1,y)=>{for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++){for(let yy=1;yy<y;yy++)if(!this.get(x,yy,z)||this.B[this.get(x,yy,z)]?.liquid)this.set(x,yy,z,2);this.set(x,y,z,1);for(let yy=y+1;yy<y+12&&yy<this.SH;yy++)this.set(x,yy,z,0);hm[x+z*S]=y}};
   const STY={oak:[4,6,20,6,4],spruce:[51,50,50,51,50],stone:[36,12,36,12,6],brick:[4,20,20,6,4],sand:[41,41,42,41,6],cherry:[220,222,222,6,222],pumpkin:[224,1001,226,224,1001],dark:[224,226,226,50,226]};
-  const house=(x0,z0,y,w,d,door,st,role)=>{const M=STY[st||"oak"];fill(x0,y,z0,x0+w-1,y,z0+d-1,st==="stone"?36:12);
-   const two=w>=6&&d>=6&&!role&&Math.random()<.55,H=two?6:3,base=st==="sand"?41:Math.random()<.5?12:36,RF=pick(this._roofs||[50,226,20,36]);
+  const house=(x0,z0,y,w,d,door,st,role)=>{if(this._vst)st=this._vst;const M=STY[st||"oak"];fill(x0,y,z0,x0+w-1,y,z0+d-1,12);
+   const two=w>=6&&d>=6&&!role&&Math.random()<.55,H=two?6:3,base=st==="sand"?41:12,RF=this._vRF||pick(this._roofs||[50,226,20,36]);
    for(let yy=y+1;yy<=y+H;yy++)for(let x=x0;x<x0+w;x++)for(let z=z0;z<z0+d;z++){const edge=x===x0||x===x0+w-1||z===z0||z===z0+d-1;if(!edge){this.set(x,yy,z,two&&yy===y+4?M[1]===M[0]?6:(st==="stone"?6:M[1]):0);continue}
     const corner=(x===x0||x===x0+w-1)&&(z===z0||z===z0+d-1),post=corner||((x-x0)%3===0&&(z===z0||z===z0+d-1))||((z-z0)%3===0&&(x===x0||x===x0+w-1)),win=(yy===y+2||yy===y+5)&&!post;
-    this.set(x,yy,z,post?M[0]:yy===y+1&&st!=="stone"?(Math.random()<.2?32:base):yy===y+4?M[0]:win?19:M[1])}
+    this.set(x,yy,z,post?M[0]:yy===y+1?base:yy===y+4?M[0]:win?19:M[1])}
    if(two){for(let k=1;k<=3;k++){this.set(x0+w-2,y+k,z0+1+k,6);this.set(x0+w-2,y+4,z0+1+k,0);for(let q=k+1;q<=3;q++)this.set(x0+w-2,y+q,z0+1+k,0)}
     F("bed",x0+1,y+5,z0+1,0,st==="spruce"?50:6);F(pick(["wardrobe","tablelamp","plant","desk"]),x0+w-2,y+5,z0+d-2,2)}
    this._hTop=y+H;this._hRF=RF;this._hM=M;
@@ -40404,7 +40405,7 @@ const Voxel={
     for(let k=0;k<=K;k++)for(let i=-1;i<=L;i++){const a=alongX?x0+i:null,b=alongX?null:z0+i;
      for(const s of[-1+k,S2-k]){if(s>S2-k||s<-1+k)continue;const X=alongX?a:x0+s,Z=alongX?z0+s:b;this.set(X,T0+k,Z,RF)}
      if(k>0&&(i===0||i===L-1))for(let s=k;s<S2-k;s++){const X=alongX?x0+i:x0+s,Z=alongX?z0+s:z0+i;this.set(X,T0+k-1,Z,M[1])}}
-    if(Math.random()<.5){const cx=x0+(alongX?1:w-1),cz=z0+(alongX?d-1:1);for(let q=y+1;q<=T0+K+1;q++)this.set(cx,q,cz,q>T0+K?7:12)}}
+    if(role==="cook"||role==="smith"){const cx=x0+(alongX?1:w-1),cz=z0+(alongX?d-1:1);for(let q=y+1;q<=T0+K+1;q++)this.set(cx,q,cz,q>T0+K?7:12)}}
    // inside: a table with chairs, a bed against the back wall, and the work of whoever lives here
    const bz=door==="s"?z0+1:z0+d-2,fz=door==="s"?z0+d-2:z0+1,wd=st==="spruce"?50:6;
    F("bed",x0+1,y+1,door==="s"?z0+1:z0+d-2,door==="s"?0:2,wd);
@@ -40425,9 +40426,9 @@ const Voxel={
    const goods=[23,23,34,33,45,240,228,21,Math.random()<.35?35:34];for(let k=0;k<Math.min(5,inner.length);k++){const[i]=inner.splice(randi(0,inner.length-1),1);this.set(i[0],ry+1,i[1],pick(goods))}
    if(inner.length){const[i]=inner.splice(0,1);this.set(i[0],ry+1,i[1],7)}};
   /* a two-storey house: living room and kitchen below, a bedroom and a bathroom upstairs */
-  const villa=(x0,z0,y)=>{const w=7,d=8;fill(x0,y,z0,x0+w-1,y,z0+d-1,222);
-   for(let yy=y+1;yy<=y+8;yy++)for(let x=x0;x<x0+w;x++)for(let z=z0;z<z0+d;z++){const e=x===x0||x===x0+w-1||z===z0||z===z0+d-1;if(yy===y+4){this.set(x,yy,z,e?36:222);continue}this.set(x,yy,z,!e?0:(yy===y+2||yy===y+6)&&(x+z)%3===0?19:1000)}
-   fill(x0,y+9,z0,x0+w-1,y+9,z0+d-1,226);this.set(x0+3,y+1,z0,0);this.set(x0+3,y+2,z0,0);
+  const villa=(x0,z0,y)=>{const w=7,d=8,M=STY.oak;fill(x0,y,z0,x0+w-1,y,z0+d-1,12);
+   for(let yy=y+1;yy<=y+8;yy++)for(let x=x0;x<x0+w;x++)for(let z=z0;z<z0+d;z++){const e=x===x0||x===x0+w-1||z===z0||z===z0+d-1,cn=(x===x0||x===x0+w-1)&&(z===z0||z===z0+d-1);if(yy===y+4){this.set(x,yy,z,e?M[0]:M[1]);continue}this.set(x,yy,z,!e?0:cn?M[0]:yy===y+1?12:(yy===y+2||yy===y+6)&&(x+z)%2===0?19:M[1])}
+   fill(x0,y+9,z0,x0+w-1,y+9,z0+d-1,this._vRF||226);this.set(x0+3,y+1,z0,0);this.set(x0+3,y+2,z0,0);
    for(let k=1;k<=3;k++){this.set(x0+1,y+k,z0+1+k,6);this.set(x0+1,y+4,z0+1+k,0)}
    F("sofa",x0+5,y+1,z0+2,0);F("coffee",x0+4,y+1,z0+2,0);F("tv",x0+3,y+1,z0+3,2);F("armchair",x0+4,y+1,z0+4,2);F("plant",x0+5,y+1,z0+1,0);F("clock",x0+5,y+1,z0+4,3);
    F("fridge",x0+2,y+1,z0+6,2);F("oven",x0+3,y+1,z0+6,2);F("counter",x0+4,y+1,z0+6,2);F("sink",x0+5,y+1,z0+6,2);F("floorlamp",x0+5,y+1,z0+5,0);
@@ -40440,7 +40441,7 @@ const Voxel={
   let best=null;for(let t=0;t<220;t++){const x=randi(22,S-23),z=randi(22,S-23),h=H(x,z),bb=bio[x+z*S];if(!(bb===0||bb===4||bb===7||bb===8||home&&bb!==1&&bb!==6)||h<=this.SEA+1||h>27)continue;let v=0;
    for(let i=-15;i<=15;i+=3)for(let j=-15;j<=15;j+=3)v+=Math.abs(H(x+i,z+j)-h);if(!best||v<best.v)best={x,z,h,v}}
   if(wild||!(home||Math.random()<.3))best=null;if(best)bud--;
-  if(best){const {x:vx,z:vz,h:vy}=best;{const vb=bio[vx+vz*S];const P0={0:[4,6],7:[4,6],4:[78,80],8:[220,222],3:[224,226],10:[224,226],5:[51,50],9:[51,50],2:[51,50]}[vb]||[4,6];STY.oak=[P0[0],P0[1],50,6,P0[1]];this._roofs=vb===8?[226,50,20]:vb===4?[50,226,36]:vb===2||vb===5||vb===9?[226,36,50]:[50,226,20,36];this._snowy=vb===2||vb===5||vb===9}
+  if(best){const {x:vx,z:vz,h:vy}=best;{const vb=bio[vx+vz*S];const P0={0:[4,6],7:[4,6],4:[78,80],8:[220,222],3:[224,226],10:[224,226],5:[51,50],9:[51,50],2:[51,50]}[vb]||[4,6];STY.oak=[P0[0],P0[1],50,6,P0[1]];this._roofs=vb===8?[226,50,20]:vb===4?[50,226,36]:vb===2||vb===5||vb===9?[226,36,50]:[50,226,20,36];this._snowy=vb===2||vb===5||vb===9;this._vst="oak";this._vRF=this._roofs[0]}
    flat(vx-21,vz-21,vx+21,vz+21,vy);this.village={x:vx,z:vz,y:vy};
    for(let i=-20;i<=20;i++){this.set(vx+i,vy,vz,14);this.set(vx,vy,vz+i,14)}for(let i=-20;i<=20;i++){this.set(vx+i,vy,vz-15,14);this.set(vx-15,vy,vz+i,i>-16?14:1)}
    fill(vx-1,vy-3,vz-1,vx+1,vy,vz+1,12);fill(vx,vy-2,vz,vx,vy,vz,10);for(const[a,b]of[[-1,-1],[1,-1],[-1,1],[1,1]]){this.set(vx+a,vy+1,vz+b,4);this.set(vx+a,vy+2,vz+b,4)}fill(vx-1,vy+3,vz-1,vx+1,vy+3,vz+1,6);
@@ -40465,13 +40466,25 @@ const Voxel={
    {const fx=vx-21,fz=vz+16;for(let x=fx;x<fx+13;x++)for(let z=fz;z<fz+6;z++){const edge=x===fx||x===fx+12||z===fz||z===fz+5;if(edge){this.set(x,vy,z,4);continue}
      if(x===fx+6){this.set(x,vy,z,10);continue}this.set(x,vy,z,1195);this.set(x,vy+1,z,[1199,1202,1205,1208][(x<fx+6?0:2)+(z%2)])}this.set(fx+6,vy+1,fz,7);this.set(fx+6,vy+1,fz+5,7)}
    house(vx+3,vz+15,vy,7,6,"n","dark");cellar(vx+3,vz+15,vy,7,6);
-   house(vx+15,vz+15,vy,6,6,"n",this._snowy?"oak":"pumpkin");
+   house(vx+15,vz+15,vy,6,6,"n","oak");
    villa(vx+15,vz+2,vy);
    {const tx=vx-20,tz=vz+5;for(let yy=vy;yy<=vy+7;yy++)for(let a=0;a<3;a++)for(let b=0;b<3;b++){const e=a!==1||b!==1;this.set(tx+a,yy,tz+b,e&&yy<vy+7?(a!==1&&b!==1?4:yy>vy+1&&yy<vy+6?0:6):6)}
     for(let a=-1;a<=3;a++)for(let b=-1;b<=3;b++)if(a<0||a>2||b<0||b>2){this.set(tx+a,vy+7,tz+b,6);if(a===-1||a===3||b===-1||b===3)this.set(tx+a,vy+8,tz+b,(a+b)%2?4:0)}this.set(tx+1,vy+8,tz+1,7)}
    // secret cellars under two of the old houses too
    if(Math.random()<.7)cellar(vx-9,vz-9,vy,6,6);if(Math.random()<.5)cellar(vx+3,vz+5,vy,7,6);
-   for(let i=-20;i<=20;i+=5)for(const s of[-1,1]){const X=vx+i,Z=vz+s*2;if(!this.get(X,vy+1,Z)&&Math.abs(i)>3){this.set(X,vy+1,Z,4);this.set(X,vy+2,Z,7)}}}
+   const post=(X,Z)=>{if(!this.get(X,vy+1,Z)&&!this.get(X,vy+2,Z)&&this.get(X,vy,Z)!==14){this.set(X,vy+1,Z,4);this.set(X,vy+2,Z,4);this.set(X,vy+3,Z,7)}};
+   for(let i=-20;i<=20;i+=5)if(Math.abs(i)>3)for(const s of[-1,1]){post(vx+i,vz+s*2);post(vx+s*2,vz+i);post(vx+i,vz-15+s*2);post(vx-15+s*2,vz+i)}
+   // fields around the village (wheat, carrots, potatoes, tomatoes in rows with water in the middle), a farm with a fenced pen and a barn
+   const field=(fx,fz,w,d,crop)=>{flat(fx-1,fz-1,fx+w,fz+d,vy);for(let x=fx-1;x<=fx+w;x++)for(let z=fz-1;z<=fz+d;z++){const edge=x===fx-1||x===fx+w||z===fz-1||z===fz+d;if(edge){this.set(x,vy,z,4);continue}
+     if((z-fz)%4===2){this.set(x,vy,z,10);continue}this.set(x,vy,z,1195);this.set(x,vy+1,z,crop+(Math.random()<.7?3:Math.random()<.5?2:1))}
+    this.set(fx-1,vy+1,fz-1,7);this.set(fx+w,vy+1,fz-1,7);this.set(fx-1,vy+1,fz+d,7);this.set(fx+w,vy+1,fz+d,7)};
+   field(vx+24,vz-12,9,7,1196);field(vx+24,vz-2,9,7,1200);field(vx-8,vz-33,7,8,1203);field(vx+2,vz-33,7,8,1206);
+   {const px=vx+24,pz=vz+8;flat(px-1,pz-1,px+14,pz+10,vy);for(let x=px;x<=px+8;x++)for(let z=pz;z<=pz+8;z++){const e=x===px||x===px+8||z===pz||z===pz+8;if(e&&!(x===px&&z===pz+4)){this.set(x,vy+1,z,4)}}
+    this.set(px+1,vy+1,pz+1,1);this.set(px+7,vy+1,pz+7,30);
+    // the barn: red-brown walls, a dark roof, hay inside
+    for(let x=px+10;x<=px+14;x++)for(let z=pz;z<=pz+6;z++)for(let yy=vy+1;yy<=vy+4;yy++){const e=x===px+10||x===px+14||z===pz||z===pz+6;this.set(x,yy,z,yy===vy+4?(this._vRF||226):e?((x===px+10||x===px+14)&&(z===pz||z===pz+6)?STY.oak[0]:STY.oak[1]):0)}
+    this.set(px+10,vy+1,pz+3,0);this.set(px+10,vy+2,pz+3,0);for(const[a,b]of[[12,1],[13,1],[13,2],[12,5],[13,5]])this.set(px+a,vy+1,pz+b,45);this.set(px+13,vy+2,pz+1,45);this.set(px+11,vy+3,pz+3,7);
+    this._pen={x:px+4,z:pz+4}}}
   // a ruined tower with something shiny on top
   if(!wild&&P(.22))for(let t=0;t<200;t++){const x=randi(6,S-7),z=randi(6,S-7),h=H(x,z);if(h<=this.SEA+1||(best&&Math.hypot(x-best.x,z-best.z)<20))continue;
    const top=h+9;for(let y=h;y<=top;y++)for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++){const edge=Math.abs(i)===2||Math.abs(j)===2;if(!edge){if(y>h)this.set(x+i,y,z+j,0);continue}
@@ -40732,7 +40745,7 @@ const Voxel={
   // TNT
   for(const t of this.tnts.slice()){t.t-=dt;if(t.t<=0){this.tnts.splice(this.tnts.indexOf(t),1);this.explode(t.x,t.y,t.z)}}
   // time of day
-  this.time=(this.time+dt)%this.DAYLEN;{const P0=this.pl;if(this._lp){const d=Math.hypot(P0.x-this._lp[0],P0.z-this._lp[1]);if(d<3)this.stat("walked",d)}this._lp=[P0.x,P0.z];this.stat("time",dt)}const sa=this.time/this.DAYLEN*Math.PI*2,sy=Math.sin(sa),day=clamp(sy*2+.3,0,1);this._day=day;this.handLightTick(dt);
+  this.time=(this.time+dt)%this.DAYLEN;{const P0=this.pl;if(this._lp){const d=Math.hypot(P0.x-this._lp[0],P0.z-this._lp[1]);if(d<3)this.stat("walked",d)}this._lp=[P0.x,P0.z];this.stat("time",dt)}const sa=this.time/this.DAYLEN*Math.PI*2,sy=Math.sin(sa),day=clamp(sy*2+.3,0,1);this._day=day;if(this._psy!=null&&this._psy<-.02&&sy>=-.02&&(this.dim||'o')==='o'){const P1=this.pl,near=(this.villages||[]).some(v=>Math.hypot(v.x-P1.x,v.z-P1.z)<90);if(near)this.rooster()}this._psy=sy;this.handLightTick(dt);
   this.sun.position.set(Math.cos(sa)*50+P.x,sy*50,P.z+15);this.sun.target.position.set(P.x,0,P.z);this.sun.target.updateMatrixWorld();
   this.sunMesh.position.set(P.x+Math.cos(sa)*120,sy*120,P.z);this.sunMesh.lookAt(P.x,P.y,P.z);this.moonMesh.position.set(P.x-Math.cos(sa)*120,-sy*120,P.z);this.moonMesh.lookAt(P.x,P.y,P.z);
   const W=this.weatherTick(dt,day,P),wk=W.k;
