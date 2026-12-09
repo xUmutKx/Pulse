@@ -3077,7 +3077,12 @@ private fun androidx.compose.foundation.layout.BoxScope.ExPasteFab(count: Int, m
             Icon(Icons.Outlined.ContentPaste, null, Modifier.size(22.dp), Look.accent)
         }
         Box(Modifier.align(Alignment.TopEnd).offset(6.dp, (-6).dp).size(18.dp).clip(CircleShape).background(Look.accent), contentAlignment = Alignment.Center) {
-            Text("$count", color = com.umutk.pulse.onAccent(Look.accent), fontSize = 10.sp)
+            // the number sits in the middle of the dot: no font padding, one line as tall as the text, and the same size whatever the phone's font size
+            val fs = with(androidx.compose.ui.platform.LocalDensity.current) { 10.dp.toSp() }
+            Text(if (count > 99) "99" else "$count", color = com.umutk.pulse.onAccent(Look.accent), maxLines = 1, softWrap = false,
+                style = androidx.compose.ui.text.TextStyle(fontSize = fs, lineHeight = fs, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
+                    lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.Both)))
         }
     }
 }
