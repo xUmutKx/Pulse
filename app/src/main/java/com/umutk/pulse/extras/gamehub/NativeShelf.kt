@@ -264,7 +264,10 @@ internal class NativeShelfView(c: Context, private val onSelected: (Int) -> Unit
 /** The native shelf with its header (title, count, clock, search and buttons), the title of the middle game under it and the play button. */
 @Composable
 internal fun NativeShelfScreen(games: List<GameRow>, modifier: Modifier = Modifier, onLaunch: (String) -> Unit, onDetails: (String) -> Unit, onSettings: () -> Unit = {}) {
-    var sel by remember { mutableIntStateOf(0) }
+    val ctx0 = androidx.compose.ui.platform.LocalContext.current
+    // opens on the game played last
+    val first = remember { lastGame(ctx0)?.let { p -> games.indexOfFirst { it.pkg == p } }?.coerceAtLeast(0) ?: 0 }
+    var sel by remember { mutableIntStateOf(first) }
     var view by remember { mutableStateOf<NativeShelfView?>(null) }
     var searching by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
@@ -280,7 +283,7 @@ internal fun NativeShelfScreen(games: List<GameRow>, modifier: Modifier = Modifi
     fun play() { g?.let { gg -> val v = view; if (v == null) onLaunch(gg.pkg) else if (!v.caseOpen) v.openCase() else v.launchGame { onLaunch(gg.pkg) } } }
     Box(modifier.fillMaxSize()) {
         androidx.activity.compose.BackHandler(enabled = view?.caseOpen == true) { view?.closeCase() }
-        AndroidView(factory = { c -> NativeShelfView(c, { sel = it }, { play() }).also { view = it; it.setGames(shown) } }, modifier = Modifier.fillMaxSize())
+        AndroidView(factory = { c -> NativeShelfView(c, { sel = it }, { play() }).also { view = it; it.setGames(shown); if (first > 0 && query.isBlank()) it.select(first) } }, modifier = Modifier.fillMaxSize())
         Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp)) {
             Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {

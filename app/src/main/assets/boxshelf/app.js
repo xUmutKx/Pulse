@@ -63,7 +63,7 @@ const curGame=()=>{const g=rawItem();return g&&g.kind==="random"&&g.pick&&g.reve
 const pickShelf=()=>{const g=rawItem();return g&&g.kind==="random"&&g.pick&&g.revealed?(g.pick.sh||shelves[g.pick.shelf]):shelfFor(g)};
 
 const saved=safe(()=>JSON.parse(localStorage.getItem("boxshelf-ui")||"{}"))||{};
-const save=()=>safe(()=>localStorage.setItem("boxshelf-ui",JSON.stringify({sys:cur()&&cur().id,sel})));
+const save=()=>safe(()=>localStorage.setItem("boxshelf-ui",JSON.stringify({sys:cur()&&cur().id,sel,id:cur()&&cur().items&&cur().items[sel]&&cur().items[sel].id})));
 
 /* ---------- helpers ---------- */
 function fmtSize(b){if(!b)return"";const u=["B","KB","MB","GB","TB"];let i=0;while(b>=1024&&i<4){b/=1024;i++}return (i>=3?b.toFixed(1):Math.round(b))+" "+u[i]}
@@ -4578,7 +4578,7 @@ async function refresh(keepPlace,lib){
   const want=keepPlace?prevId:homeStart?"home":saved.sys;
   sysIdx=Math.max(0,shelves.findIndex(s=>s.id===want));
   sel=0;const items=cur()?cur().items:[];
-  const wantItem=keepPlace?prevItem:null;if(wantItem){const i=items.findIndex(g=>g.id===wantItem);if(i>=0)sel=i}else if(!keepPlace&&saved.sel!=null&&saved.sel<items.length&&(cur()&&cur().id)===saved.sys)sel=saved.sel;
+  const wantItem=keepPlace?prevItem:null;if(wantItem){const i=items.findIndex(g=>g.id===wantItem);if(i>=0)sel=i}else if(!keepPlace&&(cur()&&cur().id)===saved.sys){const j=saved.id!=null?items.findIndex(g=>g.id===saved.id):-1;if(j>=0)sel=j;else if(saved.sel!=null&&saved.sel<items.length)sel=saved.sel}
   if(homeStart)openInto="home-wait"; // Home may only fill once play history arrives: loadHistory finishes the job
   if(!keepPlace&&!coversShownOnce)holdForCovers();
   // the background scan came back with changes somewhere else: the shelf in view is the same, so keep its cases as

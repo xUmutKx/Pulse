@@ -417,7 +417,16 @@ private fun launchNote(c: Context, pkg: String) {
         .setPriority(androidx.core.app.NotificationCompat.PRIORITY_LOW).build())
 }
 
+/** The game started last: the shelves open on it. */
+internal fun lastGame(c: Context): String? = prefs(c).getString("lastGame", null)
+
+/** The game started last on one rack: the web games (Mega and HTML) or the games on the phone. */
+internal fun lastGame(c: Context, web: Boolean): String? = prefs(c).getString(if (web) "lastWebGame" else "lastAppGame", null)
+
+internal fun isWebGame(pkg: String) = MegaGames.isMega(pkg) || HtmlGames.isHtml(pkg)
+
 internal fun openGame(c: Context, pkg: String) {
+    prefs(c).edit().putString("lastGame", pkg).putString(if (isWebGame(pkg)) "lastWebGame" else "lastAppGame", pkg).apply()
     if (MegaGames.isMega(pkg)) { MegaGames.open(c, pkg); return }
     if (HtmlGames.isHtml(pkg)) { HtmlGames.open(c, pkg); return }
     runCatching { prepareGame(c, pkg) }

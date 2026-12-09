@@ -157,7 +157,9 @@ private fun BoxArt(g: GameRow, pal: Pal, hidden: Boolean, modifier: Modifier = M
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 private fun Coverflow(games: List<GameRow>, hidden: Set<String>, pal: Pal, times: Map<String, Long>, onOpen: (GameRow) -> Unit, onPlay: (GameRow) -> Unit, onDetails: (GameRow) -> Unit) {
     val scope = rememberCoroutineScope()
-    val pager = rememberPagerState { games.size }
+    val ctx0 = LocalContext.current
+    // opens on the game played last
+    val pager = rememberPagerState(initialPage = remember { lastGame(ctx0)?.let { p -> games.indexOfFirst { it.pkg == p } }?.coerceAtLeast(0) ?: 0 }) { games.size }
     Column(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(pal.accent.copy(alpha = .22f), Color.Transparent), radius = 900f)).padding(top = 56.dp, bottom = 92.dp)) {
         // the heading, as on Boxshelf's shelf
         Column(Modifier.padding(start = 20.dp, bottom = 4.dp)) {
@@ -594,7 +596,8 @@ internal fun CdShelf(games: List<GameRow>, hidden: Set<String>, pal: Pal, onPlay
     // that was remembered on the old one began again each time (the covers came in, the screen redrew, the rack was emptied again: it stayed on "Loading" for good with many games)
     // (the page has already chosen which games to show, hidden ones included when asked for: they are not left out a second time here, which had emptied the shelf of "hidden" or "all" lists)
     // two racks: the games on the phone, and the web games (the built-in Mega HTML games and the HTML games added in Boxshelf)
-    var web by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    // it opens on the rack of the game played last
+    var web by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(lastGame(ctx)?.let { isWebGame(it) } == true) }
     val webGames = remember(web) {
         if (!web) emptyList() else
             (if (MegaGames.enabled(ctx)) MegaGames.LIST.filter { it.id !in MegaGames.removed(ctx) }.map { GameRow(MegaGames.PREFIX + it.id, it.name) } else emptyList()) +
@@ -660,16 +663,20 @@ internal fun CdShelf(games: List<GameRow>, hidden: Set<String>, pal: Pal, onPlay
     }
     val state = com.umutk.pulse.extras.gamehub.cdshelf.rememberCdRackScrollState()
     // back on the shelf (from a game, the settings, another page or a new start) it is where it was left, not at the start
-    val restored = remember { mutableStateOf(false) }
-    androidx.compose.runtime.LaunchedEffect(loaded.size) {
+    // each rack (games, web games) opens on its game played last, else where it was left
+    val restored = remember(web) { mutableStateOf(false) }
+    val atKey = if (web) "cdrackAtWeb" else "cdrackAt"
+    androidx.compose.runtime.LaunchedEffect(loaded.size, web) {
         if (restored.value || loaded.isEmpty()) return@LaunchedEffect
-        val saved = prefs(ctx).getInt("cdrackAt", -1)
-        if (saved >= 0) state.jumpTo(saved % loaded.size)
+        if (loaded.none { isWebGame(it.first.pkg) == web }) return@LaunchedEffect
+        val last = lastGame(ctx, web)?.let { p -> loaded.indexOfFirst { it.first.pkg == p } } ?: -1
+        val saved = if (last >= 0) last else prefs(ctx).getInt(atKey, -1)
+        state.jumpTo(if (saved >= 0) saved % loaded.size else 0)
         restored.value = true
     }
     androidx.compose.runtime.LaunchedEffect(state.slotted) {
         val n = loaded.size
-        if (restored.value && n > 0) prefs(ctx).edit().putInt("cdrackAt", ((state.slotted % n) + n) % n).apply()
+        if (restored.value && n > 0) prefs(ctx).edit().putInt(atKey, ((state.slotted % n) + n) % n).apply()
     }
     // while a case is out (inspected) the page's search and buttons step aside
     androidx.compose.runtime.LaunchedEffect(state.inspecting) { CdShelfUi.inspecting.value = state.inspecting }
