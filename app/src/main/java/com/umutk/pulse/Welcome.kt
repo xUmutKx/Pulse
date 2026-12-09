@@ -353,11 +353,11 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "edit" to tr("PhotoCraft: real layers, 300 undo steps, shortcuts, text layers, brush kinds and S Pen eraser.", "PhotoCraft: gerçek katmanlar, 300 geri alma, kısayollar, metin katmanı, fırça türleri ve S Pen silgisi."),
-    "edit" to tr("PhotoCraft: Levels, Curves, Vibrance, blurs, noise, vignette and background removal on the phone.", "PhotoCraft: Düzeyler, Eğriler, Canlılık, bulanıklıklar, gürültü, vinyet ve telefonda arka plan kaldırma."),
-    "play" to tr("CyberDrift: neon night city, traffic lights, police chases and BUSTED, driving music.", "CyberDrift: neon gece şehri, trafik ışıkları, polis kovalamacası ve BUSTED, sürüş müziği."),
-    "search" to tr("Circle to Search: follow-ups know the last answer; answers come with headings and lists.", "Ekranda Ara: devam soruları önceki cevabı bilir; cevaplar başlık ve maddelerle gelir."),
-    "edit" to tr("Keyboard: quick paste shows new photos at once, from every folder if you like.", "Klavye: hızlı yapıştır yeni fotoğrafı anında gösterir, istersen her klasörden."),
+    "play" to tr("VoxelCraft: wide villages with paths, work houses (bar, blacksmith, library), cars to drive.", "VoxelCraft: yollu geniş köyler, iş evleri (bar, demirci, kütüphane), sürülebilir arabalar."),
+    "play" to tr("VoxelCraft: ray tracing, glowing torches and lamps, moonlit nights, slab roofs, pixel font.", "VoxelCraft: ışın izleme, ışık saçan meşale ve lambalar, aylı geceler, yarım blok çatılar, piksel font."),
+    "play" to tr("GameHub: opens on the game you played last, web games too.", "GameHub: en son oynadığın oyunda açılır, web oyunları da."),
+    "search" to tr("Circle to Search: half-screen sheet, small picture beside the AI answer, pictures reach Duck.ai, Brave and ChatGPT.", "Ekranda Ara: yarım ekran sayfa, AI cevabının yanında küçük fotoğraf, Duck.ai, Brave ve ChatGPT'ye fotoğraf gider."),
+    "edit" to tr("Keyboard: quick-pasted screenshots stay in the clipboard.", "Klavye: hızlı yapıştırılan ekran görüntüleri panoda kalır."),
 )/** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
 fun WhatsNew(onDone: () -> Unit) {
