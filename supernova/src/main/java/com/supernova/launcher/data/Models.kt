@@ -195,11 +195,11 @@ data class LauncherPrefs(
     val removeEmptyPages: Boolean = true,
     // Workspace page padding in dp per axis. None across: the
     // columns span the whole width, 216px apiece on a 1080px phone.
-    val desktopPaddingH: Int = 26, // Pulse: about half a folder of room at the left and right edges by default
+    val desktopPaddingH: Int = 0,
     val desktopPaddingV: Int = 12,
     // Where the icon area sits inside its padding, in dp: positive moves it right / down. The page keeps its size.
     val desktopOffsetH: Int = 0,
-    val desktopOffsetV: Int = 28, // Pulse: the grid starts a little lower by default (it sat right under the top edge when the search bar is at the bottom)
+    val desktopOffsetV: Int = 0,
     val desktopLocked: Boolean = false,
     val dockEnabled: Boolean = true,
     // Dock rank space is page * dockCount + slot; extra pages swipe in place.

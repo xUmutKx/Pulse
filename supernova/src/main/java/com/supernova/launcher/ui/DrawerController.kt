@@ -872,8 +872,11 @@ class DrawerController(
         // top and bottom the rows (the share-out in refreshGridRows and the
         // page cut in pageRows both measure inside it).
         val prefs = viewModel.state.value.prefs
-        val sidePad = context.dp(prefs.drawerPaddingH)
-        val (topPad, bottomPad) = placeTabsInPadding(context.dp(prefs.drawerPaddingV))
+        // Pulse: about half a folder more room at the sides, and with the search field at the bottom the first row starts lower
+        // (with nothing above it, the tiles sat right under the top edge)
+        val sidePad = context.dp(prefs.drawerPaddingH + 24)
+        val (topPad0, bottomPad) = placeTabsInPadding(context.dp(prefs.drawerPaddingV))
+        val topPad = topPad0 + if (rowBelowList) context.dp(64) else 0
         val sheet = binding.drawerSheet
         binding.drawerSheet.setPadding(barInsets.left, barInsets.top + liftedRow, barInsets.right, 0)
         // The results pad past a keyboard that covers them (the field at the
@@ -2914,7 +2917,7 @@ class DrawerController(
         return (metrics.widthPixels - barInsets.left - barInsets.right - sides).coerceAtLeast(1)
     }
 
-    private fun sidePaddingPx(): Int = context.dp(viewModel.state.value.prefs.drawerPaddingH)
+    private fun sidePaddingPx(): Int = context.dp(viewModel.state.value.prefs.drawerPaddingH + 24)
 
     // Columns for the current window. A count the user set is a PORTRAIT
     // count: honouring it literally in landscape stretches four columns over
