@@ -473,8 +473,11 @@ fun ShortsScreen(
     // Resolve several Shorts ahead while this one plays and hand them to Media3's
     // preload manager. It buffers the first seconds of each source in rank order;
     // a swipe then adopts that wrapped source instead of rebuilding it.
-    LaunchedEffect(feed.videos, page) {
-        val upcoming = feed.videos.drop(page + 1).take(5)
+    // (YTXTube 2.2.2) keyed on the page the swipe is going to, known the moment the finger lifts: the next Short loads during the snap, not after it
+    val targetPage = if (feed.videos.isEmpty()) 0 else pager.targetPage.coerceIn(0, feed.videos.lastIndex)
+    LaunchedEffect(feed.videos, targetPage) {
+        val page = targetPage
+        val upcoming = feed.videos.drop(page + 1).take(6)
         val keep = upcoming.mapTo(HashSet()) { it.id }
         feed.videos.getOrNull(page)?.let { keep.add(it.id) }
         preload.setCurrentPlayingIndex(page)

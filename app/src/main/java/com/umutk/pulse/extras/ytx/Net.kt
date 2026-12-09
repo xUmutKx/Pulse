@@ -23,9 +23,34 @@ object Net {
             .dispatcher(dispatcher)
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
+            // (YTXTube 2.2.1) a whole call is bounded, so a wedged request never spins forever; idempotent requests retry twice with backoff on network errors and 5xx
+            .callTimeout(45, TimeUnit.SECONDS)
             .connectionPool(okhttp3.ConnectionPool(32, 5, TimeUnit.MINUTES))
+            .addInterceptor { chain ->
+                val request = chain.request()
+                val idempotent = request.method == "GET" || request.method == "HEAD"
+                var lastError: java.io.IOException? = null
+                var attempt = 0
+                var response: okhttp3.Response? = null
+                while (attempt < 3) {
+                    try {
+                        response = chain.proceed(request)
+                        if (!idempotent || response.code < 500 || attempt == 2) return@addInterceptor response
+                        response.close()
+                    } catch (e: java.io.IOException) {
+                        lastError = e
+                        if (!idempotent || attempt == 2) throw e
+                    }
+                    attempt++
+                    try { Thread.sleep(if (attempt == 1) 500L else 1500L) } catch (_: InterruptedException) { Thread.currentThread().interrupt(); break }
+                }
+                response ?: throw lastError ?: java.io.IOException("request failed")
+            }
             .build()
     }
+
+    /** Long transfers (downloads) have no whole-call limit: the 45 s bound killed them mid-file. */
+    val longClient: OkHttpClient by lazy { client.newBuilder().callTimeout(0, TimeUnit.MILLISECONDS).build() }
 
 
     @Volatile private var mediaHost: String? = null

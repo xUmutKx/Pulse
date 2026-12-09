@@ -691,7 +691,7 @@ object Downloads {
                     reqBuilder.header("Range", "bytes=$downloaded-")
                 }
 
-                Net.client.newCall(reqBuilder.build()).execute().use { response ->
+                Net.longClient.newCall(reqBuilder.build()).execute().use { response ->
                     if (response.code != 200 && response.code != 206) {
                         throw HttpStatusException(response.code)
                     }

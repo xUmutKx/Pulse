@@ -66,7 +66,7 @@ class PlaybackService : MediaSessionService() {
         setMediaNotificationProvider(quietMediaCard())
 
         val sources = YouTubeMediaSourceFactory(this)
-        val player = ExoPlayer.Builder(this, SyncedRenderersFactory(this))
+        val player = ExoPlayer.Builder(this, SyncedRenderersFactory(this).apply { setEnableDecoderFallback(true) })
             .setMediaSourceFactory(sources)
             .setBandwidthMeter(PlaybackBandwidth.get())
 

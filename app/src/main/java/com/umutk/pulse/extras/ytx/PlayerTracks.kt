@@ -143,7 +143,7 @@ object MediaCache {
         factory?.let { return it }
         val upstream = DefaultDataSource.Factory(
             context,
-            OkHttpDataSource.Factory(Net.client).setUserAgent(Net.USER_AGENT),
+            OkHttpDataSource.Factory(Net.longClient).setUserAgent(Net.USER_AGENT),
         )
         val made = runCatching {
             cache(context)?.let { simple ->
