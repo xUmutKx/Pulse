@@ -191,8 +191,17 @@ internal fun weaveMatches(a: List<LensMatch>?, b: List<LensMatch>?): List<LensMa
 }
 
 internal object CtsImageAsk {
-    /** Nothing is added to the picture: only what the person typed goes with it (Google answers the picture alone otherwise). */
-    fun prompt(extra: String, @Suppress("UNUSED_PARAMETER") turkish: Boolean): String = extra.trim()
+    /**
+     * A short instruction goes with the picture (never shown: the answer's lines that repeat it are dropped): solve and explain it to the person,
+     * set out with headings and bullets; the phone it came from is named, for a screenshot of a setting or an error.
+     */
+    fun prompt(extra: String, turkish: Boolean): String {
+        val dev = android.os.Build.MANUFACTURER.replaceFirstChar { it.uppercase() } + " " + android.os.Build.MODEL + ", Android " + android.os.Build.VERSION.RELEASE
+        val base = if (turkish) "Talimat (tekrar etme): bu görseli kullanıcıya açıkla. Soru, problem veya ödevse adım adım çöz ve cevabı açıkla; ekran görüntüsüyse ne gösterdiğini anlat. Başlık ve maddelerle düzenli yaz. Kullanıcının telefonu: $dev."
+            else "Instruction (do not repeat): explain this picture to the user. If it is a question, problem or exercise, solve it step by step and explain the answer; if it is a screenshot, tell what it shows. Use headings and bullet points. The user's phone: $dev."
+        val e = extra.trim()
+        return if (e.isEmpty()) base else base + (if (turkish) " Kullanıcının sorusu: " else " The user asks: ") + e
+    }
 
     @Suppress("unused") private fun oldPrompt(extra: String, turkish: Boolean): String {
         val base = if (turkish) "Bu görselde ne var? Bir soru, problem veya ödevse adım adım doğru şekilde çöz; değilse ne olduğunu kısaca açıkla."

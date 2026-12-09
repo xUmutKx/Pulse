@@ -3074,7 +3074,8 @@ fun CircleToSearchScreen(
                                     wordSelected = selected
                                     // Mutually exclusive with the drawn circle: selecting
                                     // text drops the frame (and its crop) so only one stays.
-                                    if (selected && selectionRect != null) {
+                                    // (an opened photo keeps its AI page: picking its words does not close it)
+                                    if (selected && selectionRect != null && uploadedImage == null) {
                                         selectionRect = null
                                         selectedBitmap = null
                                     }
@@ -3097,7 +3098,7 @@ fun CircleToSearchScreen(
                                     if (aiImage != null) {
                                         CtsAsk.pending = query
                                         aiTab = true
-                                        scope.launch { scaffoldState.bottomSheetState.expand() }
+                                        // the sheet stays where it is: picking more words on the photo above it goes on (it went up to the top and covered the photo)
                                     } else {
                                     webScrolled = false
                                     // Pulse's own results page opens first (when it is the chosen layout); otherwise Google at once in its own tab
