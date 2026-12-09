@@ -318,6 +318,10 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
     var fillShape by remember { mutableStateOf(false) }
     var tol by remember { mutableFloatStateOf(32f) }
     var textSize by remember { mutableFloatStateOf(64f) }
+    var tFont by remember { mutableIntStateOf(0) }
+    var tBold by remember { mutableStateOf(false) }; var tItalic by remember { mutableStateOf(false) }
+    var tUnder by remember { mutableStateOf(false) }; var tStrike by remember { mutableStateOf(false) }
+    var tShadow by remember { mutableStateOf(false) }; var tAlign by remember { mutableIntStateOf(0) }
     var zoom by remember { mutableFloatStateOf(1f) }
     var moveBy by remember { mutableStateOf(Offset.Zero) }
     var pan by remember { mutableStateOf(Offset.Zero) }
@@ -331,6 +335,8 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
     var crop by remember { mutableStateOf<Pair<Offset, Offset>?>(null) }
     var textAt by remember { mutableStateOf<Offset?>(null) }
     var penErase by remember { mutableStateOf(false) }
+    var brushKind by remember { mutableStateOf("brush") }
+    var eraserKind by remember { mutableStateOf("hard") }
     var newDlg by remember { mutableStateOf(false) }
     var adjDlg by remember { mutableStateOf<PhotoAdjust.A?>(null) }
     var bgDlg by remember { mutableStateOf(false) }
@@ -376,15 +382,36 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
     fun commitStroke() {
         if (pts.isEmpty()) return
         val t = d.target()
+        val erase = tool == "eraser" || penErase
+        val kind = if (erase) eraserKind else brushKind
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE; strokeWidth = brush; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
             color = fg.copy(alpha = opacity).toArgb()
-            if (tool == "eraser" || penErase) { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT); color = android.graphics.Color.argb((opacity * 255).toInt(), 0, 0, 0) }
+            // the kinds of brush, as in the OS's Paint: each draws its own way
+            when (kind) {
+                "pencil" -> { isAntiAlias = false; strokeWidth = brush.coerceAtMost(6f) }
+                "marker" -> { strokeCap = Paint.Cap.SQUARE; strokeJoin = Paint.Join.BEVEL; color = fg.copy(alpha = opacity * .85f).toArgb() }
+                "highlighter" -> { strokeCap = Paint.Cap.BUTT; color = fg.copy(alpha = opacity * .35f).toArgb(); xfermode = PorterDuffXfermode(PorterDuff.Mode.DARKEN) }
+                "airbrush", "soft" -> maskFilter = android.graphics.BlurMaskFilter(max(1f, brush / 2.2f), android.graphics.BlurMaskFilter.Blur.NORMAL)
+                "crayon" -> pathEffect = android.graphics.DiscretePathEffect(max(2f, brush / 3f), max(1f, brush / 6f))
+                "calligraphy" -> { strokeCap = Paint.Cap.BUTT; strokeJoin = Paint.Join.MITER }
+                "block" -> { strokeCap = Paint.Cap.SQUARE; strokeJoin = Paint.Join.MITER; isAntiAlias = false }
+            }
+            if (erase) { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT); color = android.graphics.Color.argb((opacity * 255).toInt(), 0, 0, 0) }
+        }
+        if (kind == "calligraphy") {
+            // a flat nib held at 45°: the stroke is thick one way and thin the other
+            d.push(tr("Brush", "Fırça")); val cv = android.graphics.Canvas(t); val n = (brush / 2).coerceAtLeast(1f)
+            val fill = Paint(p).apply { style = Paint.Style.FILL }
+            for (i in 1 until pts.size) { val a = pts[i - 1]; val b = pts[i]
+                val q = android.graphics.Path().apply { moveTo(a.x - n, a.y + n); lineTo(a.x + n, a.y - n); lineTo(b.x + n, b.y - n); lineTo(b.x - n, b.y + n); close() }
+                cv.drawPath(q, fill) }
+            pts.clear(); d.bump(); return
         }
         val path = android.graphics.Path(); path.moveTo(pts[0].x, pts[0].y)
         if (pts.size == 1) path.lineTo(pts[0].x + .1f, pts[0].y)
         for (i in 1 until pts.size) { val a = pts[i - 1]; val b = pts[i]; path.quadTo(a.x, a.y, (a.x + b.x) / 2, (a.y + b.y) / 2) }
-        d.push(if (tool == "eraser" || penErase) tr("Eraser", "Silgi") else tr("Brush", "Fırça"))
+        d.push(if (erase) tr("Eraser", "Silgi") else tr("Brush", "Fırça"))
         android.graphics.Canvas(t).drawPath(path, p); pts.clear(); d.bump()
     }
     fun commitShape() {
@@ -703,6 +730,19 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
                 CrText(pal, tr("Crop", "Kırp"), icon = "crop", primary = crop != null) { applyCrop() }; Spacer(Modifier.width(6.dp)); CrText(pal, tr("Deselect", "Seçimi kaldır"), icon = "x") { crop = null } }
             when (tool) {
                 "brush", "eraser", "line", "rect", "ellipse" -> {
+                    if (tool == "brush" || tool == "eraser") {
+                        val kinds = if (tool == "brush") BRUSH_KINDS else ERASER_KINDS
+                        kinds.forEach { (key, ic, n) ->
+                            val on = (if (tool == "brush") brushKind else eraserKind) == key
+                            Row(Modifier.padding(end = 4.dp).clip(RoundedCornerShape(6.dp)).background(if (on) pal.sel else Color.Transparent).clickable {
+                                if (tool == "brush") { brushKind = key; BRUSH_SIZES[key]?.let { brush = it } } else eraserKind = key
+                            }.padding(horizontal = 6.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                                CrIcon(ic, if (on) pal.accent else pal.dim, 16.dp)
+                                if (on) Text(tr(n.first, n.second), color = pal.text, fontSize = 11.sp, modifier = Modifier.padding(start = 4.dp))
+                            }
+                        }
+                        Spacer(Modifier.width(6.dp))
+                    }
                     CrBarSlider(pal, tr("Size", "Boyut"), brush, 1f..200f, { "${it.toInt()} px" }) { brush = it }
                     CrBarSlider(pal, tr("Opacity", "Opaklık"), opacity * 100, 1f..100f, { "${it.toInt()}%" }) { opacity = it / 100f }
                     if (tool == "rect" || tool == "ellipse") CrText(pal, tr("Fill", "Dolgu"), on = fillShape, icon = "paint-bucket") { fillShape = !fillShape }
@@ -822,17 +862,64 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
 
     textAt?.let { at ->
         var txt by remember { mutableStateOf("") }
+        var pad by remember { mutableStateOf(false) }
+        fun face(): android.graphics.Typeface {
+            val base = android.graphics.Typeface.create(TEXT_FONTS.getOrNull(tFont)?.first ?: "sans-serif", android.graphics.Typeface.NORMAL)
+            val st = (if (tBold) android.graphics.Typeface.BOLD else 0) or (if (tItalic) android.graphics.Typeface.ITALIC else 0)
+            return android.graphics.Typeface.create(base, st)
+        }
+        fun paintOf(): Paint { val ts = textSize; return Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = fg.copy(alpha = opacity).toArgb(); textSize = ts; typeface = face()
+            isUnderlineText = tUnder; isStrikeThruText = tStrike
+            textAlign = when (tAlign) { 1 -> Paint.Align.CENTER; 2 -> Paint.Align.RIGHT; else -> Paint.Align.LEFT }
+            if (tShadow) setShadowLayer(ts * .08f, ts * .05f, ts * .05f, android.graphics.Color.argb(160, 0, 0, 0))
+        } }
         CrDialog(pal, tr("Text", "Metin"), { textAt = null }) {
             BasicTextField(txt, { txt = it }, textStyle = TextStyle(color = pal.text, fontSize = 16.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(pal.accent),
                 modifier = Modifier.fillMaxWidth().background(pal.field).border(1.dp, pal.border).padding(10.dp))
-            CrSlider(pal, tr("Size", "Boyut"), textSize, 8f..400f, { "${it.toInt()} px" }) { textSize = it }
+            // the type: font, style, alignment and the size (typed on its own number pad)
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                TEXT_FONTS.forEachIndexed { i, (fam, n) ->
+                    Box(Modifier.clip(RoundedCornerShape(pal.round.coerceAtMost(8.dp))).background(if (tFont == i) pal.sel else pal.field).border(1.dp, if (tFont == i) pal.accent else pal.border, RoundedCornerShape(pal.round.coerceAtMost(8.dp)))
+                        .clickable { tFont = i }.padding(horizontal = 10.dp, vertical = 6.dp)) {
+                        Text(n, color = pal.text, fontSize = 13.sp, fontFamily = androidx.compose.ui.text.font.FontFamily(android.graphics.Typeface.create(fam, android.graphics.Typeface.NORMAL)))
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                @Composable fun tog(label: String, on: Boolean, style: TextStyle, click: () -> Unit) = Box(Modifier.size(34.dp).clip(RoundedCornerShape(6.dp)).background(if (on) pal.sel else Color.Transparent).clickable { click() }, contentAlignment = Alignment.Center) { Text(label, color = if (on) pal.accent else pal.text, style = style) }
+                tog("B", tBold, TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold)) { tBold = !tBold }
+                tog("I", tItalic, TextStyle(fontSize = 15.sp, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)) { tItalic = !tItalic }
+                tog("U", tUnder, TextStyle(fontSize = 15.sp, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline)) { tUnder = !tUnder }
+                tog("S", tStrike, TextStyle(fontSize = 15.sp, textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough)) { tStrike = !tStrike }
+                tog("◐", tShadow, TextStyle(fontSize = 15.sp)) { tShadow = !tShadow }
+                Spacer(Modifier.width(4.dp))
+                listOf("⇤", "≡", "⇥").forEachIndexed { i, g -> tog(g, tAlign == i, TextStyle(fontSize = 15.sp)) { tAlign = i } }
+                Spacer(Modifier.weight(1f))
+                Box {
+                    Row(Modifier.clip(RoundedCornerShape(6.dp)).background(pal.field).border(1.dp, if (pad) pal.accent else pal.border, RoundedCornerShape(6.dp)).clickable { pad = !pad }.padding(horizontal = 10.dp, vertical = 7.dp)) {
+                        Text("${textSize.toInt()} px", color = pal.text, fontSize = 13.sp)
+                    }
+                    if (pad) NumPadPopup(pal, textSize.toInt(), 4..1000, { pad = false }) { textSize = it.toFloat() }
+                }
+            }
+            // how it will look, in the chosen colour
+            val prevBmp = remember(txt, tFont, tBold, tItalic, tUnder, tStrike, tShadow, tAlign, fg) {
+                val p = paintOf().apply { textSize = 42f; textAlign = Paint.Align.LEFT }
+                val line = txt.lines().firstOrNull()?.ifBlank { null } ?: "Aa Bb 123"
+                val w = (p.measureText(line) + 24).toInt().coerceIn(40, 1400); val bm = Bitmap.createBitmap(w, 64, Bitmap.Config.ARGB_8888)
+                android.graphics.Canvas(bm).drawText(line, 12f, 46f, p); bm.asImageBitmap()
+            }
+            Box(Modifier.fillMaxWidth().padding(top = 8.dp).height(56.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF808080)), contentAlignment = Alignment.CenterStart) {
+                Image(prevBmp, null, Modifier.fillMaxHeight().padding(4.dp), contentScale = ContentScale.FillHeight, alignment = Alignment.CenterStart)
+            }
             Row(Modifier.padding(top = 8.dp)) {
                 Spacer(Modifier.weight(1f))
                 CrText(pal, "OK", primary = true, icon = "check") {
                     if (txt.isNotBlank()) {
-                        d.push(tr("Text", "Metin"))
-                        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fg.copy(alpha = opacity).toArgb() }
-                        p.textSize = textSize
+                        // every text is its own layer, named after its words
+                        d.addLayer(); d.cur.name = txt.lines().first().take(24)
+                        val p = paintOf()
                         val cv = android.graphics.Canvas(d.target())
                         txt.lines().forEachIndexed { i, line -> cv.drawText(line, at.x, at.y + i * textSize * 1.2f, p) }
                         d.bump()
@@ -1006,3 +1093,48 @@ internal fun AdjustDialog(pal: CraftPal, a: PhotoAdjust.A, src: Bitmap, dismiss:
         }
     }
 }
+
+/** the fonts every phone has */
+internal val TEXT_FONTS = listOf(
+    "sans-serif" to "Sans", "sans-serif-light" to "Light", "sans-serif-medium" to "Medium", "sans-serif-black" to "Black", "sans-serif-condensed" to "Condensed",
+    "serif" to "Serif", "monospace" to "Mono", "serif-monospace" to "Typewriter", "casual" to "Casual", "cursive" to "Cursive", "sans-serif-smallcaps" to "Small Caps",
+)
+
+/** a small number pad that floats over a value: digits, delete, − / + and OK */
+@Composable
+internal fun NumPadPopup(pal: CraftPal, start: Int, range: IntRange, dismiss: () -> Unit, set: (Int) -> Unit) {
+    var s by remember { mutableStateOf("") }
+    fun cur() = (s.toIntOrNull() ?: start)
+    androidx.compose.ui.window.Popup(alignment = Alignment.BottomEnd, onDismissRequest = dismiss, properties = androidx.compose.ui.window.PopupProperties(focusable = true)) {
+        Column(Modifier.width(196.dp).clip(RoundedCornerShape(10.dp)).background(pal.panel).border(1.dp, pal.border, RoundedCornerShape(10.dp)).padding(6.dp)) {
+            Text(s.ifEmpty { start.toString() }, color = if (s.isEmpty()) pal.dim else pal.text, fontSize = 20.sp, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+            listOf(listOf("7", "8", "9", "⌫"), listOf("4", "5", "6", "−"), listOf("1", "2", "3", "+"), listOf("", "0", "", "✓")).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    row.forEach { k ->
+                        Box(Modifier.weight(1f).height(40.dp).padding(vertical = 2.dp).clip(RoundedCornerShape(6.dp)).background(if (k == "✓") pal.accent else if (k.isEmpty()) Color.Transparent else pal.field)
+                            .then(if (k.isEmpty()) Modifier else Modifier.clickable {
+                                when (k) {
+                                    "⌫" -> s = s.dropLast(1)
+                                    "−" -> { val v = (cur() - 1).coerceIn(range); s = v.toString(); set(v) }
+                                    "+" -> { val v = (cur() + 1).coerceIn(range); s = v.toString(); set(v) }
+                                    "✓" -> { set(cur().coerceIn(range)); dismiss() }
+                                    else -> if (s.length < 5) { s += k; s.toIntOrNull()?.takeIf { it in range }?.let(set) }
+                                }
+                            }), contentAlignment = Alignment.Center) {
+                            Text(k, color = if (k == "✓") Color.White else pal.text, fontSize = 16.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** the brushes and erasers of the options bar: key, icon, name */
+internal val BRUSH_KINDS = listOf(
+    Triple("brush", "brush", "Brush" to "Fırça"), Triple("pencil", "pencil", "Pencil" to "Kalem"), Triple("pen", "pen-line", "Pen" to "Mürekkep"),
+    Triple("marker", "highlighter", "Marker" to "Keçeli"), Triple("highlighter", "highlighter", "Highlighter" to "Fosforlu"), Triple("airbrush", "spray-can", "Airbrush" to "Sprey"),
+    Triple("crayon", "waves", "Crayon" to "Pastel"), Triple("calligraphy", "pen-line", "Calligraphy" to "Hat"),
+)
+internal val BRUSH_SIZES = mapOf("pencil" to 2f, "pen" to 4f, "marker" to 18f, "highlighter" to 26f, "airbrush" to 40f, "crayon" to 14f, "calligraphy" to 16f)
+internal val ERASER_KINDS = listOf(Triple("hard", "eraser", "Hard" to "Sert"), Triple("soft", "circle-dot", "Soft" to "Yumuşak"), Triple("block", "square", "Block" to "Blok"))
