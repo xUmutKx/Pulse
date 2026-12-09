@@ -4,6 +4,10 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.focusable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -149,6 +153,24 @@ private val CR_PATHS: Map<String, String> = mapOf(
     "x" to "M18 6 6 18 M0 0m6 6 12 12",
     "check" to "M20 6 9 17l-5-5",
     "plus" to "M5 12h14 M12 5v14",
+    "arrow-up" to "M12 19V5 M5 12l7-7 7 7",
+    "chart-spline" to "M3 3v18h18 M7 16c3-7 6 1 9-6 1-2 2-3 3-3",
+    "sun-moon" to "M12 8a4 4 0 1 0 4 4 M12 2v2 M12 20v2 M4.9 4.9l1.4 1.4 M2 12h2 M4.9 19.1l1.4-1.4 M20 12a8 8 0 0 1-8 8",
+    "scale" to "M12 3v18 M7 21h10 M3 7h18 M6 7l-3 7a3 3 0 0 0 6 0z M18 7l-3 7a3 3 0 0 0 6 0z",
+    "aperture" to "M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20 M14.3 8l5.7 9.9 M9.7 8h11.5 M7.4 12l5.7-9.9 M9.7 16L4 6.1 M14.3 16H2.8 M16.6 12l-5.7 9.9",
+    "square-half" to "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M12 3v18 M12 8l9-0 M12 13h9 M12 18h8",
+    "repeat" to "M17 2l4 4-4 4 M3 11V10a4 4 0 0 1 4-4h14 M7 22l-4-4 4-4 M21 13v1a4 4 0 0 1-4 4H3",
+    "triangle" to "M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z",
+    "circle-dot" to "M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20 M12 11a1 1 0 1 0 0 2 1 1 0 1 0 0-2",
+    "move-right" to "M18 8l4 4-4 4 M2 12h20",
+    "loader" to "M12 2v4 M16.2 7.8l2.9-2.9 M18 12h4 M16.2 16.2l2.9 2.9 M12 18v4 M4.9 19.1l2.9-2.9 M2 12h4 M4.9 4.9l2.9 2.9",
+    "waves" to "M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1 M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1 M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1",
+    "wand-sparkles" to "M21.6 2.4a1.2 1.2 0 0 0-1.7 0L2.4 19.9a1.2 1.2 0 0 0 0 1.7l0 0a1.2 1.2 0 0 0 1.7 0L21.6 4.1a1.2 1.2 0 0 0 0-1.7z M14 7l3 3 M5 6v4 M19 14v4 M10 2v2 M7 8H3 M21 16h-4 M11 3H9",
+    "pencil" to "M21.2 6.8a2.8 2.8 0 0 0-4-4L3.8 16.2a2 2 0 0 0-.5.8l-1.3 4.4a.5.5 0 0 0 .6.6l4.4-1.3a2 2 0 0 0 .8-.5z M15 5l4 4",
+    "highlighter" to "M9 11l-6 6v3h9l3-3 M22 12l-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4",
+    "spray-can" to "M3 3h.01 M7 5h.01 M11 7h.01 M3 7h.01 M7 9h.01 M3 11h.01 M15 5h4v4h-4z M15 9h4a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2z",
+    "pen-line" to "M12 20h9 M16.4 3.6a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z",
+    "arrow-down" to "M12 5v14 M19 12l-7 7-7-7",
     "trash" to "M10 11v6 M14 11v6 M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6 M3 6h18 M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2",
     "palette" to "M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z M13 6.5a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0 M17 10.5a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0 M6 12.5a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0 M8 7.5a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0",
     "sun" to "M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0 M12 2v2 M12 20v2 M0 0m4.93 4.93 1.41 1.41 M0 0m17.66 17.66 1.41 1.41 M2 12h2 M20 12h2 M0 0m6.34 17.66-1.41 1.41 M0 0m19.07 4.93-1.41 1.41",
@@ -288,6 +310,7 @@ internal fun CraftShell(
     groups: List<List<CrTab>> = emptyList(),
     status: String = "",
     bottom: (@Composable () -> Unit)? = null,
+    keys: ((androidx.compose.ui.input.key.KeyEvent) -> Boolean)? = null,
     canvas: @Composable BoxScope.() -> Unit,
 ) {
     val land = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
@@ -311,7 +334,9 @@ internal fun CraftShell(
     )
     val all = if (menus.any { it.title == viewTitle }) menus.map { if (it.title == viewTitle) CrMenu(it.title, it.items + viewItems.filter { v -> it.items.none { x -> x.label == v.label } }) else it } else menus + CrMenu(viewTitle, viewItems)
 
-    Column(Modifier.fillMaxSize().background(pal.app)) {
+    val keyFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    if (keys != null) LaunchedEffect(Unit) { runCatching { keyFocus.requestFocus() } }
+    Column(Modifier.fillMaxSize().background(pal.app).then(if (keys != null) Modifier.focusRequester(keyFocus).focusable().onPreviewKeyEvent { keys(it) } else Modifier)) {
         // menu bar
         Row(Modifier.fillMaxWidth().height(42.dp).background(pal.bar).padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             CrBtn(pal, "house") { onHome() }

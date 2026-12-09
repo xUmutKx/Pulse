@@ -229,7 +229,16 @@ fun StudioScreen(back: () -> Unit, app: String = "") {
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u ->
         if (u != null) { runCatching { c.contentResolver.takePersistableUriPermission(u, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }; studioOpen(c, u) }
     }
-    fun open(kind: String) { pick.launch(when (kind) { "image" -> arrayOf("image/*"); "video" -> arrayOf("video/*"); "audio" -> arrayOf("audio/*"); else -> arrayOf("image/*", "video/*", "audio/*") }) }
+    // Open goes through Pulse's own file picker (the kind asked for first); the system one only when that cannot start
+    val pulsePick = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> r.data?.data?.let { studioOpen(c, it) } }
+    fun open(kind: String) {
+        val mimes = when (kind) { "image" -> arrayOf("image/*"); "video" -> arrayOf("video/*"); "audio" -> arrayOf("audio/*"); else -> arrayOf("image/*", "video/*", "audio/*") }
+        val i = android.content.Intent(android.content.Intent.ACTION_GET_CONTENT).setClass(c, com.umutk.pulse.FilePickActivity::class.java)
+            .setType(if (mimes.size == 1) mimes[0] else "*/*").putExtra(android.content.Intent.EXTRA_MIME_TYPES, mimes)
+        if (runCatching { pulsePick.launch(i) }.isSuccess) return
+        pick.launch(mimes)
+    }
+    @Suppress("unused") fun openSystem(kind: String) { pick.launch(when (kind) { "image" -> arrayOf("image/*"); "video" -> arrayOf("video/*"); "audio" -> arrayOf("audio/*"); else -> arrayOf("image/*", "video/*", "audio/*") }) }
     var rec by remember { mutableStateOf(false) }
     var newPhoto by remember { mutableStateOf(false) }
     var newFilm by remember { mutableStateOf(false) }
@@ -239,7 +248,9 @@ fun StudioScreen(back: () -> Unit, app: String = "") {
     // Back always walks the same steps as the house button, and on the Studio's own start page it leaves at once
     androidx.activity.compose.BackHandler(true) { home() }
     // a file left open when the Studio was closed is not opened again the next time (Back landed on that editor's page, not out)
-    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { if ((c as? android.app.Activity)?.isFinishing != false) { if (StudioFile.isOpen) StudioFile.close(); CraftView.full = false } } }
+    // (the page's context can be a themed wrapper of the activity: it is unwrapped, or every rebuild of the page, e.g. a change of look, closed the file just opened from the gallery)
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { var a: Context? = c; while (a is android.content.ContextWrapper && a !is android.app.Activity) a = a.baseContext
+        if ((a as? android.app.Activity)?.isFinishing == true) { if (StudioFile.isOpen) StudioFile.close(); CraftView.full = false } } }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         val u = StudioFile.uri
         when {
@@ -251,7 +262,12 @@ fun StudioScreen(back: () -> Unit, app: String = "") {
         }
     }
     // FilmCraft's New: the frame first, then the video; the frame is set on the project when it opens
-    if (newFilm) NewFilmDialog(craftPal(CRAFT_FILM), { newFilm = false }) { frame -> newFilm = false; StudioFile.pendingAspect = frame; open("video") }
+    if (newFilm) NewFilmDialog(craftPal(CRAFT_FILM), { newFilm = false }) { frame -> newFilm = false; StudioFile.pendingAspect = frame
+        // an empty project at once: a black frame of the chosen shape to build on (videos and photos are added from the timeline)
+        val (fw, fh) = when (frame) { "9:16" -> 1080 to 1920; "1:1" -> 1080 to 1080; "4:5" -> 1080 to 1350; else -> 1920 to 1080 }
+        val f = File(c.cacheDir, "studio_blank_" + System.currentTimeMillis() + ".png")
+        runCatching { val b = android.graphics.Bitmap.createBitmap(fw / 4, fh / 4, android.graphics.Bitmap.Config.RGB_565); b.eraseColor(android.graphics.Color.BLACK); f.outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
+        studioOpen(c, Uri.fromFile(f)); StudioFile.kind = "video"; StudioFile.name = tr("Untitled", "Adsız") + ".mp4" }
     if (newPhoto) NewCanvasDialog(craftPal(CRAFT_PHOTO), { newPhoto = false }) { w, h, col -> newPhoto = false; StudioFile.newBlank(w, h, col) }
     if (rec) RecordDialog(craftPal(CRAFT_SOUND), { rec = false }) { f -> rec = false; studioOpen(c, Uri.fromFile(f)); StudioFile.name = f.name; StudioFile.kind = "audio" }
 }

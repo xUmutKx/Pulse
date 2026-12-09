@@ -66,6 +66,13 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.isPrimaryPressed
+import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
@@ -76,6 +83,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.umutk.pulse.tr
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -88,55 +96,108 @@ import kotlin.math.sin
 /**
  * Mini PhotoCraft: two layers (Background and Layer 1), brush, eraser, paint bucket, line, rectangle, ellipse, text, eyedropper and crop
  * tools, live adjustments (brightness, contrast, saturation, hue, warmth), PhotoCraft's Filter Gallery and a few classic filters,
- * rotate / flip / resize, a ten-step history, new blank canvases and PNG / JPEG export, in PhotoCraft's "Pro" look.
+ * rotate / flip / resize, up to 300 steps back, new blank canvases and PNG / JPEG export, in PhotoCraft's "Pro" look.
  */
+internal class PLayer(name: String, bmp: Bitmap) {
+    var name by mutableStateOf(name)
+    var bmp by mutableStateOf(bmp)
+    var visible by mutableStateOf(true)
+    var alpha by mutableFloatStateOf(1f)
+}
+
+/** The picture and its layers (bottom first: [layers][0] is the Background). Up to 300 steps back, fewer when the pictures are big (a share of the app's memory). */
 internal class PhotoDoc(base: Bitmap) {
-    var base by mutableStateOf(base.mut())
-    var paint by mutableStateOf(Bitmap.createBitmap(base.width, base.height, Bitmap.Config.ARGB_8888))
+    val layers = mutableStateListOf(PLayer("Background", base.mut()), PLayer("Layer 1", Bitmap.createBitmap(base.width, base.height, Bitmap.Config.ARGB_8888)))
     var rev by mutableIntStateOf(0)
     var active by mutableIntStateOf(1)
-    var showBase by mutableStateOf(true)
-    var showPaint by mutableStateOf(true)
-    var paintAlpha by mutableFloatStateOf(1f)
+    private var made = 1
+    val cur get() = layers[active.coerceIn(0, layers.size - 1)]
+    var base: Bitmap get() = layers[0].bmp; set(v) { layers[0].bmp = v }
+    /** the layer painted on (the active one, or the first above the Background) */
+    private val paintL get() = if (active > 0) cur else layers.getOrElse(1) { layers[0] }
+    var paint: Bitmap get() = paintL.bmp; set(v) { paintL.bmp = v }
+    var showBase: Boolean get() = layers[0].visible; set(v) { layers[0].visible = v }
+    var showPaint: Boolean get() = paintL.visible; set(v) { paintL.visible = v }
+    var paintAlpha: Float get() = paintL.alpha; set(v) { paintL.alpha = v }
     val w get() = base.width
     val h get() = base.height
 
-    class Snap(val name: String, val base: Bitmap?, val paint: Bitmap?)
+    /** one step: the layer order as it was, and the pictures of the layers that changed */
+    class Snap(val name: String, val order: List<PLayer>, val pics: Map<PLayer, Bitmap>, val act: Int)
     private val undoS = ArrayDeque<Snap>()
     private val redoS = ArrayDeque<Snap>()
     val history = mutableStateListOf<String>()
     var canUndo by mutableStateOf(false)
     var canRedo by mutableStateOf(false)
 
-    fun target(): Bitmap = if (active == 0) base else paint
-    private fun sync() { canUndo = undoS.isNotEmpty(); canRedo = redoS.isNotEmpty(); history.clear(); history.addAll(undoS.map { it.name }); rev++ }
+    fun target(): Bitmap = cur.bmp
+    private fun sync() { canUndo = undoS.isNotEmpty(); canRedo = redoS.isNotEmpty(); history.clear(); history.addAll(undoS.takeLast(60).map { it.name }); rev++ }
+    private fun bytes(q: ArrayDeque<Snap>) = q.sumOf { s -> s.pics.values.sumOf { it.allocationByteCount.toLong() } }
 
-    /** Remembers the layers about to change; [both] for size changes (crop, rotate, resize). */
+    /** Remembers the layers about to change; [both] for changes of every layer (crop, rotate, resize, merge). */
     fun push(name: String, both: Boolean = false) {
-        val b = both || active == 0; val p = both || active == 1
-        undoS.addLast(Snap(name, if (b) base.copy(Bitmap.Config.ARGB_8888, true) else null, if (p) paint.copy(Bitmap.Config.ARGB_8888, true) else null))
-        while (undoS.size > 10) undoS.removeFirst()
+        val ch = if (both) layers.toList() else listOf(cur)
+        undoS.addLast(Snap(name, layers.toList(), ch.associateWith { it.bmp.copy(Bitmap.Config.ARGB_8888, true) }, active))
+        val budget = Runtime.getRuntime().maxMemory() / 3
+        while (undoS.size > 300 || (undoS.size > 2 && bytes(undoS) > budget)) undoS.removeFirst()
         redoS.clear(); sync()
     }
+    /** a change of the layers themselves (added, removed, moved): only their order is kept */
+    fun pushOrder(name: String) { undoS.addLast(Snap(name, layers.toList(), emptyMap(), active)); while (undoS.size > 300) undoS.removeFirst(); redoS.clear(); sync() }
     private fun swap(from: ArrayDeque<Snap>, to: ArrayDeque<Snap>) {
         val s = from.removeLastOrNull() ?: return
-        to.addLast(Snap(s.name, if (s.base != null) base else null, if (s.paint != null) paint else null))
-        s.base?.let { base = it }; s.paint?.let { paint = it }
+        to.addLast(Snap(s.name, layers.toList(), s.pics.keys.associateWith { it.bmp }, active))
+        layers.clear(); layers.addAll(s.order); s.pics.forEach { (l, b) -> l.bmp = b }; active = s.act.coerceIn(0, layers.size - 1)
         sync()
     }
     fun undo() = swap(undoS, redoS)
     fun redo() = swap(redoS, undoS)
     fun bump() { rev++ }
 
-    fun setTarget(b: Bitmap) { if (active == 0) base = b.mut() else paint = b.mut(); rev++ }
-    fun setBoth(b: Bitmap, p: Bitmap) { base = b.mut(); paint = p.mut(); rev++ }
+    fun setTarget(b: Bitmap) { cur.bmp = b.mut(); rev++ }
+    /** every layer through [f] (a turn, a flip, a new size) */
+    fun mapAll(f: (Bitmap) -> Bitmap) { layers.forEach { it.bmp = f(it.bmp).mut() }; rev++ }
+    fun setBoth(b: Bitmap, p: Bitmap) { val keep = layers[0]; keep.bmp = b.mut(); val top = PLayer(layers.getOrNull(1)?.name ?: "Layer 1", p.mut()); layers.clear(); layers.add(keep); layers.add(top); active = 1; rev++ }
+
+    fun addLayer() { pushOrder("New layer"); made++; layers.add(active + 1, PLayer("Layer $made", Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888))); active += 1; rev++ }
+    /** a picture pasted in as a new layer, centred on the page */
+    fun addPicture(name: String, b: Bitmap) {
+        pushOrder("Paste"); made++
+        val l = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val k = min(1f, min(w.toFloat() / b.width, h.toFloat() / b.height))
+        val bw = b.width * k; val bh = b.height * k
+        android.graphics.Canvas(l).drawBitmap(b, null, RectF((w - bw) / 2f, (h - bh) / 2f, (w + bw) / 2f, (h + bh) / 2f), Paint(Paint.FILTER_BITMAP_FLAG))
+        layers.add(active + 1, PLayer(name, l)); active += 1; rev++
+    }
+    /** the active layer moved by [dx],[dy] pixels */
+    fun nudge(dx: Int, dy: Int) {
+        val o = cur.bmp; val n = Bitmap.createBitmap(o.width, o.height, Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(n).drawBitmap(o, dx.toFloat(), dy.toFloat(), null); cur.bmp = n; rev++
+    }
+    fun duplicate() { pushOrder("Duplicate"); val l = cur; layers.add(active + 1, PLayer(l.name + " copy", l.bmp.copy(Bitmap.Config.ARGB_8888, true)).also { it.alpha = l.alpha }); active += 1; rev++ }
+    fun deleteLayer() {
+        if (layers.size <= 1) return
+        pushOrder("Delete layer"); layers.removeAt(active); active = (active - 1).coerceAtLeast(0); if (layers.size == 1) active = 0; rev++
+    }
+    fun moveLayer(dir: Int) {
+        val to = active + dir
+        if (to !in layers.indices) return
+        pushOrder(if (dir > 0) "Move up" else "Move down"); val l = layers.removeAt(active); layers.add(to, l); active = to; rev++
+    }
+    fun mergeDown() {
+        if (active <= 0) return
+        push("Merge down", true)
+        val top = cur; val below = layers[active - 1]
+        val out = below.bmp.copy(Bitmap.Config.ARGB_8888, true)
+        android.graphics.Canvas(out).drawBitmap(top.bmp, 0f, 0f, Paint().apply { alpha = (top.alpha * 255).toInt() })
+        below.bmp = out; layers.removeAt(active); active -= 1; rev++
+    }
 
     fun composite(opaque: Boolean = false): Bitmap {
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = android.graphics.Canvas(out)
         if (opaque) c.drawColor(android.graphics.Color.WHITE)
-        if (showBase) c.drawBitmap(base, 0f, 0f, null)
-        if (showPaint) c.drawBitmap(paint, 0f, 0f, Paint().apply { alpha = (paintAlpha * 255).toInt() })
+        layers.forEach { l -> if (l.visible) c.drawBitmap(l.bmp, 0f, 0f, Paint().apply { alpha = (l.alpha * 255).toInt() }) }
         return out
     }
 }
@@ -221,6 +282,9 @@ private fun flood(ref: IntArray, w: Int, h: Int, x0: Int, y0: Int, tol: Int): Bo
 private val SWATCHES = listOf(0xFF000000, 0xFFFFFFFF, 0xFF7F7F7F, 0xFFC3C3C3, 0xFFED1C24, 0xFFFF7F27, 0xFFFFF200, 0xFF22B14C,
     0xFF00A2E8, 0xFF3F48CC, 0xFFA349A4, 0xFFFFAEC9, 0xFFB97A57, 0xFFB5E61D, 0xFF99D9EA, 0xFF7092BE).map { Color(it) }
 
+/** what Ctrl+C / Ctrl+X keep for Ctrl+V */
+internal object PhotoClip { var bmp: Bitmap? = null }
+
 @Composable
 internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: () -> Unit, onNew: () -> Unit) {
     val c = LocalContext.current
@@ -235,7 +299,16 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
                 c.contentResolver.openInputStream(u)?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = s }) }?.let { r ->
                     val k = min(1f, 2048f / max(r.width, r.height)); if (k < 1f) Bitmap.createScaledBitmap(r, (r.width * k).toInt(), (r.height * k).toInt(), true) else r }
             }.getOrNull() else null
-            (b ?: Bitmap.createBitmap(blank?.getOrNull(0) ?: 1080, blank?.getOrNull(1) ?: 1080, Bitmap.Config.ARGB_8888).apply { eraseColor(blank?.getOrNull(2) ?: android.graphics.Color.WHITE) })
+            (b ?: run {
+                // a big page (A3, 4K) is made smaller in the same shape when memory is short, never a different shape
+                var bw = blank?.getOrNull(0) ?: 1080; var bh = blank?.getOrNull(1) ?: 1080
+                var out: Bitmap? = null
+                while (out == null) {
+                    out = try { Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888) } catch (_: OutOfMemoryError) { null }
+                    if (out == null) { bw = max(1, bw * 3 / 4); bh = max(1, bh * 3 / 4) }
+                }
+                out.apply { eraseColor(blank?.getOrNull(2) ?: android.graphics.Color.WHITE) }
+            })
                 .let { PhotoDoc(it) }
         }
     }
@@ -247,6 +320,10 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
     var fillShape by remember { mutableStateOf(false) }
     var tol by remember { mutableFloatStateOf(32f) }
     var textSize by remember { mutableFloatStateOf(64f) }
+    var tFont by remember { mutableIntStateOf(0) }
+    var tBold by remember { mutableStateOf(false) }; var tItalic by remember { mutableStateOf(false) }
+    var tUnder by remember { mutableStateOf(false) }; var tStrike by remember { mutableStateOf(false) }
+    var tShadow by remember { mutableStateOf(false) }; var tAlign by remember { mutableIntStateOf(0) }
     var zoom by remember { mutableFloatStateOf(1f) }
     var moveBy by remember { mutableStateOf(Offset.Zero) }
     var pan by remember { mutableStateOf(Offset.Zero) }
@@ -259,7 +336,12 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
     val pts = remember { mutableStateListOf<Offset>() }
     var crop by remember { mutableStateOf<Pair<Offset, Offset>?>(null) }
     var textAt by remember { mutableStateOf<Offset?>(null) }
+    var penErase by remember { mutableStateOf(false) }
+    var brushKind by remember { mutableStateOf("brush") }
+    var eraserKind by remember { mutableStateOf("hard") }
     var newDlg by remember { mutableStateOf(false) }
+    var adjDlg by remember { mutableStateOf<PhotoAdjust.A?>(null) }
+    var bgDlg by remember { mutableStateOf(false) }
     var sizeDlg by remember { mutableStateOf(false) }
 
     val d = doc
@@ -275,7 +357,7 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
         }
     }
     fun both(name: String, f: (Bitmap) -> Bitmap) {
-        d.push(name, true); d.setBoth(f(d.base), f(d.paint)); zoom = 1f; pan = Offset.Zero
+        d.push(name, true); d.mapAll(f); zoom = 1f; pan = Offset.Zero
     }
     fun applyAdj() {
         if (!adjOn) return
@@ -302,15 +384,36 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
     fun commitStroke() {
         if (pts.isEmpty()) return
         val t = d.target()
+        val erase = tool == "eraser" || penErase
+        val kind = if (erase) eraserKind else brushKind
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE; strokeWidth = brush; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
             color = fg.copy(alpha = opacity).toArgb()
-            if (tool == "eraser") { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT); color = android.graphics.Color.argb((opacity * 255).toInt(), 0, 0, 0) }
+            // the kinds of brush, as in the OS's Paint: each draws its own way
+            when (kind) {
+                "pencil" -> { isAntiAlias = false; strokeWidth = brush.coerceAtMost(6f) }
+                "marker" -> { strokeCap = Paint.Cap.SQUARE; strokeJoin = Paint.Join.BEVEL; color = fg.copy(alpha = opacity * .85f).toArgb() }
+                "highlighter" -> { strokeCap = Paint.Cap.BUTT; color = fg.copy(alpha = opacity * .35f).toArgb(); xfermode = PorterDuffXfermode(PorterDuff.Mode.DARKEN) }
+                "airbrush", "soft" -> maskFilter = android.graphics.BlurMaskFilter(max(1f, brush / 2.2f), android.graphics.BlurMaskFilter.Blur.NORMAL)
+                "crayon" -> pathEffect = android.graphics.DiscretePathEffect(max(2f, brush / 3f), max(1f, brush / 6f))
+                "calligraphy" -> { strokeCap = Paint.Cap.BUTT; strokeJoin = Paint.Join.MITER }
+                "block" -> { strokeCap = Paint.Cap.SQUARE; strokeJoin = Paint.Join.MITER; isAntiAlias = false }
+            }
+            if (erase) { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT); color = android.graphics.Color.argb((opacity * 255).toInt(), 0, 0, 0) }
+        }
+        if (kind == "calligraphy") {
+            // a flat nib held at 45°: the stroke is thick one way and thin the other
+            d.push(tr("Brush", "Fırça")); val cv = android.graphics.Canvas(t); val n = (brush / 2).coerceAtLeast(1f)
+            val fill = Paint(p).apply { style = Paint.Style.FILL }
+            for (i in 1 until pts.size) { val a = pts[i - 1]; val b = pts[i]
+                val q = android.graphics.Path().apply { moveTo(a.x - n, a.y + n); lineTo(a.x + n, a.y - n); lineTo(b.x + n, b.y - n); lineTo(b.x - n, b.y + n); close() }
+                cv.drawPath(q, fill) }
+            pts.clear(); d.bump(); return
         }
         val path = android.graphics.Path(); path.moveTo(pts[0].x, pts[0].y)
         if (pts.size == 1) path.lineTo(pts[0].x + .1f, pts[0].y)
         for (i in 1 until pts.size) { val a = pts[i - 1]; val b = pts[i]; path.quadTo(a.x, a.y, (a.x + b.x) / 2, (a.y + b.y) / 2) }
-        d.push(if (tool == "eraser") tr("Eraser", "Silgi") else tr("Brush", "Fırça"))
+        d.push(if (erase) tr("Eraser", "Silgi") else tr("Brush", "Fırça"))
         android.graphics.Canvas(t).drawPath(path, p); pts.clear(); d.bump()
     }
     fun commitShape() {
@@ -328,8 +431,7 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
     }
     fun pick(at: Offset) {
         val x = at.x.toInt(); val y = at.y.toInt(); if (x !in 0 until d.w || y !in 0 until d.h) return
-        val pp = d.paint.getPixel(x, y)
-        fg = Color(if (d.showPaint && (pp ushr 24) > 0) pp else d.base.getPixel(x, y)).copy(alpha = 1f)
+        fg = Color(d.composite(opaque = true).getPixel(x, y)).copy(alpha = 1f)
     }
     fun fill(at: Offset) {
         val x = at.x.toInt(); val y = at.y.toInt(); if (x !in 0 until d.w || y !in 0 until d.h) return
@@ -365,6 +467,17 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
     )
     val toolKey = sections.flatten().toMap()
 
+    fun removeBg() {
+        if (!BgRemove.installed(c)) { bgDlg = true; return }
+        busy = true
+        scope.launch {
+            val src = d.target()
+            val out = withContext(Dispatchers.Default) { runCatching { BgRemove.cut(c, src) }.getOrNull() }
+            if (out != null) { d.push(tr("Remove background", "Arka planı kaldır")); d.setTarget(out) }
+            else android.widget.Toast.makeText(c, tr("Could not run", "Çalıştırılamadı"), android.widget.Toast.LENGTH_SHORT).show()
+            busy = false
+        }
+    }
     val menus = listOf(
         CrMenu(tr("File", "Dosya"), listOf(
             CrItem(tr("New…", "Yeni…"), "file-plus") { newDlg = true },
@@ -387,11 +500,16 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
             CrItem(tr("Flip vertical", "Dikey çevir"), "arrow-left-right") { both(tr("Flip", "Çevir")) { transform(it, Matrix().apply { preScale(1f, -1f) }) } },
             CrItem(tr("Image size…", "Görüntü boyutu…"), "scan-line") { sizeDlg = true },
             CrItem(tr("Crop", "Kırp"), "crop", enabled = crop != null) { applyCrop() },
-        )),
+            CrItem(tr("Remove background", "Arka planı kaldır"), "wand-sparkles") { removeBg() },
+        ) + PhotoAdjust.ALL.filter { !it.filter }.map { a -> CrItem(tr(a.en, a.tr) + if (a.ps.isEmpty()) "" else "…", a.icon) { if (a.ps.isEmpty()) runFx(tr(a.en, a.tr)) { PhotoAdjust.apply(it, a.key, FloatArray(0)) } else adjDlg = a } }),
         CrMenu(tr("Layer", "Katman"), listOf(
-            CrItem(tr("Background", "Arka plan"), "image", checked = d.active == 0) { d.active = 0 },
-            CrItem(tr("Layer 1", "Katman 1"), "layers", checked = d.active == 1) { d.active = 1 },
-            CrItem(tr("Merge Down", "Aşağı birleştir"), "layers") { d.push(tr("Merge", "Birleştir"), true); d.setBoth(d.composite(), Bitmap.createBitmap(d.w, d.h, Bitmap.Config.ARGB_8888)) },
+            CrItem(tr("New layer", "Yeni katman"), "plus") { d.addLayer() },
+            CrItem(tr("Duplicate layer", "Katmanı çoğalt"), "copy") { d.duplicate() },
+            CrItem(tr("Delete layer", "Katmanı sil"), "trash", enabled = d.layers.size > 1) { d.deleteLayer() },
+            CrItem(tr("Move up", "Yukarı taşı"), "arrow-up", enabled = d.active < d.layers.size - 1) { d.moveLayer(1) },
+            CrItem(tr("Move down", "Aşağı taşı"), "arrow-down", enabled = d.active > 0) { d.moveLayer(-1) },
+            CrItem(if (d.cur.visible) tr("Hide layer", "Katmanı gizle") else tr("Show layer", "Katmanı göster"), if (d.cur.visible) "eye-off" else "eye") { d.cur.visible = !d.cur.visible; d.bump() },
+            CrItem(tr("Merge Down", "Aşağı birleştir"), "layers", enabled = d.active > 0) { d.mergeDown() },
             CrItem(tr("Flatten Image", "Görüntüyü düzleştir"), "layers") { d.push(tr("Flatten", "Düzleştir"), true); d.setBoth(d.composite(opaque = true), Bitmap.createBitmap(d.w, d.h, Bitmap.Config.ARGB_8888)) },
         )),
         CrMenu(tr("Select", "Seç"), listOf(
@@ -407,7 +525,8 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
             },
         )),
         CrMenu(tr("Filter", "Filtre"), CLASSIC.map { (k, n) -> CrItem(tr(n.first, n.second), "sparkles") { runFx(tr(n.first, n.second)) { classic(it, k) } } } +
-            PhotoCraftFx.ALL.map { f -> CrItem(tr(f.en, f.tr), "wand") { runFx(tr(f.en, f.tr)) { PhotoCraftFx.apply(it, f.key, 4096).mut() } } }),
+            PhotoCraftFx.ALL.map { f -> CrItem(tr(f.en, f.tr), "wand") { runFx(tr(f.en, f.tr)) { PhotoCraftFx.apply(it, f.key, 4096).mut() } } } +
+            PhotoAdjust.ALL.filter { it.filter }.map { a -> CrItem(tr(a.en, a.tr) + "…", a.icon) { adjDlg = a } }),
         CrMenu(tr("View", "Görünüm"), listOf(
             CrItem(tr("Zoom in", "Yakınlaştır"), "zoom-in") { zoom = (zoom * 1.5f).coerceAtMost(32f) },
             CrItem(tr("Zoom out", "Uzaklaştır"), "minus") { zoom = (zoom / 1.5f).coerceAtLeast(.1f) },
@@ -429,22 +548,46 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
             CrText(pal, tr("Apply", "Uygula"), primary = true, icon = "check") { applyAdj() }
             CrText(pal, tr("Reset", "Sıfırla"), icon = "undo-2") { aB = 0f; aC = 0f; aS = 0f; aH = 0f; aW = 0f }
         }
-    }
-    val layersTab = CrTab("layers", tr("Layers", "Katmanlar")) {
-        listOf(1 to tr("Layer 1", "Katman 1"), 0 to tr("Background", "Arka plan")).forEach { (i, n) ->
-            val bm = if (i == 0) d.base else d.paint
-            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).clip(RoundedCornerShape(3.dp)).background(if (d.active == i) pal.sel else pal.field).clickable { d.active = i }.padding(6.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                val vis = if (i == 0) d.showBase else d.showPaint
-                CrBtn(pal, if (vis) "eye" else "eye-off", size = 30.dp) { if (i == 0) d.showBase = !d.showBase else d.showPaint = !d.showPaint }
-                Box(Modifier.size(40.dp).background(Color.White).border(1.dp, pal.border)) {
-                    @Suppress("UNUSED_VARIABLE") val r = d.rev
-                    Image(remember(bm, d.rev) { Bitmap.createScaledBitmap(bm, 80, max(1, 80 * bm.height / max(1, bm.width)), true).asImageBitmap() }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+        // the rest of Image > Adjustments and the Filter menu, each with its own window
+        PhotoAdjust.ALL.chunked(2).forEach { row ->
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                row.forEach { a ->
+                    Row(Modifier.weight(1f).clip(RoundedCornerShape(pal.round.coerceAtMost(8.dp))).background(pal.field).clickable { if (a.ps.isEmpty()) runFx(tr(a.en, a.tr)) { PhotoAdjust.apply(it, a.key, FloatArray(0)) } else adjDlg = a }
+                        .padding(horizontal = 8.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                        CrIcon(a.icon, pal.dim, 16.dp); Spacer(Modifier.width(6.dp))
+                        Text(tr(a.en, a.tr), color = pal.text, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
-                Text(n, color = pal.text, fontSize = 13.sp, modifier = Modifier.padding(start = 10.dp).weight(1f))
+                if (row.size == 1) Spacer(Modifier.weight(1f))
             }
         }
-        CrSlider(pal, tr("Layer 1 opacity", "Katman 1 opaklığı"), d.paintAlpha * 100, 0f..100f, { "${it.toInt()}%" }) { d.paintAlpha = it / 100f; d.bump() }
+    }
+    val layersTab = CrTab("layers", tr("Layers", "Katmanlar")) {
+        // the tools of the layers: add, delete, up, down, merge
+        Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            CrBtn(pal, "plus", size = 32.dp) { d.addLayer() }
+            CrBtn(pal, "copy", size = 32.dp) { d.duplicate() }
+            CrBtn(pal, "arrow-up", size = 32.dp) { d.moveLayer(1) }
+            CrBtn(pal, "arrow-down", size = 32.dp) { d.moveLayer(-1) }
+            CrBtn(pal, "layers", size = 32.dp) { d.mergeDown() }
+            CrBtn(pal, "wand-sparkles", size = 32.dp) { removeBg() }
+            Spacer(Modifier.weight(1f))
+            CrBtn(pal, "trash", size = 32.dp) { d.deleteLayer() }
+        }
+        // the top layer first, as in PhotoCraft
+        for (i in d.layers.indices.reversed()) {
+            val l = d.layers[i]
+            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).clip(RoundedCornerShape(pal.round.coerceAtMost(8.dp))).background(if (d.active == i) pal.sel else pal.field).clickable { d.active = i; d.bump() }.padding(6.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                CrBtn(pal, if (l.visible) "eye" else "eye-off", size = 30.dp) { l.visible = !l.visible; d.bump() }
+                Box(Modifier.size(40.dp).background(Color.White).border(1.dp, pal.border)) {
+                    val bm = l.bmp
+                    Image(remember(bm, d.rev) { Bitmap.createScaledBitmap(bm, 80, max(1, 80 * bm.height / max(1, bm.width)), true).asImageBitmap() }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                }
+                Text(if (i == 0) tr("Background", "Arka plan") else l.name.replace("Layer", tr("Layer", "Katman")), color = pal.text, fontSize = 13.sp, maxLines = 1, modifier = Modifier.padding(start = 10.dp).weight(1f))
+            }
+        }
+        CrSlider(pal, tr("Opacity", "Opaklık"), d.cur.alpha * 100, 0f..100f, { "${it.toInt()}%" }) { d.cur.alpha = it / 100f; d.bump() }
     }
     val colorTab = CrTab("palette", tr("Color", "Renk")) {
         val hsv = remember(fg) { FloatArray(3).also { android.graphics.Color.colorToHSV(fg.toArgb(), it) } }
@@ -465,7 +608,18 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
         }
     }
     val thumbs by produceState<Map<String, Bitmap>>(emptyMap(), d) {
-        val small = withContext(Dispatchers.Default) { val b = d.base; val k = 120f / max(b.width, b.height); Bitmap.createScaledBitmap(b, max(1, (b.width * k).toInt()), max(1, (b.height * k).toInt()), true) }
+        val small = withContext(Dispatchers.Default) {
+            val b = d.composite(opaque = true); val k = 120f / max(b.width, b.height); val sm = Bitmap.createScaledBitmap(b, max(1, (b.width * k).toInt()), max(1, (b.height * k).toInt()), true)
+            // a blank page shows nothing of a filter: the previews are made from a small sample picture then (sky, sun, hills)
+            val px = IntArray(sm.width * sm.height).also { sm.getPixels(it, 0, sm.width, 0, 0, sm.width, sm.height) }
+            if (px.distinct().size > 24) sm else Bitmap.createBitmap(120, 120, Bitmap.Config.ARGB_8888).also { o ->
+                val cv = android.graphics.Canvas(o); val pt = Paint(Paint.ANTI_ALIAS_FLAG)
+                pt.shader = android.graphics.LinearGradient(0f, 0f, 0f, 120f, 0xFF3A7BD5.toInt(), 0xFFF5C26B.toInt(), android.graphics.Shader.TileMode.CLAMP); cv.drawRect(0f, 0f, 120f, 120f, pt); pt.shader = null
+                pt.color = 0xFFFFE08A.toInt(); cv.drawCircle(84f, 40f, 16f, pt)
+                pt.color = 0xFF2E7D32.toInt(); cv.drawOval(-30f, 70f, 80f, 150f, pt); pt.color = 0xFF1B5E20.toInt(); cv.drawOval(40f, 80f, 160f, 160f, pt)
+                pt.color = 0xFF5D4037.toInt(); cv.drawRect(26f, 62f, 32f, 84f, pt); pt.color = 0xFF43A047.toInt(); cv.drawCircle(29f, 58f, 12f, pt)
+            }
+        }
         val m = linkedMapOf<String, Bitmap>()
         CLASSIC.forEach { (k, _) -> m[k] = withContext(Dispatchers.Default) { classic(small, k) }; value = m.toMap() }
         PhotoCraftFx.ALL.forEach { f -> m[f.key] = withContext(Dispatchers.Default) { PhotoCraftFx.apply(small, f.key, 120) }; value = m.toMap() }
@@ -496,11 +650,66 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
         }
     }
 
+    fun selRect(): android.graphics.Rect? = crop?.let { (a, b) ->
+        android.graphics.Rect(min(a.x, b.x).toInt().coerceIn(0, d.w), min(a.y, b.y).toInt().coerceIn(0, d.h), max(a.x, b.x).toInt().coerceIn(0, d.w), max(a.y, b.y).toInt().coerceIn(0, d.h))
+    }?.takeIf { it.width() > 0 && it.height() > 0 }
+    fun copySel(): Boolean {
+        val r = selRect(); val t = d.target()
+        PhotoClip.bmp = if (r != null) Bitmap.createBitmap(t, r.left, r.top, r.width(), r.height()) else t.copy(Bitmap.Config.ARGB_8888, false)
+        return true
+    }
+    fun clearSel() {
+        val r = selRect(); d.push(tr("Clear", "Temizle"))
+        if (r != null) android.graphics.Canvas(d.target()).drawRect(android.graphics.RectF(r), Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) })
+        else d.target().eraseColor(android.graphics.Color.TRANSPARENT)
+        d.bump()
+    }
+    fun paste() {
+        PhotoClip.bmp?.let { d.addPicture(tr("Pasted", "Yapıştırılan"), it); return }
+        val cm = c.getSystemService(android.content.ClipboardManager::class.java)
+        val uri = runCatching { cm?.primaryClip?.getItemAt(0)?.uri }.getOrNull() ?: return
+        scope.launch {
+            val b = withContext(Dispatchers.IO) { runCatching { c.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) } }.getOrNull() }
+            if (b != null) d.addPicture(tr("Pasted", "Yapıştırılan"), b)
+        }
+    }
+    fun onKey(e: androidx.compose.ui.input.key.KeyEvent): Boolean {
+        if (textAt != null || e.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) return false
+        val ctrl = e.isCtrlPressed; val sh = e.isShiftPressed
+        val step = if (sh) 10 else 1
+        fun nudge(x: Int, y: Int): Boolean { d.push(tr("Move", "Taşı")); d.nudge(x, y); return true }
+        return when (e.key) {
+            Key.Z -> if (ctrl) { if (sh) d.redo() else d.undo(); true } else false
+            Key.Y -> if (ctrl) { d.redo(); true } else false
+            Key.A -> if (ctrl) { tool = "marquee"; crop = Offset.Zero to Offset(d.w.toFloat(), d.h.toFloat()); true } else false
+            Key.D -> if (ctrl) { crop = null; true } else false
+            Key.S -> if (ctrl) { export(true); true } else false
+            Key.C -> if (ctrl) copySel() else false
+            Key.X -> if (ctrl) { copySel(); clearSel(); true } else false
+            Key.V -> if (ctrl) { paste(); true } else false
+            Key.J -> if (ctrl) { d.duplicate(); true } else false
+            Key.N -> if (ctrl && sh) { d.addLayer(); true } else false
+            Key.Delete, Key.Backspace -> { clearSel(); true }
+            Key.Escape -> if (crop != null) { crop = null; true } else false
+            Key.DirectionLeft -> nudge(-step, 0)
+            Key.DirectionRight -> nudge(step, 0)
+            Key.DirectionUp -> nudge(0, -step)
+            Key.DirectionDown -> nudge(0, step)
+            Key.LeftBracket -> { brush = (brush - 2f).coerceAtLeast(1f); true }
+            Key.RightBracket -> { brush = (brush + 2f).coerceAtMost(400f); true }
+            Key.B -> if (!ctrl) { tool = "brush"; true } else false
+            Key.E -> if (!ctrl) { tool = "eraser"; true } else false
+            Key.M -> if (!ctrl) { tool = "marquee"; true } else false
+            else -> false
+        }
+    }
+
     val k = toolKey.entries.firstOrNull { it.value == tool }?.key
     CraftShell(
         pal, "PhotoCraft", (StudioFile.name.ifBlank { tr("Untitled", "Adsız") }) + "  ${d.w}×${d.h}", menus, onHome,
         undo = { d.undo() }, canUndo = d.canUndo, redo = { d.redo() }, canRedo = d.canRedo,
         actions = { CrBtn(pal, "save") { export(true) } },
+        keys = { onKey(it) },
         rail = {
             sections.forEachIndexed { si, sec ->
                 if (si > 0) Box(Modifier.padding(vertical = 3.dp).width(26.dp).height(1.dp).background(pal.border))
@@ -523,6 +732,19 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
                 CrText(pal, tr("Crop", "Kırp"), icon = "crop", primary = crop != null) { applyCrop() }; Spacer(Modifier.width(6.dp)); CrText(pal, tr("Deselect", "Seçimi kaldır"), icon = "x") { crop = null } }
             when (tool) {
                 "brush", "eraser", "line", "rect", "ellipse" -> {
+                    if (tool == "brush" || tool == "eraser") {
+                        val kinds = if (tool == "brush") BRUSH_KINDS else ERASER_KINDS
+                        kinds.forEach { (key, ic, n) ->
+                            val on = (if (tool == "brush") brushKind else eraserKind) == key
+                            Row(Modifier.padding(end = 4.dp).clip(RoundedCornerShape(6.dp)).background(if (on) pal.sel else Color.Transparent).clickable {
+                                if (tool == "brush") { brushKind = key; BRUSH_SIZES[key]?.let { brush = it } } else eraserKind = key
+                            }.padding(horizontal = 6.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                                CrIcon(ic, if (on) pal.accent else pal.dim, 16.dp)
+                                if (on) Text(tr(n.first, n.second), color = pal.text, fontSize = 11.sp, modifier = Modifier.padding(start = 4.dp))
+                            }
+                        }
+                        Spacer(Modifier.width(6.dp))
+                    }
                     CrBarSlider(pal, tr("Size", "Boyut"), brush, 1f..200f, { "${it.toInt()} px" }) { brush = it }
                     CrBarSlider(pal, tr("Opacity", "Opaklık"), opacity * 100, 1f..100f, { "${it.toInt()}%" }) { opacity = it / 100f }
                     if (tool == "rect" || tool == "ellipse") CrText(pal, tr("Fill", "Dolgu"), on = fillShape, icon = "paint-bucket") { fillShape = !fillShape }
@@ -535,13 +757,13 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
                     CrText(pal, "1:1", icon = "square") { val s = min(d.w, d.h).toFloat(); crop = Offset((d.w - s) / 2, (d.h - s) / 2) to Offset((d.w + s) / 2, (d.h + s) / 2) }
                 }
                 "hand" -> { CrText(pal, "100%", icon = "zoom-in") { zoom = 1f; pan = Offset.Zero } }
-                else -> Text(tr("Layer: ", "Katman: ") + (if (d.active == 0) tr("Background", "Arka plan") else tr("Layer 1", "Katman 1")), color = pal.dim, fontSize = 12.sp)
+                else -> Text(tr("Layer: ", "Katman: ") + (if (d.active == 0) tr("Background", "Arka plan") else d.cur.name.replace("Layer", tr("Layer", "Katman"))), color = pal.dim, fontSize = 12.sp)
             }
             if (busy) CircularProgressIndicator(color = pal.accent, strokeWidth = 2.dp, modifier = Modifier.padding(start = 8.dp).size(18.dp))
         },
         // the dock as in PhotoCraft's Essentials: Color | Swatches, Properties | Adjustments, History, Layers
         groups = listOf(listOf(colorTab, swatchTab), listOf(adjTab, fxTab), listOf(histTab), listOf(layersTab)),
-        status = "${(zoom * 100).toInt()}%  ·  ${d.w} × ${d.h} px  ·  " + (if (d.active == 0) tr("Background", "Arka plan") else tr("Layer 1", "Katman 1")),
+        status = "${(zoom * 100).toInt()}%  ·  ${d.w} × ${d.h} px  ·  " + (if (d.active == 0) tr("Background", "Arka plan") else d.cur.name.replace("Layer", tr("Layer", "Katman"))),
     ) {
         fun geo(cw: Float, ch: Float): Pair<Offset, Float> {
             val s = min(cw / d.w, ch / d.h) * .92f * zoom
@@ -551,6 +773,9 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
         Canvas(Modifier.fillMaxSize().pointerInput(d, tool) {
             awaitEachGesture {
                 val first = awaitFirstDown(requireUnconsumed = false)
+                // the S Pen's side button (or the pen's eraser end) rubs out while held
+                penErase = first.type == androidx.compose.ui.input.pointer.PointerType.Eraser ||
+                    (first.type == androidx.compose.ui.input.pointer.PointerType.Stylus && (currentEvent.buttons.isPrimaryPressed || currentEvent.buttons.isSecondaryPressed))
                 fun img(p: Offset): Offset { val (o, s) = geo(size.width.toFloat(), size.height.toFloat()); return (p - o) / s }
                 var multi = false
                 val drawTool = tool != "hand"
@@ -605,13 +830,12 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
                 cy++ }
             translate(o.x, o.y) {
                 scale(s, pivot = Offset.Zero) {
-                    if (d.showBase) drawImage(d.base.asImageBitmap(), if (d.active == 0) moveBy else Offset.Zero, colorFilter = adjFilter)
-                    if (d.showPaint) drawImage(d.paint.asImageBitmap(), if (d.active == 1) moveBy else Offset.Zero, alpha = d.paintAlpha)
+                    d.layers.forEachIndexed { li, l -> if (l.visible) drawImage(l.bmp.asImageBitmap(), if (d.active == li) moveBy else Offset.Zero, alpha = l.alpha, colorFilter = if (li == 0) adjFilter else null) }
                     val col = fg.copy(alpha = opacity)
                     if (pts.isNotEmpty()) when (tool) {
                         "brush", "eraser" -> {
                             val path = androidx.compose.ui.graphics.Path().apply { moveTo(pts[0].x, pts[0].y); for (i in 1 until pts.size) lineTo(pts[i].x, pts[i].y); if (pts.size == 1) lineTo(pts[0].x + .1f, pts[0].y) }
-                            drawPath(path, if (tool == "eraser") Color.White.copy(alpha = .6f) else col, style = Stroke(brush, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                            drawPath(path, if (tool == "eraser" || penErase) Color.White.copy(alpha = .6f) else col, style = Stroke(brush, cap = StrokeCap.Round, join = StrokeJoin.Round))
                         }
                         "line" -> if (pts.size > 1) drawLine(col, pts[0], pts[1], brush, StrokeCap.Round)
                         "rect", "ellipse" -> if (pts.size > 1) {
@@ -640,17 +864,64 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
 
     textAt?.let { at ->
         var txt by remember { mutableStateOf("") }
+        var pad by remember { mutableStateOf(false) }
+        fun face(): android.graphics.Typeface {
+            val base = android.graphics.Typeface.create(TEXT_FONTS.getOrNull(tFont)?.first ?: "sans-serif", android.graphics.Typeface.NORMAL)
+            val st = (if (tBold) android.graphics.Typeface.BOLD else 0) or (if (tItalic) android.graphics.Typeface.ITALIC else 0)
+            return android.graphics.Typeface.create(base, st)
+        }
+        fun paintOf(): Paint { val ts = textSize; return Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = fg.copy(alpha = opacity).toArgb(); textSize = ts; typeface = face()
+            isUnderlineText = tUnder; isStrikeThruText = tStrike
+            textAlign = when (tAlign) { 1 -> Paint.Align.CENTER; 2 -> Paint.Align.RIGHT; else -> Paint.Align.LEFT }
+            if (tShadow) setShadowLayer(ts * .08f, ts * .05f, ts * .05f, android.graphics.Color.argb(160, 0, 0, 0))
+        } }
         CrDialog(pal, tr("Text", "Metin"), { textAt = null }) {
             BasicTextField(txt, { txt = it }, textStyle = TextStyle(color = pal.text, fontSize = 16.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(pal.accent),
                 modifier = Modifier.fillMaxWidth().background(pal.field).border(1.dp, pal.border).padding(10.dp))
-            CrSlider(pal, tr("Size", "Boyut"), textSize, 8f..400f, { "${it.toInt()} px" }) { textSize = it }
+            // the type: font, style, alignment and the size (typed on its own number pad)
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                TEXT_FONTS.forEachIndexed { i, (fam, n) ->
+                    Box(Modifier.clip(RoundedCornerShape(pal.round.coerceAtMost(8.dp))).background(if (tFont == i) pal.sel else pal.field).border(1.dp, if (tFont == i) pal.accent else pal.border, RoundedCornerShape(pal.round.coerceAtMost(8.dp)))
+                        .clickable { tFont = i }.padding(horizontal = 10.dp, vertical = 6.dp)) {
+                        Text(n, color = pal.text, fontSize = 13.sp, fontFamily = androidx.compose.ui.text.font.FontFamily(android.graphics.Typeface.create(fam, android.graphics.Typeface.NORMAL)))
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                @Composable fun tog(label: String, on: Boolean, style: TextStyle, click: () -> Unit) = Box(Modifier.size(34.dp).clip(RoundedCornerShape(6.dp)).background(if (on) pal.sel else Color.Transparent).clickable { click() }, contentAlignment = Alignment.Center) { Text(label, color = if (on) pal.accent else pal.text, style = style) }
+                tog("B", tBold, TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold)) { tBold = !tBold }
+                tog("I", tItalic, TextStyle(fontSize = 15.sp, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)) { tItalic = !tItalic }
+                tog("U", tUnder, TextStyle(fontSize = 15.sp, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline)) { tUnder = !tUnder }
+                tog("S", tStrike, TextStyle(fontSize = 15.sp, textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough)) { tStrike = !tStrike }
+                tog("◐", tShadow, TextStyle(fontSize = 15.sp)) { tShadow = !tShadow }
+                Spacer(Modifier.width(4.dp))
+                listOf("⇤", "≡", "⇥").forEachIndexed { i, g -> tog(g, tAlign == i, TextStyle(fontSize = 15.sp)) { tAlign = i } }
+                Spacer(Modifier.weight(1f))
+                Box {
+                    Row(Modifier.clip(RoundedCornerShape(6.dp)).background(pal.field).border(1.dp, if (pad) pal.accent else pal.border, RoundedCornerShape(6.dp)).clickable { pad = !pad }.padding(horizontal = 10.dp, vertical = 7.dp)) {
+                        Text("${textSize.toInt()} px", color = pal.text, fontSize = 13.sp)
+                    }
+                    if (pad) NumPadPopup(pal, textSize.toInt(), 4..1000, { pad = false }) { textSize = it.toFloat() }
+                }
+            }
+            // how it will look, in the chosen colour
+            val prevBmp = remember(txt, tFont, tBold, tItalic, tUnder, tStrike, tShadow, tAlign, fg) {
+                val p = paintOf().apply { textSize = 42f; textAlign = Paint.Align.LEFT }
+                val line = txt.lines().firstOrNull()?.ifBlank { null } ?: "Aa Bb 123"
+                val w = (p.measureText(line) + 24).toInt().coerceIn(40, 1400); val bm = Bitmap.createBitmap(w, 64, Bitmap.Config.ARGB_8888)
+                android.graphics.Canvas(bm).drawText(line, 12f, 46f, p); bm.asImageBitmap()
+            }
+            Box(Modifier.fillMaxWidth().padding(top = 8.dp).height(56.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF808080)), contentAlignment = Alignment.CenterStart) {
+                Image(prevBmp, null, Modifier.fillMaxHeight().padding(4.dp), contentScale = ContentScale.FillHeight, alignment = Alignment.CenterStart)
+            }
             Row(Modifier.padding(top = 8.dp)) {
                 Spacer(Modifier.weight(1f))
                 CrText(pal, "OK", primary = true, icon = "check") {
                     if (txt.isNotBlank()) {
-                        d.push(tr("Text", "Metin"))
-                        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fg.copy(alpha = opacity).toArgb() }
-                        p.textSize = textSize
+                        // every text is its own layer, named after its words
+                        d.addLayer(); d.cur.name = txt.lines().first().take(24)
+                        val p = paintOf()
                         val cv = android.graphics.Canvas(d.target())
                         txt.lines().forEachIndexed { i, line -> cv.drawText(line, at.x, at.y + i * textSize * 1.2f, p) }
                         d.bump()
@@ -660,6 +931,27 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
             }
         }
     }
+    if (bgDlg) {
+        var prog by remember { mutableStateOf<Float?>(null) }
+        var failed by remember { mutableStateOf(false) }
+        CrDialog(pal, tr("Remove background", "Arka planı kaldır"), { if (prog == null) bgDlg = false }) {
+            Text(tr("The subject finder works on the phone. It is downloaded once (about 30 MB).", "Konu bulucu telefonda çalışır. Bir kez indirilir (yaklaşık 30 MB)."), color = pal.dim, fontSize = 12.sp)
+            prog?.let { androidx.compose.material3.LinearProgressIndicator(progress = { it }, color = pal.accent, trackColor = pal.field, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) }
+            if (failed) Text(tr("Download failed", "İndirme başarısız"), color = Color(0xFFE57373), fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                if (prog == null) CrText(pal, tr("Cancel", "Vazgeç"), icon = "x") { bgDlg = false }
+                if (prog == null) CrText(pal, tr("Download", "İndir"), primary = true, icon = "arrow-down") {
+                    prog = 0f; failed = false
+                    scope.launch {
+                        val ok = BgRemove.download(c) { v -> prog = v }
+                        prog = null
+                        if (ok) { bgDlg = false; removeBg() } else failed = true
+                    }
+                }
+            }
+        }
+    }
+    adjDlg?.let { a -> AdjustDialog(pal, a, d.target(), { adjDlg = null }) { vals -> adjDlg = null; runFx(tr(a.en, a.tr)) { PhotoAdjust.apply(it, a.key, vals) } } }
     if (newDlg) NewCanvasDialog(pal, { newDlg = false }) { w, h, col -> newDlg = false; StudioFile.newBlank(w, h, col); onNew() }
     if (sizeDlg) {
         var pct by remember { mutableFloatStateOf(100f) }
@@ -775,3 +1067,76 @@ internal fun NewFilmDialog(pal: CraftPal, dismiss: () -> Unit, create: (String) 
         }
     }
 }
+
+/** one adjustment's window: its sliders over a small live preview of the layer */
+@Composable
+internal fun AdjustDialog(pal: CraftPal, a: PhotoAdjust.A, src: Bitmap, dismiss: () -> Unit, apply: (FloatArray) -> Unit) {
+    val vals = remember(a.key) { mutableStateListOf(*a.ps.map { it.def }.toTypedArray()) }
+    val small = remember(src) { val k = min(1f, 360f / max(src.width, src.height)); if (k < 1f) Bitmap.createScaledBitmap(src, max(1, (src.width * k).toInt()), max(1, (src.height * k).toInt()), true) else src }
+    val prev by produceState<Bitmap?>(null, a.key, vals.toList()) {
+        delay(60)
+        // blur sizes are in pixels of the page: the preview's are made smaller in the same measure
+        val k = small.width.toFloat() / src.width
+        val v = FloatArray(vals.size) { i -> if (a.filter && a.ps[i].en in setOf("Radius", "Distance")) max(a.ps[i].min.coerceAtMost(.5f), vals[i] * k) else vals[i] }
+        value = withContext(Dispatchers.Default) { runCatching { PhotoAdjust.apply(small, a.key, v) }.getOrNull() } ?: value
+    }
+    CrDialog(pal, tr(a.en, a.tr), dismiss) {
+        Box(Modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(pal.round)).background(pal.canvas), contentAlignment = Alignment.Center) {
+            val b = prev ?: small
+            Image(remember(b) { b.asImageBitmap() }, null, Modifier.fillMaxSize().padding(6.dp), contentScale = ContentScale.Fit)
+        }
+        a.ps.forEachIndexed { i, p ->
+            CrSlider(pal, tr(p.en, p.tr), vals[i], p.min..p.max, { if (p.max - p.min <= 4f) String.format("%.2f", it) else it.toInt().toString() }) { vals[i] = it }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+            CrText(pal, tr("Reset", "Sıfırla"), icon = "undo-2") { a.ps.forEachIndexed { i, p -> vals[i] = p.def } }
+            CrText(pal, tr("Cancel", "Vazgeç"), icon = "x") { dismiss() }
+            CrText(pal, "OK", primary = true, icon = "check") { apply(vals.toFloatArray()) }
+        }
+    }
+}
+
+/** the fonts every phone has */
+internal val TEXT_FONTS = listOf(
+    "sans-serif" to "Sans", "sans-serif-light" to "Light", "sans-serif-medium" to "Medium", "sans-serif-black" to "Black", "sans-serif-condensed" to "Condensed",
+    "serif" to "Serif", "monospace" to "Mono", "serif-monospace" to "Typewriter", "casual" to "Casual", "cursive" to "Cursive", "sans-serif-smallcaps" to "Small Caps",
+)
+
+/** a small number pad that floats over a value: digits, delete, − / + and OK */
+@Composable
+internal fun NumPadPopup(pal: CraftPal, start: Int, range: IntRange, dismiss: () -> Unit, set: (Int) -> Unit) {
+    var s by remember { mutableStateOf("") }
+    fun cur() = (s.toIntOrNull() ?: start)
+    androidx.compose.ui.window.Popup(alignment = Alignment.BottomEnd, onDismissRequest = dismiss, properties = androidx.compose.ui.window.PopupProperties(focusable = true)) {
+        Column(Modifier.width(196.dp).clip(RoundedCornerShape(10.dp)).background(pal.panel).border(1.dp, pal.border, RoundedCornerShape(10.dp)).padding(6.dp)) {
+            Text(s.ifEmpty { start.toString() }, color = if (s.isEmpty()) pal.dim else pal.text, fontSize = 20.sp, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+            listOf(listOf("7", "8", "9", "⌫"), listOf("4", "5", "6", "−"), listOf("1", "2", "3", "+"), listOf("", "0", "", "✓")).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    row.forEach { k ->
+                        Box(Modifier.weight(1f).height(40.dp).padding(vertical = 2.dp).clip(RoundedCornerShape(6.dp)).background(if (k == "✓") pal.accent else if (k.isEmpty()) Color.Transparent else pal.field)
+                            .then(if (k.isEmpty()) Modifier else Modifier.clickable {
+                                when (k) {
+                                    "⌫" -> s = s.dropLast(1)
+                                    "−" -> { val v = (cur() - 1).coerceIn(range); s = v.toString(); set(v) }
+                                    "+" -> { val v = (cur() + 1).coerceIn(range); s = v.toString(); set(v) }
+                                    "✓" -> { set(cur().coerceIn(range)); dismiss() }
+                                    else -> if (s.length < 5) { s += k; s.toIntOrNull()?.takeIf { it in range }?.let(set) }
+                                }
+                            }), contentAlignment = Alignment.Center) {
+                            Text(k, color = if (k == "✓") Color.White else pal.text, fontSize = 16.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** the brushes and erasers of the options bar: key, icon, name */
+internal val BRUSH_KINDS = listOf(
+    Triple("brush", "brush", "Brush" to "Fırça"), Triple("pencil", "pencil", "Pencil" to "Kalem"), Triple("pen", "pen-line", "Pen" to "Mürekkep"),
+    Triple("marker", "highlighter", "Marker" to "Keçeli"), Triple("highlighter", "highlighter", "Highlighter" to "Fosforlu"), Triple("airbrush", "spray-can", "Airbrush" to "Sprey"),
+    Triple("crayon", "waves", "Crayon" to "Pastel"), Triple("calligraphy", "pen-line", "Calligraphy" to "Hat"),
+)
+internal val BRUSH_SIZES = mapOf("pencil" to 2f, "pen" to 4f, "marker" to 18f, "highlighter" to 26f, "airbrush" to 40f, "crayon" to 14f, "calligraphy" to 16f)
+internal val ERASER_KINDS = listOf(Triple("hard", "eraser", "Hard" to "Sert"), Triple("soft", "circle-dot", "Soft" to "Yumuşak"), Triple("block", "square", "Block" to "Blok"))

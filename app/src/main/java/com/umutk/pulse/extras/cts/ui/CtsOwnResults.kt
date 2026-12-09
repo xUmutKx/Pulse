@@ -611,7 +611,7 @@ internal fun rememberCtsAnswer(w: WebView?, url: String, q: String): CtsAnswer {
         val ui = org.json.JSONArray(ctsUiWords.toList())
         val js = "(function(){var q=$qs;var SRC=[];" + CTS_TEXT_JS + "var r=document.querySelector('[data-container-id=\"main-col\"]')||document.querySelector('main')||document.querySelector('#rcnt')||document.body;" +
             "var t=(r?tx(r):'').replace(/[ \\t]*\\n[ \\t]*/g,'\\n').replace(/\\s*\\[\\s*(?:Highlight start|Vurgu ba[şs]lang[ıi]c[ıi])\\s*\\]\\s*/gi,' \u27E6').replace(/\\s*\\[\\s*(?:Highlight end|Vurgu sonu|Vurgu biti[şs][ıi]?)\\s*\\]\\s*/gi,'\u27E7 ');var st=$stops;var i=1e9;st.forEach(function(s){var k=t.indexOf(s);if(k>0&&k<i)i=k});if(i<1e9)t=t.slice(0,i);var ui=$ui;" +
-            "return t.split('\\n').map(function(l){return l.trim()}).filter(function(l){return l.length>1&&l!==q&&ui.indexOf(l)<0&&!/(Explain briefly|Kısaca açıkla|Answer briefly|Kısa ve doğru)/.test(l)}).join('\\n').slice(0,8000)+'\\u0001'+JSON.stringify(SRC.slice(0,20))})()"
+            "var qn=q.replace(/\\s+/g,' ');return t.split('\\n').map(function(l){return l.trim()}).filter(function(l){return l.length>1&&l!==q&&!(l.length>14&&qn.indexOf(l.replace(/\\s+/g,' '))>=0)&&!/(Önceki (soru|cevap):|Earlier (question|answer):|Şimdi bunu cevapla:|Now answer this:|tekrar etme|do not repeat)/i.test(l)&&ui.indexOf(l)<0&&!/(Explain briefly|Kısaca açıkla|Answer briefly|Kısa ve doğru)/.test(l)}).join('\\n').slice(0,8000)+'\\u0001'+JSON.stringify(SRC.slice(0,20))})()"
         var same = 0; var last = ""; var rawSame = 0; var lastRaw = ""
         repeat(50) { n ->
             kotlinx.coroutines.delay(if (n == 0) 1500 else 900)
@@ -733,22 +733,48 @@ private val ctsBold = Regex("""\*\*(.+?)\*\*""")
 private val ctsHlStart = Regex("""\s*\[\s*(?:Highlight\s+start|Vurgu\s+ba[şs]lang[ıi]c[ıi]|Vurgu\s+ba[şs]la(?:ng[ıi]c[ıi])?)\s*]\s*""", RegexOption.IGNORE_CASE)
 private val ctsHlEnd = Regex("""\s*\[\s*(?:Highlight\s+end|Vurgu\s+sonu|Vurgu\s+biti[şs][ıi]?)\s*]\s*""", RegexOption.IGNORE_CASE)
 
-/** The answer with Google's reading marks turned into a real highlight (the marks themselves are never shown). */
+/**
+ * The answer with Google's reading marks turned into a real highlight (the marks themselves are never shown), set out like a chat answer:
+ * headings ("# …", "Title:" or a short line before a list) in bold and a little bigger, bullets and numbered steps with a hanging indent,
+ * **bold** words bold, and a gap between the parts.
+ */
 internal fun ctsHighlighted(raw: String): androidx.compose.ui.text.AnnotatedString {
-    // markdown's **bold** and "* " bullets, when the answer comes with them
-    val md = ctsBold.replace(raw) { "\u27E6" + it.groupValues[1] + "\u27E7" }.replace(Regex("(?m)^\\s*[*-]\\s+"), "• ")
+    val md = ctsBold.replace(raw) { "\u27E6" + it.groupValues[1] + "\u27E7" }
     val t = ctsHlEnd.replace(ctsHlStart.replace(md, " \u27E6"), "\u27E7 ").trim()
     val hl = androidx.compose.ui.text.SpanStyle(background = Color(0x40FFFFFF), color = Color.White, fontWeight = FontWeight.SemiBold)
+    val head = androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold, fontSize = 17.sp, color = Color.White)
+    val lines = t.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
+    val bulletRe = Regex("""^(?:[*•·\-–]|\d{1,2}[.)])\s+""")
     return androidx.compose.ui.text.buildAnnotatedString {
         var on = false
-        var i = 0
-        val sb = StringBuilder()
-        fun flush() { if (sb.isEmpty()) return; if (on) withStyle(hl) { append(sb.toString()) } else append(sb.toString()); sb.clear() }
-        while (i < t.length) {
-            when (t[i]) { '\u27E6' -> { flush(); on = true }; '\u27E7' -> { flush(); on = false }; else -> sb.append(t[i]) }
-            i++
+        fun inline(s0: String) {
+            val sb = StringBuilder()
+            fun flush() { if (sb.isEmpty()) return; if (on) withStyle(hl) { append(sb.toString()) } else append(sb.toString()); sb.clear() }
+            for (ch in s0) when (ch) { '\u27E6' -> { flush(); on = true }; '\u27E7' -> { flush(); on = false }; else -> sb.append(ch) }
+            flush()
         }
-        flush()
+        lines.forEachIndexed { k, l0 ->
+            val next = lines.getOrNull(k + 1).orEmpty()
+            val hashes = Regex("^#{1,4}\\s+").find(l0)
+            val bullet = bulletRe.find(l0)
+            val plain = l0.replace("\u27E6", "").replace("\u27E7", "")
+            val isHead = hashes != null || (bullet == null && plain.length in 3..64 && !plain.trimEnd().let { it.endsWith(".") || it.endsWith(",") || it.endsWith(";") } &&
+                (plain.endsWith(":") || bulletRe.containsMatchIn(next)) && k < lines.size - 1)
+
+            when {
+                isHead -> withStyle(androidx.compose.ui.text.ParagraphStyle(lineHeight = 24.sp)) {
+                    withStyle(head) { inline((hashes?.let { l0.substring(it.range.last + 1) } ?: l0).removeSuffix(":")) }
+                }
+                bullet != null -> withStyle(androidx.compose.ui.text.ParagraphStyle(textIndent = androidx.compose.ui.text.style.TextIndent(firstLine = 0.sp, restLine = 18.sp), lineHeight = 22.sp)) {
+                    val mark = bullet.value.trim().let { if (it.first().isDigit()) it.trimEnd(')', '.') + "." else "•" }
+                    withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold)) { append(mark.padEnd(3, ' ')) }
+                    inline(l0.substring(bullet.range.last + 1))
+                }
+                else -> withStyle(androidx.compose.ui.text.ParagraphStyle(lineHeight = 22.sp)) { inline(l0) }
+            }
+            // a little air before a heading and after a list
+            if (k < lines.size - 1 && (bulletRe.containsMatchIn(next).not() && bullet != null || isHead.not() && bullet == null)) withStyle(androidx.compose.ui.text.ParagraphStyle(lineHeight = 8.sp)) { append(" ") }
+        }
     }
 }
 
@@ -970,6 +996,9 @@ internal class CtsChat {
 /** The question for Google's AI with what came before, so the chat goes on from it (the earlier answers shortened). */
 private fun ctsChatPrompt(q: String, first: String, chat: CtsChat, ask: String, turkish: Boolean): String {
     val sb = StringBuilder()
+    // a short instruction ahead of the chat (never shown: the answer's lines that repeat the question are dropped)
+    sb.append(if (turkish) "Talimat (tekrar etme): aşağıdaki sohbete göre son soruyu cevapla; bir soru veya problemse çöz ve adım adım açıkla; başlık ve maddelerle düzenli yaz.\n"
+        else "Instruction (do not repeat): answer the last question from the chat below; if it is a question or a problem, solve it and explain step by step; use headings and bullet points.\n")
     sb.append(if (turkish) "Önceki soru: " else "Earlier question: ").append(q.take(300)).append('\n')
     sb.append(if (turkish) "Önceki cevap: " else "Earlier answer: ").append(first.replace('\n', ' ').take(700)).append('\n')
     chat.turns.forEachIndexed { i, t ->

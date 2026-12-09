@@ -353,11 +353,11 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "play" to tr("VoxelCraft: Twilight Forest, cooking, bigger villages, 195 new blocks; smoother and no freeze on opening.", "VoxelCraft: Twilight Forest, yemek pişirme, büyük köyler, 195 yeni blok; daha akıcı, açılışta donma yok."),
-    "edit" to tr("Keyboard: SMS codes in the bar at once; recent emoji in five full rows.", "Klavye: SMS kodu anında çubukta; son emojiler beş tam satır."),
-    "search" to tr("Circle to Search: new searches start fresh; picked photo text goes to the Ask line.", "Ekranda Ara: yeni arama temiz başlar; fotoğraftan seçilen yazı Sor satırına gider."),
-    "search" to tr("Device > Battery: live current, temperature and use by app.", "Cihaz > Pil: canlı akım, sıcaklık ve uygulama bazlı kullanım."),
-    "music" to tr("Watch: new faces, Messages, Remote, games, music and YouTube on the watch.", "Saat: yeni kadranlar, Mesajlar, Kumanda, oyunlar, müzik ve saatte YouTube."),
+    "edit" to tr("PhotoCraft: real layers, 300 undo steps, shortcuts, text layers, brush kinds and S Pen eraser.", "PhotoCraft: gerçek katmanlar, 300 geri alma, kısayollar, metin katmanı, fırça türleri ve S Pen silgisi."),
+    "edit" to tr("PhotoCraft: Levels, Curves, Vibrance, blurs, noise, vignette and background removal on the phone.", "PhotoCraft: Düzeyler, Eğriler, Canlılık, bulanıklıklar, gürültü, vinyet ve telefonda arka plan kaldırma."),
+    "play" to tr("CyberDrift: neon night city, traffic lights, police chases and BUSTED, driving music.", "CyberDrift: neon gece şehri, trafik ışıkları, polis kovalamacası ve BUSTED, sürüş müziği."),
+    "search" to tr("Circle to Search: follow-ups know the last answer; answers come with headings and lists.", "Ekranda Ara: devam soruları önceki cevabı bilir; cevaplar başlık ve maddelerle gelir."),
+    "edit" to tr("Keyboard: quick paste shows new photos at once, from every folder if you like.", "Klavye: hızlı yapıştır yeni fotoğrafı anında gösterir, istersen her klasörden."),
 )/** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
 fun WhatsNew(onDone: () -> Unit) {

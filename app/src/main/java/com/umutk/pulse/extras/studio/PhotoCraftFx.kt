@@ -135,7 +135,8 @@ object PhotoCraftFx {
             "cutout" -> { kuwahara(win, 3); blur3(win, 1f); val levels = 4f
                 each(win) { _, r, g, b -> Triple(posterize(r, levels), posterize(g, levels), posterize(b, levels)) } }
         }
-        val out = IntArray(w * h) { i -> (0xFF shl 24) or ((clamp01(win.r[i]) * 255).roundToInt() shl 16) or ((clamp01(win.g[i]) * 255).roundToInt() shl 8) or (clamp01(win.b[i]) * 255).roundToInt() }
+        // the picture's own alpha is kept: a see-through layer stays see-through (it turned white)
+        val out = IntArray(w * h) { i -> (px[i] and -0x1000000) or ((clamp01(win.r[i]) * 255).roundToInt() shl 16) or ((clamp01(win.g[i]) * 255).roundToInt() shl 8) or (clamp01(win.b[i]) * 255).roundToInt() }
         return Bitmap.createBitmap(out, w, h, Bitmap.Config.ARGB_8888)
     }
 
