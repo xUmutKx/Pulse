@@ -86,6 +86,8 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
         }
         // a crash is written to Download/Pulse/crash.txt, so it can be read on the phone
         CrashSaver.install(this)
+        // Termux and the other tools are shown again at every start of Pulse (after a reboot too, once the shell is up): they are never hidden
+        if (runCatching { android.os.Build.VERSION.SDK_INT < 28 || android.app.Application.getProcessName() == packageName }.getOrDefault(true)) runCatching { com.umutk.pulse.extras.gamehub.unhideTools(this) }
         // the analyzer counts the frames of every Pulse screen while it is in front (only when it is on)
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             private val stops = java.util.WeakHashMap<android.app.Activity, () -> Unit>()

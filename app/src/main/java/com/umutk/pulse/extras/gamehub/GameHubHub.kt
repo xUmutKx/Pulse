@@ -199,9 +199,17 @@ fun unhideTools(c: Context) {
             p.edit().putStringSet("hidden", hiddenSet(app) - NEVER_HIDE).putStringSet("custom", customSet(app) - NEVER_HIDE).apply()
             val pm = app.packageManager
             val there = NEVER_HIDE.filter { pkg -> runCatching { pm.getApplicationInfo(pkg, android.content.pm.PackageManager.MATCH_UNINSTALLED_PACKAGES) }.isSuccess }
-            val stuck = there.filter { !visibleTo(app, it) || runCatching { (pm.getApplicationInfo(it, 0).flags and ApplicationInfo.FLAG_SUSPENDED) != 0 }.getOrDefault(false) }
-            if (stuck.isNotEmpty() && Privilege.mode.let { it == Privilege.Mode.Root || it == Privilege.Mode.Shizuku })
-                Privilege.run(stuck.joinToString("; ") { "pm unhide $it; pm unsuspend $it; pm enable $it" })
+            fun stuck() = there.filter { !visibleTo(app, it) || runCatching { pm.getApplicationInfo(it, 0).let { a -> (a.flags and ApplicationInfo.FLAG_SUSPENDED) != 0 || !a.enabled } }.getOrDefault(false) }
+            // after a reboot the shell (Shizuku) comes up later than Pulse: it is looked for again for half a minute, and every way of hiding is undone (hidden, suspended, switched off), for user 0 too
+            var tries = 0
+            while (stuck().isNotEmpty() && tries < 10) {
+                if (Privilege.mode == Privilege.Mode.None) runCatching { Privilege.detect() }
+                if (Privilege.mode.let { it == Privilege.Mode.Root || it == Privilege.Mode.Shizuku })
+                    Privilege.run(stuck().joinToString("; ") { "pm unhide $it; pm unhide --user 0 $it; pm unsuspend $it; pm unsuspend --user 0 $it; pm enable $it; pm enable --user 0 $it" })
+                if (stuck().isEmpty()) break
+                tries++; Thread.sleep(3000)
+            }
+            p.edit().putStringSet("pendingHide", (p.getStringSet("pendingHide", emptySet()) ?: emptySet()) - NEVER_HIDE).apply()
         }
     }.start()
 }
@@ -267,7 +275,7 @@ internal fun loadGames(c: Context): List<GameRow> {
         for (pkg in outside) runCatching { prefs(c).edit().putString("name_$pkg", pm.getApplicationLabel(pm.getApplicationInfo(pkg, android.content.pm.PackageManager.MATCH_UNINSTALLED_PACKAGES)).toString()).apply() }
         saveHidden(c, hiddenSet(c) + outside)
     }
-    val hiddenRows = hiddenSet(c).filter { it !in seen }.map { GameRow(it, prettyName(c, it, prefs(c).getString("name_$it", null) ?: it)) }
+    val hiddenRows = hiddenSet(c).filter { it !in seen && it !in NEVER_HIDE }.map { GameRow(it, prettyName(c, it, prefs(c).getString("name_$it", null) ?: it)) }
     val added = customSet(c).filter { it !in seen && it !in hiddenSet(c) }.mapNotNull { pkg ->
         runCatching { GameRow(pkg, prettyName(c, pkg, pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString())) }.getOrNull()
     }
@@ -852,12 +860,12 @@ private fun AddGamesDialog(pal0: Pal, onClose: () -> Unit, onChanged: () -> Unit
             runCatching {
                 @Suppress("DEPRECATION")
                 pm.getInstalledApplications(android.content.pm.PackageManager.MATCH_UNINSTALLED_PACKAGES)
-                    .filter { ai -> ai.packageName != ctx.packageName && (ai.flags and 0x00800000) != 0 && ai.packageName !in hiddenSet(ctx) && !visibleTo(ctx, ai.packageName) }
+                    .filter { ai -> ai.packageName != ctx.packageName && ai.packageName !in NEVER_HIDE && (ai.flags and 0x00800000) != 0 && ai.packageName !in hiddenSet(ctx) && !visibleTo(ctx, ai.packageName) }
                     .map { ai -> GameRow(ai.packageName, runCatching { pm.getApplicationLabel(ai).toString() }.getOrDefault(ai.packageName)) }
             }.getOrDefault(emptyList())
         }
     }
-    val hiddenList = (hiddenPkgs.map { GameRow(it, prefs(ctx).getString("name_$it", null) ?: it) } + outsideHidden).distinctBy { it.pkg }.sortedBy { it.name.lowercase() }
+    val hiddenList = (hiddenPkgs.filter { it !in NEVER_HIDE }.map { GameRow(it, prefs(ctx).getString("name_$it", null) ?: it) } + outsideHidden).distinctBy { it.pkg }.sortedBy { it.name.lowercase() }
     val q = query.trim()
     val visible = apps.filter { it.pkg !in hiddenPkgs && (it.name.contains(q, true) || it.pkg.contains(q, true)) }
     val hiddenShown = hiddenList.filter { q.isEmpty() || it.name.contains(q, true) || it.pkg.contains(q, true) }
