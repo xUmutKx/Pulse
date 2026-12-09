@@ -41292,8 +41292,8 @@ const Drift3D={
   const m=emissive?new THREE.MeshBasicMaterial({color}):new THREE.MeshStandardMaterial({color,map:this.roadTex(),metalness:.25,roughness:.7});
   const mesh=new THREE.Mesh(g,m);mesh.frustumCulled=false;mesh.userData={hw,ox,y};this.scene.add(mesh);return mesh},
  ribbonFill(mesh,z0){const p=mesh.geometry.attributes.position.array,{hw,ox,y}=mesh.userData;
-  const uv=mesh.geometry.attributes.uv.array;
-  for(let i=0;i<=this.SEGS;i++){const z=z0-i*this.LEN,x=this.C(z)+ox;p[i*6]=x-hw;p[i*6+1]=y;p[i*6+2]=z;p[i*6+3]=x+hw;p[i*6+4]=y;p[i*6+5]=z;uv[i*4]=0;uv[i*4+1]=-z/12;uv[i*4+2]=1;uv[i*4+3]=-z/12}
+  const uv=mesh.geometry.attributes.uv.array,zb=Math.floor(z0/1200)*1200;
+  for(let i=0;i<=this.SEGS;i++){const z=z0-i*this.LEN,x=this.C(z)+ox,v=(zb-z)/12;p[i*6]=x-hw;p[i*6+1]=y;p[i*6+2]=z;p[i*6+3]=x+hw;p[i*6+4]=y;p[i*6+5]=z;uv[i*4]=0;uv[i*4+1]=v;uv[i*4+2]=1;uv[i*4+3]=v}
   mesh.geometry.attributes.uv.needsUpdate=true;
   mesh.geometry.attributes.position.needsUpdate=true;mesh.geometry.computeBoundingSphere()},
  /* asphalt with two dashed lane lines (lanes at u = 1/3 and 2/3), one picture per 12 units along the road */
@@ -41321,9 +41321,11 @@ const Drift3D={
  init(){this.a=true;cv3d.innerHTML="";
   this.scene=new THREE.Scene();this.scene.background=new THREE.Color(0x0a0518);this.scene.fog=new THREE.FogExp2(0x0a0518,.016);
   this.camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,320);this.scene.add(this.camera);
-  this.renderer=new THREE.WebGLRenderer({antialias:true});this.renderer.setSize(innerWidth,innerHeight);cv3d.appendChild(this.renderer.domElement);
+  this.renderer=new THREE.WebGLRenderer({antialias:true});this.renderer.setPixelRatio(Math.min(2,devicePixelRatio||1));this.renderer.setSize(innerWidth,innerHeight);if(THREE.ACESFilmicToneMapping){this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.15}cv3d.appendChild(this.renderer.domElement);
+  this.renderer.domElement.style.filter='sepia(.28) saturate(1.25) contrast(1.1) brightness(1.02)';
+  {const v=document.createElement('div');v.style.cssText='position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,rgba(0,0,0,0) 55%,rgba(20,14,0,.55) 100%),linear-gradient(180deg,rgba(255,214,120,.12),rgba(0,0,0,0) 40%)';cv3d.appendChild(v)}
   this.scene.add(new THREE.AmbientLight(0x8890c0,.32));this.hemi=new THREE.HemisphereLight(0x6a6aa8,0x141018,.35);this.scene.add(this.hemi);
-  this.sun=new THREE.DirectionalLight(0xfff2d8,.7);this.sun.position.set(30,50,-10);this.scene.add(this.sun);
+  this.sun=new THREE.DirectionalLight(0xffd98a,.9);this.sun.position.set(30,50,-10);this.scene.add(this.sun);
   // two worlds over each other: a real one (grass, grey asphalt, white lines, daylight) and the neon one; the neon one fades in at very high speed (nitro)
   this.groundReal=new THREE.Mesh(new THREE.PlaneGeometry(600,1400),new THREE.MeshLambertMaterial({map:this.grassTex()}));this.groundReal.rotateX(-Math.PI/2);this.groundReal.position.y=-.05;this.scene.add(this.groundReal);
   this.ground=new THREE.Mesh(new THREE.PlaneGeometry(600,1400),new THREE.MeshBasicMaterial({map:this.gridTex(),transparent:true,opacity:0,depthWrite:false}));this.ground.rotateX(-Math.PI/2);this.ground.position.y=-.03;this.scene.add(this.ground);this.neonK=0;
@@ -41341,7 +41343,11 @@ const Drift3D={
    const arm=new THREE.Mesh(new THREE.BoxGeometry(1.4,.08,.08),pole.material);arm.position.set(-.6,4.15,0);g.add(arm);const head=new THREE.Mesh(new THREE.BoxGeometry(.5,.1,.25),new THREE.MeshBasicMaterial({color:0xffe9a8}));head.position.set(-1.1,4.08,0);g.add(head);
    const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:this.glowTex(),blending:THREE.AdditiveBlending,depthWrite:false,transparent:true}));gl.scale.set(3.2,3.2,1);gl.position.set(-1.1,4,0);g.add(gl);g.userData.arm=arm;g.userData.head=head;g.userData.gl=gl;
    g.userData.o=(Math.random()<.5?-1:1)*13.5;g.position.set(0,0,-i*25);this.scene.add(g);this.lamps.push(g)}
-  this.car=this.buildCar(0xff4fd8);this.scene.add(this.car);
+  // steel guard rails on both sides, and trees beyond them (they move along with the car)
+  this.rails=[this.ribbon(0xb8b8b0,.12,-13.6,.75,true),this.ribbon(0x9a9a94,.12,13.6,.75,true)];this.edges.push(...this.rails);
+  {const tg=new THREE.ConeGeometry(2.2,7,7),trunk=new THREE.CylinderGeometry(.25,.3,1.6,6),tm=new THREE.MeshLambertMaterial({color:0x3f5a2a}),bm=new THREE.MeshLambertMaterial({color:0x4a3524});
+   this.trees=[];for(let i=0;i<60;i++){const g=new THREE.Group(),c=new THREE.Mesh(tg,tm),t=new THREE.Mesh(trunk,bm);c.position.y=4.6;t.position.y=.8;g.add(c,t);const k=rand(.7,1.4);g.scale.set(k,k,k);g.userData.o=(Math.random()<.5?-1:1)*rand(16,19);g.position.z=-i*11;g.position.x=this.C(g.position.z)+g.userData.o;this.scene.add(g);this.trees.push(g)}}
+  this.car=this.buildCar(0x2a3a8c);this.scene.add(this.car);
   this.head=new THREE.SpotLight(0xfff1d0,2.2,60,.42,.5,1.4);this.head.position.set(0,.7,1.5);this.car.add(this.head);this.head.target.position.set(0,0,24);this.car.add(this.head.target);
   this.pools=[0,1,2].map(()=>{const l=new THREE.PointLight(0xffc880,1.4,22,1.6);this.scene.add(l);return l});
   {const mc=document.createElement("canvas");mc.width=mc.height=128;const x=mc.getContext("2d");const gr=x.createRadialGradient(64,64,10,64,64,64);gr.addColorStop(0,"#fffbe8");gr.addColorStop(.35,"#f4ecd0");gr.addColorStop(.42,"rgba(255,240,200,.25)");gr.addColorStop(1,"rgba(255,240,200,0)");x.fillStyle=gr;x.fillRect(0,0,128,128);
@@ -41368,34 +41374,34 @@ const Drift3D={
  refreshRoad(){const P=this.car.position;const z0=Math.ceil((P.z+70)/this.LEN)*this.LEN;
   this.ribbonFill(this.road,z0);for(const e of this.edges)this.ribbonFill(e,z0);for(const d of this.dashes)this.ribbonFill(d,z0)},
  spawnTraffic(z){const t=this.buildCar(pick([0xa978ff,0x55e6ff,0xff914d,0xff5570]),{neon:pick([0xff4fd8,0xffd34d])});
-  t.userData.u=rand(-9,9);t.userData.vz=rand(30,90);t.position.z=z;t.position.x=this.C(z)+t.userData.u;this.scene.add(t);this.traffic.push(t)},
+  t.userData.u=rand(-9,9);t.userData.vz=rand(40,95)/3.6;t.position.z=z;t.position.x=this.C(z)+t.userData.u;this.scene.add(t);this.traffic.push(t)},
  spawnCoin(z){const c=new THREE.Mesh(new THREE.OctahedronGeometry(.45,0),new THREE.MeshBasicMaterial({color:0xffd34d}));c.userData.u=rand(-8,8);c.position.z=z;c.position.x=this.C(z)+c.userData.u;c.position.y=.8;this.scene.add(c);this.coins.push(c)},
  update(dt){
   const P=this.car.position,mx=AX();
   const accel=AY()<-.1||key("w")||key("arrowup")||IN.act.a;
   const brake=IN.act.b||key("s")||key("arrowdown")||AY()>.5;
   const boost=IN.act.c||key(" ")||key("shift");
-  if(accel)this.speed=clamp(this.speed+(this.speed<60?32:18)*dt,0,150);else if(brake)this.speed=Math.max(0,this.speed-90*dt);else this.speed=Math.max(0,this.speed-10*dt);
-  if(boost&&this.nitro>0&&this.speed>40){this.speed=clamp(this.speed+90*dt,0,210);this.nitro-=30*dt}else this.nitro=Math.min(100,this.nitro+8*dt);
+  if(accel)this.speed=clamp(this.speed+(this.speed<80?22:this.speed<140?12:6)*dt,0,190);else if(brake)this.speed=Math.max(0,this.speed-90*dt);else this.speed=Math.max(0,this.speed-10*dt);
+  if(boost&&this.nitro>0&&this.speed>40){this.speed=clamp(this.speed+35*dt,0,240);this.nitro-=30*dt}else this.nitro=Math.min(100,this.nitro+8*dt);
   // steering moves the car across the road; the road bends under it
-  this.u=clamp(this.u+mx*(6+this.speed*.06)*dt,-10,10);
+  this.u=clamp(this.u+mx*(5+this.speed*.03)*dt+(this.pushU||0)*dt,-10.5,10.5);this.pushU=lerp(this.pushU||0,0,Math.min(1,dt*3));
   const drifting=brake&&Math.abs(mx)>.3&&this.speed>60;
   if(drifting){this.driftT+=dt;this.score+=dt*80*this.combo}else if(this.driftT>.3){this.score+=this.driftT*300*this.combo;this.driftT=0}else this.driftT=0;
   if(pressed("jump")||key("v"))this.camMode=(this.camMode+1)%3;
-  this.score+=this.speed*dt*.4*this.combo;
+  this.score+=this.speed*dt*.4*this.combo;const ms=this.speed/3.6;
   this.phase+=this.speed*dt*.0016;this.dayT+=dt;
   const dayF=Math.max(0,Math.sin(this.dayT*.05));
   this.weatherT-=dt;if(this.weatherT<=0){this.weatherT=rand(25,60);this.rain=!this.rain}
   const hue=(this.phase%1)*360;
   const light=this.rain?.4:dayF;
   // the real world by default; past 165 km/h (nitro) the neon world fades in, and fades out again when the speed drops
-  this.neonK=lerp(this.neonK||0,Math.min(1,Math.max(0,(this.speed-165)/25)),dt*2.5);const K=this.neonK;
+  this.neonK=lerp(this.neonK||0,boost&&this.nitro>0?Math.min(1,Math.max(0,(this.speed-200)/30)):0,dt*2);const K=this.neonK;
   const neonBg=new THREE.Color("hsl("+(230+Math.sin(this.phase)*30)+","+Math.round(35+light*20)+"%,"+Math.round(5+light*30)+"%)");
-  const realBg=new THREE.Color().setHSL(.58,this.rain?.12:.45,this.rain?.55:.35+light*.35);
+  const realBg=this.rain?new THREE.Color(0x8a8f86):new THREE.Color().setHSL(.12,.45,.28+light*.42);
   this.scene.background=realBg.lerp(neonBg,K);
   this.scene.fog.color.copy(this.scene.background);this.scene.fog.density=this.rain?.03:lerp(.007,.016,K);
   this.sun.intensity=lerp(Math.max(.35,light*1.3),Math.max(.15,light*.9),K);
-  if(this.hemi){this.hemi.intensity=lerp(.75,.35,K);this.hemi.color.setHex(K>.5?0x6a6aa8:0xcfe2ff);this.hemi.groundColor.setHex(K>.5?0x141018:0x4a5a30)}
+  if(this.hemi){this.hemi.intensity=lerp(.75,.35,K);this.hemi.color.setHex(K>.5?0x6a6aa8:0xffe6b0);this.hemi.groundColor.setHex(K>.5?0x141018:0x4a5a30)}
   this.ground.material.opacity=K;this.groundReal.visible=K<.98;
   if(this.road)this.road.material.color.setRGB(1-K*.35,1-K*.35,1-K*.2);
   for(const e of this.edges)e.material.color.setRGB(lerp(.95,1,K),lerp(.95,.31,K),lerp(.92,.85,K));
@@ -41403,31 +41409,34 @@ const Drift3D={
   if(this.moon)this.moon.visible=K>.3||light<.3;
   for(const l of this.lamps){if(l.userData.gl)l.userData.gl.material.opacity=Math.max(K,1-light)}
   // the car drives forward (towards -z) along the curve
-  this.dist+=this.speed*dt;
+  this.dist+=ms*dt;
   this.steer=lerp(this.steer,-mx*.35+(drifting?-mx*.25:0),dt*6);
   P.z=-this.dist;P.x=this.C(P.z)+this.u;P.y=0;
   this.car.rotation.y=Math.atan2(-this.slope(P.z),-1)+this.steer;
   this.car.visible=this.camMode!==1;
-  this.ground.position.z=Math.round(P.z/20)*20;this.refreshRoad();
+  this.ground.position.z=Math.round(P.z/20)*20;this.groundReal.position.z=Math.round(P.z/20)*20;this.groundReal.position.x=Math.round(P.x/20)*20;this.refreshRoad();
   this.side.forEach(b=>{if(b.position.z>P.z+30){b.position.z-=670;b.userData.o=(Math.random()<.5?-1:1)*rand(20,50);b.position.x=this.C(b.position.z)+b.userData.o}});
+  this.trees.forEach(g=>{if(g.position.z>P.z+20){g.position.z-=660;g.userData.o=(Math.random()<.5?-1:1)*rand(16,19);g.position.x=this.C(g.position.z)+g.userData.o}});
   this.lamps.forEach(l=>{if(l.position.z>P.z+25){l.position.z-=600;l.userData.o=(Math.random()<.5?-1:1)*13.5;l.position.x=this.C(l.position.z)+l.userData.o;l.rotation.y=l.userData.o>0?0:Math.PI}});
   {const ahead=this.lamps.filter(l=>l.position.z<P.z+8).sort((a,b)=>b.position.z-a.position.z);this.pools.forEach((pl,i)=>{const l=ahead[i];if(l){pl.position.set(l.position.x+(l.userData.o>0?-1.1:1.1),3.6,l.position.z);pl.intensity=1.4*(1-light*.8)}});
    this.head.intensity=2.4*(1-light*.7);this.moon.position.set(P.x-60,70,P.z-220);this.moon.material.opacity=1-light}
   let nearMiss=false;
   this.traffic.forEach(t=>{const d=t.userData;t.position.z-=d.vz*dt;
-   if(t.position.z>P.z+12){t.position.z=P.z-rand(180,300);d.u=rand(-9,9);d.vz=rand(30,90);this.score+=80}
-   t.position.x=this.C(t.position.z)+d.u;
+   if(t.position.z>P.z+12){t.position.z=P.z-rand(180,300);d.u=rand(-9,9);d.vz=rand(40,95)/3.6;d.spin=0;d.pu=0;this.score+=80}
+   if(d.pu){d.u=clamp(d.u+d.pu*dt,-11,11);d.pu=lerp(d.pu,0,Math.min(1,dt*2.5))}if(d.spin){d.yaw=(d.yaw||0)+d.spin*dt;d.spin=lerp(d.spin,0,Math.min(1,dt*2))}
+   t.position.x=this.C(t.position.z)+d.u;t.position.y=0;t.rotation.y=Math.atan2(-this.slope(t.position.z),-1)+(d.yaw||0);
    const dz=Math.abs(t.position.z-P.z),dx=Math.abs(d.u-this.u);
    if(dz<.5&&dx<2.6){nearMiss=true;if(this.combo<10)this.combo+=dt*1.2}
-   if(dz<2.5&&dx<1.5&&this.crash<=0){this.crash=.5;this.speed*=.55;this.combo=1;this.crashCount++;this.crashT=0;t.position.z=P.z-rand(180,260)}});
+   if(dz<3.6&&dx<1.75&&this.crash<=0){const sg=d.u>this.u?1:-1,rel=Math.max(0,ms-d.vz);this.crash=.6;this.speed=Math.max(d.vz*3.6*.9,this.speed-rel*3.6*.6);this.combo=1;this.crashCount++;this.crashT=0;
+    d.vz=Math.min(d.vz+rel*.5,ms+2);d.pu=sg*(3+rel*.25);d.spin=sg*(1.5+rel*.08);this.pushU=-sg*(2+rel*.12);this.shake=.35;t.position.z=Math.min(t.position.z,P.z-3.7);try{beep(140,60,.25,"sawtooth",.08)}catch(e){}}});
   this.crashT+=dt;
   if(this.crashCount>=2&&this.crashT<20)this.wanted=Math.max(this.wanted,1);
   if(this.wanted&&this.cops.length<2&&Math.random()<.1){const cop=this.buildCar(0xf4f4f8,{police:true,neon:0xff2255});cop.position.z=P.z+45;cop.position.x=this.C(cop.position.z);this.scene.add(cop);this.cops.push(cop)}
   this.cops.forEach(cp=>{const dz=cp.position.z-P.z;
-   cp.position.z-=(this.speed+clamp(dz*1.2,-20,40))*dt;cp.userData.u=lerp(cp.userData.u||0,this.u,Math.min(1,dt*2));cp.position.x=this.C(cp.position.z)+cp.userData.u;
+   cp.position.z-=(ms+clamp(dz*1.2,-8,14))*dt;cp.userData.u=lerp(cp.userData.u||0,this.u,Math.min(1,dt*2));cp.position.x=this.C(cp.position.z)+cp.userData.u;
    cp.rotation.y=Math.atan2(-this.slope(cp.position.z),-1);
    if(cp.userData.lights){cp.userData.lightT+=dt*8;const on=Math.sin(cp.userData.lightT)>0;cp.userData.lights[0].material.color.setHex(on?0xff0000:0x330000);cp.userData.lights[1].material.color.setHex(on?0x223aff:0x0a0f33)}
-   if(Math.abs(dz)<2.4&&Math.abs(cp.userData.u-this.u)<1.5&&this.crash<=0){this.crash=.5;this.speed*=.5;this.combo=1;this.crashCount++;cp.position.z=P.z+45}
+   if(Math.abs(dz)<3.4&&Math.abs(cp.userData.u-this.u)<1.6&&this.crash<=0){const sg=cp.userData.u>this.u?1:-1;this.crash=.6;this.speed*=.8;this.combo=1;this.crashCount++;this.pushU=-sg*3;cp.userData.u+=sg*1.2;this.shake=.3}
    if(Math.abs(dz)>60)this.wanted=0});
   if(this.wanted===0&&this.cops.length){this.cops.forEach(cp=>this.scene.remove(cp));this.cops=[]}
   this.coins.forEach(c=>{c.rotation.y+=dt*3;
@@ -41439,13 +41448,13 @@ const Drift3D={
   // cameras: chase (default), cockpit, high top view
   const cz=P.z,cx=P.x;
   if(this.camMode===0){const sl=this.slope(cz),n=Math.hypot(sl,1),bx=cx+sl/n*7,bz=cz+7/n;
-   this.cam.x=lerp(this.cam.x,bx,dt*6);this.cam.y=lerp(this.cam.y,2.9+this.speed*.006,dt*3);
-   this.camera.position.set(this.cam.x,this.cam.y,bz);this.camera.lookAt(this.C(cz-16)+this.u*.6,.7,cz-16)}
+   this.cam.x=lerp(this.cam.x,bx,dt*6);this.cam.y=lerp(this.cam.y,2.4+this.speed*.003,dt*3);
+   const sh=(this.shake=Math.max(0,(this.shake||0)-dt))*.6;this.camera.position.set(this.cam.x+(Math.random()-.5)*sh,this.cam.y+(Math.random()-.5)*sh,bz);this.camera.lookAt(this.C(cz-16)+this.u*.6,.7,cz-16)}
   else if(this.camMode===1){this.camera.position.set(cx,1.05,cz-.4);this.camera.lookAt(this.C(cz-30),.7,cz-30)}
   else{this.camera.position.set(cx,30,cz+6);this.camera.lookAt(this.C(cz-20),0,cz-20)}
   this.wheel.visible=this.dash.visible=this.camMode===1;this.needle.rotation.z=1.9-this.speed/300*3.8;this.wheel.rotation.z=lerp(this.wheel.rotation.z,-mx*.9,dt*8);
   hudTitle("CYBERDRIFT","Score "+Math.floor(this.score)+" • Combo x"+this.combo.toFixed(1));
-  $("hudText").textContent="Speed "+Math.floor(this.speed)+" • Nitro "+Math.floor(this.nitro)+"%"+(this.wanted?" • 🚨 WANTED!":"")+(this.rain?" • 🌧 RAIN":"")+" • Cam "+(this.camMode===0?"CHASE":this.camMode===1?"COCKPIT":"TOP");
+  $("hudText").textContent=Math.floor(this.speed)+" km/h • Nitro "+Math.floor(this.nitro)+"%"+(this.wanted?" • 🚨 WANTED!":"")+(this.rain?" • 🌧 RAIN":"")+" • Cam "+(this.camMode===0?"CHASE":this.camMode===1?"COCKPIT":"TOP");
   this.renderer.render(this.scene,this.camera)},
  destroy(){this.a=false;cv3d.innerHTML=""}
 };
