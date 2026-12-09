@@ -83,7 +83,9 @@ internal object CtsOwnData {
     private fun turkish(s: String) = s.contains("kl=tr") || s.contains("hl=tr")
 
     /** What the AI box asks for a search: a lone word or two is asked to be explained, a longer text goes as it is. */
-    fun explainAsk(q: String): String {
+    fun explainAsk(q: String): String = explainAsk0(q) + CtsQuiz.formatNote(q)
+
+    private fun explainAsk0(q: String): String {
         val t = q.trim()
         val words = t.split(Regex("\\s+")).filter { it.isNotBlank() }
         if (words.isEmpty() || words.size > 3 || t.endsWith("?")) return t
@@ -368,7 +370,7 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = {
                             if (edit.isNotBlank()) {
-                                if (picked && cur == query) { aiQ = edit.trim() + ":\n\n\"" + query.trim() + "\"" + CtsOpt.aiNote(ctxH, CtsOwnData.isTurkish(edit + " " + query)); tab = 0; aiTall = true }
+                                if (picked && cur == query) { aiQ = edit.trim() + ":\n\n\"" + query.trim() + "\"" + CtsQuiz.formatNote(edit) + CtsOpt.aiNote(ctxH, CtsOwnData.isTurkish(edit + " " + query)); tab = 0; aiTall = true }
                                 else cur = edit.trim()
                             }
                             defaultKeyboardAction(androidx.compose.ui.text.input.ImeAction.Done) }),
@@ -443,7 +445,10 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                 if (aiOpen) {
                 // the answer page works unseen outside the list (see above the list); only its answer text is shown, in Pulse's own letters
                 val found = page?.let { pg -> (listOf(pg.abstract) + pg.hits.take(6).map { it.title + ": " + it.snippet }).filter { it.isNotBlank() }.joinToString("\n") }.orEmpty()
-                CtsAiBody(ans, aiQ, found, aiTall) { aiRetry++; aiView?.loadUrl(aiUrl) }
+                // an answer that is a test (numbered questions, lettered choices, the answers): played as a quiz, right and wrong shown
+                val quiz = remember(ans.text, ans.done) { if (ans.done || ans.text.length > 200) CtsQuiz.parse(ans.text) else emptyList() }
+                if (quiz.isNotEmpty()) CtsQuizView(quiz, ink, sub, line, link)
+                else CtsAiBody(ans, aiQ, found, aiTall) { aiRetry++; aiView?.loadUrl(aiUrl) }
                 if (ans.text.isNotEmpty()) CtsFollowUps(aiQ, ans.text, tr, makeWeb)
                 }
             }
