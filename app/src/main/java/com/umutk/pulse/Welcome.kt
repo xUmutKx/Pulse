@@ -353,6 +353,7 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
+    "play" to tr("VoxelCraft: no more pits, plains and hills, textured cars and furniture.", "VoxelCraft: çukurlar yok, ovalar ve tepeler, dokulu arabalar ve mobilyalar."),
     "play" to tr("VoxelCraft: Shaders off means plain light; textured furniture, real stairs.", "VoxelCraft: Shader kapalıyken sade ışık; dokulu mobilyalar, gerçek merdivenler."),
     "play" to tr("VoxelCraft: wide villages with paths, work houses (bar, blacksmith, library), cars to drive.", "VoxelCraft: yollu geniş köyler, iş evleri (bar, demirci, kütüphane), sürülebilir arabalar."),
     "play" to tr("VoxelCraft: ray tracing, glowing torches and lamps, moonlit nights, slab roofs, pixel font.", "VoxelCraft: ışın izleme, ışık saçan meşale ve lambalar, aylı geceler, yarım blok çatılar, piksel font."),

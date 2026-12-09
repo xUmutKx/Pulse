@@ -39601,12 +39601,16 @@ const Voxel={
  mkNoise(seed){const r=this.rng(seed),p=new Array(512);for(let i=0;i<256;i++)p[i]=i;for(let i=255;i>0;i--){const j=Math.floor(r()*(i+1)),t=p[i];p[i]=p[j];p[j]=t}for(let i=0;i<256;i++)p[256+i]=p[i];const o=Object.create(PerlinNoise);o.p=p;return(a,b)=>o.noise2D(a,b)},
  worlds(){let W=[];try{W=JSON.parse(localStorage.getItem("vxWorlds")||"[]")}catch(e){}if(!W.some(w=>w.id===0))W.unshift({id:0,name:"World 1",seed:null,t:Date.now()});return W},
  seedInit(){if(this.seed==null){const w=this.worlds().find(q=>q.id===this.wid);this.seed=w&&w.seed!=null?w.seed:(Math.random()*2147483647|0);
-   const W=this.worlds();const me=W.find(q=>q.id===this.wid);if(me&&me.seed==null){me.seed=this.seed;me.gv=2;try{localStorage.setItem("vxWorlds",JSON.stringify(W))}catch(e){}}}
+   const W=this.worlds();const me=W.find(q=>q.id===this.wid);if(me&&me.seed==null){me.seed=this.seed;me.gv=3;try{localStorage.setItem("vxWorlds",JSON.stringify(W))}catch(e){}}}
   if(!this.N||this._nseed!==this.seed){this.N=this.mkNoise(this.seed);this._nseed=this.seed}
   // worlds made from version 2 on stand 12 blocks higher: deeper stone and deeper caves under them (older worlds keep their ground, their saved chunks meet it)
-  {const w=this.worlds().find(q=>q.id===this.wid);this.GD=w&&w.gv>=2?12:0;this.SEA=14+this.GD}},
+  {const w=this.worlds().find(q=>q.id===this.wid);this.GD=w&&w.gv>=2?12:0;this.TV=!!(w&&w.gv>=3);this.SEA=14+this.GD}},
  /* one column: its height and its biome (0 plains, 1 desert, 2 snowy tundra, 3 oak forest, 4 birch forest, 5 taiga, 6 badlands, 7 flowering azalea meadow) */
- colH(x,z){const N=this.N,GD=this.GD||0;let h=15+GD+N(x*.035,z*.035)*7+N(x*.11+40,z*.11)*2.5;const m=N(x*.018+90,z*.018-30);if(m>.15)h+=(m-.15)*46;h=Math.max(4,Math.min(this.SH-8,Math.round(h)));
+ colH(x,z){const N=this.N,GD=this.GD||0;let h;
+  if(this.TV){/* worlds from version 3: wide flat plains and rolling hills side by side, a slow noise choosing which (no little bumps and dips everywhere) */
+   const F=N(x*.0042+700,z*.0042-300),k0=Math.max(0,Math.min(1,(F+.05)*2.4)),k=k0*k0*(3-2*k0);
+   h=15+GD+N(x*.02,z*.02)*(1.5+11*k)+N(x*.08+40,z*.08)*(.4+1.4*k);const m=N(x*.016+90,z*.016-30);if(m>.18)h+=(m-.18)*46*k}
+  else{h=15+GD+N(x*.035,z*.035)*7+N(x*.11+40,z*.11)*2.5;const m=N(x*.018+90,z*.018-30);if(m>.15)h+=(m-.15)*46}h=Math.max(4,Math.min(this.SH-8,Math.round(h)));
   // the biomes are wide (a forest goes on for hundreds of blocks); 8 cherry grove, 9 old pine forest, 10 dark forest
   const temp=N(x*.0065+200,z*.0065+200),wet=N(x*.008-300,z*.008+150);
   return[h,h>Math.min(27+GD,this.SH-10)?2:temp<-.22?2:temp<-.1?(wet>.08?9:5):temp>.42?6:temp>.28?1:(temp>.04&&wet>-.05&&N(x*.009+500,z*.009-800)>.32)?8:wet>.36?10:wet>.24?3:wet<-.3?4:wet>.16&&temp>.1?7:0]},
@@ -39617,7 +39621,7 @@ const Voxel={
   for(let lz=0;lz<16;lz++)for(let lx=0;lx<16;lx++){const x=cx*16+lx,z=cz*16+lz,H=this.colH(x,z),h=H[0],b=H[1],beach=h<=SEA+1,o=lx|(lz<<4);
    for(let y=0;y<=h;y++){let t=3;if(y===0)t=13;else if(y===h)t=beach?(h<SEA-2?14:9):b===1?9:b===2?8:b===6?83:(b===5||b===9)&&N(x*.2,z*.2)>(b===9?-.35:0)?172:1;else if(y>h-4)t=b===6?(y>h-3?83:88+((y+x)&1)):(beach||b===1)?9:2;c[o|(y<<8)]=t}
    for(let y=h+1;y<=SEA;y++)c[o|(y<<8)]=(y===SEA&&b===2)?27:10;
-   for(let y=1;y<h-1;y++){const a=N(x*.07+y*.05,z*.07-y*.03),bb=N(z*.07+33+y*.04,x*.07-y*.05);
+   const ct=N(x*.02+1300,z*.02-900)>.62?h-1:h-6;for(let y=1;y<ct;y++){const a=N(x*.07+y*.05,z*.07-y*.03),bb=N(z*.07+33+y*.04,x*.07-y*.05);
     if(((Math.abs(a)<(y<h-14?.095:.075)&&Math.abs(bb)<.11)||(y<11+(this.GD||0)*1.3&&N(x*.05+y*.12,z*.05+500)>.42))&&!(beach&&y>h-4))c[o|(y<<8)]=y<4?37:0}}},
  /* then what grows on it, from the chunk's own seed: ores, trees (which may lean into the next chunk), flowers, the cave biomes */
  decorate(cx,cz){const K=cx*65536+cz;if(this.cs.get(K)!==1)return;this.cs.set(K,2);
@@ -40153,8 +40157,8 @@ const Voxel={
   if(f.type==="chair"){B(.8,.12,.8,0,.5,0,wd);for(const[a,b]of[[-.32,-.32],[.32,-.32],[-.32,.32],[.32,.32]])B(.12,.45,.12,a,.22,b,wd);B(.8,.6,.12,0,.86,.34,wd)}
   else if(f.type==="table"){B(1,.12,1,0,.88,0,wd);for(const[a,b]of[[-.38,-.38],[.38,-.38],[-.38,.38],[.38,.38]])B(.14,.82,.14,a,.41,b,wd)}
   else if(f.type==="bed"){B(.96,.32,1.96,0,.36,.5,232);B(.96,.08,.7,0,.56,-.1,64);B(1,.22,2,0,.11,.5,wd)}
-  else if(f.type==="car"){/* a little car: body in its colour, a cabin with windows, black wheels, lights at the front */const L=(c,e)=>new THREE.MeshLambertMaterial({color:c,emissive:e?c:0,emissiveIntensity:e?.9:0}),Q=(w,h,d,x,y,z,m)=>{const q=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);q.position.set(x,y,z);q.castShadow=true;g.add(q)};
-   const body=L(f.col||"#c62828"),glass=L("#9fd3ff"),tyre=L("#1b1b1b"),dark=L("#333");Q(1.5,.45,2.6,0,.55,0,body);Q(1.3,.42,1.3,0,.98,.15,glass);Q(1.34,.08,1.34,0,1.21,.15,body);Q(1.52,.12,2.62,0,.36,0,dark);
+  else if(f.type==="car"){/* a little car: body in its colour, a cabin with windows, black wheels, lights at the front */const L=(c,e,tl)=>new THREE.MeshLambertMaterial({color:e?c:new THREE.Color(c).multiplyScalar(.9),map:e?null:this.ftex(tl??234),emissive:e?c:0,emissiveIntensity:e?.9:0}),Q=(w,h,d,x,y,z,m)=>{const q=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);q.position.set(x,y,z);q.castShadow=true;g.add(q)};
+   const body=L(f.col||"#c62828"),glass=L("#cfe8ff",0,49),tyre=L("#555",0,132),dark=L("#aaa",0,22);Q(1.5,.45,2.6,0,.55,0,body);Q(1.3,.42,1.3,0,.98,.15,glass);Q(1.34,.08,1.34,0,1.21,.15,body);Q(1.52,.12,2.62,0,.36,0,dark);
    for(const[a,b]of[[-.72,-.85],[.72,-.85],[-.72,.85],[.72,.85]])Q(.22,.5,.5,a,.28,b,tyre);Q(.3,.14,.06,-.5,.6,-1.31,L("#fff6c0",1));Q(.3,.14,.06,.5,.6,-1.31,L("#fff6c0",1));Q(.3,.12,.06,-.5,.6,1.31,L("#ff3020",1));Q(.3,.12,.06,.5,.6,1.31,L("#ff3020",1))}
   else if(f.type==="boat"){B(1.4,.18,2.2,0,.1,0,wd);B(1.4,.45,.14,0,.35,1.04,wd);B(1.4,.45,.14,0,.35,-1.04,wd);B(.14,.45,2.2,.63,.35,0,wd);B(.14,.45,2.2,-.63,.35,0,wd);B(1.2,.08,.3,0,.32,.3,wd)}
   else if(this.DECO[f.type]){const dm=this._dm=this._dm||{};for(const b of this.DECO[f.type].b){const c=b[6]==="W"?wd:b[6],on=b[7];
@@ -40162,8 +40166,8 @@ const Voxel={
     const lit=on===1||(typeof on==="string"&&f.on),col=typeof on==="string"&&f.on?on:c,wool=!lit&&this.WOOLD.has(f.type),k=col+(lit?"*":"")+(wool?"w":"");
     // every part has a block texture: cloth figures wool; white and grey (bathroom, kitchen) quartz; wood browns planks; other colours wool in their colour
     const mt=dm[k]||(dm[k]=(()=>{if(lit)return new THREE.MeshLambertMaterial({color:col,emissive:col,emissiveIntensity:.85});const C=new THREE.Color(col),hsl={};C.getHSL(hsl);
-     let tile=64;if(!wool){if(hsl.s<.18)tile=234;else if(hsl.h>.03&&hsl.h<.12&&hsl.l<.55)tile=4}
-     if(tile===4){const k2=Math.min(1.2,hsl.l/.42);C.setRGB(k2,k2,k2)}else if(tile===234){C.multiplyScalar(1/Math.max(.35,0.92))}C.multiplyScalar(.86);
+     let tile=64;if(!wool){if(hsl.s<.18)tile=hsl.l<.32?22:234;else if(hsl.h>.03&&hsl.h<.12&&hsl.l<.55)tile=4;else tile=234}
+     if(tile===4){const k2=Math.min(1.2,hsl.l/.42);C.setRGB(k2,k2,k2)}else if(tile===22){C.multiplyScalar(1.6)}C.multiplyScalar(.86);
      return new THREE.MeshLambertMaterial({color:C,map:this.ftex(tile)})})());
     const m=new THREE.Mesh(new THREE.BoxGeometry(b[0],b[1],b[2]),mt);m.position.set(b[3],b[4]+b[1]/2,b[5]);m.castShadow=true;g.add(m)}
    // a decoration of one cell stays inside its cell (a wide tree or gift came out through the walls and into the things beside it)
@@ -40922,8 +40926,8 @@ const Voxel={
   // torch lights nearest the player
   if(!this._tl||(this._tlT=(this._tlT||0)+dt)>.5){this._tlT=0;const ts=[];const px=Math.floor(P.x),py=Math.floor(P.y),pz=Math.floor(P.z);
    for(let x=-10;x<=10;x++)for(let y=-6;y<=6;y++)for(let z=-10;z<=10;z++){const t=this.get(px+x,py+y,pz+z);if(t&&this.B[t]&&this.B[t].light&&!this.B[t].portal)ts.push([px+x,py+y,pz+z,x*x+y*y+z*z,t])}
-   for(const f of this.furn||[]){const DD=this.DECO[f.type];if(DD&&DD._lit===undefined)DD._lit=DD.b.some(b=>b[7]===1);if(!DD||!(DD.light||DD._lit))continue;const dx=f.x-px,dy=f.y-py,dz=f.z-pz,q=dx*dx+dy*dy+dz*dz;if(q<150)ts.push([f.x,f.y,f.z,q,7])}ts.sort((a,b)=>a[3]-b[3]);this._tl=1;this.torchLights.forEach((l,i)=>{const t=ts[i];if(t){l.position.set(t[0]+.5,t[1]+.7,t[2]+.5);l.intensity=this.optGet().shd?(t[4]===37?1.3:1.8)*1.25:0;l.color.set(t[4]===37||t[4]===163?0xff6020:t[4]===43||t[4]===161?0xffe49a:t[4]===87?0xbff4ff:0xffb060)}else l.intensity=0})}
-  this.torchLights.forEach(l=>{if(l.intensity>0&&this.optGet().shd)l.intensity=clamp(l.intensity+(Math.random()-.5)*.08,1.2,1.7)});
+   for(const f of this.furn||[]){const DD=this.DECO[f.type];if(DD&&DD._lit===undefined)DD._lit=DD.b.some(b=>b[7]===1);if(!DD||!(DD.light||DD._lit))continue;const dx=f.x-px,dy=f.y-py,dz=f.z-pz,q=dx*dx+dy*dy+dz*dz;if(q<150)ts.push([f.x,f.y,f.z,q,7])}ts.sort((a,b)=>a[3]-b[3]);this._tl=1;this.torchLights.forEach((l,i)=>{const t=ts[i];if(t){l.position.set(t[0]+.5,t[1]+.7,t[2]+.5);l.intensity=this.optGet().shd?(t[4]===37?1.3:1.8)*1.25*(.2+.8*(1-(this._day??1))):0;l.color.set(t[4]===37||t[4]===163?0xff6020:t[4]===43||t[4]===161?0xffe49a:t[4]===87?0xbff4ff:0xffb060)}else l.intensity=0})}
+  {const dk=.2+.8*(1-(this._day??1));this.torchLights.forEach(l=>{if(l.intensity>0&&this.optGet().shd)l.intensity=clamp(l.intensity+(Math.random()-.5)*.08,1.2*dk,1.7*dk)})}
   // crops grow: about half a minute a stage
   if((this._cgT=(this._cgT||0)+dt)>2){this._cgT=0;const L=this.crops||[];for(let i=L.length-1;i>=0;i--){const c=L[i],t=this.get(c[0],c[1],c[2]),Bc=this.B[t];if(!Bc||Bc.grow==null&&!Bc.extra){if(this.cks.has(Math.floor(c[0]/16)*65536+Math.floor(c[2]/16)))L.splice(i,1);continue}if(Bc.grow!=null&&Math.random()<.07)this.set(c[0],c[1],c[2],Bc.grow);else if(Bc.extra)L.splice(i,1)}}
   // hunger and healing
@@ -40989,7 +40993,7 @@ const Voxel={
  /* worlds: each with its own seed and saves; the first is the one from before */
  newWorld(o){o=o||{};const W=this.worlds(),id=Math.max(0,...W.map(w=>w.id))+1,T=(e,t)=>typeof tr==="function"?tr(e,t):e;
   let seed=Math.random()*2147483647|0;const sv=(o.seed||"").trim();if(sv){if(/^-?\d+$/.test(sv))seed=Math.abs(parseInt(sv,10))%2147483647;else{let h=0;for(const ch of sv)h=(h*31+ch.charCodeAt(0))|0;seed=Math.abs(h)%2147483647}}
-  W.push({id,name:(o.name||"").trim()||T("New World","Yeni Dünya")+" "+(id+1),seed,gv:2,t:Date.now(),mode:o.mode||"s",diff:o.diff??2,dino:o.dino??1,bonus:o.bonus?1:0,fresh:1});try{localStorage.setItem("vxWorlds",JSON.stringify(W))}catch(e){}this.openWorld(id)},
+  W.push({id,name:(o.name||"").trim()||T("New World","Yeni Dünya")+" "+(id+1),seed,gv:3,t:Date.now(),mode:o.mode||"s",diff:o.diff??2,dino:o.dino??1,bonus:o.bonus?1:0,fresh:1});try{localStorage.setItem("vxWorlds",JSON.stringify(W))}catch(e){}this.openWorld(id)},
  /* world options: game mode, difficulty, dinosaurs, bonus chest; applied when a world opens */
  wopt(){const w=this.worlds().find(q=>q.id===this.wid)||{};return{mode:w.mode||"s",diff:w.diff??2,dino:w.dino??1,bonus:w.bonus,fresh:w.fresh}},
  applyWorldOpts(){const o=this.wopt();this.diff=o.diff;this.dinoOn=!!o.dino;this.hardcore=o.mode==="h";
