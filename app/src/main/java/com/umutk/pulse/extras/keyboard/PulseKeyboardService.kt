@@ -721,7 +721,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                             // (also an app's own folder in it, Download/Telegram, Download/Pulse; and pictures saved into Pictures by an app: Pictures/Instagram, Pictures/Telegram)
                             val pl = path.lowercase(Locale.ROOT)
                             val dIdx = pl.indexOf("/download/")
-                            val down = (dIdx >= 0 && pl.substring(dIdx + 10).count { it == '/' } <= 1) || (pl.contains("/pictures/") && !shot)
+                            val down = dIdx >= 0 || (pl.contains("/pictures/") && !shot) || (KeyboardPrefs.pasteAllFolders && !shot && !cam)
                             // a downloaded or saved file keeps the date the server or the sender gave it (often days old): it counts from when it reached the phone
                             val ageD = nowS - c.getLong(2)
                             // only what is new: a picture made in the last moments, never the older ones of the gallery
@@ -809,7 +809,9 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     private var openLook: kotlinx.coroutines.Job? = null
     private fun lookOnOpen() {
         openLook?.cancel()
-        openLook = scope.launch { runCatching { checkShot(fromStart = true) }; runCatching { checkVideo(180) }; runCatching { checkFile(180) }; delay(600); runCatching { checkVideo(180) }; runCatching { checkFile(180) }; delay(1800); runCatching { checkFile(180) } }
+        openLook = scope.launch { runCatching { checkShot(fromStart = true) }; runCatching { checkVideo(180) }; runCatching { checkFile(180) }; delay(600); runCatching { checkVideo(180) }; runCatching { checkFile(180) }; delay(1800); runCatching { checkFile(180) }
+            // a photo just taken reaches the phone's picture list late (the camera finishes it after the shot, often more than a minute): looked at again every second and a half while the keyboard stays up
+            repeat(40) { delay(1500); if (!isInputViewShown) return@launch; runCatching { checkShot(fromStart = true) }; runCatching { checkFile(180) } } }
     }
     private suspend fun checkVideo(maxAge: Int = 60) {
         if (st.incognito) return
