@@ -517,7 +517,18 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
         }
     }
     val thumbs by produceState<Map<String, Bitmap>>(emptyMap(), d) {
-        val small = withContext(Dispatchers.Default) { val b = d.base; val k = 120f / max(b.width, b.height); Bitmap.createScaledBitmap(b, max(1, (b.width * k).toInt()), max(1, (b.height * k).toInt()), true) }
+        val small = withContext(Dispatchers.Default) {
+            val b = d.composite(opaque = true); val k = 120f / max(b.width, b.height); val sm = Bitmap.createScaledBitmap(b, max(1, (b.width * k).toInt()), max(1, (b.height * k).toInt()), true)
+            // a blank page shows nothing of a filter: the previews are made from a small sample picture then (sky, sun, hills)
+            val px = IntArray(sm.width * sm.height).also { sm.getPixels(it, 0, sm.width, 0, 0, sm.width, sm.height) }
+            if (px.distinct().size > 24) sm else Bitmap.createBitmap(120, 120, Bitmap.Config.ARGB_8888).also { o ->
+                val cv = android.graphics.Canvas(o); val pt = Paint(Paint.ANTI_ALIAS_FLAG)
+                pt.shader = android.graphics.LinearGradient(0f, 0f, 0f, 120f, 0xFF3A7BD5.toInt(), 0xFFF5C26B.toInt(), android.graphics.Shader.TileMode.CLAMP); cv.drawRect(0f, 0f, 120f, 120f, pt); pt.shader = null
+                pt.color = 0xFFFFE08A.toInt(); cv.drawCircle(84f, 40f, 16f, pt)
+                pt.color = 0xFF2E7D32.toInt(); cv.drawOval(-30f, 70f, 80f, 150f, pt); pt.color = 0xFF1B5E20.toInt(); cv.drawOval(40f, 80f, 160f, 160f, pt)
+                pt.color = 0xFF5D4037.toInt(); cv.drawRect(26f, 62f, 32f, 84f, pt); pt.color = 0xFF43A047.toInt(); cv.drawCircle(29f, 58f, 12f, pt)
+            }
+        }
         val m = linkedMapOf<String, Bitmap>()
         CLASSIC.forEach { (k, _) -> m[k] = withContext(Dispatchers.Default) { classic(small, k) }; value = m.toMap() }
         PhotoCraftFx.ALL.forEach { f -> m[f.key] = withContext(Dispatchers.Default) { PhotoCraftFx.apply(small, f.key, 120) }; value = m.toMap() }

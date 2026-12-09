@@ -83,7 +83,7 @@ private val PALETTE = listOf(
 
 private const val W = 900
 private const val H = 1200
-private const val UNDO_MAX = 20
+private const val UNDO_MAX = 300
 
 /** The picture, the undo steps and the pen. Every change to the bitmap bumps [rev] so the canvas draws it again. */
 private class PaintState {
@@ -104,7 +104,8 @@ private class PaintState {
 
     fun push() {
         undoStack.addLast(bmp.copy(Bitmap.Config.ARGB_8888, false))
-        if (undoStack.size > UNDO_MAX) undoStack.removeFirst()
+        // up to 300 steps, fewer for a big picture (a third of the app's memory at most)
+        while (undoStack.size > UNDO_MAX || (undoStack.size > 2 && undoStack.sumOf { it.allocationByteCount.toLong() } > Runtime.getRuntime().maxMemory() / 3)) undoStack.removeFirst()
         redoStack.clear()
     }
 
@@ -487,8 +488,8 @@ private fun SheetView(st: PaintState, modifier: Modifier) {
 /** One tool's glyph, drawn flat in the given colour. */
 @Composable
 private fun ToolGlyph(t: PaintTool, tint: Color) {
-    // Windows 11: the real Fluent icon of the tool
-    if (T.id == "win11") {
+    // the Fluent icon of each tool in every look (the drawn pen and eraser looked alike)
+    run {
         val key = when (t) {
             PaintTool.PENCIL -> "paint_pencil"; PaintTool.BRUSH -> "paint_brush"; PaintTool.ERASER -> "paint_eraser"; PaintTool.FILL -> "paint_fill"
             PaintTool.PICK -> "paint_pick"; PaintTool.LINE -> "paint_line"; PaintTool.RECT -> "paint_rect"; PaintTool.ELLIPSE -> "paint_ellipse"
