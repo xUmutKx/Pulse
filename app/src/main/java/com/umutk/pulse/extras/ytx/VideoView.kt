@@ -770,6 +770,11 @@ fun VideoContent(
                             SkipSegmentPill(segment, enabled = true) { touched(); state.skipSegment(segment) }
                             Spacer(Modifier.width(6.dp))
                         }
+                        val hlFull = rememberHighlight(state)
+                        if (state.askSegment == null && hlFull != null && SponsorBlock.enabled && state.positionMs < hlFull - 3000) {
+                            HighlightPill(hlFull, true) { touched(); state.seekTo(hlFull) }
+                            Spacer(Modifier.width(6.dp))
+                        }
                         if (PlayerControlSettings.showQuickControls) {
                             GlassButton(
                                 Icons.Rounded.Speed,
@@ -986,7 +991,9 @@ fun AudioOnlyStage(
 
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     val ask = state.askSegment
+                    val hl = rememberHighlight(state)
                     if (ask != null) SkipSegmentPill(ask, enabled = interactive) { state.skipSegment(ask) }
+                    else if (hl != null && SponsorBlock.enabled && state.positionMs < hl - 3000) HighlightPill(hl, interactive) { state.seekTo(hl) }
                     else SkippedNote(state, Modifier)
                 }
                 Text(
@@ -1031,6 +1038,7 @@ fun Modifier.aspectFit(aspect: Float, cover: Boolean = false) = layout { measura
 @Composable
 fun FullscreenPlayer(state: PlayerState, onExit: () -> Unit) {
     val exitNow by rememberUpdatedState(onExit)
+    val density0 = androidx.compose.ui.platform.LocalDensity.current
     // a vertical swipe in the middle (the sides are brightness and volume, two fingers zoom): the suggested videos rise from the bottom, the picture stays still
     val pull = remember { androidx.compose.animation.core.Animatable(0f) }
     val pullUp = remember { androidx.compose.animation.core.Animatable(0f) }
@@ -1057,6 +1065,8 @@ fun FullscreenPlayer(state: PlayerState, onExit: () -> Unit) {
                     last = (dy * dir).coerceAtLeast(0f)
                     // only the suggestions panel follows an upward finger; a downward one only leaves full screen at the end
                     if (!suggestions && dir == -1) pullScope.launch { pullUp.snapTo(last) }
+                    // down: the picture shrinks and follows the finger (as the system's predictive back), full screen is left on release
+                    if (!suggestions && dir == 1) pullScope.launch { pull.snapTo(last) }
                 }
             }
             if (dir != 0) {
@@ -1065,14 +1075,32 @@ fun FullscreenPlayer(state: PlayerState, onExit: () -> Unit) {
                     when {
                         dir == -1 -> suggestions = true
                         suggestions -> suggestions = false
-                        else -> exitNow()
+                        else -> pullScope.launch { pull.animateTo(need * 1.4f, androidx.compose.animation.core.tween(140)); exitNow(); pull.snapTo(0f) }
                     }
                 }
+                if (!(dir == 1 && !suggestions && last > need * 0.5f)) pullScope.launch { pull.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 500f)) }
                 pullScope.launch { pullUp.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 500f)) }
             }
         }
     }
-    Box(Modifier.fillMaxSize()) {
+    // the system back gesture does the same: the picture follows the edge swipe, and leaves when it is let go
+    androidx.activity.compose.PredictiveBackHandler(enabled = !suggestions) { events ->
+        val full = with(density0) { 110.dp.toPx() } * 1.4f
+        try {
+            events.collect { e -> pull.snapTo(e.progress * full) }
+            pull.animateTo(full, androidx.compose.animation.core.tween(120)); exitNow(); pull.snapTo(0f)
+        } catch (c: kotlin.coroutines.cancellation.CancellationException) {
+            pullScope.launch { pull.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 500f)) }
+            throw c
+        }
+    }
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+      Box(Modifier.fillMaxSize().graphicsLayer {
+          val p = (pull.value / (110.dp.toPx() * 1.4f)).coerceIn(0f, 1f)
+          scaleX = 1f - .14f * p; scaleY = 1f - .14f * p
+          translationY = pull.value * .25f
+          shape = androidx.compose.foundation.shape.RoundedCornerShape((28 * p).dp); clip = p > 0f
+      }) {
         VideoContent(
             state = state,
             fullscreen = true,
@@ -1081,6 +1109,7 @@ fun FullscreenPlayer(state: PlayerState, onExit: () -> Unit) {
             modifier = Modifier.fillMaxSize().then(exitSwipe),
         )
         FullscreenSuggestions(state, visible = suggestions, rise = pullUp.value, onClose = { suggestions = false })
+      }
     }
 }
 
@@ -1172,6 +1201,34 @@ private fun SkipSegmentPill(segment: SponsorBlock.Segment, enabled: Boolean, mod
     }
 }
 
+
+/** The SponsorBlock highlight of the playing video (where the video "gets to the point"), or null. */
+@Composable
+private fun rememberHighlight(state: PlayerState): Long? {
+    val vid = state.current?.id
+    val ms by androidx.compose.runtime.produceState<Long?>(null, vid) {
+        value = vid?.let { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { SponsorBlock.highlight(it) }.getOrNull() } }
+    }
+    return ms
+}
+
+/** Jumps to the highlight: a star and its time, in SponsorBlock's highlight pink. */
+@Composable
+private fun HighlightPill(ms: Long, enabled: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .height(32.dp)
+            .pressable(enabled = enabled, onClick = onClick)
+            .clip(CircleShape)
+            .background(Color(0xFFFF1684).copy(alpha = 0.92f))
+            .padding(start = 8.dp, end = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.Star, null, tint = Color.White, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(4.dp))
+        Text("%d:%02d".format(ms / 60000, (ms / 1000) % 60), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Black)
+    }
+}
 
 @Composable
 private fun SkippedNote(state: PlayerState, modifier: Modifier) {

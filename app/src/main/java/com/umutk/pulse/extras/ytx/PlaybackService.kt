@@ -99,9 +99,12 @@ class PlaybackService : MediaSessionService() {
                     // buffer. The old 15 s/50 s/1 s policy is what made every open sit on
                     // a spinner before the first frame.
                     .setAllocator(androidx.media3.exoplayer.upstream.DefaultAllocator(true, 64 * 1024))
-                    .setBufferDurationsMs(2_500, 120_000, 250, 750)
+                    // read ahead up to 50 s but never past a byte budget (a 4K stream read two minutes ahead held hundreds of MB and the phone stuttered);
+                    // a low-RAM phone gets half of it
+                    .setBufferDurationsMs(2_500, 50_000, 250, 750)
                     .setBackBuffer(10_000, false)
-                    .setPrioritizeTimeOverSizeThresholds(true)
+                    .setTargetBufferBytes(if (runCatching { getSystemService(android.app.ActivityManager::class.java).isLowRamDevice }.getOrDefault(false)) 24 * 1024 * 1024 else 64 * 1024 * 1024)
+                    .setPrioritizeTimeOverSizeThresholds(false)
                     .build(),
             )
             .setAudioAttributes(

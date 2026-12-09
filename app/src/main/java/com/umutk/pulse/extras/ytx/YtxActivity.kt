@@ -209,6 +209,14 @@ class YtxActivity : ComponentActivity() {
         shortsPlayerHolder?.pause()
     }
 
+    // memory: the thumbnails held in RAM go when the screen is left or the system asks (they come back from the disk cache)
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN || level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW || level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) {
+            runCatching { coil.Coil.imageLoader(this).memoryCache?.clear() }
+        }
+    }
+
     override fun onStop() {
         super.onStop()
         shortsPlayerHolder?.pause()
@@ -589,7 +597,16 @@ fun YtxTubeApp() {
     }
 
     BackHandler(enabled = showFullscreen) { exitFullscreen() }
-    BackHandler(enabled = !showFullscreen && player.expanded) { player.expanded = false }
+    // the expanded player follows the back gesture down towards the mini player (predictive back) and settles there when it is let go
+    androidx.activity.compose.PredictiveBackHandler(enabled = !showFullscreen && player.expanded) { events ->
+        try {
+            events.collect { e -> morph.progress.snapTo(1f - .35f * e.progress) }
+            player.expanded = false
+        } catch (c: kotlin.coroutines.cancellation.CancellationException) {
+            scope.launch { morph.progress.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.9f, stiffness = 420f)) }
+            throw c
+        }
+    }
     BackHandler(enabled = !player.expanded && openSettings) { openSettings = false }
     BackHandler(enabled = !player.expanded && openAllSubscriptions && openChannel == null) { openAllSubscriptions = false }
     BackHandler(enabled = !player.expanded && openHistory && openChannel == null) { openHistory = false }
