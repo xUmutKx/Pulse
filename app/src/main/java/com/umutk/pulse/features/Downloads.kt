@@ -1415,7 +1415,12 @@ class DownloadService : Service() {
     }
 
     /** Updates each download's notification and posts the end of each one that stopped since the last pass. */
+    // the system server going down (a reboot, a crash of the system) throws DeadSystemException from every call into it: the pass is skipped, not the app
     private fun post(nm: NotificationManager) {
+        try { postNow(nm) } catch (e: RuntimeException) { android.util.Log.w("Downloads", "notification pass skipped: $e") }
+    }
+
+    private fun postNow(nm: NotificationManager) {
         val list = Downloads.tasks.value
         seen.keys.filter { it !in list }.forEach { nm.cancel(it.nid); seen.remove(it) }
         list.forEach { t ->

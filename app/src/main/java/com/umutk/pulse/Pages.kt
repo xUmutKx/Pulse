@@ -584,6 +584,14 @@ private fun MaterialSection(ctx: android.content.Context) {
         }
         PSwitch(Look.dynamic && canDynamic, { Cfg.setDynamic(ctx, it) }, enabled = canDynamic)
     }
+    // the wallpaper behind the app (Material and AMOLED)
+    if (T.id == "material" || T.id == "amoled") Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(tr("See-through background", "Şeffaf arka plan"), color = T.text, fontSize = 15.sp)
+            Text(tr("Wallpaper behind the app", "Arkada duvar kâğıdı"), color = T.sub, fontSize = 12.sp)
+        }
+        PSwitch(Look.seeThrough, { Cfg.setSeeThrough(ctx, it) })
+    }
     com.umutk.pulse.extras.ui.SettingsSection(tr("Mode", "Mod")) {
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf("system" to "System", "light" to "Light", "dark" to "Dark").forEach { (id, n) ->

@@ -167,6 +167,7 @@ object Look {
     var accentIdx by mutableStateOf(-1)      // -1: the theme's own accent
     var windowTheme by mutableStateOf("win") // win (default: each look draws its own dialogs) / material / amoled: pop-up windows, dialogs, menus
     var dynamic by mutableStateOf(true)      // Material You: the wallpaper colours on Android 12+
+    var seeThrough by mutableStateOf(false)  // Material / AMOLED: the wallpaper shows through the app's background (see-through, like Win11's glass but sharp)
     var corner by mutableStateOf("medium")   // Material corners: small / medium / large
     val cornerDp get() = when (corner) { "small" -> 8.dp; "large" -> 28.dp; else -> 20.dp }
     @Volatile var resolved: PTheme? = null   // the Material look as resolved for this composition (see effective in MainActivity)

@@ -39,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -310,7 +311,11 @@ private fun AppIntro(s: IntroSpec, th: PTheme, onRecent: (Uri) -> Unit, start: (
     LaunchedEffect(Unit) { launch { rise.animateTo(1f, tween(520)) }; kotlinx.coroutines.delay(160); rest.animateTo(1f, tween(900)) }
     val t by androidx.compose.animation.core.rememberInfiniteTransition(label = "float").animateFloat(0f, 6.2832f,
         androidx.compose.animation.core.infiniteRepeatable(tween(9000, easing = androidx.compose.animation.core.LinearEasing)), label = "t")
-    Box(Modifier.fillMaxSize().background(th.bg).clickable(indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) {}) {
+    // it closes by itself after 10 s
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(10_000); start() }
+    // always opaque and over everything of the app (a see-through look let the app's own screen show through it)
+    val solid = if (th.bg.alpha >= 1f) th.bg else androidx.compose.ui.graphics.lerp(if (th.dark) Color.Black else Color.White, th.bg.copy(alpha = 1f), th.bg.alpha)
+    Box(Modifier.fillMaxSize().zIndex(100f).background(solid).clickable(indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) {}) {
         // soft glows of the app's colour drifting behind everything
         IntroGlows(th, t)
         Column(Modifier.align(Alignment.TopCenter).widthIn(max = 520.dp).fillMaxWidth().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp),

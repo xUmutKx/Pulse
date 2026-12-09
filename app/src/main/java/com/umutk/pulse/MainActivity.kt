@@ -66,6 +66,7 @@ object Cfg {
         IconStyle.load(p)
         Look.windowTheme = p.getString("windowTheme", "win") ?: "win"
         Look.blurDp = p.getFloat("blurDp2", 8f); Look.blurTint = p.getFloat("blurTint2", .1f)
+        Look.seeThrough = p.getBoolean("seeThrough", false)
         Look.dynamic = p.getBoolean("dynamic", true); Look.corner = p.getString("corner", "medium") ?: "medium"
         interval = p.getLong("interval", 1000L); Sampler.interval = interval
         confirmKill = p.getBoolean("confirm", true)
@@ -83,6 +84,11 @@ object Cfg {
     fun setInterval(c: Context, v: Long) { interval = v; Sampler.interval = v; sp(c).edit().putLong("interval", v).apply() }
     fun setConfirm(c: Context, v: Boolean) { confirmKill = v; sp(c).edit().putBoolean("confirm", v).apply() }
     fun setDynamic(c: Context, v: Boolean) { Look.dynamic = v; sp(c).edit().putBoolean("dynamic", v).apply(); com.umutk.pulse.widgets.WidgetData.refreshNow(c) }
+    /** The wallpaper behind the Material looks: on, the phone wallpaper becomes the backdrop (when no picture is chosen) and the background goes see-through. */
+    fun setSeeThrough(c: Context, v: Boolean) {
+        Look.seeThrough = v; sp(c).edit().putBoolean("seeThrough", v).apply()
+        if (v && com.umutk.pulse.features.Backdrop.mode == "off") Thread { com.umutk.pulse.features.Backdrop.set(c.applicationContext, "phone") }.start()
+    }
     fun setCorner(c: Context, v: String) { Look.corner = v; sp(c).edit().putString("corner", v).apply() }
 }
 
@@ -277,6 +283,14 @@ fun effective(t: PTheme): PTheme {
     // Material You's default accent is white too (wallpaper colour only when a swatch is picked)
     val accent = if (amoled || (t.id == "material" && Look.accentIdx == -1)) Color.White else dynamic?.primary ?: MaterialAccents.getOrNull(Look.accentIdx) ?: t.accent
     val r = Look.cornerDp
+    return materialTheme(t, dark, dynamic, amoled, accent, r).let { m ->
+        // see-through: the page background is a thin veil over the wallpaper, the cards a stronger one (text stays readable)
+        if (!Look.seeThrough || com.umutk.pulse.features.Backdrop.image == null) m
+        else PTheme(m.id, m.name, m.dark, m.bg.copy(alpha = if (m.dark) .45f else .55f), m.panel.copy(alpha = if (m.dark) .72f else .8f), m.text, m.sub, m.accent, m.line, m.radius, material = true, glassA = m.glassA)
+    }
+}
+
+private fun materialTheme(t: PTheme, dark: Boolean, dynamic: androidx.compose.material3.ColorScheme?, amoled: Boolean, accent: Color, r: androidx.compose.ui.unit.Dp): PTheme {
     return when {
         dynamic != null -> PTheme(t.id, t.name, dark, if (dark) Color(0xFF050505) else dynamic.background, if (dark) Color(0xFF111111) else dynamic.surfaceContainer,
             dynamic.onBackground, dynamic.onSurfaceVariant, accent, dynamic.outlineVariant, r, material = true, glassA = t.glassA)
