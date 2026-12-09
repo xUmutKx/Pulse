@@ -122,7 +122,7 @@ fun NotifHistoryScreen(back: () -> Unit) {
                 )
                 Spacer(Modifier.size(12.dp))
                 PButton(tr("Allow notification access", "Bildirim erişimine izin ver")) {
-                    ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    com.umutk.pulse.ListenerAccess.open(ctx)
                 }
                 Spacer(Modifier.size(8.dp))
                 PButton(tr("Open App info", "Uygulama bilgisini aç")) { openAppInfo(ctx) }

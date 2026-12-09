@@ -182,7 +182,7 @@ object MiniLyrics {
         Settings.Secure.getString(ctx.contentResolver, "enabled_notification_listeners")?.contains(ctx.packageName) == true
 
     fun openNotificationAccess(ctx: Context) =
-        ctx.startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        com.umutk.pulse.ListenerAccess.open(ctx)
 
     fun start(ctx: Context) {
         val app = ctx.applicationContext

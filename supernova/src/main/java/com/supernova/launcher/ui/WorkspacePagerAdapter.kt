@@ -30,6 +30,10 @@ private const val LANDSCAPE_PADDING_V_SCALE = 0.45f
 
 // The page padding above and below the grid, in pixels. The dock chrome
 // spaces the page indicator and the swipe arrow in the one under it.
+// Pulse: the column of recent apps at the right of a turned phone, and the gap over the dock there
+internal const val LAND_RECENTS_DP = 64
+internal const val LAND_DOCK_GAP_DP = 22
+
 internal fun pagePaddingVPx(paddingDp: Int, density: Float, landscape: Boolean): Int =
     (paddingDp * density * if (landscape) LANDSCAPE_PADDING_V_SCALE else 1f).toInt()
 
@@ -485,7 +489,10 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
             // across the whole width (the icons stood far apart); a tablet keeps the full width
             val dm = itemView.resources.displayMetrics
             val phone = itemView.resources.configuration.smallestScreenWidthDp < 600
-            val landInset = if (landscape && phone) ((dm.widthPixels - dm.heightPixels * 1.7f) / 2f).toInt().coerceAtLeast(0) else 0
+            // sideways the grid spans about twice the height, and the right edge keeps a column for the recently used apps (LauncherActivity)
+            val landSide = landscape && phone
+            val recentsW = if (landSide) (LAND_RECENTS_DP * density).toInt() else 0
+            val landInset = if (landSide) ((dm.widthPixels - recentsW - dm.heightPixels * 2.0f) / 2f).toInt().coerceAtLeast(0) else 0
             val padH = maxOf((state.prefs.desktopPaddingH * density).toInt(), landInset)
             val padV = pagePaddingVPx(state.prefs.desktopPaddingV, density, landscape)
             // Margins, not page padding: the drag grid's views around the
@@ -495,12 +502,13 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
             val shiftH = (state.prefs.desktopOffsetH * density).toInt()
             val shiftV = (state.prefs.desktopOffsetV * density).toInt()
             val left = max(0, padH + shiftH)
-            val right = max(0, padH - shiftH)
+            val right = max(0, padH - shiftH) + recentsW
             // Pulse: a shift past the padding moves the whole grid, in the layout (a negative margin) and not drawn moved: the drop outline and
             // the drop place read the canvas's laid-out place, so a drawn-only move put the outline above where the icon landed
             // never past the page's bottom either (the last row was cut by the dock): there the grid gets shorter instead
             val top = max(0, padV + shiftV)
-            val bottom = max(0, padV - shiftV)
+            // sideways the last row stood right on the dock: a gap keeps them apart
+            val bottom = max(0, padV - shiftV) + if (landSide) (LAND_DOCK_GAP_DP * density).toInt() else 0
             canvas.translationY = 0f
             if (margins.leftMargin != left || margins.topMargin != top ||
                 margins.rightMargin != right || margins.bottomMargin != bottom

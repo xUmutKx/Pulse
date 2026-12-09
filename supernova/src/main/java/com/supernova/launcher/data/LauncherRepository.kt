@@ -37,8 +37,7 @@ class LauncherRepository(private val context: Context) {
     // build can't read shows as an empty one, but stays as it is (decode).
     // The store re-emits on every write to it, a changed setting included:
     // the document is decoded only when its own text has moved.
-    val modelFlow: Flow<LauncherModel> = context.supernovaStore.data
-        .map { prefs -> prefs[StoreKeys.model] }
+    val modelFlow: Flow<LauncherModel> = kotlinx.coroutines.flow.combine(context.supernovaStore.data, LayoutSide.land) { prefs, _ -> StoreKeys.rawModel(prefs) }
         .distinctUntilChanged()
         .map { raw -> decode(raw) ?: LauncherModel(version = CURRENT_MODEL_VERSION) }
         .distinctUntilChanged()
@@ -81,7 +80,7 @@ class LauncherRepository(private val context: Context) {
         lock.withLock {
             val values = context.supernovaStore.data.first()
             val on = values[StoreKeys.retiredFolderSortAz] ?: return
-            val current = decode(values[StoreKeys.model]) ?: return
+            val current = decode(StoreKeys.rawModel(values)) ?: return
             val sorted = if (on) FolderSort.allSorted(current) else current
             context.supernovaStore.edit { prefs ->
                 if (sorted != current) prefs[StoreKeys.model] = json.encodeToString(sorted)
@@ -92,7 +91,14 @@ class LauncherRepository(private val context: Context) {
 
     // False while the stored layout can't be decoded: nothing may act on the
     // empty stand-in, like the widget sweep freeing every id it doesn't see.
-    suspend fun modelReadable(): Boolean = decode(context.supernovaStore.data.first()[StoreKeys.model]) != null
+    /** Pulse: the widget ids the layout not shown now holds (the upright one while turned, the sideways one upright): the orphan sweep keeps them. */
+    suspend fun otherSideWidgetIds(): Set<Int> {
+        val p = context.supernovaStore.data.first()
+        val raw = (if (LayoutSide.land.value) p[StoreKeys.modelPortrait] else p[StoreKeys.modelLand]) ?: return emptySet()
+        return runCatching { json.decodeFromString<LauncherModel>(raw).let { m -> (m.items.mapNotNull { it.appWidgetId } + m.feedCards.mapNotNull { it.appWidgetId }).toSet() } }.getOrDefault(emptySet())
+    }
+
+    suspend fun modelReadable(): Boolean = decode(StoreKeys.rawModel(context.supernovaStore.data.first())) != null
 
     suspend fun addAppToWorkspace(
         app: LaunchableApp,
@@ -1019,7 +1025,8 @@ class LauncherRepository(private val context: Context) {
         }
         lock.withLock {
             context.supernovaStore.edit { prefs ->
-                prefs[StoreKeys.model] = json.encodeToString(validated)
+                prefs[StoreKeys.modelPortrait] = json.encodeToString(validated)
+                prefs.remove(StoreKeys.modelLand)
                 LauncherPreferences.writeAll(prefs, restoredPrefs)
                 prefs.remove(StoreKeys.retiredFolderSortAz)
             }
@@ -1065,7 +1072,8 @@ class LauncherRepository(private val context: Context) {
         check(writeAutoBackup(prefs)) { "couldn't save a backup first" }
         lock.withLock {
             context.supernovaStore.edit { target ->
-                target[StoreKeys.model] = json.encodeToString(LauncherModel(version = CURRENT_MODEL_VERSION))
+                target[StoreKeys.modelPortrait] = json.encodeToString(LauncherModel(version = CURRENT_MODEL_VERSION))
+                target.remove(StoreKeys.modelLand)
                 LauncherPreferences.writeAll(target, fresh)
             }
         }
@@ -1227,7 +1235,7 @@ class LauncherRepository(private val context: Context) {
             lock.withLock {
                 // Never over a layout this build couldn't read: an edit to the
                 // empty stand-in would replace it for good.
-                val current = decode(context.supernovaStore.data.first()[StoreKeys.model]) ?: return@withLock
+                val current = decode(StoreKeys.rawModel(context.supernovaStore.data.first())) ?: return@withLock
                 val next = AppItemEdits.stampNew(current, LargeIcons.withSmallIconsOffDesktop(block(current)))
                 if (next == current) return@withLock
                 context.supernovaStore.edit { prefs ->

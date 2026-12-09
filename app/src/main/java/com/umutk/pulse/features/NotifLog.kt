@@ -157,9 +157,7 @@ fun NotifLogScreen(onBack: () -> Unit) {
                 modifier = Modifier.padding(top = 8.dp, bottom = 16.dp)
             )
             Button(onClick = {
-                ctx.startActivity(
-                    Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                )
+                com.umutk.pulse.ListenerAccess.open(ctx)
             }) { Text("Open notification access") }
             return@Column
         }

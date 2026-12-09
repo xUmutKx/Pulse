@@ -83,7 +83,7 @@ object StandaloneSetup {
     private fun usage(why: String) = Item("speed", tr("Usage access", "Kullanım erişimi"), why,
         granted = { c -> com.umutk.pulse.features.AppLock.usageGranted(c) }, open = { c -> settings(c, Settings.ACTION_USAGE_ACCESS_SETTINGS, pkg = false) })
     private fun listener(why: String) = Item("bell", tr("Notification access", "Bildirim erişimi"), why,
-        granted = { c -> androidx.core.app.NotificationManagerCompat.getEnabledListenerPackages(c).contains(c.packageName) }, open = { c -> settings(c, Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS, pkg = false) })
+        granted = { c -> androidx.core.app.NotificationManagerCompat.getEnabledListenerPackages(c).contains(c.packageName) }, open = { c -> com.umutk.pulse.ListenerAccess.open(c) })
     private fun mic(why: String) = Item("mic", tr("Microphone", "Mikrofon"), why, listOf(Manifest.permission.RECORD_AUDIO))
 
     /** The icon of this app's launcher entry (its own, as the launcher shows it), or null. */

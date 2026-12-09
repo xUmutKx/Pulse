@@ -2294,7 +2294,46 @@ class LauncherActivity :
             .filter { it.packageName !in inDock && it.packageName != packageName }.take(empty)
     }
 
+    // Pulse: a turned phone shows the five most recently used apps in a column at the right edge (the page leaves room for it)
+    private var landRecents: android.widget.LinearLayout? = null
+    private var landRecentsKey = ""
+
+    private fun renderLandRecents(state: LauncherUiState) {
+        val phone = resources.configuration.smallestScreenWidthDp < 600
+        val apps = if (isLandscape && phone) runCatching { viewModel.recentApps(12) }.getOrDefault(emptyList())
+            .filter { it.packageName != packageName }.take(5) else emptyList()
+        val key = apps.joinToString(",") { it.packageName + "/" + it.className } + "|" + isLandscape + "|" + systemInsets.right + "|" + state.iconGeneration
+        if (key == landRecentsKey) return
+        landRecentsKey = key
+        val parent = binding.workspacePager.parent as? ViewGroup ?: return
+        landRecents?.let { parent.removeView(it) }
+        landRecents = null
+        if (apps.isEmpty()) return
+        val box = (dp(ICON_BASE_DP) * state.prefs.iconScale * .8f).toInt()
+        val col = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            gravity = android.view.Gravity.CENTER
+            setPadding(0, dp(8), 0, dp(8))
+            background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(22).toFloat(); setColor(0x33000000) }
+        }
+        apps.forEach { app ->
+            col.addView(android.widget.ImageView(this).apply {
+                setImageDrawable(runCatching { viewModel.appCatalog().iconFor(app) }.getOrNull())
+                contentDescription = app.label
+                scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+                setOnClickListener { launchApp(app, it) }
+            }, android.widget.LinearLayout.LayoutParams(box, box).apply { setMargins(dp(8), dp(6), dp(8), dp(6)) })
+        }
+        val lp = androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            gravity = android.view.Gravity.END or android.view.Gravity.CENTER_VERTICAL
+            marginEnd = systemInsets.right + dp(6)
+        }
+        parent.addView(col, parent.indexOfChild(binding.workspacePager) + 1, lp)
+        landRecents = col
+    }
+
     private fun renderDock(state: LauncherUiState, force: Boolean = false, slide: Int = 0) {
+        renderLandRecents(state)
         val key = dockSignature(state)
         if (!force && renderedDock == key) return
         renderedDock = key

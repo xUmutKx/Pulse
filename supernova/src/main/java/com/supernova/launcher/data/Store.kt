@@ -19,8 +19,18 @@ val Context.supernovaStore by preferencesDataStore(
     }
 )
 
+/** Pulse: a phone turned sideways has a home layout of its own (seeded from the upright one the first time), so arranging it leaves the upright one as it was. */
+object LayoutSide {
+    val land = kotlinx.coroutines.flow.MutableStateFlow(false)
+}
+
 object StoreKeys {
-    val model: Preferences.Key<String> = stringPreferencesKey("launcher_model")
+    val modelPortrait: Preferences.Key<String> = stringPreferencesKey("launcher_model")
+    val modelLand: Preferences.Key<String> = stringPreferencesKey("launcher_model_land")
+    /** The layout being shown and edited now (the sideways one while the phone is turned). */
+    val model: Preferences.Key<String> get() = if (LayoutSide.land.value) modelLand else modelPortrait
+    /** The text of the layout shown now; sideways with no layout of its own yet, the upright one. */
+    fun rawModel(p: Preferences): String? = if (LayoutSide.land.value) p[modelLand] ?: p[modelPortrait] else p[modelPortrait]
     // Set once the first-run grid has been chosen for this screen; see DeviceProfile.
     val deviceProfileApplied: Preferences.Key<Boolean> = booleanPreferencesKey("device_profile_applied")
     val homePromptShown: Preferences.Key<Boolean> = booleanPreferencesKey("home_prompt_shown")

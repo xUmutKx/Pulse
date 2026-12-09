@@ -249,7 +249,7 @@ fun HistoryPage() {
                 HistoryStat("Notifications", if (notesOn) "$notes" else "Off")
             }
             if (!notesOn) PButton("Allow notification count") {
-                ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                com.umutk.pulse.ListenerAccess.open(ctx)
             }
         }
         if (!granted) {

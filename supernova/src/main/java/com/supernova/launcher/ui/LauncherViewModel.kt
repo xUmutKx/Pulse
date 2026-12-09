@@ -121,6 +121,7 @@ class LauncherViewModel(
 
     fun setLandscapeScreen(widthDp: Int, heightDp: Int, landscape: Boolean, phone: Boolean) {
         landscapeScreen.value = if (landscape && phone && widthDp > 0 && heightDp > 0) widthDp to heightDp else null
+        com.supernova.launcher.data.LayoutSide.land.value = landscape && phone
     }
 
     private val placeholderState = LauncherUiState(prefs = preferences.latest ?: LauncherPrefs())
@@ -947,7 +948,7 @@ class LauncherViewModel(
         val searchBarWidget = preferences.snapshot().searchBarWidgetId
         return (model.items.mapNotNull { it.appWidgetId } +
             model.feedCards.mapNotNull { it.appWidgetId } +
-            listOfNotNull(searchBarWidget.takeIf { it != 0 })).toSet()
+            listOfNotNull(searchBarWidget.takeIf { it != 0 })).toSet() + repository.otherSideWidgetIds()
     }
 
     // The widgets Android's own restore re-bound under fresh ids: the layout
@@ -1895,7 +1896,7 @@ class LauncherViewModel(
 internal fun landscapeGrid(prefs: LauncherPrefs, land: Pair<Int, Int>?): LauncherPrefs {
     if (land == null) return prefs
     val (w, h) = land
-    val rows = ((h - 110) / 84).coerceIn(2, maxOf(2, prefs.gridRows))
-    val cols = (minOf(w.toFloat(), h * 1.7f) / 104f).toInt().coerceIn(prefs.gridCols, maxOf(prefs.gridCols, 9))
+    val rows = ((h - 132) / 84).coerceIn(2, maxOf(2, prefs.gridRows))
+    val cols = (minOf(w - 64f, h * 2.0f) / 92f).toInt().coerceIn(prefs.gridCols, maxOf(prefs.gridCols, 10))
     return if (rows == prefs.gridRows && cols == prefs.gridCols) prefs else prefs.copy(gridRows = rows, gridCols = cols)
 }

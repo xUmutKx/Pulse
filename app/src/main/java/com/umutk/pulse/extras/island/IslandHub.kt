@@ -96,7 +96,7 @@ fun IslandHub(onBack: () -> Unit) {
                 BoStatus(overlay, tr("Display over other apps is allowed", "Diğer uygulamaların üstünde gösterme izinli"), tr("Needs \"display over other apps\"", "\"Diğer uygulamaların üstünde göster\" izni gerekir"))
                 if (!overlay) BoButtons { BoBtn(tr("Allow", "İzin ver")) { setOn(true) } }
                 BoStatus(access, tr("Notification access is on (songs and notifications)", "Bildirim erişimi açık (şarkılar ve bildirimler)"), tr("Notification access is off: no songs, no notifications", "Bildirim erişimi kapalı: şarkı ve bildirim yok"), Modifier.padding(top = 6.dp))
-                if (!access) BoButtons { BoBtn(tr("Open notification access", "Bildirim erişimini aç")) { ctx.startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+                if (!access) BoButtons { BoBtn(tr("Open notification access", "Bildirim erişimini aç")) { com.umutk.pulse.ListenerAccess.open(ctx) } }
                 BoStatus(photos, tr("Pictures are readable (screenshots)", "Resimler okunabilir (ekran görüntüleri)"), tr("Pictures are off: no screenshot card", "Resim izni kapalı: ekran görüntüsü kartı yok"), Modifier.padding(top = 6.dp))
                 if (!photos) BoButtons { BoBtn(tr("Allow pictures", "Resimlere izin ver")) { askPhotos.launch(if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_IMAGES else Manifest.permission.READ_EXTERNAL_STORAGE) } }
                 BoStatus(bt, tr("Bluetooth names are readable", "Bluetooth adları okunabilir"), tr("Bluetooth is off: devices show no name", "Bluetooth izni kapalı: cihazların adı görünmez"), Modifier.padding(top = 6.dp))
@@ -105,7 +105,7 @@ fun IslandHub(onBack: () -> Unit) {
 
             BoCard {
                 BoSwitchRow(tr("Notification light", "Bildirim ışığı"), tr("A light around the camera while a notification waits, for phones without a light.", "Işığı olmayan telefonlar için, bildirim beklerken kameranın çevresinde yanan ışık."), IslandPrefs.led && overlay && access, bold = true) {
-                    if (it && !access) ctx.startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    if (it && !access) com.umutk.pulse.ListenerAccess.open(ctx)
                     if (it && !overlay) { setOn(true); return@BoSwitchRow }
                     IslandPrefs.led = it; save()
                     if (it && IslandService.live == null) { IslandPrefs.on = true; save(); IslandService.start(ctx) }
