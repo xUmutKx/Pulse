@@ -131,7 +131,7 @@ internal fun FilmCraft(u: Uri, onHome: () -> Unit, onOpen: () -> Unit) {
     // the sequence (OpenCut-like): clips cut, faded, reordered, more videos and photos added
     val proj = remember(u) { FilmProject() }
     val scope0 = rememberCoroutineScope()
-    LaunchedEffect(u) { loadClip(c, u)?.let { proj.clips.clear(); proj.clips.add(it) } }
+    LaunchedEffect(u) { loadClip(c, u)?.let { proj.clips.clear(); proj.clips.add(it); if (it.image) proj.on = true } }
     // before the sequence is in use, the opened clip follows the In and Out marks and the playhead
     LaunchedEffect(e.start, e.end, dur, pos) {
         if (!proj.on && dur > 0) proj.clips.firstOrNull()?.let { c0 -> c0.inMs = (e.start * dur).toLong(); c0.outMs = max(c0.inMs + 100, (e.end * dur).toLong()); proj.pos = (pos - c0.inMs).coerceIn(0, c0.len) }

@@ -296,7 +296,16 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
                 c.contentResolver.openInputStream(u)?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = s }) }?.let { r ->
                     val k = min(1f, 2048f / max(r.width, r.height)); if (k < 1f) Bitmap.createScaledBitmap(r, (r.width * k).toInt(), (r.height * k).toInt(), true) else r }
             }.getOrNull() else null
-            (b ?: Bitmap.createBitmap(blank?.getOrNull(0) ?: 1080, blank?.getOrNull(1) ?: 1080, Bitmap.Config.ARGB_8888).apply { eraseColor(blank?.getOrNull(2) ?: android.graphics.Color.WHITE) })
+            (b ?: run {
+                // a big page (A3, 4K) is made smaller in the same shape when memory is short, never a different shape
+                var bw = blank?.getOrNull(0) ?: 1080; var bh = blank?.getOrNull(1) ?: 1080
+                var out: Bitmap? = null
+                while (out == null) {
+                    out = try { Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888) } catch (_: OutOfMemoryError) { null }
+                    if (out == null) { bw = max(1, bw * 3 / 4); bh = max(1, bh * 3 / 4) }
+                }
+                out.apply { eraseColor(blank?.getOrNull(2) ?: android.graphics.Color.WHITE) }
+            })
                 .let { PhotoDoc(it) }
         }
     }
