@@ -333,6 +333,7 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
     var penErase by remember { mutableStateOf(false) }
     var newDlg by remember { mutableStateOf(false) }
     var adjDlg by remember { mutableStateOf<PhotoAdjust.A?>(null) }
+    var bgDlg by remember { mutableStateOf(false) }
     var sizeDlg by remember { mutableStateOf(false) }
 
     val d = doc
@@ -437,6 +438,17 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
     )
     val toolKey = sections.flatten().toMap()
 
+    fun removeBg() {
+        if (!BgRemove.installed(c)) { bgDlg = true; return }
+        busy = true
+        scope.launch {
+            val src = d.target()
+            val out = withContext(Dispatchers.Default) { runCatching { BgRemove.cut(c, src) }.getOrNull() }
+            if (out != null) { d.push(tr("Remove background", "Arka planı kaldır")); d.setTarget(out) }
+            else android.widget.Toast.makeText(c, tr("Could not run", "Çalıştırılamadı"), android.widget.Toast.LENGTH_SHORT).show()
+            busy = false
+        }
+    }
     val menus = listOf(
         CrMenu(tr("File", "Dosya"), listOf(
             CrItem(tr("New…", "Yeni…"), "file-plus") { newDlg = true },
@@ -459,6 +471,7 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
             CrItem(tr("Flip vertical", "Dikey çevir"), "arrow-left-right") { both(tr("Flip", "Çevir")) { transform(it, Matrix().apply { preScale(1f, -1f) }) } },
             CrItem(tr("Image size…", "Görüntü boyutu…"), "scan-line") { sizeDlg = true },
             CrItem(tr("Crop", "Kırp"), "crop", enabled = crop != null) { applyCrop() },
+            CrItem(tr("Remove background", "Arka planı kaldır"), "wand-sparkles") { removeBg() },
         ) + PhotoAdjust.ALL.filter { !it.filter }.map { a -> CrItem(tr(a.en, a.tr) + if (a.ps.isEmpty()) "" else "…", a.icon) { if (a.ps.isEmpty()) runFx(tr(a.en, a.tr)) { PhotoAdjust.apply(it, a.key, FloatArray(0)) } else adjDlg = a } }),
         CrMenu(tr("Layer", "Katman"), listOf(
             CrItem(tr("New layer", "Yeni katman"), "plus") { d.addLayer() },
@@ -528,6 +541,7 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
             CrBtn(pal, "arrow-up", size = 32.dp) { d.moveLayer(1) }
             CrBtn(pal, "arrow-down", size = 32.dp) { d.moveLayer(-1) }
             CrBtn(pal, "layers", size = 32.dp) { d.mergeDown() }
+            CrBtn(pal, "wand-sparkles", size = 32.dp) { removeBg() }
             Spacer(Modifier.weight(1f))
             CrBtn(pal, "trash", size = 32.dp) { d.deleteLayer() }
         }
@@ -824,6 +838,26 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
                         d.bump()
                     }
                     textAt = null
+                }
+            }
+        }
+    }
+    if (bgDlg) {
+        var prog by remember { mutableStateOf<Float?>(null) }
+        var failed by remember { mutableStateOf(false) }
+        CrDialog(pal, tr("Remove background", "Arka planı kaldır"), { if (prog == null) bgDlg = false }) {
+            Text(tr("The subject finder works on the phone. It is downloaded once (about 30 MB).", "Konu bulucu telefonda çalışır. Bir kez indirilir (yaklaşık 30 MB)."), color = pal.dim, fontSize = 12.sp)
+            prog?.let { androidx.compose.material3.LinearProgressIndicator(progress = { it }, color = pal.accent, trackColor = pal.field, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) }
+            if (failed) Text(tr("Download failed", "İndirme başarısız"), color = Color(0xFFE57373), fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                if (prog == null) CrText(pal, tr("Cancel", "Vazgeç"), icon = "x") { bgDlg = false }
+                if (prog == null) CrText(pal, tr("Download", "İndir"), primary = true, icon = "arrow-down") {
+                    prog = 0f; failed = false
+                    scope.launch {
+                        val ok = BgRemove.download(c) { v -> prog = v }
+                        prog = null
+                        if (ok) { bgDlg = false; removeBg() } else failed = true
+                    }
                 }
             }
         }
