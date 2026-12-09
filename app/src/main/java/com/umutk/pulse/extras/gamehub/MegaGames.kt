@@ -893,9 +893,9 @@ class MegaGameActivity : Activity() {
                         else -> nf
                     }
                 }
-                // the textures next to the page (terrain, items, gui/, env/, mobs/): VoxelCraft's hotbar, hearts, sky and creatures were missing when only terrain.png came through
+                // the textures next to the page (terrain, terrain2, terrain3, items, gui/, env/, mobs/; names may hold digits): VoxelCraft's hotbar, hearts, sky and creatures were missing when only terrain.png came through
                 val path = u.path.orEmpty().trimStart('/')
-                if (name.endsWith(".png") && !path.contains("..") && path.matches(Regex("[a-z_]+(/[a-z_]+)?\\.png")))
+                if (name.endsWith(".png") && !path.contains("..") && path.matches(Regex("[a-z0-9_]+(/[a-z0-9_]+)?\\.png")))
                     return runCatching { WebResourceResponse("image/png", null, assets.open("mega/$path")) }.getOrNull() ?: nf
                 if (name != "mega.html" && name != "three.min.js") return nf
                 return runCatching { WebResourceResponse(if (name.endsWith(".js")) "application/javascript" else "text/html", "utf-8", assets.open("mega/$name")) }.getOrNull()
