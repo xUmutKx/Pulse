@@ -536,7 +536,8 @@ object MealMenu {
 /** The notice: the page is read again, the day due is shown, and the next notice is set (after a reboot too). */
 class MealMenuReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
-        if (i.action == Intent.ACTION_BOOT_COMPLETED || i.action == Intent.ACTION_MY_PACKAGE_REPLACED) { runCatching { MealMenu.schedule(c); MealMenu.scheduleWeek(c) }; return }
+        if (i.action == Intent.ACTION_BOOT_COMPLETED || i.action == Intent.ACTION_MY_PACKAGE_REPLACED) { runCatching { MealMenu.schedule(c); MealMenu.scheduleWeek(c); Kyk.schedule(c) }; return }
+        if (i.action == "com.umutk.pulse.KYK") { runCatching { Kyk.fire(c) }; return }
         val done = goAsync()
         if (i.action == "com.umutk.pulse.MEAL_WEEK") {
             Thread {
@@ -556,8 +557,29 @@ class MealMenuReceiver : BroadcastReceiver() {
     }
 }
 
+/** Two menus: the school's (its web page) and KYK's (pasted from an AI's reading of the photo). */
 @Composable
 internal fun MealMenuTool() {
+    val ctx = LocalContext.current
+    var tab by remember { mutableStateOf(ctx.getSharedPreferences("meal_menu", Context.MODE_PRIVATE).getString("tab", "school") ?: "school") }
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("school" to tr("School", "Okul"), "kyk" to "KYK").forEach { (k, n) ->
+                val on = tab == k
+                Row(Modifier.clip(RoundedCornerShape(T.radius)).background(if (on) T.accent else T.panel).border(1.dp, if (on) T.accent else T.line, RoundedCornerShape(T.radius))
+                    .clickable { tab = k; ctx.getSharedPreferences("meal_menu", Context.MODE_PRIVATE).edit().putString("tab", k).apply() }.padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    if (k == "kyk") { androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.umutk.pulse.R.drawable.gsb_logo), null, Modifier.size(20.dp)); Spacer(Modifier.width(6.dp)) }
+                    Text(n, color = if (on) androidx.compose.ui.graphics.Color.White else T.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+        if (tab == "kyk") KykMenuTool() else SchoolMenuTool()
+    }
+}
+
+@Composable
+private fun SchoolMenuTool() {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var url by remember { mutableStateOf(MealMenu.url(ctx)) }
@@ -601,7 +623,7 @@ internal fun MealMenuTool() {
     var school by remember { mutableStateOf(MealMenu.school(ctx)) }
     var logo by remember { mutableStateOf(MealMenu.logo(ctx)) }
     LaunchedEffect(days) { school = MealMenu.school(ctx); logo = MealMenu.logo(ctx) }
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (school.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(T.radius)).background(androidx.compose.ui.graphics.Color.White), contentAlignment = Alignment.Center) {
                 if (logo.isNotEmpty()) coil.compose.AsyncImage(logo, school, Modifier.size(36.dp), contentScale = ContentScale.Fit) else PIcon("school", T.sub, 22.dp)
@@ -618,7 +640,8 @@ internal fun MealMenuTool() {
             if (failed) Text(tr("No menu found on this page", "Bu sayfada menü bulunamadı"), color = T.sub, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
         }
         val day = days.firstOrNull { it.key == pick } ?: MealMenu.dayNow(ctx, days)
-        if (days.size > 1) LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (days.count { it.key.isNotEmpty() } > 1) MiniCal(days.map { it.key }.filter { it.isNotEmpty() }.toSet(), day?.key) { pick = it }
+        else if (days.size > 1) LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(days, key = { it.key + it.label }) { d ->
                 val on = d === day
                 Text(MealMenu.dayTitle(d), color = if (on) androidx.compose.ui.graphics.Color.White else T.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
@@ -654,7 +677,7 @@ internal fun MealMenuTool() {
 }
 
 @Composable
-private fun DishRow(d: MealMenu.Dish) {
+internal fun DishRow(d: MealMenu.Dish) {
     val ctx = LocalContext.current
     var pic by remember(d.name) { mutableStateOf<String?>(null) }
     LaunchedEffect(d.name) { pic = MealMenu.picture(ctx, d.name) }
