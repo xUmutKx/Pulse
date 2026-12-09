@@ -186,6 +186,8 @@ body.padfloat .actions .act.hot{opacity:1;background:rgba(255,255,255,.3);border
 #gameScreen.mini-active::before{content:"";position:absolute;inset:0;z-index:3;pointer-events:none;background:radial-gradient(ellipse at center,transparent 42%,rgba(0,0,0,.22) 78%,rgba(0,0,0,.5)),linear-gradient(180deg,rgba(255,255,255,.035),transparent 18%,transparent 82%,rgba(0,0,0,.28));mix-blend-mode:screen;opacity:.7}
 #gameScreen.mini-active::after{content:"";position:absolute;inset:0;z-index:4;pointer-events:none;opacity:.11;background:repeating-linear-gradient(180deg,transparent 0,transparent 3px,rgba(255,255,255,.08) 4px)}
 #gameScreen .topbar{z-index:50}
+/* VoxelCraft has its own pause menu (home, restart, settings): the hub's top-left buttons are not drawn over it */
+#gameScreen[data-g=voxel] .topbar{display:none}
 #miniPauseBtn{flex:none;order:5;width:44px;height:44px;border-radius:13px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.08);font-size:16px}
 /* mini-game overlays only belong to minigames; the AAA modules have their own HUD */
 #gameScreen:not(.mini-active) #miniDirector,#gameScreen:not(.mini-active) #miniQuality,#gameScreen:not(.mini-active) #miniMission,#gameScreen:not(.mini-active) #miniBonus,#gameScreen:not(.mini-active) .topbar .hudbox{display:none!important}
@@ -2297,6 +2299,7 @@ const ACT_ICONS={
  jump:'<path d="M6 14l6-6 6 6M6 19l6-6 6 6"/>',
  mine:'<path d="M4 8c4-4 12-4 16 0M12 5v15"/><path d="M10 20h4"/>',
  place:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z M12 12l8-4.5M12 12L4 7.5M12 12v9"/>',
+ crouch:'<circle cx="12" cy="5" r="2"/><path d="M12 8v5l-4 3v4M12 13l4 2v5M8 11h8"/>',
  cycle:'<path d="M4 12a8 8 0 0 1 14-5l2 2M20 12a8 8 0 0 1-14 5l-2-2M20 4v5h-5M4 20v-5h5"/>',
  shield:'<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/>',
  boost:'<path d="M13 2L5 14h6l-1 8 8-12h-6z"/>',
@@ -2316,7 +2319,7 @@ function actRoles(){
  const m=ACT.mod,g=ACT.mini;
  if(m&&m.buttons)return m.buttons;if(g&&g.buttons)return g.buttons;
  const key=ACT.key||"";
- const FIX={voxel:{a:"mine",b:"place",c:"jump",jump:"cycle"},calradia:{a:"attack",b:"shield",c:"use",jump:"map"},drift3d:{a:"gas",b:"brake",c:"boost",jump:"swap"},fighter:{a:"fire",b:"boost",c:"shield",jump:"swap"},horde:{a:"dash",b:"shield",c:"boost",jump:"swap"}};
+ const FIX={voxel:{a:"mine",b:"place",c:"jump",jump:"crouch"},calradia:{a:"attack",b:"shield",c:"use",jump:"map"},drift3d:{a:"gas",b:"brake",c:"boost",jump:"swap"},fighter:{a:"fire",b:"boost",c:"shield",jump:"swap"},horde:{a:"dash",b:"shield",c:"boost",jump:"swap"}};
  if(FIX[key])return FIX[key];
  const aa=(typeof AAA!=="undefined"&&AAA.find(x=>x.id===key))||{};const t=((g&&(g.title+" "+(g.desc||"")+" "+(g.cat||"")))||((aa.title||"")+" "+(aa.tag||"")+" "+(aa.desc||""))).toLowerCase();
  const has=r=>r.test(t);
@@ -39581,7 +39584,9 @@ const Voxel={
  /* ---------- an endless world, kept in 16x16 columns of chunks like the original ---------- */
  get(x,y,z){x=Math.floor(x)+this._ox;y=Math.floor(y);z=Math.floor(z)+this._oz;if(y<0)return 13;if(y>=this.SH)return 0;const cx=x>>4,cz=z>>4;let c;
   if(cx===this._lcx&&cz===this._lcz)c=this._lc;else{c=this.cks.get(cx*65536+cz);this._lcx=cx;this._lcz=cz;this._lc=c}return c?c[(x&15)|((z&15)<<4)|(y<<8)]:0},
- set(x,y,z,v){x=Math.floor(x)+this._ox;y=Math.floor(y);z=Math.floor(z)+this._oz;if(y<0||y>=this.SH)return;const cx=x>>4,cz=z>>4,k=cx*65536+cz,c=this.cks.get(k);if(!c)return;
+ set(x,y,z,v){x=Math.floor(x)+this._ox;y=Math.floor(y);z=Math.floor(z)+this._oz;if(y<0||y>=this.SH)return;const cx=x>>4,cz=z>>4,k=cx*65536+cz,c=this.cks.get(k);
+  /* a tree or a building reaching into a chunk that has not grown yet keeps its blocks for it (it was cut off at the chunk's edge) */
+  if(!c){if(this._gm&&!this.saved.has(k)){const P=this.pend||(this.pend=new Map());let a=P.get(k);if(!a)P.set(k,a=[]);a.push((x&15)|((z&15)<<4)|(y<<8),v)}return}
   if(this._gm){if(this._gf&&!this._gf(cx,cz))return}else this.cmod.add(k);
   const lx=x&15,lz=z&15;c[lx|(lz<<4)|(y<<8)]=v;this.dirty.add(cx+","+cz);if(lx===0)this.dirty.add((cx-1)+","+cz);if(lx===15)this.dirty.add((cx+1)+","+cz);if(lz===0)this.dirty.add(cx+","+(cz-1));if(lz===15)this.dirty.add(cx+","+(cz+1))},
  cl(v){return this.dim==='o'?v:clamp(v,1,this.S-1)},
@@ -39677,13 +39682,14 @@ const Voxel={
     if(!this.get(x,y+1,z)){this.set(x,y,z,99);const r=Math.random();if(r<.06)this.set(x,y+1,z,150);else if(r<.16)this.set(x,y+1,z,31)}
     else if(!this.get(x,y-1,z)){if(Math.random()<.5)this.set(x,y,z,99);if(Math.random()<.18){const L=randi(1,4);for(let k=1;k<=L&&!this.get(x,y-k,z);k++)this.set(x,y-k,z,152)}}}}
   for(let lx=0;lx<16;lx++)for(let lz=0;lz<16;lz++){const x=x0+lx,z=z0+lz;if(this.colH(x,z)[1]!==2)continue;const y=this.top(x,z),b=this.get(x,y,z);if(b===5||b===171||b===79)this.set(x,y,z,173)}
-  }finally{Math.random=R0;this._gm=false;this._gf=null}},
+  }finally{Math.random=R0;this._gm=false;this._gf=null}
+  {const a=this.pend&&this.pend.get(K);if(a){this.pend.delete(K);const c=this.cks.get(K);for(let i=0;i<a.length;i+=2)c[a[i]]=a[i+1];this.dirty.add(cx+","+cz)}}},
  /* the buildings of a 64x64 region, once all its chunks have grown: few to a region and far apart, some regions only wild land */
  structRegion(rx,rz){const rk=rx+","+rz;if(this.rdone.has(rk))return;this.rdone.add(rk);const RS=this.RS,ox=rx*RS,oz=rz*RS,hm=new Int16Array(RS*RS),bio=new Int8Array(RS*RS);
   for(let x=0;x<RS;x++)for(let z=0;z<RS;z++){const c=this.colH(ox+x,oz+z);hm[x+z*RS]=c[0];bio[x+z*RS]=c[1]}
   const keep={village:this.village,dungeons:this.dungeons||[],lakes:this.lakes,mines:this.mines},R0=Math.random;Math.random=this.rng(this.seed^Math.imul(rx,92837111)^Math.imul(rz,689287499)^0x5bd1e995);
   this._ox=ox;this._oz=oz;this._gm=true;this._RS=RS;this._home=rx===0&&rz===0;this._arena=[];
-  const C4=RS/16;this._gf=(X,Z)=>X>=rx*C4&&X<rx*C4+C4&&Z>=rz*C4&&Z<rz*C4+C4&&!this.loadedK.has(X*65536+Z);
+  /* a building may reach over the region's edge into the next one (it was cut straight there); chunks the player changed and saved are left alone */const C4=RS/16;this._gf=(X,Z)=>!this.loadedK.has(X*65536+Z);
   this.village=null;this.dungeons=[];this.lakes=[];this.mines=[];
   try{this.genStructures(hm,bio)}catch(e){console.log("vx struct",e)}finally{Math.random=R0;this._ox=this._oz=0;this._gm=false;this._gf=null;this._RS=0;this._lcx=NaN}
   const own=f=>this.loadedK.has(Math.floor(f.x/16)*65536+Math.floor(f.z/16));
@@ -39915,7 +39921,7 @@ const Voxel={
    else if(kind==="whisper"){nz(0,3,"bandpass",2400,.05);nz(.6,2.4,"bandpass",1700,.04)}
    else if(kind==="wind"){nz(0,6,"lowpass",500,.07)}
    else{const sc=[0,3,7,10,6,1],r=rand(300,420);for(let i=0;i<4;i++){const n=sc[(Math.random()*sc.length)|0];osc("triangle",r*Math.pow(2,n/12),r*Math.pow(2,n/12)*.995,i*.7,1.6,.045)}}}catch(e){}},
- optGet(){if(!this.opt){let o={};try{o=JSON.parse(localStorage.getItem("vxOpt")||"{}")}catch(e){}this.opt=Object.assign({fov:85,snd:1,amb:1,sens:1,shd:1},o)}return this.opt},
+ optGet(){if(!this.opt){let o={};try{o=JSON.parse(localStorage.getItem("vxOpt")||"{}")}catch(e){}this.opt=Object.assign({fov:85,snd:1,amb:1,sens:1,shd:1,arm:0,btn:0},o)}return this.opt},
  optSave(){try{localStorage.setItem("vxOpt",JSON.stringify(this.opt))}catch(e){}},
  optApply(){const o=this.optGet();if(this.camera){this.camera.fov=o.fov;this.camera.updateProjectionMatrix()}this.shaderApply()},
  /* "shaders": richer colour grading on the canvas and a soft vignette, tinted by the dimension (hot red in the Nether, violet in the End) */
@@ -39947,7 +39953,7 @@ const Voxel={
   p.innerHTML='<div class="w"><h3>'+T("Settings","Ayarlar")+'<button data-o="x">✕</button></h3><div class="set">'+
    '<label>'+T("Field of view","Görüş alanı")+' <b id="vxFovV">'+o.fov+'</b><input type="range" min="60" max="110" value="'+o.fov+'" data-r="fov"></label>'+
    '<label>'+T("Look speed","Bakış hızı")+' <b id="vxSensV">'+o.sens.toFixed(1)+'</b><input type="range" min="0.4" max="2.5" step="0.1" value="'+o.sens+'" data-r="sens"></label>'+
-   B("fx",this.fx,T("Shadows and light","Gölge ve ışık"))+B("shd",o.shd,T("Shaders","Shader"))+B("snd",o.snd,T("Sounds","Sesler"))+B("amb",o.amb,T("Ambience","Ortam sesleri"))+
+   B("fx",this.fx,T("Shadows and light","Gölge ve ışık"))+B("shd",o.shd,T("Shaders","Shader"))+B("snd",o.snd,T("Sounds","Sesler"))+B("amb",o.amb,T("Ambience","Ortam sesleri"))+B("arm",o.arm,T("Arm with items","Eşyayla kol"))+B("btn",o.btn,T("Buttons","Tuşlar"))+
    '<label>'+T("Textures","Dokular")+'<button data-o="tex" class="on">'+({classic:T("Classic","Klasik"),modern:T("Modern","Modern"),pack:T("My pack","Paketim")}[this.texMode()])+'</button></label>'+
    '<label>'+T("Texture pack","Doku paketi")+'<button data-o="texpick">📦 .zip</button><input type="file" accept=".zip,application/zip" id="vxPackIn" style="display:none"></label></div></div>';
   {const fi=p.querySelector("#vxPackIn");if(fi)fi.onchange=async()=>{const f=fi.files&&fi.files[0];if(!f)return;try{const n=await this.packLoad(f);toast("✓ "+n)}catch(er){toast(T("No block textures in this zip","Bu zip'te blok dokusu yok"))}this.renderSet(p,T)}}
@@ -39955,7 +39961,7 @@ const Voxel={
   p.onclick=e=>{const b=e.target.closest("[data-o]");if(!b)return;const k=b.dataset.o;if(k==="x"){this.closePanel();return}
    if(k==="texpick"){p.querySelector("#vxPackIn")?.click();return}
    if(k==="tex"){const L=["modern","classic"].concat(localStorage.getItem("vxPackAtlas")?["pack"]:[]),m=this.texMode();localStorage.setItem("vxTexMode",L[(L.indexOf(m)+1)%L.length]);this.packApply();this.renderSet(p,T);return}
-   if(k==="fx"){this.fx=!this.fx;localStorage.setItem("vxFx",this.fx?"1":"0");this.applyFx()}else{o[k]=o[k]?0:1;this.optSave();if(k==="shd")this.shaderApply()}this.renderSet(p,T)}},
+   if(k==="fx"){this.fx=!this.fx;localStorage.setItem("vxFx",this.fx?"1":"0");this.applyFx()}else{o[k]=o[k]?0:1;this.optSave();if(k==="shd")this.shaderApply();if(k==="arm")this.refreshHand();if(k==="btn")this.btnApply&&this.btnApply()}this.renderSet(p,T)}},
  renderPanel(){const p=this.hud.querySelector("#vxPanel"),T=(e,t)=>typeof tr==="function"?tr(e,t):e;const TT=["title","worlds","nw"].includes(this.menu)&&this._inTitle;p.classList.toggle("menu",this.menu==="menu"&&!TT);p.classList.toggle("ttl",!!TT);this.hud.classList.toggle("ttl",!!TT);if(this.hand)this.hand.visible=!TT;p.onclick=null;p.oninput=null;
   if(this.menu==="title"){this._inTitle=true;this.hud.classList.add("ttl");p.classList.add("ttl");if(this.hand)this.hand.visible=false;this.renderTitle(p,T);return}if(this.menu==="nw"){if(!this._inTitle)p.classList.add("menu");this.renderNew(p,T);return}if(this.menu==="bp"){this.renderBp(p,T);return}if(this.menu==="store"){this.renderStore(p,T);return}if(this.menu==="menu"){this._inTitle=false;this.renderMenu(p,T);return}if(this.menu==="adv"){this.renderAdv(p,T);return}if(this.menu==="stats"){this.renderStats(p,T);return}if(this.menu==="set"){this.renderSet(p,T);return}if(this.menu==="worlds"){if(!this._inTitle)p.classList.add("menu");this.renderWorlds(p,T);return}let h='<div class="w"><div class="tabs"><button data-t="inv" class="'+(this.menu==="inv"?"on":"")+'">'+T("Inventory","Envanter")+'</button><button data-t="craft" class="'+(this.menu==="craft"?"on":"")+'">'+T("Craft","Üret")+'</button><button data-t="x" style="margin-left:auto">✕</button></div>';
   if(this.menu==="inv"&&!this.creative){p.innerHTML=h+this.mcInv(T)+'</div>';this.mcInvClick(p,T);return}
@@ -40028,19 +40034,25 @@ const Voxel={
   const d=document.createElement("div");d.className="t";d.innerHTML='<img src="'+this.icon(a[3])+'"><div><b>'+T("Advancement Made!","Başarım kazanıldı!")+'</b><span></span></div>';d.querySelector("span").textContent=a[1];
   w.appendChild(d);beep(780,520,.18,"triangle",.05);setTimeout(()=>d.classList.add("out"),3600);setTimeout(()=>d.remove(),4200)},
  clock(){const f=(this.time/this.DAYLEN+.25)%1;const m=Math.floor(f*1440);return String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0")+(this.wx&&this.wx.k>.1?(this.wx.snowy?" ❄":this.wx.s==="storm"?" ⛈":" 🌧"):"")},
+ /* the button layout (Settings > Buttons): break, place and crouch buttons next to jump; off, a tap places and a hold breaks */
+ btnApply(){const on=this.optGet().btn;["a","b","jump"].forEach(k=>{if(on)ACT_USED.add(k);else ACT_USED.delete(k)});try{actSync()}catch(e){}},
  /* ---------- first-person hand ---------- */
  refreshHand(){if(!this.hand)return;while(this.hand.children.length){const o=this.hand.children[0];this.hand.remove(o);if(o.geometry)o.geometry.dispose()}
   const id=this.held();if(!id){this.mpart(this.hand,"steve",64,64,4,12,4,40,16,2,-4.5,-2,0,1.3,.15,.2);return}
   const B=this.B[id];if(B&&!B.cross){const g=new THREE.BoxGeometry(.26,.26,.26);const uv=g.attributes.uv;const fT=[B.t[1]??B.t[0],B.t[1]??B.t[0],B.t[0],B.t[2]??B.t[0],B.t[1]??B.t[0],B.t[1]??B.t[0]];
    for(let f=0;f<6;f++){const t=fT[f],u0=(t%16)/16,v1=1-(t>>4)/48;for(let k=0;k<4;k++){const i=f*4+k;uv.setXY(i,u0+uv.getX(i)/16,v1-1/48+uv.getY(i)/48)}}
    const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({map:this.atlas,alphaTest:.5}));m.rotation.set(.2,.7,0);this.hand.add(m)}
-  else{const img=new Image(),me=this,want=id;img.onload=()=>{if(me.held()!==want||!me.hand)return;const m=me.extrude(img,.46);m.rotation.set(-.1,-.4,.5);m.position.set(innerWidth>innerHeight?.36:.12,-.1,0);m.scale.setScalar(1.7);me.hand.add(m);me._hl=-1};img.src=this.icon(id)}
+  else{const img=new Image(),me=this,want=id;img.onload=()=>{if(me.held()!==want||!me.hand)return;const m=me.extrude(img,.46);/* held as in the Items in Hands pack: the right arm comes up from the lower right and its fist grips the handle; the head is up at the left, its point ahead */
+   const g=new THREE.Group();me.hand.add(g);m.rotation.set(0,0,Math.PI/2);m.scale.setScalar(1.25);
+   if(me.optGet().arm){const arm=me.mpart(g,"steve",64,64,4,12,4,40,16,2,-4.5,-2,0,1.3,.15,.2);arm.updateMatrix();const t=new THREE.Group();t.position.copy(new THREE.Vector3(0,-.33,-.06).applyMatrix4(arm.matrix));t.rotation.set(-.25,.3,.1);m.position.set(-.2,.2,0);t.add(m);g.add(t)}
+   else{/* no arm: the handle runs off the lower right corner of the screen and the head stands up ahead, its point forward (turned on the upright axis) */const t=new THREE.Group();t.rotation.order="YXZ";t.rotation.set(-.2,-1.35,0);t.position.set(.16,-.2,.05);m.position.set(-.23,.23,0);t.add(m);g.add(t)}
+   me._hl=-1};img.src=this.icon(id)}
   this._hl=-1},
  /* a picture made solid: every opaque pixel becomes a box one pixel thick (only the outer faces are kept) */
  extrude(img,size){const N=16,c=document.createElement("canvas");c.width=c.height=N;const x=c.getContext("2d");x.imageSmoothingEnabled=false;x.drawImage(img,0,0,N,N);const d=x.getImageData(0,0,N,N).data;
   const A=(i,j)=>i>=0&&j>=0&&i<N&&j<N&&d[(j*N+i)*4+3]>100,px=size/N,th=px*1.1,P=[],Nr=[],C=[],I=[];
   const q=(v,n,col)=>{const b=P.length/3;for(const p of v){P.push(...p);Nr.push(...n);C.push(...col)}I.push(b,b+1,b+2,b,b+2,b+3)};
-  for(let j=0;j<N;j++)for(let i=0;i<N;i++){if(!A(i,j))continue;const k=(j*N+i)*4,col=[d[k]/255,d[k+1]/255,d[k+2]/255].map(v=>Math.pow(v,2.2));
+  for(let j=0;j<N;j++)for(let i=0;i<N;i++){if(!A(i,j))continue;const k=(j*N+i)*4,col=[d[k]/255,d[k+1]/255,d[k+2]/255].map(v=>Math.pow(v,1.25));
    const x0=(i-N/2)*px,x1=x0+px,y1=(N/2-j)*px,y0=y1-px,z0=-th/2,z1=th/2,dk=col.map(v=>v*.7);
    q([[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]],[0,0,1],col);q([[x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0]],[0,0,-1],col);
    if(!A(i-1,j))q([[x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0]],[-1,0,0],dk);if(!A(i+1,j))q([[x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1]],[1,0,0],dk);
@@ -40106,7 +40118,8 @@ const Voxel={
   const c=document.createElement("canvas");c.width=256;c.height=768;const x=c.getContext("2d");x.imageSmoothingEnabled=true;const done=[];
   for(const k in VX_PACK){const t=+k,nm=VX_PACK[k],f=files[nm]||(alias[nm]||[]).map(a=>files[a]).find(Boolean);if(!f)continue;
    try{const bm=await createImageBitmap(await read(f));const s=Math.min(bm.width,bm.height);x.clearRect(t%16*16,(t>>4)*16,16,16);x.drawImage(bm,0,0,s,s,t%16*16,(t>>4)*16,16,16);
-    const tn=VX_TINT[nm];if(tn){x.save();x.globalCompositeOperation="multiply";x.fillStyle=tn;x.fillRect(t%16*16,(t>>4)*16,16,16);x.globalCompositeOperation="destination-in";x.drawImage(bm,0,0,s,s,t%16*16,(t>>4)*16,16,16);x.restore()}
+    /* a grey leaf or grass picture (packs leave them grey for the game to colour by biome) is coloured too, even when this name has no colour of its own: grey trees otherwise */
+    let tn=VX_TINT[nm];if(!tn&&/leaves|grass|fern|vine/.test(nm)){const D=x.getImageData(t%16*16,(t>>4)*16,16,16).data;let sat=0,n=0;for(let q=0;q<D.length;q+=4)if(D[q+3]>100){const mx=Math.max(D[q],D[q+1],D[q+2]),mn=Math.min(D[q],D[q+1],D[q+2]);sat+=mx?(mx-mn)/mx:0;n++}if(n&&sat/n<.12)tn="#59ae30"}if(tn){x.save();x.globalCompositeOperation="multiply";x.fillStyle=tn;x.fillRect(t%16*16,(t>>4)*16,16,16);x.globalCompositeOperation="destination-in";x.drawImage(bm,0,0,s,s,t%16*16,(t>>4)*16,16,16);x.restore()}
     done.push(t)}catch(er){}}
   if(!done.length)throw new Error("none");localStorage.setItem("vxPackAtlas",c.toDataURL());localStorage.setItem("vxPackTiles",JSON.stringify(done));localStorage.setItem("vxTexMode","pack");this.packApply();return done.length},
  delFurn(f){const i=this.furn.indexOf(f);if(i>=0)this.furn.splice(i,1);if(f.mesh&&this.furnG)this.furnG.remove(f.mesh);if(this.pl.sit===f)this.pl.sit=null;this.cmod.add(Math.floor(f.x/16)*65536+Math.floor(f.z/16));this.furnIdx()},
@@ -40157,7 +40170,7 @@ const Voxel={
  portalAt(x,y,z,t,w,h,ax){for(let i=0;i<w+2;i++)for(let j=0;j<h+2;j++){const X=x+(ax?0:i),Z=z+(ax?i:0),edge=i===0||i===w+1||j===0||j===h+1;this.set(X,y+j,Z,edge?(t===56?25:t===75?43:t===249?32:58):t)}},
  dimLook(){const d=this.dim||"o";this.scene.background=this._skyC;
   if(d==="n"){this.scene.fog=new THREE.Fog(0x3a0b06,6,38)}else if(d==="e"){this.scene.fog=new THREE.Fog(0x0b0812,14,60)}else if(d==="a"){this.scene.fog=new THREE.Fog(0xbfe2ff,30,80)}else if(d==="t"){this.scene.fog=new THREE.Fog(0x24382f,12,52)}},
- genBase(){const S=this.S;this.cks.clear();this.cs.clear();this.loadedK.clear();this.rdone.clear();this._lcx=NaN;for(let a=0;a<6;a++)for(let b=0;b<6;b++){const k=a*65536+b;this.cks.set(k,new Uint16Array(256*this.SH));this.cs.set(k,2);this.cmod.add(k)}this.furn=[];this.dungeons=[];this.lakes=[];this.village=null;this.harbour=null;this.mines=[];PerlinNoise.init();return(a,b)=>PerlinNoise.noise2D(a,b)},
+ genBase(){const S=this.S;this.cks.clear();this.cs.clear();this.loadedK.clear();this.rdone.clear();this.pend=null;this._lcx=NaN;for(let a=0;a<6;a++)for(let b=0;b<6;b++){const k=a*65536+b;this.cks.set(k,new Uint16Array(256*this.SH));this.cs.set(k,2);this.cmod.add(k)}this.furn=[];this.dungeons=[];this.lakes=[];this.village=null;this.harbour=null;this.mines=[];PerlinNoise.init();return(a,b)=>PerlinNoise.noise2D(a,b)},
  /* the Nether: a closed cave of netherrack with lava seas, soul sand, glowstone hanging from the roof, quartz, and a fortress bridge */
  genNether(){const S=this.S,SH=this.SH,N=this.genBase(),L=12;
   for(let x=0;x<S;x++)for(let z=0;z<S;z++){const f=Math.round(10+N(x*.06,z*.06)*6+N(x*.15,z*.15)*2),c=Math.round(SH-6-N(x*.05+50,z*.05)*7-Math.max(0,N(x*.09+9,z*.09)*10));
@@ -40417,7 +40430,7 @@ const Voxel={
   const flat=(x0,z0,x1,z1,y)=>{for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++){for(let yy=1;yy<y;yy++)if(!this.get(x,yy,z)||this.B[this.get(x,yy,z)]?.liquid)this.set(x,yy,z,2);this.set(x,y,z,this._vGround||1);for(let yy=y+1;yy<y+12&&yy<this.SH;yy++)this.set(x,yy,z,0);hm[x+z*S]=y}};
   const STY={oak:[4,6,20,6,4],spruce:[51,50,50,51,50],stone:[36,12,36,12,6],brick:[4,20,20,6,4],sand:[41,41,42,41,6],cherry:[220,222,222,6,222],pumpkin:[224,1001,226,224,1001],dark:[224,226,226,50,226]};
   const house=(x0,z0,y,w,d,door,st,role)=>{if(this._vst)st=this._vst;const M=STY[st||"oak"];fill(x0,y,z0,x0+w-1,y,z0+d-1,this._vBase||12);
-   const two=w>=6&&d>=6&&!role&&Math.random()<.55,H=two?6:3,base=this._vBase||(st==="sand"?41:12),RF=this._vRF||pick(this._roofs||[50,226,20,36]);
+   const two=w>=6&&d>=6&&!role&&Math.random()<.55,H=two?6:3,base=this._vBase||(st==="sand"?41:12),RF=this._vRF||pick(this._roofs||[50,226,20]);
    for(let yy=y+1;yy<=y+H;yy++)for(let x=x0;x<x0+w;x++)for(let z=z0;z<z0+d;z++){const edge=x===x0||x===x0+w-1||z===z0||z===z0+d-1;if(!edge){this.set(x,yy,z,two&&yy===y+4?M[1]===M[0]?6:(st==="stone"?6:M[1]):0);continue}
     const corner=(x===x0||x===x0+w-1)&&(z===z0||z===z0+d-1),post=corner||((x-x0)%3===0&&(z===z0||z===z0+d-1))||((z-z0)%3===0&&(x===x0||x===x0+w-1)),win=(yy===y+2||yy===y+5)&&!post;
     this.set(x,yy,z,post?M[0]:yy===y+1?base:yy===y+4?M[0]:win?19:M[1])}
@@ -40468,7 +40481,7 @@ const Voxel={
   if(best){const {x:vx,z:vz,h:vy}=best;{const vb=bio[vx+vz*S];
     // [posts, walls, roof, foundation, road, furniture wood]: plains oak and cobblestone, birch with stone bricks, forest timber frame (white walls, dark oak beams),
     // cherry pink, dark forest dark oak on mossy stone, swamp spruce with mossy roofs, taiga spruce, snow spruce under white roofs, desert sandstone, badlands red sandstone
-    const PAL={0:[4,6,50,12,14,6],4:[78,80,6,36,14,80],7:[224,1000,226,12,14,226],8:[220,222,222,36,14,222],10:[224,226,50,32,14,226],3:[224,50,32,32,2,50],5:[51,50,226,12,14,50],9:[51,50,226,32,14,50],2:[51,50,47,36,14,50],1:[42,41,41,41,41,6],6:[84,84,84,84,83,6]}[vb]||[4,6,50,12,14,6];
+    const PAL={0:[4,6,50,12,14,6],4:[78,80,6,36,14,80],7:[224,1000,226,12,14,226],8:[220,222,222,36,14,222],10:[224,226,50,32,14,226],3:[224,50,226,32,2,50],5:[51,50,226,12,14,50],9:[51,50,226,32,14,50],2:[51,50,47,36,14,50],1:[42,41,41,41,41,6],6:[84,84,84,84,83,6]}[vb]||[4,6,50,12,14,6];
     STY.oak=[PAL[0],PAL[1],50,6,PAL[1]];this._roofs=[PAL[2]];this._snowy=vb===2||vb===5||vb===9;this._vst="oak";this._vRF=PAL[2];this._vBase=PAL[3];this._vPath=PAL[4];this._vWood=PAL[5];this._vBio=vb;this._vGround=vb===1?9:vb===6?83:vb===2?8:vb===10||vb===5||vb===9?172:1}
    flat(vx-21,vz-21,vx+21,vz+21,vy);this.village={x:vx,z:vz,y:vy};
    const RD=this._vPath||14;for(let i=-20;i<=20;i++){this.set(vx+i,vy,vz,RD);this.set(vx,vy,vz+i,RD)}for(let i=-20;i<=20;i++){this.set(vx+i,vy,vz-15,RD);this.set(vx-15,vy,vz+i,i>-16?RD:1)}
@@ -40698,10 +40711,11 @@ const Voxel={
     if(f.mesh){f.mesh.position.set(f.fx,f.y+Math.sin(performance.now()/600)*.04,f.fz);f.mesh.rotation.y=P.yaw+Math.PI/2*0}f.x=Math.floor(f.fx);f.z=Math.floor(f.fz);if(P.sit){P.x=f.fx;P.z=f.fz;P.y=f.y+1.55}}
    else{P.x=f.x+.5;P.z=f.z+.5;P.y=f.y+.55+1.2;if(Math.hypot(AX(),AY())>.6||IN.act.c){P.sit=null;P.y=f.y+1.65}}
    P.vy=0;P.onGround=true;P.fallY=P.y}
-  else if(!this.menu){const mv={x:AX(),y:AY()},sp=(this.flying?9:inWater?3:4.6)*(this.eff&&this.eff.sp>0?1.45:1)*dt,f=[-Math.sin(P.yaw),-Math.cos(P.yaw)],r=[Math.cos(P.yaw),-Math.sin(P.yaw)];
+  else if(!this.menu){const mv={x:AX(),y:AY()},bo=this.optGet().btn,cr=bo&&IN.actRaw.jump&&!this.flying;this._cr=cr;if(this._btnA!==bo){this._btnA=bo;this.btnApply()}const sp=(this.flying?9:inWater?3:4.6)*(cr?.32:1)*(this.eff&&this.eff.sp>0?1.45:1)*dt,f=[-Math.sin(P.yaw),-Math.cos(P.yaw)],r=[Math.cos(P.yaw),-Math.sin(P.yaw)];
    const mx=(-mv.y*f[0]+mv.x*r[0])*sp,mz=(-mv.y*f[1]+mv.x*r[1])*sp;let blocked=false;
-   if(mx){if(!this.collide(P.x+mx,P.y,P.z))P.x+=mx;else blocked=true}
-   if(mz){if(!this.collide(P.x,P.y,P.z+mz))P.z+=mz;else blocked=true}
+   /* crouching keeps the player on the edge of a block (no stepping off) */const edge=(X,Z)=>cr&&P.onGround&&!this.solidAt(X,P.y-1.75,Z);
+   if(mx){if(!this.collide(P.x+mx,P.y,P.z)&&!edge(P.x+mx,P.z))P.x+=mx;else blocked=!cr}
+   if(mz){if(!this.collide(P.x,P.y,P.z+mz)&&!edge(P.x,P.z+mz))P.z+=mz;else blocked=!cr}
    // walking into a one-block step hops up it
    if(blocked&&(P.onGround||inWater)&&!this.collide(P.x+mx*4,P.y+1.05,P.z+mz*4))P.vy=inWater?Math.max(P.vy,6.4):7.6;
    if(this.flying){P.vy=(IN.act.c?6.5:0)+(-mv.y)*Math.sin(P.pitch)*7}
@@ -40723,7 +40737,7 @@ const Voxel={
   const hit=this.menu?null:this.ray(5);
   if(hit&&hit.furn){this.outline.visible=true;this.outline.position.set(hit.furn.x+.5,hit.furn.y+.5,hit.furn.z+.5)}else if(hit&&hit.t!=null){this.outline.visible=true;this.outline.position.set(hit.x+.5,hit.y+.5,hit.z+.5)}else this.outline.visible=false;
   // A: hold to mine, tap a creature to hit it
-  const aHeld=this._hold&&!this.menu;
+  const bo2=this.optGet().btn,aHeld=(this._hold||(bo2&&IN.actRaw.a))&&!this.menu;{const bb=bo2&&IN.actRaw.b;if(bb&&!this._bb0&&!this.menu)this._tap=true;this._bb0=bb}
   if(aHeld){this.swing+=dt*12;
    if(hit&&hit.ent){if(!this._aLatch){this._aLatch=true;this.hurtEnt(hit.ent,hit.list,this.swordDmg())}}
    else if(hit&&hit.furn){this._fm=(this._fm||0)+dt;if(this._fm>.7){this._fm=0;const f=hit.furn,id=+Object.keys(this.FURN).find(k=>this.FURN[k]===f.type);this.delFurn(f);if(!this.creative)this.give(id,1);this.sfx("wood",1,.2)}}
@@ -40831,9 +40845,10 @@ const Voxel={
   // camera + hand bob
   const bob=(IN.joyX||IN.joyY)&&P.onGround?Math.sin(performance.now()/110)*.04:0;
   // the title's panorama looks out over the land from above the player (from the player's own eyes it was the inside of a block, flat brown)
-  if(this._inTitle&&this.menu&&this._tp){this.camera.position.set(this._tp.x+.5,this._tp.y+3.2,this._tp.z+.5);this.camera.rotation.set(-.06,P.yaw,0)}else{this.camera.position.set(P.x,P.y+bob,P.z);this.camera.rotation.set(P.pitch,P.yaw,0)}
+  if(this._inTitle&&this.menu&&this._tp){this.camera.position.set(this._tp.x+.5,this._tp.y+(this.camera.aspect<1?9:3.2),this._tp.z+.5);this.camera.rotation.set(this.camera.aspect<1?-.42:-.12,P.yaw+(this._tpa=(this._tpa||0)+dt*.03),0)}else{this.camera.position.set(P.x,P.y+bob-(this._cr?.28:0),P.z);this.camera.rotation.set(P.pitch,P.yaw,0)}
   const sw=Math.sin(Math.min(1,this.swing)*Math.PI),sw2=Math.sin(Math.sqrt(Math.min(1,this.swing))*Math.PI);this._bobT=(this._bobT||0)+dt*((IN.joyX||IN.joyY)?7:0);
-  this.hand.position.set(.42-sw2*.16+Math.sin(this._bobT)*.015,-.38+bob*.5-sw*.1+Math.abs(Math.cos(this._bobT))*.012,-.62-sw*.06);this.hand.rotation.set(-sw*.9,sw2*.45,sw*.35);
+  /* the hand keeps to the lower right of any screen shape: upright screens are narrow, so it comes nearer and inward (it was off the edge there) */const cam=this.camera,hz=cam.aspect<1?.5:.62,hw=hz*Math.tan(cam.fov*Math.PI/360)*cam.aspect,hx=Math.min(.42,hw*.62),hy=-Math.min(.38,hz*Math.tan(cam.fov*Math.PI/360)*.62);
+  this.hand.scale.setScalar(cam.aspect<1?.72:1);this.hand.position.set(hx-sw2*.16+Math.sin(this._bobT)*.015,hy+bob*.5-sw*.1+Math.abs(Math.cos(this._bobT))*.012,-hz-sw*.06);this.hand.rotation.set(-sw*.9,sw2*.45,sw*.35);
   this.ovT-=dt;if(this.ovT<=0){this.ovT=1;this.drawHud();this.checkGoals();$("hudText").textContent=this.creative?"Creative":""}
   this.saveT+=dt;if(this.saveT>20){this.saveT=0;this.save()}
   this.renderer.render(this.scene,this.camera)},
@@ -40846,7 +40861,7 @@ const Voxel={
   const W=this.worlds(),me=W.find(w=>w.id===this.wid);if(me){me.t=Date.now();if(me.seed==null)me.seed=this.seed;localStorage.setItem("vxWorlds",JSON.stringify(W))}}catch(e){}},
  skey(){const d=this.dim||"o",b=this.wid?"voxel5w"+this.wid:"voxel4";return d==="o"?b:b+"_"+d},
  load(){try{const d=JSON.parse(localStorage.getItem(this.skey())||"null");if(d)this.portal=d.portal||null;if(!d||d.SH!==this.SH)return false;
-  this.cks.clear();this.cs.clear();this.saved.clear();this.loadedK.clear();this.rdone.clear();this.cmod.clear();this._lcx=NaN;
+  this.cks.clear();this.cs.clear();this.saved.clear();this.loadedK.clear();this.rdone.clear();this.pend=null;this.cmod.clear();this._lcx=NaN;
   if(d.v===5){this.seed=d.seed;for(const s of d.saved||[]){const[a,b]=s.split(",").map(Number);this.saved.add(a*65536+b)}
    if(this.dim!=='o'){for(const k of this.saved){const c=this.ckLoad(k);if(c){this.cks.set(k,c);this.cs.set(k,2);this.loadedK.add(k)}}if(!this.cks.size)return false}}
   else{// a world from before the endless one: its 96x96 blocks become the first 36 chunks
@@ -44084,7 +44099,7 @@ function launchAAA(key){
  if(key==="nebula"){$("nebulaRoot").classList.remove("hidden");window.__nebulaVisible=true;if(window.__nebulaSetPaused)window.__nebulaSetPaused(false);ACT.key="nebula";return}
  if(key==="warband2"){launchWarband2();return}
  if(window.__threeMissing){toast("three.js CDN failed to load — internet required");return}
- $("gameScreen").classList.remove("hidden");
+ $("gameScreen").classList.remove("hidden");$("gameScreen").dataset.g=key;
  ACT.key=key;actReset();
  const mod=(window.AAA_MODS&&window.AAA_MODS[key])||(key==="voxel"?Voxel:key==="calradia"?Calradia:key==="drift3d"?Drift3D:key==="spellmerge"?SpellMerge:key==="horde"?Horde:key==="bastion"?Bastion:key==="gravity"?Gravity:key==="bubblewrap"?BubbleWrap:key==="sandgarden"?SandGarden:key==="fidget"?FidgetSpin:key==="slime"?SlimeStretch:key==="zenripple"?ZenRipple:key==="kinetic"?KineticSand:key==="stickyball"?StickyDrop:key==="pottery"?PotteryWheel:key==="inkwater"?InkWater:key==="marblerun"?MarbleRun:key==="popcorn"?PopcornPop:key==="balloon"?BalloonFloat:key==="paintmix"?PaintMix:key==="windchimes"?WindChimes:key==="soapbubbles"?SoapBubbles:key==="snowglobe"?SnowGlobe:key==="koipond"?KoiPond:key==="rainwindow"?RainWindow:key==="ballpit"?BallPit:key==="lavalamp"?LavaLamp:NeonFighter);
  showContainers((key==="voxel"||key==="calradia"||key==="drift3d"||key==="stress")?"3d":"2d");
@@ -44133,7 +44148,7 @@ function miniSetControlHint(g){$("miniModePill").textContent=(g.cat||"ARCADE").t
 (function(){
  $("miniPauseBtn").onclick=()=>miniPauseToggle();$("miniResumeBtn").onclick=()=>miniPauseToggle(false);$("miniAgainBtn").onclick=()=>{miniSetOverlay("miniResult",false);restartCurrent()};$("miniNextBtn").onclick=miniNext;$("miniHubBtn").onclick=goHub;$("miniPauseAgainBtn").onclick=()=>{miniSetOverlay("miniPause",false);restartCurrent()};$("miniPauseHubBtn").onclick=goHub;
 })();
-function launchMini(g){
+function launchMini(g){$("gameScreen").dataset.g="";
  if(g.skins&&g.skins.length){launchMini(skinOfGroup(g));return}
  {const sp=document.getElementById("skinPick");if(sp)sp.style.display="none"}
  if(g.engine==="warband2launch"){launchWarband2();return}
@@ -44178,7 +44193,7 @@ function exitWarband(){
  const wr=$("warbandRoot");if(wr)wr.classList.add("hidden");
  if(window.__wbReturnCalradia){
   window.__wbReturnCalradia=false;
-  $("gameScreen").classList.remove("hidden");
+  $("gameScreen").classList.remove("hidden");$("gameScreen").dataset.g="";
   showContainers("3d");
   ACT.key="calradia";ACT.mod=Calradia;actReset();
   Calradia.a=true;
