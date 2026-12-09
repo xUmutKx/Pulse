@@ -20,13 +20,19 @@ object LauncherCtsGate {
 
     fun enter(c: Context) {
         runCatching { mark(c).writeText(System.currentTimeMillis().toString()) }
-        com.umutk.pulse.extras.keyboard.CtsGuard.block(c)
+        ask(c, true)
     }
 
     fun leave(c: Context) {
         val had = mark(c).exists()
         runCatching { mark(c).delete() }
-        if (had) com.umutk.pulse.extras.keyboard.CtsGuard.restore(c)
+        if (had) ask(c, false)
+    }
+
+    /** The settings are changed in the main process (Shizuku answers only there); the launcher's own process only asks. */
+    private fun ask(c: Context, block: Boolean) {
+        val sent = runCatching { c.sendBroadcast(android.content.Intent(c, CtsGateReceiver::class.java).putExtra(CtsGateReceiver.EXTRA_BLOCK, block)) }.isSuccess
+        if (!sent) { if (block) com.umutk.pulse.extras.keyboard.CtsGuard.block(c) else com.umutk.pulse.extras.keyboard.CtsGuard.restore(c) }
     }
 
     /** A Windows launcher is on screen (a mark older than half a day was left by a process that died: it no longer counts). */

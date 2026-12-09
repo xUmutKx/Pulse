@@ -22,7 +22,7 @@ object CtsGuard {
     private var saved: Map<String, String>? = null
     private val main = Handler(Looper.getMainLooper())
 
-    private fun preferences(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun preferences(context: Context) = @Suppress("DEPRECATION") context.getSharedPreferences(PREFS, Context.MODE_PRIVATE or Context.MODE_MULTI_PROCESS)
 
     private fun ready(): Boolean {
         if (Privilege.mode == Privilege.Mode.None) Privilege.detect()

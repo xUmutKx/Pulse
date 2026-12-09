@@ -56,7 +56,7 @@ object ClipStore {
         if (checkGone) lastGoneCheck = nowMs
         // a picture whose original was deleted elsewhere (the gallery, Files) leaves the clipboard too
         // a picture whose own copy is gone (the app's storage was cleared, a cleaner took it) would stay as an empty tile: it leaves the list, pinned or not
-        val keep = items.filter { (it.pinned || it.time >= (if (it.image != null) imgLimit else limit)) && !(checkGone && it.src != null && originalGone(c, it.src)) && (it.image == null || File(it.image).let { f -> f.isFile && f.length() > 0 }) }
+        val keep = items.filter { (it.pinned || it.time >= (if (it.image != null) imgLimit else limit)) && !(checkGone && !it.pinned && it.src != null && originalGone(c, it.src)) && (it.image == null || File(it.image).let { f -> f.isFile && f.length() > 0 }) }
         if (keep.size != items.size) { drop(c, items - keep.toSet()); items = keep; write(c) }
         // the same text or the same picture copied again is one item (the newest time, pinned when any copy was): copies already saved are merged for good
         val merged = collapse(items)
@@ -204,6 +204,28 @@ object ClipStore {
         // no limit unless the person set one in the keyboard settings (then that many unpinned items stay, the oldest go first)
         val max = if (KeyboardPrefs.clipLimitOn) KeyboardPrefs.clipLimit.coerceAtLeast(10) else Int.MAX_VALUE
         if (un.size > max) { val gone = un.drop(max); drop(c, gone); items = items - gone.toSet() }
+    }
+
+    /**
+     * A picture pasted from the bar stays in the clipboard: it is added when it is not there yet, and it is no longer tied to its original
+     * (a screenshot pasted and then deleted from the gallery used to leave the clipboard with it).
+     */
+    @Synchronized fun keepPasted(c: Context, f: File): List<ClipItem> {
+        read(c)
+        val source = Uri.fromFile(f).toString()
+        if (items.none { it.src == source && it.image?.let { p -> File(p).isFile } == true }) addImage(c, Uri.fromFile(f))
+        read(c)
+        items = items.map { if (it.src == source) ClipItem(it.id, it.text, it.image, it.time, it.pinned, null) else it }
+        write(c)
+        return load(c)
+    }
+
+    /** The clipboard item that was pasted no longer follows its original. */
+    @Synchronized fun keepItem(c: Context, id: Long): List<ClipItem> {
+        read(c)
+        items = items.map { if (it.id == id && it.src != null) ClipItem(it.id, it.text, it.image, it.time, it.pinned, null) else it }
+        write(c)
+        return load(c)
     }
 
     @Synchronized fun togglePin(c: Context, id: Long): List<ClipItem> {

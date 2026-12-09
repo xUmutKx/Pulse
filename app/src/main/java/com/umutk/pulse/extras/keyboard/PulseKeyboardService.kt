@@ -2425,6 +2425,19 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 }
                 shotGroup = emptyList(); st.shotCount = 0; st.shotThumbs = emptyList()
             } else if (v != null) pasteVideo(v, shotVideoMime) else shotItem?.let { pasteClip(it) }
+            // a picture pasted from the bar stays in the clipboard list, also when its original is deleted afterwards
+            if (!st.incognito) {
+                val kept = (if (v != null && grp.size > 1) grp.toList() else listOfNotNull(v)).filter { shotVideoMime.startsWith("image/") || java.net.URLConnection.guessContentTypeFromName(it.name)?.startsWith("image/") == true }
+                val keptId = if (v == null) shotItem?.id else null
+                scope.launch(Dispatchers.IO) {
+                    runCatching {
+                        var l: List<ClipItem>? = null
+                        kept.forEach { f -> l = ClipStore.keepPasted(this@PulseKeyboardService, f) }
+                        if (keptId != null) l = ClipStore.keepItem(this@PulseKeyboardService, keptId)
+                        l?.let { r -> withContext(Dispatchers.Main) { st.clipItems = r } }
+                    }
+                }
+            }
             // (a picture pasted from here stays in the clipboard list: it is kept there for its days like any other copy)
             // what was pasted is not offered again: the stack is emptied also when the chip was held (pinned), or the next picture would carry it along
             shotGroup = emptyList(); st.shotCount = 0; st.shotThumbs = emptyList()
