@@ -307,11 +307,16 @@ fun WordSelectionOverlay(
             if (handle >= 0) {
                 down.consume()
                 val fixed = if (handle == 0) e0!! else s0!!
+                // the word is looked up where the dragged word sits, not under the finger: the knob is below the word, so the finger's
+                // own place was already the next line down and the selection jumped a line wider
+                val grabbed = if (handle == 0) s0!! else e0!!
+                val gb = words[grabbed].bounds; val gt = t()
+                val off = Offset(gt.mapX(if (handle == 0) gb.left else gb.right), gt.mapY((gb.top + gb.bottom) / 2f)) - down.position
                 while (true) {
                     val ch = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
                     if (!ch.pressed) break
                     ch.consume(); dragging = true
-                    nearest(ch.position)?.let { setSel(fixed, it) }
+                    nearest(ch.position + off)?.let { setSel(fixed, it) }
                     loupe(ch.position)
                 }
                 dragging = false
