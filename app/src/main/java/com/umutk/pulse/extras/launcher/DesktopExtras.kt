@@ -72,7 +72,7 @@ fun LauncherStoreWindow() {
             when (tab) {
                 0 -> LauncherLooks.all.forEach { l ->
                     val on = LauncherPrefs.look == l.id
-                    Row(Modifier.fillMaxWidth().clickable { LauncherPrefs.look = l.id; LauncherPrefs.save(ctx) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().clickable { switchLauncherLook(ctx, l.id) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         LookPicture(l.id, Modifier.width(72.dp).height(44.dp).clip(RoundedCornerShape(6.dp)))
                         Text(tr(l.nameEn, l.nameTr), color = T.text, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(start = 12.dp))
                         if (on) PIcon("check", T.accent, 22.dp)

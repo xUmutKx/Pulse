@@ -86,3 +86,31 @@ object PhoneWall {
         return Bitmap.createBitmap(bm, (bm.width - w) / 2, 0, w, bm.height)
     }
 }
+
+/**
+ * The launcher's look changes to [id]. Each Windows look comes with its own wallpaper, but going to Supernova (Material / AMOLED, which shows the phone's
+ * wallpaper) carries the picture that was on screen along: it is kept as the launcher's own picture and becomes the phone's wallpaper.
+ */
+fun switchLauncherLook(ctx: Context, id: String) {
+    val old = LauncherPrefs.look
+    if (id == old) return
+    val app = ctx.applicationContext
+    val carry = SupernovaHome.on(id) && !SupernovaHome.on(old)
+    val keepFile = LauncherPrefs.wallFile.takeIf { it.isNotEmpty() && File(it).isFile }
+    if (!carry || keepFile == null) { LauncherPrefs.wallFile = ""; LauncherPrefs.wallFileLand = "" }
+    LauncherPrefs.look = id; LauncherPrefs.save(app)
+    if (!carry || keepFile != null) { PhoneWall.sync(app, id); return }
+    // the old look's stock picture is written out as the launcher's own picture (decoding is slow: off the main thread)
+    Thread {
+        runCatching {
+            val res = wallpaperRes(old) ?: return@runCatching
+            val bmp = com.umutk.pulse.extras.store.HdWalls.file(app, res)?.let { BitmapFactory.decodeFile(it.path) } ?: BitmapFactory.decodeResource(app.resources, res) ?: return@runCatching
+            val out = File(app.filesDir, "launcher_custom_wall_" + System.currentTimeMillis() + ".img")
+            out.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 95, it) }
+            app.filesDir.listFiles { f -> f.name.startsWith("launcher_custom_wall_") && f != out }?.forEach { it.delete() }
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                if (LauncherPrefs.look == id) { LauncherPrefs.wallFile = out.path; LauncherPrefs.save(app); PhoneWall.sync(app, id) }
+            }
+        }
+    }.start()
+}

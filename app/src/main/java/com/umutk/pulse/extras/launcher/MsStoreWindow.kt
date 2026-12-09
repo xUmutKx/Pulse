@@ -140,7 +140,7 @@ fun MsStoreWindow(onPictures: () -> Unit, onWidgets: () -> Unit, win10: Boolean 
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(r)).background(pane).border(1.dp, line, RoundedCornerShape(r)).padding(horizontal = 12.dp)) {
                             LauncherLooks.all.forEach { l ->
                                 val on = LauncherPrefs.look == l.id
-                                Row(Modifier.fillMaxWidth().clickable { LauncherPrefs.look = l.id; LauncherPrefs.save(ctx) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Row(Modifier.fillMaxWidth().clickable { switchLauncherLook(ctx, l.id) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                     LookPicture(l.id, Modifier.width(72.dp).height(44.dp).clip(RoundedCornerShape(6.dp)))
                                     Text(tr(l.nameEn, l.nameTr), color = T.text, fontSize = 14.sp, modifier = Modifier.weight(1f).padding(start = 12.dp))
                                     if (on) PIcon("check", T.accent, 22.dp)

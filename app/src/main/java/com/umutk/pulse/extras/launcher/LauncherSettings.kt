@@ -715,9 +715,8 @@ fun LauncherLookDialog(openHome: Boolean = false, onClose: () -> Unit) {
             fun Card(id: String, en: String, trName: String, sel: Boolean, pickId: String) {
                 Column(Modifier.width(itemW).clickable {
                     // the look comes with its own wallpaper (Supernova's and each Windows look's are separate): a picture chosen for another look is dropped
-                    if (pickId != LauncherPrefs.look) { LauncherPrefs.wallFile = ""; LauncherPrefs.wallFileLand = "" }
-                    LauncherPrefs.look = pickId; LauncherPrefs.save(ctx)
-                    PhoneWall.sync(ctx, pickId)
+                    // Windows looks bring their own wallpaper; Supernova keeps the picture that was on screen
+                    if (pickId != LauncherPrefs.look) switchLauncherLook(ctx, pickId) else PhoneWall.sync(ctx, pickId)
                     // picked from its own window: the launcher opens with the new look at once
                     if (openHome) runCatching { ctx.startActivity(android.content.Intent(ctx, LauncherActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP)) }
                     onClose()

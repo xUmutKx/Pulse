@@ -241,6 +241,8 @@ private fun DesktopWindowFrame(w: DWin, skin: WinSkin, lookId: String, areaW: Dp
             // a tool that tints itself (Windows 7 Explorer, Windows 11 Settings) gets a bare body; every other tool's body is see-through too, over the blurred desktop
             // (as the Translucent Windows mod of Windhawk does on a real PC: File Explorer, Task Manager, Control Panel all show the picture behind them)
             (skin.kind == "7" || skin.kind == "11") && w.glass -> Color.Transparent
+            // an app's page under the dark glass: the body is only a light tint, so the window is as see-through as the Task Manager
+            skin.kind == "11" && LauncherPrefs.glassApps && android.os.Build.VERSION.SDK_INT >= 31 -> skin.body.copy(alpha = .22f)
             skin.kind == "11" -> skin.body.copy(alpha = .58f)
             skin.kind == "7" -> skin.body.copy(alpha = .7f)
             else -> skin.body
@@ -312,7 +314,8 @@ private fun darkGlassEffect(): androidx.compose.ui.graphics.RenderEffect {
         1f, 0f, 0f, 0f, 0f,
         0f, 1f, 0f, 0f, 0f,
         0f, 0f, 1f, 0f, 0f,
-        1.794f, 3.522f, .684f, 0f, 89f,
+        // alpha from the brightness: black and the dark greys of a page (#121212 … #303030) turn to glass, light text and bright colours stay solid
+        .478f, .939f, .182f, 0f, 50f,
     ))
     return android.graphics.RenderEffect.createColorFilterEffect(android.graphics.ColorMatrixColorFilter(m)).asComposeRenderEffect().also { darkGlass = it }
 }
