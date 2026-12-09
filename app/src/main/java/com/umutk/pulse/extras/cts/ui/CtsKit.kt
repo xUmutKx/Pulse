@@ -114,7 +114,7 @@ internal object CtsOpt {
     /** Signed in to Google inside the search pages: its session cookies (SID, HSID, SSID, APISID, SAPISID, __Secure-*PSID*) are kept between searches. */
     @Volatile var googleSignedIn = false
     /** The Google account signed in to YTXTube is used here too (its sign-in cookies, kept on the phone; nothing is sent anywhere else). */
-    var ytxLogin by mutableStateOf(true)
+    var ytxLogin by mutableStateOf(false)
     fun googleAi(): Boolean = aiSource == "google" && System.currentTimeMillis() > googleBlockedUntil
     private var loaded = false
     fun load(c: Context) {
@@ -125,12 +125,12 @@ internal object CtsOpt {
         translateAll = s.getBoolean("translate_all", true); searchWith = s.getBoolean("search_with", false); openInSheet = s.getBoolean("open_in_sheet", false)
         aiSource = s.getString("ai_source", "google") ?: "google"
         googleSignedIn = s.getBoolean("google_signed_in", false)
-        ytxLogin = s.getBoolean("ytx_login", true)
+        ytxLogin = s.getBoolean("ytx_login2", false)
         loaded = true
     }
     fun save(c: Context) {
         p(c).edit().putBoolean("land_dim", landDim).putBoolean("land_float_kb", landFloatKb).putBoolean("ai_device", aiDeviceInfo)
-            .putBoolean("colour_logos", colourLogos).putBoolean("translate_all", translateAll).putBoolean("search_with", searchWith).putBoolean("open_in_sheet", openInSheet).putString("ai_source", aiSource).putBoolean("google_signed_in", googleSignedIn).putBoolean("ytx_login", ytxLogin).apply()
+            .putBoolean("colour_logos", colourLogos).putBoolean("translate_all", translateAll).putBoolean("search_with", searchWith).putBoolean("open_in_sheet", openInSheet).putString("ai_source", aiSource).putBoolean("google_signed_in", googleSignedIn).putBoolean("ytx_login2", ytxLogin).apply()
     }
 
     /** Searches made with no connection: kept to run later. */

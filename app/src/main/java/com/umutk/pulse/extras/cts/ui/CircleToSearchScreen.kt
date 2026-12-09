@@ -2148,6 +2148,18 @@ fun CircleToSearchScreen(
                 }
             }
             webChromeClient = object : android.webkit.WebChromeClient() {
+                // an AI tab that opens its own file picker gets the circled picture at once (no picker): the upload works however the site asks for the file
+                override fun onShowFileChooser(wv: WebView?, cb: android.webkit.ValueCallback<Array<android.net.Uri>>?, params: FileChooserParams?): Boolean {
+                    val img = aiAutopostPending[engine]?.first ?: return super.onShowFileChooser(wv, cb, params)
+                    val ctx = wv?.context ?: return super.onShowFileChooser(wv, cb, params)
+                    return runCatching {
+                        val f = java.io.File(ctx.cacheDir, "cts_ai_upload.jpg")
+                        f.writeBytes(android.util.Base64.decode(img.base64, android.util.Base64.DEFAULT))
+                        cb?.onReceiveValue(arrayOf(android.net.Uri.fromFile(f)))
+                        Log.d("AiChat", "file chooser answered for ${engine.name}")
+                        true
+                    }.getOrElse { super.onShowFileChooser(wv, cb, params) }
+                }
                 override fun onConsoleMessage(consoleMessage: android.webkit.ConsoleMessage?): Boolean {
                     val msg = consoleMessage?.message() ?: return super.onConsoleMessage(consoleMessage)
                     // AI-chat autopost feedback: every AIPOST line is forwarded to
