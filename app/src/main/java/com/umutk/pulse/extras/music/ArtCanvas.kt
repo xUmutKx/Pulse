@@ -645,8 +645,8 @@ fun SpotifyLoginDialog(onDone: (String?) -> Unit) {
                         androidx.compose.material3.Text(label, color = if (fill) Color.Black else Color.White, fontSize = 15.sp, modifier = Modifier.padding(start = 8.dp))
                     }
                     big("person", tr("Sign in inside Pulse", "Pulse içinde giriş yap"), true) { state = ""; runCatching { ctx.startActivity(android.content.Intent(ctx, SpotifyLoginActivity::class.java)) } }
-                    // Pulse's own browser shares the app's cookie jar: signing in there is enough, the session is read when this comes back
-                    big("globe", tr("Sign in in the browser", "Tarayıcıda giriş yap"), false) { runCatching { ctx.startActivity(android.content.Intent().setClassName(ctx, "com.umutk.pulse.ExtraToolActivity").putExtra("route", "browser").putExtra("browser_url", "https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+                    // the phone's own browser (Chrome, Samsung Internet …), never Pulse's: the sp_dc cookie copied there is taken from the clipboard on the way back
+                    big("globe", tr("Sign in in the browser", "Tarayıcıda giriş yap"), false) { openDeviceBrowser(ctx, "https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F") }
                     big("info", tr("How do I get the cookie?", "Çerez nasıl alınır?"), false) { page = "help" }
                     androidx.compose.foundation.text.BasicTextField(typed, { typed = it }, singleLine = true,
                         textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 14.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
@@ -663,4 +663,18 @@ fun SpotifyLoginDialog(onDone: (String?) -> Unit) {
             }
         }
     }
+}
+
+
+/** Opens [url] in the phone's own browser: the default one unless that is Pulse itself, else the first other browser. */
+fun openDeviceBrowser(ctx: android.content.Context, url: String) {
+    val pm = ctx.packageManager
+    val view = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).addCategory(android.content.Intent.CATEGORY_BROWSABLE)
+    val probe = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://example.com")).addCategory(android.content.Intent.CATEGORY_BROWSABLE)
+    val def = runCatching { pm.resolveActivity(probe, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName }.getOrNull()
+    val all = runCatching { pm.queryIntentActivities(probe, android.content.pm.PackageManager.MATCH_ALL).map { it.activityInfo.packageName }.distinct() }.getOrDefault(emptyList())
+        .filter { it != ctx.packageName && it != "android" }
+    val pkg = def?.takeIf { it != ctx.packageName && it != "android" } ?: all.firstOrNull { it == "com.android.chrome" || it == "com.sec.android.app.sbrowser" } ?: all.firstOrNull()
+    runCatching { ctx.startActivity(view.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK).also { if (pkg != null) it.setPackage(pkg) }) }
+        .onFailure { runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
 }
