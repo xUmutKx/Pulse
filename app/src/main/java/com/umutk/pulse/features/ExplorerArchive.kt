@@ -1226,7 +1226,7 @@ object FilesPrefs {
     /** The ⋮ menu of a file: its actions in order, each "key" (an icon), "key:w" (a word in the list under the icons); an action not in the list is hidden. */
     var menuActs by mutableStateOf(MENU_DEFAULT)
     // two rows of six icons, the rest as words under them
-    const val MENU_DEFAULT = "cut,copy,rename,delete,archive,info,share,openWith,code,hide,moveLocked,private,lock:w,shortcut:w,bookmark:w,secure:w"
+    const val MENU_DEFAULT = "cut,copy,rename,delete,archive,info,share,openWith,code,hide,moveLocked,private,lock,shortcut,bookmark,secure"
     /** Every action the menu can hold: the defaults above and ten more that are off at first (Settings > File menu). */
     val MENU_ALL = listOf("cut", "copy", "rename", "delete", "archive", "info", "shortcut", "bookmark", "share", "openWith", "saveAs", "secure", "code",
         "copyPath", "copyName", "duplicate", "hide", "lock", "moveLocked", "checksum", "touch", "intoFolder", "useAs", "calcSize", "openParent", "private")
@@ -1242,7 +1242,7 @@ object FilesPrefs {
     /** The picture of each action (ExIcon keys). */
     fun menuIcon(k: String): String = when (k) {
         "cut" -> "move"; "rename" -> "rename"; "archive" -> "zip"; "shortcut" -> "link"; "saveAs" -> "save"; "secure" -> "lock"; "copyPath" -> "link"; "copyName" -> "ext"
-        "duplicate" -> "dupes"; "hide" -> "eyeOff"; "lock" -> "lock"; "moveLocked" -> "lock"; "checksum" -> "check"; "touch" -> "sortDate"; "intoFolder" -> "newFolder"; "useAs" -> "useAs"; "calcSize" -> "sizes"; "openParent" -> "openFolder"; "private" -> "eyeOff"; else -> k
+        "duplicate" -> "dupes"; "hide" -> "eyeOff"; "lock" -> "lock"; "moveLocked" -> "lock"; "checksum" -> "check"; "touch" -> "sortDate"; "intoFolder" -> "newFolder"; "useAs" -> "useAs"; "calcSize" -> "sizes"; "openParent" -> "openFolder"; "private" -> "shield"; else -> k
     }
     var sort by mutableStateOf(0)            // 0..5: name/size/date x asc/desc
     var previews by mutableStateOf(true)     // PDF / Office / video / audio / APK previews and type badges
@@ -1309,6 +1309,10 @@ object FilesPrefs {
             // once: "Save as" leaves the menu (the user adds it back in Settings > File menu)
             if (p.getBoolean("ex_menu_v5", false)) m else m.split(',').filter { it.isNotBlank() && it.substringBefore(':') != "saveAs" }.joinToString(",")
                 .also { p.edit().putString("ex_menuacts", it).putBoolean("ex_menu_v5", true).apply() }
+        }.let { m ->
+            // once: no words by default, every action is an icon (holding one shows its name); the words stay a choice in Settings > File menu
+            if (p.getBoolean("ex_menu_v6", false)) m else m.split(',').filter { it.isNotBlank() }.joinToString(",") { it.removeSuffix(":w") }
+                .also { p.edit().putString("ex_menuacts", it).putBoolean("ex_menu_v6", true).apply() }
         }
         thumbs = p.getBoolean("ex_thumbs", true); previews = p.getBoolean("ex_prev", true); binary = p.getBoolean("ex_bin", false); dateFmt = p.getInt("ex_datefmt", 0); folderSize = p.getBoolean("ex_fold_size", true); folderDate = p.getBoolean("ex_fold_date", true); fileSize = p.getBoolean("ex_file_size", true); fileDate = p.getBoolean("ex_file_date", true); infoCount = p.getBoolean("ex_info_count", true)
         foldersFirst = p.getBoolean("ex_ff", true); openAsk = p.getBoolean("ex_ask", false); secure = p.getBoolean("ex_secure", false); openRecent = p.getBoolean("ex_openrecent", false); storageInfo = p.getBoolean("ex_sinfo", true)
