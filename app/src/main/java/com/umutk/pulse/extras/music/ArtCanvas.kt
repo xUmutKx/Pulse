@@ -645,8 +645,8 @@ fun SpotifyLoginDialog(onDone: (String?) -> Unit) {
                         androidx.compose.material3.Text(label, color = if (fill) Color.Black else Color.White, fontSize = 15.sp, modifier = Modifier.padding(start = 8.dp))
                     }
                     big("person", tr("Sign in inside Pulse", "Pulse içinde giriş yap"), true) { state = ""; runCatching { ctx.startActivity(android.content.Intent(ctx, SpotifyLoginActivity::class.java)) } }
-                    // the phone's own browser (Chrome, Samsung Internet …), never Pulse's: the sp_dc cookie copied there is taken from the clipboard on the way back
-                    big("globe", tr("Sign in in the browser", "Tarayıcıda giriş yap"), false) { openDeviceBrowser(ctx, "https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F") }
+                    // the computer version of the sign-in page, on the same screen of its own (a FOSS browser of the phone keeps its cookies to itself, and Pulse's browser froze here)
+                    big("globe", tr("Sign in in the browser", "Tarayıcıda giriş yap"), false) { state = ""; runCatching { ctx.startActivity(android.content.Intent(ctx, SpotifyLoginActivity::class.java).putExtra(SpotifyLoginActivity.EXTRA_DESKTOP, true)) } }
                     big("info", tr("How do I get the cookie?", "Çerez nasıl alınır?"), false) { page = "help" }
                     androidx.compose.foundation.text.BasicTextField(typed, { typed = it }, singleLine = true,
                         textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 14.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
