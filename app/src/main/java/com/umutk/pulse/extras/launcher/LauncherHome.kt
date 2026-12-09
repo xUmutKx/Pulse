@@ -212,15 +212,16 @@ fun globalAction(ctx: Context, action: Int) {
 
 /** A small menu beside the finger, like a right-click menu: to the right of the press, or to its left when there is no room. */
 @Composable
-fun ContextPopup(menuW: androidx.compose.ui.unit.Dp, menuH: androidx.compose.ui.unit.Dp, onDismiss: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+fun ContextPopup(menuW: androidx.compose.ui.unit.Dp, menuH: androidx.compose.ui.unit.Dp, onDismiss: () -> Unit, above: Boolean = false, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     val w = LocalWindowLook.current
     val d = androidx.compose.ui.platform.LocalDensity.current.density
     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
     val at = LauncherSession.pressAt
     val sw = cfg.screenWidthDp * d; val sh = cfg.screenHeightDp * d
     val mw = menuW.value * d; val mh = menuH.value * d; val gap = 10f * d
-    val x = (if (at.x + gap + mw <= sw) at.x + gap else at.x - gap - mw).coerceIn(0f, (sw - mw).coerceAtLeast(0f))
-    val y = (at.y - mh / 3f).coerceIn(0f, (sh - mh).coerceAtLeast(0f))
+    // [above]: the taskbar's menu opens right over the place that was held, as on Windows (centred on the finger, its foot on the bar)
+    val x = (if (above) at.x - mw / 2f else if (at.x + gap + mw <= sw) at.x + gap else at.x - gap - mw).coerceIn(0f, (sw - mw).coerceAtLeast(0f))
+    val y = (if (above) at.y - mh - gap * 2.4f else at.y - mh / 3f).coerceIn(0f, (sh - mh).coerceAtLeast(0f))
     androidx.compose.ui.window.Popup(
         alignment = Alignment.TopStart, offset = androidx.compose.ui.unit.IntOffset(x.toInt(), y.toInt()), onDismissRequest = onDismiss,
         properties = androidx.compose.ui.window.PopupProperties(focusable = true),

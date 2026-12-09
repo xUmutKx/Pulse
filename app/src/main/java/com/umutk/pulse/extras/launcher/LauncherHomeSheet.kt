@@ -71,13 +71,11 @@ fun HomeSheet() {
     val pickFile = androidx.activity.compose.rememberLauncherForActivityResult(com.umutk.pulse.PulsePick.OpenDocument()) { u -> if (u != null) addLink(pathOf(ctx, u)) }
     var folderName by androidx.compose.runtime.remember { mutableStateOf("") }
     // the taskbar's menu, as on Windows: Task Manager, hiding the taskbar by itself, the taskbar's settings
-    if (HomeSheetState.taskbar) ContextPopup(240.dp, 200.dp, onDismiss = { HomeSheetState.taskbar = false }) {
+    // (hiding the taskbar by itself is a switch in the taskbar settings)
+    if (HomeSheetState.taskbar) ContextPopup(240.dp, 104.dp, onDismiss = { HomeSheetState.taskbar = false }, above = true) {
         val w = com.umutk.pulse.LocalWindowLook.current
         val ink = LocalMenuSkin.current?.text ?: w.text
         ActionRow("processes", tr("Task Manager", "Görev Yöneticisi"), ink) { HomeSheetState.taskbar = false; openDesktopItem(ctx, "pulse:taskmgr", LauncherPrefs.look) }
-        ActionRow(if (LauncherPrefs.taskbarAutoHide) "check" else "eyeOff", tr("Automatically hide the taskbar", "Görev çubuğunu otomatik gizle"), ink) {
-            HomeSheetState.taskbar = false; LauncherPrefs.taskbarAutoHide = !LauncherPrefs.taskbarAutoHide; LauncherSession.taskbarPeek = false; LauncherPrefs.save(ctx)
-        }
         ActionRow("settings", tr("Taskbar settings", "Görev çubuğu ayarları"), ink) { HomeSheetState.taskbar = false; ctx.startActivity(Intent(ctx, LauncherSettingsActivity::class.java)) }
     }
     // the hidden taskbar shown from the edge goes away again after a few seconds
