@@ -333,7 +333,10 @@ fun NowPlayingScreen(
                 modifier = Modifier.fillMaxSize(), full = true, art = art, playing = playing, onTogglePlay = onPlayPause,
             )
         }
-        Column(Modifier.fillMaxSize().padding(horizontal = 13.dp, vertical = 13.dp)) {
+        // a wide window (a phone on its side, a tablet) puts the cover at the left and everything else at the right; an upright tablet keeps the cover smaller,
+        // so the title, the buttons and the wave are on the screen too (the full-width square pushed them off)
+        val wide = maxWidth > maxHeight * 1.05f
+        val coverSide = playerCoverSide(maxWidth, maxHeight)
             // square cover, the biggest element; the lyrics sheet opens over it. An upward swipe opens lyrics; a downward
             // one does nothing. Vertical drags are consumed here so the page neither scrolls nor closes from the cover.
             // up on the cover opens the lyrics, down goes back to the page the user came from (the carousel reads the drag)
@@ -345,6 +348,7 @@ fun NowPlayingScreen(
             DisposableEffect(view) { onDispose { if (android.os.Build.VERSION.SDK_INT >= 29) view.systemGestureExclusionRects = emptyList() } }
             // the cover settles a little smaller when the music is paused and springs back when it plays
             val coverScale by animateFloatAsState(if (playing) 1f else .97f, androidx.compose.animation.core.spring(dampingRatio = .62f, stiffness = 260f), label = "coverScale")
+        PlayerFrame(wide, coverSide, cover = {
             Box(
                 // not clipped here: each cover is clipped itself, so one pulled up or down can leave the square
                 // the cover reaches out over the page margin on both sides, so it sits close to the screen edges
@@ -405,6 +409,7 @@ fun NowPlayingScreen(
                     )
                 }
             }
+        }) {
             Spacer(Modifier.height(20.dp))
             // the artist / album line's long press runs the action picked in settings (PowerampLineAction)
             val effectsNow by rememberUpdatedState(onOpenEffects)
@@ -569,6 +574,23 @@ fun NowPlayingScreen(
             // suggested songs and artists, back at the bottom of the page
             suggestions?.invoke()
         }
+    }
+}
+
+/** The side of the player's cover square for a window of this size (PowerampApp draws the blended cover at the same place). */
+internal fun playerCoverSide(w: androidx.compose.ui.unit.Dp, h: androidx.compose.ui.unit.Dp): androidx.compose.ui.unit.Dp =
+    if (w > h * 1.05f) minOf(h - 42.dp, w * .44f) else minOf(w - 26.dp, h * .5f)
+
+/** The player page's frame: cover at the left and the rest at the right on a wide window, else the cover on top, centred. */
+@Composable
+private fun PlayerFrame(wide: Boolean, side: androidx.compose.ui.unit.Dp, cover: @Composable () -> Unit, rest: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    if (wide) Row(Modifier.fillMaxSize().padding(horizontal = 13.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.padding(start = 8.dp).width(side)) { cover() }
+        Spacer(Modifier.width(26.dp))
+        Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.Center) { rest() }
+    } else Column(Modifier.fillMaxSize().padding(horizontal = 13.dp, vertical = 13.dp)) {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) { Box(Modifier.width(side)) { cover() } }
+        rest()
     }
 }
 

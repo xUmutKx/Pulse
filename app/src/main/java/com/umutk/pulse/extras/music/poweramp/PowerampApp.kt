@@ -377,6 +377,19 @@ private fun SearchGated(library: List<Track>, current: Track?, style: PowerampSt
 @Composable
 private fun BlendedCover(cv: androidx.compose.ui.graphics.ImageBitmap, blurDp: Int, sharp: Boolean = true) {
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        // a wide window or an upright tablet: the player keeps its cover square smaller (left, or centred on top); the blurred picture fills the screen
+        // and the sharp cover sits where the player's square is, instead of one screen-wide square that hid the buttons
+        val side = playerCoverSide(maxWidth, maxHeight)
+        if (maxWidth > maxHeight * 1.05f || side < maxWidth - 27.dp) {
+            val wide = maxWidth > maxHeight * 1.05f
+            Image(cv, null, Modifier.fillMaxSize().blur(blurDp.dp), contentScale = ContentScale.Crop)
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (sharp) .45f else .6f)))
+            if (sharp) Image(cv, null,
+                (if (wide) Modifier.align(Alignment.CenterStart).padding(start = 13.dp) else Modifier.align(Alignment.TopCenter).padding(top = 13.dp))
+                    .size(side + 16.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp)),
+                contentScale = ContentScale.Crop)
+            return@BoxWithConstraints
+        }
         val coverBottom = (maxWidth / maxHeight).coerceIn(0.05f, 1f)
         // the mirror takes the rest of the screen (a tall phone is taller than two covers: no black strip under it)
         Column(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }.blur(blurDp.dp)) {
