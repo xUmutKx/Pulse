@@ -88,55 +88,94 @@ import kotlin.math.sin
 /**
  * Mini PhotoCraft: two layers (Background and Layer 1), brush, eraser, paint bucket, line, rectangle, ellipse, text, eyedropper and crop
  * tools, live adjustments (brightness, contrast, saturation, hue, warmth), PhotoCraft's Filter Gallery and a few classic filters,
- * rotate / flip / resize, a ten-step history, new blank canvases and PNG / JPEG export, in PhotoCraft's "Pro" look.
+ * rotate / flip / resize, up to 300 steps back, new blank canvases and PNG / JPEG export, in PhotoCraft's "Pro" look.
  */
+internal class PLayer(name: String, bmp: Bitmap) {
+    var name by mutableStateOf(name)
+    var bmp by mutableStateOf(bmp)
+    var visible by mutableStateOf(true)
+    var alpha by mutableFloatStateOf(1f)
+}
+
+/** The picture and its layers (bottom first: [layers][0] is the Background). Up to 300 steps back, fewer when the pictures are big (a share of the app's memory). */
 internal class PhotoDoc(base: Bitmap) {
-    var base by mutableStateOf(base.mut())
-    var paint by mutableStateOf(Bitmap.createBitmap(base.width, base.height, Bitmap.Config.ARGB_8888))
+    val layers = mutableStateListOf(PLayer("Background", base.mut()), PLayer("Layer 1", Bitmap.createBitmap(base.width, base.height, Bitmap.Config.ARGB_8888)))
     var rev by mutableIntStateOf(0)
     var active by mutableIntStateOf(1)
-    var showBase by mutableStateOf(true)
-    var showPaint by mutableStateOf(true)
-    var paintAlpha by mutableFloatStateOf(1f)
+    private var made = 1
+    val cur get() = layers[active.coerceIn(0, layers.size - 1)]
+    var base: Bitmap get() = layers[0].bmp; set(v) { layers[0].bmp = v }
+    /** the layer painted on (the active one, or the first above the Background) */
+    private val paintL get() = if (active > 0) cur else layers.getOrElse(1) { layers[0] }
+    var paint: Bitmap get() = paintL.bmp; set(v) { paintL.bmp = v }
+    var showBase: Boolean get() = layers[0].visible; set(v) { layers[0].visible = v }
+    var showPaint: Boolean get() = paintL.visible; set(v) { paintL.visible = v }
+    var paintAlpha: Float get() = paintL.alpha; set(v) { paintL.alpha = v }
     val w get() = base.width
     val h get() = base.height
 
-    class Snap(val name: String, val base: Bitmap?, val paint: Bitmap?)
+    /** one step: the layer order as it was, and the pictures of the layers that changed */
+    class Snap(val name: String, val order: List<PLayer>, val pics: Map<PLayer, Bitmap>, val act: Int)
     private val undoS = ArrayDeque<Snap>()
     private val redoS = ArrayDeque<Snap>()
     val history = mutableStateListOf<String>()
     var canUndo by mutableStateOf(false)
     var canRedo by mutableStateOf(false)
 
-    fun target(): Bitmap = if (active == 0) base else paint
-    private fun sync() { canUndo = undoS.isNotEmpty(); canRedo = redoS.isNotEmpty(); history.clear(); history.addAll(undoS.map { it.name }); rev++ }
+    fun target(): Bitmap = cur.bmp
+    private fun sync() { canUndo = undoS.isNotEmpty(); canRedo = redoS.isNotEmpty(); history.clear(); history.addAll(undoS.takeLast(60).map { it.name }); rev++ }
+    private fun bytes(q: ArrayDeque<Snap>) = q.sumOf { s -> s.pics.values.sumOf { it.allocationByteCount.toLong() } }
 
-    /** Remembers the layers about to change; [both] for size changes (crop, rotate, resize). */
+    /** Remembers the layers about to change; [both] for changes of every layer (crop, rotate, resize, merge). */
     fun push(name: String, both: Boolean = false) {
-        val b = both || active == 0; val p = both || active == 1
-        undoS.addLast(Snap(name, if (b) base.copy(Bitmap.Config.ARGB_8888, true) else null, if (p) paint.copy(Bitmap.Config.ARGB_8888, true) else null))
-        while (undoS.size > 10) undoS.removeFirst()
+        val ch = if (both) layers.toList() else listOf(cur)
+        undoS.addLast(Snap(name, layers.toList(), ch.associateWith { it.bmp.copy(Bitmap.Config.ARGB_8888, true) }, active))
+        val budget = Runtime.getRuntime().maxMemory() / 3
+        while (undoS.size > 300 || (undoS.size > 2 && bytes(undoS) > budget)) undoS.removeFirst()
         redoS.clear(); sync()
     }
+    /** a change of the layers themselves (added, removed, moved): only their order is kept */
+    fun pushOrder(name: String) { undoS.addLast(Snap(name, layers.toList(), emptyMap(), active)); while (undoS.size > 300) undoS.removeFirst(); redoS.clear(); sync() }
     private fun swap(from: ArrayDeque<Snap>, to: ArrayDeque<Snap>) {
         val s = from.removeLastOrNull() ?: return
-        to.addLast(Snap(s.name, if (s.base != null) base else null, if (s.paint != null) paint else null))
-        s.base?.let { base = it }; s.paint?.let { paint = it }
+        to.addLast(Snap(s.name, layers.toList(), s.pics.keys.associateWith { it.bmp }, active))
+        layers.clear(); layers.addAll(s.order); s.pics.forEach { (l, b) -> l.bmp = b }; active = s.act.coerceIn(0, layers.size - 1)
         sync()
     }
     fun undo() = swap(undoS, redoS)
     fun redo() = swap(redoS, undoS)
     fun bump() { rev++ }
 
-    fun setTarget(b: Bitmap) { if (active == 0) base = b.mut() else paint = b.mut(); rev++ }
-    fun setBoth(b: Bitmap, p: Bitmap) { base = b.mut(); paint = p.mut(); rev++ }
+    fun setTarget(b: Bitmap) { cur.bmp = b.mut(); rev++ }
+    /** every layer through [f] (a turn, a flip, a new size) */
+    fun mapAll(f: (Bitmap) -> Bitmap) { layers.forEach { it.bmp = f(it.bmp).mut() }; rev++ }
+    fun setBoth(b: Bitmap, p: Bitmap) { val keep = layers[0]; keep.bmp = b.mut(); val top = PLayer(layers.getOrNull(1)?.name ?: "Layer 1", p.mut()); layers.clear(); layers.add(keep); layers.add(top); active = 1; rev++ }
+
+    fun addLayer() { pushOrder("New layer"); made++; layers.add(active + 1, PLayer("Layer $made", Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888))); active += 1; rev++ }
+    fun duplicate() { pushOrder("Duplicate"); val l = cur; layers.add(active + 1, PLayer(l.name + " copy", l.bmp.copy(Bitmap.Config.ARGB_8888, true)).also { it.alpha = l.alpha }); active += 1; rev++ }
+    fun deleteLayer() {
+        if (layers.size <= 1) return
+        pushOrder("Delete layer"); layers.removeAt(active); active = (active - 1).coerceAtLeast(0); if (layers.size == 1) active = 0; rev++
+    }
+    fun moveLayer(dir: Int) {
+        val to = active + dir
+        if (to !in layers.indices) return
+        pushOrder(if (dir > 0) "Move up" else "Move down"); val l = layers.removeAt(active); layers.add(to, l); active = to; rev++
+    }
+    fun mergeDown() {
+        if (active <= 0) return
+        push("Merge down", true)
+        val top = cur; val below = layers[active - 1]
+        val out = below.bmp.copy(Bitmap.Config.ARGB_8888, true)
+        android.graphics.Canvas(out).drawBitmap(top.bmp, 0f, 0f, Paint().apply { alpha = (top.alpha * 255).toInt() })
+        below.bmp = out; layers.removeAt(active); active -= 1; rev++
+    }
 
     fun composite(opaque: Boolean = false): Bitmap {
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = android.graphics.Canvas(out)
         if (opaque) c.drawColor(android.graphics.Color.WHITE)
-        if (showBase) c.drawBitmap(base, 0f, 0f, null)
-        if (showPaint) c.drawBitmap(paint, 0f, 0f, Paint().apply { alpha = (paintAlpha * 255).toInt() })
+        layers.forEach { l -> if (l.visible) c.drawBitmap(l.bmp, 0f, 0f, Paint().apply { alpha = (l.alpha * 255).toInt() }) }
         return out
     }
 }
@@ -275,7 +314,7 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
         }
     }
     fun both(name: String, f: (Bitmap) -> Bitmap) {
-        d.push(name, true); d.setBoth(f(d.base), f(d.paint)); zoom = 1f; pan = Offset.Zero
+        d.push(name, true); d.mapAll(f); zoom = 1f; pan = Offset.Zero
     }
     fun applyAdj() {
         if (!adjOn) return
@@ -328,8 +367,7 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
     }
     fun pick(at: Offset) {
         val x = at.x.toInt(); val y = at.y.toInt(); if (x !in 0 until d.w || y !in 0 until d.h) return
-        val pp = d.paint.getPixel(x, y)
-        fg = Color(if (d.showPaint && (pp ushr 24) > 0) pp else d.base.getPixel(x, y)).copy(alpha = 1f)
+        fg = Color(d.composite(opaque = true).getPixel(x, y)).copy(alpha = 1f)
     }
     fun fill(at: Offset) {
         val x = at.x.toInt(); val y = at.y.toInt(); if (x !in 0 until d.w || y !in 0 until d.h) return
@@ -389,9 +427,13 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
             CrItem(tr("Crop", "Kırp"), "crop", enabled = crop != null) { applyCrop() },
         )),
         CrMenu(tr("Layer", "Katman"), listOf(
-            CrItem(tr("Background", "Arka plan"), "image", checked = d.active == 0) { d.active = 0 },
-            CrItem(tr("Layer 1", "Katman 1"), "layers", checked = d.active == 1) { d.active = 1 },
-            CrItem(tr("Merge Down", "Aşağı birleştir"), "layers") { d.push(tr("Merge", "Birleştir"), true); d.setBoth(d.composite(), Bitmap.createBitmap(d.w, d.h, Bitmap.Config.ARGB_8888)) },
+            CrItem(tr("New layer", "Yeni katman"), "plus") { d.addLayer() },
+            CrItem(tr("Duplicate layer", "Katmanı çoğalt"), "copy") { d.duplicate() },
+            CrItem(tr("Delete layer", "Katmanı sil"), "trash", enabled = d.layers.size > 1) { d.deleteLayer() },
+            CrItem(tr("Move up", "Yukarı taşı"), "arrow-up", enabled = d.active < d.layers.size - 1) { d.moveLayer(1) },
+            CrItem(tr("Move down", "Aşağı taşı"), "arrow-down", enabled = d.active > 0) { d.moveLayer(-1) },
+            CrItem(if (d.cur.visible) tr("Hide layer", "Katmanı gizle") else tr("Show layer", "Katmanı göster"), if (d.cur.visible) "eye-off" else "eye") { d.cur.visible = !d.cur.visible; d.bump() },
+            CrItem(tr("Merge Down", "Aşağı birleştir"), "layers", enabled = d.active > 0) { d.mergeDown() },
             CrItem(tr("Flatten Image", "Görüntüyü düzleştir"), "layers") { d.push(tr("Flatten", "Düzleştir"), true); d.setBoth(d.composite(opaque = true), Bitmap.createBitmap(d.w, d.h, Bitmap.Config.ARGB_8888)) },
         )),
         CrMenu(tr("Select", "Seç"), listOf(
@@ -431,20 +473,30 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
         }
     }
     val layersTab = CrTab("layers", tr("Layers", "Katmanlar")) {
-        listOf(1 to tr("Layer 1", "Katman 1"), 0 to tr("Background", "Arka plan")).forEach { (i, n) ->
-            val bm = if (i == 0) d.base else d.paint
-            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).clip(RoundedCornerShape(3.dp)).background(if (d.active == i) pal.sel else pal.field).clickable { d.active = i }.padding(6.dp),
+        // the tools of the layers: add, delete, up, down, merge
+        Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            CrBtn(pal, "plus", size = 32.dp) { d.addLayer() }
+            CrBtn(pal, "copy", size = 32.dp) { d.duplicate() }
+            CrBtn(pal, "arrow-up", size = 32.dp) { d.moveLayer(1) }
+            CrBtn(pal, "arrow-down", size = 32.dp) { d.moveLayer(-1) }
+            CrBtn(pal, "layers", size = 32.dp) { d.mergeDown() }
+            Spacer(Modifier.weight(1f))
+            CrBtn(pal, "trash", size = 32.dp) { d.deleteLayer() }
+        }
+        // the top layer first, as in PhotoCraft
+        for (i in d.layers.indices.reversed()) {
+            val l = d.layers[i]
+            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).clip(RoundedCornerShape(pal.round.coerceAtMost(8.dp))).background(if (d.active == i) pal.sel else pal.field).clickable { d.active = i; d.bump() }.padding(6.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                val vis = if (i == 0) d.showBase else d.showPaint
-                CrBtn(pal, if (vis) "eye" else "eye-off", size = 30.dp) { if (i == 0) d.showBase = !d.showBase else d.showPaint = !d.showPaint }
+                CrBtn(pal, if (l.visible) "eye" else "eye-off", size = 30.dp) { l.visible = !l.visible; d.bump() }
                 Box(Modifier.size(40.dp).background(Color.White).border(1.dp, pal.border)) {
-                    @Suppress("UNUSED_VARIABLE") val r = d.rev
+                    val bm = l.bmp
                     Image(remember(bm, d.rev) { Bitmap.createScaledBitmap(bm, 80, max(1, 80 * bm.height / max(1, bm.width)), true).asImageBitmap() }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                 }
-                Text(n, color = pal.text, fontSize = 13.sp, modifier = Modifier.padding(start = 10.dp).weight(1f))
+                Text(if (i == 0) tr("Background", "Arka plan") else l.name.replace("Layer", tr("Layer", "Katman")), color = pal.text, fontSize = 13.sp, maxLines = 1, modifier = Modifier.padding(start = 10.dp).weight(1f))
             }
         }
-        CrSlider(pal, tr("Layer 1 opacity", "Katman 1 opaklığı"), d.paintAlpha * 100, 0f..100f, { "${it.toInt()}%" }) { d.paintAlpha = it / 100f; d.bump() }
+        CrSlider(pal, tr("Opacity", "Opaklık"), d.cur.alpha * 100, 0f..100f, { "${it.toInt()}%" }) { d.cur.alpha = it / 100f; d.bump() }
     }
     val colorTab = CrTab("palette", tr("Color", "Renk")) {
         val hsv = remember(fg) { FloatArray(3).also { android.graphics.Color.colorToHSV(fg.toArgb(), it) } }
@@ -535,13 +587,13 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
                     CrText(pal, "1:1", icon = "square") { val s = min(d.w, d.h).toFloat(); crop = Offset((d.w - s) / 2, (d.h - s) / 2) to Offset((d.w + s) / 2, (d.h + s) / 2) }
                 }
                 "hand" -> { CrText(pal, "100%", icon = "zoom-in") { zoom = 1f; pan = Offset.Zero } }
-                else -> Text(tr("Layer: ", "Katman: ") + (if (d.active == 0) tr("Background", "Arka plan") else tr("Layer 1", "Katman 1")), color = pal.dim, fontSize = 12.sp)
+                else -> Text(tr("Layer: ", "Katman: ") + (if (d.active == 0) tr("Background", "Arka plan") else d.cur.name.replace("Layer", tr("Layer", "Katman"))), color = pal.dim, fontSize = 12.sp)
             }
             if (busy) CircularProgressIndicator(color = pal.accent, strokeWidth = 2.dp, modifier = Modifier.padding(start = 8.dp).size(18.dp))
         },
         // the dock as in PhotoCraft's Essentials: Color | Swatches, Properties | Adjustments, History, Layers
         groups = listOf(listOf(colorTab, swatchTab), listOf(adjTab, fxTab), listOf(histTab), listOf(layersTab)),
-        status = "${(zoom * 100).toInt()}%  ·  ${d.w} × ${d.h} px  ·  " + (if (d.active == 0) tr("Background", "Arka plan") else tr("Layer 1", "Katman 1")),
+        status = "${(zoom * 100).toInt()}%  ·  ${d.w} × ${d.h} px  ·  " + (if (d.active == 0) tr("Background", "Arka plan") else d.cur.name.replace("Layer", tr("Layer", "Katman"))),
     ) {
         fun geo(cw: Float, ch: Float): Pair<Offset, Float> {
             val s = min(cw / d.w, ch / d.h) * .92f * zoom
@@ -605,8 +657,7 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
                 cy++ }
             translate(o.x, o.y) {
                 scale(s, pivot = Offset.Zero) {
-                    if (d.showBase) drawImage(d.base.asImageBitmap(), if (d.active == 0) moveBy else Offset.Zero, colorFilter = adjFilter)
-                    if (d.showPaint) drawImage(d.paint.asImageBitmap(), if (d.active == 1) moveBy else Offset.Zero, alpha = d.paintAlpha)
+                    d.layers.forEachIndexed { li, l -> if (l.visible) drawImage(l.bmp.asImageBitmap(), if (d.active == li) moveBy else Offset.Zero, alpha = l.alpha, colorFilter = if (li == 0) adjFilter else null) }
                     val col = fg.copy(alpha = opacity)
                     if (pts.isNotEmpty()) when (tool) {
                         "brush", "eraser" -> {
