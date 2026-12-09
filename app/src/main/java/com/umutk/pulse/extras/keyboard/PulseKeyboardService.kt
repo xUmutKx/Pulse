@@ -629,8 +629,9 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             job?.cancel()
             job = scope.launch {
                 // (a burst of changes, e.g. while the notification panel is open and apps write their files, is looked at once after it calms down)
-                delay(150)
-                checkShot()
+                // the first look comes at once for every kind (a download that has just finished shows in the bar the moment it lands)
+                delay(60)
+                checkShot(); checkVideo(); checkFile()
                 delay(250)
                 refreshClipItems()
                 checkShot(); checkVideo(); checkFile()
@@ -804,7 +805,13 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     }
 
     /** A video that has just landed in the Download folder (finished in the last minute) goes to the right slot of the bar, as a picture with a play mark. */
-    private suspend fun checkVideo() {
+    /** On opening: screenshots, and files and videos too (one downloaded while the keyboard was closed used to wait for the next change on the phone), again while a download is finishing. */
+    private var openLook: kotlinx.coroutines.Job? = null
+    private fun lookOnOpen() {
+        openLook?.cancel()
+        openLook = scope.launch { runCatching { checkShot(fromStart = true) }; runCatching { checkVideo(180) }; runCatching { checkFile(180) }; delay(600); runCatching { checkVideo(180) }; runCatching { checkFile(180) }; delay(1800); runCatching { checkFile(180) } }
+    }
+    private suspend fun checkVideo(maxAge: Int = 60) {
         if (st.incognito) return
         val perm = if (android.os.Build.VERSION.SDK_INT >= 33) android.Manifest.permission.READ_MEDIA_VIDEO else android.Manifest.permission.READ_EXTERNAL_STORAGE
         if (checkSelfPermission(perm) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
@@ -824,7 +831,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                         val id = c.getLong(0); val path = c.getString(1).orEmpty()
                         // finished in the last minute (a download is written for a long time: its last change is when it was done), in a Download folder, not offered before
                         val age = System.currentTimeMillis() / 1000 - c.getLong(2)
-                        if (id !in videosTaken && age in 0..60 && (path.contains("/download", true) || path.contains("/dcim/", true) || path.contains("/camera/", true)) && java.io.File(path).length() > 0) out = Triple(id, path, c.getString(3) ?: "video/mp4")
+                        if (id !in videosTaken && age in 0..maxAge && (path.contains("/download", true) || path.contains("/dcim/", true) || path.contains("/camera/", true)) && java.io.File(path).length() > 0) out = Triple(id, path, c.getString(3) ?: "video/mp4")
                     }
                 }
                 out
@@ -850,7 +857,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     private val filesTaken = LinkedHashSet<Long>()
 
     /** Any other file just downloaded (a PDF, an archive, a document, an APK) waits in the right slot too, for a chat that takes files. */
-    private suspend fun checkFile() {
+    private suspend fun checkFile(maxAge: Int = 60) {
         if (st.incognito || android.os.Build.VERSION.SDK_INT < 29) return
         val hit = withContext(Dispatchers.IO) {
             // the whole file list first (a file made in any folder), the Downloads list when the phone does not show that one
@@ -869,7 +876,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                         val age = System.currentTimeMillis() / 1000 - maxOf(c.getLong(2), c.getLong(6))
                         // pictures and videos have their own lookups; half-written downloads and Pulse's own temporary files are left alone
                         val partial = name.startsWith(".") || name.startsWith("temp_") || listOf(".part", ".crdownload", ".tmp", ".pending").any { name.endsWith(it, true) }
-                        if (id !in filesTaken && age in 0..60 && !partial && !mime.startsWith("image/") && !mime.startsWith("video/") && c.getLong(5) > 0 && java.io.File(path).isFile) out = Triple(id, path, mime)
+                        if (id !in filesTaken && age in 0..maxAge && !partial && !mime.startsWith("image/") && !mime.startsWith("video/") && c.getLong(5) > 0 && java.io.File(path).isFile) out = Triple(id, path, mime)
                     }
                 }
                 out
@@ -1188,7 +1195,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         runCatching { KeyboardPrefs.saverOn = (getSystemService(POWER_SERVICE) as android.os.PowerManager).isPowerSaveMode }
         runCatching { takeClip(true) }
         // a screenshot or download made a moment before the keyboard came up is offered too
-        scope.launch { runCatching { checkShot(fromStart = true) } }
+        lookOnOpen()
         super.onStartInputView(info, restarting)
         applyCutout()
         // a hardware keyboard: the screen keyboard still comes up, as its suggestion bar only
@@ -1326,7 +1333,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         kotlin.concurrent.thread(name = "cts-a11y", isDaemon = true) { runCatching { com.umutk.pulse.extras.cts.CtsSystem.ensureHold(applicationContext) } }
         startShotWatch()
         // a screenshot taken in another app while this keyboard was away is offered the moment it comes back
-        scope.launch { runCatching { checkShot(fromStart = true) } }
+        lookOnOpen()
         kbOpenAt = SystemClock.uptimeMillis()
         // a picture still waiting is looked at again from the moment the keyboard is up
         if ((shotItem != null || shotVideo != null) && !shotPinned) { shotExpiry.removeCallbacks(shotExpire); shotExpiry.postDelayed(shotExpire, 15_000L) }
