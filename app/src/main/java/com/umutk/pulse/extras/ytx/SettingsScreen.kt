@@ -986,6 +986,15 @@ private fun GeneralModificationContent(context: Context) {
             onClick = { showShortsQualityDialog = true },
         )
 
+        HorizontalDivider(color = c.onSurface.copy(alpha = 0.08f))
+
+        SettingsSwitchRow(
+            title = com.umutk.pulse.tr("Light playback", "Hafif oynatma"),
+            subtitle = com.umutk.pulse.tr("H.264 up to 1080p30, less heat and lag", "1080p30'a kadar H.264, daha az ısınma ve kasma"),
+            checked = QualityPreference.light,
+            onCheckedChange = { QualityPreference.updateLight(it) },
+        )
+
         HorizontalDivider(color = c.onSurface.copy(alpha = 0.08f), modifier = Modifier.padding(vertical = 8.dp))
 
         Text(

@@ -698,6 +698,15 @@ object QualityPreference {
     var specificShortsHeight by mutableStateOf<Int?>(null)
         private set
 
+    /** Light playback: H.264 only, at most 1080p and 30 fps, so a weak phone plays without heating up or stalling the rest. */
+    var light by mutableStateOf(false)
+        private set
+
+    fun updateLight(on: Boolean) {
+        light = on
+        prefs?.edit()?.putBoolean("light_playback", on)?.apply()
+    }
+
     val videoQualityDisplay: String
         get() = when (videoQualityMode) {
             PlaybackQualityMode.SPECIFIC -> specificVideoHeight?.let { "${it}p (${I18n.t("always", "Always")})" } ?: I18n.t("specific", "Specific")
@@ -718,6 +727,7 @@ object QualityPreference {
         shortsQualityMode = PlaybackQualityMode.fromKey(prefs?.getString(KEY_SHORTS_MODE, "AUTO"))
         specificVideoHeight = prefs?.getInt(KEY_SPECIFIC_VIDEO, 0)?.takeIf { it > 0 }
         specificShortsHeight = prefs?.getInt(KEY_SPECIFIC_SHORTS, 0)?.takeIf { it > 0 }
+        light = prefs?.getBoolean("light_playback", false) ?: false
     }
 
     fun set(value: Int?, preferHdr: Boolean = hdr) {
@@ -844,8 +854,11 @@ object StreamSelection {
             .filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP && it.height > 0 }
         // only what the phone decodes in hardware: AV1 or VP9 decoded in software keeps the processor busy (a phone without an AV1 chip played AV1 at three times
         // the CPU of the YouTube app, which picks H.264 or VP9 there)
-        val hw = all.filter { HwDecode.ok(it.codec) }.ifEmpty { all }
-        if (allowHdr) return hw
+        val hw0 = all.filter { HwDecode.ok(it.codec) }.ifEmpty { all }
+        // light playback: the cheapest decode the phone has (H.264, up to 1080p30), the newer codecs only when nothing else is there
+        val hw = if (QualityPreference.light) hw0.filter { it.codec.orEmpty().startsWith("avc") && it.height <= 1080 && it.fps <= 30 }
+            .ifEmpty { hw0.filter { it.codec.orEmpty().startsWith("avc") } }.ifEmpty { hw0 } else hw0
+        if (allowHdr && !QualityPreference.light) return hw
         val sdr = hw.filterNot(HdrSupport::isHdrCodec)
         return sdr.ifEmpty { hw }
     }
