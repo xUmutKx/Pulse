@@ -427,6 +427,8 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
                     if (words.isNotBlank()) {
                         val tr = turkish
                         val ctxLine = buildString {
+                            // ask for the meaning, never the text back: a summary of what it says and what to do
+                            append(if (tr) "\n\nBu metni tekrar yazma; ne anlama geldiğini kısaca açıkla ve ne yapmam gerektiğini söyle." else "\n\nDo not repeat the text; briefly explain what it means and what I should do.")
                             if (words.isNotBlank()) append(if (tr) "\n\nResimdeki yazı: " else "\n\nText in the picture: ").append(words)
                             if (titles.isNotBlank()) append(if (tr) "\n\nResim şunlara benziyor: " else "\n\nThe picture looks like: ").append(titles)
                         }
