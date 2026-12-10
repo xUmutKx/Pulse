@@ -149,6 +149,11 @@ private fun rememberLocation(gps: Boolean = true): Location? {
         }
         onDispose { runCatching { lm.removeUpdates(l) } }
     }
+    // no fix 5 s after opening (location off or no signal yet): the place picked in Weather stands in, if there is one; a real fix replaces it
+    LaunchedEffect(granted) {
+        kotlinx.coroutines.delay(5000)
+        if (loc == null) com.umutk.pulse.extras.weather.WeatherStore.savedPlace(c)?.let { pl -> loc = Location("weather").apply { latitude = pl.lat; longitude = pl.lon; time = System.currentTimeMillis() } }
+    }
     return loc
 }
 

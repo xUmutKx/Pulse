@@ -6,7 +6,7 @@ Status: TODO · WIP · DONE (verified how) · BLOCKED (why) · UNVERIFIED (needs
 ## A — App tasks
 | # | Task | Status |
 |---|------|--------|
-| A1 | Toolkit: Quick Settings tiles for the new toolkit items; weather "waiting for location": when location turns on wait 5 s, then use the chosen location if any, else keep waiting | TODO |
+| A1 | Toolkit: Quick Settings tiles for the new toolkit items; weather "waiting for location": when location turns on wait 5 s, then use the chosen location if any, else keep waiting | DONE (code; compile via CI) |
 | A2 | Files landscape (phone): cramped, only the 3-dot row at top, stray item at top-left; no previews in landscape | TODO |
 | A3 | Floating keyboard: keys must reach the app behind (WASD in PC games etc.) | TODO |
 | A4 | Search from the quick panel: open floating search, results shown then fade; quick-panel search finds nothing now; add toolkit items (satellites, measurements, altitude…) to search; world map zoomable | TODO |

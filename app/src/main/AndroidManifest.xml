@@ -1185,6 +1185,42 @@
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
             <meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="true" />
         </service>
+        <service android:name=".AltimeterTile" android:exported="true" android:label="Altimeter" android:icon="@drawable/ic_qs_altimeter"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <service android:name=".MagnetometerTile" android:exported="true" android:label="Magnetometer" android:icon="@drawable/ic_qs_magnet"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <service android:name=".ClinometerTile" android:exported="true" android:label="Clinometer" android:icon="@drawable/ic_qs_clino"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <service android:name=".ToneTile" android:exported="true" android:label="Tone generator" android:icon="@drawable/ic_qs_tone"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <service android:name=".SoundMeterTile" android:exported="true" android:label="Sound meter" android:icon="@drawable/ic_qs_decibel"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <service android:name=".GnssTile" android:exported="true" android:label="GNSS sky" android:icon="@drawable/ic_qs_satellite"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <service android:name=".SunPathTile" android:exported="true" android:label="Sun path" android:icon="@drawable/ic_qs_sun"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <service android:name=".TidesTile" android:exported="true" android:label="Tides" android:icon="@drawable/ic_qs_tide"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <service android:name=".EarthTile" android:exported="true" android:label="Earth" android:icon="@drawable/ic_qs_globe"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
         <service android:name=".CompassTile" android:exported="true" android:label="Compass" android:icon="@drawable/ic_qs_compass"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
