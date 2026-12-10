@@ -159,8 +159,9 @@ object TileActions {
     fun setRotation(c: Context, r: Int, onDone: (Boolean) -> Unit = {}): Boolean {
         val app = c.applicationContext
         if (r < 0) { RotationHold.stop(app); return putSystem(app, "accelerometer_rotation", 1, onDone) }
-        // the chosen angle is held: an app or the system turning the screen is turned back (an invisible overlay asks for this angle)
-        RotationHold.start(app, r)
+        // a plain rotation lock, as the system's own: no overlay (it showed "Pulse is displaying over other apps" and forced every app),
+        // an app that asks for its own orientation keeps it and the lock comes back after it
+        RotationHold.stop(app)
         // pick the angle first, then lock: the lock alone would freeze whatever the screen shows now
         return putSystem(app, "user_rotation", r) { ok -> if (ok) putSystem(app, "accelerometer_rotation", 0, onDone) else onDone(false) }
     }

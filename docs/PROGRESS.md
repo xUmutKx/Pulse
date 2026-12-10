@@ -47,9 +47,9 @@ Status: TODO · WIP · DONE (verified how) · BLOCKED (why) · UNVERIFIED (needs
 | A36 | Food menu: image search only food/drink; university logo in the notification | TODO |
 | A37 | Music player and browser use Thorium WebView when installed | TODO |
 | A38 | App drawer: no + button; drag to home/folder works without searching; home long-press remove → uninstall prompt | TODO |
-| A39 | "Pulse displaying over other apps" + rotation lock bug; normal rotation; long-press = auto | TODO |
+| A39 | "Pulse displaying over other apps" + rotation lock bug; normal rotation; long-press = auto | DONE (code; fixed angle is a plain system lock, no overlay; holding the tile = auto) |
 | A40 | Keyboard: "28 °" → "28°" (no space before °) | DONE (code) |
-| A41 | Settings: screen rotation not forced | TODO |
+| A41 | Settings: screen rotation not forced | DONE (code; same fix: Pulse no longer forces the angle on apps) |
 | A42 | Files: storage size computed in the background when closed | TODO |
 | A43 | Office: the whole collapsed row opens it, not only the arrow | DONE (code; the whole top strip and a pull-down bring the hidden bar back) |
 | A44 | Supernova: hidden apps also hidden from search | DONE (code; holding Hide also hides the app from search) |

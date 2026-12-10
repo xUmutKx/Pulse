@@ -237,6 +237,14 @@ open class MainActivity : ComponentActivity() {
                     if (!resumedOnce) finish()
                     return
                 }
+                // long press on the rotation tile: back to automatic rotation, nothing opens
+                if (it.className.endsWith(".RotationTile")) {
+                    com.umutk.pulse.features.TileActions.setRotation(this, -1)
+                    runCatching { android.service.quicksettings.TileService.requestListeningState(this, it) }
+                    com.umutk.pulse.features.FunTools.reopenQuickPanel(this)
+                    if (!resumedOnce) finish()
+                    return
+                }
                 if (it.className.endsWith("ScreenRecTile")) {
                     // long press on the screenshot / record tile: the video recorder
                     startActivity(Intent(this, com.umutk.pulse.extras.screenrec.ScreenRecActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
