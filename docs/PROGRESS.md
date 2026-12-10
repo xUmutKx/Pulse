@@ -31,11 +31,11 @@ Status: TODO · WIP · DONE (verified how) · BLOCKED (why) · UNVERIFIED (needs
 | A23 | Pulse file picker for every picker intent (browser too) | TODO |
 | A24 | Launcher right-click: no icon shrink; Properties last; shortcut files: icon row cut/copy/paste/rename at top; Properties can change the icon | TODO |
 | A25 | "Htz" video playback too heavy → lighter playback path | TODO |
-| A26 | Keyboard landscape: camera-cutout side black and both sides equal | TODO |
+| A26 | Keyboard landscape: camera-cutout side black and both sides equal | DONE (code; side strips painted black, equal both sides) |
 | A27 | Keyboard suggestions landscape: by width (tablet 8, phone ≥4); side panels have a hide/show button | DONE (code; bar shows extra words by width, side tools fold to a chevron edge) |
 | A28 | Music player YouTube: top text "YouTube Music"; theme/top buttons don't open their pages | TODO |
 | A29 | Bug reporter build opens Files: bottom-right + blocks; 3-dot icon at top-right; AMOLED black | TODO |
-| A30 | Tablet portrait keyboard: just the keyboard; landscape side panels slide; numpad arrow row; portrait qwerty fixed; number keys; "floating keyboard" in 3-dot | TODO |
+| A30 | Tablet portrait keyboard: just the keyboard; landscape side panels slide; numpad arrow row; portrait qwerty fixed; number keys; "floating keyboard" in 3-dot | PARTIAL (code: side tools only in landscape, foldable; Floating keyboard in ⋮ menu. Portrait qwerty and numpad arrow row need the device to see) |
 | A31 | Toolkit: hide/show hidden items; fewer items by merging (System overview: CPU, battery…); QS tiles separate | TODO |
 | A32 | CTS: selecting text shows copy directly (also on photos) | TODO |
 | A33 | CTS: phone numbers no special popup; selection menu instead | TODO |

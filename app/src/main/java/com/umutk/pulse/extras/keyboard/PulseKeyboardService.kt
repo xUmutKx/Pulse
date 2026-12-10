@@ -1030,7 +1030,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 // the camera's side sideways: both sides keep the same room (the keys stay centred), and that room is painted in the keyboard's colour (see paintRoot);
                 // the room comes from the display's cut-out for the screen's turn, so it is right from the first frame and does not drop while the keyboard opens or closes
                 val side = cutoutSide(maxOf(c.left, c.right))
-                v.setPadding(side, 0, side, maxOf(c.bottom, home))
+                v.setPadding(side, 0, side, maxOf(c.bottom, home)); v.background?.invalidateSelf()
                 insets
             }
             setViewTreeLifecycleOwner(o); setViewTreeSavedStateRegistryOwner(o)
@@ -1064,7 +1064,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     private fun applyCutout() {
         val r = kbRoot ?: return
         val side = cutoutSide()
-        if (r.paddingLeft != side || r.paddingRight != side) r.setPadding(side, 0, side, r.paddingBottom)
+        if (r.paddingLeft != side || r.paddingRight != side) { r.setPadding(side, 0, side, r.paddingBottom); r.background?.invalidateSelf() }
     }
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
@@ -1074,7 +1074,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
 
     /** The room left at the sides (the camera's cut-out sideways) and under the keys takes the keyboard's own colour instead of showing through. */
     internal fun paintRoot(bg: Int?) {
-        kbRoot?.let { r -> if (bg == null) r.background = null else r.setBackgroundColor(bg) }
+        // sideways, the camera's strips at the left and the right are pure black (the same width at both sides), the rest the keyboard's colour
+        kbRoot?.let { r -> if (bg == null) r.background = null else if ((r.background as? SideStripes)?.color != bg) r.background = SideStripes(bg, r) }
         // the system's own strip under the keys (the navigation bar of the keyboard's window) takes the board's colour too, fully opaque: in AMOLED it is pure black,
         // not the grey scrim the system lays over a see-through bar
         if (bg != null && bg != lastNavPaint) runCatching {
@@ -2956,6 +2957,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             }
             "theme" -> { val l = KeyboardThemes.ids; KeyboardPrefs.theme = l[(l.indexOf(KeyboardPrefs.theme) + 1).mod(l.size)]; KeyboardPrefs.save(this) }
             "incognito" -> st.incognito = !st.incognito
+            // the keyboard floats (or docks again) for as long as it is open; the saved choice in the settings stays as it was
+            "float" -> { st.panel = "keys"; KeyboardPrefs.floatSession = !KeyboardPrefs.floatSession; kbRoot?.requestLayout() }
             "keyPreview" -> { KeyboardPrefs.keyPopups = !KeyboardPrefs.keyPopups; runCatching { KeyboardPrefs.save(this) } }
             "autocorrect" -> { KeyboardPrefs.autocorrect = !KeyboardPrefs.autocorrect; KeyboardPrefs.save(this) }
             "aifix" -> { st.panel = "keys"; aiFix() }
@@ -4259,3 +4262,21 @@ private val TERM_CMDS = listOf("ls", "cd", "cp", "mv", "rm", "mkdir", "rmdir", "
  * updates while the keyboard works) can change between two comparisons: the sort then stops with "Comparison method violates its general contract".
  */
 private fun <T> List<T>.sortedByKeyOnce(key: (T) -> Float): List<T> = map { it to key(it).let { k -> if (k.isNaN()) -1e9f else k } }.sortedByDescending { it.second }.map { it.first }
+
+/** The keyboard root's background: its own colour, with the side room of the camera's cut-out (the view's left and right padding) painted black. */
+private class SideStripes(val color: Int, private val v: android.view.View) : android.graphics.drawable.Drawable() {
+    private val p = android.graphics.Paint()
+    override fun draw(canvas: android.graphics.Canvas) {
+        val b = bounds
+        p.color = color; canvas.drawRect(b, p)
+        val l = v.paddingLeft; val r = v.paddingRight
+        if (l > 0 || r > 0) {
+            p.color = android.graphics.Color.BLACK
+            if (l > 0) canvas.drawRect(b.left.toFloat(), b.top.toFloat(), (b.left + l).toFloat(), b.bottom.toFloat(), p)
+            if (r > 0) canvas.drawRect((b.right - r).toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat(), p)
+        }
+    }
+    override fun setAlpha(alpha: Int) {}
+    override fun setColorFilter(cf: android.graphics.ColorFilter?) {}
+    @Deprecated("Deprecated in Java") override fun getOpacity() = android.graphics.PixelFormat.OPAQUE
+}

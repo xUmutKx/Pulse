@@ -508,6 +508,8 @@ object KeyboardPrefs {
             toolbarItems = tb.joinToString(",")
             p.edit().putBoolean("menuClean12", true).putString("menuItems", menuItems).putString("toolbarItems", toolbarItems).apply()
         }
+        // Floating keyboard comes back into the ⋮ menu (after Resize), once: it floats this keyboard for the time it is open
+        if (!p.getBoolean("floatMenu16", false)) { val mn = menuItems.split(',').filter { it.isNotBlank() }.toMutableList(); if ("float" !in mn) mn.add(minOf(mn.indexOf("resize") + 1, mn.size).coerceAtLeast(0), "float"); menuItems = mn.joinToString(","); p.edit().putBoolean("floatMenu16", true).putString("menuItems", menuItems).apply() }
         // the password manager (passwords) has its place in the ⋮ menu, once (it was only on the 3 key of the number pad)
         if (!p.getBoolean("vaultMenu14", false)) { val mn = menuItems.split(',').filter { it.isNotBlank() }.toMutableList(); if ("vault" !in mn) mn.add(minOf(mn.indexOf("clip") + 1, mn.size).coerceAtLeast(0), "vault"); menuItems = mn.joinToString(","); p.edit().putBoolean("vaultMenu14", true).putString("menuItems", menuItems).apply() }
         // once: the Dictionary, Calculator and Convert tiles join the menu (they are tools of WM Keyboard); the hybrid correction (WM Keyboard's engine beside Pulse's) is on from now on
