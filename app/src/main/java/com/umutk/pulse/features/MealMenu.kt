@@ -104,6 +104,7 @@ object MealMenu {
         if (u.isEmpty()) return@withContext emptyList()
         val html = get(u)
         site(c, html, u)
+        runCatching { keepLogo(c, html, u) }
         var days = parse(html, school(c))
         if (days.isEmpty()) {
             // the menu is often one link further: "Yemek listesi", "Menü", an iframe
@@ -390,6 +391,28 @@ object MealMenu {
         return tr("$enW, ${enMonths[m - 1].replaceFirstChar { it.uppercase() }} $dd", "$dd ${trMonths[m - 1].replaceFirstChar { it.titlecase(java.util.Locale("tr")) }} $trW")
     }
 
+    /** The school's own logo (the page's touch icon or favicon, from the menu's own site), kept as a file for the notification. */
+    private fun logoFile(c: Context) = java.io.File(c.filesDir, "meal_logo.png")
+    private fun keepLogo(c: Context, html: String, page: String) {
+        val f = logoFile(c)
+        if (f.isFile && System.currentTimeMillis() - f.lastModified() < 7L * 86_400_000L) return
+        val base = java.net.URL(page)
+        val links = Regex("""<link[^>]+rel=["'][^"']*(apple-touch-icon|icon)[^"']*["'][^>]*>""", RegexOption.IGNORE_CASE).findAll(html)
+            .mapNotNull { Regex("""href=["']([^"']+)["']""").find(it.value)?.groupValues?.get(1) }.toList()
+        val tries = links.sortedByDescending { it.contains("apple") || it.contains("192") || it.contains("180") } + listOf("/apple-touch-icon.png", "/favicon.ico")
+        for (t in tries) {
+            val bmp = runCatching {
+                val u = java.net.URL(base, t).toString()
+                val body = http.newCall(okhttp3.Request.Builder().url(u).header("User-Agent", UA).build()).execute().use { r -> if (r.isSuccessful) r.body?.bytes() else null }
+                body?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }
+            }.getOrNull() ?: continue
+            if (bmp.width < 16) continue
+            f.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+            return
+        }
+    }
+    private fun logo(c: Context): android.graphics.Bitmap? = logoFile(c).takeIf { it.isFile }?.let { android.graphics.BitmapFactory.decodeFile(it.absolutePath) }
+
     // ---- a picture for each dish (DuckDuckGo images, Bing when it refuses), kept by name ----
     private val picMem = java.util.concurrent.ConcurrentHashMap<String, String>()
     // one search at a time: many at once (a whole week) made the image search refuse the later days
@@ -402,6 +425,9 @@ object MealMenu {
         return drinkWords.map { it.trim() }.any { w -> if (' ' in w) d.contains(w) else words.any { t -> if (w.length <= 3) t == w || t == w + "yu" else t.startsWith(w) } }
     }
 
+    private val notFoodWords = Regex("logo|icon|ikon|vector|vektör|clipart|cartoon|çizim|illustration|drawing|store|market|\\.svg|font", RegexOption.IGNORE_CASE)
+    private fun notFood(s: String) = notFoodWords.containsMatchIn(s)
+
     suspend fun picture(c: Context, dish: String): String? = withContext(Dispatchers.IO) {
         val k = dish.lowercase()
         picMem[k]?.let { return@withContext it.ifEmpty { null } }
@@ -412,7 +438,8 @@ object MealMenu {
         }
         picLock.withLock {
             picMem[k]?.let { return@withLock it.ifEmpty { null } }
-            val q = URLEncoder.encode(if (isDrink(dish)) "$dish içecek bardak" else "$dish yemek", "UTF-8")
+            // only food and drink: the dish on a plate (a drink in a glass), never logos, drawings or shops
+            val q = URLEncoder.encode(if (isDrink(dish)) "$dish içecek bardak -logo -vektör" else "$dish yemeği tabak -logo -vektör -çizim", "UTF-8")
             var img: String? = null
             var answered = false
             repeat(2) { n ->
@@ -423,7 +450,8 @@ object MealMenu {
                 img = runCatching {
                     val a = JSONObject(get("https://duckduckgo.com/i.js?l=tr-tr&o=json&q=$q&vqd=$vqd&f=,,,&p=1", "https://duckduckgo.com/")).getJSONArray("results")
                     answered = true
-                    (0 until minOf(a.length(), 6)).map { a.getJSONObject(it).optString("thumbnail") }.firstOrNull { it.startsWith("http") }
+                    (0 until minOf(a.length(), 12)).map { a.getJSONObject(it) }
+                        .firstOrNull { o -> o.optString("thumbnail").startsWith("http") && !notFood(o.optString("title") + " " + o.optString("image")) }?.optString("thumbnail")
                 }.getOrNull()
             }
             if (img == null) img = runCatching {
@@ -528,7 +556,7 @@ object MealMenu {
         val body = d.dishes.joinToString("\n") { "• " + it.name + (if (it.note.isNotEmpty()) " (${it.note})" else "") }
         val n = NotificationCompat.Builder(c, CH).setSmallIcon(android.R.drawable.ic_menu_agenda)
             .setContentTitle(tr("Menu", "Yemek") + " · " + dayTitle(d)).setContentText(d.dishes.joinToString(", ") { it.name })
-            .setStyle(NotificationCompat.BigTextStyle().bigText(body)).setAutoCancel(true).apply { if (tap != null) setContentIntent(tap) }.build()
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body)).setAutoCancel(true).apply { logo(c)?.let { setLargeIcon(it) } }.apply { if (tap != null) setContentIntent(tap) }.build()
         try { NotificationManagerCompat.from(c).notify(4417, n) } catch (_: SecurityException) { }
     }
 }
