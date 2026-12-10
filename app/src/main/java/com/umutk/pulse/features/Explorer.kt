@@ -2594,9 +2594,16 @@ private fun exStorage(top: File): Pair<Long, Long> = runCatching {
 private fun exTrash(top: File, files: List<File>): ExUndo? {
     val trash = com.umutk.pulse.PulseDirs.trash().apply { mkdirs() }
     val stamp = System.currentTimeMillis()
+    // the moves are recorded in one write; files that cannot be moved are deleted side by side afterwards
+    val failed = java.util.Collections.synchronizedList(ArrayList<File>())
     val moves = files.mapIndexedNotNull { i, f ->
         val t = File(trash, "$stamp-$i-${f.name}")
-        if (f.renameTo(t)) { RecycleBin.remember(t, f); (t to f) } else { f.deleteRecursively(); null }
+        if (f.renameTo(t)) (t to f) else { failed += f; null }
+    }
+    RecycleBin.rememberAll(moves)
+    if (failed.isNotEmpty()) {
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(6)
+        try { failed.map { f -> pool.submit { f.deleteRecursively() } }.forEach { runCatching { it.get() } } } finally { pool.shutdown() }
     }
     return if (moves.isEmpty()) null else ExUndo(moves)
 }

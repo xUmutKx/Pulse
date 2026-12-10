@@ -1,5 +1,8 @@
 # PROGRESS — TASKS.md (2026-12-10)
 
+Source list: docs/TASKS.md (the owner's original requests, verbatim). Another agent continues from the first TODO row below, in order: A tasks, then V (VoxelCraft, assets/mega/mega.html), then D (Drift 3D). Mark each row DONE/PARTIAL/BLOCKED with how it was checked.
+
+
 Order: app fixes (A) → VoxelCraft (V) → CyberDrift/Drift 3D (D).
 Status: TODO · WIP · DONE (verified how) · BLOCKED (why) · UNVERIFIED (needs device)
 
@@ -18,7 +21,7 @@ Status: TODO · WIP · DONE (verified how) · BLOCKED (why) · UNVERIFIED (needs
 | A10 | Tablet landscape keyboard: notes panel (instead of calculator) opened directly, S Pen drawing, scrolling; side numpad; top gaps fixed; side items switchable in settings with preview; toolkit items (dice, compass…) in keyboard 3-dot menu | TODO |
 | A11 | Launcher: swipe settings in the drawer pencil menu; long-press menu too long → move to settings; long-press on a setting shows what it is | TODO |
 | A12 | Supernova: default icon shape = Samsung's rounder squircle | DONE (code; new One UI superellipse shape, default for new setups) |
-| A13 | Files: deleting many files is slow → batch delete | TODO |
+| A13 | Files: deleting many files is slow → batch delete | DONE (code; deletes run 6 side by side, bin records written once) |
 | A14 | YTX, CTS, Good Lock-style device manager, browser: round icons with 2–3 colours | TODO |
 | A15 | YTX: partial download (rest of the video, or a custom range) | TODO |
 | A16 | YTX: lyrics of YT songs are kept after closing → delete them | TODO |

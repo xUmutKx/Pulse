@@ -49,6 +49,12 @@ object RecycleBin {
         runCatching { dir().mkdirs(); origins().appendText("${trashed.name}\t${original.absolutePath}\n") }
     }
 
+    /** Records many at once (one write for a whole selection). */
+    fun rememberAll(moves: List<Pair<File, File>>) {
+        if (moves.isEmpty()) return
+        runCatching { dir().mkdirs(); origins().appendText(moves.joinToString("") { (t, f) -> "${t.name}\t${f.absolutePath}\n" }) }
+    }
+
     /** Moves a file or folder into the bin and remembers where it was (a file that cannot be moved is copied there first, so it can still be restored). False when it could not be saved. */
     fun trash(f: File): Boolean = runCatching {
         val d = dir().apply { mkdirs() }

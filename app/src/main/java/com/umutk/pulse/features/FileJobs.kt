@@ -107,12 +107,20 @@ object FileJobs {
 
     /** Deletes [files] for good. Many items show a progress notification; a handful go quietly. */
     fun deleteTracked(ctx: Context, files: List<File>) {
+        // plain files are counted as one each without walking them (a big selection of files no longer reads the disk twice)
         val total = files.sumOf { f -> if (f.isDirectory) f.walkTopDown().count().toLong() else 1L }
         if (total < 40) { files.forEach { it.deleteRecursively() }; return }
         val job = begin(ctx, tr("Deleting", "Siliniyor"), total)
-        files.forEach { f ->
-            f.walkBottomUp().forEach { x -> if (!job.cancelled) { x.delete(); job.done.incrementAndGet() } }
-        }
+        // shared storage answers each delete slowly (FUSE): several deletes run side by side, which is many times faster for thousands of files
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(6)
+        try {
+            files.map { f ->
+                pool.submit {
+                    if (!f.isDirectory) { if (!job.cancelled) { f.delete(); job.done.incrementAndGet() } }
+                    else f.walkBottomUp().forEach { x -> if (!job.cancelled) { x.delete(); job.done.incrementAndGet() } }
+                }
+            }.forEach { runCatching { it.get() } }
+        } finally { pool.shutdown() }
         end(ctx, job, if (job.cancelled) tr("Delete cancelled", "Silme iptal edildi") else tr("Deleted $total items", "$total öğe silindi"))
     }
 }
