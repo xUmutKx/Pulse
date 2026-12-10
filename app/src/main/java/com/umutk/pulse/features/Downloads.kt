@@ -501,7 +501,10 @@ object Downloads {
             val dir = into?.also { it.mkdirs() } ?: File(dirPath)
             // a link of the local Stremio server ends in the file's number in the torrent ("…/64"): it is named after the torrent and the number at first, and takes the real
             // name once the server has answered (asked then, not before: the start must not wait for it)
-            val name = fixedName?.let { cleanName(it) } ?: magnetName(url) ?: streamFallbackName(url) ?: cleanName(Uri.parse(url).lastPathSegment)?.let { if (isHlsUrl(url)) it.replace(Regex("(?i)\\.m3u8$"), "") + ".ts" else it } ?: "download"
+            var name = fixedName?.let { cleanName(it) } ?: magnetName(url) ?: streamFallbackName(url) ?: cleanName(Uri.parse(url).lastPathSegment)?.let { if (isHlsUrl(url)) it.replace(Regex("(?i)\\.m3u8$"), "") + ".ts" else it } ?: "download"
+            // app stores' links name the kind in the path (".../b/XAPK/com.app?version=latest"): the file gets that extension from the start
+            val kind = Regex("/(XAPK|APKS|APKM|APK)/", RegexOption.IGNORE_CASE).find(Uri.parse(url).path.orEmpty())?.groupValues?.get(1)?.lowercase()
+            if (kind != null && fixedName == null && !name.endsWith(".$kind", true)) name = "$name.$kind"
             val t = try { DlTask(url, reserve(dir, name)) } catch (e: Exception) {
                 DlTask(url, File(dir, name)).apply { state.value = DlState.FAILED; error.value = "cannot write to ${dir.path}: ${e.message ?: e.javaClass.simpleName}" }
             }
@@ -827,6 +830,7 @@ private fun withExtension(name: String, contentType: String?): String {
         "audio/mpeg" -> "mp3"; "audio/mp4", "audio/x-m4a" -> "m4a"; "audio/flac" -> "flac"; "audio/ogg" -> "ogg"; "audio/wav" -> "wav"
         "image/jpeg" -> "jpg"; "image/png" -> "png"; "image/gif" -> "gif"; "image/webp" -> "webp"
         "application/pdf" -> "pdf"; "application/zip" -> "zip"; "application/vnd.android.package-archive" -> "apk"
+        "application/xapk-package-archive" -> "xapk"; "application/x-apks" -> "apks"; "application/vnd.apkm" -> "apkm"
         else -> null
     } ?: return name
     return "$name.$e"
@@ -1089,6 +1093,15 @@ private suspend fun DlTask.fetch() {
             // false: paused or removed; the partial file stays for the next resume
             if (!transfer() || cancelled) return
             error.value = ""
+            // an app package the server named badly (no extension, ".bin", ".zip", the package name): it gets .apk / .xapk so it installs with a tap
+            if (file.extension.lowercase() !in setOf("apk", "xapk", "apks", "apkm") && file.length() > 0) runCatching {
+                exAppInside(file)?.let { ext ->
+                    val base = file.name.substringBeforeLast('.').takeIf { file.extension.lowercase() in setOf("bin", "zip", "tmp", "") || file.extension.length > 5 } ?: file.name
+                    var to = File(file.parentFile, "${if (file.extension.length > 5) file.name else base}.$ext"); var n = 1
+                    while (to.exists()) to = File(file.parentFile, "$base (${n++}).$ext")
+                    if (file.renameTo(to)) file = to
+                }
+            }
             state.value = DlState.DONE
             Downloads.persist()
             return

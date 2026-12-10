@@ -736,8 +736,18 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     // an APK asks first: view its contents, or install it (a tap on other files opens them as before)
     fun openFile(f: File) {
         if (filePick != null) { if (!pickMatches(pickMime, f)) return; if (pickAny || f.extension.lowercase() in com.umutk.pulse.OF_EXTS || com.umutk.pulse.ofIsText(f)) filePick(f); return }
-        if (inDeskWindow && f.isFile && !f.extension.equals("apk", true) && !isArchiveFile(f)) { recents = exAddRecent(ctx, f); com.umutk.pulse.extras.launcher.DesktopWindows.open("view:" + f.path, f.name); return }
-        if (f.extension.equals("apk", true) || (standalone && f.extension.lowercase() in setOf("xapk", "apks", "apkm"))) { apkAsk = f; sel = emptySet(); return }
+        // a download a browser left with its working name (.crdownload, .part, .download …) that is a whole APK or XAPK inside: it takes its real name and installs
+        if (f.isFile && f.extension.lowercase() in setOf("crdownload", "part", "download", "partial", "tmp", "opdownload", "baredownload", "chromedownload", "bin")) {
+            exAppInside(f)?.let { ext ->
+                val base = f.name.substringBeforeLast('.').let { b -> if (b.contains('.') && b.substringAfterLast('.').lowercase() in setOf("apk", "xapk", "apks", "apkm")) b.substringBeforeLast('.') else b }
+                var to = File(f.parentFile, "$base.$ext"); var n = 1
+                while (to.exists()) to = File(f.parentFile, "$base (${n++}).$ext")
+                if (f.renameTo(to)) { apkAsk = to; sel = emptySet(); return }
+            }
+        }
+        // an APK and an app bundle (XAPK, APKS, APKM) ask first: details and Install (a bundle opened as a plain archive did nothing useful)
+        if (f.isFile && f.extension.lowercase() in setOf("apk", "xapk", "apks", "apkm")) { apkAsk = f; sel = emptySet(); return }
+        if (inDeskWindow && f.isFile && !isArchiveFile(f)) { recents = exAddRecent(ctx, f); com.umutk.pulse.extras.launcher.DesktopWindows.open("view:" + f.path, f.name); return }
         if (isArchiveFile(f)) { arcFile = f; arcCwd = ""; sel = emptySet(); return }
         // a video plays in Pulse's own player straight away; "Open as" holds the gallery and the other apps
         if (!FilesPrefs.openAsk && f.extension.lowercase() in EX_VIDEO) { recents = exAddRecent(ctx, f); if (exOpenInPulseVideo(ctx, f)) return }
@@ -3635,3 +3645,16 @@ private fun ExImgOverlay(f: File, onClose: () -> Unit) {
     androidx.activity.compose.BackHandler { onClose() }
     Box(Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) { detectTapGestures { } }) { com.umutk.pulse.ImgViewerScreen(items, start, onClose) }
 }
+
+/** "apk" or "xapk" when [f] is a whole app package whatever its name ends in (a complete zip with AndroidManifest.xml, or with manifest.json and APKs), else null. */
+internal fun exAppInside(f: File): String? = runCatching {
+    java.util.zip.ZipFile(f).use { z ->
+        val names = z.entries().asSequence().map { it.name }.toList()
+        when {
+            "AndroidManifest.xml" in names -> "apk"
+            names.any { it.endsWith(".apk", true) } && ("manifest.json" in names || "info.json" in names) -> "xapk"
+            names.count { it.endsWith(".apk", true) } >= 1 -> "apks"
+            else -> null
+        }
+    }
+}.getOrNull()
