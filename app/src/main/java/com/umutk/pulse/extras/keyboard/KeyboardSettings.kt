@@ -1964,6 +1964,7 @@ private fun KeyShrinkEditor(save: () -> Unit) {
                     androidx.compose.material3.Text("%${v}", color = com.umutk.pulse.T.sub, fontSize = 13.sp, modifier = androidx.compose.ui.Modifier.width(44.dp))
                     androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.size(36.dp).clickable { KeyboardPrefs.keyShrink = KeyboardPrefs.keyShrink - k; save() }, contentAlignment = androidx.compose.ui.Alignment.Center) { com.umutk.pulse.PIcon("close", com.umutk.pulse.T.sub, 18.dp) }
                 }
+                KeyShrinkPreview(k, v)
             }
             androidx.compose.runtime.LaunchedEffect(KeyboardPrefs.keyShrink) { kotlinx.coroutines.delay(400); save() }
             var add by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
@@ -1973,5 +1974,35 @@ private fun KeyShrinkEditor(save: () -> Unit) {
                 com.umutk.pulse.PButton(tr("Add", "Ekle")) { if (add.isNotBlank() && add[0].isLetter()) { KeyboardPrefs.keyShrink = KeyboardPrefs.keyShrink + (add to 25); add = ""; save() } }
             }
         }
+    }
+}
+
+/** The key between its two neighbours: the outer parts of the key that now belong to a neighbour are drawn in that neighbour's colour. */
+@androidx.compose.runtime.Composable
+private fun KeyShrinkPreview(k: String, pct: Int) {
+    val rows = listOf("qwertyuıopğü", "asdfghjklşi", "zxcvbnmöç")
+    val row = rows.firstOrNull { k in it } ?: return
+    val i = row.indexOf(k)
+    val left = row.getOrNull(i - 1)?.toString(); val right = row.getOrNull(i + 1)?.toString()
+    val ink = com.umutk.pulse.T.text; val sub = com.umutk.pulse.T.sub
+    val cL = Color(0xFF4F8EF7); val cR = Color(0xFFF7A24F); val keyBg = sub.copy(alpha = .14f)
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(6.dp)
+    Row(androidx.compose.ui.Modifier.fillMaxWidth().padding(start = 32.dp, end = 44.dp, top = 2.dp, bottom = 8.dp).height(40.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
+        @androidx.compose.runtime.Composable
+        fun key(label: String?, tint: Color?) = androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f).fillMaxHeight().clip(shape).background(if (label == null) Color.Transparent else (tint?.copy(alpha = .30f) ?: keyBg)), contentAlignment = androidx.compose.ui.Alignment.Center) {
+            if (label != null) androidx.compose.material3.Text(label, color = ink, fontSize = 15.sp)
+        }
+        key(left, if (left != null) cL else null)
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f).fillMaxHeight().clip(shape).background(keyBg)) {
+            Row(androidx.compose.ui.Modifier.fillMaxSize()) {
+                val f = (pct / 100f).coerceIn(0f, .45f)
+                if (left != null && f > 0f) androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(f).fillMaxHeight().background(cL.copy(alpha = .30f)))
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight((1f - (if (left != null) f else 0f) - (if (right != null) f else 0f)).coerceAtLeast(.1f)).fillMaxHeight(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                    androidx.compose.material3.Text(k, color = ink, fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                }
+                if (right != null && f > 0f) androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(f).fillMaxHeight().background(cR.copy(alpha = .30f)))
+            }
+        }
+        key(right, if (right != null) cR else null)
     }
 }
