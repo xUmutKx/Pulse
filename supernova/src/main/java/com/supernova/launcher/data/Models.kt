@@ -168,7 +168,7 @@ data class LauncherPrefs(
     val wallpaperScrollMode: String = "",
     val iconPack: String = "",
     val scrollEffect: ScrollEffect = ScrollEffect.NONE,
-    val iconShape: IconShape = IconShape.SYSTEM,
+    val iconShape: IconShape = IconShape.ONEUI,
     // JSON CustomShapeSpec backing IconShape.CUSTOM; "" = default 25% ROUND.
     val iconShapeCustom: String = "",
     val subgrid: Boolean = false,

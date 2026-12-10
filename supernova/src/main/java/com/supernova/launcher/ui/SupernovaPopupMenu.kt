@@ -279,7 +279,14 @@ class SupernovaPopupMenu(
         rowCount++
     }
 
+    /** A row that does a second thing when it is held ([onHold]; the menu closes after it). */
+    fun addRow(label: CharSequence, @DrawableRes icon: Int, onHold: () -> Unit, onClick: () -> Unit) {
+        addRow(label, icon, onClick)
+        holds[onClick] = onHold
+    }
+
     private val pendingRows = mutableListOf<Triple<CharSequence, Int, () -> Unit>>()
+    private val holds = HashMap<() -> Unit, () -> Unit>()
 
     /** The waiting rows, in the person's order (PopupOrder), drawn now. */
     private fun flushRows() {
@@ -288,8 +295,11 @@ class SupernovaPopupMenu(
         PopupOrder.remember(context, pendingRows.map { PopupOrder.keyOf(context, it.second) to it.first.toString() })
         pendingRows.clear()
         rows.forEach { (label, icon, onClick) ->
+            val hold = holds[onClick]
             if (actionIcons) addActionIcon(label, icon, onClick)
-            else content.addView(buildRow(label, iconView(icon, context.dp(20)), sub = false, onClick))
+            else content.addView(buildRow(label, iconView(icon, context.dp(20)), sub = false, onClick).also { v ->
+                if (hold != null) v.setOnLongClickListener { dismiss(); hold(); true }
+            })
         }
     }
 

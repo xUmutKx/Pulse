@@ -17,7 +17,7 @@ Status: TODO · WIP · DONE (verified how) · BLOCKED (why) · UNVERIFIED (needs
 | A9 | Files: the lone item of the 3rd-row 3-dot menu moves to row 1; long-press shows orange name; copy long-press menu anchored like the 3-dot menu (not screen centre); copy path copies the real path (tree path) | TODO |
 | A10 | Tablet landscape keyboard: notes panel (instead of calculator) opened directly, S Pen drawing, scrolling; side numpad; top gaps fixed; side items switchable in settings with preview; toolkit items (dice, compass…) in keyboard 3-dot menu | TODO |
 | A11 | Launcher: swipe settings in the drawer pencil menu; long-press menu too long → move to settings; long-press on a setting shows what it is | TODO |
-| A12 | Supernova: default icon shape = Samsung's rounder squircle | TODO |
+| A12 | Supernova: default icon shape = Samsung's rounder squircle | DONE (code; new One UI superellipse shape, default for new setups) |
 | A13 | Files: deleting many files is slow → batch delete | TODO |
 | A14 | YTX, CTS, Good Lock-style device manager, browser: round icons with 2–3 colours | TODO |
 | A15 | YTX: partial download (rest of the video, or a custom range) | TODO |
@@ -49,7 +49,7 @@ Status: TODO · WIP · DONE (verified how) · BLOCKED (why) · UNVERIFIED (needs
 | A41 | Settings: screen rotation not forced | TODO |
 | A42 | Files: storage size computed in the background when closed | TODO |
 | A43 | Office: the whole collapsed row opens it, not only the arrow | TODO |
-| A44 | Supernova: hidden apps also hidden from search | TODO |
+| A44 | Supernova: hidden apps also hidden from search | DONE (code; holding Hide also hides the app from search) |
 | A45 | Messages: Redmi "B001" reply "sending unavailable"; long-press = text selection; small copy-all button at a message's bottom-right | TODO |
 | A46 | CTS photo: no suggestions under AI answer; OCR whole photo or vision model; Gemini login; ChatGPT/DeepSeek export popup; sign-in in settings | TODO |
 | A47 | CTS: no big shrink animation at open; selection doesn't vanish | TODO |

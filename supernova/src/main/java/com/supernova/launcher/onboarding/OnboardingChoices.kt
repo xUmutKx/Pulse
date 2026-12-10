@@ -28,7 +28,7 @@ internal object OnboardingChoices {
     // The shapes the Icon shape step offers, in its order: all of them but
     // Crop (a square that only trims) and Custom (built in Settings).
     val SHAPES = listOf(
-        IconShape.SYSTEM, IconShape.CIRCLE, IconShape.SQUIRCLE, IconShape.ROUNDED_SQUARE, IconShape.SQUARE,
+        IconShape.ONEUI, IconShape.SYSTEM, IconShape.CIRCLE, IconShape.SQUIRCLE, IconShape.ROUNDED_SQUARE, IconShape.SQUARE,
         IconShape.TEARDROP, IconShape.PEBBLE, IconShape.VESSEL, IconShape.FLOWER, IconShape.PLATFORM,
         IconShape.HEXAGON, IconShape.HEXAGON_ROUNDED, IconShape.PENTAGON, IconShape.HEPTAGON, IconShape.OCTAGON
     )

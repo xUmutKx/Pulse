@@ -1173,7 +1173,9 @@ class LauncherViewModel(
         // the games Game Hub holds are out of the drawer, but search still finds them
         val gameApps = if (games.isEmpty() || state.value.prefs.searchHiddenApps) emptyList()
         else withOverrides(state.value.apps.filter { !it.privateSpace && it.packageName in games && hiddenKey(it) !in state.value.prefs.hiddenApps })
-        return (if (state.value.prefs.searchHiddenApps) appsForPicking() else visibleApps()) + gameApps + privateApps()
+        val noSearch = com.supernova.launcher.data.SearchHide.keys(getApplication<Application>())
+        val all = (if (state.value.prefs.searchHiddenApps) appsForPicking() else visibleApps()) + gameApps + privateApps()
+        return if (noSearch.isEmpty()) all else all.filterNot { hiddenKey(it) in noSearch }
     }
 
     // Every app, hidden ones too, under the names the user gave them: what a

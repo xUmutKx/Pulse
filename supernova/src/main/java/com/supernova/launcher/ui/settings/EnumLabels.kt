@@ -150,6 +150,7 @@ object EnumLabels {
         IconShape.SYSTEM -> R.string.shape_system
         IconShape.CIRCLE -> R.string.shape_circle
         IconShape.SQUIRCLE -> R.string.shape_squircle
+        IconShape.ONEUI -> R.string.shape_oneui
         IconShape.ROUNDED_SQUARE -> R.string.shape_rounded_square
         IconShape.SQUARE -> R.string.shape_square
         IconShape.TEARDROP -> R.string.shape_teardrop

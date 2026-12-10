@@ -11,6 +11,7 @@ enum class IconShape {
     SYSTEM,
     CIRCLE,
     SQUIRCLE,
+    ONEUI,
     ROUNDED_SQUARE,
     SQUARE,
     TEARDROP,
@@ -54,6 +55,7 @@ enum class IconShape {
         when (this) {
             CIRCLE -> path.addOval(rect, Path.Direction.CW)
             SQUIRCLE -> addSquircle(path, size)
+            ONEUI -> addSuperellipse(path, size, 4.2)
             ROUNDED_SQUARE -> path.addRoundRect(rect, size * 0.22f, size * 0.22f, Path.Direction.CW)
             SQUARE -> path.addRect(rect, Path.Direction.CW)
             TEARDROP -> addTeardrop(path, size)
@@ -73,6 +75,20 @@ enum class IconShape {
             SYSTEM -> return null
         }
         return path
+    }
+
+    // Samsung's One UI icon: a superellipse |x|^n + |y|^n = 1 (n about 4), rounder than a rounded square, with no flat-to-curve seam
+    private fun addSuperellipse(path: Path, size: Float, n: Double) {
+        val c = size * 0.5f
+        val steps = 96
+        for (i in 0..steps) {
+            val t = 2.0 * Math.PI * i / steps
+            val ct = Math.cos(t); val st = Math.sin(t)
+            val x = c + c * (Math.signum(ct) * Math.pow(Math.abs(ct), 2.0 / n)).toFloat()
+            val y = c + c * (Math.signum(st) * Math.pow(Math.abs(st), 2.0 / n)).toFloat()
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        path.close()
     }
 
     private fun addSquircle(path: Path, size: Float) {

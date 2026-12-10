@@ -3650,11 +3650,17 @@ class LauncherActivity :
         if (drawerShortcut) Unit
         else if (viewModel.isAppHidden(app)) {
             menu.addRow(getString(R.string.unhide_app), R.drawable.ic_menu_hide) {
+                com.supernova.launcher.data.SearchHide.set(this, viewModel.hiddenKey(app), false)
                 viewModel.setAppHidden(app, false)
                 source?.dismiss()
             }
         } else if (PopupExtraRow.HIDE in extras) {
-            menu.addRow(getString(R.string.hide_app), R.drawable.ic_menu_hide) {
+            // held: hidden from the drawer and from search too (even with "Hidden apps in search" on)
+            menu.addRow(getString(R.string.hide_app), R.drawable.ic_menu_hide, onHold = {
+                com.supernova.launcher.data.SearchHide.set(this, viewModel.hiddenKey(app), true)
+                viewModel.setAppHidden(app, true)
+                source?.dismiss()
+            }) {
                 viewModel.setAppHidden(app, true)
                 source?.dismiss()
             }
