@@ -121,7 +121,10 @@ fun PropertiesHost() {
                     when (PropState.tab) {
                         0 -> {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.size(40.dp)) { LaunchAppPicture(app, 40.dp, w.bg, w.text) }
+                                Box(Modifier.size(40.dp).clickable { AppIcons.pick = app }) {
+                                    LaunchAppPicture(app, 40.dp, w.bg, w.text)
+                                    com.umutk.pulse.PIcon("edit", w.accent, 14.dp, Modifier.align(Alignment.BottomEnd).background(w.panel, androidx.compose.foundation.shape.CircleShape).padding(1.dp))
+                                }
                                 Spacer(Modifier.width(12.dp))
                                 PField(name, { name = it }, tr("Name", "Ad"), Modifier.weight(1f))
                             }

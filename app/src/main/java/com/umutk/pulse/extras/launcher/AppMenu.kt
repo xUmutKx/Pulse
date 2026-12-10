@@ -126,8 +126,8 @@ val MENU_ACTS = listOf(
     MenuAct("store", "Open in Play Store", "Play Store'da aç", "globe"),
     MenuAct("stop", "Force stop", "Durmaya zorla", "forceStop"),
     MenuAct("extract", "Extract APK", "APK çıkar", "apkPackage"),
-    MenuAct("props", "Properties", "Özellikler", "properties"),
     MenuAct("actions", "Extra actions", "Ek eylemler", "edit", defOff = true),
+    MenuAct("props", "Properties", "Özellikler", "properties"),
 )
 
 /** The actions in the user's order, with the switched-off ones left out; an action added by a later version joins at its default place. */
@@ -334,8 +334,20 @@ fun MenuEditor() {
 fun DesktopItemMenu(app: LaunchApp, open: (LaunchApp) -> Unit, onDismiss: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val w = LocalWindowLook.current
-    ContextPopup(236.dp, 230.dp, onDismiss) {
+    ContextPopup(236.dp, 270.dp, onDismiss) {
         val ink = LocalMenuSkin.current?.text ?: w.text
+        val path = app.pkg.removePrefix("file:").takeIf { app.pkg.startsWith("file:") }
+        // a file or folder: cut, copy, paste and rename as a row of icons at the top, as Windows 11 does
+        if (path != null) Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+            listOf(
+                "cut" to { DeskClip.set(path, cut = true) },
+                "copy" to { DeskClip.set(path, cut = false) },
+                "paste" to { DeskClip.pasteInto(ctx, java.io.File(path).let { if (it.isDirectory) it else it.parentFile }) },
+                "rename" to { PropState.app = app; PropState.tab = 0 },
+            ).forEach { (k, act) ->
+                Box(Modifier.size(38.dp).clip(RoundedCornerShape(6.dp)).clickable { act(); onDismiss() }, contentAlignment = Alignment.Center) { PIcon(k, ink, 19.dp) }
+            }
+        }
         ActionRow("open", tr("Open", "Aç"), ink) { onDismiss(); open(app) }
         if (app.pkg.startsWith("pulse:")) ActionRow("eyeOff", tr("Remove from the desktop", "Masaüstünden kaldır"), ink) {
             LauncherPrefs.desktopOn = LauncherPrefs.desktopOn - app.pkg; LauncherPrefs.save(ctx); onDismiss()
@@ -343,9 +355,28 @@ fun DesktopItemMenu(app: LaunchApp, open: (LaunchApp) -> Unit, onDismiss: () -> 
             LauncherPrefs.links = LauncherPrefs.links - app.pkg; LauncherPrefs.save(ctx); onDismiss()
             android.widget.Toast.makeText(ctx, tr("Removed from the desktop", "Masaüstünden kaldırıldı"), android.widget.Toast.LENGTH_SHORT).show()
         }
-        ActionRow("properties", tr("Properties", "Özellikler"), ink) { onDismiss(); PropState.app = app; PropState.tab = 0 }
+        ActionRow("icon", tr("Change icon", "Simgeyi değiştir"), ink) { onDismiss(); AppIcons.pick = app }
         ActionRow("settings", tr("Customize this menu", "Bu menüyü düzenle"), ink) {
             onDismiss(); openLauncherSettings(ctx, "menu")
         }
+        ActionRow("properties", tr("Properties", "Özellikler"), ink) { onDismiss(); PropState.app = app; PropState.tab = 0 }
+    }
+}
+
+
+/** The desktop's own clipboard for files: what was cut or copied, pasted into a folder (a cut moves it). */
+object DeskClip {
+    private var src: String? = null
+    private var move = false
+    fun set(path: String, cut: Boolean) { src = path; move = cut }
+    fun pasteInto(ctx: Context, dir: java.io.File?) {
+        val from = src?.let { java.io.File(it) } ?: return
+        if (dir == null || !from.exists()) return
+        var to = java.io.File(dir, from.name)
+        var n = 2
+        while (to.exists()) { to = java.io.File(dir, from.nameWithoutExtension + " ($n)" + (if (from.extension.isEmpty()) "" else "." + from.extension)); n++ }
+        val ok = runCatching { if (move) from.renameTo(to) || (from.copyRecursively(to) && from.deleteRecursively()) else from.copyRecursively(to) }.getOrDefault(false)
+        if (ok && move) src = null
+        android.widget.Toast.makeText(ctx, if (ok) to.name else tr("Could not paste", "Yapıştırılamadı"), android.widget.Toast.LENGTH_SHORT).show()
     }
 }

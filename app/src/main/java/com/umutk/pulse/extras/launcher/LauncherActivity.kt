@@ -437,7 +437,7 @@ private fun DesktopIconsBody(look: LauncherLook, state: LauncherState, items: Li
             Box(
                 Modifier.offset(x.dp, y.dp).width(boxW.dp).zIndex(if (drag != null) 2f else 0f).onGloballyPositioned { origin = it.positionInRoot() }
                     // a little smaller and a touch see-through while it is carried
-                    .graphicsLayer { val k = if (drag != null) .9f else 1f; scaleX = k; scaleY = k; alpha = if (drag != null) .85f else 1f }
+                    .graphicsLayer { val moving = drag != null && movedPx > 12f * d; val k = if (moving) .9f else 1f; scaleX = k; scaleY = k; alpha = if (moving) .85f else 1f }
                     // a mouse's right button opens the icon's menu at once, as on a computer (the long press stays for the finger)
                     .pointerInput(app.pkg) {
                         awaitPointerEventScope {
