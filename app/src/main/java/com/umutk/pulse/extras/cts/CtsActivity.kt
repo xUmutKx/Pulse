@@ -218,6 +218,10 @@ private fun CtsHome(close: () -> Unit) {
                     if (o.googleSignedIn) tr("Sign out", "Çıkış yap") else null, {
                         if (o.googleSignedIn) { CtsCookies.signOut(); o.googleSignedIn = false; o.save(ctx) } else dlg = "glogin"
                     })
+                // the other AIs the answer can be sent to: signed in once on their page in Pulse's browser
+                com.umutk.pulse.extras.cts.ui.CtsAiExport.targets.forEach { t ->
+                    SetRow(ic("account"), tr("Sign in to ", "Giriş yap: ") + t.name, null, { com.umutk.pulse.extras.cts.ui.ctsOpenInBrowser(ctx, com.umutk.pulse.extras.cts.ui.CtsAiExport.loginUrl(t)) })
+                }
                 SetRow(ic("account"), tr("YTXTube account", "YTXTube hesabı"), null, { o.ytxLogin = !o.ytxLogin; o.save(ctx) }) {
                     PSwitch(o.ytxLogin, { o.ytxLogin = it; o.save(ctx) })
                 }

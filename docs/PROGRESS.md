@@ -16,7 +16,7 @@ Status: TODO · WIP · DONE (verified how) · BLOCKED (why) · UNVERIFIED (needs
 | A5 | CTS: long-press opened text auto-translates languages other than EN/TR live, text stays selectable/searchable; local language packs (download) + online option, in settings | TODO |
 | A6 | CTS: double-tap-and-drag scrolls (also in translation) | TODO |
 | A7 | CTS: uploaded photo zoomable (pinch, double tap), OCR kept | TODO |
-| A8 | CTS: AI system prompt for good formatting (bold headings, quizzes…) rendered by our view | TODO |
+| A8 | CTS: AI system prompt for good formatting (bold headings, quizzes…) rendered by our view | DONE (code: headings/bold kept from Google's page as ##/**, drawn as sized headings and bold; format note sent with every question; own-AI prompt asks the same). UNVERIFIED on device |
 | A9 | Files: lone 3rd-row icon moves to row 1; held icon shows its name in orange; folder Copy held opens choices in the same menu; copy tree with real paths | DONE (code) |
 | A10 | Tablet landscape keyboard: notes panel (instead of calculator) opened directly, S Pen drawing, scrolling; side numpad; top gaps fixed; side items switchable in settings with preview; toolkit items (dice, compass…) in keyboard 3-dot menu | TODO |
 | A11 | Launcher: swipe settings in the drawer pencil menu; long-press menu too long → move to settings; long-press on a setting shows what it is | TODO |
@@ -54,7 +54,7 @@ Status: TODO · WIP · DONE (verified how) · BLOCKED (why) · UNVERIFIED (needs
 | A43 | Office: the whole collapsed row opens it, not only the arrow | DONE (code; the whole top strip and a pull-down bring the hidden bar back) |
 | A44 | Supernova: hidden apps also hidden from search | DONE (code; holding Hide also hides the app from search) |
 | A45 | Messages: Redmi "B001" reply "sending unavailable"; long-press = text selection; small copy-all button at a message's bottom-right | TODO |
-| A46 | CTS photo: no suggestions under AI answer; OCR whole photo or vision model; Gemini login; ChatGPT/DeepSeek export popup; sign-in in settings | TODO |
+| A46 | CTS photo: no suggestions under AI answer; OCR whole photo or vision model; Gemini login; ChatGPT/DeepSeek export popup; sign-in in settings | DONE (code: photo answer uses all OCR text, no 'looks like' titles or follow-ups under it; Send to ChatGPT/DeepSeek/Gemini in the answer-source menu (app or web, picture shared); sign-in rows in CTS settings). UNVERIFIED |
 | A47 | CTS: no big shrink animation at open; selection doesn't vanish | TODO |
 | A48 | Food menu weekly: collapsed by default, only today's row | DONE (code; calendar folds to the current week, chevron opens the month) |
 | A49 | Files (user request): animations; nav-bar customisation (add/remove, e.g. Browse, Bin, More); Recycle Bin black screen; home black tint in One UI/AMOLED/Material You; browser 3-dot show/hide hidden files; theme picker colours | TODO |
@@ -63,7 +63,7 @@ Status: TODO · WIP · DONE (verified how) · BLOCKED (why) · UNVERIFIED (needs
 | A53 | Keyboard: per-key touch area narrowing (edge share goes to the neighbour), default 30% for ğ (to p / ü), adjustable per key in settings | DONE (code: Settings > Key touch areas, ğ 30% default; edge touches type the neighbour) |
 | A55 | Keyboard key touch areas: preview in the settings | DONE (code; key between its neighbours, borrowed edges coloured) |
 | A54 | Supernova (Android launcher): long-press menu items reorderable/toggled in settings | DONE (code; long-press menu rows follow a saved order, editable under Popup menu items > Order) |
-| A52 | CTS AI answers sometimes nonsense → fix settings/prompt | TODO |
+| A52 | CTS AI answers sometimes nonsense → fix settings/prompt | DONE (code: firmer prompts, trailing 'visual matches / people also ask / related' cut, instruction echo lines dropped). UNVERIFIED |
 
 ## V — VoxelCraft
 | # | Task | Status |

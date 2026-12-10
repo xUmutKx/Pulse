@@ -424,6 +424,15 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                                     },
                                 )
                             }
+                            // the same question (and picture) to another AI, in its app or on its page
+                            androidx.compose.material3.HorizontalDivider(color = line)
+                            CtsAiExport.targets.forEach { t ->
+                                androidx.compose.material3.DropdownMenuItem(
+                                    leadingIcon = { CIc("send", ink, 18.dp) },
+                                    text = { Text(tr("Send to ", "Gönder: ") + t.name, color = ink) },
+                                    onClick = { srcMenu = false; CtsAiExport.send(ctxH, t, cur, null) },
+                                )
+                            }
                         }
                     }
                     if (aiOpen) {
@@ -607,11 +616,12 @@ internal fun rememberCtsAnswer(w: WebView?, url: String, q: String): CtsAnswer {
         // once the answer is read the unseen page sleeps (its scripts and animations stop), so the sheet and the keyboard stay smooth
         fun finish() { done = true; runCatching { wv.stopLoading(); wv.onPause() } }
         val qs = org.json.JSONObject.quote(q.trim())
-        val stops = org.json.JSONArray(listOf("Ask anything", "Ask a follow-up", "Bir şey sor", "AI responses may", "Yapay zekâ yanıtları", "Yapay zeka yanıtları", "AI can make mistakes", "Yapay zeka hata", "Here are top web results", "Here are some top web results", "İşte bu konuyu keşfetmek", "İşte en iyi web sonuçları", "Konuyu keşfetmek için"))
+        val stops = org.json.JSONArray(listOf("Ask anything", "Ask a follow-up", "Bir şey sor", "AI responses may", "Yapay zekâ yanıtları", "Yapay zeka yanıtları", "AI can make mistakes", "Yapay zeka hata", "Here are top web results", "Here are some top web results", "İşte bu konuyu keşfetmek", "İşte en iyi web sonuçları", "Konuyu keşfetmek için",
+            "Visual matches", "Görsel eşleşmeler", "Similar images", "Benzer görseller", "Bu görsel şunlara", "This image looks", "Looks similar to", "Şunlara benziyor", "People also ask", "Diğer kullanıcılar şunları da sordu", "Related searches", "İlgili aramalar"))
         val ui = org.json.JSONArray(ctsUiWords.toList())
         val js = "(function(){var q=$qs;var SRC=[];" + CTS_TEXT_JS + "var r=document.querySelector('[data-container-id=\"main-col\"]')||document.querySelector('main')||document.querySelector('#rcnt')||document.body;" +
             "var t=(r?tx(r):'').replace(/[ \\t]*\\n[ \\t]*/g,'\\n').replace(/\\s*\\[\\s*(?:Highlight start|Vurgu ba[şs]lang[ıi]c[ıi])\\s*\\]\\s*/gi,' \u27E6').replace(/\\s*\\[\\s*(?:Highlight end|Vurgu sonu|Vurgu biti[şs][ıi]?)\\s*\\]\\s*/gi,'\u27E7 ');var st=$stops;var i=1e9;st.forEach(function(s){var k=t.indexOf(s);if(k>0&&k<i)i=k});if(i<1e9)t=t.slice(0,i);var ui=$ui;" +
-            "var qn=q.replace(/\\s+/g,' ');return t.split('\\n').map(function(l){return l.trim()}).filter(function(l){return l.length>1&&l!==q&&!(l.length>14&&qn.indexOf(l.replace(/\\s+/g,' '))>=0)&&!/(Önceki (soru|cevap):|Earlier (question|answer):|Şimdi bunu cevapla:|Now answer this:|tekrar etme|do not repeat)/i.test(l)&&ui.indexOf(l)<0&&!/(Explain briefly|Kısaca açıkla|Answer briefly|Kısa ve doğru)/.test(l)}).join('\\n').slice(0,8000)+'\\u0001'+JSON.stringify(SRC.slice(0,20))})()"
+            "var qn=q.replace(/\\s+/g,' ');return t.split('\\n').map(function(l){return l.trim()}).filter(function(l){return l.length>1&&l!==q&&!(l.length>14&&qn.indexOf(l.replace(/\\s+/g,' '))>=0)&&!/(Önceki (soru|cevap):|Earlier (question|answer):|Şimdi bunu cevapla:|Now answer this:|tekrar etme|do not repeat|^\\(?(Biçim|Format|Cihaz|Device):)/i.test(l)&&ui.indexOf(l)<0&&!/(Explain briefly|Kısaca açıkla|Answer briefly|Kısa ve doğru)/.test(l)}).join('\\n').slice(0,8000)+'\\u0001'+JSON.stringify(SRC.slice(0,20))})()"
         var same = 0; var last = ""; var rawSame = 0; var lastRaw = ""
         repeat(50) { n ->
             kotlinx.coroutines.delay(if (n == 0) 1500 else 900)
@@ -663,7 +673,7 @@ internal fun ctsCleanAnswer(t: String): String {
     val seen = HashSet<String>()
     return lines.filterIndexed { i, l ->
         val x = l.trim()
-        val thinking = i < firstReal && (x.endsWith("…") || x.endsWith("...") || x.length < 40)
+        val thinking = i < firstReal && !x.startsWith("#") && (x.endsWith("…") || x.endsWith("...") || x.length < 40)
         val dup = x.length < 90 && !seen.add(x.lowercase())
         !thinking && !dup
     }.joinToString("\n")
@@ -694,6 +704,8 @@ private const val CTS_TEXT_JS = "var SB={'0':'₀','1':'₁','2':'₂','3':'₃'
     "if(tg=='SUB')return mp(s.trim(),SB);if(tg=='SUP')return mp(s.trim(),SP);" +
     "var blk=/^(block|list-item|flex|grid|table|table-row|table-caption)$/.test(cs.display);" +
     "if(blk&&s.replace(/\\s/g,'').length<=10&&inRun(n))blk=false;" +
+    "var hl=/^H[1-6]$/.test(tg)?+tg[1]:(n.getAttribute('role')=='heading'?+(n.getAttribute('aria-level')||2):0);if(hl&&s.trim()&&s.trim().length<140)return '\\n'+'###'.slice(0,Math.min(3,hl))+' '+s.trim().replace(/\\s+/g,' ')+'\\n';" +
+    "if((tg=='STRONG'||tg=='B')&&s.trim()&&s.trim().length<140&&s.indexOf('\\n')<0)return (s.match(/^\\s*/)[0])+'**'+s.trim()+'**'+(s.match(/\\s*$/)[0]);" +
     "if(tg=='LI')return '\\n• '+s.trim()+'\\n';if(tg=='TD'||tg=='TH')return s.trim()+'  ';" +
     "return blk?'\\n'+s+'\\n':s}"
 
@@ -773,31 +785,39 @@ private val ctsHlEnd = Regex("""\s*\[\s*(?:Highlight\s+end|Vurgu\s+sonu|Vurgu\s+
  * **bold** words bold, and a gap between the parts.
  */
 internal fun ctsHighlighted(raw: String): androidx.compose.ui.text.AnnotatedString {
-    val md = ctsBold.replace(raw) { "\u27E6" + it.groupValues[1] + "\u27E7" }
+    // **bold** stays bold (its own marks), Google's reading marks become the highlight
+    val md = ctsBold.replace(raw) { "\uE000" + it.groupValues[1] + "\uE001" }
     val t = ctsHlEnd.replace(ctsHlStart.replace(md, " \u27E6"), "\u27E7 ").trim()
     val hl = androidx.compose.ui.text.SpanStyle(background = Color(0x40FFFFFF), color = Color.White, fontWeight = FontWeight.SemiBold)
     val head = androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold, fontSize = 17.sp, color = Color.White)
     val lines = t.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
     val bulletRe = Regex("""^(?:[*•·\-–]|\d{1,2}[.)])\s+""")
     return androidx.compose.ui.text.buildAnnotatedString {
-        var on = false
+        var on = false; var bold = false
+        val boldSt = androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold, color = Color.White)
         fun inline(s0: String) {
             val sb = StringBuilder()
-            fun flush() { if (sb.isEmpty()) return; if (on) withStyle(hl) { append(sb.toString()) } else append(sb.toString()); sb.clear() }
-            for (ch in s0) when (ch) { '\u27E6' -> { flush(); on = true }; '\u27E7' -> { flush(); on = false }; else -> sb.append(ch) }
-            flush()
+            fun flush() {
+                if (sb.isEmpty()) return
+                val x = sb.toString()
+                when { on -> withStyle(hl) { append(x) }; bold -> withStyle(boldSt) { append(x) }; else -> append(x) }
+                sb.clear()
+            }
+            for (ch in s0) when (ch) { '\u27E6' -> { flush(); on = true }; '\u27E7' -> { flush(); on = false }; '\uE000' -> { flush(); bold = true }; '\uE001' -> { flush(); bold = false }; else -> sb.append(ch) }
+            flush(); bold = false
         }
         lines.forEachIndexed { k, l0 ->
             val next = lines.getOrNull(k + 1).orEmpty()
             val hashes = Regex("^#{1,4}\\s+").find(l0)
             val bullet = bulletRe.find(l0)
-            val plain = l0.replace("\u27E6", "").replace("\u27E7", "")
+            val plain = l0.replace("\u27E6", "").replace("\u27E7", "").replace("\uE000", "").replace("\uE001", "")
             val isHead = hashes != null || (bullet == null && plain.length in 3..64 && !plain.trimEnd().let { it.endsWith(".") || it.endsWith(",") || it.endsWith(";") } &&
                 (plain.endsWith(":") || bulletRe.containsMatchIn(next)) && k < lines.size - 1)
 
             when {
-                isHead -> withStyle(androidx.compose.ui.text.ParagraphStyle(lineHeight = 24.sp)) {
-                    withStyle(head) { inline((hashes?.let { l0.substring(it.range.last + 1) } ?: l0).removeSuffix(":")) }
+                isHead -> withStyle(androidx.compose.ui.text.ParagraphStyle(lineHeight = when (hashes?.value?.trim()?.length) { 1 -> 28.sp; 2 -> 26.sp; else -> 24.sp })) {
+                    // "#" the biggest, "##" a section, "###" or a "Title:" line a little bigger than the text
+                    withStyle(head.copy(fontSize = when (hashes?.value?.trim()?.length) { 1 -> 21.sp; 2 -> 19.sp; else -> 17.sp })) { inline((hashes?.let { l0.substring(it.range.last + 1) } ?: l0).removeSuffix(":")) }
                 }
                 bullet != null -> withStyle(androidx.compose.ui.text.ParagraphStyle(textIndent = androidx.compose.ui.text.style.TextIndent(firstLine = 0.sp, restLine = 18.sp), lineHeight = 22.sp)) {
                     val mark = bullet.value.trim().let { if (it.first().isDigit()) it.trimEnd(')', '.') + "." else "•" }
@@ -907,7 +927,9 @@ internal fun rememberOwnAnswer(enabled: Boolean, q: String, found: String): Stri
         if (!enabled) return@LaunchedEffect
         if (com.umutk.pulse.extras.ai.AiEngine.chosenPath(c) == null) { out = null; return@LaunchedEffect }
         val tr = CtsOwnData.isTurkish(q)
-        val sys = if (tr) "Kısa ve doğru cevap ver. Soru veya problemse adım adım çöz. Türkçe yaz." else "Answer briefly and correctly. Solve questions or problems step by step."
+        // the local model is small: a plain, firm instruction keeps it on the question; the layout marks are drawn by Pulse's view
+        val sys = if (tr) "Sen dikkatli bir asistansın. Türkçe yaz. Önce bir cümlelik doğru cevap, sonra gerekirse ## başlık, **kalın** önemli terimler ve kısa maddeler. Soru veya problemse adım adım çöz ve sonucu **kalın** yaz. Bilmediğin şeyi uydurma, emin değilsen söyle. Soruyu tekrar etme, sonda öneri veya özet ekleme."
+            else "You are a careful assistant. First a one-sentence correct answer, then if useful ## headings, key terms in **bold** and short bullets. For a question or problem solve it step by step and put the result in **bold**. Never invent facts; say when unsure. Do not repeat the question, no suggestions or recap at the end."
         val prompt = q.take(1500) + if (found.isNotBlank()) (if (tr) "\n\nWeb'den bulunanlar:\n" else "\n\nFound on the web:\n") + found.take(2500) else ""
         val ok = withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.umutk.pulse.extras.ai.AiEngine.start(c, sys) }.getOrDefault(false) }
         if (!ok) { out = null; return@LaunchedEffect }

@@ -197,8 +197,8 @@ internal object CtsImageAsk {
      */
     fun prompt(extra: String, turkish: Boolean): String {
         val dev = android.os.Build.MANUFACTURER.replaceFirstChar { it.uppercase() } + " " + android.os.Build.MODEL + ", Android " + android.os.Build.VERSION.RELEASE
-        val base = if (turkish) "Talimat (tekrar etme): bu görseli kullanıcıya açıkla. Soru, problem veya ödevse adım adım çöz ve cevabı açıkla; ekran görüntüsüyse ne gösterdiğini anlat. Başlık ve maddelerle düzenli yaz. Kullanıcının telefonu: $dev."
-            else "Instruction (do not repeat): explain this picture to the user. If it is a question, problem or exercise, solve it step by step and explain the answer; if it is a screenshot, tell what it shows. Use headings and bullet points. The user's phone: $dev."
+        val base = if (turkish) "Talimat (tekrar etme): bu görseli kullanıcıya açıkla. Soru, problem veya ödevse adım adım çöz ve cevabı açıkla; ekran görüntüsüyse ne gösterdiğini anlat. Önce kısa cevabı ver, sonra ## başlıklar, **kalın** önemli terimler, maddeler ve numaralı adımlarla açıkla. Çoktan seçmeli soruda doğru şıkkı **kalın** yaz ve diğerlerinin neden yanlış olduğunu söyle. Yalnızca emin olduğunu yaz, sonda öneri ekleme. Kullanıcının telefonu: $dev."
+            else "Instruction (do not repeat): explain this picture to the user. If it is a question, problem or exercise, solve it step by step and explain the answer; if it is a screenshot, tell what it shows. Give the short answer first, then explain with ## headings, key terms in **bold**, bullets and numbered steps. For a multiple-choice question put the correct option in **bold** and say why the others are wrong. Only state what you are sure of; no suggestions at the end. The user's phone: $dev."
         val e = extra.trim()
         return if (e.isEmpty()) base else base + (if (turkish) " Kullanıcının sorusu: " else " The user asks: ") + e
     }
@@ -367,6 +367,15 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
                                 onClick = { CtsOpt.aiSource = id; CtsOpt.save(ctx); if (id == "google") CtsOpt.googleBlockedUntil = 0L; srcMenu = false },
                             )
                         }
+                        // the same question (and picture) to another AI, in its app or on its page
+                        androidx.compose.material3.HorizontalDivider(color = line)
+                        CtsAiExport.targets.forEach { t ->
+                            androidx.compose.material3.DropdownMenuItem(
+                                leadingIcon = { CIc("send", ink, 18.dp) },
+                                text = { Text(tr("Send to ", "Gönder: ") + t.name, color = ink) },
+                                onClick = { srcMenu = false; CtsAiExport.send(ctx, t, (ask.ifBlank { tr("Explain this picture", "Bu görseli açıkla") }), bmp) },
+                            )
+                        }
                     }
                 }
                 Box(Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).clickable {
@@ -412,9 +421,10 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
                 delay(8000)
                 repeat(10) {
                     if (ansNow.text.isNotEmpty()) return@LaunchedEffect
-                    val words = wordsNow?.joinToString(" ") { it.text }?.take(700).orEmpty()
-                    val titles = matchesLatest?.take(4)?.joinToString("; ") { it.title }.orEmpty()
-                    if (words.isNotBlank() || titles.isNotBlank()) {
+                    // the whole text read from the picture (the matches' titles are left out: the answer is about the photo itself)
+                    val words = wordsNow?.joinToString(" ") { it.text }?.take(1500).orEmpty()
+                    val titles = ""
+                    if (words.isNotBlank()) {
                         val tr = turkish
                         val ctxLine = buildString {
                             if (words.isNotBlank()) append(if (tr) "\n\nResimdeki yazı: " else "\n\nText in the picture: ").append(words)
@@ -429,8 +439,7 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
             }
             // the picture is a small photo at the answer's top left (the answer's lines run beside it); no second big picture here
             val thumbBmp = remember(bmp) { bmp.asImageBitmap() }
-            CtsAiBody(ans, q, (pictureWords?.joinToString(" ") { it.text }?.take(700)?.let { if (it.isBlank()) "" else (if (turkish) "Resimdeki yazı: " else "Text in the picture: ") + it + "\n" }.orEmpty()) + seen, aiTall, thumbBmp) { retry++; aiView?.url?.let { u -> aiView?.loadUrl(u) } }
-            if (ans.text.isNotEmpty()) CtsFollowUps(q, ans.text, turkish, makeWeb)
+            CtsAiBody(ans, q, pictureWords?.joinToString(" ") { it.text }?.take(2500)?.let { if (it.isBlank()) "" else (if (turkish) "Resimdeki yazının tamamı: " else "All the text in the picture: ") + it + "\n" }.orEmpty(), aiTall, thumbBmp) { retry++; aiView?.url?.let { u -> aiView?.loadUrl(u) } }
         }
         // what Lens finds for the same picture
         if (tab != 2) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {

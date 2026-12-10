@@ -144,11 +144,14 @@ internal object CtsOpt {
     /** What the AI question gets when [aiDeviceInfo] is on (off by default): the phone and the app the search came from. Empty when off. */
     fun aiNote(c: Context, turkish: Boolean): String {
         load(c)
-        if (!aiDeviceInfo) return ""
+        // the answer's layout, read back by Pulse's own view: headings, bold key words, short bullets; no guessing at the start or the end
+        val style = if (turkish) "\n(Biçim: kısa bir giriş cümlesi, sonra ## başlıklar, önemli terimler **kalın**, maddeler ve numaralı adımlar. Yalnızca doğru bildiğini yaz, emin değilsen söyle; sonda öneri veya tekrar ekleme.)"
+            else "\n(Format: one short opening sentence, then ## headings, key terms in **bold**, bullets and numbered steps. Only state what is correct, say so when unsure; no suggestions or recap at the end.)"
+        if (!aiDeviceInfo) return style
         val dev = android.os.Build.MANUFACTURER.replaceFirstChar { it.uppercase() } + " " + android.os.Build.MODEL + ", Android " + android.os.Build.VERSION.RELEASE
         val app = fromAppLabel(c)
-        return if (turkish) "\n(Cihaz: $dev" + (app?.let { "; açıldığı uygulama: $it" } ?: "") + ")"
-        else "\n(Device: $dev" + (app?.let { "; opened from: $it" } ?: "") + ")"
+        return style + (if (turkish) "\n(Cihaz: $dev" + (app?.let { "; açıldığı uygulama: $it" } ?: "") + ")"
+        else "\n(Device: $dev" + (app?.let { "; opened from: $it" } ?: "") + ")")
     }
 
     /** The app in front when the search was opened (its package; the label is looked up). */
