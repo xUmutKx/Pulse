@@ -1046,7 +1046,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                     @Composable fun row(label: String, ic: androidx.compose.ui.graphics.vector.ImageVector, checked: Boolean? = null, act: () -> Unit) =
                         ThemedMenuItem(label, { ovf = false; act() }, icon = ic, checked = checked)
                     row(if (FilesPrefs.grid) tr("List", "Liste") else tr("Grid", "Izgara"), if (FilesPrefs.grid) Icons.Outlined.ViewList else Icons.Outlined.GridView) { FilesPrefs.grid = !FilesPrefs.grid; FilesPrefs.save(ctx) }
-                    if (exColumnsFit()) row(tr("Columns", "Sütunlar"), Icons.Outlined.ViewColumn, FilesPrefs.columns) { FilesPrefs.columns = !FilesPrefs.columns; FilesPrefs.save(ctx) }
+                    val colFit = exColumnsFit()
+                    row(tr("Columns", "Sütunlar"), Icons.Outlined.ViewColumn, FilesPrefs.columns && colFit) { if (!colFit) { FilesPrefs.columnsAll = true; FilesPrefs.columns = true } else FilesPrefs.columns = !FilesPrefs.columns; FilesPrefs.save(ctx) }
                     row(tr("Icons for picked files", "Seçilenler için simgeler"), Icons.Outlined.GridView, FilesPrefs.selIcons) { FilesPrefs.selIcons = !FilesPrefs.selIcons; FilesPrefs.save(ctx) }
                     row(tr("Sort", "Sırala"), Icons.Outlined.Sort) { sortMenu = true }
                     row(tr("Hidden files", "Gizli dosyalar"), Icons.Outlined.Visibility, showHidden) { showHidden = !showHidden }
@@ -1146,7 +1147,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         Box(Modifier.weight(1f).fillMaxWidth()) {
         // a wide screen (a tablet turned sideways): columns, as in a file manager of a computer, instead of one list with an empty right side (the list view is one tap away)
         val columnsNow = exColumnsFit() && FilesPrefs.columns && !recentView && arcFile == null && resultsFor == null && !searchOpen && sel.isEmpty() && query.isBlank()
-        if (columnsNow) ExColumnsPane(dir, top, showHidden, onGo = { go(it) }, onOpen = { openFile(it) }, onList = { FilesPrefs.columns = false; FilesPrefs.save(ctx) }, onMenu = { drawer = true }, filter = filtNow, onFilter = { sortMenu = true })
+        if (columnsNow) ExColumnsPane(dir, top, showHidden, onGo = { go(it) }, onOpen = { openFile(it) }, onList = { FilesPrefs.columns = false; FilesPrefs.save(ctx) }, onMenu = { drawer = true }, filter = filtNow, onFilter = { sortMenu = true },
+            onSelect = { f -> sel = setOf(f.path) }, onMore = { ovf = true }, onBack = { val p = File(here).parentFile; if (here != top.path && p != null) go(p.path) else { FilesPrefs.columns = false; FilesPrefs.save(ctx) } })
         else Column(Modifier.fillMaxSize().onGloballyPositioned { ExScroll.viewTop = it.positionInRoot().y }.nestedScroll(pullConn).verticalScroll(exScroll).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         // the bookmarked folders as a row of chips above the list: off by default (it took room at the top; they are in the menu), a setting turns it on
         if (FilesPrefs.barMarks && bookmarks.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -3569,7 +3571,8 @@ private fun ExPeek(f: File, top: File) {
 internal fun exColumnsFit(): Boolean {
     val c = androidx.compose.ui.platform.LocalConfiguration.current
     // a phone held sideways too (any phone is wide enough on its side); upright only a big screen
-    return c.screenWidthDp >= 840 || (c.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE && c.screenWidthDp >= 480)
+    // a phone on its side keeps the list (columns there were cramped and left no room for previews) unless columns are asked for everywhere
+    return FilesPrefs.columnsAll || c.screenWidthDp >= 840 || (c.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE && c.smallestScreenWidthDp >= 600)
 }
 
 /** A picture opened from Files: Pulse's viewer lies over the page (the pictures of its folder can be swiped); Back or the close button returns to the same place. */

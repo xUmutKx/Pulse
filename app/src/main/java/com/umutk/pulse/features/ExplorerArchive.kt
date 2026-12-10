@@ -1217,6 +1217,8 @@ object FilesPrefs {
     /** With files picked, every action (compress, rename, archive ...) is an icon in the bar; off, they are in the ⋮ menu as words. */
     var selIcons by mutableStateOf(true)
     var columns by mutableStateOf(true)      // a wide screen shows columns (a folder per column and the picked file's details at the right)
+    /** Columns on every screen (an upright phone too), not only on a tablet. */
+    var columnsAll by mutableStateOf(false)
     var icon by mutableStateOf(2)            // 0 tiny, 1 small, 2 medium, 3 large, 4 huge
     var confirm by mutableStateOf(true)      // ask before delete
     var ext by mutableStateOf(true)          // show file extensions
@@ -1286,7 +1288,7 @@ object FilesPrefs {
         if (loaded) return
         loaded = true
         val p = sp(c)
-        start = p.getString("ex_start", "") ?: ""; hidden = p.getBoolean("ex_hidden", false); grid = p.getBoolean("ex_grid", false); if (!p.getBoolean("ex_columns_v2", false)) p.edit().putBoolean("ex_columns", true).putBoolean("ex_columns_v2", true).apply(); columns = p.getBoolean("ex_columns", true); selIcons = p.getBoolean("ex_selicons", true)
+        start = p.getString("ex_start", "") ?: ""; hidden = p.getBoolean("ex_hidden", false); grid = p.getBoolean("ex_grid", false); columnsAll = p.getBoolean("ex_columns_all", false); if (!p.getBoolean("ex_columns_v2", false)) p.edit().putBoolean("ex_columns", true).putBoolean("ex_columns_v2", true).apply(); columns = p.getBoolean("ex_columns", true); selIcons = p.getBoolean("ex_selicons", true)
         icon = p.getInt("ex_icon", 1); confirm = p.getBoolean("ex_confirm", true); ext = p.getBoolean("ex_ext", true); sort = p.getInt("ex_sort_all", 0)
         stdFolders = p.getBoolean("ex_std", true); bookmarks = p.getBoolean("ex_bm", true); barMarks = p.getBoolean("ex_barmarks", false); menuActs = (p.getString("ex_menuacts", MENU_DEFAULT) ?: MENU_DEFAULT).let { m ->
             // once: the code editor becomes an icon in the second row, and lock / move-to-locked join the icons
@@ -1323,7 +1325,7 @@ object FilesPrefs {
     }
     fun save(c: android.content.Context) {
         sp(c).edit().putStringSet("ex_lib_off", libHidden).putBoolean("ex_glass", glass).putInt("ex_glass_amt", glassAmt).putStringSet("ex_app_hidden", appHidden).putBoolean("ex_hide_system", hideSystem).putBoolean("ex_hide_nodot", hideNoDot).apply()
-        sp(c).edit().putString("ex_start", start).putBoolean("ex_hidden", hidden).putBoolean("ex_grid", grid).putBoolean("ex_columns", columns).putBoolean("ex_selicons", selIcons).putInt("ex_icon", icon)
+        sp(c).edit().putString("ex_start", start).putBoolean("ex_hidden", hidden).putBoolean("ex_grid", grid).putBoolean("ex_columns", columns).putBoolean("ex_columns_all", columnsAll).putBoolean("ex_selicons", selIcons).putInt("ex_icon", icon)
             .putBoolean("ex_confirm", confirm).putBoolean("ex_ext", ext).putInt("ex_sort_all", sort).putBoolean("ex_std", stdFolders).putBoolean("ex_bm", bookmarks).putBoolean("ex_barmarks", barMarks).putString("ex_menuacts", menuActs)
             .putBoolean("ex_thumbs", thumbs).putBoolean("ex_prev", previews).putBoolean("ex_bin", binary).putInt("ex_datefmt", dateFmt).putBoolean("ex_fold_size", folderSize).putBoolean("ex_fold_date", folderDate).putBoolean("ex_file_size", fileSize).putBoolean("ex_file_date", fileDate).putBoolean("ex_info_count", infoCount).putBoolean("ex_ff", foldersFirst).putBoolean("ex_rowsep", rowSep).putBoolean("ex_ask", openAsk).putBoolean("ex_secure", secure).putBoolean("ex_openrecent", openRecent).putBoolean("ex_sinfo", storageInfo).putBoolean("ex_cards", cards).putBoolean("ex_fcards", folderCards).putBoolean("ex_alt", alt).putInt("ex_rad", radius).putBoolean("ex_analysis", analysis).putBoolean("ex_startbrowse", startBrowse).apply()
     }
@@ -1522,6 +1524,7 @@ fun FilesSettings() {
         Sec(tr("Drawer", "Çekmece"), "bookmark") {
             SwRow(tr("Standard folders", "Standart klasörler"), "folder", fp.stdFolders, tr("DCIM, Downloads, Movies… in the menu", "DCIM, İndirilenler, Filmler… menüde")) { fp.stdFolders = it }
             SwRow(tr("Bookmarks", "Yer imleri"), "bookmark", fp.bookmarks, tr("Your saved folders in the menu", "Kayıtlı klasörlerin menüde")) { fp.bookmarks = it }
+            SwRow(tr("Column view everywhere", "Her ekranda sütun görünümü"), "gridView", fp.columnsAll, tr("Columns on a phone too, not only on a tablet", "Yalnızca tablette değil telefonda da sütunlar")) { fp.columnsAll = it; if (it) fp.columns = true }
             SwRow(tr("Bookmarks above the list", "Yer imleri listenin üstünde"), "star", fp.barMarks, tr("Your bookmarked folders as chips at the top of Browse", "Yer imli klasörlerin Gözat'ın en üstünde")) { fp.barMarks = it }
             SwRow(tr("Storage info", "Depolama bilgisi"), "disk", fp.storageInfo, tr("Used and free space in the menu", "Menüde kullanılan ve boş alan")) { fp.storageInfo = it }
             // Library: each standard folder can be shown or hidden in the menu's Library section

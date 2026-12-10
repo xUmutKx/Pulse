@@ -6,6 +6,7 @@ import android.content.Context
 import android.os.Environment
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -61,6 +62,7 @@ internal fun ExColumnsPane(
     dir: File, top: File, showHidden: Boolean,
     onGo: (String) -> Unit, onOpen: (File) -> Unit, onList: () -> Unit, onMenu: () -> Unit,
     filter: String = "all", onFilter: () -> Unit = {},
+    onSelect: (File) -> Unit = {}, onMore: () -> Unit = {}, onBack: () -> Unit = {},
 ) {
     val ctx = LocalContext.current
     var picked by remember(dir.path) { mutableStateOf<File?>(null) }
@@ -77,6 +79,8 @@ internal fun ExColumnsPane(
     Column(Modifier.fillMaxSize()) {
         // the way to here, as one pill; each part opens that folder
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            // back: up one folder, at the top back to the list view
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable { onBack() }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 22.dp) }
             Row(Modifier.weight(1f).clip(RoundedCornerShape(50)).background(T.panel).horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 chain.forEachIndexed { i, f ->
                     val last = i == chain.lastIndex
@@ -97,6 +101,7 @@ internal fun ExColumnsPane(
                     androidx.compose.material3.DropdownMenuItem(text = { Text(tr("List", "Liste")) }, onClick = { viewMenu = false; onList() })
                 }
             }
+            Box(Modifier.size(hit).clickable { onMore() }, contentAlignment = Alignment.Center) { PIcon("more", T.text, ic) }
         }
         Row(Modifier.fillMaxSize()) {
             // the usual places
@@ -131,7 +136,7 @@ internal fun ExColumnsPane(
                         LaunchedEffect(Unit) { enter.animateTo(1f, androidx.compose.animation.core.tween(220)) }
                         Box(Modifier.fillMaxHeight().graphicsLayer { alpha = enter.value; translationX = (1f - enter.value) * 40.dp.toPx() }) {
                             ExColumn(folder, showHidden, filter, mark = next?.path ?: picked?.path, last = i == chain.lastIndex,
-                                onFolder = { onGo(it.path) }, onFile = { picked = it })
+                                onFolder = { onGo(it.path) }, onFile = { picked = it }, onLong = onSelect)
                         }
                     }
                     Box(Modifier.width(1.dp).fillMaxHeight().background(T.line.copy(alpha = .6f)))
@@ -147,7 +152,8 @@ internal fun ExColumnsPane(
 
 /** One column: the contents of [folder], folders first, then files; the row of [mark] is marked. */
 @Composable
-private fun ExColumn(folder: File, showHidden: Boolean, filter: String, mark: String?, last: Boolean, onFolder: (File) -> Unit, onFile: (File) -> Unit) {
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private fun ExColumn(folder: File, showHidden: Boolean, filter: String, mark: String?, last: Boolean, onFolder: (File) -> Unit, onFile: (File) -> Unit, onLong: (File) -> Unit = {}) {
     val list by produceState<List<File>?>(null, folder.path, showHidden, filter) {
         value = withContext(Dispatchers.IO) {
             runCatching { folder.listFiles()?.filter { (showHidden || !it.name.startsWith(".")) && exFilterOk(it, filter) }?.sortedWith(compareBy({ !it.isDirectory }, { it.name.lowercase() })) }.getOrNull() ?: emptyList()
@@ -164,7 +170,7 @@ private fun ExColumn(folder: File, showHidden: Boolean, filter: String, mark: St
             items(l, key = { it.path }) { f ->
                 val on = f.path == mark
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (on) Look.accent.copy(alpha = if (last) .22f else .14f) else androidx.compose.ui.graphics.Color.Transparent)
-                    .clickable { if (f.isDirectory) onFolder(f) else onFile(f) }.padding(horizontal = 8.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                    .combinedClickable(onLongClick = { onLong(f) }) { if (f.isDirectory) onFolder(f) else onFile(f) }.padding(horizontal = 8.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                     PIcon(if (f.isDirectory) "folder" else "document", if (f.isDirectory) Look.accent else T.sub, if (smallScreen) 18.dp else 22.dp)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
