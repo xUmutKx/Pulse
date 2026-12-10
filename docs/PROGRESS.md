@@ -8,7 +8,7 @@ Status: TODO · WIP · DONE (verified how) · BLOCKED (why) · UNVERIFIED (needs
 |---|------|--------|
 | A1 | Toolkit: Quick Settings tiles for the new toolkit items; weather "waiting for location": when location turns on wait 5 s, then use the chosen location if any, else keep waiting | DONE (code; compile via CI) |
 | A2 | Files landscape (phone): cramped, only the 3-dot row at top, stray item at top-left; no previews in landscape | DONE (code: phones keep the list with previews in landscape; columns only on tablets unless "Column view everywhere") — stray top-left item not identified without a screenshot |
-| A3 | Floating keyboard: keys must reach the app behind (WASD in PC games etc.) | TODO |
+| A3 | Floating keyboard: keys must reach the app behind (WASD in PC games etc.) | DONE (code: no field focused → key presses via Shizuku/root persistent shell; setting "Keys to the app in front"). UNVERIFIED on device; without Shizuku/root Android does not allow it; held keys send one press |
 | A4 | Search from the quick panel: open floating search, results shown then fade; quick-panel search finds nothing now; add toolkit items (satellites, measurements, altitude…) to search; world map zoomable | TODO |
 | A5 | CTS: long-press opened text auto-translates languages other than EN/TR live, text stays selectable/searchable; local language packs (download) + online option, in settings | TODO |
 | A6 | CTS: double-tap-and-drag scrolls (also in translation) | TODO |

@@ -390,6 +390,10 @@ private fun KeyboardSettingsBody(back: () -> Unit) {
                 AccessKeyboard.clearButtonSuppression(accCtx)
                 AccessKeyboardService.instance?.refreshBubbleVisibility()
             }
+            var keysApp by remember { mutableStateOf(AccessKeyboard.keysToApp(accCtx)) }
+            Switch(tr("Keys to the app in front", "Tuşlar öndeki uygulamaya"), tr("With no text box, the floating keys press real keys (games, remote desktop). Needs Shizuku or root.", "Yazı kutusu yokken yüzen tuşlar gerçek tuşa basar (oyunlar, uzak masaüstü). Shizuku veya root gerekir."), keysApp) {
+                keysApp = it; AccessKeyboard.setKeysToApp(accCtx, it)
+            }
             Switch(tr("Large key text", "Büyük tuş yazısı"), "", KeyboardPrefs.largeText) { KeyboardPrefs.largeText = it; save() }
             Switch(tr("Key pop-ups", "Tuş balonları"), "", KeyboardPrefs.keyPopups) { KeyboardPrefs.keyPopups = it; save() }
             Switch(tr("Long-press symbols", "Uzun basınca semboller"), tr("Accents and digits", "Aksanlar ve rakamlar"), KeyboardPrefs.longPressSymbols) { KeyboardPrefs.longPressSymbols = it; save() }

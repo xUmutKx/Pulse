@@ -71,6 +71,9 @@ object AccessKeyboard {
     fun setOn(c: Context, v: Boolean) { prefs(c).edit().putBoolean("on", v).apply(); if (v) com.umutk.pulse.features.ServiceJanitor.wake(c, "com.umutk.pulse.extras.keyboard.AccessKeyboardService") }
     /** The strip that opens by itself when a field is focused (it keeps the phone's own keyboard down): off, the phone's keyboard comes up as usual and the floating one is opened by its button. */
     fun auto(c: Context) = prefs(c).getBoolean("auto", false)
+    /** With no field focused, the keys go to the app in front as key presses (Shizuku or root), not into the pad's box. */
+    fun keysToApp(c: Context) = prefs(c).getBoolean("keysToApp", true)
+    fun setKeysToApp(c: Context, v: Boolean) = prefs(c).edit().putBoolean("keysToApp", v).apply()
     fun keepButtonVisible(c: Context) = prefs(c).getBoolean("keepButtonVisible", false)
     fun setKeepButtonVisible(c: Context, visible: Boolean) = prefs(c).edit().putBoolean("keepButtonVisible", visible).apply()
     fun suppressButtonUntilChanged(c: Context) = prefs(c).edit().putBoolean("buttonSuppressed", true).apply()
@@ -322,9 +325,11 @@ class AccessKeyboardService : AccessibilityService() {
 
     // what the keys of the floating keyboard do (called by [OverlayActions])
     /** A key typed: into the focused field, or into the box of the pad when there is none. */
-    fun typeText(s: String) { if (focusedField()?.also { runCatching { it.recycle() } } != null) commitText(s) else AccessScratch.text += s }
-    fun backspaceKey() { if (focusedField()?.also { runCatching { it.recycle() } } != null) deleteBefore() else AccessScratch.text = AccessScratch.text.dropLast(1) }
-    fun enterKey() { if (focusedField()?.also { runCatching { it.recycle() } } != null) enter() else AccessScratch.text += "\n" }
+    // no field focused (a game, a remote desktop): with Shizuku or root the keys reach the app as real key presses, otherwise the pad's own box
+    private fun toApp() = AccessKeyboard.keysToApp(this) && KeyInject.can()
+    fun typeText(s: String) { if (focusedField()?.also { runCatching { it.recycle() } } != null) commitText(s) else if (toApp()) KeyInject.type(s) else AccessScratch.text += s }
+    fun backspaceKey() { if (focusedField()?.also { runCatching { it.recycle() } } != null) deleteBefore() else if (toApp()) KeyInject.key(67) else AccessScratch.text = AccessScratch.text.dropLast(1) }
+    fun enterKey() { if (focusedField()?.also { runCatching { it.recycle() } } != null) enter() else if (toApp()) KeyInject.key(66) else AccessScratch.text += "\n" }
     fun globalAction(action: Int) = performGlobalAction(action)
     fun focusNext(reverse: Boolean = false): Boolean {
         val root = rootInActiveWindow ?: return false
