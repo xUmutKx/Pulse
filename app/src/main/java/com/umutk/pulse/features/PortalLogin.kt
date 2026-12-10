@@ -1,0 +1,206 @@
+package com.umutk.pulse.features
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.umutk.pulse.Look
+import com.umutk.pulse.PButton
+import com.umutk.pulse.PCard
+import com.umutk.pulse.PField
+import com.umutk.pulse.T
+import com.umutk.pulse.tr
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * Wi-Fi sign-in pages (captive portals, e.g. the KYK dorm Wi-Fi): the saved name and password are typed into the page and sent, after an optional
+ * log-out address is called first (a portal that keeps an old session refuses a new one). Nothing leaves the phone except to the portal itself.
+ */
+object PortalLogin {
+    private fun sp(c: Context) = c.getSharedPreferences("portal_login", Context.MODE_PRIVATE)
+    fun user(c: Context) = sp(c).getString("user", "").orEmpty()
+    fun pass(c: Context) = sp(c).getString("pass", "").orEmpty()
+    fun url(c: Context) = sp(c).getString("url", "").orEmpty()
+    fun logout(c: Context) = sp(c).getString("logout", "").orEmpty()
+    fun save(c: Context, user: String, pass: String, url: String, logout: String) =
+        sp(c).edit().putString("user", user).putString("pass", pass).putString("url", url).putString("logout", logout).apply()
+
+    /** The Wi-Fi network (the one with the portal), or null. */
+    fun wifi(c: Context): Network? {
+        val cm = c.getSystemService(ConnectivityManager::class.java)
+        return cm.allNetworks.firstOrNull { cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true }
+    }
+
+    /** Where the portal sends a plain request (its sign-in page), or null when the internet is already open. Off the main thread. */
+    fun probe(net: Network?): String? = runCatching {
+        val u = URL("http://connectivitycheck.gstatic.com/generate_204")
+        val conn = (net?.openConnection(u) ?: u.openConnection()) as HttpURLConnection
+        conn.instanceFollowRedirects = false; conn.connectTimeout = 6000; conn.readTimeout = 6000; conn.useCaches = false
+        val code = conn.responseCode
+        val loc = conn.getHeaderField("Location")
+        conn.disconnect()
+        if (code == 204) null else loc ?: "http://connectivitycheck.gstatic.com/generate_204"
+    }.getOrNull()
+
+    private fun hit(net: Network?, address: String) = runCatching {
+        val u = URL(address)
+        val conn = (net?.openConnection(u) ?: u.openConnection()) as HttpURLConnection
+        conn.connectTimeout = 6000; conn.readTimeout = 6000; conn.responseCode; conn.disconnect()
+    }
+
+    private fun js(s: String) = "'" + s.replace("\\", "\\\\").replace("'", "\\'") + "'"
+
+    /** Fills the first name field, the password field and every unchecked box (terms), then presses the send button (or sends the form). */
+    private fun fillScript(user: String, pass: String) = """
+        (function(){
+          var vis=function(e){return e && e.offsetParent!==null && !e.disabled;};
+          var ins=[].slice.call(document.querySelectorAll('input'));
+          var pw=ins.filter(function(e){return e.type=='password' && vis(e);})[0];
+          var tx=ins.filter(function(e){return /^(text|email|tel|number|)$/.test(e.type) && vis(e);})[0];
+          if(!pw && !tx) return 'none';
+          var set=function(e,v){ if(!e) return; e.focus(); e.value=v; e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true})); };
+          set(tx, ${js(user)}); set(pw, ${js(pass)});
+          ins.filter(function(e){return e.type=='checkbox' && !e.checked && vis(e);}).forEach(function(e){e.click();});
+          var f=(pw||tx).form;
+          var b=(f?f:document).querySelector('button[type=submit],input[type=submit],button:not([type]),input[type=image],a.btn,button');
+          if(b){ b.click(); return 'click'; }
+          if(f){ f.submit(); return 'submit'; }
+          return 'filled';
+        })();
+    """.trimIndent()
+
+    /**
+     * Signs in: binds the app to the Wi-Fi, calls the log-out address, opens the portal page in an unseen WebView, fills it in and sends it, then checks the internet.
+     * [done] gets true when the internet answers afterwards. Call on the main thread.
+     */
+    @SuppressLint("SetJavaScriptEnabled")
+    fun run(ctx: Context, net0: Network? = null, done: (Boolean) -> Unit) {
+        val c = ctx.applicationContext
+        val user = user(c); val pass = pass(c)
+        if (user.isEmpty() || pass.isEmpty()) { done(false); return }
+        val cm = c.getSystemService(ConnectivityManager::class.java)
+        val net = net0 ?: wifi(c)
+        val main = Handler(Looper.getMainLooper())
+        Thread {
+            if (net != null) cm.bindProcessToNetwork(net)
+            logout(c).takeIf { it.isNotBlank() }?.let { hit(net, it); Thread.sleep(1200) }
+            val page = url(c).ifBlank { probe(net) ?: "" }
+            if (page.isEmpty()) { cm.bindProcessToNetwork(null); main.post { done(true) }; return@Thread }
+            main.post {
+                val web = WebView(c)
+                web.settings.javaScriptEnabled = true
+                web.settings.domStorageEnabled = true
+                var tries = 0
+                var finished = false
+                fun finish() {
+                    if (finished) return; finished = true
+                    Thread {
+                        Thread.sleep(3500)
+                        val open = probe(net) == null
+                        cm.bindProcessToNetwork(null)
+                        main.post { web.destroy(); done(open) }
+                    }.start()
+                }
+                web.webViewClient = object : WebViewClient() {
+                    override fun onPageFinished(view: WebView, url: String) {
+                        if (finished) return
+                        // the page may draw its form late: try a few times, then judge by the internet
+                        main.postDelayed({
+                            view.evaluateJavascript(fillScript(user, pass)) { r ->
+                                tries++
+                                if (r?.contains("none") == true && tries < 4) main.postDelayed({ view.reload() }, 1500) else finish()
+                            }
+                        }, 900)
+                    }
+                }
+                web.loadUrl(page)
+                main.postDelayed({ finish() }, 25_000)
+            }
+        }.start()
+    }
+}
+
+/** The card on the Network page: the saved account, the portal address (empty = found by itself), an optional log-out address, Sign in. */
+@Composable
+fun PortalLoginCard() {
+    val ctx = LocalContext.current
+    var user by remember { mutableStateOf(PortalLogin.user(ctx)) }
+    var pass by remember { mutableStateOf(PortalLogin.pass(ctx)) }
+    var url by remember { mutableStateOf(PortalLogin.url(ctx)) }
+    var out by remember { mutableStateOf(PortalLogin.logout(ctx)) }
+    var busy by remember { mutableStateOf(false) }
+    var open by remember { mutableStateOf(false) }
+    PCard {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            com.umutk.pulse.PIcon("wifi", Look.accent, 20.dp)
+            Text(tr("Wi-Fi sign-in (KYK…)", "Wi-Fi girişi (KYK…)"), color = T.text, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(start = 8.dp))
+            com.umutk.pulse.PIcon(if (open) "chevronUp" else "chevronDown", T.sub, 20.dp, Modifier.clickable { open = !open }.padding(4.dp))
+        }
+        if (open) {
+            PField(user, { user = it }, tr("User name / ID", "Kullanıcı adı / TC"), Modifier.fillMaxWidth(), icon = "person")
+            PField(pass, { pass = it }, tr("Password", "Şifre"), Modifier.fillMaxWidth(), icon = "lock")
+            PField(url, { url = it }, tr("Portal address (empty: automatic)", "Portal adresi (boş: otomatik)"), Modifier.fillMaxWidth(), icon = "globe")
+            PField(out, { out = it }, tr("Log-out address (optional)", "Çıkış adresi (isteğe bağlı)"), Modifier.fillMaxWidth(), icon = "power")
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PButton(if (busy) "…" else tr("Sign in", "Giriş yap"), Modifier.weight(1f)) {
+                if (busy) return@PButton
+                PortalLogin.save(ctx, user.trim(), pass, url.trim(), out.trim())
+                if (user.isBlank() || pass.isBlank()) { open = true; return@PButton }
+                busy = true
+                PortalLogin.run(ctx) { ok ->
+                    busy = false
+                    Toast.makeText(ctx, if (ok) tr("Connected", "Bağlandı") else tr("Sign-in did not open the internet", "Giriş interneti açmadı"), Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+}
+
+/** Android's "Sign in to network" notification can open Pulse: it signs in with the saved account and tells the system the portal is done. */
+class PortalActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val net: Network? = if (android.os.Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(ConnectivityManager.EXTRA_NETWORK, Network::class.java)
+            else @Suppress("DEPRECATION") intent.getParcelableExtra(ConnectivityManager.EXTRA_NETWORK)
+        val portal: android.net.CaptivePortal? = if (android.os.Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(ConnectivityManager.EXTRA_CAPTIVE_PORTAL, android.net.CaptivePortal::class.java)
+            else @Suppress("DEPRECATION") intent.getParcelableExtra(ConnectivityManager.EXTRA_CAPTIVE_PORTAL)
+        if (PortalLogin.user(this).isEmpty()) {
+            // no saved account: the portal page in the browser, as the system would
+            val page = intent.getStringExtra(ConnectivityManager.EXTRA_CAPTIVE_PORTAL_URL) ?: "http://connectivitycheck.gstatic.com/generate_204"
+            runCatching { startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(page))) }
+            finish(); return
+        }
+        Toast.makeText(this, tr("Signing in to Wi-Fi…", "Wi-Fi'ye giriş yapılıyor…"), Toast.LENGTH_SHORT).show()
+        PortalLogin.run(this, net) { ok ->
+            if (ok) runCatching { portal?.reportCaptivePortalDismissed() }
+            Toast.makeText(this, if (ok) tr("Connected", "Bağlandı") else tr("Sign-in did not open the internet", "Giriş interneti açmadı"), Toast.LENGTH_SHORT).show()
+            finish()
+        }
+    }
+}
