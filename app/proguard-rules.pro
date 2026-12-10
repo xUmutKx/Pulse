@@ -96,3 +96,10 @@
 -dontwarn org.snakeyaml.**
 -dontwarn org.joni.**
 -keep class com.umutk.pulse.ai.MlKitOcr { <init>(); *; }
+
+# Circle to Search language packs: ML Kit Translate and language id are reached by reflection (extras/cts/ui/CtsLocalTr.kt)
+-keep class com.google.mlkit.nl.** { *; }
+-keep class com.google.mlkit.common.model.** { *; }
+-keep class com.google.android.gms.tasks.Tasks { *; }
+-keep class com.google.android.gms.tasks.Task { *; }
+-dontwarn com.google.mlkit.nl.**
