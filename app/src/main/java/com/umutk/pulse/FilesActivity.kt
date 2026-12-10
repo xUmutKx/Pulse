@@ -57,6 +57,8 @@ class FilesActivity : MainActivity() {
         FilesLook.load(this)
         if (FilesLook.theme == "win11") setTheme(R.style.Theme_Pulse_Files_Glass)
         super.onCreate(savedInstanceState)
+        // the folder sizes measured while Files was closed are read in, and the root is measured again in the background
+        runCatching { com.umutk.pulse.features.ExDirSizes.warm(this) }
     }
 
     // the Files look (default Material) is put in place before the first composition, so the app look never shows first

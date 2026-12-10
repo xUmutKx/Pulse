@@ -55,7 +55,7 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
             override fun onActivityDestroyed(a: android.app.Activity) {}
         })
         // a screen angle held from the quick tile is held again after the process restarts (main process only: one overlay)
-        if (android.os.Build.VERSION.SDK_INT < 28 || runCatching { android.app.Application.getProcessName() == packageName }.getOrDefault(true)) runCatching { com.umutk.pulse.features.RotationHold.restore(this) }
+        if (android.os.Build.VERSION.SDK_INT < 28 || runCatching { android.app.Application.getProcessName() == packageName }.getOrDefault(true)) { runCatching { com.umutk.pulse.features.RotationHold.restore(this) }; runCatching { com.umutk.pulse.features.ExDirSizes.warm(this) } }
         // the decorative fonts fetched on first use are kept here (BundledFonts.kt)
         OnDemandFonts.dir = java.io.File(filesDir, "fonts")
         // the keyboard's "Block Circle to Search" left the phone's search off (the app was stopped while the keyboard was up): it goes back now

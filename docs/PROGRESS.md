@@ -50,7 +50,7 @@ Status: TODO · WIP · DONE (verified how) · BLOCKED (why) · UNVERIFIED (needs
 | A39 | "Pulse displaying over other apps" + rotation lock bug; normal rotation; long-press = auto | DONE (code; fixed angle is a plain system lock, no overlay; holding the tile = auto) |
 | A40 | Keyboard: "28 °" → "28°" (no space before °) | DONE (code) |
 | A41 | Settings: screen rotation not forced | DONE (code; same fix: Pulse no longer forces the angle on apps) |
-| A42 | Files: storage size computed in the background when closed | TODO |
+| A42 | Files: storage size computed in the background when closed | DONE (code; folder sizes measured in the background at Pulse start and kept on disk; Files reads them on open) |
 | A43 | Office: the whole collapsed row opens it, not only the arrow | DONE (code; the whole top strip and a pull-down bring the hidden bar back) |
 | A44 | Supernova: hidden apps also hidden from search | DONE (code; holding Hide also hides the app from search) |
 | A45 | Messages: Redmi "B001" reply "sending unavailable"; long-press = text selection; small copy-all button at a message's bottom-right | TODO |

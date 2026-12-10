@@ -3183,6 +3183,7 @@ object ExNav { var lastHere: String? = null }
 /** Folder sizes: everything under a folder, measured once (up to 300 000 files) and kept until the folder changes. */
 object ExDirSizes {
     private val cache = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, Long>>()   // path -> (bytes, last modified when measured)
+    @Volatile private var store: File? = null
     fun cached(d: File): Long? = cache[d.path]?.takeIf { it.second == d.lastModified() }?.first
     fun measure(d: File): Long {
         cached(d)?.let { return it }
@@ -3190,6 +3191,25 @@ object ExDirSizes {
         runCatching { d.walkTopDown().onEnter { true }.forEach { f -> if (f.isFile) total += f.length(); if (++n > 300_000) return@runCatching } }
         cache[d.path] = total to d.lastModified()
         return total
+    }
+
+    /**
+     * While Files is closed (Pulse's process starting, Files going to the background) the folders of the storage root and of its
+     * first level are measured in the background and kept on disk, so Files opens with the sizes (and the storage use) already known.
+     */
+    fun warm(c: Context) {
+        val app = c.applicationContext
+        Thread({
+            runCatching {
+                val f = File(app.filesDir, "ex_dirsizes.tsv"); store = f
+                if (cache.isEmpty() && f.isFile) f.readLines().forEach { l -> l.split('\t').takeIf { it.size == 3 }?.let { cache[it[0]] = (it[1].toLongOrNull() ?: 0L) to (it[2].toLongOrNull() ?: 0L) } }
+                val top = android.os.Environment.getExternalStorageDirectory()
+                val dirs = top.listFiles()?.filter { it.isDirectory && it.name != "Android" }.orEmpty()
+                (dirs + dirs.flatMap { d -> d.listFiles()?.filter { it.isDirectory }.orEmpty() }).forEach { measure(it) }
+                measure(top)
+                f.writeText(cache.entries.joinToString("") { "${it.key}\t${it.value.first}\t${it.value.second}\n" })
+            }
+        }, "pulse-dirsizes").apply { priority = Thread.MIN_PRIORITY; isDaemon = true }.start()
     }
 }
 
