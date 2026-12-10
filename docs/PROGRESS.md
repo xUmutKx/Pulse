@@ -27,7 +27,7 @@ Status: TODO · WIP · DONE (verified how) · BLOCKED (why) · UNVERIFIED (needs
 | A16 | YTX: lyrics of YT songs are kept after closing → delete them | PARTIAL (code: stream lyrics stay in memory only; old saved copies are not told apart from the lyrics library, so they are left) |
 | A17 | Music: "Audio" album shown → no "Audio" default; YT-watched songs in recap | DONE (code; folder-name albums like "Audio" dropped; YT plays already counted in recap since 2.2) |
 | A18 | Files column view: top back button, long-press select, 3-dot menu; column view restorable everywhere; setting | DONE (code: back + ⋮ in column bar, long-press selects, Columns in menu on every screen, setting "Column view everywhere") |
-| A19 | Launcher blur in Pulse apps (dark frosted); frosted-glass toggle in Functions works; Win11 theme settings: frosted/mica/acrylic, wallpaper-aware | TODO |
+| A19 | Launcher blur in Pulse apps (dark frosted); frosted-glass toggle in Functions works; Win11 theme settings: frosted/mica/acrylic, wallpaper-aware | PARTIAL (code, UNVERIFIED): new dark 'Frosted' Win11 material (blurred wallpaper under a smoked veil); Themes > Windows 11 gets Frosted glass, Follow the wallpaper, blur and see-through; the Functions switch now also turns the frosted backdrop on. Launcher-side blur unchanged |
 | A20 | Win11 launcher desktop/Files: Fluent line icons default (setting), task manager unchanged | TODO |
 | A21 | Launcher (Windows): settings/context windows open windowed + translucent; "Remove from home" → delete; no bin at the bottom on long-press | TODO |
 | A22 | Right-click windows translucent (not black), even maximised; − □ × at top-right everywhere | TODO |

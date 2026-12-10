@@ -31,6 +31,7 @@ object Effects {
         "micaAlt" to "Mica Alt",
         "acrylic" to "Acrylic",
         "tabbed" to "Glass",
+        "frosted" to "Frosted",
     )
 }
 
@@ -64,6 +65,8 @@ private fun overPicture(kind: String, dark: Boolean): Color = when (kind) {
     "micaAlt" -> if (dark) Color.Black.copy(alpha = .34f) else Color(0xFFE6E6E6).copy(alpha = .34f)
     "acrylic" -> if (dark) Color.Black.copy(alpha = .2f) else Color.White.copy(alpha = .26f)
     "tabbed" -> if (dark) Color.Black.copy(alpha = .18f) else Color.White.copy(alpha = .22f)
+    // the launcher's dark frosted glass: the blurred picture under a deep smoked veil, in light mode too
+    "frosted" -> if (dark) Color.Black.copy(alpha = .52f) else Color(0xFF161616).copy(alpha = .42f)
     else -> if (dark) Color.Black.copy(alpha = .26f) else Color.White.copy(alpha = .3f)   // mica
 }
 
@@ -76,7 +79,7 @@ fun Modifier.backdrop(kind: String): Modifier {
     // Windows 11 with the whole-app picture: the root draws it blurred; here only the material's tint, grain and sheen go on top
     if (t.id == "win11" && kind != "blur" && Backdrop.mode != "off" && Backdrop.image != null) {
         if (kind == "none") return this
-        val grainy = kind == "acrylic" || kind == "tabbed"
+        val grainy = kind == "acrylic" || kind == "tabbed" || kind == "frosted"
         return this.drawWithCache {
             val pts = grain.map { Offset(it.x * size.width, it.y * size.height) }
             val over = overPicture(kind, t.dark)
@@ -105,9 +108,10 @@ fun Modifier.backdrop(kind: String): Modifier {
         "micaAlt" -> lerp(deep, tint, .5f) to lerp(deep, tint, .8f)
         "acrylic" -> lerp(tint, Color.White, if (t.dark) .015f else .4f) to tint
         "tabbed" -> lerp(tint, Color.White, if (t.dark) .01f else .3f) to lerp(deep, tint, .7f)
+        "frosted" -> lerp(Color(0xFF050505), tint, .35f) to lerp(Color(0xFF101010), tint, .2f)
         else -> tint to lerp(tint, deep, .25f)   // mica
     }
-    val grainy = kind == "acrylic" || kind == "tabbed"
+    val grainy = kind == "acrylic" || kind == "tabbed" || kind == "frosted"
     return this
         .background(Brush.linearGradient(listOf(a, b), start = Offset(0f, 0f), end = Offset(1400f, 2400f)))
         .drawWithCache {
@@ -134,6 +138,7 @@ fun Modifier.layer(kind: String, shape: androidx.compose.ui.graphics.Shape, edge
     val alpha = if (pic) (if (t.dark) .06f else .3f) else when (kind) {
         "acrylic", "blur" -> if (t.dark) .22f else .45f
         "tabbed" -> if (t.dark) .14f else .38f
+        "frosted" -> if (t.dark) .1f else .12f
         "micaAlt" -> if (t.dark) .22f else .55f
         else -> if (t.dark) .22f else .5f
     }   // a little more body over a busy picture, for the text

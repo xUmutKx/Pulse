@@ -135,7 +135,14 @@ fun GeneralSettings() {
     // Windows 11 windows and dialog boxes: frosted glass (the screen behind blurred where the phone can) and how see-through they are
     PCard {
         Text(tr("Transparency", "Şeffaflık"), color = Look.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        SwitchRow(tr("Frosted glass", "Buzlu cam"), tr("Windows 11 windows and dialogs blur what is behind them", "Windows 11 pencere ve diyalogları arkasını bulanıklaştırır"), Opt.frosted) { Opt.frosted = it; Opt.save(ctx) }
+        SwitchRow(tr("Frosted glass", "Buzlu cam"), tr("Windows 11 windows and dialogs blur what is behind them", "Windows 11 pencere ve diyalogları arkasını bulanıklaştırır"), Opt.frosted) {
+            Opt.frosted = it; Opt.save(ctx)
+            // on: the app's own backdrop turns to the blurred wallpaper under the dark frosted material, as on the launcher
+            if (it) {
+                if (Look.effect == "none") Cfg.setEffect(ctx, "frosted")
+                if (com.umutk.pulse.features.Backdrop.mode == "off") Thread { com.umutk.pulse.features.Backdrop.set(ctx.applicationContext, "phone") }.start()
+            }
+        }
         SliderRow("${tr("See-through", "Şeffaflık")} ${Opt.glass}%", Opt.glass.toFloat(), 0f..70f, { Opt.glass = it.toInt() }) { Opt.save(ctx) }
     }
     PCard {

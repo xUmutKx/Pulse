@@ -494,7 +494,25 @@ fun SettingsPage() {
                             Text(tr("Tint (darkness)", "Koyuluk"), color = T.sub, fontSize = 12.sp)
                             PSlider(Look.blurTint, { Look.blurTint = it }, 0f..1f) { Cfg.setBlur(ctx) }
                         }
-                        Text("Mica: a quiet backdrop tinted only slightly by the wallpaper. Mica Alt is a touch deeper, Acrylic is more see-through with a bright edge, Glass is the most see-through.", color = T.sub, fontSize = 11.sp)
+                        // frosted glass: the dialogs blur the screen, the app shows the phone wallpaper blurred behind the material
+                        PSwitchRowW11(tr("Frosted glass", "Buzlu cam"), Opt.frosted) { on ->
+                            Opt.frosted = on; Opt.save(ctx)
+                            if (on) {
+                                if (Look.effect == "none") Cfg.setEffect(ctx, "frosted")
+                                if (com.umutk.pulse.features.Backdrop.mode == "off") Thread { com.umutk.pulse.features.Backdrop.set(ctx.applicationContext, "phone") }.start()
+                            }
+                        }
+                        PSwitchRowW11(tr("Follow the wallpaper", "Duvar kağıdına uy"), com.umutk.pulse.features.Backdrop.mode == "phone") { on ->
+                            Thread { com.umutk.pulse.features.Backdrop.set(ctx.applicationContext, if (on) "phone" else "off") }.start()
+                        }
+                        if (Opt.frosted) {
+                            Text("${tr("Blur", "Bulanıklık")} ${com.umutk.pulse.features.Backdrop.blur.toInt()}", color = T.sub, fontSize = 12.sp)
+                            PSlider(com.umutk.pulse.features.Backdrop.blur / 40f, { com.umutk.pulse.features.Backdrop.blur = it * 40f }, 0f..1f) {
+                                Thread { com.umutk.pulse.features.Backdrop.saveBlur(ctx.applicationContext) }.start()
+                            }
+                            Text("${tr("See-through", "Şeffaflık")} ${Opt.glass}%", color = T.sub, fontSize = 12.sp)
+                            PSlider(Opt.glass / 70f, { Opt.glass = (it * 70f).toInt() }, 0f..1f) { Opt.save(ctx) }
+                        }
                     }
                     // every icon group shows its styles at once: one tap picks a style
                     com.umutk.pulse.extras.ui.PeekSection(tr("Icons (Windows 11)", "İkonlar (Windows 11)")) {
@@ -741,6 +759,7 @@ private fun MaterialPreview(id: String, label: String, selected: Boolean, onClic
         "mica" -> Color(0xFF2B2B2B).copy(alpha = .8f)
         "micaAlt" -> Color(0xFF1E1E1E).copy(alpha = .7f)
         "acrylic" -> Color(0xFFFFFFFF).copy(alpha = .12f)
+        "frosted" -> Color(0xFF000000).copy(alpha = .48f)
         else -> Color(0xFFFFFFFF).copy(alpha = .06f)
     }
     val edge = if (id == "acrylic" || id == "tabbed") Color.White.copy(alpha = .55f) else T.line
@@ -892,5 +911,15 @@ private fun CardButton(icon: String, label: String, onClick: () -> Unit) {
         PIcon(icon, T.text, 16.dp)
         Spacer(Modifier.width(6.dp))
         Text(label, color = T.text, fontSize = 13.sp)
+    }
+}
+
+
+/** A full-width row with the look's switch, for the Windows 11 material settings. */
+@Composable
+private fun PSwitchRowW11(title: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable { onChange(!on) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, color = T.text, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        PSwitch(on) { onChange(it) }
     }
 }
