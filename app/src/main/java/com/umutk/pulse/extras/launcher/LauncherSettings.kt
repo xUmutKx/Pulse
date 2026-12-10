@@ -306,6 +306,9 @@ private fun LauncherSettingsPages(back: () -> Unit, fromLauncher: Boolean, start
                     accMode = all[(all.indexOf(accMode) + 1) % all.size]; DeviceAccent.setMode(ctx, accMode)
                 }
             }
+            if (cur.id == "win11") ValueRow("image", tr("Desktop and Explorer icons", "Masaüstü ve Gezgin ikonları"), if (LauncherPrefs.deskIcons == "line") tr("Line", "Çizgi") else tr("Fluent colour", "Renkli Fluent")) {
+                LauncherPrefs.deskIcons = if (LauncherPrefs.deskIcons == "line") "colour" else "line"; save()
+            }
             if (cur.id == "win11") SwitchLine("palette", tr("Start button in the accent colour", "Başlat düğmesi vurgu renginde"), LauncherPrefs.startLogoAccent) { LauncherPrefs.startLogoAccent = it; save() }
             if (cur.id in setOf("win11", "win10", "win7", "xp", "win95")) ValueRow("notes", tr("Add a sticky note", "Yapışkan not ekle"), "") { stickyNoteProvider(ctx)?.let(addWidget) }
             SwitchLine("clock", tr("Clock and date", "Saat ve tarih"), LauncherPrefs.clock) { LauncherPrefs.clock = it; save() }

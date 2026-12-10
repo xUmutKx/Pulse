@@ -66,6 +66,11 @@ private val W11_FOLDER = Color(0xFFF1C84B)
  */
 @Composable
 fun Win11Explorer() {
+    androidx.compose.runtime.CompositionLocalProvider(com.umutk.pulse.LocalIconStyleOverride provides LauncherPrefs.deskIcons) { Win11ExplorerBody() }
+}
+
+@Composable
+private fun Win11ExplorerBody() {
     val ctx = LocalContext.current
     val root = remember { Environment.getExternalStorageDirectory() }
     var dir by remember { mutableStateOf(root) }

@@ -340,6 +340,12 @@ internal fun desktopItems(): List<LaunchApp> = listOf(
  */
 @Composable
 private fun DesktopIcons(look: LauncherLook, state: LauncherState, items: List<LaunchApp>, iconDp: Int, edge: androidx.compose.ui.unit.Dp, open: (LaunchApp) -> Unit) {
+    // the desktop's own icons keep the launcher's choice (Fluent colour by default), not the Pulse app's line style
+    androidx.compose.runtime.CompositionLocalProvider(com.umutk.pulse.LocalIconStyleOverride provides LauncherPrefs.deskIcons) { DesktopIconsBody(look, state, items, iconDp, edge, open) }
+}
+
+@Composable
+private fun DesktopIconsBody(look: LauncherLook, state: LauncherState, items: List<LaunchApp>, iconDp: Int, edge: androidx.compose.ui.unit.Dp, open: (LaunchApp) -> Unit) {
     val ctx = LocalContext.current
     val d = LocalDensity.current.density
     val w = LocalWindowLook.current
