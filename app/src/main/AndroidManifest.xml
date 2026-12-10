@@ -3469,6 +3469,13 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_weather_all" />
         </receiver>
 
+        <!-- LSPosed's module settings button opens BlackOut itself (without this it found Pulse's own launcher entry, the Pulse home) -->
+        <activity-alias android:name=".XposedBlackOutLauncher" android:targetActivity=".ExtraToolActivity" android:exported="true" android:label="BlackOut">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="de.robv.android.xposed.category.MODULE_SETTINGS" />
+            </intent-filter>
+        </activity-alias>
         <!-- BlackOut (extras/blackout): Pulse is also an LSPosed / Vector module (legacy entry, assets/xposed_init); the module turns dark greys black inside the apps ticked in LSPosed -->
         <meta-data android:name="xposedmodule" android:value="true" />
         <meta-data android:name="xposeddescription" android:resource="@string/bo_xposed_desc" />

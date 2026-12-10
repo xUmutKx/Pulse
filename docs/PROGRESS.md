@@ -59,7 +59,7 @@ Status: TODO · WIP · DONE (verified how) · BLOCKED (why) · UNVERIFIED (needs
 | A48 | Food menu weekly: collapsed by default, only today's row | DONE (code; calendar folds to the current week, chevron opens the month) |
 | A49 | Files (user request): animations; nav-bar customisation (add/remove, e.g. Browse, Bin, More); Recycle Bin black screen; home black tint in One UI/AMOLED/Material You; browser 3-dot show/hide hidden files; theme picker colours | TODO |
 | A50 | CTS image from another app: no Android copy menu; bottom menu; wait 3 s while uploading | TODO |
-| A51 | Blackout settings opens Pulse home instead of Blackout | TODO |
+| A51 | Blackout settings opens Pulse home instead of Blackout | DONE (code; MODULE_SETTINGS entry opens BlackOut) |
 | A53 | Keyboard: per-key touch area narrowing (edge share goes to the neighbour), default 30% for ğ (to p / ü), adjustable per key in settings | DONE (code: Settings > Key touch areas, ğ 30% default; edge touches type the neighbour) |
 | A55 | Keyboard key touch areas: preview in the settings | DONE (code; key between its neighbours, borrowed edges coloured) |
 | A54 | Supernova (Android launcher): long-press menu items reorderable/toggled in settings | DONE (code; long-press menu rows follow a saved order, editable under Popup menu items > Order) |
