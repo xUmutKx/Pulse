@@ -58,7 +58,7 @@ Status: TODO · WIP · DONE (verified how) · BLOCKED (why) · UNVERIFIED (needs
 | A50 | CTS image from another app: no Android copy menu; bottom menu; wait 3 s while uploading | TODO |
 | A51 | Blackout settings opens Pulse home instead of Blackout | TODO |
 | A53 | Keyboard: per-key touch area narrowing (edge share goes to the neighbour), default 30% for ğ (to p / ü), adjustable per key in settings | DONE (code: Settings > Key touch areas, ğ 30% default; edge touches type the neighbour) |
-| A54 | Supernova (Android launcher): long-press menu items reorderable/toggled in settings | TODO |
+| A54 | Supernova (Android launcher): long-press menu items reorderable/toggled in settings | DONE (code; long-press menu rows follow a saved order, editable under Popup menu items > Order) |
 | A52 | CTS AI answers sometimes nonsense → fix settings/prompt | TODO |
 
 ## V — VoxelCraft

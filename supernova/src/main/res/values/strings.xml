@@ -1186,6 +1186,8 @@
     <string name="a11y_no_room">No free spot there</string>
     <string name="extra_actions">Extra actions</string>
     <string name="icon_swipes">Swipes</string>
+    <string name="popup_order">Order</string>
+    <string name="popup_order_empty">The rows show here once the menu has been opened</string>
     <string name="extra_action_app">App</string>
     <string name="extra_action_link">Link</string>
     <string name="extra_actions_off">Off</string>

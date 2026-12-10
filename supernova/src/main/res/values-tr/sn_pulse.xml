@@ -25,4 +25,6 @@
     <string name="search_web">Web arama satırı</string>
     <string name="popup_app_shortcuts">Menüde uygulama kısayolları</string>
     <string name="select_count">%1$d seçili</string>
+    <string name="popup_order">Sıra</string>
+    <string name="popup_order_empty">Menüyü bir kez açınca satırlar burada görünür</string>
 </resources>

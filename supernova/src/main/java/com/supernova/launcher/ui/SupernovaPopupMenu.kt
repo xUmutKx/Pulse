@@ -274,12 +274,23 @@ class SupernovaPopupMenu(
 
     fun addRow(label: CharSequence, @DrawableRes icon: Int, onClick: () -> Unit) {
         beginGroup(Group.MAIN)
-        if (actionIcons) {
-            addActionIcon(label, icon, onClick)
-        } else {
-            content.addView(buildRow(label, iconView(icon, context.dp(20)), sub = false, onClick))
-        }
+        // the rows wait, so they can be put in the order set in the settings (Menu order) before they are drawn
+        pendingRows += Triple(label, icon, onClick)
         rowCount++
+    }
+
+    private val pendingRows = mutableListOf<Triple<CharSequence, Int, () -> Unit>>()
+
+    /** The waiting rows, in the person's order (PopupOrder), drawn now. */
+    private fun flushRows() {
+        if (pendingRows.isEmpty()) return
+        val rows = PopupOrder.sort(context, pendingRows.map { r -> PopupOrder.keyOf(context, r.second) to r }).map { it.second }
+        PopupOrder.remember(context, pendingRows.map { PopupOrder.keyOf(context, it.second) to it.first.toString() })
+        pendingRows.clear()
+        rows.forEach { (label, icon, onClick) ->
+            if (actionIcons) addActionIcon(label, icon, onClick)
+            else content.addView(buildRow(label, iconView(icon, context.dp(20)), sub = false, onClick))
+        }
     }
 
     // The icon row a menu's actions go into with popupActionIcons on. Past
@@ -457,6 +468,7 @@ class SupernovaPopupMenu(
     // The menu as built, never shown: the Icons & labels preview draws it
     // beside its icons.
     fun previewView(): View {
+        flushRows()
         balanceActionStrips()
         return popup.contentView
     }
@@ -465,6 +477,7 @@ class SupernovaPopupMenu(
         // Before measuring: a menu long-pressed out of the drawer or the
         // search overlay opens with the keyboard up otherwise.
         anchor.hideKeyboardForWindow()
+        flushRows()
         balanceActionStrips()
 
         // Placed absolutely rather than as a drop-down: showAsDropDown only
@@ -526,6 +539,7 @@ class SupernovaPopupMenu(
     fun dismiss() = popup.dismiss()
 
     private fun beginGroup(group: Group) {
+        if (group != Group.MAIN) flushRows()
         // Pills separate rows by their own margins; no dividers or cards.
         if (style == PopupMenuStyle.PILLS) {
             lastGroup = group
@@ -665,4 +679,41 @@ class SupernovaPopupMenu(
         private const val LABEL_START_DP = 61
         private const val GROUP_INSET_DP = 8
     }
+}
+
+/**
+ * The order of the long-press menu's rows (App info, Edit, Uninstall, ...), set by the person in Settings > Long-press menu > Menu order.
+ * A row is known by its icon's resource name; a row not in the saved order keeps its place after the ordered ones, in the menu's own order.
+ */
+object PopupOrder {
+    private fun prefs(c: Context) = c.getSharedPreferences("sn_popup_order", Context.MODE_PRIVATE)
+
+    fun keyOf(c: Context, @DrawableRes icon: Int): String = runCatching { c.resources.getResourceEntryName(icon) }.getOrDefault(icon.toString())
+
+    fun order(c: Context): List<String> = prefs(c).getString("order", "").orEmpty().split(',').filter { it.isNotBlank() }
+
+    fun setOrder(c: Context, keys: List<String>) { prefs(c).edit().putString("order", keys.joinToString(",")).apply() }
+
+    fun <T> sort(c: Context, rows: List<Pair<String, T>>): List<Pair<String, T>> {
+        val o = order(c)
+        if (o.isEmpty()) return rows
+        return rows.withIndex().sortedBy { (i, r) -> o.indexOf(r.first).let { if (it < 0) 1000 + i else it } }.map { it.value }
+    }
+
+    /** The rows seen in a menu (key and name), so the settings can list every one the person has met. */
+    fun remember(c: Context, rows: List<Pair<String, String>>) {
+        val p = prefs(c)
+        val known = seen(c).toMutableMap()
+        var changed = false
+        rows.forEach { (k, n) -> if (known[k] != n) { known[k] = n; changed = true } }
+        if (changed) p.edit().putString("seen", known.entries.joinToString("\u0001") { it.key + "\u0002" + it.value }).apply()
+    }
+
+    fun seen(c: Context): Map<String, String> = prefs(c).getString("seen", "").orEmpty().split('\u0001').mapNotNull { e ->
+        val i = e.indexOf('\u0002'); if (i <= 0) null else e.substring(0, i) to e.substring(i + 1)
+    }.toMap()
+
+    /** The known rows in their present order. */
+    fun list(c: Context): List<Pair<String, String>> = sort(c, seen(c).entries.map { it.key to it.value })
+        .map { it.first to it.second }
 }

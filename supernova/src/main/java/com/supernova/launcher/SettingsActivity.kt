@@ -2544,6 +2544,41 @@ class SettingsActivity : AppCompatActivity() {
         header(R.string.settings_section_drawer)
         checkboxes(com.supernova.launcher.ui.PopupRows.drawerChoices, drawerSelected)
 
+        // the order of every row the menus have shown (App info, Edit, Uninstall, ...): each moves up or down, and the menus follow it at once
+        header(R.string.popup_order)
+        val orderBox = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.VERTICAL }
+        column.addView(orderBox)
+        val ink = android.widget.TextView(this).currentTextColor
+        fun drawOrder() {
+            orderBox.removeAllViews()
+            val rows = com.supernova.launcher.ui.PopupOrder.list(this)
+            if (rows.isEmpty()) orderBox.addView(android.widget.TextView(this).apply { text = getString(R.string.popup_order_empty); alpha = .7f; setPadding(0, dpPx(4), 0, dpPx(4)) })
+            rows.forEachIndexed { i, (key, name) ->
+                val line = android.widget.LinearLayout(this).apply { gravity = android.view.Gravity.CENTER_VERTICAL; minimumHeight = dpPx(44) }
+                line.addView(android.widget.TextView(this).apply { text = name; textSize = 15f }, android.widget.LinearLayout.LayoutParams(0, -2, 1f))
+                fun arrow(up: Boolean) = android.widget.ImageView(this).apply {
+                    setImageResource(R.drawable.ic_chevron_down)
+                    rotation = if (up) 180f else 0f
+                    imageTintList = android.content.res.ColorStateList.valueOf(ink)
+                    val can = if (up) i > 0 else i < rows.lastIndex
+                    alpha = if (can) 1f else .25f
+                    setPadding(dpPx(10), dpPx(10), dpPx(10), dpPx(10))
+                    contentDescription = if (up) "▲" else "▼"
+                    if (can) setOnClickListener {
+                        val keys = rows.map { it.first }.toMutableList()
+                        val j = if (up) i - 1 else i + 1
+                        keys.removeAt(i); keys.add(j, key)
+                        com.supernova.launcher.ui.PopupOrder.setOrder(this@SettingsActivity, keys)
+                        drawOrder()
+                    }
+                }
+                line.addView(arrow(true), android.widget.LinearLayout.LayoutParams(dpPx(44), dpPx(44)))
+                line.addView(arrow(false), android.widget.LinearLayout.LayoutParams(dpPx(44), dpPx(44)))
+                orderBox.addView(line)
+            }
+        }
+        drawOrder()
+
         val scroll = android.widget.ScrollView(this).apply { addView(column) }
 
         MaterialAlertDialogBuilder(this)
