@@ -239,6 +239,12 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="*/*" />
             </intent-filter>
+            <!-- a request with no type at all (some browsers and older apps) -->
+            <intent-filter>
+                <action android:name="android.intent.action.GET_CONTENT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.OPENABLE" />
+            </intent-filter>
         </activity>
         <activity android:name=".FilesActivity" android:process=":files" android:theme="@style/Theme.Pulse.Files" android:exported="true" android:label="@string/files_name" android:icon="@drawable/launch_files" android:roundIcon="@drawable/launch_files" android:launchMode="singleTask" android:taskAffinity="com.umutk.pulse.files" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode">
                     <intent-filter>

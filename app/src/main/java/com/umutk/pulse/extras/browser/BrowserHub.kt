@@ -206,6 +206,16 @@ fun BrowserHub(onBack: () -> Unit) {
     var fullscreenView by remember { mutableStateOf<android.view.View?>(null) }
     var fullscreenCb by remember { mutableStateOf<android.webkit.WebChromeClient.CustomViewCallback?>(null) }
     val activity = ctx as? android.app.Activity
+    // a page's upload button: Pulse Files is the picker (the asked kinds and "several files" passed on), the answer goes back to the page
+    var fileCb by remember { mutableStateOf<android.webkit.ValueCallback<Array<Uri>>?>(null) }
+    val pickFiles = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
+        val data = r.data
+        val uris = if (r.resultCode != android.app.Activity.RESULT_OK || data == null) null else {
+            val clip = data.clipData
+            if (clip != null && clip.itemCount > 0) Array(clip.itemCount) { clip.getItemAt(it).uri } else data.data?.let { arrayOf(it) }
+        }
+        fileCb?.onReceiveValue(uris); fileCb = null
+    }
     fun setImmersive(hide: Boolean) {
         val w = activity?.window ?: return
         val c = WindowCompat.getInsetsController(w, w.decorView)
@@ -288,6 +298,18 @@ fun BrowserHub(onBack: () -> Unit) {
                             fullscreenView = view; fullscreenCb = callback; setImmersive(true)
                         }
                         override fun onHideCustomView() { exitFullscreenVideo() }
+                        override fun onShowFileChooser(wv: WebView?, cb: android.webkit.ValueCallback<Array<Uri>>?, params: FileChooserParams?): Boolean {
+                            fileCb?.onReceiveValue(null)
+                            fileCb = cb
+                            val types = params?.acceptTypes?.flatMap { it.split(',') }?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
+                                .map { t -> if (t.startsWith(".")) (android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(t.drop(1).lowercase()) ?: "*/*") else t }.distinct()
+                            val i = android.content.Intent(android.content.Intent.ACTION_GET_CONTENT).setClass(ctx, com.umutk.pulse.FilePickActivity::class.java)
+                                .addCategory(android.content.Intent.CATEGORY_OPENABLE)
+                                .setType(types.singleOrNull() ?: "*/*")
+                                .putExtra(android.content.Intent.EXTRA_ALLOW_MULTIPLE, params?.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
+                            if (types.size > 1) i.putExtra(android.content.Intent.EXTRA_MIME_TYPES, types.toTypedArray())
+                            return runCatching { pickFiles.launch(i); true }.getOrElse { fileCb = null; false }
+                        }
                     }
                     webRef.value = this
                     loadUrl(pageUrl)
