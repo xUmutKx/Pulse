@@ -70,6 +70,7 @@
     <!-- music, video and ambient playback services (extras/watchdog, extras/music) -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <!-- screen recorder (extras/screenrec): MediaProjection service and optional microphone -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
@@ -1009,6 +1010,7 @@
         <service android:name="com.umutk.pulse.extras.ai.AiBuddyService" android:exported="false" android:foregroundServiceType="dataSync" />
         <service android:name="com.umutk.pulse.extras.music.CoverRepairService" android:exported="false" android:foregroundServiceType="dataSync" />
         <service android:name="com.umutk.pulse.extras.gamehub.CoverService" android:exported="false" android:foregroundServiceType="dataSync" />
+        <service android:name="com.umutk.pulse.features.SongFloatService" android:exported="false" android:foregroundServiceType="microphone" />
         <service android:name="com.umutk.pulse.features.ZipService" android:exported="false" android:foregroundServiceType="dataSync" />
         <service android:name="com.umutk.pulse.features.FileOpService" android:exported="false" android:foregroundServiceType="dataSync" />
         <!-- Relay (extras/relay): keeps the phone listening for files and text from paired devices while the app is closed -->

@@ -1,5 +1,12 @@
 package com.umutk.pulse.features
 
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.positionChanged
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
@@ -661,6 +668,7 @@ internal fun GlobeTool() {
     var iss by remember { mutableStateOf<Triple<Double, Double, Double>?>(null) }
     var lon0 by remember { mutableFloatStateOf(30f) }; var lat0 by remember { mutableFloatStateOf(25f) }
     var dragging by remember { mutableStateOf(false) }
+    var zoom by remember { mutableFloatStateOf(1f) }
     var status by remember { mutableStateOf("") }
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) {
@@ -725,12 +733,23 @@ internal fun GlobeTool() {
             Chip(tr("Satellites", "Uydular"), layer == 1) { layer = 1 }
             Chip(tr("Launches", "Fırlatmalar"), layer == 2) { layer = 2 }
         }
-        Canvas(Modifier.padding(top = 8.dp).size(240.dp).align(Alignment.CenterHorizontally).pointerInput(Unit) {
-            detectDragGestures(onDragStart = { dragging = true }, onDragEnd = { dragging = false }, onDragCancel = { dragging = false }) { ch, d ->
-                ch.consume(); lon0 -= d.x / 3f; lat0 = (lat0 + d.y / 3f).coerceIn(-80f, 80f)
+        // one finger turns the globe, two fingers zoom in (up to 8x), a double tap zooms in and back out
+        Canvas(Modifier.padding(top = 8.dp).size(240.dp).align(Alignment.CenterHorizontally).clipToBounds().pointerInput(Unit) {
+            detectTapGestures(onDoubleTap = { zoom = if (zoom > 1.5f) 1f else 3f })
+        }.pointerInput(Unit) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false); dragging = true
+                do {
+                    val ev = awaitPointerEvent()
+                    val z = ev.calculateZoom(); val pan = ev.calculatePan()
+                    if (z != 1f) zoom = (zoom * z).coerceIn(1f, 8f)
+                    if (pan != Offset.Zero) { lon0 -= pan.x / (3f * zoom); lat0 = (lat0 + pan.y / (3f * zoom)).coerceIn(-80f, 80f) }
+                    ev.changes.forEach { if (it.positionChanged()) it.consume() }
+                } while (ev.changes.any { it.pressed })
+                dragging = false
             }
         }) {
-            val cx = size.width / 2; val cy = size.height / 2; val rr = size.minDimension / 2 - 2
+            val cx = size.width / 2; val cy = size.height / 2; val rr = (size.minDimension / 2 - 2) * zoom
             val sl0 = sin(rad(lat0.toDouble())); val cl0 = cos(rad(lat0.toDouble()))
             fun proj(lat: Double, lon: Double, k: Double = 1.0): Offset? {
                 val la = rad(lat); val dl = rad(lon - lon0)
