@@ -26,6 +26,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.animation.animateContentSize
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -202,15 +204,20 @@ internal fun MiniCal(keys: Set<String>, picked: String?, onPick: (String) -> Uni
     val n = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
     val today = MealMenu.todayKey(0)
     val names = java.text.DateFormatSymbols(java.util.Locale.getDefault()).months
-    PCard {
+    var full by remember { mutableStateOf(false) }
+    PCard(Modifier.animateContentSize()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(36.dp).clip(CircleShape).clickable { ym-- }, contentAlignment = Alignment.Center) { PIcon("back", T.sub, 18.dp) }
             Text(names[m].replaceFirstChar { it.uppercase() } + " $y", color = T.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
             Box(Modifier.size(36.dp).clip(CircleShape).clickable { ym++ }, contentAlignment = Alignment.Center) { PIcon("forward", T.sub, 18.dp) }
+            // folded: only the week of the picked day (today at first); open: the whole month
+            Box(Modifier.size(36.dp).clip(CircleShape).clickable { full = !full }, contentAlignment = Alignment.Center) { PIcon("chevron", T.sub, 18.dp, Modifier.graphicsLayer { rotationZ = if (full) 180f else 0f }) }
         }
         val wd = java.text.DateFormatSymbols(java.util.Locale.getDefault()).shortWeekdays
         Row(Modifier.fillMaxWidth()) { listOf(2, 3, 4, 5, 6, 7, 1).forEach { Text(wd[it].take(2), color = T.sub, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.weight(1f)) } }
-        for (w in 0 until (lead + n + 6) / 7) Row(Modifier.fillMaxWidth()) {
+        val focusDay = (picked ?: today).split('-').map { it.toInt() }.let { if (it[0] == y && it[1] == m + 1) it[2] else if (today.startsWith("%04d-%02d".format(y, m + 1))) today.takeLast(2).toInt() else 1 }
+        val focusWeek = (focusDay - 1 + lead) / 7
+        for (w in 0 until (lead + n + 6) / 7) if (full || w == focusWeek) Row(Modifier.fillMaxWidth()) {
             for (i in 0 until 7) {
                 val d = w * 7 + i - lead + 1
                 Box(Modifier.weight(1f).aspectRatio(1.25f).padding(2.dp), contentAlignment = Alignment.Center) {

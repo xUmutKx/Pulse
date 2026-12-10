@@ -51,12 +51,12 @@ Status: TODO · WIP · DONE (verified how) · BLOCKED (why) · UNVERIFIED (needs
 | A40 | Keyboard: "28 °" → "28°" (no space before °) | DONE (code) |
 | A41 | Settings: screen rotation not forced | TODO |
 | A42 | Files: storage size computed in the background when closed | TODO |
-| A43 | Office: the whole collapsed row opens it, not only the arrow | TODO |
+| A43 | Office: the whole collapsed row opens it, not only the arrow | DONE (code; the whole top strip and a pull-down bring the hidden bar back) |
 | A44 | Supernova: hidden apps also hidden from search | DONE (code; holding Hide also hides the app from search) |
 | A45 | Messages: Redmi "B001" reply "sending unavailable"; long-press = text selection; small copy-all button at a message's bottom-right | TODO |
 | A46 | CTS photo: no suggestions under AI answer; OCR whole photo or vision model; Gemini login; ChatGPT/DeepSeek export popup; sign-in in settings | TODO |
 | A47 | CTS: no big shrink animation at open; selection doesn't vanish | TODO |
-| A48 | Food menu weekly: collapsed by default, only today's row | TODO |
+| A48 | Food menu weekly: collapsed by default, only today's row | DONE (code; calendar folds to the current week, chevron opens the month) |
 | A49 | Files (user request): animations; nav-bar customisation (add/remove, e.g. Browse, Bin, More); Recycle Bin black screen; home black tint in One UI/AMOLED/Material You; browser 3-dot show/hide hidden files; theme picker colours | TODO |
 | A50 | CTS image from another app: no Android copy menu; bottom menu; wait 3 s while uploading | TODO |
 | A51 | Blackout settings opens Pulse home instead of Blackout | TODO |

@@ -67,6 +67,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -558,6 +559,10 @@ fun OfChromeBasic(t: OfTheme, title: String, screenActs: List<OAct>, status: Str
         ClippyView(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 6.dp, bottom = 34.dp), saved)
     }
     if (manualHid) Box(Modifier.fillMaxSize()) {
+        // the whole strip at the top brings the bar back (not only the small handle), and so does a pull down on it
+        Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().height(30.dp)
+            .pointerInput(Unit) { detectVerticalDragGestures { _, dy -> if (dy > 6f) manualHid = false } }
+            .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { manualHid = false })
         OfReaderStatus(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 2.dp, end = 8.dp))
         Box(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 2.dp).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = .55f)).clickable { manualHid = false }.padding(horizontal = 16.dp, vertical = 2.dp)) {
             OfChevron(Color.White)
