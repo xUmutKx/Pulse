@@ -297,6 +297,12 @@ private const val PAGE_ROWS = 4
 /** The looks that are a Windows desktop: their home screen holds the desktop shortcuts. */
 internal val WINDOWS_LOOKS = setOf("win11", "win10", "win10black", "win7", "win95", "xp")
 
+/** The launcher's settings: a window of the desktop in the Windows looks (with its caption buttons, see-through as the other windows), a screen of their own elsewhere. */
+internal fun openLauncherSettings(ctx: Context, cat: String = "", title: String = com.umutk.pulse.tr("Settings", "Ayarlar")) {
+    if (LauncherPrefs.look in WINDOWS_LOOKS && LauncherPrefs.windowedApps) DesktopWindows.open(if (cat.isEmpty()) "win:lsettings" else "win:lsettings:$cat", title)
+    else runCatching { ctx.startActivity(Intent(ctx, LauncherSettingsActivity::class.java).putExtra("cat", cat).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}
+
 /** The desktop shortcuts: This PC, Recycle Bin, File Explorer, Paint, the command prompt and the Task Manager. Drawn through the look's own icon set. */
 internal fun desktopItems(): List<LaunchApp> = listOf(
     LaunchApp(tr("This PC", "Bu bilgisayar"), "pulse:pc", null, iconKey = if (android.content.res.Resources.getSystem().configuration.smallestScreenWidthDp >= 600) "tablet" else "phone"),
@@ -338,6 +344,8 @@ internal fun desktopItems(): List<LaunchApp> = listOf(
  * The desktop: icons run down the left edge and start a new column when the screen is full, like a real Windows desktop. A long press picks an icon up and it
  * snaps to the grid where it is put down (unless the layout is locked); the places are kept per shortcut.
  */
+private const val SHOW_DRAG_BIN = false
+
 @Composable
 private fun DesktopIcons(look: LauncherLook, state: LauncherState, items: List<LaunchApp>, iconDp: Int, edge: androidx.compose.ui.unit.Dp, open: (LaunchApp) -> Unit) {
     // the desktop's own icons keep the launcher's choice (Fluent colour by default), not the Pulse app's line style
@@ -409,7 +417,8 @@ private fun DesktopIconsBody(look: LauncherLook, state: LauncherState, items: Li
             }
         })
         box?.let { r -> Box(Modifier.offset((r.left / d).dp, (r.top / d).dp).size((r.width / d).dp, (r.height / d).dp).background(Color(0x553E8BFF)).border(1.dp, Color(0xCC9CC8FF))) }
-        if (trashDrag) Box(Modifier.align(Alignment.BottomEnd).padding(12.dp).size(82.dp, 74.dp)
+        // no bin pops up at the bottom while an icon is held: Delete is in its menu
+        if (SHOW_DRAG_BIN && trashDrag) Box(Modifier.align(Alignment.BottomEnd).padding(12.dp).size(82.dp, 74.dp)
             .background(Color.Transparent)
             .border(1.dp, if (trashHot) w.accent else w.line.copy(alpha = .55f), RoundedCornerShape(8.dp)),
             contentAlignment = Alignment.Center) {
@@ -453,7 +462,7 @@ private fun DesktopIconsBody(look: LauncherLook, state: LauncherState, items: Li
                             onDragEnd = {
                                 val p = drag; drag = null
                                 if (movedPx < 12f * d) { LauncherSession.pressAt = origin + downAt; state.longPress(app) }
-                                else if (p != null && p.x + boxW / 2f >= maxWidth.value - 106f && p.y + cellH / 2f >= maxHeight.value - 98f) {
+                                else if (SHOW_DRAG_BIN && p != null && p.x + boxW / 2f >= maxWidth.value - 106f && p.y + cellH / 2f >= maxHeight.value - 98f) {
                                     if (app.pkg.startsWith("pulse:")) LauncherPrefs.desktopOn = LauncherPrefs.desktopOn - app.pkg
                                     else {
                                         LauncherPrefs.links = LauncherPrefs.links.filterNot { it == "app:${app.pkg}" }
@@ -716,7 +725,7 @@ private fun LauncherRoot(look: LauncherLook, apps: List<LaunchApp>) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (!LauncherPrefs.dockShown) { HomeChip("apps") { LauncherSession.startOpen = true }; Spacer(Modifier.width(8.dp)) }
                 if (LauncherPrefs.topChips && !desktop) { HomeChip("processes") { openDesktopItem(ctx, "pulse:taskmgr", look.id) }; Spacer(Modifier.width(8.dp)) }
-                if (LauncherPrefs.topChips) HomeChip("settings") { ctx.startActivity(Intent(ctx, LauncherSettingsActivity::class.java)) }
+                if (LauncherPrefs.topChips) HomeChip("settings") { openLauncherSettings(ctx) }
             }
         }
         if (desktop) Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {

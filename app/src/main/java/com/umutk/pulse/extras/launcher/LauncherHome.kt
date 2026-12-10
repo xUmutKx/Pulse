@@ -187,7 +187,7 @@ fun runGesture(ctx: Context, key: String) {
         "apps" -> LauncherSession.startOpen = true
         "news" -> LauncherSession.newsOpen = true
         "search" -> LauncherSession.searchOpen = true
-        "settings" -> runCatching { ctx.startActivity(Intent(ctx, LauncherSettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        "settings" -> openLauncherSettings(ctx)
     }
 }
 

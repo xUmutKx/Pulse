@@ -222,6 +222,8 @@ fun AppActionDialog(app: LaunchApp, auto: List<String>, onDismiss: () -> Unit) {
         fun label(a: MenuAct) = when (a.key) {
             "pin" -> if (pinned) tr("Unpin from dock", "Dock'tan çıkar") else tr(a.en, a.trName)
             "desk" -> if (deskPinned) tr("Remove from desktop", "Masaüstünden kaldır") else tr(a.en, a.trName)
+            // a Windows desktop deletes the shortcut, as Windows does
+            "removehome" -> if (w.id in setOf("win11", "win10", "win10black", "win7", "xp", "win95")) tr("Delete", "Sil") else tr(a.en, a.trName)
             else -> tr(a.en, a.trName)
         }
         fun go(a: MenuAct) = runAct(ctx, a, app, auto, onDismiss)
@@ -343,7 +345,7 @@ fun DesktopItemMenu(app: LaunchApp, open: (LaunchApp) -> Unit, onDismiss: () -> 
         }
         ActionRow("properties", tr("Properties", "Özellikler"), ink) { onDismiss(); PropState.app = app; PropState.tab = 0 }
         ActionRow("settings", tr("Customize this menu", "Bu menüyü düzenle"), ink) {
-            onDismiss(); runCatching { ctx.startActivity(Intent(ctx, LauncherSettingsActivity::class.java).putExtra("cat", "menu")) }
+            onDismiss(); openLauncherSettings(ctx, "menu")
         }
     }
 }

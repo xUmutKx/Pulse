@@ -76,7 +76,7 @@ fun HomeSheet() {
         val w = com.umutk.pulse.LocalWindowLook.current
         val ink = LocalMenuSkin.current?.text ?: w.text
         ActionRow("processes", tr("Task Manager", "Görev Yöneticisi"), ink) { HomeSheetState.taskbar = false; openDesktopItem(ctx, "pulse:taskmgr", LauncherPrefs.look) }
-        ActionRow("settings", tr("Taskbar settings", "Görev çubuğu ayarları"), ink) { HomeSheetState.taskbar = false; ctx.startActivity(Intent(ctx, LauncherSettingsActivity::class.java)) }
+        ActionRow("settings", tr("Taskbar settings", "Görev çubuğu ayarları"), ink) { HomeSheetState.taskbar = false; openLauncherSettings(ctx, title = tr("Taskbar settings", "Görev çubuğu ayarları")) }
     }
     // the hidden taskbar shown from the edge goes away again after a few seconds
     androidx.compose.runtime.LaunchedEffect(LauncherSession.taskbarPeek, LauncherSession.startOpen, LauncherSession.clockOpen) {
@@ -89,9 +89,9 @@ fun HomeSheet() {
             HomeSheetState.sheet = false
             // Windows 10 Mobile's Settings page for the phone looks
             if (LauncherPrefs.look.startsWith("winphone")) ctx.startActivity(Intent(ctx, ExtraToolActivity::class.java).putExtra("route", "wpsettings"))
-            else ctx.startActivity(Intent(ctx, LauncherSettingsActivity::class.java))
+            else openLauncherSettings(ctx)
         }
-        ActionRow("light", tr("Display settings", "Ekran ayarları"), ink) { HomeSheetState.sheet = false; ctx.startActivity(Intent(ctx, LauncherSettingsActivity::class.java)) }
+        ActionRow("light", tr("Display settings", "Ekran ayarları"), ink) { HomeSheetState.sheet = false; openLauncherSettings(ctx, title = tr("Display settings", "Ekran ayarları")) }
         ActionRow("palette", tr("Personalize", "Kişiselleştir"), ink) {
             HomeSheetState.sheet = false
             // the Windows looks open it in a window of the desktop (Windows 11: the Personalization page of its Settings), the others on a screen of their own
