@@ -27,4 +27,6 @@
     <string name="select_count">%1$d seçili</string>
     <string name="popup_order">Sıra</string>
     <string name="popup_order_empty">Menüyü bir kez açınca satırlar burada görünür</string>
+    <string name="setting_now_value">Şu an: %1$s</string>
+    <string name="setting_no_details">Bu ayar için başka açıklama yok</string>
 </resources>

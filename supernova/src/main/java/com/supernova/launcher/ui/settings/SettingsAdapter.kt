@@ -275,6 +275,20 @@ class SettingsAdapter(private val previews: PreviewController) : RecyclerView.Ad
         clipToCard(holder.itemView, position)
         holder.itemView.background = null
         flashIfLanding(holder, visible[position])
+        // Pulse: a long press on a setting says what it does (its own long press, when it has one, wins)
+        val it0 = visible[position]
+        if (it0 !is SettingItem.Header && it0 !is SettingItem.Preview && !(it0 is SettingItem.Row && it0.onLongClick != null)) {
+            holder.itemView.setOnLongClickListener { v -> explain(v.context, it0); true }
+        }
+    }
+
+    private fun explain(c: android.content.Context, item: SettingItem) {
+        val title = (item as? SettingItem.Row)?.titleText ?: (item as? SettingItem.Toggle)?.titleText ?: item.title.takeIf { it != 0 }?.let { c.getString(it) } ?: return
+        val about = item.searchDescription.takeIf { it != 0 }?.let { c.getString(it) }
+            ?: (item as? SettingItem.Toggle)?.subtitleText?.invoke(prefs)?.toString()
+            ?: (item as? SettingItem.Row)?.subtitle?.invoke(prefs)?.toString()?.let { c.getString(com.supernova.launcher.R.string.setting_now_value, it) }
+            ?: c.getString(com.supernova.launcher.R.string.setting_no_details)
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(c).setTitle(title).setMessage(about).setPositiveButton(android.R.string.ok, null).show()
     }
 
     private fun showRow(@StringRes title: Int) {

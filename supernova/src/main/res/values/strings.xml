@@ -1189,6 +1189,8 @@
     <string name="icon_swipes">Swipes</string>
     <string name="popup_order">Order</string>
     <string name="popup_order_empty">The rows show here once the menu has been opened</string>
+    <string name="setting_now_value">Now: %1$s</string>
+    <string name="setting_no_details">No more details for this setting</string>
     <string name="extra_action_app">App</string>
     <string name="extra_action_link">Link</string>
     <string name="extra_actions_off">Off</string>

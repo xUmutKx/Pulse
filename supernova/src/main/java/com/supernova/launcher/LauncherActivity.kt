@@ -3632,13 +3632,11 @@ class LauncherActivity :
         }
         if (!drawerShortcut) menu.addRow(getString(R.string.edit), R.drawable.ic_menu_edit) {
             source?.dismiss()
-            AppEditSheet.show(this, lifecycleScope, viewModel, app, ::pickPhoto, fromDrawer = true)
-        }
-        // Pulse: an app's eight swipes in the drawer
-        if (!drawerShortcut) menu.addRow(getString(R.string.icon_swipes), R.drawable.ic_gesture_swipe_up) {
-            source?.dismiss()
-            val icon = (anchor.findViewById<android.widget.ImageView>(R.id.appIcon))?.drawable?.constantState?.newDrawable()?.mutate()
-            showDrawerSwipes(com.supernova.launcher.ui.IconSwipes.drawerKey(app.userSerial, app.packageName, app.className), icon)
+            // Pulse: the app's eight swipes are edited here, in the pencil sheet (they made the long-press menu too long)
+            val swKey = com.supernova.launcher.ui.IconSwipes.drawerKey(app.userSerial, app.packageName, app.className)
+            AppEditSheet.show(this, lifecycleScope, viewModel, app, ::pickPhoto, fromDrawer = true,
+                onEditSwipes = { icon, done -> showDrawerSwipes(swKey, icon, done) },
+                swipeCount = { com.supernova.launcher.ui.IconSwipes.extra(this, swKey).size })
         }
         // Pulse: pick more apps after this one and remove them together
         if (!drawerShortcut && !app.privateSpace) menu.addRow(getString(R.string.select_apps), R.drawable.ic_menu_select_apps) {
@@ -4032,10 +4030,10 @@ class LauncherActivity :
     }
 
     // Pulse: the eight swipes of a drawer app or folder (kept by key, as they have no placed item)
-    private fun showDrawerSwipes(key: String, icon: android.graphics.drawable.Drawable?) {
+    private fun showDrawerSwipes(key: String, icon: android.graphics.drawable.Drawable?, done: (() -> Unit)? = null) {
         com.supernova.launcher.ui.IconSwipes.showEditorFor(this, viewModel, { com.supernova.launcher.ui.IconSwipes.extra(this, key) }, icon,
             pick = { dir, cb -> showSwipeActionPickerDir(key, dir, cb, extraOnly = true) },
-            onClose = { drawer.adapter.notifyDataSetChanged() })
+            onClose = { drawer.adapter.notifyDataSetChanged(); done?.invoke() })
     }
 
     // Pulse: the latest copy of a placed item (a pick commits asynchronously)
