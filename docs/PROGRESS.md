@@ -39,7 +39,7 @@ Status: TODO · WIP · DONE (verified how) · BLOCKED (why) · UNVERIFIED (needs
 | A28 | Music player YouTube: top text "YouTube Music"; theme/top buttons don't open their pages | DONE (code; title "YouTube Music", top tiles open their own page with Back) |
 | A29 | Bug reporter build opens Files: bottom-right + blocks; 3-dot icon at top-right; AMOLED black | TODO |
 | A30 | Tablet portrait keyboard: just the keyboard; landscape side panels slide; numpad arrow row; portrait qwerty fixed; number keys; "floating keyboard" in 3-dot | PARTIAL (code: side tools only in landscape, foldable; Floating keyboard in ⋮ menu. Portrait qwerty and numpad arrow row need the device to see) |
-| A31 | Toolkit: hide/show hidden items; fewer items by merging (System overview: CPU, battery…); QS tiles separate | TODO |
+| A31 | Toolkit: hide/show hidden items; fewer items by merging (System overview: CPU, battery…); QS tiles separate | DONE (code, UNVERIFIED): long-press a Toolkit tile → Hide/Show; an eye button shows the hidden ones (dimmed); Battery+Memory+Temperature merged into System overview, the chance games into Chance games (old tiles still open from search and the Quick Settings tiles) |
 | A32 | CTS: selecting text shows copy directly (also on photos) | DONE (code: the copy bar was held back while a photo's search ran; it now shows for every pick). UNVERIFIED |
 | A33 | CTS: phone numbers no special popup; selection menu instead | DONE (code: no phone chips by default; Call item in the text bar when a number is picked). UNVERIFIED |
 | A34 | Captive-portal Wi-Fi auto login (KYK), in Network tab, saved credentials, logout-then-login | TODO |

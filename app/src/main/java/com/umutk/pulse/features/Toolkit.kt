@@ -118,7 +118,18 @@ import kotlin.math.sqrt
 import kotlin.random.Random
 
 /** One tile of the Toolkit: its English and Turkish label, icon and the screen it opens. */
-private class Tool(val label: String, val trLabel: String, val icon: String, val wide: Boolean = false, val flow: Boolean = false, val action: ((Context) -> Unit)? = null, val body: @Composable () -> Unit = {})
+private class Tool(val label: String, val trLabel: String, val icon: String, val wide: Boolean = false, val flow: Boolean = false, val action: ((Context) -> Unit)? = null, val inGroup: Boolean = false, val body: @Composable () -> Unit = {})
+
+private class Part(val title: String, val body: @Composable () -> Unit)
+
+/** Several small tools in one window, each in its own height-limited card (they keep their own tiles for the Quick Settings tiles, hidden from the grid). */
+@Composable
+private fun ToolGroup(vararg parts: Part) {
+    parts.forEach { pt -> val title = pt.title; val body = pt.body
+        Text(title, color = Look.accent, fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+        Column(Modifier.fillMaxWidth().heightIn(max = 380.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { body() }
+    }
+}
 
 /** The tool a Quick Settings tile asked for ("toolkit:<tool>"); ToolkitPage opens it and clears this. */
 object ToolkitOpen { var tool by mutableStateOf("") }
@@ -139,16 +150,16 @@ private val tools = listOf(
     Tool("Sun path", "Güneş yolu", "light", wide = true) { SunPathTool() },
     Tool("Tides", "Gelgit", "water", wide = true) { TidesTool() },
     Tool("Earth", "Dünya", "globe", wide = true) { GlobeTool() },
-    Tool("Dice", "Zar", "dice") { Dice() },
+    Tool("Dice", "Zar", "dice", inGroup = true) { Dice() },
     Tool("Floating keyboard", "Yüzen klavye", "keyboard") { FloatingKeyboardTool() },
     Tool("Performance", "Performans", "speed", wide = true) { PerfControlTool() },
     Tool("Watch", "Saat", "clock", wide = true) { WatchManagerTool() },
     Tool("Auto clicker", "Otomatik tıklayıcı", "touch") { AutoClickerTool() },
-    Tool("Coin flip", "Yazı tura", "coin") { CoinFlip() },
-    Tool("Spin the bottle", "Şişe çevirme", "bottle") { SpinBottle() },
+    Tool("Coin flip", "Yazı tura", "coin", inGroup = true) { CoinFlip() },
+    Tool("Spin the bottle", "Şişe çevirme", "bottle", inGroup = true) { SpinBottle() },
     Tool("Wheel of names", "İsim çarkı", "wheel") { WheelTool() },
-    Tool("Magic 8 ball", "Sihirli 8 topu", "ball8") { EightBallTool() },
-    Tool("Rock paper scissors", "Taş kâğıt makas", "scissors") { RpsTool() },
+    Tool("Magic 8 ball", "Sihirli 8 topu", "ball8", inGroup = true) { EightBallTool() },
+    Tool("Rock paper scissors", "Taş kâğıt makas", "scissors", inGroup = true) { RpsTool() },
     Tool("Water", "Su", "water") { WaterTool() },
     Tool("Counter", "Sayaç", "tally") { CounterTool() },
     Tool("Sound meter", "Ses ölçer", "decibel") { SoundMeterTool() },
@@ -157,9 +168,9 @@ private val tools = listOf(
     Tool("Clipboard", "Pano", "clipboard") { ClipboardTool() },
     Tool("Screenshot", "Ekran görüntüsü", "screenshot") { ScreenshotTool() },
     Tool("Sensors off", "Sensörler kapalı", "sensors") { SensorsOffTool() },
-    Tool("Battery", "Pil", "battery") { BatteryTool() },
-    Tool("Memory", "Bellek", "memory") { MemoryTool() },
-    Tool("Temperature", "Sıcaklık", "thermal") { TemperatureTool() },
+    Tool("Battery", "Pil", "battery", inGroup = true) { BatteryTool() },
+    Tool("Memory", "Bellek", "memory", inGroup = true) { MemoryTool() },
+    Tool("Temperature", "Sıcaklık", "thermal", inGroup = true) { TemperatureTool() },
     Tool("Volume", "Ses düzeyi", "volume") { VolumeTool() },
     Tool("Sound mode", "Ses modu", "vibrate") { SoundModeTool() },
     Tool("Stopwatch", "Kronometre", "stopwatch") { StopwatchTool() },
@@ -183,6 +194,14 @@ private val tools = listOf(
     Tool("Big text", "Büyük yazı", "document") { BigTextTool() },
     // a canteen, school or hospital menu page read into Pulse's own menu, a picture for each dish, notices twice a day
     Tool("Meal menu", "Yemek menüsü", "meal", wide = true) { MealMenuTool() },
+    // the merged tiles: the phone's state in one window, the chance games in another
+    Tool("System overview", "Sistem özeti", "memory", wide = true, flow = true) {
+        ToolGroup(Part(tr("Battery", "Pil")) { BatteryTool() }, Part(tr("Memory", "Bellek")) { MemoryTool() }, Part(tr("Temperature", "Sıcaklık")) { TemperatureTool() })
+    },
+    Tool("Chance games", "Şans oyunları", "dice", wide = true, flow = true) {
+        ToolGroup(Part(tr("Dice", "Zar")) { Dice() }, Part(tr("Coin flip", "Yazı tura")) { CoinFlip() }, Part(tr("Magic 8 ball", "Sihirli 8 topu")) { EightBallTool() },
+            Part(tr("Rock paper scissors", "Taş kâğıt makas")) { RpsTool() }, Part(tr("Spin the bottle", "Şişe çevirme")) { SpinBottle() })
+    },
 )
 
 /** The photo tools: their own group in the Toolkit, in a wide window (a picture, its settings and Save to the gallery). */
@@ -233,7 +252,7 @@ private fun FloatingKeyboardTool() {
 
 /** A Toolkit tile: it sinks a little while it is pressed and springs back on release, then opens its tool. */
 @Composable
-private fun ToolTile(modifier: Modifier, icon: String, label: String, onClick: () -> Unit) {
+private fun ToolTile(modifier: Modifier, icon: String, label: String, onLong: () -> Unit = {}, onClick: () -> Unit) {
     val press = remember { androidx.compose.animation.core.Animatable(1f) }
     val scope = rememberCoroutineScope()
     PCard(modifier.clip(RoundedCornerShape(T.radius))
@@ -246,6 +265,7 @@ private fun ToolTile(modifier: Modifier, icon: String, label: String, onClick: (
                     scope.launch { press.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = .45f, stiffness = 500f)) }
                 },
                 onTap = { onClick() },
+                onLongPress = { onLong() },
             )
         }) {
         PIcon(icon, Look.accent, 28.dp, Modifier.align(Alignment.CenterHorizontally))
@@ -286,7 +306,23 @@ fun ToolkitPage() {
         // a search over the tools' names (English and Turkish)
         var q by rememberSaveable { mutableStateOf("") }
         com.umutk.pulse.PField(q, { q = it }, tr("Search tools", "Araçlarda ara"), Modifier.fillMaxWidth())
-        val shown = allTools.withIndex().filter { (_, t) -> q.isBlank() || t.label.contains(q.trim(), true) || t.trLabel.contains(q.trim(), true) || t.icon.contains(q.trim(), true) }
+        val kp = remember { ctx0.getSharedPreferences("toolkit", Context.MODE_PRIVATE) }
+        var hidden by remember { mutableStateOf(kp.getStringSet("hidden", emptySet())!!.toSet()) }
+        var showHidden by rememberSaveable { mutableStateOf(false) }
+        var ask by remember { mutableStateOf<Tool?>(null) }
+        ask?.let { t ->
+            val isHidden = t.label in hidden
+            com.umutk.pulse.WinAlert(onDismissRequest = { ask = null }, title = { Text(tr(t.label, t.trLabel)) },
+                confirmButton = { androidx.compose.material3.TextButton({
+                    hidden = if (isHidden) hidden - t.label else hidden + t.label
+                    kp.edit().putStringSet("hidden", hidden).apply(); ask = null
+                }) { Text(if (isHidden) tr("Show", "Göster") else tr("Hide", "Gizle")) } },
+                dismissButton = { androidx.compose.material3.TextButton({ ask = null }) { Text(tr("Cancel", "İptal")) } })
+        }
+        if (hidden.isNotEmpty()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            Box(Modifier.clip(RoundedCornerShape(8.dp)).clickable { showHidden = !showHidden }.padding(6.dp)) { PIcon(if (showHidden) "eye" else "eyeOff", if (showHidden) Look.accent else T.sub, 20.dp) }
+        }
+        val shown = allTools.withIndex().filter { (_, t) -> (q.isNotBlank() || !t.inGroup) && (showHidden || q.isNotBlank() || t.label !in hidden) && (q.isBlank() || t.label.contains(q.trim(), true) || t.trLabel.contains(q.trim(), true) || t.icon.contains(q.trim(), true)) }
         // one grid for every tool (the photo tools follow the others in the same rows of three, no short row of one before them)
         shown.chunked(3).forEachIndexed { _, row ->
             // a short last row is centred: the empty room is split evenly on both sides, no gap is left on one side
@@ -294,7 +330,7 @@ fun ToolkitPage() {
                 val side = (3 - row.size) / 2f
                 if (row.size < 3) Spacer(Modifier.weight(side))
                 row.forEach { (i, t) ->
-                    ToolTile(Modifier.weight(1f), t.icon, tr(t.label, t.trLabel)) { if (t.action != null) t.action.invoke(ctx0) else open = i }
+                    ToolTile(Modifier.weight(1f).graphicsLayer { alpha = if (t.label in hidden) .45f else 1f }, t.icon, tr(t.label, t.trLabel), onLong = { ask = t }) { if (t.action != null) t.action.invoke(ctx0) else open = i }
                 }
                 if (row.size < 3) Spacer(Modifier.weight(side))
             }
