@@ -29,4 +29,6 @@
     <string name="popup_order_empty">Menüyü bir kez açınca satırlar burada görünür</string>
     <string name="setting_now_value">Şu an: %1$s</string>
     <string name="setting_no_details">Bu ayar için başka açıklama yok</string>
+    <string name="bulk_uninstall_title">%1$d uygulama kaldırılsın mı?</string>
+    <string name="bulk_uninstall_done">%1$d uygulama kaldırıldı</string>
 </resources>

@@ -1191,6 +1191,8 @@
     <string name="popup_order_empty">The rows show here once the menu has been opened</string>
     <string name="setting_now_value">Now: %1$s</string>
     <string name="setting_no_details">No more details for this setting</string>
+    <string name="bulk_uninstall_title">Uninstall %1$d apps?</string>
+    <string name="bulk_uninstall_done">%1$d apps uninstalled</string>
     <string name="extra_action_app">App</string>
     <string name="extra_action_link">Link</string>
     <string name="extra_actions_off">Off</string>

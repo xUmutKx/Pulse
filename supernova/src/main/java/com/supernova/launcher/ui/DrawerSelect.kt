@@ -95,7 +95,8 @@ object DrawerSelect {
         row.addView(n)
         row.addView(btn(R.drawable.ic_menu_uninstall, act.getString(R.string.uninstall)) {
             val list = picked.values.toList()
-            if (list.isNotEmpty()) runCatching { act.startActivities(list.map(uninstall).reversed().toTypedArray()) }
+            // the picked apps listed once, one Uninstall for all (root: silent)
+            if (list.isNotEmpty()) BulkUninstall.ask(act, list, uninstall)
             stop()
         })
         row.addView(btn(R.drawable.ic_menu_remove_item, act.getString(android.R.string.cancel)) { stop() })
