@@ -68,7 +68,7 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
     // a mix, a suggestion or a playlist opened from the home: a page of its own like an album (cover, name, play), Back returns to the home as it was
     var album by remember { mutableStateOf(false) }
     var albumCover by remember { mutableStateOf<String?>(null) }
-    BackHandler { if (album) { album = false; list = OnlineHomeCache.list; title = OnlineHomeCache.title } else if (artist != null) artist = null else onBack() }
+    BackHandler { if (played) played = false else if (album) { album = false; list = OnlineHomeCache.list; title = OnlineHomeCache.title } else if (artist != null) artist = null else onBack() }
     var playedKind by remember { mutableIntStateOf(0) }   // 0 all, 1 online, 2 on the phone
     fun show(t: String, load: suspend () -> List<OnlineMusic.Hit>) { played = false; title = t; busy = true; scope.launch { list = runCatching { load() }.getOrDefault(emptyList()); busy = false } }
     fun openAlbum(t: String, cover: String?, load: suspend () -> List<OnlineMusic.Hit>) { albumCover = cover; album = true; list = emptyList(); show(t, load) }
@@ -124,9 +124,9 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
             color = androidx.compose.ui.graphics.Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold,
         ) }
         else Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).clickable { if (album) { album = false; list = OnlineHomeCache.list; title = OnlineHomeCache.title } else onBack() }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 22.dp) }
+            Box(Modifier.size(40.dp).clickable { if (played) played = false else if (album) { album = false; list = OnlineHomeCache.list; title = OnlineHomeCache.title } else onBack() }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 22.dp) }
             if (tab == 0) YtMusicMark(Modifier.padding(start = 4.dp).size(22.dp))
-            Text(if (tab == 1) "Spotify" else "YT Music", color = T.text, fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
+            Text(if (tab == 1) "Spotify" else "YouTube Music", color = T.text, fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
         }
         // the keyboard stays down when the page opens; a tap on the search box brings it
         val searchFocus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
@@ -141,12 +141,12 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
                     PIcon(icon, T.text, 20.dp)
                     Text(t, color = T.text, fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
                 }
-                if (ytIn) { chip(tr("Liked", "Beğenilen"), "heart") { show(tr("Your liked songs", "Beğendiğin şarkılar")) { OnlineMusic.ytLiked(ctx) } }; chip(tr("Recent", "Son"), "restore") { show(tr("Played lately", "Son çalınanlar")) { OnlineMusic.ytHistory(ctx) } } }
-                chip(tr("For you", "Senin için"), "radio") { show(tr("For you", "Senin için")) { OnlineMusic.forYou(ctx) } }
+                if (ytIn) { chip(tr("Liked", "Beğenilen"), "heart") { openAlbum(tr("Your liked songs", "Beğendiğin şarkılar"), null) { OnlineMusic.ytLiked(ctx) } }; chip(tr("Recent", "Son"), "restore") { openAlbum(tr("Played lately", "Son çalınanlar"), null) { OnlineMusic.ytHistory(ctx) } } }
+                chip(tr("For you", "Senin için"), "radio") { openAlbum(tr("For you", "Senin için"), null) { OnlineMusic.forYou(ctx) } }
                 // History is the page of the songs played online, searched with the box above
                 // (the online songs only: what was played from the phone is not in this history)
                 chip(tr("History", "Geçmiş"), "history") { played = true; playedKind = 1; title = tr("Played online", "Çevrimiçi dinlediklerin") }
-                chip(tr("Popular", "Popüler"), "flash") { show(tr("Popular now", "Şu an popüler")) { OnlineMusic.youtube(ctx, "top hits this week") } }
+                chip(tr("Popular", "Popüler"), "flash") { openAlbum(tr("Popular now", "Şu an popüler"), null) { OnlineMusic.youtube(ctx, "top hits this week") } }
             }
             if (!ytIn) Text(tr("Sign in to YouTube in YTXTube to see your own songs here.", "Kendi şarkıların burada görünsün diye YTXTube'da YouTube'a giriş yap."), color = T.sub, fontSize = 12.sp, modifier = sp.padding(top = 6.dp))
             // in the Spotify look your playlists are the last shelf of the page (they stood still on top)
