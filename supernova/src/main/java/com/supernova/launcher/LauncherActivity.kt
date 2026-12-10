@@ -3603,16 +3603,7 @@ class LauncherActivity :
         // Hide). Placement into the dock, opening, and widgets are all
         // drag/tap gestures, so they leave the menu. Extra rows stay opt-in.
         // Nothing of a private space app goes home (longPressNewApp).
-        val homeClosed = desktopLocked || app.privateSpace
-        if (!homeClosed) {
-            menu.addRow(getString(R.string.add_to_home), R.drawable.ic_menu_add) {
-                placeTapped(viewModel.state.value.currentPage) { spot ->
-                    viewModel.addAppToWorkspace(app, spot.page, spot.cellX, spot.cellY)
-                    source?.dismiss()
-                    closeItemSources()
-                }
-            }
-        }
+        // no "+ Add to home" row: the app is dragged to the home screen (or a folder) from the list, as from search
         menu.addRow(getString(R.string.app_info), R.drawable.ic_menu_info) {
             viewModel.appCatalog().openAppInfo(app.packageName, app.className, app.userSerial)
         }
@@ -3908,7 +3899,12 @@ class LauncherActivity :
                 // configurable (swipe gestures, label, icon) lives in Edit; the
                 // per-context "extra" rows are opt-in through settings.
                 if (!locked) {
-                    menu.addRow(getString(R.string.remove), R.drawable.ic_menu_remove_item) {
+                    // held: the app itself is uninstalled (the system asks first), tapped: only the icon goes
+                    val pkg = item.packageName
+                    if (item.itemType == ItemType.APP && pkg != null) menu.addRow(getString(R.string.remove), R.drawable.ic_menu_remove_item,
+                        onHold = { runCatching { startActivity(viewModel.appCatalog().uninstallIntent(pkg, item.userSerial)) } }) {
+                        removeItemWithUndo(item)
+                    } else menu.addRow(getString(R.string.remove), R.drawable.ic_menu_remove_item) {
                         removeItemWithUndo(item)
                     }
                 }
