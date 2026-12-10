@@ -151,11 +151,16 @@ dependencies {
         // Circle to Search's instant words (and every "read the text" of the app): ML Kit's bundled Latin model, no Play services needed;
         // its native library is left out of the APK and downloaded from Pulse's own release on first use (the models, 1.5 MB, stay in)
         project.dependencies.add(name, "com.google.mlkit:text-recognition:16.0.1")
+        // Circle to Search's translation on the phone: language packs downloaded once (extras/cts/ui/CtsLocalTr.kt, reached by reflection)
+        project.dependencies.add(name, "com.google.mlkit:translate:17.0.3")
+        project.dependencies.add(name, "com.google.mlkit:language-id:17.0.6")
         // (its native part, libtorrent4j-android-arm64, is not built in: the engine fetches it on first use, see TorrentEngine.ensureLib)
     }
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.19.2") // (its native part is left out of the APK and downloaded with the model) the handwriting line reader of Circle to Search (PaddleOCR PP-OCRv5, extras/cts/utils/HandwritingOcr.kt)
     implementation("org.tensorflow:tensorflow-lite:2.16.1") // the gallery search names what is in a picture (EfficientNet-Lite0, assets/photoai), on the phone; Apache 2.0
     implementation("com.google.zxing:core:3.5.3") // reads the QR code of an authenticator from a picture
+    add("playImplementation", "com.google.mlkit:translate:17.0.3") // Circle to Search: translation on the phone with downloadable language packs
+    add("playImplementation", "com.google.mlkit:language-id:17.0.6")
     add("playImplementation", "com.google.android.gms:play-services-mlkit-text-recognition:19.0.1") // reads the text of a photo on the phone (calculator, keyboard scan); the play build only
     add("playImplementation", "com.android.billingclient:billing:8.0.0") // Google Play one-time purchase (Premium), the play build only
     add("playImplementation", "com.google.android.gms:play-services-ads:23.6.0") // AdMob: banner and rewarded ads, the play build only
