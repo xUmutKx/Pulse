@@ -760,7 +760,7 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
-        <activity-alias android:name=".YtxLauncher" android:enabled="false" android:targetActivity="com.umutk.pulse.extras.ytx.YtxActivity" android:exported="true" android:icon="@drawable/ytx_ic_glass" android:roundIcon="@drawable/ytx_ic_glass" android:label="YTXTube">
+        <activity-alias android:name=".YtxLauncher" android:enabled="false" android:targetActivity="com.umutk.pulse.extras.ytx.YtxActivity" android:exported="true" android:icon="@drawable/launch_ytx_round" android:roundIcon="@drawable/launch_ytx_round" android:label="YTXTube">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -2462,7 +2462,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".BrowserLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_browser" android:roundIcon="@drawable/launch_browser" android:label="Browser">
+        <activity-alias android:name=".BrowserLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_browser_round" android:roundIcon="@drawable/launch_browser_round" android:label="Browser">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -3908,7 +3908,7 @@
         <activity android:name=".StandaloneSetupActivity" android:exported="false" android:theme="@style/Theme.Pulse" android:configChanges="orientation|screenSize|keyboardHidden|uiMode" />
         <!-- Circle to Search (ported from AKS-Labs/CircleToSearch, GPL-3.0) -->
         <activity android:name=".extras.cts.CtsActivity" android:exported="true" android:label="@string/cts_app_name" android:icon="@drawable/cts_logo" android:roundIcon="@drawable/cts_logo" android:theme="@style/Theme.Pulse.Cts" android:launchMode="singleTop" android:taskAffinity="com.umutk.pulse.cts" android:configChanges="orientation|screenSize|keyboardHidden|uiMode" />
-        <activity-alias android:name=".CtsLauncher" android:enabled="false" android:targetActivity=".extras.cts.CtsActivity" android:exported="true" android:icon="@drawable/cts_logo" android:roundIcon="@drawable/cts_logo" android:label="@string/cts_app_name">
+        <activity-alias android:name=".CtsLauncher" android:enabled="false" android:targetActivity=".extras.cts.CtsActivity" android:exported="true" android:icon="@drawable/launch_cts_round" android:roundIcon="@drawable/launch_cts_round" android:label="@string/cts_app_name">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

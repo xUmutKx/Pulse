@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- YTXTube: a round icon in two colours (red disc, white screen with a red play) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFE53935" android:pathData="M54,4 A50,50 0 1 1 54,104 A50,50 0 1 1 54,4 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M32,34 H76 A10,10 0 0 1 86,44 V64 A10,10 0 0 1 76,74 H32 A10,10 0 0 1 22,64 V44 A10,10 0 0 1 32,34 Z" />
+    <path android:fillColor="#FFE53935" android:pathData="M47,44 L47,64 L63,54 Z" />
+</vector>

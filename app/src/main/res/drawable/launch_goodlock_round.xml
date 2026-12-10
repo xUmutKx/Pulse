@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Device manager (Good Lock style): a round icon in two colours (violet disc, four white tiles, one lighter) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FF5E35B1" android:pathData="M54,4 A50,50 0 1 1 54,104 A50,50 0 1 1 54,4 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M35,30 H47 A5,5 0 0 1 52,35 V47 A5,5 0 0 1 47,52 H35 A5,5 0 0 1 30,47 V35 A5,5 0 0 1 35,30 Z M35,56 H47 A5,5 0 0 1 52,61 V73 A5,5 0 0 1 47,78 H35 A5,5 0 0 1 30,73 V61 A5,5 0 0 1 35,56 Z M61,56 H73 A5,5 0 0 1 78,61 V73 A5,5 0 0 1 73,78 H61 A5,5 0 0 1 56,73 V61 A5,5 0 0 1 61,56 Z" />
+    <path android:fillColor="#FFB39DDB" android:pathData="M61,30 H73 A5,5 0 0 1 78,35 V47 A5,5 0 0 1 73,52 H61 A5,5 0 0 1 56,47 V35 A5,5 0 0 1 61,30 Z" />
+</vector>

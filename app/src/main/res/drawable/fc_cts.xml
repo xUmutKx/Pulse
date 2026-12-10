@@ -1,10 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Circle to Search: a four-colour ring drawn round a magnifier (a Fluent-style colour picture) -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:strokeColor="#FF0078D4" android:strokeWidth="2.2" android:strokeLineCap="round" android:pathData="M12,2.6 A9.4,9.4 0 0 1 21.4,12" />
-    <path android:strokeColor="#FF13A10E" android:strokeWidth="2.2" android:strokeLineCap="round" android:pathData="M21.4,12 A9.4,9.4 0 0 1 12,21.4" />
-    <path android:strokeColor="#FFFFB900" android:strokeWidth="2.2" android:strokeLineCap="round" android:pathData="M12,21.4 A9.4,9.4 0 0 1 2.6,12" />
-    <path android:strokeColor="#FFE81123" android:strokeWidth="2.2" android:strokeLineCap="round" android:pathData="M2.6,12 A9.4,9.4 0 0 1 12,2.6" />
-    <path android:strokeColor="#FF5B6B7A" android:strokeWidth="1.9" android:strokeLineCap="round" android:pathData="M13.2,13.2 L16.2,16.2" />
-    <path android:fillColor="#FF5B6B7A" android:pathData="M10.6,6.6 A4,4 0 1 1 10.6,14.6 A4,4 0 1 1 10.6,6.6 Z M10.6,8.3 A2.3,2.3 0 1 0 10.6,12.9 A2.3,2.3 0 1 0 10.6,8.3 Z" android:fillType="evenOdd" />
+<!-- Circle to Search: a round icon in three colours (deep blue disc, a white ring, an amber magnifier) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FF1A237E" android:pathData="M54,4 A50,50 0 1 1 54,104 A50,50 0 1 1 54,4 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M54,20 A34,34 0 1 1 54,88 A34,34 0 1 1 54,20 Z M54,27 A27,27 0 1 0 54,81 A27,27 0 1 0 54,27 Z" />
+    <path android:fillColor="#FFFFB300" android:pathData="M50,38 A12,12 0 1 1 50,62 A12,12 0 1 1 50,38 Z M50,43 A7,7 0 1 0 50,57 A7,7 0 1 0 50,43 Z M57,61 L61,57 L70,66 L66,70 Z" />
 </vector>

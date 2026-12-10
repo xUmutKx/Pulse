@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Browser: a round icon in two colours (teal disc, a white globe drawn with teal meridians) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FF00897B" android:pathData="M54,4 A50,50 0 1 1 54,104 A50,50 0 1 1 54,4 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M54,24 A30,30 0 1 1 54,84 A30,30 0 1 1 54,24 Z" />
+    <path android:strokeColor="#FF00897B" android:strokeWidth="3.5" android:fillColor="#00000000" android:pathData="M54,24 C42,36 42,72 54,84 C66,72 66,36 54,24 Z M24,54 L84,54 M28,40 L80,40 M28,68 L80,68" />
+</vector>

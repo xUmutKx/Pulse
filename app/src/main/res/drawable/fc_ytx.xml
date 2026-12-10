@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- YTXTube: a red rounded screen with a white play triangle (a Fluent-style colour picture) -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#FFE81123" android:pathData="M6,4.5 H18 A4,4 0 0 1 22,8.5 V15.5 A4,4 0 0 1 18,19.5 H6 A4,4 0 0 1 2,15.5 V8.5 A4,4 0 0 1 6,4.5 Z" />
-    <path android:fillColor="#33000000" android:pathData="M2,13 H22 V15.5 A4,4 0 0 1 18,19.5 H6 A4,4 0 0 1 2,15.5 Z" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M10,8.6 L15.6,12 L10,15.4 Z" />
+<!-- YTXTube: a round icon in two colours (red disc, white screen with a red play) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFE53935" android:pathData="M54,4 A50,50 0 1 1 54,104 A50,50 0 1 1 54,4 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M32,34 H76 A10,10 0 0 1 86,44 V64 A10,10 0 0 1 76,74 H32 A10,10 0 0 1 22,64 V44 A10,10 0 0 1 32,34 Z" />
+    <path android:fillColor="#FFE53935" android:pathData="M47,44 L47,64 L63,54 Z" />
 </vector>

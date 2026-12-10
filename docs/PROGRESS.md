@@ -22,7 +22,7 @@ Status: TODO · WIP · DONE (verified how) · BLOCKED (why) · UNVERIFIED (needs
 | A11 | Launcher: swipe settings in the drawer pencil menu; long-press menu too long → move to settings; long-press on a setting shows what it is | DONE (code: drawer app swipes moved from the long-press menu into the pencil (Edit) sheet; a long press on any Supernova setting explains it). UNVERIFIED |
 | A12 | Supernova: default icon shape = Samsung's rounder squircle | DONE (code; new One UI superellipse shape, default for new setups) |
 | A13 | Files: deleting many files is slow → batch delete | DONE (code; deletes run 6 side by side, bin records written once) |
-| A14 | YTX, CTS, Good Lock-style device manager, browser: round icons with 2–3 colours | TODO |
+| A14 | YTX, CTS, Good Lock-style device manager, browser: round icons with 2–3 colours | DONE (code: round 2–3 colour icons for YTX, Circle to Search, Browser (launcher entries) and Good Lock/device manager + the in-app colour pictures of YTX/CTS/Good Lock). UNVERIFIED look |
 | A15 | YTX: partial download (rest of the video, or a custom range) | TODO |
 | A16 | YTX: lyrics of YT songs are kept after closing → delete them | PARTIAL (code: stream lyrics stay in memory only; old saved copies are not told apart from the lyrics library, so they are left) |
 | A17 | Music: "Audio" album shown → no "Audio" default; YT-watched songs in recap | DONE (code; folder-name albums like "Audio" dropped; YT plays already counted in recap since 2.2) |
