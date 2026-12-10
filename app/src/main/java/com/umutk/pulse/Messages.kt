@@ -950,7 +950,10 @@ fun MessagesScreen(back: () -> Unit) {
                         overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     MessagesIcon("close") { attach.remove(addr) }
                 }
-                Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                // a sender with letters in its name (B001, a bank, a shop) takes no replies: the bar says so, as the phone's own app does
+                if (addr.any { it.isLetter() }) Text(tr("Sending unavailable: this sender takes no replies", "Gönderim kullanılamıyor: bu gönderici yanıt almıyor"),
+                    color = T.sub, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(16.dp))
+                else Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     MessagesIcon("attach", black = true) { pickFor = addr; safeLaunch(ctx, pickFile, arrayOf("*/*")) }
                     MessageComposerField(draft, { drafts[addr] = it }, tr("Message", "Mesaj"), Modifier.weight(1f)) { sendNow() }
                     if (draft.isBlank() && file == null) {
@@ -1134,6 +1137,7 @@ private fun MessagesItem(
     val ink = if (fill.map { relativeLuminance(it) }.average() > 0.48) Color.Black else Color.White
     val link = if (ink == Color.Black) Color(0xFF174EA6) else Color(0xFF90CAF9)
     var menu by remember { mutableStateOf(false) }
+    var select by remember { mutableStateOf(false) }
     var num by remember { mutableStateOf<String?>(null) }
     val newDay = k == 0 || !sameDay(list[k - 1].date, m.date)
     Column(Modifier.fillMaxWidth()) {
@@ -1144,11 +1148,20 @@ private fun MessagesItem(
                 Box(Modifier.widthIn(max = 280.dp).clip(RoundedCornerShape(16.dp))
                     .background(Brush.linearGradient(fill.map { Color(it) }))
                     .border(0.7.dp, Color(theme.accent).copy(alpha = 0.35f), RoundedCornerShape(16.dp))
-                    .combinedClickable(onClick = {}, onLongClick = { menu = true })
+                    .combinedClickable(onClick = { select = false }, onLongClick = { select = true })
                     .padding(horizontal = 12.dp, vertical = 8.dp)) {
                     Column {
                         m.images.forEach { u -> MsgPicture(u, ctx); Spacer(Modifier.height(4.dp)) }
-                        if (m.body.isNotEmpty()) MsgLinkedText(m.body, ink, link, onLong = { menu = true }) { num = it }
+                        // a long press makes the text selectable (pick words, copy a part); otherwise links and numbers are tappable
+                        if (m.body.isNotEmpty()) {
+                            if (select) androidx.compose.foundation.text.selection.SelectionContainer { Text(m.body, color = ink, fontSize = 15.sp) }
+                            else MsgLinkedText(m.body, ink, link, onLong = { select = true }) { num = it }
+                        }
+                        // copy the whole message: a small button at the bubble's bottom right
+                        if (m.body.isNotEmpty()) Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            MsgCore.otp(m.body)?.let { code -> Box(Modifier.clip(CircleShape).clickable { copyText(ctx, code) }.padding(3.dp)) { Text(code, color = ink.copy(alpha = .7f), fontSize = 11.sp) } }
+                            Box(Modifier.size(22.dp).clip(CircleShape).clickable { copyText(ctx, m.body) }, contentAlignment = Alignment.Center) { PIcon("copy", ink.copy(alpha = .6f), 13.dp) }
+                        }
                     }
                     ThemedMenu(menu, { menu = false }) {
                         ThemedMenuItem(tr("Copy", "Kopyala"), { menu = false; copyText(ctx, m.body) }, iconKey = "copy")
