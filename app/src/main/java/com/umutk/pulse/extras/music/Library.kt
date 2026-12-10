@@ -104,7 +104,11 @@ object MusicLibrary {
                     } ?: continue
                     val artist = fixTag(q.getString(4))?.takeIf { it != "<unknown>" }
                     val genre = if (Build.VERSION.SDK_INT >= 30) q.getString(7)?.takeIf { it.isNotBlank() } else null
-                    out += Track(path, fixTag(q.getString(2)), (q.getLong(3) / 1000).toInt(), artist, fixTag(q.getString(5)), q.getLong(6),
+                    // a file with no album tag gets its folder's name as album from the system ("Audio", "Music", "Download"): that is no album
+                    val album0 = fixTag(q.getString(5))
+                    val folder = File(raw).parentFile?.name.orEmpty()
+                    val album = album0?.takeUnless { a -> a.equals(folder, true) && a.trim().lowercase() in FOLDER_ALBUMS || a.trim().lowercase() in setOf("audio", "<unknown>") }
+                    out += Track(path, fixTag(q.getString(2)), (q.getLong(3) / 1000).toInt(), artist, album, q.getLong(6),
                         genre, q.getInt(8).takeIf { it > 0 } ?: 0, q.getString(9)?.takeIf { it.isNotBlank() && it != "<unknown>" }, q.getLong(10))
                 }
             }
@@ -134,3 +138,6 @@ object MusicLibrary {
     fun byComposer(l: List<Track>): Map<String, List<Track>> = l.groupBy { it.composer ?: "?" }
     fun byFolder(l: List<Track>): Map<String, List<Track>> = l.groupBy { it.path.substringBeforeLast('/', "").substringAfterLast('/').ifEmpty { "?" } }
 }
+
+/** Folder names the system gives as album to songs without an album tag. */
+private val FOLDER_ALBUMS = setOf("audio", "audios", "music", "musics", "müzik", "download", "downloads", "indirilenler", "sounds", "recordings", "voice recorder", "whatsapp audio", "telegram audio", "ringtones", "notifications", "alarms", "media", "0", "emulated")
