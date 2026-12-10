@@ -163,6 +163,9 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     private var lastWasSpace = false
     private var punctTyped = false
     private var slotWords = arrayOf("", "", "")
+    /** The words of the last full look-up past the three of the bar, and the word they were for. */
+    @Volatile private var moreOut: List<String> = emptyList()
+    @Volatile private var moreFor: String? = null
     private var target: String? = null
     /** The typed word [target] was worked out for: a correction is only made when the word is still that one. */
     private var targetFor = ""
@@ -2388,6 +2391,15 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         slot(i)
     }
 
+    override fun pickMore(w: String) {
+        if (w.isEmpty()) return
+        // the word takes the middle place for a moment and is put in as a tap of the middle would
+        slotWords = arrayOf(slotWords.getOrElse(0) { "" }, w, slotWords.getOrElse(2) { "" }) + slotWords.drop(3)
+        st.slots = listOf(st.slots.getOrElse(0) { "" }, w, st.slots.getOrElse(2) { "" }) + st.slots.drop(3)
+        st.more = emptyList()
+        slot(1)
+    }
+
     override fun slot(i: Int) {
         st.banAsk = -1
         calcText?.let { a -> if (i == 1 && st.slots.getOrNull(1) == a.trim()) { finishWord("", false); currentInputConnection?.commitText(a, 1); calcText = null; afterText(); return } }
@@ -3696,6 +3708,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
 
 
     private fun updateSuggestions0() {
+        st.more = emptyList()
         st.suggestionQuery = word.toString().ifEmpty { prevWord.orEmpty() }
         // no text field to write in (a game, a screen with no field): the bar has nothing to suggest, and nothing looks like typing
         if (currentInputConnection == null || (currentInputEditorInfo?.inputType == 0 && !st.terminal)) { st.suggestionQuery = ""; st.slots = listOf("", "", ""); slotWords = arrayOf("", "", ""); target = null; return }
@@ -3801,6 +3814,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                     target = null
                 }
                 showClipSlot()
+                st.more = if (moreFor == typed && !st.emailBar) moreOut else emptyList()
             }
         }
     }
@@ -4037,6 +4051,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 r
             }.getOrDefault(pool)
             val n = ranked.take(3).map { if (up) it.replaceFirstChar { c -> c.titlecase(loc) } else KeyboardDictionary.form(it) }
+            if (!fast) { moreOut = ranked.drop(3).take(8).map { if (up) it.replaceFirstChar { c -> c.titlecase(loc) } else KeyboardDictionary.form(it) }; moreFor = typed }
             // after a word and a space: the emoji of the word just written takes the last place
             val em = if (KeyboardPrefs.emojiPredictions && prev != null && prev.length >= 3) EmojiData.suggestionForWord(prev) else null
             val w = arrayOf(n.getOrElse(0) { "" }, n.getOrElse(1) { "" }, em ?: n.getOrElse(2) { "" })
@@ -4186,6 +4201,11 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         else if (capital) { mid = capped(typed); left = "\"$typed\""; right = packed ?: others2.getOrNull(0)?.let { capped(cased(it, typed)) }.orEmpty() }
         else { mid = typed; left = others2.getOrNull(0)?.let { cased(it, typed) }.orEmpty(); right = packed ?: others2.getOrNull(1)?.let { cased(it, typed) }.orEmpty() }
         val words = arrayOf(if (fix != null || capital) typed else left, mid, if (packed != null) emoji.orEmpty() else right)
+        if (!fast) {
+            val shown = setOf(left, mid, right, typed, fix?.word).filterNotNull().map { it.trim('"').lowercase(loc) }.toSet()
+            val extra = (others2 + KeyboardDictionary.complete(code, lower, 12).map { it.word }).map { cased(it, typed) }.filter { it.lowercase(loc) !in shown && !KeyboardDictionary.isBanned(it) }.distinct().take(8)
+            moreOut = extra; moreFor = typed
+        }
         return Triple(listOf(left, mid, right), words, fix?.let { capped(cased(it.word, typed)) })
     }
 }

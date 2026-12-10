@@ -495,13 +495,18 @@ private fun Panel(p: String, th: KbTheme, st: KbState, act: KbActions, keyH: and
                 else -> {
                     // a wide tablet keyboard: the keys in the middle, a tool at each side (calculator, number pad) in the room that was empty
                     val cfgS = androidx.compose.ui.platform.LocalConfiguration.current
+                    val ctxKb = androidx.compose.ui.platform.LocalContext.current
                     val wide = cfgS.smallestScreenWidthDp >= 600 && cfgS.screenWidthDp >= 900 && !LocalOverlayKb.current && !KeyboardPrefs.floatNow
                     val l = KeyboardPrefs.sideLeft.takeIf { wide && it != "none" }; val r = KeyboardPrefs.sideRight.takeIf { wide && it != "none" }
                     if (l == null && r == null) KeysPanel(th, st, act, keyH)
                     else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                        if (l != null) KbSideTool(l, th, act, keyH)
+                        // each side tool folds away to a thin edge with a chevron, and comes back from it
+                        @Composable fun fold(hidden: Boolean, left: Boolean, flip: () -> Unit) = Box(Modifier.width(18.dp).height(keyH * 4).clickable { flip(); KeyboardPrefs.save(ctxKb) }, contentAlignment = Alignment.Center) {
+                            Icon(if (hidden == left) Icons.Rounded.ChevronRight else Icons.Rounded.ChevronLeft, null, tint = th.sub, modifier = Modifier.size(16.dp))
+                        }
+                        if (l != null) { if (!KeyboardPrefs.sideLeftHidden) KbSideTool(l, th, act, keyH); fold(KeyboardPrefs.sideLeftHidden, true) { KeyboardPrefs.sideLeftHidden = !KeyboardPrefs.sideLeftHidden } }
                         Column(Modifier.weight(1f)) { KeysPanel(th, st, act, keyH) }
-                        if (r != null) KbSideTool(r, th, act, keyH)
+                        if (r != null) { fold(KeyboardPrefs.sideRightHidden, false) { KeyboardPrefs.sideRightHidden = !KeyboardPrefs.sideRightHidden }; if (!KeyboardPrefs.sideRightHidden) KbSideTool(r, th, act, keyH) }
                     }
                 }
             }
@@ -839,7 +844,12 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
                 // a suggestion too long for its third of the bar: first only two are shown, then only the best one (the middle), and only then
                 // does its text get smaller, down to two lines at the worst
                 fun plain(x: String) = x.isNotEmpty() && x[0] !in "\u0001\u0002\u0003" && !x.startsWith(EmojiData.EMOJI_PACK)
-                val barDp = with(dens) { barW.toDp().value }
+                val barAll = with(dens) { barW.toDp().value }
+                // a wide bar (landscape, a tablet) shows more words after the three: about one per 100 dp past the first three, eight at most
+                val cfgB = androidx.compose.ui.platform.LocalConfiguration.current
+                val wideBar = cfgB.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE || cfgB.smallestScreenWidthDp >= 600
+                val extraN = if (!wideBar || st.plain || !KeyboardPrefs.suggestions || st.banAsk >= 0) 0 else minOf(st.more.size, 8, (barAll / 100f).toInt() - 3).coerceAtLeast(0)
+                val barDp = if (extraN > 0) barAll * 3f / (3 + extraN) else barAll
                 // an e-mail address goes on two lines (the name, then @ and the domain), so it never pushes the other words off the bar
                 fun mailOf(x: String) = x.length > 3 && '@' in x && ' ' !in x && x.indexOf('@') > 0
                 fun fitsIn(x: String, slots: Int) = mailOf(x) || barDp <= 0f || x.length * 20f * .56f <= barDp / slots - 14f
@@ -963,6 +973,11 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
                             val sus = remember(s, st.lang) { KeyboardDictionary.suspect(st.lang, s) }
                             if (sus) Box(Modifier.align(Alignment.TopEnd).padding(top = 7.dp, end = 9.dp).size(5.dp).background(Color.Gray.copy(alpha = .55f), CircleShape))
                         }
+                    }
+                }
+                st.more.take(extraN).forEach { w ->
+                    Box(Modifier.weight(1f).fillMaxSize().clickable { act.pickMore(w) }, contentAlignment = Alignment.Center) {
+                        Text(w, color = th.sub, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

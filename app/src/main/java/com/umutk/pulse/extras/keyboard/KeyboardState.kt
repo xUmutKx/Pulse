@@ -44,6 +44,8 @@ class KbState {
     var lang by mutableStateOf("en")
     /** Left, middle and right slot of the bar; the middle one is what the space key puts in. */
     var slots by mutableStateOf(listOf("", "", ""))
+    /** Words past the three of the bar, shown where the bar is wide (landscape, tablets). */
+    var more by mutableStateOf(emptyList<String>())
     // the translation bar: it takes the top bar, translates what is typed from one language to the other
     var trans by mutableStateOf(false)
     // the category open on the emoji page (0 recent, 1..9 the groups, 10 kaomoji, 11 symbols)
@@ -198,6 +200,8 @@ interface KbActions {
     fun lang()
     fun slot(i: Int)
     fun slotPick(i: Int, text: String) { slot(i) }
+    /** One of the extra words of a wide bar was picked. */
+    fun pickMore(w: String) {}
     fun arrow(code: Int)
     fun edit(id: String)
     fun moveCursor(delta: Int)

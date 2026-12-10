@@ -32,7 +32,7 @@ Status: TODO · WIP · DONE (verified how) · BLOCKED (why) · UNVERIFIED (needs
 | A24 | Launcher right-click: no icon shrink; Properties last; shortcut files: icon row cut/copy/paste/rename at top; Properties can change the icon | TODO |
 | A25 | "Htz" video playback too heavy → lighter playback path | TODO |
 | A26 | Keyboard landscape: camera-cutout side black and both sides equal | TODO |
-| A27 | Keyboard suggestions landscape: by width (tablet 8, phone ≥4); side panels have a hide/show button | TODO |
+| A27 | Keyboard suggestions landscape: by width (tablet 8, phone ≥4); side panels have a hide/show button | DONE (code; bar shows extra words by width, side tools fold to a chevron edge) |
 | A28 | Music player YouTube: top text "YouTube Music"; theme/top buttons don't open their pages | TODO |
 | A29 | Bug reporter build opens Files: bottom-right + blocks; 3-dot icon at top-right; AMOLED black | TODO |
 | A30 | Tablet portrait keyboard: just the keyboard; landscape side panels slide; numpad arrow row; portrait qwerty fixed; number keys; "floating keyboard" in 3-dot | TODO |
