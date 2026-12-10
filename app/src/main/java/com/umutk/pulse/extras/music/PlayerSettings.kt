@@ -292,6 +292,7 @@ private fun MusicSettingsBody(engine: MusicPlayerEngine, which: SettingsFor, onR
     val askBt = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     if (cat in setOf("library", "look", "art", "bt", "misc", "audio")) FlatSection(tr("Playback", "Çalma")) {
         if (cat == "library") SwitchRow(tr("Resume last queue", "Son kuyruğa devam"), resume) { resume = it; MusicSettings.setResume(c, it) }
+        if (cat == "library") com.umutk.pulse.features.WebEngineRow()
         if (cat == "look") SwitchRow(tr("Swipe cover to change track", "Kapakta kaydırarak parça değiştir"), coverSwipe) { coverSwipe = it; CoverGestures.setSwipeChangesTrack(c, it) }
         if (cat == "look") SwitchRow(tr("Real waveform on the wave seek bar (analyses each song once)", "Dalga çubuğunda gerçek dalga biçimi (her şarkıyı bir kez çözümler)"), realWave) { realWave = it; MusicSettings.setRealWave(c, it) }
         if (cat == "look") SwitchRow(tr("Blended cover (Poweramp look)", "Karışık kapak (Poweramp görünümü)"), blended) { blended = it; com.umutk.pulse.extras.music.poweramp.PowerampPrefs.setBlended(c, it) }
