@@ -155,9 +155,12 @@ private class SelectionCallback(
         menu.add(0, 3, 2, tr("Share", "Paylaş"))
         menu.add(0, 4, 3, tr("Search", "Ara"))
         menu.add(0, 5, 4, tr("Listen", "Dinle"))
+        menu.add(0, 6, 1, tr("Call", "Ara (telefon)"))
         return true
     }
-    override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean { menu.findItem(2)?.isVisible = canSelectAll(); return true }
+    // a phone number picked: Call comes in the same bar (no separate popup for numbers)
+    private fun phone(t: String) = t.trim().let { x -> x.count { it.isDigit() } in 7..15 && Regex("^[+()0-9 .\\-]{7,22}$").matches(x) && !Regex("^\\d{1,3}([.]\\d{3})+$").matches(x) }
+    override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean { menu.findItem(2)?.isVisible = canSelectAll(); menu.findItem(6)?.isVisible = phone(text()); return true }
     override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean {
         val t = text()
         when (item.itemId) {
@@ -166,6 +169,7 @@ private class SelectionCallback(
             3 -> runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, t), null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             4 -> webSearch?.invoke(t) ?: runCatching { context.startActivity(Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, t).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             5 -> CtsSpeech.say(context, t)
+            6 -> runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:" + t.filter { it.isDigit() || it == '+' })).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             else -> return false
         }
         mode.finish(); return true

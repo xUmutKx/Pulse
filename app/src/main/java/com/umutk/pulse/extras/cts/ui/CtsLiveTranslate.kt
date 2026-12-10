@@ -150,6 +150,94 @@ internal object CtsLive {
         return out.mapIndexed { i, t -> t ?: lines[i].text } to src
     }
 
+    /** English and Turkish are left alone: a quick look at the letters and the common words says whether the text is anything else. */
+    private val EN = setOf("the", "and", "of", "to", "is", "you", "for", "with", "this", "that", "are", "on", "in", "it", "your", "be", "or", "not", "can", "from")
+    private val TR = setOf("ve", "bir", "bu", "için", "ile", "da", "de", "ne", "mi", "çok", "daha", "olarak", "gibi", "var", "yok", "ben", "sen")
+    fun guess(text: String): String {
+        val letters = text.filter { it.isLetter() }
+        if (letters.isEmpty()) return "en"
+        val latin = letters.count { it.code < 0x250 }
+        if (latin < letters.length * .6f) return "x"
+        if (letters.count { it in "çğıöşüÇĞİÖŞÜ" } >= 2) return "tr"
+        val words = text.lowercase().split(Regex("[^\\p{L}]+")).filter { it.isNotEmpty() }
+        if (words.isEmpty()) return "en"
+        val en = words.count { it in EN }; val trn = words.count { it in TR }
+        return when { en >= words.size * .05f -> "en"; trn >= words.size * .05f -> "tr"; else -> "?" }
+    }
+
+    /**
+     * The picture with its text in another language painted over by the phone's language (Turkish phones Turkish, else English), block by block;
+     * English and Turkish blocks are never touched. Null when nothing needed it. On the phone with the packs when chosen (online when a pack is missing).
+     */
+    fun autoTranslate(c: android.content.Context, bmp: Bitmap): Bitmap? {
+        val lines = kotlinx.coroutines.runBlocking { lines(c, bmp) } ?: return null
+        if (lines.isEmpty()) return null
+        val all = lines.joinToString(" ") { it.text }.take(1500)
+        val g = CtsLocalTr.identify(all) ?: guess(all)
+        if (g == "en" || g == "tr") return null
+        val to = if (java.util.Locale.getDefault().language == "tr") "tr" else "en"
+        // the whole text in one language the phone can translate on its own
+        if (CtsLocalTr.engine(c) == "local" && g != "x" && g != "?") CtsLocalTr.translate(lines.map { it.text }, g, to)?.let { return paint(bmp, lines, it) }
+        val out = arrayOfNulls<String>(lines.size)
+        val blocks = ArrayList<MutableList<Int>>()
+        lines.forEachIndexed { i, ln ->
+            val last = blocks.lastOrNull()?.last()?.let { lines[it] }
+            val h = ln.box.height()
+            val joins = last != null && ln.box.top - last.box.bottom < h * .9f && ln.box.top >= last.box.top && kotlin.math.abs(ln.box.left - last.box.left) < h * 2.5f
+            if (joins) blocks.last() += i else blocks += mutableListOf(i)
+        }
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(6)
+        var any = false
+        try {
+            val jobs = blocks.map { b -> pool.submit<Pair<String, String>?> {
+                val text = b.joinToString(" ") { lines[it].text }.replace(Regex("-\\s+(?=\\p{Ll})"), "")
+                // a block plainly English or Turkish is not sent at all
+                if (guess(text).let { it == "en" || it == "tr" }) null else translate(listOf(text), to)?.let { it.first.joinToString(" ") to it.second }
+            } }
+            blocks.forEachIndexed { k, b ->
+                val r = runCatching { jobs[k].get(12, java.util.concurrent.TimeUnit.SECONDS) }.getOrNull() ?: return@forEachIndexed
+                if (r.second.startsWith("en") || r.second.startsWith("tr")) return@forEachIndexed
+                any = true
+                val words = r.first.split(Regex("\\s+")).filter { it.isNotBlank() }
+                val total = b.sumOf { lines[it].text.length }.coerceAtLeast(1)
+                var at = 0
+                b.forEachIndexed { j, li ->
+                    val take = if (j == b.lastIndex) words.size - at else ((lines[li].text.length.toFloat() / total) * words.size).toInt().coerceAtLeast(1).coerceAtMost(words.size - at)
+                    out[li] = words.subList(at, (at + take).coerceAtMost(words.size)).joinToString(" ")
+                    at = (at + take).coerceAtMost(words.size)
+                }
+            }
+        } finally { pool.shutdown() }
+        if (!any) return null
+        return paint(bmp, lines, out.mapIndexed { i, t -> t ?: lines[i].text })
+    }
+
+    /** A copy of [bmp] with each line covered in its own colours and written again with its translation (lines that read the same are left). */
+    fun paint(bmp: Bitmap, l: List<Line>, tr: List<String>): Bitmap {
+        val out = bmp.copy(Bitmap.Config.ARGB_8888, true)
+        val c = android.graphics.Canvas(out)
+        val bgP = android.graphics.Paint()
+        val tp = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        fun same(a: String, b: String) = a.filter { it.isLetterOrDigit() }.equals(b.filter { it.isLetterOrDigit() }, ignoreCase = true)
+        l.forEachIndexed { i, line ->
+            val txt = tr.getOrNull(i).orEmpty().ifEmpty { line.text }
+            if (same(txt, line.text)) return@forEachIndexed
+            val h = line.box.bottom - line.box.top
+            val r = RectF(line.box.left - h * .22f, line.box.top - h * .2f, line.box.right + h * .22f, line.box.bottom + h * .2f)
+            bgP.color = line.bg
+            c.drawRoundRect(r, h * .18f, h * .18f, bgP)
+            tp.color = line.ink
+            var ts = h * .9f; tp.textSize = ts
+            val room = r.width() - h * .3f
+            while (ts > 7f && tp.measureText(txt) > room) { ts *= .92f; tp.textSize = ts }
+            val fm = tp.fontMetrics
+            c.save(); c.clipRect(r)
+            c.drawText(txt, r.left + h * .15f, r.centerY() - (fm.ascent + fm.descent) / 2f, tp)
+            c.restore()
+        }
+        return out
+    }
+
     /** All lines in one request (one line each), so the sentences keep their sense; returns the lines translated and the language found. */
     fun translate(lines: List<String>, to: String): Pair<List<String>, String>? = runCatching {
         val q = lines.joinToString("\n")

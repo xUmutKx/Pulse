@@ -109,6 +109,8 @@ internal object CtsOpt {
     var openInSheet by mutableStateOf(false)
     /** Who answers in the AI box: "google" (Google's AI page) or "pulse" (Pulse's own AI; nothing is sent to Google). */
     var aiSource by mutableStateOf("google")
+    /** Phone numbers on the screen get their own call chip (off: Call is in the text bar of a picked number). */
+    var phoneChips = false
     /** Google asked whether this is a robot ("unusual traffic"): its AI is skipped until then and Pulse's own answers. */
     @Volatile var googleBlockedUntil = 0L
     /** Signed in to Google inside the search pages: its session cookies (SID, HSID, SSID, APISID, SAPISID, __Secure-*PSID*) are kept between searches. */

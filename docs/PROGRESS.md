@@ -13,9 +13,9 @@ Status: TODO · WIP · DONE (verified how) · BLOCKED (why) · UNVERIFIED (needs
 | A2 | Files landscape (phone): cramped, only the 3-dot row at top, stray item at top-left; no previews in landscape | DONE (code: phones keep the list with previews in landscape; columns only on tablets unless "Column view everywhere") — stray top-left item not identified without a screenshot |
 | A3 | Floating keyboard: keys must reach the app behind (WASD in PC games etc.) | DONE (code: no field focused → key presses via Shizuku/root persistent shell; setting "Keys to the app in front"). UNVERIFIED on device; without Shizuku/root Android does not allow it; held keys send one press |
 | A4 | Search from the quick panel: open floating search, results shown then fade; quick-panel search finds nothing now; add toolkit items (satellites, measurements, altitude…) to search; world map zoomable | DONE (code: Song search tile listens in a floating pill + notification without opening Pulse; GNSS tile shows satellites seen/used, Sun path tile sunrise–sunset and sun height; Earth globe pinch/double-tap zoom). UNVERIFIED on device |
-| A5 | CTS: long-press opened text auto-translates languages other than EN/TR live, text stays selectable/searchable; local language packs (download) + online option, in settings | TODO |
-| A6 | CTS: double-tap-and-drag scrolls (also in translation) | TODO |
-| A7 | CTS: uploaded photo zoomable (pinch, double tap), OCR kept | TODO |
+| A5 | CTS: long-press opened text auto-translates languages other than EN/TR live, text stays selectable/searchable; local language packs (download) + online option, in settings | DONE (code: text in other languages than EN/TR is translated as soon as CTS opens, painted over in place and read again so the translated words are picked/copied/searched; pill to see the original; settings: auto on/off, Online or On the phone with downloadable ML Kit language packs). Packs need ML Kit Translate in the build (reflection; falls back to online) — dependency not added yet. UNVERIFIED |
+| A6 | CTS: double-tap-and-drag scrolls (also in translation) | DONE (code: double tap + drag up/down closes CTS, scrolls the app behind via the accessibility service and opens CTS again on the new view (translated again)). UNVERIFIED |
+| A7 | CTS: uploaded photo zoomable (pinch, double tap), OCR kept | DONE (code: opened photo pinch-zoom/pan and double-tap zoom; picture, circling and word layer share the zoom so OCR picking keeps working). UNVERIFIED |
 | A8 | CTS: AI system prompt for good formatting (bold headings, quizzes…) rendered by our view | DONE (code: headings/bold kept from Google's page as ##/**, drawn as sized headings and bold; format note sent with every question; own-AI prompt asks the same). UNVERIFIED on device |
 | A9 | Files: lone 3rd-row icon moves to row 1; held icon shows its name in orange; folder Copy held opens choices in the same menu; copy tree with real paths | DONE (code) |
 | A10 | Tablet landscape keyboard: notes panel (instead of calculator) opened directly, S Pen drawing, scrolling; side numpad; top gaps fixed; side items switchable in settings with preview; toolkit items (dice, compass…) in keyboard 3-dot menu | TODO |
@@ -40,8 +40,8 @@ Status: TODO · WIP · DONE (verified how) · BLOCKED (why) · UNVERIFIED (needs
 | A29 | Bug reporter build opens Files: bottom-right + blocks; 3-dot icon at top-right; AMOLED black | TODO |
 | A30 | Tablet portrait keyboard: just the keyboard; landscape side panels slide; numpad arrow row; portrait qwerty fixed; number keys; "floating keyboard" in 3-dot | PARTIAL (code: side tools only in landscape, foldable; Floating keyboard in ⋮ menu. Portrait qwerty and numpad arrow row need the device to see) |
 | A31 | Toolkit: hide/show hidden items; fewer items by merging (System overview: CPU, battery…); QS tiles separate | TODO |
-| A32 | CTS: selecting text shows copy directly (also on photos) | TODO |
-| A33 | CTS: phone numbers no special popup; selection menu instead | TODO |
+| A32 | CTS: selecting text shows copy directly (also on photos) | DONE (code: the copy bar was held back while a photo's search ran; it now shows for every pick). UNVERIFIED |
+| A33 | CTS: phone numbers no special popup; selection menu instead | DONE (code: no phone chips by default; Call item in the text bar when a number is picked). UNVERIFIED |
 | A34 | Captive-portal Wi-Fi auto login (KYK), in Network tab, saved credentials, logout-then-login | TODO |
 | A35 | Music: fade in/out transition animation with colours shifting | TODO |
 | A36 | Food menu: image search only food/drink; university logo in the notification | TODO |
@@ -55,10 +55,10 @@ Status: TODO · WIP · DONE (verified how) · BLOCKED (why) · UNVERIFIED (needs
 | A44 | Supernova: hidden apps also hidden from search | DONE (code; holding Hide also hides the app from search) |
 | A45 | Messages: Redmi "B001" reply "sending unavailable"; long-press = text selection; small copy-all button at a message's bottom-right | TODO |
 | A46 | CTS photo: no suggestions under AI answer; OCR whole photo or vision model; Gemini login; ChatGPT/DeepSeek export popup; sign-in in settings | DONE (code: photo answer uses all OCR text, no 'looks like' titles or follow-ups under it; Send to ChatGPT/DeepSeek/Gemini in the answer-source menu (app or web, picture shared); sign-in rows in CTS settings). UNVERIFIED |
-| A47 | CTS: no big shrink animation at open; selection doesn't vanish | TODO |
+| A47 | CTS: no big shrink animation at open; selection doesn't vanish | DONE (code: opened photo gives way to the sheet only down to 58% of the screen instead of 22%, so words stay readable/selected). UNVERIFIED |
 | A48 | Food menu weekly: collapsed by default, only today's row | DONE (code; calendar folds to the current week, chevron opens the month) |
 | A49 | Files (user request): animations; nav-bar customisation (add/remove, e.g. Browse, Bin, More); Recycle Bin black screen; home black tint in One UI/AMOLED/Material You; browser 3-dot show/hide hidden files; theme picker colours | TODO |
-| A50 | CTS image from another app: no Android copy menu; bottom menu; wait 3 s while uploading | TODO |
+| A50 | CTS image from another app: no Android copy menu; bottom menu; wait 3 s while uploading | DONE (code: a shared photo stays whole for 3 s before its search opens, not at all once words are picked; copy bar shows on photo text). UNVERIFIED |
 | A51 | Blackout settings opens Pulse home instead of Blackout | DONE (code; MODULE_SETTINGS entry opens BlackOut) |
 | A53 | Keyboard: per-key touch area narrowing (edge share goes to the neighbour), default 30% for ğ (to p / ü), adjustable per key in settings | DONE (code: Settings > Key touch areas, ğ 30% default; edge touches type the neighbour) |
 | A55 | Keyboard key touch areas: preview in the settings | DONE (code; key between its neighbours, borrowed edges coloured) |

@@ -250,6 +250,37 @@ private fun CtsHome(close: () -> Unit) {
                 SetRow(ic("globe"), tr("Every language at once", "Tüm diller aynı anda"), null, { o.translateAll = !o.translateAll; o.save(ctx) }) {
                     PSwitch(o.translateAll, { o.translateAll = it; o.save(ctx) })
                 }
+                // other languages than English and Turkish are translated as soon as the screen opens (the text stays selectable)
+                val L = com.umutk.pulse.extras.cts.ui.CtsLocalTr
+                var autoOn by remember { mutableStateOf(L.auto(ctx)) }
+                SetRow(ic("translate"), tr("Translate other languages at once", "Diğer dilleri hemen çevir"), null, { autoOn = !autoOn; L.setAuto(ctx, autoOn) }) {
+                    PSwitch(autoOn, { autoOn = it; L.setAuto(ctx, it) })
+                }
+                var eng by remember { mutableStateOf(L.engine(ctx)) }
+                SetRow(ic("globe"), tr("Translate with", "Çeviri"), if (eng == "local") tr("On the phone (language packs)", "Telefonda (dil paketleri)") else tr("Online", "Çevrimiçi"),
+                    { eng = if (eng == "local") "online" else "local"; L.setEngine(ctx, eng) })
+                if (eng == "local") {
+                    if (!L.available) SetRow(ic("info"), tr("Language packs are not in this build: online is used", "Bu sürümde dil paketi yok: çevrimiçi kullanılır"), null, null)
+                    else {
+                        var have by remember { mutableStateOf<Set<String>?>(null) }
+                        var busy by remember { mutableStateOf("") }
+                        val scope = androidx.compose.runtime.rememberCoroutineScope()
+                        LaunchedEffect(Unit) { have = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { L.downloaded() } }
+                        L.LANGS.forEach { code ->
+                            val name = java.util.Locale(code).let { it.getDisplayLanguage(it).replaceFirstChar { c -> c.uppercase() } }
+                            val on = have?.contains(code) == true
+                            SetRow(ic(if (on) "check" else "save"), name, when { busy == code -> tr("Downloading…", "İndiriliyor…"); on -> tr("On the phone", "Telefonda"); else -> "≈30 MB" }, {
+                                if (busy.isNotEmpty()) return@SetRow
+                                busy = code
+                                scope.launch {
+                                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { if (on) L.delete(code) else L.download(code) }
+                                    have = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { L.downloaded() }
+                                    busy = ""
+                                }
+                            })
+                        }
+                    }
+                }
             }
             SetSection(tr("About", "Hakkında"), ic("info")) {
                 SetRow(ic("info"), "AKS-Labs/CircleToSearch", "GPL-3.0", null)

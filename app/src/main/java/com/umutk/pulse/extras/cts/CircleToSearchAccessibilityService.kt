@@ -2479,6 +2479,30 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
      * executor — callers must hop to the main thread for UI work). No-op below
      * API 30 — callers must handle the callback never arriving.
      */
+    /**
+     * Double tap and drag on the search screen: the screen closes, the app behind is scrolled by [dy] pixels (the finger's own way:
+     * dragging up shows what is below), and the search opens again on the new view (translated again when that is on).
+     */
+    fun scrollBehindAndReopen(dy: Float) {
+        val h = displayMetrics.heightPixels.toFloat()
+        val x = displayMetrics.widthPixels / 2f
+        val d = dy.coerceIn(-h * .7f, h * .7f)
+        val y0 = (h / 2f - d / 2f).coerceIn(h * .1f, h * .9f)
+        val y1 = (y0 + d).coerceIn(h * .05f, h * .95f)
+        handler.postDelayed({
+            val path = android.graphics.Path().apply { moveTo(x, y0); lineTo(x, y1) }
+            val g = android.accessibilityservice.GestureDescription.Builder()
+                .addStroke(android.accessibilityservice.GestureDescription.StrokeDescription(path, 0, 320)).build()
+            val ok = runCatching {
+                dispatchGesture(g, object : AccessibilityService.GestureResultCallback() {
+                    override fun onCompleted(gd: android.accessibilityservice.GestureDescription?) { handler.postDelayed({ launchOverlay() }, 380) }
+                    override fun onCancelled(gd: android.accessibilityservice.GestureDescription?) { handler.postDelayed({ launchOverlay() }, 200) }
+                }, null)
+            }.getOrDefault(false)
+            if (!ok) handler.postDelayed({ launchOverlay() }, 200)
+        }, 260)
+    }
+
     fun captureScreenThen(onCaptured: (Bitmap) -> Unit) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
             android.util.Log.w("CircleToSearch", "captureScreenThen needs API 30+")
