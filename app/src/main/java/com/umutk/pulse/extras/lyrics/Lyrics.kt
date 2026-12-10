@@ -100,8 +100,10 @@ object Lyrics {
             val r = toResult(rec.first, rec.second) ?: return@withContext null
             // the found lyrics are kept with the song, not in the app's data or cache
             localPath?.takeIf { !it.contains("://") }?.let { keep(it, r) }
-            // and a copy by artist and title in the app, so the song (a stream, a content address, a folder that cannot be written) is never searched for again
-            runCatching { LyricsStore(app).save(rec.first, null) }
+            // and a copy by artist and title in the app, so the song (a content address, a folder that cannot be written) is never searched for again;
+            // a YouTube / online stream keeps its lyrics only while the app runs (the memo above): nothing of it stays on the phone after closing
+            val stream = localPath == null || localPath.startsWith("http") || localPath.startsWith("yt") || com.umutk.pulse.extras.music.OnlineMusic.ofUrl(localPath) != null
+            if (!stream) runCatching { LyricsStore(app).save(rec.first, null) }
             r
         }
 
