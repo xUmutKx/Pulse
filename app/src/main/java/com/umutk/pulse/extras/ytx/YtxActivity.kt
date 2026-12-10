@@ -1170,6 +1170,7 @@ fun YtxTubeApp() {
             DownloadQualitySheet(
                 video = video,
                 onDownloadStarted = { msg -> downloadNotice = msg },
+                positionMs = if (player.current?.id == video.id) player.positionMs else 0L,
                 onDismiss = { player.downloadFor = null },
             )
         }

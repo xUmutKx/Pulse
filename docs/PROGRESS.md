@@ -23,7 +23,7 @@ Status: TODO · WIP · DONE (verified how) · BLOCKED (why) · UNVERIFIED (needs
 | A12 | Supernova: default icon shape = Samsung's rounder squircle | DONE (code; new One UI superellipse shape, default for new setups) |
 | A13 | Files: deleting many files is slow → batch delete | DONE (code; deletes run 6 side by side, bin records written once) |
 | A14 | YTX, CTS, Good Lock-style device manager, browser: round icons with 2–3 colours | DONE (code: round 2–3 colour icons for YTX, Circle to Search, Browser (launcher entries) and Good Lock/device manager + the in-app colour pictures of YTX/CTS/Good Lock). UNVERIFIED look |
-| A15 | YTX: partial download (rest of the video, or a custom range) | TODO |
+| A15 | YTX: partial download (rest of the video, or a custom range) | DONE (code, UNVERIFIED): download sheet Whole / From current position / Range (RangeSlider); file cut after download with MediaExtractor+MediaMuxer (key-frame start), clip saved in prefs |
 | A16 | YTX: lyrics of YT songs are kept after closing → delete them | PARTIAL (code: stream lyrics stay in memory only; old saved copies are not told apart from the lyrics library, so they are left) |
 | A17 | Music: "Audio" album shown → no "Audio" default; YT-watched songs in recap | DONE (code; folder-name albums like "Audio" dropped; YT plays already counted in recap since 2.2) |
 | A18 | Files column view: top back button, long-press select, 3-dot menu; column view restorable everywhere; setting | DONE (code: back + ⋮ in column bar, long-press selects, Columns in menu on every screen, setting "Column view everywhere") |

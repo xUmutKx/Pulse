@@ -40,6 +40,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -50,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,12 +62,17 @@ import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DownloadQualitySheet(video: VideoItem, onDownloadStarted: ((String) -> Unit)? = null, onDismiss: () -> Unit) {
+fun DownloadQualitySheet(video: VideoItem, onDownloadStarted: ((String) -> Unit)? = null, positionMs: Long = 0L, onDismiss: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val context = LocalContext.current
     var options by remember(video.id) { mutableStateOf<List<DownloadOption>?>(null) }
     var error by remember(video.id) { mutableStateOf<String?>(null) }
     var selected by remember(video.id) { mutableStateOf<Int?>(null) }
+    var clipMode by remember(video.id) { mutableStateOf(0) }
+    var range by remember(video.id) {
+        val d = (video.durationSec * 1000L).coerceAtLeast(1L)
+        mutableStateOf((positionMs.toFloat() / d).coerceIn(0f, 0.99f)..1f)
+    }
 
     LaunchedEffect(video.id) {
         runCatching { Downloads.options(video.id) }
@@ -148,12 +155,19 @@ fun DownloadQualitySheet(video: VideoItem, onDownloadStarted: ((String) -> Unit)
                             QualityChoiceRow(option, selected == option.height) { selected = option.height }
                         }
                     }
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(12.dp))
+                    ClipPicker(video.durationSec * 1000L, positionMs, clipMode, { clipMode = it }, range) { range = it }
+                    Spacer(Modifier.height(14.dp))
                     val choice = options!!.firstOrNull { it.height == selected }
                     Button(
                         onClick = {
                             if (choice != null) {
-                                val added = Downloads.enqueue(video, choice)
+                                val durMs = video.durationSec * 1000L
+                                val added = when (clipMode) {
+                                    1 -> Downloads.enqueueClip(video, choice, positionMs, -1L)
+                                    2 -> Downloads.enqueueClip(video, choice, (range.start * durMs).toLong(), if (range.endInclusive >= 0.999f) -1L else (range.endInclusive * durMs).toLong())
+                                    else -> Downloads.enqueue(video, choice)
+                                }
                                 onDownloadStarted?.invoke(if (added) "Downloading ${choice.label} • ${video.title}" else "Already in downloads")
                                 onDismiss()
                             }
@@ -625,6 +639,61 @@ private fun androidx.compose.foundation.lazy.LazyListScope.pulseItems(list: List
                 Spacer(Modifier.height(6.dp))
                 if (pct >= 0) LinearProgressIndicator(progress = { pct / 100f }, Modifier.fillMaxWidth()) else LinearProgressIndicator(Modifier.fillMaxWidth())
             }
+        }
+    }
+}
+
+
+private fun clipTime(ms: Long): String {
+    val x = ms / 1000
+    return if (x >= 3600) "%d:%02d:%02d".format(x / 3600, x / 60 % 60, x % 60) else "%d:%02d".format(x / 60, x % 60)
+}
+
+/** Whole video, from the current position to the end, or a custom range. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ClipPicker(
+    durMs: Long,
+    positionMs: Long,
+    mode: Int,
+    onMode: (Int) -> Unit,
+    range: ClosedFloatingPointRange<Float>,
+    onRange: (ClosedFloatingPointRange<Float>) -> Unit,
+) {
+    val c = MaterialTheme.colorScheme
+    if (durMs <= 0L) return
+    val tr = java.util.Locale.getDefault().language == "tr"
+    val labels = buildList {
+        add(if (tr) "Tamamı" else "Whole")
+        if (positionMs > 1000L && positionMs < durMs - 1000L) add((if (tr) "Buradan" else "From ") + clipTime(positionMs)) else add("")
+        add(if (tr) "Aralık" else "Range")
+    }
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.surfaceContainerHigh.copy(alpha = 0.35f)).padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        labels.forEachIndexed { i, l ->
+            if (l.isEmpty()) return@forEachIndexed
+            val on = mode == i
+            Box(
+                Modifier.weight(1f).clip(RoundedCornerShape(11.dp))
+                    .background(if (on) c.primaryContainer else Color.Transparent)
+                    .pressable(pressedScale = 0.97f) { onMode(i) }
+                    .padding(vertical = 9.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(l, fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
+                    color = if (on) c.onPrimaryContainer else c.onSurfaceVariant, maxLines = 1)
+            }
+        }
+    }
+    if (mode == 2) {
+        Spacer(Modifier.height(6.dp))
+        RangeSlider(value = range, onValueChange = { if (it.endInclusive - it.start > 0.005f) onRange(it) }, modifier = Modifier.fillMaxWidth())
+        Row(Modifier.fillMaxWidth()) {
+            Text(clipTime((range.start * durMs).toLong()), fontSize = 12.sp, color = c.onSurfaceVariant)
+            Spacer(Modifier.weight(1f))
+            Text(clipTime((range.endInclusive * durMs).toLong()), fontSize = 12.sp, color = c.onSurfaceVariant)
         }
     }
 }

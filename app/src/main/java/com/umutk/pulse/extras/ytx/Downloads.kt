@@ -162,6 +162,7 @@ object Downloads {
     fun init(context: Context) {
         if (initialized) return
         prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        loadClips()
         val customPath = prefs.getString(KEY_CUSTOM_DIR, null)
         val targetDir = if (!customPath.isNullOrBlank()) {
             File(customPath)
@@ -351,11 +352,119 @@ object Downloads {
         return true
     }
 
-    fun enqueue(video: VideoItem, option: DownloadOption): Boolean {
+    /** Clip ranges (task key -> start..end ms); the finished file is cut to this range. */
+    private val clips = ConcurrentHashMap<String, LongArray>()
+    private const val CLIPS_KEY = "ytx_clips"
+
+    fun clipOf(task: DownloadTask): LongArray? = clips[task.key]
+
+    /** Downloads only [startMs, endMs) of the video ([endMs] <= 0 means to the end). */
+    fun enqueueClip(video: VideoItem, option: DownloadOption, startMs: Long, endMs: Long): Boolean {
         if (!initialized) return false
         val key = "${video.id}@${option.height}"
         if (tasks.any { it.key == key }) return false
-        val name = fileNameFor(video, option.height, option.container, option.hdr)
+        val s = startMs.coerceAtLeast(0L)
+        val e = if (endMs <= 0L) -1L else endMs
+        if (e in 1..s) return false
+        clips[key] = longArrayOf(s, e)
+        saveClips()
+        return enqueue(video, option, clipTag(s, e))
+    }
+
+    private fun clipTag(s: Long, e: Long): String {
+        fun t(ms: Long): String { val x = ms / 1000; return if (x >= 3600) "%d.%02d.%02d".format(x / 3600, x / 60 % 60, x % 60) else "%d.%02d".format(x / 60, x % 60) }
+        return " (" + t(s) + "-" + (if (e > 0) t(e) else "end") + ")"
+    }
+
+    private fun saveClips() {
+        runCatching {
+            val o = JSONObject()
+            clips.forEach { (k, v) -> o.put(k, JSONArray().put(v[0]).put(v[1])) }
+            prefs.edit().putString(CLIPS_KEY, o.toString()).apply()
+        }
+    }
+
+    private fun loadClips() {
+        runCatching {
+            val o = JSONObject(prefs.getString(CLIPS_KEY, null) ?: return)
+            o.keys().forEach { k -> val a = o.getJSONArray(k); clips[k] = longArrayOf(a.getLong(0), a.getLong(1)) }
+        }
+    }
+
+    /** Cuts [file] to the clip range with MediaExtractor + MediaMuxer (no re-encode, starts at a key frame). */
+    private fun trimTo(file: File, startMs: Long, endMs: Long, container: String) {
+        val tmp = File(file.parentFile, file.name + ".clip")
+        tmp.delete()
+        val ex = MediaExtractor()
+        var muxer: MediaMuxer? = null
+        try {
+            ex.setDataSource(file.absolutePath)
+            val fmt = if (container == "webm") MediaMuxer.OutputFormat.MUXER_OUTPUT_WEBM else MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4
+            val m = MediaMuxer(tmp.absolutePath, fmt)
+            muxer = m
+            val map = HashMap<Int, Int>()
+            var maxIn = 256 * 1024
+            for (i in 0 until ex.trackCount) {
+                val f = ex.getTrackFormat(i)
+                val mime = f.getString(AndroidMediaFormat.KEY_MIME) ?: continue
+                if (!mime.startsWith("video/") && !mime.startsWith("audio/")) continue
+                ex.selectTrack(i)
+                map[i] = m.addTrack(f)
+                if (f.containsKey(AndroidMediaFormat.KEY_MAX_INPUT_SIZE)) maxIn = max(maxIn, f.getInteger(AndroidMediaFormat.KEY_MAX_INPUT_SIZE))
+            }
+            if (map.isEmpty()) throw IOException("No tracks")
+            m.start()
+            val startUs = startMs * 1000L
+            val endUs = if (endMs > 0) endMs * 1000L else Long.MAX_VALUE
+            ex.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+            val buf = ByteBuffer.allocate(maxIn)
+            val info = MediaCodec.BufferInfo()
+            var base = -1L
+            while (true) {
+                val track = ex.sampleTrackIndex
+                if (track < 0) break
+                val t = ex.sampleTime
+                if (t > endUs) break
+                val size = ex.readSampleData(buf, 0)
+                if (size < 0) break
+                val out = map[track]
+                if (out != null) {
+                    if (base < 0) base = t
+                    info.offset = 0
+                    info.size = size
+                    info.presentationTimeUs = (t - base).coerceAtLeast(0L)
+                    info.flags = if (ex.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
+                    m.writeSampleData(out, buf, info)
+                }
+                if (!ex.advance()) break
+            }
+            m.stop()
+        } finally {
+            runCatching { muxer?.release() }
+            ex.release()
+        }
+        if (tmp.length() > 0L) {
+            file.delete()
+            if (!tmp.renameTo(file)) { tmp.copyTo(file, overwrite = true); tmp.delete() }
+        } else tmp.delete()
+    }
+
+    private fun finishClip(task: DownloadTask) {
+        val c = clips[task.key] ?: return
+        task.status = DownloadStatus.Processing
+        runCatching { trimTo(task.file, c[0], c[1], if (task.height == 0) "mp4" else task.container) }
+            .onFailure { Log.w(TAG, "clip ${task.key} failed: ${it.message}") }
+        task.total = task.file.length()
+        task.downloaded = task.total
+    }
+
+    fun enqueue(video: VideoItem, option: DownloadOption, tag: String = ""): Boolean {
+        if (!initialized) return false
+        val key = "${video.id}@${option.height}"
+        if (tasks.any { it.key == key }) return false
+        val name = fileNameFor(video, option.height, option.container, option.hdr).let { n ->
+            if (tag.isEmpty()) n else n.substringBeforeLast('.') + tag + "." + n.substringAfterLast('.')
+        }
         val task = DownloadTask(
             videoId = video.id,
             title = video.title,
@@ -397,6 +506,7 @@ object Downloads {
 
     fun remove(task: DownloadTask) {
         jobs.remove(task.key)?.cancel()
+        if (clips.remove(task.key) != null) saveClips()
         tasks.remove(task)
         deleteWork(task)
         task.file.delete()
@@ -541,6 +651,7 @@ object Downloads {
             }
             task.total = target.length()
             task.downloaded = task.total
+            finishClip(task)
             task.status = DownloadStatus.Complete
             publishSong(task)
             return
@@ -614,6 +725,7 @@ object Downloads {
             task.downloaded = task.total
         }
 
+        finishClip(task)
         task.error = null
         task.status = DownloadStatus.Complete
         persist()
