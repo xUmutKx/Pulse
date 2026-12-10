@@ -86,7 +86,8 @@ class InstallActivity : ComponentActivity() {
     private fun notPackage(uri: Uri): Boolean {
         val ext = nameOf(uri).substringAfterLast('.', "").lowercase()
         if (ext in setOf("apk", "xapk", "apks", "apkm")) return false
-        if (ext.isNotEmpty() && ext != "bin") return true
+        // a browser's unfinished name (.crdownload, .part …) or a plain ".bin": the bytes decide
+        if (ext.isNotEmpty() && ext !in setOf("bin", "crdownload", "part", "download", "partial", "tmp", "opdownload", "baredownload", "chromedownload", "zip")) return true
         val head = runCatching { contentResolver.openInputStream(uri)?.use { i -> ByteArray(4).also { i.read(it) } } }.getOrNull() ?: return false
         return !(head[0] == 'P'.code.toByte() && head[1] == 'K'.code.toByte())
     }
