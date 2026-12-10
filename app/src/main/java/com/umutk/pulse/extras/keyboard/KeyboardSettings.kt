@@ -249,6 +249,7 @@ private fun KeyboardSettingsBody(back: () -> Unit) {
             Switch(tr("Number row", "Sayı satırı"), "", KeyboardPrefs.numberRow) { KeyboardPrefs.numberRow = it; save() }
             Switch(tr("Symbols on long press", "Basılı tutunca semboller"), "", KeyboardPrefs.longPressSymbols) { KeyboardPrefs.longPressSymbols = it; save() }
             Switch(tr("Key pop-ups", "Tuş balonları"), "", KeyboardPrefs.keyPopups) { KeyboardPrefs.keyPopups = it; save() }
+            KeyShrinkEditor { save() }
             Switch(tr("Vibration", "Titreşim"), "", KeyboardPrefs.haptic) { KeyboardPrefs.haptic = it; save() }
             Switch(tr("Key sound", "Tuş sesi"), "", KeyboardPrefs.sound) { KeyboardPrefs.sound = it; save() }
         }
@@ -1940,5 +1941,37 @@ internal fun KbPerfCard() {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
         PButton(tr("Refresh", "Yenile")) { tick++ }
         PButton(tr("Reset", "Sıfırla")) { KbPerf.reset(ctx); tick++ }
+    }
+}
+
+
+/** Narrowed keys: each letter with how much of its two side edges belongs to the keys beside it (0 = its whole width). */
+@androidx.compose.runtime.Composable
+private fun KeyShrinkEditor(save: () -> Unit) {
+    var open by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxWidth()) {
+        Row(androidx.compose.ui.Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = 10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            com.umutk.pulse.PIcon("touch", com.umutk.pulse.T.sub, 20.dp)
+            androidx.compose.material3.Text(tr("Key touch areas", "Tuş dokunma alanları"), color = com.umutk.pulse.T.text, fontSize = 15.sp, modifier = androidx.compose.ui.Modifier.weight(1f).padding(start = 12.dp))
+            androidx.compose.material3.Text(KeyboardPrefs.keyShrink.filterValues { it > 0 }.keys.joinToString(" "), color = com.umutk.pulse.T.sub, fontSize = 13.sp)
+            com.umutk.pulse.PIcon("chevron", com.umutk.pulse.T.sub, 20.dp, androidx.compose.ui.Modifier.graphicsLayer { rotationZ = if (open) 180f else 0f })
+        }
+        if (open) {
+            KeyboardPrefs.keyShrink.toSortedMap().forEach { (k, v) ->
+                Row(androidx.compose.ui.Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    androidx.compose.material3.Text(k, color = com.umutk.pulse.T.text, fontSize = 18.sp, modifier = androidx.compose.ui.Modifier.width(32.dp))
+                    com.umutk.pulse.PSlider(v.toFloat(), { KeyboardPrefs.keyShrink = KeyboardPrefs.keyShrink + (k to it.toInt()) }, 0f..45f, modifier = androidx.compose.ui.Modifier.weight(1f))
+                    androidx.compose.material3.Text("%${v}", color = com.umutk.pulse.T.sub, fontSize = 13.sp, modifier = androidx.compose.ui.Modifier.width(44.dp))
+                    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.size(36.dp).clickable { KeyboardPrefs.keyShrink = KeyboardPrefs.keyShrink - k; save() }, contentAlignment = androidx.compose.ui.Alignment.Center) { com.umutk.pulse.PIcon("close", com.umutk.pulse.T.sub, 18.dp) }
+                }
+            }
+            androidx.compose.runtime.LaunchedEffect(KeyboardPrefs.keyShrink) { kotlinx.coroutines.delay(400); save() }
+            var add by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                androidx.compose.material3.OutlinedTextField(add, { add = it.takeLast(1).lowercase() }, singleLine = true, modifier = androidx.compose.ui.Modifier.width(80.dp))
+                androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.width(8.dp))
+                com.umutk.pulse.PButton(tr("Add", "Ekle")) { if (add.isNotBlank() && add[0].isLetter()) { KeyboardPrefs.keyShrink = KeyboardPrefs.keyShrink + (add to 25); add = ""; save() } }
+            }
+        }
     }
 }

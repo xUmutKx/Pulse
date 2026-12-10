@@ -1621,6 +1621,14 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                     // however the touch ends (up, cancel, the key leaving the screen, an action that throws) the key must not stay shown as pressed
                     try {
                     val key = kNow; val a = actNow
+                    // a narrowed key: a touch on its outer edge types the letter beside it (the share of each side is set per key)
+                    val hitTo: String? = if (isLetterNow && st.page == 0 && rect.width > 0f) KeyboardPrefs.keyShrink[KeyboardLayouts.lower(key.label, st.lang)]?.takeIf { it > 0 }?.let { pct ->
+                        val fx = d.position.x / rect.width; val side = pct.coerceAtMost(45) / 100f
+                        val dir = if (fx < side) -1 else if (fx > 1f - side) 1 else 0
+                        if (dir == 0) null else st.letterRects.entries.filter { (_, r) -> kotlin.math.abs(r.top - rect.top) < rect.height / 2 && (if (dir < 0) r.right <= rect.left + 2f else r.left >= rect.right - 2f) }
+                            .minByOrNull { (_, r) -> if (dir < 0) rect.left - r.right else r.left - rect.right }?.key
+                            ?.let { n -> if (key.label != KeyboardLayouts.lower(key.label, st.lang)) n.uppercase(KeyboardLayouts.lang(st.lang).locale) else n }
+                    } else null
                     if (key.kind == KeyKind.SHIFT) { st.shiftDown = true; st.shiftUsed = false }
                     a.feedback()
                     val big = key.kind == KeyKind.CHAR || key.kind == KeyKind.COMMA || key.kind == KeyKind.PERIOD
@@ -1762,7 +1770,7 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                                         // a quick flick upwards types the first long-press character
                                         st.touch = if (key.kind == KeyKind.CHAR) curRoot else null
                                         if (KeyboardPrefs.holdShiftSymbols && st.shiftDown && key.alts.isNotEmpty()) { st.shiftUsed = true; st.touch = null; a.type(key.alts[0]) }
-                                        else if (KeyboardPrefs.flick && key.alts.isNotEmpty() && up > 24.dp.toPx() && big) { st.touch = null; a.type(key.alts[0]) } else a.type(key.label)
+                                        else if (KeyboardPrefs.flick && key.alts.isNotEmpty() && up > 24.dp.toPx() && big) { st.touch = null; a.type(key.alts[0]) } else a.type(hitTo ?: key.label)
                                     }
                                     KeyKind.MULTI -> {
                                         val (ch, again) = MultiTap.press(key.label)
