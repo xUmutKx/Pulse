@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -646,9 +647,11 @@ private fun KeyboardSettingsBody(back: () -> Unit) {
             Switch(tr("Number row", "Sayı satırı"), "", KeyboardPrefs.landNumberRow) { KeyboardPrefs.landNumberRow = it; save() }
             // a tablet's wide keyboard: a tool at each side of the keys
             if (androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp >= 600) {
-                val sides = listOf("calc" to tr("Calculator", "Hesap makinesi"), "numpad" to tr("Number pad", "Sayı tuşları"), "none" to tr("None", "Yok"))
+                val sides = listOf("notes" to tr("Notes and drawing", "Not ve çizim"), "calc" to tr("Calculator", "Hesap makinesi"), "numpad" to tr("Number pad", "Sayı tuşları"), "tools" to tr("Toolkit (dice, coin, counter)", "Araç kutusu (zar, yazı tura, sayaç)"), "none" to tr("None", "Yok"))
                 SideToolRow(tr("Left side", "Sol taraf"), sides, KeyboardPrefs.sideLeft) { KeyboardPrefs.sideLeft = it; save() }
                 SideToolRow(tr("Right side", "Sağ taraf"), sides, KeyboardPrefs.sideRight) { KeyboardPrefs.sideRight = it; save() }
+                // how the wide keyboard looks with the sides chosen
+                SidePreview(KeyboardPrefs.sideLeft, KeyboardPrefs.sideRight, sides)
             }
         }
 
@@ -1406,6 +1409,23 @@ private val LocalKbSectionHit = androidx.compose.runtime.compositionLocalOf { fa
 /** A switch whose title matches the settings search, collected while its section is composed out of sight. */
 private class KbSearchHit(val title: String, val sub: String, val on: Boolean, val onChange: (Boolean) -> Unit)
 private val LocalKbSearchHits = androidx.compose.runtime.compositionLocalOf<ArrayList<KbSearchHit>?> { null }
+
+@Composable
+private fun SidePreview(l: String, r: String, names: List<Pair<String, String>>) {
+    @Composable fun RowScope.Part(kind: String) {
+        if (kind == "none") return
+        Box(Modifier.weight(.24f).fillMaxHeight().padding(2.dp).clip(RoundedCornerShape(6.dp)).background(T.sub.copy(alpha = .18f)), contentAlignment = Alignment.Center) {
+            Text(names.firstOrNull { it.first == kind }?.second.orEmpty().substringBefore(" ("), color = T.text, fontSize = 10.sp, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
+    }
+    Row(Modifier.fillMaxWidth().height(70.dp).padding(vertical = 6.dp).clip(RoundedCornerShape(8.dp)).background(T.sub.copy(alpha = .08f)).padding(3.dp)) {
+        Part(l)
+        Column(Modifier.weight(1f).fillMaxHeight().padding(2.dp), verticalArrangement = Arrangement.SpaceEvenly) {
+            repeat(4) { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) { repeat(10) { Box(Modifier.weight(1f).height(9.dp).clip(RoundedCornerShape(2.dp)).background(T.sub.copy(alpha = .35f))) } } }
+        }
+        Part(r)
+    }
+}
 
 @Composable
 private fun SideToolRow(title: String, options: List<Pair<String, String>>, current: String, onPick: (String) -> Unit) {

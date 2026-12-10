@@ -1581,7 +1581,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         if (s.isEmpty()) return
         // the emoji search is open: the keys type into its box
         st.emojiQuery?.let { if (st.panel == "emoji") { st.emojiQuery = it + s; return } }
-        st.noteDraft?.let { if (st.panel == "notes") { st.noteDraft = it + s; return } }
+        st.noteDraft?.let { if (st.panel == "notes" || KbSidePad.typing) { st.noteDraft = it + s; return } }
         st.clipName?.let { if (st.panel == "clip") { if (s.all { ch -> ch.isLetterOrDigit() }) st.clipName = it + s; return } }
         st.clipQuery?.let { if (st.panel == "clip") { st.clipQuery = it + s; return } }
         if (st.panel == "vault") { if (s.all { ch -> ch.isLetterOrDigit() || ch in "@.-_ " }) { st.vaultQuery += s; refreshVault() }; return }
@@ -2095,7 +2095,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         termKey(' ')
         captureEmail(c); commitNumber()
         st.emojiQuery?.let { if (st.panel == "emoji") { if (it.isNotEmpty() && !it.endsWith(" ")) st.emojiQuery = "$it "; return } }
-        st.noteDraft?.let { if (st.panel == "notes") { st.noteDraft = "$it "; return } }
+        st.noteDraft?.let { if (st.panel == "notes" || KbSidePad.typing) { st.noteDraft = "$it "; return } }
         if (st.clipName != null && st.panel == "clip") return
         st.clipQuery?.let { if (st.panel == "clip") { if (it.isNotEmpty() && !it.endsWith(" ")) st.clipQuery = "$it "; return } }
         if (st.panel == "vault") return
@@ -2129,7 +2129,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         endFlash()
         val c = currentInputConnection ?: return
         termKey('\n')
-        st.noteDraft?.let { if (st.panel == "notes") { st.noteDraft = it + "\n"; return } }
+        st.noteDraft?.let { if (st.panel == "notes" || KbSidePad.typing) { st.noteDraft = it + "\n"; return } }
         if (st.clipName != null && st.panel == "clip") { clipShortcutSave(); return }
         if (st.clipQuery != null && st.panel == "clip") return
         if (st.panel == "vault") return
@@ -2152,7 +2152,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         val c = currentInputConnection ?: return
         termKey('\b')
         st.emojiQuery?.let { if (st.panel == "emoji") { st.emojiQuery = it.dropLast(1); return } }
-        st.noteDraft?.let { if (st.panel == "notes") { st.noteDraft = it.dropLast(1); return } }
+        st.noteDraft?.let { if (st.panel == "notes" || KbSidePad.typing) { st.noteDraft = it.dropLast(1); return } }
         st.clipName?.let { if (st.panel == "clip") { st.clipName = it.dropLast(1); return } }
         st.clipQuery?.let { if (st.panel == "clip") { st.clipQuery = it.dropLast(1); return } }
         if (st.panel == "vault") { st.vaultQuery = st.vaultQuery.dropLast(1); refreshVault(); return }
@@ -2958,6 +2958,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             "theme" -> { val l = KeyboardThemes.ids; KeyboardPrefs.theme = l[(l.indexOf(KeyboardPrefs.theme) + 1).mod(l.size)]; KeyboardPrefs.save(this) }
             "incognito" -> st.incognito = !st.incognito
             // the keyboard floats (or docks again) for as long as it is open; the saved choice in the settings stays as it was
+            "toys" -> st.panel = if (st.panel == "toys") "keys" else "toys"
             "float" -> { st.panel = "keys"; KeyboardPrefs.floatSession = !KeyboardPrefs.floatSession; kbRoot?.requestLayout() }
             "keyPreview" -> { KeyboardPrefs.keyPopups = !KeyboardPrefs.keyPopups; runCatching { KeyboardPrefs.save(this) } }
             "autocorrect" -> { KeyboardPrefs.autocorrect = !KeyboardPrefs.autocorrect; KeyboardPrefs.save(this) }

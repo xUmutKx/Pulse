@@ -489,6 +489,13 @@ private fun Panel(p: String, th: KbTheme, st: KbState, act: KbActions, keyH: and
             "resize" -> ResizePanel(th, st, keyH)
             "keyset" -> KeysetPanel(th, st, act, keyH)
             "layout" -> LayoutPanel(th, st, keyH)
+            // the toolkit's toys from the ⋮ menu, full width, with a way back to the keys
+            "toys" -> Column(Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth().height(36.dp).clickable { st.panel = "keys" }.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.ChevronLeft, null, tint = th.text, modifier = Modifier.size(20.dp)); Text(tr("Toolkit", "Araç kutusu"), color = th.text, fontSize = 14.sp)
+                }
+                Row(Modifier.fillMaxWidth()) { KbSideTool("tools", th, act, keyH, st); KbSideTool("notes", th, act, keyH, st) }
+            }
             else -> when {
                 st.forceLayout == "game" -> GamePad(th, act, keyH)
                 st.forceLayout == "numpad" || (st.numpad && st.forceLayout == null) -> NumPad(th, st, act, keyH)
@@ -504,9 +511,9 @@ private fun Panel(p: String, th: KbTheme, st: KbState, act: KbActions, keyH: and
                         @Composable fun fold(hidden: Boolean, left: Boolean, flip: () -> Unit) = Box(Modifier.width(18.dp).height(keyH * 4).clickable { flip(); KeyboardPrefs.save(ctxKb) }, contentAlignment = Alignment.Center) {
                             Icon(if (hidden == left) Icons.Rounded.ChevronRight else Icons.Rounded.ChevronLeft, null, tint = th.sub, modifier = Modifier.size(16.dp))
                         }
-                        if (l != null) { if (!KeyboardPrefs.sideLeftHidden) KbSideTool(l, th, act, keyH); fold(KeyboardPrefs.sideLeftHidden, true) { KeyboardPrefs.sideLeftHidden = !KeyboardPrefs.sideLeftHidden } }
+                        if (l != null) { if (!KeyboardPrefs.sideLeftHidden) KbSideTool(l, th, act, keyH, st); fold(KeyboardPrefs.sideLeftHidden, true) { KeyboardPrefs.sideLeftHidden = !KeyboardPrefs.sideLeftHidden } }
                         Column(Modifier.weight(1f)) { KeysPanel(th, st, act, keyH) }
-                        if (r != null) { fold(KeyboardPrefs.sideRightHidden, false) { KeyboardPrefs.sideRightHidden = !KeyboardPrefs.sideRightHidden }; if (!KeyboardPrefs.sideRightHidden) KbSideTool(r, th, act, keyH) }
+                        if (r != null) { fold(KeyboardPrefs.sideRightHidden, false) { KeyboardPrefs.sideRightHidden = !KeyboardPrefs.sideRightHidden }; if (!KeyboardPrefs.sideRightHidden) KbSideTool(r, th, act, keyH, st) }
                     }
                 }
             }
@@ -1161,7 +1168,7 @@ internal fun toolIcon(th: KbTheme, id: String): ImageVector = when (id) {
     "cut" -> kbIcon(th, "ContentCut"); "undo" -> kbIcon(th, "Undo"); "redo" -> kbIcon(th, "Redo"); "menu" -> kbIcon(th, "MoreHoriz"); "resize" -> kbIcon(th, "AspectRatio")
     "incognito" -> kbIcon(th, "VisibilityOff"); "arrows" -> kbIcon(th, "OpenWith"); "proRow" -> kbIcon(th, "Dashboard"); "keyset" -> kbIcon(th, "Keyboard"); "numbers" -> kbIcon(th, "Pin")
     "layout" -> kbIcon(th, "Dashboard")
-    "theme" -> kbIcon(th, "Palette"); "settings" -> kbIcon(th, "Settings"); "lang", "languages" -> kbIcon(th, "Language"); "onehand" -> kbIcon(th, "TouchApp"); "float" -> kbIcon(th, "OpenWith"); "keyPreview" -> kbIcon(th, "Search"); "findFile" -> kbIcon(th, "Search"); "cursorLeft" -> kbIcon(th, "ArrowBack"); "cursorRight" -> kbIcon(th, "ArrowForward")
+    "theme" -> kbIcon(th, "Palette"); "settings" -> kbIcon(th, "Settings"); "lang", "languages" -> kbIcon(th, "Language"); "onehand" -> kbIcon(th, "TouchApp"); "float" -> kbIcon(th, "OpenWith"); "keyPreview" -> kbIcon(th, "Search"); "toys" -> kbIcon(th, "Dashboard"); "findFile" -> kbIcon(th, "Search"); "cursorLeft" -> kbIcon(th, "ArrowBack"); "cursorRight" -> kbIcon(th, "ArrowForward")
     "autocorrect" -> kbIcon(th, "Spellcheck"); "glide" -> kbIcon(th, "Gesture"); "aifix", "aiWrite" -> androidx.compose.material.icons.Icons.Rounded.AutoAwesome
     "passgen" -> Icons.Rounded.Key; "case" -> Icons.Rounded.Spellcheck; "lineStart" -> Icons.Rounded.ChevronLeft; "lineEnd" -> Icons.Rounded.ChevronRight; "apps" -> Icons.Rounded.Apps; "emojimix" -> kbIcon(th, "EmojiEmotions"); "torch" -> Icons.Rounded.FlashlightOn; "websearch" -> Icons.Rounded.Search; "alarm" -> Icons.Rounded.Alarm; "voice" -> Icons.Rounded.Mic; "translate" -> Icons.Rounded.Translate; "email" -> Icons.Rounded.AlternateEmail; else -> kbIcon(th, "Keyboard")
 }

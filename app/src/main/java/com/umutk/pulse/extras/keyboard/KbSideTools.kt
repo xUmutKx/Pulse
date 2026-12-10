@@ -1,5 +1,10 @@
 package com.umutk.pulse.extras.keyboard
 
+import com.umutk.pulse.tr
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -40,11 +45,112 @@ import com.umutk.pulse.extras.calculator.Sci
  * graph of f(x). Chosen per side in Settings > Keyboard > Landscape (left: calculator, right: number pad at first).
  */
 @Composable
-internal fun RowScope.KbSideTool(kind: String, th: KbTheme, act: KbActions, keyH: Dp) {
+internal fun RowScope.KbSideTool(kind: String, th: KbTheme, act: KbActions, keyH: Dp, st: KbState? = null) {
     Box(Modifier.weight(.24f).padding(horizontal = 4.dp, vertical = 2.dp)) {
         when (kind) {
             "numpad" -> SideNumpad(th, act, keyH)
             "calc" -> SideCalc(th, act, keyH)
+            "notes" -> if (st != null) SideNotes(th, st, act, keyH)
+            "tools" -> SideToys(th, keyH)
+        }
+    }
+}
+
+/** Strokes of the side note pad (kept while the keyboard lives): each a list of points with the pen's width. */
+internal object KbSidePad {
+    val strokes = androidx.compose.runtime.mutableStateListOf<Pair<List<Offset>, Float>>()
+    /** True while the side pad is on screen and writing: the keys type into the note, not into the field. */
+    @Volatile var typing = false
+}
+
+/**
+ * Notes beside the keys: the keyboard's own keys write into the note (the field is left alone while it is on), a pen or a finger draws under it
+ * (S Pen pressure makes the line thicker), the pad scrolls with the pen off; the note goes into the field or into Notes.
+ */
+@Composable
+private fun SideNotes(th: KbTheme, st: KbState, act: KbActions, keyH: Dp) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var pen by remember { mutableStateOf(true) }
+    var eraser by remember { mutableStateOf(false) }
+    val scroll = androidx.compose.foundation.rememberScrollState()
+    val typing = st.noteDraft != null
+    KbSidePad.typing = typing
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { KbSidePad.typing = false; if (st.panel != "notes") st.noteDraft = null } }
+    Column(Modifier.fillMaxWidth().height(keyH * 5).clip(RoundedCornerShape(th.radius.dp)).background(th.key)) {
+        Row(Modifier.fillMaxWidth().height(34.dp).padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            @Composable fun B(icon: androidx.compose.ui.graphics.vector.ImageVector, on: Boolean, tap: () -> Unit) =
+                Box(Modifier.weight(1f).height(30.dp).padding(1.dp).clip(RoundedCornerShape(8.dp)).background(if (on) th.accent.copy(alpha = .25f) else androidx.compose.ui.graphics.Color.Transparent).clickable { act.feedback(); tap() }, contentAlignment = Alignment.Center) {
+                    androidx.compose.material3.Icon(icon, null, tint = if (on) th.accent else th.text, modifier = Modifier.padding(4.dp))
+                }
+            B(androidx.compose.material.icons.Icons.Rounded.Keyboard, typing) { st.noteDraft = if (typing) null else st.noteDraft ?: "" }
+            B(androidx.compose.material.icons.Icons.Rounded.Edit, pen && !eraser) { pen = !(pen && !eraser); eraser = false }
+            B(androidx.compose.material.icons.Icons.Rounded.AutoFixNormal, eraser) { eraser = !eraser; pen = true }
+            B(androidx.compose.material.icons.Icons.Rounded.DeleteSweep, false) { KbSidePad.strokes.clear(); if (typing) st.noteDraft = "" }
+            B(androidx.compose.material.icons.Icons.Rounded.Input, false) { st.noteDraft?.takeIf { it.isNotBlank() }?.let { t -> st.noteDraft = null; act.type(t) } }
+            B(androidx.compose.material.icons.Icons.Rounded.Save, false) {
+                val t = st.noteDraft?.trim().orEmpty()
+                if (t.isNotEmpty()) runCatching {
+                    val now = System.currentTimeMillis()
+                    val n = com.umutk.pulse.extras.notes.Note(java.util.UUID.randomUUID().toString(), t.lineSequence().first().take(60), t, now, now)
+                    com.umutk.pulse.extras.notes.NotesStore.save(ctx, listOf(n) + com.umutk.pulse.extras.notes.NotesStore.load(ctx))
+                    st.noteDraft = ""; st.noteRev++
+                }
+            }
+        }
+        Box(Modifier.fillMaxWidth().weight(1f).verticalScroll(scroll, enabled = !pen)) {
+            val padH = keyH * 14
+            Text((st.noteDraft ?: "") + if (typing) "|" else "", color = th.text, fontSize = 15.sp, modifier = Modifier.fillMaxWidth().padding(8.dp))
+            Canvas(Modifier.fillMaxWidth().height(padH).then(if (pen) Modifier.pointerInput(eraser) {
+                awaitEachGesture {
+                    val d = awaitFirstDown()
+                    val pts = ArrayList<Offset>(); pts += d.position
+                    val w = (if (d.type == androidx.compose.ui.input.pointer.PointerType.Stylus) 1.5f + d.pressure * 5f else 3f)
+                    if (eraser) {
+                        do { val e = awaitPointerEvent(); val p = e.changes.first().position; KbSidePad.strokes.removeAll { s -> s.first.any { (it - p).getDistance() < 24f } }; e.changes.forEach { it.consume() } } while (e.changes.any { it.pressed })
+                    } else {
+                        KbSidePad.strokes += (pts.toList() to w); val idx = KbSidePad.strokes.lastIndex
+                        do {
+                            val e = awaitPointerEvent(); val c = e.changes.first()
+                            pts += c.position; KbSidePad.strokes[idx] = pts.toList() to w; e.changes.forEach { it.consume() }
+                        } while (e.changes.any { it.pressed })
+                    }
+                }
+            } else Modifier)) {
+                // ruled lines like a notebook
+                var y = 28.dp.toPx(); while (y < size.height) { drawLine(th.sub.copy(alpha = .18f), Offset(0f, y), Offset(size.width, y), 1f); y += 28.dp.toPx() }
+                KbSidePad.strokes.forEach { (pts, w) ->
+                    if (pts.size == 1) drawCircle(th.text, w, pts[0])
+                    else { val path = Path(); path.moveTo(pts[0].x, pts[0].y); pts.drop(1).forEach { path.lineTo(it.x, it.y) }; drawPath(path, th.text, style = Stroke(w * 1.4f, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)) }
+                }
+            }
+        }
+    }
+}
+
+/** Little toolkit toys beside the keys (and in the ⋮ menu): a die, a coin, a counter and a yes/no ball. */
+@Composable
+internal fun SideToys(th: KbTheme, keyH: Dp) {
+    var die by remember { mutableStateOf(0) }
+    var coin by remember { mutableStateOf("") }
+    var count by remember { mutableStateOf(0) }
+    var ball by remember { mutableStateOf("") }
+    val h = keyH * .92f
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth()) {
+            Cell(th, if (die == 0) "🎲" else "🎲 $die", h, w = 2f) { die = (1..6).random() }
+            Cell(th, coin.ifEmpty { "🪙" }, h, w = 2f) { coin = if (Math.random() < .5) tr("Heads", "Yazı") else tr("Tails", "Tura") }
+        }
+        Row(Modifier.fillMaxWidth()) {
+            Cell(th, "−", h, special = true) { count-- }
+            Cell(th, "$count", h, w = 2f) { count = 0 }
+            Cell(th, "+", h, special = true) { count++ }
+        }
+        Row(Modifier.fillMaxWidth()) {
+            Cell(th, ball.ifEmpty { "🎱" }, h, w = 4f) { ball = listOf(tr("Yes", "Evet"), tr("No", "Hayır"), tr("Maybe", "Belki"), tr("Ask again", "Tekrar sor"), tr("Certainly", "Kesinlikle")).random() }
+        }
+        Row(Modifier.fillMaxWidth()) {
+            Cell(th, "🎲🎲", h, w = 2f) { die = (2..12).random() }
+            Cell(th, "1–100", h, w = 2f) { die = (1..100).random() }
         }
     }
 }
