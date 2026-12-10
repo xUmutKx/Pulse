@@ -116,6 +116,8 @@ private fun MusicSettingsBody(engine: MusicPlayerEngine, which: SettingsFor, onR
         }
         if (rg > 0) SliderRow("${tr("Untagged files", "Etiketsiz dosyalar")}  $rgFb dB", rgFb.toFloat(), -15f..0f) { rgFb = it.toInt(); MusicSettings.setRgFallback(c, rgFb); push() }
         FadeCurve(xfade) { xfade = it; MusicSettings.setCrossfade(c, it); push() }
+        var soft by remember { mutableStateOf(MusicSettings.softFade(c)) }
+        SwitchRow(tr("Fade in and out on play and pause", "Oynat ve duraklatta yumuşak geçiş"), soft) { soft = it; MusicSettings.setSoftFade(c, it) }
         var amix by remember { mutableStateOf(AutoMix.on(c)) }
         SwitchRow(tr("Automix (beat-matched DJ transitions)", "Automix (vuruşa denk DJ geçişleri)"), amix) { amix = it; AutoMix.setOn(c, it); push() }
         SwitchRow(tr("Skip silence", "Sessizliği atla"), skipSil) { skipSil = it; MusicSettings.setSkipSilence(c, it); push() }

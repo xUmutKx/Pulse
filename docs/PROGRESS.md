@@ -43,7 +43,7 @@ Status: TODO · WIP · DONE (verified how) · BLOCKED (why) · UNVERIFIED (needs
 | A32 | CTS: selecting text shows copy directly (also on photos) | DONE (code: the copy bar was held back while a photo's search ran; it now shows for every pick). UNVERIFIED |
 | A33 | CTS: phone numbers no special popup; selection menu instead | DONE (code: no phone chips by default; Call item in the text bar when a number is picked). UNVERIFIED |
 | A34 | Captive-portal Wi-Fi auto login (KYK), in Network tab, saved credentials, logout-then-login | DONE (code, UNVERIFIED): Network page card 'Wi-Fi sign-in (KYK…)': saved ID/password, portal address (auto-found by the 204 probe), optional log-out address called first; an unseen WebView on the Wi-Fi fills and sends the form, then checks the internet. Pulse also answers Android's 'Sign in to network' (CAPTIVE_PORTAL) and signs in by itself. Not tried on a real KYK portal |
-| A35 | Music: fade in/out transition animation with colours shifting | TODO |
+| A35 | Music: fade in/out transition animation with colours shifting | DONE (code, UNVERIFIED): play fades the volume in (320 ms) and pause fades it out (260 ms) then pauses, switch in Player settings > Sound (on by default); the crossfade between songs and the 700 ms colour shift of the player were already there |
 | A36 | Food menu: image search only food/drink; university logo in the notification | TODO |
 | A37 | Music player and browser use Thorium WebView when installed | TODO |
 | A38 | App drawer: no + button; drag to home/folder works without searching; home long-press remove → uninstall prompt | TODO |

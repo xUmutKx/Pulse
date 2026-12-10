@@ -21,6 +21,9 @@ object MusicSettings {
 
     /** Fade length at each track change in seconds, 0 = off. */
     fun crossfade(c: Context) = sp(c).getInt("xfade", 3)
+    /** Play and pause fade the volume in and out (on by default). */
+    fun softFade(c: Context) = sp(c).getBoolean("soft_fade", true)
+    fun setSoftFade(c: Context, on: Boolean) = sp(c).edit().putBoolean("soft_fade", on).apply()
     fun setCrossfade(c: Context, s: Int) = sp(c).edit().putInt("xfade", s.coerceIn(0, 12)).apply()
     /** When the sleep timer runs out, the track that is playing is finished first (the player stops at its end). */
     fun sleepFinishTrack(c: Context) = sp(c).getBoolean("sleep_finish", false)

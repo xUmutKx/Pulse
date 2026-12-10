@@ -406,10 +406,33 @@ class MusicPlayerEngine private constructor(context: Context) {
         if (player.mediaItemCount == 0) return
         if (player.playbackState == Player.STATE_IDLE) player.prepare()
         if (player.playbackState == Player.STATE_ENDED) player.seekToDefaultPosition()
-        player.play()
+        // a soft start: the volume rises over a third of a second instead of a hard cut in
+        if (!crossing && MusicSettings.softFade(app)) { fadeJob++; player.volume = 0f; player.play(); rampVolume(0f, 1f, 320L) {} }
+        else player.play()
     }
 
-    fun pause() { cancelCrossfade(); player.pause() }
+    /** The running volume ramp's number; a newer ramp (or a crossfade) makes an older one stop. */
+    private var fadeJob = 0
+    private fun rampVolume(from: Float, to: Float, ms: Long, end: () -> Unit) {
+        val id = fadeJob
+        val start = android.os.SystemClock.uptimeMillis()
+        val tick = object : Runnable {
+            override fun run() {
+                if (id != fadeJob) return
+                val k = ((android.os.SystemClock.uptimeMillis() - start).toFloat() / ms).coerceIn(0f, 1f)
+                player.volume = from + (to - from) * k
+                if (k < 1f) main2.postDelayed(this, 16) else end()
+            }
+        }
+        main2.post(tick)
+    }
+
+    fun pause() {
+        cancelCrossfade()
+        // a soft stop: the music fades out, then pauses
+        if (MusicSettings.softFade(app) && player.isPlaying) { fadeJob++; rampVolume(player.volume, 0f, 260L) { player.pause(); player.volume = 1f } }
+        else player.pause()
+    }
 
     fun togglePlayPause() = if (player.playWhenReady) pause() else play()
 
