@@ -1599,6 +1599,11 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             KbUnits.tail(before)?.let { u -> c.commitText("= $u", 1); punctTyped = true; afterText(); return }
         }
         if (s.length == 1 && (st.ctrl > 0 || st.alt > 0 || st.win > 0 || st.shiftMod > 0) && sendChord(s[0])) return
+        // a degree sign right behind a number goes against it ("28°", not "28 °"): a space the keyboard or a slip put between them is taken out
+        if ((s == "°" || s == "℃" || s == "℉") && !st.plain && word.isEmpty()) {
+            val bt = c.getTextBeforeCursor(3, 0)?.toString().orEmpty()
+            if (bt.length >= 2 && bt.last() == ' ' && bt[bt.length - 2].isDigit()) { c.deleteSurroundingText(1, 0); c.commitText(s, 1); lastWasSpace = false; afterText(); return }
+        }
         var ch = s[0]
         val letter = ch.isLetter() || (ch == '\'' && word.isNotEmpty())
         // fast typing: the keys are redrawn a moment after the automatic capital is used, so the next letters can still arrive as capitals; inside the word they stay small

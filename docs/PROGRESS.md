@@ -45,7 +45,7 @@ Status: TODO · WIP · DONE (verified how) · BLOCKED (why) · UNVERIFIED (needs
 | A37 | Music player and browser use Thorium WebView when installed | TODO |
 | A38 | App drawer: no + button; drag to home/folder works without searching; home long-press remove → uninstall prompt | TODO |
 | A39 | "Pulse displaying over other apps" + rotation lock bug; normal rotation; long-press = auto | TODO |
-| A40 | Keyboard: "28 °" → "28°" (no space before °) | TODO |
+| A40 | Keyboard: "28 °" → "28°" (no space before °) | DONE (code) |
 | A41 | Settings: screen rotation not forced | TODO |
 | A42 | Files: storage size computed in the background when closed | TODO |
 | A43 | Office: the whole collapsed row opens it, not only the arrow | TODO |
