@@ -1472,8 +1472,19 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                         put("private") { go(FilesLock.defaultBox(ctx).path) }
                     }
                     val chosen = FilesPrefs.menuActs.split(',').filter { it.isNotBlank() }.mapNotNull { e -> val k = e.substringBefore(':'); acts[k]?.let { Triple(k, e.endsWith(":w"), it) } }
-                    ThemedMenu(menuOf == f, { menuOf = null }) {
+                    // a held icon writes its name in orange over the row; Copy held on a folder opens its copy choices in this same menu
+                    var hintK by remember(f.path) { mutableStateOf<String?>(null) }
+                    var copyAsk by remember(f.path) { mutableStateOf(false) }
+                    LaunchedEffect(hintK) { if (hintK != null) { kotlinx.coroutines.delay(1600); hintK = null } }
+                    ThemedMenu(menuOf == f, { menuOf = null; copyAsk = false }) {
                         val st = com.umutk.pulse.LocalMenuStyle.current
+                        if (copyAsk) {
+                            ThemedMenuItem(tr("Copy path", "Yolu kopyala"), { menuOf = null; copyAsk = false; exCopy(ctx, f.path); note = tr("Path copied", "Yol kopyalandı") }, leading = { ExIcon("link", st.sub, 18.dp) })
+                            ThemedMenuItem(tr("Copy tree (names)", "Ağacı kopyala (adlar)"), { menuOf = null; copyAsk = false; scope.launch { exCopy(ctx, withContext(Dispatchers.IO) { exTree(f) }); note = tr("Tree copied", "Ağaç kopyalandı") } }, leading = { ExIcon("folder", st.sub, 18.dp) })
+                            ThemedMenuItem(tr("Copy tree (paths)", "Ağacı kopyala (yollar)"), { menuOf = null; copyAsk = false; scope.launch { exCopy(ctx, withContext(Dispatchers.IO) { exTreePaths(f) }); note = tr("Paths copied", "Yollar kopyalandı") } }, leading = { ExIcon("link", st.sub, 18.dp) })
+                            return@ThemedMenu
+                        }
+                        hintK?.let { Text(FilesPrefs.menuName(it), color = Color(0xFFFF8A00), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) }
                         @Composable fun iconRow(items: List<Triple<String, Boolean, () -> Unit>>) {
                             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                                 items.forEach { (k, _, act) ->
@@ -1481,8 +1492,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                                     Box(Modifier.size(42.dp).clip(androidx.compose.foundation.shape.CircleShape)
                                         .combinedClickable(onLongClick = {
                                             // Copy held: a file's path is copied at once; a folder asks: its path, or its tree (every folder and file name under it)
-                                            if (k == "copy") { menuOf = null; if (f.isDirectory) ExCopyTree.dir = f else { exCopy(ctx, f.path); note = tr("Path copied", "Yol kopyalandı") } }
-                                            else android.widget.Toast.makeText(ctx, label, android.widget.Toast.LENGTH_SHORT).show()
+                                            if (k == "copy") { if (f.isDirectory) copyAsk = true else { menuOf = null; exCopy(ctx, f.path); note = tr("Path copied", "Yol kopyalandı") } }
+                                            else hintK = k
                                         }, onClick = { menuOf = null; act() }), contentAlignment = Alignment.Center) {
                                         if (k == "secure" || k == "moveLocked") Box(contentAlignment = Alignment.Center) {
                                             // a padlock with an arrow going in: the file moves into the Secure Folder
@@ -1494,7 +1505,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                                 }
                             }
                         }
-                        val icons = chosen.filter { !it.second }.chunked(6)
+                        // a last row of one icon alone goes up into the first row (the rows hold up to seven then)
+                        val icons = chosen.filter { !it.second }.chunked(6).toMutableList().also { r -> if (r.size > 1 && r.last().size == 1) { val one = r.removeAt(r.lastIndex); r[0] = one + r[0] } }
                         icons.forEachIndexed { i, r -> if (i > 0) Box(Modifier.fillMaxWidth().padding(vertical = 2.dp).height(1.dp).background(st.sub.copy(alpha = .25f))); iconRow(r) }
                         val words = chosen.filter { it.second }
                         if (words.isNotEmpty()) {
@@ -3257,6 +3269,13 @@ object ShareMenuPref {
 
 /** The folder whose Copy was held: a choice between its path and its tree. */
 internal object ExCopyTree { var dir by mutableStateOf<File?>(null) }
+
+/** Every file and folder under [root] as its full path, one per line (folders end with /); stops after [max] lines. */
+internal fun exTreePaths(root: File, max: Int = 20000): String {
+    val sb = StringBuilder(); var n = 0
+    root.walkTopDown().forEach { f -> if (n++ >= max) return sb.append("…").toString(); sb.append(f.absolutePath).append(if (f.isDirectory) "/" else "").append('\n') }
+    return sb.toString()
+}
 
 /**
  * The names under [root] drawn as a tree (as the `tree` command prints it): folders first, then files, each sorted by name.

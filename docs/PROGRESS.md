@@ -17,7 +17,7 @@ Status: TODO · WIP · DONE (verified how) · BLOCKED (why) · UNVERIFIED (needs
 | A6 | CTS: double-tap-and-drag scrolls (also in translation) | TODO |
 | A7 | CTS: uploaded photo zoomable (pinch, double tap), OCR kept | TODO |
 | A8 | CTS: AI system prompt for good formatting (bold headings, quizzes…) rendered by our view | TODO |
-| A9 | Files: the lone item of the 3rd-row 3-dot menu moves to row 1; long-press shows orange name; copy long-press menu anchored like the 3-dot menu (not screen centre); copy path copies the real path (tree path) | TODO |
+| A9 | Files: lone 3rd-row icon moves to row 1; held icon shows its name in orange; folder Copy held opens choices in the same menu; copy tree with real paths | DONE (code) |
 | A10 | Tablet landscape keyboard: notes panel (instead of calculator) opened directly, S Pen drawing, scrolling; side numpad; top gaps fixed; side items switchable in settings with preview; toolkit items (dice, compass…) in keyboard 3-dot menu | TODO |
 | A11 | Launcher: swipe settings in the drawer pencil menu; long-press menu too long → move to settings; long-press on a setting shows what it is | TODO |
 | A12 | Supernova: default icon shape = Samsung's rounder squircle | DONE (code; new One UI superellipse shape, default for new setups) |
