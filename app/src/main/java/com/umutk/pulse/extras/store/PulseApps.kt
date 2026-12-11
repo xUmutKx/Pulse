@@ -74,6 +74,15 @@ object PulseAppsRemote {
 
     fun packageOf(id: String) = "com.umutk.pulse.$id"
 
+    /** The GitHub page of the release that holds [build] (…/releases/tag/<tag>), or the list of all releases when there is no build. */
+    fun releasePage(build: Build?): String {
+        val u = build?.url ?: return "https://github.com/xUmutKx/Pulse/releases"
+        val i = u.indexOf("/releases/download/")
+        if (i < 0) return "https://github.com/xUmutKx/Pulse/releases"
+        val tag = u.substring(i + "/releases/download/".length).substringBefore('/')
+        return u.substring(0, i) + "/releases/tag/" + tag
+    }
+
     internal fun compareVersions(left: String, right: String): Int {
         val a = left.split('.').map { it.toIntOrNull() ?: 0 }
         val b = right.split('.').map { it.toIntOrNull() ?: 0 }
@@ -233,7 +242,10 @@ private fun AppCard(
     val selectedTask = selectedBuild?.let { build -> downloads.firstOrNull { it.url == build.url } }
     PCard(Modifier.fillMaxWidth().then(if (expanded) Modifier else Modifier.clickable { onOpen() })) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(Look.accent.copy(alpha = .18f)), contentAlignment = Alignment.Center) { PIcon(iconOf(app.id), Look.accent, 24.dp) }
+            // the app's own launcher picture, the one the installed APK shows on the home screen
+            val own = launchIconOf(app.id)
+            if (own != null) androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(own), app.name, Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)))
+            else Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(Look.accent.copy(alpha = .18f)), contentAlignment = Alignment.Center) { PIcon("apps", Look.accent, 24.dp) }
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                 Text(app.name, color = T.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(tr(app.about, app.aboutTr), color = T.sub, fontSize = 12.sp, maxLines = if (expanded) 6 else 2, overflow = TextOverflow.Ellipsis)
@@ -287,7 +299,10 @@ private fun AppCard(
             if (shots.isNotEmpty()) LazyRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(shots) { u -> coil.compose.AsyncImage(u, null, Modifier.height(220.dp).width(130.dp).clip(RoundedCornerShape(12.dp)).background(T.panel), contentScale = ContentScale.Crop) }
             }
-            Text(tr("Its own page: github.com/xUmutKx/${app.repo}", "Kendi sayfası: github.com/xUmutKx/${app.repo}"), color = T.sub, fontSize = 11.sp, modifier = Modifier.padding(top = 10.dp))
+            // the apps have no repositories of their own (github.com/xUmutKx/Pulse-<App> does not exist): the link is the release that holds the chosen APK
+            val page = PulseAppsRemote.releasePage(selectedBuild)
+            Text(tr("Release page: ", "Sürüm sayfası: ") + page.removePrefix("https://"), color = Look.accent, fontSize = 11.sp,
+                modifier = Modifier.padding(top = 10.dp).clickable { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(page)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } })
         }
         Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -332,8 +347,18 @@ private fun DownloadTaskAction(task: DlTask) {
     }
 }
 
-private fun iconOf(id: String): String = when (id) {
-    "files" -> "folder"; "photos" -> "image"; "calendar" -> "calendar"; "contacts" -> "person"; "music", "ytx" -> "music"; "video" -> "video"; "clock" -> "clock"
-    "notes", "tempmail" -> "notes"; "keyboard" -> "keyboard"; "weather" -> "weather"; "voice" -> "voice"; "messages" -> "chat"; "code", "terminal" -> "terminal"
-    "ebook" -> "book"; "office" -> "document"; "browser" -> "globe"; "health" -> "heart"; "calculator" -> "calc"; "launcher", "island", "gamehub" -> "phone"; else -> "apps"
+/** The launcher picture of each app's own APK (the icon of its launcher entry in the manifest). */
+private fun launchIconOf(id: String): Int? = when (id) {
+    "files" -> com.umutk.pulse.R.drawable.launch_files; "calendar" -> com.umutk.pulse.R.drawable.launch_calendar; "contacts" -> com.umutk.pulse.R.drawable.launch_contacts
+    "photos" -> com.umutk.pulse.R.drawable.launch_photos; "ytx" -> com.umutk.pulse.R.drawable.launch_ytx; "island" -> com.umutk.pulse.R.drawable.launch_island
+    "music" -> com.umutk.pulse.R.drawable.launch_music; "video" -> com.umutk.pulse.R.drawable.launch_video; "whitenoise" -> com.umutk.pulse.R.drawable.launch_noise
+    "voice" -> com.umutk.pulse.R.drawable.launch_voice; "notes" -> com.umutk.pulse.R.drawable.launch_notes; "paint" -> com.umutk.pulse.R.drawable.launch_paint
+    "browser" -> com.umutk.pulse.R.drawable.launch_browser; "office" -> com.umutk.pulse.R.drawable.launch_office; "code" -> com.umutk.pulse.R.drawable.launch_code
+    "terminal" -> com.umutk.pulse.R.drawable.launch_terminal; "calculator" -> com.umutk.pulse.R.drawable.launch_calc; "clock" -> com.umutk.pulse.R.drawable.launch_clock
+    "ebook" -> com.umutk.pulse.R.drawable.launch_books; "tempmail" -> com.umutk.pulse.R.drawable.launch_tempmail; "keyboard" -> com.umutk.pulse.R.drawable.launch_keyboard
+    "ai" -> com.umutk.pulse.R.drawable.launch_ai; "weather" -> com.umutk.pulse.R.drawable.launch_weather; "messages" -> com.umutk.pulse.R.drawable.launch_messages
+    "screenrec" -> com.umutk.pulse.R.drawable.launch_screenrec; "notifhist" -> com.umutk.pulse.R.drawable.launch_notifhist; "extrastore" -> com.umutk.pulse.R.drawable.launch_store
+    "localsend" -> com.umutk.pulse.R.drawable.launch_localsend; "palette" -> com.umutk.pulse.R.drawable.launch_palette; "gamehub" -> com.umutk.pulse.R.drawable.launch_gamehub
+    "health" -> com.umutk.pulse.R.drawable.launch_health; "blackout" -> com.umutk.pulse.R.drawable.launch_blackout; "launcher" -> com.umutk.pulse.R.drawable.ic_ti_11
+    else -> null
 }

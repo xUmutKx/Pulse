@@ -22,6 +22,7 @@
   ],
   "new_files": "report",
   "notes": [
-    "The Kotlin Multiplatform expect/actual shader is merged into CaseShaderAndroid.kt; changes to upstream's androidMain files are carried over by hand."
+    "The Kotlin Multiplatform expect/actual shader is merged into CaseShaderAndroid.kt; changes to upstream's androidMain files are carried over by hand.",
+    "2026-12-11: upstream HEAD held back. Upstream rewrote the CD rack (9f98951 GPU drawing, d504ef1 trimmed to the scroll) and deleted CdCase, CdCaseState and PageScrubber, which Pulse changed; 4 files conflict. Take single fixes by hand."
   ]
 }
