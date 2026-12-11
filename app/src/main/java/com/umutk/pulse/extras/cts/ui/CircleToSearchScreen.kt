@@ -2738,10 +2738,15 @@ fun CircleToSearchScreen(
             // so its text is picked right where it is shown while the sheet is half open
             val photoAboveSheet = if (uploadedImage != null && !ctsLand) Modifier.layout { m, c ->
                 val top = runCatching { scaffoldState.bottomSheetState.requireOffset() }.getOrDefault(c.maxHeight.toFloat())
-                // the photo gives way to the sheet only a little (it was squeezed to a fifth of the screen and its words vanished)
-                val h = top.toInt().coerceIn((c.maxHeight * .58f).toInt(), c.maxHeight)
-                val pl = m.measure(c.copy(minHeight = 0, maxHeight = h))
-                layout(c.maxWidth, c.maxHeight) { pl.place(0, 0) }
+                // the photo is not made smaller when the sheet rises (that was a big shrink, and the circled part no longer matched the picture,
+                // so the selection seemed to vanish): it keeps its size and slides up, first through its black bars, at most a quarter of the screen past them
+                val pl = m.measure(c)
+                val overlap = (c.maxHeight - top).coerceAtLeast(0f)
+                val img = uploadedImage
+                val fitH = if (img != null && img.width > 0) minOf(c.maxHeight.toFloat(), c.maxWidth.toFloat() * img.height / img.width) else c.maxHeight.toFloat()
+                val bars = (c.maxHeight - fitH) / 2f
+                val lift = minOf(overlap, maxOf(bars, c.maxHeight * .25f)).toInt()
+                layout(c.maxWidth, c.maxHeight) { pl.place(0, -lift) }
             } else Modifier
             // an opened photo zooms: two fingers pinch and move it, a double tap zooms in and back; the picture, the circling and the
             // words go together (the same layer), so the text is still picked where it is shown
