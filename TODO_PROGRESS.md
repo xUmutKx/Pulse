@@ -12,7 +12,7 @@ Rule from the user: no build until the work is done. Then one build after VoxelC
 - [x] Bottom bar you can edit: add/remove tabs (Home, Browse, Share, Search, Bin, More)
 - [x] Recycle Bin black screen: open it as a tab inside Files (drawer Trash row → tab "bin")
 - [x] Browser ⋮ menu: Show/Hide hidden files
-- [~] Animations (tab switch done): tab switch, folder open, list items
+- [x] Animations (tab switch, folder open): tab switch, folder open, list items
 - [x] Theme picker screen colours in every look
 - [x] Landscape: no preview, and the empty row with only ⋮ at the top right
 - [x] Column view: back arrow at the top, long-press selection, ⋮ menu; column view in settings
