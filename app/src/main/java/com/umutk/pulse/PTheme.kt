@@ -286,7 +286,7 @@ fun WinAlert(onDismissRequest: () -> Unit, title: (@Composable () -> Unit)? = nu
             confirmButton = { androidx.compose.runtime.CompositionLocalProvider(InMatDialogBtn provides w.material) { WinButton(w, primary = true, content = confirmButton) } },
             dismissButton = if (dismissButton == null) null else ({ androidx.compose.runtime.CompositionLocalProvider(InMatDialogBtn provides w.material) { WinButton(w, primary = false, content = dismissButton) } }),
             // the look's glass amount makes the box see-through (mica / acrylic); the accent is only a 1 px edge
-            containerColor = containerColor ?: (if (w.glassA > 0f) w.panel.copy(alpha = w.glassA) else w.panel), shape = RoundedCornerShape(if (w.material) 28.dp else w.radius),
+            containerColor = containerColor ?: (if (w.glassA > 0f && !w.material) w.panel.copy(alpha = w.glassA) else w.panel), shape = RoundedCornerShape(if (w.material) 28.dp else w.radius),
             tonalElevation = if (flat) 0.dp else AlertDialogDefaults.TonalElevation,
             modifier = if (flat) Modifier.border(1.dp, w.line, RoundedCornerShape(w.radius)) else if (w.id == "amoled") Modifier.border(1.dp, w.line, RoundedCornerShape(28.dp)) else Modifier)
     }

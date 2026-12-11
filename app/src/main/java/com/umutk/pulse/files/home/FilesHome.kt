@@ -223,10 +223,12 @@ fun FilesHome(onTab: (String) -> Unit, onOpenDir: (String) -> Unit, onOpenFile: 
     val mat = T.material
     // Windows 11 with the glass option or a background picture: the page is see-through, so the picture or the wallpaper shows behind it (AMOLED and Material stay black)
     val glass = filesSeeThrough()
-    val bg = if (glass) Color.Transparent else if (mat) Color.Black else T.bg
-    val fg = if (mat) Color.White else T.text
-    val sub = if (mat) Color(0xFF8E8E93) else T.sub
-    val tile = if (mat) Color(0xFF161616) else T.panel
+    // pure black only for a dark Material / AMOLED look: a light Material You, One UI or ColorOS page keeps its own light colours (no black tint)
+    val dk = mat && T.dark
+    val bg = if (glass) Color.Transparent else if (dk) Color.Black else T.bg
+    val fg = if (dk) Color.White else T.text
+    val sub = if (dk) Color(0xFF8E8E93) else T.sub
+    val tile = if (dk) Color(0xFF161616) else T.panel
     val accent = T.accent
     val mono = if (mat) FontFamily.Monospace else FontFamily.Default
     // the last numbers show at once; the fresh ones come in behind them
@@ -399,8 +401,8 @@ fun openFileWithSystem(ctx: Context, f: File) {
 @Composable
 fun FilesNavBar(tab: String, onTab: (String) -> Unit, onShare: () -> Unit) {
     val mat = T.material
-    val bg = if (filesSeeThrough()) T.panel.copy(alpha = .55f) else if (mat) Color.Black else T.panel
-    val fg = if (mat) Color(0xFF9A9A9F) else T.sub
+    val bg = if (filesSeeThrough()) T.panel.copy(alpha = .55f) else if (mat && T.dark) Color.Black else T.panel
+    val fg = if (mat && T.dark) Color(0xFF9A9A9F) else T.sub
     val accent = T.accent
     var menu by remember { mutableStateOf(false) }
     val openTool = com.umutk.pulse.LocalOpenTool.current

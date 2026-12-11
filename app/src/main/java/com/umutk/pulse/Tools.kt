@@ -104,7 +104,8 @@ fun SubScreen(id: String, back: () -> Unit) {
         }
         (id == "files_settings") && (BuildConfig.APP_CORE) -> {
             androidx.activity.compose.BackHandler { back() }
-            Column(Modifier.fillMaxSize().background(com.umutk.pulse.pageBg).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
+            // the page and its cards follow the same Files look: black only for a dark Material / AMOLED one, never white cards on black
+            Column(Modifier.fillMaxSize().background(if (T.material && T.dark) androidx.compose.ui.graphics.Color.Black else T.bg).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
                 PHead("Files")
                 com.umutk.pulse.features.FilesSettings()
             }
