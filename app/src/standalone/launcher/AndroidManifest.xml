@@ -29,6 +29,7 @@
         <activity android:name="com.umutk.pulse.features.PlayLinkActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.MainActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.FilePickActivity" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.FilePickOpenDoc" tools:node="remove" />
         <activity android:name="com.umutk.pulse.FilesActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.CalendarActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.ContactsActivity" tools:node="remove" />
