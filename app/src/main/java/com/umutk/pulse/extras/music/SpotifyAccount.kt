@@ -55,7 +55,11 @@ fun copySecret(c: Context, label: String, v: String) {
 fun SpotifyAccountBox(c: Context) {
     val ver = ArtCanvas.version.intValue
     val dc = remember(ver) { ArtCanvas.spDc(c) }
-    val access = remember(ver) { ArtCanvas.accessToken(c) }
+    // signed in either way: the sp_dc cookie, or the official login (whose sign-out was missing from these settings)
+    remember(ver) { com.umutk.pulse.extras.spotify.SpotifyAuth.restore(c) }
+    val official = com.umutk.pulse.extras.spotify.SpotifyAuth.loggedIn
+    val signedIn = dc.isNotBlank() || official
+    val access = remember(ver, official) { ArtCanvas.accessToken(c) ?: com.umutk.pulse.extras.spotify.SpotifyAuth.storedAccess(c) }
     var login by remember { mutableStateOf(false) }
     var paste by remember { mutableStateOf(false) }
     var ask by remember { mutableStateOf(false) }
@@ -63,7 +67,7 @@ fun SpotifyAccountBox(c: Context) {
     val green = Color(0xFF1DB954)
 
     Text(tr("Spotify account", "Spotify hesabı"), color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
-    if (dc.isBlank()) {
+    if (!signedIn) {
         Row(Modifier.fillMaxWidth().clickable { login = true }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             PIcon("person", T.sub, 22.dp)
             Column(Modifier.weight(1f).padding(start = 10.dp)) {
@@ -82,7 +86,7 @@ fun SpotifyAccountBox(c: Context) {
             Text(tr("Signed in to Spotify", "Spotify'a giriş yapıldı"), color = T.text, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(start = 10.dp))
             Box(Modifier.size(40.dp).clickable { show = !show }, contentAlignment = Alignment.Center) { PIcon(if (show) "eyeOff" else "eyeOn", T.sub, 20.dp) }
         }
-        TokenRow(c, "sp_dc", dc, show)
+        if (dc.isNotBlank()) TokenRow(c, "sp_dc", dc, show)
         if (access != null) TokenRow(c, tr("Access token (1 hour)", "Erişim jetonu (1 saat)"), access, show)
         Row(Modifier.fillMaxWidth().clickable { paste = true }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             PIcon("key", T.sub, 22.dp)
