@@ -81,13 +81,16 @@ object PortalLogin {
           var vis=function(e){return e && e.offsetParent!==null && !e.disabled;};
           var ins=[].slice.call(document.querySelectorAll('input'));
           var pw=ins.filter(function(e){return e.type=='password' && vis(e);})[0];
-          var tx=ins.filter(function(e){return /^(text|email|tel|number|)$/.test(e.type) && vis(e);})[0];
+          var txs=ins.filter(function(e){return /^(text|email|tel|number|)$/.test(e.type) && vis(e);});
+          // the account field by its name first (TC kimlik no, user name, e-mail, phone: GSBWIFI, KYK and hotel portals), else the first text field
+          var tx=txs.filter(function(e){return /tc|kimlik|user|kullan|login|uname|email|e-posta|mail|phone|telefon|gsm|id/i.test((e.name||'')+' '+(e.id||'')+' '+(e.placeholder||'')+' '+(e.getAttribute('aria-label')||''));})[0]||txs[0];
           if(!pw && !tx) return 'none';
           var set=function(e,v){ if(!e) return; e.focus(); e.value=v; e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true})); };
           set(tx, ${js(user)}); set(pw, ${js(pass)});
           ins.filter(function(e){return e.type=='checkbox' && !e.checked && vis(e);}).forEach(function(e){e.click();});
           var f=(pw||tx).form;
-          var b=(f?f:document).querySelector('button[type=submit],input[type=submit],button:not([type]),input[type=image],a.btn,button');
+          var b=(f?f:document).querySelector('button[type=submit],input[type=submit],button:not([type]),input[type=image],a.btn,button')
+            ||[].slice.call(document.querySelectorAll('a,button,div[role=button],span[role=button]')).filter(function(e){return vis(e)&&/giri[sş]|ba[gğ]lan|login|sign in|connect|oturum/i.test(e.innerText||e.value||'');})[0];
           if(b){ b.click(); return 'click'; }
           if(f){ f.submit(); return 'submit'; }
           return 'filled';
@@ -99,7 +102,7 @@ object PortalLogin {
      * [done] gets true when the internet answers afterwards. Call on the main thread.
      */
     @SuppressLint("SetJavaScriptEnabled")
-    fun run(ctx: Context, net0: Network? = null, done: (Boolean) -> Unit) {
+    fun run(ctx: Context, net0: Network? = null, page0: String? = null, done: (Boolean) -> Unit) {
         val c = ctx.applicationContext
         val user = user(c); val pass = pass(c)
         if (user.isEmpty() || pass.isEmpty()) { done(false); return }
@@ -109,7 +112,8 @@ object PortalLogin {
         Thread {
             if (net != null) cm.bindProcessToNetwork(net)
             logout(c).takeIf { it.isNotBlank() }?.let { hit(net, it); Thread.sleep(1200) }
-            val page = url(c).ifBlank { probe(net) ?: "" }
+            // the address the system's "Sign in to network" gave comes first when none is saved
+            val page = url(c).ifBlank { page0?.takeIf { it.startsWith("http") } ?: probe(net) ?: "" }
             if (page.isEmpty()) { cm.bindProcessToNetwork(null); main.post { done(true) }; return@Thread }
             main.post {
                 val web = WebView(c)
@@ -158,7 +162,7 @@ fun PortalLoginCard() {
     PCard {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             com.umutk.pulse.PIcon("wifi", Look.accent, 20.dp)
-            Text(tr("Wi-Fi sign-in (KYK…)", "Wi-Fi girişi (KYK…)"), color = T.text, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(start = 8.dp))
+            Text(tr("Wi-Fi sign-in (KYK, GSBWIFI…)", "Wi-Fi girişi (KYK, GSBWIFI…)"), color = T.text, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(start = 8.dp))
             com.umutk.pulse.PIcon(if (open) "chevronUp" else "chevronDown", T.sub, 20.dp, Modifier.clickable { open = !open }.padding(4.dp))
         }
         if (open) {
@@ -182,25 +186,58 @@ fun PortalLoginCard() {
     }
 }
 
-/** Android's "Sign in to network" notification can open Pulse: it signs in with the saved account and tells the system the portal is done. */
+/** Android's "Sign in to network" notification can open Pulse: it signs in with the saved account and tells the system the portal is done.
+ *  With no account saved yet, a small window asks for it right here (user name / TC and password), then signs in. */
 class PortalActivity : ComponentActivity() {
+    private var net: Network? = null
+    private var portal: android.net.CaptivePortal? = null
+    private var page: String? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val net: Network? = if (android.os.Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(ConnectivityManager.EXTRA_NETWORK, Network::class.java)
+        net = if (android.os.Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(ConnectivityManager.EXTRA_NETWORK, Network::class.java)
             else @Suppress("DEPRECATION") intent.getParcelableExtra(ConnectivityManager.EXTRA_NETWORK)
-        val portal: android.net.CaptivePortal? = if (android.os.Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(ConnectivityManager.EXTRA_CAPTIVE_PORTAL, android.net.CaptivePortal::class.java)
+        portal = if (android.os.Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(ConnectivityManager.EXTRA_CAPTIVE_PORTAL, android.net.CaptivePortal::class.java)
             else @Suppress("DEPRECATION") intent.getParcelableExtra(ConnectivityManager.EXTRA_CAPTIVE_PORTAL)
-        if (PortalLogin.user(this).isEmpty()) {
-            // no saved account: the portal page in the browser, as the system would
-            val page = intent.getStringExtra(ConnectivityManager.EXTRA_CAPTIVE_PORTAL_URL) ?: "http://connectivitycheck.gstatic.com/generate_204"
-            runCatching { startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(page))) }
-            finish(); return
+        page = intent.getStringExtra(ConnectivityManager.EXTRA_CAPTIVE_PORTAL_URL)
+        if (PortalLogin.user(this).isEmpty() || PortalLogin.pass(this).isEmpty()) {
+            androidx.activity.compose.setContent { com.umutk.pulse.LookHost { PortalAsk() } }
+            return
         }
+        signIn()
+    }
+
+    private fun signIn() {
         Toast.makeText(this, tr("Signing in to Wi-Fi…", "Wi-Fi'ye giriş yapılıyor…"), Toast.LENGTH_SHORT).show()
-        PortalLogin.run(this, net) { ok ->
+        PortalLogin.run(this, net, page) { ok ->
             if (ok) runCatching { portal?.reportCaptivePortalDismissed() }
             Toast.makeText(this, if (ok) tr("Connected", "Bağlandı") else tr("Sign-in did not open the internet", "Giriş interneti açmadı"), Toast.LENGTH_SHORT).show()
+            if (!ok) page?.let { p -> runCatching { startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(p))) } }
             finish()
+        }
+    }
+
+    @Composable
+    private fun PortalAsk() {
+        var user by remember { mutableStateOf("") }
+        var pass by remember { mutableStateOf("") }
+        androidx.compose.ui.window.Dialog(onDismissRequest = { finish() }) {
+            PCard {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    com.umutk.pulse.PIcon("wifi", Look.accent, 20.dp)
+                    Text(tr("Wi-Fi sign-in", "Wi-Fi girişi"), color = T.text, fontSize = 16.sp, modifier = Modifier.weight(1f).padding(start = 8.dp))
+                }
+                PField(user, { user = it }, tr("User name / ID", "Kullanıcı adı / TC"), Modifier.fillMaxWidth(), icon = "person")
+                PField(pass, { pass = it }, tr("Password", "Şifre"), Modifier.fillMaxWidth(), icon = "lock")
+                Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PButton(tr("Sign in", "Giriş yap"), Modifier.weight(1f)) {
+                        if (user.isBlank() || pass.isBlank()) return@PButton
+                        // kept for the next time: the same Wi-Fi signs in by itself from now on (Network page > Wi-Fi sign-in)
+                        PortalLogin.save(this@PortalActivity, user.trim(), pass, PortalLogin.url(this@PortalActivity), PortalLogin.logout(this@PortalActivity))
+                        signIn()
+                    }
+                }
+            }
         }
     }
 }
