@@ -213,6 +213,12 @@ open class ExtraToolActivity : ComponentActivity() {
         // Cfg / Opt are process-wide; this loads the saved ones before the first frame. The look itself is this tool's own (ExtraToolLook or a ToolLook).
         Cfg.load(this); Opt.load(this)
         androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+        // an archive handed to Code (it came as octet-stream, the type of an unknown file) is not text: Files opens it instead
+        if (routeOf(intent) == "code" && intent.data != null && archiveIntent(intent)) {
+            runCatching { startActivity(Intent(Intent.ACTION_VIEW).setClassName(packageName, "com.umutk.pulse.FilesActivity").setDataAndType(intent.data, intent.type)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            finish(); return
+        }
         // a file handed to Code by "Open with": the editor opens it
         if (routeOf(intent) == "code") intent.data?.let { com.umutk.pulse.extras.code.CodeIntake.uri = it }
         // a picture or clip sent to the Studio from another process (Photos, the video player): opened here
@@ -318,6 +324,18 @@ open class ExtraToolActivity : ComponentActivity() {
             dr.setBounds(0, 0, 192, 192); dr.draw(android.graphics.Canvas(bmp))
             @Suppress("DEPRECATION") setTaskDescription(android.app.ActivityManager.TaskDescription(label, bmp))
         }
+    }
+
+    /** An archive (zip, 7z, rar, tar and the compressed tars) by its type or by its name. */
+    private fun archiveIntent(i: Intent): Boolean {
+        val t = i.type.orEmpty().lowercase()
+        if (t.contains("zip") || t.contains("7z") || t.contains("rar") || t.contains("tar") || t.contains("gzip") || t.contains("bzip") || t.contains("x-xz") || t.contains("zstd") || t.contains("lzma")) return true
+        val u = i.data ?: return false
+        val name = (if (u.scheme == "content") runCatching {
+            contentResolver.query(u, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+        }.getOrNull() else null) ?: u.lastPathSegment.orEmpty()
+        val n = name.lowercase()
+        return listOf(".zip", ".7z", ".rar", ".tar", ".gz", ".tgz", ".bz2", ".xz", ".zst", ".7z.001", ".zip.001").any { n.endsWith(it) }
     }
 
     private fun routeOf(i: Intent): String {
