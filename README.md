@@ -1,11 +1,14 @@
-<p align="center"><img src="docs/media/readme/hero.svg" width="100%" alt="Pulse: one app, every look, every tool"></p>
-
-<p align="center"><img src="docs/media/readme/highlights.svg" width="100%" alt="Every Windows · Windows desktop · 33 apps in one · Circle to Search · A keyboard that learns · Music, your way · YTXTube · Game Hub · A toolkit of 50+ · Studio · Your phone, measured · On-device AI"></p>
+<p align="center"><a href="https://github.com/xUmutKx/Pulse/releases/latest"><img src="docs/get-it-on-github.png" height="60" alt="Get it on GitHub"></a></p>
 
 <p align="center">
-  <a href="https://github.com/xUmutKx/Pulse/releases/latest"><img src="docs/get-it-on-github.png" height="60" alt="Get it on GitHub"></a>
-  &nbsp;
-  <a href="https://htmlpreview.github.io/?https://github.com/xUmutKx/Pulse/blob/main/docs/features/index.html"><img src="https://img.shields.io/badge/%E2%97%89%20every%20feature-open%20the%20map-000000?style=for-the-badge&labelColor=ff5ea8" height="40" alt="Open the feature map"></a>
+  <a href="https://github.com/xUmutKx/Pulse/releases/latest"><img src="https://img.shields.io/github/v/release/xUmutKx/Pulse?style=for-the-badge&labelColor=000000&color=ff5ea8&label=release&logo=android&logoColor=white" alt="Latest release"></a>
+  <a href="https://github.com/xUmutKx/Pulse/releases"><img src="https://img.shields.io/github/downloads/xUmutKx/Pulse/total?style=for-the-badge&labelColor=000000&color=4da3ff&label=downloads" alt="Downloads"></a>
+  <a href="https://github.com/xUmutKx/Pulse"><img src="https://img.shields.io/github/languages/top/xUmutKx/Pulse?style=for-the-badge&labelColor=000000&color=8b7bff&logo=kotlin&logoColor=white" alt="Top language"></a>
+  <a href="https://github.com/xUmutKx/Pulse"><img src="https://img.shields.io/github/languages/count/xUmutKx/Pulse?style=for-the-badge&labelColor=000000&color=22d3ee&label=languages" alt="Languages"></a>
+  <a href="https://github.com/xUmutKx/Pulse/commits/main"><img src="https://img.shields.io/github/last-commit/xUmutKx/Pulse?style=for-the-badge&labelColor=000000&color=ffb020&label=updated" alt="Last commit"></a>
+  <a href="https://github.com/xUmutKx/Pulse/stargazers"><img src="https://img.shields.io/github/stars/xUmutKx/Pulse?style=for-the-badge&labelColor=000000&color=34d399&logo=github&logoColor=white" alt="Stars"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/xUmutKx/Pulse?style=for-the-badge&labelColor=000000&color=ff7a2f&label=licence" alt="Licence"></a>
+  <img src="https://img.shields.io/github/repo-size/xUmutKx/Pulse?style=for-the-badge&labelColor=000000&color=ff4d5e&label=size" alt="Repository size">
 </p>
 
 <p align="center"><a href="docs/media/Pulse-long.mp4"><img src="docs/media/cover-wide.jpg" width="900" alt="Pulse: Windows 95 to 11, Material and AMOLED looks for Android"></a></p>
@@ -50,7 +53,13 @@ https://github.com/user-attachments/assets/f3ad02ad-b30b-4174-8fca-da37350e7aee
 
 **An all-in-one toolbox for Android, in the style of Windows or Material.** Pulse started as the tools I wanted on my own phone and grew into one app: a Windows desktop launcher (Windows 11, 10, 7, XP, 95 and Windows Phone looks) with real windows, Settings, Control Panel, Task Manager and Registry Editor, and the Supernova home screen for Material and AMOLED; a task manager and system monitor; a music player with Winamp, Poweramp, Windows Media Player, BitChord and Spotify looks; YTXTube (YouTube without ads); a video player with online subtitles; a keyboard that learns; Circle to Search; Files, Photos, Calendar, Contacts, Notes, Office, Studio, a code editor and a browser; Game Hub with a 3D box shelf and a CD rack; a screen cover with dozens of clocks and charging animations; a toolkit of 50+ tools; Health with a gym library; a Buds and Wear OS watch manager with Pulse Watch; and on-device AI. 33 of its apps also install on their own. Every screen is drawn for every look. Free, open source (GPL-3.0), no ads, no account.
 
-> **Every feature on one map:** [open the feature map](https://htmlpreview.github.io/?https://github.com/xUmutKx/Pulse/blob/main/docs/features/index.html), a page you can drag, zoom, search and open like an app ([`docs/features`](docs/features)). Lines marked 🧪 below are in the code but still need a test on a real device.
+### Every feature on one map
+
+<p align="center"><a href="https://htmlpreview.github.io/?https://github.com/xUmutKx/Pulse/blob/main/docs/features/index.html"><img src="docs/features/preview.svg" width="760" alt="The Pulse feature map: every section and how many features it holds"></a></p>
+
+<p align="center"><b><a href="https://htmlpreview.github.io/?https://github.com/xUmutKx/Pulse/blob/main/docs/features/index.html">Open the live map</a></b>: drag it, zoom it, search it and open every branch down to each feature (<a href="docs/features">docs/features</a>).</p>
+
+Lines marked 🧪 below are in the code but still need a test on a real device.
 
 <details><summary><b>🆕 New lately</b>: 2.4.7 to 2.4.9</summary>
 
@@ -412,7 +421,7 @@ gradle :app:assembleRelease
 
 The APK is written to `app/build/outputs/apk/`. Every build is signed with the fixed key in `ci/pulse.keystore`, so a new APK installs over the previous one. The key is public because the repository is (see `ci/README.md`); use your own for anything you publish.
 
-The pictures at the top are drawn by `python3 -I tools/readme_art.py`. The feature map's list is `docs/features/features.json`; after editing it, `python3 -I tools/feature_tree.py` puts it into the page.
+The feature map's list is `docs/features/features.json`; after editing it, `python3 -I tools/feature_tree.py` puts it into the page and draws the map picture again.
 </details>
 
 <details><summary><b>📜 Licences</b>: GPL-3.0 and third-party code</summary>
