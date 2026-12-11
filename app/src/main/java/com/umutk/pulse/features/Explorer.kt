@@ -577,6 +577,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     var bulk by remember { mutableStateOf<List<File>?>(null) }
     // files waiting for the compress box; the box starts a background zip (ExplorerZip.kt)
     var zipAsk by remember { mutableStateOf<List<File>?>(null) }
+    // a file cut as it is into parts (name.001, .002, …)
+    var splitAsk by remember { mutableStateOf<File?>(null) }
     // the share sheet of the selection: the files themselves, their paths or their names
     var shareSheet by remember { mutableStateOf<List<File>?>(null) }
     // the bin (when on) keeps the files and Undo brings them back
@@ -935,12 +937,14 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
             }
         }
         ThemedMenuItem(tr("Add to archive…", "Arşive ekle…"), { onAction("add") }, iconKey = "zip")
+        if (archives.size == 1) ThemedMenuItem(tr("Split into parts", "Parçalara böl"), { onAction("split") }, iconKey = "cut")
         if (archives.size == 1) ThemedMenuItem(tr("Archive info", "Arşiv bilgisi"), { onAction("info") }, iconKey = "info")
     }
     fun runArchiveAction(archives: List<File>, kind: String, deletePolicy: ArchiveDeletePolicy = ArchiveDeletePolicy.NONE) {
         val first = archives.first()
         when (kind) {
             "compress" -> zipAsk = archives
+            "split" -> splitAsk = first
             "open" -> { arcFile = first; arcCwd = ""; arcSel = emptySet(); sel = emptySet() }
             "add" -> arc = ArcReq("add", first, archives)
             "info" -> arc = ArcReq("info", first)
@@ -1557,6 +1561,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                                 },
                             )
                         } else ThemedMenuItem("Compress", { archiveOpen = false; zipAsk = listOf(f) }, iconKey = "zip")
+                        if (f.isFile && !isFirstPart(f)) ThemedMenuItem(tr("Split into parts", "Parçalara böl"), { archiveOpen = false; splitAsk = f }, iconKey = "cut")
                         if (isFirstPart(f)) {
                             ThemedMenuItem(tr("Join parts", "Parçaları birleştir"), { archiveOpen = false; scope.launch { note = withContext(Dispatchers.IO) { joinParts(f) }; refresh++ } }, iconKey = "zip")
                         }
@@ -1999,6 +2004,9 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         }
     }
 
+    splitAsk?.let { f ->
+        SplitAskDialog(f, { splitAsk = null }) { part -> splitAsk = null; note = tr("Splitting…", "Bölünüyor…"); scope.launch { note = withContext(Dispatchers.IO) { splitFile(f, part) }; refresh++ } }
+    }
     zipAsk?.let { files ->
         ZipAskDialog(files, { zipAsk = null }) { name, kind, bytes, pw -> zipAsk = null; note = ""; ZipJobs.clearLast(); ZipJobs.start(ctx, files, name, dir, kind, bytes, pw) }
     }

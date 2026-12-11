@@ -1603,6 +1603,60 @@ internal fun joinParts(f: File): String {
     }.getOrElse { out.delete(); tr("Could not join", "Birleştirilemedi") }
 }
 
+/** Cuts [f] as it is (an APK, XAPK, zip, video…) into parts of [part] bytes: name.001, name.002, … beside it; Join parts puts them back. Returns a note. */
+internal fun splitFile(f: File, part: Long): String {
+    val dir = f.parentFile ?: return tr("Could not split", "Bölünemedi")
+    if (part <= 0L || f.length() <= part) return tr("The file is smaller than one part", "Dosya bir parçadan küçük")
+    val made = ArrayList<File>()
+    return runCatching {
+        f.inputStream().buffered(1 shl 20).use { inp ->
+            val buf = ByteArray(1 shl 20)
+            var n = 1
+            while (true) {
+                val out = File(dir, f.name + ".%03d".format(n))
+                var left = part; var wrote = 0L
+                out.outputStream().buffered(1 shl 20).use { o ->
+                    while (left > 0) {
+                        val r = inp.read(buf, 0, minOf(buf.size.toLong(), left).toInt())
+                        if (r < 0) break
+                        o.write(buf, 0, r); left -= r; wrote += r
+                    }
+                }
+                if (wrote == 0L) { out.delete(); break }
+                made += out; n++
+                if (left > 0) break
+            }
+        }
+        tr("Split into ${made.size} parts", "${made.size} parçaya bölündü")
+    }.getOrElse { made.forEach { it.delete() }; tr("Could not split", "Bölünemedi") }
+}
+
+/** Asks the size of one part, then cuts the file. */
+@Composable
+internal fun SplitAskDialog(f: File, onDismiss: () -> Unit, onStart: (Long) -> Unit) {
+    var amount by remember(f) { mutableStateOf("") }
+    var unit by remember(f) { mutableStateOf("MB") }
+    com.umutk.pulse.WinAlert(onDismissRequest = onDismiss, title = { Text(tr("Split into parts", "Parçalara böl")) },
+        text = { Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+            Text(f.name + "  ·  " + exSizeText(f.length()), color = T.sub, fontSize = 12.sp, maxLines = 1)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+                com.umutk.pulse.PField(amount, { amount = it.filter { c -> c.isDigit() || c == '.' }.take(7) }, tr("Size of a part (100)", "Parça boyutu (100)"), Modifier.weight(1f))
+                listOf("MB", "GB").forEach { u -> com.umutk.pulse.PChip(unit == u, u) { unit = u } }
+            }
+        } },
+        confirmButton = { androidx.compose.material3.TextButton({
+            val v = (amount.toDoubleOrNull() ?: 100.0).coerceAtLeast(0.01)
+            onStart((v * (if (unit == "GB") 1024.0 * 1024 * 1024 else 1024.0 * 1024)).toLong())
+        }) { Text(tr("Split", "Böl")) } },
+        dismissButton = { androidx.compose.material3.TextButton(onDismiss) { Text(tr("Cancel", "İptal")) } })
+}
+
+private fun exSizeText(b: Long): String = when {
+    b >= 1L shl 30 -> "%.2f GB".format(b / 1073741824.0)
+    b >= 1L shl 20 -> "%.1f MB".format(b / 1048576.0)
+    else -> "${b / 1024} KB"
+}
+
 /** Settings > Files > View: list, grid and detailed list drawn as miniatures. */
 @Composable
 private fun ViewStylePicker(picked: Int, onPick: (Int) -> Unit) {

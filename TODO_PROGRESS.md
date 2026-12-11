@@ -19,7 +19,7 @@ Rule from the user: no build until the work is done. Then one build after VoxelC
 - [x] Deleting many files is slow → delete them together, fast
 - [x] Copying the tree path does not copy (shows "eee")
 - [x] Measure storage in the background while Files is closed
-- [ ] Select archive/APK/XAPK/ZIP → compress / split into parts
+- [x] Select archive/APK/XAPK/ZIP → compress / split into parts
 - [x] Folder sizes: keyboard closes when it opens
 - [ ] When several files arrive, a pill at the top shows them all (works for photos, not files)
 - [ ] ⋮ menu: Copy item first; long press shows the name; copy menu only as small as the ⋮ menu
