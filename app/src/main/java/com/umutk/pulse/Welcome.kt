@@ -353,10 +353,11 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "delete" to tr("Files: the recycle bin works and opens inside Files, keeps files 30 days, Empty now on top and in the ⋮ menu.", "Dosyalar: çöp kutusu çalışıyor ve Dosyalar içinde açılıyor, dosyaları 30 gün saklıyor, üstte Şimdi boşalt, ⋮ menüsünde."),
-    "phone" to tr("Files sideways: the bar floats at the bottom right, pictures in the columns, settings page by page, bar order can be changed.", "Dosyalar yatay: alt bar sağ altta yüzüyor, sütunlarda önizleme, ayarlar sayfa sayfa, alt bar sırası değiştirilebilir."),
-    "image" to tr("New launcher icons: sharp AMOLED and glass icons, Fluent pictures without a plate.", "Yeni başlatıcı ikonları: net AMOLED ve cam ikonlar, arka plansız Fluent görseller."),
-    "play" to tr("VoxelCraft: the inventory fits the screen, the recipe book is beside the crafting grid.", "VoxelCraft: envanter ekrana sığıyor, tarif kitabı üretim ızgarasının yanında."),
+    "music" to tr("Sound Studio: four tracks, add files, recordings or effects below the song, one mixed export.", "Ses stüdyosu: dört kanal, şarkının altına dosya, kayıt ya da efekt ekle, tek miks dışa aktar."),
+    "download" to tr("Music player: download online songs; YTXTube opens videos in the music player.", "Müzik çalar: internetteki şarkıları indir; YTXTube videoları müzik çalarda açıyor."),
+    "palette" to tr("Window material: Launcher blur. Launcher Look is back under Reset launcher.", "Pencere malzemesi: Başlatıcı bulanıklığı. Başlatıcı görünümü Sıfırla'nın altında."),
+    "battery" to tr("Battery time left learns your real drain and stays steady.", "Pil kalan süresi gerçek tüketimi öğreniyor, zıplamıyor."),
+    "keyboard" to tr("Keyboard sideways: centred keys, camera strip filled, suggestions never cut.", "Klavye yatay: ortalı tuşlar, kamera şeridi dolu, öneriler kesilmiyor."),
 )/** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
 fun WhatsNew(onDone: () -> Unit) {

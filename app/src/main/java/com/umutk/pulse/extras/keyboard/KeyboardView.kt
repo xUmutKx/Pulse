@@ -980,13 +980,19 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
                                 val at = s.indexOf('@')
                                 val longest = maxOf(at, s.length - at)
                                 val mfs = if (room <= 0f) 14f else (room / (longest * .56f)).coerceIn(10f, 15f)
-                                Text(s.substring(0, at) + "\n" + s.substring(at), color = if (i == 1) th.text else th.sub, fontSize = mfs.sp, lineHeight = (mfs + 2f).sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                                // never cut with "…": a line that does not fit makes the text smaller until it does
+                                var mfit by remember(s, mfs) { mutableFloatStateOf(mfs) }
+                                Text(s.substring(0, at) + "\n" + s.substring(at), color = if (i == 1) th.text else th.sub, fontSize = mfit.sp, lineHeight = (mfit + 2f).sp, maxLines = 2, softWrap = false, textAlign = TextAlign.Center,
+                                    onTextLayout = { if (it.hasVisualOverflow && mfit > 8f) mfit -= 1f })
                                 return@Row
                             }
                             val need = s.length * .56f
                             val fs = if (room <= 0f || need * 20f <= room) 20f else (room / need).coerceIn(13f, 20f)
                             val twoLines = room > 0f && need * fs > room
-                            Text(s, color = if (i == 1) th.text else th.sub, fontSize = fs.sp, lineHeight = (fs + 3f).sp, fontWeight = if (i == 1) FontWeight.Medium else FontWeight.Normal, maxLines = if (twoLines) 2 else 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                            // not cut with "…" either: while it does not fit (the bar's width may be unknown, sideways), the word gets smaller
+                            var fit by remember(s, fs) { mutableFloatStateOf(fs) }
+                            Text(s, color = if (i == 1) th.text else th.sub, fontSize = fit.sp, lineHeight = (fit + 3f).sp, fontWeight = if (i == 1) FontWeight.Medium else FontWeight.Normal, maxLines = if (twoLines) 2 else 1, textAlign = TextAlign.Center,
+                                onTextLayout = { if (it.hasVisualOverflow && fit > 10f) fit -= 1f })
                         }
                         // a typed word that looks like a kept slip (the setting "Mark a possible slip", off by default): a small grey, half see-through dot in the corner of the slot,
                         // so a long word cannot push it out of the slot

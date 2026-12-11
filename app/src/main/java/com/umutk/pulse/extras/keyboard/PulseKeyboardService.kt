@@ -1016,6 +1016,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 if (a.layoutInDisplayCutoutMode != mode) { a.layoutInDisplayCutoutMode = mode; w.attributes = a }
             }
         }
+        sideWindow()
         return ComposeView(this).apply {
             kbRoot = this
             // the floating keyboard moved: the system is asked again which part of the window takes touches
@@ -1030,13 +1031,15 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 // the camera's side sideways: both sides keep the same room (the keys stay centred), and that room is painted in the keyboard's colour (see paintRoot);
                 // the room comes from the display's cut-out for the screen's turn, so it is right from the first frame and does not drop while the keyboard opens or closes
                 val side = cutoutSide(maxOf(c.left, c.right))
-                v.setPadding(side, 0, side, maxOf(c.bottom, home)); v.background?.invalidateSelf()
+                sidePads(v, side, maxOf(c.bottom, home))
                 insets
             }
             setViewTreeLifecycleOwner(o); setViewTreeSavedStateRegistryOwner(o)
             setContent { KeyboardView(st, this@PulseKeyboardService) }
             // the bottom keys sit where the system's home swipe starts: the whole keyboard keeps its touches (Android 10+)
             if (android.os.Build.VERSION.SDK_INT >= 29) addOnLayoutChangeListener { v, l, t, r, b, _, _, _, _ -> v.systemGestureExclusionRects = listOf(android.graphics.Rect(0, 0, r - l, b - t)) }
+            // where the window really sits is known after layout: the keys are centred on the screen again from there
+            addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ -> sidePads(v, cutoutSide(), v.paddingBottom) }
         }
     }
 
@@ -1063,8 +1066,31 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     /** The side room set on the keyboard's root at once (a new turn of the screen, the keyboard coming up), not only when the insets arrive. */
     private fun applyCutout() {
         val r = kbRoot ?: return
-        val side = cutoutSide()
-        if (r.paddingLeft != side || r.paddingRight != side) { r.setPadding(side, 0, side, r.paddingBottom); r.background?.invalidateSelf() }
+        sideWindow()
+        sidePads(r, cutoutSide(), r.paddingBottom)
+    }
+
+    /**
+     * The room at each side so the keys sit in the middle of the SCREEN: when the system keeps the window out of the camera's cut-out (the window starts after it),
+     * that side gets less room by what the system left out, the other side keeps the full room.
+     */
+    private fun sidePads(v: android.view.View, side: Int, bottom: Int) {
+        var l = side; var r = side
+        if (side > 0 && v.isAttachedToWindow && v.width > 0) {
+            val at = IntArray(2); v.getLocationOnScreen(at)
+            val sw = resources.displayMetrics.widthPixels
+            l = (side - at[0]).coerceAtLeast(0)
+            r = (side - (sw - at[0] - v.width)).coerceAtLeast(0)
+        }
+        if (v.paddingLeft != l || v.paddingRight != r || v.paddingBottom != bottom) { v.setPadding(l, 0, r, bottom); v.background?.invalidateSelf() }
+    }
+
+    /** Sideways the window is let past the screen's limits, so it reaches under the camera's cut-out and paints it in the keyboard's colour; upright as usual. */
+    private fun sideWindow() {
+        val w = window.window ?: return
+        val land = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        val f = android.view.WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+        runCatching { if (land) w.addFlags(f) else w.clearFlags(f) }
     }
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
