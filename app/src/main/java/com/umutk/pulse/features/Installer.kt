@@ -161,6 +161,45 @@ private val DEFAULTS = listOf(
 /** A finished install: the package, whether the system reported success, and its message. */
 data class Outcome(val pkg: String, val ok: Boolean, val msg: String)
 
+/**
+ * Where the running install is: the installer page, the multi install window and the install notification draw their bars from it.
+ * [total] packages in this run, [done] of them finished (installed or failed), [part] how far the current one is (its files written to the installer, 0..1).
+ * The read before an install (picked files copied or unpacked) has its own counters.
+ */
+object InstallProgress {
+    var total by mutableStateOf(0)
+    var done by mutableStateOf(0)
+    var label by mutableStateOf("")
+    var part by mutableStateOf(0f)
+    var readTotal by mutableStateOf(0)
+    var readDone by mutableStateOf(0)
+    var readName by mutableStateOf("")
+    var readPart by mutableStateOf(0f)
+    val running get() = total > 0 && done < total
+    val reading get() = readTotal > 0
+    /** The whole run, 0..1: the finished packages and the part of the current one. */
+    val fraction get() = if (total <= 0) 0f else ((done + part.coerceIn(0f, 1f)) / total).coerceIn(0f, 1f)
+    val readFraction get() = if (readTotal <= 0) 0f else ((readDone + readPart.coerceIn(0f, 1f)) / readTotal).coerceIn(0f, 1f)
+    /** Adds [n] packages to the run; a finished run starts again from zero. */
+    @Synchronized fun add(n: Int) { if (!running) { total = 0; done = 0 }; total += n }
+    fun begin(name: String) { label = name; part = 0f }
+    @Synchronized fun step() { done = (done + 1).coerceAtMost(total); part = 0f; if (done >= total) label = "" }
+    fun reset() { total = 0; done = 0; part = 0f; label = "" }
+}
+
+/** Counts the bytes going through [out] and reports the share of [total] a few times a second. */
+private class CountingOut(out: java.io.OutputStream, private val total: Long, private val on: (Float) -> Unit) : java.io.FilterOutputStream(out) {
+    private var n = 0L
+    private var at = 0L
+    override fun write(b: ByteArray, off: Int, len: Int) { out.write(b, off, len); tick(len.toLong()) }
+    override fun write(b: Int) { out.write(b); tick(1) }
+    private fun tick(k: Long) {
+        n += k
+        val now = android.os.SystemClock.uptimeMillis()
+        if (total > 0 && now - at > 120) { at = now; on((n.toDouble() / total).toFloat().coerceIn(0f, 1f)) }
+    }
+}
+
 object Installer {
     var profiles by mutableStateOf(DEFAULTS)
     var active by mutableStateOf("Ask")
@@ -217,9 +256,15 @@ object Installer {
 
     /** Hands [items] to [InstallService], which runs them off the UI; each result is posted by [finish]. */
     fun startBackground(c: Context, items: List<Picked>) {
-        bgQueue.clear(); bgQueue.addAll(items)
+        // a second batch joins the one that runs: replacing the queue dropped the rest of the first batch, and two runners fought over one result
+        val add = synchronized(bgQueue) { items.filter { it !in bgQueue }.also { bgQueue.addAll(it) } }
+        if (add.isEmpty()) return
+        InstallProgress.add(add.size)
         ContextCompat.startForegroundService(c, Intent(c, InstallService::class.java))
     }
+
+    /** True while installs wait or run: their files in the cache must stay. */
+    val busy get() = pending != null || InstallProgress.running || synchronized(bgQueue) { bgQueue.isNotEmpty() }
     fun addBlack(c: Context, pkg: String) { if (pkg.isNotBlank() && pkg !in black) black.add(pkg); saveBlack(c) }
     fun removeBlack(c: Context, pkg: String) { black.remove(pkg); saveBlack(c) }
     private fun saveBlack(c: Context) { sp(c).edit().putStringSet("inst_black", black.toSet()).apply() }
@@ -236,13 +281,55 @@ object Installer {
     /** Reads every picked file; returns the packages and a message for the ones that failed. */
     fun inspectAll(c: Context, uris: List<Uri>): Pair<List<Picked>, String> {
         if (!(com.umutk.pulse.BuildConfig.APK_INSTALL && !com.umutk.pulse.BuildConfig.SAFE)) return Pair(emptyList(), com.umutk.pulse.tr("This version cannot install apps", "Bu sürüm uygulama kuramaz"))
-        File(c.cacheDir, "installer").deleteRecursively()
+        // the copies of an earlier pick go, but never while a batch still installs from them (that broke the rest of a big batch)
+        if (!busy) File(c.cacheDir, "installer").deleteRecursively()
         val ok = ArrayList<Picked>()
         val bad = ArrayList<String>()
-        for (u in joinParts(c, uris)) {
-            try { ok += splitApps(c, inspect(c, u), u) } catch (e: Throwable) { bad += "${u.lastPathSegment.orEmpty().substringAfterLast('/')}: ${e.message ?: e.javaClass.simpleName}" }
+        val all = joinParts(c, uris)
+        InstallProgress.readTotal = all.size; InstallProgress.readDone = 0; InstallProgress.readPart = 0f
+        try {
+            for (u in all) {
+                InstallProgress.readName = displayName(c, u); InstallProgress.readPart = 0f
+                try { ok += splitApps(c, inspect(c, u) { InstallProgress.readPart = it }, u) }
+                catch (e: OutOfMemoryError) { bad += "${InstallProgress.readName}: out of memory" }
+                catch (e: Throwable) { bad += "${InstallProgress.readName}: ${e.message ?: e.javaClass.simpleName}" }
+                InstallProgress.readDone++
+            }
+        } finally { InstallProgress.readTotal = 0; InstallProgress.readName = "" }
+        // updates of installed apps first, then new apps, then the rest
+        return mergeSplits(ok).sortedBy { rank(it.kind()) } to bad.joinToString("; ")
+    }
+
+    fun rank(kind: String) = when (kind) { "Upgrade" -> 0; "New" -> 1; "Identical" -> 2; "Downgrade" -> 3; else -> 4 }
+
+    /**
+     * The file behind [u] when Pulse can read it where it is: a file address, or Pulse's own FileProvider address on shared storage
+     * (what Pulse's picker hands back). A pick like that is read in place: a big APK is not copied into the cache first, which took
+     * as long as the install and filled the storage when several big files were picked at once.
+     */
+    fun localFile(c: Context, u: Uri): File? = runCatching {
+        val f = when {
+            u.scheme == "file" -> u.path?.let { File(it) }
+            u.scheme == "content" && u.authority == "${c.packageName}.files" -> {
+                val seg = u.pathSegments
+                if (seg.size >= 2 && seg[0] == "shared") {
+                    val root = Environment.getExternalStorageDirectory().canonicalFile
+                    File(root, seg.drop(1).joinToString("/")).canonicalFile.takeIf { it.path.startsWith(root.path + File.separator) }
+                } else null
+            }
+            else -> null
         }
-        return mergeSplits(ok) to bad.joinToString("; ")
+        f?.takeIf { it.isFile && it.canRead() }
+    }.getOrNull()
+
+    private fun sizeOf(c: Context, u: Uri): Long = localFile(c, u)?.length() ?: runCatching {
+        c.contentResolver.query(u, arrayOf(android.provider.OpenableColumns.SIZE), null, null, null)?.use { q -> if (q.moveToFirst()) q.getLong(0) else 0L } ?: 0L
+    }.getOrDefault(0L)
+
+    /** A name safe to use for a file in the cache, ending in .apk. */
+    private fun cacheName(name: String): String {
+        val n = name.substringAfterLast('/').replace(Regex("[^A-Za-z0-9._-]"), "_").take(100)
+        return if (n.endsWith(".apk", true) && n.length > 4) n else "base.apk"
     }
 
     /**
@@ -279,10 +366,14 @@ object Installer {
     }
 
     /** Copies the picked file to the cache and reads its package info. The type comes from the entries inside. */
-    fun inspect(c: Context, uri: Uri): Picked {
+    fun inspect(c: Context, uri: Uri, onPart: (Float) -> Unit = {}): Picked {
         val dir = File(c.cacheDir, "installer/${System.nanoTime()}").apply { mkdirs() }.canonicalFile
-        val raw = File(dir, "pick.bin")
-        c.contentResolver.openInputStream(uri)?.use { i -> raw.outputStream().use { i.copyCapped(it) } } ?: throw IOException("Cannot open the file")
+        // a file Pulse can read where it is stays there: only bundles are unpacked (their APKs), a plain APK is installed from its own place
+        val local = localFile(c, uri)
+        val raw = local ?: File(dir, "pick.bin").also { r ->
+            val total = sizeOf(c, uri)
+            c.contentResolver.openInputStream(uri)?.use { i -> CountingOut(r.outputStream(), total) { onPart(it * if (total > 0) .9f else 1f) }.use { i.copyCapped(it) } } ?: throw IOException("Cannot open the file")
+        }
         // a bundle zipped inside one folder (APKMirror style) is read like one at the top
         val names = try { entryNames(raw).let { l -> if (l.any { it.contains('/') }) l.map { it.substringAfterLast('/') } + l else l } } catch (e: IOException) { throw IOException("Not an APK or zip file") }
         val type = when {
@@ -295,11 +386,18 @@ object Installer {
             else -> "ZIP"
         }
         val files = if (type == "APK") {
-            val apk = File(dir, "base.apk")
-            if (!raw.renameTo(apk)) throw IOException("Cannot prepare the APK")
-            listOf(if (InstallShow.shrink) shrinkApk(c, apk, dir) else apk)
-        } else unpack(raw, dir)
+            if (local != null && !InstallShow.shrink) listOf(local)
+            else {
+                // the copy keeps the picked name, so loose splits (split_config.*.apk) are still known as splits and join their base
+                val apk = File(dir, cacheName(local?.name ?: displayName(c, uri)))
+                if (local != null) local.copyTo(apk, true, 1 shl 20) else if (!raw.renameTo(apk)) throw IOException("Cannot prepare the APK")
+                listOf(if (InstallShow.shrink) shrinkApk(c, apk, dir) else apk)
+            }
+        } else unpack(raw, dir) { onPart((if (local == null) .9f else 0f) + it * if (local == null) .1f else 1f) }
         val hint = if (type == "XAPK") xapkPackage(raw) else null
+        // the copied bundle is not needed once its APKs are out: a big XAPK took twice its size in the cache
+        if (local == null && type != "APK") raw.delete()
+        onPart(1f)
         return fromFiles(c, type, files, hint, uri)
     }
 
@@ -392,17 +490,21 @@ object Installer {
     }
 
     /** Extracts only the *.apk entries, flat, into [dir]. OBB files of an XAPK are not copied. */
-    private fun unpack(zip: File, dir: File): List<File> {
+    private fun unpack(zip: File, dir: File, onPart: (Float) -> Unit = {}): List<File> {
         val out = ArrayList<File>()
         ZipFile(zip).use { z ->
-            val en = z.entries()
-            while (en.hasMoreElements()) {
-                val e = en.nextElement()
+            val apks = z.entries().asSequence().filter { e -> !e.isDirectory && e.name.substringAfterLast('/').endsWith(".apk", true) }.toList()
+            // the bar counts the bytes of every APK inside; an entry that does not say its size counts as nothing
+            val total = apks.sumOf { it.size.coerceAtLeast(0L) }
+            var before = 0L
+            for (e in apks) {
                 val name = e.name.substringAfterLast('/')
-                if (e.isDirectory || !name.endsWith(".apk", true)) continue
                 val f = File(dir, name).canonicalFile
                 if (f.parentFile != dir) continue   // zip-slip guard
-                z.getInputStream(e).use { i -> f.outputStream().use { i.copyCapped(it) } }
+                val size = e.size.coerceAtLeast(0L)
+                val start = before
+                z.getInputStream(e).use { i -> CountingOut(f.outputStream(), size) { p -> if (total > 0) onPart(((start + p * size) / total).coerceIn(0f, 1f)) }.use { i.copyCapped(it) } }
+                before += size
                 out += f
             }
         }
@@ -431,7 +533,17 @@ object Installer {
      */
     fun silentScript(c: Context, p: Picked, down: Boolean, user: Int): String {
         val d = File(c.externalCacheDir ?: c.cacheDir, "install").apply { deleteRecursively(); mkdirs() }
-        val files = p.files.map { f -> File(d, f.name).also { f.copyTo(it, true, 1 shl 20) } }
+        val total = p.files.sumOf { it.length() }.coerceAtLeast(1L)
+        var before = 0L
+        // the copy is the first half of the bar; pm writing and checking the APKs is the rest
+        val files = p.files.mapIndexed { n, f ->
+            val start = before
+            File(d, "${n}_${f.name}").also { t ->
+                f.inputStream().use { i -> CountingOut(t.outputStream(), f.length()) { q -> InstallProgress.part = (start + q * f.length()) / total * .5f }.use { i.copyTo(it, 1 shl 20) } }
+                before += f.length()
+            }
+        }
+        InstallProgress.part = .6f
         fun q(s: String) = "'" + s.replace("'", "'\\''") + "'"
         val create = "pm install-create -r" + (if (down) " -d" else "") + InstallShow.srcPkg?.let { " -i $it --install-reason 0" }.orEmpty() + " --user $user"
         val sb = StringBuilder()
@@ -468,9 +580,24 @@ object Installer {
         val sp = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
         // best effort without root: only the "package source" changes, the installer name stays Pulse
         if (InstallShow.srcPkg == "com.android.vending" && Build.VERSION.SDK_INT >= 33) runCatching { sp.setPackageSource(PackageInstaller.PACKAGE_SOURCE_STORE) }
+        runCatching { sp.setSize(p.files.sumOf { it.length() }) }
         val id = inst.createSession(sp)
+        val total = p.files.sumOf { it.length() }.coerceAtLeast(1L)
+        var before = 0L
+        InstallProgress.part = 0f
         inst.openSession(id).use { s ->
-            for (f in p.files) f.inputStream().use { i -> s.openWrite(f.name, 0, f.length()).use { o -> i.copyTo(o, 1 shl 20); s.fsync(o) } }
+            // every file gets its own name in the session: two parts with the same file name (base.apk from two folders) overwrote each other
+            p.files.forEachIndexed { n, f ->
+                val start = before
+                f.inputStream().use { i ->
+                    s.openWrite("${n}_${f.name}", 0, f.length()).use { o ->
+                        val c2 = CountingOut(o, f.length()) { q -> val all = (start + q * f.length()) / total; InstallProgress.part = all * .9f; s.setStagingProgress(all) }
+                        i.copyTo(c2, 1 shl 20); c2.flush(); s.fsync(o)
+                    }
+                }
+                before += f.length()
+            }
+            InstallProgress.part = .9f
             val cb = PendingIntent.getBroadcast(c, id, Intent(c, InstallReceiver::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
             s.commit(cb.intentSender)
         }
@@ -494,7 +621,13 @@ object Installer {
             }
             "none" -> {
                 pending = null
-                val uri = FileProvider.getUriForFile(c, "${c.packageName}.files", pk.files[0])
+                // an APK read in place on a memory card is outside the shared paths: the system installer gets a copy in the cache
+                val src = pk.files[0]
+                val uri = runCatching { FileProvider.getUriForFile(c, "${c.packageName}.files", src) }.getOrElse {
+                    val t = File(c.cacheDir, "installer/hand/${cacheName(src.name)}").apply { parentFile?.mkdirs() }
+                    withContext(Dispatchers.IO) { src.copyTo(t, true, 1 shl 20) }
+                    FileProvider.getUriForFile(c, "${c.packageName}.files", t)
+                }
                 c.startActivity(Intent(Intent.ACTION_INSTALL_PACKAGE).setDataAndType(uri, APK_MIME)
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
                 status = "Opened in the system installer; its result is not reported back"
@@ -587,20 +720,46 @@ class InstallService : Service() {
         val n = NotificationCompat.Builder(this, CH_INST).setSmallIcon(com.umutk.pulse.R.drawable.ic_notif_download)
             .setContentTitle(com.umutk.pulse.tr("Installing", "Kuruluyor")).setOngoing(true).build()
         if (Build.VERSION.SDK_INT >= 34) startForeground(ID_INST, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(ID_INST, n)
-        val items = Installer.bgQueue.toList(); Installer.bgQueue.clear()
-        val p = Installer.cur
-        val eng = Installer.engine(p)
-        scope.launch {
+        lastStart = startId
+        // one runner takes the queue one package at a time; a batch added while it runs joins the queue instead of starting a second runner
+        if (worker?.isActive == true) return START_NOT_STICKY
+        worker = scope.launch {
+            val ticker = launch { while (true) { showProgress(); kotlinx.coroutines.delay(700) } }
             try {
-                for (pk in items) Installer.run(this@InstallService, pk, eng, p.down, p.user, true, dex = p.dex, drop = p.dropSrc)
-            } catch (e: Exception) {
-                Installer.finish(this@InstallService, false, e.message.orEmpty())
-            } finally { stopSelf(startId) }
+                while (true) {
+                    val pk = synchronized(Installer.bgQueue) { if (Installer.bgQueue.isEmpty()) null else Installer.bgQueue.removeAt(0) } ?: break
+                    val p = Installer.cur
+                    InstallProgress.begin(pk.label)
+                    // one failed package (a big bundle that ran out of space, a refused signature) no longer ends the rest of the batch
+                    try { Installer.run(this@InstallService, pk, Installer.engine(p), p.down, p.user, true, dex = p.dex, drop = p.dropSrc) }
+                    catch (e: Throwable) { if (e is kotlinx.coroutines.CancellationException) throw e; Installer.pending = pk; Installer.finish(this@InstallService, false, e.message ?: e.javaClass.simpleName) }
+                    InstallProgress.step()
+                }
+            } finally {
+                ticker.cancel()
+                InstallProgress.reset()
+                // a start that came in after the last package keeps the service (its own runner starts then)
+                stopSelf(lastStart)
+            }
         }
         return START_NOT_STICKY
     }
 
-    override fun onDestroy() { scope.cancel(); super.onDestroy() }
+    private var worker: kotlinx.coroutines.Job? = null
+    private var lastStart = 0
+
+    /** The ongoing notification with the bar of the whole batch: "2 / 5 · App name". */
+    private fun showProgress() {
+        val pr = InstallProgress
+        if (pr.total <= 0) return
+        val n = NotificationCompat.Builder(this, CH_INST).setSmallIcon(com.umutk.pulse.R.drawable.ic_notif_download)
+            .setContentTitle(com.umutk.pulse.tr("Installing ${minOf(pr.done + 1, pr.total)} / ${pr.total}", "Kuruluyor ${minOf(pr.done + 1, pr.total)} / ${pr.total}"))
+            .setContentText(pr.label).setOngoing(true).setOnlyAlertOnce(true).setSilent(true)
+            .setProgress(1000, (pr.fraction * 1000).toInt(), false).build()
+        runCatching { NotificationManagerCompat.from(this).notify(ID_INST, n) }
+    }
+
+    override fun onDestroy() { scope.cancel(); InstallProgress.reset(); super.onDestroy() }
 }
 
 /** Gets the result of a PackageInstaller session: starts the system confirm screen when it asks, else reports the result. */
@@ -686,12 +845,15 @@ fun InstallerPage() {
                 Installer.startBackground(ctx, items); win = null; busy = false
                 return@launch
             }
+            InstallProgress.add(items.size)
             for (pk in items) {
+                InstallProgress.begin(pk.label)
                 try {
-                    if (uninst && pk.mismatch && !uninstall(pk.pkg, e, p.user)) { Installer.status = "Not uninstalled: ${pk.pkg}"; continue }
+                    if (uninst && pk.mismatch && !uninstall(pk.pkg, e, p.user)) { Installer.status = "Not uninstalled: ${pk.pkg}"; InstallProgress.step(); continue }
                     Installer.run(ctx, pk, e, p.down || forceDown, p.user, m == "background", dex = p.dex, drop = p.dropSrc)
                     refused = Installer.status.contains("DOWNGRADE", ignoreCase = true)
-                } catch (ex: Exception) { Installer.finish(ctx, false, ex.message.orEmpty()) }
+                } catch (ex: Throwable) { if (ex is kotlinx.coroutines.CancellationException) { InstallProgress.reset(); throw ex }; Installer.pending = pk; Installer.finish(ctx, false, ex.message ?: ex.javaClass.simpleName) }
+                InstallProgress.step()
             }
             // a refused downgrade keeps the window open so the restore option can be used
             if (!refused) win = null
@@ -750,16 +912,31 @@ fun InstallerPage() {
         }
     }
 
-    fun loadUris(uris: List<Uri>) {
+    // [go]: the files were chosen to install now (the device list), so the install starts as soon as they are read
+    fun loadUris(uris: List<Uri>, go: Boolean = false) {
         if (uris.isNotEmpty() && !busy) scope.launch {
             busy = true
             val (items, bad) = withContext(Dispatchers.IO) { Installer.inspectAll(ctx, uris) }
             list = items
-            sel = items.toSet()
+            sel = items.filter { !it.mismatch && it.pkg !in Installer.black }.toSet()
             Installer.status = if (bad.isEmpty()) "" else "Could not read: $bad"
             busy = false
-            if (Installer.cur.mode == "auto" && uris.size == 1) start(items)
+            if (go || (Installer.cur.mode == "auto" && uris.size == 1)) start(items)
         }
+    }
+    // the APK files on the phone: read when the page opens (only the folders are walked again, files read before are remembered)
+    val storageOk = remember { mutableStateOf(com.umutk.pulse.Compat.isStorageManager()) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { if (storageOk.value) ApkScan.scan(ctx) }
+    // after an install the device list reads the installed versions again: an update that went in leaves the top
+    androidx.compose.runtime.LaunchedEffect(Installer.outcome) { if (Installer.outcome != null) ApkScan.refreshInstalled(ctx) }
+    // back from the all-files access screen: the list is read when access was given there
+    val life = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(life) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME && !storageOk.value && com.umutk.pulse.Compat.isStorageManager()) { storageOk.value = true; scope.launch { ApkScan.scan(ctx) } }
+        }
+        life.lifecycle.addObserver(obs)
+        onDispose { life.lifecycle.removeObserver(obs) }
     }
     val picker = rememberLauncherForActivityResult(com.umutk.pulse.PulsePick.OpenMultipleDocuments()) { uris -> loadUris(uris) }
     // several APKs picked in Files arrive here as paths: they are read like a pick, and shown as one multi install
@@ -786,7 +963,9 @@ fun InstallerPage() {
                 }
             }
             if (Installer.status.isNotEmpty()) Text(Installer.status, color = Look.accent, fontSize = 13.sp)
+            InstallBars()
         }
+        DeviceApks(storageOk.value, busy) { files -> loadUris(files.map { Uri.fromFile(it) }, go = true) }
         if (list.size >= 2) MultiInstallHeader(list)
         list.forEach { pk ->
             PCard {
@@ -1020,6 +1199,95 @@ private fun MultiInstallHeader(list: List<Picked>) {
                 Text("Multi install", color = T.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                 Text("${list.size} apps", color = T.sub, fontSize = 13.sp)
             }
+        }
+    }
+}
+
+/** The bars of the installer page: the picked files being read, then the batch being installed (count, app name, percent). */
+@Composable
+private fun InstallBars() {
+    val pr = InstallProgress
+    if (pr.reading) {
+        Text(com.umutk.pulse.tr("Reading ${minOf(pr.readDone + 1, pr.readTotal)} / ${pr.readTotal}", "Okunuyor ${minOf(pr.readDone + 1, pr.readTotal)} / ${pr.readTotal}") +
+            (if (pr.readName.isNotEmpty()) " · ${pr.readName}" else ""), color = T.sub, fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        com.umutk.pulse.PProgress(pr.readFraction)
+    }
+    if (pr.running) {
+        Text(com.umutk.pulse.tr("Installing ${minOf(pr.done + 1, pr.total)} / ${pr.total}", "Kuruluyor ${minOf(pr.done + 1, pr.total)} / ${pr.total}") +
+            (if (pr.label.isNotEmpty()) " · ${pr.label}" else "") + "  ${(pr.fraction * 100).toInt()}%", color = T.sub, fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        com.umutk.pulse.PProgress(pr.fraction)
+    }
+}
+
+/** Upgrade, New, Identical, Downgrade in the words the device list shows. */
+private fun kindWord(kind: String) = when (kind) {
+    "Upgrade" -> com.umutk.pulse.tr("Update", "Güncelleme")
+    "New" -> com.umutk.pulse.tr("New", "Yeni")
+    "Identical" -> com.umutk.pulse.tr("Installed", "Kurulu")
+    else -> com.umutk.pulse.tr("Older", "Eski")
+}
+
+/**
+ * The APK files on the phone, at the top of the installer: updates of installed apps first, then new apps. Each row has a tick and its own
+ * install button; "Update all" installs every update, the other button the ticked ones, all through the same multi install as picked files.
+ */
+@Composable
+private fun DeviceApks(storageOk: Boolean, busy: Boolean, install: (List<File>) -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val items = ApkScan.items
+    var sel by remember { mutableStateOf(setOf<String>()) }
+    var all by remember { mutableStateOf(false) }
+    val off = busy || InstallProgress.running
+    PCard {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(com.umutk.pulse.tr("On this device", "Bu cihazda"), color = Look.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            if (items.isNotEmpty()) Text("  ${items.size}", color = T.sub, fontSize = 13.sp)
+            Spacer(Modifier.weight(1f))
+            if (storageOk && !ApkScan.scanning) Box(Modifier.size(36.dp).clickable { scope.launch { ApkScan.scan(ctx) } }, contentAlignment = Alignment.Center) { PIcon("convert", T.text, 20.dp) }
+        }
+        if (!storageOk) {
+            Text(com.umutk.pulse.tr("Needs access to all files", "Tüm dosyalara erişim gerekli"), color = T.sub, fontSize = 13.sp)
+            PButton(com.umutk.pulse.tr("Allow", "İzin ver")) {
+                runCatching {
+                    ctx.startActivity(if (Build.VERSION.SDK_INT >= 30) Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${ctx.packageName}"))
+                        else Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}")))
+                }
+            }
+            return@PCard
+        }
+        if (ApkScan.scanning) com.umutk.pulse.PProgress(null)
+        if (items.isEmpty()) {
+            if (ApkScan.scanned && !ApkScan.scanning) Text(com.umutk.pulse.tr("No APK files found", "APK dosyası bulunamadı"), color = T.sub, fontSize = 13.sp)
+            return@PCard
+        }
+        val updates = items.filter { it.kind == "Upgrade" && it.pkg !in Installer.black }
+        // every update shows; the rest folds after a few rows
+        val shown = if (all) items else items.take(maxOf(6, updates.size))
+        shown.forEach { f ->
+            val on = f.file.path in sel
+            val up = f.kind == "Upgrade"
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(enabled = !off) { sel = if (on) sel - f.file.path else sel + f.file.path }.padding(vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PCheck(on, { sel = if (on) sel - f.file.path else sel + f.file.path }, enabled = !off)
+                val ic = f.icon
+                if (ic != null) Image(ic.asImageBitmap(), null, Modifier.size(34.dp).clip(RoundedCornerShape(8.dp))) else PIcon("apkPackage", T.sub, 30.dp)
+                Column(Modifier.weight(1f)) {
+                    Text(f.label, color = T.text, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Text(listOf(f.version.ifEmpty { f.code.toString() }, f.file.extension.uppercase(), android.text.format.Formatter.formatShortFileSize(ctx, f.file.length())).joinToString(" · "),
+                        color = T.sub, fontSize = 11.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
+                Text(kindWord(f.kind), color = if (up) Look.accent else T.sub, fontSize = 12.sp, fontWeight = if (up) FontWeight.SemiBold else FontWeight.Normal)
+                Box(Modifier.size(34.dp).clip(RoundedCornerShape(8.dp)).clickable(enabled = !off) { install(listOf(f.file)) }, contentAlignment = Alignment.Center) {
+                    PIcon("download", if (off) T.sub else Look.accent, 20.dp)
+                }
+            }
+        }
+        if (items.size > maxOf(6, updates.size)) PButton(if (all) com.umutk.pulse.tr("Show less", "Daha az") else com.umutk.pulse.tr("Show all (${items.size})", "Tümü (${items.size})"), compact = true) { all = !all }
+        val picked = items.filter { it.file.path in sel }
+        if (updates.isNotEmpty() || picked.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (updates.isNotEmpty()) PButton(com.umutk.pulse.tr("Update all (${updates.size})", "Hepsini güncelle (${updates.size})")) { if (!off) install(updates.map { it.file }) }
+            if (picked.isNotEmpty()) PButton(com.umutk.pulse.tr("Install selected (${picked.size})", "Seçilenleri kur (${picked.size})")) { if (!off) { install(picked.map { it.file }); sel = emptySet() } }
         }
     }
 }

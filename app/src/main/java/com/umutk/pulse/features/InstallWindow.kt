@@ -341,6 +341,16 @@ private fun BusyLine(w: PTheme) {
     }
 }
 
+/** A bar that fills: the Windows looks draw their own bar, the others a rounded line in the window's colour. [progress] null: it only moves. */
+@Composable
+private fun WindowBar(w: PTheme, progress: Float?) {
+    if (w.id in winButtonLooks) { WinProgress(w, progress); return }
+    val color = if (w.material && w.id != "amoled") w.accent else Color.White
+    val shown by animateFloatAsState((progress ?: 0f).coerceIn(0f, 1f), tween(250), label = "bar")
+    if (progress == null) LinearProgressIndicator(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)), color = color, trackColor = color.copy(alpha = .2f))
+    else LinearProgressIndicator(progress = { shown }, modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)), color = color, trackColor = color.copy(alpha = .2f))
+}
+
 /** The look of the install window, from Settings > Installer. */
 @Composable
 internal fun installLook(sel: String = InstallShow.theme): PTheme {
@@ -561,7 +571,15 @@ private fun InstallMultiBody(paths: List<String>, onDone: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            if (list == null) { BusyLine(w); Text(tr("Reading the apps...", "Uygulamalar okunuyor..."), color = w.sub, fontSize = 13.sp); return@Column }
+            if (list == null) {
+                val pr = InstallProgress
+                if (pr.reading) {
+                    WindowBar(w, pr.readFraction)
+                    Text(tr("Reading ${minOf(pr.readDone + 1, pr.readTotal)} / ${pr.readTotal}", "Okunuyor ${minOf(pr.readDone + 1, pr.readTotal)} / ${pr.readTotal}") + (if (pr.readName.isNotEmpty()) " · ${pr.readName}" else ""),
+                        color = w.sub, fontSize = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                } else { BusyLine(w); Text(tr("Reading the apps...", "Uygulamalar okunuyor..."), color = w.sub, fontSize = 13.sp) }
+                return@Column
+            }
             // the icons lie on each other, a little turned
             Box(Modifier.height(72.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 list.take(6).forEachIndexed { i, pk ->
@@ -589,6 +607,7 @@ private fun InstallMultiBody(paths: List<String>, onDone: () -> Unit) {
                         when {
                             r == true -> Text(tr("Installed", "Kuruldu"), color = if (w.id == "amoled") Color.White else Color(0xFF2E7D32), fontSize = 12.sp)
                             r == false -> Text(tr("Failed", "Başarısız"), color = Warn, fontSize = 12.sp)
+                            running && pk in sel && InstallProgress.label == pk.label -> Text("${(InstallProgress.part * 100).toInt()}%", color = w.sub, fontSize = 12.sp)
                             running && pk in sel -> Text("...", color = w.sub, fontSize = 14.sp)
                             blocked -> Unit
                             else -> Icon(if (pk in sel) Icons.Outlined.CheckBox else Icons.Outlined.CheckBoxOutlineBlank, null, Modifier.size(22.dp), tint = if (pk in sel) (if (w.material) w.accent else Look.accent) else w.sub)
@@ -604,8 +623,14 @@ private fun InstallMultiBody(paths: List<String>, onDone: () -> Unit) {
                     IButton(tr("Close", "Kapat"), full, primary = true) { onDone() }
                 }
                 running -> {
-                    BusyLine(w)
-                    Text(tr("Installing one after the other. Confirm in the system installer if it asks.", "Sırayla kuruluyor. Sistem kurucusu sorarsa onayla."), color = w.sub, fontSize = 12.sp)
+                    // the whole batch: finished apps plus the part of the one that is being written
+                    val pr = InstallProgress
+                    val doneHere = picked.count { it.pkg in results }
+                    val frac = if (pr.running) pr.fraction else doneHere.toFloat() / picked.size.coerceAtLeast(1)
+                    WindowBar(w, frac)
+                    Text(tr("${minOf(doneHere + 1, picked.size)} / ${picked.size}", "${minOf(doneHere + 1, picked.size)} / ${picked.size}") +
+                        (if (pr.label.isNotEmpty()) " · ${pr.label}" else "") + "  ${(frac * 100).toInt()}%", color = w.text, fontSize = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Text(tr("Confirm in the system installer if it asks.", "Sistem kurucusu sorarsa onayla."), color = w.sub, fontSize = 12.sp)
                 }
                 else -> {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -636,6 +661,7 @@ private fun InstallWindowBody(file: File, onDone: () -> Unit) {
     var xp by remember(file) { mutableStateOf<XposedInfo?>(null) }
     var old by remember(file) { mutableStateOf<OldApp?>(null) }
     var error by remember(file) { mutableStateOf("") }
+    var readPart by remember(file) { mutableStateOf(0f) }
     var busy by remember(file) { mutableStateOf(false) }
     // true from the moment the session is handed to PackageManager until its result (or a failure) arrives
     var installing by remember(file) { mutableStateOf(false) }
@@ -651,7 +677,7 @@ private fun InstallWindowBody(file: File, onDone: () -> Unit) {
 
     LaunchedEffect(file) {
         try {
-            val picked = withContext(Dispatchers.IO) { Installer.inspect(ctx, Uri.fromFile(file)) }
+            val picked = withContext(Dispatchers.IO) { Installer.inspect(ctx, Uri.fromFile(file)) { readPart = it } }
             val path = picked.files.first().path
             // Pulse's own update: its Xposed entry is for LSPosed users only, not a box on every update
             val mod = if (picked.pkg == ctx.packageName) null else withContext(Dispatchers.IO) { xposedInfo(ctx, path) }
@@ -669,6 +695,7 @@ private fun InstallWindowBody(file: File, onDone: () -> Unit) {
         if (Installer.cur.mode == "background") { Installer.startBackground(ctx, listOf(pk)); onDone(); return }
         busy = true; installing = true; error = ""
         Installer.outcome = null
+        InstallProgress.part = 0f
         scope.launch {
             try {
                 Installer.pending = pk
@@ -699,6 +726,7 @@ private fun InstallWindowBody(file: File, onDone: () -> Unit) {
     // silent install with root: keeps data for a downgrade (-d) when the signature matches
     fun silent(pk: Picked, down: Boolean) {
         busy = true
+        InstallProgress.part = 0f
         pk.drop = Installer.cur.dropSrc
         scope.launch {
             // Shizuku (shell) cannot open Pulse's private cache folder, so the install goes through a session fed from a shared folder; only the root path keeps the plain command (it supports the dex option)
@@ -714,6 +742,7 @@ private fun InstallWindowBody(file: File, onDone: () -> Unit) {
 
     fun restore(pk: Picked) {
         busy = true
+        InstallProgress.part = 0f
         pk.drop = Installer.cur.dropSrc
         scope.launch {
             val msg = withContext(Dispatchers.IO) { removeAndRestore(pk) }
@@ -757,6 +786,8 @@ private fun InstallWindowBody(file: File, onDone: () -> Unit) {
                     else -> Image(painterResource(R.drawable.ic_android_logo), null, Modifier.size(64.dp), colorFilter = logoTint)
                 }
                 if (pk == null) {
+                    // a big bundle takes a while to unpack: the bar shows how far it is
+                    if (error.isEmpty() && readPart > 0f && readPart < 1f) WindowBar(w, readPart)
                     Text(error.ifEmpty { "Reading ${file.name}..." }, color = w.sub, fontSize = 13.sp)
                     return@Column
                 }
@@ -811,8 +842,10 @@ private fun InstallWindowBody(file: File, onDone: () -> Unit) {
                 }
                 if (busy) {
                     // the animation keeps moving until the result; the system installer may ask for a confirm tap meanwhile
-                    BusyLine(w)
-                    Text(if (installing) tr("Installing ${pk.label}...", "${pk.label} kuruluyor...") else tr("Working...", "Çalışıyor..."), color = w.sub, fontSize = 12.sp)
+                    // the bar fills while the APK is written to the installer; then it waits for the system (and a confirm tap)
+                    val part = InstallProgress.part
+                    if (part > 0f) WindowBar(w, part) else BusyLine(w)
+                    Text((if (installing) tr("Installing ${pk.label}...", "${pk.label} kuruluyor...") else tr("Working...", "Çalışıyor...")) + (if (part > 0f) "  ${(part * 100).toInt()}%" else ""), color = w.sub, fontSize = 12.sp)
                     // the window can go while the install goes on: hide it, or open the downloads
                     Row(full, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         IButton(tr("Downloads", "İndirilenler"), Modifier.weight(1f)) {
