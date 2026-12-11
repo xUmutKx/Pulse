@@ -149,34 +149,7 @@ internal fun TrackSheet(
                 }
                 // Save an online song through YTXTube's audio downloader so it is tagged and scanned into Music.
                 if (com.umutk.pulse.extras.music.OnlineArt.isOnline(track.path)) SheetRow(Icons.Rounded.Download, tr("Download", "İndir")) {
-                    // the song's video id: from this run's list, else from the history of online songs (the stream address alone does not hold it after a restart)
-                    val online = com.umutk.pulse.extras.music.OnlineMusic.ofUrl(track.path)
-                        ?: com.umutk.pulse.extras.music.OnlineHistory.all(ctx).firstOrNull { it.title.equals(track.title, true) }?.let { e ->
-                            com.umutk.pulse.extras.music.OnlineMusic.Hit(e.title, e.artist, e.thumb, "yt", e.id) to e.id }
-                    close()
-                    if (online == null) {
-                        Toast.makeText(ctx, tr("This online song is no longer available to download", "Bu çevrimiçi şarkı artık indirilemiyor"), Toast.LENGTH_SHORT).show()
-                        return@SheetRow
-                    }
-                    try {
-                        com.umutk.pulse.extras.ytx.YTXTubeApplication.init(ctx)
-                        val (hit, id) = online
-                        val video = com.umutk.pulse.extras.ytx.VideoItem(
-                            id = id,
-                            title = hit.title,
-                            channel = hit.artist,
-                            channelUrl = null,
-                            thumbnail = hit.thumb,
-                            avatar = null,
-                            durationSec = track.durationSec.coerceAtLeast(0).toLong(),
-                            views = -1,
-                            uploaded = null,
-                        )
-                        val added = com.umutk.pulse.extras.ytx.Downloads.enqueueMusic(video)
-                        Toast.makeText(ctx, tr(if (added) "Song added to downloads" else "Song is already downloading", if (added) "Şarkı indirmelere eklendi" else "Şarkı zaten indiriliyor"), Toast.LENGTH_SHORT).show()
-                    } catch (e: Exception) {
-                        Toast.makeText(ctx, tr("Could not download song: ", "Şarkı indirilemedi: ") + (e.message ?: e.javaClass.simpleName), Toast.LENGTH_LONG).show()
-                    }
+                    close(); downloadOnlineTrack(ctx, track)
                 }
                 if (onFindArt != null) SheetRow(Icons.Rounded.Image, tr("Album Art", "Albüm kapağı")) { close(); onFindArt() }
                 Line()
@@ -393,3 +366,21 @@ private fun CanvasPane(paneBg: Color, key: String, track: Track, onDismiss: () -
     )
 }
 
+
+
+/** An online song saved through YTXTube's audio downloader (tagged and scanned into Music): the track sheet and the player's ⋮ menu. */
+internal fun downloadOnlineTrack(ctx: android.content.Context, track: Track) {
+                    // the song's video id: from this run's list, else from the history of online songs (the stream address alone does not hold it after a restart)
+                    val online = com.umutk.pulse.extras.music.OnlineMusic.ofUrl(track.path)
+                        ?: com.umutk.pulse.extras.music.OnlineHistory.all(ctx).firstOrNull { it.title.equals(track.title, true) }?.let { e ->
+                            com.umutk.pulse.extras.music.OnlineMusic.Hit(e.title, e.artist, e.thumb, "yt", e.id) to e.id }
+                    if (online == null) {
+                        Toast.makeText(ctx, tr("This online song is no longer available to download", "Bu çevrimiçi şarkı artık indirilemiyor"), Toast.LENGTH_SHORT).show()
+                        return
+                    }
+                    // queued in YTXTube's own process, so the song shows in its download list and is not lost to a second list here
+                    val (hit, id) = online
+                    runCatching { com.umutk.pulse.extras.ytx.YtxDownloadReceiver.send(ctx, id, hit.title, hit.artist, hit.thumb, track.durationSec.coerceAtLeast(0).toLong()) }
+                        .onSuccess { Toast.makeText(ctx, tr("Song added to downloads", "Şarkı indirmelere eklendi"), Toast.LENGTH_SHORT).show() }
+                        .onFailure { e -> Toast.makeText(ctx, tr("Could not download song: ", "Şarkı indirilemedi: ") + (e.message ?: e.javaClass.simpleName), Toast.LENGTH_LONG).show() }
+}

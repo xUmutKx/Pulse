@@ -176,6 +176,7 @@ fun SpotiPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Modif
                         }
                         item("open", "Open in Spotify", "Spotify'da aç") { Thread { com.umutk.pulse.extras.music.ArtCanvas.playOnSpotify(ctx.applicationContext, title, artist) }.start() }
                         item("share", "Share", "Paylaş") { spotiShare(ctx, title, artist) }
+                        cur?.takeIf { com.umutk.pulse.extras.music.OnlineArt.isOnline(it.path) }?.let { t -> item("download", "Download", "İndir") { com.umutk.pulse.extras.music.poweramp.downloadOnlineTrack(ctx, t) } }
                         item("timer", "Sleep timer: 30 min", "Uyku zamanlayıcı: 30 dk") { engine.setSleep(30) }
                         item("star", "Wrapped", "Wrapped") { onRecap() }
                         item("settings", "Settings", "Ayarlar") { onSettings() }

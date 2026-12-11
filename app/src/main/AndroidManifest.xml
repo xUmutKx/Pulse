@@ -833,6 +833,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+        <receiver android:name="com.umutk.pulse.extras.ytx.YtxDownloadReceiver" android:process=":ytx" android:exported="false" />
         <service android:name="com.umutk.pulse.extras.ytx.PlaybackService" android:process=":ytx" android:exported="true" android:foregroundServiceType="mediaPlayback">
             <intent-filter>
                 <action android:name="androidx.media3.session.MediaSessionService" />
