@@ -383,7 +383,8 @@ private fun FilesPageInner() {
         Column(Modifier.fillMaxSize().then(if (windowed) Modifier.padding(horizontal = 14.dp, vertical = 30.dp) else Modifier).clip(shape)
             .background(if (glass) w.bg.copy(alpha = if (FilesPrefs.glassAmt >= 0) 1f - FilesPrefs.glassAmt / 100f else w.glassA) else if (w.material && w.dark) Color.Black else w.bg).statusBarsPadding().navigationBarsPadding()
             .then(if (w.id == "win95") Modifier.bevel(true) else Modifier)) {
-            Row(Modifier.fillMaxWidth().height(if (w.id == "win95") 22.dp else 34.dp)
+            // Material and AMOLED standalone have no window buttons on this strip: it is left out, so the content starts at the top (it was an empty band)
+            if (!(standalone && w.material && !windowed)) Row(Modifier.fillMaxWidth().height(if (w.id == "win95") 22.dp else 34.dp)
                 .then(if (classic) Modifier.background(w.title!!) else if (w.material) Modifier.background(if (glass) w.panel.copy(alpha = .4f) else w.panel) else Modifier)
                 .padding(start = 10.dp, end = if (classic) 3.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (standalone) Spacer(Modifier.weight(1f)) else Text("Files", Modifier.weight(1f), color = ink, fontSize = 12.sp, fontWeight = if (classic) androidx.compose.ui.text.font.FontWeight.Bold else null)
@@ -2355,7 +2356,8 @@ private fun DenseSelSquare(tint: Color, onClick: () -> Unit, big: Boolean = fals
 /** Header glyph: Fluent on Windows 11 (the app's own icon set), the Material vector everywhere else. */
 @Composable
 internal fun ExGlyph(material: ImageVector, fluent: String, tint: Color, size: Dp) {
-    if (T.id == "win11") PIcon(fluent, tint, size) else Icon(material, null, Modifier.size(size), tint)
+    // every Windows look (95, XP, 7, 10, 11) and One UI / ColorOS draw the look's own glyph; only Material and AMOLED keep the Material outline
+    if (!T.material || T.id == "oneui" || T.id == "coloros") PIcon(fluent, tint, size) else Icon(material, null, Modifier.size(size), tint)
 }
 
 /** Material outline icons in the Material looks; the Windows looks use the nearest Fluent glyph they already have. */

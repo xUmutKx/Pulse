@@ -18,7 +18,15 @@ class FilesActivity : MainActivity() {
     fun applyLook() {
         FilesLook.load(this); FilesLook.applyGlobal()
         val id = FilesLook.theme
-        Themes.firstOrNull { it.id == (if (id == "amoled") "material" else id) }?.let { if (Look.theme !== it) Look.theme = it; if (id == "amoled" && Look.mode != "dark") Look.mode = "dark" }
+        Themes.firstOrNull { it.id == (if (id == "amoled") "material" else id) }?.let { if (Look.theme !== it) Look.theme = it }
+        // the mode follows the look: AMOLED is dark; the classic Windows looks are light (a dark mode left from AMOLED or the phone painted their lists,
+        // search box and preview black and their writing white); the rest take Pulse's own setting back
+        val want = when (id) {
+            "amoled" -> "dark"
+            "win95", "xp", "win7", "win10" -> "light"
+            else -> com.umutk.pulse.ownPrefs(this, "pulse_settings").getString("mode", "system") ?: "system"
+        }
+        if (Look.mode != want) Look.mode = want
     }
 
     private fun paint() {
