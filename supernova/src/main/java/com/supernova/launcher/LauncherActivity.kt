@@ -665,6 +665,7 @@ class LauncherActivity :
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        com.supernova.launcher.data.TabletBig.ensure(applicationContext)
         super.onCreate(savedInstanceState)
         liveLaunchers.removeAll { it.get() == null }
         liveLaunchers += java.lang.ref.WeakReference(this)
@@ -2299,10 +2300,19 @@ class LauncherActivity :
     private var landRecents: android.widget.LinearLayout? = null
     private var landRecentsKey = ""
 
+    // Pulse: a turned phone shows the recently used apps at the bottom, in the dock's row after a thin line (not in a column at the right edge)
+    private fun landDockRecents(state: LauncherUiState): List<LaunchableApp> {
+        if (!isLandscape || resources.configuration.smallestScreenWidthDp >= 600 || !state.prefs.dockEnabled || dockPage != 0) return emptyList()
+        val inDock = viewModel.dockItems().mapNotNull { it.packageName }.toSet()
+        val slotsShown = dockRecents(state).map { it.packageName }.toSet()
+        return runCatching { viewModel.recentApps(12) }.getOrDefault(emptyList())
+            .filter { it.packageName != packageName && it.packageName !in inDock && it.packageName !in slotsShown }.take(4)
+    }
+
     private fun renderLandRecents(state: LauncherUiState) {
         val phone = resources.configuration.smallestScreenWidthDp < 600
-        val apps = if (isLandscape && phone) runCatching { viewModel.recentApps(12) }.getOrDefault(emptyList())
-            .filter { it.packageName != packageName }.take(5) else emptyList()
+        // the recents now sit in the dock's row (landDockRecents); the old right-edge column is only taken away here
+        val apps = emptyList<LaunchableApp>()
         val key = apps.joinToString(",") { it.packageName + "/" + it.className } + "|" + isLandscape + "|" + systemInsets.right + "|" + state.iconGeneration
         if (key == landRecentsKey) return
         landRecentsKey = key
@@ -2421,6 +2431,24 @@ class LauncherActivity :
                 android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
             )
         }
+        // a turned phone: the recents follow the dock's own icons in the same row, a thin line between them
+        val land = landDockRecents(state)
+        if (land.isNotEmpty()) {
+            val line = View(this).apply { setBackgroundColor(0x66FFFFFF) }
+            binding.dockBar.addView(line, android.widget.LinearLayout.LayoutParams(dp(1), (drawnDockIconBox * .7f).toInt()).apply {
+                gravity = android.view.Gravity.CENTER_VERTICAL; setMargins(dp(6), 0, dp(6), 0) })
+            land.forEach { app ->
+                val slot = FrameLayout(this).apply { setPadding(0, dp(DOCK_SLOT_PADDING_V_DP), 0, dp(DOCK_SLOT_PADDING_V_DP)); isClickable = true }
+                slot.addView(android.widget.ImageView(this).apply {
+                    setImageDrawable(runCatching { viewModel.appCatalog().iconFor(app) }.getOrNull())
+                    contentDescription = app.label
+                    scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+                    alpha = .9f
+                    setOnClickListener { launchApp(app, it) }
+                }, FrameLayout.LayoutParams(drawnDockIconBox, drawnDockIconBox, android.view.Gravity.CENTER))
+                binding.dockBar.addView(slot, android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+            }
+        }
         // The slots go in at MATCH_PARENT under a wrap_content dock, so they
         // come out uniform at the tallest column's height and every icon lines
         // up whether or not its neighbour's label wrapped. The chrome goes on
@@ -2456,6 +2484,7 @@ class LauncherActivity :
         }
         return listOf(
             dockRecents(state).joinToString(",") { it.packageName + "/" + it.className },
+            landDockRecents(state).joinToString(",") { it.packageName + "/" + it.className } + isLandscape,
             state.prefs,
             state.iconGeneration,
             dockPage,

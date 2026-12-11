@@ -24,6 +24,22 @@ object LayoutSide {
     val land = kotlinx.coroutines.flow.MutableStateFlow(false)
 }
 
+// Pulse: a tablet's "big mode", as on Samsung's home screen: 4 or 5 columns (0 = off) with icons that grow to fill them, and an icon size of
+// its own (percent of what the columns give). Kept in plain shared preferences; the grid reads it through LauncherViewModel.state.
+object TabletBig {
+    val cols = kotlinx.coroutines.flow.MutableStateFlow(0)
+    val size = kotlinx.coroutines.flow.MutableStateFlow(100)
+    private const val FILE = "pulse_tablet_big"
+    @Volatile private var loaded = false
+    fun ensure(c: android.content.Context) { if (!loaded) { loaded = true; load(c) } }
+    fun load(c: android.content.Context) {
+        val p = c.getSharedPreferences(FILE, 0)
+        cols.value = p.getInt("cols", 0); size.value = p.getInt("size", 100)
+    }
+    fun setCols(c: android.content.Context, v: Int) { cols.value = v; c.getSharedPreferences(FILE, 0).edit().putInt("cols", v).apply() }
+    fun setSize(c: android.content.Context, v: Int) { size.value = v; c.getSharedPreferences(FILE, 0).edit().putInt("size", v).apply() }
+}
+
 object StoreKeys {
     val modelPortrait: Preferences.Key<String> = stringPreferencesKey("launcher_model")
     val modelLand: Preferences.Key<String> = stringPreferencesKey("launcher_model_land")

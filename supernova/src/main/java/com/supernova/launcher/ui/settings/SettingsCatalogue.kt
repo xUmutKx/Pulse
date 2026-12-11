@@ -435,6 +435,25 @@ object SettingsCatalogue {
                     preview = { p, v -> p.copy(iconScale = v / 100f) },
                     note = { fitHint.desktop(it) }
                 ),
+                // Pulse: a tablet's big mode (as on Samsung's home screen): 4 or 5 columns, icons growing with them, and a size of its own
+                SettingItem.Row(
+                    R.string.tablet_big_mode,
+                    subtitle = { com.supernova.launcher.data.TabletBig.ensure(context); com.supernova.launcher.data.TabletBig.cols.value.let { c -> if (c == 0) context.getString(R.string.tablet_big_off) else context.getString(R.string.tablet_big_cols, c) } },
+                    onClick = {
+                        val now = com.supernova.launcher.data.TabletBig.cols.value
+                        com.supernova.launcher.data.TabletBig.setCols(context, when (now) { 0 -> 4; 4 -> 5; else -> 0 })
+                        viewModel.set(Pref.iconScale, viewModel.state.value.prefs.iconScale)
+                    },
+                    visibleIf = { context.resources.configuration.smallestScreenWidthDp >= 600 }
+                ),
+                SettingItem.Slider(
+                    R.string.tablet_big_size,
+                    min = 60, max = 160, step = 5,
+                    get = { com.supernova.launcher.data.TabletBig.size.value },
+                    set = { com.supernova.launcher.data.TabletBig.setSize(context, it) },
+                    display = { context.getString(R.string.opacity_percent, it) },
+                    visibleIf = { context.resources.configuration.smallestScreenWidthDp >= 600 && com.supernova.launcher.data.TabletBig.cols.value != 0 }
+                ),
                 SettingItem.LabelGroup(
                     R.string.label_group,
                     shown = { it.showLabels },

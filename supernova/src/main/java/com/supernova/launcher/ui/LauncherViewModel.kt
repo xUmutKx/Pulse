@@ -118,8 +118,11 @@ class LauncherViewModel(
     // Pulse: a phone turned sideways, as its window's width and height in dp (null upright or on a tablet). The home grid then lays out
     // like a tablet's: fewer, taller rows and more columns, so the icons keep their full size instead of shrinking into short cells.
     private val landscapeScreen = MutableStateFlow<Pair<Int, Int>?>(null)
+    // a tablet (smallest width 600 dp and up): its own rows and the big mode
+    private val tabletScreen = MutableStateFlow(false)
 
     fun setLandscapeScreen(widthDp: Int, heightDp: Int, landscape: Boolean, phone: Boolean) {
+        tabletScreen.value = !phone
         landscapeScreen.value = if (landscape && phone && widthDp > 0 && heightDp > 0) widthDp to heightDp else null
         com.supernova.launcher.data.LayoutSide.land.value = landscape && phone
     }
@@ -130,12 +133,12 @@ class LauncherViewModel(
         repository.modelFlow,
         preferences.flow,
         combine(appsFlow, privateSpaceFlow, pausedWorkFlow, ::Triple),
-        combine(currentPageFlow, landscapeScreen, ::Pair),
+        combine(currentPageFlow, landscapeScreen, combine(tabletScreen, com.supernova.launcher.data.TabletBig.cols, com.supernova.launcher.data.TabletBig.size, ::Triple), ::Triple),
         iconGeneration
-    ) { model, prefs, (apps, privateSpace, pausedWork), (page, land), generation ->
+    ) { model, prefs, (apps, privateSpace, pausedWork), (page, land, tab), generation ->
         LauncherUiState(
             model = model,
-            prefs = landscapeGrid(prefs, land),
+            prefs = tabletGrid(landscapeGrid(prefs, land), tab.first, tab.second, tab.third),
             apps = apps,
             privateSpace = privateSpace,
             pausedWorkProfiles = pausedWork,
@@ -1906,7 +1909,18 @@ class LauncherViewModel(
 internal fun landscapeGrid(prefs: LauncherPrefs, land: Pair<Int, Int>?): LauncherPrefs {
     if (land == null) return prefs
     val (w, h) = land
-    val rows = ((h - 132) / 84).coerceIn(2, maxOf(2, prefs.gridRows))
+    // a phone on its side: two rows of icons (the rest of the height is the dock and the bar)
+    val rows = 2
     val cols = (minOf(w - 64f, h * 2.0f) / 92f).toInt().coerceIn(prefs.gridCols, maxOf(prefs.gridCols, 10))
     return if (rows == prefs.gridRows && cols == prefs.gridCols) prefs else prefs.copy(gridRows = rows, gridCols = cols)
+}
+
+// Pulse: a tablet lays its home screen out in 7 rows; its big mode (TabletBig) gives 4 or 5 columns whose icons grow with them, times the size of its own.
+internal fun tabletGrid(prefs: LauncherPrefs, tablet: Boolean, bigCols: Int, bigSize: Int): LauncherPrefs {
+    if (!tablet) return prefs
+    if (bigCols in 4..5) {
+        val scale = (prefs.iconScale * (7f / bigCols) * (bigSize / 100f)).coerceIn(.7f, 3f)
+        return prefs.copy(gridCols = bigCols, gridRows = bigCols + 1, iconScale = scale)
+    }
+    return if (prefs.gridRows == 7) prefs else prefs.copy(gridRows = 7)
 }

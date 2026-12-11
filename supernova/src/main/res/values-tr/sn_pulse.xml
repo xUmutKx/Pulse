@@ -31,4 +31,8 @@
     <string name="setting_no_details">Bu ayar için başka açıklama yok</string>
     <string name="bulk_uninstall_title">%1$d uygulama kaldırılsın mı?</string>
     <string name="bulk_uninstall_done">%1$d uygulama kaldırıldı</string>
+    <string name="tablet_big_mode">Büyük mod</string>
+    <string name="tablet_big_off">Kapalı</string>
+    <string name="tablet_big_cols">%1$d sütun</string>
+    <string name="tablet_big_size">Büyük mod simge boyutu</string>
 </resources>
