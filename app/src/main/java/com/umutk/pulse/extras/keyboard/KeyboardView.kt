@@ -690,7 +690,9 @@ private fun LayoutMiniPreview(th: KbTheme, kind: String?, lang: String) {
 @Composable
 private fun RowScope.GCell(th: KbTheme, act: KbActions, h: androidx.compose.ui.unit.Dp, id: String, w: Float = 1f) {
     val d = ExtraKeys.byId(id) ?: return
-    ExtraCell(th, 0.dp, h, d, 0, Modifier.weight(w), hold = holdOf(d, act)) { act.extraKey(d.id) }
+    // pressed down and let go with the finger (a real held key where the keys can be sent that way), else typed once when the finger lifts
+    val sent = remember { booleanArrayOf(false) }
+    ExtraCell(th, 0.dp, h, d, 0, Modifier.weight(w), hold = { dn -> if (dn) sent[0] = act.gameHold(d.id, true) else if (sent[0]) { act.gameHold(d.id, false); sent[0] = false } else act.extraKey(d.id) }) { act.extraKey(d.id) }
 }
 
 /** A WASD cluster for movement and a handful of action keys for the other hand: real key codes, so a game reads them like a hardware keyboard. */

@@ -3440,6 +3440,18 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         runCatching { startActivity(Intent(this, com.umutk.pulse.MainActivity::class.java).putExtra("start", "processes").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)) }
     }
 
+    /** The Game layout's keys go down and come up with the finger, like a hardware keyboard's: W held keeps walking. */
+    private val gameDownAt = HashMap<Int, Long>()
+    override fun gameHold(id: String, down: Boolean): Boolean {
+        val d = ExtraKeys.byId(id) ?: return false
+        if (d.code == 0 || !id.startsWith("g") || id == "gShift" || id == "gCtrl") return false
+        val c = currentInputConnection ?: return false
+        val now = SystemClock.uptimeMillis()
+        if (down) { gameDownAt[d.code] = now; c.sendKeyEvent(softKey(now, KeyEvent.ACTION_DOWN, d.code, metaNow())) }
+        else c.sendKeyEvent(softKey(gameDownAt.remove(d.code) ?: now, KeyEvent.ACTION_UP, d.code, metaNow()))
+        return true
+    }
+
     override fun extraKey(id: String) {
         val d = ExtraKeys.byId(id) ?: return
         if (id == "copy") { edit(id); return }

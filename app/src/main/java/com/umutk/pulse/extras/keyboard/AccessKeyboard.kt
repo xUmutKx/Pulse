@@ -127,6 +127,7 @@ class AccessKeyboardService : AccessibilityService() {
     private var padParams: WindowManager.LayoutParams? = null
 
     override fun onServiceConnected() {
+        KeyInject.apkPath = applicationInfo.sourceDir
         super.onServiceConnected()
         instance = this
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
@@ -327,6 +328,7 @@ class AccessKeyboardService : AccessibilityService() {
     /** A key typed: into the focused field, or into the box of the pad when there is none. */
     // no field focused (a game, a remote desktop): with Shizuku or root the keys reach the app as real key presses, otherwise the pad's own box
     private fun toApp() = AccessKeyboard.keysToApp(this) && KeyInject.can()
+    fun focusedFieldOpen(): Boolean = focusedField()?.also { runCatching { it.recycle() } } != null
     fun typeText(s: String) { if (focusedField()?.also { runCatching { it.recycle() } } != null) commitText(s) else if (toApp()) KeyInject.type(s) else AccessScratch.text += s }
     fun backspaceKey() { if (focusedField()?.also { runCatching { it.recycle() } } != null) deleteBefore() else if (toApp()) KeyInject.key(67) else AccessScratch.text = AccessScratch.text.dropLast(1) }
     fun enterKey() { if (focusedField()?.also { runCatching { it.recycle() } } != null) enter() else if (toApp()) KeyInject.key(66) else AccessScratch.text += "\n" }
@@ -809,6 +811,13 @@ private class OverlayActions(private val svc: AccessKeyboardService, private val
             val wasUsed = heldUsed.remove(id)
             modifier(id, if (!wasUsed && android.os.SystemClock.uptimeMillis() - started < 450L) (previous + 1) % 3 else previous)
         }
+    }
+    /** A Game layout key held down: with nothing focused and Shizuku/root, a real key down now and the key up when the finger lifts. */
+    override fun gameHold(id: String, down: Boolean): Boolean {
+        val d = ExtraKeys.byId(id) ?: return false
+        if (d.code == 0 || svc.focusedFieldOpen() || !(AccessKeyboard.keysToApp(svc) && KeyInject.can())) return false
+        if (down) KeyInject.down(d.code) else KeyInject.up(d.code)
+        return true
     }
     override fun extraKey(id: String) {
         if (id in setOf("ctrl", "alt", "win", "shiftm")) {

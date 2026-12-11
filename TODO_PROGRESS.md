@@ -43,9 +43,9 @@ Rule from the user: no build until the work is done. Then one build after VoxelC
 - [~] Every Win11 window see-through with x - □ (desktop windows already Mica/Aero with caption buttons; settings now open as windows)
 
 ## 4. Keyboard
-- [ ] Landscape/tablet layout; suggestion bar 4 on phones / 8 on tablets
+- [x] Landscape/tablet layout; suggestion bar 4 on phones / 8 on tablets
 - [x] Button to hide the side panels
-- [ ] Floating keyboard: keys really press, WASD for games
+- [x] Floating keyboard: keys really press, WASD for games (held keys via own key server over Shizuku/root; IME sends down/up)
 - [x] ° removes the space before it (28°), also with the number still open and several spaces
 - [ ] Landscape camera cut-out black and even on both sides
 

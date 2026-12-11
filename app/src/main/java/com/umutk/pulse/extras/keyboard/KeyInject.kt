@@ -50,4 +50,41 @@ object KeyInject {
         }
     }
     fun key(code: Int) = line("input keyevent $code")
+
+    // ---- held keys: a key server of our own (app_process as the shell user) that sends the down and the up apart -------------------------------
+    /** The app's own APK, the key server's class path (set when the floating keyboard's service starts). */
+    @Volatile var apkPath: String? = null
+    @Volatile private var srv: Process? = null
+    @Volatile private var srvFailed = false
+    private val held = java.util.concurrent.ConcurrentHashMap<Int, Boolean>()
+
+    private fun server(): Process? {
+        srv?.let { p -> if (runCatching { p.exitValue(); false }.getOrDefault(true)) return p }
+        if (srvFailed) return null
+        val apk = apkPath ?: return null.also { srvFailed = true }
+        srv = runCatching {
+            val p = if (Shell.shizukuOk()) rikka.shizuku.Shizuku.newProcess(arrayOf("sh"), null, null) else ProcessBuilder("su").redirectErrorStream(true).start()
+            p.outputStream.write("CLASSPATH='$apk' exec app_process /system/bin com.umutk.pulse.extras.keyboard.KeyServer\n".toByteArray()); p.outputStream.flush()
+            Thread { runCatching { val b = ByteArray(512); val i = p.inputStream; while (i.read(b) >= 0) { } } }.apply { isDaemon = true }.start()
+            p
+        }.getOrNull()
+        if (srv == null) srvFailed = true
+        return srv
+    }
+
+    /** A key pressed down (and kept down until [up]); without the server the press repeats about 12 times a second while it is held. */
+    fun down(code: Int, meta: Int = 0) {
+        if (held.put(code, true) == true) return
+        pool.execute {
+            val ok = runCatching { server()!!.outputStream.apply { write("d $code $meta\n".toByteArray()); flush() } }.isSuccess
+            if (!ok) {
+                srv = null; srvFailed = true
+                Thread { while (held[code] == true) { line("input keyevent $code"); Thread.sleep(85) } }.apply { isDaemon = true }.start()
+            }
+        }
+    }
+    fun up(code: Int, meta: Int = 0) {
+        if (held.remove(code) == null) return
+        pool.execute { if (!srvFailed) runCatching { server()?.outputStream?.apply { write("u $code $meta\n".toByteArray()); flush() } } }
+    }
 }

@@ -209,6 +209,8 @@ interface KbActions {
     fun moveLine(delta: Int) {}
     /** A modifier key (Ctrl, Alt, Win, Shift of the extra row) was pressed or let go: held down while another key is pressed it works as on a real keyboard. */
     fun modHold(id: String, down: Boolean) {}
+    /** A key of the Game layout pressed ([down]) or let go: true when it was sent as a held key (then no tap follows). */
+    fun gameHold(id: String, down: Boolean): Boolean = false
     fun quickDeleteStart()
     fun quickDelete(chars: Int)
     fun quickDeleteEnd(apply: Boolean)

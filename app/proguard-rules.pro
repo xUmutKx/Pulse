@@ -103,3 +103,6 @@
 -keep class com.google.android.gms.tasks.Tasks { *; }
 -keep class com.google.android.gms.tasks.Task { *; }
 -dontwarn com.google.mlkit.nl.**
+
+# the floating keyboard's key server, started by name through app_process as the shell user
+-keep class com.umutk.pulse.extras.keyboard.KeyServer { public static void main(java.lang.String[]); }
