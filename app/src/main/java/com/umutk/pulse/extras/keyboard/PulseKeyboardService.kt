@@ -1075,7 +1075,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     /** The room left at the sides (the camera's cut-out sideways) and under the keys takes the keyboard's own colour instead of showing through. */
     internal fun paintRoot(bg: Int?) {
         // sideways, the camera's strips at the left and the right are pure black (the same width at both sides), the rest the keyboard's colour
-        kbRoot?.let { r -> if (bg == null) r.background = null else if ((r.background as? SideStripes)?.color != bg) r.background = SideStripes(bg, r) }
+        kbRoot?.let { r -> val col = bg ?: android.graphics.Color.TRANSPARENT; if ((r.background as? SideStripes)?.color != col) r.background = SideStripes(col, r) }
         // the system's own strip under the keys (the navigation bar of the keyboard's window) takes the board's colour too, fully opaque: in AMOLED it is pure black,
         // not the grey scrim the system lays over a see-through bar
         if (bg != null && bg != lastNavPaint) runCatching {
@@ -4285,7 +4285,7 @@ private class SideStripes(val color: Int, private val v: android.view.View) : an
     private val p = android.graphics.Paint()
     override fun draw(canvas: android.graphics.Canvas) {
         val b = bounds
-        p.color = color; canvas.drawRect(b, p)
+        if (android.graphics.Color.alpha(color) > 0) { p.color = color; canvas.drawRect(b, p) }
         val l = v.paddingLeft; val r = v.paddingRight
         if (l > 0 || r > 0) {
             p.color = android.graphics.Color.BLACK
@@ -4295,5 +4295,5 @@ private class SideStripes(val color: Int, private val v: android.view.View) : an
     }
     override fun setAlpha(alpha: Int) {}
     override fun setColorFilter(cf: android.graphics.ColorFilter?) {}
-    @Deprecated("Deprecated in Java") override fun getOpacity() = android.graphics.PixelFormat.OPAQUE
+    @Deprecated("Deprecated in Java") override fun getOpacity() = if (android.graphics.Color.alpha(color) == 255) android.graphics.PixelFormat.OPAQUE else android.graphics.PixelFormat.TRANSLUCENT
 }
