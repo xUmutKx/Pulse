@@ -32,7 +32,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -43,7 +42,7 @@ import com.umutk.pulse.tr
 private val T_GREEN = Color(0xFF33FF33)
 private val T_DIM = Color(0xFF1F9E1F)
 private val T_BG = Color.Black
-private val T_MONO = FontFamily.Monospace
+private val T_MONO get() = com.umutk.pulse.features.TermMono
 
 /** The launcher as a terminal: black ground, green monospace text, the apps as lines of a shell, and the apps list as a prompt that launches what is typed. */
 class TerminalLauncherLook : LauncherLook {

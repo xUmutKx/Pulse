@@ -122,9 +122,9 @@ private fun DashFaceBody(ctx: Context, ink: Color, tick: Long, lines: Boolean) {
             Text(cur?.let { it.title ?: it.path.substringAfterLast('/') } ?: tr("Nothing playing", "Çalan bir şey yok"), color = fg, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(cur?.shownArtist().orEmpty(), color = fg.copy(alpha = .7f), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(40.dp).clickable { engine.previous() }, contentAlignment = Alignment.Center) { PIcon("back", fg, 24.dp) }
-                Box(Modifier.size(48.dp).clip(RoundedCornerShape(24.dp)).background(fg.copy(alpha = .18f)).clickable { engine.togglePlayPause() }, contentAlignment = Alignment.Center) { PIcon(if (st.isPlaying) "pause" else "play", fg, 26.dp) }
-                Box(Modifier.size(40.dp).clickable { engine.next() }, contentAlignment = Alignment.Center) { PIcon("chevron", fg, 24.dp) }
+                Box(Modifier.size(40.dp).clickable { engine.previous() }, contentAlignment = Alignment.Center) { TransportGlyph("prev", fg, 24.dp) }
+                Box(Modifier.size(48.dp).clip(RoundedCornerShape(24.dp)).background(fg.copy(alpha = .18f)).clickable { engine.togglePlayPause() }, contentAlignment = Alignment.Center) { TransportGlyph(if (st.isPlaying) "pause" else "play", fg, 26.dp) }
+                Box(Modifier.size(40.dp).clickable { engine.next() }, contentAlignment = Alignment.Center) { TransportGlyph("next", fg, 24.dp) }
             }
         }
     }

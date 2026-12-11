@@ -559,9 +559,9 @@ private fun MusicFace(ctx: Context, ink: Color) {
         Text(cur?.let { it.title ?: it.path.substringAfterLast('/') } ?: tr("Nothing playing", "Çalan bir şey yok"), color = ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(top = 12.dp))
         Text(cur?.shownArtist().orEmpty(), color = ink.copy(alpha = .7f), fontSize = 15.sp, maxLines = 1)
         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(22.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(44.dp).clickable { engine.previous() }, contentAlignment = Alignment.Center) { PIcon("back", ink, 28.dp) }
-            Box(Modifier.size(54.dp).clip(RoundedCornerShape(27.dp)).background(ink.copy(alpha = .18f)).clickable { engine.togglePlayPause() }, contentAlignment = Alignment.Center) { PIcon(if (st.isPlaying) "pause" else "play", ink, 30.dp) }
-            Box(Modifier.size(44.dp).clickable { engine.next() }, contentAlignment = Alignment.Center) { PIcon("chevron", ink, 28.dp) }
+            Box(Modifier.size(44.dp).clickable { engine.previous() }, contentAlignment = Alignment.Center) { TransportGlyph("prev", Color.White, 28.dp) }
+            Box(Modifier.size(54.dp).clip(RoundedCornerShape(27.dp)).background(ink.copy(alpha = .18f)).clickable { engine.togglePlayPause() }, contentAlignment = Alignment.Center) { TransportGlyph(if (st.isPlaying) "pause" else "play", Color.White, 30.dp) }
+            Box(Modifier.size(44.dp).clickable { engine.next() }, contentAlignment = Alignment.Center) { TransportGlyph("next", Color.White, 28.dp) }
         }
     }
 }
@@ -805,10 +805,8 @@ private fun PaletteRow(count: Int, picked: Int, onPick: (Int) -> Unit, tile: @Co
 internal fun NeofetchFace(ctx: Context, tick: Long) {
     // the card is read off the main thread (it counts the installed apps): the cover keeps drawing while it is made
     val card by androidx.compose.runtime.produceState<Pair<List<String>, List<List<NfSeg>>>>(emptyList<String>() to emptyList(), tick / 30) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { NeofetchText.columns(ctx) }.getOrDefault(emptyList<String>() to emptyList()) } }
-    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).padding(10.dp), contentAlignment = Alignment.Center) {
-        // the card is as wide as its logo, the gap and its longest line (about 80 characters): the letters are as large as that allows (a fixed share cut the lines at the right)
-        val chars = (card.first.maxOfOrNull { it.length } ?: 36) + 3 + (card.second.maxOfOrNull { line -> line.sumOf { it.text.length } } ?: 44)
-        val fs = (maxWidth.value / (chars * 0.64f)).coerceIn(2.2f, 13f)
-        NeofetchCard(card.first, card.second, fs)
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(Color.Black).padding(10.dp), contentAlignment = Alignment.Center) {
+        // the card measures itself and makes its letters as large as the page allows (side by side lying down, the logo above the lines standing up)
+        NeofetchCard(card.first, card.second, 15f)
     }
 }
