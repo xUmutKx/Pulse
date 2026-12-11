@@ -4,6 +4,7 @@ Work continues from this file. `[x]` = done in code (not compiled or tried on th
 The older task list is in `docs/PROGRESS.md` (kept as it was).
 
 Rule from the user: no build until the work is done. Then one build after VoxelCraft, then another build plus a Kotlin check.
+Build 1 (48718635515) failed: Supernova homeClosed (fixed). Build 2 + Kotlin check dispatched; the check found 23 app errors (fixed in ca7c47016), check re-run.
 
 ## 1. Files
 - [x] Home: no black tint in light Material You / One UI / ColorOS (black only for dark Material or AMOLED)
@@ -32,7 +33,14 @@ Rule from the user: no build until the work is done. Then one build after VoxelC
 ## 2. Mini games and VoxelCraft
 - [x] Delete 294 mini games (shelf, descriptions, covers; a DELETED set keeps them out even where the page knows them)
 - [x] Voxel fixes (ONARIM 1-10): drops, villager jobs + trade, doors, joystick lock, rcar crash, roads 90°, UV inset, seagrass water (no hanging water cubes, surface over plants; screenshot checked)
-- [ ] Nether / End / Aether, mobs, mods (91-point roadmap)
+- [~] Nether / End / Aether, mobs, mods (91-point roadmap; full text in the session scratchpad voxel_roadmap.txt). Done so far:
+  - [x] #20 Jade look box (block, tool, dig %, mob health)
+  - [x] #25 inventory sort (id / name / count)
+  - [x] #37 third-person camera behind / front, wall collision, player body (F5 or Settings)
+  - [x] #43 eating crumbs · #45 wind sway on plants · #46 water waves · #47 death tip-over + smoke · #48 block pop-in
+  - [x] #49 screen shake (explosions, falls) · #50 sprint + FOV kick · #51 corner AO (already there) · #52 dusk/dawn sky
+  - [x] #53 crack stages (already there) · #54 turquoise underwater fog · #55 deep cave darkening · #57 glowing ores
+  - [ ] the rest: seasons, piglin, ghast, shulker, creeper, minecart/rails, quarry, EMC, isometric view, smart moving, sword block, chest lid
 
 ## 3. Launcher
 - [~] App drawer and moving apps inside folders do not work (drag code looks right; needs the device)
