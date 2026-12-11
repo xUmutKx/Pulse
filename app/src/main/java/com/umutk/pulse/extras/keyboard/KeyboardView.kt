@@ -2348,33 +2348,23 @@ private fun EmojiPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.
                 val page = EMOJI_ORDER[pg]
                 if (page == 11) { SymbolPage(th, act, st, fams, g, sub) { sub = it }; return@HorizontalPager }
                 if (page == 12) { GifGrid(th, act); return@HorizontalPager }
-                // the recent page: exactly five full rows, and a kaomoji or a preset of several signs takes as many cells as it needs (never cut)
+                // the recent page: exactly five full rows, one cell each (a long kaomoji is written smaller in its cell instead of taking the room of three);
+                // what cannot be seen (an invisible sign, an emoji this phone has no picture for) is left out, and when there are fewer recent ones than cells
+                // the rows are filled with the first smileys, so no row is short or empty
                 if (page == 0) {
-                    val rec = shownRecents.map { e -> all.firstOrNull { it.e == e } ?: EmojiItem(e, if (graphemes(e) > 1) 10 else 0, "") }
                     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
                         val cols = (maxWidth / 44.dp).toInt().coerceAtLeast(4)
                         val cellW = maxWidth / cols
                         val cellH = maxHeight / 5
-                        // rows are packed: a wide one that does not fit the rest of a row waits, and the next ones that fit fill the gap;
-                        // a row nothing more fits in is closed by widening its last cell, so all five rows end at the right edge
-                        val packed = remember(rec, cols, cellW) {
-                            fun need(e: EmojiItem) = (if (e.group >= 10 || graphemes(e.e) > 1) kotlin.math.ceil((graphemes(e.e) * 9f + 16f) / cellW.value).toInt() else 1).coerceIn(1, cols)
-                            val left = rec.toMutableList(); val out = ArrayList<Pair<EmojiItem, Int>>()
-                            var row = 0
-                            while (left.isNotEmpty() && row < 5) {
-                                var room = cols
-                                while (room > 0) {
-                                    val i = left.indexOfFirst { need(it) <= room }
-                                    if (i < 0) break
-                                    val e = left.removeAt(i); out += e to need(e); room -= need(e)
-                                }
-                                if (room > 0 && out.isNotEmpty()) { val (e, n) = out.last(); out[out.size - 1] = e to (n + room) }
-                                row++
-                            }
-                            out
+                        val cells = cols * 5
+                        val shownCells = remember(shownRecents, all, cols) {
+                            val rec = shownRecents.filter { emojiVisible(it) }.distinctBy { it.replace("\uFE0F", "") }
+                                .map { e -> all.firstOrNull { it.e == e } ?: EmojiItem(e, if (graphemes(e) > 1) 10 else 0, "") }
+                            val fill = if (rec.size < cells) all.filter { it.group == 0 && rec.none { r -> r.e == it.e } }.take(cells - rec.size) else emptyList()
+                            (rec + fill).take(cells)
                         }
                         LazyVerticalGrid(GridCells.Fixed(cols), Modifier.fillMaxSize(), userScrollEnabled = false) {
-                            items(packed.size, span = { i -> androidx.compose.foundation.lazy.grid.GridItemSpan(packed[i].second) }) { i -> EmojiCell(packed[i].first, th, act, cellH = cellH) }
+                            items(shownCells) { e -> EmojiCell(e, th, act, cellH = cellH, cellW = cellW) }
                         }
                     }
                     return@HorizontalPager
@@ -2588,17 +2578,28 @@ private fun SymbolPage(th: KbTheme, act: KbActions, st: KbState, fams: List<Keyb
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun EmojiCell(it: EmojiItem, th: KbTheme, act: KbActions, tones: Boolean = false, onTones: (String) -> Unit = {}, cellH: androidx.compose.ui.unit.Dp = 44.dp) {
+private fun EmojiCell(it: EmojiItem, th: KbTheme, act: KbActions, tones: Boolean = false, onTones: (String) -> Unit = {}, cellH: androidx.compose.ui.unit.Dp = 44.dp, cellW: androidx.compose.ui.unit.Dp? = null) {
     val kao = it.group == 10 || graphemes(it.e) > 1
     val ctx = LocalContext.current
     // the tone chosen for this emoji before is the one shown (not on the recent page, which keeps what was sent)
     val shown = if (tones && !kao) EmojiTone.shown(ctx, it.e) else it.e
     val canTone = tones && !kao && EmojiTone.supports(it.e)
     Box(Modifier.height(cellH).combinedClickable(onLongClick = if (canTone) ({ onTones(it.e) }) else null, onClick = { act.emoji(shown) }), contentAlignment = Alignment.Center) {
-        Text(shown, fontSize = if (kao) 15.sp else 26.sp, color = th.text, maxLines = 1, overflow = TextOverflow.Clip)
+        // in a cell of its own (the recent page) a long kaomoji is written small enough to fit the cell, and cut with an ellipsis past the smallest size
+        val kaoSize = if (kao && cellW != null) (cellW.value * 1.7f / graphemes(shown).coerceAtLeast(1)).coerceIn(7f, 15f) else 15f
+        Text(shown, fontSize = if (kao) kaoSize.sp else 26.sp, color = th.text, maxLines = 1, softWrap = false,
+            overflow = if (cellW != null) TextOverflow.Ellipsis else TextOverflow.Clip, modifier = if (cellW != null) Modifier.padding(horizontal = 2.dp) else Modifier)
         // skin tones: a small dot says that holding the emoji shows its variants
         if (canTone) Box(Modifier.align(Alignment.BottomEnd).padding(end = 6.dp, bottom = 3.dp).size(4.dp).clip(RoundedCornerShape(50)).background(th.sub))
     }
+}
+
+/** A recent item that shows something: not only invisible signs (the emoji page's blank space), and an emoji this phone's font can draw. */
+private fun emojiVisible(e: String): Boolean {
+    val seen = e.filter { ch -> ch != '\u3164' && ch != '\uFE0F' && !ch.isWhitespace() && Character.getType(ch) != Character.FORMAT.toInt() }
+    if (seen.isEmpty()) return false
+    if (graphemes(e) > 1 || android.os.Build.VERSION.SDK_INT < 23) return true
+    return runCatching { android.graphics.Paint().hasGlyph(e) }.getOrDefault(true)
 }
 
 /** How many signs a person sees in [s] (an emoji with its tone or a family counts once). */

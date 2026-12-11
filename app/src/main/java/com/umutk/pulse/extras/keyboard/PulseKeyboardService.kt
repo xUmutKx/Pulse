@@ -3457,7 +3457,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         c.commitText(e, 1)
         // pictures (block shading, multi-line art) are not kept in the recent emoji: they show as broken dots there
         if (!isArt(e)) {
-            st.recents = (listOf(e) + st.recents.filter { it != e }).take(30)
+            st.recents = (listOf(e) + st.recents.filter { it != e }).take(60)
             getSharedPreferences("pulse_keyboard", Context.MODE_PRIVATE).edit().putString("recents", st.recents.joinToString("\n")).apply()
         }
         lastWasSpace = false
