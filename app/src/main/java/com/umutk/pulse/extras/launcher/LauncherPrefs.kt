@@ -314,7 +314,7 @@ object LauncherPrefs {
         val tab = c.resources.configuration.smallestScreenWidthDp >= 600
         deskColsPort = p.getProperty("deskColsPort")?.toIntOrNull()?.coerceIn(2, 16) ?: if (tab) 6 else 4; deskRowsPort = p.getProperty("deskRowsPort")?.toIntOrNull()?.coerceIn(2, 24) ?: if (tab) 12 else 8
         deskColsLand = p.getProperty("deskColsLand")?.toIntOrNull()?.coerceIn(2, 24) ?: if (tab) 16 else 8; deskRowsLand = p.getProperty("deskRowsLand")?.toIntOrNull()?.coerceIn(2, 16) ?: if (tab) 8 else 4
-        glassStyle = p.getProperty("glassStyle")?.takeIf { it in setOf("pulse", "dark", "soft", "clear", "material") } ?: "pulse"; matTone = p.getProperty("matTone")?.toIntOrNull()?.coerceIn(-100, 100) ?: 0; matClear = p.getProperty("matClear")?.toIntOrNull()?.coerceIn(0, 90) ?: 45; blurAll = p.getProperty("blurAll") != "false"; blurAmt = p.getProperty("blurAmt")?.toIntOrNull()?.coerceIn(6, 60) ?: 30
+        glassStyle = p.getProperty("glassStyle")?.takeIf { it in setOf("pulse", "dark", "soft", "clear", "material") } ?: "pulse"; matTone = p.getProperty("matTone")?.toIntOrNull()?.coerceIn(-100, 100) ?: 0; matClear = p.getProperty("matClear")?.toIntOrNull()?.coerceIn(0, 90) ?: 45; blurAll = p.getProperty("blurAll") != "false"; blurAmt = p.getProperty("blurAmt")?.toIntOrNull()?.coerceIn(0, 60) ?: 30
         bootEvery = p.getProperty("bootEvery") == "true"
         taskbarAutoHide = p.getProperty("taskbarAutoHide") == "true"
         iconSpace = p.getProperty("iconSpace2")?.toIntOrNull()?.coerceIn(60, 160) ?: 110

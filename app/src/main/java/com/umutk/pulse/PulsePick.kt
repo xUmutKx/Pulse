@@ -293,7 +293,7 @@ private fun places(ctx: Context): List<PickPlace> {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun PickerBody(mode: String, mimes: List<String>, suggested: String, onCancel: () -> Unit, onPicked: (List<File>) -> Unit) {
+internal fun PickerBody(mode: String, mimes: List<String>, suggested: String, onCancel: () -> Unit, onPicked: (List<File>) -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val sp = remember { ctx.getSharedPreferences("pulse_pick", Context.MODE_PRIVATE) }
     var top by remember { mutableStateOf(Environment.getExternalStorageDirectory()) }

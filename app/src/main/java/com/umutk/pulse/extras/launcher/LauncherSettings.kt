@@ -384,7 +384,7 @@ private fun LauncherSettingsPages(back: () -> Unit, fromLauncher: Boolean, start
             }
             if (cur.id in setOf("win11", "win10", "win10black", "win7", "xp", "win95")) SwitchLine("eyeOff", tr("Automatically hide the taskbar", "Görev çubuğunu otomatik gizle"), LauncherPrefs.taskbarAutoHide) { LauncherPrefs.taskbarAutoHide = it; LauncherSession.taskbarPeek = false; save() }
             SwitchLine("window", tr("Extra blur: flyouts and the taskbar show the desktop picture blurred behind them, in every Windows look", "Ekstra bulanıklık: açılır paneller ve görev çubuğu, masaüstü resmini bulanık gösterir (her Windows görünümünde)"), LauncherPrefs.blurAll) { LauncherPrefs.blurAll = it; save() }
-            if (LauncherPrefs.blurAll) SliderRow("${tr("Blur", "Bulanıklık")}: ${LauncherPrefs.blurAmt}", LauncherPrefs.blurAmt.toFloat(), 6f..60f) { LauncherPrefs.blurAmt = it.roundToInt(); save() }
+            if (LauncherPrefs.blurAll) SliderRow("${tr("Blur", "Bulanıklık")}: ${LauncherPrefs.blurAmt}", LauncherPrefs.blurAmt.toFloat(), 0f..60f) { LauncherPrefs.blurAmt = it.roundToInt(); save() }
             SliderRow("${tr("Space between icons", "Simgeler arası boşluk")}: ${LauncherPrefs.iconSpace}%", LauncherPrefs.iconSpace.toFloat(), 60f..160f) { LauncherPrefs.iconSpace = it.roundToInt(); save() }
             SliderRow("${tr("Label size", "Ad yazısı boyutu")}: ${LauncherPrefs.labelScale}%", LauncherPrefs.labelScale.toFloat(), 60f..160f) { LauncherPrefs.labelScale = it.roundToInt(); save() }
             SwitchLine("sort", tr("Apps list A-Z with a letter strip", "Uygulama listesi A-Z, kenarda harf şeridi"), LauncherPrefs.drawerAz) { LauncherPrefs.drawerAz = it; save() }

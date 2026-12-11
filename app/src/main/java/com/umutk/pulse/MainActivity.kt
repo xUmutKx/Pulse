@@ -345,7 +345,9 @@ private fun Root() = LookHost(transparent = FilesGlass.on) { th ->
     // Windows 11 with the whole-app scope: the picture is the app background, blurred and tinted blue; the panels sit on top
     val pic = if (th.id == "win11" && com.umutk.pulse.features.Backdrop.mode != "off") com.umutk.pulse.features.Backdrop.image else null
     // landscape notch / cutout: the shells pad the top and bottom bars only, so the sides are kept clear here
-    Surface(Modifier.fillMaxSize().displayCutoutPadding(), color = if (pic != null || FilesGlass.on) androidx.compose.ui.graphics.Color.Transparent else th.bg) {
+    // the strip the cut-out padding leaves (at the top upright, at the side turned) is the page's own colour, not the window's: it read as a separate band
+    val strip = if (pic == null && !FilesGlass.on) th.bg else null
+    Surface(Modifier.fillMaxSize().drawBehind { strip?.let { drawRect(it) } }.displayCutoutPadding(), color = if (pic != null || FilesGlass.on) androidx.compose.ui.graphics.Color.Transparent else th.bg) {
         if (pic != null) {
             // drawn with the crop from the background editor (position and zoom)
             // the blurred copy is rendered once (off the main thread) when the choice changes; here it is only drawn
@@ -449,10 +451,12 @@ private fun FilesRoot() = LookHost(transparent = FilesGlass.on) { th ->
     androidx.activity.compose.BackHandler { back() }
     // Windows 11: the picture chosen in Pulse's own backdrop setting is drawn behind the Files window (same as the Pulse app)
     val pic = if (th.id == "win11" && com.umutk.pulse.features.Backdrop.mode != "off") com.umutk.pulse.features.Backdrop.image else null
-    // sideways the strip beside the camera is plain black (the page's colour, a blue one included, stops at the cut-out); the glass looks keep it see-through
-    val camStrip = pic == null && !FilesGlass.on &&
-        androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-    Surface(Modifier.fillMaxSize().drawBehind { if (camStrip) drawRect(androidx.compose.ui.graphics.Color.Black) }.displayCutoutPadding(), color = if (pic != null || FilesGlass.on) androidx.compose.ui.graphics.Color.Transparent else th.bg) {
+    // sideways the strip beside the camera is plain black (the page's colour, a blue one included, stops at the cut-out); upright the strip at the top is the
+    // page's own colour (pure black in a dark Material look, as the page), never a band of its own; the glass looks keep it see-through
+    val land = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    val camStrip = if (pic != null || FilesGlass.on) null
+        else if (land || (th.material && th.dark)) androidx.compose.ui.graphics.Color.Black else th.bg
+    Surface(Modifier.fillMaxSize().drawBehind { camStrip?.let { drawRect(it) } }.displayCutoutPadding(), color = if (pic != null || FilesGlass.on) androidx.compose.ui.graphics.Color.Transparent else th.bg) {
         if (pic != null) {
             com.umutk.pulse.features.BackdropLayer(pic, th.bg)
         }

@@ -5,12 +5,16 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.core.content.FileProvider
 import java.io.File
 
 /**
- * Pulse Files as the file picker of other apps ("choose a file" to upload or attach): the same Files page, and a tap on a file hands it back.
+ * Pulse Files as the file picker of other apps ("choose a file" to upload or attach): Pulse's own picker screen in the Files look, and a tap on a file hands it back.
  * Android shows it beside its own picker; "Always" makes it the one that opens.
  */
 class FilePickActivity : ComponentActivity() {
@@ -22,16 +26,24 @@ class FilePickActivity : ComponentActivity() {
         val look = com.umutk.pulse.features.FilesLook.theme
         val night = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
         paintWindow(look == "amoled" || Look.mode == "dark" || (Look.mode != "light" && night), look == "amoled", Themes.firstOrNull { it.id == look })
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+        val many = intent?.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false) == true
+        // the kinds the app asks for: the list it gives (EXTRA_MIME_TYPES), else the one type of the request
+        val mimes = (intent?.getStringArrayExtra(Intent.EXTRA_MIME_TYPES)?.toList()?.takeIf { it.isNotEmpty() } ?: listOfNotNull(intent?.type))
+            .filter { it.isNotBlank() && it != "*/*" }
+        // another app asking for a file gets Pulse's own picker screen (the one Pulse's tools use): it opened on the Files home before,
+        // which could not hand a file back and closed itself
         setContent {
-            LookHost(transparent = false, lookId = look.takeIf { it != "app" }) {
-                CompositionLocalProvider(
-                    com.umutk.pulse.features.LocalFilePick provides { f: File -> deliver(f) },
-                    // an app that takes several files: a long press starts a selection and the check sends them all
-                    com.umutk.pulse.features.LocalFilePickMany provides (if (intent?.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false) == true) { l: List<File> -> deliverAll(l) } else { l: List<File> -> l.firstOrNull()?.let { deliver(it) } }),
-                    com.umutk.pulse.features.LocalPickAny provides true,
-                    // the kinds the app asks for: the list it gives (EXTRA_MIME_TYPES), else the one type of the request
-                    com.umutk.pulse.features.LocalPickMime provides (intent?.getStringArrayExtra(Intent.EXTRA_MIME_TYPES)?.takeIf { it.isNotEmpty() }?.joinToString(",") ?: intent?.type),
-                ) { com.umutk.pulse.features.FilesPage() }
+            LookHost(transparent = false, lookId = look.takeIf { it != "app" }) { th ->
+                androidx.compose.foundation.layout.Box(
+                    androidx.compose.ui.Modifier.fillMaxSize().background(th.bg).statusBarsPadding().navigationBarsPadding().displayCutoutPadding()
+                ) {
+                    PickerBody(if (many) "multi" else "open", mimes, "", onCancel = { cancel() }) { files ->
+                        val real = files.filter { it.isFile }
+                        if (real.isEmpty()) return@PickerBody
+                        if (many) deliverAll(real) else deliver(real[0])
+                    }
+                }
             }
         }
     }
