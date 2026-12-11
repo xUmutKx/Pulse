@@ -72,3 +72,5 @@ Looks: Windows 95, XP, 7, 10, 11, Material, AMOLED (+ One UI, ColorOS where they
 - `FilesActivity` must not depend on process-global `Look`/`Cfg`/`Opt`; use its own provider.
 - Concurrent agents can drop spaces in `AndroidManifest.xml`: validate with `python3 -I -c "import xml.dom.minidom as m; m.parse(path)"`.
 - A translucent launch theme can make a launcher open an activity "behind"; keep launch themes opaque unless the look is Win11.
+- VoxelCraft lives in `extras/src/voxelcraft/` (voxel.js + textures), not in `assets/mega`. After changing it run `python3 -I scripts/voxelpack.py`
+  and put the printed size and SHA-256 into the "voxelcraft" entry of `HdWalls.fallback` (InlinePack.kt), or the download is refused.
