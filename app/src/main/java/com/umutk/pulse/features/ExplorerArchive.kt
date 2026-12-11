@@ -1562,8 +1562,10 @@ private fun FilesPickRow(k: String, title: String, opts: List<String>, sel: Int,
     if (open) WinAlert(onDismissRequest = { open = false }, title = { Text(title) },
         text = { val sc = rememberScrollState(); Column(Modifier.heightIn(max = 420.dp).then(if (thumb != null) Modifier.fadingEdges(sc, true) else Modifier).verticalScroll(sc)) {
             opts.forEachIndexed { i, n ->
-                Row(Modifier.fillMaxWidth().clickable { onPick(i); open = false }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    androidx.compose.material3.RadioButton(sel == i, null)
+                // the look's own radio and a soft accent band on the chosen row (the stock Material radio kept its own colours in every look)
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (sel == i) Look.accent.copy(alpha = .14f) else androidx.compose.ui.graphics.Color.Transparent)
+                    .clickable { onPick(i); open = false }.padding(horizontal = 6.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    com.umutk.pulse.PRadio(sel == i) { onPick(i); open = false }
                     Spacer(Modifier.width(10.dp))
                     thumb?.let { it(i); Spacer(Modifier.width(10.dp)) }
                     Text(n, color = T.text, fontSize = 14.sp)

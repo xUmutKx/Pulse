@@ -13,7 +13,7 @@ Rule from the user: no build until the work is done. Then one build after VoxelC
 - [x] Recycle Bin black screen: open it as a tab inside Files (drawer Trash row → tab "bin")
 - [x] Browser ⋮ menu: Show/Hide hidden files
 - [~] Animations (tab switch done): tab switch, folder open, list items
-- [ ] Theme picker screen colours in every look
+- [x] Theme picker screen colours in every look
 - [x] Landscape: no preview, and the empty row with only ⋮ at the top right
 - [x] Column view: back arrow at the top, long-press selection, ⋮ menu; column view in settings
 - [x] Deleting many files is slow → delete them together, fast
