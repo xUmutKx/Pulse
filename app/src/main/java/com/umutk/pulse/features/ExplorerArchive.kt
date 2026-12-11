@@ -642,9 +642,7 @@ private fun shortName(f: File): String = baseName(f).let { if (it.length > 14) i
 
 internal fun archiveMenu(f: File): List<Triple<String, String, String>> = listOf(
     Triple(tr("Open archive", "Arşivi aç"), "zip", "open"),
-    Triple(tr("Extract here", "Buraya çıkar"), "extract", "here"),
-    Triple(tr("Extract to ${shortName(f)}/", "${shortName(f)}/ içine çıkar"), "folder", "named"),
-    Triple(tr("Extract to…", "Şuraya çıkar…"), "openWith", "pick"),
+    Triple(tr("Extract to ${shortName(f)}/", "${shortName(f)}/ içine çıkar"), "extract", "named"),
     Triple(tr("Add to archive…", "Arşive ekle…"), "zip", "add"),
     Triple(tr("Archive info", "Arşiv bilgisi"), "info", "info"),
 )
@@ -826,9 +824,6 @@ private fun ExtractOptionsDialog(files: List<File>, onClose: () -> Unit, onNote:
                         PButton(tr("Extract into its own folder", "Kendi klasörüne çıkar"), Modifier.fillMaxWidth()) {
                             val archive = archives.first()
                             startExtract(uniqueFile(archive.parentFile ?: File("."), baseName(archive)), false)
-                        }
-                        PButton(tr("Extract here", "Buraya çıkar"), Modifier.fillMaxWidth()) {
-                            startExtract(archives.first().parentFile ?: File("."), false)
                         }
                     } else {
                         PButton(tr("Extract all into separate folders", "Tümünü ayrı klasörlere çıkar"), Modifier.fillMaxWidth()) {

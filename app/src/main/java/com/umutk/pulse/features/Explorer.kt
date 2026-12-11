@@ -918,17 +918,13 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     }
     @Composable
     fun ArchiveExtractMenuItems(archives: List<File>, deletePolicy: ArchiveDeletePolicy, onDeletePolicy: (ArchiveDeletePolicy) -> Unit, onAction: (String) -> Unit) {
-        ThemedMenuItem(tr("Compress", "Sıkıştır"), { onAction("compress") }, iconKey = "zip")
+        // one archive is not compressed again; several picked archives can be packed together
+        if (archives.size != 1) ThemedMenuItem(tr("Compress", "Sıkıştır"), { onAction("compress") }, iconKey = "zip")
         if (archives.size == 1) {
             val archive = archives.single()
             ThemedMenuItem(tr("Open archive", "Arşivi aç"), { onAction("open") }, iconKey = "zip")
-            ThemedMenuItem(tr("Extract here", "Buraya çıkar"), { onAction("here") }, iconKey = "extract")
-            ThemedMenuItem(
-                tr("Extract to ${archive.nameWithoutExtension}/", "${archive.nameWithoutExtension}/ içine çıkar"),
-                { onAction("named") },
-                iconKey = "folder",
-            )
-            ThemedMenuItem(tr("Extract to…", "Şuraya çıkar…"), { onAction("pick") }, iconKey = "openWith")
+            // one Extract: into a folder named after the archive
+            ThemedMenuItem(tr("Extract to ${archive.nameWithoutExtension}/", "${archive.nameWithoutExtension}/ içine çıkar"), { onAction("named") }, iconKey = "extract")
         } else {
             ThemedMenuItem(tr("Choose destination for separate folders…", "Ayrı klasörler için hedef seç…"), { onAction("pick") }, iconKey = "openWith")
         }
@@ -1606,7 +1602,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                                 },
                             )
                         } else ThemedMenuItem("Compress", { archiveOpen = false; zipAsk = listOf(f) }, iconKey = "zip")
-                        if (f.isFile && !isFirstPart(f)) ThemedMenuItem(tr("Split into parts", "Parçalara böl"), { archiveOpen = false; splitAsk = f }, iconKey = "cut")
+                        // an archive has Split in its own entries already
+                        if (f.isFile && !isFirstPart(f) && !isArchiveFile(f)) ThemedMenuItem(tr("Split into parts", "Parçalara böl"), { archiveOpen = false; splitAsk = f }, iconKey = "cut")
                         if (isFirstPart(f)) {
                             ThemedMenuItem(tr("Join parts", "Parçaları birleştir"), { archiveOpen = false; scope.launch { note = withContext(Dispatchers.IO) { joinParts(f) }; refresh++ } }, iconKey = "zip")
                         }
