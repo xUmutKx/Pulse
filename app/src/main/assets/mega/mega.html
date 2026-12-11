@@ -40032,7 +40032,7 @@ const Voxel={
    if(k==="tex"){const L=["modern","classic"].concat(localStorage.getItem("vxPackAtlas")?["pack"]:[]),m=this.texMode();localStorage.setItem("vxTexMode",L[(L.indexOf(m)+1)%L.length]);this.packApply();this.renderSet(p,T);return}
    if(k==="fx"){this.fx=!this.fx;localStorage.setItem("vxFx",this.fx?"1":"0");this.applyFx()}else{o[k]=o[k]?0:1;this.optSave();if(k==="shd")this.shaderApply();if(k==="arm")this.refreshHand();if(k==="btn")this.btnApply&&this.btnApply();if(k==="rt"||k==="shd")for(const kk of Object.keys(this.chunks)){const[a,b]=kk.split(",").map(Number);this.buildChunk(a,b)}}this.renderSet(p,T)}},
  renderPanel(){const p=this.hud.querySelector("#vxPanel"),T=(e,t)=>typeof tr==="function"?tr(e,t):e;const TT=["title","worlds","nw"].includes(this.menu)&&this._inTitle;p.classList.toggle("menu",this.menu==="menu"&&!TT);p.classList.toggle("ttl",!!TT);this.hud.classList.toggle("ttl",!!TT);if(this.hand)this.hand.visible=!TT;p.onclick=null;p.oninput=null;
-  if(this.menu==="title"){this._inTitle=true;this.hud.classList.add("ttl");p.classList.add("ttl");if(this.hand)this.hand.visible=false;this.renderTitle(p,T);return}if(this.menu==="nw"){if(!this._inTitle)p.classList.add("menu");this.renderNew(p,T);return}if(this.menu==="bp"){this.renderBp(p,T);return}if(this.menu==="store"){this.renderStore(p,T);return}if(this.menu==="menu"){this._inTitle=false;this.renderMenu(p,T);return}if(this.menu==="adv"){this.renderAdv(p,T);return}if(this.menu==="stats"){this.renderStats(p,T);return}if(this.menu==="set"){this.renderSet(p,T);return}if(this.menu==="worlds"){if(!this._inTitle)p.classList.add("menu");this.renderWorlds(p,T);return}let h='<div class="w"><div class="tabs"><button data-t="inv" class="'+(this.menu==="inv"?"on":"")+'">'+T("Inventory","Envanter")+'</button><button data-t="craft" class="'+(this.menu==="craft"?"on":"")+'">'+T("Craft","Üret")+'</button><button data-t="x" style="margin-left:auto">✕</button></div>';
+  if(this.menu==="title"){this._inTitle=true;this.hud.classList.add("ttl");p.classList.add("ttl");if(this.hand)this.hand.visible=false;this.renderTitle(p,T);return}if(this.menu==="nw"){if(!this._inTitle)p.classList.add("menu");this.renderNew(p,T);return}if(this.menu==="bp"){this.renderBp(p,T);return}if(this.menu==="store"){this.renderStore(p,T);return}if(this.menu==="trade"){this.renderTrade(p,T);return}if(this.menu==="menu"){this._inTitle=false;this.renderMenu(p,T);return}if(this.menu==="adv"){this.renderAdv(p,T);return}if(this.menu==="stats"){this.renderStats(p,T);return}if(this.menu==="set"){this.renderSet(p,T);return}if(this.menu==="worlds"){if(!this._inTitle)p.classList.add("menu");this.renderWorlds(p,T);return}let h='<div class="w"><div class="tabs"><button data-t="inv" class="'+(this.menu==="inv"?"on":"")+'">'+T("Inventory","Envanter")+'</button><button data-t="craft" class="'+(this.menu==="craft"?"on":"")+'">'+T("Craft","Üret")+'</button><button data-t="x" style="margin-left:auto">✕</button></div>';
   if(this.menu==="inv"&&!this.creative){p.innerHTML=h+this.mcInv(T)+'</div>';this.mcInvClick(p,T);return}
   if(this.menu==="inv"&&this.creative){const all=Object.keys(this.B).map(Number).filter(i=>i!==13&&i!==10&&i!==37&&!this.B[i].open&&this.B[i].door!=="hi"&&this.B[i].grow==null&&!this.B[i].extra).concat(Object.keys(this.I).map(Number)),tab=this._ctab||"b",q=(this._cq||"").toLowerCase();
    const cat=i=>{const b=this.B[i];if(b)return b.cross||b.light||b.door||b.store||b.craft||b.portal?"d":"b";if(this.FURN[i])return"d";if(this.FOOD[i]||this.USE[i])return"f";if(this.ARM[i]||(i>=120&&i<=123)||(i>=430&&i<=438))return"c";return"t"};
@@ -40261,6 +40261,26 @@ const Voxel={
    else if(o){const id=+o.dataset.o;this.give(id,S[id]);delete S[id]}
    else if(i){const id=+i.dataset.i;if(!S[id]&&ks.length>=n){toast("✕");return}put(id)}else return;
    beep(500,500,.03,"square",.03);this.refreshHand();this.drawHud();this.renderStore(p,T)}},
+ /* villagers have a job each (kept with the villager), and a trade screen: what they want and what they give for it, paid in gold ingots; each offer runs out after a few trades and comes back later */
+ JOBS:[
+  {k:"farmer",en:"Farmer",tr:"Çiftçi",ic:109,t:[[[107,6],[103,1]],[[108,8],[103,1]],[[103,1],[109,4]],[[103,2],[119,1]]]},
+  {k:"fisher",en:"Fisherman",tr:"Balıkçı",ic:127,t:[[[126,6],[103,1]],[[103,1],[127,4]],[[103,3],[128,1]]]},
+  {k:"smith",en:"Blacksmith",tr:"Demirci",ic:122,t:[[[101,10],[103,1]],[[102,4],[103,1]],[[103,3],[122,1]],[[103,5],[112,1]],[[103,12],[104,1]]]},
+  {k:"cleric",en:"Cleric",tr:"Rahip",ic:116,t:[[[124,4],[103,1]],[[103,2],[116,1]],[[103,2],[117,1]],[[103,4],[139,1]]]},
+  {k:"butcher",en:"Butcher",tr:"Kasap",ic:106,t:[[[105,6],[103,1]],[[103,1],[106,4]],[[103,1],[7,8]]]},
+  {k:"carpenter",en:"Carpenter",tr:"Marangoz",ic:129,t:[[[100,16],[103,1]],[[103,2],[129,1]],[[103,3],[130,1]],[[103,4],[131,1]]]}],
+ jobOf(e){if(e.job==null){const p=e.mesh&&e.mesh.position;e.job=p?Math.abs(Math.floor(p.x)*73856093^Math.floor(p.z)*19349663)%this.JOBS.length:Math.floor(Math.random()*this.JOBS.length)}return this.JOBS[e.job]},
+ renderTrade(p,T){const e=this._trader;if(!e){this.closePanel();return}const J=this.jobOf(e),now=Date.now();
+  if(!e.uses||now-(e.restock||0)>180000){e.uses=J.t.map(()=>0);e.restock=now}
+  const cell=(id,c)=>'<div class="it" title="'+this.nameOf(id)+'"><img src="'+this.icon(id)+'"><b>'+(c>1?c:"")+'</b></div>';
+  let h='<div class="w"><h3><img src="'+this.icon(J.ic)+'" style="width:22px;height:22px;vertical-align:middle;image-rendering:pixelated"> '+T(J.en,J.tr)+' <button data-x="1">✕</button></h3>';
+  J.t.forEach(([g,r],i)=>{const left=8-e.uses[i],ok=left>0&&(this.inv[g[0]]||0)>=g[1];
+   h+='<div data-tr="'+i+'" style="display:flex;align-items:center;gap:10px;margin:6px 0;padding:4px 8px;border-radius:6px;background:rgba(0,0,0,.25);cursor:pointer;opacity:'+(ok?1:.45)+'">'+cell(g[0],g[1])+'<span style="font-size:20px">➜</span>'+cell(r[0],r[1])+'<span style="margin-left:auto;font-size:12px">'+(left>0?left+"×":T("Sold out","Tükendi"))+'</span></div>'});
+  h+='<div style="margin-top:8px;font-size:13px"><img src="'+this.icon(103)+'" style="width:18px;height:18px;vertical-align:middle;image-rendering:pixelated"> '+(this.inv[103]||0)+'</div></div>';
+  p.innerHTML=h;
+  p.onclick=ev=>{if(ev.target.closest("[data-x]")){this.closePanel();return}const r=ev.target.closest("[data-tr]");if(!r)return;const i=+r.dataset.tr,[g,o]=J.t[i];
+   if(8-e.uses[i]<=0||!this.take(g[0],g[1])){beep(140,120,.06,"square",.03);return}
+   this.give(o[0],o[1]);e.uses[i]++;this.stat&&this.stat("traded");toast("🤝 +"+o[1]+" "+this.nameOf(o[0]));beep(660,90,.06,"triangle",.05);this.refreshHand();this.drawHud();this.renderTrade(p,T)}},
  spill(k){const S=this.stores&&this.stores[k];if(!S)return;for(const id in S)if(S[id]>0)this.give(+id,S[id]);delete this.stores[k]},
  /* ---------- dimensions: Nether, End and Aether, each its own saved world; portals carry you and your things ---------- */
  travel(to){const T=(e,t)=>typeof tr==="function"?tr(e,t):e;if(this._trv)return;this._trv=true;
@@ -40821,7 +40841,7 @@ const Voxel={
   else{this.leg(g,.22,.8,0xd8ccae,-.12,0,.8);this.leg(g,.22,.8,0xd8ccae,.12,0,.8);this.pbox(.5,.7,.28,0xe2d6b8,0,1.15,0,g,0xb8aa88,.35);this.pbox(.46,.46,.46,0xe2d6b8,0,1.74,0,g,0xb8aa88,.35);
    for(const s2 of[-1,1]){this.box(.08,.06,.02,0x30ff60,s2*.1,1.78,.235,g);const a=this.pbox(.18,.66,.18,0xd8ccae,s2*.34,1.36,.24,g);a.rotation.x=-1.45}}
   return g},
- hurtEnt(e,list,n){if(e.villager){if(e.tradeT>0){toast("…");return}e.tradeT=40;const g=pick([[107,3],[106,2],[100,4],[102,1],[7,4],[108,3],[104,1],[109,3],[127,2],[126,3],[114,2],[116,1],[117,1],[115,3],[119,1],[129,1],[131,1],[128,1]]);this.give(g[0],g[1]);toast("🤝 +"+g[1]+" "+this.nameOf(g[0]));beep(660,90,.06,"triangle",.05);this.drawHud();return}e.hp-=n;e.hit=.25;const p=e.mesh.position,dx=p.x-this.pl.x,dz=p.z-this.pl.z,d=Math.hypot(dx,dz)||1,kb=e.boss?.6:e.kind==="rex"?2:6;e.kx=dx/d*kb;e.kz=dz/d*kb;e.vy=e.boss?0:4;e.flee=4;
+ hurtEnt(e,list,n){if(e.villager){this._trader=e;this.openPanel("trade");beep(660,90,.06,"triangle",.05);return}e.hp-=n;e.hit=.25;const p=e.mesh.position,dx=p.x-this.pl.x,dz=p.z-this.pl.z,d=Math.hypot(dx,dz)||1,kb=e.boss?.6:e.kind==="rex"?2:6;e.kx=dx/d*kb;e.kz=dz/d*kb;e.vy=e.boss?0:4;e.flee=4;
   beep(220,120,.08,"square",.05);
   if(e.hp<=0){this.scene.remove(e.mesh);const i=list.indexOf(e);if(i>=0)list.splice(i,1);this.stat(list===this.animals?"hunted":"kills");
    if(list===this.animals)this.give(105,e.kind==="hen"||e.kind==="rabbit"?1:e.kind==="deer"?3:2);
