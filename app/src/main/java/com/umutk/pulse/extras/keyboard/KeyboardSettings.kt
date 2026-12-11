@@ -1978,15 +1978,15 @@ private fun KeyShrinkEditor(save: () -> Unit) {
         }
         if (open) {
             KeyboardPrefs.keyShrink.toSortedMap().forEach { (k, v) ->
+                val vv = KeyboardPrefs.keyShrinkV[k] ?: 0
                 Row(androidx.compose.ui.Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     androidx.compose.material3.Text(k, color = com.umutk.pulse.T.text, fontSize = 18.sp, modifier = androidx.compose.ui.Modifier.width(32.dp))
-                    com.umutk.pulse.PSlider(v.toFloat(), { KeyboardPrefs.keyShrink = KeyboardPrefs.keyShrink + (k to it.toInt()) }, 0f..45f, modifier = androidx.compose.ui.Modifier.weight(1f)) { save() }
-                    androidx.compose.material3.Text("%${v}", color = com.umutk.pulse.T.sub, fontSize = 13.sp, modifier = androidx.compose.ui.Modifier.width(44.dp))
-                    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.size(36.dp).clickable { KeyboardPrefs.keyShrink = KeyboardPrefs.keyShrink - k; save() }, contentAlignment = androidx.compose.ui.Alignment.Center) { com.umutk.pulse.PIcon("close", com.umutk.pulse.T.sub, 18.dp) }
+                    androidx.compose.material3.Text("↔ %$v   ↕ %$vv", color = com.umutk.pulse.T.sub, fontSize = 13.sp, modifier = androidx.compose.ui.Modifier.weight(1f))
+                    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.size(36.dp).clickable { KeyboardPrefs.keyShrink = KeyboardPrefs.keyShrink - k; KeyboardPrefs.keyShrinkV = KeyboardPrefs.keyShrinkV - k; save() }, contentAlignment = androidx.compose.ui.Alignment.Center) { com.umutk.pulse.PIcon("close", com.umutk.pulse.T.sub, 18.dp) }
                 }
-                KeyShrinkPreview(k, v)
+                KeyShrinkPreview(k, v, vv)
             }
-            androidx.compose.runtime.LaunchedEffect(KeyboardPrefs.keyShrink) { kotlinx.coroutines.delay(400); save() }
+            androidx.compose.runtime.LaunchedEffect(KeyboardPrefs.keyShrink, KeyboardPrefs.keyShrinkV) { kotlinx.coroutines.delay(400); save() }
             var add by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 androidx.compose.material3.OutlinedTextField(add, { add = it.takeLast(1).lowercase() }, singleLine = true, modifier = androidx.compose.ui.Modifier.width(80.dp))
@@ -1997,32 +1997,61 @@ private fun KeyShrinkEditor(save: () -> Unit) {
     }
 }
 
-/** The key between its two neighbours: the outer parts of the key that now belong to a neighbour are drawn in that neighbour's colour. */
+/** The key among its neighbours (left, right, above, below): the parts of the key that belong to a neighbour are drawn in that neighbour's colour, live as the sliders move. */
 @androidx.compose.runtime.Composable
-private fun KeyShrinkPreview(k: String, pct: Int) {
+private fun KeyShrinkPreview(k: String, pct: Int, pctV: Int = 0) {
     val rows = listOf("qwertyuıopğü", "asdfghjklşi", "zxcvbnmöç")
-    val row = rows.firstOrNull { k in it } ?: return
+    val ri = rows.indexOfFirst { k in it }.takeIf { it >= 0 } ?: return
+    val row = rows[ri]
     val i = row.indexOf(k)
     val left = row.getOrNull(i - 1)?.toString(); val right = row.getOrNull(i + 1)?.toString()
+    // above and below: the letter at the same place in the next rows (rows are shifted half a key, the nearest is taken)
+    fun near(r: String?): String? = r?.let { it.getOrNull(((i + .5f) * it.length / row.length).toInt().coerceIn(0, it.length - 1))?.toString() }
+    val up = near(rows.getOrNull(ri - 1)); val down = near(rows.getOrNull(ri + 1))
     val ink = com.umutk.pulse.T.text; val sub = com.umutk.pulse.T.sub
-    val cL = Color(0xFF4F8EF7); val cR = Color(0xFFF7A24F); val keyBg = sub.copy(alpha = .14f)
+    val cL = Color(0xFF4F8EF7); val cR = Color(0xFFF7A24F); val cU = Color(0xFF55C27A); val cD = Color(0xFFC76BE0); val keyBg = sub.copy(alpha = .14f)
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(6.dp)
-    Row(androidx.compose.ui.Modifier.fillMaxWidth().padding(start = 32.dp, end = 44.dp, top = 2.dp, bottom = 8.dp).height(40.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
-        @androidx.compose.runtime.Composable
-        fun key(label: String?, tint: Color?) = androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f).fillMaxHeight().clip(shape).background(if (label == null) Color.Transparent else (tint?.copy(alpha = .30f) ?: keyBg)), contentAlignment = androidx.compose.ui.Alignment.Center) {
-            if (label != null) androidx.compose.material3.Text(label, color = ink, fontSize = 15.sp)
+    val f = (pct / 100f).coerceIn(0f, .45f); val fv = (pctV / 100f).coerceIn(0f, .45f)
+    @androidx.compose.runtime.Composable
+    fun cell(label: String?, tint: Color?, m: androidx.compose.ui.Modifier) = androidx.compose.foundation.layout.Box(m.fillMaxHeight().clip(shape).background(if (label == null) Color.Transparent else (tint?.copy(alpha = .30f) ?: keyBg)), contentAlignment = androidx.compose.ui.Alignment.Center) {
+        if (label != null) androidx.compose.material3.Text(label, color = ink, fontSize = 15.sp)
+    }
+    androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxWidth().padding(start = 32.dp, end = 44.dp, top = 2.dp, bottom = 8.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
+        if (up != null) Row(androidx.compose.ui.Modifier.fillMaxWidth().height(30.dp)) {
+            androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.weight(1f)); cell(up, if (fv > 0f) cU else null, androidx.compose.ui.Modifier.weight(1f).padding(horizontal = 2.dp)); androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.weight(1f))
         }
-        key(left, if (left != null) cL else null)
-        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f).fillMaxHeight().clip(shape).background(keyBg)) {
-            Row(androidx.compose.ui.Modifier.fillMaxSize()) {
-                val f = (pct / 100f).coerceIn(0f, .45f)
-                if (left != null && f > 0f) androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(f).fillMaxHeight().background(cL.copy(alpha = .30f)))
-                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight((1f - (if (left != null) f else 0f) - (if (right != null) f else 0f)).coerceAtLeast(.1f)).fillMaxHeight(), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                    androidx.compose.material3.Text(k, color = ink, fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+        Row(androidx.compose.ui.Modifier.fillMaxWidth().height(64.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
+            cell(left, if (left != null) cL else null, androidx.compose.ui.Modifier.weight(1f))
+            // the key's edges are dragged in or out: the part between the finger and the nearest edge goes to that neighbour
+            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f).fillMaxHeight().clip(shape).background(keyBg).pointerInput(k) {
+                var axisH = true
+                fun setAt(p: androidx.compose.ui.geometry.Offset) {
+                    val w = size.width.toFloat().coerceAtLeast(1f); val h = size.height.toFloat().coerceAtLeast(1f)
+                    if (axisH) { val d = minOf(p.x, w - p.x).coerceAtLeast(0f) / w; KeyboardPrefs.keyShrink = KeyboardPrefs.keyShrink + (k to (d * 100).toInt().coerceIn(0, 45)) }
+                    else { val d = minOf(p.y, h - p.y).coerceAtLeast(0f) / h; KeyboardPrefs.keyShrinkV = KeyboardPrefs.keyShrinkV + (k to (d * 100).toInt().coerceIn(0, 45)) }
                 }
-                if (right != null && f > 0f) androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(f).fillMaxHeight().background(cR.copy(alpha = .30f)))
+                androidx.compose.foundation.gestures.detectDragGestures(onDragStart = { p ->
+                    val w = size.width.toFloat(); val h = size.height.toFloat()
+                    // the edge the finger starts nearest to (as a share of the key's own size) picks the axis
+                    axisH = minOf(p.x, w - p.x) / w <= minOf(p.y, h - p.y) / h
+                }) { c, _ -> c.consume(); setAt(c.position) }
+            }) {
+                Row(androidx.compose.ui.Modifier.fillMaxSize()) {
+                    if (left != null && f > 0f) androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(f).fillMaxHeight().background(cL.copy(alpha = .30f)))
+                    androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.weight((1f - (if (left != null) f else 0f) - (if (right != null) f else 0f)).coerceAtLeast(.1f)).fillMaxHeight()) {
+                        if (up != null && fv > 0f) androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxWidth().weight(fv).background(cU.copy(alpha = .30f)))
+                        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxWidth().weight((1f - (if (up != null) fv else 0f) - (if (down != null) fv else 0f)).coerceAtLeast(.1f)), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                            androidx.compose.material3.Text(k, color = ink, fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                        }
+                        if (down != null && fv > 0f) androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxWidth().weight(fv).background(cD.copy(alpha = .30f)))
+                    }
+                    if (right != null && f > 0f) androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(f).fillMaxHeight().background(cR.copy(alpha = .30f)))
+                }
             }
+            cell(right, if (right != null) cR else null, androidx.compose.ui.Modifier.weight(1f))
         }
-        key(right, if (right != null) cR else null)
+        if (down != null) Row(androidx.compose.ui.Modifier.fillMaxWidth().height(30.dp)) {
+            androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.weight(1f)); cell(down, if (fv > 0f) cD else null, androidx.compose.ui.Modifier.weight(1f).padding(horizontal = 2.dp)); androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.weight(1f))
+        }
     }
 }

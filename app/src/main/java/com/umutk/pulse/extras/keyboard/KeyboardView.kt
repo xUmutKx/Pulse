@@ -1667,7 +1667,16 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                     try {
                     val key = kNow; val a = actNow
                     // a narrowed key: a touch on its outer edge types the letter beside it (the share of each side is set per key)
-                    val hitTo: String? = if (isLetterNow && st.page == 0 && rect.width > 0f) KeyboardPrefs.keyShrink[KeyboardLayouts.lower(key.label, st.lang)]?.takeIf { it > 0 }?.let { pct ->
+                    // the top and bottom edges the same way: the letter above or below (the nearest by its middle)
+                    val hitV: String? = if (isLetterNow && st.page == 0 && rect.height > 0f) KeyboardPrefs.keyShrinkV[KeyboardLayouts.lower(key.label, st.lang)]?.takeIf { it > 0 }?.let { pct ->
+                        val fy = d.position.y / rect.height; val side = pct.coerceAtMost(45) / 100f
+                        val dir = if (fy < side) -1 else if (fy > 1f - side) 1 else 0
+                        val mx = rect.left + d.position.x
+                        if (dir == 0) null else st.letterRects.entries.filter { (_, r) -> if (dir < 0) r.bottom <= rect.top + 2f && rect.top - r.bottom < rect.height else r.top >= rect.bottom - 2f && r.top - rect.bottom < rect.height }
+                            .minByOrNull { (_, r) -> kotlin.math.abs(r.center.x - mx) }?.key
+                            ?.let { n -> if (key.label != KeyboardLayouts.lower(key.label, st.lang)) n.uppercase(KeyboardLayouts.lang(st.lang).locale) else n }
+                    } else null
+                    val hitTo: String? = hitV ?: if (isLetterNow && st.page == 0 && rect.width > 0f) KeyboardPrefs.keyShrink[KeyboardLayouts.lower(key.label, st.lang)]?.takeIf { it > 0 }?.let { pct ->
                         val fx = d.position.x / rect.width; val side = pct.coerceAtMost(45) / 100f
                         val dir = if (fx < side) -1 else if (fx > 1f - side) 1 else 0
                         if (dir == 0) null else st.letterRects.entries.filter { (_, r) -> kotlin.math.abs(r.top - rect.top) < rect.height / 2 && (if (dir < 0) r.right <= rect.left + 2f else r.left >= rect.right - 2f) }
