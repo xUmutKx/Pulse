@@ -4,6 +4,7 @@ import androidx.compose.material.icons.outlined.ViewColumn
 import androidx.compose.ui.graphics.graphicsLayer
 import android.content.Context
 import android.os.Environment
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -82,7 +83,7 @@ internal fun ExColumnsPane(
         // the way to here, as one pill; each part opens that folder
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             // the places drawer and the search live in this row (no separate top row above it: the height is kept for the files)
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable { onMenu() }, contentAlignment = Alignment.Center) { PIcon("menu", T.text, 22.dp) }
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable { onMenu() }, contentAlignment = Alignment.Center) { PIcon(if (T.id in setOf("win95", "xp", "win7")) "openFolder" else "menu", T.text, 22.dp) }
             // back: up one folder, at the top back to the list view
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable { onBack() }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 22.dp) }
             Row(Modifier.weight(1f).clip(RoundedCornerShape(50)).background(T.panel).horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -231,8 +232,11 @@ private fun ExDetails(ctx: Context, f: File, onOpen: (File) -> Unit) {
         val head by produceState("", f.path) {
             value = withContext(Dispatchers.IO) { runCatching { f.bufferedReader().use { r -> r.lineSequence().take(28).joinToString("\n") { it.take(80) } } }.getOrDefault("") }
         }
-        if (head.isNotEmpty()) Text(head, color = androidx.compose.ui.graphics.Color.White, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 28,
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(androidx.compose.ui.graphics.Color.Black).padding(8.dp))
+        // dark looks: white on black as the editor shows it; the light Windows looks: a white Notepad page with a thin edge, square as theirs
+        val pgBg = if (T.dark) androidx.compose.ui.graphics.Color.Black else androidx.compose.ui.graphics.Color.White
+        val pgShape = RoundedCornerShape(if (T.material) 10.dp else 2.dp)
+        if (head.isNotEmpty()) Text(head, color = if (T.dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 28,
+            modifier = Modifier.fillMaxWidth().clip(pgShape).background(pgBg).border(1.dp, T.line, pgShape).padding(8.dp))
     }
     @Composable fun line(k: String, v: String) { if (v.isNotBlank()) Column { Text(k, color = T.sub, fontSize = 11.sp); Text(v, color = T.text, fontSize = 13.sp) } }
     line(tr("Size", "Boyut"), if (f.isFile) exSize(f.length()) else (f.list()?.size ?: 0).let { tr("$it items", "$it öğe") })

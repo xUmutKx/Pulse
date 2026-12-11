@@ -3717,7 +3717,10 @@ private fun ExPeek(f: File, top: File) {
         }
     }
     androidx.compose.ui.window.Popup(popupPositionProvider = centre, properties = androidx.compose.ui.window.PopupProperties(focusable = false, clippingEnabled = true)) {
-        Box(Modifier.fillMaxWidth(.92f).heightIn(max = maxH).graphicsLayer { scaleX = grow.value; scaleY = grow.value; alpha = ((grow.value - .4f) / .6f).coerceIn(0f, 1f) }
+        // sideways the preview is no wider than it is tall room allows (it ran the whole width of the screen and the picture was cut)
+        val cfgP = androidx.compose.ui.platform.LocalConfiguration.current
+        val maxW = if (cfgP.screenWidthDp > cfgP.screenHeightDp) (cfgP.screenHeightDp * 1.1f).dp else 2000.dp
+        Box(Modifier.fillMaxWidth(.92f).widthIn(max = maxW).heightIn(max = maxH).graphicsLayer { scaleX = grow.value; scaleY = grow.value; alpha = ((grow.value - .4f) / .6f).coerceIn(0f, 1f) }
             .clip(RoundedCornerShape(18.dp)).background(T.panel).padding(10.dp)) {
             if (f.isDirectory) Column {
                 Text((f.path.removePrefix(top.path).ifEmpty { "/" }), color = Look.accent, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -3732,7 +3735,7 @@ private fun ExPeek(f: File, top: File) {
                 if (kids.size > 14) Text("+${kids.size - 14}", color = T.sub, fontSize = 12.sp)
             } else {
                 val b = big
-                if (b != null) Image(b, f.name, Modifier.fillMaxWidth().heightIn(max = minOf(520.dp, maxH - 20.dp)).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Fit)
+                if (b != null) Image(b, f.name, Modifier.fillMaxWidth().heightIn(max = minOf(520.dp, maxH - 40.dp)).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Fit)
                 else Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) { ExIcon("filetypes", Look.accent, 48.dp) }
                 Text(f.name, color = T.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.BottomStart).background(T.panel.copy(alpha = .8f)).padding(4.dp))
             }
