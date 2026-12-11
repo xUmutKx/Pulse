@@ -6047,7 +6047,7 @@ class LauncherActivity :
         val menu = SupernovaPopupMenu(
             this,
             com.supernova.launcher.ui.theme.ResolvedSurface(0xFF000000.toInt(), 0xFFFFFFFF.toInt(), base.accent, base.cornerRadiiDp),
-            Animations.enabled(viewModel.state.value.prefs),
+            Animations.factor(viewModel.state.value.prefs),
             cardBackground = viewModel.state.value.prefs.popupCardBg,
             style = viewModel.state.value.prefs.popupStyle,
             groupShortcuts = false
