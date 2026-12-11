@@ -155,7 +155,7 @@ object TileActions {
     /** Screen rotation steps: -1 = automatic, else the fixed rotation 0, 90, 180 or 270 degrees (all four, including upside down). */
     val rotations = intArrayOf(-1, 0, 1, 2, 3)
     fun rotation(c: Context): Int = if (getSystem(c, "accelerometer_rotation", 1) == 1) -1 else getSystem(c, "user_rotation")
-    fun rotationLabel(r: Int) = if (r < 0) "Auto" else "${r * 90}°"
+    fun rotationLabel(r: Int) = if (r < 0) com.umutk.pulse.tr("Auto", "Otomatik") else "${r * 90}°"
     fun setRotation(c: Context, r: Int, onDone: (Boolean) -> Unit = {}): Boolean {
         val app = c.applicationContext
         if (r < 0) { RotationHold.stop(app); return putSystem(app, "accelerometer_rotation", 1, onDone) }

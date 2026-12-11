@@ -65,7 +65,7 @@ Rule from the user: no build until the work is done. Then one build after VoxelC
 - [x] Toolkit hide/show + merged groups; captive portal sign-in; SMS copy; meal menu picture filter; Thorium WebView row
 - [x] Toolkit: Quick Settings tiles for the tools that had none (meal menu, performance, system overview, screen test, resolution, chance games), Fluent icons
 - [x] Weather: "waiting for your location" → the chosen place after 5 s (Toolkit sky tools and the Weather app: last fix, else first saved city)
-- [ ] Screen rotation lock: hold → auto mode; never stuck at 0°
+- [x] Screen rotation lock: hold → auto mode; taps go round 0→90→180→270→Auto, never stuck at 0°
 - [ ] Meal menu collapsed by default (today's row only)
 - [ ] Office side menu; LSPosed blackout opens Pulse's home page
 - [ ] Pulse functions to replace One UI Home (edge panel etc.)

@@ -694,25 +694,29 @@ class RotationTile : ToolkitTile() {
     override val motion: String get() = "rotate"
     override val start: String get() = "toolkit:rotate"
     override val trName: String get() = "Ekran yönü"
+    // taps go 0° → 90° → 180° → 270° → Auto → 0° …: Auto is in the round, so the screen is never left locked at one angle (a long press goes to Auto at once)
+    private val order = intArrayOf(0, 1, 2, 3, -1)
     private var steps = 0
-    private var base = 0
+    private var baseIdx = 4
+    private fun target() = order[(baseIdx + steps) % order.size]
     private val apply = Runnable {
-        val n = steps; steps = 0
-        if (n % 4 != 0) TileActions.setRotation(this, (base + n) % 4) { paint() } else paint()
+        val t = target(); steps = 0
+        if (t != TileActions.rotation(this)) TileActions.setRotation(this, t) { paint() } else paint()
     }
     override fun subtitleFor(values: FloatArray?): String? =
-        if (steps > 0) "${((base + steps) % 4) * 90}°" else TileActions.rotationLabel(TileActions.rotation(this))
-    override fun active(): Boolean = (base + steps) % 4 != 0 && steps > 0 || steps == 0 && TileActions.rotation(this) > 0
+        TileActions.rotationLabel(if (steps > 0) target() else TileActions.rotation(this))
+    override fun active(): Boolean = (if (steps > 0) target() else TileActions.rotation(this)) >= 0
     override val picture: Int? get() = null
     override fun act(): Boolean {
-        if (steps == 0) base = TileActions.rotation(this).coerceAtLeast(0)
+        if (steps == 0) baseIdx = order.indexOf(TileActions.rotation(this)).let { if (it < 0) 4 else it }
         steps++
         prefs.edit().putLong("rot_tap", System.currentTimeMillis()).apply()
         main.removeCallbacks(apply); main.postDelayed(apply, 250)
+        val t = target()
         qsTile?.apply {
-            state = Tile.STATE_ACTIVE
-            icon = android.graphics.drawable.Icon.createWithBitmap(turned(((base + steps) % 4) * 90f))
-            subtitleCompat = "${((base + steps) % 4) * 90}°"
+            state = if (t >= 0) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+            icon = android.graphics.drawable.Icon.createWithBitmap(turned(maxOf(t, 0) * 90f))
+            subtitleCompat = TileActions.rotationLabel(t)
             updateTile()
         }
         return true
