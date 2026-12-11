@@ -69,6 +69,8 @@ import java.util.concurrent.TimeUnit
 object MealMenu {
     class Dish(val name: String, val note: String = "", val kcal: Int = 0)
     class Day(val key: String, val label: String, val dishes: List<Dish>) // key yyyy-MM-dd, or "" when the page names no day
+    /** The same text twice ("Ayran" and "ayran ") is shown once: the first one is kept. */
+    fun uniq(ds: List<Dish>): List<Dish> = ds.distinctBy { it.name.trim().replace(Regex("\\s+"), " ").lowercase(java.util.Locale("tr")) }
 
     private fun p(c: Context) = c.getSharedPreferences("meal_menu", Context.MODE_PRIVATE)
     fun url(c: Context) = p(c).getString("url", "").orEmpty()
@@ -91,7 +93,7 @@ object MealMenu {
     // ---- the menu last read, kept so the tool and the notice open at once ----
     fun cached(c: Context): List<Day> = runCatching { fromJson(JSONArray(p(c).getString("menu", "[]"))) }.getOrDefault(emptyList()).let { ds ->
         val sc = school(c).lowercase(java.util.Locale("tr")).trim()
-        ds.map { d -> Day(d.key, d.label, d.dishes.filterNot { x -> val n = x.name.lowercase(java.util.Locale("tr")); placeWords.containsMatchIn(n) || (sc.length > 3 && (n.contains(sc) || sc.contains(n))) }) }.filter { it.dishes.isNotEmpty() }
+        ds.map { d -> Day(d.key, d.label, uniq(d.dishes).filterNot { x -> val n = x.name.lowercase(java.util.Locale("tr")); placeWords.containsMatchIn(n) || (sc.length > 3 && (n.contains(sc) || sc.contains(n))) }) }.filter { it.dishes.isNotEmpty() }
     }
     private fun keep(c: Context, days: List<Day>) { p(c).edit().putString("menu", toJson(days).toString()).putLong("at", System.currentTimeMillis()).apply() }
     private fun toJson(days: List<Day>) = JSONArray().also { a -> days.forEach { d -> a.put(JSONObject().put("k", d.key).put("l", d.label).put("d", JSONArray().also { x -> d.dishes.forEach { x.put(JSONObject().put("n", it.name).put("o", it.note).put("c", it.kcal)) } })) } }
@@ -342,9 +344,9 @@ object MealMenu {
             else if (target.items.size < 14) target.items += d
             lastWasDate = false
         }
-        // a name twice in one day is a label of the page ("Restaurant", "Seçenek"), not a dish
-        runs.forEach { r -> val names = r.items.map { it.name.lowercase() }; r.items.retainAll { d -> names.count { it == d.name.lowercase() } < 2 } }
-        var days = runs.filter { it.items.isNotEmpty() }.groupBy { it.key }.map { (k, rs) -> Day(k, rs.first().label, rs.flatMap { it.items }.distinctBy { it.name.lowercase() }) }.sortedBy { it.key }
+        // a name twice in one day that is not food is a label of the page ("Restaurant", "Seçenek"); a dish written twice is shown once
+        runs.forEach { r -> val names = r.items.map { it.name.lowercase() }; r.items.retainAll { d -> foodHint.containsMatchIn(d.name) || names.count { it == d.name.lowercase() } < 2 } }
+        var days = runs.filter { it.items.isNotEmpty() }.groupBy { it.key }.map { (k, rs) -> Day(k, rs.first().label, uniq(rs.flatMap { it.items })) }.sortedBy { it.key }
         // a line on most days that is not food is a button or heading of the page ("Seçili menüyü değerlendir")
         if (days.size >= 3) {
             val cnt = HashMap<String, Int>()
@@ -367,6 +369,7 @@ object MealMenu {
             else { if (hits >= 2 && hits > bestHits) { best = run.toList(); bestHits = hits }; run = ArrayList(); hits = 0 }
         }
         if (hits >= 2 && hits > bestHits) best = run.toList()
+        best = uniq(best)
         return if (best.size >= 2) listOf(Day("", tr("Menu", "Menü"), best.take(14))) else emptyList()
     }
 
@@ -426,13 +429,34 @@ object MealMenu {
         return drinkWords.map { it.trim() }.any { w -> if (' ' in w) d.contains(w) else words.any { t -> if (w.length <= 3) t == w || t == w + "yu" else t.startsWith(w) } }
     }
 
-    private val notFoodWords = Regex("logo|icon|ikon|vector|vektör|clipart|cartoon|çizim|illustration|drawing|store|market|\\.svg|font", RegexOption.IGNORE_CASE)
-    private fun notFood(s: String) = notFoodWords.containsMatchIn(s)
+    // a result is kept only when its title or address speaks of food or drink: never logos, drawings, shops, animals, fields or people
+    private fun fold(s: String) = s.lowercase(java.util.Locale("tr")).replace('ç', 'c').replace('ğ', 'g').replace('ı', 'i').replace('ö', 'o').replace('ş', 's').replace('ü', 'u')
+    private fun tokens(s: String) = fold(s).split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
+    private val notFoodExact = setOf("logo", "icon", "ikon", "vector", "vektor", "clipart", "cartoon", "illustration", "drawing", "svg", "font", "map", "book", "toy", "shirt",
+        "tshirt", "poster", "sticker", "emoji", "meme", "farm", "animal", "field", "tree", "seed", "store", "shop", "market", "supermarket", "garden", "person", "actor", "singer")
+    private val notFoodRoot = listOf("cizim", "harita", "kitap", "oyuncak", "tisort", "ciftlik", "hayvan", "tarla", "agac", "tohum", "fidan", "magaza", "bahce", "oyuncu",
+        "sarkici", "boyama", "coloring", "cartoon", "vektor", "illustrat", "clipart", "wallpaper")
+    private fun notFood(s: String): Boolean { val t = tokens(s); return t.any { it in notFoodExact || notFoodRoot.any { r -> it.startsWith(r) } } }
+    private val foodRoot = listOf("yemek", "tarif", "recipe", "food", "mutfak", "kitchen", "cuisine", "dish", "lezzet", "nefis", "lokanta", "restoran", "corba", "soup", "tatli",
+        "dessert", "icecek", "drink", "beverage", "bardak", "tabak", "plate", "kahvalti", "breakfast", "salata", "salad", "pilav", "kebap", "kebab", "menu", "meal", "ogun",
+        "homemade", "pisir", "cook", "baked", "firin", "izgara", "grill", "sauce", "meze")
+    private fun foodHit(s: String): Boolean { val t = tokens(s); return t.any { w -> foodRoot.any { w.startsWith(it) } } || foodHint.containsMatchIn(s) }
+    /** The dish's own words in the result's title or address ("çorbası" counts for "çorba"). */
+    private fun dishHit(dish: String, s: String): Boolean {
+        val t = tokens(s)
+        return tokens(dish).filter { it.length >= 2 }.any { w -> val stem = if (w.length <= 4) w else w.take(maxOf(4, w.length - 2)); t.any { if (w.length <= 3) it == w || it.startsWith(w) && it.length <= w.length + 3 else it.startsWith(stem) } }
+    }
+    /** The best food or drink picture among the results (title and address of each), or null when none of them is food or drink. */
+    private fun bestFood(dish: String, results: List<Triple<String, String, String>>): String? = results
+        .filter { (img, title, page) -> img.startsWith("http") && !notFood("$title $page $img") }
+        .map { r -> val s = "${r.second} ${r.third} ${r.first}"; val d = dishHit(dish, s); val f = foodHit(s); r.first to (if (d && f) 3 else if (d) 2 else if (f) 1 else 0) }
+        .filter { it.second > 0 }.maxByOrNull { it.second }?.first
 
     suspend fun picture(c: Context, dish: String): String? = withContext(Dispatchers.IO) {
         val k = dish.lowercase()
         picMem[k]?.let { return@withContext it.ifEmpty { null } }
-        val sp = c.getSharedPreferences("meal_pics", Context.MODE_PRIVATE)
+        // a new store: pictures found before this change could be logos or fields, so they are searched again
+        val sp = c.getSharedPreferences("meal_pics2", Context.MODE_PRIVATE)
         sp.getString(k, null)?.let { v ->
             // a miss is tried again after a day (it may have been a refused search, not a dish with no picture)
             if (v.isNotEmpty() || System.currentTimeMillis() - sp.getLong("$k#t", 0) < 86_400_000L) { picMem[k] = v; return@withContext v.ifEmpty { null } }
@@ -440,26 +464,28 @@ object MealMenu {
         picLock.withLock {
             picMem[k]?.let { return@withLock it.ifEmpty { null } }
             // only food and drink: the dish on a plate (a drink in a glass), never logos, drawings or shops
-            val q = URLEncoder.encode(if (isDrink(dish)) "$dish içecek bardak -logo -vektör" else "$dish yemeği tabak -logo -vektör -çizim", "UTF-8")
+            val q = URLEncoder.encode(if (isDrink(dish)) "$dish içecek bardak -logo -vektör -çizim" else "$dish yemeği tabak -logo -vektör -çizim", "UTF-8")
             var img: String? = null
             var answered = false
             repeat(2) { n ->
-                if (img != null) return@repeat
+                if (img != null || answered) return@repeat
                 if (n > 0) kotlinx.coroutines.delay(1500)
                 val page = runCatching { get("https://duckduckgo.com/?q=$q&iax=images&ia=images") }.getOrDefault("")
                 val vqd = Regex("""vqd=["']?([\d-]+)""").find(page)?.groupValues?.get(1) ?: return@repeat
                 img = runCatching {
                     val a = JSONObject(get("https://duckduckgo.com/i.js?l=tr-tr&o=json&q=$q&vqd=$vqd&f=,,,&p=1", "https://duckduckgo.com/")).getJSONArray("results")
                     answered = true
-                    (0 until minOf(a.length(), 12)).map { a.getJSONObject(it) }
-                        .firstOrNull { o -> o.optString("thumbnail").startsWith("http") && !notFood(o.optString("title") + " " + o.optString("image")) }?.optString("thumbnail")
+                    bestFood(dish, (0 until minOf(a.length(), 20)).map { a.getJSONObject(it) }.map { o -> Triple(o.optString("thumbnail"), o.optString("title"), o.optString("url") + " " + o.optString("image")) })
                 }.getOrNull()
             }
             if (img == null) img = runCatching {
                 val page = get("https://www.bing.com/images/search?q=$q&form=HDRSC2&first=1")
                 if (page.isNotEmpty()) answered = true
-                Regex("""turl&quot;:&quot;(https?://[^&]+?)&quot;""").find(page)?.groupValues?.get(1)
-                    ?: Regex("""murl&quot;:&quot;(https?://[^&]+?)&quot;""").find(page)?.groupValues?.get(1)
+                // each result's own data (picture, title, page): only one whose words are food or drink is taken
+                val rs = Regex("""\sm="(\{[^"]*?\})"""").findAll(page).mapNotNull { m ->
+                    runCatching { JSONObject(decode(m.groupValues[1])) }.getOrNull()?.let { o -> Triple(o.optString("turl").ifEmpty { o.optString("murl") }, o.optString("t") + " " + o.optString("desc"), o.optString("purl") + " " + o.optString("murl")) }
+                }.take(20).toList()
+                bestFood(dish, rs)
             }.getOrNull()
             // a miss is kept for a day only when a search really answered (a refused one is not remembered)
             if (img != null || answered) sp.edit().putString(k, img.orEmpty()).putLong("$k#t", System.currentTimeMillis()).apply()
