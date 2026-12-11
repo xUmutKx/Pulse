@@ -1260,6 +1260,10 @@ class LauncherActivity :
             if (viewModel.state.value.prefs.feedEnabled) feed.open()
             cards.addWidget()
         }
+        // Back in front: whatever a launch left over the launcher (a lifted
+        // icon, a circle) goes now, so nothing stands between the next tap
+        // and its app.
+        if (startedSinceResume) launchPrelude.clear()
         // Cleared after onNewIntent, which runs first on the way back in.
         startedSinceResume = false
         // The launcher is what the user is looking at again, so a drawer still
@@ -3561,8 +3565,11 @@ class LauncherActivity :
     // whether it did. Circle and Adaptive icon play their launcher-side part
     // first (LaunchPrelude) and launch as it ends.
     private fun launchWithAnimation(item: View?, launch: (Rect?, android.os.Bundle?) -> Boolean) {
-        // A tap while another launch's prelude plays.
-        if (launchPrelude.isBusy) return
+        // A tap while another launch's prelude still plays (back home from
+        // that app before it ended, or an app that never stopped the
+        // launcher): the new tap wins at once, the old picture goes. It was
+        // dropped, so a tap right after coming home did nothing for a while.
+        if (launchPrelude.isBusy) launchPrelude.clear()
         // A layout unlocked with Relock automatically on locks again as an
         // app opens (#539).
         com.supernova.launcher.ui.DesktopLock.relockIfPending(viewModel)

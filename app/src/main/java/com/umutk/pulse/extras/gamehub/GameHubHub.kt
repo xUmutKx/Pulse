@@ -1376,6 +1376,11 @@ fun GameHubHub(onBack: () -> Unit) {
                     }
                     if (!lookRunning && lookTotal > 0) Text(tr("$lookFound covers found", "$lookFound kapak bulundu"), color = pal.sub, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
                     if (lookMsg.isNotEmpty()) Text(lookMsg, color = pal.sub, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+                    // the mini games' covers from the games themselves: each is opened for a few seconds, plays itself, and a busy frame becomes its cover
+                    val shotLeft = remember(GameArt.version.intValue) { if (MegaGames.enabled(ctx)) MegaGames.shootQueue(ctx).size else 0 }
+                    if (shotLeft > 0) Box(Modifier.padding(top = 8.dp)) {
+                        Chip(pal, tr("Take covers from the games ($shotLeft)", "Kapakları oyunlardan çek ($shotLeft)")) { MegaGames.shootAll(ctx) }
+                    }
                     Spacer(Modifier.height(24.dp))
                 }
             }

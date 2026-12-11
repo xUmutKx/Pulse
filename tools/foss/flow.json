@@ -1,0 +1,14 @@
+{
+  "name": "Flow (music radio steps)",
+  "repo": "https://github.com/Flow-Tube/Flow",
+  "license": "GPL-3.0-only",
+  "kind": "reference",
+  "pulse": [
+    "app/src/main/java/com/umutk/pulse/extras/ytx/MusicRadio.kt"
+  ],
+  "base": "not recorded",
+  "notes": [
+    "Pulse's own code following this project's method, design or data format; nothing to merge."
+  ],
+  "track": "tags"
+}

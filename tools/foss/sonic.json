@@ -1,0 +1,14 @@
+{
+  "name": "Sonic (music player look)",
+  "repo": "https://github.com/Abhiroop1122/Sonic",
+  "license": "MIT",
+  "kind": "reference",
+  "pulse": [
+    "app/src/main/java/com/umutk/pulse/extras/music/cassette/SonicPlayer.kt"
+  ],
+  "base": "not recorded",
+  "notes": [
+    "Pulse's own code following this project's method, design or data format; nothing to merge."
+  ],
+  "track": "tags"
+}

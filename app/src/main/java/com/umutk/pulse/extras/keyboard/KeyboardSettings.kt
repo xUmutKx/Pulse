@@ -751,6 +751,11 @@ private fun KeyboardSettingsBody(back: () -> Unit) {
             PSlider((KeyboardPrefs.autoRatio - 50) / 50f, { KeyboardPrefs.autoRatio = 50 + (it * 50).roundToInt() }, 0f..1f, onDone = { save() })
             Text("${tr("Dictionary match", "Sözlük eşleşmesi")}: ${KeyboardPrefs.dictMatch}%", color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
             PSlider((KeyboardPrefs.dictMatch - 50) / 50f, { KeyboardPrefs.dictMatch = 50 + (it * 50).roundToInt() }, 0f..1f, onDone = { save() })
+            Switch(tr("Split words typed together", "Bitişik yazılan kelimeleri ayır"), tr("A missed space between two words is put in; a word with endings (baksana) stays whole", "İki kelime arasındaki unutulan boşluk eklenir; ekli kelime (baksana) bölünmez"), KeyboardPrefs.splitOn) { KeyboardPrefs.splitOn = it; save() }
+            if (KeyboardPrefs.splitOn) {
+                Text("${tr("Shortest split part", "Ayrılan en kısa parça")}: ${KeyboardPrefs.splitMin} ${tr("letters", "harf")}", color = T.sub, fontSize = 12.sp)
+                PSlider((KeyboardPrefs.splitMin - 2) / 6f, { KeyboardPrefs.splitMin = 2 + (it * 6).roundToInt() }, 0f..1f, onDone = { save() })
+            }
             Switch(tr("Comma inside a word is a slip", "Kelime içindeki virgül hatadır"), tr("A comma typed straight before a letter is taken out and the word goes on", "Harften hemen önce yazılan virgül silinir, kelime devam eder"), KeyboardPrefs.commaSlip) { KeyboardPrefs.commaSlip = it; save() }
             Text(tr("Keep clipboard items for", "Pano öğeleri şu kadar saklansın"), color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
             Switch(tr("Update longer copied text", "Daha uzun kopyalanan metni güncelle"),
@@ -778,6 +783,8 @@ private fun KeyboardSettingsBody(back: () -> Unit) {
             if (KeyboardPrefs.cursorControl) {
                 Text("${tr("Cursor sensitivity", "İmleç hassasiyeti")}: ${KeyboardPrefs.cursorSens}%", color = T.sub, fontSize = 12.sp)
                 PSlider((KeyboardPrefs.cursorSens - 50) / 150f, { KeyboardPrefs.cursorSens = 50 + (it * 150).roundToInt() }, 0f..1f, onDone = { save() })
+                Text("${tr("Space bar dead zone", "Boşluk tuşu ölü bölge")}: ${KeyboardPrefs.spaceDead} dp", color = T.sub, fontSize = 12.sp)
+                PSlider((KeyboardPrefs.spaceDead - 4) / 56f, { KeyboardPrefs.spaceDead = 4 + (it * 56).roundToInt() }, 0f..1f, onDone = { save() })
             }
             Switch(tr("Quick delete", "Hızlı silme"), tr("Slide from the delete key to select and delete text", "Silme tuşundan kaydırarak seç ve sil"), KeyboardPrefs.quickDelete) { KeyboardPrefs.quickDelete = it; save() }
             Switch(tr("Emoji predictions", "Emoji tahminleri"), tr("Emoji on the suggestion bar", "Öneri çubuğunda emoji"), KeyboardPrefs.emojiPredictions) { KeyboardPrefs.emojiPredictions = it; save() }

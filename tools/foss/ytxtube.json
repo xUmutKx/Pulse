@@ -1,0 +1,37 @@
+{
+  "name": "YTXTube",
+  "repo": "https://github.com/Koustubh12345/YTXTube",
+  "license": "GPL-3.0-only",
+  "kind": "port",
+  "pulse": [
+    "app/src/main/java/com/umutk/pulse/extras/ytx/"
+  ],
+  "base": "v2.2.0",
+  "track": "tags",
+  "map": [
+    [
+      "app/src/main/java/com/tensei/ytxtube",
+      "app/src/main/java/com/umutk/pulse/extras/ytx"
+    ]
+  ],
+  "rewrite": [
+    [
+      "com.tensei.ytxtube",
+      "com.umutk.pulse.extras.ytx"
+    ]
+  ],
+  "skip": [
+    "app/src/main/java/com/tensei/ytxtube/MainActivity.kt",
+    "app/src/main/java/com/tensei/ytxtube/YTXTubeApplication.kt"
+  ],
+  "new_files": "report",
+  "watch": [
+    "app/build.gradle.kts",
+    "gradle/libs.versions.toml"
+  ],
+  "notes": [
+    "Runs inside Pulse with Pulse's own looks (AMOLED by default); upstream's activity and Application are not used.",
+    "Resources and manifest entries live in Pulse's app module, so a new upstream screen may need strings or manifest lines added by hand.",
+    "2026-12-11: v2.3.0 held back. A trial merge left 15 files with conflicts (41 blocks, about 1000 lines; Account, Feeds and VideoView worst) and 4 new upstream files, one clashing with Pulse's LinkText.kt. Update by hand, screen by screen."
+  ]
+}

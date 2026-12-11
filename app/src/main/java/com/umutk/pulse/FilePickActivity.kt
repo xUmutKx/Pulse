@@ -27,10 +27,23 @@ class FilePickActivity : ComponentActivity() {
         val night = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
         paintWindow(look == "amoled" || Look.mode == "dark" || (Look.mode != "light" && night), look == "amoled", Themes.firstOrNull { it.id == look })
         androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+        val act = intent?.action.orEmpty()
         val many = intent?.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false) == true
+        // what the asking app wants: a folder (open document tree), a new file to write (create document), or files to read
+        val mode = when (act) {
+            Intent.ACTION_OPEN_DOCUMENT_TREE -> "folder"
+            Intent.ACTION_CREATE_DOCUMENT -> "save"
+            else -> if (many) "multi" else "open"
+        }
         // the kinds the app asks for: the list it gives (EXTRA_MIME_TYPES), else the one type of the request
         val mimes = (intent?.getStringArrayExtra(Intent.EXTRA_MIME_TYPES)?.toList()?.takeIf { it.isNotEmpty() } ?: listOfNotNull(intent?.type))
             .filter { it.isNotBlank() && it != "*/*" }
+        // the name a new file is offered with: "report" asked as a PDF is "report.pdf", as the phone's own picker names it
+        val title = intent?.getStringExtra(Intent.EXTRA_TITLE).orEmpty().let { t ->
+            val ext = intent?.type?.let { android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(it) }
+            if (mode != "save" || t.isBlank() || ext == null || t.substringAfterLast('.', "").isNotEmpty() && android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(t.substringAfterLast('.').lowercase(java.util.Locale.ROOT)) == intent?.type) t
+            else "$t.$ext"
+        }
         // another app asking for a file gets Pulse's own picker screen (the one Pulse's tools use): it opened on the Files home before,
         // which could not hand a file back and closed itself
         setContent {
@@ -38,10 +51,16 @@ class FilePickActivity : ComponentActivity() {
                 androidx.compose.foundation.layout.Box(
                     androidx.compose.ui.Modifier.fillMaxSize().background(th.bg).statusBarsPadding().navigationBarsPadding().displayCutoutPadding()
                 ) {
-                    PickerBody(if (many) "multi" else "open", mimes, "", onCancel = { cancel() }) { files ->
-                        val real = files.filter { it.isFile }
-                        if (real.isEmpty()) return@PickerBody
-                        if (many) deliverAll(real) else deliver(real[0])
+                    PickerBody(mode, if (mode == "save") emptyList() else mimes, title, onCancel = { cancel() }) { files ->
+                        when (mode) {
+                            "folder" -> files.firstOrNull()?.takeIf { it.isDirectory }?.let { deliverTree(it) }
+                            "save" -> files.firstOrNull()?.let { deliver(it, write = true) }
+                            else -> {
+                                val real = files.filter { it.isFile }
+                                if (real.isEmpty()) return@PickerBody
+                                if (many) deliverAll(real) else deliver(real[0], write = act == Intent.ACTION_OPEN_DOCUMENT)
+                            }
+                        }
                     }
                 }
             }
@@ -65,21 +84,43 @@ class FilePickActivity : ComponentActivity() {
         @Volatile var leftAt = 0L
     }
 
+    /**
+     * The address a file is handed back with: the documents provider's (the kind the phone's own picker hands out, which an app may keep and write)
+     * when this app has it, else FileProvider's.
+     */
+    private fun uriOf(f: File) = PulseDocs.uriOf(this, f) ?: runCatching { FileProvider.getUriForFile(this, "$packageName.files", f) }.getOrNull()
+
+    /** Read for every answer; write and keep (persistable) for the document actions, as the phone's own picker grants them. */
+    private fun grants(write: Boolean): Int {
+        var g = Intent.FLAG_GRANT_READ_URI_PERMISSION
+        if (write) g = g or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        if (intent?.action == Intent.ACTION_OPEN_DOCUMENT || intent?.action == Intent.ACTION_CREATE_DOCUMENT || intent?.action == Intent.ACTION_OPEN_DOCUMENT_TREE)
+            g = g or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+        return g
+    }
+
     private fun deliverAll(l: List<File>) {
-        val uris = l.mapNotNull { runCatching { FileProvider.getUriForFile(this, "$packageName.files", it) }.getOrNull() }
+        val uris = l.mapNotNull { uriOf(it) }
         if (uris.isEmpty()) return
-        val out = Intent().setData(uris[0]).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val out = Intent().setData(uris[0]).addFlags(grants(intent?.action == Intent.ACTION_OPEN_DOCUMENT))
         val clip = ClipData.newRawUri(l[0].name, uris[0]); uris.drop(1).forEach { clip.addItem(ClipData.Item(it)) }
         out.clipData = clip
         setResult(RESULT_OK, out)
         finish()
     }
 
-    private fun deliver(f: File) {
-        val uri = runCatching { FileProvider.getUriForFile(this, "$packageName.files", f) }.getOrNull() ?: return
-        val out = Intent().setData(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    private fun deliver(f: File, write: Boolean = false) {
+        val uri = uriOf(f) ?: return
+        val out = Intent().setData(uri).addFlags(grants(write))
         out.clipData = ClipData.newRawUri(f.name, uri)
         setResult(RESULT_OK, out)
+        finish()
+    }
+
+    /** A folder for an app that asked for one (open document tree): the folder and everything under it, to read, write and keep. */
+    private fun deliverTree(dir: File) {
+        val uri = PulseDocs.treeOf(this, dir) ?: run { cancel(); return }
+        setResult(RESULT_OK, Intent().setData(uri).addFlags(grants(true) or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION))
         finish()
     }
 }

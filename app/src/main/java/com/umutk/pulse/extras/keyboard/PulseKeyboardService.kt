@@ -218,6 +218,9 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             return
         }
         lastClipSig = sig
+        // several things copied at once (photos, files picked together in the gallery or Files): every one goes into the clipboard, and the bar holds them as one stack
+        val uris = (0 until clip.itemCount).mapNotNull { runCatching { clip.getItemAt(it).uri }.getOrNull() }.distinct()
+        if (uris.size > 1) { takeMany(clip, uris); return }
         val item = clip.getItemAt(0)
         val uri = item.uri
         // an e-mail address that was copied is remembered, so its first letters offer it in any field
@@ -234,7 +237,10 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             // a copied video waits in the bar's right slot like a downloaded one (its picture with the play mark), from a copy in the app's cache
             val mime = uriType.ifEmpty { clip.description.getMimeType(0) ?: "video/mp4" }
             scope.launch(Dispatchers.IO) {
-                val f = runCatching {
+                // kept in the clipboard list too (it was offered in the bar only, and gone after a minute)
+                val kept = runCatching { ClipStore.addFile(this@PulseKeyboardService, uri, uriType.ifEmpty { mime }) }.getOrNull()
+                kept?.let { k -> withContext(Dispatchers.Main) { st.clipItems = k.first } }
+                val f = kept?.second?.image?.let { java.io.File(it) }?.takeIf { it.isFile && it.length() > 0 } ?: runCatching {
                     val name = contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null } ?: "video.mp4"
                     val dir = java.io.File(cacheDir, "clipvideo").apply { deleteRecursively(); mkdirs() }
                     java.io.File(dir, name.replace(Regex("[\\\\/:*?\"<>|]"), "_")).also { out -> contentResolver.openInputStream(uri)?.use { ins -> out.outputStream().use { ins.copyTo(it) } } }
@@ -274,7 +280,10 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             // a copied file (music, video, an APK, a document): it waits in the bar's right slot to be pasted into a chat, from a copy in the app's cache (not saved anywhere else)
             val mime = clip.description.getMimeType(0) ?: "application/octet-stream"
             scope.launch(Dispatchers.IO) {
-                val f = runCatching {
+                // kept in the clipboard list too (a zip, an APK, a document: it was offered in the bar only, and gone after a minute)
+                val kept = runCatching { ClipStore.addFile(this@PulseKeyboardService, uri, uriType.ifEmpty { mime }) }.getOrNull()
+                kept?.let { k -> withContext(Dispatchers.Main) { st.clipItems = k.first } }
+                val f = kept?.second?.image?.let { java.io.File(it) }?.takeIf { it.isFile && it.length() > 0 } ?: runCatching {
                     val name = contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null } ?: "file"
                     val dir = java.io.File(cacheDir, "clipfile").apply { deleteRecursively(); mkdirs() }
                     java.io.File(dir, name.replace(Regex("[\\\\/:*?\"<>|]"), "_")).also { out -> contentResolver.openInputStream(uri)?.use { ins -> out.outputStream().use { ins.copyTo(it) } } }
@@ -301,7 +310,50 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 shotItem = null; shotVideo = null; st.shotVideo = false; st.shotFile = ""; st.shotThumb = null; quickClip = t; quickAt = SystemClock.uptimeMillis(); quickLeft = 1; quickPinned = false; st.quickPinned = false; armQuick(); updateSuggestions()
                 // the clipboard list is written off the main thread: a long copy (a page, a log) took seconds to save there, or failed, and the bar's quick paste never showed
                 scope.launch(Dispatchers.IO) { runCatching { ClipStore.addText(this@PulseKeyboardService, t) }.getOrNull()?.let { l -> withContext(Dispatchers.Main) { st.clipItems = l } } }
-                if (t.length <= 600) st.clips = (listOf(t) + st.clips.filter { it != t }).take(20) }
+                if (t.length <= 600) st.clips = (listOf(t) + st.clips.filter { it != t }).take(20)
+                // several texts copied at once (messages picked together): the others go into the clipboard list too
+                if (clip.itemCount > 1) {
+                    val more = (1 until clip.itemCount).mapNotNull { i -> runCatching { clip.getItemAt(i).coerceToText(this)?.toString()?.trim() }.getOrNull()?.takeIf { it.isNotEmpty() && it != "?" } }
+                    if (more.isNotEmpty()) scope.launch(Dispatchers.IO) { var l: List<ClipItem>? = null; more.asReversed().forEach { m -> l = runCatching { ClipStore.addText(this@PulseKeyboardService, m) }.getOrNull() ?: l }; l?.let { r -> withContext(Dispatchers.Main) { st.clipItems = r } } }
+                } }
+        }
+    }
+
+    /**
+     * Several photos or files copied at once: each is kept in the clipboard list (a picture as a picture, anything else as a file under its own name),
+     * and the bar's right slot holds them as one stack, so one tap pastes them all.
+     */
+    private fun takeMany(clip: android.content.ClipData, uris: List<android.net.Uri>) {
+        scope.launch(Dispatchers.IO) {
+            var l: List<ClipItem>? = null
+            val kept = ArrayList<Pair<java.io.File, String>>()
+            for ((n, u) in uris.take(30).withIndex()) {
+                val type = runCatching { contentResolver.getType(u) }.getOrNull().orEmpty().ifEmpty { runCatching { clip.description.getMimeType(minOf(n, clip.description.mimeTypeCount - 1)) }.getOrNull().orEmpty() }
+                runCatching {
+                    if (type.startsWith("image/")) {
+                        val r = ClipStore.addImage(this@PulseKeyboardService, u); l = r
+                        r.firstOrNull { it.src == u.toString() && it.image != null }?.image?.let { kept += java.io.File(it) to (java.net.URLConnection.guessContentTypeFromName(it) ?: "image/jpeg") }
+                    } else {
+                        val (r, added) = ClipStore.addFile(this@PulseKeyboardService, u, type.ifEmpty { "application/octet-stream" }); l = r
+                        added?.image?.let { p -> kept += java.io.File(p) to (added.mime ?: "application/octet-stream") }
+                    }
+                }
+            }
+            val files = kept.filter { it.first.isFile && it.first.length() > 0 }
+            val first = files.firstOrNull()
+            val thumb = first?.let { (f, m) -> if (m.startsWith("image/")) slotPicture(f, -1L) else KbThumbs.load(f.path, 240) }
+            val more = files.drop(1).take(2).mapNotNull { (f, m) -> runCatching { if (m.startsWith("image/")) slotPicture(f, -1L) else KbThumbs.load(f.path, 240) }.getOrNull() }
+            withContext(Dispatchers.Main) {
+                l?.let { st.clipItems = it }
+                if (first == null) return@withContext
+                quickClip = null; shotItem = null; shotVideo = first.first; shotVideoMime = first.second
+                shotGroup = files.map { it.first }.take(12); st.shotCount = shotGroup.size; st.shotThumbs = more
+                shotAt = SystemClock.uptimeMillis(); shotPinned = false; st.quickPinned = false
+                st.shotThumb = thumb; st.shotVideo = false; st.shotVideoPath = ""
+                st.shotFile = if (thumb == null) first.first.extension.uppercase().take(4).ifEmpty { "FILE" } else ""; st.shotFileName = if (thumb == null) first.first.name else ""
+                shotExpiry.removeCallbacks(shotExpire); shotExpiry.postDelayed(shotExpire, 60_000L)
+                updateSuggestions()
+            }
         }
     }
 
@@ -418,6 +470,19 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         currentInputConnection?.performContextMenuAction(android.R.id.paste) == true
     }.getOrDefault(false)
 
+    override fun pasteClips(items: List<ClipItem>) {
+        if (items.isEmpty()) return
+        scope.launch {
+            items.forEachIndexed { i, it ->
+                // texts one under the other; a picture or a file gets a moment, so the chat takes each one
+                if (i > 0 && it.image == null && items[i - 1].image == null) currentInputConnection?.commitText("\n", 1)
+                pasteClip(it)
+                if (it.image != null && i < items.size - 1) delay(450)
+            }
+            st.panel = "keys"
+        }
+    }
+
     override fun pasteClip(item: ClipItem) {
         val c = currentInputConnection ?: return
         finishWord("", false)
@@ -432,6 +497,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             }
             quickClip = null; st.panel = "keys"; afterText(); updateSuggestions(); return
         }
+        // a copied file (a zip, a document, a video): pasted as that file, into a field that takes it or through the phone's own paste
+        if (item.isFile) { pasteVideo(java.io.File(path), item.mime ?: "application/octet-stream"); st.panel = "keys"; return }
         val info = currentInputEditorInfo
         val types = if (info != null) androidx.core.view.inputmethod.EditorInfoCompat.getContentMimeTypes(info) else emptyArray()
         val ok = types.any { it.startsWith("image/") || it == "*/*" }
@@ -776,7 +843,15 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         quickClip = null; shotItem = null; shotVideo = file; shotVideoMime = mime; st.shotVideo = false; st.shotVideoPath = ""; st.shotFile = ""; st.shotFileName = ""; shotAt = SystemClock.uptimeMillis(); shotPinned = false; st.quickPinned = false
         // only a screenshot is kept in the clipboard history too; a camera photo or a downloaded picture is offered in the bar for a moment and nothing more
         val isShot = (file.name + "/" + file.path).lowercase(Locale.ROOT).let { both -> listOf("screenshot", "screen_shot", "screen shot", "screen-shot", "screencap", "screen_cap", "ekran g", "ekran_g", "ekrang", "capture", "smartselect", "scrnshot").any { it in both } }
-        if (!st.incognito && isShot) scope.launch(Dispatchers.IO) { runCatching { val l = ClipStore.addImage(this@PulseKeyboardService, android.net.Uri.fromFile(file)); withContext(Dispatchers.Main) { st.clipItems = l } } }
+        // every screenshot of a burst goes into the clipboard (only the newest did, and the others reached the bar alone), each once the phone has finished writing it
+        // (a copy taken half written could look the same as the next screenshot's and was merged into it)
+        fun shotName(p: String) = p.lowercase(Locale.ROOT).let { both -> listOf("screenshot", "screen_shot", "screen shot", "screen-shot", "screencap", "screen_cap", "ekran g", "ekran_g", "ekrang", "capture", "smartselect", "scrnshot").any { it in both } }
+        val shots = batchPaths.filter { shotName(it) }.map { java.io.File(it) }.ifEmpty { if (isShot) listOf(file) else emptyList() }
+        if (!st.incognito && shots.isNotEmpty()) scope.launch(Dispatchers.IO) {
+            var l: List<ClipItem>? = null
+            for (f in shots.sortedBy { it.lastModified() }) runCatching { ClipStore.settle(f); if (f.isFile && f.length() > 0) l = ClipStore.addImage(this@PulseKeyboardService, android.net.Uri.fromFile(f)) }
+            l?.let { r -> withContext(Dispatchers.Main) { st.clipItems = r } }
+        }
         st.shotThumb = withContext(Dispatchers.IO) { slotPicture(file, hit.first) }
         // the stack shows its pictures side by side (up to three, each a different one), not one picture repeated behind itself
         st.shotThumbs = if (shotGroup.size > 1) withContext(Dispatchers.IO) {
@@ -1793,65 +1868,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             if (!inAddr && sep != "." && typed.length >= 2 && lw !in tlds && KeyboardDictionary.isKnown(lw)) spaceBefore = true
         }
         // the hybrid correction (a setting, off by default): WM Keyboard's rules on top of Pulse's own
-        if (correct && KeyboardPrefs.hybridFix && KeyboardPrefs.autocorrect && !inAddr && !st.plain && !urlNow()) {
-            val lw = typed.lowercase(lang.locale)
-            val known = KeyboardDictionary.isWord(lang.code, lw) || KeyboardDictionary.isKnown(lw)
-            // typed slowly and carefully (a name, a foreign word): not rewritten silently, it stays in the bar to be picked
-            if (rhythm.multiplier(1f) >= 1.3) t = null
-            // WM Keyboard's own engine (its fuzzy search over the same word list): when both engines name the same word, the fix is sure;
-            // when Pulse found nothing, WM's clear one-letter fix is taken. When they disagree Pulse's stays (it reads the sentence around the word).
-            val dl = KeyboardLayouts.dict(st.lang); WmFix.warm(this, dl)
-            var agree = false
-            if (!known && typed.length >= 3) {
-                val wm = WmFix.search(dl, lw, 3)
-                val top = wm.firstOrNull()?.takeIf { it.word != lw }
-                if (top != null) {
-                    if (t?.lowercase(lang.locale) == top.word) agree = true
-                    else if (t == null && top.edits <= 1 && top.word.length >= 3 && (wm.getOrNull(1)?.let { top.score - it.score >= 1.5 } ?: true)) {
-                        t = if (typed[0].isUpperCase()) top.word.replaceFirstChar { it.titlecase(lang.locale) } else top.word
-                    }
-                }
-            }
-            // the confidence gate (fitted for Pulse in the way of WM Keyboard's): a fix it is not sure of stays in the bar instead of replacing the word
-            if (!agree) t?.let { cand ->
-                if (' ' !in cand) {
-                    val lc = cand.lowercase(lang.locale)
-                    val run = slotWords.firstOrNull { it.isNotBlank() && !it.equals(cand, true) && !it.equals(typed, true) && it.none { ch -> ch.isWhitespace() } }?.lowercase(lang.locale)
-                    // a Turkish word with endings is not in the list itself (only its base): it is scored as an ordinary word of the list
-                    fun sc(x: String) = KeyboardDictionary.lexScore(lang.code, x).let { v -> if (v <= 0f && KeyboardDictionary.isWord(lang.code, x)) 8f else v }
-                    val p = CorrectionGate.probability(lw, lc, sc(lc), run, run?.let { sc(it) } ?: 0f)
-                    if (p < CorrectionGate.THRESHOLD) t = null
-                }
-            }
-            // a fix that is no listed word (a stem with endings guessed onto "timamm" -> "tinamm") gives way to a common listed word a few slips away ("tamam")
-            val slow = rhythm.multiplier(1f) >= 1.3
-            if (!known && !slow && !agree && t != null && ' ' !in t!!) {
-                val lc = t!!.lowercase(lang.locale)
-                if (KeyboardDictionary.lexScore(lang.code, lc) < MULTI_OVER) multiFix(lw)?.takeIf { it != lc }?.let {
-                    t = if (typed[0].isUpperCase()) it.replaceFirstChar { c -> c.titlecase(lang.locale) } else it
-                }
-            }
-            // many corrections were undone lately: only a one-letter fix is made silently
-            if (t != null && hybridStrict() && editDistance(typed.lowercase(lang.locale), t!!.lowercase(lang.locale)) > 1) t = null
-            // never rewritten: short words, all-capital words (acronyms), words with two or more digits
-            if (typed.length < 3 || (typed.length >= 2 && typed.all { !it.isLetter() || it.isUpperCase() }) || typed.count { it.isDigit() } >= 2) t = null
-            else if (!known && t == null) {
-                // a letter held down too long: "helllo" -> "hello"
-                val two = lw.replace(Regex("(.)\\1{2,}"), "$1$1"); val one = lw.replace(Regex("(.)\\1{2,}"), "$1")
-                t = when { two != lw && KeyboardDictionary.isKnown(two) -> two; one != lw && KeyboardDictionary.isKnown(one) -> one; else -> null }
-                // a missed space: two known words run together ("nasılsınbugün" -> "nasılsın bugün"), the split nearest the middle wins
-                // and only two words that are written together somewhere: a long word missing from the list ("beğenemedin", "hacettepe") is not split
-                if (t == null && lw.length >= 5) {
-                    t = (4..lw.length - 4).sortedBy { kotlin.math.abs(it - lw.length / 2) }
-                        .firstOrNull { i -> KeyboardDictionary.isKnown(lw.substring(0, i)) && KeyboardDictionary.isKnown(lw.substring(i)) && lw.substring(0, i).length >= 4 && lw.substring(i).length >= 4 && KeyboardDictionary.pairBoost(lw.substring(0, i), lw.substring(i)) > 0f }
-                        ?.let { i -> lw.substring(0, i) + " " + lw.substring(i) }
-                }
-                // several slips in one word ("rşyler", "isiyyprum", "fslna"): nothing above reaches them, so a common listed word a little further away is taken
-                // when it is clearly the likeliest one
-                if (t == null && !slow && !hybridStrict()) t = multiFix(lw)
-                if (t != null && typed[0].isUpperCase()) t = t!!.replaceFirstChar { it.titlecase(lang.locale) }
-            }
-        }
+        if (correct && KeyboardPrefs.hybridFix && KeyboardPrefs.autocorrect && !inAddr && !st.plain && !urlNow()) t = hybridDecide(typed, t, slotWords)
         // the same word typed again soon after it was corrected: the person means it, so it is learned as a word and left alone from now on
         if (correct && t != null && !t.equals(typed, true) && typed.length >= 2 && typed.none { it.isDigit() }) {
             val lk = typed.lowercase(lang.locale); val at = recentFixed[lk]
@@ -1945,6 +1962,95 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     }
 
     /**
+     * The hybrid correction (a setting): WM Keyboard's rules on top of Pulse's own, from the word the bar found ([t0]) to the word the space key puts in (null: the word stays).
+     * The space key and the bar both ask it, so the middle of the bar is always the word a space will write (a fix it is not sure of moves to the side instead).
+     */
+    private fun hybridDecide(typed: String, t0: String?, slots: Array<String>): String? {
+        var t = t0
+        val lw = typed.lowercase(lang.locale)
+        val known = KeyboardDictionary.isWord(lang.code, lw) || KeyboardDictionary.isKnown(lw)
+        // typed slowly and carefully (a name, a foreign word): not rewritten silently, it stays in the bar to be picked
+        if (rhythm.multiplier(1f) >= 1.3) t = null
+        // WM Keyboard's own engine (its fuzzy search over the same word list): when both engines name the same word, the fix is sure;
+        // when Pulse found nothing, WM's clear one-letter fix is taken. When they disagree Pulse's stays (it reads the sentence around the word).
+        val dl = KeyboardLayouts.dict(st.lang); WmFix.warm(this, dl)
+        var agree = false
+        if (!known && typed.length >= 3) {
+            val wm = WmFix.search(dl, lw, 3)
+            val top = wm.firstOrNull()?.takeIf { it.word != lw }
+            if (top != null) {
+                if (t?.lowercase(lang.locale) == top.word) agree = true
+                else if (t == null && top.edits <= 1 && top.word.length >= 3 && (wm.getOrNull(1)?.let { top.score - it.score >= 1.5 } ?: true)) {
+                    t = if (typed[0].isUpperCase()) top.word.replaceFirstChar { it.titlecase(lang.locale) } else top.word
+                }
+            }
+        }
+        // the confidence gate (fitted for Pulse in the way of WM Keyboard's): a fix it is not sure of stays in the bar instead of replacing the word
+        if (!agree) t?.let { cand ->
+            if (' ' !in cand) {
+                val lc = cand.lowercase(lang.locale)
+                val run = slots.firstOrNull { it.isNotBlank() && !it.equals(cand, true) && !it.equals(typed, true) && it.none { ch -> ch.isWhitespace() } }?.lowercase(lang.locale)
+                // a Turkish word with endings is not in the list itself (only its base): it is scored as an ordinary word of the list
+                fun sc(x: String) = KeyboardDictionary.lexScore(lang.code, x).let { v -> if (v <= 0f && KeyboardDictionary.isWord(lang.code, x)) 8f else v }
+                val p = CorrectionGate.probability(lw, lc, sc(lc), run, run?.let { sc(it) } ?: 0f)
+                if (p < CorrectionGate.THRESHOLD) t = null
+            }
+        }
+        // a fix that is no listed word (a stem with endings guessed onto "timamm" -> "tinamm") gives way to a common listed word a few slips away ("tamam")
+        val slow = rhythm.multiplier(1f) >= 1.3
+        if (!known && !slow && !agree && t != null && ' ' !in t!!) {
+            val lc = t!!.lowercase(lang.locale)
+            if (KeyboardDictionary.lexScore(lang.code, lc) < MULTI_OVER) multiFix(lw)?.takeIf { it != lc }?.let {
+                t = if (typed[0].isUpperCase()) it.replaceFirstChar { c -> c.titlecase(lang.locale) } else it
+            }
+        }
+        // many corrections were undone lately: only a one-letter fix is made silently
+        if (t != null && hybridStrict() && editDistance(typed.lowercase(lang.locale), t!!.lowercase(lang.locale)) > 1) t = null
+        // never rewritten: short words, all-capital words (acronyms), words with two or more digits
+        if (typed.length < 3 || (typed.length >= 2 && typed.all { !it.isLetter() || it.isUpperCase() }) || typed.count { it.isDigit() } >= 2) t = null
+        else if (!known && t == null) {
+            // a letter held down too long: "helllo" -> "hello"
+            val two = lw.replace(Regex("(.)\\1{2,}"), "$1$1"); val one = lw.replace(Regex("(.)\\1{2,}"), "$1")
+            t = when { two != lw && KeyboardDictionary.isKnown(two) -> two; one != lw && KeyboardDictionary.isKnown(one) -> one; else -> null }
+            // a missed space: two known words run together ("nasılsınbugün" -> "nasılsın bugün"), the split nearest the middle wins
+            // and only two words that are written together somewhere: a long word missing from the list ("beğenemedin", "hacettepe") is not split
+            // (the shortest part is a setting, 4 letters by default; a part that is an ending, "sana" of "baksana", is never split off, and a word with endings stays whole)
+            val mp = KeyboardPrefs.splitMin.coerceIn(2, 8)
+            if (t == null && KeyboardPrefs.splitOn && lw.length >= maxOf(5, mp * 2) && !(lang.code == "tr" && KeyboardDictionary.trSuffixed(lw))) {
+                t = (mp..lw.length - mp).sortedBy { kotlin.math.abs(it - lw.length / 2) }
+                    .firstOrNull { i ->
+                        val a = lw.substring(0, i); val b = lw.substring(i)
+                        KeyboardDictionary.isKnown(a) && KeyboardDictionary.isKnown(b) && !KeyboardDictionary.endingLike(b) &&
+                            (a.length >= 4 || KeyboardDictionary.isShortWord(a)) && (b.length >= 4 || KeyboardDictionary.isShortWord(b)) && KeyboardDictionary.pairBoost(a, b) > 0f
+                    }
+                    ?.let { i -> lw.substring(0, i) + " " + lw.substring(i) }
+            }
+            // several slips in one word ("rşyler", "isiyyprum", "fslna"): nothing above reaches them, so a common listed word a little further away is taken
+            // when it is clearly the likeliest one
+            if (t == null && !slow && !hybridStrict()) t = multiFix(lw)
+            if (t != null && typed[0].isUpperCase()) t = t!!.replaceFirstChar { it.titlecase(lang.locale) }
+        }
+        return t
+    }
+
+    /** The word a space would put in for [typed] (the space key's own rules on the bar's fix [t0]), or null when the word would stay as typed. Runs off the main thread. */
+    private fun barDecide(typed: String, t0: String?, words: Array<String>, hybrid: Boolean): String? {
+        var t = if (hybrid) hybridDecide(typed, t0, words) else t0
+        if (t != null && !safeFix(typed, t)) t = null
+        if (t != null && (t.equals(typed, true) || KeyboardDictionary.isKept(typed) || KeyboardDictionary.rejectedAtLeast(typed.lowercase(lang.locale), KeyboardPrefs.undoToKeep))) t = null
+        return t
+    }
+
+    /** The bar of [r] with [dec] in the middle (the word a space will write) or, when the space will keep the word, the typed word in the middle and the fix at the left. */
+    private fun realign(typed: String, r: Triple<List<String>, Array<String>, String?>, dec: String?): Triple<List<String>, Array<String>, String?> {
+        val fix = r.third
+        if (dec.equals(fix, true)) return r
+        val rightShown = r.first.getOrElse(2) { "" }; val rightWord = r.second.getOrElse(2) { "" }
+        return if (dec == null) Triple(listOf(fix.orEmpty(), typed, rightShown), arrayOf(fix.orEmpty(), typed, rightWord), null)
+        else Triple(listOf("\"$typed\"", dec, if (rightWord.equals(dec, true)) "" else rightShown), arrayOf(typed, dec, if (rightWord.equals(dec, true)) "" else rightWord), dec)
+    }
+
+    /**
      * A word with two or three slips: the listed word within [MULTI_REACH] (more for a long word) that is common (list score [MULTI_MIN_SCORE] up)
      * and ahead of the next one by [MULTI_MARGIN] after its cost is taken off. Measured on a person's own chat (2,400 such slips): 27% -> 49% mended, the wrong mends 20% -> 16%.
      * Names, the spoken future and present forms ("olcaz", "geliyom") and a word more than a letter longer or shorter are left alone.
@@ -1988,7 +2094,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         if (fix.filter { !it.isWhitespace() }.length < typed.filter { !it.isWhitespace() }.length - 2) return false
         if (' ' in fix.trim()) {
             val parts = fix.trim().split(' ').filter { it.isNotBlank() }
-            if (parts.size != 2 || parts.any { p -> p.count { it.isLetter() } < 4 }) return false
+            // (the shortest part is the split setting, 4 letters by default; a part under four letters is one of the short everyday words)
+            if (parts.size != 2 || parts.any { p -> p.count { it.isLetter() } < minOf(4, KeyboardPrefs.splitMin) || (p.length < 4 && !KeyboardDictionary.isShortWord(p)) }) return false
         }
         // a word of any of the keyboard's languages (or one the person uses) is never silently changed into another word ("geldi" > "held", "oto" > "to"),
         // unless this exact slip was taught (picked or written down by the person)
@@ -2530,7 +2637,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 val items = grp.toList()
                 scope.launch {
                     for (f in items) {
-                        pasteVideo(f, java.net.URLConnection.guessContentTypeFromName(f.name) ?: "image/jpeg")
+                        pasteVideo(f, java.net.URLConnection.guessContentTypeFromName(f.name) ?: if (shotVideoMime.startsWith("image/")) "image/jpeg" else "application/octet-stream")
                         delay(450)
                     }
                 }
@@ -2538,7 +2645,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             } else if (v != null) pasteVideo(v, shotVideoMime) else shotItem?.let { pasteClip(it) }
             // a picture pasted from the bar stays in the clipboard list, also when its original is deleted afterwards
             if (!st.incognito) {
-                val kept = (if (v != null && grp.size > 1) grp.toList() else listOfNotNull(v)).filter { shotVideoMime.startsWith("image/") || java.net.URLConnection.guessContentTypeFromName(it.name)?.startsWith("image/") == true }
+                val own = java.io.File(filesDir, "clips").path + java.io.File.separator
+                val kept = (if (v != null && grp.size > 1) grp.toList() else listOfNotNull(v)).filter { !it.path.startsWith(own) && (shotVideoMime.startsWith("image/") || java.net.URLConnection.guessContentTypeFromName(it.name)?.startsWith("image/") == true) }
                 val keptId = if (v == null) shotItem?.id else null
                 scope.launch(Dispatchers.IO) {
                     runCatching {
@@ -3898,16 +4006,29 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         // every keystroke: the older correction work stops, and the new word is looked at at once (the completions); the corrections follow only when typing pauses
         KeyboardDictionary.touch()
         job?.cancel()
+        // whether a space would mend the word here at all (read now, on the main thread): the bar's middle is then made to agree with what the space key will do
+        val autoNow = KeyboardPrefs.autocorrect && !KeyboardPrefs.practicing && !st.plain && !urlNow() && (!noAuto || uriField) && typed.length >= 2 && '\'' !in typed &&
+            !(lmCtx + typed).takeLastWhile { !it.isWhitespace() }.contains('@')
+        val hybridNow = autoNow && KeyboardPrefs.hybridFix
         job = scope.launch {
-            // first the completions alone (a prefix look-up, no waiting), then the same with the corrections
-            if (typed.length >= 2) {
+            // first the completions alone (a prefix look-up, no waiting), then the same with the corrections (from the first letter on: the bar is never behind the typing)
+            if (typed.isNotEmpty()) {
                 val q = withContext(Dispatchers.Default) { compute(code, l.locale, typed, prev, up, prev2, tc, fast = true) }
                 if (word.toString() == typed) { target = q.third; targetFor = typed; val slots = EmojiData.fixedSuggestionSlots(q.second, q.first, KeyboardPrefs.emojiPredictions); slotWords = slots.second; st.slots = slots.first; withPersonal(typed); withFiles(typed); showClipSlot() }
             }
             // the full pass (the corrections) waits for a short pause in the typing: while the letters come fast nothing heavy runs behind them
-            kotlinx.coroutines.delay(55)
+            kotlinx.coroutines.delay(30)
             if (word.toString() != typed) return@launch
-            val res = withContext(Dispatchers.Default) { compute(code, l.locale, typed, prev, up, prev2, tc) }
+            val res0 = withContext(Dispatchers.Default) { compute(code, l.locale, typed, prev, up, prev2, tc) }
+            if (word.toString() != typed) return@launch
+            // the middle of the bar is the word the space key will write: a fix the space would not make (not sure enough, typed slowly, undone before) moves to the left,
+            // and a fix only the space's own rules find (WM's one-letter fix, several slips) takes the middle
+            val res = if (!autoNow || typed.isEmpty()) res0 else {
+                val dec = withContext(Dispatchers.Default) { runCatching { barDecide(typed, res0.third, res0.second, hybridNow) }.getOrDefault(res0.third) }
+                if (word.toString() != typed) return@launch
+                val recent = dec != null && recentFixed[typed.lowercase(l.locale)]?.let { SystemClock.uptimeMillis() - it < 300_000L } == true
+                realign(typed, res0, if (recent) null else dec)
+            }
             // nothing to suggest (an unknown word before, no completion): the bar is never left empty, it offers the words that most often come next
             if (word.toString() == typed && typed.isEmpty() && res.first.all { it.isBlank() }) {
                 val fb = commonNext(code, up)
@@ -4123,9 +4244,13 @@ class PulseKeyboardService : InputMethodService(), KbActions {
 
     /** Two words run together with a slip in one of them: one half a word of the list, the other a near word ("kşabye" -> "kısa bye"). Null when there is no such pair. */
     private fun looseSplit(code: String, lower: String): String? {
+        if (!KeyboardPrefs.splitOn) return null
+        // a word with endings is one word ("baksana" is not offered as "bak sana")
+        if (KeyboardLayouts.dict(code) == "tr" && KeyboardDictionary.trSuffixed(lower)) return null
         var best: Pair<String, Float>? = null
         for (i in 2..lower.length - 2) {
             val a = lower.substring(0, i); val b = lower.substring(i)
+            if (KeyboardDictionary.endingLike(b)) continue
             val aw = KeyboardDictionary.isWord(code, a); val bw = KeyboardDictionary.isWord(code, b)
             if (!aw && !bw) continue
             val ca = if (aw) KeyboardDictionary.Cand(a, 0f, 0f) else KeyboardDictionary.correct(code, a, .9f).filter { !KeyboardDictionary.isBanned(it.word) }.minByOrNull { it.cost } ?: continue
@@ -4178,7 +4303,10 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         val codes = dictCodes(code)
         // candidates come from the sentence's language; a word that is valid in any language of the keyboard is still left alone (valid below)
         val candCodes = if (ctxLang != null) codes.take(1) else codes
-        val comp = candCodes.flatMap { KeyboardDictionary.complete(it, lower, 6) }.sortedByKeyOnce { it.score + KeyboardDictionary.pairBoost(prev, it.word, prev2) }.take(5)
+        val comp0 = candCodes.flatMap { KeyboardDictionary.complete(it, lower, 6) }
+        // a long Turkish word with endings: the list holds only its base, so the endings that begin as typed complete it (the bar is no longer empty for long words)
+        val comp = (if (comp0.size < 3 && lower.length >= 5 && candCodes.any { KeyboardDictionary.dictOf(it) == "tr" }) comp0 + KeyboardDictionary.trComplete(lower, 4).filter { c -> comp0.none { it.word == c.word } } else comp0)
+            .sortedByKeyOnce { it.score + KeyboardDictionary.pairBoost(prev, it.word, prev2) }.take(5)
         val maxCost = if (KeyboardLayouts.dict(code) == "tr") (if (lower.length >= 5) .8f else .65f) else if (lower.length >= 4) 1.3f else .7f
         // a learned slip never turns a real word into a rarer one ("tak" into something else because both were typed once): it must lead to a clearly likelier word
         val learned = KeyboardDictionary.typoFix(this, lower)?.takeIf { l ->
@@ -4226,7 +4354,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         // two words that run together (a key typed for the space among them) are split before any other mending
         // (a word the person typed together by habit is learned as a word, and a word of the list can be two common ones: both are split too; only an inflected form is left whole)
         val ownBase = codes.maxOfOrNull { KeyboardDictionary.baseScore(it, lower) } ?: 0f
-        val split = if (!fast && !stretched && lower.length >= 6 && !(tr && KeyboardDictionary.trKnown(lower) && ownBase == 0f)) codes.firstNotNullOfOrNull { KeyboardDictionary.splitWords(it, lower, ownBase) }?.let { KeyboardDictionary.Cand(it, 0f, .5f) } else null
+        val split = if (!fast && !stretched && lower.length >= 5 && !(tr && KeyboardDictionary.trKnown(lower) && ownBase == 0f)) codes.firstNotNullOfOrNull { KeyboardDictionary.splitWords(it, lower, ownBase) }?.let { KeyboardDictionary.Cand(it, 0f, .5f) } else null
         // the neural model (CharLm, trained on open Turkish and English text): every near word is weighed by how well it fits the sentence before it, the typing
         // cost (in bits, NN_LAM per unit) taken off; the typed word wins unless a near word beats it by a margin (a real word needs a bigger one).
         // It also reaches a missing or an extra letter ("mrhaba", "gelyorum"), which the old rule could not afford, and orders the bar by the sentence.

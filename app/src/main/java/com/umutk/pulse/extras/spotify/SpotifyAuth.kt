@@ -42,6 +42,8 @@ object SpotifyAuth {
     fun hasBuiltInId() = DEFAULT_CLIENT_ID != "YOUR_SPOTIFY_CLIENT_ID"
 
     fun restore(c: Context) { loggedIn = sp(c).getString("refresh", null) != null }
+    /** The saved access token of the official login while it is still valid, or null. */
+    fun storedAccess(c: Context): String? = sp(c).getString("access", null)?.takeIf { System.currentTimeMillis() < sp(c).getLong("expires", 0) }
 
     fun logout(c: Context) { sp(c).edit().remove("access").remove("refresh").remove("expires").apply(); loggedIn = false }
 

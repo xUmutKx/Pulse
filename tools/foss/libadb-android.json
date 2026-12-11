@@ -1,0 +1,11 @@
+{
+  "name": "libadb-android",
+  "repo": "https://github.com/MuntashirAkon/libadb-android",
+  "license": "GPL-3.0-or-later OR Apache-2.0",
+  "kind": "dependency",
+  "pulse": [
+    "app/build.gradle.kts"
+  ],
+  "gradle": "com.github.MuntashirAkon:libadb-android",
+  "track": "tags"
+}

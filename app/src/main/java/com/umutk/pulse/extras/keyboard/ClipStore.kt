@@ -7,8 +7,14 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-/** One thing the clipboard held: a text, or a picture (kept as a file of the app); pinned ones stay until unpinned. */
-class ClipItem(val id: Long, val text: String, val image: String?, val time: Long, val pinned: Boolean, val src: String? = null)
+/**
+ * One thing the clipboard held: a text, a picture or another file (a video, a zip, a document: kept as a file of the app, its name in [text] and its type in [mime]);
+ * pinned ones stay until unpinned.
+ */
+class ClipItem(val id: Long, val text: String, val image: String?, val time: Long, val pinned: Boolean, val src: String? = null, val mime: String? = null) {
+    /** A copied file that is not a picture (a video, a zip, a document): it is pasted as a file and shown with its name. */
+    val isFile: Boolean get() = image != null && mime != null && !mime.startsWith("image/")
+}
 
 /**
  * Everything copied while the keyboard is the input method, kept on the phone: texts and pictures, newest first, pinned ones on top. Unpinned ones are
@@ -28,12 +34,12 @@ object ClipStore {
         loaded = true
         runCatching {
             val a = JSONArray(file(c).readText())
-            items = (0 until a.length()).map { i -> a.getJSONObject(i).let { o -> ClipItem(o.getLong("id"), o.optString("t"), o.optString("i").ifEmpty { null }, o.getLong("time"), o.optBoolean("pin"), o.optString("s").ifEmpty { null }) } }
+            items = (0 until a.length()).map { i -> a.getJSONObject(i).let { o -> ClipItem(o.getLong("id"), o.optString("t"), o.optString("i").ifEmpty { null }, o.getLong("time"), o.optBoolean("pin"), o.optString("s").ifEmpty { null }, o.optString("m").ifEmpty { null }) } }
         }
     }
 
     private fun write(c: Context) {
-        runCatching { file(c).writeText(JSONArray(items.map { JSONObject().put("id", it.id).put("t", it.text).put("i", it.image ?: "").put("time", it.time).put("pin", it.pinned).put("s", it.src ?: "") }).toString()) }
+        runCatching { file(c).writeText(JSONArray(items.map { JSONObject().put("id", it.id).put("t", it.text).put("i", it.image ?: "").put("time", it.time).put("pin", it.pinned).put("s", it.src ?: "").put("m", it.mime ?: "") }).toString()) }
     }
 
     /** The newest copied item (text or picture) comes first, then the pinned ones, then the rest, newest first. */
@@ -73,7 +79,7 @@ object ClipStore {
             if (g.size == 1) g[0] else {
                 val newest = g.maxByOrNull { it.time }!!
                 val keepId = g.minByOrNull { it.id }!!.id
-                ClipItem(keepId, newest.text, newest.image, newest.time, g.any { it.pinned }, newest.src ?: g.firstNotNullOfOrNull { it.src })
+                ClipItem(keepId, newest.text, newest.image, newest.time, g.any { it.pinned }, newest.src ?: g.firstNotNullOfOrNull { it.src }, newest.mime)
             }
         }
     }
@@ -82,9 +88,13 @@ object ClipStore {
     private fun sameKey(it: ClipItem): String = it.image?.let { path ->
         headKeys.getOrPut(path) {
             runCatching {
-                val f = File(path)
-                val b = ByteArray(8192); val n = f.inputStream().use { s -> s.read(b) }
-                "img:${f.length()}:${b.copyOf(maxOf(0, n)).contentHashCode()}"
+                // the start and the end of the file: two screenshots of one screen begin alike (the status bar, the top of the app), and were taken for one
+                val f = File(path); val len = f.length()
+                java.io.RandomAccessFile(f, "r").use { r ->
+                    val head = ByteArray(minOf(len, 16_384L).toInt()); r.readFully(head)
+                    val tail = ByteArray(minOf(len, 16_384L).toInt()); r.seek(len - tail.size); r.readFully(tail)
+                    "img:$len:${head.contentHashCode()}:${tail.contentHashCode()}"
+                }
             }.getOrDefault("img:$path")
         }
     } ?: "txt:${squash(it.text)}"
@@ -110,7 +120,7 @@ object ClipStore {
     /** Only the keyboard's own copies (in its clips folder) are ever deleted: never the picture the item was copied from. */
     private fun drop(c: Context, gone: List<ClipItem>) {
         val own = dir(c).canonicalPath + File.separator
-        gone.forEach { g -> g.image?.let { p -> val f = File(p); if (f.canonicalPath.startsWith(own)) f.delete() } }
+        gone.forEach { g -> g.image?.let { p -> val f = File(p); if (f.canonicalPath.startsWith(own)) { f.delete(); f.parentFile?.takeIf { d -> d.canonicalPath + File.separator != own && d.listFiles().isNullOrEmpty() }?.delete() } } }
     }
 
     /** Two copies of one text being written: the same start (at least 60% of the shorter, 12+ letters) or one holds the other. */
@@ -173,7 +183,8 @@ object ClipStore {
         if (items.any { it.src == source && it.image?.let { path -> File(path).isFile } == true }) return load(c)
         runCatching {
             dir(c).mkdirs()
-            val now = System.currentTimeMillis()
+            // two pictures copied in the same moment (several screenshots, a few photos copied at once) never share an id or a file name
+            val now = nextId()
             val f = File(dir(c), "$now.img")
             c.contentResolver.openInputStream(uri)?.use { i -> f.outputStream().use { o -> i.copyTo(o) } } ?: return load(c)
             if (f.length() == 0L || f.length() > 48_000_000L) { f.delete(); return load(c) }
@@ -200,6 +211,44 @@ object ClipStore {
         return load(c)
     }
 
+    /** A time-based id no other item has (two copies in the same millisecond used to share one, and one of them was lost). */
+    private fun nextId(): Long = maxOf(System.currentTimeMillis(), (items.maxOfOrNull { it.id } ?: 0L) + 1)
+
+    /** A file that is still being written (a screenshot the moment it appears) is waited for until its size stops changing, at most about two seconds. Blocking. */
+    fun settle(f: File) {
+        var last = -1L
+        for (i in 0 until 8) {
+            val n = f.length()
+            if (n > 0 && n == last) return
+            last = n; Thread.sleep(250)
+        }
+    }
+
+    /**
+     * A copied file that is not a picture (a zip, a document, a video, music): kept in the app's files under its own name, so it can be pasted later from the clipboard
+     * like a picture. Returns the list and the item, or a null item when it could not be read or is bigger than 512 MB. Blocking: call off the main thread.
+     */
+    @Synchronized fun addFile(c: Context, uri: Uri, mime: String): Pair<List<ClipItem>, ClipItem?> {
+        read(c)
+        val source = uri.toString()
+        items.firstOrNull { it.src == source && it.image?.let { path -> File(path).isFile } == true }?.let { return load(c) to it }
+        val item = runCatching {
+            val name = (runCatching { c.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { q -> if (q.moveToFirst()) q.getString(0) else null } }.getOrNull()
+                ?: uri.lastPathSegment?.substringAfterLast('/') ?: "file").replace(Regex("[\\\\/:*?\"<>|]"), "_").ifBlank { "file" }
+            val size = runCatching { c.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.SIZE), null, null, null)?.use { q -> if (q.moveToFirst() && !q.isNull(0)) q.getLong(0) else -1L } }.getOrNull() ?: -1L
+            if (size > 512L * 1024 * 1024) return@runCatching null
+            val now = nextId()
+            val d = File(dir(c), "f$now").apply { mkdirs() }
+            val f = File(d, name)
+            c.contentResolver.openInputStream(uri)?.use { i -> f.outputStream().use { o -> i.copyTo(o) } } ?: run { d.deleteRecursively(); return@runCatching null }
+            if (f.length() == 0L || f.length() > 512L * 1024 * 1024) { d.deleteRecursively(); return@runCatching null }
+            ClipItem(now, name, f.path, now, false, source, mime.ifBlank { "application/octet-stream" }).also { items = items + it; trim(c); write(c) }
+        }.getOrNull()
+        val l = load(c)
+        // the same file copied before is one item (collapse kept the older one)
+        return l to (item?.let { n -> l.firstOrNull { it.id == n.id } ?: l.firstOrNull { it.isFile && it.text == n.text } })
+    }
+
     private fun trim(c: Context) {
         val un = items.filter { !it.pinned }.sortedByDescending { it.time }
         // no limit unless the person set one in the keyboard settings (then that many unpinned items stay, the oldest go first)
@@ -216,7 +265,7 @@ object ClipStore {
         val source = Uri.fromFile(f).toString()
         if (items.none { it.src == source && it.image?.let { p -> File(p).isFile } == true }) addImage(c, Uri.fromFile(f))
         read(c)
-        items = items.map { if (it.src == source) ClipItem(it.id, it.text, it.image, it.time, it.pinned, null) else it }
+        items = items.map { if (it.src == source) ClipItem(it.id, it.text, it.image, it.time, it.pinned, null, it.mime) else it }
         write(c)
         return load(c)
     }
@@ -224,13 +273,13 @@ object ClipStore {
     /** The clipboard item that was pasted no longer follows its original. */
     @Synchronized fun keepItem(c: Context, id: Long): List<ClipItem> {
         read(c)
-        items = items.map { if (it.id == id && it.src != null) ClipItem(it.id, it.text, it.image, it.time, it.pinned, null) else it }
+        items = items.map { if (it.id == id && it.src != null) ClipItem(it.id, it.text, it.image, it.time, it.pinned, null, it.mime) else it }
         write(c)
         return load(c)
     }
 
     @Synchronized fun togglePin(c: Context, id: Long): List<ClipItem> {
-        read(c); items = items.map { if (it.id == id) ClipItem(it.id, it.text, it.image, it.time, !it.pinned, it.src) else it }; write(c); return load(c)
+        read(c); items = items.map { if (it.id == id) ClipItem(it.id, it.text, it.image, it.time, !it.pinned, it.src, it.mime) else it }; write(c); return load(c)
     }
 
     @Synchronized fun delete(c: Context, ids: Set<Long>): List<ClipItem> {
@@ -281,10 +330,25 @@ object KbThumbs {
 
     fun cached(path: String, max: Int = 320): androidx.compose.ui.graphics.ImageBitmap? = cache.get("$max|$path")
 
+    private val videoExt = setOf("mp4", "m4v", "mkv", "webm", "3gp", "mov", "avi")
+    /** A video kept in the clipboard (by its name). */
+    fun isVideo(path: String) = File(path).extension.lowercase() in videoExt
+    /** A picture kept in the clipboard: the pictures are kept as .png, .jpg (or .img), a copied file keeps its own name. */
+    fun isPicture(path: String) = File(path).extension.lowercase() in setOf("png", "jpg", "jpeg", "img", "webp", "gif", "heic", "heif", "bmp")
+
     /** Blocking: call off the main thread. */
     fun load(path: String, max: Int = 320): androidx.compose.ui.graphics.ImageBitmap? {
         val key = "$max|$path"
         cache.get(key)?.let { return it }
+        // a copied video shows its first frame
+        if (isVideo(path)) {
+            val frame = runCatching {
+                val r = android.media.MediaMetadataRetriever()
+                try { r.setDataSource(path); r.getFrameAtTime(0)?.let { b -> android.graphics.Bitmap.createScaledBitmap(b, max, maxOf(1, max * b.height / maxOf(1, b.width)), true) } } finally { runCatching { r.release() } }
+            }.getOrNull() ?: return null
+            return frame.asImageBitmap().also { cache.put(key, it) }
+        }
+        if (!isPicture(path)) return null
         val bmp = runCatching {
             val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
             android.graphics.BitmapFactory.decodeFile(path, o)

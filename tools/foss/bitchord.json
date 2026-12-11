@@ -1,0 +1,14 @@
+{
+  "name": "BitChord (lyrics blur, player look)",
+  "repo": "https://github.com/kushagrasinghx/BitChord",
+  "license": "see upstream",
+  "kind": "reference",
+  "pulse": [
+    "app/src/main/java/com/umutk/pulse/extras/lyrics/LyricsPanel.kt"
+  ],
+  "base": "not recorded",
+  "notes": [
+    "Pulse's own code following this project's method, design or data format; nothing to merge."
+  ],
+  "track": "tags"
+}

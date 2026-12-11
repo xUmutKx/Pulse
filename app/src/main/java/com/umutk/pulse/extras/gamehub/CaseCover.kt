@@ -112,6 +112,9 @@ internal object CaseCover {
     /** The boxes of the built-in and the web games are drawn when asked and kept only in memory (a few at a time): 380 of them on disk took about 70 MB for pictures that are made from an emoji and a name. */
     private val live = object : android.util.LruCache<String, ByteArray>(6 * 1024 * 1024) { override fun sizeOf(key: String, value: ByteArray) = value.size }
 
+    /** Drops the boxes of [pkg] kept in memory (its picture changed). */
+    fun forgetLive(pkg: String) { live.snapshot().keys.filter { it.startsWith("$pkg|") }.forEach { live.remove(it) } }
+
     fun isLive(pkg: String) = MegaGames.isMega(pkg) || HtmlGames.isHtml(pkg)
 
     fun liveBox(c: Context, pkg: String, style: String): ByteArray? {

@@ -1,0 +1,14 @@
+{
+  "name": "Essentials",
+  "repo": "https://github.com/sameerasw/essentials",
+  "license": "MIT",
+  "kind": "port",
+  "pulse": [
+    "app/src/main/java/com/umutk/pulse/extras/island/ess/"
+  ],
+  "base": "not recorded",
+  "notes": [
+    "The island's extra sources follow its plugins; written for Pulse, compare by hand."
+  ],
+  "track": "tags"
+}

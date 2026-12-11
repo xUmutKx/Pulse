@@ -1,0 +1,14 @@
+{
+  "name": "Magnet Bridge (idea only)",
+  "repo": "https://github.com/leffmarques/MagnetBridge",
+  "license": "see upstream",
+  "kind": "reference",
+  "pulse": [
+    "app/src/main/java/com/umutk/pulse/features/Downloads.kt"
+  ],
+  "base": "not recorded",
+  "notes": [
+    "Pulse's own code following this project's method, design or data format; nothing to merge."
+  ],
+  "track": "tags"
+}
