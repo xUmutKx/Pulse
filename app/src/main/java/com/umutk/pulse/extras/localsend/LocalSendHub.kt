@@ -73,7 +73,7 @@ fun LocalSendHub(back: () -> Unit) {
     val scope = rememberCoroutineScope()
     BackHandler { back() }
     // leaving the page while something is going: the bubble keeps the transfer in sight and the engine runs on
-    DisposableEffect(Unit) { LocalSendEngine.start(ctx); onDispose { if (LocalSendEngine.busy.isNotEmpty() && LocalSendBubble.show(ctx)) Unit else if (!LocalSendEngine.alwaysOn(ctx)) LocalSendEngine.stop() } }
+    DisposableEffect(Unit) { LocalSendEngine.start(ctx); onDispose { if (LocalSendEngine.busy.isNotEmpty()) LocalSendBubble.show(ctx); LocalSendEngine.release(ctx) } }
     // announce again now and then, so devices that joined later find this phone
     com.umutk.pulse.LaunchedVisible(Unit) { while (true) { delay(15_000); LocalSendEngine.announce() } }
     var target by remember { mutableStateOf<Peer?>(null) }

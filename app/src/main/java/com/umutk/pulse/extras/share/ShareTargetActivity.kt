@@ -78,7 +78,7 @@ class ShareTargetActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        if (LocalSendEngine.busy.isEmpty()) LocalSendEngine.stop()
+        LocalSendEngine.release(this)
         if (relayOpened) RelayHost.closeWhenIdle(this)
         AppLookGuard.leave(this)
     }
@@ -87,7 +87,7 @@ class ShareTargetActivity : ComponentActivity() {
     private fun Panel() {
         val p = payload ?: return
         val scope = rememberCoroutineScope()
-        LaunchedEffect(Unit) { while (true) { LocalSendEngine.announce(); delay(4000) } }
+        LaunchedEffect(Unit) { while (true) { LocalSendEngine.announce(); delay(4000); LocalSendEngine.prune() } }
         val relay = if (RelayHost.supported()) RelayHost.node(this).devices.collectAsState().value.filter { it.isTrusted }.sortedBy { !it.isReachable } else emptyList()
         val list = LocalSendEngine.peers.values.map { q -> Dev("ls:" + q.fingerprint + q.ip, q.alias, listOf("LocalSend", q.model, q.ip).filter { it.isNotEmpty() }.joinToString(" · "), q, null) } +
             relay.filter { it.isReachable }.map { d -> Dev("rl:" + d.id, d.name, "Relay · " + tr("Nearby", "Yakında"), null, d) }
@@ -102,7 +102,7 @@ class ShareTargetActivity : ComponentActivity() {
                     if (list.isEmpty()) Text(
                         if (LocalSendEngine.scanning) tr("Looking for devices…", "Cihazlar aranıyor…") else tr("No device found on this Wi-Fi", "Bu Wi-Fi'da cihaz bulunamadı"),
                         color = T.sub, fontSize = 14.sp, modifier = Modifier.padding(vertical = 12.dp))
-                    list.sortedBy { it.name.lowercase() }.forEach { d ->
+                    ShareSend.oneEach(list).sortedBy { it.name.lowercase(java.util.Locale.ROOT) }.forEach { d ->
                         Row(Modifier.fillMaxWidth().clickable { send(d, p) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                             PIcon(d.icon, T.text, 26.dp)
                             Column(Modifier.weight(1f).padding(start = 12.dp)) {

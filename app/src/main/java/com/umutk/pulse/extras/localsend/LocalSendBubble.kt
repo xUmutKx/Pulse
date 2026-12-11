@@ -87,8 +87,8 @@ object LocalSendBubble {
 
     private fun build(app: Context, busy: String, p: Float, paused: Boolean): android.app.Notification {
         nmRef = app.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
-        fun act(a: String) = android.app.PendingIntent.getBroadcast(app, a.hashCode(), Intent(app, LocalSendActionReceiver::class.java).setAction(a),
-            android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
+        // the buttons reach the engine of the process that runs the transfer (Share can be open in Files' own process too)
+        fun act(a: String) = LocalSendEngine.action(app, if (a == "ls_pause") LocalSendEngine.PAUSE else LocalSendEngine.CANCEL)
         val b = if (android.os.Build.VERSION.SDK_INT >= 26) android.app.Notification.Builder(app, CHANNEL) else @Suppress("DEPRECATION") android.app.Notification.Builder(app)
         val incoming = busy.startsWith("←")
         return b.setSmallIcon(if (incoming) android.R.drawable.stat_sys_download else android.R.drawable.stat_sys_upload)
