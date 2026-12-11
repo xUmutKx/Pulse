@@ -525,7 +525,10 @@ object Downloads {
      * Downloads page, for callers that then use the file themselves. [onProgress] gets 0..1 of [size].
      * Throws IOException when it fails, CancellationException when it is cancelled or removed.
      */
-    suspend fun fetchFile(c: Context, url: String, file: File, size: Long, onProgress: (Float) -> Unit) {
+    // always on the IO threads: a caller on the main thread (the update window) froze the app for the whole download
+    suspend fun fetchFile(c: Context, url: String, file: File, size: Long, onProgress: (Float) -> Unit) = withContext(Dispatchers.IO) { fetchFileIo(c, url, file, size, onProgress) }
+
+    private suspend fun fetchFileIo(c: Context, url: String, file: File, size: Long, onProgress: (Float) -> Unit) {
         val app = c.applicationContext
         load(app)
         val t = DlTask(url, file).apply { quiet = true; job = currentCoroutineContext()[Job] }
@@ -534,7 +537,8 @@ object Downloads {
         try {
             val returned = java.util.concurrent.atomic.AtomicBoolean(false)
             coroutineScope {
-                val show = launch { t.done.collect { onProgress((it.toFloat() / size).coerceIn(0f, 1f)) } }
+                // no size given: the server's own length is used (a zero made the bar NaN)
+                val show = launch { t.done.collect { d -> val all = if (size > 0) size else t.total.value; if (all > 0) onProgress((d.toFloat() / all).coerceIn(0f, 1f)) } }
                 // cancelling the caller (before the fetch has returned) stops the transfer at its next read
                 val stop = launch { try { awaitCancellation() } finally { if (!returned.get()) t.cancelled = true } }
                 try { t.fetch() } finally { returned.set(true); show.cancel(); stop.cancel() }

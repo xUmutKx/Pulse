@@ -27,10 +27,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -113,6 +113,7 @@ object Updates {
     /** Checks GitHub's latest release on each app start, and skips versions the user already dismissed. */
     suspend fun due(ctx: Context): Release? {
         val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        withContext(Dispatchers.IO) { SelfUpdate.sweep(ctx) }
         val r = fetch() ?: return null
         if (!newer(r.version, installed(ctx)) || r.version == p.getString("skip", null)) return null
         notifyAvailable(ctx, r)
@@ -140,11 +141,17 @@ object Updates {
             Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        val download = PendingIntent.getBroadcast(
+        // an APK is fetched in the background (a receiver; an activity started from a notification's broadcast is blocked on Android 12+), a release page opens directly
+        val download = if (release.url.contains(".apk", ignoreCase = true)) PendingIntent.getBroadcast(
             ctx, NOTIFICATION_ID + 1,
             Intent(ctx, UpdateDownloadReceiver::class.java)
                 .putExtra("version", release.version)
-                .putExtra("url", release.url),
+                .putExtra("url", release.url)
+                .putExtra("size", release.sizeBytes),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        ) else PendingIntent.getActivity(
+            ctx, NOTIFICATION_ID + 1,
+            Intent(Intent.ACTION_VIEW, Uri.parse(release.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         nm.notify(
@@ -184,17 +191,159 @@ class UpdateDownloadReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         val version = intent?.getStringExtra("version")?.takeIf { it.isNotBlank() } ?: return
         val url = intent.getStringExtra("url")?.takeIf { it.startsWith("https://") } ?: return
-        Updates.skip(context, version)
-        if (url.endsWith(".apk", ignoreCase = true)) {
-            com.umutk.pulse.features.Downloads.add(
-                context, url, "Pulse-$version", into = com.umutk.pulse.PulseDirs.updates()
-            )
-        } else {
-            runCatching {
-                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        Updates.dismissAvailable(context)
+        if (url.contains(".apk", ignoreCase = true)) SelfUpdate.start(context, version, url, intent.getLongExtra("size", 0L))
+        else runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
+}
+
+/**
+ * Downloads a Pulse release APK and installs it. The download runs off the main thread (it ran on it before and the app froze on "Download"),
+ * with its bar in the notification shade and in the update window.
+ * With root it installs silently: a detached root shell runs `pm install` (Pulse is stopped by its own update, the shell goes on) and opens Pulse again.
+ * Without root (or when the silent install fails) the system install screen opens right away; a "tap to install" notification stays for when
+ * Android does not let a background app open it.
+ */
+object SelfUpdate {
+    private const val CHANNEL = "pulse_app_updates"
+    private const val NOTE = 2052
+    private const val APK_MIME = "application/vnd.android.package-archive"
+    private const val LOG = "/data/local/tmp/pulse_self_update.log"
+
+    /** 0..1 while the APK downloads, null when nothing runs. */
+    val progress = kotlinx.coroutines.flow.MutableStateFlow<Float?>(null)
+    /** What happened last ("" = nothing to say). */
+    val message = kotlinx.coroutines.flow.MutableStateFlow("")
+    private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+    @Volatile private var job: kotlinx.coroutines.Job? = null
+
+    val running: Boolean get() = job?.isActive == true
+
+    /** Shared storage (Pulse's own folder in Android/data): every root mount view and the system installer can read it, unlike the private cache. */
+    fun dir(c: Context): java.io.File = java.io.File(c.externalCacheDir ?: c.cacheDir, "updates")
+
+    fun start(c: Context, version: String, url: String, size: Long) {
+        val app = c.applicationContext
+        if (running) return
+        Updates.skip(app, version)
+        job = scope.launch {
+            val file = java.io.File(dir(app), "Pulse-$version.apk")
+            try {
+                message.value = ""
+                progress.value = 0f
+                file.parentFile?.mkdirs(); file.delete()
+                var shown = -1
+                note(app, version, 0)
+                com.umutk.pulse.features.Downloads.fetchFile(app, url, file, size) { p ->
+                    progress.value = p
+                    val pct = (p * 100).toInt()
+                    if (pct != shown && (pct - shown >= 2 || pct == 100)) { shown = pct; note(app, version, pct) }
+                }
+                progress.value = 1f
+                install(app, file, version)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                file.delete(); cancelNote(app); throw e
+            } catch (e: Exception) {
+                file.delete()
+                val why = e.message ?: e.javaClass.simpleName
+                message.value = tr("Update download failed: $why", "Güncelleme indirilemedi: $why")
+                done(app, message.value, null)
+            } finally {
+                progress.value = null
             }
         }
-        Updates.dismissAvailable(context)
+    }
+
+    private suspend fun install(c: Context, file: java.io.File, version: String) {
+        if (BuildConfig.ROOT_ALLOWED && Shell.root == null) runCatching { Shell.detectRoot() }
+        if (BuildConfig.ROOT_ALLOWED && Shell.root == true) {
+            message.value = tr("Installing Pulse $version…", "Pulse $version kuruluyor…")
+            note(c, version, -1)
+            val main = "${c.packageName}/${MainActivity::class.java.name}"
+            fun q(s: String) = "'" + s.replace("'", "'\\''") + "'"
+            // detached (setsid) so it outlives Pulse, which pm stops while it replaces it; the result goes to a log Pulse reads while it still runs
+            val inner = "cat ${q(file.path)} | pm install -r -S ${file.length()} > $LOG 2>&1; " +
+                "if grep -q Success $LOG; then rm -f ${q(file.path)}; am start -n $main >/dev/null 2>&1; fi"
+            Shell.runRoot("rm -f $LOG; setsid sh -c ${q(inner)} </dev/null >/dev/null 2>&1 &")
+            // a failure comes back here (a success stops this process)
+            repeat(180) {
+                kotlinx.coroutines.delay(1000)
+                val out = Shell.runRoot("cat $LOG 2>/dev/null").trim()
+                if (out.contains("Failure") || out.contains("Error", ignoreCase = true) || out.contains("Exception")) {
+                    message.value = tr("Silent install failed (${out.take(120)}); opening the system installer", "Sessiz kurulum olmadı (${out.take(120)}); sistem kurucusu açılıyor")
+                    systemInstall(c, file, version)
+                    return
+                }
+                if (out.contains("Success")) return
+            }
+            systemInstall(c, file, version)
+            return
+        }
+        systemInstall(c, file, version)
+    }
+
+    /** The phone's own install screen for [file]; also a notification that opens it, for when a background start is refused. */
+    private suspend fun systemInstall(c: Context, file: java.io.File, version: String) = withContext(Dispatchers.Main) {
+        val uri = androidx.core.content.FileProvider.getUriForFile(c, "${c.packageName}.files", file)
+        val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, APK_MIME)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        // "Install unknown apps" off for Pulse: its switch first (the installer refuses silently otherwise)
+        val first = if (BuildConfig.APK_INSTALL && Build.VERSION.SDK_INT >= 26 && !c.packageManager.canRequestPackageInstalls())
+            Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${c.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        else view
+        runCatching { c.startActivity(first) }
+        message.value = if (first === view) "" else tr("Allow Pulse to install apps, then tap the notification", "Pulse'a uygulama kurma izni verin, sonra bildirime dokunun")
+        done(c, tr("Pulse $version is downloaded", "Pulse $version indirildi"), view)
+    }
+
+    private fun channel(c: Context) {
+        if (Build.VERSION.SDK_INT >= 26) c.getSystemService(NotificationManager::class.java)
+            .createNotificationChannel(QuietChannel(CHANNEL, tr("App updates", "Uygulama güncellemeleri"), NotificationManager.IMPORTANCE_DEFAULT))
+    }
+
+    private fun allowed(c: Context) = NotificationManagerCompat.from(c).areNotificationsEnabled() &&
+        (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(c, android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+
+    /** The bar in the shade: [pct] 0..100, or -1 while installing. */
+    @android.annotation.SuppressLint("MissingPermission")
+    private fun note(c: Context, version: String, pct: Int) {
+        if (!allowed(c)) return
+        channel(c)
+        val b = NotificationCompat.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_notif_download)
+            .setContentTitle(if (pct < 0) tr("Installing Pulse $version", "Pulse $version kuruluyor") else tr("Downloading Pulse $version", "Pulse $version indiriliyor"))
+            .setContentText(if (pct < 0) "" else "$pct%")
+            .setOngoing(true).setOnlyAlertOnce(true).setSilent(true)
+            .setProgress(100, pct.coerceAtLeast(0), pct < 0)
+        runCatching { NotificationManagerCompat.from(c).notify(NOTE, b.build()) }
+    }
+
+    private fun cancelNote(c: Context) = runCatching { NotificationManagerCompat.from(c).cancel(NOTE) }
+
+    /** The end: [tap] opens the installer (null for a failure, which only says what went wrong). */
+    @android.annotation.SuppressLint("MissingPermission")
+    private fun done(c: Context, title: String, tap: Intent?) {
+        cancelNote(c)
+        if (!allowed(c)) return
+        channel(c)
+        val b = NotificationCompat.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_notif_download_done)
+            .setContentTitle(title).setAutoCancel(true)
+        if (tap != null) {
+            val pi = PendingIntent.getActivity(c, NOTE, tap, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            b.setContentText(tr("Tap to install", "Kurmak için dokunun")).setContentIntent(pi).addAction(R.drawable.ic_notif_download_done, tr("Install", "Kur"), pi)
+        } else b.setContentText(message.value)
+        runCatching { NotificationManagerCompat.from(c).notify(NOTE, b.build()) }
+    }
+
+    /** Update APKs left from earlier versions (the installed one or older) are deleted: they took space after every update. */
+    fun sweep(c: Context) {
+        val have = Updates.installed(c)
+        if (running) return
+        for (d in listOf(dir(c), java.io.File(c.cacheDir, "updates"), runCatching { PulseDirs.updates() }.getOrNull())) {
+            d?.listFiles()?.forEach { f ->
+                val v = Regex("^Pulse-(?:[a-z]+-)?([0-9][0-9.]*)").find(f.name)?.groupValues?.get(1)?.trimEnd('.')
+                if (f.isFile && f.name.endsWith(".apk") && v != null && !Updates.newer(v, have)) runCatching { f.delete() }
+            }
+        }
     }
 }
 
@@ -216,18 +365,17 @@ fun UpdatePrompt() {
     rel?.let { r -> UpdateDialog(r) { rel = null } }
 }
 
-/** The "New update available" window: the Pulse icon, the version, the first notes; Download opens the APK or the release page. */
+/** The "New update available" window: the Pulse icon, the version, the first notes; Download fetches the APK in the background and installs it (silently with root). */
 @Composable
 fun UpdateDialog(r: Updates.Release, onDone: () -> Unit) {
     val ctx = LocalContext.current
     val w = LocalWindowLook.current
-    val scope = rememberCoroutineScope()
-    var downloading by remember(r) { mutableStateOf(false) }
-    var progress by remember(r) { mutableStateOf(0f) }
-    var error by remember(r) { mutableStateOf<String?>(null) }
+    val progress by SelfUpdate.progress.collectAsState()
+    val msg by SelfUpdate.message.collectAsState()
+    val downloading = progress != null
     fun close() { Updates.skip(ctx, r.version); onDone() }
     WinAlert(
-        onDismissRequest = { if (!downloading) close() },
+        onDismissRequest = { if (!downloading) close() else onDone() },
         title = { Text(tr("New update available", "Yeni güncelleme var"), color = w.text) },
         text = {
             // the notes can be long: the window scrolls (it did not, and the buttons went off the screen)
@@ -235,49 +383,26 @@ fun UpdateDialog(r: Updates.Release, onDone: () -> Unit) {
                 Image(rememberLauncherLogo(), null, Modifier.size(64.dp))
                 Text("Pulse ${r.version}", color = w.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
                 r.notes.forEach { Text("•  $it", color = w.sub, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp)) }
-                if (downloading) {
-                    androidx.compose.material3.LinearProgressIndicator(progress = { progress }, modifier = Modifier.padding(top = 12.dp))
-                    Text(tr("Downloading update… ${(progress * 100).toInt()}%", "Güncelleme indiriliyor… ${(progress * 100).toInt()}%"), color = w.sub, fontSize = 12.sp)
+                progress?.let { p ->
+                    androidx.compose.material3.LinearProgressIndicator(progress = { p }, modifier = Modifier.padding(top = 12.dp))
+                    Text(tr("Downloading update… ${(p * 100).toInt()}%", "Güncelleme indiriliyor… ${(p * 100).toInt()}%"), color = w.sub, fontSize = 12.sp)
                 }
-                error?.let { Text(it, color = w.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp)) }
+                if (msg.isNotEmpty()) Text(msg, color = w.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
             }
         },
         confirmButton = {
-            PButton(if (downloading) tr("Downloading…", "İndiriliyor…") else tr("Download and install", "İndir ve kur")) {
-                if (downloading) return@PButton
+            PButton(if (downloading) tr("Hide", "Gizle") else tr("Download and install", "İndir ve kur")) {
+                // the download goes on in the background with its bar in the notification shade
+                if (downloading) { onDone(); return@PButton }
                 if (!r.url.contains(".apk", ignoreCase = true)) {
-                    ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(r.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(r.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     close()
                 } else {
-                    downloading = true
-                    progress = 0f
-                    error = null
-                    scope.launch {
-                        try {
-                            val file = java.io.File(ctx.cacheDir, "updates/Pulse-${r.version}.apk")
-                            file.parentFile?.mkdirs()
-                            file.delete()
-                            com.umutk.pulse.features.Downloads.fetchFile(ctx, r.url, file, r.sizeBytes) { progress = it }
-                            if (BuildConfig.APK_INSTALL && !BuildConfig.SAFE) {
-                                com.umutk.pulse.features.Downloads.openFile(ctx, file)
-                            } else {
-                                val uri = androidx.core.content.FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", file)
-                                ctx.startActivity(
-                                    Intent(Intent.ACTION_VIEW)
-                                        .setDataAndType(uri, "application/vnd.android.package-archive")
-                                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                                )
-                            }
-                            Updates.dismissAvailable(ctx)
-                            onDone()
-                        } catch (e: Exception) {
-                            error = tr("Update download failed: ${e.message ?: e.javaClass.simpleName}", "Güncelleme indirilemedi: ${e.message ?: e.javaClass.simpleName}")
-                            downloading = false
-                        }
-                    }
+                    Updates.dismissAvailable(ctx)
+                    SelfUpdate.start(ctx, r.version, r.url, r.sizeBytes)
                 }
             }
         },
-        dismissButton = { PButton(tr("Later", "Sonra")) { if (!downloading) close() } },
+        dismissButton = { PButton(tr("Later", "Sonra")) { if (!downloading) close() else onDone() } },
     )
 }

@@ -142,7 +142,7 @@ private fun apkIcon(ctx: Context, path: String): ImageBitmap? = runCatching {
  * Root only. Keeps the app's data folder in [BACKUP_DIR], removes the app, installs [pk] as given,
  * then puts the data back under the new owner. The backup stays until the restore is done.
  */
-private fun removeAndRestore(pk: Picked): String {
+internal fun removeAndRestore(pk: Picked, c: android.content.Context? = null): String {
     val bak = "$BACKUP_DIR/${pk.pkg}"
     fun fail(en: String, trk: String) = tr("Backup failed, nothing was removed: $en", "Yedek alınamadı, hiçbir şey silinmedi: $trk")
     if (!Regex("[A-Za-z0-9_.]+").matches(pk.pkg)) return fail("bad package name.", "geçersiz paket adı.")
@@ -159,7 +159,9 @@ private fun removeAndRestore(pk: Picked): String {
     if (n < 1 || n != count(bak)) { Shell.runRoot("rm -rf '$bak'", mode); return fail("the copy does not match the original.", "kopya aslıyla uyuşmuyor.") }
     val un = Shell.runRoot("pm uninstall ${pk.pkg}")
     if (!un.contains("Success")) { Shell.runRoot("rm -rf '$bak'", mode); return tr("Could not remove the app, nothing changed: ${un.trim()}", "Uygulama kaldırılamadı, hiçbir şey değişmedi: ${un.trim()}") }
-    val out = Shell.runRoot(Installer.silentCmd(pk, down = true, user = 0))
+    // through the pipe from shared storage when the context is known (a plain "pm install <path>" cannot read Pulse's private cache in some root mount views)
+    val out = Shell.runRoot(if (c != null) Installer.silentScript(c, pk, down = true, user = 0)else Installer.silentCmd(pk, down = true, user = 0))
+    if (c != null) Installer.dropCopies(c)
     if (!out.contains("Success")) return tr("Install failed, data kept in $bak: ${out.trim()}", "Kurulum başarısız, veri $bak içinde: ${out.trim()}")
     val uid = Shell.runRoot("stat -c %u '$data'", mode).trim()
     if (uid.toIntOrNull() == null) return tr("Installed, but the new data folder is missing. Data kept in $bak", "Kuruldu ama yeni veri klasörü yok. Veri $bak içinde")
@@ -454,6 +456,11 @@ private fun InstallOptions(open: Boolean, toggle: (Boolean) -> Unit, extra: @Com
     if (open) {
         OptRow("Optimise after install (dexopt)", prof.dex) { v -> Installer.edit(ctx) { it.copy(dex = v) } }
         OptRow("Delete the source file after install", prof.dropSrc) { v -> Installer.edit(ctx) { it.copy(dropSrc = v) } }
+        // root: a refused signature or a lower version is installed anyway, the app's data kept (CorePatch's job without a hook)
+        if (Shell.root == true) {
+            var keep by remember { mutableStateOf(Installer.keepData(ctx)) }
+            OptRow(tr("Different signature or older version: keep data and replace (root)", "Farklı imza ya da eski sürüm: veriyi koruyup değiştir (root)"), keep) { v -> keep = v; Installer.setKeepData(ctx, v) }
+        }
         // CPU libraries the phone does not use (v7, x86 on an arm64 phone) are cut from a new install of a universal APK
         OptRow(tr("Remove unused CPU libraries (new installs)", "Kullanılmayan işlemci kütüphanelerini kaldır (yeni kurulum)"), InstallShow.shrink) { v -> InstallShow.set(ctx, "inst_shrink", v) }
         extra()
@@ -730,8 +737,9 @@ private fun InstallWindowBody(file: File, onDone: () -> Unit) {
         pk.drop = Installer.cur.dropSrc
         scope.launch {
             // Shizuku (shell) cannot open Pulse's private cache folder, so the install goes through a session fed from a shared folder; only the root path keeps the plain command (it supports the dex option)
-            val out = withContext(Dispatchers.IO) { Shell.run(if (Installer.cur.dex && Shell.root == true) Installer.silentCmd(pk, down, 0, true) else Installer.silentScript(ctx, pk, down, 0)) }
+            val out = withContext(Dispatchers.IO) { Shell.run(if (Installer.cur.dex && Shell.root == true) Installer.silentCmd(pk, down, 0, true) else Installer.silentScript(ctx, pk, down, 0)).also { Installer.dropCopies(ctx) } }
             if (out.contains("Success")) {
+                Installer.dropCache(ctx, pk)
                 if (pk.drop) Installer.dropSource(ctx, pk)
                 // a module stays on screen so the LSPosed button can follow the install
                 if (pk.xposed) moduleDone = true else doneOk = true
@@ -745,7 +753,7 @@ private fun InstallWindowBody(file: File, onDone: () -> Unit) {
         InstallProgress.part = 0f
         pk.drop = Installer.cur.dropSrc
         scope.launch {
-            val msg = withContext(Dispatchers.IO) { removeAndRestore(pk) }
+            val msg = withContext(Dispatchers.IO) { removeAndRestore(pk, ctx) }
             if (msg.startsWith("Restored")) { if (pk.drop) Installer.dropSource(ctx, pk); doneOk = true; busy = false } else { error = msg; busy = false }
         }
     }

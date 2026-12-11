@@ -121,3 +121,8 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## WaDeepDark and CorePatch (ideas behind BlackOut's WhatsApp and installer tweaks)
+
+- **WaDeepDark** by Dhangofa (MIT, github.com/Dhangofa/WaDeepDark): the WhatsApp "deep dark" switch follows its colour choices (pure black pages, #151515 bars and incoming bubbles, darker outgoing bubbles, alpha kept). No file of it is copied; Pulse does it with its own colour rules.
+- **CorePatch** by LSPosed / coderstory (GPL-2.0, github.com/LSPosed/CorePatch): the "Ignore signature mismatch" and "Allow downgrade" switches of BlackOut's module, and the installer's root route that keeps an app's data while it replaces a differently signed or older one. The code is written for Pulse.
