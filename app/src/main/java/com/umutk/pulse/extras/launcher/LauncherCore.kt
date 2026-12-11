@@ -222,14 +222,16 @@ object LauncherLooks {
 fun LaunchAppPicture(app: LaunchApp, size: Dp, tile: Color, letter: Color, modifier: Modifier = Modifier) {
     // the Windows 7 look draws the desktop's own items (This PC, Recycle Bin, Explorer, Paint, the players ...) with the pictures of the Windows 7 pack
     val w7pic = if (app.icon == null && com.umutk.pulse.T.id == "win7") LAUNCH7[app.pkg]?.let { com.umutk.pulse.features.ThemeIcons.bitmap(androidx.compose.ui.platform.LocalContext.current, "win7", it) } else null
-    val shape = when (LauncherPrefs.iconShape) { "circle" -> androidx.compose.foundation.shape.CircleShape; "square" -> RoundedCornerShape(size * .06f); "rounded" -> RoundedCornerShape(size * .16f); else -> RoundedCornerShape(size * .28f) }
+    val shape = when (LauncherPrefs.iconShape) { "circle" -> androidx.compose.foundation.shape.CircleShape; "square" -> RoundedCornerShape(size * .06f); "rounded" -> RoundedCornerShape(size * .16f); "oneui" -> RoundedCornerShape(size * .34f); else -> RoundedCornerShape(size * .28f) }
+    // One UI's frame: every app sits on a soft rounded plate, so an icon with see-through edges looks like the rest (Samsung does the same)
+    val plate = if (LauncherPrefs.iconShape == "oneui") (if (com.umutk.pulse.T.dark) Color(0xFF2A2A2E) else Color.White) else Color.Transparent
     // a picture the person chose for this app wins over its own icon and the icon pack's
     val lctx = androidx.compose.ui.platform.LocalContext.current
     val own = remember(app.pkg, AppIcons.rev) { AppIcons.bitmap(lctx, app.pkg) }
     val bmp = own ?: app.icon
     val n = if (LauncherPrefs.badges) LauncherBadges.counts[app.pkg] ?: 0 else 0
     Box(modifier.size(size)) {
-        if (bmp != null) Image(bmp, null, Modifier.size(size).clip(shape))
+        if (bmp != null) Image(bmp, null, Modifier.size(size).clip(shape).background(plate))
         else if (w7pic != null) Image(w7pic, null, Modifier.size(size))
         else if (app.iconKey != null && tile.alpha == 0f) com.umutk.pulse.PIcon(app.iconKey, letter, size * .95f)   // no tile behind the icon (the old Windows desktops)
         else if (app.iconKey != null) Box(Modifier.size(size).clip(shape).background(tile), contentAlignment = Alignment.Center) {

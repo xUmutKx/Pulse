@@ -39,7 +39,7 @@ Rule from the user: no build until the work is done. Then one build after VoxelC
 - [x] Win11: settings open as windows; Delete; no drag bin; no shrink on right-click; Properties last; Fluent desktop icons
 - [x] Supernova: no "+ Add to home" row; hold Remove → uninstall
 - [x] Hiding also hides from search (Supernova search, Game Hub games, keyboard app panel)
-- [ ] Samsung-style round icon frame as the default
+- [x] Samsung-style round icon frame as the default (One UI shape + plate; Supernova already One UI)
 - [ ] Every Win11 window see-through with x - □ (other looks too)
 
 ## 4. Keyboard

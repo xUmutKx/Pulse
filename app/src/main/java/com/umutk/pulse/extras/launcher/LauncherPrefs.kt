@@ -71,7 +71,7 @@ object LauncherPrefs {
     /** Swipe up on the home opens the apps list. */
     var swipeUpApps by mutableStateOf(false)
     /** Shape of the app pictures: squircle (default), circle, rounded, square. */
-    var iconShape by mutableStateOf("squircle")
+    var iconShape by mutableStateOf("oneui")
     /** Wallpaper: darkening 0..70 percent, blur 0..24 dp, and a different stock picture each day. */
     var wallDim by mutableStateOf(0)
     /** How see-through the Windows 11 taskbar and Start menu are, 0 (solid) to 80 percent. */
@@ -327,7 +327,7 @@ object LauncherPrefs {
         gPinchIn = p.getProperty("gPinchIn") ?: "none"; gPinchOut = p.getProperty("gPinchOut") ?: "none"; homePage = p.getProperty("homePage")?.toIntOrNull() ?: 0
         gUp = p.getProperty("gUp") ?: if (swipeUpApps) "apps" else "none"
         gDown = p.getProperty("gDown") ?: if (swipeDownShade) "shade" else if (swipeDownSearch) "search" else "none"
-        iconShape = p.getProperty("iconShape") ?: "squircle"; sounds = p.getProperty("sounds") != "false"; wallDim = p.getProperty("wallDim")?.toIntOrNull() ?: 0; wallBlur = p.getProperty("wallBlur")?.toIntOrNull() ?: 0; glass = p.getProperty("glass")?.toIntOrNull()?.coerceIn(0, 80) ?: 0
+        iconShape = p.getProperty("iconShape") ?: "oneui"; sounds = p.getProperty("sounds") != "false"; wallDim = p.getProperty("wallDim")?.toIntOrNull() ?: 0; wallBlur = p.getProperty("wallBlur")?.toIntOrNull() ?: 0; glass = p.getProperty("glass")?.toIntOrNull()?.coerceIn(0, 80) ?: 0
         wallDaily = p.getProperty("wallDaily") == "true"; wallFile = p.getProperty("wallFile").orEmpty(); wallFileLand = p.getProperty("wallFileLand").orEmpty(); keepOn = p.getProperty("keepOn") == "true"; haptic = p.getProperty("haptic") != "false"; searchFocus = p.getProperty("searchFocus") == "true"
         clock24 = p.getProperty("clock24") != "false"; dateFmt = p.getProperty("dateFmt") ?: "dmy"; clockSeconds = p.getProperty("clockSeconds") == "true"; lockLayout = p.getProperty("lockLayout") == "true"
         desktopOn = p.getProperty("desktop")?.let { list(it).toSet() } ?: DESKTOP_DEFAULT
@@ -420,7 +420,7 @@ object LauncherPrefs {
         look = "win11"; vertical = false; columns = 5; iconDp = 48; drawerIconDp = 0; labelScale = 100; dock = emptyList(); dockShown = true
         drawerColumns = 5; sort = "name"; hidden = emptySet(); homeHidden = emptySet(); desktopOn = DESKTOP_DEFAULT; topChips = false; shortcutArrows = false; phoneTiles = true; rows = 4; pageEffect = "simple"; pageDots = true; dockCount = 5; folderStyle = "grid"; badgeStyle = "number"; labels = true; tileMode = "auto"; tileSizes = emptyMap(); swipeDownSearch = true; badges = true; iconPack = ""; widgetPages = false; loopScroll = false; blockAltTab = true; dragSnap = false; fitWindows = true; dockGlass = false; deskIcons = "colour"; dockAlpha = 100; twoLineLabels = false; landColumns = 0; landRows = 0; hideUnusedDays = 0; dailyBackup = false; searchEngine = "google"; iconAnim = "none"; wallScroll = false; widgetSizes = emptyMap(); glassApps = true; winX = ""; smartFolders = false; gDualUp = "none"; gDualDown = "none"; gDualLeft = "none"; gDualRight = "none"; homeOrder = emptyList(); links = emptyList(); folders = emptyMap(); folderOff = emptySet(); iconPos = emptyMap(); clock = false; desktopClock = false; startLogoAccent = false; desktopNote = false; homeApps = false; windowed = true; lockPortrait = false; fullScreen = false
         gDouble = "none"; gUp = "none"; gDown = "none"; drawerAz = true; glance = true; bootEggs = true; menuOrder = emptyList(); menuOff = emptySet()
-        gestureLock = false; swipeDownShade = false; swipeUpApps = false; iconShape = "squircle"; wallDim = 0; wallBlur = 0; glass = 0; sounds = true; wallDaily = false; wallFile = ""; wallFileLand = ""; keepOn = false; haptic = true; searchFocus = false
+        gestureLock = false; swipeDownShade = false; swipeUpApps = false; iconShape = "oneui"; wallDim = 0; wallBlur = 0; glass = 0; sounds = true; wallDaily = false; wallFile = ""; wallFileLand = ""; keepOn = false; haptic = true; searchFocus = false
         clock24 = true; dateFmt = "dmy"; clockSeconds = false; lockLayout = false
         usage = emptyMap(); walls = emptyMap()
         save(c)
