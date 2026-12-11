@@ -403,7 +403,7 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
             var alt by remember(q) { mutableStateOf(0) }
             val ans0 = rememberCtsAnswer(aiView, "img:" + q + "#" + retry + "#" + alt + "#" + CtsOpt.aiSource, q)
             // ChatGPT, DeepSeek or Gemini chosen: the question goes to its site unseen and its reply is shown here
-            val webAns = rememberWebAiAnswer(CtsOpt.aiSource, q, retry, makeWeb)
+            val webAns = rememberWebAiAnswer(CtsOpt.aiSource, q, retry)
             val ans = if (CtsWebAi.isWeb(CtsOpt.aiSource)) webAns else ans0
             // Google's page is never shown: only the text read from it, else Pulse's own answer
             Box(Modifier.fillMaxWidth().height(0.dp).clipToBounds()) {

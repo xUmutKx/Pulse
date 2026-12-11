@@ -4,6 +4,8 @@
 
 package com.umutk.pulse.extras.cts.ui
 
+import kotlinx.coroutines.launch
+
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -695,6 +697,22 @@ private fun TriggersSettingsScreen(
                 onCheckedChange = { shotBar = it; context.getSharedPreferences("app_prefs", android.content.Context.MODE_PRIVATE).edit().putBoolean(com.umutk.pulse.extras.cts.ShotBar.PREF, it).apply() }
             )
             ShotBarPreview(shotBar)
+            SettingsGroupDivider()
+            // root: Pulse's toolbar in place of Samsung's (Samsung's switches are written down and put back when this is turned off)
+            var shotTake by remember { mutableStateOf(com.umutk.pulse.extras.cts.ShotTakeover.on(context)) }
+            var shotNote by remember { mutableStateOf("") }
+            val shotScope = androidx.compose.runtime.rememberCoroutineScope()
+            SettingsToggleItem(
+                title = com.umutk.pulse.tr("In place of Samsung's toolbar (root)", "Samsung'un çubuğunun yerine (root)"),
+                subtitle = shotNote.ifEmpty { com.umutk.pulse.tr("Preview, capture effect, long capture", "Önizleme, yakalama efekti, uzun yakalama") },
+                icon = Icons.Outlined.Screenshot,
+                checked = shotTake,
+                onCheckedChange = { v -> shotScope.launch {
+                    val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.umutk.pulse.extras.cts.ShotTakeover.set(context, v) }
+                    shotNote = r.note.orEmpty()
+                    if (r.ok) { shotTake = v; shotBar = com.umutk.pulse.extras.cts.ShotBar.enabled(context) }
+                } }
+            )
         }
         Spacer(modifier = Modifier.height(24.dp))
     }
