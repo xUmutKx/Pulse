@@ -50,6 +50,7 @@
         <activity android:name="com.umutk.pulse.ContactsActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.ArtCraftActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.features.UninstallActivity" tools:node="remove" />
+        <activity android:name="com.umutk.pulse.features.UninstallActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.features.InstallActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.ImageViewActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.OfficeTextActivity" tools:node="remove" />
@@ -75,6 +76,7 @@
         <activity android:name="com.umutk.pulse.ToolOpenActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.features.ScreenLightActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.features.QrScanActivity" tools:node="remove" />
+        <activity android:name="com.umutk.pulse.extras.island.IslandReplyActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.applock.LockActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.applock.AppLockAuthActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.music.widgets.PowerampWidgetConfig" tools:node="remove" />
@@ -90,6 +92,8 @@
         <activity android:name="com.umutk.pulse.extras.messages.MsgComposeActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.messages.MsgBubbleActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.ai.AiBubbleActivity" tools:node="remove" />
+        <activity android:name="com.umutk.pulse.CameraActivity" tools:node="remove" />
+        <activity android:name="com.umutk.pulse.MapsActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.KeyboardSettingsActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.spotify.SpotifyLoginActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.spotify.SpotifyAuthActivity" tools:node="remove" />
@@ -173,6 +177,24 @@
         <activity-alias android:name="com.umutk.pulse.GlassCyanMsgComposeLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassGreenMsgComposeLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassAmberMsgComposeLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.CameraLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassCameraLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassNavyCameraLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassSkyCameraLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassPurpleCameraLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassPinkCameraLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassCyanCameraLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassGreenCameraLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassAmberCameraLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.MapsLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassMapsLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassNavyMapsLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassSkyMapsLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassPurpleMapsLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassPinkMapsLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassCyanMapsLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassGreenMapsLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassAmberMapsLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.PhotoCraftLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.FilmCraftLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.SoundCraftLauncher" tools:node="remove" />
@@ -709,8 +731,10 @@
         <receiver android:name="com.umutk.pulse.widgets.WeatherAllWidget" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.blackout.HookReceiver" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.blackout.BlackOutBoot" tools:node="remove" />
+        <provider android:name="com.umutk.pulse.PulseDocsProvider" tools:node="remove" />
         <provider android:name="com.umutk.pulse.OfficeRecentProvider" tools:node="remove" />
         <provider android:name="com.umutk.pulse.extras.palette.PaletteIconProvider" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.IconDefault" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.PanelsLauncher" android:label="Pulse Panels" android:enabled="true" tools:replace="android:enabled,android:label" />
         <meta-data android:name="xposedmodule" tools:node="remove" />
         <meta-data android:name="xposeddescription" tools:node="remove" />

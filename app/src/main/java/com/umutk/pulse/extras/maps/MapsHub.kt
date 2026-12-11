@@ -44,6 +44,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -275,6 +276,34 @@ fun MapsHub(back: () -> Unit) {
         }
     }
 
+    // a geo:, navigation or map link handed in by another app (Maps as the phone's map app): its place opens, a navigation link plans the route
+    val linkUri = remember { generateSequence(ctx) { (it as? android.content.ContextWrapper)?.baseContext }.firstNotNullOfOrNull { it as? android.app.Activity }?.intent?.data }
+    var linkDone by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(map) {
+        val m = map ?: return@LaunchedEffect
+        if (linkDone || linkUri == null) return@LaunchedEffect
+        linkDone = true
+        val k = MapLinks.parse(MapLinks.expand(linkUri)) ?: run { saveMsg = tr("This link has no place", "Bu bağlantıda yer yok"); return@LaunchedEffect }
+        k.profile?.let { profile = it }
+        var p: Place? = null
+        if (k.lat != null && k.lon != null) {
+            p = Place(k.label ?: tr("Shared place", "Paylaşılan yer"), "", k.lat, k.lon)
+            if (k.label == null) MapNav.reverse(k.lat, k.lon)?.let { r -> p = Place(r.name, r.detail, k.lat, k.lon) }
+        } else if (k.query != null) {
+            query = k.query; busy = true
+            val c = m.cameraPosition.target
+            val l = MapNav.search(k.query, me?.latitude ?: c?.latitude, me?.longitude ?: c?.longitude)
+            busy = false
+            if (l.isEmpty()) saveMsg = tr("Nothing found", "Bir şey bulunamadı")
+            else if (k.navigate || l.size == 1) p = l.first() else { results.clear(); results.addAll(l) }
+        }
+        p?.let { t ->
+            place = t; route = null; follow = false
+            m.moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(LatLng(t.lat, t.lon)).zoom(k.zoom ?: 16.0).tilt(if (threeD) 50.0 else 0.0).build()))
+            if (k.navigate) routeTo(t)
+        }
+    }
+
     // following the person, and the navigation's turns, voice and re-routing
     LaunchedEffect(me, follow, navigating) {
         val loc = me ?: return@LaunchedEffect
@@ -451,6 +480,7 @@ fun MapsHub(back: () -> Unit) {
                 Switch(tr("3D buildings", "3D binalar"), threeD) { threeD = it; save() }
                 Switch(tr("AMOLED black", "AMOLED siyah"), amoled) { amoled = it; save() }
                 Switch(tr("City lights", "Şehir ışıkları"), night) { night = it; save() }
+                com.umutk.pulse.ExtraDefaultRow("MapsLauncher")
 
                 // the person's own tile address (for example a service they have the right to use)
                 var custom by remember { mutableStateOf(MapSources.customUrl(ctx)) }
