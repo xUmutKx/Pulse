@@ -1995,17 +1995,21 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         ZipAskDialog(files, { zipAsk = null }) { name, kind, bytes, pw -> zipAsk = null; note = ""; ZipJobs.clearLast(); ZipJobs.start(ctx, files, name, dir, kind, bytes, pw) }
     }
     ExCopyTree.dir?.let { d ->
-        val treeScope = androidx.compose.runtime.rememberCoroutineScope()
+        // the screen's own scope: a scope remembered inside this box was cancelled the moment the box closed, so the tree was never copied
+        val copyTree: (Boolean) -> Unit = { paths ->
+            ExCopyTree.dir = null
+            note = tr("Copying…", "Kopyalanıyor…")
+            scope.launch {
+                val t = withContext(Dispatchers.IO) { runCatching { if (paths) exTreePaths(d) else exTree(d) }.getOrDefault("") }
+                if (t.isBlank()) note = tr("Could not read the folder", "Klasör okunamadı")
+                else { exCopy(ctx, t); note = tr("Tree copied", "Ağaç kopyalandı") }
+            }
+        }
         com.umutk.pulse.WinAlert(onDismissRequest = { ExCopyTree.dir = null }, title = { Text(d.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             text = { Column {
                 ThemedMenuItem(tr("Copy path", "Yolu kopyala"), { exCopy(ctx, d.path); note = tr("Path copied", "Yol kopyalandı"); ExCopyTree.dir = null }, leading = { ExIcon("link", T.text, 20.dp) })
-                ThemedMenuItem(tr("Copy tree (names)", "Ağacı kopyala (adlar)"), {
-                    ExCopyTree.dir = null
-                    treeScope.launch {
-                        val t = withContext(Dispatchers.IO) { exTree(d) }
-                        exCopy(ctx, t); note = tr("Tree copied", "Ağaç kopyalandı")
-                    }
-                }, leading = { ExIcon("folder", T.text, 20.dp) })
+                ThemedMenuItem(tr("Copy tree (names)", "Ağacı kopyala (adlar)"), { copyTree(false) }, leading = { ExIcon("folder", T.text, 20.dp) })
+                ThemedMenuItem(tr("Copy tree (full paths)", "Ağacı kopyala (tam yollar)"), { copyTree(true) }, leading = { ExIcon("link", T.text, 20.dp) })
             } },
             confirmButton = { androidx.compose.material3.TextButton({ ExCopyTree.dir = null }) { Text(tr("Close", "Kapat")) } })
     }
