@@ -42,7 +42,7 @@ import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Pulse's own performance record (a setting, off by default): every Pulse process, while it is on, writes a line every ten seconds (how much processor it used and which of its
+ * Pulse's own performance record (a setting, off by default; it also runs while the crash and freeze log page is open): every Pulse process, while it is on, writes a line every ten seconds (how much processor it used and which of its
  * threads used it, the memory, the heat, the slow frames) and, whenever its main thread is stuck for more than a moment, what that thread was doing. It is for finding why
  * the phone lags: Settings > Report > Crash and freeze log > Performance. With the screen off it checks the main thread only every few seconds and writes a line a minute,
  * so the record itself does not keep the phone awake.
@@ -82,7 +82,14 @@ object PerfLog {
         val app = ctx.applicationContext
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("on", v).apply()
         on = v
-        if (v) start(app) else running = false
+        if (v) start(app) else if (!visiting) running = false
+    }
+
+    @Volatile private var visiting = false
+    /** The crash and freeze log page is open: the record runs in this process while it is there (also with the switch off), so what happens now shows up. */
+    fun visit(ctx: Context, v: Boolean) {
+        visiting = v
+        if (v) start(ctx.applicationContext) else if (!on) running = false
     }
 
     // ---- frames: how long between two frames while the app is on the screen --------------------------------------------------------------------------------

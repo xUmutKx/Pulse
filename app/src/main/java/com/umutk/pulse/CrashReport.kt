@@ -121,6 +121,8 @@ fun LiteModelsPrompt() {
 fun CrashLogScreen(back: () -> Unit) {
     val ctx = LocalContext.current
     androidx.activity.compose.BackHandler { back() }
+    // the performance record runs while this page is open (the switch keeps it on everywhere)
+    androidx.compose.runtime.DisposableEffect(Unit) { PerfLog.visit(ctx, true); onDispose { PerfLog.visit(ctx, false) } }
     var text by remember { mutableStateOf<String?>(null) }
     var rev by remember { mutableStateOf(0) }
     LaunchedEffect(rev) { text = withContext(Dispatchers.IO) { CrashSaver.readNow(ctx.applicationContext) } }
