@@ -191,6 +191,8 @@ private val tools = listOf(
     Tool("Dink", "Dink", "dink") { Dink() },
     Tool("Screen cover", "Ekran kapağı", "lock", flow = true) { CoverTool() },
     Tool("Floating timer", "Yüzen sayaç", "pin") { FloatingTimerTool() },
+    // a side panel of chosen apps, in place of One UI Home's edge panel
+    Tool("Edge panel", "Kenar paneli", "apps") { EdgePanelTool() },
     Tool("Big text", "Büyük yazı", "document") { BigTextTool() },
     // a canteen, school or hospital menu page read into Pulse's own menu, a picture for each dish, notices twice a day
     Tool("Meal menu", "Yemek menüsü", "meal", wide = true) { MealMenuTool() },

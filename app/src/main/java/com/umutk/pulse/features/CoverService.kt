@@ -536,6 +536,8 @@ class CoverAccessibilityService : android.accessibilityservice.AccessibilityServ
 
     override fun onServiceConnected() {
         instance = this
+        // Pulse's edge panel lives on this helper (no overlay permission, never killed while it runs)
+        runCatching { EdgePanel.show(this) }
         lastTouch = android.os.SystemClock.uptimeMillis(); tick.removeCallbacks(idleCheck); tick.postDelayed(idleCheck, 3000)
         runCatching {
             androidx.core.content.ContextCompat.registerReceiver(this, power, android.content.IntentFilter().apply { addAction(Intent.ACTION_POWER_CONNECTED); addAction(Intent.ACTION_POWER_DISCONNECTED); addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF); addAction("com.umutk.pulse.action.GLOBAL") }, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
@@ -561,7 +563,7 @@ class CoverAccessibilityService : android.accessibilityservice.AccessibilityServ
             com.umutk.pulse.extras.lyrics.LockLyricsOverlay.focusMeansTyping(event)) com.umutk.pulse.extras.lyrics.LockLyricsOverlay.suppress(this)
     }
     override fun onInterrupt() {}
-    override fun onUnbind(intent: Intent?): Boolean { tick.removeCallbacks(idleCheck); if (instance === this) instance = null; runCatching { unregisterReceiver(power) }; return super.onUnbind(intent) }
+    override fun onUnbind(intent: Intent?): Boolean { runCatching { EdgePanel.hide(this) }; tick.removeCallbacks(idleCheck); if (instance === this) instance = null; runCatching { unregisterReceiver(power) }; return super.onUnbind(intent) }
     override fun onDestroy() { if (instance === this) instance = null; super.onDestroy() }
     /** Closes the quick panel (a tile was tapped there): asked twice, a moment apart, so a panel that was still opening closes too. */
     fun collapseShade() {
