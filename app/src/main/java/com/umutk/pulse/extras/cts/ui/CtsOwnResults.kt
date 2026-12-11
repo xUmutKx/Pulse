@@ -930,14 +930,38 @@ internal fun rememberOwnAnswer(enabled: Boolean, q: String, found: String): Stri
         // the local model is small: a plain, firm instruction keeps it on the question; the layout marks are drawn by Pulse's view
         val sys = if (tr) "Sen dikkatli bir asistansın. Türkçe yaz. Önce bir cümlelik doğru cevap, sonra gerekirse ## başlık, **kalın** önemli terimler ve kısa maddeler. Soru veya problemse adım adım çöz ve sonucu **kalın** yaz. Bilmediğin şeyi uydurma, emin değilsen söyle. Soruyu tekrar etme, sonda öneri veya özet ekleme."
             else "You are a careful assistant. First a one-sentence correct answer, then if useful ## headings, key terms in **bold** and short bullets. For a question or problem solve it step by step and put the result in **bold**. Never invent facts; say when unsure. Do not repeat the question, no suggestions or recap at the end."
-        val prompt = q.take(1500) + if (found.isNotBlank()) (if (tr) "\n\nWeb'den bulunanlar:\n" else "\n\nFound on the web:\n") + found.take(2500) else ""
+        // what the web found comes first and the question last (a small model keeps to the last thing it read), and it is told to keep to the found text
+        val prompt = if (found.isBlank()) q.take(1500)
+            else if (tr) "Web'den bulunanlar:\n" + found.take(2500) + "\n\nYalnızca yukarıdaki bilgilere dayanarak cevapla; orada yoksa bilmediğini söyle.\nSoru: " + q.take(1500)
+            else "Found on the web:\n" + found.take(2500) + "\n\nAnswer only from the text above; if it is not there, say you do not know.\nQuestion: " + q.take(1500)
         val ok = withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.umutk.pulse.extras.ai.AiEngine.start(c, sys) }.getOrDefault(false) }
         if (!ok) { out = null; return@LaunchedEffect }
         val sb = StringBuilder()
-        runCatching { com.umutk.pulse.extras.ai.AiEngine.ask(c, prompt, 700).collect { sb.append(it); out = sb.toString() } }
-        if (sb.isEmpty()) out = null
+        // a small model that starts going round in circles (the same words again and again) is stopped there, and the loop is cut off
+        runCatching {
+            kotlinx.coroutines.withTimeoutOrNull(90_000) {
+                com.umutk.pulse.extras.ai.AiEngine.ask(c, prompt, 700).collect {
+                    sb.append(it)
+                    val loop = ctsLoopStart(sb)
+                    if (loop >= 0) { sb.setLength(loop); out = sb.toString().trimEnd(); throw kotlinx.coroutines.CancellationException("loop") }
+                    out = sb.toString()
+                }
+            }
+        }
+        if (sb.isBlank()) out = null
     }
     return out
+}
+
+/** Where a model's answer started repeating itself (the last 40 characters already written twice before), or -1. */
+internal fun ctsLoopStart(sb: CharSequence): Int {
+    if (sb.length < 160) return -1
+    val tail = sb.substring(sb.length - 40)
+    if (tail.isBlank()) return -1
+    val first = sb.indexOf(tail)
+    if (first < 0 || first >= sb.length - 40) return -1
+    val second = sb.indexOf(tail, first + 1)
+    return if (second in 0 until sb.length - 40) second else -1
 }
 
 /** The AI box's body: the read answer, else Pulse's own (the phone's model), else a quiet "no answer" with a retry. */
@@ -1051,18 +1075,15 @@ internal class CtsChat {
 
 /** The question for Google's AI with what came before, so the chat goes on from it (the earlier answers shortened). */
 private fun ctsChatPrompt(q: String, first: String, chat: CtsChat, ask: String, turkish: Boolean): String {
-    val sb = StringBuilder()
-    // a short instruction ahead of the chat (never shown: the answer's lines that repeat the question are dropped)
-    sb.append(if (turkish) "Talimat (tekrar etme): aşağıdaki sohbete göre son soruyu cevapla; bir soru veya problemse çöz ve adım adım açıkla; başlık ve maddelerle düzenli yaz.\n"
-        else "Instruction (do not repeat): answer the last question from the chat below; if it is a question or a problem, solve it and explain step by step; use headings and bullet points.\n")
-    sb.append(if (turkish) "Önceki soru: " else "Earlier question: ").append(q.take(300)).append('\n')
-    sb.append(if (turkish) "Önceki cevap: " else "Earlier answer: ").append(first.replace('\n', ' ').take(700)).append('\n')
-    chat.turns.forEachIndexed { i, t ->
-        sb.append(if (turkish) "Soru: " else "Question: ").append(t.ask.take(200)).append('\n')
-        chat.answers[i]?.takeIf { it.isNotBlank() }?.let { sb.append(if (turkish) "Cevap: " else "Answer: ").append(it.replace('\n', ' ').take(400)).append('\n') }
-    }
-    sb.append(if (turkish) "Şimdi bunu cevapla: " else "Now answer this: ").append(ask)
-    return sb.toString().take(1900)
+    // the new question leads (a search engine's AI answers what it reads first; a long instruction ahead of it was answered instead, which read as nonsense),
+    // then a short context: the first question, the last answer, the last turns' questions
+    val sb = StringBuilder(ask.trim())
+    sb.append(if (turkish) "\n\n(Bağlam — önceki soru: " else "\n\n(Context — earlier question: ").append(q.take(240))
+    val lastAns = chat.answers.entries.maxByOrNull { it.key }?.value?.takeIf { it.isNotBlank() } ?: first
+    if (lastAns.isNotBlank()) sb.append(if (turkish) "; önceki cevap: " else "; earlier answer: ").append(lastAns.replace('\n', ' ').take(420))
+    chat.turns.takeLast(3).forEach { t -> if (t.ask != ask) sb.append(if (turkish) "; sorulan: " else "; asked: ").append(t.ask.take(120)) }
+    sb.append(")")
+    return sb.toString().take(1500)
 }
 
 /**

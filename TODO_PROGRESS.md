@@ -52,7 +52,7 @@ Rule from the user: no build until the work is done. Then one build after VoxelC
 ## 5. CTS
 - [x] Live translation + local language packs, two-finger scroll/zoom, copy menu, AI answer format, ChatGPT/DeepSeek handoff
 - [x] Opening animation: no big shrink at the start, selection must not vanish (photo slides up instead of shrinking)
-- [ ] AI answer accuracy (sometimes nonsense)
+- [x] AI answer accuracy: own model reads the web text first and keeps to it, loops cut; follow-ups lead with the question, short context
 - [x] Copying the same thing 3 times showed nothing: every copy shows its bar at once, the same paste is not started twice, an identical file already there is skipped
 
 ## 6. YTX / Music
