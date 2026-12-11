@@ -94,7 +94,7 @@ fun makeYearRecap(c: Context, year: Int?): YearRecap {
     val genres = HashMap<String, Long>()
     e.forEach { x ->
         val t = byPath[x.path] ?: return@forEach
-        t.album?.trim()?.takeIf { it.isNotEmpty() && !it.equals("<unknown>", true) }?.let { a ->
+        t.album?.trim()?.takeIf { it.isNotEmpty() && !it.equals("<unknown>", true) && it.lowercase() !in com.umutk.pulse.extras.music.FOLDER_ALBUMS }?.let { a ->
             albums[a] = (albums[a] ?: 0L) + x.ms
             if (a !in albumArtist) albumArtist[a] = t.artist.orEmpty()
             if (a !in albumPath) albumPath[a] = t.path

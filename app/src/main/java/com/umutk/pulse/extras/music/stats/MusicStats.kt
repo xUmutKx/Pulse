@@ -51,7 +51,7 @@ object MusicStats {
 
     /** Top artists or albums by plays; blank names are left out. */
     fun top(c: Context, byArtist: Boolean, n: Int = 10): List<Pair<String, Int>> =
-        all(c).filter { it.plays > 0 }.groupBy { if (byArtist) it.artist else it.album }
+        all(c).filter { it.plays > 0 }.filter { byArtist || it.album.trim().lowercase() !in com.umutk.pulse.extras.music.FOLDER_ALBUMS }.groupBy { if (byArtist) it.artist else it.album }
             .filterKeys { it.isNotBlank() }.mapValues { e -> e.value.sumOf { it.plays } }
             .toList().sortedByDescending { it.second }.take(n)
 

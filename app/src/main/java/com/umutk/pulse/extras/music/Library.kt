@@ -131,7 +131,7 @@ object MusicLibrary {
         return if (fixed != null && '\uFFFD' !in fixed && fixed.length < s.length) fixed else s
     }
 
-    fun byAlbum(l: List<Track>): Map<String, List<Track>> = l.groupBy { it.album ?: "?" }
+    fun byAlbum(l: List<Track>): Map<String, List<Track>> = l.groupBy { it.album?.takeIf { a -> a.trim().lowercase() !in FOLDER_ALBUMS } ?: "?" }
     fun byArtist(l: List<Track>): Map<String, List<Track>> = l.groupBy { it.artist ?: "?" }
     fun byGenre(l: List<Track>): Map<String, List<Track>> = l.groupBy { it.genre ?: "?" }
     fun byYear(l: List<Track>): Map<String, List<Track>> = l.groupBy { if (it.year > 0) it.year.toString() else "?" }
@@ -140,4 +140,5 @@ object MusicLibrary {
 }
 
 /** Folder names the system gives as album to songs without an album tag. */
-private val FOLDER_ALBUMS = setOf("audio", "audios", "music", "musics", "müzik", "download", "downloads", "indirilenler", "sounds", "recordings", "voice recorder", "whatsapp audio", "telegram audio", "ringtones", "notifications", "alarms", "media", "0", "emulated")
+/** Folder names that are no album (a song with no album tag lying in one is not given that name as its album). */
+internal val FOLDER_ALBUMS = setOf("audio", "audios", "music", "musics", "müzik", "download", "downloads", "indirilenler", "sounds", "recordings", "voice recorder", "whatsapp audio", "telegram audio", "ringtones", "notifications", "alarms", "media", "0", "emulated")

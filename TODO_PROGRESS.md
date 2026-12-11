@@ -58,7 +58,7 @@ Rule from the user: no build until the work is done. Then one build after VoxelC
 ## 6. YTX / Music
 - [x] YTX partial download
 - [x] YTX lyrics deleted on close; old unlinked saved copies purged once
-- [ ] Music: "Audio" album, recap with YT songs, transition animation, YouTube Music tabs
+- [x] Music: "Audio" album gone (folder names are no album), recap with YT songs (done before), page transition, YouTube Music tabs (Home, Explore, Library)
 - [x] Music fade in/out on play and pause
 
 ## 7. Other

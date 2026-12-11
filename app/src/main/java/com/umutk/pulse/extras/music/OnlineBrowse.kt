@@ -15,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -70,6 +71,7 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
     var albumCover by remember { mutableStateOf<String?>(null) }
     BackHandler { if (played) played = false else if (album) { album = false; list = OnlineHomeCache.list; title = OnlineHomeCache.title } else if (artist != null) artist = null else onBack() }
     var playedKind by remember { mutableIntStateOf(0) }   // 0 all, 1 online, 2 on the phone
+    var ytSec by remember { mutableIntStateOf(0) }       // YouTube Music's own tabs: 0 Home, 1 Explore, 2 Library
     fun show(t: String, load: suspend () -> List<OnlineMusic.Hit>) { played = false; title = t; busy = true; scope.launch { list = runCatching { load() }.getOrDefault(emptyList()); busy = false } }
     fun openAlbum(t: String, cover: String?, load: suspend () -> List<OnlineMusic.Hit>) { albumCover = cover; album = true; list = emptyList(); show(t, load) }
     LaunchedEffect(tab) {
@@ -133,6 +135,64 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
         BasicTextField(query, { query = it }, singleLine = true, textStyle = TextStyle(color = T.text, fontSize = 16.sp), cursorBrush = SolidColor(Look.accent),
             modifier = sp.fillMaxWidth().focusRequester(searchFocus).clip(RoundedCornerShape(22.dp)).background(T.panel).padding(horizontal = 16.dp, vertical = 12.dp),
             decorationBox = { inner -> if (query.isEmpty()) Text(tr("Search songs", "Şarkı ara"), color = T.sub, fontSize = 16.sp); inner() })
+        // YouTube Music's tabs, as in the app: Home, Explore (moods and genres), Library (your lists and liked songs); the line under the chosen one slides
+        if (tab == 0 && query.isBlank() && !album && !played && artist == null) {
+            val names = listOf(tr("Home", "Ana sayfa"), tr("Explore", "Keşfet"), tr("Library", "Kitaplık"))
+            Row(sp.fillMaxWidth().padding(top = 10.dp)) {
+                names.forEachIndexed { i, n ->
+                    val on = ytSec == i
+                    val line by androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0f, label = "ytTab")
+                    Column(Modifier.weight(1f).clickable { ytSec = i }.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(n, color = if (on) T.text else T.sub, fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
+                        Box(Modifier.padding(top = 4.dp).height(2.dp).fillMaxWidth(.5f * line).clip(RoundedCornerShape(1.dp)).background(Look.accent))
+                    }
+                }
+            }
+        }
+        if (tab == 0 && query.isBlank() && !album && !played && artist == null && ytSec == 1) {
+            // Explore: moods and genres as coloured tiles, two to a row; each opens a list of its songs
+            val moods = listOf(
+                Triple(tr("New releases", "Yeni çıkanlar"), "new music releases this week", 0xFF1E88E5), Triple(tr("Charts", "Listeler"), "top 50 global songs", 0xFFE53935),
+                Triple(tr("Chill", "Sakin"), "chill songs", 0xFF26A69A), Triple(tr("Workout", "Spor"), "workout music", 0xFFF4511E),
+                Triple(tr("Focus", "Odak"), "focus music instrumental", 0xFF5E35B1), Triple(tr("Party", "Parti"), "party hits", 0xFFD81B60),
+                Triple(tr("Sleep", "Uyku"), "sleep music", 0xFF3949AB), Triple(tr("Romance", "Romantik"), "romantic songs", 0xFFC2185B),
+                Triple("Pop", "pop hits", 0xFFAB47BC), Triple("Rock", "rock classics", 0xFF6D4C41), Triple("Hip-hop", "hip hop hits", 0xFFFFA000), Triple(tr("Turkish", "Türkçe"), "türkçe pop hit şarkılar", 0xFFC62828),
+                Triple("Jazz", "jazz classics", 0xFF00897B), Triple(tr("Classical", "Klasik"), "classical music", 0xFF546E7A), Triple("Electronic", "electronic dance music", 0xFF00ACC1), Triple("Lo-fi", "lofi hip hop", 0xFF8D6E63),
+            )
+            androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).padding(top = 8.dp)) {
+                items(moods.chunked(2)) { row ->
+                    Row(sp.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { (n, q, col) ->
+                            Box(Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(10.dp)).background(T.panel).clickable { openAlbum(n, null) { OnlineMusic.youtube(ctx, q) } }) {
+                                Box(Modifier.width(6.dp).fillMaxHeight().background(androidx.compose.ui.graphics.Color(col)))
+                                Text(n, color = T.text, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.CenterStart).padding(start = 16.dp, end = 8.dp))
+                            }
+                        }
+                        if (row.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+            return@Column
+        }
+        if (tab == 0 && query.isBlank() && !album && !played && artist == null && ytSec == 2) {
+            // Library: your liked songs, what you played, then every playlist of yours as a row with its cover
+            androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).padding(top = 8.dp)) {
+                @Composable fun libRow(t: String, sub: String, icon: String?, thumb: String?, on: () -> Unit) = Row(sp.fillMaxWidth().clickable { on() }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(52.dp).clip(RoundedCornerShape(8.dp)).background(T.panel), contentAlignment = Alignment.Center) {
+                        if (thumb != null) coil.compose.AsyncImage(thumb, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else if (icon != null) PIcon(icon, T.text, 24.dp)
+                    }
+                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                        Text(t, color = T.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (sub.isNotEmpty()) Text(sub, color = T.sub, fontSize = 12.sp, maxLines = 1)
+                    }
+                }
+                if (ytIn) item(key = "liked") { libRow(tr("Liked songs", "Beğenilen şarkılar"), "", "heart", null) { openAlbum(tr("Your liked songs", "Beğendiğin şarkılar"), null) { OnlineMusic.ytLiked(ctx) } } }
+                item(key = "hist") { libRow(tr("History", "Geçmiş"), "", "history", null) { played = true; playedKind = 1; title = tr("Played online", "Çevrimiçi dinlediklerin") } }
+                item(key = "foryou") { libRow(tr("For you", "Senin için"), "", "radio", null) { openAlbum(tr("For you", "Senin için"), null) { OnlineMusic.forYou(ctx) } } }
+                items(ytLists, key = { "pl" + it.id }) { pl -> libRow(pl.title, tr("Playlist", "Çalma listesi"), null, pl.thumbnail) { openAlbum(pl.title, pl.thumbnail) { OnlineMusic.ytPlaylist(ctx, pl.id) } } }
+            }
+            return@Column
+        }
         // your YouTube Music: liked, recent, popular, then your playlists as covers
         if (tab == 0 && query.isBlank() && !album) {
             // one row of equal tiles (an icon over a short word) that always fits the width: the row used to run off the edge and look cut
@@ -201,7 +261,11 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
         if (!homeNow && !album) Text(if (busy) tr("Loading…", "Yükleniyor…") else title, color = T.sub, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
         // filtered as you type, at once; the online search then brings the rest
         val shown = remember(list, query) { val q = query.trim(); if (q.isEmpty()) list else list.filter { it.title.contains(q, true) || it.artist.contains(q, true) }.ifEmpty { list } }
-        if (played) Box(Modifier.weight(1f)) { PlayedList(query, playedKind, onlyOnline = tab == 0) { playedKind = it } } else LazyColumn(Modifier.weight(1f)) {
+        // a new page (a list opened, back to the home, history) comes in with a short fade and rise instead of jumping in
+        val pageIn = remember { androidx.compose.animation.core.Animatable(1f) }
+        LaunchedEffect(album, played, artist, ytSec) { pageIn.snapTo(0f); pageIn.animateTo(1f, androidx.compose.animation.core.tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+        val pageMod = Modifier.graphicsLayer { alpha = pageIn.value; translationY = (1f - pageIn.value) * 24.dp.toPx() }
+        if (played) Box(Modifier.weight(1f).then(pageMod)) { PlayedList(query, playedKind, onlyOnline = tab == 0) { playedKind = it } } else LazyColumn(Modifier.weight(1f).then(pageMod)) {
             if (album) item(key = "albumHead") {
                 // the opened mix or list: its cover, its name, how many songs, and play / shuffle
                 Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {

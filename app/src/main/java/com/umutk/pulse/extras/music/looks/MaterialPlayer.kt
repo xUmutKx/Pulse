@@ -1,5 +1,6 @@
 package com.umutk.pulse.extras.music.looks
 
+import com.umutk.pulse.extras.music.FOLDER_ALBUMS
 import com.umutk.pulse.extras.music.foldHas
 import com.umutk.pulse.extras.music.shownArtist
 import com.umutk.pulse.extras.music.MusicLevels
@@ -107,7 +108,9 @@ private val SUB = Color(0xFFA0A0B0)
 private fun Track.name() = title?.takeIf { it.isNotBlank() } ?: path.substringAfterLast('/').substringBeforeLast('.')
 private fun Track.artistName() = shownArtist()
 private fun Track.folder() = path.substringBeforeLast('/', "")
-private fun Track.albumName() = album?.takeIf { it.isNotBlank() } ?: folder().substringAfterLast('/').ifEmpty { tr("Unknown album", "Bilinmeyen albüm") }
+// a song with no album tag: its folder's name, unless that is a general folder ("Audio", "Music", "Download" ...), which is no album
+private fun Track.albumName() = album?.takeIf { it.isNotBlank() && it.trim().lowercase() !in FOLDER_ALBUMS }
+    ?: folder().substringAfterLast('/').takeIf { it.isNotEmpty() && it.trim().lowercase() !in FOLDER_ALBUMS } ?: tr("Unknown album", "Bilinmeyen albüm")
 private fun fmt(ms: Int): String { val s = ms / 1000; return "%d:%02d".format(s / 60, s % 60) }
 
 /** Cover colour: 4-means on a 24x24 copy, the biggest reasonably saturated, not too dark or bright cluster wins. */
