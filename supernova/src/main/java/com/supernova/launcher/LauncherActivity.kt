@@ -3603,6 +3603,7 @@ class LauncherActivity :
         // Hide). Placement into the dock, opening, and widgets are all
         // drag/tap gestures, so they leave the menu. Extra rows stay opt-in.
         // Nothing of a private space app goes home (longPressNewApp).
+        val homeClosed = desktopLocked || app.privateSpace
         // no "+ Add to home" row: the app is dragged to the home screen (or a folder) from the list, as from search
         menu.addRow(getString(R.string.app_info), R.drawable.ic_menu_info) {
             viewModel.appCatalog().openAppInfo(app.packageName, app.className, app.userSerial)
