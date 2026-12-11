@@ -139,6 +139,27 @@ private fun LauncherSettingsPages(back: () -> Unit, fromLauncher: Boolean, start
             Box(Modifier.size(40.dp).clickable { if (cat.isNotEmpty() && startCat.isEmpty()) cat = "" else back() }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 22.dp) }
             Text(if (cat.isEmpty()) tr("Launcher", "Ana ekran") else LAUNCHER_CATS.first { it.key == cat }.let { tr(it.en, it.trName) }, color = T.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
         }
+        // the looks themselves, as pictures of their home screens, at the top: one tap switches the launcher (no dialog to find first)
+        if (cat.isEmpty()) {
+            val winIds = listOf("win11", "win10", "win7", "winphone", "xp", "win95", "terminal")
+            val nova = LauncherPrefs.look == "material" || LauncherPrefs.look == "amoled"
+            val cards = listOf(Triple("amoled", "Supernova", nova)) + LauncherLooks.all.filter { it.id in winIds }.map { Triple(it.id, tr(it.nameEn, it.nameTr), it.id == LauncherPrefs.look) }
+            var curLook by remember { mutableStateOf(LauncherPrefs.look) }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                cards.forEach { (id, name, _) ->
+                    val sel = if (id == "amoled") curLook == "material" || curLook == "amoled" else curLook == id
+                    Column(Modifier.width(92.dp).clip(RoundedCornerShape(10.dp)).clickable {
+                        val pick = if (id == "amoled" && (curLook == "material" || curLook == "amoled")) curLook else id
+                        if (pick != LauncherPrefs.look) switchLauncherLook(ctx, pick) else PhoneWall.sync(ctx, pick)
+                        curLook = LauncherPrefs.look
+                    }.border(if (sel) 2.dp else 1.dp, if (sel) com.umutk.pulse.Look.accent else T.line, RoundedCornerShape(10.dp)).padding(4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally) {
+                        LookPicture(id, Modifier.fillMaxWidth().aspectRatio(.62f))
+                        Text(name, color = if (sel) T.text else T.sub, fontSize = 11.sp, maxLines = 1, fontWeight = if (sel) FontWeight.SemiBold else null, modifier = Modifier.padding(top = 3.dp))
+                    }
+                }
+            }
+        }
         // to try the launcher as it is: starts its own screen (the home screen itself is only ever the default home app)
         // the test button is for the main app only: inside the launcher (its settings page or a window of the desktop) the launcher is already open
         if (cat.isEmpty() && !fromLauncher && LocalDesktopWin.current == null) PButton(tr("Open the launcher to test", "Test için launcher'ı aç"), Modifier.fillMaxWidth().padding(bottom = 8.dp)) {

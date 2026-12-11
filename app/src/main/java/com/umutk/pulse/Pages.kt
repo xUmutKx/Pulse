@@ -46,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
@@ -487,13 +488,30 @@ fun SettingsPage() {
                     com.umutk.pulse.extras.ui.FlatSection(tr("Window material", "Pencere malzemesi")) {
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             val onLauncher = com.umutk.pulse.features.Backdrop.mode == "launcher"
-                            Effects.list.forEach { (id, n) -> MaterialPreview(id, n, Look.effect == id && !onLauncher) {
+                            // the launcher's own Windows 11 desktop picture, made small (soft) once: every card shows its material over it
+                            val wall by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null) {
+                                value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching {
+                                    com.umutk.pulse.extras.launcher.LauncherPrefs.load(ctx)
+                                    val b = com.umutk.pulse.extras.launcher.launcherWallpaperBitmap(ctx, "win11", false)?.asAndroidBitmap() ?: return@runCatching null
+                                    android.graphics.Bitmap.createScaledBitmap(b, 48, (48f * b.height / b.width).toInt().coerceAtLeast(1), true).asImageBitmap()
+                                }.getOrNull() }
+                            }
+                            val darkGlass = onLauncher && Opt.glass <= 25
+                            Effects.list.forEach { (id, n) -> MaterialPreview(id, n, Look.effect == id && !onLauncher, wall) {
                                 Cfg.setEffect(ctx, id)
                                 if (onLauncher) Thread { com.umutk.pulse.features.Backdrop.set(ctx.applicationContext, if (Opt.frosted) "phone" else "off") }.start()
                             } }
                             // the Pulse Launcher's Windows 11 desktop, blurred as the launcher shows it, behind Pulse
-                            MaterialPreview("launcher", tr("Launcher", "Başlatıcı"), onLauncher) {
+                            MaterialPreview("launcher", tr("Launcher", "Başlatıcı"), onLauncher && !darkGlass, wall) {
                                 if (Look.effect == "none") Cfg.setEffect(ctx, "frosted")
+                                if (Opt.glass <= 25) { Opt.glass = 45; Opt.save(ctx) }
+                                Thread { com.umutk.pulse.features.Backdrop.set(ctx.applicationContext, "launcher") }.start()
+                            }
+                            // the same glass, darker: like the launcher's Task Manager (near-black over the blurred desktop)
+                            MaterialPreview("launcherDark", tr("Launcher dark", "Başlatıcı koyu"), darkGlass, wall) {
+                                if (Look.effect == "none") Cfg.setEffect(ctx, "frosted")
+                                Opt.glass = 22; Opt.save(ctx)
+                                if (Look.mode == "light") Cfg.setMode(ctx, "dark")
                                 Thread { com.umutk.pulse.features.Backdrop.set(ctx.applicationContext, "launcher") }.start()
                             }
                         }
@@ -762,7 +780,7 @@ private fun BackgroundPreview(label: String, bg: Color, selected: Boolean, onCli
  * deeper-looking materials, and Acrylic and Glass get a bright edge, the way the real effect reads.
  */
 @Composable
-private fun MaterialPreview(id: String, label: String, selected: Boolean, onClick: () -> Unit) {
+private fun MaterialPreview(id: String, label: String, selected: Boolean, wall: androidx.compose.ui.graphics.ImageBitmap? = null, onClick: () -> Unit) {
     val shape = RoundedCornerShape(10.dp)
     val panel = when (id) {
         "none" -> Color(0xFF2B2B2B).copy(alpha = 1f)
@@ -771,14 +789,17 @@ private fun MaterialPreview(id: String, label: String, selected: Boolean, onClic
         "acrylic" -> Color(0xFFFFFFFF).copy(alpha = .12f)
         "frosted" -> Color(0xFF000000).copy(alpha = .48f)
         "launcher" -> Color(0xFF101828).copy(alpha = .45f)
+        "launcherDark" -> Color(0xFF0B0B0E).copy(alpha = .78f)
         else -> Color(0xFFFFFFFF).copy(alpha = .06f)
     }
     val edge = if (id == "acrylic" || id == "tabbed") Color.White.copy(alpha = .55f) else T.line
     Column(Modifier.width(96.dp).clip(shape).clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.fillMaxWidth().height(64.dp).clip(shape)
-            .background(androidx.compose.ui.graphics.Brush.linearGradient(if (id == "launcher") listOf(Color(0xFF0A1E6E), Color(0xFF2F6BFF), Color(0xFF7FB2FF)) else listOf(Color(0xFF3C6FA8), Color(0xFFB0532F), Color(0xFF5B2A7A))))
+            .background(androidx.compose.ui.graphics.Brush.linearGradient(if (id.startsWith("launcher")) listOf(Color(0xFF0A1E6E), Color(0xFF2F6BFF), Color(0xFF7FB2FF)) else listOf(Color(0xFF3C6FA8), Color(0xFFB0532F), Color(0xFF5B2A7A))))
             .border(if (selected) 2.dp else 1.dp, if (selected) Look.accent else T.line, shape),
             contentAlignment = Alignment.Center) {
+            // the real launcher desktop (made small, so it reads blurred) behind the card's material
+            if (wall != null) androidx.compose.foundation.Image(wall, null, Modifier.matchParentSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop, filterQuality = androidx.compose.ui.graphics.FilterQuality.High)
             Box(Modifier.fillMaxWidth(.78f).height(40.dp).clip(RoundedCornerShape(8.dp)).background(panel)
                 .border(1.dp, edge, RoundedCornerShape(8.dp)))
         }
