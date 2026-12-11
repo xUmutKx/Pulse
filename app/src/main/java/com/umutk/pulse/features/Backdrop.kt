@@ -99,21 +99,75 @@ object Backdrop {
         // older choices only had Top/Middle/Bottom: they become the vertical focus
         fy = p.getFloat("backdrop_fy", alignY())
         zoom = p.getFloat("backdrop_zoom", 1f)
-        image = render(c)
-        stock = decodeRes(c, R.drawable.splash_win11_wallpaper)?.asImageBitmap()
-        rebuildBlur()
+        try { image = render(c); rebuildBlur() } catch (t: Throwable) { image = null; blurred = null }
+        stock = runCatching { decodeRes(c, R.drawable.splash_win11_wallpaper)?.asImageBitmap() }.getOrNull()
     }
 
     /** Saves the choice and renders the blurred picture; call off the main thread. */
     fun set(c: Context, m: String, uri: Uri? = null) {
-        // the launcher's glass also takes the launcher's own blur amount
-        if (m == "launcher") runCatching { com.umutk.pulse.extras.launcher.LauncherPrefs.load(c); blur = com.umutk.pulse.extras.launcher.LauncherPrefs.blurAmt.toFloat().coerceIn(4f, 40f) }
+        val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        // the launcher's glass starts with the launcher's own blur amount, until the blur slider is moved (then that amount stays)
+        if (m == "launcher" && !p.contains("backdrop_blur2")) runCatching { com.umutk.pulse.extras.launcher.LauncherPrefs.load(c); blur = com.umutk.pulse.extras.launcher.LauncherPrefs.blurAmt.toFloat().coerceIn(4f, 40f) }
         if (uri != null) runCatching { c.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
         custom = uri?.toString() ?: custom
         mode = m
-        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("backdrop", m).putString("backdrop_uri", custom).apply()
-        image = render(c)
-        rebuildBlur()
+        p.edit().putString("backdrop", m).putString("backdrop_uri", custom).apply()
+        // this runs on a plain thread: anything thrown here (a picture the system will not give, too little memory) used to end the whole app
+        try { image = render(c); rebuildBlur() } catch (t: Throwable) { image = null; blurred = null }
+    }
+
+    /** True when the last read of the phone wallpaper was refused: Android 11+ gives it only to apps with all-files access. */
+    @Volatile var needsAccess = false
+
+    /**
+     * The phone's own wallpaper as a plain (software) bitmap, at most 1280 px on its long side; null for a live wallpaper or when Pulse may not read it.
+     * The file is decoded small first (a 4K wallpaper is never held full size); a hardware bitmap from the system is copied, since the app's glass draws
+     * the picture on a software canvas, where a hardware bitmap throws and closes the app.
+     */
+    fun phoneWallpaper(c: Context): Bitmap? {
+        needsAccess = false
+        val wm = WallpaperManager.getInstance(c)
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 24) wm.getWallpaperFile(WallpaperManager.FLAG_SYSTEM)?.use { pfd ->
+                val bytes = java.io.FileInputStream(pfd.fileDescriptor).readBytes()
+                val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
+                if (o.outWidth > 0) {
+                    o.inSampleSize = sample(o.outWidth, o.outHeight); o.inJustDecodeBounds = false
+                    o.inPreferredConfig = Bitmap.Config.ARGB_8888
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)?.let { return fit(it) }
+                }
+            }
+        } catch (e: SecurityException) { needsAccess = true } catch (t: Throwable) { }
+        return try {
+            val d = wm.drawable ?: return null
+            val sys = (d as? BitmapDrawable)?.bitmap
+            if (sys != null) {
+                val k = minOf(1f, MAX.toFloat() / maxOf(sys.width, sys.height))
+                val soft = if (sys.config == Bitmap.Config.ARGB_8888) sys else sys.copy(Bitmap.Config.ARGB_8888, false) ?: return null
+                val out = Bitmap.createScaledBitmap(soft, (soft.width * k).toInt().coerceAtLeast(1), (soft.height * k).toInt().coerceAtLeast(1), true)
+                if (soft !== sys && soft !== out) soft.recycle()
+                // the system's own bitmap is shared (its cache): never handed on or recycled, a copy goes out
+                if (out === sys) sys.copy(Bitmap.Config.ARGB_8888, false) else out
+            } else {
+                val w = d.intrinsicWidth; val h = d.intrinsicHeight
+                if (w <= 0 || h <= 0) return null
+                val k = minOf(1f, MAX.toFloat() / maxOf(w, h))
+                val out = Bitmap.createBitmap((w * k).toInt().coerceAtLeast(1), (h * k).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+                d.setBounds(0, 0, out.width, out.height); d.draw(android.graphics.Canvas(out)); out
+            }
+        } catch (e: SecurityException) { needsAccess = true; null } catch (t: Throwable) { null }
+    }
+
+    /** At most [MAX] px on the long side, as a software bitmap. */
+    private fun fit(b: Bitmap): Bitmap {
+        val k = minOf(1f, MAX.toFloat() / maxOf(b.width, b.height))
+        if (k >= 1f && b.config == Bitmap.Config.ARGB_8888) return b
+        val soft = if (b.config == Bitmap.Config.ARGB_8888) b else b.copy(Bitmap.Config.ARGB_8888, false)
+        val out = if (k < 1f) Bitmap.createScaledBitmap(soft, (soft.width * k).toInt().coerceAtLeast(1), (soft.height * k).toInt().coerceAtLeast(1), true) else soft
+        if (soft !== b) b.recycle()
+        if (out !== soft) soft.recycle()
+        return out
     }
 
     private const val MAX = 1280
@@ -128,10 +182,11 @@ object Backdrop {
     private fun sample(w: Int, h: Int) = Integer.highestOneBit((maxOf(w, h) / MAX).coerceAtLeast(1))
 
     private fun source(c: Context): Bitmap? = when (mode) {
-        "phone" -> runCatching { (WallpaperManager.getInstance(c).drawable as? BitmapDrawable)?.bitmap }.getOrNull()
+        "phone" -> phoneWallpaper(c)
         "opening" -> decodeRes(c, R.drawable.splash_win11_wallpaper)
-        // the Pulse Launcher's own Windows 11 desktop picture: the app gets the same glass as the launcher's taskbar and menus
-        "launcher" -> runCatching {
+        // the launcher's glass over the phone's own wallpaper (not a fixed stock picture); the launcher's Windows 11 desktop picture only when the
+        // phone wallpaper cannot be read (a live wallpaper)
+        "launcher" -> phoneWallpaper(c) ?: runCatching {
             com.umutk.pulse.extras.launcher.LauncherPrefs.load(c)
             val land = c.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
             com.umutk.pulse.extras.launcher.launcherWallpaperBitmap(c, "win11", land)?.asAndroidBitmap()
@@ -149,8 +204,11 @@ object Backdrop {
     private fun render(c: Context): ImageBitmap? {
         val b = source(c) ?: return null
         val k = minOf(1f, MAX.toFloat() / maxOf(b.width, b.height))
-        val out = if (k < 1f) Bitmap.createScaledBitmap(b, (b.width * k).toInt().coerceAtLeast(1), (b.height * k).toInt().coerceAtLeast(1), true) else b.copy(Bitmap.Config.ARGB_8888, false)
-        if (out !== b && mode != "phone") b.recycle()   // the phone wallpaper bitmap belongs to the system cache
+        // a software ARGB copy always: the glass draws the picture on a software canvas, where a hardware bitmap throws
+        val soft = if (b.config == Bitmap.Config.ARGB_8888) b else (b.copy(Bitmap.Config.ARGB_8888, false) ?: return null)
+        val out = if (k < 1f) Bitmap.createScaledBitmap(soft, (soft.width * k).toInt().coerceAtLeast(1), (soft.height * k).toInt().coerceAtLeast(1), true) else soft
+        if (soft !== b) b.recycle()
+        if (out !== soft) soft.recycle()
         return out.asImageBitmap()
     }
 
@@ -175,7 +233,7 @@ object Backdrop {
     /** Saves the blur and renders it again (slider released). */
     fun saveBlur(c: Context) {
         c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putFloat("backdrop_blur2", blur).apply()
-        Thread { rebuildBlur() }.start()
+        Thread { runCatching { rebuildBlur() } }.start()
     }
 
     private fun alignY() = when (align) { "top" -> 0f; "bottom" -> 1f; else -> .5f }
@@ -278,13 +336,13 @@ fun CropEditor(img: ImageBitmap, x0: Float, y0: Float, z0: Float, blurDp: Float,
 
 /**
  * The picture behind a see-through Pulse page. The launcher's glass is drawn exactly as the launcher's Windows 11 windows draw it (its desktop picture
- * under a real 28 dp blur and the window frame's dark tint), so Pulse and the launcher look the same; the other choices keep the pre-rendered soft copy.
+ * under a real blur, the amount set by the Blur slider, and the window frame's dark tint), so Pulse and the launcher look the same; the other choices keep the pre-rendered soft copy.
  */
 @androidx.compose.runtime.Composable
 fun BackdropLayer(pic: ImageBitmap, bg: androidx.compose.ui.graphics.Color) {
     val m = androidx.compose.ui.Modifier.fillMaxSize()
     if (Backdrop.mode == "launcher" && android.os.Build.VERSION.SDK_INT >= 31) {
-        androidx.compose.foundation.Image(pic, null, m.blur(28.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop, alignment = Backdrop.alignment())
+        androidx.compose.foundation.Image(pic, null, m.blur(Backdrop.blur.coerceIn(0f, 40f).dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop, alignment = Backdrop.alignment())
         androidx.compose.foundation.layout.Box(m.background(if (Backdrop.launcherDark) androidx.compose.ui.graphics.Color(0xFF0E0E10).copy(alpha = .62f) else androidx.compose.ui.graphics.Color(0xFF202020).copy(alpha = .4f)))
         return
     }

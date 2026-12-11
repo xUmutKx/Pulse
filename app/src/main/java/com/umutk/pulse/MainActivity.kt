@@ -421,8 +421,23 @@ private fun Root() = LookHost(transparent = FilesGlass.on) { th ->
 
 /** One rule for the extra apps (Files, Photos, Calendar, Contacts): apply the app's own look + window colour on every start / resume, give Pulse its own back on stop. */
 object AppLookGuard {
+    /** The window that came up last in this process (Pulse, Circle to Search, Good Lock, Calendar ...): it put its own look on the shared Look. */
+    private var top: java.lang.ref.WeakReference<android.app.Activity>? = null
+    fun started(a: android.app.Activity) { top = java.lang.ref.WeakReference(a) }
     fun enter(apply: () -> Unit, paint: () -> Unit) { apply(); paint() }
-    fun leave(c: Context) { Cfg.load(c); Opt.load(c) }
+    /**
+     * Gives Pulse its own look back when an app's window goes away. Only the window that came up last may do that: when another app of Pulse came
+     * up after it (Circle to Search opened from Good Lock, Calendar from Contacts ...), that app already has its own look on, and putting Pulse's
+     * look (with Pulse's accent) over it is what turned one app into another's theme.
+     */
+    fun leave(c: Context) {
+        val now = top?.get()
+        if (c is android.app.Activity && now != null && now !== c && !now.isFinishing && !now.isDestroyed && now !is MainActivity) return
+        Cfg.load(c); Opt.load(c)
+        // the look the last window resolved for itself (Material You colours, a dark twin) is not Pulse's: Pulse's window resolves its own again
+        Look.resolved = null
+        LookTick.n++
+    }
 }
 
 /** The standalone Files app: only the Files page (and its settings) under the Files look, no Pulse shell, splash or pages. */
