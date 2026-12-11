@@ -2851,7 +2851,8 @@ private fun paste(ctx: Context, c: Clip, dir: File, moved: MutableList<Pair<File
                 // every real copy shows its bar in Files at once (and in a notification), not only the big ones
                 if (job == null) job = FileJobs.begin(ctx, if (c.move) tr("Moving", "Taşınıyor") else tr("Copying", "Kopyalanıyor"), total)
                 FileJobs.copyTree(src, target, job)
-                if (c.move && job?.cancelled != true) src.deleteRecursively()
+                // the source of a move across storage goes through the native rm (far faster than walking it here)
+                if (c.move && job?.cancelled != true) { if (src.isDirectory) runCatching { ProcessBuilder("rm", "-rf", src.absolutePath).redirectErrorStream(true).start().apply { inputStream.readBytes() }.waitFor() }; if (src.exists()) src.deleteRecursively() }
                 true
             }
         }.getOrDefault(false)

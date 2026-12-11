@@ -83,24 +83,55 @@ object FileJobs {
     /** The bytes of a file or of everything under a folder. */
     fun treeSize(f: File): Long = if (f.isFile) f.length() else f.walkTopDown().filter { it.isFile }.sumOf { it.length() }
 
-    /** Copies [src] to [dst] (a file or a whole folder), counting the bytes into [job] as they go. Stops quietly when the job is cancelled. */
+    /**
+     * Copies [src] to [dst] (a file or a whole folder), counting the bytes into [job] as they go. Stops quietly when the job is cancelled.
+     * A folder is laid out first, then its files are copied six at a time (shared storage answers each file slowly, so side by side is far
+     * faster for many small files); each file goes through the kernel (FileChannel.transferTo) in 8 MB steps instead of a read/write loop.
+     */
     fun copyTree(src: File, dst: File, job: FileJob?) {
         if (job?.cancelled == true) return
-        if (src.isDirectory) {
-            dst.mkdirs()
-            src.listFiles()?.forEach { copyTree(it, File(dst, it.name), job) }
-        } else {
-            src.inputStream().use { i ->
-                dst.outputStream().use { o ->
-                    val buf = ByteArray(256 * 1024)
-                    while (job?.cancelled != true) {
-                        while (job?.paused == true && !job.cancelled) Thread.sleep(150)
-                        val n = i.read(buf)
-                        if (n < 0) break
-                        o.write(buf, 0, n)
-                        job?.done?.addAndGet(n.toLong())
-                    }
+        if (!src.isDirectory) { copyFile(src, dst, job); return }
+        val pairs = ArrayList<Pair<File, File>>()
+        src.walkTopDown().forEach { f ->
+            val t = File(dst, f.relativeTo(src).path)
+            if (f.isDirectory) t.mkdirs() else pairs += f to t
+        }
+        if (pairs.size <= 2) { pairs.forEach { (f, t) -> copyFile(f, t, job) }; return }
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(6)
+        try {
+            // the big ones first, so one large file at the end does not leave the other threads idle
+            val err = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
+            pairs.sortedByDescending { it.first.length() }.map { (f, t) -> pool.submit { if (job?.cancelled != true) runCatching { copyFile(f, t, job) }.onFailure { err.compareAndSet(null, it) } } }.forEach { runCatching { it.get() } }
+            err.get()?.let { throw it }
+        } finally { pool.shutdown() }
+    }
+
+    private fun copyFile(src: File, dst: File, job: FileJob?) {
+        dst.parentFile?.mkdirs()
+        java.io.FileInputStream(src).channel.use { i ->
+            java.io.FileOutputStream(dst).channel.use { o ->
+                val size = i.size()
+                var pos = 0L
+                while (pos < size && job?.cancelled != true) {
+                    while (job?.paused == true && !job.cancelled) Thread.sleep(150)
+                    val n = i.transferTo(pos, minOf(8L shl 20, size - pos), o)
+                    // a channel that moves nothing (some filesystems): the plain loop finishes the rest
+                    if (n <= 0L) { streamRest(src, o, pos, job); return }
+                    pos += n
+                    job?.done?.addAndGet(n)
                 }
+            }
+        }
+        runCatching { dst.setLastModified(src.lastModified()) }
+    }
+
+    private fun streamRest(src: File, o: java.nio.channels.FileChannel, from: Long, job: FileJob?) {
+        src.inputStream().use { i ->
+            i.skip(from)
+            val buf = ByteArray(1 shl 20)
+            while (job?.cancelled != true) {
+                val n = i.read(buf); if (n < 0) break
+                o.write(java.nio.ByteBuffer.wrap(buf, 0, n)); job?.done?.addAndGet(n.toLong())
             }
         }
     }
