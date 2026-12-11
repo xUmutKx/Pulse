@@ -1,0 +1,265 @@
+package com.umutk.pulse.extras.panels
+
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Pulse Panels: an edge panel (the panels that slide in from a handle on the side of the screen), Pulse's own gesture navigation and recent apps,
+ * so nothing is lost when Samsung's One UI Home is removed. Everything is kept in one SharedPreferences file ("panels_data"); [PanelsCfg] holds it
+ * as Compose state, so the settings page and the overlay service (same process) see every change at once.
+ */
+
+/** One thing on a panel. kind: app ("pkg/cls" in [a]), pair (two apps side by side: [a] and [b]), contact ([a] the number, [b] the contact's lookup uri),
+ *  action (an action id in [a], see [PanelsActions.ACTIONS]), setting (a settings screen's intent action in [a]), web (a link in [a]), folder ([kids]). */
+data class PItem(val kind: String, val a: String = "", val b: String = "", val label: String = "", val kids: List<PItem> = emptyList()) {
+    fun json(): JSONObject = JSONObject().put("k", kind).put("a", a).put("b", b).put("l", label).also { o ->
+        if (kids.isNotEmpty()) o.put("kids", JSONArray().apply { kids.forEach { put(it.json()) } })
+    }
+    companion object {
+        fun of(o: JSONObject): PItem = PItem(o.optString("k", "app"), o.optString("a"), o.optString("b"), o.optString("l"),
+            o.optJSONArray("kids")?.let { a -> (0 until a.length()).mapNotNull { runCatching { of(a.getJSONObject(it)) }.getOrNull() } }.orEmpty())
+    }
+}
+
+/** One panel. type: items (the person's own icons), apps (every app), contacts (favourite contacts), recents (recent apps), tools (quick switches),
+ *  music (what is playing), widgets (home-screen widgets). [rows] / [cols] 0 = the defaults of the look settings. */
+data class Panel(val id: String, val name: String, val type: String, val items: List<PItem> = emptyList(), val widgets: List<Int> = emptyList(),
+                 val cols: Int = 0, val on: Boolean = true) {
+    fun json(): JSONObject = JSONObject().put("id", id).put("name", name).put("type", type).put("cols", cols).put("on", on)
+        .put("items", JSONArray().apply { items.forEach { put(it.json()) } })
+        .put("widgets", JSONArray().apply { widgets.forEach { put(it) } })
+    companion object {
+        fun of(o: JSONObject): Panel = Panel(o.optString("id", System.nanoTime().toString(36)), o.optString("name"), o.optString("type", "items"),
+            o.optJSONArray("items")?.let { a -> (0 until a.length()).mapNotNull { runCatching { PItem.of(a.getJSONObject(it)) }.getOrNull() } }.orEmpty(),
+            o.optJSONArray("widgets")?.let { a -> (0 until a.length()).map { a.optInt(it) } }.orEmpty(), o.optInt("cols", 0), o.optBoolean("on", true))
+    }
+}
+
+/**
+ * A handle on an edge of the screen. side: left / right / bottom. [pos] the middle of the handle along the edge (0 top or left .. 1 bottom or right),
+ * [length] its length in dp, [width] the drawn part in dp, [touch] how wide the touch strip is in dp (it may be wider than what is drawn).
+ * The five gestures each run an action ([PanelsActions.ACTIONS]): [inward] a swipe away from the edge, [along1] / [along2] a swipe along it (up / down,
+ * or left / right at the bottom), [dbl] a double tap, [hold] touch and hold.
+ */
+data class Handle(val side: String, val on: Boolean, val pos: Float, val length: Int, val width: Int, val touch: Int, val color: Int, val alpha: Float,
+                  val inward: String, val along1: String, val along2: String, val dbl: String, val hold: String) {
+    fun json(): JSONObject = JSONObject().put("side", side).put("on", on).put("pos", pos.toDouble()).put("len", length).put("w", width).put("t", touch)
+        .put("c", color).put("al", alpha.toDouble()).put("in", inward).put("a1", along1).put("a2", along2).put("dbl", dbl).put("hold", hold)
+    companion object {
+        fun of(o: JSONObject, d: Handle): Handle = Handle(o.optString("side", d.side), o.optBoolean("on", d.on), o.optDouble("pos", d.pos.toDouble()).toFloat(),
+            o.optInt("len", d.length), o.optInt("w", d.width), o.optInt("t", d.touch), o.optInt("c", d.color), o.optDouble("al", d.alpha.toDouble()).toFloat(),
+            o.optString("in", d.inward), o.optString("a1", d.along1), o.optString("a2", d.along2), o.optString("dbl", d.dbl), o.optString("hold", d.hold))
+        val DEFAULTS = listOf(
+            Handle("right", true, .32f, 110, 4, 22, 0xFFFFFFFF.toInt(), .55f, "panel", "none", "none", "none", "none"),
+            Handle("left", false, .32f, 110, 4, 22, 0xFFFFFFFF.toInt(), .55f, "back", "none", "none", "none", "panel"),
+            Handle("bottom", false, .5f, 120, 4, 18, 0xFFFFFFFF.toInt(), .55f, "panel", "none", "none", "none", "none"),
+        )
+    }
+}
+
+object PanelsCfg {
+    private const val FILE = "panels_data"
+    fun prefs(c: Context) = c.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+
+    /** Bumped on every change; the service watches it to place its windows again. */
+    var rev by mutableIntStateOf(0)
+    var loaded = false
+
+    // ---- the whole thing ----
+    var enabled by mutableStateOf(true)
+    var panels by mutableStateOf<List<Panel>>(emptyList())
+    var handles by mutableStateOf(Handle.DEFAULTS)
+
+    // ---- behaviour ----
+    var hideLandscape by mutableStateOf(false)
+    var hideKeyboard by mutableStateOf(true)
+    var hideLock by mutableStateOf(true)
+    var blacklist by mutableStateOf<Set<String>>(emptySet())
+    var haptic by mutableStateOf(true)
+    var minSwipe by mutableIntStateOf(24)        // dp
+    var holdMs by mutableIntStateOf(450)
+    var autoClose by mutableStateOf(true)        // a tap on an item closes the panel
+    var rememberLast by mutableStateOf(true)     // opens on the panel that was shown last
+    var lastPanel by mutableIntStateOf(0)
+    var showName by mutableStateOf(true)
+    var showEdit by mutableStateOf(true)         // the gear under the panel opens these settings
+    var lockItems by mutableStateOf(false)       // no long-press removal on the panel
+    var appSort by mutableStateOf("name")        // name / installed / updated / used
+    var hiddenApps by mutableStateOf<Set<String>>(emptySet())
+    var quickSearch by mutableStateOf(true)      // a search box on the All apps panel
+    var contactTap by mutableStateOf("call")     // call / message / open
+
+    // ---- look of the panel ----
+    var theme by mutableStateOf("black")         // black / win11 / material / blur / blurLight / custom
+    var bgColor by mutableIntStateOf(0xFF000000.toInt())
+    var bgAlpha by mutableFloatStateOf(1f)
+    var textColor by mutableIntStateOf(0xFFFFFFFF.toInt())
+    var accentColor by mutableIntStateOf(0xFF4CC2FF.toInt())
+    var blur by mutableIntStateOf(40)            // px radius of the blur behind (Android 12+)
+    var dim by mutableFloatStateOf(.35f)         // how dark the screen behind gets
+    var corner by mutableIntStateOf(24)          // dp
+    var border by mutableStateOf(true)
+    var panelWidth by mutableIntStateOf(300)     // dp
+    var panelHeight by mutableFloatStateOf(.62f) // part of the screen's height
+    var anim by mutableStateOf("slide")          // slide / fade / scale / rotation / book / none
+    var animMs by mutableIntStateOf(260)
+    var cols by mutableIntStateOf(4)
+    var iconSize by mutableIntStateOf(48)        // dp
+    var iconShape by mutableStateOf("squircle")  // original / circle / squircle / rounded / square / teardrop
+    var iconPack by mutableStateOf("")           // an installed icon pack's package, "" none
+    var themedIcons by mutableStateOf(false)     // Android 13 monochrome icons tinted with the accent
+    var labels by mutableStateOf(true)
+    var labelSize by mutableIntStateOf(12)       // sp
+    var labelLines by mutableIntStateOf(1)
+    var spacing by mutableIntStateOf(10)         // dp between icons
+
+    // ---- gesture navigation (in place of One UI Home's) ----
+    var navOn by mutableStateOf(false)
+    var navHeight by mutableIntStateOf(18)       // dp
+    var navPill by mutableStateOf(true)
+    var navPillColor by mutableIntStateOf(0xFFFFFFFF.toInt())
+    var navPillAlpha by mutableFloatStateOf(.6f)
+    var navLeft by mutableStateOf("back")
+    var navCentre by mutableStateOf("home")
+    var navRight by mutableStateOf("recents")
+    var navHold by mutableStateOf("recents")    // swipe up and hold (any zone)
+    var navSide by mutableStateOf("lastapp")    // a swipe along the bar
+    var navLandscape by mutableStateOf(true)    // also in landscape
+    var navKeyRecents by mutableStateOf(false)  // the recents button of the 3-button bar opens Pulse's recents
+
+    // ---- recent apps ----
+    var recStyle by mutableStateOf("cards")     // cards / grid / list
+    var recThumbs by mutableStateOf(true)       // pictures of the apps (taken when each app is in front)
+    var recKill by mutableStateOf(true)         // closing an app stops it (root), else only takes it off the list
+    var recMax by mutableIntStateOf(20)
+    var recSource by mutableStateOf("auto")     // auto (the system's own list with root) / usage
+    var recDays by mutableIntStateOf(3)
+
+    // ---- backup ----
+    var autoBackup by mutableStateOf(false)
+
+    fun load(c: Context, force: Boolean = false) {
+        if (loaded && !force) return
+        val p = prefs(c)
+        enabled = p.getBoolean("enabled", true)
+        panels = runCatching { JSONArray(p.getString("panels", "") ?: "").let { a -> (0 until a.length()).map { Panel.of(a.getJSONObject(it)) } } }.getOrNull()
+            ?.takeIf { it.isNotEmpty() } ?: defaultPanels()
+        handles = runCatching {
+            val a = JSONArray(p.getString("handles", "") ?: "")
+            Handle.DEFAULTS.map { d -> (0 until a.length()).map { a.getJSONObject(it) }.firstOrNull { it.optString("side") == d.side }?.let { Handle.of(it, d) } ?: d }
+        }.getOrDefault(Handle.DEFAULTS)
+        hideLandscape = p.getBoolean("hideLandscape", false); hideKeyboard = p.getBoolean("hideKeyboard", true); hideLock = p.getBoolean("hideLock", true)
+        blacklist = p.getStringSet("blacklist", emptySet()).orEmpty().toSet(); haptic = p.getBoolean("haptic", true)
+        minSwipe = p.getInt("minSwipe", 24); holdMs = p.getInt("holdMs", 450); autoClose = p.getBoolean("autoClose", true)
+        rememberLast = p.getBoolean("rememberLast", true); lastPanel = p.getInt("lastPanel", 0); showName = p.getBoolean("showName", true)
+        showEdit = p.getBoolean("showEdit", true); lockItems = p.getBoolean("lockItems", false); appSort = p.getString("appSort", "name") ?: "name"
+        hiddenApps = p.getStringSet("hiddenApps", emptySet()).orEmpty().toSet(); quickSearch = p.getBoolean("quickSearch", true)
+        contactTap = p.getString("contactTap", "call") ?: "call"
+        theme = p.getString("theme", "black") ?: "black"; bgColor = p.getInt("bgColor", 0xFF000000.toInt()); bgAlpha = p.getFloat("bgAlpha", 1f)
+        textColor = p.getInt("textColor", 0xFFFFFFFF.toInt()); accentColor = p.getInt("accentColor", 0xFF4CC2FF.toInt()); blur = p.getInt("blur", 40)
+        dim = p.getFloat("dim", .35f); corner = p.getInt("corner", 24); border = p.getBoolean("border", true); panelWidth = p.getInt("panelWidth", 300)
+        panelHeight = p.getFloat("panelHeight", .62f); anim = p.getString("anim", "slide") ?: "slide"; animMs = p.getInt("animMs", 260); cols = p.getInt("cols", 4)
+        iconSize = p.getInt("iconSize", 48); iconShape = p.getString("iconShape", "squircle") ?: "squircle"; iconPack = p.getString("iconPack", "") ?: ""
+        themedIcons = p.getBoolean("themedIcons", false); labels = p.getBoolean("labels", true); labelSize = p.getInt("labelSize", 12)
+        labelLines = p.getInt("labelLines", 1); spacing = p.getInt("spacing", 10)
+        navOn = p.getBoolean("navOn", false); navHeight = p.getInt("navHeight", 18); navPill = p.getBoolean("navPill", true)
+        navPillColor = p.getInt("navPillColor", 0xFFFFFFFF.toInt()); navPillAlpha = p.getFloat("navPillAlpha", .6f)
+        navLeft = p.getString("navLeft", "back") ?: "back"; navCentre = p.getString("navCentre", "home") ?: "home"; navRight = p.getString("navRight", "recents") ?: "recents"
+        navHold = p.getString("navHold", "recents") ?: "recents"; navSide = p.getString("navSide", "lastapp") ?: "lastapp"
+        navLandscape = p.getBoolean("navLandscape", true); navKeyRecents = p.getBoolean("navKeyRecents", false)
+        recStyle = p.getString("recStyle", "cards") ?: "cards"; recThumbs = p.getBoolean("recThumbs", true); recKill = p.getBoolean("recKill", true)
+        recMax = p.getInt("recMax", 20); recSource = p.getString("recSource", "auto") ?: "auto"; recDays = p.getInt("recDays", 3)
+        autoBackup = p.getBoolean("autoBackup", false)
+        loaded = true
+    }
+
+    fun save(c: Context) {
+        prefs(c).edit().putString("panels", JSONArray().apply { panels.forEach { put(it.json()) } }.toString())
+            .putString("handles", JSONArray().apply { handles.forEach { put(it.json()) } }.toString())
+            .putBoolean("enabled", enabled)
+            .putBoolean("hideLandscape", hideLandscape).putBoolean("hideKeyboard", hideKeyboard).putBoolean("hideLock", hideLock)
+            .putStringSet("blacklist", blacklist).putBoolean("haptic", haptic).putInt("minSwipe", minSwipe).putInt("holdMs", holdMs).putBoolean("autoClose", autoClose)
+            .putBoolean("rememberLast", rememberLast).putInt("lastPanel", lastPanel).putBoolean("showName", showName).putBoolean("showEdit", showEdit)
+            .putBoolean("lockItems", lockItems).putString("appSort", appSort).putStringSet("hiddenApps", hiddenApps).putBoolean("quickSearch", quickSearch)
+            .putString("contactTap", contactTap)
+            .putString("theme", theme).putInt("bgColor", bgColor).putFloat("bgAlpha", bgAlpha).putInt("textColor", textColor).putInt("accentColor", accentColor)
+            .putInt("blur", blur).putFloat("dim", dim).putInt("corner", corner).putBoolean("border", border).putInt("panelWidth", panelWidth)
+            .putFloat("panelHeight", panelHeight).putString("anim", anim).putInt("animMs", animMs).putInt("cols", cols).putInt("iconSize", iconSize)
+            .putString("iconShape", iconShape).putString("iconPack", iconPack).putBoolean("themedIcons", themedIcons).putBoolean("labels", labels)
+            .putInt("labelSize", labelSize).putInt("labelLines", labelLines).putInt("spacing", spacing)
+            .putBoolean("navOn", navOn).putInt("navHeight", navHeight).putBoolean("navPill", navPill).putInt("navPillColor", navPillColor)
+            .putFloat("navPillAlpha", navPillAlpha).putString("navLeft", navLeft).putString("navCentre", navCentre).putString("navRight", navRight)
+            .putString("navHold", navHold).putString("navSide", navSide).putBoolean("navLandscape", navLandscape).putBoolean("navKeyRecents", navKeyRecents)
+            .putString("recStyle", recStyle).putBoolean("recThumbs", recThumbs).putBoolean("recKill", recKill).putInt("recMax", recMax)
+            .putString("recSource", recSource).putInt("recDays", recDays).putBoolean("autoBackup", autoBackup)
+            .apply()
+        rev++
+        if (autoBackup) runCatching { PanelsBackup.writeAuto(c) }
+    }
+
+    /** Only the panel shown last (no redraw of the handles). */
+    fun saveLast(c: Context, i: Int) { lastPanel = i; prefs(c).edit().putInt("lastPanel", i).apply() }
+
+    fun defaultPanels(): List<Panel> = listOf(
+        Panel("p_apps", "Apps", "items", listOf(
+            PItem("action", "screenshot"), PItem("action", "split"), PItem("action", "notifications"), PItem("action", "quick"),
+        )),
+        Panel("p_all", "All apps", "apps"),
+        Panel("p_tools", "Tools", "tools", listOf("wifi", "bluetooth", "torch", "rotate", "dnd", "sound", "location", "airplane", "data", "saver", "nfc", "screenshot").map { PItem("action", it) }),
+        Panel("p_recent", "Recent", "recents"),
+        Panel("p_people", "People", "contacts"),
+        Panel("p_music", "Music", "music"),
+    )
+
+    /** The settings as one JSON object (backup); each value keeps its type (t: b boolean, i int, l long, f float, s text, set a list of texts). */
+    fun export(c: Context): JSONObject {
+        val o = JSONObject()
+        prefs(c).all.forEach { (k, v) ->
+            val e = JSONObject()
+            when (v) {
+                is Boolean -> e.put("t", "b").put("v", v)
+                is Int -> e.put("t", "i").put("v", v)
+                is Long -> e.put("t", "l").put("v", v)
+                is Float -> e.put("t", "f").put("v", v.toDouble())
+                is String -> e.put("t", "s").put("v", v)
+                is Set<*> -> e.put("t", "set").put("v", JSONArray(v.map { it.toString() }))
+                else -> return@forEach
+            }
+            o.put(k, e)
+        }
+        return o.put("_panels_backup", 2)
+    }
+
+    /** Puts a backup back; false when the text is not one. */
+    fun import(c: Context, o: JSONObject): Boolean {
+        if (!o.has("_panels_backup")) return false
+        val e = prefs(c).edit().clear()
+        o.keys().forEach { k ->
+            val x = o.optJSONObject(k) ?: return@forEach
+            when (x.optString("t")) {
+                "b" -> e.putBoolean(k, x.optBoolean("v"))
+                "i" -> e.putInt(k, x.optInt("v"))
+                "l" -> e.putLong(k, x.optLong("v"))
+                "f" -> e.putFloat(k, x.optDouble("v").toFloat())
+                "s" -> e.putString(k, x.optString("v"))
+                "set" -> x.optJSONArray("v")?.let { a -> e.putStringSet(k, (0 until a.length()).map { a.optString(it) }.toSet()) }
+            }
+        }
+        e.commit()
+        load(c, true); rev++
+        return true
+    }
+}
+
+/** A copy of the settings in the app's own files, written on every change while auto backup is on. */
+object PanelsBackup {
+    fun file(c: Context) = java.io.File(c.getExternalFilesDir(null) ?: c.filesDir, "panels_backup.json")
+    fun writeAuto(c: Context) { Thread { runCatching { file(c).writeText(PanelsCfg.export(c).toString(2)) } }.start() }
+    fun readAuto(c: Context): Boolean = runCatching { PanelsCfg.import(c, JSONObject(file(c).readText())) }.getOrDefault(false)
+}

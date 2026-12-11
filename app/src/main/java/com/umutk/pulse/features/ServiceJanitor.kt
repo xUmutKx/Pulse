@@ -23,13 +23,15 @@ object ServiceJanitor {
     private const val IDLE_MS = 10 * 60_000L
     private val SWEEP_HOURS = setOf(1, 6, 12, 18)
 
-    class Svc(val cls: String, val label: String, val needed: (Context) -> Boolean, val self: () -> android.accessibilityservice.AccessibilityService?)
+    class Svc(val cls: String, val label: String, val needed: (Context) -> Boolean, val self: () -> android.accessibilityservice.AccessibilityService?, val night: Boolean = true)
 
     val SERVICES = listOf(
         Svc("com.umutk.pulse.features.AutoClickService", "Auto clicker", { AutoClick.running }, { AutoClickService.instance }),
         Svc("com.umutk.pulse.extras.keyboard.AccessKeyboardService", "Accessibility keyboard", { com.umutk.pulse.extras.keyboard.AccessKeyboard.on(it) }, { com.umutk.pulse.extras.keyboard.AccessKeyboardService.instance }),
         Svc("com.umutk.pulse.extras.blackout.AppWatch", "BlackOut watcher", ::blackoutNeeded, { com.umutk.pulse.extras.blackout.AppWatch.live }),
         Svc("com.umutk.pulse.features.CoverAccessibilityService", "Screen covers", ::coverNeeded, { CoverAccessibilityService.instance }),
+        // Panels takes over the gesture bar and the edge panels when One UI Home is gone: the night sweep must not stop it, or the phone wakes with no navigation
+        Svc("com.umutk.pulse.extras.panels.PanelsService", "Panels", { com.umutk.pulse.extras.panels.PanelsCfg.load(it); com.umutk.pulse.extras.panels.PanelsCfg.enabled }, { com.umutk.pulse.extras.panels.PanelsService.instance }, night = false),
     )
 
     private fun sp(c: Context) = c.getSharedPreferences("svc_janitor", Context.MODE_PRIVATE)
@@ -98,7 +100,7 @@ object ServiceJanitor {
         val nowOff = HashSet<String>()
         for (s in SERVICES) {
             val need = runCatching { s.needed(c) }.getOrDefault(true)
-            if (need && sleeping && runCatching { A11yRepair.isOn(c, s.cls) }.getOrDefault(false)) {
+            if (need && sleeping && s.night && runCatching { A11yRepair.isOn(c, s.cls) }.getOrDefault(false)) {
                 if (runCatching { A11yRepair.setOn(c, s.cls, false) }.getOrDefault(false)) { nowOff += s.cls; out += s.label }
                 continue
             }

@@ -46,6 +46,7 @@ object FluentFilled {
         "tool_speedtest" to listOf("M3.34 18 A10 10 0 1 1 20.66 18 L17.63 16.25 A6.5 6.5 0 1 0 6.37 16.25 Z M12 11.4 A1.6 1.6 0 1 1 12 14.6 A1.6 1.6 0 1 1 12 11.4 Z M13.76 12.08 L12.92 11.24 L16.18 7.98 L17.02 8.82 Z"),
         "tool_buds" to listOf("M12 4 A5 5 0 1 1 12 14 A5 5 0 1 1 12 4 Z M10.6 14.2 L13.4 14.2 L13.4 19.6 A1.4 1.4 0 0 1 10.6 19.6 Z"),
         "extraPalette" to listOf("M5 8h1.6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2Z M11.2 3h1.6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-1.6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z M17.4 6H19a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-1.6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z"),
+        "extraPanels" to listOf("M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm10 2v14h4V5h-4ZM5 6.5v1.5h7V6.5H5Zm0 4.75v1.5h7v-1.5H5Zm0 4.75v1.5h7V16H5Z"),
         "extraBlackOut" to listOf("M21.5 14.2A9.5 9.5 0 0 1 9.8 2.5a9.5 9.5 0 1 0 11.7 11.7Z"),
         "extraIsland" to listOf("M7 7h10a4 4 0 0 1 0 8H7a4 4 0 0 1 0 -8Z M16 9.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0 -3Z M8 18h8a1 1 0 0 1 0 2H8a1 1 0 0 1 0 -2Z"),
         "extraKeyboard" to listOf("M5.25 5 H18.75 A3.25 3.25 0 0 1 22 8.25 V15.75 A3.25 3.25 0 0 1 18.75 19 H5.25 A3.25 3.25 0 0 1 2 15.75 V8.25 A3.25 3.25 0 0 1 5.25 5 Z M5.5 8.5 v1.5 h1.5 v-1.5 Z M8.5 8.5 v1.5 h1.5 v-1.5 Z M11.5 8.5 v1.5 h1.5 v-1.5 Z M14.5 8.5 v1.5 h1.5 v-1.5 Z M17.5 8.5 v1.5 h1.5 v-1.5 Z M5.5 11.5 v1.5 h1.5 v-1.5 Z M8.5 11.5 v1.5 h1.5 v-1.5 Z M11.5 11.5 v1.5 h1.5 v-1.5 Z M14.5 11.5 v1.5 h1.5 v-1.5 Z M17.5 11.5 v1.5 h1.5 v-1.5 Z M7 14.5 v1.5 h10 v-1.5 Z"),
@@ -88,6 +89,7 @@ object FluentFilled {
         "extraVoice", "extraMessages", "tool_installer", "page_download", "tool_download" -> 0xFF13A10E
         "tool_speedtest", "extraKeyboard" -> 0xFF13A10E
         "extraPalette" -> 0xFFE3008C
+        "extraPanels" -> 0xFF3A6FD8
         "extraBlackOut" -> 0xFF5B6B7A
         "extraIsland" -> 0xFF1C1C1E
         "tool_mediatools" -> 0xFFD6409F

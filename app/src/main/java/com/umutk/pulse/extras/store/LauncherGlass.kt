@@ -34,7 +34,7 @@ object LauncherGlass {
         "FilesLauncher", "CalendarLauncher", "ContactsLauncher", "ArtCraftLauncher", "PhotosLauncher", "IslandLauncher", "MusicLauncher", "VideoLauncher",
         "WhiteNoiseLauncher", "VoiceLauncher", "NotesLauncher", "PaintLauncher", "BrowserLauncher", "OfficeLauncher", "CalculatorLauncher", "ClockLauncher",
         "EbookLauncher", "TempMailLauncher", "KeyboardLauncher", "AiLauncher", "WeatherLauncher", "MessagesLauncher", "ScreenRecLauncher",
-        "CodeLauncher", "HealthLauncher", "NotifHistLauncher", "ExtraStoreLauncher", "LocalSendLauncher", "PaletteLauncher", "GameHubLauncher", "BlackOutLauncher",
+        "CodeLauncher", "HealthLauncher", "NotifHistLauncher", "ExtraStoreLauncher", "LocalSendLauncher", "PaletteLauncher", "GameHubLauncher", "BlackOutLauncher", "PanelsLauncher",
         "YtxLauncher", "CtsLauncher", "TerminalLauncher",
     ).filter { it != "ArtCraftLauncher" || (com.umutk.pulse.BuildConfig.APK_INSTALL && !com.umutk.pulse.BuildConfig.SAFE) } // the Play build has no ArtCraft (its icons are not in its manifest)
 

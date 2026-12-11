@@ -162,6 +162,7 @@ fun SubScreen(id: String, back: () -> Unit) {
         (id == "localsend") && (BuildConfig.APP_LOCALSEND) -> com.umutk.pulse.extras.share.ShareHub(back)
         (id == "palette") && (BuildConfig.APP_PALETTE) -> com.umutk.pulse.extras.palette.PaletteHub(back)
         (id == "blackout") && (BuildConfig.APP_BLACKOUT) -> com.umutk.pulse.extras.blackout.BlackOutHub(back)
+        (id == "panels") && (BuildConfig.APP_PANELS) -> com.umutk.pulse.extras.panels.PanelsHub(back)
         (id == "gamehub") && (BuildConfig.APP_GAMEHUB) -> com.umutk.pulse.extras.gamehub.GameHubHub(back)
         (id == "island") && (BuildConfig.APP_ISLAND) -> com.umutk.pulse.extras.island.IslandHub(back)
         (id == "keyboard") && (BuildConfig.APP_KEYBOARD) -> com.umutk.pulse.extras.keyboard.KeyboardSettings(back)
