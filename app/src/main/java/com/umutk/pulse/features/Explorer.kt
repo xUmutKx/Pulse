@@ -1050,6 +1050,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
             }
             }
         }
+    // the list's scroll, kept out here so the + button can follow it
+    val exScroll = rememberScrollState()
     Box(Modifier.fillMaxSize().onPreviewKeyEvent(onKey).focusRequester(rootFr).focusable()) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // the header stays on screen while the list scrolls under it
@@ -1138,7 +1140,6 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
             }
         }
         }
-        val exScroll = rememberScrollState()
         // pull the list down from its top to reload it: the drag is counted here, a release past the line refreshes
         var pull by remember { mutableFloatStateOf(0f) }
         // after a release past the line the arrow keeps turning a moment, so the reload is seen
@@ -1853,7 +1854,16 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     if (arcFile == null && resultsFor == null) clip?.let { c -> ExPasteFab(c.files.size, c.move, { doPaste() }) { clip = null } }
     // inside an archive the same button writes into the archive (the bar's paste can be pushed out of view by its other buttons)
     if (arcFile != null && resultsFor == null) clip?.let { c -> ExPasteFab(c.files.size, c.move, { arcPasteNow() }) { clip = null } }
-    if (arcFile == null && resultsFor == null) ExNewFab { k -> name = ""; if (k == "folder") dialog = "newfolder" to dir else { newExt = k; dialog = "newfile" to dir } }
+    // the + steps out of the way: gone while the list moves down and while something is picked (it covered the ⋮ of the rows under it), back on the way up
+    var fabShown by remember { mutableStateOf(true) }
+    LaunchedEffect(exScroll) {
+        var last = exScroll.value
+        snapshotFlow { exScroll.value }.collect { v -> if (v > last + 6) fabShown = false else if (v < last - 6 || v == 0) fabShown = true; last = v }
+    }
+    if (arcFile == null && resultsFor == null && sel.isEmpty()) androidx.compose.animation.AnimatedVisibility(fabShown, Modifier.fillMaxSize(),
+        enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(initialScale = .6f), exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.scaleOut(targetScale = .6f)) {
+        Box(Modifier.fillMaxSize()) { ExNewFab { k -> name = ""; if (k == "folder") dialog = "newfolder" to dir else { newExt = k; dialog = "newfile" to dir } } }
+    }
     if (drawer) {
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .45f)).clickable(indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) { drawer = false })
         Column(Modifier.fillMaxHeight().width(280.dp).background(T.panel).verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
