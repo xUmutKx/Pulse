@@ -40841,6 +40841,8 @@ const Voxel={
  touchUp(ok){const d=this._td;this._td=null;this._hold=false;if(ok&&d&&!d.held&&d.moved<14&&performance.now()-d.t<320&&!this.menu)this._tap=true},
  dragLook(dx,dy){if(this._td)this._td.moved+=Math.abs(dx)+Math.abs(dy);if(!this.pl||this.menu)return;const k=.0055*this.optGet().sens;this.pl.yaw-=dx*k;this.pl.pitch=clamp(this.pl.pitch-dy*k,-1.5,1.5)},
  /* a mined block falls out as a small item that spins and bobs on the ground (as in the real game); walking near picks it up, it flies to the player first */
+ /* the realistic car of CyberDrift, borrowed for the village cars (Voxel had none of its own, and a village with a car stopped the world from starting) */
+ rcar(color){try{return typeof Drift3D!=="undefined"&&Drift3D.rcar?Drift3D.rcar.call(this,color):null}catch(e){return null}},
  dropAt(id,n,x,y,z){if(!this.scene||!window.THREE){this.give(id,n);return}
   this._dtex=this._dtex||{};let tex=this._dtex[id];
   if(!tex){const im=new Image();tex=new THREE.Texture(im);im.onload=()=>{tex.needsUpdate=true};im.src=this.icon(id);tex.magFilter=THREE.NearestFilter;tex.minFilter=THREE.NearestFilter;tex.generateMipmaps=false;this._dtex[id]=tex}
