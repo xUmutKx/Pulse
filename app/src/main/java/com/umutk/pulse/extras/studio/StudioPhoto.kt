@@ -103,10 +103,45 @@ internal class PLayer(name: String, bmp: Bitmap) {
     var bmp by mutableStateOf(bmp)
     var visible by mutableStateOf(true)
     var alpha by mutableFloatStateOf(1f)
+    /** index into [BLENDS] */
+    var blend by mutableIntStateOf(0)
 }
 
-/** The picture and its layers (bottom first: [layers][0] is the Background). Up to 300 steps back, fewer when the pictures are big (a share of the app's memory). */
-internal class PhotoDoc(base: Bitmap) {
+/** the blend modes of a layer, as in PhotoCraft's Layers panel */
+internal val BLENDS = listOf("Normal" to "Normal", "Multiply" to "Çarp", "Screen" to "Ekran", "Overlay" to "Bindirme",
+    "Darken" to "Koyulaştır", "Lighten" to "Açıklaştır", "Add" to "Ekle", "Difference" to "Fark")
+
+/** the paint that draws [l] over the layers below it (its opacity and blend mode) */
+internal fun layerPaint(l: PLayer): Paint = Paint(Paint.FILTER_BITMAP_FLAG).apply {
+    alpha = (l.alpha * 255).toInt()
+    if (android.os.Build.VERSION.SDK_INT >= 29) {
+        when (l.blend) {
+            1 -> blendMode = android.graphics.BlendMode.MULTIPLY; 2 -> blendMode = android.graphics.BlendMode.SCREEN
+            3 -> blendMode = android.graphics.BlendMode.OVERLAY; 4 -> blendMode = android.graphics.BlendMode.DARKEN
+            5 -> blendMode = android.graphics.BlendMode.LIGHTEN; 6 -> blendMode = android.graphics.BlendMode.PLUS
+            7 -> blendMode = android.graphics.BlendMode.DIFFERENCE
+        }
+    } else when (l.blend) {
+        1 -> xfermode = PorterDuffXfermode(PorterDuff.Mode.MULTIPLY); 2 -> xfermode = PorterDuffXfermode(PorterDuff.Mode.SCREEN)
+        3 -> xfermode = PorterDuffXfermode(PorterDuff.Mode.OVERLAY); 4 -> xfermode = PorterDuffXfermode(PorterDuff.Mode.DARKEN)
+        5 -> xfermode = PorterDuffXfermode(PorterDuff.Mode.LIGHTEN); 6 -> xfermode = PorterDuffXfermode(PorterDuff.Mode.ADD)
+    }
+}
+
+/** the same blend on the screen */
+internal fun layerBlend(l: PLayer): androidx.compose.ui.graphics.BlendMode = when (l.blend) {
+    1 -> androidx.compose.ui.graphics.BlendMode.Multiply; 2 -> androidx.compose.ui.graphics.BlendMode.Screen
+    3 -> androidx.compose.ui.graphics.BlendMode.Overlay; 4 -> androidx.compose.ui.graphics.BlendMode.Darken
+    5 -> androidx.compose.ui.graphics.BlendMode.Lighten; 6 -> androidx.compose.ui.graphics.BlendMode.Plus
+    7 -> androidx.compose.ui.graphics.BlendMode.Difference
+    else -> androidx.compose.ui.graphics.BlendMode.SrcOver
+}
+
+/**
+ * The picture and its layers (bottom first: [layers][0] is the Background). 300 steps back: a step keeps only the part of a
+ * layer that changed, and when memory is short the oldest steps go to files in [dir] (the editor's cache) instead of being lost.
+ */
+internal class PhotoDoc(base: Bitmap, private val dir: File? = null) {
     val layers = mutableStateListOf(PLayer("Background", base.mut()), PLayer("Layer 1", Bitmap.createBitmap(base.width, base.height, Bitmap.Config.ARGB_8888)))
     var rev by mutableIntStateOf(0)
     var active by mutableIntStateOf(1)
@@ -122,36 +157,82 @@ internal class PhotoDoc(base: Bitmap) {
     val w get() = base.width
     val h get() = base.height
 
-    /** one step: the layer order as it was, and the pictures of the layers that changed */
-    class Snap(val name: String, val order: List<PLayer>, val pics: Map<PLayer, Bitmap>, val act: Int)
+    /** the look of a layer (name, opacity, shown, blend), kept with every step so these go back too */
+    class LP(val name: String, val alpha: Float, val visible: Boolean, val blend: Int)
+    /** one step: the layer order as it was, the parts of the layers that changed, and the layers' looks */
+    class Snap(val name: String, val order: List<PLayer>, val pics: MutableMap<PLayer, UPic>, val act: Int, val props: Map<PLayer, LP>, val key: Any? = null) {
+        var fresh = true
+        var at = System.currentTimeMillis()
+    }
     private val undoS = ArrayDeque<Snap>()
     private val redoS = ArrayDeque<Snap>()
+    /** the steps that can be undone (oldest first) and redone (next first), for the History panel */
     val history = mutableStateListOf<String>()
+    val future = mutableStateListOf<String>()
     var canUndo by mutableStateOf(false)
     var canRedo by mutableStateOf(false)
 
     fun target(): Bitmap = cur.bmp
-    private fun sync() { canUndo = undoS.isNotEmpty(); canRedo = redoS.isNotEmpty(); history.clear(); history.addAll(undoS.takeLast(60).map { it.name }); rev++ }
-    private fun bytes(q: ArrayDeque<Snap>) = q.sumOf { s -> s.pics.values.sumOf { it.allocationByteCount.toLong() } }
+    private fun sync() {
+        canUndo = undoS.isNotEmpty(); canRedo = redoS.isNotEmpty()
+        history.clear(); history.addAll(undoS.map { it.name })
+        future.clear(); future.addAll(redoS.reversed().map { it.name })
+        rev++
+    }
+    private fun propsOf(ls: Collection<PLayer>) = ls.associateWith { LP(it.name, it.alpha, it.visible, it.blend) }
+    /** the newest step, now that its change is made, keeps only the part that changed */
+    private fun settle() {
+        val s = undoS.lastOrNull() ?: return
+        if (!s.fresh) return
+        s.fresh = false
+        for ((l, p) in s.pics.entries.toList()) { val r = PixelUndo.shrink(p, l.bmp); if (r == null) s.pics.remove(l) else s.pics[l] = r }
+    }
+    private fun clearRedo() { redoS.forEach { s -> s.pics.values.forEach { it.drop() } }; redoS.clear() }
+    /** at most 300 steps; the oldest pictures go to files when memory is short, and the oldest steps go when the files are too big */
+    private fun trim() {
+        val budget = Runtime.getRuntime().maxMemory() / 4
+        while (true) {
+            val all = undoS.flatMap { it.pics.values }
+            val disk = PixelUndo.fit(all, dir, budget)
+            val mem = all.sumOf { it.memBytes }
+            if (undoS.size > PixelUndo.STEPS || disk > PixelUndo.DISK_MAX || (mem > budget && undoS.size > 2)) undoS.removeFirst().pics.values.forEach { it.drop() } else break
+        }
+    }
 
     /** Remembers the layers about to change; [both] for changes of every layer (crop, rotate, resize, merge). */
     fun push(name: String, both: Boolean = false) {
+        settle()
         val ch = if (both) layers.toList() else listOf(cur)
-        undoS.addLast(Snap(name, layers.toList(), ch.associateWith { it.bmp.copy(Bitmap.Config.ARGB_8888, true) }, active))
-        val budget = Runtime.getRuntime().maxMemory() / 3
-        while (undoS.size > 300 || (undoS.size > 2 && bytes(undoS) > budget)) undoS.removeFirst()
-        redoS.clear(); sync()
+        undoS.addLast(Snap(name, layers.toList(), ch.associateWith { PixelUndo.save(it.bmp) }.toMutableMap(), active, propsOf(layers)))
+        clearRedo(); trim(); sync()
     }
-    /** a change of the layers themselves (added, removed, moved): only their order is kept */
-    fun pushOrder(name: String) { undoS.addLast(Snap(name, layers.toList(), emptyMap(), active)); while (undoS.size > 300) undoS.removeFirst(); redoS.clear(); sync() }
+    /** a change of the layers themselves (added, removed, moved, renamed, hidden, opacity, blend): only their order and looks are kept.
+     *  Changes with the same [key] in a row (one slider drag) make one step. */
+    fun pushOrder(name: String, key: Any? = null) {
+        val top = undoS.lastOrNull()
+        if (key != null && top != null && top.key == key && redoS.isEmpty() && System.currentTimeMillis() - top.at < 1500) { top.at = System.currentTimeMillis(); return }
+        settle()
+        undoS.addLast(Snap(name, layers.toList(), mutableMapOf(), active, propsOf(layers), key)); clearRedo(); trim(); sync()
+    }
     private fun swap(from: ArrayDeque<Snap>, to: ArrayDeque<Snap>) {
+        if (from === undoS) settle()
         val s = from.removeLastOrNull() ?: return
-        to.addLast(Snap(s.name, layers.toList(), s.pics.keys.associateWith { it.bmp }, active))
-        layers.clear(); layers.addAll(s.order); s.pics.forEach { (l, b) -> l.bmp = b }; active = s.act.coerceIn(0, layers.size - 1)
+        val back = HashMap<PLayer, UPic>()
+        for ((l, p) in s.pics) { val r = PixelUndo.restore(p, l.bmp) ?: continue; l.bmp = r.first; back[l] = r.second }
+        to.addLast(Snap(s.name, layers.toList(), back, active, propsOf(layers)).also { it.fresh = false })
+        layers.clear(); layers.addAll(s.order)
+        s.props.forEach { (l, p) -> l.name = p.name; l.alpha = p.alpha; l.visible = p.visible; l.blend = p.blend }
+        active = s.act.coerceIn(0, layers.size - 1)
         sync()
     }
     fun undo() = swap(undoS, redoS)
     fun redo() = swap(redoS, undoS)
+    /** History panel: back to the state after step [i] of [history] (-1: as opened) */
+    fun goTo(i: Int) { repeat((history.size - 1 - i).coerceAtLeast(0)) { undo() } }
+    /** History panel: forward to the state after step [j] of [future] */
+    fun goAhead(j: Int) { repeat(j + 1) { redo() } }
+    /** frees the steps' files */
+    fun close() { undoS.forEach { s -> s.pics.values.forEach { it.drop() } }; undoS.clear(); clearRedo() }
     fun bump() { rev++ }
 
     fun setTarget(b: Bitmap) { cur.bmp = b.mut(); rev++ }
@@ -161,8 +242,8 @@ internal class PhotoDoc(base: Bitmap) {
 
     fun addLayer() { pushOrder("New layer"); made++; layers.add(active + 1, PLayer("Layer $made", Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888))); active += 1; rev++ }
     /** a picture pasted in as a new layer, centred on the page */
-    fun addPicture(name: String, b: Bitmap) {
-        pushOrder("Paste"); made++
+    fun addPicture(name: String, b: Bitmap, step: String = "Paste") {
+        pushOrder(step); made++
         val l = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val k = min(1f, min(w.toFloat() / b.width, h.toFloat() / b.height))
         val bw = b.width * k; val bh = b.height * k
@@ -174,7 +255,7 @@ internal class PhotoDoc(base: Bitmap) {
         val o = cur.bmp; val n = Bitmap.createBitmap(o.width, o.height, Bitmap.Config.ARGB_8888)
         android.graphics.Canvas(n).drawBitmap(o, dx.toFloat(), dy.toFloat(), null); cur.bmp = n; rev++
     }
-    fun duplicate() { pushOrder("Duplicate"); val l = cur; layers.add(active + 1, PLayer(l.name + " copy", l.bmp.copy(Bitmap.Config.ARGB_8888, true)).also { it.alpha = l.alpha }); active += 1; rev++ }
+    fun duplicate() { pushOrder("Duplicate"); val l = cur; layers.add(active + 1, PLayer(l.name + " copy", l.bmp.copy(Bitmap.Config.ARGB_8888, true)).also { it.alpha = l.alpha; it.blend = l.blend }); active += 1; rev++ }
     fun deleteLayer() {
         if (layers.size <= 1) return
         pushOrder("Delete layer"); layers.removeAt(active); active = (active - 1).coerceAtLeast(0); if (layers.size == 1) active = 0; rev++
@@ -189,7 +270,7 @@ internal class PhotoDoc(base: Bitmap) {
         push("Merge down", true)
         val top = cur; val below = layers[active - 1]
         val out = below.bmp.copy(Bitmap.Config.ARGB_8888, true)
-        android.graphics.Canvas(out).drawBitmap(top.bmp, 0f, 0f, Paint().apply { alpha = (top.alpha * 255).toInt() })
+        android.graphics.Canvas(out).drawBitmap(top.bmp, 0f, 0f, layerPaint(top))
         below.bmp = out; layers.removeAt(active); active -= 1; rev++
     }
 
@@ -197,7 +278,7 @@ internal class PhotoDoc(base: Bitmap) {
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = android.graphics.Canvas(out)
         if (opaque) c.drawColor(android.graphics.Color.WHITE)
-        layers.forEach { l -> if (l.visible) c.drawBitmap(l.bmp, 0f, 0f, Paint().apply { alpha = (l.alpha * 255).toInt() }) }
+        layers.forEach { l -> if (l.visible) c.drawBitmap(l.bmp, 0f, 0f, layerPaint(l)) }
         return out
     }
 }
@@ -279,6 +360,44 @@ private fun flood(ref: IntArray, w: Int, h: Int, x0: Int, y0: Int, tol: Int): Bo
     return mask
 }
 
+/**
+ * Background removal with no download: the main colours of the picture's border, and every pixel joined to the border
+ * within [tol] of one of them, become see-through; the pixels at the edge of what is left are half see-through.
+ */
+private fun edgeCut(src: Bitmap, tol: Int): Bitmap {
+    val w = src.width; val h = src.height; val n = w * h
+    val px = IntArray(n); src.getPixels(px, 0, w, 0, 0, w, h)
+    val count = HashMap<Int, IntArray>()
+    fun border(i: Int) {
+        val p = px[i]; val k = (p shr 20 and 0xF shl 8) or (p shr 12 and 0xF shl 4) or (p shr 4 and 0xF)
+        val a = count.getOrPut(k) { IntArray(4) }; a[0]++; a[1] += p shr 16 and 255; a[2] += p shr 8 and 255; a[3] += p and 255
+    }
+    for (x in 0 until w) { border(x); border((h - 1) * w + x) }
+    for (y in 0 until h) { border(y * w); border(y * w + w - 1) }
+    val total = 2 * (w + h)
+    val refs = count.values.sortedByDescending { it[0] }.take(8).filter { it[0] * 100 >= total }.map { intArrayOf(it[1] / it[0], it[2] / it[0], it[3] / it[0]) }
+    fun near(p: Int): Boolean {
+        if (p ushr 24 < 16) return true
+        val r = p shr 16 and 255; val g = p shr 8 and 255; val b = p and 255
+        return refs.any { abs(r - it[0]) <= tol && abs(g - it[1]) <= tol && abs(b - it[2]) <= tol }
+    }
+    val bg = BooleanArray(n); val q = IntArray(n); var head = 0; var tail = 0
+    fun add(i: Int) { if (!bg[i] && near(px[i])) { bg[i] = true; q[tail++] = i } }
+    for (x in 0 until w) { add(x); add((h - 1) * w + x) }
+    for (y in 0 until h) { add(y * w); add(y * w + w - 1) }
+    while (head < tail) {
+        val i = q[head++]; val x = i % w; val y = i / w
+        if (x > 0) add(i - 1); if (x < w - 1) add(i + 1); if (y > 0) add(i - w); if (y < h - 1) add(i + w)
+    }
+    val out = px.copyOf()
+    for (i in 0 until n) {
+        if (bg[i]) { out[i] = 0; continue }
+        val x = i % w; val y = i / w
+        if ((x > 0 && bg[i - 1]) || (x < w - 1 && bg[i + 1]) || (y > 0 && bg[i - w]) || (y < h - 1 && bg[i + w])) out[i] = (((px[i] ushr 24) / 2) shl 24) or (px[i] and 0xFFFFFF)
+    }
+    return Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply { setPixels(out, 0, w, 0, 0, w, h) }
+}
+
 private val SWATCHES = listOf(0xFF000000, 0xFFFFFFFF, 0xFF7F7F7F, 0xFFC3C3C3, 0xFFED1C24, 0xFFFF7F27, 0xFFFFF200, 0xFF22B14C,
     0xFF00A2E8, 0xFF3F48CC, 0xFFA349A4, 0xFFFFAEC9, 0xFFB97A57, 0xFFB5E61D, 0xFF99D9EA, 0xFF7092BE).map { Color(it) }
 
@@ -309,9 +428,10 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
                 }
                 out.apply { eraseColor(blank?.getOrNull(2) ?: android.graphics.Color.WHITE) }
             })
-                .let { PhotoDoc(it) }
+                .let { PhotoDoc(it, PixelUndo.dir(c.cacheDir, "photo")) }
         }
     }
+    androidx.compose.runtime.DisposableEffect(doc) { val k = doc; onDispose { k?.close() } }
     var tool by remember { mutableStateOf("brush") }
     var fg by remember { mutableStateOf(Color.Black) }
     var bg by remember { mutableStateOf(Color.White) }
@@ -342,6 +462,10 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
     var newDlg by remember { mutableStateOf(false) }
     var adjDlg by remember { mutableStateOf<PhotoAdjust.A?>(null) }
     var bgDlg by remember { mutableStateOf(false) }
+    var bgNew by remember { mutableStateOf(false) }
+    var propDlg by remember { mutableStateOf(false) }
+    var layerMenu by remember { mutableIntStateOf(-1) }
+    var blendMenu by remember { mutableStateOf(false) }
     var sizeDlg by remember { mutableStateOf(false) }
 
     val d = doc
@@ -467,17 +591,49 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
     )
     val toolKey = sections.flatten().toMap()
 
-    fun removeBg() {
+    /** the cut-out goes onto the layer, or onto a new layer above it with the original hidden below */
+    fun placeCut(out: Bitmap, toNew: Boolean, name: String) {
+        if (toNew) { val src = d.cur; d.addPicture(src.name + " " + tr("cut-out", "dekupe"), out, name); src.visible = false; d.bump() }
+        else { d.push(name); d.setTarget(out) }
+    }
+    fun removeBg(toNew: Boolean = false) {
+        bgNew = toNew
         if (!BgRemove.installed(c)) { bgDlg = true; return }
         busy = true
         scope.launch {
             val src = d.target()
             val out = withContext(Dispatchers.Default) { runCatching { BgRemove.cut(c, src) }.getOrNull() }
-            if (out != null) { d.push(tr("Remove background", "Arka planı kaldır")); d.setTarget(out) }
+            if (out != null) placeCut(out, toNew, tr("Remove background", "Arka planı kaldır"))
             else android.widget.Toast.makeText(c, tr("Could not run", "Çalıştırılamadı"), android.widget.Toast.LENGTH_SHORT).show()
             busy = false
         }
     }
+    /** no download: the colours joined to the picture's edges are taken away */
+    fun quickBg(toNew: Boolean = false) {
+        busy = true
+        scope.launch {
+            val src = d.target()
+            val out = withContext(Dispatchers.Default) { runCatching { edgeCut(src, max(24, tol.toInt())) }.getOrNull() }
+            if (out != null) placeCut(out, toNew, tr("Quick background removal", "Hızlı arka plan silme"))
+            busy = false
+        }
+    }
+    fun toggleHide(l: PLayer) { d.pushOrder(if (l.visible) tr("Hide layer", "Katmanı gizle") else tr("Show layer", "Katmanı göster")); l.visible = !l.visible; d.bump() }
+    fun setBlend(i: Int) { if (d.cur.blend != i) { d.pushOrder(tr("Blend mode", "Karışım modu")); d.cur.blend = i; d.bump() } }
+    /** a layer's ⋮ menu, the Layer menu and the Layers panel share these */
+    fun layerItems(): List<CrItem> = listOf(
+        CrItem(tr("Layer properties…", "Katman özellikleri…"), "pencil") { propDlg = true },
+        CrItem(tr("Duplicate layer", "Katmanı çoğalt"), "copy") { d.duplicate() },
+        CrItem(tr("Delete layer", "Katmanı sil"), "trash", enabled = d.layers.size > 1) { d.deleteLayer() },
+        CrItem(tr("Move up", "Yukarı taşı"), "arrow-up", enabled = d.active < d.layers.size - 1) { d.moveLayer(1) },
+        CrItem(tr("Move down", "Aşağı taşı"), "arrow-down", enabled = d.active > 0) { d.moveLayer(-1) },
+        CrItem(if (d.cur.visible) tr("Hide layer", "Katmanı gizle") else tr("Show layer", "Katmanı göster"), if (d.cur.visible) "eye-off" else "eye") { toggleHide(d.cur) },
+        CrItem(tr("Merge Down", "Aşağı birleştir"), "layers", enabled = d.active > 0) { d.mergeDown() },
+        CrItem(tr("Remove background", "Arka planı kaldır"), "wand-sparkles") { removeBg() },
+        CrItem(tr("Remove background to new layer", "Arka planı yeni katmana kaldır"), "wand-sparkles") { removeBg(true) },
+        CrItem(tr("Quick background removal", "Hızlı arka plan silme"), "wand") { quickBg() },
+        CrItem(tr("Clear layer", "Katmanı temizle"), "x") { d.push(tr("Clear", "Temizle")); d.target().eraseColor(0); d.bump() },
+    )
     val menus = listOf(
         CrMenu(tr("File", "Dosya"), listOf(
             CrItem(tr("New…", "Yeni…"), "file-plus") { newDlg = true },
@@ -501,15 +657,9 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
             CrItem(tr("Image size…", "Görüntü boyutu…"), "scan-line") { sizeDlg = true },
             CrItem(tr("Crop", "Kırp"), "crop", enabled = crop != null) { applyCrop() },
             CrItem(tr("Remove background", "Arka planı kaldır"), "wand-sparkles") { removeBg() },
+            CrItem(tr("Quick background removal", "Hızlı arka plan silme"), "wand") { quickBg() },
         ) + PhotoAdjust.ALL.filter { !it.filter }.map { a -> CrItem(tr(a.en, a.tr) + if (a.ps.isEmpty()) "" else "…", a.icon) { if (a.ps.isEmpty()) runFx(tr(a.en, a.tr)) { PhotoAdjust.apply(it, a.key, FloatArray(0)) } else adjDlg = a } }),
-        CrMenu(tr("Layer", "Katman"), listOf(
-            CrItem(tr("New layer", "Yeni katman"), "plus") { d.addLayer() },
-            CrItem(tr("Duplicate layer", "Katmanı çoğalt"), "copy") { d.duplicate() },
-            CrItem(tr("Delete layer", "Katmanı sil"), "trash", enabled = d.layers.size > 1) { d.deleteLayer() },
-            CrItem(tr("Move up", "Yukarı taşı"), "arrow-up", enabled = d.active < d.layers.size - 1) { d.moveLayer(1) },
-            CrItem(tr("Move down", "Aşağı taşı"), "arrow-down", enabled = d.active > 0) { d.moveLayer(-1) },
-            CrItem(if (d.cur.visible) tr("Hide layer", "Katmanı gizle") else tr("Show layer", "Katmanı göster"), if (d.cur.visible) "eye-off" else "eye") { d.cur.visible = !d.cur.visible; d.bump() },
-            CrItem(tr("Merge Down", "Aşağı birleştir"), "layers", enabled = d.active > 0) { d.mergeDown() },
+        CrMenu(tr("Layer", "Katman"), listOf(CrItem(tr("New layer", "Yeni katman"), "plus") { d.addLayer() }) + layerItems() + listOf(
             CrItem(tr("Flatten Image", "Görüntüyü düzleştir"), "layers") { d.push(tr("Flatten", "Düzleştir"), true); d.setBoth(d.composite(opaque = true), Bitmap.createBitmap(d.w, d.h, Bitmap.Config.ARGB_8888)) },
         )),
         CrMenu(tr("Select", "Seç"), listOf(
@@ -563,31 +713,52 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
         }
     }
     val layersTab = CrTab("layers", tr("Layers", "Katmanlar")) {
-        // the tools of the layers: add, delete, up, down, merge
+        // the blend mode and opacity of the active layer, as at the top of PhotoCraft's Layers panel
         Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) {
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(pal.round.coerceAtMost(8.dp))).background(pal.field).clickable { blendMenu = true }.padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(BLENDS[d.cur.blend.coerceIn(0, BLENDS.lastIndex)].let { tr(it.first, it.second) }, color = pal.text, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    CrIcon("arrow-down", pal.dim, 14.dp)
+                }
+                CrPopup(pal, blendMenu, { blendMenu = false }, BLENDS.mapIndexed { i, (en, t) -> CrItem(tr(en, t), checked = d.cur.blend == i) { setBlend(i) } })
+            }
+            Spacer(Modifier.width(6.dp))
+            CrBtn(pal, "ellipsis", size = 32.dp) { layerMenu = d.active }
+        }
+        CrSlider(pal, tr("Opacity", "Opaklık"), d.cur.alpha * 100, 0f..100f, { "${it.toInt()}%" }) { d.pushOrder(tr("Opacity", "Opaklık"), "alpha" to d.cur); d.cur.alpha = it / 100f; d.bump() }
+        // the tools of the layers: add, copy, up, down, merge, cut out, delete
+        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             CrBtn(pal, "plus", size = 32.dp) { d.addLayer() }
             CrBtn(pal, "copy", size = 32.dp) { d.duplicate() }
-            CrBtn(pal, "arrow-up", size = 32.dp) { d.moveLayer(1) }
-            CrBtn(pal, "arrow-down", size = 32.dp) { d.moveLayer(-1) }
-            CrBtn(pal, "layers", size = 32.dp) { d.mergeDown() }
+            CrBtn(pal, "arrow-up", size = 32.dp, enabled = d.active < d.layers.size - 1) { d.moveLayer(1) }
+            CrBtn(pal, "arrow-down", size = 32.dp, enabled = d.active > 0) { d.moveLayer(-1) }
+            CrBtn(pal, "layers", size = 32.dp, enabled = d.active > 0) { d.mergeDown() }
             CrBtn(pal, "wand-sparkles", size = 32.dp) { removeBg() }
             Spacer(Modifier.weight(1f))
-            CrBtn(pal, "trash", size = 32.dp) { d.deleteLayer() }
+            CrBtn(pal, "trash", size = 32.dp, enabled = d.layers.size > 1) { d.deleteLayer() }
         }
-        // the top layer first, as in PhotoCraft
+        // the stack, top layer first, as in PhotoCraft; each layer has its own ⋮ menu
         for (i in d.layers.indices.reversed()) {
             val l = d.layers[i]
             Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).clip(RoundedCornerShape(pal.round.coerceAtMost(8.dp))).background(if (d.active == i) pal.sel else pal.field).clickable { d.active = i; d.bump() }.padding(6.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                CrBtn(pal, if (l.visible) "eye" else "eye-off", size = 30.dp) { l.visible = !l.visible; d.bump() }
+                CrBtn(pal, if (l.visible) "eye" else "eye-off", size = 30.dp) { toggleHide(l) }
                 Box(Modifier.size(40.dp).background(Color.White).border(1.dp, pal.border)) {
                     val bm = l.bmp
                     Image(remember(bm, d.rev) { Bitmap.createScaledBitmap(bm, 80, max(1, 80 * bm.height / max(1, bm.width)), true).asImageBitmap() }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                 }
-                Text(if (i == 0) tr("Background", "Arka plan") else l.name.replace("Layer", tr("Layer", "Katman")), color = pal.text, fontSize = 13.sp, maxLines = 1, modifier = Modifier.padding(start = 10.dp).weight(1f))
+                Column(Modifier.padding(start = 10.dp).weight(1f)) {
+                    Text(if (i == 0) tr("Background", "Arka plan") else l.name.replace("Layer", tr("Layer", "Katman")), color = if (l.visible) pal.text else pal.faint, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (l.blend != 0 || l.alpha < 1f) Text(listOfNotNull(BLENDS[l.blend.coerceIn(0, BLENDS.lastIndex)].let { tr(it.first, it.second) }.takeIf { l.blend != 0 }, "${(l.alpha * 100).toInt()}%".takeIf { l.alpha < 1f }).joinToString("  ·  "),
+                        color = pal.dim, fontSize = 11.sp, maxLines = 1)
+                }
+                Box {
+                    CrBtn(pal, "ellipsis", size = 30.dp) { d.active = i; d.bump(); layerMenu = i }
+                    CrPopup(pal, layerMenu == i, { layerMenu = -1 }, layerItems())
+                }
             }
         }
-        CrSlider(pal, tr("Opacity", "Opaklık"), d.cur.alpha * 100, 0f..100f, { "${it.toInt()}%" }) { d.cur.alpha = it / 100f; d.bump() }
     }
     val colorTab = CrTab("palette", tr("Color", "Renk")) {
         val hsv = remember(fg) { FloatArray(3).also { android.graphics.Color.colorToHSV(fg.toArgb(), it) } }
@@ -643,11 +814,13 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
         }
     }
     val histTab = CrTab("clock", tr("History", "Geçmiş")) {
-        Text(tr("Open", "Açılış"), color = pal.dim, fontSize = 12.sp, modifier = Modifier.padding(vertical = 4.dp))
-        d.history.forEachIndexed { i, n ->
-            Text(n, color = if (i == d.history.lastIndex) pal.text else pal.dim, fontSize = 12.sp,
-                modifier = Modifier.fillMaxWidth().background(if (i == d.history.lastIndex) pal.sel else Color.Transparent).padding(horizontal = 6.dp, vertical = 4.dp))
-        }
+        // every step (up to 300); a tap goes back, or forward again, to it
+        Text("${d.history.size} / ${PixelUndo.STEPS}", color = pal.faint, fontSize = 11.sp, modifier = Modifier.padding(bottom = 4.dp))
+        @Composable fun step(n: String, on: Boolean, ahead: Boolean, click: () -> Unit) = Text(n, color = if (on) pal.text else if (ahead) pal.faint else pal.dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).background(if (on) pal.sel else Color.Transparent).clickable { click() }.padding(horizontal = 6.dp, vertical = 4.dp))
+        step(tr("Open", "Açılış"), d.history.isEmpty(), false) { d.goTo(-1) }
+        d.history.forEachIndexed { i, n -> step(n, i == d.history.lastIndex, false) { d.goTo(i) } }
+        d.future.forEachIndexed { j, n -> step(n, false, true) { d.goAhead(j) } }
     }
 
     fun selRect(): android.graphics.Rect? = crop?.let { (a, b) ->
@@ -830,7 +1003,7 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
                 cy++ }
             translate(o.x, o.y) {
                 scale(s, pivot = Offset.Zero) {
-                    d.layers.forEachIndexed { li, l -> if (l.visible) drawImage(l.bmp.asImageBitmap(), if (d.active == li) moveBy else Offset.Zero, alpha = l.alpha, colorFilter = if (li == 0) adjFilter else null) }
+                    d.layers.forEachIndexed { li, l -> if (l.visible) drawImage(l.bmp.asImageBitmap(), if (d.active == li) moveBy else Offset.Zero, alpha = l.alpha, colorFilter = if (li == 0) adjFilter else null, blendMode = layerBlend(l)) }
                     val col = fg.copy(alpha = opacity)
                     if (pts.isNotEmpty()) when (tool) {
                         "brush", "eraser" -> {
@@ -940,13 +1113,40 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
             if (failed) Text(tr("Download failed", "İndirme başarısız"), color = Color(0xFFE57373), fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
                 if (prog == null) CrText(pal, tr("Cancel", "Vazgeç"), icon = "x") { bgDlg = false }
+                if (prog == null) CrText(pal, tr("Quick", "Hızlı"), icon = "wand") { bgDlg = false; quickBg(bgNew) }
                 if (prog == null) CrText(pal, tr("Download", "İndir"), primary = true, icon = "arrow-down") {
                     prog = 0f; failed = false
                     scope.launch {
                         val ok = BgRemove.download(c) { v -> prog = v }
                         prog = null
-                        if (ok) { bgDlg = false; removeBg() } else failed = true
+                        if (ok) { bgDlg = false; removeBg(bgNew) } else failed = true
                     }
+                }
+            }
+        }
+    }
+    if (propDlg) {
+        val l = d.cur
+        var name by remember { mutableStateOf(l.name) }
+        CrDialog(pal, tr("Layer properties", "Katman özellikleri"), { propDlg = false }) {
+            BasicTextField(name, { name = it.take(60) }, singleLine = true, textStyle = TextStyle(color = pal.text, fontSize = 14.sp),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(pal.accent),
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(pal.round.coerceAtMost(8.dp))).background(pal.field).padding(horizontal = 10.dp, vertical = 10.dp))
+            CrHeader(pal, tr("Blend mode", "Karışım modu"))
+            BLENDS.chunked(2).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    row.forEach { (en, t) -> val i = BLENDS.indexOfFirst { it.first == en }
+                        Text(tr(en, t), color = if (l.blend == i) pal.accent else pal.text, fontSize = 12.sp,
+                            modifier = Modifier.weight(1f).padding(vertical = 2.dp).clip(RoundedCornerShape(6.dp)).background(if (l.blend == i) pal.sel else pal.field).clickable { setBlend(i) }.padding(8.dp))
+                    }
+                }
+            }
+            CrSlider(pal, tr("Opacity", "Opaklık"), l.alpha * 100, 0f..100f, { "${it.toInt()}%" }) { d.pushOrder(tr("Opacity", "Opaklık"), "alpha" to l); l.alpha = it / 100f; d.bump() }
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                CrText(pal, "OK", primary = true, icon = "check") {
+                    val n = name.trim()
+                    if (n.isNotEmpty() && n != l.name) { d.pushOrder(tr("Rename layer", "Katmanı yeniden adlandır")); l.name = n; d.bump() }
+                    propDlg = false
                 }
             }
         }

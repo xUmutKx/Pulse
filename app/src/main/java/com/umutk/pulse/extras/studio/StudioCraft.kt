@@ -276,6 +276,10 @@ internal class CrItem(val label: String, val icon: String? = null, val checked: 
 internal class CrMenu(val title: String, val items: List<CrItem>)
 internal class CrTab(val icon: String, val title: String, val body: @Composable ColumnScope.() -> Unit)
 
+/** a drop-down list of [items] under the thing it sits in (a layer's ⋮ menu, the blend modes) */
+@Composable
+internal fun CrPopup(pal: CraftPal, open: Boolean, close: () -> Unit, items: List<CrItem>) = CrMenuList(pal, open, close, listOf(CrMenu("", items)))
+
 @Composable
 private fun CrMenuList(pal: CraftPal, open: Boolean, close: () -> Unit, menus: List<CrMenu>) {
     DropdownMenu(open, close, containerColor = pal.panel2, modifier = Modifier.heightIn(max = (LocalConfiguration.current.screenHeightDp * .8f).dp)) {
