@@ -332,8 +332,12 @@ object Downloads {
     fun enqueueMusic(video: VideoItem): Boolean = enqueueAudio(video)
 
     fun enqueueAudio(video: VideoItem): Boolean {
+        if (!initialized) runCatching { YTXTubeApplication.appContext }.getOrNull()?.let { init(it) }
         if (!initialized) return false
         val key = "${video.id}@0"
+        // a download that failed (or finished and its file was deleted) is started again; only one still running blocks a second
+        tasks.filter { it.key == key && (it.status == DownloadStatus.Failed || (it.status == DownloadStatus.Complete && !it.file.exists())) }.forEach { tasks.remove(it) }
+        tasks.firstOrNull { it.key == key && it.status == DownloadStatus.Paused }?.let { it.status = DownloadStatus.Queued; persist(); pump(); return true }
         if (tasks.any { it.key == key }) return false
         val name = fileNameFor(video, 0)
         val task = DownloadTask(

@@ -149,7 +149,10 @@ internal fun TrackSheet(
                 }
                 // Save an online song through YTXTube's audio downloader so it is tagged and scanned into Music.
                 if (com.umutk.pulse.extras.music.OnlineArt.isOnline(track.path)) SheetRow(Icons.Rounded.Download, tr("Download", "İndir")) {
+                    // the song's video id: from this run's list, else from the history of online songs (the stream address alone does not hold it after a restart)
                     val online = com.umutk.pulse.extras.music.OnlineMusic.ofUrl(track.path)
+                        ?: com.umutk.pulse.extras.music.OnlineHistory.all(ctx).firstOrNull { it.title.equals(track.title, true) }?.let { e ->
+                            com.umutk.pulse.extras.music.OnlineMusic.Hit(e.title, e.artist, e.thumb, "yt", e.id) to e.id }
                     close()
                     if (online == null) {
                         Toast.makeText(ctx, tr("This online song is no longer available to download", "Bu çevrimiçi şarkı artık indirilemiyor"), Toast.LENGTH_SHORT).show()
