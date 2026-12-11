@@ -251,7 +251,10 @@ class AccessKeyboardService : AccessibilityService() {
         padState = st
         val act = OverlayActions(this, st)
         val o = AccessOwner().also { it.start() }
+        var queued = false
         val v = ComposeView(this).apply {
+            // a drag moves or sizes the window many times a frame: the moves are gathered and the window laid out once, on the next frame
+            fun relayout() { if (!queued) { queued = true; postOnAnimation { queued = false; runCatching { w.updateViewLayout(this, params) } } } }
             setViewTreeLifecycleOwner(o)
             setViewTreeSavedStateRegistryOwner(o)
             setContent {
@@ -266,7 +269,7 @@ class AccessKeyboardService : AccessibilityService() {
                                         val m = resources.displayMetrics
                                         params.x = (params.x + drag.x.toInt()).coerceIn(0, (m.widthPixels - params.width).coerceAtLeast(0))
                                         params.y = (params.y + drag.y.toInt()).coerceIn(0, (m.heightPixels * 0.9f).toInt())
-                                        runCatching { w.updateViewLayout(this@apply, params) }
+                                        relayout()
                                     }
                                 },
                                 contentAlignment = Alignment.Center,
@@ -311,10 +314,9 @@ class AccessKeyboardService : AccessibilityService() {
                                 )
                                 params.width = (startWidth * factor).toInt()
                                 st.overlayScaleY = startHeightScale * factor
-                                AccessKeyboard.setPadWidthRatio(this@AccessKeyboardService, params.width.toFloat() / m.widthPixels.coerceAtLeast(1))
-                                AccessKeyboard.setPadHeightScale(this@AccessKeyboardService, st.overlayScaleY)
                                 params.height = WindowManager.LayoutParams.WRAP_CONTENT
-                                runCatching { w.updateViewLayout(this@apply, params) }
+                                // smooth: the size is saved once when the finger lifts (not on every move), and the window is laid out at most once a frame
+                                relayout()
                             }
                         },
                         contentAlignment = Alignment.Center,
