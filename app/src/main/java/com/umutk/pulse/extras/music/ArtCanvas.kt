@@ -408,8 +408,11 @@ object ArtCanvas {
 
     /** Spotify's time-synced lyrics for the song (same token), as (time ms, line) pairs; null when there are none. Blocking. */
     /** The signed-in account's playlists (id, name, track count); BitChord-style Spotify library. Blocking. */
+    /** The web-player token (cookie login), else the official OAuth login's token: either one reads the playlists. Blocking. */
+    private fun anyToken(c: Context): String? = spotifyToken(c) ?: runCatching { kotlinx.coroutines.runBlocking { com.umutk.pulse.extras.spotify.SpotifyAuth.token(c) } }.getOrNull()
+
     fun spotifyPlaylists(c: Context): List<Triple<String, String, Int>> {
-        val tok = spotifyToken(c) ?: return emptyList()
+        val tok = anyToken(c) ?: return emptyList()
         val out = ArrayList<Triple<String, String, Int>>()
         var url: String? = "https://api.spotify.com/v1/me/playlists?limit=50"
         var guard = 0
@@ -426,10 +429,12 @@ object ArtCanvas {
 
     /** The songs (title, artist) of a playlist: an id or an open.spotify.com/playlist link. Liked songs with "liked". Blocking. */
     fun spotifyPlaylistTracks(c: Context, idOrLink: String): List<Pair<String, String>> {
-        val tok = spotifyToken(c) ?: return emptyList()
+        val tok = anyToken(c) ?: return emptyList()
         val id = Regex("playlist[/:]([A-Za-z0-9]+)").find(idOrLink)?.groupValues?.get(1) ?: idOrLink.trim()
         val out = ArrayList<Pair<String, String>>()
-        var url: String? = if (id == "liked") "https://api.spotify.com/v1/me/tracks?limit=50" else "https://api.spotify.com/v1/playlists/$id/tracks?limit=100"
+        // Spotify renamed the playlist's /tracks to /items: the new path first, the old one when it answers nothing
+        var url: String? = if (id == "liked") "https://api.spotify.com/v1/me/tracks?limit=50" else "https://api.spotify.com/v1/playlists/$id/items?limit=100&additional_types=track"
+        if (id != "liked" && get(url!!, tok) == null) url = "https://api.spotify.com/v1/playlists/$id/tracks?limit=100"
         var guard = 0
         while (url != null && guard++ < 30) {
             val j = get(url, tok)?.let { runCatching { JSONObject(it) }.getOrNull() } ?: break

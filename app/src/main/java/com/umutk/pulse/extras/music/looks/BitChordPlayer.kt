@@ -241,7 +241,7 @@ internal fun SpotifyShelf(library: List<Track>, onPlay: (List<Track>) -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val ver = com.umutk.pulse.extras.music.ArtCanvas.version.intValue
-    val signed = remember(ver) { com.umutk.pulse.extras.music.ArtCanvas.spDc(ctx).isNotEmpty() }
+    val signed = remember(ver) { com.umutk.pulse.extras.spotify.SpotifyAuth.restore(ctx); com.umutk.pulse.extras.music.ArtCanvas.spDc(ctx).isNotEmpty() || com.umutk.pulse.extras.spotify.SpotifyAuth.loggedIn }
     var open by remember { mutableStateOf(false) }
     var login by remember { mutableStateOf(false) }
     var lists by remember { mutableStateOf<List<Triple<String, String, Int>>?>(null) }
