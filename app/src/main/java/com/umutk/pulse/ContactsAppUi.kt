@@ -374,7 +374,15 @@ fun CtRoot() {
                 is CtScreen.Group -> CtGroupScreen(groups.firstOrNull { it.id == s.id }, list.filter { it.id in (members[s.id] ?: emptySet()) },
                     onBack = { pop() }, onOpen = { push(CtScreen.Detail(it)) }, onDelete = { scope.launch { withContext(Dispatchers.IO) { ctDeleteGroup(ctx, s.id) }; tick++; pop() } })
                 CtScreen.Settings -> CtSettings(onBack = { pop() },
-                    onImport = { importL.launch(arrayOf("text/x-vcard", "text/vcard", "text/plain", "*/*")) }, onExport = { expIds = null; exportL.launch("contacts.vcf") })
+                    onImport = { importL.launch(arrayOf("text/x-vcard", "text/vcard", "text/plain", "*/*")) }, onExport = { expIds = null; exportL.launch("contacts.vcf") },
+                    // every contact as one .vcf, handed to the Google Drive app's upload window; shown only when the Drive app is there
+                    onDrive = if (com.umutk.pulse.DriveSave.ready(ctx)) ({
+                        scope.launch {
+                            val name = com.umutk.pulse.DriveSave.dated("contacts", "vcf")
+                            val uri = withContext(Dispatchers.IO) { runCatching { com.umutk.pulse.DriveSave.prepare(ctx, name) { o -> o.write(ctVcf(ctLoadDetails(ctx, null)).toByteArray()) } }.getOrNull() }
+                            if (uri == null || !com.umutk.pulse.DriveSave.open(ctx, uri, "text/x-vcard", name)) ctx.toast(ctr("Failed", "Başarısız"))
+                        }
+                    }) else null)
                 CtScreen.Dupes -> CtDupes(list, onBack = { pop() }, onMerged = { tick++ })
             }
         }
@@ -1201,7 +1209,7 @@ private fun CtDupes(all: List<CtContact>, onBack: () -> Unit, onMerged: () -> Un
 // ------------------------------------------------------------------------------------------------------------ settings
 
 @Composable
-private fun CtSettings(onBack: () -> Unit, onImport: () -> Unit, onExport: () -> Unit) {
+private fun CtSettings(onBack: () -> Unit, onImport: () -> Unit, onExport: () -> Unit, onDrive: (() -> Unit)? = null) {
     val ctx = LocalContext.current
     fun save() = CtPrefs.save(ctx)
     val matYou = CtPrefs.look == "material" && Build.VERSION.SDK_INT >= 31
@@ -1265,7 +1273,8 @@ private fun CtSettings(onBack: () -> Unit, onImport: () -> Unit, onExport: () ->
                 confirmButton = { IconButton({ editBg = null; bgRev++ }) { CtGlyph(Icons.Outlined.Check, null, tint = ctAcc) } }) }
             }
             sec(ctr("Data", "Veri"), Icons.Outlined.FileDownload, false) {
-            listOf(Triple(Icons.Outlined.FileDownload, ctr("Import .vcf", "İçe aktar .vcf"), onImport), Triple(Icons.Outlined.FileUpload, ctr("Export .vcf", "Dışa aktar .vcf"), onExport)).forEach { (ic, t, f) ->
+            (listOf(Triple(Icons.Outlined.FileDownload, ctr("Import .vcf", "İçe aktar .vcf"), onImport), Triple(Icons.Outlined.FileUpload, ctr("Export .vcf", "Dışa aktar .vcf"), onExport)) +
+                listOfNotNull(onDrive?.let { Triple(Icons.Outlined.Cloud, ctr("Save to Google Drive", "Google Drive'a kaydet"), it) })).forEach { (ic, t, f) ->
                 SetRow({ CtGlyph(ic, null, tint = T.sub) }, t, null, { f() })
             }
             }
