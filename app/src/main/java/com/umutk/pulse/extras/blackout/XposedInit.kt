@@ -58,6 +58,9 @@ object ModuleCore {
         // the per-app colour switch (BlackOut > the app > Colours) turns every change off for this app: the grey, web, dark-page and recolour hooks below were still installed when it said "off"
         if (!RecolorRules.enabled(sp, pkg)) return
         if (sp.getBoolean("web_black", true)) WebBlack.install(limit)
+        // dark web pages in this app (Dark Reader style): black from the first frame, light pages turned dark; off in BlackOut or per app
+        if (sp.getBoolean(WebDark.KEY, true) && pkg !in (sp.getStringSet(WebDark.OFF, emptySet()) ?: emptySet()) && !pkg.contains("inputmethod", true) && !pkg.contains("keyboard", true))
+            WebDark.install(sp.getBoolean(WebDark.FILTER, false))
         if (ticked("fd_apps")) ForceDarkHooks.install()
         if (ticked("smart_apps")) PageHooks.install(PageDark.Cfg(0x000000, 0xEBEBEB, true), smart = true)
         else if (ticked("pgmod_apps")) PageHooks.install(PageDark.from({ k, d -> sp.getFloat(k, d) }, sp.getBoolean("pg_hue", true)))
