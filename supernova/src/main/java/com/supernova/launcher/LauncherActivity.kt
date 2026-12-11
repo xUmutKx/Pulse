@@ -2365,7 +2365,10 @@ class LauncherActivity :
         // its slot rather than overflowing it. The dock's laid-out width is
         // authoritative once there is one; before that the window minus the
         // dock's own margins is the same number.
-        dockSlotWidthPx = dockContentWidth(prefs) / prefs.dockCount.coerceAtLeast(1)
+        // Pulse: a turned phone's recents share the row, so every slot (the dock's own and the recents) gets an even share of it
+        val landShown = landDockRecents(state)
+        val lineRoom = if (landShown.isEmpty()) 0 else dp(13)
+        dockSlotWidthPx = (dockContentWidth(prefs) - lineRoom) / (prefs.dockCount + landShown.size).coerceAtLeast(1)
         drawnDockIconBox = dockIconBoxPx(prefs)
         // An empty dock still has to be a drop target, so it never collapses
         // below a bare icon column even with every slot empty.
@@ -2432,7 +2435,7 @@ class LauncherActivity :
             )
         }
         // a turned phone: the recents follow the dock's own icons in the same row, a thin line between them
-        val land = landDockRecents(state)
+        val land = landShown
         if (land.isNotEmpty()) {
             val line = View(this).apply { setBackgroundColor(0x66FFFFFF) }
             binding.dockBar.addView(line, android.widget.LinearLayout.LayoutParams(dp(1), (drawnDockIconBox * .7f).toInt()).apply {
@@ -2587,7 +2590,7 @@ class LauncherActivity :
         val content = if (shared != null) {
             shared.dock - 2 * dp(prefs.dockPaddingH)
         } else {
-            val window = landscapeChromeWidthPx().takeIf { it > 0 }
+            val window = landscapeChromeWidthPx().takeIf { it > 0 && com.supernova.launcher.data.DeviceProfile.isWide(this) }
                 ?.let { stackedDockWidthPx(prefs, it) + systemInsets.left + systemInsets.right }
                 ?: resources.displayMetrics.widthPixels
             window - sideMargins
@@ -2804,7 +2807,8 @@ class LauncherActivity :
             dockParams.rightMargin = dp(SIDE_BY_SIDE_GAP_DP) + systemInsets.right
             (dockParams as? androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams)
                 ?.gravity = Gravity.BOTTOM or Gravity.END
-        } else if (dockCap > 0 && !dockBehindNav && !dockFullBleed) {
+        } else if (dockCap > 0 && !dockBehindNav && !dockFullBleed && com.supernova.launcher.data.DeviceProfile.isWide(this)) {
+            // Pulse: only a tablet keeps the capped, centred dock; a turned phone's dock runs the whole bottom edge
             dockParams.width = stackedDockWidthPx(prefs, dockCap)
             (dockParams as? androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams)
                 ?.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
