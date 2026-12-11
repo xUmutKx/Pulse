@@ -81,3 +81,15 @@ Build 1 (48718635515) failed: Supernova homeClosed (fixed). Build 2 + Kotlin che
 - [x] Pulse functions to replace One UI Home: edge panel (handle on the accessibility helper, chosen apps, side; Toolkit > Edge panel)
 - [x] GitHub issues: crashes 55-58, 60 fixed (Bluetooth/sync permissions, unique AI rows); 51/52/54/59/61 need the device or more detail
 - [x] Icons: YTX / CTS / Good Lock / Device manager in 2-3 colours (A14)
+
+## 8. Latest round (2.4.4)
+- [x] Files landscape: menu + search moved into the path row, top row folded; real thumbnails in the preview pane; page rebuilt on orientation flip
+- [x] Supernova: Samsung / Theme Park icon theme on every icon (disk cache keyed on the theme, redrawn on resume)
+- [x] Supernova: turned phone recents in the dock row after a thin line; 2 rows sideways; tablets 7 rows; big mode 4/5 columns + own icon size
+- [x] App manager: scrollbar, Keep filter (else reset), list starts at the top, Fluent icons
+- [x] App page: links section open with See; foldable + searchable sections; activities/actions to home as shortcuts
+- [ ] App manager "bottom app icon transparent": unclear which icon; needs a screenshot
+- [x] Installer: Win11 window always blurred (Win7 opaque)
+- [x] Notes: live styled writing field (marks hidden), Samsung Notes feel (no code copied)
+- [~] One UI Home removal: Pulse has navbar, edge panel, launcher; removing the package itself is done on the device
+- [ ] Games: terrain research (index.html + luanti), MC 3x3 crafting + recipe book, village foundations, textures for new blocks, infinite chunks in other dimensions, iso tap-to-move, hand rework, Drift3D world, stress toys, mini-game merge
