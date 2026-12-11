@@ -42,8 +42,8 @@ class FolderMemberAdapter(
     var cellWidthPx: Int = 0
 
     // A home or dock folder's member swipes (#224): the host attaches its
-    // icon-swipe listener to each tile it binds. Unset elsewhere (drawer
-    // folders, the private space), where tiles have no swipes.
+    // icon-swipe listener to each tile it binds; a drawer folder's tiles
+    // too (by swipeKey). Unset in the private space, where tiles have none.
     var attachSwipe: ((View, LauncherItem) -> Unit)? = null
 
     // Where a tile's views come from: FolderPopup has some ready.
@@ -53,6 +53,10 @@ class FolderMemberAdapter(
 
     // A folder inside was touched or let go of (IconTileLayout.onTouched).
     var onFolderTouched: ((LauncherItem, Boolean) -> Unit)? = null
+
+    // The key a member's extra swipes are kept under: its own id on home, the
+    // drawer key of its app or folder in a drawer folder.
+    var swipeKey: (LauncherItem) -> String = { it.id }
 
     // Rebinds the members in place (a badge moved), keeping the list.
     fun refreshIcons() = notifyItemRangeChanged(0, itemCount)
@@ -176,7 +180,7 @@ class FolderMemberAdapter(
         private fun swipeMark(item: LauncherItem): Drawable? {
             val swipes = item.swipeAction != null || item.swipeActionDown != null ||
                 (item.itemType == ItemType.FOLDER && item.swipeToOpen) ||
-                com.supernova.launcher.ui.IconSwipes.extra(binding.root.context, item.id).isNotEmpty()
+                com.supernova.launcher.ui.IconSwipes.extra(binding.root.context, swipeKey(item)).isNotEmpty()
             if (!swipes || attachSwipe == null || labelPrefs?.iconSwipeIndicator == false) return null
             return SwipeIndicatorDrawable(binding.root.resources.displayMetrics.density, binding.label.currentTextColor)
         }

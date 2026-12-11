@@ -46,13 +46,15 @@ class LaunchPrelude(private val root: ViewGroup) {
     // Circle: a circle of [color] grows from [centerX, centerY] over the
     // whole root, then [onFilled] starts the app, which fades in over it.
     // The circle stays until the app covers the launcher (clear, on stop).
-    fun circle(centerX: Float, centerY: Float, color: Int, durationMs: Long, onFilled: () -> Unit) {
+    // [alreadyLaunched]: the app was asked for before the circle, so a pause
+    // (the app coming up) leaves the circle to the stop that clears it.
+    fun circle(centerX: Float, centerY: Float, color: Int, durationMs: Long, alreadyLaunched: Boolean = false, onFilled: () -> Unit) {
         clear()
         val drawable = CircleDrawable(centerX, centerY, color)
         drawable.setBounds(0, 0, root.width, root.height)
         root.overlay.add(drawable)
         circle = drawable
-        launched = false
+        launched = alreadyLaunched
         animator = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = durationMs
             interpolator = DecelerateInterpolator()
@@ -121,6 +123,14 @@ class LaunchPrelude(private val root: ViewGroup) {
             drawable.alpha = (lift.alpha(ms) * 255).roundToInt()
         }
         place(0f)
+        // Pulse: the app is asked for at the tap, not once the icon has
+        // nearly faded: the system opens it from the icon while the lift
+        // plays on the launcher underneath, and the lift is cleared as soon
+        // as the app covers the launcher (clear, on stop). Waiting for the
+        // lift made every open feel slow.
+        launched = true
+        onHandOff(Rect(bounds))
+        if (floating == null) return
         animator = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = (IconLift.TOTAL_MS * speed).toLong().coerceAtLeast(1L)
             interpolator = LinearInterpolator()

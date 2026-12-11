@@ -4,21 +4,21 @@
     android:shareInterpolator="false"
     android:zAdjustment="top">
     <alpha
-        android:duration="167"
+        android:duration="110"
         android:fillAfter="true"
         android:fillBefore="true"
         android:fillEnabled="true"
         android:fromAlpha="0"
         android:interpolator="@interpolator/decelerate_quart"
-        android:startOffset="100"
+        android:startOffset="0"
         android:toAlpha="1" />
     <translate
-        android:duration="417"
+        android:duration="240"
         android:fillAfter="true"
         android:fillBefore="true"
         android:fillEnabled="true"
         android:fromYDelta="110%"
         android:interpolator="@android:interpolator/decelerate_quint"
-        android:startOffset="100"
+        android:startOffset="0"
         android:toYDelta="0" />
 </set>
