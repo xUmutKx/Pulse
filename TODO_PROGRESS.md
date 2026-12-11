@@ -14,8 +14,8 @@ Rule from the user: no build until the work is done. Then one build after VoxelC
 - [x] Browser ⋮ menu: Show/Hide hidden files
 - [~] Animations (tab switch done): tab switch, folder open, list items
 - [ ] Theme picker screen colours in every look
-- [ ] Landscape: no preview, and the empty row with only ⋮ at the top right
-- [ ] Column view: back arrow at the top, long-press selection, ⋮ menu; column view in settings
+- [x] Landscape: no preview, and the empty row with only ⋮ at the top right
+- [x] Column view: back arrow at the top, long-press selection, ⋮ menu; column view in settings
 - [x] Deleting many files is slow → delete them together, fast
 - [x] Copying the tree path does not copy (shows "eee")
 - [x] Measure storage in the background while Files is closed

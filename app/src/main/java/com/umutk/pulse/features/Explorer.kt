@@ -1054,7 +1054,9 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // the header stays on screen while the list scrolls under it
         Column(Modifier.padding(horizontal = 12.dp)) {
-        if (standalone) Row(verticalAlignment = Alignment.CenterVertically) {
+        // the column view draws its own top row (back, path, filter, ⋮): this one folds away to nothing there, leaving no empty strip with a lone ⋮ (its menu still opens from it)
+        val colHead = exColumnsFit() && FilesPrefs.columns && !recentView && arcFile == null && resultsFor == null && !searchOpen && query.isBlank()
+        if (standalone) Row(Modifier.then(if (colHead) Modifier.height(0.dp).clipToBounds() else Modifier), verticalAlignment = Alignment.CenterVertically) {
             // declutter: menu, title, search and one overflow menu
             Box(Modifier.size(40.dp).clickable { drawer = true }, contentAlignment = Alignment.Center) { ExGlyph(Icons.Outlined.Menu, "menu", T.text, 24.dp) }
             Column(Modifier.weight(1f).padding(start = 4.dp)) {
@@ -1180,9 +1182,11 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
         // a wide screen (a tablet turned sideways): columns, as in a file manager of a computer, instead of one list with an empty right side (the list view is one tap away)
-        val columnsNow = exColumnsFit() && FilesPrefs.columns && !recentView && arcFile == null && resultsFor == null && !searchOpen && sel.isEmpty() && query.isBlank()
+        // a selection stays in the columns (a hold there used to drop back to the list)
+        val columnsNow = exColumnsFit() && FilesPrefs.columns && !recentView && arcFile == null && resultsFor == null && !searchOpen && query.isBlank()
         if (columnsNow) ExColumnsPane(dir, top, showHidden, onGo = { go(it) }, onOpen = { openFile(it) }, onList = { FilesPrefs.columns = false; FilesPrefs.save(ctx) }, onMenu = { drawer = true }, filter = filtNow, onFilter = { sortMenu = true },
-            onSelect = { f -> sel = setOf(f.path) }, onMore = { ovf = true }, onBack = { val p = File(here).parentFile; if (here != top.path && p != null) go(p.path) else { FilesPrefs.columns = false; FilesPrefs.save(ctx) } })
+            sel = sel, onToggle = { f -> sel = if (f.path in sel) sel - f.path else sel + f.path },
+            onSelect = { f -> sel = sel + f.path }, onMore = { ovf = true }, onBack = { val p = File(here).parentFile; if (here != top.path && p != null) go(p.path) else { FilesPrefs.columns = false; FilesPrefs.save(ctx) } })
         else Column(Modifier.fillMaxSize().onGloballyPositioned { ExScroll.viewTop = it.positionInRoot().y }.nestedScroll(pullConn).verticalScroll(exScroll).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         // the bookmarked folders as a row of chips above the list: off by default (it took room at the top; they are in the menu), a setting turns it on
         if (FilesPrefs.barMarks && bookmarks.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -3693,7 +3697,8 @@ internal fun exColumnsFit(): Boolean {
     val c = androidx.compose.ui.platform.LocalConfiguration.current
     // a phone held sideways too (any phone is wide enough on its side); upright only a big screen
     // a phone on its side keeps the list (columns there were cramped and left no room for previews) unless columns are asked for everywhere
-    return FilesPrefs.columnsAll || c.screenWidthDp >= 840 || (c.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE && c.smallestScreenWidthDp >= 600)
+    // a phone on its side gets the columns too (with the preview at the right); the places list folds away there to leave the room
+    return FilesPrefs.columnsAll || c.screenWidthDp >= 840 || c.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
 }
 
 /** A picture opened from Files: Pulse's viewer lies over the page (the pictures of its folder can be swiped); Back or the close button returns to the same place. */
