@@ -880,7 +880,9 @@ private fun WinFrame(w: PTheme, icon: ImageBitmap?, title: String, onMin: () -> 
         val ctx = LocalContext.current
         val id = w.id
         val corner = if (id == "win11" && InstallShow.round) 8.dp else if (id == "win7") 6.dp else 0.dp
-        val blur = if ((id == "win11" || id == "win7") && com.umutk.pulse.Opt.frosted) com.umutk.pulse.rememberWindowBlur(corner) else false
+        // Windows 11 is the one see-through look: the window blurs what is behind it as the launcher's Windows 11 look does (whatever the app's frosted
+        // setting says); every other look stays opaque
+        val blur = if (id == "win11") com.umutk.pulse.rememberWindowBlur(corner) else false
         SideEffect { (view.parent as? DialogWindowProvider)?.window?.let { it.setDimAmount(0f); it.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND) } }
         val classic = id == "win95" || id == "xp"
         val bodyBg = when (id) { "win95" -> Color(0xFFC0C0C0); "xp" -> Color(0xFFECE9D8); "win7" -> Color.White; "win10" -> w.panel; else -> Color.Transparent }
