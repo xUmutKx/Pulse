@@ -1,0 +1,55 @@
+name: FlowNet library
+# Pulse Camera's optional AI alignment: builds libpulseflow.so (ncnn on the CPU + FlowNet's three layers + Pulse's JNI) and puts it, with
+# Photon camera's FlowNet-v2 model, on the release flow-1. The app downloads them only when the person turns AI alignment on.
+on:
+  workflow_dispatch:
+  push:
+    paths: [native/flownet/**, .github/workflows/flownet.yml]
+permissions:
+  contents: write
+env:
+  NCNN: a2d60e2b378001312b173baa61c33e015006776e     # the ncnn Photon builds FlowNet with
+  PHOTON: b7298e03702b8494450b4ea98098432c0dbf2ac9   # Photon camera (GPL-3): the model and its layers
+  TAG: flow-1
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Sources
+        run: |
+          git init -q ncnn && git -C ncnn fetch -q --depth 1 https://github.com/Tencent/ncnn.git $NCNN && git -C ncnn checkout -q FETCH_HEAD
+          git init -q photon && cd photon && git remote add o https://github.com/eszdman/photoncamera.git
+          git -c protocol.version=2 fetch -q --depth 1 --filter=blob:none o $PHOTON && git checkout -q FETCH_HEAD -- app/src/main/cpp/flownet/layer app/src/main/assets/models/flownet_flat.ncnn.param app/src/main/assets/models/flownet_flat.ncnn.bin
+          cd .. && mkdir -p native/flownet/layers && cp photon/app/src/main/cpp/flownet/layer/flownet*.{h,cpp} native/flownet/layers/
+          ls -la native/flownet/layers photon/app/src/main/assets/models
+      - name: ncnn (arm64, CPU)
+        run: |
+          NDK=$ANDROID_NDK_LATEST_HOME
+          cmake -S ncnn -B ncnn/build -G Ninja -DCMAKE_TOOLCHAIN_FILE=$NDK/build/cmake/android.toolchain.cmake \
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-24 -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
+            -DNCNN_VULKAN=OFF -DNCNN_OPENMP=ON -DNCNN_SIMPLEOMP=ON -DNCNN_SHARED_LIB=OFF -DNCNN_BUILD_TESTS=OFF -DNCNN_BUILD_TOOLS=OFF \
+            -DNCNN_BUILD_EXAMPLES=OFF -DNCNN_BUILD_BENCHMARK=OFF -DNCNN_SIMPLEOCV=OFF -DCMAKE_INSTALL_PREFIX=$PWD/ncnn/install
+          cmake --build ncnn/build --target install -j4 > ncnn.log 2>&1 || (tail -60 ncnn.log; exit 1)
+      - name: libpulseflow.so
+        run: |
+          NDK=$ANDROID_NDK_LATEST_HOME
+          cmake -S native/flownet -B fb -G Ninja -DCMAKE_TOOLCHAIN_FILE=$NDK/build/cmake/android.toolchain.cmake \
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-24 -DCMAKE_BUILD_TYPE=Release -Dncnn_DIR=$PWD/ncnn/install/lib/cmake/ncnn
+          cmake --build fb -j4
+          $NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf -d fb/libpulseflow.so | grep NEEDED
+          mkdir out && gzip -9 -c fb/libpulseflow.so > out/pulseflow-arm64-v8a.so.gz
+          cp photon/app/src/main/assets/models/flownet_flat.ncnn.param out/flownet.param
+          gzip -9 -c photon/app/src/main/assets/models/flownet_flat.ncnn.bin > out/flownet.bin.gz
+          ( cd fb && sha256sum libpulseflow.so; cd ../out && sha256sum flownet.param; gzip -dc flownet.bin.gz | sha256sum | sed 's/-$/flownet.bin/' ) | tee sums.txt
+          ls -la out fb/libpulseflow.so
+          echo '```' >> $GITHUB_STEP_SUMMARY; cat sums.txt >> $GITHUB_STEP_SUMMARY; ls -l out >> $GITHUB_STEP_SUMMARY; echo '```' >> $GITHUB_STEP_SUMMARY
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTE="Pulse Camera's optional AI alignment, downloaded on request; not an app. FlowNet-v2 model from Photon camera (eszdman/photoncamera @ $PHOTON, GPL-3); ncnn @ $NCNN (BSD-3). SHA-256 of the unpacked files:
+          $(cat sums.txt)"
+          gh release view $TAG > /dev/null 2>&1 || gh release create $TAG --title "FlowNet library" --notes "$NOTE" --latest=false
+          gh release edit $TAG --notes "$NOTE"
+          gh release upload $TAG out/* --clobber
