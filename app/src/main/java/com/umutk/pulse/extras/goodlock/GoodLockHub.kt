@@ -161,6 +161,8 @@ fun GoodLockHub(onBack: () -> Unit) {
         }
     }
     LaunchedEffect(Unit) { reload() }
+    // the opening cover stays until the installed modules are read
+    LaunchedEffect(mods != null) { if (mods != null) com.umutk.pulse.extras.ui.Opening.ready.value = true }
     // a module is outdated when the store lists a higher version code than the installed one
     fun latest(m: Module): String? = store[m.pkg]?.name?.takeIf { it.isNotBlank() }
     fun hasUpdate(m: Module): Boolean = store[m.pkg]?.let { it.code > m.code && m.code > 0L } == true

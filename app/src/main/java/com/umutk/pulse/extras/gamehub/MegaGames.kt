@@ -634,7 +634,9 @@ class MegaGameActivity : Activity() {
 
     inner class Bridge {
         /** The page went back to its own list (the game was left): this window closes, the shelf is under it. */
-        @JavascriptInterface fun hubShown() { runOnUiThread { if (started && !shoot) finish() } }
+        @JavascriptInterface fun hubShown() { runOnUiThread { if (started && !shoot) { web?.alpha = 0f; finish() } } }
+        /** The started game has drawn its first frames: the opening goes once that picture is on the screen. */
+        @JavascriptInterface fun painted() { runOnUiThread { reveal() } }
         /** A game that is a pack of its own (VoxelCraft) is not on the phone yet: asked once, downloaded, then the page starts it. */
         @JavascriptInterface fun needPack(id: String) { if (id == VoxelPack.ID) runOnUiThread { askVoxel() } }
         @JavascriptInterface fun vibrate(ms: Int) {
@@ -658,7 +660,6 @@ class MegaGameActivity : Activity() {
         val w = WebView(this)
         web = w
         w.setBackgroundColor(Color.BLACK)
-        w.alpha = 0f
         w.settings.javaScriptEnabled = true
         w.settings.domStorageEnabled = true
         w.settings.mediaPlaybackRequiresUserGesture = false
@@ -698,10 +699,27 @@ class MegaGameActivity : Activity() {
                 return runCatching { WebResourceResponse(if (name.endsWith(".js")) "application/javascript" else "text/html", "utf-8", assets.open("mega/$name")) }.getOrNull()
             }
             override fun onPageFinished(view: WebView, url: String?) {
-                if (lost) { started = true; w.animate().alpha(1f).setDuration(200).start() } else launch(id, big, 0)
+                if (lost) { started = true; reveal() }
+                else {
+                    // the page's own list (the hub) is never drawn in this window: it showed for a moment before the game, and again when a game was left
+                    w.evaluateJavascript("(function(){var s=document.createElement('style');s.textContent='#hubScreen{visibility:hidden!important}';document.head.appendChild(s)})()", null)
+                    launch(id, big, 0)
+                }
             }
         }
-        setContentView(w, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        // the game's own opening, like YTXTube's: its picture and a filling line cover the page until the game has drawn itself
+        val root = android.widget.FrameLayout(this)
+        root.addView(w, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        // (not in the run that takes the covers: its frames are of the game alone)
+        if (!shoot) {
+            val pic = if (lost) null else runCatching { MegaGames.cover(this, id) }.getOrNull()
+            val oc = OpeningView(this, pic)
+            cover = oc
+            root.addView(oc, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        }
+        // a page that never says it has drawn (an old pack) is shown after a few seconds anyway
+        root.postDelayed({ if (!isFinishing) reveal() }, 5000)
+        setContentView(root, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         if (shoot) {
             // how far the run is, at the foot of the screen (outside the part of the frame that becomes the cover)
             val t = android.widget.TextView(this).apply {
@@ -725,7 +743,12 @@ class MegaGameActivity : Activity() {
             (if (big) "launchAAA($q);" else "var g=MINIS.find(function(m){return m.id===$q})||(window.MINI_OLD&&MINI_OLD[$q]);if(!g)return 'none';hubOpen(g);") + "return 'ok'}catch(e){return 'err'}})()"
         w.evaluateJavascript(js) { r ->
             when {
-                r != null && r.contains("ok") -> { w.postDelayed({ started = true; w.animate().alpha(1f).setDuration(150).start(); watch(id) }, 80) }
+                r != null && r.contains("ok") -> {
+                    started = true
+                    // two frames of the game, then the opening goes (the hub's last picture could still be on the screen for one frame)
+                    w.evaluateJavascript("requestAnimationFrame(function(){requestAnimationFrame(function(){try{AndroidBridge.painted()}catch(e){}})})", null)
+                    w.postDelayed({ watch(id) }, 80)
+                }
                 r != null && r.contains("wait") -> w.postDelayed({ launch(id, big, n + 1) }, 150)
                 else -> if (shoot) next() else finish()
             }
@@ -754,6 +777,17 @@ class MegaGameActivity : Activity() {
     }
 
     private fun showProgress() { progress?.text = com.umutk.pulse.tr("Covers ${shotTotal - queue.size} / $shotTotal", "Kapaklar ${shotTotal - queue.size} / $shotTotal") }
+
+    private var cover: OpeningView? = null
+
+    /** The opening cover goes once the web page's picture of the game is really on the screen. */
+    private fun reveal() {
+        val oc = cover ?: return
+        cover = null
+        val w = web
+        if (w != null && android.os.Build.VERSION.SDK_INT >= 23) w.postVisualStateCallback(1L, object : WebView.VisualStateCallback() { override fun onComplete(requestId: Long) { oc.finish() } })
+        else oc.finish()
+    }
 
     /** VoxelCraft is not downloaded yet: it is fetched at once, with no question; a quiet AMOLED screen (black, one thin bar) stands over the game until it is in, then the game starts. */
     private fun askVoxel() { if (!isFinishing) fetchVoxel() }
@@ -826,6 +860,71 @@ class MegaGameActivity : Activity() {
         val w = web ?: run { finish(); return }
         // Lost Path: Back closes its settings or map first
         if (intent.getStringExtra("id") == "lostpath") { w.evaluateJavascript("(function(){try{return window.__back&&window.__back()?'y':'n'}catch(e){return 'n'}})()") { r -> if (r?.contains("y") != true) finish() }; return }
+        // the page is hidden first, so its list does not show while the game is closed
+        w.alpha = 0f
         w.evaluateJavascript("(function(){try{var h=document.getElementById('hubScreen');if(h&&h.classList.contains('hidden')&&typeof goHub==='function'){goHub();return 'back'}}catch(e){}return 'none'})()") { finish() }
+    }
+}
+
+/**
+ * A game's opening, like YTXTube's: its picture over a thin line that fills (blue over grey) on black, over the page while the
+ * game gets ready under it; [finish] fills the line and fades it away.
+ */
+private class OpeningView(c: Context, private val pic: android.graphics.Bitmap?) : android.view.View(c) {
+    private val d = c.resources.displayMetrics.density
+    private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
+    private var fill = 0f
+    private var leaving = false
+    private val grow = android.animation.ValueAnimator.ofFloat(0f, .86f).apply {
+        duration = 560
+        interpolator = android.view.animation.PathInterpolator(.3f, .1f, .25f, 1f)
+        addUpdateListener { fill = it.animatedValue as Float; invalidate() }
+        start()
+    }
+
+    init { setBackgroundColor(Color.BLACK); isClickable = true }
+
+    fun finish() {
+        if (leaving) return
+        leaving = true
+        // the line ends its first fill, then closes, then the cover fades
+        val wait = (grow.duration - grow.currentPlayTime).coerceAtLeast(0L)
+        postDelayed({
+            grow.cancel()
+            android.animation.ValueAnimator.ofFloat(fill, 1f).apply {
+                duration = 140
+                addUpdateListener { fill = it.animatedValue as Float; invalidate() }
+                addListener(object : android.animation.AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(a: android.animation.Animator) {
+                        animate().alpha(0f).setDuration(260).setInterpolator(android.view.animation.DecelerateInterpolator())
+                            .withEndAction { (parent as? ViewGroup)?.removeView(this@OpeningView) }.start()
+                    }
+                })
+                start()
+            }
+        }, wait)
+    }
+
+    override fun onDetachedFromWindow() { grow.cancel(); super.onDetachedFromWindow() }
+
+    override fun onDraw(cv: android.graphics.Canvas) {
+        val cx = width / 2f; val cy = height / 2f
+        val lw = 150 * d; val lh = 3 * d
+        var top = cy
+        pic?.let { b ->
+            // the game's box picture, small and with rounded corners, above the line
+            val h = 140 * d; val w = h * b.width / b.height.coerceAtLeast(1)
+            val r = android.graphics.RectF(cx - w / 2, cy - h / 2 - 20 * d, cx + w / 2, cy + h / 2 - 20 * d)
+            val save = cv.save()
+            cv.clipPath(android.graphics.Path().apply { addRoundRect(r, 10 * d, 10 * d, android.graphics.Path.Direction.CW) })
+            cv.drawBitmap(b, null, r, paint)
+            cv.restoreToCount(save)
+            top = r.bottom + 26 * d
+        }
+        val x0 = cx - lw / 2
+        paint.color = Color.parseColor("#3A3A3A")
+        cv.drawRoundRect(x0, top, x0 + lw, top + lh, lh / 2, lh / 2, paint)
+        paint.color = Color.parseColor("#8AB4F8")
+        cv.drawRoundRect(x0, top, x0 + lw * fill, top + lh, lh / 2, lh / 2, paint)
     }
 }
