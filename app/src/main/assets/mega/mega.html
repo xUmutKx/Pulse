@@ -40841,15 +40841,18 @@ const Voxel={
 
  spawnMob(){const a=rand(0,6.28),r=rand(14,22);const x=Math.floor(this.cl(this.pl.x+Math.cos(a)*r)),z=Math.floor(this.cl(this.pl.z+Math.sin(a)*r));const y=this.top(x,z);
   const bi=this.dim==='o'&&this.colH&&this.N?this.colH(x+this._ox,z+this._oz)[1]:0,q=Math.random();
-  const kind=this.dim!=='o'?(this.dim==='n'&&q<.22?"floater":this.dim==='n'&&q<.42?"hogman":q<.5?"golem":q<.7?"crawler":"wraith"):bi===1&&q<.5?"mummy":q<.13?"golem":q<.3?"crawler":q<.44?"spider":q<.56?"slime":q<.7?"boomer":"wraith",g=new THREE.Group();
+  const kind=this.dim!=='o'?(this.dim==='e'&&q<.35?"boxer":this.dim==='n'&&q<.22?"floater":this.dim==='n'&&q<.42?"hogman":q<.5?"golem":q<.7?"crawler":"wraith"):bi===1&&q<.5?"mummy":q<.13?"golem":q<.3?"crawler":q<.44?"spider":q<.56?"slime":q<.7?"boomer":"wraith",g=new THREE.Group();
   const X=this.MOBX[kind];g.add(X?this.extraMob(kind):this.mobModel(kind));
   g.position.set(x+.5,y+1,z+.5);this.scene.add(g);
   this.mobs.push(X?{mesh:g,kind,hp:X.hp,h:X.h,r:X.r,spd:X.spd,dmg:X.dmg,legs:g.children[0].userData.legs,cd:1,vy:0,hit:0}:{mesh:g,kind,hp:kind==="golem"?24:kind==="crawler"?10:12,h:kind==="golem"?2.6:kind==="crawler"?.8:2.4,r:kind==="golem"?1:.8,spd:kind==="golem"?1.3:kind==="crawler"?3.2:2.2,cd:1,vy:0,hit:0})},
  /* more night creatures: a bouncing slime, a long-legged spider that leaps, a mummy of the desert */
- MOBX:{hogman:{hp:16,h:1.9,r:.6,spd:2.6,dmg:5},floater:{hp:10,h:1.6,r:1,spd:1.6,dmg:0},boomer:{hp:12,h:1.7,r:.6,spd:2.3,dmg:0},slime:{hp:8,h:.9,r:.7,spd:2.4,dmg:2},spider:{hp:10,h:.8,r:1,spd:3.6,dmg:3},mummy:{hp:14,h:2,r:.8,spd:1.8,dmg:4}},
+ MOBX:{boxer:{hp:15,h:1,r:.6,spd:0,dmg:0},hogman:{hp:16,h:1.9,r:.6,spd:2.6,dmg:5},floater:{hp:10,h:1.6,r:1,spd:1.6,dmg:0},boomer:{hp:12,h:1.7,r:.6,spd:2.3,dmg:0},slime:{hp:8,h:.9,r:.7,spd:2.4,dmg:2},spider:{hp:10,h:.8,r:1,spd:3.6,dmg:3},mummy:{hp:14,h:2,r:.8,spd:1.8,dmg:4}},
  extraMob(kind){const g=new THREE.Group();
   if(kind==="slime"){const o=new THREE.Mesh(new THREE.BoxGeometry(.9,.9,.9),new THREE.MeshLambertMaterial({color:0x6cc349,transparent:true,opacity:.7}));o.position.y=.45;g.add(o);this.pbox(.5,.5,.5,0x4fa233,0,.42,0,g);
    for(const s2 of[-1,1])this.box(.14,.14,.02,0x1f3a14,s2*.2,.6,.46,g);this.box(.1,.06,.02,0x1f3a14,0,.36,.46,g)}
+  else if(kind==="boxer"){/* a violet shell box of the End: it lifts its lid to peek out and fire a slow homing shard */
+   this.pbox(1,.5,1,0x8a5aa0,0,.25,0,g,0x6a3e80,.35);const lid=new THREE.Group();lid.position.set(0,.5,-.5);g.add(lid);this.pbox(1,.5,1,0x9a68b2,0,.25,.5,lid,0x6a3e80,.35);
+   this.pbox(.5,.5,.5,0xe8e08a,0,.5,0,g,0xd0c060,.2);for(const s2 of[-1,1])this.box(.08,.08,.02,0x203020,s2*.1,.55,.255,g);g.userData.lid=lid}
   else if(kind==="hogman"){/* a tusked hog-faced Nether dweller in gold trim; it leaves the player alone until struck */
    this.leg(g,.22,.75,0x5a3b24,-.12,0,.75);this.leg(g,.22,.75,0x5a3b24,.12,0,.75);this.pbox(.5,.7,.28,0xd98c80,0,1.1,0,g,0xb46a5e,.3);this.box(.52,.12,.3,0xe8b830,0,.8,0,g);
    this.pbox(.5,.46,.46,0xe39a8c,0,1.7,0,g,0xc07a6c,.25);this.pbox(.26,.18,.08,0xd27c6e,0,1.62,.27,g);for(const s2 of[-1,1]){this.box(.06,.06,.02,0x2a1010,s2*.06,1.62,.315,g);this.box(.07,.07,.02,0xf4f4f4,s2*.12,1.85,.235,g);this.box(.05,.12,.05,0xf2ead8,s2*.16,1.52,.26,g);
@@ -40887,6 +40890,11 @@ const Voxel={
   const hd=new THREE.Group();hd.position.set(0,24/16,0);g.add(hd);this.mpart(hd,T,64,64,8,8,8,0,0,0,4,0);g.userData.head=hd;P(8,12,4,16,16,0,18,0);
   g.userData.arms=[[-6,40,16],[6,32,48]].map(([x,u,v])=>{const p=new THREE.Group();p.position.set(x/16,24/16,0);g.add(p);this.mpart(p,T,64,64,4,12,4,u,v,0,-6,0);return p});
   this.mleg(g,T,64,64,4,12,4,0,16,-2,12,0);this.mleg(g,T,64,64,4,12,4,16,48,2,12,0);g.scale.setScalar(.9);g.visible=false;this.scene.add(g);return this._me=g},
+ /* a slow shard that turns after the player; a hit hurts a little and lifts the player into the air for a few seconds */
+ shard(x,y,z){const b=new THREE.Mesh(this._shG||(this._shG=new THREE.BoxGeometry(.25,.25,.25)),this._shM||(this._shM=new THREE.MeshBasicMaterial({color:0xf2f0d0})));b.position.set(x,y,z);this.scene.add(b);(this._shs=this._shs||[]).push({b,t:0,v:new THREE.Vector3()});beep(900,500,.2,"triangle",.05)},
+ shardTick(dt){const P=this.pl;if(this._lev>0){this._lev-=dt;P.vy=Math.max(P.vy,2.4);P.fallY=P.y}const a=this._shs;if(!a||!a.length)return;for(let i=a.length-1;i>=0;i--){const f=a[i],p=f.b.position;f.t+=dt;
+  const want=new THREE.Vector3(P.x-p.x,P.y-.7-p.y,P.z-p.z).normalize().multiplyScalar(4.5);f.v.lerp(want,Math.min(1,dt*2.2));p.addScaledVector(f.v,dt);f.b.rotation.x+=dt*5;f.b.rotation.z+=dt*3;
+  const hitP=Math.hypot(p.x-P.x,p.y-(P.y-.8),p.z-P.z)<.8;if(hitP||this.solidAt(p.x,p.y,p.z)||f.t>9){this.scene.remove(f.b);a.splice(i,1);if(hitP){this.damage(2);this._lev=3;beep(500,1200,.4,"sine",.06)}}}},
  /* a fireball flies at where the player stands; it bursts on the player or the first solid block */
  fireball(x,y,z){const P=this.pl,v=new THREE.Vector3(P.x-x,P.y-.6-y,P.z-z).normalize().multiplyScalar(9),b=new THREE.Mesh(this._fbG||(this._fbG=new THREE.BoxGeometry(.4,.4,.4)),this._fbM||(this._fbM=new THREE.MeshBasicMaterial({color:0xff7a1a})));
   b.position.set(x,y,z);this.scene.add(b);(this._fbs=this._fbs||[]).push({b,v,t:0});beep(300,90,.3,"sawtooth",.06)},
@@ -40958,7 +40966,7 @@ const Voxel={
  explode(x,y,z){beep(80,30,.5,"sawtooth",.15);{const P=this.pl,dd=Math.hypot(P.x-x,P.y-y,P.z-z);if(dd<24)this._shake=Math.max(this._shake||0,1-dd/24)}for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++)for(let k=-3;k<=3;k++){if(i*i+j*j+k*k>10)continue;const t=this.get(x+i,y+j,z+k);if(!t||t===13||t===25)continue;if(t===24){this.tnts.push({x:x+i,y:y+j,z:z+k,t:.4+Math.random()*.4})}this.set(x+i,y+j,z+k,0);if(Math.random()<.25&&this.B[t]&&!this.B[t].liquid)this.give(this.B[t].drop!=null?this.B[t].drop||t:t,1)}
   const d=Math.hypot(this.pl.x-x-.5,this.pl.y-1-y,this.pl.z-z-.5);if(d<6){this.pl.hurt=0;this.damage(Math.round((6-d)*3));this.pl.vy=7}
   for(const list of[this.mobs,this.animals])for(const m of list.slice()){const dd=m.mesh.position.distanceTo(new THREE.Vector3(x,y,z));if(dd<6)this.hurtEnt(m,list,Math.round((6-dd)*4))}},
- update(dt){if(!this.ready)return;const P=this.pl;this.popTick(dt);this.dyingTick(dt);this.crumbTick(dt);this.fireTick(dt);if(this._uT)this._uT.value+=dt;if(this._inTitle&&this.menu){P.yaw+=dt*.045;this.time=this.DAYLEN*.27;if(!this._tp){let b=null;for(let a=0;a<64;a++){const r=6+a%4*9,an=a*.7,x=Math.floor(P.x+Math.cos(an)*r),z=Math.floor(P.z+Math.sin(an)*r),y=this.top(x,z);if(y>0&&(!b||y>b.y))b={x,y,z}}this._tp=b||{x:P.x,y:P.y,z:P.z}}}else this._tp=null
+ update(dt){if(!this.ready)return;const P=this.pl;this.popTick(dt);this.dyingTick(dt);this.crumbTick(dt);this.fireTick(dt);this.shardTick(dt);if(this._uT)this._uT.value+=dt;if(this._inTitle&&this.menu){P.yaw+=dt*.045;this.time=this.DAYLEN*.27;if(!this._tp){let b=null;for(let a=0;a<64;a++){const r=6+a%4*9,an=a*.7,x=Math.floor(P.x+Math.cos(an)*r),z=Math.floor(P.z+Math.sin(an)*r),y=this.top(x,z);if(y>0&&(!b||y>b.y))b={x,y,z}}this._tp=b||{x:P.x,y:P.y,z:P.z}}}else this._tp=null
   if(this._w!==innerWidth||this._h!==innerHeight){this._w=innerWidth;this._h=innerHeight;this.renderer.setSize(innerWidth,innerHeight);this.camera.aspect=innerWidth/innerHeight;this.camera.updateProjectionMatrix()}
   const inWater=this.B[this.get(P.x,P.y-1.2,P.z)]?.liquid,headWater=this.get(P.x,P.y,P.z)===10,inLava=this.get(P.x,P.y-1.2,P.z)===37;
   // move
@@ -41110,6 +41118,9 @@ const Voxel={
    if(m.kind==="spider"&&d<5&&m.ground&&Math.random()<dt*1.4)m.vy=7;
    if(this.MOBX[m.kind]&&m.legs){m.wt=(m.wt||0)+dt*m.spd*3;const sw=Math.sin(m.wt)*.4;m.legs.forEach((l,i)=>{if(m.kind==="spider")l.rotation.y=i%2?sw:-sw;else l.rotation.x=i%2?sw:-sw})}
    if(m.dino){m.wt=(m.wt||0)+dt*m.spd*2.2;const sw=Math.sin(m.wt)*.55;if(m.legs)m.legs.forEach((l,i)=>l.rotation.x=i%2?sw:-sw);if(m.jaw)m.jaw.rotation.x=d<m.reach+2?.35+Math.sin(m.wt*2)*.2:.05;if(m.kind==="raptor"&&d<6&&m.ground&&Math.random()<dt*1.5)m.vy=7}
+   if(m.kind==="boxer"){/* never moves; opens, fires, closes */
+    m.wt=(m.wt||0)+dt;const lid=m.mesh.children[0].userData.lid,open=d<20&&(m.wt%4)<1.6;if(lid)lid.rotation.x+=((open?-.9:0)-lid.rotation.x)*Math.min(1,dt*6);m.mesh.rotation.y=Math.atan2(dx,dz);
+    m.cd-=dt;if(open&&m.cd<=0&&!this.creative){m.cd=4;this.shard(p.x,p.y+.7,p.z)}fallE(m);continue}
    if(m.kind==="floater"){/* hovers above the ground some way off, turns to face and fires every few seconds */
     const gy=this.top(Math.floor(p.x),Math.floor(p.z))+4.5+Math.sin((m.wt=(m.wt||0)+dt)*1.3)*.4,ty=Math.max(gy,P.y+2);p.y+=(ty-p.y)*Math.min(1,dt*1.5);
     if(d>9&&d<30){const nx=p.x+dx/d*m.spd*dt,nz=p.z+dz/d*m.spd*dt;if(!this.solidAt(nx,p.y+.7,nz)){p.x=nx;p.z=nz}}else if(d<7){p.x-=dx/d*m.spd*dt;p.z-=dz/d*m.spd*dt}
