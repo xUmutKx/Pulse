@@ -353,11 +353,11 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "music" to tr("Sound Studio: four tracks, add files, recordings or effects below the song, one mixed export.", "Ses stüdyosu: dört kanal, şarkının altına dosya, kayıt ya da efekt ekle, tek miks dışa aktar."),
-    "download" to tr("Music player: download online songs; YTXTube opens videos in the music player.", "Müzik çalar: internetteki şarkıları indir; YTXTube videoları müzik çalarda açıyor."),
-    "palette" to tr("Window material: Launcher blur. Launcher Look is back under Reset launcher.", "Pencere malzemesi: Başlatıcı bulanıklığı. Başlatıcı görünümü Sıfırla'nın altında."),
-    "battery" to tr("Battery time left learns your real drain and stays steady.", "Pil kalan süresi gerçek tüketimi öğreniyor, zıplamıyor."),
-    "keyboard" to tr("Keyboard sideways: centred keys, camera strip filled, suggestions never cut.", "Klavye yatay: ortalı tuşlar, kamera şeridi dolu, öneriler kesilmiyor."),
+    "music" to tr("Library map: your songs on one zoomable map by genre or artist; play or shuffle a region.", "Kütüphane haritası: şarkıların tür ya da sanatçıya göre tek haritada; bir bölgeyi çal ya da karıştır."),
+    "shuffle" to tr("Smart shuffle learns from skips and keeps the same artist from repeating. Four new cover styles.", "Akıllı karıştırma atlananlardan öğreniyor, aynı sanatçıyı tekrarlamıyor. Dört yeni kapak stili."),
+    "video" to tr("YTXTube home feed mixes many channels instead of one.", "YTXTube ana akışı tek kanal yerine birçok kanalı karıştırıyor."),
+    "folder" to tr("File picker: Images, Videos, Documents tiles, sort in folders and archives; root can replace the system picker.", "Dosya seçici: Görseller, Videolar, Belgeler kutuları, klasör ve arşivde sıralama; root ile sistem seçicinin yerine geçer."),
+    "game" to tr("VoxelCraft: fewer towers, blended villages, working doors, isometric attack.", "VoxelCraft: daha az kule, araziye oturan köyler, düzgün kapılar, izometrik saldırı."),
 )/** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
 fun WhatsNew(onDone: () -> Unit) {
