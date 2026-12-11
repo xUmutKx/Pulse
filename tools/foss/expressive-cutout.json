@@ -1,0 +1,17 @@
+{
+  "name": "Expressive Cutout",
+  "repo": "https://github.com/EvanKoe/expressive-cutout",
+  "license": "GPL-3.0",
+  "kind": "port",
+  "pulse": [
+    "app/src/main/java/com/umutk/pulse/extras/island/IslandStyle.kt",
+    "app/src/main/java/com/umutk/pulse/extras/island/IslandView.kt",
+    "app/src/main/java/com/umutk/pulse/extras/island/IslandPriv.kt",
+    "app/src/main/java/com/umutk/pulse/extras/island/IslandReplyActivity.kt"
+  ],
+  "base": "b38dbeef049446353e56c12c97b4998a6889ed1a",
+  "notes": [
+    "The island's Material look (springs, corners, tonal buttons, Material You), its gestures, empty-pill widgets, per-app and per-event rules, quick reply, privacy dots and status-bar flags follow it; written again for Pulse's hand-drawn island, compare by hand."
+  ],
+  "track": "head"
+}

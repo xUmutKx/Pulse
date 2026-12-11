@@ -2556,3 +2556,16 @@ Hepsi kodda hazır; hiçbiri cihazda denenmedi. Bir derleme (`derle`) sonrası h
 - Durum çubuğu tetikleyicisi varsayılan kapalı ve aşağı çekince bildirim/hızlı panel açılır (hızlı panel engellenmiyordu)
 - Klavye: Win ve boşluk basılı tutma varsayılan Pulse CTS; Win tuşu için ayrı seçim (Pulse / telefonun / Google / kapalı)
 - Klavye: türünü geç bildiren alan (önce tipsiz, sonra metin/sayı) hemen yeniden dizilir: terminal tuşları kalmaz, sayı alanında sayılar anında gelir
+
+## 2026-12-11 Ada + Expressive Cutout (derlenmedi)
+- Ada, Expressive Cutout'un (GPL-3.0) kurallarıyla yeniden çizildi: Material'da yaylar (170/380/800, .45/.6/.8), 17 dp hap ve 30 dp kart köşeleri, 44 dp tonlu düğmeler, Material You renkleri, uygulama adı ve saat
+- Her görünümün (Material, AMOLED, One UI, ColorOS, 11, 10, 7, XP, 95) kendi ada ayarı: gövde (görünümün kendi, siyah, tek renk, geçişli, şeffaf renk, tamamen şeffaf, Material You, kapak rengi), açık kartın ayrı gövdesi, köşeler (hepsi / üst-alt / tek tek), gölge, kenar çizgisi, yazı, düğme stili/şekli/boyu/yerleşimi, simge şekli/boyu/rengi, ilerleme çubuğu, hareket; tüm görünümlere kopyala ve sıfırla
+- Launcher bulanıklığı (Android 12+): ada kendi bulanık penceresinde, gücü launcher'daki gibi ya da ayrı
+- Tasarım: yüzen ada ya da üst kenara yapışık kart
+- Bildirim: kartı hemen aç, sessizleri atla, bildirimin düğmeleri, yanıt kutusu (IslandReplyActivity), kaydırınca bildirimden de sil, uygulama başına gizle / yalnız küçük hap, olay başına renk ve süre
+- Yeni olaylar: şarjdan çıkarma, USB, kilit açılması; kilit ekranında gizle
+- Hareketler: dokunma, açık karta dokunma, 4 yön kaydırma, uzun basma ayrı ayrı seçilir
+- Boş hap: solda/sağda saat, tarih, pil (halka/hap), ağ, okunmamış sayısı, kendi yazı
+- Root / Shizuku (IslandPriv): gizlilik noktaları (kamera, mikrofon, konum), durum çubuğu simgelerini/saati/açılır bildirimleri gizleme (her zaman ya da ada bir şey gösterirken; kilit ekranında tam)
+- Ayarlar 12 kategori sayfasına bölündü, canlı önizleme (örnek: şarkı, bildirim, arama, şarj, boş; açık/kapalı; koyu/açık arka plan)
+

@@ -128,3 +128,7 @@ SOFTWARE.
 
 - **WaDeepDark** by Dhangofa (MIT, github.com/Dhangofa/WaDeepDark): the WhatsApp "deep dark" switch follows its colour choices (pure black pages, #151515 bars and incoming bubbles, darker outgoing bubbles, alpha kept). No file of it is copied; Pulse does it with its own colour rules.
 - **CorePatch** by LSPosed / coderstory (GPL-2.0, github.com/LSPosed/CorePatch): the "Ignore signature mismatch" and "Allow downgrade" switches of BlackOut's module, and the installer's root route that keeps an app's data while it replaces a differently signed or older one. The code is written for Pulse.
+
+## Expressive Cutout (the island's look rules, gestures and root / Shizuku features)
+
+- **Expressive Cutout** by Evan Koehler (GPL-3.0, github.com/EvanKoe/expressive-cutout): the island's Material look follows its design rules (a near-black body with a soft shadow, 17 dp pill and 30 dp card corners, tonal 44 dp buttons, Material You colours, Material 3 Expressive springs), and its ideas for gestures, the resting pill's widgets, per-app and per-event rules, the quick reply, the privacy dots and the status bar flags (through Shizuku or root). No file of it is copied; the island is drawn and run by Pulse's own code (extras/island).

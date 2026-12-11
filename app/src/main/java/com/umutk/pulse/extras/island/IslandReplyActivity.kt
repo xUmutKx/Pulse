@@ -47,22 +47,22 @@ class IslandReplyActivity : ComponentActivity() {
         setContent {
             LookHost(transparent = true) { _ ->
                 var text by remember { mutableStateOf("") }
-                val send = {
-                    if (text.isNotBlank() && send(act, text)) { pending.remove(id); finish() }
+                val go: () -> Unit = {
+                    if (text.isNotBlank() && deliver(act, text)) { pending.remove(id); finish() }
                 }
                 WinAlert(
                     onDismissRequest = { finish() },
                     title = { Text(who.ifBlank { act.title?.toString().orEmpty() }) },
-                    text = { PField(text, { text = it }, tr("Reply", "Yanıtla"), icon = "chat", onDone = { send() }) },
-                    confirmButton = { PButton(tr("Send", "Gönder")) { send() } },
-                    dismissButton = { Row { PButton(tr("Cancel", "İptal")) { finish() }; Spacer(Modifier.width(4.dp)) } },
+                    text = { PField(text, { text = it }, tr("Reply", "Yanıtla"), icon = "chat", onDone = { go() }) },
+                    confirmButton = { PButton(tr("Send", "Gönder")) { go() } },
+                    dismissButton = { PButton(tr("Cancel", "İptal")) { finish() } },
                     iconKey = "chat",
                 )
             }
         }
     }
 
-    private fun send(act: Notification.Action, text: String): Boolean {
+    private fun deliver(act: Notification.Action, text: String): Boolean {
         val inputs = act.remoteInputs ?: return false
         val fill = Intent()
         val res = Bundle()
