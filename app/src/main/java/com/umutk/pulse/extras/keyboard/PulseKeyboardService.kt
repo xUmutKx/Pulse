@@ -1793,71 +1793,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             if (!inAddr && sep != "." && typed.length >= 2 && lw !in tlds && KeyboardDictionary.isKnown(lw)) spaceBefore = true
         }
         // the hybrid correction (a setting, off by default): WM Keyboard's rules on top of Pulse's own
-        if (correct && KeyboardPrefs.hybridFix && KeyboardPrefs.autocorrect && !inAddr && !st.plain && !urlNow()) {
-            val lw = typed.lowercase(lang.locale)
-            val known = KeyboardDictionary.isWord(lang.code, lw) || KeyboardDictionary.isKnown(lw)
-            // typed slowly and carefully (a name, a foreign word): not rewritten silently, it stays in the bar to be picked
-            if (rhythm.multiplier(1f) >= 1.3) t = null
-            // WM Keyboard's own engine (its fuzzy search over the same word list): when both engines name the same word, the fix is sure;
-            // when Pulse found nothing, WM's clear one-letter fix is taken. When they disagree Pulse's stays (it reads the sentence around the word).
-            val dl = KeyboardLayouts.dict(st.lang); WmFix.warm(this, dl)
-            var agree = false
-            if (!known && typed.length >= 3) {
-                val wm = WmFix.search(dl, lw, 3)
-                val top = wm.firstOrNull()?.takeIf { it.word != lw }
-                if (top != null) {
-                    if (t?.lowercase(lang.locale) == top.word) agree = true
-                    else if (t == null && top.edits <= 1 && top.word.length >= 3 && (wm.getOrNull(1)?.let { top.score - it.score >= 1.5 } ?: true)) {
-                        t = if (typed[0].isUpperCase()) top.word.replaceFirstChar { it.titlecase(lang.locale) } else top.word
-                    }
-                }
-            }
-            // the confidence gate (fitted for Pulse in the way of WM Keyboard's): a fix it is not sure of stays in the bar instead of replacing the word
-            if (!agree) t?.let { cand ->
-                if (' ' !in cand) {
-                    val lc = cand.lowercase(lang.locale)
-                    val run = slotWords.firstOrNull { it.isNotBlank() && !it.equals(cand, true) && !it.equals(typed, true) && it.none { ch -> ch.isWhitespace() } }?.lowercase(lang.locale)
-                    // a Turkish word with endings is not in the list itself (only its base): it is scored as an ordinary word of the list
-                    fun sc(x: String) = KeyboardDictionary.lexScore(lang.code, x).let { v -> if (v <= 0f && KeyboardDictionary.isWord(lang.code, x)) 8f else v }
-                    val p = CorrectionGate.probability(lw, lc, sc(lc), run, run?.let { sc(it) } ?: 0f)
-                    if (p < CorrectionGate.THRESHOLD) t = null
-                }
-            }
-            // a fix that is no listed word (a stem with endings guessed onto "timamm" -> "tinamm") gives way to a common listed word a few slips away ("tamam")
-            val slow = rhythm.multiplier(1f) >= 1.3
-            if (!known && !slow && !agree && t != null && ' ' !in t!!) {
-                val lc = t!!.lowercase(lang.locale)
-                if (KeyboardDictionary.lexScore(lang.code, lc) < MULTI_OVER) multiFix(lw)?.takeIf { it != lc }?.let {
-                    t = if (typed[0].isUpperCase()) it.replaceFirstChar { c -> c.titlecase(lang.locale) } else it
-                }
-            }
-            // many corrections were undone lately: only a one-letter fix is made silently
-            if (t != null && hybridStrict() && editDistance(typed.lowercase(lang.locale), t!!.lowercase(lang.locale)) > 1) t = null
-            // never rewritten: short words, all-capital words (acronyms), words with two or more digits
-            if (typed.length < 3 || (typed.length >= 2 && typed.all { !it.isLetter() || it.isUpperCase() }) || typed.count { it.isDigit() } >= 2) t = null
-            else if (!known && t == null) {
-                // a letter held down too long: "helllo" -> "hello"
-                val two = lw.replace(Regex("(.)\\1{2,}"), "$1$1"); val one = lw.replace(Regex("(.)\\1{2,}"), "$1")
-                t = when { two != lw && KeyboardDictionary.isKnown(two) -> two; one != lw && KeyboardDictionary.isKnown(one) -> one; else -> null }
-                // a missed space: two known words run together ("nasılsınbugün" -> "nasılsın bugün"), the split nearest the middle wins
-                // and only two words that are written together somewhere: a long word missing from the list ("beğenemedin", "hacettepe") is not split
-                // (the shortest part is a setting, 4 letters by default; a part that is an ending, "sana" of "baksana", is never split off, and a word with endings stays whole)
-                val mp = KeyboardPrefs.splitMin.coerceIn(2, 8)
-                if (t == null && KeyboardPrefs.splitOn && lw.length >= maxOf(5, mp * 2) && !(lang.code == "tr" && KeyboardDictionary.trSuffixed(lw))) {
-                    t = (mp..lw.length - mp).sortedBy { kotlin.math.abs(it - lw.length / 2) }
-                        .firstOrNull { i ->
-                            val a = lw.substring(0, i); val b = lw.substring(i)
-                            KeyboardDictionary.isKnown(a) && KeyboardDictionary.isKnown(b) && !KeyboardDictionary.endingLike(b) &&
-                                (a.length >= 4 || KeyboardDictionary.isShortWord(a)) && (b.length >= 4 || KeyboardDictionary.isShortWord(b)) && KeyboardDictionary.pairBoost(a, b) > 0f
-                        }
-                        ?.let { i -> lw.substring(0, i) + " " + lw.substring(i) }
-                }
-                // several slips in one word ("rşyler", "isiyyprum", "fslna"): nothing above reaches them, so a common listed word a little further away is taken
-                // when it is clearly the likeliest one
-                if (t == null && !slow && !hybridStrict()) t = multiFix(lw)
-                if (t != null && typed[0].isUpperCase()) t = t!!.replaceFirstChar { it.titlecase(lang.locale) }
-            }
-        }
+        if (correct && KeyboardPrefs.hybridFix && KeyboardPrefs.autocorrect && !inAddr && !st.plain && !urlNow()) t = hybridDecide(typed, t, slotWords)
         // the same word typed again soon after it was corrected: the person means it, so it is learned as a word and left alone from now on
         if (correct && t != null && !t.equals(typed, true) && typed.length >= 2 && typed.none { it.isDigit() }) {
             val lk = typed.lowercase(lang.locale); val at = recentFixed[lk]
@@ -1951,6 +1887,95 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     }
 
     /**
+     * The hybrid correction (a setting): WM Keyboard's rules on top of Pulse's own, from the word the bar found ([t0]) to the word the space key puts in (null: the word stays).
+     * The space key and the bar both ask it, so the middle of the bar is always the word a space will write (a fix it is not sure of moves to the side instead).
+     */
+    private fun hybridDecide(typed: String, t0: String?, slots: Array<String>): String? {
+        var t = t0
+        val lw = typed.lowercase(lang.locale)
+        val known = KeyboardDictionary.isWord(lang.code, lw) || KeyboardDictionary.isKnown(lw)
+        // typed slowly and carefully (a name, a foreign word): not rewritten silently, it stays in the bar to be picked
+        if (rhythm.multiplier(1f) >= 1.3) t = null
+        // WM Keyboard's own engine (its fuzzy search over the same word list): when both engines name the same word, the fix is sure;
+        // when Pulse found nothing, WM's clear one-letter fix is taken. When they disagree Pulse's stays (it reads the sentence around the word).
+        val dl = KeyboardLayouts.dict(st.lang); WmFix.warm(this, dl)
+        var agree = false
+        if (!known && typed.length >= 3) {
+            val wm = WmFix.search(dl, lw, 3)
+            val top = wm.firstOrNull()?.takeIf { it.word != lw }
+            if (top != null) {
+                if (t?.lowercase(lang.locale) == top.word) agree = true
+                else if (t == null && top.edits <= 1 && top.word.length >= 3 && (wm.getOrNull(1)?.let { top.score - it.score >= 1.5 } ?: true)) {
+                    t = if (typed[0].isUpperCase()) top.word.replaceFirstChar { it.titlecase(lang.locale) } else top.word
+                }
+            }
+        }
+        // the confidence gate (fitted for Pulse in the way of WM Keyboard's): a fix it is not sure of stays in the bar instead of replacing the word
+        if (!agree) t?.let { cand ->
+            if (' ' !in cand) {
+                val lc = cand.lowercase(lang.locale)
+                val run = slots.firstOrNull { it.isNotBlank() && !it.equals(cand, true) && !it.equals(typed, true) && it.none { ch -> ch.isWhitespace() } }?.lowercase(lang.locale)
+                // a Turkish word with endings is not in the list itself (only its base): it is scored as an ordinary word of the list
+                fun sc(x: String) = KeyboardDictionary.lexScore(lang.code, x).let { v -> if (v <= 0f && KeyboardDictionary.isWord(lang.code, x)) 8f else v }
+                val p = CorrectionGate.probability(lw, lc, sc(lc), run, run?.let { sc(it) } ?: 0f)
+                if (p < CorrectionGate.THRESHOLD) t = null
+            }
+        }
+        // a fix that is no listed word (a stem with endings guessed onto "timamm" -> "tinamm") gives way to a common listed word a few slips away ("tamam")
+        val slow = rhythm.multiplier(1f) >= 1.3
+        if (!known && !slow && !agree && t != null && ' ' !in t!!) {
+            val lc = t!!.lowercase(lang.locale)
+            if (KeyboardDictionary.lexScore(lang.code, lc) < MULTI_OVER) multiFix(lw)?.takeIf { it != lc }?.let {
+                t = if (typed[0].isUpperCase()) it.replaceFirstChar { c -> c.titlecase(lang.locale) } else it
+            }
+        }
+        // many corrections were undone lately: only a one-letter fix is made silently
+        if (t != null && hybridStrict() && editDistance(typed.lowercase(lang.locale), t!!.lowercase(lang.locale)) > 1) t = null
+        // never rewritten: short words, all-capital words (acronyms), words with two or more digits
+        if (typed.length < 3 || (typed.length >= 2 && typed.all { !it.isLetter() || it.isUpperCase() }) || typed.count { it.isDigit() } >= 2) t = null
+        else if (!known && t == null) {
+            // a letter held down too long: "helllo" -> "hello"
+            val two = lw.replace(Regex("(.)\\1{2,}"), "$1$1"); val one = lw.replace(Regex("(.)\\1{2,}"), "$1")
+            t = when { two != lw && KeyboardDictionary.isKnown(two) -> two; one != lw && KeyboardDictionary.isKnown(one) -> one; else -> null }
+            // a missed space: two known words run together ("nasılsınbugün" -> "nasılsın bugün"), the split nearest the middle wins
+            // and only two words that are written together somewhere: a long word missing from the list ("beğenemedin", "hacettepe") is not split
+            // (the shortest part is a setting, 4 letters by default; a part that is an ending, "sana" of "baksana", is never split off, and a word with endings stays whole)
+            val mp = KeyboardPrefs.splitMin.coerceIn(2, 8)
+            if (t == null && KeyboardPrefs.splitOn && lw.length >= maxOf(5, mp * 2) && !(lang.code == "tr" && KeyboardDictionary.trSuffixed(lw))) {
+                t = (mp..lw.length - mp).sortedBy { kotlin.math.abs(it - lw.length / 2) }
+                    .firstOrNull { i ->
+                        val a = lw.substring(0, i); val b = lw.substring(i)
+                        KeyboardDictionary.isKnown(a) && KeyboardDictionary.isKnown(b) && !KeyboardDictionary.endingLike(b) &&
+                            (a.length >= 4 || KeyboardDictionary.isShortWord(a)) && (b.length >= 4 || KeyboardDictionary.isShortWord(b)) && KeyboardDictionary.pairBoost(a, b) > 0f
+                    }
+                    ?.let { i -> lw.substring(0, i) + " " + lw.substring(i) }
+            }
+            // several slips in one word ("rşyler", "isiyyprum", "fslna"): nothing above reaches them, so a common listed word a little further away is taken
+            // when it is clearly the likeliest one
+            if (t == null && !slow && !hybridStrict()) t = multiFix(lw)
+            if (t != null && typed[0].isUpperCase()) t = t!!.replaceFirstChar { it.titlecase(lang.locale) }
+        }
+        return t
+    }
+
+    /** The word a space would put in for [typed] (the space key's own rules on the bar's fix [t0]), or null when the word would stay as typed. Runs off the main thread. */
+    private fun barDecide(typed: String, t0: String?, words: Array<String>, hybrid: Boolean): String? {
+        var t = if (hybrid) hybridDecide(typed, t0, words) else t0
+        if (t != null && !safeFix(typed, t)) t = null
+        if (t != null && (t.equals(typed, true) || KeyboardDictionary.isKept(typed) || KeyboardDictionary.rejectedAtLeast(typed.lowercase(lang.locale), KeyboardPrefs.undoToKeep))) t = null
+        return t
+    }
+
+    /** The bar of [r] with [dec] in the middle (the word a space will write) or, when the space will keep the word, the typed word in the middle and the fix at the left. */
+    private fun realign(typed: String, r: Triple<List<String>, Array<String>, String?>, dec: String?): Triple<List<String>, Array<String>, String?> {
+        val fix = r.third
+        if (dec.equals(fix, true)) return r
+        val rightShown = r.first.getOrElse(2) { "" }; val rightWord = r.second.getOrElse(2) { "" }
+        return if (dec == null) Triple(listOf(fix.orEmpty(), typed, rightShown), arrayOf(fix.orEmpty(), typed, rightWord), null)
+        else Triple(listOf("\"$typed\"", dec, if (rightWord.equals(dec, true)) "" else rightShown), arrayOf(typed, dec, if (rightWord.equals(dec, true)) "" else rightWord), dec)
+    }
+
+    /**
      * A word with two or three slips: the listed word within [MULTI_REACH] (more for a long word) that is common (list score [MULTI_MIN_SCORE] up)
      * and ahead of the next one by [MULTI_MARGIN] after its cost is taken off. Measured on a person's own chat (2,400 such slips): 27% -> 49% mended, the wrong mends 20% -> 16%.
      * Names, the spoken future and present forms ("olcaz", "geliyom") and a word more than a letter longer or shorter are left alone.
@@ -1994,7 +2019,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         if (fix.filter { !it.isWhitespace() }.length < typed.filter { !it.isWhitespace() }.length - 2) return false
         if (' ' in fix.trim()) {
             val parts = fix.trim().split(' ').filter { it.isNotBlank() }
-            if (parts.size != 2 || parts.any { p -> p.count { it.isLetter() } < 4 }) return false
+            // (the shortest part is the split setting, 4 letters by default; a part under four letters is one of the short everyday words)
+            if (parts.size != 2 || parts.any { p -> p.count { it.isLetter() } < minOf(4, KeyboardPrefs.splitMin) || (p.length < 4 && !KeyboardDictionary.isShortWord(p)) }) return false
         }
         // a word of any of the keyboard's languages (or one the person uses) is never silently changed into another word ("geldi" > "held", "oto" > "to"),
         // unless this exact slip was taught (picked or written down by the person)
@@ -3904,16 +3930,29 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         // every keystroke: the older correction work stops, and the new word is looked at at once (the completions); the corrections follow only when typing pauses
         KeyboardDictionary.touch()
         job?.cancel()
+        // whether a space would mend the word here at all (read now, on the main thread): the bar's middle is then made to agree with what the space key will do
+        val autoNow = KeyboardPrefs.autocorrect && !KeyboardPrefs.practicing && !st.plain && !urlNow() && (!noAuto || uriField) && typed.length >= 2 && '\'' !in typed &&
+            !(lmCtx + typed).takeLastWhile { !it.isWhitespace() }.contains('@')
+        val hybridNow = autoNow && KeyboardPrefs.hybridFix
         job = scope.launch {
-            // first the completions alone (a prefix look-up, no waiting), then the same with the corrections
-            if (typed.length >= 2) {
+            // first the completions alone (a prefix look-up, no waiting), then the same with the corrections (from the first letter on: the bar is never behind the typing)
+            if (typed.isNotEmpty()) {
                 val q = withContext(Dispatchers.Default) { compute(code, l.locale, typed, prev, up, prev2, tc, fast = true) }
                 if (word.toString() == typed) { target = q.third; targetFor = typed; val slots = EmojiData.fixedSuggestionSlots(q.second, q.first, KeyboardPrefs.emojiPredictions); slotWords = slots.second; st.slots = slots.first; withPersonal(typed); withFiles(typed); showClipSlot() }
             }
             // the full pass (the corrections) waits for a short pause in the typing: while the letters come fast nothing heavy runs behind them
-            kotlinx.coroutines.delay(55)
+            kotlinx.coroutines.delay(30)
             if (word.toString() != typed) return@launch
-            val res = withContext(Dispatchers.Default) { compute(code, l.locale, typed, prev, up, prev2, tc) }
+            val res0 = withContext(Dispatchers.Default) { compute(code, l.locale, typed, prev, up, prev2, tc) }
+            if (word.toString() != typed) return@launch
+            // the middle of the bar is the word the space key will write: a fix the space would not make (not sure enough, typed slowly, undone before) moves to the left,
+            // and a fix only the space's own rules find (WM's one-letter fix, several slips) takes the middle
+            val res = if (!autoNow || typed.isEmpty()) res0 else {
+                val dec = withContext(Dispatchers.Default) { runCatching { barDecide(typed, res0.third, res0.second, hybridNow) }.getOrDefault(res0.third) }
+                if (word.toString() != typed) return@launch
+                val recent = dec != null && recentFixed[typed.lowercase(l.locale)]?.let { SystemClock.uptimeMillis() - it < 300_000L } == true
+                realign(typed, res0, if (recent) null else dec)
+            }
             // nothing to suggest (an unknown word before, no completion): the bar is never left empty, it offers the words that most often come next
             if (word.toString() == typed && typed.isEmpty() && res.first.all { it.isBlank() }) {
                 val fb = commonNext(code, up)
@@ -4188,7 +4227,10 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         val codes = dictCodes(code)
         // candidates come from the sentence's language; a word that is valid in any language of the keyboard is still left alone (valid below)
         val candCodes = if (ctxLang != null) codes.take(1) else codes
-        val comp = candCodes.flatMap { KeyboardDictionary.complete(it, lower, 6) }.sortedByKeyOnce { it.score + KeyboardDictionary.pairBoost(prev, it.word, prev2) }.take(5)
+        val comp0 = candCodes.flatMap { KeyboardDictionary.complete(it, lower, 6) }
+        // a long Turkish word with endings: the list holds only its base, so the endings that begin as typed complete it (the bar is no longer empty for long words)
+        val comp = (if (comp0.size < 3 && lower.length >= 5 && candCodes.any { KeyboardDictionary.dictOf(it) == "tr" }) comp0 + KeyboardDictionary.trComplete(lower, 4).filter { c -> comp0.none { it.word == c.word } } else comp0)
+            .sortedByKeyOnce { it.score + KeyboardDictionary.pairBoost(prev, it.word, prev2) }.take(5)
         val maxCost = if (KeyboardLayouts.dict(code) == "tr") (if (lower.length >= 5) .8f else .65f) else if (lower.length >= 4) 1.3f else .7f
         // a learned slip never turns a real word into a rarer one ("tak" into something else because both were typed once): it must lead to a clearly likelier word
         val learned = KeyboardDictionary.typoFix(this, lower)?.takeIf { l ->

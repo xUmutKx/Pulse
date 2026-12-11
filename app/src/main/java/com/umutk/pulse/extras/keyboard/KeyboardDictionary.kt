@@ -743,10 +743,11 @@ object KeyboardDictionary {
         // the space bar missed: a letter just above it (c, v, b, n) typed where a space was meant joins two words into one ("açılanvekran" for "açılan ekran");
         // when the typed word is none and both sides of such a letter are words, the two words are offered (and mended to) with the space back in
         val tl = typed.lowercase(Locale.ROOT)
-        if (tl.length >= 9 && !isWord(code, tl) && (out.isEmpty() || out.first().cost > .35f)) {
-            val splits = (4..tl.length - 5).filter { tl[it] in "cvbn" }.mapNotNull { i ->
+        val mp = maxOf(4, KeyboardPrefs.splitMin)
+        if (KeyboardPrefs.splitOn && tl.length >= mp * 2 + 1 && !isWord(code, tl) && (out.isEmpty() || out.first().cost > .35f)) {
+            val splits = (mp..tl.length - mp - 1).filter { tl[it] in "cvbn" }.mapNotNull { i ->
                 val a = tl.substring(0, i); val b = tl.substring(i + 1)
-                if (a.length >= 4 && b.length >= 4 && inLexicon(code, a) && inLexicon(code, b)) Cand("$a $b", minOf(score(code, a), score(code, b)), .25f) else null
+                if (a.length >= mp && b.length >= mp && !endingLike(b) && inLexicon(code, a) && inLexicon(code, b)) Cand("$a $b", minOf(score(code, a), score(code, b)), .25f) else null
             }
             if (splits.isNotEmpty()) out = (splits.sortedByDescending { it.score } + out).take(maxOf(out.size, 1) + splits.size)
         }
@@ -879,6 +880,41 @@ object KeyboardDictionary {
         Array(10) { by[it] }
     }
     private val chainSet: Set<String> by lazy { chains.flatMap { it }.toHashSet() }
+
+    /** The ending chains by their first letter and by their first two, the shorter ones first: for completing a word as its endings are typed. */
+    private val chainsBy1: Map<Char, List<String>> by lazy { chains.flatMap { it }.filter { it.isNotEmpty() }.groupBy { it[0] } }
+    private val chainsBy2: Map<String, List<String>> by lazy { chains.flatMap { it }.filter { it.length >= 2 }.groupBy { it.substring(0, 2) } }
+
+    /**
+     * Completions of a Turkish word typed with its endings ("kitaplarımı" from "kitaplarım", "gelecekler" from "gelecek"): the list holds the base words only,
+     * so a long inflected word had nothing that began like it and the bar stayed empty. A base of the list and an ending chain that begins as typed.
+     */
+    fun trComplete(prefix: String, n: Int): List<Cand> {
+        val lx = lexes["tr"] ?: return emptyList()
+        val p = prefix.lowercase(Locale("tr", "TR"))
+        if (p.length < 5 || p.length > 30 || p.any { !it.isLetter() }) return emptyList()
+        val out = ArrayList<Cand>(); val seen = HashSet<String>()
+        var bases = 0
+        for (k in p.length - 1 downTo 3) {
+            if (cancelled()) return emptyList()
+            val base = p.substring(0, k); val part = p.substring(k)
+            if (part.length > 8 || !trBaseWord(lx, base)) continue
+            bases++
+            val bs = score("tr", base)
+            val list = (if (part.length >= 2) chainsBy2[part.substring(0, 2)] else chainsBy1[part[0]]) ?: emptyList()
+            var taken = 0
+            for (c in list) {
+                if (c.length <= part.length || c.length - part.length > 6 || !c.startsWith(part) || !harmony(base, c)) continue
+                val w = base + c
+                if (!seen.add(w) || isBanned(w)) continue
+                out += Cand(w, bs - .35f * (c.length - part.length) - .2f * c.length, 0f)
+                if (++taken >= 24) break
+            }
+            // the two longest bases are enough ("yapabilecek": "yap" is all there is; "kitaplar": "kitap")
+            if (bases >= 2) break
+        }
+        return out.sortedByDescending { it.score }.take(n)
+    }
 
     private fun backVowel(c: Char) = c in "aıou"
     private fun frontVowel(c: Char) = c in "eiöü"
