@@ -2357,7 +2357,9 @@ private fun DenseSelSquare(tint: Color, onClick: () -> Unit, big: Boolean = fals
 @Composable
 internal fun ExGlyph(material: ImageVector, fluent: String, tint: Color, size: Dp) {
     // every Windows look (95, XP, 7, 10, 11) and One UI / ColorOS draw the look's own glyph; only Material and AMOLED keep the Material outline
-    if (!T.material || T.id == "oneui" || T.id == "coloros") PIcon(fluent, tint, size) else Icon(material, null, Modifier.size(size), tint)
+    // the drawer button: the classic looks show their own "Folders" picture (the XP / 7 Explorer folder-tree button), not a phone hamburger
+    val key = if (fluent == "menu" && T.id in setOf("win95", "xp", "win7")) "openFolder" else fluent
+    if (!T.material || T.id == "oneui" || T.id == "coloros") PIcon(key, tint, size) else Icon(material, null, Modifier.size(size), tint)
 }
 
 /** Material outline icons in the Material looks; the Windows looks use the nearest Fluent glyph they already have. */

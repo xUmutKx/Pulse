@@ -136,11 +136,16 @@ fun PIcon(k0: String, tint: Color, size: Dp = 22.dp, modifier: Modifier = Modifi
     }
     if (pack != null) { Image(pack, null, modifier.size(size)); return }
     if (T.id == "win11" && FluentPaths.map[k] == null) ThemeIcons.bitmap(ctx, "win11", k)?.let { Image(it, null, modifier.size(size)); return }
-    val paths = remember(k) { (FluentPaths.map[k] ?: FluentPaths.map["info"]!!).map { PathParser().parsePathString(it).toPath() } }
+    val paths = remember(k) { (FluentPaths.map[k] ?: FL_ALIAS[k]?.let { FluentPaths.map[it] } ?: FluentPaths.map["info"]!!).map { PathParser().parsePathString(it).toPath() } }
     Canvas(modifier.size(size)) {
         scale(this.size.width / 24f, pivot = Offset.Zero) { paths.forEach { drawPath(it, tint) } }
     }
 }
+
+/** Keys with no Fluent path of their own: the nearest glyph that exists, so no look shows the "info" circle for them. */
+private val FL_ALIAS = mapOf("archive" to "zip", "attach" to "link", "bgwork" to "processes", "block" to "forceStop", "call" to "phone",
+    "chevronRight" to "forward", "columns" to "gridView", "convert" to "refresh", "function" to "code", "installer" to "apkPackage",
+    "photos" to "image", "resize" to "fullscreen", "school" to "book", "shuffle" to "rotate")
 
 /** An icon of the left menu: the look's own icon. */
 @Composable
