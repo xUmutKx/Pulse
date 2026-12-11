@@ -9,10 +9,10 @@ Rule from the user: no build until the work is done. Then one build after VoxelC
 - [x] Home: no black tint in light Material You / One UI / ColorOS (black only for dark Material or AMOLED)
 - [x] Material dialogs (e.g. Look picker) opaque; only Win11 is see-through
 - [x] Files settings page background follows the Files look (no white cards on black)
-- [ ] Bottom bar you can edit: add/remove tabs (Home, Browse, Share, Search, Bin, More)
-- [ ] Recycle Bin black screen: open it as a tab inside Files (drawer Trash row → tab "bin")
-- [ ] Browser ⋮ menu: Show/Hide hidden files
-- [ ] Animations: tab switch, folder open, list items
+- [x] Bottom bar you can edit: add/remove tabs (Home, Browse, Share, Search, Bin, More)
+- [x] Recycle Bin black screen: open it as a tab inside Files (drawer Trash row → tab "bin")
+- [x] Browser ⋮ menu: Show/Hide hidden files
+- [~] Animations (tab switch done): tab switch, folder open, list items
 - [ ] Theme picker screen colours in every look
 - [ ] Landscape: no preview, and the empty row with only ⋮ at the top right
 - [ ] Column view: back arrow at the top, long-press selection, ⋮ menu; column view in settings

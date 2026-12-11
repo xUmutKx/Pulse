@@ -1,5 +1,6 @@
 package com.umutk.pulse.features
 
+import androidx.compose.animation.togetherWith
 import com.umutk.pulse.readUpTo
 import com.umutk.pulse.ImgSrc
 import com.umutk.pulse.imgDecode
@@ -310,7 +311,12 @@ private fun FilesPageInner() {
         Column(Modifier.fillMaxSize().then(if (standalone && glassId) Modifier.background(wl.bg.copy(alpha = wl.glassA)) else if (standalone || picker != null) Modifier.background(pageBg) else Modifier)) {
             com.umutk.pulse.StorageAccessCard()
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                when (tab) {
+                // a soft fade and slide between the tabs (it felt abrupt before)
+                androidx.compose.animation.AnimatedContent(tab, transitionSpec = {
+                    (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)) + androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(260)) { it / 24 }) togetherWith
+                        androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(140))
+                }, label = "filesTab") { tb ->
+                when (tb) {
                     "home" -> {
                         val ot = com.umutk.pulse.LocalOpenTool.current
                         com.umutk.pulse.files.home.FilesHome(onTab = { if (it != "files") toolFrom = "home"; tab = it },
@@ -326,8 +332,11 @@ private fun FilesPageInner() {
                     "cache" -> { androidx.activity.compose.BackHandler { back() }; CacheCleanerScreen(back) }
                     "cleanup" -> { val ot = com.umutk.pulse.LocalOpenTool.current; com.umutk.pulse.files.home.FilesCleanupScreen(top, back) { t -> if (t == "cache") tab = "cache" else ot(t) } }
                     "apps" -> InstalledAppsScreen(back)
+                    // the bin inside Files itself (opened as a Pulse tool it showed a black screen in the Files app)
+                    "bin" -> { androidx.activity.compose.BackHandler { back() }; RecycleBinPage() }
                     "share" -> com.umutk.pulse.files.home.FilesSharePage(onBack = { tab = "files" })
                     else -> ExplorerTab(full || !standalone, { tab = it }) { full = !full }
+                }
                 }
             }
             if (standalone) {
@@ -1060,7 +1069,10 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                     row(tr("Columns", "Sütunlar"), Icons.Outlined.ViewColumn, FilesPrefs.columns && colFit) { if (!colFit) { FilesPrefs.columnsAll = true; FilesPrefs.columns = true } else FilesPrefs.columns = !FilesPrefs.columns; FilesPrefs.save(ctx) }
                     row(tr("Icons for picked files", "Seçilenler için simgeler"), Icons.Outlined.GridView, FilesPrefs.selIcons) { FilesPrefs.selIcons = !FilesPrefs.selIcons; FilesPrefs.save(ctx) }
                     row(tr("Sort", "Sırala"), Icons.Outlined.Sort) { sortMenu = true }
-                    row(tr("Hidden files", "Gizli dosyalar"), Icons.Outlined.Visibility, showHidden) { showHidden = !showHidden }
+                    // said plainly what it does, and kept for the next start
+                    row(if (showHidden) tr("Hide hidden files", "Gizli dosyaları gizle") else tr("Show hidden files", "Gizli dosyaları göster"), if (showHidden) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility) {
+                        showHidden = !showHidden; FilesPrefs.hidden = showHidden; FilesPrefs.save(ctx)
+                    }
                     row(tr("Sizes and dates", "Boyut ve tarih"), Icons.Outlined.Straighten, showSizes) { showSizes = !showSizes }
                     row(tr("Recent", "Son"), Icons.Outlined.History, recentView) { recentView = !recentView; query = "" }
                     row(tr("Empty folders", "Boş klasörler"), Icons.Outlined.FolderOff) { finder = "empty" }
@@ -1851,7 +1863,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
             if (often.isNotEmpty()) ExDrawerHead(tr("Frequent", "Sık kullanılanlar"))
             often.forEach { p -> ExDrawerRow("history", File(p).name.ifEmpty { "/" }, here == p) { pick(p) } }
             ExDrawerDivider()
-            if (Opt.recycle) ExDrawerRow("delete", tr("Trash", "Çöp kutusu"), false) { drawer = false; openToolFn("recycle") }
+            if (Opt.recycle) ExDrawerRow("delete", tr("Trash", "Çöp kutusu"), false) { drawer = false; onTab("bin") }
             ExDrawerRow("settings", tr("Settings", "Ayarlar"), false) { drawer = false; openToolFn("files_settings") }
             ExDrawerRow("info", tr("About", "Hakkında"), false) { drawer = false; about = true }
             // the play build's ad at the foot of the side menu (nothing in the foss build)

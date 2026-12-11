@@ -397,6 +397,52 @@ fun openFileWithSystem(ctx: Context, f: File) {
     }
 }
 
+/** The tabs of the Files bottom bar, picked and ordered in Settings (More always stays, so the rest is reachable). */
+object FilesNavPrefs {
+    private const val KEY = "files_nav_tabs"
+    var rev by mutableStateOf(0)
+    fun all() = listOf(
+        Triple("home", "home" to tr("Home", "Ana"), "home"), Triple("files", "folder" to tr("Browse", "Gözat"), "files"),
+        Triple("bin", "delete" to tr("Bin", "Çöp"), "bin"), Triple("recent", "history" to tr("Recent", "Son"), "home"),
+        Triple("share", "share" to tr("Share", "Paylaş"), "share"), Triple("search", "search" to tr("Search", "Ara"), "search"),
+        Triple("apps", "apps" to tr("Apps", "Uygulamalar"), "apps"), Triple("more", "more" to tr("More", "Diğer"), "more"),
+    )
+    fun tabs(c: Context): List<String> {
+        rev
+        val s = com.umutk.pulse.filesPrefs(c).getString(KEY, null) ?: return listOf("home", "files", "share", "search", "more")
+        return s.split(',').filter { it.isNotBlank() }.let { if ("more" in it) it else it + "more" }
+    }
+    fun set(c: Context, l: List<String>) { com.umutk.pulse.filesPrefs(c).edit().putString(KEY, (l.filter { it != "more" } + "more").joinToString(",")).apply(); rev++ }
+}
+
+/** Settings row: a check list of the bottom-bar tabs. */
+@Composable
+fun FilesNavSettingsRow() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var open by remember { mutableStateOf(false) }
+    val cur = FilesNavPrefs.tabs(ctx)
+    Row(Modifier.fillMaxWidth().clickable { open = true }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        PIcon("gridView", T.text, 22.dp)
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Text(tr("Bottom bar", "Alt çubuk"), color = T.text, fontSize = 15.sp)
+            Text(FilesNavPrefs.all().filter { it.first in cur }.sortedBy { cur.indexOf(it.first) }.joinToString(", ") { it.second.second }, color = T.sub, fontSize = 12.sp, maxLines = 1)
+        }
+        PIcon("chevronRight", T.sub, 18.dp)
+    }
+    if (open) com.umutk.pulse.WinAlert(onDismissRequest = { open = false }, title = { Text(tr("Bottom bar", "Alt çubuk")) }, text = {
+        Column {
+            FilesNavPrefs.all().forEach { (id, il, _) ->
+                val on = id in cur
+                Row(Modifier.fillMaxWidth().clickable(enabled = id != "more") { FilesNavPrefs.set(ctx, if (on) cur - id else cur + id) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    com.umutk.pulse.PCheck(on, { FilesNavPrefs.set(ctx, if (on) cur - id else cur + id) })
+                    PIcon(il.first, T.text, 20.dp, Modifier.padding(horizontal = 10.dp))
+                    Text(il.second, color = T.text, fontSize = 15.sp)
+                }
+            }
+        }
+    }, confirmButton = { androidx.compose.material3.TextButton({ open = false }) { Text(tr("Close", "Kapat")) } })
+}
+
 /** The bottom bar of the standalone Files app: Home, Browse, Share, Search and Analyze, drawn in the look's colours. */
 @Composable
 fun FilesNavBar(tab: String, onTab: (String) -> Unit, onShare: () -> Unit) {
@@ -406,18 +452,18 @@ fun FilesNavBar(tab: String, onTab: (String) -> Unit, onShare: () -> Unit) {
     val accent = T.accent
     var menu by remember { mutableStateOf(false) }
     val openTool = com.umutk.pulse.LocalOpenTool.current
-    val items = listOf(
-        Triple("home", "home" to tr("Home", "Ana"), "home"), Triple("files", "folder" to tr("Browse", "Gözat"), "files"), Triple("share", "share" to tr("Share", "Paylaş"), "share"),
-        Triple("search", "search" to tr("Search", "Ara"), "search"), Triple("more", "more" to tr("More", "Diğer"), "more"),
-    )
+    val ctxN = androidx.compose.ui.platform.LocalContext.current
+    val chosen = FilesNavPrefs.tabs(ctxN)
+    val items = FilesNavPrefs.all().filter { it.first in chosen }.sortedBy { chosen.indexOf(it.first) }
     Row(Modifier.fillMaxWidth().background(bg).then(if (mat) Modifier else Modifier.frame(T)).navigationBarsPadding().padding(vertical = 8.dp)) {
         items.forEach { (id, iconLabel, target) ->
-            val on = tab == target || (id == "more" && tab in setOf("more", "tree", "types", "cache"))
+            val on = (tab == target && id != "recent") || (id == "more" && tab in setOf("more", "tree", "types", "cache"))
             Column(Modifier.weight(1f).clickable {
                 when (id) {
                     "more" -> onTab("more")
                     "share" -> onShare()
                     "search" -> { FilesHomeNav.openFsPage = true; onTab("files") }
+                    "recent" -> { FilesHomeNav.openRecent = true; onTab("files") }
                     "files" -> if (tab == "files") FilesHomeNav.toRoot = true else onTab(target)
                     else -> onTab(target)
                 }

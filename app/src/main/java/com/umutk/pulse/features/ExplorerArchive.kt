@@ -1414,6 +1414,7 @@ fun FilesSettings() {
         Sec(tr("Look", "Görünüm"), "palette") {
         val looks = listOf("app" to tr("App theme", "Uygulama teması"), "material" to "Material You", "amoled" to "AMOLED black", "coloros" to "ColorOS", "win11" to "Windows 11",
             "win10" to "Windows 10", "win7" to "Windows 7", "xp" to "Windows XP", "win95" to "Windows 95", "oneui" to "One UI")
+        com.umutk.pulse.files.home.FilesNavSettingsRow()
         FilesPickRow("palette", tr("Look", "Görünüm"), looks.map { it.second }, looks.indexOfFirst { it.first == FilesLook.theme }.coerceAtLeast(0),
             { n -> val id = looks[n].first; Box(Modifier.width(64.dp)) { com.umutk.pulse.ThemePreview(if (id == "app") Look.theme else com.umutk.pulse.Themes.first { it.id == id }) } }) { FilesLook.set(ctx, looks[it].first) }
         }
