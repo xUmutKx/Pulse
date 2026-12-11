@@ -699,12 +699,12 @@ object QualityPreference {
         private set
 
     /** Light playback: H.264 only, at most 1080p and 30 fps, so a weak phone plays without heating up or stalling the rest. */
-    var light by mutableStateOf(false)
+    var light by mutableStateOf(true)
         private set
 
     fun updateLight(on: Boolean) {
         light = on
-        prefs?.edit()?.putBoolean("light_playback", on)?.apply()
+        prefs?.edit()?.putBoolean("light_playback2", on)?.apply()
     }
 
     val videoQualityDisplay: String
@@ -727,7 +727,8 @@ object QualityPreference {
         shortsQualityMode = PlaybackQualityMode.fromKey(prefs?.getString(KEY_SHORTS_MODE, "AUTO"))
         specificVideoHeight = prefs?.getInt(KEY_SPECIFIC_VIDEO, 0)?.takeIf { it > 0 }
         specificShortsHeight = prefs?.getInt(KEY_SPECIFIC_SHORTS, 0)?.takeIf { it > 0 }
-        light = prefs?.getBoolean("light_playback", false) ?: false
+        // on by default: H.264 (the lightest decode every phone has in hardware), so playback does not stutter; the newer codecs when it is turned off
+        light = prefs?.getBoolean("light_playback2", true) ?: true
     }
 
     fun set(value: Int?, preferHdr: Boolean = hdr) {
