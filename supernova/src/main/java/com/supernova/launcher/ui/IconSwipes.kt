@@ -67,6 +67,17 @@ object IconSwipes {
         return DIRS.minByOrNull { (_, d) -> val e = abs(((a - d) % 360 + 540) % 360 - 180); e }?.first
     }
 
+    /**
+     * The bound direction a move goes (null when none is bound that way or it is shorter than [min]): its own of the eight, or,
+     * where only its side is bound (a flick a little off straight up for an icon with just a swipe up), that side.
+     */
+    fun boundDir(dx: Float, dyUp: Float, min: Float, binds: Map<String, *>): String? {
+        val d = dirOf(dx, dyUp, min) ?: return null
+        if (d in binds) return d
+        val side = if (abs(dyUp) >= abs(dx)) (if (dyUp > 0) "u" else "d") else (if (dx > 0) "r" else "l")
+        return side.takeIf { it in binds }
+    }
+
     /** The picture of what a swipe runs: the app's or shortcut's own icon, the launcher action's tile, or a link mark. */
     fun iconFor(c: Context, viewModel: LauncherViewModel, target: String): Drawable? {
         com.supernova.launcher.gesture.ActionShortcut.decode(target)?.let { b ->

@@ -5043,9 +5043,9 @@ class LauncherActivity :
             showFolderPopup(anchor, it)
         }
         adapter.attachSwipe = { tile, member ->
-            attachIconSwipe(tile, member, openFolder = openInPlace) {
+            attachIconSwipe(tile, member, openFolder = openInPlace, inFolder = {
                 if (viewModel.state.value.prefs.folderCloseOnLaunch) popup?.dismiss()
-            }
+            })
             bindOpenFolderAction(tile, member, openInPlace)
         }
         folderAdapter = adapter
@@ -5283,6 +5283,22 @@ class LauncherActivity :
         }
         adapter.decorateIcon = { icon, member ->
             itemIcons.withBadge(icon, member)
+        }
+        // Its apps' and inner folders' swipes, as in the drawer list: kept by
+        // the drawer key of the app or folder a tile stands for (#229).
+        fun swipeKeyOf(member: LauncherItem): String? =
+            held[member.id]?.let { com.supernova.launcher.ui.IconSwipes.folderKey(it.id) }
+                ?: member.toLaunchableApp()?.let { com.supernova.launcher.ui.IconSwipes.drawerKey(it.userSerial, it.packageName, it.className) }
+        adapter.swipeKey = { member -> swipeKeyOf(member) ?: member.id }
+        adapter.attachSwipe = { tile, member ->
+            swipeKeyOf(member)?.let { key ->
+                val binds = com.supernova.launcher.ui.IconSwipes.extra(this, key)
+                if (binds.isNotEmpty()) {
+                    attachIconSwipe(tile, member, bindsOverride = binds, inFolder = {
+                        if (viewModel.state.value.prefs.folderCloseOnLaunch) popup?.dismiss()
+                    })
+                }
+            }
         }
         val heldIcons = HashMap<String, android.graphics.drawable.Drawable>()
         adapter.shortcutIcon = { member ->
@@ -5830,17 +5846,21 @@ class LauncherActivity :
     // launch).
     // `openFolder` opens a swipe-to-open folder inside an open folder, which
     // replaces that folder's card instead of opening from the tile.
+    // `bindsOverride`: swipes kept elsewhere than on the item (a drawer
+    // folder's tiles are transient items; their swipes are kept by the
+    // drawer key of the app or folder they stand for).
     private fun attachIconSwipe(
         view: View,
         item: LauncherItem,
         openFolder: ((LauncherItem) -> Unit)? = null,
+        bindsOverride: Map<String, com.supernova.launcher.ui.IconSwipes.Bind>? = null,
         inFolder: (() -> Unit)? = null
     ) {
         // A swipe-to-open folder's swipe up is its own: it opens the folder,
         // whatever swipe-up action it still holds.
         val opensOnSwipe = item.itemType == ItemType.FOLDER && item.swipeToOpen
         // Pulse: eight directions; the diagonals count with their side of up / down for the home detector
-        val binds = com.supernova.launcher.ui.IconSwipes.of(this, item)
+        val binds = bindsOverride ?: com.supernova.launcher.ui.IconSwipes.of(this, item)
         val claimsUp = opensOnSwipe || binds.keys.any { it == "u" || it == "ul" || it == "ur" }
         val claimsDown = binds.keys.any { it == "d" || it == "dl" || it == "dr" }
         val claimsSide = binds.keys.any { it.length == 2 || it == "l" || it == "r" }
