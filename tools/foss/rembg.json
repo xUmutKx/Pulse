@@ -1,0 +1,14 @@
+{
+  "name": "rembg (u2netp model, downloaded)",
+  "repo": "https://github.com/danielgatis/rembg",
+  "license": "Apache-2.0",
+  "kind": "reference",
+  "pulse": [
+    "app/src/main/java/com/umutk/pulse/extras/studio/BgRemove.kt"
+  ],
+  "base": "not recorded",
+  "notes": [
+    "Pulse's own code following this project's method, design or data format; nothing to merge."
+  ],
+  "track": "tags"
+}

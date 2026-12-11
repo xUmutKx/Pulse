@@ -1,0 +1,32 @@
+{
+  "name": "Lucid Alarm",
+  "repo": "https://github.com/DarkAspect1/Lucid-Alarm",
+  "license": "GPL-3.0-only",
+  "kind": "port",
+  "pulse": [
+    "app/src/main/java/com/umutk/pulse/extras/lucid/"
+  ],
+  "base": "v1.0.0",
+  "track": "tags",
+  "map": [
+    [
+      "app/src/main/kotlin/com/lucid/alarm",
+      "app/src/main/java/com/umutk/pulse/extras/lucid"
+    ]
+  ],
+  "rewrite": [
+    [
+      "com.lucid.alarm",
+      "com.umutk.pulse.extras.lucid"
+    ]
+  ],
+  "new_files": "report",
+  "watch": [
+    "app/build.gradle.kts"
+  ],
+  "notes": [
+    "Alarms are kept in a JSON file instead of Room (data/AppDatabase.kt).",
+    "Shown in Pulse's own tool window (LucidEntry.kt) instead of Lucid's activity.",
+    "2026-12-11: 1.5.1 held back. A trial merge left 21 files with conflicts (about 80 blocks) and 25 new upstream files; Pulse's clock is built around the 1.0.0 code."
+  ]
+}

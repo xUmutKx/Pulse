@@ -1,0 +1,15 @@
+{
+  "name": "WM Keyboard",
+  "repo": "https://github.com/wasi-master/wmkeyboard",
+  "license": "MIT",
+  "kind": "port",
+  "pulse": [
+    "app/src/main/java/com/umutk/pulse/extras/keyboard/KeystrokeTiming.kt",
+    "app/src/main/java/com/umutk/pulse/extras/keyboard/KbTools.kt"
+  ],
+  "base": "not recorded",
+  "notes": [
+    "Two files, rewritten into Pulse's keyboard; compare by hand."
+  ],
+  "track": "tags"
+}

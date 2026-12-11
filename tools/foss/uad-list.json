@@ -1,0 +1,14 @@
+{
+  "name": "Universal Android Debloater list",
+  "repo": "https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation",
+  "license": "GPL-3.0-only",
+  "kind": "data",
+  "pulse": [
+    "app/src/main/assets/debloat/uad_lists.json"
+  ],
+  "base": "not recorded",
+  "track": "head",
+  "notes": [
+    "The debloater downloads the newest list at run time; the bundled copy is only the offline fallback."
+  ]
+}

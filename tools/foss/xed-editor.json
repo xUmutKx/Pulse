@@ -1,0 +1,14 @@
+{
+  "name": "Xed-Editor (TextMate grammars and themes)",
+  "repo": "https://github.com/Xed-Editor/Xed-Editor",
+  "license": "GPL-3.0-only",
+  "kind": "data",
+  "pulse": [
+    "app/src/main/assets/textmate/"
+  ],
+  "base": "not recorded",
+  "notes": [
+    "Grammars come from VS Code and its extensions, each under its own licence."
+  ],
+  "track": "tags"
+}

@@ -1,0 +1,12 @@
+{
+  "name": "TextGrab",
+  "repo": "https://github.com/AhmetCanArslan/TextGrab",
+  "license": "MIT",
+  "kind": "port",
+  "pulse": [
+    "app/src/main/java/com/umutk/pulse/extras/cts/ocr/",
+    "app/src/main/java/com/umutk/pulse/extras/cts/utils/InstantOcr.kt"
+  ],
+  "base": "not recorded",
+  "track": "tags"
+}
