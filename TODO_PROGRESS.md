@@ -66,7 +66,7 @@ Rule from the user: no build until the work is done. Then one build after VoxelC
 - [x] Toolkit: Quick Settings tiles for the tools that had none (meal menu, performance, system overview, screen test, resolution, chance games), Fluent icons
 - [x] Weather: "waiting for your location" → the chosen place after 5 s (Toolkit sky tools and the Weather app: last fix, else first saved city)
 - [x] Screen rotation lock: hold → auto mode; taps go round 0→90→180→270→Auto, never stuck at 0°
-- [ ] Meal menu collapsed by default (today's row only)
+- [x] Meal menu collapsed by default (today's row only), chevron opens address, days, notify
 - [ ] Office side menu; LSPosed blackout opens Pulse's home page
 - [ ] Pulse functions to replace One UI Home (edge panel etc.)
 - [ ] GitHub issues: bugs

@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -659,7 +660,17 @@ private fun SchoolMenuTool() {
             Spacer(Modifier.width(10.dp))
             Text(school, color = T.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         }
-        PCard {
+        // folded at first: only today's menu shows; the chevron opens the page address, the other days and the notification times
+        var expanded by remember { mutableStateOf(ctx.getSharedPreferences("meal_menu", Context.MODE_PRIVATE).getBoolean("expanded", false)) }
+        val showAll = expanded || days.isEmpty()
+        if (days.isNotEmpty()) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(T.radius)).clickable {
+            expanded = !expanded; ctx.getSharedPreferences("meal_menu", Context.MODE_PRIVATE).edit().putBoolean("expanded", expanded).apply()
+        }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (expanded) tr("All days", "Tüm günler") else tr("Today", "Bugün"), color = T.sub, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            val turn by androidx.compose.animation.core.animateFloatAsState(if (expanded) 180f else 0f, label = "mealFold")
+            Box(Modifier.graphicsLayer { rotationZ = turn }) { PIcon("down", T.sub, 20.dp) }
+        }
+        if (showAll) PCard {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PIcon("globe", T.sub, 20.dp)
                 PField(url, { url = it }, tr("Menu page address", "Menü sayfasının adresi"), Modifier.weight(1f), onDone = { go() })
@@ -667,8 +678,9 @@ private fun SchoolMenuTool() {
             }
             if (failed) Text(tr("No menu found on this page", "Bu sayfada menü bulunamadı"), color = T.sub, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
         }
-        val day = days.firstOrNull { it.key == pick } ?: MealMenu.dayNow(ctx, days)
-        if (days.count { it.key.isNotEmpty() } > 1) MiniCal(days.map { it.key }.filter { it.isNotEmpty() }.toSet(), day?.key) { pick = it }
+        val day = (if (showAll) days.firstOrNull { it.key == pick } else null) ?: MealMenu.dayNow(ctx, days)
+        if (!showAll) Unit
+        else if (days.count { it.key.isNotEmpty() } > 1) MiniCal(days.map { it.key }.filter { it.isNotEmpty() }.toSet(), day?.key) { pick = it }
         else if (days.size > 1) LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(days, key = { it.key + it.label }) { d ->
                 val on = d === day
@@ -690,7 +702,7 @@ private fun SchoolMenuTool() {
             }
             day.dishes.forEach { d -> DishRow(d) }
         }
-        PCard {
+        if (showAll) PCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 PIcon("bell", T.sub, 20.dp); Spacer(Modifier.width(10.dp))
                 Text(tr("Notify", "Bildir"), color = T.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
