@@ -1121,7 +1121,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                 }
                 sortUi()
             }
-        } else Row(verticalAlignment = Alignment.CenterVertically) {
+        } else Row(Modifier.then(if (colHead && sel.isEmpty()) Modifier.height(0.dp).clipToBounds() else Modifier), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(36.dp).clickable { drawer = true }, contentAlignment = Alignment.Center) { ExGlyph(Icons.Outlined.Menu, "menu", T.text, 24.dp) }
             // files picked: their buttons take the rest of this row (the path bar under it stays as it is)
             if (sel.isNotEmpty() && arcFile == null) Box(Modifier.weight(1f).padding(start = 4.dp)) { selBar() } else {
@@ -1194,7 +1194,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         val columnsNow = exColumnsFit() && FilesPrefs.columns && !recentView && arcFile == null && resultsFor == null && !searchOpen && query.isBlank()
         if (columnsNow) ExColumnsPane(dir, top, showHidden, onGo = { go(it) }, onOpen = { openFile(it) }, onList = { FilesPrefs.columns = false; FilesPrefs.save(ctx) }, onMenu = { drawer = true }, filter = filtNow, onFilter = { sortMenu = true },
             sel = sel, onToggle = { f -> sel = if (f.path in sel) sel - f.path else sel + f.path },
-            onSelect = { f -> sel = sel + f.path }, onMore = { ovf = true }, onBack = { val p = File(here).parentFile; if (here != top.path && p != null) go(p.path) else { FilesPrefs.columns = false; FilesPrefs.save(ctx) } })
+            onSelect = { f -> sel = sel + f.path }, onMore = { ovf = true }, onSearch = { fsPage = true }, onBack = { val p = File(here).parentFile; if (here != top.path && p != null) go(p.path) else { FilesPrefs.columns = false; FilesPrefs.save(ctx) } })
         else Column(Modifier.fillMaxSize().graphicsLayer { alpha = 0.35f + 0.65f * folderIn.value; translationX = (1f - folderIn.value) * 28.dp.toPx() }.onGloballyPositioned { ExScroll.viewTop = it.positionInRoot().y }.nestedScroll(pullConn).verticalScroll(exScroll).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         // the bookmarked folders as a row of chips above the list: off by default (it took room at the top; they are in the menu), a setting turns it on
         if (FilesPrefs.barMarks && bookmarks.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

@@ -12,6 +12,7 @@ object FilesGlass { var on by mutableStateOf(false) }
 /** "Pulse Files": the same app opened straight on the Files page, with its own launcher entry and task (see MainActivity.handleShare). */
 class FilesActivity : MainActivity() {
     private var glass = false
+    private var lastOrient = 0
 
     // the look is process-wide (the photo / office viewers run Cfg.load and reset it): put the Files look back, now and on every resume
     fun applyLook() {
@@ -54,6 +55,7 @@ class FilesActivity : MainActivity() {
     // opaque theme (manifest) by default: a translucent launch window can open "behind" on some launchers; only the glass looks switch to the see-through one
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         alive++
+        lastOrient = resources.configuration.orientation
         FilesLook.load(this)
         if (FilesLook.theme == "win11") setTheme(R.style.Theme_Pulse_Files_Glass)
         super.onCreate(savedInstanceState)
@@ -90,6 +92,11 @@ class FilesActivity : MainActivity() {
         val decor = window.decorView
         runCatching { window.setLayout(android.view.WindowManager.LayoutParams.MATCH_PARENT, android.view.WindowManager.LayoutParams.MATCH_PARENT) }
         decor.requestLayout()
+        // turned between upright and sideways (also when another app forced the turn): the page is built again for the new shape. The size check below missed
+        // the case where the window had the new size but the page kept the old layout (half of it drawn); the folder, scroll and look are kept (saved state).
+        val o = newConfig.orientation
+        if (lastOrient != 0 && o != lastOrient) { lastOrient = o; decor.postDelayed({ if (!isFinishing && !isDestroyed) recreate() }, 120); return }
+        lastOrient = o
         decor.postDelayed({
             if (isFinishing || isDestroyed) return@postDelayed
             val content = findViewById<android.view.View>(android.R.id.content) ?: return@postDelayed

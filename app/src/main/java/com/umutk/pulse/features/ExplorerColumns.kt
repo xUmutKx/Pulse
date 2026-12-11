@@ -62,7 +62,7 @@ internal fun ExColumnsPane(
     dir: File, top: File, showHidden: Boolean,
     onGo: (String) -> Unit, onOpen: (File) -> Unit, onList: () -> Unit, onMenu: () -> Unit,
     filter: String = "all", onFilter: () -> Unit = {},
-    onSelect: (File) -> Unit = {}, onMore: () -> Unit = {}, onBack: () -> Unit = {},
+    onSelect: (File) -> Unit = {}, onMore: () -> Unit = {}, onBack: () -> Unit = {}, onSearch: () -> Unit = {},
     sel: Set<String> = emptySet(), onToggle: (File) -> Unit = {},
 ) {
     val narrow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 900
@@ -81,6 +81,8 @@ internal fun ExColumnsPane(
     Column(Modifier.fillMaxSize()) {
         // the way to here, as one pill; each part opens that folder
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            // the places drawer and the search live in this row (no separate top row above it: the height is kept for the files)
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable { onMenu() }, contentAlignment = Alignment.Center) { PIcon("menu", T.text, 22.dp) }
             // back: up one folder, at the top back to the list view
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable { onBack() }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 22.dp) }
             Row(Modifier.weight(1f).clip(RoundedCornerShape(50)).background(T.panel).horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -94,6 +96,7 @@ internal fun ExColumnsPane(
             // the filter and sort options, at the right as in the list view; lit while a filter is on
             val small = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp < 600
             val ic = if (small) 18.dp else 24.dp; val hit = if (small) 34.dp else 42.dp
+            Box(Modifier.size(hit).clickable { onSearch() }, contentAlignment = Alignment.Center) { PIcon("search", T.text, ic) }
             Box(Modifier.size(hit).clickable { onFilter() }, contentAlignment = Alignment.Center) { PIcon("filter", if (filter != "all") Look.accent else T.text, ic) }
             var viewMenu by remember { mutableStateOf(false) }
             Box {
@@ -189,7 +192,9 @@ private fun ExColumn(folder: File, showHidden: Boolean, filter: String, mark: St
 /** The right column: a picture of the picked file (when it is one), its title, size, dates and place, and the buttons. */
 @Composable
 private fun ExDetails(ctx: Context, f: File, onOpen: (File) -> Unit) {
-    val thumb by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, f.path) {
+    // the same picture the list shows (photos, videos, PDF and Office pages, APK icons, album art …), and a plain decode when list pictures are off
+    val shared = if (f.isFile) exThumb(f) else null
+    val decoded by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, f.path) {
         value = withContext(Dispatchers.IO) {
             val ext = f.extension.lowercase()
             if (f.isFile && ext in setOf("jpg", "jpeg", "png", "webp", "gif", "bmp"))
@@ -197,8 +202,9 @@ private fun ExDetails(ctx: Context, f: File, onOpen: (File) -> Unit) {
             else null
         }
     }
-    if (thumb != null) androidx.compose.foundation.Image(thumb!!, f.name, Modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
-    else Box(Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(12.dp)).background(T.panel), contentAlignment = Alignment.Center) { PIcon(if (f.isDirectory) "folder" else "document", Look.accent, 44.dp) }
+    val thumb = shared ?: decoded
+    if (thumb != null) androidx.compose.foundation.Image(thumb, f.name, Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(12.dp)).background(T.panel), contentScale = ContentScale.Fit)
+    else Box(Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(12.dp)).background(T.panel), contentAlignment = Alignment.Center) { PIcon(if (f.isDirectory) "folder" else exKindIcon(f), Look.accent, 44.dp) }
     Text(f.name, color = T.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
     if (f.isFile) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -222,4 +228,14 @@ private fun ExDetails(ctx: Context, f: File, onOpen: (File) -> Unit) {
     if (f.isFile) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
         Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).background(T.panel).clickable { exHandOver(ctx, f, false) }, contentAlignment = Alignment.Center) { PIcon("gridView", T.text, 20.dp) }
     }
+}
+
+/** A type icon for a file without a picture (instead of one plain page for every kind). */
+internal fun exKindIcon(f: File): String = when (f.extension.lowercase()) {
+    "mp3", "flac", "ogg", "m4a", "wav", "opus", "aac" -> "music"
+    "mp4", "mkv", "webm", "avi", "mov", "3gp" -> "video"
+    "jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "heif" -> "image"
+    "zip", "rar", "7z", "tar", "gz", "xz" -> "archive"
+    "apk", "xapk", "apks" -> "apps"
+    else -> "document"
 }
