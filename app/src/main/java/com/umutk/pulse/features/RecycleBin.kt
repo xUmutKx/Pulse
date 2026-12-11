@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.items
+import kotlinx.coroutines.launch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -74,7 +76,8 @@ object RecycleBin {
         val now = System.currentTimeMillis()
         val (old, keep) = all.partition { now - trashedAt(it) > KEEP_MS }
         old.forEach { runCatching { it.deleteRecursively() } }
-        if (old.isNotEmpty()) old.forEach { forget(it.name) }
+        // one write of the record for all of them (one write per file made a full bin crawl)
+        if (old.isNotEmpty()) forget(old.map { it.name }.toSet())
         return keep.sortedByDescending { trashedAt(it) }
     }
 
@@ -91,10 +94,13 @@ object RecycleBin {
     /** Deletes a trashed file for good and drops its record. */
     fun deleteForever(f: File) { f.deleteRecursively(); forget(f.name) }
 
-    fun empty() { items().forEach { it.deleteRecursively() }; origins().delete() }
+    /** Deletes everything in the bin; call off the main thread (a big bin takes a while and froze the page when it ran on it). */
+    fun empty() { dir().listFiles()?.filter { it.name != ".origins" }?.forEach { runCatching { it.deleteRecursively() } }; origins().delete() }
 
-    private fun forget(name: String) {
-        val left = map().filterKeys { it != name }
+    private fun forget(name: String) = forget(setOf(name))
+
+    private fun forget(names: Set<String>) {
+        val left = map().filterKeys { it !in names }
         runCatching { origins().writeText(left.entries.joinToString("") { "${it.key}\t${it.value}\n" }) }
     }
 }
@@ -108,15 +114,28 @@ fun RecycleBinPage() {
     val files by androidx.compose.runtime.produceState<List<File>?>(null, refresh) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { RecycleBin.items() } }
     val origin by androidx.compose.runtime.produceState(emptyMap<String, String>(), refresh) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { RecycleBin.map() } }
     // an opaque page: opened as a desktop window of the Windows launcher it showed the wallpaper through its rows
-    Column(Modifier.fillMaxSize().background(T.bg).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        val list = files.orEmpty()
-        PHead(com.umutk.pulse.tr("Recycle bin", "Geri dönüşüm kutusu"), com.umutk.pulse.tr("${list.size} items · kept 30 days", "${list.size} öğe · 30 gün saklanır"), guide = "recycle")
-        if (list.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
-            PButton(com.umutk.pulse.tr("Empty now", "Şimdi boşalt"), danger = true) { RecycleBin.empty(); note = com.umutk.pulse.tr("Bin emptied", "Kutu boşaltıldı"); refresh++ }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    // deleting and restoring run off the main thread (emptying a full bin on it froze the app); the list refreshes when they finish
+    fun work(done: String? = null, job: () -> String?) {
+        if (busy) return
+        busy = true
+        scope.launch {
+            val msg = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { job() }.getOrNull() }
+            note = done ?: msg.orEmpty(); busy = false; refresh++
         }
-        if (note.isNotEmpty()) Text(note, color = T.sub, fontSize = 12.sp)
-        if (files != null && list.isEmpty()) Text(com.umutk.pulse.tr("The bin is empty.", "Kutu boş."), color = T.sub, fontSize = 13.sp)
-        list.forEach { f ->
+    }
+    // a lazy list: only the rows on screen are built (every row of a full bin was built at once and the page stuttered)
+    val list = files.orEmpty()
+    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize().background(T.bg).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item { PHead(com.umutk.pulse.tr("Recycle bin", "Geri dönüşüm kutusu"), com.umutk.pulse.tr("${list.size} items · kept 30 days", "${list.size} öğe · 30 gün saklanır"), guide = "recycle") }
+        if (list.isNotEmpty()) item { Row(verticalAlignment = Alignment.CenterVertically) {
+            PButton(if (busy) com.umutk.pulse.tr("Working…", "İşleniyor…") else com.umutk.pulse.tr("Empty now", "Şimdi boşalt"), danger = true) { work(com.umutk.pulse.tr("Bin emptied", "Kutu boşaltıldı")) { RecycleBin.empty(); null } }
+        } }
+        if (busy) item { androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth(), color = com.umutk.pulse.Look.accent) }
+        if (note.isNotEmpty()) item { Text(note, color = T.sub, fontSize = 12.sp) }
+        if (files != null && list.isEmpty()) item { Text(com.umutk.pulse.tr("The bin is empty.", "Kutu boş."), color = T.sub, fontSize = 13.sp) }
+        items(list, key = { it.name }) { f ->
             PCard(Modifier.fillMaxWidth().background(T.panel.copy(alpha = 1f), RoundedCornerShape(T.radius))) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     PIcon("delete", T.sub, 20.dp)
@@ -128,9 +147,9 @@ fun RecycleBinPage() {
                     }
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                    PButton(com.umutk.pulse.tr("Restore", "Geri yükle")) { note = RecycleBin.restore(f); refresh++ }
+                    PButton(com.umutk.pulse.tr("Restore", "Geri yükle")) { work { RecycleBin.restore(f) } }
                     Spacer(Modifier.width(8.dp))
-                    PButton(com.umutk.pulse.tr("Delete", "Sil"), danger = true) { RecycleBin.deleteForever(f); refresh++ }
+                    PButton(com.umutk.pulse.tr("Delete", "Sil"), danger = true) { work { RecycleBin.deleteForever(f); null } }
                 }
             }
         }
