@@ -17,7 +17,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.umutk.pulse.Look
@@ -240,7 +240,7 @@ private fun ansi(src: String, base: Color): androidx.compose.ui.text.AnnotatedSt
 }
 
 /** The neofetch card as the terminal prints it: ANSI colour codes around each run. */
-private fun neofetchOut(ctx: android.content.Context, windowsLook: String? = null): String = (if (windowsLook != null) NeofetchText.windowsLines(ctx, windowsLook) else NeofetchText.lines(ctx)).joinToString("\n") { line ->
+private fun neofetchOut(ctx: android.content.Context, windowsLook: String? = null, cols: Int = 0): String = (if (windowsLook != null) NeofetchText.windowsLines(ctx, windowsLook, cols) else NeofetchText.lines(ctx, cols)).joinToString("\n") { line ->
     line.joinToString("") { s ->
         val c = s.color
         if (c == null && !s.bold) s.text
@@ -274,6 +274,15 @@ fun TerminalPage(windows: Boolean = false) {
     val favs = remember { mutableStateListOf<String>().also { l -> l.addAll(tp.getString("favs", "").orEmpty().split('\n').filter { it.isNotBlank() }) } }
     LaunchedEffect(Unit) { if (termHistory.isEmpty()) termHistory.addAll(tp.getString("hist", "").orEmpty().split('\n').filter { it.isNotBlank() }.take(50)) }
     fun saveFavs() { tp.edit().putString("favs", favs.joinToString("\n")).apply() }
+    // the width of the output in characters (in the app's own monospace font at the chosen size): neofetch lays its card out to it, so no line wraps
+    var size by remember { mutableStateOf(12) }
+    var outW by remember { mutableIntStateOf(0) }
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    fun termCols(): Int {
+        if (outW <= 0) return 0
+        val w = measurer.measure("M".repeat(40), androidx.compose.ui.text.TextStyle(fontFamily = TermMono, fontSize = size.sp), softWrap = false).size.width / 40f
+        return if (w > 0f) (outW / w).toInt() - 1 else 0
+    }
     fun go() {
         // a keyboard that still put a capital first ("Neofetch", "Ls"): a known command is taken in lower case
         val c = cmd.trim().let { t ->
@@ -289,7 +298,7 @@ fun TerminalPage(windows: Boolean = false) {
         // adb, shizuku and the privileged tools (pm, am, settings ...) are answered by the terminal itself
         if (TermTools.handle(c, home)) { cmd = ""; return }
         // neofetch is part of the terminal, as if it were installed
-        if (c == "neofetch" || c.startsWith("neofetch ")) { TermSession.text += "$ $c\n" + neofetchOut(ctx, if (windows) com.umutk.pulse.T.id else null); cmd = ""; return }
+        if (c == "neofetch" || c.startsWith("neofetch ")) { TermSession.text += "$ $c\n" + neofetchOut(ctx, if (windows) com.umutk.pulse.T.id else null, termCols()); cmd = ""; return }
         if (c == "clear") { TermSession.text = ""; cmd = ""; return }
         // pkg / apt: Pulse's shell has no package store of its own; what the terminal answers itself is listed, the rest is said plainly
         // busybox is the one package there is: downloaded from Pulse's release and checked
@@ -310,7 +319,6 @@ fun TerminalPage(windows: Boolean = false) {
     // (also as its own app and inside Pulse, not only in a desktop window: the Windows 11 look is the see-through one)
     val glass = com.umutk.pulse.T.id == "win11"
     androidx.compose.runtime.DisposableEffect(deskWin, glass) { if (glass) deskWin?.glass = true; onDispose { if (glass) deskWin?.glass = false } }
-    var size by remember { mutableStateOf(12) }
     val shownText = TermSession.shown
     val coloured = remember(shownText) { ansi(shownText, fg) }
     var outputValue by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(coloured)) }
@@ -322,49 +330,49 @@ fun TerminalPage(windows: Boolean = false) {
         // the window's title line and its few buttons
         // (the buttons scroll sideways: with a large font or display size they went off the edge and pushed the title out)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("pulse@phone" + if (TermSession.asRoot) " (root)" else if (TermSession.asShizuku) " (shizuku)" else "", color = green, fontSize = 12.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f, fill = false).widthIn(max = 140.dp), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Text("pulse@phone" + if (TermSession.asRoot) " (root)" else if (TermSession.asShizuku) " (shizuku)" else "", color = green, fontSize = 12.sp, fontFamily = TermMono, modifier = Modifier.weight(1f, fill = false).widthIn(max = 140.dp), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
             // copy the whole output, paste into the command line, and the text size (the output itself can be selected by holding a word)
-            Text("copy", color = fg, fontSize = 13.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.clickable { cm.setPrimaryClip(android.content.ClipData.newPlainText("terminal", TermSession.shown)); android.widget.Toast.makeText(ctx, "Copied", android.widget.Toast.LENGTH_SHORT).show() }.padding(4.dp))
-            Text("paste", color = fg, fontSize = 13.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.clickable { cmd += cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(ctx)?.toString().orEmpty().replace('\n', ' ') }.padding(4.dp))
+            Text("copy", color = fg, fontSize = 13.sp, fontFamily = TermMono, modifier = Modifier.clickable { cm.setPrimaryClip(android.content.ClipData.newPlainText("terminal", TermSession.shown)); android.widget.Toast.makeText(ctx, "Copied", android.widget.Toast.LENGTH_SHORT).show() }.padding(4.dp))
+            Text("paste", color = fg, fontSize = 13.sp, fontFamily = TermMono, modifier = Modifier.clickable { cmd += cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(ctx)?.toString().orEmpty().replace('\n', ' ') }.padding(4.dp))
             Box(Modifier.size(28.dp).clickable {
                 outputValue = outputValue.copy(selection = androidx.compose.ui.text.TextRange(0, coloured.length))
             }, contentAlignment = Alignment.Center) {
                 PIcon("selectAll", fg, 18.dp)
             }
-            Text("A-", color = fg, fontSize = 13.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.clickable { size = (size - 1).coerceAtLeast(8) }.padding(4.dp))
-            Text("A+", color = fg, fontSize = 13.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.clickable { size = (size + 1).coerceAtMost(24) }.padding(4.dp))
-            Text("^C", color = fg, fontSize = 13.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.clickable { TermSession.interrupt() }.padding(4.dp))
-            Text("clear", color = fg, fontSize = 13.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.clickable { TermSession.text = "" }.padding(4.dp))
-            if (com.umutk.pulse.BuildConfig.ROOT_ALLOWED && Shell.shizuku == 2) Text(if (TermSession.asShizuku) "sh" else "shz", color = fg, fontSize = 13.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.clickable { TermSession.start(TermSession.cwd.ifEmpty { home }, false, !TermSession.asShizuku) }.padding(4.dp))
-            if (Shell.root == true) Text(if (TermSession.asRoot) "sh" else "su", color = fg, fontSize = 13.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.clickable { TermSession.start(TermSession.cwd.ifEmpty { home }, !TermSession.asRoot) }.padding(4.dp))
+            Text("A-", color = fg, fontSize = 13.sp, fontFamily = TermMono, modifier = Modifier.clickable { size = (size - 1).coerceAtLeast(8) }.padding(4.dp))
+            Text("A+", color = fg, fontSize = 13.sp, fontFamily = TermMono, modifier = Modifier.clickable { size = (size + 1).coerceAtMost(24) }.padding(4.dp))
+            Text("^C", color = fg, fontSize = 13.sp, fontFamily = TermMono, modifier = Modifier.clickable { TermSession.interrupt() }.padding(4.dp))
+            Text("clear", color = fg, fontSize = 13.sp, fontFamily = TermMono, modifier = Modifier.clickable { TermSession.text = "" }.padding(4.dp))
+            if (com.umutk.pulse.BuildConfig.ROOT_ALLOWED && Shell.shizuku == 2) Text(if (TermSession.asShizuku) "sh" else "shz", color = fg, fontSize = 13.sp, fontFamily = TermMono, modifier = Modifier.clickable { TermSession.start(TermSession.cwd.ifEmpty { home }, false, !TermSession.asShizuku) }.padding(4.dp))
+            if (Shell.root == true) Text(if (TermSession.asRoot) "sh" else "su", color = fg, fontSize = 13.sp, fontFamily = TermMono, modifier = Modifier.clickable { TermSession.start(TermSession.cwd.ifEmpty { home }, !TermSession.asRoot) }.padding(4.dp))
             }
         }
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(top = 6.dp)) {
+        Column(Modifier.weight(1f).fillMaxWidth().onSizeChanged { outW = it.width }.verticalScroll(scroll).padding(top = 6.dp)) {
             androidx.compose.foundation.text.BasicTextField(
                 value = outputValue,
                 onValueChange = { outputValue = it },
                 readOnly = true,
-                textStyle = androidx.compose.ui.text.TextStyle(color = fg, fontSize = size.sp, fontFamily = FontFamily.Monospace, lineHeight = (size + 3).sp),
+                textStyle = androidx.compose.ui.text.TextStyle(color = fg, fontSize = size.sp, fontFamily = TermMono, lineHeight = (size + 3).sp),
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(fg),
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        Text(TermSession.cwd, color = Color(0xFF729FCF), fontSize = 11.sp, fontFamily = FontFamily.Monospace, maxLines = 1)
+        Text(TermSession.cwd, color = Color(0xFF729FCF), fontSize = 11.sp, fontFamily = TermMono, maxLines = 1)
         // with nothing typed the favourites are on offer; typing offers the favourites, the history and the usual commands that start the same (a tap puts it in the line; hold a favourite to drop it)
         val sugg = if (cmd.isBlank()) favs.toList() else (favs + termHistory + TERM_COMMON).distinct().filter { it.startsWith(cmd, true) && !it.equals(cmd, true) }.take(8)
         if (sugg.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             sugg.forEach { sg ->
-                Text((if (sg in favs) "\u2605 " else "") + sg, color = fg, fontSize = 12.sp, fontFamily = FontFamily.Monospace, maxLines = 1,
+                Text((if (sg in favs) "\u2605 " else "") + sg, color = fg, fontSize = 12.sp, fontFamily = TermMono, maxLines = 1,
                     modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0x33FFFFFF))
                         .pointerInput(sg) { detectTapGestures(onLongPress = { if (sg in favs) { favs.remove(sg); saveFavs() } }, onTap = { cmd = sg }) }
                         .padding(horizontal = 10.dp, vertical = 5.dp))
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("$ ", color = green, fontSize = 14.sp, fontFamily = FontFamily.Monospace)
+            Text("$ ", color = green, fontSize = 14.sp, fontFamily = TermMono)
             androidx.compose.foundation.text.BasicTextField(cmd, { cmd = it }, singleLine = true,
-                textStyle = androidx.compose.ui.text.TextStyle(color = fg, fontSize = 14.sp, fontFamily = FontFamily.Monospace), cursorBrush = androidx.compose.ui.graphics.SolidColor(green),
+                textStyle = androidx.compose.ui.text.TextStyle(color = fg, fontSize = 14.sp, fontFamily = TermMono), cursorBrush = androidx.compose.ui.graphics.SolidColor(green),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.None, imeAction = androidx.compose.ui.text.input.ImeAction.Go, autoCorrect = false, keyboardType = androidx.compose.ui.text.input.KeyboardType.Ascii),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onGo = { go() }), modifier = Modifier.weight(1f))
             // the star keeps this command as a favourite (or takes it away)
