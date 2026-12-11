@@ -1503,7 +1503,9 @@ fun FilesSettings() {
             run { var take by remember { mutableStateOf(PickerTakeover.on(ctx)) }
                 val sc = androidx.compose.runtime.rememberCoroutineScope()
                 var why by remember { mutableStateOf("") }
-                SwRow(tr("Replace the system file picker (root)", "Sistem dosya seçicisinin yerine geç (root)"), "folder", take, why.ifEmpty { null }) { v ->
+                // the phone's picker stays off while this is on: it is turned back on here, before Pulse is removed
+                SwRow(tr("Replace the system file picker (root)", "Sistem dosya seçicisinin yerine geç (root)"), "folder", take,
+                    why.ifEmpty { if (take) tr("Turn off before removing Pulse", "Pulse'u kaldırmadan önce kapat") else null }) { v ->
                     sc.launch { val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.umutk.pulse.files.root.RootFs.ensureChecked(); PickerTakeover.set(ctx, v) }; why = r; if (r.isEmpty()) take = v }
                 } }
             SwRow(tr("Size, type and cleanup icons in the header", "Başlıkta boyut, tür ve temizlik simgeleri"), "disk", fp.analysis) { fp.analysis = it }
