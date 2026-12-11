@@ -40611,7 +40611,10 @@ const Voxel={
   const fill=(x0,y0,z0,x1,y1,z1,t)=>{for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)for(let z=z0;z<=z1;z++)this.set(x,y,z,t)};
   const flat=(x0,z0,x1,z1,y)=>{for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++){for(let yy=1;yy<y;yy++)if(!this.get(x,yy,z)||this.B[this.get(x,yy,z)]?.liquid)this.set(x,yy,z,2);this.set(x,y,z,this._vGround||1);for(let yy=y+1;yy<this.SH;yy++)this.set(x,yy,z,0);hm[x+z*S]=y}};
   const STY={oak:[4,6,20,6,4],spruce:[51,50,50,51,50],stone:[36,12,36,12,6],brick:[4,20,20,6,4],sand:[41,41,42,41,6],cherry:[220,222,222,6,222],pumpkin:[224,1001,226,224,1001],dark:[224,226,226,50,226]};
-  const house=(x0,z0,y,w,d,door,st,role)=>{if(this._vst)st=this._vst;const M=STY[st||"oak"];fill(x0,y,z0,x0+w-1,y,z0+d-1,this._vBase||12);
+  /* a house stands on ground: under it and a ring one block round it the gaps (air, water, plants) are filled with dirt down to solid land, the ring topped with grass */
+  const found=(x0,z0,y,w,d)=>{const soft=t=>!t||this.B[t]?.liquid||this.B[t]?.cross||this.B[t]?.plant;for(let x=x0-1;x<=x0+w;x++)for(let z=z0-1;z<=z0+d;z++){if(this.dim!=='o'&&(x<1||z<1||x>=S-1||z>=S-1))continue;
+    const ring=x<x0||z<z0||x>=x0+w||z>=z0+d;for(let yy=y-1;yy>0&&y-yy<14;yy--){if(!soft(this.get(x,yy,z)))break;this.set(x,yy,z,2)}if(ring){if(soft(this.get(x,y,z))&&!this.get(x,y+1,z))this.set(x,y,z,this._vGround||1);else if(this.get(x,y-1,z)===2&&!this.get(x,y,z))this.set(x,y-1,z,this._vGround||1)}}};
+  const house=(x0,z0,y,w,d,door,st,role)=>{if(this._vst)st=this._vst;const M=STY[st||"oak"];found(x0,z0,y,w,d);fill(x0,y,z0,x0+w-1,y,z0+d-1,this._vBase||12);
    const two=w>=6&&d>=6&&!role&&Math.random()<.55,H=two?6:3,base=this._vBase||(st==="sand"?41:12),RF=this._vRF||pick(this._roofs||[50,226,20]);
    for(let yy=y+1;yy<=y+H;yy++)for(let x=x0;x<x0+w;x++)for(let z=z0;z<z0+d;z++){const edge=x===x0||x===x0+w-1||z===z0||z===z0+d-1;if(!edge){this.set(x,yy,z,two&&yy===y+4?M[1]===M[0]?6:(st==="stone"?6:M[1]):0);continue}
     const corner=(x===x0||x===x0+w-1)&&(z===z0||z===z0+d-1),post=corner||((x-x0)%3===0&&(z===z0||z===z0+d-1))||((z-z0)%3===0&&(x===x0||x===x0+w-1)),win=(yy===y+2||yy===y+5)&&!post;
