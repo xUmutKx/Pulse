@@ -1657,8 +1657,10 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 if (tb != word.toString()) { c.finishComposingText(); word.clear(); peak = null; touchPts.clear(); target = null }
             }
             editAt = SystemClock.uptimeMillis()
-            if (word.isEmpty()) rhythm.reset()
+            if (word.isEmpty()) { rhythm.reset(); autoApos = false }
             rhythm.onKeystroke(SystemClock.uptimeMillis())
+            // an apostrophe typed by hand after the one put in on its own: the automatic one goes, the hand's one stays (never two)
+            if (ch == '\'' && autoApos) { val i = word.indexOf('\''); if (i >= 0) word.deleteCharAt(i); autoApos = false }
             word.append(ch)
             target = null
             // the touch model: where this letter was touched, and the finger's drift from the key's centre is learned
@@ -2601,8 +2603,9 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                     takeClip(false)
                     scope.launch(Dispatchers.IO) {
                         val copied = runCatching { clipboard?.primaryClip?.getItemAt(0)?.text?.toString()?.trim() }.getOrNull().orEmpty()
-                        val item = ClipStore.load(this@PulseKeyboardService).firstOrNull { it.image == null && ClipStore.sameText(it.text, copied) && !it.pinned } ?: return@launch
-                        val l = ClipStore.togglePin(this@PulseKeyboardService, item.id)
+                        val item = ClipStore.load(this@PulseKeyboardService).firstOrNull { it.image == null && ClipStore.sameText(it.text, copied) } ?: return@launch
+                        // a continuation of a pinned text already took that item's place (still pinned): it is not unpinned here
+                        val l = if (item.pinned) ClipStore.load(this@PulseKeyboardService) else ClipStore.togglePin(this@PulseKeyboardService, item.id)
                         withContext(Dispatchers.Main) { st.clipItems = l; android.widget.Toast.makeText(this@PulseKeyboardService, com.umutk.pulse.tr("Copied and pinned", "Kopyalandı ve sabitlendi"), android.widget.Toast.LENGTH_SHORT).show() }
                     }
                 }, 350L)
@@ -3216,8 +3219,10 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     }
 
     /** Turkish endings on a name take the apostrophe as the word is typed: Adana + da is Adana'da, Pelin + den is Pelin'den. */
+    private var autoApos = false
     private fun apostropheAfterName(c: android.view.inputmethod.InputConnection) {
-        if (word.indexOf('\'') >= 0) return
+        // an apostrophe put in on its own is placed again as the word grows: Hat'a + y + ı is Hatay'ı, not Hat'ayı (the longest name wins)
+        if (word.indexOf('\'') >= 0) { if (!autoApos) return; val i = word.indexOf('\''); word.deleteCharAt(i); autoApos = false }
         val w = word.toString().lowercase(lang.locale)
         // a place with its head word, after a space: Ağrı Dağı'na, Van Gölü'ne, Ege Denizi'nden (the apostrophe goes after the head word)
         val before = c.getTextBeforeCursor(word.length + 1, 0)?.toString().orEmpty()
@@ -3227,7 +3232,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 val rest = w.substring(h.length)
                 if (rest.isNotEmpty() && rest.length <= 4 && rest in TR_ENDINGS) {
                     word.setLength(0); word.append(h.substring(0, 1).uppercase(lang.locale)).append(h.substring(1)).append('\'').append(rest)
-                    return
+                    autoApos = true; return
                 }
             }
         }
@@ -3238,7 +3243,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             if (stem in KeyboardDictionary.properNouns && stem !in KeyboardDictionary.commonNames && rest in TR_ENDINGS) {
                 val cap = stem.substring(0, 1).uppercase(lang.locale) + stem.substring(1)
                 word.setLength(0); word.append(cap).append('\'').append(rest)
-                return
+                autoApos = true; return
             }
         }
     }

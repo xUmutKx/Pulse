@@ -142,7 +142,8 @@ object ClipStore {
         val gone = items.filter { it.image == null }.filter { old ->
             // spaces and line breaks are not counted (a text written on and copied again often has one more or one less)
             val o = squash(old.text)
-            if (old.pinned) return@filter o == n
+            // a pinned text written on and copied again (the new one starts with it): the pinned item is brought up to date, never a second one
+            if (old.pinned) return@filter o == n || (o.length >= 4 && o.length < n.length && n.startsWith(o))
             o == n || (KeyboardPrefs.mergeClipPrefixes && o.length >= 4 && o.length < n.length &&
                 (n.startsWith(o) || (now - old.time < 10 * 60_000L && n.contains(o)))) ||
                 // a new version of the same text (edited and copied again within 10 minutes): it takes the old one's place instead of a fourth and fifth copy
