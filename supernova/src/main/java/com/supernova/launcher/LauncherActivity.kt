@@ -3596,9 +3596,10 @@ class LauncherActivity :
         val rect = android.graphics.RectF(bounds).apply { offset(-root[0].toFloat(), -root[1].toFloat()) }
         if (style == LaunchAnimation.CIRCLE) {
             val color = viewModel.appCatalog().dominantColorOf(snapshot) ?: android.graphics.Color.WHITE
-            launchPrelude.circle(rect.centerX(), rect.centerY(), color, Animations.duration(prefs, CIRCLE_FILL_MS)) {
-                if (!launch(bounds, launchOptions(style, anchor))) launchPrelude.clear()
-            }
+            // Pulse: the app is asked for at once and fades in over the
+            // circle as it grows, instead of after it has filled the screen.
+            if (!launch(bounds, launchOptions(style, anchor))) return
+            launchPrelude.circle(rect.centerX(), rect.centerY(), color, Animations.duration(prefs, CIRCLE_FILL_MS), alreadyLaunched = true) {}
         } else {
             // A search result's press ripple would stay behind as a gray
             // tile where the lifted icon was.
@@ -6339,7 +6340,7 @@ class LauncherActivity :
         // The band at the bottom where one-handed mode's swipe can start.
         private const val ONE_HANDED_ZONE_DP = 80f
         // How long the Circle takes to fill the screen before the app opens.
-        private const val CIRCLE_FILL_MS = 280L
+        private const val CIRCLE_FILL_MS = 160L
         // How long a folder member action waits for its change to be saved.
         private const val FOLDER_SAVE_WAIT_MS = 1_000L
         private const val PAGE_REBIND_WAIT_MS = 100L

@@ -6,7 +6,7 @@
     android:shareInterpolator="false"
     android:zAdjustment="top">
     <scale
-        android:duration="240"
+        android:duration="170"
         android:fillAfter="true"
         android:fillBefore="true"
         android:fillEnabled="true"
@@ -15,16 +15,16 @@
         android:interpolator="@android:interpolator/decelerate_quint"
         android:pivotX="50%p"
         android:pivotY="50%p"
-        android:startOffset="300"
+        android:startOffset="0"
         android:toXScale="1"
         android:toYScale="1" />
     <alpha
-        android:duration="300"
+        android:duration="140"
         android:fillAfter="true"
         android:fillBefore="true"
         android:fillEnabled="true"
         android:fromAlpha="0"
         android:interpolator="@android:interpolator/decelerate_quad"
-        android:startOffset="300"
+        android:startOffset="0"
         android:toAlpha="1" />
 </set>
