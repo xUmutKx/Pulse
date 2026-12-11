@@ -106,6 +106,7 @@ object Backdrop {
     var area by mutableStateOf(floatArrayOf(0f, 0f, 0f, 0f))
 
     fun load(c: Context) {
+        sizeFor(c)
         val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         mode = p.getString("backdrop", "off") ?: "off"
         launcherDark = p.getBoolean("backdrop_launcher_dark", false)
@@ -125,6 +126,7 @@ object Backdrop {
 
     /** Saves the choice and renders the blurred picture; call off the main thread. */
     fun set(c: Context, m: String, uri: Uri? = null) {
+        sizeFor(c)
         val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         // the launcher's glass starts with the launcher's own blur amount, until the blur slider is moved (then that amount stays)
         if (m == "launcher" && !p.contains("backdrop_blur2")) runCatching { com.umutk.pulse.extras.launcher.LauncherPrefs.load(c); blur = com.umutk.pulse.extras.launcher.LauncherPrefs.blurAmt.toFloat().coerceIn(0f, MAX_BLUR) }
@@ -179,7 +181,7 @@ object Backdrop {
         } catch (e: SecurityException) { needsAccess = true; null } catch (t: Throwable) { null }
     }
 
-    /** At most [MAX] px on the long side, as a software bitmap. */
+    /** At most MAX px on the long side, as a software bitmap. */
     private fun fit(b: Bitmap): Bitmap {
         val k = minOf(1f, MAX.toFloat() / maxOf(b.width, b.height))
         if (k >= 1f && b.config == Bitmap.Config.ARGB_8888) return b
@@ -190,7 +192,12 @@ object Backdrop {
         return out
     }
 
-    private const val MAX = 1280
+    /**
+     * Longest side the picture is kept at: the screen's own long side (between 1280 and 2880 px), so a picture fills the screen sharp.
+     * It was a fixed 1280 px, which a 2400 px tall phone stretched to about twice its size: the picture looked soft and low quality.
+     */
+    @Volatile private var MAX = 1280
+    private fun sizeFor(c: Context) { val m = c.resources.displayMetrics; MAX = maxOf(m.widthPixels, m.heightPixels).coerceIn(1280, 2880) }
 
     private fun decodeRes(c: Context, id: Int): Bitmap? {
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -220,7 +227,7 @@ object Backdrop {
         else -> if (mode.startsWith("pack")) mode.removePrefix("pack").toIntOrNull()?.let { i -> decodeRes(c, PACK[(i - 1).coerceIn(0, PACK.size - 1)]) } else null
     }
 
-    /** The sharp picture: at most 1280 px on its long side, never decoded full size. */
+    /** The sharp picture: at most the screen's long side (MAX), never decoded full size. */
     private fun render(c: Context): ImageBitmap? {
         val b = source(c) ?: return null
         val k = minOf(1f, MAX.toFloat() / maxOf(b.width, b.height))
@@ -232,7 +239,7 @@ object Backdrop {
         return out.asImageBitmap()
     }
 
-    /** Pre-renders the blur: the picture is shrunk (1280 / (1 + blur/2) px wide) and drawn back up with bilinear filtering, which is the blur. Call off the main thread. */
+    /** Pre-renders the blur: the picture is shrunk (its width / (1 + blur/2)) and drawn back up with bilinear filtering, which is the blur. Call off the main thread. */
     @Synchronized
     fun rebuildBlur() {
         val img = image
@@ -244,9 +251,8 @@ object Backdrop {
         val h = (b.height * target.toFloat() / b.width).toInt().coerceAtLeast(1)
         val fin = Bitmap.createScaledBitmap(b, target, h, true)
         if (made && fin !== b) b.recycle()
-        val small = fin.copy(Bitmap.Config.RGB_565, false)
-        if (small !== fin) fin.recycle()
-        blurred = small.asImageBitmap()
+        // kept in full colour: the 16-bit copy it used to be showed bands across soft gradients
+        blurred = fin.asImageBitmap()
         // the composables still drawing the old one finish their frame first; it is dropped to the GC, not recycled
     }
 
