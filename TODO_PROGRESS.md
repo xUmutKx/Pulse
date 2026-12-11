@@ -93,3 +93,14 @@ Build 1 (48718635515) failed: Supernova homeClosed (fixed). Build 2 + Kotlin che
 - [x] Notes: live styled writing field (marks hidden), Samsung Notes feel (no code copied)
 - [~] One UI Home removal: Pulse has navbar, edge panel, launcher; removing the package itself is done on the device
 - [ ] Games: terrain research (index.html + luanti), MC 3x3 crafting + recipe book, village foundations, textures for new blocks, infinite chunks in other dimensions, iso tap-to-move, hand rework, Drift3D world, stress toys, mini-game merge
+
+## 9. Round 2.4.5
+- [x] Two headphones: per-source output (music / video / YTX) or same on all, Device manager > Sound (needs device test)
+- [x] Village lights: street lantern block (not wool)
+- [x] Voxel isometric = dungeon fighting mode: steep close camera, zoom (setting + vertical drag), stick screen-relative, tap to walk/strike, roof cutaway, best sword to hand, foe packs, one-tap switch button
+- [x] Block info box: hidden in isometric, setting to turn off; arm with items on by default
+- [x] Recipe book: own panel left of the grid, red slots, ghost pieces
+- [x] Villages: biome ground (no grass in desert), sandstone desert villages, roof per house, 1-wide side streets, trees cleared from plots; warm peaks keep biome
+- [x] Hand further in + fail shake
+- [x] Standalone Photos/Contacts/Calendar/YTX: LSPosed alias removed (2.4.4 build failure)
+- [ ] Hand: more animations; Drift3D world; stress toys; mini-game consolidation; terrain research (uploaded index.html, luanti)
