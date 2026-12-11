@@ -307,18 +307,39 @@ private fun SignalPage() {
 @Composable
 private fun DevicesPage() {
     val ctx = LocalContext.current
-    var list by remember { mutableStateOf<List<String>?>(null) }
+    var list by remember { mutableStateOf<List<NetDevices.Dev>?>(null) }
     val scope = rememberCoroutineScope()
-    fun scan() { list = null; scope.launch { list = withContext(Dispatchers.IO) { NetPolicy.scanList(ctx) } } }
+    fun scan() { list = null; scope.launch { list = withContext(Dispatchers.IO) { NetDevices.scan(ctx) } } }
     LaunchedEffect(Unit) { scan() }
     PCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(tr("Who is here", "Kimler burada"), color = T.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             PButton(tr("Scan again", "Yeniden tara"), compact = true) { scan() }
         }
-        Text(list?.let { tr("${it.size} devices answered", "${it.size} cihaz cevap verdi") } ?: tr("Asking every address…", "Her adres soruluyor…"), color = T.sub, fontSize = 13.sp)
+        Text(list?.let { tr("${it.size} devices", "${it.size} cihaz") } ?: tr("Scanning…", "Taranıyor…"), color = T.sub, fontSize = 13.sp)
     }
-    list?.forEach { ip -> PCard { Text(ip, color = T.text, fontSize = 14.sp, fontFamily = FontFamily.Monospace) } }
+    list?.forEach { d ->
+        PCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val ic = when {
+                    d.router -> "wifi"
+                    d.kind.contains("iPhone") || d.kind.contains("iPad") || d.kind == tr("Phone", "Telefon") -> "phone"
+                    d.kind == tr("Printer", "Yazıcı") -> "print"
+                    d.kind == tr("TV / media", "TV / medya") || d.kind == tr("Camera", "Kamera") -> "video"
+                    d.kind == tr("Computer", "Bilgisayar") || d.kind == "Mac" -> "cpu"
+                    else -> "globe"
+                }
+                com.umutk.pulse.PIcon(ic, Look.accent, 26.dp)
+                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                    Text(d.name ?: d.kind, color = T.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text(listOfNotNull(d.kind.takeIf { d.name != null }, d.model).joinToString(" · ").ifEmpty { d.ip }, color = T.sub, fontSize = 12.sp, maxLines = 2)
+                }
+                if (d.ms >= 0) Text("${d.ms} ms", color = T.sub, fontSize = 12.sp)
+            }
+            Text(d.ip + (d.mac?.let { "  ·  $it" } ?: ""), color = T.text, fontSize = 13.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(top = 6.dp))
+            if (d.ports.isNotEmpty()) Text(tr("Open: ", "Açık: ") + d.ports.joinToString(", "), color = T.sub, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+        }
+    }
 }
 
 @Composable
