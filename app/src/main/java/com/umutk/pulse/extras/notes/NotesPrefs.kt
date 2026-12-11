@@ -79,6 +79,11 @@ object NotesPrefs {
     fun paper(c: Context): Paper = papers.firstOrNull { it.id == sp(c).getString("paper", "auto") } ?: papers[0]
     fun setPaper(c: Context, id: String) = sp(c).edit().putString("paper", id).apply()
 
+    /** The lines printed on the paper, as in a notebook: none, ruled, squared or dotted (they scroll with the note and its ink). */
+    val patterns = listOf(Triple("none", "None", "Yok"), Triple("lines", "Ruled", "Çizgili"), Triple("grid", "Squared", "Kareli"), Triple("dots", "Dotted", "Noktalı"))
+    fun pattern(c: Context): String = sp(c).getString("pattern", "none") ?: "none"
+    fun setPattern(c: Context, id: String) = sp(c).edit().putString("pattern", id).apply()
+
     /** Keeps the screen out of screenshots and recents. */
     fun secure(c: Context) = sp(c).getBoolean("secure", false)
     fun setSecure(c: Context, on: Boolean) = sp(c).edit().putBoolean("secure", on).apply()

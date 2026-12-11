@@ -66,14 +66,17 @@ object Shell {
      * 2 nsenter into PID 1's mount namespace. Output includes stderr.
      */
     fun runRoot(cmd: String, mode: Int = 0): String = if (!BuildConfig.ROOT_ALLOWED) "" else exec {
-        ProcessBuilder(when (mode) {
-            1 -> listOf("su", "--mount-master", "-c", cmd)
-            2 -> listOf("su", "-c", "nsenter -t 1 -m -- sh -c " + q(cmd))
-            3 -> listOf("su", "-M", "-c", cmd)                                  // Magisk short form of --mount-master
-            4 -> listOf("su", "-c", "nsenter --mount=/proc/1/ns/mnt -- sh -c " + q(cmd))
-            5 -> listOf("su", "0", "sh", "-c", cmd)                             // su <uid> <cmd> form (some KernelSU/old su builds)
-            else -> listOf("su", "-c", cmd)
-        }).redirectErrorStream(true).start().also { runCatching { it.outputStream.close() } }
+        ProcessBuilder(rootCommand(cmd, mode)).redirectErrorStream(true).start().also { runCatching { it.outputStream.close() } }
+    }
+
+    /** The su command line of one root mount view (see [runRoot]); for callers that read raw bytes rather than text. */
+    fun rootCommand(cmd: String, mode: Int = 0): List<String> = when (mode) {
+        1 -> listOf("su", "--mount-master", "-c", cmd)
+        2 -> listOf("su", "-c", "nsenter -t 1 -m -- sh -c " + q(cmd))
+        3 -> listOf("su", "-M", "-c", cmd)                                  // Magisk short form of --mount-master
+        4 -> listOf("su", "-c", "nsenter --mount=/proc/1/ns/mnt -- sh -c " + q(cmd))
+        5 -> listOf("su", "0", "sh", "-c", cmd)                             // su <uid> <cmd> form (some KernelSU/old su builds)
+        else -> listOf("su", "-c", cmd)
     }
 
     const val ROOT_MODES = 6
