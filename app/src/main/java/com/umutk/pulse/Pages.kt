@@ -510,9 +510,9 @@ fun SettingsPage() {
                             PSlider(com.umutk.pulse.features.Backdrop.blur / 40f, { com.umutk.pulse.features.Backdrop.blur = it * 40f }, 0f..1f) {
                                 Thread { com.umutk.pulse.features.Backdrop.saveBlur(ctx.applicationContext) }.start()
                             }
-                            Text("${tr("See-through", "Şeffaflık")} ${Opt.glass}%", color = T.sub, fontSize = 12.sp)
-                            PSlider(Opt.glass / 70f, { Opt.glass = (it * 70f).toInt() }, 0f..1f) { Opt.save(ctx) }
                         }
+                        Text("${tr("See-through", "Şeffaflık")} ${Opt.glass}%", color = T.sub, fontSize = 12.sp)
+                        PSlider(Opt.glass / 70f, { Opt.glass = (it * 70f).toInt() }, 0f..1f) { Opt.save(ctx) }
                     }
                     // every icon group shows its styles at once: one tap picks a style
                     com.umutk.pulse.extras.ui.PeekSection(tr("Icons (Windows 11)", "İkonlar (Windows 11)")) {

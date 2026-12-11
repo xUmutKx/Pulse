@@ -352,6 +352,8 @@ private fun Root() = LookHost(transparent = FilesGlass.on) { th ->
             val shown = com.umutk.pulse.features.Backdrop.blurred ?: pic
             androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) { with(com.umutk.pulse.features.Backdrop) { drawBackdrop(shown) } }
             Box(Modifier.fillMaxSize().background(com.umutk.pulse.micaTint().copy(alpha = .04f)))
+            // the see-through setting also covers the page: 70% shows the picture fully, 0% hides it under the look's background
+            Box(Modifier.fillMaxSize().background(th.bg.copy(alpha = ((70 - com.umutk.pulse.Opt.glass.coerceIn(0, 70)) / 100f))))
         }
         val wctx = androidx.compose.ui.platform.LocalContext.current
         com.umutk.pulse.TabletLayout.load(wctx)
@@ -441,6 +443,8 @@ private fun FilesRoot() = LookHost(transparent = FilesGlass.on) { th ->
             val shown = com.umutk.pulse.features.Backdrop.blurred ?: pic
             androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) { with(com.umutk.pulse.features.Backdrop) { drawBackdrop(shown) } }
             Box(Modifier.fillMaxSize().background(com.umutk.pulse.micaTint().copy(alpha = .04f)))
+            // the see-through setting also covers the page: 70% shows the picture fully, 0% hides it under the look's background
+            Box(Modifier.fillMaxSize().background(th.bg.copy(alpha = ((70 - com.umutk.pulse.Opt.glass.coerceIn(0, 70)) / 100f))))
         }
         androidx.compose.runtime.CompositionLocalProvider(LocalOpenTool provides { sub = it }) {
             // below the status bar and the clock, so the back arrow and title stay reachable
