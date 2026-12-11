@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
@@ -66,36 +67,36 @@ private class CompRow(val name: String, val exported: Boolean)
 private class ActionRow(val action: String, val component: String)
 
 /** A plain-language function the app can perform, with the icon that stands for it. */
-private data class Fn(val label: String, val icon: ImageVector)
+private data class Fn(val label: String, val icon: String)
 
-private val FN_OTHER = Fn("Other actions", Icons.Filled.Extension)
+private val FN_OTHER = Fn("Other actions", "apps")
 
 // Matched against the action string in order, first hit wins. Keep "SENDTO" above "SEND".
 private val FN_RULES: List<Pair<String, Fn>> = listOf(
-    "SENDTO" to Fn("Messages", Icons.Filled.Message),
-    "SMS" to Fn("Messages", Icons.Filled.Message),
-    "VIEW" to Fn("Opens links or files", Icons.Filled.OpenInNew),
-    "SEND" to Fn("Shares content", Icons.Filled.Share),
-    "CAPTURE" to Fn("Camera", Icons.Filled.CameraAlt),
-    "CALL" to Fn("Phone calls", Icons.Filled.Call),
-    "DIAL" to Fn("Phone calls", Icons.Filled.Call),
-    "PICK" to Fn("Picks files", Icons.Filled.FolderOpen),
-    "GET_CONTENT" to Fn("Picks files", Icons.Filled.FolderOpen),
-    "OPEN_DOCUMENT" to Fn("Picks files", Icons.Filled.FolderOpen),
-    "BOOT" to Fn("Starts at boot", Icons.Filled.RestartAlt),
-    "ALARM" to Fn("Alarms", Icons.Filled.Alarm),
-    "BLUETOOTH" to Fn("Bluetooth", Icons.Filled.Bluetooth),
-    "LOCATION" to Fn("Location", Icons.Filled.LocationOn),
-    "WIFI" to Fn("Network", Icons.Filled.Wifi),
-    "CONNECTIVITY" to Fn("Network", Icons.Filled.Wifi),
-    "PACKAGE" to Fn("App install and removal", Icons.Filled.Apps),
-    "SCREEN" to Fn("Screen events", Icons.Filled.PhoneAndroid),
-    "USER_PRESENT" to Fn("Screen events", Icons.Filled.PhoneAndroid),
-    "BATTERY" to Fn("Battery events", Icons.Filled.BatteryFull),
-    "VOICE" to Fn("Voice", Icons.Filled.Mic),
-    "ASSIST" to Fn("Voice", Icons.Filled.Mic),
-    "NOTIFICATION" to Fn("Notifications", Icons.Filled.Notifications),
-    "SEARCH" to Fn("Search", Icons.Filled.Search),
+    "SENDTO" to Fn("Messages", "messages"),
+    "SMS" to Fn("Messages", "messages"),
+    "VIEW" to Fn("Opens links or files", "open"),
+    "SEND" to Fn("Shares content", "share"),
+    "CAPTURE" to Fn("Camera", "image"),
+    "CALL" to Fn("Phone calls", "phone"),
+    "DIAL" to Fn("Phone calls", "phone"),
+    "PICK" to Fn("Picks files", "openFolder"),
+    "GET_CONTENT" to Fn("Picks files", "openFolder"),
+    "OPEN_DOCUMENT" to Fn("Picks files", "openFolder"),
+    "BOOT" to Fn("Starts at boot", "power"),
+    "ALARM" to Fn("Alarms", "clock"),
+    "BLUETOOTH" to Fn("Bluetooth", "wifi"),
+    "LOCATION" to Fn("Location", "compass"),
+    "WIFI" to Fn("Network", "wifi"),
+    "CONNECTIVITY" to Fn("Network", "wifi"),
+    "PACKAGE" to Fn("App install and removal", "apps"),
+    "SCREEN" to Fn("Screen events", "phone"),
+    "USER_PRESENT" to Fn("Screen events", "phone"),
+    "BATTERY" to Fn("Battery events", "batteryFull"),
+    "VOICE" to Fn("Voice", "voice"),
+    "ASSIST" to Fn("Voice", "voice"),
+    "NOTIFICATION" to Fn("Notifications", "notifications"),
+    "SEARCH" to Fn("Search", "search"),
 )
 
 private fun fnFor(action: String): Fn =
@@ -261,6 +262,10 @@ fun AppDetailsScreen(pkg: String, onBack: () -> Unit) {
     var error by remember(pkg) { mutableStateOf<String?>(null) }
     var note by remember(pkg) { mutableStateOf("") }
     var confirmUninstall by remember(pkg) { mutableStateOf(false) }
+    // the sections fold away (only the links are open at first); one search filters them all
+    var open by androidx.compose.runtime.saveable.rememberSaveable(pkg) { mutableStateOf(setOf("links")) }
+    var q by remember(pkg) { mutableStateOf("") }
+    val links by androidx.compose.runtime.produceState(emptyList<Pair<String, Boolean>>(), pkg) { value = withContext(Dispatchers.IO) { appLinks(ctx, pkg) } }
 
     LaunchedEffect(pkg) {
         withContext(Dispatchers.IO) { runCatching { loadDetails(ctx, pkg) } }
@@ -345,30 +350,64 @@ fun AppDetailsScreen(pkg: String, onBack: () -> Unit) {
         }
 
         if (d != null) {
-            section("Functions (${d.functions.size})", Icons.Filled.Bolt)
-            if (d.functions.isEmpty() && d.actionsNote == null) item { Text("None declared", color = T.sub, fontSize = 12.sp) }
-            items(d.functions, key = { "fn|" + it.first.label }) { (fn, n) ->
-                IconCard(fn.icon, fn.label, "$n intent action" + if (n == 1) "" else "s", bold = true)
+            // the app's links (the web addresses it opens): open by default, with a button to the system's own page for them
+            if (links.isNotEmpty() || android.os.Build.VERSION.SDK_INT >= 31) {
+                section(tr("Links", "Linkler") + " (${links.size})", "link", "links" in open) { open = if ("links" in open) open - "links" else open + "links" }
+                if ("links" in open) {
+                    items(links, key = { "ln|" + it.first }) { (host, ok) -> IconCard("globe", host, if (ok) tr("Opens in the app", "Uygulamada açılır") else tr("Opens in the browser", "Tarayıcıda açılır")) }
+                    item {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            PButton(tr("See", "Gör"), compact = true) {
+                                runCatching { ctx.startActivity(Intent(if (android.os.Build.VERSION.SDK_INT >= 31) Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS else Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                            }
+                        }
+                    }
+                }
+            }
+            // one search for the functions, activities, services, receivers, actions and permissions below
+            item {
+                Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    com.umutk.pulse.PField(q, { q = it }, tr("Search", "Ara"), Modifier.weight(1f))
+                    if (q.isNotEmpty()) Box(Modifier.padding(start = 6.dp).size(36.dp).clickable { q = "" }, contentAlignment = Alignment.Center) { com.umutk.pulse.extras.gamehub.FluentIcon("close", T.sub, 18.dp) }
+                }
+            }
+            fun hit(vararg t: String) = q.isBlank() || t.any { it.contains(q, true) }
+            // a search opens every section that has something to show
+            fun isOpen(k: String) = k in open || q.isNotBlank()
+            fun toggle(k: String) { open = if (k in open) open - k else open + k }
+            val fns = d.functions.filter { hit(it.first.label) }
+            section("Functions (${fns.size})", "bolt", isOpen("fn")) { toggle("fn") }
+            if (isOpen("fn")) {
+                if (fns.isEmpty() && d.actionsNote == null) item { Text("None declared", color = T.sub, fontSize = 12.sp) }
+                items(fns, key = { "fn|" + it.first.label }) { (fn, n) -> IconCard(fn.icon, fn.label, "$n intent action" + if (n == 1) "" else "s", bold = true) }
+            }
+            val acts = d.activities.filter { hit(it.name) }
+            section("Activities (${acts.size})", "open", isOpen("act")) { toggle("act") }
+            if (isOpen("act")) components(acts, "open", onPin = { c -> pinShortcut(ctx, pkg, c.name, null, c.name.substringAfterLast('.')).let { note = it } }) { runComp(it.name, null) }
+            val svcs = d.services.filter { hit(it.name) }
+            section("Services (${svcs.size})", "services", isOpen("svc")) { toggle("svc") }
+            if (isOpen("svc")) components(svcs, "services") { runComp(it.name, null) }
+            val recs = d.receivers.filter { hit(it.name) }
+            section("Receivers (${recs.size})", "sensors", isOpen("rec")) { toggle("rec") }
+            if (isOpen("rec")) components(recs, "sensors") { runComp(it.name, null) }
+
+            val acs = d.actions.filter { hit(it.action, it.component) }
+            section("Intent actions (${acs.size})", "share", isOpen("ia")) { toggle("ia") }
+            if (isOpen("ia")) {
+                if (d.actionsNote != null) item { Text(d.actionsNote, color = T.sub, fontSize = 12.sp) }
+                else if (acs.isEmpty()) item { Text("None declared", color = T.sub, fontSize = 12.sp) }
+                items(acs, key = { it.action + "|" + it.component }) { a ->
+                    val activity = d.activities.any { it.name == a.component }
+                    IconCard(fnFor(a.action).icon, a.action, a.component, onClick = { runComp(a.component, a.action) },
+                        onPin = if (activity) ({ note = pinShortcut(ctx, pkg, a.component, a.action, a.action.substringAfterLast('.').lowercase().replaceFirstChar { it.uppercase() }) }) else null)
+                }
             }
 
-            section("Activities (${d.activities.size})", Icons.Filled.Web)
-            components(d.activities, Icons.Filled.Web) { runComp(it.name, null) }
-            section("Services (${d.services.size})", Icons.Filled.Build)
-            components(d.services, Icons.Filled.Build) { runComp(it.name, null) }
-            section("Receivers (${d.receivers.size})", Icons.Filled.Sensors)
-            components(d.receivers, Icons.Filled.Sensors) { runComp(it.name, null) }
-
-            section("Intent actions (${d.actions.size})", Icons.Filled.Share)
-            if (d.actionsNote != null) item { Text(d.actionsNote, color = T.sub, fontSize = 12.sp) }
-            else if (d.actions.isEmpty()) item { Text("None declared", color = T.sub, fontSize = 12.sp) }
-            items(d.actions, key = { it.action + "|" + it.component }) { a ->
-                IconCard(fnFor(a.action).icon, a.action, a.component, onClick = { runComp(a.component, a.action) })
-            }
-
-            section("Permissions (${d.permissions.size})", Icons.Filled.Lock)
-            if (d.permissions.isEmpty()) item { Text("None requested", color = T.sub, fontSize = 12.sp) }
-            items(d.permissions, key = { "perm|$it" }) { p ->
-                IconCard(Icons.Filled.Lock, p.substringAfterLast('.'), p)
+            val perms = d.permissions.filter { hit(it) }
+            section("Permissions (${perms.size})", "lock", isOpen("perm")) { toggle("perm") }
+            if (isOpen("perm")) {
+                if (perms.isEmpty()) item { Text("None requested", color = T.sub, fontSize = 12.sp) }
+                items(perms, key = { "perm|$it" }) { p -> IconCard("lock", p.substringAfterLast('.'), p) }
             }
         }
     }
@@ -393,32 +432,59 @@ fun AppDetailsScreen(pkg: String, onBack: () -> Unit) {
 }
 
 @Composable
-private fun IconCard(icon: ImageVector, title: String, subtitle: String, bold: Boolean = false, onClick: (() -> Unit)? = null) {
+private fun IconCard(icon: String, title: String, subtitle: String, bold: Boolean = false, onClick: (() -> Unit)? = null, onPin: (() -> Unit)? = null) {
     PCard(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, Modifier.size(20.dp), Look.accent)
+            com.umutk.pulse.extras.gamehub.FluentIcon(icon, Look.accent, 20.dp)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(title, color = T.text, fontSize = 13.sp, fontWeight = if (bold) FontWeight.SemiBold else null)
                 Text(subtitle, color = T.sub, fontSize = 11.sp)
             }
+            // put on the home screen as a shortcut (as a shortcut maker does)
+            if (onPin != null) Box(Modifier.size(36.dp).clickable(onClick = onPin), contentAlignment = Alignment.Center) { com.umutk.pulse.extras.gamehub.FluentIcon("home", T.sub, 18.dp) }
         }
     }
 }
 
-private fun LazyListScope.section(title: String, icon: ImageVector) {
-    item {
-        Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, Modifier.size(16.dp), Look.accent)
+private fun LazyListScope.section(title: String, icon: String, expanded: Boolean, onToggle: () -> Unit) {
+    item(key = "sec|$title".substringBefore(" (")) {
+        Row(Modifier.fillMaxWidth().padding(top = 10.dp).clickable(onClick = onToggle).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            com.umutk.pulse.extras.gamehub.FluentIcon(icon, Look.accent, 16.dp)
             Spacer(Modifier.width(6.dp))
-            Text(title.uppercase(), color = Look.accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(title.uppercase(), color = Look.accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Box(Modifier.graphicsLayer { rotationZ = if (expanded) 180f else 0f }) { com.umutk.pulse.extras.gamehub.FluentIcon("chevron", T.sub, 16.dp) }
         }
     }
 }
 
-private fun LazyListScope.components(list: List<CompRow>, icon: ImageVector, onRun: (CompRow) -> Unit) {
+private fun LazyListScope.components(list: List<CompRow>, icon: String, onPin: ((CompRow) -> Unit)? = null, onRun: (CompRow) -> Unit) {
     if (list.isEmpty()) item { Text("None declared", color = T.sub, fontSize = 12.sp) }
     items(list, key = { "c|" + it.name }) { c ->
-        IconCard(icon, c.name.substringAfterLast('.'), c.name + (if (c.exported) " · exported" else " · not exported"), onClick = { onRun(c) })
+        IconCard(icon, c.name.substringAfterLast('.'), c.name + (if (c.exported) " · exported" else " · not exported"), onClick = { onRun(c) }, onPin = onPin?.let { f -> { f(c) } })
     }
 }
+
+/** The web addresses [pkg] says it opens, each with whether it opens them now (Android 12+: the system's domain verification). */
+private fun appLinks(ctx: Context, pkg: String): List<Pair<String, Boolean>> = runCatching {
+    if (android.os.Build.VERSION.SDK_INT < 31) return emptyList()
+    val m = ctx.getSystemService(android.content.pm.verify.domain.DomainVerificationManager::class.java) ?: return emptyList()
+    val st = m.getDomainVerificationUserState(pkg) ?: return emptyList()
+    st.hostToStateMap.map { (h, v) -> h to (v != android.content.pm.verify.domain.DomainVerificationUserState.DOMAIN_STATE_NONE) }.sortedBy { it.first }
+}.getOrDefault(emptyList())
+
+/** Puts an activity (with an action, if one is given) on the home screen as a shortcut; returns what to tell the person. */
+private fun pinShortcut(ctx: Context, pkg: String, component: String, action: String?, label: String): String = runCatching {
+    val sm = ctx.getSystemService(android.content.pm.ShortcutManager::class.java)
+    if (sm == null || !sm.isRequestPinShortcutSupported) return tr("The home screen does not take shortcuts", "Ana ekran kısayol kabul etmiyor")
+    val intent = Intent(action ?: Intent.ACTION_MAIN).setComponent(android.content.ComponentName(pkg, component)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    val icon = runCatching {
+        val d = ctx.packageManager.getApplicationIcon(pkg)
+        val b = android.graphics.Bitmap.createBitmap(192, 192, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(b); d.setBounds(0, 0, 192, 192); d.draw(c)
+        android.graphics.drawable.Icon.createWithBitmap(b)
+    }.getOrElse { android.graphics.drawable.Icon.createWithResource(ctx, android.R.drawable.sym_def_app_icon) }
+    val info = android.content.pm.ShortcutInfo.Builder(ctx, "am:$pkg/$component/${action.orEmpty()}").setShortLabel(label.take(24)).setIcon(icon).setIntent(intent).build()
+    sm.requestPinShortcut(info, null)
+    tr("Shortcut sent to the home screen", "Kısayol ana ekrana gönderildi")
+}.getOrElse { tr("Could not add it: ", "Eklenemedi: ") + (it.message ?: it.javaClass.simpleName) }

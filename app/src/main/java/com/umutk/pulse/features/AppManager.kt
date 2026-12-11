@@ -262,6 +262,15 @@ private object AmKept {
         hidePulse = sp.getBoolean("am_hide", false)
     }
 
+    /** Kept between visits only while "Keep filter" is on; otherwise every visit starts from the plain list. */
+    var pin = false
+    fun enter(ctx: Context) {
+        load(ctx)
+        pin = ctx.getSharedPreferences("p", Context.MODE_PRIVATE).getBoolean("am_pin", false)
+        if (!pin) { show = AmShow.ALL; source = AmSource.ANY; sort = AmSort.NAME; asc = true; showSystem = true; showDisabled = true; hidePulse = false }
+    }
+    fun setPin(ctx: Context, on: Boolean) { pin = on; ctx.getSharedPreferences("p", Context.MODE_PRIVATE).edit().putBoolean("am_pin", on).apply() }
+
     fun save(ctx: Context) {
         ctx.getSharedPreferences("p", Context.MODE_PRIVATE).edit()
             .putString("am_show", show.name).putString("am_source", source.name).putString("am_sort", sort.name)
@@ -273,7 +282,7 @@ private object AmKept {
 @Composable
 private fun AmRowItem(icon: String, label: String, onClick: () -> Unit, trailing: @Composable () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        PIcon(icon, T.sub, 20.dp)
+        AmIc(icon, T.sub, 20.dp)
         Spacer(Modifier.width(12.dp))
         Text(label, color = T.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
         trailing()
@@ -289,8 +298,10 @@ private fun AmSection(title: String) {
 @Composable
 fun AppManagerScreen(onOpen: (String) -> Unit) {
     val ctx = LocalContext.current
-    val listState = rememberKeptListState("appmanager")
-    AmKept.load(ctx)
+    // every visit starts at the top of the list
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    remember { AmKept.enter(ctx); 0 }
+    var pinFilter by remember { mutableStateOf(AmKept.pin) }
     var rows by remember { mutableStateOf(AmKept.rows) }
     // the search box starts empty every time the page is shown (coming back from an app's page clears it)
     var query by remember { mutableStateOf("") }
@@ -353,6 +364,7 @@ fun AppManagerScreen(onOpen: (String) -> Unit) {
                 AmRowItem("disk", tr("Show system apps", "Sistem uygulamalarını göster"), { showSystem = !showSystem }) { PSwitch(showSystem, { showSystem = it }) }
                 AmRowItem("delete", tr("Show disabled", "Devre dışıları göster"), { showDisabled = !showDisabled }) { PSwitch(showDisabled, { showDisabled = it }) }
                 AmRowItem("view", tr("Hide Pulse", "Pulse'u gizle"), { hidePulse = !hidePulse }) { PSwitch(hidePulse, { hidePulse = it }) }
+                AmRowItem("pin", tr("Keep filter", "Filtreyi koru"), { pinFilter = !pinFilter; AmKept.setPin(ctx, pinFilter) }) { PSwitch(pinFilter, { pinFilter = it; AmKept.setPin(ctx, it) }) }
                 // Play Store links: Pulse takes them (root or Shizuku sets the system's "open supported links" for it)
                 var playLinks by remember { mutableStateOf(ctx.getSharedPreferences("am", android.content.Context.MODE_PRIVATE).getBoolean("playLinks", false)) }
                 val setPlay = { on: Boolean ->
@@ -371,13 +383,14 @@ fun AppManagerScreen(onOpen: (String) -> Unit) {
         dismissButton = { PButton(tr("Reset", "Sıfırla")) { reset() } },
     )
 
+    Box(Modifier.fillMaxSize()) {
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp), state = listState, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             PHead("App manager", if (rows == null) "Loading" else "${shown.size} / ${all.size}")
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 // one filter button: filter, sort and the order, all with icons, in a dialog
                 Box(Modifier.size(40.dp).clickable { filterOpen = true }, contentAlignment = Alignment.Center) {
-                    PIcon("filter", if (active) Look.accent else T.text, 22.dp)
+                    AmIc("filter", if (active) Look.accent else T.text, 22.dp)
                     if (active) Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(8.dp).clip(RoundedCornerShape(50)).background(Look.accent))
                 }
                 if (active) {
@@ -389,13 +402,13 @@ fun AppManagerScreen(onOpen: (String) -> Unit) {
                     Row(Modifier.weight(1f, fill = false).clickable { reset() }.padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(sum, color = T.sub, fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                         Spacer(Modifier.width(4.dp))
-                        PIcon("close", T.sub, 14.dp)
+                        AmIc("close", T.sub, 14.dp)
                     }
                 }
                 Spacer(Modifier.weight(1f))
                 // the one button on the right opens the debloater (Recommended and Advanced system apps)
                 Row(Modifier.border(1.dp, T.line, RoundedCornerShape(50)).clickable { debloat = true }.padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    PIcon("delete", T.text, 16.dp)
+                    AmIc("delete", T.text, 16.dp)
                     Spacer(Modifier.width(6.dp))
                     Text("Debloat", color = T.text, fontSize = 13.sp, maxLines = 1, softWrap = false)
                 }
@@ -408,7 +421,7 @@ fun AppManagerScreen(onOpen: (String) -> Unit) {
                 PChip(show == AmShow.SYSTEM, tr("System", "Sistem")) { show = AmShow.SYSTEM }
             }
             if (picked.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.size(36.dp).clickable { picked = emptySet() }, contentAlignment = Alignment.Center) { PIcon("close", T.sub, 20.dp) }
+                Box(Modifier.size(36.dp).clickable { picked = emptySet() }, contentAlignment = Alignment.Center) { AmIc("close", T.sub, 20.dp) }
                 Text("${picked.size}", color = T.text, fontSize = 14.sp)
                 Spacer(Modifier.weight(1f))
                 PButton(tr("Select all", "Hepsini seç"), compact = true) { picked = shown.map { it.pkg }.toSet() }
@@ -428,7 +441,7 @@ fun AppManagerScreen(onOpen: (String) -> Unit) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 PField(query, { query = it }, "Search", Modifier.weight(1f))
                 // one tap clears what was typed
-                if (query.isNotEmpty()) Box(Modifier.padding(start = 6.dp).size(36.dp).clickable { query = "" }, contentAlignment = Alignment.Center) { PIcon("close", T.sub, 18.dp) }
+                if (query.isNotEmpty()) Box(Modifier.padding(start = 6.dp).size(36.dp).clickable { query = "" }, contentAlignment = Alignment.Center) { AmIc("close", T.sub, 18.dp) }
             }
         }
         items(shown, key = { it.pkg }) { a ->
@@ -462,4 +475,12 @@ fun AppManagerScreen(onOpen: (String) -> Unit) {
             }
         }
     }
+    FastScroller(listState, Look.accent, Modifier.align(Alignment.CenterEnd))
+    }
+}
+
+/** The App manager's icons: Fluent glyphs (the per-look icon only where Fluent has none). */
+@Composable
+private fun AmIc(k: String, tint: androidx.compose.ui.graphics.Color, size: androidx.compose.ui.unit.Dp) {
+    if (com.umutk.pulse.FluentPaths.map.containsKey(k)) com.umutk.pulse.extras.gamehub.FluentIcon(k, tint, size) else com.umutk.pulse.PIcon(k, tint, size)
 }
