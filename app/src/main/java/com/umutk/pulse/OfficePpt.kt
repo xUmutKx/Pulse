@@ -128,8 +128,18 @@ fun pptHome(theme: OfTheme, acts: List<OAct>): @Composable () -> Unit = {
 
 @Composable
 fun OfPptScreen(doc: OfDoc, theme: OfTheme) {
-    val loaded = remember(doc) { runCatching { PptModel(OfPptBin.toPptx(doc.file)) } }
-    DisposableEffect(loaded) { onDispose { loaded.getOrNull()?.close() } }
+    // a .ppt is turned into a .pptx and read off the main thread: a big deck (pictures of several MB) held the window black while it ran in the frame
+    val loading by produceState<Result<PptModel>?>(null, doc) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { PptModel(OfPptBin.toPptx(doc.file)) } }
+    }
+    DisposableEffect(loading) { onDispose { loading?.getOrNull()?.close() } }
+    val loaded = loading
+    if (loaded == null) {
+        PptChrome(theme, doc.name, listOf(OAct("Close", "File", Icons.Outlined.Close, png = "exit") { doc.close() }), "", doc.close) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { androidx.compose.material3.CircularProgressIndicator() }
+        }
+        return
+    }
     val m = loaded.getOrNull()
     if (m == null) {
         PptChrome(theme, doc.name, listOf(OAct("Close", "File", Icons.Outlined.Close, png = "exit") { doc.close() }), "", doc.close) {
