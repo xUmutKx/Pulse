@@ -603,6 +603,16 @@ object KeyboardPrefs {
         mergeClipPrefixes = p.getBoolean("mergeClipPrefixes", true)
     }
 
+    private val saver = java.util.concurrent.Executors.newSingleThreadExecutor()
+    @Volatile private var savePending = false
+    /** The settings page: many quick picks write once, off the main thread (writing ~250 keys on every tap made the pickers stutter). */
+    fun saveLater(c: Context) {
+        if (savePending) return
+        savePending = true
+        val app = c.applicationContext
+        saver.execute { try { Thread.sleep(120) } catch (_: InterruptedException) { }; savePending = false; runCatching { save(app) } }
+    }
+
     fun save(c: Context) {
         c.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
             .putString("theme", theme).putString("gbTone", gbTone).putBoolean("gbBorders", gbBorders).putBoolean("gbGlass", gbGlass).putBoolean("lightKeys", lightKeys).putBoolean("slipMark", slipMark).putBoolean("blockCts", blockCts)

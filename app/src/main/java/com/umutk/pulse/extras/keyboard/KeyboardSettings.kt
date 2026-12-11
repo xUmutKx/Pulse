@@ -109,7 +109,7 @@ private fun KeyboardSettingsBody(back: () -> Unit) {
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { KbPage.cur = null; KbFind.q = "" } }
     // read once when the page opens: read again on every redraw it put back what a slider was just moved to (and the preview and tones did not follow)
     remember { KeyboardPrefs.load(ctx); KeyboardThemes.loadSystem(ctx); 0 }
-    val save = { KeyboardPrefs.save(ctx) }
+    val save = { KeyboardPrefs.saveLater(ctx) }
     val st = remember { KbState().also { it.slots = listOf("to", "the", "that"); it.lang = KeyboardPrefs.langNow() } }
     var test by remember { mutableStateOf("") }
     var askReset by remember { mutableStateOf(false) }
