@@ -514,21 +514,25 @@ fun OfficePage() {
         }
         return
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            Box(Modifier.size(40.dp).clickable { settings = true }, contentAlignment = Alignment.Center) { PIcon("settings", T.text, 22.dp) }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    // sideways (a phone on its side) the page splits in two: the new-file cards (smaller, they filled the whole row at the size of a page each),
+    // Open file, Office tools, Scan and PDF tools on the left; the recent documents on the right
+    val land = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    val tilesRow: @Composable () -> Unit = {
+        Row((if (land) Modifier.widthIn(max = 560.dp) else Modifier).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OfKind.values().forEach { k -> OfExtTile(k.ext, Modifier.weight(1f)) { nameText = ""; newKind = k } }
             OfExtTile("txt", Modifier.weight(1f)) {
                 try { ofOpenText(ctx, ofCreateText("txt", tr("Note", "Not"))) }
                 catch (x: Exception) { Toast.makeText(ctx, "Could not create: ${x.message ?: x.javaClass.simpleName}", Toast.LENGTH_LONG).show() }
             }
         }
+    }
+    val buttonsRow: @Composable () -> Unit = {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PButton(tr("Open file", "Dosya aç"), Modifier.weight(1f), icon = Icons.Outlined.FolderOpen) { browse = true }
             PButton(tr("Office tools", "Office araçları"), Modifier.weight(1f), icon = Icons.Outlined.Build) { tools = true }
         }
+    }
+    val recentList: @Composable () -> Unit = {
         LaunchedEffect(OfficePrefs.recent) {
             OfficePrefs.recent.forEach { entry ->
                 val uri = entry.substringBefore('\u0001')
@@ -566,6 +570,30 @@ fun OfficePage() {
                 }
             }
         }
+    }
+    if (land) Row(Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.weight(.48f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            tilesRow()
+            buttonsRow()
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PButton(tr("Scan document", "Belge tara"), Modifier.weight(1f)) { scan = true }
+                PButton(tr("PDF tools", "PDF araçları"), Modifier.weight(1f)) { pdfTools = true }
+            }
+        }
+        Column(Modifier.weight(.52f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                Box(Modifier.size(40.dp).clickable { settings = true }, contentAlignment = Alignment.Center) { PIcon("settings", T.text, 22.dp) }
+            }
+            recentList()
+            if (OfficePrefs.recent.isEmpty()) Text(tr("Documents you open show here.", "Açtığın belgeler burada görünür."), color = T.sub, fontSize = 13.sp, modifier = Modifier.padding(8.dp))
+        }
+    } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            Box(Modifier.size(40.dp).clickable { settings = true }, contentAlignment = Alignment.Center) { PIcon("settings", T.text, 22.dp) }
+        }
+        tilesRow()
+        buttonsRow()
+        recentList()
     }
     newKind?.let { k ->
         WinAlert(onDismissRequest = { newKind = null }, title = { Text("${tr("New", "Yeni")} ${k.app}") },

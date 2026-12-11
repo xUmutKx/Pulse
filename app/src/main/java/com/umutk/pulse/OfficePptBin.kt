@@ -215,8 +215,10 @@ object OfPptBin {
         // persist directory (newest edit wins) -> stream offsets
         val persist = HashMap<Int, Int>(); var docRef = -1
         try {
-            c("Current User")?.takeIf { it.size >= 8 }?.let { cu ->
-                var eo = u32(cu, 4).toInt(); var guard = 0
+            // CurrentUserAtom: the 8-byte record header, size, headerToken, then offsetToCurrentEdit at 16 (it was read at 4, the header's length,
+            // so the edit chain was never found: no slide record resolved and a saved-many-times deck opened with nothing on it)
+            c("Current User")?.takeIf { it.size >= 20 }?.let { cu ->
+                var eo = u32(cu, 16).toInt(); var guard = 0
                 while (eo > 0 && eo + 36 <= b.size && guard++ < 200 && u16(b, eo + 2) == 4085) {
                     val d = eo + 8
                     if (docRef < 0) docRef = s32(b, d + 16)
