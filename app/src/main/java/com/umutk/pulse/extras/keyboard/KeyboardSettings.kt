@@ -2030,7 +2030,7 @@ private fun KeyShrinkPreview(k: String, pct: Int, pctV: Int = 0) {
                     if (axisH) { val d = minOf(p.x, w - p.x).coerceAtLeast(0f) / w; KeyboardPrefs.keyShrink = KeyboardPrefs.keyShrink + (k to (d * 100).toInt().coerceIn(0, 45)) }
                     else { val d = minOf(p.y, h - p.y).coerceAtLeast(0f) / h; KeyboardPrefs.keyShrinkV = KeyboardPrefs.keyShrinkV + (k to (d * 100).toInt().coerceIn(0, 45)) }
                 }
-                androidx.compose.foundation.gestures.detectDragGestures(onDragStart = { p ->
+                detectDragGestures(onDragStart = { p ->
                     val w = size.width.toFloat(); val h = size.height.toFloat()
                     // the edge the finger starts nearest to (as a share of the key's own size) picks the axis
                     axisH = minOf(p.x, w - p.x) / w <= minOf(p.y, h - p.y) / h

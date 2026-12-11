@@ -539,6 +539,7 @@ class CoverAccessibilityService : android.accessibilityservice.AccessibilityServ
 
     override fun onServiceConnected() {
         instance = this
+        runCatching { PortalLogin.watch(this) }
         // Pulse's edge panel lives on this helper (no overlay permission, never killed while it runs)
         runCatching { EdgePanel.show(this) }
         lastTouch = android.os.SystemClock.uptimeMillis(); tick.removeCallbacks(idleCheck); tick.postDelayed(idleCheck, 3000)

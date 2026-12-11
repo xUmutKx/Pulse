@@ -1686,7 +1686,8 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                     if (key.kind == KeyKind.SHIFT) { st.shiftDown = true; st.shiftUsed = false }
                     a.feedback()
                     val big = key.kind == KeyKind.CHAR || key.kind == KeyKind.COMMA || key.kind == KeyKind.PERIOD
-                    if (big && KeyboardPrefs.keyPopups) st.preview = KbPreview(rect, key.label)
+                    // the bubble shows the letter the touch will really type (an edge of a narrowed key types its neighbour)
+                    if (big && KeyboardPrefs.keyPopups) st.preview = KbPreview(rect, hitTo ?: key.label)
                     // a key whose hold does something (the comma's voice, the key beside ?123, the pad's 1-2-3): its bubble names what holding it will do
                     holdName(key, st)?.let { st.preview = KbPreview(rect, key.label, listOf(it), 0) }
                     // a corner swipe shows the symbol (or the key) it will type while the finger is still down

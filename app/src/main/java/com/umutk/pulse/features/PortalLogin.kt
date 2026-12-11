@@ -51,6 +51,40 @@ object PortalLogin {
     fun save(c: Context, user: String, pass: String, url: String, logout: String) =
         sp(c).edit().putString("user", user).putString("pass", pass).putString("url", url).putString("logout", logout).apply()
 
+    @Volatile private var running = false
+    private var lastRun = 0L
+    private var watching = false
+
+    /**
+     * Signs in by itself the moment a Wi-Fi with a sign-in page is joined (it does not wait for Android's "Sign in to network" notification).
+     * Only with an account saved; at most once every 30 s. Safe to call more than once.
+     */
+    fun watch(ctx: Context) {
+        val c = ctx.applicationContext
+        if (watching) return
+        val cm = c.getSystemService(ConnectivityManager::class.java) ?: return
+        val req = android.net.NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build()
+        val main = Handler(Looper.getMainLooper())
+        runCatching {
+            cm.registerNetworkCallback(req, object : ConnectivityManager.NetworkCallback() {
+                override fun onCapabilitiesChanged(network: Network, nc: NetworkCapabilities) {
+                    if (!nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL)) return
+                    if (user(c).isEmpty() || pass(c).isEmpty() || running) return
+                    val now = System.currentTimeMillis()
+                    if (now - lastRun < 30_000L) return
+                    lastRun = now; running = true
+                    main.post {
+                        run(c, network, null) { ok ->
+                            running = false
+                            Toast.makeText(c, if (ok) tr("Wi-Fi: signed in", "Wi-Fi: giriş yapıldı") else tr("Wi-Fi sign-in did not open the internet", "Wi-Fi girişi interneti açmadı"), Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+            })
+            watching = true
+        }
+    }
+
     /** The Wi-Fi network (the one with the portal), or null. */
     fun wifi(c: Context): Network? {
         val cm = c.getSystemService(ConnectivityManager::class.java)
@@ -61,7 +95,7 @@ object PortalLogin {
     fun probe(net: Network?): String? = runCatching {
         val u = URL("http://connectivitycheck.gstatic.com/generate_204")
         val conn = (net?.openConnection(u) ?: u.openConnection()) as HttpURLConnection
-        conn.instanceFollowRedirects = false; conn.connectTimeout = 6000; conn.readTimeout = 6000; conn.useCaches = false
+        conn.instanceFollowRedirects = false; conn.connectTimeout = 2500; conn.readTimeout = 2500; conn.useCaches = false
         val code = conn.responseCode
         val loc = conn.getHeaderField("Location")
         conn.disconnect()
@@ -71,7 +105,7 @@ object PortalLogin {
     private fun hit(net: Network?, address: String) = runCatching {
         val u = URL(address)
         val conn = (net?.openConnection(u) ?: u.openConnection()) as HttpURLConnection
-        conn.connectTimeout = 6000; conn.readTimeout = 6000; conn.responseCode; conn.disconnect()
+        conn.connectTimeout = 2500; conn.readTimeout = 2500; conn.responseCode; conn.disconnect()
     }
 
     private fun js(s: String) = "'" + s.replace("\\", "\\\\").replace("'", "\\'") + "'"
@@ -112,7 +146,7 @@ object PortalLogin {
         val main = Handler(Looper.getMainLooper())
         Thread {
             if (net != null) cm.bindProcessToNetwork(net)
-            logout(c).takeIf { it.isNotBlank() }?.let { hit(net, it); Thread.sleep(1200) }
+            logout(c).takeIf { it.isNotBlank() }?.let { hit(net, it); Thread.sleep(350) }
             // the address the system's "Sign in to network" gave comes first when none is saved
             val page = url(c).ifBlank { page0?.takeIf { it.startsWith("http") } ?: probe(net) ?: "" }
             if (page.isEmpty()) { cm.bindProcessToNetwork(null); main.post { done(true) }; return@Thread }
@@ -124,9 +158,11 @@ object PortalLogin {
                 var finished = false
                 fun finish() {
                     if (finished) return; finished = true
+                    // the internet is checked every 0.6 s and the sign-in ends the moment it answers (it used to wait 3.5 s first)
                     Thread {
-                        Thread.sleep(3500)
-                        val open = probe(net) == null
+                        var open = false
+                        val until = System.currentTimeMillis() + 8000
+                        while (!open && System.currentTimeMillis() < until) { Thread.sleep(600); open = probe(net) == null }
                         cm.bindProcessToNetwork(null)
                         main.post { web.destroy(); done(open) }
                     }.start()
@@ -134,17 +170,26 @@ object PortalLogin {
                 web.webViewClient = object : WebViewClient() {
                     override fun onPageFinished(view: WebView, url: String) {
                         if (finished) return
-                        // the page may draw its form late: try a few times, then judge by the internet
-                        main.postDelayed({
+                        // the form is filled as soon as it is there: looked for every 0.25 s (a page that draws it late), reloaded only after 3 s without it
+                        fun attempt() {
+                            if (finished) return
                             view.evaluateJavascript(fillScript(user, pass)) { r ->
                                 tries++
-                                if (r?.contains("none") == true && tries < 4) main.postDelayed({ view.reload() }, 1500) else finish()
+                                when {
+                                    r?.contains("none") != true -> finish()
+                                    tries % 12 == 0 && tries < 36 -> view.reload()
+                                    tries < 36 -> main.postDelayed({ attempt() }, 250)
+                                    else -> finish()
+                                }
                             }
-                        }, 900)
+                        }
+                        attempt()
                     }
                 }
+                web.settings.loadsImagesAutomatically = false
+                web.settings.blockNetworkImage = true
                 web.loadUrl(page)
-                main.postDelayed({ finish() }, 25_000)
+                main.postDelayed({ finish() }, 15_000)
             }
         }.start()
     }
