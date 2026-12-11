@@ -22,7 +22,7 @@ Rule from the user: no build until the work is done. Then one build after VoxelC
 - [x] Select archive/APK/XAPK/ZIP → compress / split into parts
 - [x] Folder sizes: keyboard closes when it opens
 - [ ] When several files arrive, a pill at the top shows them all (works for photos, not files)
-- [ ] ⋮ menu: Copy item first; long press shows the name; copy menu only as small as the ⋮ menu
+- [x] ⋮ menu: Copy item first; long press shows the name; copy menu only as small as the ⋮ menu
 - [ ] Bug-report build in Files: the bottom-right + blocks things; ⋮ icon at the top right; AMOLED black pill
 - [x] Special icons for Download / Photos / Music folders in the Pulse file picker; finger drag
 - [x] APK files cannot be picked in some apps (picker filter); allow picking several XAPKs

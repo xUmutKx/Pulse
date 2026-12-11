@@ -1505,7 +1505,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                         // the private (locked) folder itself: opens after the unlock
                         put("private") { go(FilesLock.defaultBox(ctx).path) }
                     }
-                    val chosen = FilesPrefs.menuActs.split(',').filter { it.isNotBlank() }.mapNotNull { e -> val k = e.substringBefore(':'); acts[k]?.let { Triple(k, e.endsWith(":w"), it) } }
+                    // Copy always leads the menu
+                    val chosen = FilesPrefs.menuActs.split(',').filter { it.isNotBlank() }.mapNotNull { e -> val k = e.substringBefore(':'); acts[k]?.let { Triple(k, e.endsWith(":w"), it) } }.sortedBy { if (it.first == "copy") 0 else 1 }
                     // a held icon writes its name in orange over the row; Copy held on a folder opens its copy choices in this same menu
                     var hintK by remember(f.path) { mutableStateOf<String?>(null) }
                     var copyAsk by remember(f.path) { mutableStateOf(false) }
@@ -1513,9 +1514,19 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                     ThemedMenu(menuOf == f, { menuOf = null; copyAsk = false }) {
                         val st = com.umutk.pulse.LocalMenuStyle.current
                         if (copyAsk) {
-                            ThemedMenuItem(tr("Copy path", "Yolu kopyala"), { menuOf = null; copyAsk = false; exCopy(ctx, f.path); note = tr("Path copied", "Yol kopyalandı") }, leading = { ExIcon("link", st.sub, 18.dp) })
-                            ThemedMenuItem(tr("Copy tree (names)", "Ağacı kopyala (adlar)"), { menuOf = null; copyAsk = false; scope.launch { exCopy(ctx, withContext(Dispatchers.IO) { exTree(f) }); note = tr("Tree copied", "Ağaç kopyalandı") } }, leading = { ExIcon("folder", st.sub, 18.dp) })
-                            ThemedMenuItem(tr("Copy tree (paths)", "Ağacı kopyala (yollar)"), { menuOf = null; copyAsk = false; scope.launch { exCopy(ctx, withContext(Dispatchers.IO) { exTreePaths(f) }); note = tr("Paths copied", "Yollar kopyalandı") } }, leading = { ExIcon("link", st.sub, 18.dp) })
+                            // the copy choices as icons on one line: the menu keeps the width of the ⋮ menu; a held icon names itself
+                            var copyHint by remember(f.path) { mutableStateOf<String?>(null) }
+                            LaunchedEffect(copyHint) { if (copyHint != null) { kotlinx.coroutines.delay(1600); copyHint = null } }
+                            Text(copyHint ?: tr("Copy", "Kopyala"), color = if (copyHint != null) Color(0xFFFF8A00) else st.sub, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+                            Row(Modifier.padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                listOf(
+                                    Triple("link", tr("Copy path", "Yolu kopyala")) { menuOf = null; copyAsk = false; exCopy(ctx, f.path); note = tr("Path copied", "Yol kopyalandı") },
+                                    Triple("folder", tr("Copy tree (names)", "Ağacı kopyala (adlar)")) { menuOf = null; copyAsk = false; scope.launch { exCopy(ctx, withContext(Dispatchers.IO) { exTree(f) }); note = tr("Tree copied", "Ağaç kopyalandı") } },
+                                    Triple("copy", tr("Copy tree (paths)", "Ağacı kopyala (yollar)")) { menuOf = null; copyAsk = false; scope.launch { exCopy(ctx, withContext(Dispatchers.IO) { exTreePaths(f) }); note = tr("Paths copied", "Yollar kopyalandı") } },
+                                ).forEach { (ic, label, go) ->
+                                    Box(Modifier.size(42.dp).clip(androidx.compose.foundation.shape.CircleShape).combinedClickable(onLongClick = { copyHint = label }, onClick = go), contentAlignment = Alignment.Center) { ExIcon(ic, st.ink, 20.dp) }
+                                }
+                            }
                             return@ThemedMenu
                         }
                         hintK?.let { Text(FilesPrefs.menuName(it), color = Color(0xFFFF8A00), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) }
@@ -1526,7 +1537,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                                     Box(Modifier.size(42.dp).clip(androidx.compose.foundation.shape.CircleShape)
                                         .combinedClickable(onLongClick = {
                                             // Copy held: a file's path is copied at once; a folder asks: its path, or its tree (every folder and file name under it)
-                                            if (k == "copy") { if (f.isDirectory) copyAsk = true else { menuOf = null; exCopy(ctx, f.path); note = tr("Path copied", "Yol kopyalandı") } }
+                                            if (k == "copy") { if (f.isDirectory) copyAsk = true else { hintK = k; exCopy(ctx, f.path); note = tr("Path copied", "Yol kopyalandı") } }
                                             else hintK = k
                                         }, onClick = { menuOf = null; act() }), contentAlignment = Alignment.Center) {
                                         if (k == "secure" || k == "moveLocked") Box(contentAlignment = Alignment.Center) {
