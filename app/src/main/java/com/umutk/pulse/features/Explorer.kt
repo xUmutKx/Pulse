@@ -2636,8 +2636,13 @@ private fun exTrash(top: File, files: List<File>): ExUndo? {
     }
     RecycleBin.rememberAll(moves)
     if (failed.isNotEmpty()) {
-        val pool = java.util.concurrent.Executors.newFixedThreadPool(6)
-        try { failed.map { f -> pool.submit { f.deleteRecursively() } }.forEach { runCatching { it.get() } } } finally { pool.shutdown() }
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(12)
+        try {
+            failed.map { f -> pool.submit {
+                if (f.isDirectory) runCatching { ProcessBuilder("rm", "-rf", f.absolutePath).redirectErrorStream(true).start().apply { inputStream.readBytes() }.waitFor() }
+                if (f.exists()) f.deleteRecursively()
+            } }.forEach { runCatching { it.get() } }
+        } finally { pool.shutdown() }
     }
     return if (moves.isEmpty()) null else ExUndo(moves)
 }

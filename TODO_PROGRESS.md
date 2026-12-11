@@ -16,7 +16,7 @@ Rule from the user: no build until the work is done. Then one build after VoxelC
 - [ ] Theme picker screen colours in every look
 - [ ] Landscape: no preview, and the empty row with only ⋮ at the top right
 - [ ] Column view: back arrow at the top, long-press selection, ⋮ menu; column view in settings
-- [ ] Deleting many files is slow → delete them together, fast
+- [x] Deleting many files is slow → delete them together, fast
 - [ ] Copying the tree path does not copy (shows "eee")
 - [ ] Measure storage in the background while Files is closed
 - [ ] Select archive/APK/XAPK/ZIP → compress / split into parts

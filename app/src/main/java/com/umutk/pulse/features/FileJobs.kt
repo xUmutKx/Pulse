@@ -107,17 +107,22 @@ object FileJobs {
 
     /** Deletes [files] for good. Many items show a progress notification; a handful go quietly. */
     fun deleteTracked(ctx: Context, files: List<File>) {
-        // plain files are counted as one each without walking them (a big selection of files no longer reads the disk twice)
-        val total = files.sumOf { f -> if (f.isDirectory) f.walkTopDown().count().toLong() else 1L }
-        if (total < 40) { files.forEach { it.deleteRecursively() }; return }
+        // no walk before deleting (counting a big folder took as long as deleting it): progress counts the selected items
+        val total = files.size.toLong()
+        if (total <= 3 && files.none { it.isDirectory }) { files.forEach { it.delete() }; return }
         val job = begin(ctx, tr("Deleting", "Siliniyor"), total)
-        // shared storage answers each delete slowly (FUSE): several deletes run side by side, which is many times faster for thousands of files
-        val pool = java.util.concurrent.Executors.newFixedThreadPool(6)
+        // shared storage answers each delete slowly (FUSE): many deletes side by side, and a folder goes to the native rm, which is far faster than walking it here
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(12)
         try {
             files.map { f ->
                 pool.submit {
-                    if (!f.isDirectory) { if (!job.cancelled) { f.delete(); job.done.incrementAndGet() } }
-                    else f.walkBottomUp().forEach { x -> if (!job.cancelled) { x.delete(); job.done.incrementAndGet() } }
+                    if (job.cancelled) return@submit
+                    if (!f.isDirectory) f.delete()
+                    else {
+                        runCatching { ProcessBuilder("rm", "-rf", f.absolutePath).redirectErrorStream(true).start().apply { inputStream.readBytes() }.waitFor() }
+                        if (f.exists()) f.deleteRecursively()
+                    }
+                    job.done.incrementAndGet()
                 }
             }.forEach { runCatching { it.get() } }
         } finally { pool.shutdown() }
