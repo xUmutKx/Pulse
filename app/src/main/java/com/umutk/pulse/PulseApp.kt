@@ -96,7 +96,8 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
             override fun onActivityResumed(a: android.app.Activity) { stops[a] = com.umutk.pulse.features.FrameWatch.attach(a, a.window, a.javaClass.simpleName) }
             override fun onActivityPaused(a: android.app.Activity) { stops.remove(a)?.invoke() }
             override fun onActivityCreated(a: android.app.Activity, b: android.os.Bundle?) {}
-            override fun onActivityStarted(a: android.app.Activity) {}
+            // the window that came up last in this process: a window that stops later must not put Pulse's look over it (AppLookGuard.leave)
+            override fun onActivityStarted(a: android.app.Activity) { AppLookGuard.started(a) }
             override fun onActivityStopped(a: android.app.Activity) {}
             override fun onActivitySaveInstanceState(a: android.app.Activity, b: android.os.Bundle) {}
             override fun onActivityDestroyed(a: android.app.Activity) { stops.remove(a)?.invoke() }

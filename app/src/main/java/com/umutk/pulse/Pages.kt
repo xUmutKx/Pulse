@@ -488,11 +488,14 @@ fun SettingsPage() {
                     com.umutk.pulse.extras.ui.FlatSection(tr("Window material", "Pencere malzemesi")) {
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             val onLauncher = com.umutk.pulse.features.Backdrop.mode == "launcher"
-                            // the launcher's own Windows 11 desktop picture, made small (soft) once: every card shows its material over it
-                            val wall by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null) {
+                            // the phone's own wallpaper (the launcher's desktop picture only when it cannot be read), made small (soft) once:
+                            // every card shows its material over it
+                            val wall by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, com.umutk.pulse.features.Backdrop.image) {
                                 value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching {
-                                    com.umutk.pulse.extras.launcher.LauncherPrefs.load(ctx)
-                                    val b = com.umutk.pulse.extras.launcher.launcherWallpaperBitmap(ctx, "win11", false)?.asAndroidBitmap() ?: return@runCatching null
+                                    val b = com.umutk.pulse.features.Backdrop.phoneWallpaper(ctx) ?: run {
+                                        com.umutk.pulse.extras.launcher.LauncherPrefs.load(ctx)
+                                        com.umutk.pulse.extras.launcher.launcherWallpaperBitmap(ctx, "win11", false)?.asAndroidBitmap()
+                                    } ?: return@runCatching null
                                     android.graphics.Bitmap.createScaledBitmap(b, 48, (48f * b.height / b.width).toInt().coerceAtLeast(1), true).asImageBitmap()
                                 }.getOrNull() }
                             }
@@ -530,9 +533,27 @@ fun SettingsPage() {
                             }
                         }
                         PSwitchRowW11(tr("Follow the wallpaper", "Duvar kağıdına uy"), com.umutk.pulse.features.Backdrop.mode == "phone") { on ->
-                            Thread { com.umutk.pulse.features.Backdrop.set(ctx.applicationContext, if (on) "phone" else "off") }.start()
+                            val app = ctx.applicationContext
+                            Thread {
+                                com.umutk.pulse.features.Backdrop.set(app, if (on) "phone" else "off")
+                                // Android 11 and later give the wallpaper picture only to apps with all-files access: its page opens once, and the
+                                // picture is read again when Pulse comes back (below)
+                                if (on && com.umutk.pulse.features.Backdrop.needsAccess && android.os.Build.VERSION.SDK_INT >= 30 && !android.os.Environment.isExternalStorageManager())
+                                    runCatching { app.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, android.net.Uri.parse("package:${app.packageName}")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                            }.start()
                         }
-                        if (Opt.frosted) {
+                        // back from the access page (or the wallpaper changed): the phone wallpaper is read again
+                        val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+                        androidx.compose.runtime.DisposableEffect(owner) {
+                            val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+                                val m = com.umutk.pulse.features.Backdrop.mode
+                                if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME && (m == "phone" || m == "launcher") && com.umutk.pulse.features.Backdrop.needsAccess)
+                                    Thread { com.umutk.pulse.features.Backdrop.set(ctx.applicationContext, m) }.start()
+                            }
+                            owner.lifecycle.addObserver(obs); onDispose { owner.lifecycle.removeObserver(obs) }
+                        }
+                        // the blur of the picture behind the app: every material with a picture (the launcher's glass too), not only frosted glass
+                        if (Opt.frosted || com.umutk.pulse.features.Backdrop.mode != "off") {
                             Text("${tr("Blur", "Bulanıklık")} ${com.umutk.pulse.features.Backdrop.blur.toInt()}", color = T.sub, fontSize = 12.sp)
                             PSlider(com.umutk.pulse.features.Backdrop.blur / 40f, { com.umutk.pulse.features.Backdrop.blur = it * 40f }, 0f..1f) {
                                 Thread { com.umutk.pulse.features.Backdrop.saveBlur(ctx.applicationContext) }.start()

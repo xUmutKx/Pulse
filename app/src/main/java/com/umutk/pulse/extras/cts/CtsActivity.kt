@@ -73,6 +73,8 @@ internal object CtsPrefs {
         Look.theme = Themes.firstOrNull { it.id == look } ?: Themes.first { it.id == "material" }
         Look.mode = if (amoled) "dark" else "system"
         Look.windowTheme = windowTheme()
+        // its own colours: Pulse's accent (an orange swatch picked for Pulse) is not this app's
+        Look.accentIdx = -1; Look.resolved = null
     }
     /** AMOLED black dialogs only with the Material look: a Windows look keeps its own windows (an XP dialog stays an XP dialog, readable). */
     fun windowTheme() = if (amoled && look == "material") "amoled" else "win"
@@ -93,7 +95,7 @@ class CtsActivity : ComponentActivity() {
             LaunchedEffect(Unit) {
                 androidx.compose.runtime.snapshotFlow { Look.theme.id to Look.windowTheme }.collect { (id, w) ->
                     val want = Themes.firstOrNull { it.id == CtsPrefs.look }?.id ?: "material"
-                    if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) && (id != want || w != CtsPrefs.windowTheme())) { CtsPrefs.apply(); paint() }
+                    if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) && (id != want || w != CtsPrefs.windowTheme())) { CtsPrefs.apply(); paint() }
                 }
             }
             LookHost(transparent = false, lookId = CtsPrefs.lookId()) { th -> LookFade { Box(Modifier.fillMaxSize().background(if (CtsPrefs.amoled) androidx.compose.ui.graphics.Color.Black else th.bg)) {

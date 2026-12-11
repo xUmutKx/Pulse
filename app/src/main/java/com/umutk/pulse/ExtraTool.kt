@@ -161,8 +161,9 @@ open class ExtraToolActivity : ComponentActivity() {
 
     // same process as Pulse: LookHost writes the one global Look.resolved, so this tool keeps its own across pause / resume and Pulse keeps its own (MainActivity)
     private var ownResolved: PTheme? = null
-    // a tool with its own look gives Pulse's look back on pause, before Pulse resumes (on stop it would be too late and Pulse would show this look)
-    override fun onPause() { super.onPause(); ownResolved = Look.resolved; if (toolLook != null) AppLookGuard.leave(this) }
+    // no hand-back on pause: the tool is still on screen (the recents list, split screen), and Pulse's look with Pulse's accent put over it turned
+    // Good Lock orange there; Pulse loads its own look itself when it comes back (MainActivity.onResume), so nothing is late
+    override fun onPause() { super.onPause(); ownResolved = Look.resolved }
     override fun onResume() { enter(); super.onResume(); Look.resolved = ownResolved }
     // every tool gives Pulse its own look back when it stops, not only the ones with their own look store
     override fun onStop() { super.onStop(); AppLookGuard.leave(this) }

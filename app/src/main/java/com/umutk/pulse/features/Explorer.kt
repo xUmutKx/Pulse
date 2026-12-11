@@ -1637,7 +1637,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                 }
                 // picking for another app that wants one kind of file: the files of other kinds are greyed out
                 val dimmed = filePick != null && !pickMatches(pickMime, f)
-                if (grid) Box(Modifier.fillMaxWidth().alpha(if (dimmed) .32f else 1f).padding(vertical = 2.dp).clip(SEL_SHAPE).background(if (isPicked) Look.accent.copy(alpha = .18f) else Color.Transparent)) {
+                if (grid) Box(Modifier.fillMaxWidth().alpha(if (dimmed) .32f else 1f).padding(vertical = 2.dp).background(if (isPicked) Look.accent.copy(alpha = .18f) else Color.Transparent, SEL_SHAPE)) {
                     Column(Modifier.fillMaxWidth().combinedClickable(
                     onClick = { if (sel.isNotEmpty()) toggle(f.path) else if (f.isDirectory) go(f.path) else openFile(f) }), horizontalAlignment = Alignment.CenterHorizontally) {
                     // an app's data folder shows that app's icon; other folders keep the folder icon
@@ -1655,7 +1655,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                     Box(Modifier.align(Alignment.TopEnd)) { more() }
                 }
                 // the pick pill is thicker than the row's content (4 dp above and below it); the gaps between rows stay small
-                else Row(Modifier.fillMaxWidth().alpha(if (dimmed) .32f else 1f).padding(horizontal = 6.dp, vertical = 1.dp).clip(SEL_SHAPE).background(if (isPicked) Look.accent.copy(alpha = .18f) else Color.Transparent).padding(vertical = 2.dp).heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+                else Row(Modifier.fillMaxWidth().alpha(if (dimmed) .32f else 1f).padding(horizontal = 6.dp, vertical = 1.dp).background(if (isPicked) Look.accent.copy(alpha = .18f) else Color.Transparent, SEL_SHAPE).padding(vertical = 2.dp).heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f).heightIn(min = 44.dp).combinedClickable(
                     onClick = { if (sel.isNotEmpty()) toggle(f.path) else if (f.isDirectory) go(f.path) else openFile(f) }), verticalAlignment = Alignment.CenterVertically) {
                     // an app's data folder shows that app's icon; other folders keep the folder icon
@@ -2713,20 +2713,29 @@ internal fun exThumb(f: File): ImageBitmap? {
     // a row reused for another file must not keep the old file's picture: every new path starts from its own cache entry (or a fresh load)
     // in a dark look a document page (PDF, Word, Excel, PowerPoint, Open Document) is shown dark: black paper, white text (a plain colour inversion; the page itself is not touched)
     val dark = com.umutk.pulse.LocalWindowLook.current.dark && f.extension.lowercase() in EX_PAPER_EXT
-    return produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, f.path, dark) {
+    // a row scrolled back into view shows its picture in the same frame when it is in memory (the dark copy too): it no longer flashed empty,
+    // then as the type icon, then as the picture, which made the list look broken while scrolling in AMOLED
+    val first = remember(f.path, dark) { Thumbs.cached(f)?.let { if (dark) invertedCached(f.path, it) else it } }
+    return produceState(first, f.path, dark) {
+        if (value != null) return@produceState
         val base = Thumbs.cached(f) ?: Thumbs.load(ctx, f)
         value = if (dark && base != null) withContext(kotlinx.coroutines.Dispatchers.Default) { invertedPage(f.path, base) } else base
     }.value
 }
 
-private val invertedPages = object : android.util.LruCache<String, androidx.compose.ui.graphics.ImageBitmap>(6 shl 20) {
+// big enough for a few screens of document pages: a smaller one dropped the rows just scrolled past, and they were inverted again on the way back
+private val invertedPages = object : android.util.LruCache<String, androidx.compose.ui.graphics.ImageBitmap>(16 shl 20) {
     override fun sizeOf(key: String, value: androidx.compose.ui.graphics.ImageBitmap) = value.width * value.height * 4
 }
 
+private fun invertedKey(path: String, src: androidx.compose.ui.graphics.ImageBitmap): String { val s = File(path); return "$path|${s.lastModified()}|${s.length()}|${src.width}x${src.height}" }
+
+/** The dark copy of a page when it is already made; null otherwise (it is made off the main thread). */
+private fun invertedCached(path: String, src: androidx.compose.ui.graphics.ImageBitmap) = invertedPages.get(invertedKey(path, src))
+
 /** [src] with its colours inverted (white page to black, black text to white). */
 private fun invertedPage(path: String, src: androidx.compose.ui.graphics.ImageBitmap): androidx.compose.ui.graphics.ImageBitmap {
-    val source = File(path)
-    val key = "$path|${source.lastModified()}|${source.length()}|${src.width}x${src.height}"
+    val key = invertedKey(path, src)
     invertedPages.get(key)?.let { return it }
     val b = src.asAndroidBitmap()
     val out = b.copy(android.graphics.Bitmap.Config.ARGB_8888, true)
@@ -3289,7 +3298,8 @@ private fun androidx.compose.foundation.layout.BoxScope.ExSearchBar(top: Boolean
     }
     Row(Modifier.align(Alignment.BottomStart).navigationBarsPadding().imePadding().padding(start = 16.dp, bottom = 16.dp, end = if (open) 88.dp else 0.dp)
         .then(if (open) Modifier.fillMaxWidth() else Modifier)
-        .shadow(6.dp, shape).clip(shape).background(T.panel).then(if (!open) Modifier.clickable(onClick = onOpen) else Modifier),
+        .shadow(6.dp, shape).clip(shape).background(if (T.panel.luminance() < .03f) Color(0xFF1E1E1E) else T.panel)
+        .then(if (T.dark) Modifier.border(1.dp, Color.White.copy(alpha = .16f), shape) else Modifier).then(if (!open) Modifier.clickable(onClick = onOpen) else Modifier),
         verticalAlignment = Alignment.CenterVertically) {
         if (!open) Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) { ExIcon("search", T.text, 24.dp) }
         else {
