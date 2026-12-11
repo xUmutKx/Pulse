@@ -63,7 +63,7 @@ Rule from the user: no build until the work is done. Then one build after VoxelC
 
 ## 7. Other
 - [x] Toolkit hide/show + merged groups; captive portal sign-in; SMS copy; meal menu picture filter; Thorium WebView row
-- [ ] Toolkit: Quick Settings icons for the new tools
+- [x] Toolkit: Quick Settings tiles for the tools that had none (meal menu, performance, system overview, screen test, resolution, chance games), Fluent icons
 - [ ] Weather: "waiting for your location" → use the chosen place after 5 s
 - [ ] Screen rotation lock: hold → auto mode; never stuck at 0°
 - [ ] Meal menu collapsed by default (today's row only)
