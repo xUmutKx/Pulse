@@ -43,10 +43,16 @@ object ServiceJanitor {
     /** What the last sweep stopped, for the battery page. */
     fun stopped(c: Context): List<String> = sp(c).getString("stopped", "").orEmpty().split('\n').filter { it.isNotBlank() }
 
-    private fun blackoutNeeded(c: Context): Boolean {
+    /** Whether the feature behind one of Pulse's accessibility services ("pkg/class" or the class) is switched on; true for a service with no such switch. */
+    fun needed(c: Context, cls: String): Boolean {
+        val s = SERVICES.firstOrNull { cls == it.cls || cls.endsWith("/" + it.cls) || cls.endsWith("/" + it.cls.removePrefix(c.packageName)) } ?: return true
+        return runCatching { s.needed(c) }.getOrDefault(true)
+    }
+
+    fun blackoutNeeded(c: Context): Boolean {
         val p = c.getSharedPreferences("blackout", Context.MODE_PRIVATE)
         return p.all.any { (k, v) ->
-            (k.startsWith("ly_") || k.startsWith("crush") || k.startsWith("pg_") || k in setOf("pages_apps", "inv_apps", "editor_apps", "auto_self")) &&
+            (k.startsWith("ly_") || k.startsWith("crush") || k.startsWith("pg_") || k.startsWith("fdsys_") || k in setOf("pages_apps", "inv_apps", "editor_apps", "auto_self")) &&
                 (v == true || (v is Set<*> && v.isNotEmpty()))
         }
     }
