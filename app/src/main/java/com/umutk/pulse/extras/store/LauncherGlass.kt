@@ -42,7 +42,6 @@ object LauncherGlass {
     private val MAIN_OTHERS = listOf("IconWin95", "IconXp", "IconWin7", "IconWin10", "IconWin11")
 
     private fun sp(c: Context) = c.getSharedPreferences("launcher_glass", Context.MODE_PRIVATE)
-    private fun isTablet(c: Context) = c.resources.configuration.smallestScreenWidthDp >= 600
 
     private fun glassOf(alias: String, t: Tone) = if (alias == MAIN) "IconGlass${t.suffix}" else "Glass${t.suffix}$alias"
     private fun lineOf(alias: String) = if (alias == MAIN) "IconDefault" else alias
@@ -57,7 +56,7 @@ object LauncherGlass {
     /** The look of an app's home-screen icon: the person's choice ([LINE] or a colour id), else blue glass on a tablet and the line icon on a phone. */
     fun lookOf(c: Context, alias: String): String =
         // an app on its own (its own APK) starts with its black AMOLED line icon on every phone and tablet; glass is the person's choice
-        sp(c).getString("look_$alias", null)?.takeIf { it == LINE || TONES.any { t -> t.id == it } } ?: if (isTablet(c) && !com.umutk.pulse.Standalone.on) "blue" else LINE
+        sp(c).getString("look_$alias", null)?.takeIf { it == LINE || TONES.any { t -> t.id == it } } ?: LINE // never switched on its own: a switch greyed out the icons already on the home screen (issue #61)
 
     private fun cn(c: Context, a: String) = ComponentName(c, "com.umutk.pulse.$a")
 
