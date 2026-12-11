@@ -39932,7 +39932,7 @@ const Drift3D={
   inner.scale.setScalar(.9);g.userData.bodyMat=paint;return g},
  /* a car by its garage name: the realistic sports car in a colour ("gt:<hex>"), else a Kenney one */
  carModel(name){return name.startsWith("gt:")?this.rcar(parseInt(name.slice(3),16)):this.kcar(name)},
- CARS:["gt:b3121a","gt:f2c200","gt:0c0c0e","gt:1d4fbf","gt:e9e9ea","gt:2f7d3a","race-future","police"],
+ CARS:["gt:b3121a","gt:f2c200","gt:0c0c0e","gt:1d4fbf","gt:e9e9ea","gt:2f7d3a","race-future","race","sedan-sports","suv","taxi","police"],
  /* city materials: a facade picture is 4 window bays by 4 floors (14 m by 14 m); its second canvas holds roughness (G) and metalness (B), so glass shines and walls do not */
  cityTex(kind){this._ct=this._ct||{};if(this._ct[kind])return this._ct[kind];
   const N=256,mk=()=>{const c=document.createElement("canvas");c.width=c.height=N;return c},cm=mk(),ce=mk(),cr=mk(),x=cm.getContext("2d"),e=ce.getContext("2d"),r=cr.getContext("2d");
@@ -40071,9 +40071,10 @@ const Drift3D={
   // the player's car (the one picked in the garage) and the traffic on the lanes
   this.carIdx=+(localStorage.getItem("cdCar")||0)%this.CARS.length;this.car=this.carModel(this.CARS[this.carIdx])||this.buildCar(0x2a3a8c);S.add(this.car);
   this.pv={x:4,z:30,h:0,vx:0,vz:0,steer:0};this.cam={x:4,y:4,z:40};this.speed=0;this.nitro=100;this.shake=0;
-  this.ctraffic=[];for(let n=0;n<14;n++){const t=this.rcar(pick([0x8c8f94,0x2a2c30,0xe6e6e6,0x6b1a1a,0x1f3550,0xb8a888,0x3d5a3a]))||this.buildCar(0x888888);const ax=Math.random()<.5,line=((Math.random()*(NB*2+1)|0)-NB)*C,dir=Math.random()<.5?1:-1;
+  this.ctraffic=[];for(let n=0;n<16;n++){const t=(Math.random()<.6?this.kcar(pick(["sedan-sports","taxi","suv","suv","taxi","race"])):null)||this.rcar(pick([0x8c8f94,0x2a2c30,0xe6e6e6,0x6b1a1a,0x1f3550,0xb8a888,0x3d5a3a]))||this.buildCar(0x888888);const ax=Math.random()<.5,line=((Math.random()*(NB*2+1)|0)-NB)*C,dir=Math.random()<.5?1:-1;
    t.userData.c={ax,line:line+dir*3.5,dir,s:rand(-ext,ext),v:rand(9,14),pu:0,cur:0};S.add(t);this.ctraffic.push(t)}
-  this.heat=0;this.cops=[];this.bustT=0;this.escT=0;this.redAt="";this.lawT=0;this.overSpeedT=0;this.tlT=0;
+  this.heat=0;this.cops=[];this.bustT=0;this.escT=0;this.redAt="";this.lawT=0;this.overSpeedT=0;this.tlT=0;this.copHitT=0;
+  this.cityNB=NB;this.sraceSetup();
   this.overlay();
   S.traverse(o=>{if(o.isMesh||o.isInstancedMesh){if(o.geometry&&o.geometry.type==="PlaneGeometry")o.receiveShadow=true;else{o.castShadow=true;o.receiveShadow=true}}});
   hudTitle("CYBERDRIFT","")},
@@ -40086,7 +40087,7 @@ const Drift3D={
   dusk:{en:"Golden hour",tr:"Altın saat",sky:"sky",fog:0xc9a27a,far:520,hemi:[0xffe1bd,0x3a3020,.62],sun:[0xffcf94,1.35],glow:.35,neon:1,exp:1.05},
   day:{en:"Day",tr:"Gündüz",sky:"sky",fog:0xbfcbd6,far:620,hemi:[0xffffff,0x4a5a3a,.85],sun:[0xffffff,1.7],glow:.08,neon:0,exp:.95}},
  SIZES:{small:{en:"Small",tr:"Küçük",nb:3},normal:{en:"Normal",tr:"Normal",nb:4},large:{en:"Large",tr:"Büyük",nb:6}},
- CARNAMES:{"gt:b3121a":"GT Rosso","gt:f2c200":"GT Giallo","gt:0c0c0e":"GT Nero","gt:1d4fbf":"GT Blu","gt:e9e9ea":"GT Bianco","gt:2f7d3a":"GT Verde","race-future":"Future Racer","police":"Police"},
+ CARNAMES:{"gt:b3121a":"GT Rosso","gt:f2c200":"GT Giallo","gt:0c0c0e":"GT Nero","gt:1d4fbf":"GT Blu","gt:e9e9ea":"GT Bianco","gt:2f7d3a":"GT Verde","race-future":"Future Racer","race":"Formula","sedan-sports":"Sport Sedan","suv":"SUV","taxi":"Taxi","police":"Police"},
  mapCfg(){const m=this.MAPS[localStorage.getItem("cdMap")]||this.MAPS.night,z=this.SIZES[localStorage.getItem("cdSize")]||this.SIZES.normal;return Object.assign({},m,{nb:z.nb})},
  /* the garage panel: map, city size and car; a pick rebuilds the city at once */
  garage(){if(!this.ov)return;let g=this.ov.querySelector("#cdGar");if(g){g.remove();return}
@@ -40114,7 +40115,7 @@ const Drift3D={
   mb.onclick=mb.ontouchend=e=>{e.preventDefault();e.stopPropagation();this.musOn=!this.musOn;localStorage.setItem("cdMusic",this.musOn?"1":"0");mb.style.opacity=this.musOn?1:.45};
   const gb=o.querySelector("#cdGarBtn");if(this.mode!=="city")gb.style.display="none";gb.onclick=gb.ontouchend=e=>{e.preventDefault();e.stopPropagation();this.garage()};this.credit()},
  credit(){const el=this.ov&&this.ov.querySelector("#cdCredit");if(el)el.textContent=(this.CARS[this.carIdx]||"").startsWith("gt:")?"Ferrari 458 Italia model by vicent091036 · CC BY 4.0 (sketchfab.com)":"Car models: Kenney Car Kit · CC0"},
- big(t,sub){if(!this.ov)return;this.ov.querySelector("#cdBig").textContent=t||"";this.ov.querySelector("#cdSub").textContent=sub||""},
+ big(t,sub){if(!this.ov)return;const bg=this.ov.querySelector("#cdBig");if(bg.textContent!==(t||"")&&t&&bg.animate)try{bg.animate([{transform:"scale(1.6)",opacity:0},{transform:"scale(.92)",opacity:1,offset:.6},{transform:"scale(1)",opacity:1}],{duration:380,easing:"cubic-bezier(.2,.8,.2,1)"})}catch(e){}bg.textContent=t||"";this.ov.querySelector("#cdSub").textContent=sub||""},
  /* driving music: a synthwave loop (kick, snare, hats, bass and an arpeggio) on the game's own synth, 16th notes at 112 bpm */
  music(dt){if(!this.musOn)return;this.mt=(this.mt||0)+dt;const sp=60/112/4,st=Math.floor(this.mt/sp);if(st===this.mStep)return;this.mStep=st;
   const i=st%16,bar=Math.floor(st/16)%4,roots=[55,43.65,49,41.2],r=roots[bar],chase=this.heat>0;
@@ -40124,12 +40125,12 @@ const Drift3D={
  /* police: they come when the heat rises, chase, ram and push; held still beside them for 10 s is BUSTED */
  copSpawn(){const P=this.pv,C=this.cityC,ext=this.cityExt,a=Math.random()*6.28,d=rand(70,110);let x=P.x+Math.cos(a)*d,z=P.z+Math.sin(a)*d;
   if(Math.random()<.5)x=Math.round(x/C)*C+3.5;else z=Math.round(z/C)*C+3.5;x=clamp(x,-ext+5,ext-5);z=clamp(z,-ext+5,ext-5);
-  const m=this.rcar(0x0d0d10)||this.buildCar(0xf4f4f8,{police:true,neon:0xff2255});
+  const m=this.kcar("police")||this.rcar(0x0d0d10)||this.buildCar(0xf4f4f8,{police:true,neon:0xff2255});
   if(!m.userData.lights){const r=new THREE.Mesh(new THREE.BoxGeometry(.5,.16,.3),new THREE.MeshBasicMaterial({color:0xff0000,fog:false})),b=r.clone();b.material=new THREE.MeshBasicMaterial({color:0x2244ff,fog:false});const bb=new THREE.Box3().setFromObject(m),top=isFinite(bb.max.y)?bb.max.y+.06:1.62;r.position.set(-.3,top,0);b.position.set(.3,top,0);r.scale.set(1.4,1.2,1.4);b.scale.set(1.4,1.2,1.4);m.add(r,b);
     const gl=this.glowTex();for(const[q,c]of[[r,0xff2020],[b,0x3355ff]]){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:gl,color:c,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true}));sp.scale.set(2.4,2.4,1);sp.position.copy(q.position);m.add(sp);q.userData.sp=sp}m.userData.lights=[r,b];m.userData.lightT=0}
   m.traverse(o=>{if(o.isMesh)o.castShadow=true});this.scene.add(m);this.cops.push({m,x,z,h:Math.atan2(-(P.x-x),-(P.z-z)),v:0})},
  law(dt){const P=this.pv;
-  if(this.heat>0){const want=Math.min(4,Math.ceil(this.heat));if(this.cops.length<want&&Math.random()<dt*.6)this.copSpawn()}
+  if(this.heat>0){const want=Math.min(4,Math.ceil(this.heat));if(this.cops.length<want&&Math.random()<dt*1.2)this.copSpawn()}
   let near=1e9;
   for(const cp of this.cops){const tx=P.x+P.vx*.6,tz=P.z+P.vz*.6,dx=tx-cp.x,dz=tz-cp.z,want=Math.atan2(-dx,-dz);let dh=want-cp.h;while(dh>Math.PI)dh-=6.283;while(dh<-Math.PI)dh+=6.283;
    cp.h+=clamp(dh,-2.4*dt,2.4*dt);const dist=Math.hypot(P.x-cp.x,P.z-cp.z);near=Math.min(near,dist);
@@ -40138,9 +40139,11 @@ const Drift3D={
    for(const b of this.boxes){const qx=clamp(cp.x,b[0],b[1]),qz=clamp(cp.z,b[2],b[3]),ex=cp.x-qx,ez=cp.z-qz,e=Math.hypot(ex,ez);if(e<1.4){cp.x=qx+(e>1e-4?ex/e:0)*1.4;cp.z=qz+(e>1e-4?ez/e:1)*1.4;cp.v*=.5}}
    // the ram: the cop's speed pushes the player's car aside
    if(dist<2.8){const nx=(P.x-cp.x)/(dist||1),nz=(P.z-cp.z)/(dist||1),cvx=-Math.sin(cp.h)*cp.v,cvz=-Math.cos(cp.h)*cp.v,rel=Math.max(2,(cvx-P.vx)*nx+(cvz-P.vz)*nz);
+    if(this.speed>20&&this.copHitT<=0){this.copHitT=3;this.addHeat(.8,CD_TR?"Polise çarptın!":"You hit a police car!")}
     P.x=cp.x+nx*2.8;P.z=cp.z+nz*2.8;P.vx+=nx*rel*.8;P.vz+=nz*rel*.8;cp.v*=.55;this.shake=Math.min(.6,.15+rel*.02);try{beep(150,55,.22,"sawtooth",.08)}catch(e){}}
    cp.m.position.set(cp.x,0,cp.z);cp.m.rotation.y=cp.h;for(const w of cp.m.userData.wheels||[])w.children[0]&&(w.children[0].rotation.x-=cp.v*dt*2.4);
    if(cp.m.userData.lights){cp.m.userData.lightT+=dt*9;const on=Math.sin(cp.m.userData.lightT)>0;const L2=cp.m.userData.lights;L2[0].material.color.setHex(on?0xff0000:0x220000);L2[1].material.color.setHex(on?0x0a0f33:0x2244ff);if(L2[0].userData.sp){L2[0].userData.sp.visible=on;L2[1].userData.sp.visible=!on}}}
+  this.copHitT=Math.max(0,(this.copHitT||0)-dt);
   if(this.cops.length&&Math.random()<dt*.5)try{beep(700,1100,.25,"sine",.025)}catch(e){}
   // still beside a cop: the countdown; driving off stops it
   if(this.cops.length&&near<8&&this.speed<6){this.bustT+=dt;const left=Math.ceil(10-this.bustT);this.big(left>0?String(left):"",CD_TR?"YAKALANMAK ÜZERESİN":"PULL AWAY OR GET BUSTED");if(this.bustT>=10)this.busted()}
@@ -40149,7 +40152,7 @@ const Drift3D={
   if(this.heat>0){if(near>140||!this.cops.length&&this.heat<1){this.escT+=dt;if(this.bustT===0)this.big("",(CD_TR?"Kaçıyorsun ":"Evading ")+Math.ceil(12-this.escT)+"s")}else this.escT=Math.max(0,this.escT-dt*2);
    if(this.escT>=12){this.heat=0;this.escT=0;this.cops.forEach(c=>this.scene.remove(c.m));this.cops=[];this.big("");toast(CD_TR?"Polisten kurtuldun!":"Escaped the police!");rewardCoins(5)}}
   if(this.bustMsgT>0){this.bustMsgT-=dt;if(this.bustMsgT<=0)this.big("")}},
- busted(){this.big("BUSTED",CD_TR?"Yakalandın":"You were caught");this.bustMsgT=3;this.bustT=0;this.escT=0;this.heat=0;this.cops.forEach(c=>this.scene.remove(c.m));this.cops=[];
+ busted(){if(this.srs){this.srs.rv.forEach(r=>this.scene.remove(r.m));this.srs=null;this.cpM.visible=this.cpN.visible=false;this.sraceCool=1}this.big("BUSTED",CD_TR?"Yakalandın":"You were caught");this.bustMsgT=3;this.bustT=0;this.escT=0;this.heat=0;this.cops.forEach(c=>this.scene.remove(c.m));this.cops=[];
   const P=this.pv;P.x=4;P.z=30;P.vx=P.vz=0;P.h=0;try{beep(300,80,.6,"sawtooth",.12)}catch(e){}},
  addHeat(n,why){const was=this.heat;this.heat=Math.min(5,this.heat+n);this.escT=0;if(Math.floor(this.heat)>Math.floor(was)&&why)toast("🚨 "+why)},
  cityUpdate(dt){const P=this.pv,mx=AX(),C=this.cityC,ext=this.cityExt;this.tlT+=dt;this.music(dt);
@@ -40176,16 +40179,67 @@ const Drift3D={
    const dx=P.x-x,dz=P.z-z,d=Math.hypot(dx,dz);if(d<2.6){const nx=dx/(d||1),nz=dz/(d||1);P.x=x+nx*2.6;P.z=z+nz*2.6;const vn=P.vx*nx+P.vz*nz;if(vn<0){P.vx-=vn*nx*1.4;P.vz-=vn*nz*1.4}P.vx*=.75;P.vz*=.75;c.pu-=(c.ax?nz:nx)*1.5;this.shake=.3;if(this.speed>30&&!c.hitT){c.hitT=2;this.addHeat(.6,CD_TR?"Çarpma!":"Hit and run!")}}if(c.hitT)c.hitT=Math.max(0,c.hitT-dt)}
   // the rules: crossing on red, and going far too fast
   {const ix=Math.round(P.x/C),iz=Math.round(P.z/C),inX=Math.abs(P.x-ix*C)<8,inZ=Math.abs(P.z-iz*C)<8,id=ix+","+iz;
-   if(inX&&inZ){if(this.redAt!==id&&this.speed>25){const alongX=Math.abs(P.vx)>Math.abs(P.vz);if((alongX?L.x:L.z)==="r"){this.addHeat(1,CD_TR?"Kırmızı ışık!":"Ran a red light!");}}this.redAt=id}else if(!inX&&!inZ)this.redAt="";
+   if(inX&&inZ){if(this.redAt!==id&&this.speed>12){const alongX=Math.abs(P.vx)>Math.abs(P.vz);if((alongX?L.x:L.z)==="r"){this.addHeat(1,CD_TR?"Kırmızı ışık!":"Ran a red light!");}}this.redAt=id}else if(!inX&&!inZ)this.redAt="";
    if(this.speed>150){this.overSpeedT+=dt;if(this.overSpeedT>3){this.overSpeedT=0;this.addHeat(.5,CD_TR?"Aşırı hız!":"Speeding!")}}else this.overSpeedT=Math.max(0,this.overSpeedT-dt)}
   const col={g:0x22ff66,y:0xffc400,r:0xff2020};if(this.tlXm){this.tlXm.color.setHex(col[L.x]);this.tlZm.color.setHex(col[L.z])}
-  this.law(dt);
+  this.law(dt);this.srace(dt);
   // the gate starts the race
   if(this.gateM){this.gateM.children[3].material.opacity=.25+.15*Math.sin(performance.now()/200);if(Math.hypot(P.x-this.gate.x,P.z-this.gate.z)<6){this.startRace();return}}
   const bx=P.x-nfx*7.5,bz=P.z-nfz*7.5;this.cam.x=lerp(this.cam.x,bx,dt*5);this.cam.z=lerp(this.cam.z,bz,dt*5);this.cam.y=lerp(this.cam.y,3+this.speed*.008,dt*3);
   const sh=(this.shake=Math.max(0,this.shake-dt))*.6;this.camera.position.set(this.cam.x+(Math.random()-.5)*sh,this.cam.y,this.cam.z+(Math.random()-.5)*sh);this.camera.lookAt(P.x+nfx*6,1,P.z+nfz*6);
   hudTitle("CYBERDRIFT","🏙️");$("hudText").textContent=Math.floor(this.speed)+" km/h • Nitro "+Math.floor(this.nitro)+"%"+(this.heat>0?" • "+"★".repeat(Math.ceil(this.heat))+"☆".repeat(5-Math.ceil(this.heat))+" "+(CD_TR?"ARANIYOR":"WANTED"):"");
   this.renderer.render(this.scene,this.camera)},
+
+ /* street races in the free city: a marker on a crossing; drive into it and three rivals (other models) line up beside you, the route runs crossing to crossing
+    along the roads (glowing rings), a race also draws the police */
+ sraceSetup(){const C=this.cityC,NB=this.cityNB,S=this.scene;this.srs=null;this.sraceM=[];
+  const spots=[[1,1],[-Math.min(2,NB-1),Math.min(2,NB-1)],[Math.min(2,NB-1),-Math.min(2,NB-1)]];
+  for(const[i,j]of spots){const G=new THREE.Group(),col=0x55e6ff;
+   const ring=new THREE.Mesh(new THREE.TorusGeometry(5.2,.35,8,40),new THREE.MeshBasicMaterial({color:col,fog:false}));ring.rotation.x=Math.PI/2;ring.position.y=.3;G.add(ring);
+   const beam=new THREE.Mesh(new THREE.CylinderGeometry(4.6,4.6,26,24,1,true),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.16,depthWrite:false,side:THREE.DoubleSide,fog:false}));beam.position.y=13;G.add(beam);
+   const flag=new THREE.Sprite(new THREE.SpriteMaterial({map:this.flagTex(),depthWrite:false,transparent:true,fog:false}));flag.scale.set(6,3,1);flag.position.y=9;G.add(flag);
+   G.position.set(i*C,0,j*C);G.userData.ij=[i,j];S.add(G);this.sraceM.push(G)}
+  const cp=new THREE.Group(),cm=new THREE.MeshBasicMaterial({color:0xffc400,fog:false});
+  const r1=new THREE.Mesh(new THREE.TorusGeometry(6,.45,8,40),cm);r1.position.y=4;cp.add(r1);
+  const r2=new THREE.Mesh(new THREE.TorusGeometry(5,.12,6,40),new THREE.MeshBasicMaterial({color:0xffffff,fog:false}));r2.position.y=4;cp.add(r2);
+  cp.visible=false;S.add(cp);this.cpM=cp;
+  const nx=new THREE.Mesh(new THREE.TorusGeometry(4,.25,6,30),new THREE.MeshBasicMaterial({color:0xffc400,transparent:true,opacity:.4,fog:false}));nx.position.y=3;nx.visible=false;S.add(nx);this.cpN=nx},
+ flagTex(){if(this._flag)return this._flag;const c=document.createElement("canvas");c.width=128;c.height=64;const x=c.getContext("2d");
+  for(let i=0;i<8;i++)for(let j=0;j<4;j++){x.fillStyle=(i+j)%2?"#fff":"#111";x.fillRect(i*16,j*16,16,16)}x.strokeStyle="#55e6ff";x.lineWidth=4;x.strokeRect(2,2,124,60);return this._flag=new THREE.CanvasTexture(c)},
+ sraceStart(G){const C=this.cityC,NB=this.cityNB,[si,sj]=G.userData.ij;
+  // the route: seven legs along the roads, one or two blocks each, never straight back
+  const cps=[];let i=si,j=sj,last="";for(let k=0;k<7;k++){let tries=0,ni,nj,d;do{d=pick(["x+","x-","z+","z-"]);const L=1+(Math.random()<.4?1:0);ni=i+(d==="x+"?L:d==="x-"?-L:0);nj=j+(d==="z+"?L:d==="z-"?-L:0);tries++}
+   while(tries<30&&(Math.abs(ni)>NB||Math.abs(nj)>NB||(last&&last[0]===d[0]&&last[1]!==d[1])));i=ni;j=nj;last=d;cps.push([i*C,j*C])}
+  const P=this.pv,fx=cps[0][0]-G.position.x,fz=cps[0][1]-G.position.z,h=Math.atan2(-fx,-fz);
+  P.x=G.position.x;P.z=G.position.z;P.vx=P.vz=0;P.h=h;
+  const models=["race","race-future","sedan-sports","suv"];const rv=[];
+  for(let n=0;n<3;n++){const m=this.kcar(models[n])||this.rcar(pick([0xb3121a,0xf2c200,0x1d4fbf]))||this.buildCar(0xff5570);m.traverse(o=>{if(o.isMesh)o.castShadow=true});this.scene.add(m);
+   const side=(n-1)*3.2,back=n===1?-5:0,rx=P.x+Math.cos(h)*side-(-Math.sin(h))*back,rz=P.z-Math.sin(h)*side-(-Math.cos(h))*back;
+   rv.push({m,x:rx,z:rz,h,v:0,k:0,lane:side*.6,top:rand(33,39),done:0})}
+  this.srs={cps,i:0,t:-3.2,rv,fin:0,place:0,startH:h};this.addHeat(.6,CD_TR?"Sokak yarışı!":"Street race!");try{beep(440,440,.2,"square",.06)}catch(e){}},
+ srace(dt){const S=this.srs,P=this.pv;const now=performance.now()/1000;
+  for(const G of this.sraceM){G.children[0].rotation.z=now*.8;G.children[1].material.opacity=.12+.06*Math.sin(now*3);G.visible=!S;
+   if(!S&&Math.hypot(P.x-G.position.x,P.z-G.position.z)<6&&!this.sraceCool){this.sraceStart(G);return}}
+  if(this.sraceCool&&!S){if(!this.sraceM.some(G=>Math.hypot(P.x-G.position.x,P.z-G.position.z)<12))this.sraceCool=0}
+  if(!S)return;
+  S.t+=dt;
+  if(S.t<0){P.vx=P.vz=0;P.h=S.startH;const n=Math.ceil(-S.t);this.big(String(n),CD_TR?"Hazır ol":"Get ready");if(n!==S.lastN){S.lastN=n;try{beep(520,520,.12,"square",.07)}catch(e){}}}
+  else if(!S.go){S.go=1;this.big(CD_TR?"BAŞLA!":"GO!","");try{beep(880,880,.3,"square",.08)}catch(e){}setTimeout(()=>{if(this.srs===S&&!S.fin)this.big("")},700)}
+  // the checkpoint rings: the next one spins, the one after it waits faintly
+  const c=S.cps[Math.min(S.i,S.cps.length-1)],c2=S.cps[S.i+1];this.cpM.visible=!S.fin;this.cpM.position.set(c[0],0,c[1]);this.cpM.rotation.y=now*1.6;this.cpM.children[0].scale.setScalar(1+.06*Math.sin(now*6));
+  this.cpN.visible=!!c2&&!S.fin;if(c2){this.cpN.position.set(c2[0],0,c2[1]);this.cpN.rotation.y=-now}
+  if(!S.fin&&S.t>=0&&Math.hypot(P.x-c[0],P.z-c[1])<9){S.i++;try{beep(990,1320,.12,"sine",.07)}catch(e){}if(S.i>=S.cps.length){S.fin=1;S.place=1+S.rv.filter(r=>r.done).length;
+    this.big(S.place===1?(CD_TR?"1. OLDUN!":"1ST PLACE!"):S.place+(CD_TR?". oldun":["","st","nd","rd","th"][S.place]+" place"),CD_TR?"Yarış bitti":"Race over");rewardCoins(S.place===1?15:S.place===2?8:4);
+    setTimeout(()=>{if(this.srs===S){S.rv.forEach(r=>this.scene.remove(r.m));this.srs=null;this.cpM.visible=this.cpN.visible=false;this.sraceCool=1;this.big("")}},3500)}}
+  // the rivals: straight along the roads to each crossing, slower into a turn, pushed apart from the player
+  for(const r of S.rv){if(S.t<0){r.m.position.set(r.x,0,r.z);r.m.rotation.y=r.h;continue}
+   if(r.k>=S.cps.length){r.v=lerp(r.v,0,dt*2)}else{const t=S.cps[r.k],dx=t[0]-r.x,dz=t[1]-r.z,d=Math.hypot(dx,dz),want=Math.atan2(-dx,-dz);let dh=want-r.h;while(dh>Math.PI)dh-=6.283;while(dh<-Math.PI)dh+=6.283;
+    r.h+=clamp(dh,-3*dt,3*dt);const turn=r.k+1<S.cps.length&&d<22;r.v=lerp(r.v,turn?17:Math.abs(dh)>.6?14:r.top,dt*1.1);if(d<6){r.k++;if(r.k>=S.cps.length&&!S.fin)r.done=1}}
+   r.x+=-Math.sin(r.h)*r.v*dt;r.z+=-Math.cos(r.h)*r.v*dt;
+   const dx=P.x-r.x,dz=P.z-r.z,d=Math.hypot(dx,dz);if(d<2.6){const nx=dx/(d||1),nz=dz/(d||1);P.x=r.x+nx*2.6;P.z=r.z+nz*2.6;P.vx*=.85;P.vz*=.85;r.v*=.8;this.shake=.25}
+   r.m.position.set(r.x,0,r.z);r.m.rotation.y=r.h;for(const w of r.m.userData.wheels||[])w.children[0]&&(w.children[0].rotation.x-=r.v*dt*2.4)}
+  if(!S.fin&&S.t>.8){const prog=(k,x,z)=>k*1000-(k<S.cps.length?Math.hypot(x-S.cps[k][0],z-S.cps[k][1]):0);const me=prog(S.i,P.x,P.z),pos=1+S.rv.filter(r=>prog(r.k,r.x,r.z)>me).length;
+   if(!this.bustT)this.big("",(CD_TR?"Sıra ":"Pos ")+pos+"/4 · "+(CD_TR?"Kontrol ":"CP ")+S.i+"/"+S.cps.length)}},
  startRace(){try{this.renderer.dispose()}catch(e){}this.mode="race";this.ov=null;this.raceInit()},
  init(){this.cityInit()},
  raceInit(){this.a=true;cv3d.innerHTML="";
