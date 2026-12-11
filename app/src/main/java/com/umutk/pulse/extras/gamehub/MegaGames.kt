@@ -595,7 +595,18 @@ internal object VoxelPack {
         if (rel.split('/').any { it == ".." }) return null
         return java.io.File(com.umutk.pulse.extras.store.StoreInstaller.dataDir(c, ID), rel).takeIf { it.isFile }
     }
-    fun ready(c: Context) = file(c, "voxel.js") != null
+    /** The pack on the phone is the one this APK expects (an installed pack was never replaced before, so an old voxel.js kept running after an update). */
+    fun current(c: Context): Boolean {
+        val m = com.umutk.pulse.extras.store.HdWalls.fallback(ID) ?: return true
+        val v = com.umutk.pulse.extras.store.StoreInstaller.installedVersion(c, m) ?: return true
+        return com.umutk.pulse.extras.store.compareVersions(m.surum, v) <= 0
+    }
+    fun ready(c: Context) = file(c, "voxel.js") != null && current(c)
+    /** Downloads the pack (or its newer version) unless it is already coming. */
+    fun fetch(c: Context) {
+        val m = com.umutk.pulse.extras.store.HdWalls.fallback(ID) ?: return
+        if (com.umutk.pulse.extras.store.StoreInstaller.state(c, m) != com.umutk.pulse.extras.store.ModuleState.DOWNLOADING) com.umutk.pulse.extras.store.StoreInstaller.download(c, m)
+    }
 }
 
 /** One built-in game, full screen. The page is the whole collection; the chosen game is started in it, and the page's own list is never shown. */
@@ -659,7 +670,7 @@ class MegaGameActivity : Activity() {
                 // the textures next to the page (terrain, terrain2, terrain3, items, gui/, env/, mobs/; names may hold digits): VoxelCraft's hotbar, hearts, sky and creatures were missing when only terrain.png came through
                 // they and VoxelCraft's script live in its pack now (the APK is lighter); an older APK's own copy is still read
                 val path = u.path.orEmpty().trimStart('/')
-                if (path == "voxel/voxel.js") return VoxelPack.file(this@MegaGameActivity, "voxel.js")?.let { WebResourceResponse("application/javascript", "utf-8", java.io.FileInputStream(it)) } ?: nf
+                if (path == "voxel/voxel.js") return if (!VoxelPack.current(this@MegaGameActivity)) nf else VoxelPack.file(this@MegaGameActivity, "voxel.js")?.let { WebResourceResponse("application/javascript", "utf-8", java.io.FileInputStream(it)) } ?: nf
                 if (name.endsWith(".png") && !path.contains("..") && path.matches(Regex("[a-z0-9_]+(/[a-z0-9_]+)?\\.png")))
                     return VoxelPack.file(this@MegaGameActivity, path)?.let { WebResourceResponse("image/png", null, java.io.FileInputStream(it)) }
                         ?: runCatching { WebResourceResponse("image/png", null, assets.open("mega/$path")) }.getOrNull() ?: nf
@@ -691,33 +702,51 @@ class MegaGameActivity : Activity() {
         }
     }
 
-    /** VoxelCraft is not downloaded yet: said once, with its size; the download runs here and the game starts as soon as it is in. */
-    private fun askVoxel() {
-        if (isFinishing) return
-        val size = com.umutk.pulse.extras.store.HdWalls.fallback(VoxelPack.ID)?.boyut ?: 0L
-        val mb = if (size > 0) " (" + String.format(java.util.Locale.US, "%.1f MB", size / 1048576.0) + ")" else ""
-        android.app.AlertDialog.Builder(this)
-            .setTitle("VoxelCraft")
-            .setMessage(com.umutk.pulse.tr("VoxelCraft is not part of the app to keep it small. Download it now$mb? It can be removed in Settings > About > Downloaded packs.",
-                "Uygulama küçük kalsın diye VoxelCraft içinde gelmiyor. Şimdi indirilsin mi$mb? Ayarlar > Hakkında > İndirilen paketler'den kaldırılabilir."))
-            .setPositiveButton(com.umutk.pulse.tr("Download", "İndir")) { _, _ -> fetchVoxel() }
-            .setNegativeButton(com.umutk.pulse.tr("Not now", "Şimdi değil")) { _, _ -> finish() }
-            .setOnCancelListener { finish() }
-            .show()
-    }
+    /** VoxelCraft is not downloaded yet: it is fetched at once, with no question; a quiet AMOLED screen (black, one thin bar) stands over the game until it is in, then the game starts. */
+    private fun askVoxel() { if (!isFinishing) fetchVoxel() }
+
+    private var voxelCover: android.view.View? = null
 
     private fun fetchVoxel() {
-        val bar = android.widget.ProgressBar(this).apply { isIndeterminate = true; setPadding(48, 48, 48, 48) }
-        val dlg = android.app.AlertDialog.Builder(this).setTitle(com.umutk.pulse.tr("Downloading VoxelCraft…", "VoxelCraft indiriliyor…")).setView(bar).setCancelable(true).setOnCancelListener { finish() }.show()
-        com.umutk.pulse.extras.store.PackAuto.ensure(this, VoxelPack.ID)
+        if (voxelCover != null) return
+        val dp = resources.displayMetrics.density
+        val accent = Color.parseColor("#8AB4F8")
+        val box = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            gravity = android.view.Gravity.CENTER
+            setBackgroundColor(Color.BLACK)
+            isClickable = true
+        }
+        box.addView(android.widget.TextView(this).apply {
+            text = "VoxelCraft"; setTextColor(Color.WHITE); textSize = 20f
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+            gravity = android.view.Gravity.CENTER
+        })
+        val bar = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            isIndeterminate = true
+            indeterminateTintList = android.content.res.ColorStateList.valueOf(accent)
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#1F1F1F"))
+        }
+        box.addView(bar, android.widget.LinearLayout.LayoutParams((180 * dp).toInt(), (4 * dp).toInt()).apply { topMargin = (18 * dp).toInt() })
+        val sub = android.widget.TextView(this).apply {
+            text = com.umutk.pulse.tr("Downloading…", "İndiriliyor…"); setTextColor(Color.parseColor("#9AA0A6")); textSize = 13f
+            gravity = android.view.Gravity.CENTER
+        }
+        box.addView(sub, android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = (12 * dp).toInt() })
+        box.alpha = 0f
+        addContentView(box, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        box.animate().alpha(1f).setDuration(150).start()
+        voxelCover = box
+        val close = { (box.parent as? ViewGroup)?.removeView(box); voxelCover = null }
+        VoxelPack.fetch(this)
         val h = android.os.Handler(android.os.Looper.getMainLooper())
         var n = 0
         val tick = object : Runnable {
             override fun run() {
                 if (isFinishing) return
-                if (VoxelPack.ready(this@MegaGameActivity)) { dlg.dismiss(); web?.evaluateJavascript("window.__voxelReady&&window.__voxelReady()", null); return }
+                if (VoxelPack.ready(this@MegaGameActivity)) { web?.evaluateJavascript("window.__voxelReady&&window.__voxelReady()", null); box.animate().alpha(0f).setDuration(200).withEndAction { close() }.start(); return }
                 // three minutes without it (no connection): said, and the window closes
-                if (++n > 360) { dlg.dismiss(); android.widget.Toast.makeText(this@MegaGameActivity, com.umutk.pulse.tr("No connection", "Bağlantı yok"), android.widget.Toast.LENGTH_SHORT).show(); finish(); return }
+                if (++n > 360) { close(); android.widget.Toast.makeText(this@MegaGameActivity, com.umutk.pulse.tr("No connection", "Bağlantı yok"), android.widget.Toast.LENGTH_SHORT).show(); finish(); return }
                 h.postDelayed(this, 500)
             }
         }

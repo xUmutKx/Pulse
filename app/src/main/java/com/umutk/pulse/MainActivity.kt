@@ -90,6 +90,13 @@ object Cfg {
         if (v && com.umutk.pulse.features.Backdrop.mode == "off") Thread { com.umutk.pulse.features.Backdrop.set(c.applicationContext, "phone") }.start()
     }
     fun setCorner(c: Context, v: String) { Look.corner = v; sp(c).edit().putString("corner", v).apply() }
+    /** True when the shared Look is not Pulse's own saved look (an extra app in the same process wrote its look after Pulse came back). */
+    fun differs(c: Context): Boolean {
+        val p = sp(c)
+        return Look.theme.id != (Themes.firstOrNull { it.id == p.getString("theme", "win11") } ?: Themes[0]).id ||
+            Look.mode != (p.getString("mode", "system") ?: "system") || Look.windowTheme != (p.getString("windowTheme", "win") ?: "win") ||
+            Look.accentIdx != p.getInt("accent2", -1) || Look.dynamic != p.getBoolean("dynamic", true)
+    }
 }
 
 open class MainActivity : ComponentActivity() {
@@ -149,6 +156,10 @@ open class MainActivity : ComponentActivity() {
         // and drew a dark grey sheet over the Windows 11 glass until a setting was changed): LookHost recomposes on the tick and writes it
         LookTick.n++
         if (this !is FilesActivity) window.decorView.postDelayed({ if (!isFinishing) LookTick.n++ }, 450L)
+        // every app keeps its own look: an extra app in Pulse's process that wrote its look late (while it was closing) is undone here, so Pulse never stays in another app's look
+        if (this !is FilesActivity) for (d in longArrayOf(900L, 2000L, 4500L)) window.decorView.postDelayed({
+            if (!isFinishing && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) && Cfg.differs(this)) { Cfg.load(this); Opt.load(this); LookTick.n++ }
+        }, d)
         // another launcher is the home app now: the wallpaper the phone had before Pulse comes back
         if (this !is FilesActivity) com.umutk.pulse.extras.launcher.PhoneWall.restoreIfLeft(this)
         if (this !is FilesActivity) com.umutk.pulse.extras.gamehub.unhideTools(this)

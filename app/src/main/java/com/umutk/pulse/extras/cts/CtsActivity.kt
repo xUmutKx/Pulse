@@ -91,7 +91,8 @@ class CtsActivity : ComponentActivity() {
         paint()
         setContent {
             // something else of Pulse (its own look loaded back on another window's stop) must not leave this app in Pulse's look (it came back as Windows):
-            // while this window is in front, its own look is put back at once
+            // while this window is in front (resumed), its own look is put back at once; once Pulse is coming back (this window only paused or stopping)
+            // it must not write its look again, or Pulse came back in Material after Circle to Search
             LaunchedEffect(Unit) {
                 androidx.compose.runtime.snapshotFlow { Look.theme.id to Look.windowTheme }.collect { (id, w) ->
                     val want = Themes.firstOrNull { it.id == CtsPrefs.look }?.id ?: "material"
@@ -122,6 +123,8 @@ class CtsActivity : ComponentActivity() {
     private fun enter() = AppLookGuard.enter({ CtsPrefs.apply() }, { paint() })
     override fun onStart() { enter(); super.onStart() }
     override fun onResume() { enter(); super.onResume() }
+    // back (finish): Pulse's look is given back on pause, before Pulse comes to the front, not on stop (too late: Pulse drew this app's look)
+    override fun onPause() { super.onPause(); if (isFinishing) AppLookGuard.leave(this) }
     override fun onStop() { super.onStop(); AppLookGuard.leave(this) }
     override fun onDestroy() { super.onDestroy(); AppLookGuard.leave(this) }
 }
