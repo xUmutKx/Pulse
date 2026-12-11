@@ -39618,7 +39618,9 @@ const Voxel={
   // the biomes are wide (a forest goes on for hundreds of blocks); 8 cherry grove, 9 old pine forest, 10 dark forest
   // worlds from version 4: every biome is about twice as wide (each covers well over 50 chunks), and a hot biome's peaks stay sand or badlands (no snow beside a desert)
   const B4=this.B4,ts=B4?.0032:.0065,ws=B4?.0038:.008,temp=N(x*ts+200,z*ts+200),wet=N(x*ws-300,z*ws+150);
-  return[h,h>Math.min(27+GD,this.SH-10)?(B4&&temp>.2?(temp>.42?6:1):2):temp<-.22?2:temp<-.1?(wet>.08?9:5):temp>.42?6:temp>.28?1:(temp>.04&&wet>-.05&&N(x*(B4?.0045:.009)+500,z*(B4?.0045:.009)-800)>.32)?8:wet>.36?10:wet>.24?3:wet<-.3?4:wet>.16&&temp>.1?7:0]},
+  /* a high peak turns snowy only where the climate is cool; in warm land it keeps the biome round it (a snowy peak with spruces beside a desert was wrong) */
+  if(h>Math.min(27+GD,this.SH-10)&&temp<=.1)return[h,2];
+  return[h,temp<-.22?2:temp<-.1?(wet>.08?9:5):temp>.42?6:temp>.28?1:(temp>.04&&wet>-.05&&N(x*(B4?.0045:.009)+500,z*(B4?.0045:.009)-800)>.32)?8:wet>.36?10:wet>.24?3:wet<-.3?4:wet>.16&&temp>.1?7:0]},
  /* the ground of one chunk from the world's noise alone, so two chunks always meet: stone, the biome's top, water up to the sea, and the caves */
  terrain(cx,cz){const K=cx*65536+cz;if(this.cks.has(K))return;
   if(this.saved.has(K)){const c=this.ckLoad(K);if(c){this.cks.set(K,c);this.cs.set(K,2);this.loadedK.add(K);this._lcx=NaN;return}}
@@ -40658,11 +40660,18 @@ const Voxel={
  genStructures(hm,bio){this._vst=this._vRF=this._vBase=this._vPath=this._vWood=this._vGround=null;const S=this._RS||this.S,H=(x,z)=>hm[x+z*S];const NF=this._nf=[];const F=(type,x,y,z,r,wood)=>NF.push({type,x:x+(this._vsx||0),y,z:z+(this._vsz||0),r:r||0,wood});
   const home=!!this._home,wild=!home&&Math.random()<.3;let bud=home?2:wild?0:(Math.random()<.55?1:0);const P=p=>{if(bud<=0)return false;const ok=Math.random()<Math.min(1,p*(home?1.2:1.6));if(ok)bud--;return ok};
   const fill=(x0,y0,z0,x1,y1,z1,t)=>{for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)for(let z=z0;z<=z1;z++)this.set(x,y,z,t)};
-  const flat=(x0,z0,x1,z1,y)=>{for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++){for(let yy=1;yy<y;yy++)if(!this.get(x,yy,z)||this.B[this.get(x,yy,z)]?.liquid)this.set(x,yy,z,2);this.set(x,y,z,this._vGround||1);for(let yy=y+1;yy<this.SH;yy++)this.set(x,yy,z,0);hm[x+z*S]=y}};
+  const flat=(x0,z0,x1,z1,y)=>{/* the pad takes the ground most of the land under it has (sand where the desert is), not the village's guess */const cnt={};for(let x=x0;x<=x1;x+=2)for(let z=z0;z<=z1;z+=2){for(let yy=Math.min(this.SH-1,y+12);yy>0;yy--){const t=this.get(x,yy,z);if(t&&!this.B[t]?.liquid&&!this.B[t]?.cross&&!this.B[t]?.plant){if(t===1||t===8||t===9||t===83||t===172)cnt[t]=(cnt[t]||0)+1;break}}}
+   let gt=this._vGround||1,bn=0;for(const k in cnt)if(cnt[k]>bn){bn=cnt[k];gt=+k}const gu=gt===9||gt===83?gt:2;this._padG=gt;
+   for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++){for(let yy=1;yy<y;yy++)if(!this.get(x,yy,z)||this.B[this.get(x,yy,z)]?.liquid)this.set(x,yy,z,gu);this.set(x,y,z,gt);for(let yy=y+1;yy<this.SH;yy++)this.set(x,yy,z,0);hm[x+z*S]=y}};
   const STY={oak:[4,6,20,6,4],spruce:[51,50,50,51,50],stone:[36,12,36,12,6],brick:[4,20,20,6,4],sand:[41,41,42,41,6],cherry:[220,222,222,6,222],pumpkin:[224,1001,226,224,1001],dark:[224,226,226,50,226]};
   /* a house stands on ground: under it and a ring one block round it the gaps (air, water, plants) are filled with dirt down to solid land, the ring topped with grass */
-  const found=(x0,z0,y,w,d)=>{const soft=t=>!t||this.B[t]?.liquid||this.B[t]?.cross||this.B[t]?.plant;for(let x=x0-1;x<=x0+w;x++)for(let z=z0-1;z<=z0+d;z++){if(this.dim!=='o'&&(x<1||z<1||x>=S-1||z>=S-1))continue;
-    const ring=x<x0||z<z0||x>=x0+w||z>=z0+d;for(let yy=y-1;yy>0&&y-yy<14;yy--){if(!soft(this.get(x,yy,z)))break;this.set(x,yy,z,2)}if(ring){if(soft(this.get(x,y,z))&&!this.get(x,y+1,z))this.set(x,y,z,this._vGround||1);else if(this.get(x,y-1,z)===2&&!this.get(x,y,z))this.set(x,y-1,z,this._vGround||1)}}};
+  /* the ground the house stands on is the biome's own: sand in a desert, snow in the cold, grass elsewhere (no green patch under a desert village) */
+  const found=(x0,z0,y,w,d)=>{const soft=t=>!t||this.B[t]?.liquid||this.B[t]?.cross||this.B[t]?.plant,NAT={1:1,2:1,8:1,9:1,83:1,3:1};
+    const surf=(x,z)=>{for(let yy=y+3;yy>0&&y-yy<16;yy--){const t=this.get(x,yy,z);if(!soft(t))return NAT[t]?t:0}return 0};
+    const g0=surf(x0+(w>>1),z0+(d>>1))||surf(x0-2,z0-2)||1;
+    for(let x=x0-1;x<=x0+w;x++)for(let z=z0-1;z<=z0+d;z++){if(this.dim!=='o'&&(x<1||z<1||x>=S-1||z>=S-1))continue;
+    const g=surf(x,z)||g0,top=g===3||g===2?(g0===3||g0===2?1:g0):g,under=top===9||top===83?top:2;
+    const ring=x<x0||z<z0||x>=x0+w||z>=z0+d;for(let yy=y-1;yy>0&&y-yy<14;yy--){if(!soft(this.get(x,yy,z)))break;this.set(x,yy,z,under)}if(ring){if(soft(this.get(x,y,z))&&!this.get(x,y+1,z))this.set(x,y,z,top);else if(this.get(x,y-1,z)===under&&!this.get(x,y,z))this.set(x,y-1,z,top)}}};
   const house=(x0,z0,y,w,d,door,st,role)=>{if(this._vst)st=this._vst;const M=STY[st||"oak"];found(x0,z0,y,w,d);fill(x0,y,z0,x0+w-1,y,z0+d-1,this._vBase||12);
    const two=w>=6&&d>=6&&!role&&Math.random()<.55,H=two?6:3,base=this._vBase||(st==="sand"?41:12),RF=this._vRF||pick(this._roofs||[50,226,20]);
    for(let yy=y+1;yy<=y+H;yy++)for(let x=x0;x<x0+w;x++)for(let z=z0;z<z0+d;z++){const edge=x===x0||x===x0+w-1||z===z0||z===z0+d-1;if(!edge){this.set(x,yy,z,two&&yy===y+4?M[1]===M[0]?6:(st==="stone"?6:M[1]):0);continue}
@@ -40726,7 +40735,7 @@ const Voxel={
     const PAL={0:[4,6,50,12,286,6],4:[78,80,6,36,286,80],7:[224,1000,226,12,286,226],8:[220,222,222,36,286,222],10:[224,226,50,32,286,226],3:[224,50,226,32,286,50],5:[51,50,226,12,286,50],9:[51,50,226,32,286,50],2:[51,50,50,36,286,50],1:[42,41,41,41,41,6],6:[84,84,84,84,83,6]}[vb]||[4,6,50,12,286,6];
     STY.oak=[PAL[0],PAL[1],50,6,PAL[1]];this._roofs=[PAL[2]];this._snowy=vb===2||vb===5||vb===9;this._vst="oak";this._vRF=PAL[2];this._vBase=PAL[3];this._vPath=PAL[4];this._vWood=PAL[5];this._vBio=vb;this._vGround=vb===1?9:vb===6?83:vb===2?8:vb===10||vb===5||vb===9?172:1}
    flat(vx-12,vz-12,vx+12,vz+12,vy);this.village={x:vx,z:vz,y:vy};
-   const RD=this._vPath||286,RDm=()=>RD===286&&Math.random()<.18?172:RD;for(let i=-12;i<=12;i++){this.set(vx+i,vy,vz,RDm());this.set(vx,vy,vz+i,RDm())}
+   const RD=(this._padG===9?41:this._padG===83?83:0)||this._vPath||286,RDm=()=>RD===286&&Math.random()<.18?172:RD;for(let i=-12;i<=12;i++){this.set(vx+i,vy,vz,RDm());this.set(vx,vy,vz+i,RDm())}
    /* the village is spread wide, as in the original: every building three times further from the well, over 10-15 chunks, on a pad at the height of the land where it stands,
       joined to the square by a path that follows the ground, with lamp posts along it */
    /* the buildings stand close round the square (half the old spread); a main street runs east-west through the square and each building has its own side street
