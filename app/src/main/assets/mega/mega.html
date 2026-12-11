@@ -39996,12 +39996,13 @@ const Drift3D={
   {const v=document.createElement('div');v.style.cssText='position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,rgba(0,0,0,0) 60%,rgba(20,14,0,.4) 100%)';cv3d.appendChild(v)}
   // golden-hour sky; it also lights and is reflected (glass, paint)
   // the neon city at night: a dark violet sky with a pink horizon, moonlight, lit windows and neon signs
-  const sky=this.cityTex("nightsky").map;S.background=sky;try{const pm=new THREE.PMREMGenerator(R);S.environment=pm.fromEquirectangular(sky).texture;pm.dispose()}catch(e){}
-  S.fog=new THREE.Fog(0x140a26,60,430);
-  S.add(new THREE.HemisphereLight(0x8a7cff,0x1a0e28,.42));const sun=new THREE.DirectionalLight(0x9fb0ff,.55);sun.position.set(80,70,-40);S.add(sun);S.add(sun.target);
+  const MP=this.mapCfg();this.mp=MP;R.toneMappingExposure=MP.exp;
+  const sky=this.cityTex(MP.sky).map;S.background=sky;try{const pm=new THREE.PMREMGenerator(R);S.environment=pm.fromEquirectangular(sky).texture;pm.dispose()}catch(e){}
+  S.fog=new THREE.Fog(MP.fog,60,MP.far);
+  S.add(new THREE.HemisphereLight(MP.hemi[0],MP.hemi[1],MP.hemi[2]));const sun=new THREE.DirectionalLight(MP.sun[0],MP.sun[1]);sun.position.set(80,70,-40);S.add(sun);S.add(sun.target);
   // sun shadows around the car (a small box that follows it): the car, the buildings and the trees throw them on the road
   R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);const sc=sun.shadow.camera;sc.left=-38;sc.right=38;sc.top=38;sc.bottom=-38;sc.near=1;sc.far=260;sun.shadow.bias=-.0006;sun.shadow.normalBias=.03;this.sun=sun;
-  const C=72,NB=4,ext=C*NB+40,RW=16;this.cityC=C;this.cityExt=ext;
+  const C=72,NB=MP.nb,ext=C*NB+40,RW=16;this.cityC=C;this.cityExt=ext;
   const T=k=>this.cityTex(k);
   // ground: asphalt everywhere outside, then the road lines, the crossings and the paved blocks with kerbs
   {const at=T("asphalt").map.clone();at.needsUpdate=true;at.repeat.set((ext*2+400)/7,(ext*2+400)/7);
@@ -40018,7 +40019,7 @@ const Drift3D={
   const pave=T("pave"),pvm=new THREE.MeshStandardMaterial({map:pave.map,roughness:.9,metalness:0}),kerb=new THREE.MeshStandardMaterial({color:0xb5b0a6,roughness:.8,metalness:0});
   // buildings: a shop floor with awnings and a tower over it (brick, stone, glass, concrete, dark panels), roofs with machines; each one a box the car bumps into
   this.boxes=[];const styles=["glass","brick","concrete","stone","dark"];const mats={};for(const s of[...styles,"shop","roof"])mats[s]=T(s).mat;
-  for(const s of styles){mats[s].emissiveIntensity=1.25;mats[s].color&&mats[s].color.setScalar(.55)}mats.shop.emissiveIntensity=1.1;
+  for(const s of styles){mats[s].emissiveIntensity=MP.glow;mats[s].color&&mats[s].color.setScalar(MP.neon?.55:.9)}mats.shop.emissiveIntensity=MP.neon?1.1:.2;
   const roofBits=[],trees=[],neonSigns=[];
   for(let i=-NB;i<NB;i++)for(let j=-NB;j<NB;j++){const x0=i*C+RW/2,z0=j*C+RW/2,w=C-RW;
    const pv=new THREE.Mesh(this.cityBox(w,.22,w,4,4),[kerb,kerb,pvm,pvm,kerb,kerb]);pv.position.set(x0+w/2,.11,z0+w/2);S.add(pv);
@@ -40036,7 +40037,7 @@ const Drift3D={
     this.boxes.push([cx-bw/2,cx+bw/2,cz-bd/2,cz+bd/2])}}
   // neon: a glowing strip over each shop front and a tall sign on the tower, in pink, cyan, violet, green and amber
   {const cols=[0xff2fd0,0x22e6ff,0x9a4dff,0x39ff8a,0xffb020,0xff3355],nm=cols.map(c=>new THREE.MeshBasicMaterial({color:c,fog:false})),gl=this.glowTex();
-   for(const[cx,cz,bw,bd,h]of neonSigns){const m=pick(nm);
+   for(const[cx,cz,bw,bd,h]of MP.neon?neonSigns:[]){const m=pick(nm);
     for(const sd of[-1,1]){const st=new THREE.Mesh(new THREE.BoxGeometry(bw*.92,.22,.12),m);st.position.set(cx,4.9,cz+sd*(bd/2+.08));S.add(st);
      const st2=new THREE.Mesh(new THREE.BoxGeometry(.12,.22,bd*.92),m);st2.position.set(cx+sd*(bw/2+.08),4.9,cz);S.add(st2)}
     if(Math.random()<.7){const m2=pick(nm),sh=Math.min(h*.6,6+Math.random()*10),side=Math.random()<.5?1:-1;const sg=new THREE.Mesh(new THREE.BoxGeometry(.35,sh,1.6),m2);sg.position.set(cx+side*(bw/2+.3),5.4+sh/2+Math.random()*Math.max(0,h-sh-2),cz);S.add(sg);
@@ -40080,6 +40081,26 @@ const Drift3D={
  laneTex(){if(this._lt)return this._lt;const c=document.createElement("canvas");c.width=256;c.height=256;const x=c.getContext("2d");
   x.fillStyle="rgba(240,240,232,.92)";for(const lx of[85,171])x.fillRect(lx-3,20,6,110);x.fillStyle="#e9c23a";x.fillRect(126,0,4,256);x.fillStyle="rgba(240,240,232,.9)";x.fillRect(6,0,5,256);x.fillRect(245,0,5,256);
   const t=new THREE.CanvasTexture(c);t.wrapS=THREE.ClampToEdgeWrapping;t.wrapT=THREE.RepeatWrapping;t.repeat.set(1,4);t.anisotropy=8;if('encoding' in t)t.encoding=THREE.sRGBEncoding;return this._lt=t},
+ /* the map picked in the garage: the time of day (sky, fog, light, neon) and the size of the city */
+ MAPS:{night:{en:"Neon night",tr:"Neon gece",sky:"nightsky",fog:0x140a26,far:430,hemi:[0x8a7cff,0x1a0e28,.42],sun:[0x9fb0ff,.55],glow:1.25,neon:1,exp:1.25},
+  dusk:{en:"Golden hour",tr:"Altın saat",sky:"sky",fog:0xc9a27a,far:520,hemi:[0xffe1bd,0x3a3020,.62],sun:[0xffcf94,1.35],glow:.35,neon:1,exp:1.05},
+  day:{en:"Day",tr:"Gündüz",sky:"sky",fog:0xbfcbd6,far:620,hemi:[0xffffff,0x4a5a3a,.85],sun:[0xffffff,1.7],glow:.08,neon:0,exp:.95}},
+ SIZES:{small:{en:"Small",tr:"Küçük",nb:3},normal:{en:"Normal",tr:"Normal",nb:4},large:{en:"Large",tr:"Büyük",nb:6}},
+ CARNAMES:{"gt:b3121a":"GT Rosso","gt:f2c200":"GT Giallo","gt:0c0c0e":"GT Nero","gt:1d4fbf":"GT Blu","gt:e9e9ea":"GT Bianco","gt:2f7d3a":"GT Verde","race-future":"Future Racer","police":"Police"},
+ mapCfg(){const m=this.MAPS[localStorage.getItem("cdMap")]||this.MAPS.night,z=this.SIZES[localStorage.getItem("cdSize")]||this.SIZES.normal;return Object.assign({},m,{nb:z.nb})},
+ /* the garage panel: map, city size and car; a pick rebuilds the city at once */
+ garage(){if(!this.ov)return;let g=this.ov.querySelector("#cdGar");if(g){g.remove();return}
+  const T=(a,b)=>(window.LANG_TR||((navigator.language||"").startsWith("tr")))?b:a;
+  g=document.createElement("div");g.id="cdGar";g.style.cssText="position:absolute;right:12px;top:156px;width:min(300px,80vw);max-height:70vh;overflow:auto;padding:12px;border-radius:16px;background:rgba(12,6,24,.88);border:1px solid rgba(255,79,216,.6);color:#fff;font:14px system-ui;pointer-events:auto";
+  const sec=(title,items,cur,key)=>'<div style="font:800 12px system-ui;letter-spacing:1px;color:#ff9ad9;margin:8px 0 6px">'+title+'</div><div style="display:flex;flex-wrap:wrap;gap:6px">'+
+   items.map(([k,n])=>'<div data-k="'+key+'" data-v="'+k+'" style="padding:8px 12px;border-radius:12px;background:'+(k===cur?'#ff4fd8':'rgba(255,255,255,.1)')+';color:'+(k===cur?'#000':'#fff')+';font-weight:700">'+n+'</div>').join("")+'</div>';
+  const curMap=this.MAPS[localStorage.getItem("cdMap")]?localStorage.getItem("cdMap"):"night",curSize=this.SIZES[localStorage.getItem("cdSize")]?localStorage.getItem("cdSize"):"normal";
+  g.innerHTML=sec(T("MAP","HARİTA"),Object.entries(this.MAPS).map(([k,v])=>[k,T(v.en,v.tr)]),curMap,"cdMap")+
+   sec(T("CITY","ŞEHİR"),Object.entries(this.SIZES).map(([k,v])=>[k,T(v.en,v.tr)]),curSize,"cdSize")+
+   sec(T("CAR","ARABA"),this.CARS.map((c,i)=>[String(i),this.CARNAMES[c]||c]),String(this.carIdx),"cdCar");
+  g.querySelectorAll("[data-k]").forEach(el=>{el.onclick=el.ontouchend=e=>{e.preventDefault();e.stopPropagation();localStorage.setItem(el.dataset.k,el.dataset.v);
+   try{this.renderer.dispose()}catch(_){}this.ov=null;this.cityInit()}});
+  this.ov.appendChild(g)},
  /* the light of each road direction: the x roads and the z roads take turns (green 6 s, amber 2 s) */
  lights(){const t=this.tlT%16;return{x:t<6?"g":t<8?"y":"r",z:t>=8&&t<14?"g":t>=14?"y":"r"}},
  /* the corner texts: the busted countdown, the music button and the credit of the sports car */
@@ -40087,9 +40108,11 @@ const Drift3D={
   o.innerHTML='<div id="cdBig" style="position:absolute;left:0;right:0;top:38%;text-align:center;font:900 54px system-ui;color:#fff;text-shadow:0 0 18px #ff2a5a,0 0 4px #000;letter-spacing:2px"></div>'+
    '<div id="cdSub" style="position:absolute;left:0;right:0;top:calc(38% + 62px);text-align:center;font:700 16px system-ui;color:#ffd0e0;text-shadow:0 0 6px #000"></div>'+
    '<div id="cdCredit" style="position:absolute;left:10px;bottom:8px;font:11px system-ui;color:rgba(255,255,255,.7);text-shadow:0 0 3px #000"></div>'+
-   '<div id="cdMus" style="position:absolute;right:12px;top:62px;width:40px;height:40px;border-radius:20px;background:rgba(0,0,0,.45);border:1px solid rgba(255,79,216,.7);color:#fff;font:20px system-ui;display:flex;align-items:center;justify-content:center;pointer-events:auto">♪</div>';
+   '<div id="cdMus" style="position:absolute;right:12px;top:62px;width:40px;height:40px;border-radius:20px;background:rgba(0,0,0,.45);border:1px solid rgba(255,79,216,.7);color:#fff;font:20px system-ui;display:flex;align-items:center;justify-content:center;pointer-events:auto">♪</div>'+
+   '<div id="cdGarBtn" style="position:absolute;right:12px;top:110px;width:40px;height:40px;border-radius:20px;background:rgba(0,0,0,.45);border:1px solid rgba(255,79,216,.7);color:#fff;font:19px system-ui;display:flex;align-items:center;justify-content:center;pointer-events:auto">🗺</div>';
   cv3d.appendChild(o);this.ov=o;const mb=o.querySelector("#cdMus");this.musOn=localStorage.getItem("cdMusic")!=="0";mb.style.opacity=this.musOn?1:.45;
-  mb.onclick=mb.ontouchend=e=>{e.preventDefault();e.stopPropagation();this.musOn=!this.musOn;localStorage.setItem("cdMusic",this.musOn?"1":"0");mb.style.opacity=this.musOn?1:.45};this.credit()},
+  mb.onclick=mb.ontouchend=e=>{e.preventDefault();e.stopPropagation();this.musOn=!this.musOn;localStorage.setItem("cdMusic",this.musOn?"1":"0");mb.style.opacity=this.musOn?1:.45};
+  const gb=o.querySelector("#cdGarBtn");if(this.mode!=="city")gb.style.display="none";gb.onclick=gb.ontouchend=e=>{e.preventDefault();e.stopPropagation();this.garage()};this.credit()},
  credit(){const el=this.ov&&this.ov.querySelector("#cdCredit");if(el)el.textContent=(this.CARS[this.carIdx]||"").startsWith("gt:")?"Ferrari 458 Italia model by vicent091036 · CC BY 4.0 (sketchfab.com)":"Car models: Kenney Car Kit · CC0"},
  big(t,sub){if(!this.ov)return;this.ov.querySelector("#cdBig").textContent=t||"";this.ov.querySelector("#cdSub").textContent=sub||""},
  /* driving music: a synthwave loop (kick, snare, hats, bass and an arpeggio) on the game's own synth, 16th notes at 112 bpm */
