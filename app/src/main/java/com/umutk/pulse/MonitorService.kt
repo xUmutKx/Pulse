@@ -705,7 +705,8 @@ class RotationTile : ToolkitTile() {
     }
     override fun subtitleFor(values: FloatArray?): String? =
         TileActions.rotationLabel(if (steps > 0) target() else TileActions.rotation(this))
-    override fun active(): Boolean = (if (steps > 0) target() else TileActions.rotation(this)) >= 0
+    // lit only at 0° (upright, locked); turned to another angle or on Auto it shows off
+    override fun active(): Boolean = (if (steps > 0) target() else TileActions.rotation(this)) == 0
     override val picture: Int? get() = null
     override fun act(): Boolean {
         if (steps == 0) baseIdx = order.indexOf(TileActions.rotation(this)).let { if (it < 0) 4 else it }
@@ -714,7 +715,7 @@ class RotationTile : ToolkitTile() {
         main.removeCallbacks(apply); main.postDelayed(apply, 250)
         val t = target()
         qsTile?.apply {
-            state = if (t >= 0) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+            state = if (t == 0) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
             icon = android.graphics.drawable.Icon.createWithBitmap(turned(maxOf(t, 0) * 90f))
             subtitleCompat = TileActions.rotationLabel(t)
             updateTile()
