@@ -106,6 +106,9 @@ object FileJobs {
         } finally { pool.shutdown() }
     }
 
+    /** FileChannel transfer (a file channel, available on every Android). */
+    private fun chunk(i: java.nio.channels.FileChannel, o: java.nio.channels.FileChannel, pos: Long, n: Long): Long = o.transferFrom(i, pos, n)
+
     private fun copyFile(src: File, dst: File, job: FileJob?) {
         dst.parentFile?.mkdirs()
         java.io.FileInputStream(src).channel.use { i ->
@@ -114,7 +117,7 @@ object FileJobs {
                 var pos = 0L
                 while (pos < size && job?.cancelled != true) {
                     while (job?.paused == true && !job.cancelled) Thread.sleep(150)
-                    val n = i.transferTo(pos, minOf(8L shl 20, size - pos), o)
+                    val n = chunk(i, o, pos, minOf(8L shl 20, size - pos))
                     // a channel that moves nothing (some filesystems): the plain loop finishes the rest
                     if (n <= 0L) { streamRest(src, o, pos, job); return }
                     pos += n
