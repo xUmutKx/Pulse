@@ -1148,7 +1148,7 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
             // only what the bottom bar does not already do (speed, repeat and the sleep timer have their own buttons there)
             val moreItems = CONTROL_IDS.filter { it !in barList(prefs.barButtons) }.map { MoreItem("ctl_$it", "", controlName(it), "") } + listOf(
                 MoreItem("mini", "video", tr("Mini window", "Mini pencere"), "", androidx.compose.material.icons.Icons.Outlined.PictureInPictureAlt),
-            ) + (if (ytHeights.isNotEmpty()) listOf(MoreItem("quality", "", tr("Quality", "Kalite"), "${ytH ?: 720}p", androidx.compose.material.icons.Icons.Outlined.HighQuality)) else emptyList()) + listOf(
+            ) + (if (com.umutk.pulse.BuildConfig.APP_CORE) listOf(MoreItem("studio", "edit", tr("Edit in Studio", "Studio'da düzenle"), "")) else emptyList()) + (if (ytHeights.isNotEmpty()) listOf(MoreItem("quality", "", tr("Quality", "Kalite"), "${ytH ?: 720}p", androidx.compose.material.icons.Icons.Outlined.HighQuality)) else emptyList()) + listOf(
                 MoreItem("shuffle", "sort", tr("Shuffle", "Karıştır"), if (shuffle) tr("On", "Açık") else tr("Off", "Kapalı"), androidx.compose.material.icons.Icons.Outlined.Shuffle),
                 MoreItem("bg", "volume", tr("Background audio", "Arka plan sesi"), if (bg) tr("On", "Açık") else tr("Off", "Kapalı"), androidx.compose.material.icons.Icons.Outlined.Headphones),
                 MoreItem("eq", "tune", tr("Equalizer", "Ekolayzır"), "", androidx.compose.material.icons.Icons.Outlined.GraphicEq),
@@ -1156,7 +1156,7 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
                 MoreItem("info", "info", tr("Info", "Bilgi"), "", androidx.compose.material.icons.Icons.Outlined.Info),
                 MoreItem("edit_title", "edit", tr("Edit title", "Başlığı düzenle"), ""),
                 MoreItem("share", "share", tr("Share", "Paylaş"), "", androidx.compose.material.icons.Icons.Outlined.Share),
-            ) + (if (com.umutk.pulse.BuildConfig.APP_CORE) listOf(MoreItem("studio", "video", tr("Edit in Studio", "Studio'da düzenle"), "")) else emptyList()) + listOf(
+            ) + listOf(
                 MoreItem("zoom", "scale", tr("Reset zoom", "Yakınlaştırmayı sıfırla"), "", androidx.compose.material.icons.Icons.Outlined.ZoomOutMap),
             )
             MoreSheet(moreItems, { dlg = null }, sk, prefs.moreAt == 1) { key ->
@@ -1279,7 +1279,10 @@ private fun MoreSheet(items: List<MoreItem>, onDismiss: () -> Unit, sk: VSkin, b
     val dx = with(d) { (if (bottomLeft) 12 else -12).dp.roundToPx() }
     val dy = with(d) { (if (bottomLeft) -96 else 52).dp.roundToPx() }
     Popup(alignment = if (bottomLeft) Alignment.BottomStart else Alignment.TopEnd, offset = IntOffset(dx, dy), onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
-        Column(Modifier.width(230.dp).clip(RoundedCornerShape(14.dp)).background(Color.Black).border(1.dp, Color.White.copy(alpha = .16f), RoundedCornerShape(14.dp)).padding(6.dp)) {
+        // never taller than the screen (sideways it was cut off at the bottom, Studio included): the list scrolls
+        val maxH = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp - (if (bottomLeft) 120 else 76)).coerceAtLeast(160).dp
+        Column(Modifier.width(230.dp).heightIn(max = maxH).clip(RoundedCornerShape(14.dp)).background(Color.Black).border(1.dp, Color.White.copy(alpha = .16f), RoundedCornerShape(14.dp))
+            .verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(6.dp)) {
             items.forEach { item ->
                 Row(Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(10.dp)).clickable { onPick(item.key) }.padding(horizontal = 10.dp),
                     verticalAlignment = Alignment.CenterVertically) {

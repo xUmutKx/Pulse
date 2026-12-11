@@ -136,7 +136,9 @@ fun studioLaunch(c: Context, u: Uri) {
     studioOpen(c, u)
     // the Studio on its own, full page (its own window and look, not inside Pulse's sidebar); its first-run screen is skipped, a file is already open
     runCatching { com.umutk.pulse.setIntroSeen(c, "studio") }
-    runCatching { c.startActivity(android.content.Intent(c, com.umutk.pulse.ExtraToolActivity::class.java).putExtra("route", "studio").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    // the file goes with the intent too: Photos and the video player run in their own process, where the Studio's in-memory file is not seen
+    runCatching { c.startActivity(android.content.Intent(c, com.umutk.pulse.ExtraToolActivity::class.java).putExtra("route", "studio").putExtra("studio_uri", u.toString()).setData(u)
+        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
 }
 
 /** Opens [u] in the Studio (from a share, the Files app or a viewer). */
