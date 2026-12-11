@@ -1382,7 +1382,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                 val hold = remember { arrayOf(listOf<Triple<String, String, () -> Unit>>()) }
                 val trail = if (hold[0].size >= cur.size && cur.indices.all { hold[0][it].first == cur[it].first }) hold[0] else cur
                 hold[0] = trail
-                // the whole path as text: a hold on a segment copies the path up to it, the copy button the folder on screen (inside an archive: the archive and the folder in it)
+                // the whole path as text: a hold on a segment copies the path up to it, the copy button the folder on screen (inside an archive: the archive and the folder in it); both offer the ⋮ menu's copy choices for a folder
                 fun pathOf(key: String): String = when {
                     key.startsWith("d:") -> key.removePrefix("d:").ifEmpty { "/" }
                     key.startsWith("a:") -> key.removePrefix("a:")
@@ -1392,8 +1392,13 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                     exCopy(ctx, t)
                     note = tr("Path copied", "Yol kopyalandı")
                 }
-                ExCrumbs(trail.map { it.second to it.third }, cur.lastIndex, Modifier.weight(1f).padding(horizontal = 4.dp), trail.map { pathOf(it.first) }, copyPath)
-                ExAct("copy", T.sub, size = 20.dp) { copyPath(pathOf(cur.last().first)) }
+                // a folder of the phone gets the same choices as Copy held in the ⋮ menu (its full path, or its tree); a folder inside an archive is copied at once
+                fun copyAt(key: String) {
+                    val p = pathOf(key)
+                    if (key.startsWith("d:") && File(p).isDirectory) ExCopyTree.dir = File(p) else copyPath(p)
+                }
+                ExCrumbs(trail.map { it.second to it.third }, cur.lastIndex, Modifier.weight(1f).padding(horizontal = 4.dp), trail.map { it.first }) { copyAt(it) }
+                ExAct("copy", T.sub, size = 20.dp) { copyAt(cur.last().first) }
                 if (!standalone) {
                     Box {
                         ExAct(listOf("sortName", "sortSize", "sortDate")[sort / 2], if (here in folderSort) Look.accent else T.sub, if (sort % 2 == 1) 180f else 0f) { sortMenu = true }
@@ -1577,7 +1582,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                     }
                     // Copy always leads the menu
                     val chosen = FilesPrefs.menuActs.split(',').filter { it.isNotBlank() }.mapNotNull { e -> val k = e.substringBefore(':'); acts[k]?.let { Triple(k, e.endsWith(":w"), it) } }.sortedBy { if (it.first == "copy") 0 else 1 }
-                    // a held icon writes its name in orange over the row; Copy held on a folder opens its copy choices in this same menu
+                    // a held icon writes its name over the row in the menu's own text colour (as Info, Cut, Copy); Copy held on a folder opens its copy choices in this same menu
                     var hintK by remember(f.path) { mutableStateOf<String?>(null) }
                     var copyAsk by remember(f.path) { mutableStateOf(false) }
                     LaunchedEffect(hintK) { if (hintK != null) { kotlinx.coroutines.delay(1600); hintK = null } }
@@ -1587,7 +1592,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                             // the copy choices as icons on one line: the menu keeps the width of the ⋮ menu; a held icon names itself
                             var copyHint by remember(f.path) { mutableStateOf<String?>(null) }
                             LaunchedEffect(copyHint) { if (copyHint != null) { kotlinx.coroutines.delay(1600); copyHint = null } }
-                            Text(copyHint ?: tr("Copy", "Kopyala"), color = if (copyHint != null) Color(0xFFFF8A00) else st.sub, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+                            Text(copyHint ?: tr("Copy", "Kopyala"), color = if (copyHint != null) st.ink else st.sub, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
                             Row(Modifier.padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                                 listOf<Triple<String, String, () -> Unit>>(
                                     Triple("link", tr("Copy path", "Yolu kopyala"), { menuOf = null; copyAsk = false; exCopy(ctx, f.path); note = tr("Path copied", "Yol kopyalandı") }),
@@ -1599,7 +1604,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                             }
                             return@ThemedMenu
                         }
-                        hintK?.let { Text(FilesPrefs.menuName(it), color = Color(0xFFFF8A00), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) }
+                        hintK?.let { Text(FilesPrefs.menuName(it), color = st.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) }
                         @Composable fun iconRow(items: List<Triple<String, Boolean, () -> Unit>>) {
                             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                                 items.forEach { (k, _, act) ->
@@ -2299,7 +2304,7 @@ private fun Modifier.sizeOverlay(on: Boolean, bg: Color, fill: Color): Modifier 
 /** The path as clickable segments with chevrons between; it scrolls sideways and stays at the end. A hold on a segment copies its full path. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ExCrumbs(segs: List<Pair<String, () -> Unit>>, curIdx: Int, modifier: Modifier, paths: List<String> = emptyList(), onCopy: (String) -> Unit = {}) {
+private fun ExCrumbs(segs: List<Pair<String, () -> Unit>>, curIdx: Int, modifier: Modifier, keys: List<String> = emptyList(), onCopy: (String) -> Unit = {}) {
     val sc = rememberScrollState()
     LaunchedEffect(segs.map { it.first }, curIdx) { snapshotFlow { sc.maxValue }.collect { sc.scrollTo(it) } }
     // the folder on screen is light grey, the other segments dark grey; never white (dark looks: both greys sit on the light side, AMOLED included)
@@ -2311,7 +2316,7 @@ private fun ExCrumbs(segs: List<Pair<String, () -> Unit>>, curIdx: Int, modifier
         segs.forEachIndexed { i, (n, act) ->
             // chevron pointing right between two segments (the down chevron turned a quarter back)
             if (i > 0) PIcon("chevron", othC, 14.dp, Modifier.rotate(-90f))
-            Box(Modifier.padding(end = 2.dp).clip(RoundedCornerShape(6.dp)).combinedClickable(onLongClick = paths.getOrNull(i)?.let { p -> { onCopy(p) } }, onClick = act).padding(horizontal = 6.dp, vertical = 5.dp)) {
+            Box(Modifier.padding(end = 2.dp).clip(RoundedCornerShape(6.dp)).combinedClickable(onLongClick = keys.getOrNull(i)?.let { k -> { onCopy(k) } }, onClick = act).padding(horizontal = 6.dp, vertical = 5.dp)) {
                 Text(n, color = if (i == curIdx) curC else othC, fontSize = 14.sp, fontWeight = if (i == curIdx) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1)
             }
         }
