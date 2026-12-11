@@ -46,6 +46,43 @@ import java.io.File
 
 class AppEntry(val pkg: String, val name: String, val bytes: Long, val hidden: Boolean, val system: Boolean = false)
 
+/** Root has been looked for once in this run (a phone without it is not asked again on every measure). */
+@Volatile private var rootLooked = false
+
+/**
+ * Every app's size on the disk, by package, measured with root in one `du` run (empty without root). Shizuku's shell cannot read the apps' private folders, so it is not used here.
+ * New layout /data/app/~~x==/pkg-y==, old layout /data/app/pkg-1; then /data/data, /data/user_de/0 and the app's folders in Android/data and Android/obb.
+ */
+internal fun rootAppSizes(): Map<String, Long> {
+    if (!com.umutk.pulse.BuildConfig.ROOT_ALLOWED) return emptyMap()
+    val S = com.umutk.pulse.Shell
+    if (S.root != true) {
+        if (rootLooked) return emptyMap()
+        rootLooked = true
+        if (!runCatching { S.detectRoot() }.getOrDefault(false)) return emptyMap()
+    }
+    val text = runCatching {
+        S.runRoot("renice -n 19 -p \$\$ >/dev/null 2>&1; du -sk /data/app/*/* /data/app/*-* /data/data/* /data/user_de/0/* /data/media/0/Android/data/* /data/media/0/Android/obb/* 2>/dev/null", S.rootMode)
+    }.getOrDefault("")
+    val out = HashMap<String, Long>()
+    val seen = HashSet<String>()
+    for (line in text.lineSequence()) {
+        val t = line.indexOfFirst { it == '\t' || it == ' ' }
+        if (t <= 0) continue
+        val kb = line.substring(0, t).trim().toLongOrNull() ?: continue
+        val path = line.substring(t + 1).trim().trimEnd('/')
+        if (!seen.add(path)) continue
+        val segs = path.split('/').filter { it.isNotEmpty() }
+        val pkg = when {
+            segs.size >= 2 && segs[0] == "data" && segs[1] == "app" -> segs.last().substringBefore('-')
+            else -> segs.lastOrNull() ?: continue
+        }
+        if (pkg.isEmpty() || '.' !in pkg) continue
+        out[pkg] = (out[pkg] ?: 0L) + kb * 1024
+    }
+    return out
+}
+
 /**
  * Every app of the phone with its size. With the usage access the size includes each app's data. Apps hidden with `pm hide`
  * (or removed for this user with their data kept) are not in the normal list, so they are read with the "uninstalled too" flag; their size, which the
@@ -66,6 +103,9 @@ fun measureApps(ctx: Context): List<AppEntry> {
         a.splitSourceDirs?.forEach { n += File(it).length() }
         return n
     }
+    // with root every app is measured on the disk itself, like a disk-usage app: program, data, device data, its folders in Android/data and Android/obb.
+    // One du for all of them; it does not need the usage access and it sees the hidden apps too
+    val byRoot = rootAppSizes()
     val out = ArrayList<AppEntry>()
     fun label(a: android.content.pm.ApplicationInfo) = runCatching { pm.getApplicationLabel(a).toString() }.getOrDefault(a.packageName)
     val hidden = ArrayList<android.content.pm.ApplicationInfo>()
@@ -73,6 +113,8 @@ fun measureApps(ctx: Context): List<AppEntry> {
         val st = if (usage && ssm != null && a.packageName in visible) runCatching {
             ssm.queryStatsForPackage(android.os.storage.StorageManager.UUID_DEFAULT, a.packageName, android.os.Process.myUserHandle())
         }.getOrNull() else null
+        val rb = byRoot[a.packageName]
+        if (rb != null && rb > 0L) { out += AppEntry(a.packageName, label(a), maxOf(rb, apkBytes(a)), a.packageName !in visible, (a.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0); continue }
         if (a.packageName !in visible) {
             // only apps of the user count as hidden (a system app removed for this user is not a game hidden by hand), and at most 30 are measured by the shell
             if ((a.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) == 0 && hidden.size < 30) hidden += a
@@ -82,6 +124,13 @@ fun measureApps(ctx: Context): List<AppEntry> {
     }
     // games hidden in Game Hub that the package list does not return at all: counted too, by their folders
     val known = out.map { it.pkg }.toSet() + hidden.map { it.packageName }
+    if (byRoot.isNotEmpty()) {
+        // games hidden in Game Hub that the package list does not return: their folders were measured in the same run
+        val gh0 = ctx.getSharedPreferences("gamehub", Context.MODE_PRIVATE)
+        (gh0.getStringSet("hidden", emptySet()) ?: emptySet()).filter { it !in known && (byRoot[it] ?: 0L) > 0L }
+            .forEach { k -> out += AppEntry(k, gh0.getString("name_$k", null) ?: k, byRoot[k] ?: 0L, true) }
+        return out
+    }
     val gh = ctx.getSharedPreferences("gamehub", Context.MODE_PRIVATE)
     val extra = (gh.getStringSet("hidden", emptySet()) ?: emptySet()).filter { it !in known }
     // the hidden ones: their folders measured with root or Shizuku (one run for all of them), else only their program files

@@ -102,20 +102,23 @@ object RecentDirs {
     fun clear(c: Context) = prefs(c).edit().remove(KEY).apply()
 }
 
+/** One line of the storage legend: its colour, name, size and the list it opens (empty: none). */
+private class Leg(val c: Color, val n: String, val b: Long, val key: String)
+
 private class Part(val key: String, val en: String, val tr: String, val icon: String, val color: Color, var bytes: Long = 0, var count: Int = 0)
 
 private val PARTS = listOf(
-    Part("images", "Images", "Resimler", "image", Color(0xFFE5484D)),
-    Part("videos", "Videos", "Videolar", "video", Color(0xFF8E4EC6)),
-    Part("audio", "Audio", "Ses", "music", Color(0xFF12A594)),
-    Part("docs", "Documents", "Belgeler", "document", Color(0xFF3E63DD)),
-    Part("archives", "Archives", "Arşivler", "zip", Color(0xFFD6409F)),
+    Part("images", "Images", "Resimler", "image", Color(0xFFEF4444)),
+    Part("videos", "Videos", "Videolar", "video", Color(0xFFA855F7)),
+    Part("audio", "Audio", "Ses", "music", Color(0xFF06B6D4)),
+    Part("docs", "Documents", "Belgeler", "document", Color(0xFF2563EB)),
+    Part("archives", "Archives", "Arşivler", "zip", Color(0xFFEC4899)),
     // APK files (installers lying in folders) and the installed apps are two different things: this one counts the files...
-    Part("apk", "APK", "APK", "download", Color(0xFFF76808)),
+    Part("apk", "APK", "APK", "download", Color(0xFFF97316)),
     // ...this one the apps that are installed (their size on the phone)
-    Part("apps", "Apps", "Uygulamalar", "apps", Color(0xFF46A758)),
+    Part("apps", "Apps", "Uygulamalar", "apps", Color(0xFF22C55E)),
     // files inside folders whose name starts with a dot: the media index leaves them out, so they are measured on their own
-    Part("hidden", "Hidden", "Gizli", "folder", Color(0xFFC9A227)),
+    Part("hidden", "Hidden", "Gizli", "folder", Color(0xFFFACC15)),
 )
 
 /** The newest picture / video / document on the phone: the big tiles of the picker's home show it. */
@@ -344,41 +347,55 @@ fun FilesHome(onTab: (String) -> Unit, onOpenDir: (String) -> Unit, onOpenFile: 
             }
             if (s != null && s.total > 0) {
                 Spacer(Modifier.height(12.dp))
-                Canvas(Modifier.fillMaxWidth().height(14.dp)) {
-                    val gap = 2.dp.toPx(); var x = 0f
-                    val track = if (mat) Color(0xFF222222) else T.line
-                    drawRoundRect(track, Offset.Zero, size, CornerRadius(4.dp.toPx()))
-                    (s.parts.filter { it.bytes > 0 } ).forEach { p ->
-                        val w = size.width * p.bytes / s.total
-                        if (w > 1f) drawRect(p.color, Offset(x, 0f), Size((w - gap).coerceAtLeast(1f), size.height))
+                // the bar, drawn anew: one segment per kind in the used part, Other last, Free is the empty track. The segments are scaled to the used
+                // space (the kinds measured one by one can add up to more than the disk says is used), a kind too small to see keeps a few pixels,
+                // and a thin line of the track's colour parts each segment from the next so two colours never run into each other
+                val otherColor = Color(0xFF94A3B8)
+                val used = (s.total - s.free).coerceAtLeast(0L)
+                val segs = s.parts.filter { it.bytes > 0 }.map { it.color to it.bytes } + (if (s.other > 0) listOf(otherColor to s.other) else emptyList())
+                val track = if (mat) Color(0xFF222222) else T.line
+                Canvas(Modifier.fillMaxWidth().height(20.dp).clip(RoundedCornerShape(10.dp))) {
+                    drawRect(track, Offset.Zero, size)
+                    val usedW = size.width * used.toFloat() / s.total.toFloat()
+                    val sum = segs.sumOf { it.second }.coerceAtLeast(1L).toFloat()
+                    val minW = 3.dp.toPx()
+                    val raw = segs.map { maxOf(usedW * it.second / sum, minW) }
+                    // what the small ones took from their minimum is taken back from the big ones, so the bar still ends where the used space ends
+                    val over = raw.sum() - usedW
+                    val big = raw.filter { it > minW }.sum().coerceAtLeast(1f)
+                    val widths = raw.map { if (over > 0f && it > minW) (it - over * it / big).coerceAtLeast(minW) else it }
+                    var x = 0f
+                    val line = 2.dp.toPx()
+                    widths.forEachIndexed { i, w ->
+                        drawRect(segs[i].first, Offset(x, 0f), Size(w, size.height))
                         x += w
+                        if (i < widths.lastIndex || x < size.width - 1f) drawRect(track, Offset(x - line / 2f, 0f), Size(line, size.height))
                     }
-                    val ow = size.width * s.other / s.total
-                    if (ow > 1f) drawRect(Color(0xFF8B8D98), Offset(x, 0f), Size((ow - gap).coerceAtLeast(1f), size.height))
                 }
                 Spacer(Modifier.height(14.dp))
-                val legend = s.parts.filter { it.bytes > 0 }.map { Triple(it.color, tr(it.en, it.tr), exSize(it.bytes)) } + Triple(Color(0xFF8B8D98), tr("Other", "Diğer"), exSize(s.other)) + Triple(if (mat) Color(0xFF2A2A2A) else T.line, tr("Free", "Boş"), exSize(s.free))
-                // each kind opens its own list; Other opens the files that are in no kind; Free opens nothing
-                val keys = s.parts.filter { it.bytes > 0 }.map { it.key } + listOf("other", "")
-                legend.mapIndexed { i, x -> i to x }.chunked(3).forEach { row ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                        row.forEach { (i, x) ->
-                            val (c, n, v) = x
-                            Row(Modifier.weight(1f).clickable(enabled = keys[i].isNotEmpty()) { if (keys[i] == "apps") onTab("apps") else { FilesHomeNav.kind = keys[i]; onTab("types") } }, verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.size(12.dp).clip(RoundedCornerShape(3.dp)).background(c))
-                                Text(" $n", color = fg, fontSize = 14.sp, maxLines = 1)
-                                Text(" $v", color = sub, fontSize = 12.sp, fontFamily = mono, maxLines = 1)
+                // the legend: two columns, each kind with its colour, size and share of the disk; the kinds open their lists, Apps opens the apps, Free nothing
+                fun pct(b: Long) = if (s.total > 0) (b * 100.0 / s.total).let { if (it >= 10) "%.0f%%".format(it) else "%.1f%%".format(it) } else ""
+                val legend = s.parts.filter { it.bytes > 0 }.sortedByDescending { it.bytes }.map { Leg(it.color, tr(it.en, it.tr), it.bytes, it.key) } +
+                    Leg(otherColor, tr("Other", "Diğer"), s.other, "other") + Leg(track, tr("Free", "Boş"), s.free, "")
+                legend.chunked(2).forEach { row ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+                        row.forEach { x ->
+                            Row(Modifier.weight(1f).clickable(enabled = x.key.isNotEmpty()) { if (x.key == "apps") onTab("apps") else { FilesHomeNav.kind = x.key; onTab("types") } }, verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(12.dp).clip(RoundedCornerShape(3.dp)).background(x.c))
+                                Text(" ${x.n}", color = fg, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                                Text(" ${exSize(x.b)}", color = sub, fontSize = 12.sp, fontFamily = mono, maxLines = 1)
+                                Text(" ${pct(x.b)}", color = sub, fontSize = 11.sp, maxLines = 1)
                             }
                         }
-                        repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                        repeat(2 - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
                 // without the usage access the system gives an app's program size only: its data (a game's downloads, a chat's media) has nowhere to go but Other.
                 // The line asks for the access; coming back from the settings page measures again (ON_START) and the data moves to Apps
-                val usageOk = remember(tick) { com.umutk.pulse.features.AppLock.usageGranted(ctx) }
+                val usageOk = remember(tick, s) { com.umutk.pulse.features.AppLock.usageGranted(ctx) || com.umutk.pulse.Shell.root == true }
                 if (!usageOk && !picking) Text(
-                    tr("Apps count only their program now; their data is in Other. Tap to allow usage access so it is counted under Apps.",
-                        "Uygulamalar şu an yalnız program boyutuyla sayılıyor; verileri Diğer'de. Uygulamalar altında sayılması için dokunup kullanım erişimine izin ver."),
+                    tr("Apps count only their program now; their data is in Other. With root it is measured on the disk; otherwise tap to allow usage access.",
+                        "Uygulamalar şu an yalnız program boyutuyla sayılıyor; verileri Diğer'de. Root varsa diskten ölçülür; yoksa dokunup kullanım erişimine izin ver."),
                     color = accent, fontSize = 13.sp,
                     modifier = Modifier.fillMaxWidth().padding(top = 6.dp).clickable {
                         runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS, android.net.Uri.parse("package:" + ctx.packageName)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
