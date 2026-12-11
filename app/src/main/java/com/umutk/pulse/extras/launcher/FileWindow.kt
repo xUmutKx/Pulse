@@ -103,7 +103,7 @@ fun FileWindow(path: String) {
 private fun AudioWindow(f: File) {
     LaunchedEffect(f.path) { ExAudio.play(f) }
     DisposableEffect(f.path) { onDispose { if (ExAudio.file?.path == f.path) ExAudio.stop() } }
-    LaunchedEffect(f.path) { while (true) { ExAudio.tick(); delay(250) } }
+    com.umutk.pulse.LaunchedVisible(f.path) { while (true) { ExAudio.tick(); delay(250) } }
     fun mmss(ms: Int) = "%d:%02d".format(ms / 60000, ms / 1000 % 60)
     Column(Modifier.fillMaxSize().background(T.bg).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Text(f.nameWithoutExtension, color = T.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)

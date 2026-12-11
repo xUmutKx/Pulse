@@ -187,7 +187,7 @@ fun ForceDarkCard(pkg: String, mode: Privilege.Mode) {
     var adv by remember { mutableStateOf(false) }
     var msg by remember { mutableStateOf<String?>(null) }
     var report by remember { mutableStateOf(HookReport.read(ctx, pkg)) }
-    LaunchedEffect(pkg) { while (true) { report = HookReport.read(ctx, pkg); delay(3000) } }
+    com.umutk.pulse.LaunchedVisible(pkg) { while (true) { report = HookReport.read(ctx, pkg); delay(3000) } }
     fun setBoth(v: Boolean) {
         fd = if (v) fd + pkg else fd - pkg; smart = if (v) smart + pkg else smart - pkg
         sp.edit().putStringSet("fd_apps", fd).putStringSet("smart_apps", smart).apply()
@@ -218,7 +218,7 @@ fun PagesModCard(pkg: String, mode: Privilege.Mode) {
     var apps by remember { mutableStateOf(sp.getStringSet("pgmod_apps", emptySet()) ?: emptySet()) }
     var msg by remember { mutableStateOf<String?>(null) }
     var report by remember { mutableStateOf(HookReport.read(ctx, pkg)) }
-    LaunchedEffect(pkg) { while (true) { report = HookReport.read(ctx, pkg); delay(3000) } }
+    com.umutk.pulse.LaunchedVisible(pkg) { while (true) { report = HookReport.read(ctx, pkg); delay(3000) } }
     BoCard {
         BoSwitchRow(tr("Dark pages, only the pages (LSPosed)", "Koyu sayfalar, yalnız sayfalar (LSPosed)"), tr("Only the pages: big light pictures and white areas turn dark. Toolbars and icons stay.", "Yalnız sayfalar: büyük açık resimler ve beyaz alanlar koyulaşır. Araç çubukları ve ikonlar kalır."), pkg in apps, bold = true) { v -> apps = if (v) apps + pkg else apps - pkg; sp.edit().putStringSet("pgmod_apps", apps).apply() }
         HookStatusBlock(report, pkg in apps)

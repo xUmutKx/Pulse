@@ -81,7 +81,7 @@ fun TurntablePlayer(engine: MusicPlayerEngine, st: PlaybackState, library: List<
     var pos by remember { mutableIntStateOf(0) }
     var dur by remember { mutableIntStateOf(0) }
     var list by remember { mutableStateOf(false) }
-    LaunchedEffect(st.current, st.isPlaying) { while (true) { pos = engine.positionMs; dur = engine.durationMs; delay(if (st.isPlaying) 250L else 900L) } }
+    com.umutk.pulse.LaunchedVisible(st.current, st.isPlaying) { while (true) { pos = engine.positionMs; dur = engine.durationMs; delay(if (st.isPlaying) 250L else 900L) } }
     val turn by rememberInfiniteTransition(label = "disc").animateFloat(0f, 360f, infiniteRepeatable(tween(1800, easing = LinearEasing), RepeatMode.Restart), label = "t")
     // the arm lifts to its rest when nothing plays, and sits on the record otherwise
     val progress = if (dur > 0) (pos / dur.toFloat()).coerceIn(0f, 1f) else 0f

@@ -118,7 +118,7 @@ internal fun rememberVolume(): Pair<Float, (Float) -> Unit> {
     val appCtx = LocalContext.current
     val ctl = remember { VolumeCtl(appCtx) }
     var v by remember { mutableFloatStateOf(ctl.fraction()) }
-    LaunchedEffect(ctl) { while (true) { v = ctl.fraction(); delay(500) } }
+    com.umutk.pulse.LaunchedVisible(ctl) { while (true) { v = ctl.fraction(); delay(500) } }
     return v to { f: Float -> v = f; ctl.set(f) }
 }
 

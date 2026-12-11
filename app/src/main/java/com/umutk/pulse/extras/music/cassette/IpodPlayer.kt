@@ -74,7 +74,7 @@ fun IpodPlayer(engine: MusicPlayerEngine, st: PlaybackState, library: List<Track
     var dur by remember { mutableIntStateOf(0) }
     var vol by remember { mutableStateOf(engine.player.volume) }
     var volShown by remember { mutableStateOf(0L) }
-    LaunchedEffect(st.current, st.isPlaying) { while (true) { pos = engine.positionMs; dur = engine.durationMs; delay(if (st.isPlaying) 250L else 900L) } }
+    com.umutk.pulse.LaunchedVisible(st.current, st.isPlaying) { while (true) { pos = engine.positionMs; dur = engine.durationMs; delay(if (st.isPlaying) 250L else 900L) } }
     LaunchedEffect(menu, st.index) { if (menu) sel = st.index.coerceAtLeast(0) }
     fun step(n: Int) {
         if (menu) sel = (sel + n).coerceIn(0, (library.size - 1).coerceAtLeast(0))
