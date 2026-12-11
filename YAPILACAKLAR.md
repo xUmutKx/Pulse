@@ -2556,3 +2556,10 @@ Hepsi kodda hazır; hiçbiri cihazda denenmedi. Bir derleme (`derle`) sonrası h
 - Durum çubuğu tetikleyicisi varsayılan kapalı ve aşağı çekince bildirim/hızlı panel açılır (hızlı panel engellenmiyordu)
 - Klavye: Win ve boşluk basılı tutma varsayılan Pulse CTS; Win tuşu için ayrı seçim (Pulse / telefonun / Google / kapalı)
 - Klavye: türünü geç bildiren alan (önce tipsiz, sonra metin/sayı) hemen yeniden dizilir: terminal tuşları kalmaz, sayı alanında sayılar anında gelir
+
+## 2026-12-11 (derlenmedi) — Notes: Samsung Notes'tan geçiş, Office: PDF düzenleme ve S Pen
+- Notes > Ayarlar > Veri: "Samsung Notes'u aktar" (root ile sdoc.db + .sdocx dosyaları okunur, aslı filesDir/notes/samsung'a yedeklenir; başlık, metin, el yazısı, resim ve ses, klasör, sabitleme, hatırlatıcı, çöp kutusu taşınır; aynı not iki kez gelmez) ve ".sdocx dosyası aktar" (root yoksa); içe aktarmadaki zip içinden .sdocx de okunur. Kilitli notlar şifreli: başlık ve uyarı gelir, aslı yedekte durur
+- Notes: kâğıt çizgisi (yok / çizgili / kareli / noktalı), çizip basılı tutunca şekil düzeltme (üçgen, dikdörtgen, elips; olmazsa eski düz çizgi)
+- Office PDF: "Metni düzenle" artık PDF'nin kendi yazısını değiştiriyor (beyaz yama yok): harfler sayfadan çıkarılır, yeni yazı aynı yazı tipi, boy ve renkle yazılır, satırın kalanı kayar; yazı tipi harfi yazamıyorsa sistem yazı tipi; olmazsa eski yama. Düzenleme sayfanın üstünde yerinde (onay/vazgeç çubuğu)
+- Office PDF S Pen: kalem araç seçmeden yazar (ayardan kapanır), parmak kaydırır; silgi ucu veya yan tuş basılıyken silgi; yan tuşa basınca ya da kalemi basılı tutunca yuvarlak hızlı menü kalemin olduğu yerde; Silgi aracı ribbon'da
+- Office PDF yüzen düğme (AssistiveTouch gibi): sürüklenir, kenara yapışır, kenara gizlenir (ince sekme), dokununca hızlı işlemler paneli, basılı tutunca/Özelleştir ile öğe seçimi; Görünüm > Yüzen düğme ile kapanır

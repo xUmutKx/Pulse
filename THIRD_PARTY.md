@@ -128,3 +128,7 @@ SOFTWARE.
 
 - **WaDeepDark** by Dhangofa (MIT, github.com/Dhangofa/WaDeepDark): the WhatsApp "deep dark" switch follows its colour choices (pure black pages, #151515 bars and incoming bubbles, darker outgoing bubbles, alpha kept). No file of it is copied; Pulse does it with its own colour rules.
 - **CorePatch** by LSPosed / coderstory (GPL-2.0, github.com/LSPosed/CorePatch): the "Ignore signature mismatch" and "Allow downgrade" switches of BlackOut's module, and the installer's root route that keeps an app's data while it replaces a differently signed or older one. The code is written for Pulse.
+
+## sdocx (reading Samsung Notes files)
+
+- **sdocx** by twangodev (GPL-3.0, crates.io/crates/sdocx): the layout of Samsung Notes' `.sdocx` files (the note header, the page and layer records, the stroke points and pressures, the text and the media list) follows this crate. Pulse reads the files with its own Kotlin code (`extras/notes/SamsungNotesImport.kt`); nothing of Samsung Notes itself is copied.
