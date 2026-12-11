@@ -39595,7 +39595,7 @@ const Voxel={
   if(!c){if(this._gm&&!this.saved.has(k)){const P=this.pend||(this.pend=new Map());let a=P.get(k);if(!a)P.set(k,a=[]);a.push((x&15)|((z&15)<<4)|(y<<8),v)}return}
   if(this._gm){if(this._gf&&!this._gf(cx,cz))return}else this.cmod.add(k);
   const lx=x&15,lz=z&15;c[lx|(lz<<4)|(y<<8)]=v;this.dirty.add(cx+","+cz);if(lx===0)this.dirty.add((cx-1)+","+cz);if(lx===15)this.dirty.add((cx+1)+","+cz);if(lz===0)this.dirty.add(cx+","+(cz-1));if(lz===15)this.dirty.add(cx+","+(cz+1))},
- cl(v){return this.dim==='o'?v:clamp(v,1,this.S-1)},
+ cl(v){return v},
  solid(t){return t!==0&&!(this.B[t]&&(this.B[t].cross||this.B[t].liquid))},
  solidAt(x,y,z){return this.solid(this.get(x,y,z))},
  opaque(t){const b=this.B[t];return t!==0&&b&&!b.cross&&!b.liquid&&!b.cut&&!b.fence&&!b.slab&&!b.stair},
@@ -39714,8 +39714,14 @@ const Voxel={
   this.lakes=keep.lakes;this.mines=keep.mines;
   if(this.ready&&this.dim==='o')this.spawnAnimals(randi(3,6),ox+RS/2,oz+RS/2,RS/2-4)},
  K(cx,cz){return cx*65536+cz},
+ /* the Nether, the End, the Aether and the Twilight Forest go on without end: past the generated square the land repeats as its mirror image
+    (so every edge meets seamlessly), without the portals and the dragon egg; far copies are let go again and grow back the same */
+ mirrorChunk(cx,cz){const n=this.S>>4;if(cx>=0&&cz>=0&&cx<n&&cz<n)return false;const m=c=>{const r=((c%(2*n))+2*n)%(2*n);return r<n?[r,false]:[2*n-1-r,true]};
+  const[sx,fx]=m(cx),[sz,fz]=m(cz),src=this.cks.get(sx*65536+sz);if(!src)return false;const out=new src.constructor(src.length),SH=this.SH,no=new Set([59,75,89,109,60,58]);
+  for(let y=0;y<SH;y++)for(let z=0;z<16;z++)for(let x=0;x<16;x++){const v=src[(fx?15-x:x)|((fz?15-z:z)<<4)|(y<<8)];out[x|(z<<4)|(y<<8)]=no.has(v)?0:v}
+  this.cks.set(cx*65536+cz,out);this.cs.set(cx*65536+cz,2);this._lcx=NaN;return true},
  /* one step towards a chunk that can be drawn: its region's buildings stand and it and its neighbours have grown; false while there is work left */
- prep(cx,cz){if(this.dim!=='o')return this.cks.has(cx*65536+cz);
+ prep(cx,cz){if(this.dim!=='o')return this.cks.has(cx*65536+cz)||this.mirrorChunk(cx,cz);
   const C4=this.RS/16,rx=Math.floor(cx/C4),rz=Math.floor(cz/C4);
   if(!this.rdone.has(rx+","+rz)){for(let a=0;a<C4;a++)for(let b=0;b<C4;b++){const X=rx*C4+a,Z=rz*C4+b;if(this.cs.get(X*65536+Z)!==2){this.prepDecor(X,Z);return false}}this.structRegion(rx,rz);return false}
   for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const X=cx+a,Z=cz+b;if(this.cs.get(X*65536+Z)!==2){this.prepDecor(X,Z);return false}}return true},
@@ -39735,6 +39741,9 @@ const Voxel={
     for(const k of this.cks.keys()){const cx=Math.round(k/65536),cz=k-cx*65536,rk=Math.floor(cx/C4)+","+Math.floor(cz/C4);let r=rg.get(rk);if(!r)rg.set(rk,r={rx:Math.floor(cx/C4),rz:Math.floor(cz/C4),ks:[],keep:false});r.ks.push(k);if(this.cmod.has(k))r.keep=true}
     for(const[rk,r]of rg){if(r.keep)continue;const dx=Math.max(0,r.rx*C4-pcx,pcx-(r.rx*C4+C4-1)),dz=Math.max(0,r.rz*C4-pcz,pcz-(r.rz*C4+C4-1));if(Math.max(dx,dz)<VR+C4+4)continue;
      for(const k of r.ks){this.cks.delete(k);this.cs.delete(k);this.loadedK.delete(k)}this.rdone.delete(rk)}this._lcx=NaN}}
+  // the far mirrored land of the other worlds is let go (untouched chunks only)
+  if(this.dim!=='o'&&this._ul%30===0&&this.cks.size>900){const n=this.S>>4;for(const k of[...this.cks.keys()]){const cx=Math.round(k/65536),cz=k-cx*65536;if(cx>=0&&cz>=0&&cx<n&&cz<n)continue;
+    if(this.cmod.has(k))continue;if(Math.max(Math.abs(cx-pcx),Math.abs(cz-pcz))>VR+4){this.cks.delete(k);this.cs.delete(k)}}this._lcx=NaN}
   // fallen out of the world (land not loaded in time): back on the ground above
   if(this.dim==='o'&&P&&P.y<-6){const y=this.top(Math.floor(P.x),Math.floor(P.z));P.y=Math.max(y,this.SEA)+2.7;P.vy=0}},
  pumpSync(r,px,pz){const P=this.pl,pcx=Math.floor((px??P.x)/16),pcz=Math.floor((pz??P.z)/16);
@@ -40944,7 +40953,7 @@ const Voxel={
  /* camera: first person, behind or in front of the player (F5 or Settings); the camera stops short of walls; the player's own body shows outside first person */
  viewMode(){if(this._view==null)this._view=+(localStorage.getItem("vxView")||0)||0;return this._view},
  setView(v){this._view=v;localStorage.setItem("vxView",String(v))},
- viewCam(P,dt){if(this._carry){const m=this._carry.mesh,c=this.camera,f=new THREE.Vector3(0,-.55,-1.1).applyQuaternion(c.quaternion).add(c.position);m.position.copy(f);m.rotation.y=P.yaw+Math.PI;m.scale.setScalar((this._carry._sc||1)*.7)}if(IN.keys.has("f5")){if(!this._f5){this._f5=1;this.setView((this.viewMode()+1)%4)}}else this._f5=0;
+ viewCam(P,dt){if(this._carryMob){const m=this._carryMob.mesh,c=this.camera,f=new THREE.Vector3(0,-.55,-1.1).applyQuaternion(c.quaternion).add(c.position);m.position.copy(f);m.rotation.y=P.yaw+Math.PI;m.scale.setScalar((this._carryMob._sc||1)*.7)}if(IN.keys.has("f5")){if(!this._f5){this._f5=1;this.setView((this.viewMode()+1)%4)}}else this._f5=0;
   const v=this.viewMode(),me=this.meModel();if(!v){me.visible=false;if(this.hand&&this._hidH){this.hand.visible=true;this._hidH=0}return}
   if(this.hand&&this.hand.visible){this.hand.visible=false;this._hidH=1}
   const c=this.camera,h=c.position.clone();if(v===3){/* isometric: a fixed corner view from high above, the player in the middle */const D=11;c.position.set(h.x+D,h.y+D*1.15,h.z+D);c.lookAt(h.x,h.y-1,h.z)}
@@ -41114,8 +41123,8 @@ const Voxel={
   else{this._aLatch=false;this._fm=0;this.mineAt=null;this.crackMesh.visible=false;this.swing=Math.max(0,this.swing-dt*8)}
   // B: use / place / eat
   if(this._tap&&!this.menu){this._tap=false;const h=this.held();
-   if(this._carry&&hit&&hit.prev){/* carrying a creature: it is set down where the player taps */const a=this._carry,pv=hit.prev;this._carry=null;a.mesh.scale.setScalar(a._sc||1);a.mesh.position.set(pv.x+.5,pv.y,pv.z+.5);a.vy=0;this.animals.push(a);this.sfx("grass",.8,.12)}
-   else if(!this._carry&&this._cr&&!h&&hit&&hit.ent&&hit.list===this.animals&&!hit.ent.villager&&(hit.ent.h||1)<1.6){/* crouching with an empty hand picks a small creature up */const a=hit.ent;this.animals.splice(this.animals.indexOf(a),1);this._carry=a;a._sc=a.mesh.scale.x;this.sfx("grass",1.2,.1)}
+   if(this._carryMob&&hit&&hit.prev){/* carrying a creature: it is set down where the player taps */const a=this._carryMob,pv=hit.prev;this._carryMob=null;a.mesh.scale.setScalar(a._sc||1);a.mesh.position.set(pv.x+.5,pv.y,pv.z+.5);a.vy=0;this.animals.push(a);this.sfx("grass",.8,.12)}
+   else if(!this._carryMob&&this._cr&&!h&&hit&&hit.ent&&hit.list===this.animals&&!hit.ent.villager&&(hit.ent.h||1)<1.6){/* crouching with an empty hand picks a small creature up */const a=hit.ent;this.animals.splice(this.animals.indexOf(a),1);this._carryMob=a;a._sc=a.mesh.scale.x;this.sfx("grass",1.2,.1)}
    else if(hit&&hit.ent)this.attack(hit.ent,hit.list);
    else if(hit&&hit.furn)this.useFurn(hit.furn);
    else if(h===134&&hit&&hit.t===25&&this.lightFrame(hit.prev.x,hit.prev.y,hit.prev.z,25,56)){}
