@@ -119,6 +119,21 @@ fun ModulePage(mode: Privilege.Mode, sp: SharedPreferences) {
             }
         }
         BoCard {
+            BoText(tr("Root tweaks", "Root ince ayarları"), 16, T.text, bold = true)
+            BoText(tr("System framework and the app must be ticked in LSPosed. Reboot after a change.", "LSPosed'de Sistem çerçevesi ve uygulama işaretli olmalı. Değişiklikten sonra yeniden başlatın."), 12)
+            @Composable fun tw(key: String, en: String, trk: String, subEn: String, subTr: String) {
+                var v by remember(key) { mutableStateOf(sp.getBoolean(key, false)) }
+                BoSwitchRow(tr(en, trk), tr(subEn, subTr), v) { v = it; sp.edit().putBoolean(key, it).apply() }
+            }
+            tw(SystemTweaks.WA_DARK, "WhatsApp: always dark", "WhatsApp: hep koyu", "Even when the phone is light.", "Telefon açık temadayken de.")
+            tw(SystemTweaks.WA_BLACK, "WhatsApp: deep dark", "WhatsApp: derin koyu", "Its greys become pure black.", "Grileri saf siyah olur.")
+            tw(SystemTweaks.SIG, "Ignore signature mismatch", "İmza uyuşmazlığını yok say", "Update an app with an APK signed by someone else.", "Başka imzalı APK ile güncelle.")
+            tw(SystemTweaks.DOWN, "Allow downgrade", "Sürüm düşürmeye izin ver", "Install an older version over a newer one.", "Yeni sürümün üstüne eskisini kur.")
+            tw(SystemTweaks.BACKUP, "Back up every app", "Her uygulamayı yedekle", "Apps that refuse backup are included.", "Yedeği reddeden uygulamalar da dahil.")
+            tw(SystemTweaks.SECURE, "Screenshots everywhere", "Her yerde ekran görüntüsü", "Secure screens can be captured.", "Güvenli ekranlar da yakalanır.")
+            tw(SystemTweaks.TETHER, "Hotspot without carrier check", "Operatör kontrolsüz hotspot", "Tick the Tethering module in LSPosed.", "LSPosed'de Tethering modülünü işaretleyin.")
+        }
+        BoCard {
             val fd = sp.getStringSet("fd_apps", emptySet())?.size ?: 0
             val pg = sp.getStringSet("pgmod_apps", emptySet())?.size ?: 0
             BoText(tr("Apps without a dark theme", "Koyu teması olmayan uygulamalar"), 16, T.text, bold = true)

@@ -65,7 +65,7 @@ object ModuleCore {
             ?.let { ViewEffectHooks.install(PageDark.from({ k, d -> sp.getFloat(k, d) }, sp.getBoolean("pg_hue", true)), it) }
 
         // the per-app switch turns every colour change of this app off (built-in ones too)
-        val own = if (RecolorRules.enabled(sp, pkg)) Recolor.builtin(pkg) + Recolor.parse(sp.getString("rc_" + pkg, null)) else emptyList()
+        val own = if (RecolorRules.enabled(sp, pkg)) Recolor.builtin(pkg) + (if (pkg in SystemTweaks.waPkgs && sp.getBoolean(SystemTweaks.WA_BLACK, false)) SystemTweaks.waRules() else emptyList()) + Recolor.parse(sp.getString("rc_" + pkg, null)) else emptyList()
         // "every app automatically": whites turn black where the app has no rules of its own. Only the cheap colour lookups are hooked for it (never the drawing hooks below),
         // and never inside a keyboard: hooking every draw call of every app made the phone stutter
         val isKeyboard = pkg.contains("inputmethod", true) || pkg.contains("keyboard", true) || pkg.contains("latin", true)
@@ -112,6 +112,8 @@ class XposedInit : IXposedHookLoadPackage {
         val sp = XSharedPreferences("com.umutk.pulse", "blackout")
         sp.reload()
         // the real XSharedPreferences implements SharedPreferences; the local compile-time stub does not, hence the cast
+        try { SystemTweaks.run(p.packageName, p.classLoader, sp as android.content.SharedPreferences) } catch (_: Throwable) { }
+        if (p.packageName == "android") return
         ModuleCore.run(p.packageName, sp as android.content.SharedPreferences)
     }
 }
