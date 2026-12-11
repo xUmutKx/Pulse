@@ -1086,12 +1086,21 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         var l = side; var r = side
         if (side > 0 && v.isAttachedToWindow && v.width > 0) {
             val at = IntArray(2); v.getLocationOnScreen(at)
-            val sw = resources.displayMetrics.widthPixels
+            // the whole screen's width, the camera's strip included: the service's own metrics leave the cut-out out sideways, which gave the right side
+            // twice the room of the left (the keys sat off the middle, nearer one edge)
+            val sw = realWidth()
             l = (side - at[0]).coerceAtLeast(0)
             r = (side - (sw - at[0] - v.width)).coerceAtLeast(0)
         }
         if (v.paddingLeft != l || v.paddingRight != r || v.paddingBottom != bottom) { v.setPadding(l, 0, r, bottom); v.background?.invalidateSelf() }
     }
+
+    /** The screen's full width in px in its present turn, the camera's cut-out included. */
+    private fun realWidth(): Int = runCatching {
+        val wm = getSystemService(WINDOW_SERVICE) as android.view.WindowManager
+        if (android.os.Build.VERSION.SDK_INT >= 30) wm.maximumWindowMetrics.bounds.width()
+        else android.util.DisplayMetrics().also { @Suppress("DEPRECATION") wm.defaultDisplay.getRealMetrics(it) }.widthPixels
+    }.getOrDefault(resources.displayMetrics.widthPixels)
 
     /** Sideways the window is let past the screen's limits, so it reaches under the camera's cut-out and paints it in the keyboard's colour; upright as usual. */
     private fun sideWindow() {
