@@ -21,9 +21,15 @@ object SystemTweaks {
 
     val waPkgs = setOf("com.whatsapp", "com.whatsapp.w4b")
 
-    /** WhatsApp's own dark palette (backgrounds, bars, input, sheets) → black, as built-in colour rules. */
+    /**
+     * WhatsApp's own dark palette (backgrounds, bars, input, sheets) → black, as built-in colour rules, plus what WaDeepDark (MIT, Dhangofa) does on top:
+     * the bars, the incoming bubbles and the sheets a near-black grey (#151515) so they still stand apart from the black page, and the dark teal of the
+     * outgoing bubbles (old and new palette) a much darker teal. The drawing hooks of the rules (Paint/Canvas) reach the bubbles too; the alpha of each colour is kept.
+     */
     fun waRules(): List<Recolor.Rule> = listOf(0xFF0B141A, 0xFF111B21, 0xFF121B22, 0xFF1F2C34, 0xFF202C33, 0xFF182229, 0xFF2A3942, 0xFF1D282F)
-        .map { Recolor.Rule(it.toInt(), if (it == 0xFF2A3942 || it == 0xFF202C33) 0xFF121212.toInt() else 0xFF000000.toInt(), 3) }
+        .map { Recolor.Rule(it.toInt(), if (it == 0xFF2A3942 || it == 0xFF202C33 || it == 0xFF1F2C34) 0xFF151515.toInt() else 0xFF000000.toInt(), 3) } +
+        listOf(0xFF005C4B to 0xFF0A2E27, 0xFF144D37 to 0xFF0B2A1F, 0xFF134D37 to 0xFF0B2A1F, 0xFF103629 to 0xFF0A2219, 0xFF233138 to 0xFF151515, 0xFF0C1317 to 0xFF000000)
+            .map { (a, b) -> Recolor.Rule(a.toInt(), b.toInt(), 3) }
 
     private fun cls(loader: ClassLoader?, name: String): Class<*>? = try { Class.forName(name, false, loader) } catch (_: Throwable) { null }
     private fun safe(f: () -> Unit) { try { f() } catch (t: Throwable) { Hooks.log("Pulse tweaks: $t") } }

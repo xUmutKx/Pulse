@@ -538,6 +538,8 @@ object Installer {
         // the copy is the first half of the bar; pm writing and checking the APKs is the rest
         val files = p.files.mapIndexed { n, f ->
             val start = before
+            // a file already on shared storage is read where it is: copying it too doubled the space a big batch took
+            if (onShared(f)) { before += f.length(); return@mapIndexed f }
             File(d, "${n}_${f.name}").also { t ->
                 f.inputStream().use { i -> CountingOut(t.outputStream(), f.length()) { q -> InstallProgress.part = (start + q * f.length()) / total * .5f }.use { i.copyTo(it, 1 shl 20) } }
                 before += f.length()
@@ -559,6 +561,34 @@ object Installer {
         sb.append("pm install-commit \$S")
         return sb.toString()
     }
+
+    /** True for a file on shared storage (the phone's storage or a memory card), which root and Shizuku's shell read the same way. */
+    private fun onShared(f: File): Boolean = runCatching {
+        val path = f.canonicalPath
+        path.startsWith("/storage/") || path.startsWith(Environment.getExternalStorageDirectory().canonicalPath + File.separator)
+    }.getOrDefault(false)
+
+    /** The copies [silentScript] made for pm: removed as soon as the install is over (the last one stayed until the next install before). */
+    fun dropCopies(c: Context) { runCatching { File(c.externalCacheDir ?: c.cacheDir, "install").deleteRecursively() } }
+
+    /** The copies Pulse made of a package while reading it (picked through a content address, or a bundle unpacked): removed once it is installed, so a big batch frees its space as it goes. */
+    fun dropCache(c: Context, p: Picked) {
+        val root = runCatching { File(c.cacheDir, "installer").canonicalPath + File.separator }.getOrNull() ?: return
+        val dirs = HashSet<File>()
+        for (f in p.files) runCatching {
+            val cf = f.canonicalFile
+            if (cf.path.startsWith(root)) { cf.delete(); cf.parentFile?.let { dirs += it } }
+        }
+        // the package's own folder (installer/<time>) goes when nothing is left in it
+        dirs.forEach { d -> runCatching { if (d.path.startsWith(root) && d.list()?.isEmpty() == true) d.delete() } }
+    }
+
+    /** On: with root, an app whose signature differs or a lower version is installed by keeping its data, removing it and putting the data back. */
+    fun keepData(c: Context) = sp(c).getBoolean("inst_keepdata", true)
+    fun setKeepData(c: Context, v: Boolean) { sp(c).edit().putBoolean("inst_keepdata", v).apply() }
+
+    /** pm's answer for an install it refused because of the signature or a lower version. */
+    fun refusedForReplace(out: String) = out.contains("UPDATE_INCOMPATIBLE") || out.contains("VERSION_DOWNGRADE") || out.contains("signatures do not match", true) || out.contains("INCONSISTENT_CERTIFICATES")
 
     /** Root/Shizuku: makes the installed [pkg] report [src] as its installer. Returns "" on success, else the error. */
     fun setSource(pkg: String, src: String): String {
@@ -614,7 +644,13 @@ object Installer {
         val engine = if (eng == "none" && pk.files.size > 1) "system" else eng
         return when (engine) {
             "root", "shizuku" -> {
-                val out = withContext(Dispatchers.IO) { Shell.run(silentScript(c, pk, down, user)) }
+                var out = withContext(Dispatchers.IO) { try { Shell.run(silentScript(c, pk, down, user)) } finally { dropCopies(c) } }
+                // refused for the signature or a lower version: with root the data is kept, the app removed and the APK put in its place (what CorePatch allows, without a hook)
+                if (!out.contains("Success") && engine == "root" && user == 0 && keepData(c) && refusedForReplace(out)) {
+                    status = com.umutk.pulse.tr("Signature or version refused; replacing ${pk.label} and keeping its data", "İmza ya da sürüm reddedildi; ${pk.label} verisi korunarak değiştiriliyor")
+                    val msg = withContext(Dispatchers.IO) { removeAndRestore(pk, c) }
+                    out = if (msg.startsWith("Restored")) "Success ($msg)" else "$out\n$msg"
+                }
                 val ok = out.contains("Success")
                 finish(c, ok, out.trim())
                 ok
@@ -651,6 +687,7 @@ object Installer {
         val by = if (ok && p != null) runCatching { c.packageManager.getInstallerPackageName(p.pkg) }.getOrNull() else null
         status = if (ok) "Installed ${p?.label.orEmpty()}" + (by?.let { " (installer: $it)" }.orEmpty()) else "Failed: ${msg.ifEmpty { "no message from the installer" }}"
         if (ok && p != null) {
+            dropCache(c, p)
             if (p.drop) dropSource(c, p)
             recent.removeAll { it.pkg == p.pkg }
             recent.add(0, Rec(System.currentTimeMillis(), p.pkg, p.label, p.version))
@@ -724,6 +761,8 @@ class InstallService : Service() {
         // one runner takes the queue one package at a time; a batch added while it runs joins the queue instead of starting a second runner
         if (worker?.isActive == true) return START_NOT_STICKY
         worker = scope.launch {
+            // root not checked yet in this process (the installer opened on its own): checked first, so root installs are not sent to the system screen
+            if (com.umutk.pulse.Shell.root == null) withContext(Dispatchers.IO) { runCatching { com.umutk.pulse.Shell.detectRoot() } }
             val ticker = launch { while (true) { showProgress(); kotlinx.coroutines.delay(700) } }
             try {
                 while (true) {
@@ -836,6 +875,7 @@ fun InstallerPage() {
     fun installAll(items: List<Picked>, uninst: Boolean, forceDown: Boolean = false) {
         scope.launch {
             busy = true
+            if (Shell.root == null) withContext(Dispatchers.IO) { runCatching { Shell.detectRoot() } }
             val p = Installer.cur
             val e = Installer.engine(p)
             val m = Installer.modeOf(p, e)
@@ -899,7 +939,8 @@ fun InstallerPage() {
         if (items.size == 1 && (items[0].type == "APK" || p.ask || items[0].mismatch || items[0].kind() == "Downgrade")) {
             refused = false; win = items[0]; return
         }
-        val bad = items.filter { it.mismatch }
+        // with root and "keep data" the root install replaces a differently signed app itself, keeping its data: no uninstall step
+        val bad = if (Shell.root == true && Installer.keepData(ctx)) emptyList() else items.filter { it.mismatch }
         if (bad.isNotEmpty() && !p.uninst) Installer.status = "Signature differs: ${bad.joinToString { it.pkg }}. Turn on uninstall on mismatch in the profile to replace it."
         val go = if (bad.isEmpty() || !p.uninst) items - bad.toSet() else items
         if (go.isEmpty()) return

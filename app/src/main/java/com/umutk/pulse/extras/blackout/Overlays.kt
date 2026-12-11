@@ -36,9 +36,17 @@ object Overlays {
     private fun one(pkg: String, res: String, color: Int): String =
         "cmd overlay fabricate --target $pkg --name ${oname(pkg, res)} $pkg:color/$res 0x1c 0x${"%08x".format(color)}"
 
+    /**
+     * Every user of the phone, the owner first: Samsung's Secure Folder (user 150) and work profiles are users of their own, and an overlay
+     * enabled only for user 0 never reached the copies of the apps there.
+     */
+    private const val USERS = "\$(pm list users 2>/dev/null | grep -o '{[0-9]*' | tr -d '{' | grep -v '^0\$')"
+
     private fun enable(pkg: String, res: String): String {
         val n = oname(pkg, res)
-        return "(cmd overlay enable --user 0 root:$n || cmd overlay enable --user 0 com.android.shell:$n)"
+        // user 0 decides the answer; the other users (Secure Folder, work profile) get the same overlay where the app is installed there
+        return "(cmd overlay enable --user 0 root:$n || cmd overlay enable --user 0 com.android.shell:$n) && " +
+            "{ for u in $USERS; do cmd overlay enable --user \$u root:$n >/dev/null 2>&1 || cmd overlay enable --user \$u com.android.shell:$n >/dev/null 2>&1; done; true; }"
     }
 
     /**
@@ -78,7 +86,7 @@ object Overlays {
     /** Disables every BlackOut overlay of [pkg] (and tries to unregister them). */
     fun remove(pkg: String): Result {
         val t = tag(pkg)
-        val script = "for o in \$(cmd overlay list --user 0 | grep -o '[A-Za-z.]*:$t[A-Za-z0-9_]*'); do cmd overlay disable --user 0 \$o >/dev/null 2>&1; done; cmd overlay list --user 0 | grep '$t' | grep -c '\\[x\\]'"
+        val script = "for o in \$(cmd overlay list --user 0 | grep -o '[A-Za-z.]*:$t[A-Za-z0-9_]*'); do cmd overlay disable --user 0 \$o >/dev/null 2>&1; for u in $USERS; do cmd overlay disable --user \$u \$o >/dev/null 2>&1; done; done; cmd overlay list --user 0 | grep '$t' | grep -c '\\[x\\]'"
         val out = Privilege.run(script)
         val left = out.text.lines().lastOrNull()?.trim()?.toIntOrNull() ?: 0
         return if (left == 0) Result(true, "Removed. Restart the app to see the original colors.") else Result(false, "$left overlays are still enabled")
