@@ -2484,8 +2484,10 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
      * dragging up shows what is below), and the search opens again on the new view (translated again when that is on).
      */
     fun scrollBehindAndReopen(dy: Float) {
-        val h = displayMetrics.heightPixels.toFloat()
-        val x = displayMetrics.widthPixels / 2f
+        val dm = resources.displayMetrics
+        val handler = android.os.Handler(android.os.Looper.getMainLooper())
+        val h = dm.heightPixels.toFloat()
+        val x = dm.widthPixels / 2f
         val d = dy.coerceIn(-h * .7f, h * .7f)
         val y0 = (h / 2f - d / 2f).coerceIn(h * .1f, h * .9f)
         val y1 = (y0 + d).coerceIn(h * .05f, h * .95f)

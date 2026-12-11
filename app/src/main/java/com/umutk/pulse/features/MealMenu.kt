@@ -412,7 +412,7 @@ object MealMenu {
             return
         }
     }
-    private fun logo(c: Context): android.graphics.Bitmap? = logoFile(c).takeIf { it.isFile }?.let { android.graphics.BitmapFactory.decodeFile(it.absolutePath) }
+    private fun logoBitmap(c: Context): android.graphics.Bitmap? = logoFile(c).takeIf { it.isFile }?.let { android.graphics.BitmapFactory.decodeFile(it.absolutePath) }
 
     // ---- a picture for each dish (DuckDuckGo images, Bing when it refuses), kept by name ----
     private val picMem = java.util.concurrent.ConcurrentHashMap<String, String>()
@@ -557,7 +557,7 @@ object MealMenu {
         val body = d.dishes.joinToString("\n") { "• " + it.name + (if (it.note.isNotEmpty()) " (${it.note})" else "") }
         val n = NotificationCompat.Builder(c, CH).setSmallIcon(android.R.drawable.ic_menu_agenda)
             .setContentTitle(tr("Menu", "Yemek") + " · " + dayTitle(d)).setContentText(d.dishes.joinToString(", ") { it.name })
-            .setStyle(NotificationCompat.BigTextStyle().bigText(body)).setAutoCancel(true).apply { logo(c)?.let { setLargeIcon(it) } }.apply { if (tap != null) setContentIntent(tap) }.build()
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body)).setAutoCancel(true).apply { logoBitmap(c)?.let { setLargeIcon(it) } }.apply { if (tap != null) setContentIntent(tap) }.build()
         try { NotificationManagerCompat.from(c).notify(4417, n) } catch (_: SecurityException) { }
     }
 }

@@ -1980,7 +1980,7 @@ private fun KeyShrinkEditor(save: () -> Unit) {
             KeyboardPrefs.keyShrink.toSortedMap().forEach { (k, v) ->
                 Row(androidx.compose.ui.Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     androidx.compose.material3.Text(k, color = com.umutk.pulse.T.text, fontSize = 18.sp, modifier = androidx.compose.ui.Modifier.width(32.dp))
-                    com.umutk.pulse.PSlider(v.toFloat(), { KeyboardPrefs.keyShrink = KeyboardPrefs.keyShrink + (k to it.toInt()) }, 0f..45f, modifier = androidx.compose.ui.Modifier.weight(1f))
+                    com.umutk.pulse.PSlider(v.toFloat(), { KeyboardPrefs.keyShrink = KeyboardPrefs.keyShrink + (k to it.toInt()) }, 0f..45f, modifier = androidx.compose.ui.Modifier.weight(1f)) { save() }
                     androidx.compose.material3.Text("%${v}", color = com.umutk.pulse.T.sub, fontSize = 13.sp, modifier = androidx.compose.ui.Modifier.width(44.dp))
                     androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.size(36.dp).clickable { KeyboardPrefs.keyShrink = KeyboardPrefs.keyShrink - k; save() }, contentAlignment = androidx.compose.ui.Alignment.Center) { com.umutk.pulse.PIcon("close", com.umutk.pulse.T.sub, 18.dp) }
                 }

@@ -920,6 +920,6 @@ private fun CardButton(icon: String, label: String, onClick: () -> Unit) {
 private fun PSwitchRowW11(title: String, on: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().clickable { onChange(!on) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, color = T.text, fontSize = 14.sp, modifier = Modifier.weight(1f))
-        PSwitch(on) { onChange(it) }
+        PSwitch(on, onChange)
     }
 }

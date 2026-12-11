@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -78,16 +79,21 @@ private fun SideNotes(th: KbTheme, st: KbState, act: KbActions, keyH: Dp) {
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { KbSidePad.typing = false; if (st.panel != "notes") st.noteDraft = null } }
     Column(Modifier.fillMaxWidth().height(keyH * 5).clip(RoundedCornerShape(th.radius.dp)).background(th.key)) {
         Row(Modifier.fillMaxWidth().height(34.dp).padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            @Composable fun B(icon: androidx.compose.ui.graphics.vector.ImageVector, on: Boolean, tap: () -> Unit) =
+            @Composable fun B(key: String, on: Boolean, tap: () -> Unit) {
+                val paths = androidx.compose.runtime.remember(key) { (com.umutk.pulse.FluentPaths.map[key] ?: emptyList()).map { androidx.compose.ui.graphics.vector.PathParser().parsePathString(it).toPath() } }
+                val tint = if (on) th.accent else th.text
                 Box(Modifier.weight(1f).height(30.dp).padding(1.dp).clip(RoundedCornerShape(8.dp)).background(if (on) th.accent.copy(alpha = .25f) else androidx.compose.ui.graphics.Color.Transparent).clickable { act.feedback(); tap() }, contentAlignment = Alignment.Center) {
-                    androidx.compose.material3.Icon(icon, null, tint = if (on) th.accent else th.text, modifier = Modifier.padding(4.dp))
+                    androidx.compose.foundation.Canvas(Modifier.size(20.dp)) {
+                        androidx.compose.ui.graphics.drawscope.scale(size.width / 24f, pivot = androidx.compose.ui.geometry.Offset.Zero) { paths.forEach { drawPath(it, tint) } }
+                    }
                 }
-            B(androidx.compose.material.icons.Icons.Rounded.Keyboard, typing) { st.noteDraft = if (typing) null else st.noteDraft ?: "" }
-            B(androidx.compose.material.icons.Icons.Rounded.Edit, pen && !eraser) { pen = !(pen && !eraser); eraser = false }
-            B(androidx.compose.material.icons.Icons.Rounded.AutoFixNormal, eraser) { eraser = !eraser; pen = true }
-            B(androidx.compose.material.icons.Icons.Rounded.DeleteSweep, false) { KbSidePad.strokes.clear(); if (typing) st.noteDraft = "" }
-            B(androidx.compose.material.icons.Icons.Rounded.Input, false) { st.noteDraft?.takeIf { it.isNotBlank() }?.let { t -> st.noteDraft = null; act.type(t) } }
-            B(androidx.compose.material.icons.Icons.Rounded.Save, false) {
+            }
+            B("keyboard", typing) { st.noteDraft = if (typing) null else st.noteDraft ?: "" }
+            B("paint_pencil", pen && !eraser) { pen = !(pen && !eraser); eraser = false }
+            B("paint_eraser", eraser) { eraser = !eraser; pen = true }
+            B("trash", false) { KbSidePad.strokes.clear(); if (typing) st.noteDraft = "" }
+            B("paste", false) { st.noteDraft?.takeIf { it.isNotBlank() }?.let { t -> st.noteDraft = null; act.type(t) } }
+            B("save", false) {
                 val t = st.noteDraft?.trim().orEmpty()
                 if (t.isNotEmpty()) runCatching {
                     val now = System.currentTimeMillis()
