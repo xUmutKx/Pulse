@@ -683,6 +683,17 @@ private fun PlayerActions(state: PlayerState) {
                 }
             }
             ActionPill(
+                icon = Icons.Rounded.MusicNote,
+                label = com.umutk.pulse.tr("Music player", "Müzik çalar"),
+                active = false,
+                flourish = Flourish.Pop,
+                shape = RoundedCornerShape(18.dp),
+                description = "Open in the music player",
+            ) {
+                if (state.isPlaying) state.togglePlay()
+                openInMusicPlayer(context, item)
+            }
+            ActionPill(
                 icon = Icons.Rounded.Share,
                 label = I18n.t("share", "Share"),
                 active = false,

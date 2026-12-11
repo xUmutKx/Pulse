@@ -74,10 +74,8 @@ fun VideoOptionsSheet(video: VideoItem, player: PlayerState, onDismiss: () -> Un
     val actions = buildList<SheetAction> {
         add(SheetAction("forward", com.umutk.pulse.tr("Play next", "Sıradaki")) { player.playNext(video); onDismiss() })
         add(SheetAction("add", com.umutk.pulse.tr("Queue", "Kuyruğa ekle")) { player.addToQueue(video); onDismiss() })
-        add(SheetAction("music", com.umutk.pulse.tr("As music", "Müzik olarak")) {
-            // the song plays in Pulse's music player (that lives in the main process): the video is handed over in a broadcast
-            runCatching { context.sendBroadcast(Intent(com.umutk.pulse.extras.music.OpenAsMusicReceiver.ACTION).setPackage(context.packageName)
-                .setClassName(context.packageName, "com.umutk.pulse.extras.music.OpenAsMusicReceiver").putExtra("id", video.id).putExtra("title", video.title).putExtra("channel", video.channel).putExtra("thumb", video.thumbnail)) }
+        add(SheetAction("music", com.umutk.pulse.tr("Music player", "Müzik çalar")) {
+            openInMusicPlayer(context, video)
             player.actionMessage = "Playing in the music player"
             onDismiss()
         })
@@ -462,3 +460,14 @@ fun SubtitlesSheet(
     }
 }
 
+
+
+/** The video plays as a song in Pulse's music player (main process, handed over in a broadcast) and the music player opens on it. */
+fun openInMusicPlayer(context: android.content.Context, video: VideoItem) {
+    runCatching {
+        context.sendBroadcast(Intent(com.umutk.pulse.extras.music.OpenAsMusicReceiver.ACTION).setPackage(context.packageName)
+            .setClassName(context.packageName, "com.umutk.pulse.extras.music.OpenAsMusicReceiver").putExtra("id", video.id).putExtra("title", video.title)
+            .putExtra("channel", video.channel).putExtra("thumb", video.thumbnail))
+    }
+    runCatching { context.startActivity(Intent(context, com.umutk.pulse.ExtraToolActivity::class.java).putExtra("route", "music").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}
