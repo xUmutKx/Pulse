@@ -46,15 +46,27 @@ class FilesActivity : MainActivity() {
     private fun archiveFrom(i: android.content.Intent?) {
         val u = i?.data ?: return
         if (i.action != android.content.Intent.ACTION_VIEW) return
-        val name = if (u.scheme == "file") u.lastPathSegment.orEmpty() else runCatching {
+        val name0 = if (u.scheme == "file") u.lastPathSegment.orEmpty() else runCatching {
             contentResolver.query(u, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
         }.getOrNull() ?: u.lastPathSegment.orEmpty().substringAfterLast('/')
+        // a name without its extension (a download list may give none) takes it from the type, so the archive is read as what it is (a 7z was read as a zip)
+        val ext = when (i.type.orEmpty().lowercase()) {
+            "application/x-7z-compressed" -> "7z"
+            "application/x-rar-compressed", "application/vnd.rar", "application/x-rar" -> "rar"
+            "application/x-tar" -> "tar"
+            "application/gzip", "application/x-gzip", "application/x-compressed-tar" -> "gz"
+            "application/x-bzip2" -> "bz2"
+            "application/x-xz" -> "xz"
+            "application/zstd", "application/x-zstd" -> "zst"
+            else -> "zip"
+        }
+        val name = if (name0.substringAfterLast('/').contains('.')) name0 else (name0.ifEmpty { "archive" } + "." + ext)
         // switches the Home page to Browse at once; the copy that follows (content:// only) used to leave Home showing for about a second first
         com.umutk.pulse.features.FilesLaunch.opening = true
         Thread {
             val f = if (u.scheme == "file") u.path?.let { java.io.File(it) } else runCatching {
                 val d = java.io.File(cacheDir, "opened").apply { mkdirs() }
-                java.io.File(d, name.ifEmpty { "archive.zip" }).also { out -> contentResolver.openInputStream(u)?.use { ins -> out.outputStream().use { ins.copyTo(it) } } }
+                java.io.File(d, name.substringAfterLast('/')).also { out -> contentResolver.openInputStream(u)?.use { ins -> out.outputStream().use { ins.copyTo(it) } } }
             }.getOrNull()
             runOnUiThread { if (f != null && f.isFile) com.umutk.pulse.features.FilesLaunch.archive = f else com.umutk.pulse.features.FilesLaunch.opening = false }
         }.start()

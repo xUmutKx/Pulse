@@ -288,7 +288,22 @@
                 <data android:mimeType="application/x-zip-compressed" />
                 <data android:mimeType="application/x-compressed" />
                 <data android:mimeType="application/java-archive" />
+                <data android:mimeType="application/x-7z-compressed" />
+                <data android:mimeType="application/x-rar-compressed" />
+                <data android:mimeType="application/vnd.rar" />
+                <data android:mimeType="application/x-rar" />
+                <data android:mimeType="application/x-tar" />
+                <data android:mimeType="application/gzip" />
+                <data android:mimeType="application/x-gzip" />
+                <data android:mimeType="application/x-gtar" />
+                <data android:mimeType="application/x-bzip2" />
+                <data android:mimeType="application/x-xz" />
+                <data android:mimeType="application/zstd" />
+                <data android:mimeType="application/x-zstd" />
+                <data android:mimeType="application/x-lzma" />
+                <data android:mimeType="application/x-compressed-tar" />
             </intent-filter>
+            <!-- a file app or a download list that calls an archive a plain file (octet-stream, or no type): known by its name -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -299,6 +314,24 @@
                 <data android:mimeType="*/*" />
                 <data android:pathPattern=".*\\.zip" />
                 <data android:pathPattern=".*\\..*\\.zip" />
+                <data android:pathPattern=".*\\.7z" />
+                <data android:pathPattern=".*\\..*\\.7z" />
+                <data android:pathPattern=".*\\.rar" />
+                <data android:pathPattern=".*\\..*\\.rar" />
+                <data android:pathPattern=".*\\.tar" />
+                <data android:pathPattern=".*\\..*\\.tar" />
+                <data android:pathPattern=".*\\.gz" />
+                <data android:pathPattern=".*\\..*\\.gz" />
+                <data android:pathPattern=".*\\.tgz" />
+                <data android:pathPattern=".*\\..*\\.tgz" />
+                <data android:pathPattern=".*\\.bz2" />
+                <data android:pathPattern=".*\\..*\\.bz2" />
+                <data android:pathPattern=".*\\.xz" />
+                <data android:pathPattern=".*\\..*\\.xz" />
+                <data android:pathPattern=".*\\.zst" />
+                <data android:pathPattern=".*\\..*\\.zst" />
+                <data android:pathPattern=".*\\.001" />
+                <data android:pathPattern=".*\\..*\\.001" />
             </intent-filter>
         </activity>
         <activity-alias android:name=".FilesLauncher" android:enabled="false" android:targetActivity=".FilesActivity" android:exported="true" android:icon="@drawable/launch_files" android:roundIcon="@drawable/launch_files" android:label="@string/files_name">
@@ -1143,12 +1176,8 @@
         <activity android:name="com.umutk.pulse.FramedToolActivity" android:exported="false" android:theme="@style/Theme.Pulse.Office" android:excludeFromRecents="true" android:taskAffinity="" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" />
         <service android:name="com.umutk.pulse.extras.screenrec.ScreenRecService" android:exported="false" android:foregroundServiceType="mediaProjection" />
         <!-- "Pulse · Save to…": any file another app opens or shares can be saved as a copy under a name and in a folder of the user's choice -->
+        <!-- only in the Share list: in "Open with" it took a row beside the real openers (an archive tapped in Chrome offered it next to Files) -->
         <activity android:name="com.umutk.pulse.features.SaveToActivity" android:exported="true" android:label="Pulse · Save to…" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:taskAffinity="">
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:scheme="content" android:mimeType="*/*" />
-            </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <action android:name="android.intent.action.SEND_MULTIPLE" />
@@ -2651,14 +2680,34 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <!-- "Open with" for any file: the code editor reads it as text (colours by language when it knows one); on by default, no launcher icon of its own -->
+        <!-- "Open with" for text and code files: the code editor reads them (colours by language when it knows one); on by default, no launcher icon of its own.
+             Text and code types only (and octet-stream, the type of an unknown file): archives, pictures and the like are not offered to Code any more;
+             an archive that still arrives as octet-stream is passed on to Files -->
         <activity-alias android:name=".CodeOpenActivity" android:enabled="true" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_code" android:roundIcon="@drawable/launch_code" android:label="Code">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <action android:name="android.intent.action.EDIT" />
                 <category android:name="android.intent.category.DEFAULT" />
-                <data android:scheme="content" android:mimeType="*/*" />
-                <data android:scheme="file" android:mimeType="*/*" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="text/*" />
+                <data android:mimeType="application/json" />
+                <data android:mimeType="application/xml" />
+                <data android:mimeType="application/javascript" />
+                <data android:mimeType="application/x-javascript" />
+                <data android:mimeType="application/ecmascript" />
+                <data android:mimeType="application/typescript" />
+                <data android:mimeType="application/x-sh" />
+                <data android:mimeType="application/x-shellscript" />
+                <data android:mimeType="application/yaml" />
+                <data android:mimeType="application/x-yaml" />
+                <data android:mimeType="application/toml" />
+                <data android:mimeType="application/sql" />
+                <data android:mimeType="application/x-httpd-php" />
+                <data android:mimeType="application/x-python" />
+                <data android:mimeType="application/x-subrip" />
+                <data android:mimeType="application/x-ndjson" />
+                <data android:mimeType="application/octet-stream" />
             </intent-filter>
         </activity-alias>
         <activity-alias android:name=".CodeLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_code" android:roundIcon="@drawable/launch_code" android:label="Code">
