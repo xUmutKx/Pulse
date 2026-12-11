@@ -52,9 +52,23 @@ object ListenLog {
     /** A song ended or was left: [heardMs] of it were heard; [auto] is true when it played to its end by itself (not skipped). */
     fun finished(c: Context, key: String, artist: String, heardMs: Long, auto: Boolean) {
         when {
-            !auto && heardMs < 30_000L -> bump(c, artist, -1.5f)
-            auto || heardMs > 90_000L -> bump(c, artist, 1f)
+            !auto && heardMs < 30_000L -> { bump(c, artist, -1.5f); skip(c, key, +1) }
+            auto || heardMs > 90_000L -> { bump(c, artist, 1f); skip(c, key, -1) }
         }
+    }
+
+    /** How many times each song was skipped in its first half minute (a song heard to its end takes one off): the shuffle plays them less, the map shows them. */
+    @Synchronized fun skips(c: Context): Map<String, Int> = runCatching {
+        val o = JSONObject(sp(c).getString("skips", "{}")); o.keys().asSequence().associateWith { o.optInt(it) }
+    }.getOrDefault(emptyMap())
+
+    @Synchronized private fun skip(c: Context, key: String, d: Int) {
+        val m = skips(c).toMutableMap()
+        val v = ((m[key] ?: 0) + d).coerceIn(0, 50)
+        if (v == 0) m.remove(key) else m[key] = v
+        if (m.size > 4000) m.keys.take(m.size - 4000).forEach { m.remove(it) }
+        val o = JSONObject(); m.forEach { (k, x) -> o.put(k, x) }
+        sp(c).edit().putString("skips", o.toString()).apply()
     }
 
     /** Stars were given: 4 or 5 teach the artist, 1 or 2 teach against it and the song itself is blocked from the lists that suggest. */

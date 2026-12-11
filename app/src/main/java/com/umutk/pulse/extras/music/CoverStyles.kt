@@ -26,7 +26,7 @@ import kotlin.random.Random
  * Each is drawn from the palette and the random stream, so the same style also changes shape from song to song.
  */
 internal object CoverStyles {
-    val KINDS = (100..149).toList()
+    val KINDS = (100..153).toList()
 
     val NAMES = listOf(
         "Mesh" to "Örgü", "Target" to "Hedef", "Halftone" to "Yarım ton", "Racing stripes" to "Yarış şeritleri", "Moon phases" to "Ay evreleri",
@@ -39,6 +39,7 @@ internal object CoverStyles {
         "Radial EQ" to "Dairesel EQ", "Film strip" to "Film şeridi", "Brutalist" to "Brütalist", "Editorial" to "Editoryal", "70s ribbons" to "70'ler şeritleri",
         "Pixel land" to "Piksel manzara", "Tiles" to "Çiniler", "Marble" to "Mermer", "Ink blot" to "Mürekkep lekesi", "Light beams" to "Işık huzmeleri",
         "Night windows" to "Gece pencereleri", "Road" to "Yol", "Eye" to "Göz", "Scribbles" to "Karalama", "Orbits" to "Yörüngeler",
+        "Rings over water" to "Su üstünde halkalar", "Layered hills" to "Katmanlı tepeler", "Quiet planet" to "Sessiz gezegen", "Soft geometry" to "Yumuşak geometri",
     )
 
     // ---- helpers ----
@@ -106,7 +107,10 @@ internal object CoverStyles {
             39 -> ribbons(c, s, pal, r, name, artist); 40 -> pixelLand(c, s, pal, r, name, artist); 41 -> tiles(c, s, pal, r, name, artist)
             42 -> marble(c, s, pal, r, name, artist); 43 -> inkBlot(c, s, pal, r, name, artist); 44 -> beams(c, s, pal, r, name, artist)
             45 -> windows(c, s, pal, r, name, artist); 46 -> road(c, s, pal, r, name, artist); 47 -> eye(c, s, pal, r, name, artist)
-            48 -> scribbles(c, s, pal, r, name, artist); else -> orbits(c, s, pal, r, name, artist)
+            48 -> scribbles(c, s, pal, r, name, artist)
+            50 -> plate(c, s, pal, r, name, artist, 0); 51 -> plate(c, s, pal, r, name, artist, 1)
+            52 -> plate(c, s, pal, r, name, artist, 2); 53 -> plate(c, s, pal, r, name, artist, 3)
+            else -> orbits(c, s, pal, r, name, artist)
         }
     }
 
@@ -680,5 +684,79 @@ internal object CoverStyles {
             c.drawCircle(cx, cy, rad, stroke(alpha(Color.WHITE, 60), 1.2f))
             val a = r.nextFloat() * 2 * PI.toFloat(); c.drawCircle(cx + rad * cos(a), cy + rad * sin(a), s * (.01f + r.nextFloat() * .018f), fill(pal[k % pal.size])) }
         title(c, s, name, artist, Color.WHITE, Typeface.create("sans-serif-light", Typeface.NORMAL), r, 1)
+    }
+
+    // ---- quiet record plates (the look of LatentJam's demo covers, drawn our own way): one flat ground, a hairline frame, the artist spaced out
+    // in capitals at the top, the title under it, a small catalogue line at the foot, and one calm flat scene in two or three tones ----
+    private fun plate(c: Canvas, s: Float, pal: IntArray, r: Random, name: String, artist: String, scene: Int) {
+        val dark = r.nextInt(4) != 0
+        val base = pick(pal, r)
+        val bg = if (dark) mix(shade(base, .28f), 0xFF0E1A22.toInt(), .35f) else mix(base, Color.WHITE, .78f)
+        val fg = if (dark) mix(pick(pal, r), Color.WHITE, .35f) else shade(pick(pal, r), .62f)
+        val fg2 = mix(fg, bg, .45f)
+        c.drawColor(bg)
+        val u = s / 600f
+        c.drawRect(28 * u, 28 * u, s - 28 * u, s - 28 * u, stroke(alpha(fg, 97), 1.2f * u))
+        fun line(t: String, y: Float, size: Float, bold: Boolean, a: Int, spacing: Float) {
+            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = alpha(fg, a); textSize = size * u; typeface = if (bold) SANS_BOLD else SANS; letterSpacing = spacing }
+            var tx = t.uppercase(); while (p.measureText(tx) > s - 100 * u && tx.length > 3) tx = tx.dropLast(2) + "…"
+            c.drawText(tx, 50 * u, y * u, p)
+        }
+        line(artist.ifBlank { name }, 78f, 24f, true, 255, .08f)
+        if (artist.isNotBlank()) line(name, 108f, 14f, false, 180, .14f)
+        line("PULSE / 0${1 + r.nextInt(9)}", 572f, 10f, false, 200, .3f)
+        val cx = 300 * u
+        when (scene) {
+            // rings round a small sun, and a calm sea with drawn lines
+            0 -> {
+                val cy = (270 + r.nextInt(40)) * u
+                listOf(175f, 139f, 103f).forEachIndexed { i, rr -> c.drawCircle(cx, cy, rr * u, stroke(alpha(fg, 50 + i * 50), 2 * u)) }
+                c.drawCircle(cx, cy, 67 * u, fill(fg))
+                val sea = Path().apply { moveTo(40 * u, 344 * u); quadTo(170 * u, 292 * u, 300 * u, 344 * u); quadTo(430 * u, 396 * u, 560 * u, 344 * u); lineTo(560 * u, 548 * u); lineTo(40 * u, 548 * u); close() }
+                c.drawPath(sea, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = LinearGradient(0f, 300 * u, 0f, 548 * u, fg, shade(fg, .45f), Shader.TileMode.CLAMP) })
+                for (k in 0 until 6) {
+                    val y = (375 + k * 28) * u
+                    c.drawPath(Path().apply { moveTo(40 * u, y); quadTo(170 * u, y - 52 * u, 300 * u, y); quadTo(430 * u, y + 52 * u, 560 * u, y) }, stroke(alpha(bg, 165), 3 * u))
+                }
+            }
+            // a low sun behind three layered hills, fine lines over the nearest one
+            1 -> {
+                val sx = (330 + r.nextInt(140)) * u
+                c.drawCircle(sx, 214 * u, 70 * u, fill(mix(fg, Color.WHITE, .25f)))
+                val tones = listOf(mix(fg, bg, .25f), fg, shade(fg, .62f))
+                val tops = listOf(126f, 203f, 273f)
+                tones.forEachIndexed { i, col ->
+                    val y0 = (390 + i * 48) * u
+                    c.drawPath(Path().apply { moveTo(50 * u, y0); quadTo((220 + i * 50) * u, tops[i] * u, 550 * u, (385 + i * 30) * u); lineTo(550 * u, 550 * u); lineTo(50 * u, 550 * u); close() }, fill(col))
+                }
+                for (k in 0 until 6) c.drawPath(Path().apply { moveTo(65 * u, (463 + k * 12) * u); quadTo(281 * u, (249 + k * 10) * u, 535 * u, (435 + k * 12) * u) }, stroke(alpha(bg, 82), 2 * u))
+            }
+            // a planet with a tilted ring and one far star
+            2 -> {
+                val cy = 340 * u
+                c.save(); c.rotate(-28f, cx, cy)
+                c.drawOval(RectF(cx - 228 * u, cy - 86 * u, cx + 228 * u, cy + 86 * u), stroke(alpha(fg, 180), 1.6f * u))
+                c.drawOval(RectF(cx - 247 * u, cy - 105 * u, cx + 247 * u, cy + 105 * u), stroke(alpha(fg, 90), 1.2f * u))
+                c.restore()
+                c.drawCircle(cx, cy, 118 * u, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = LinearGradient(cx - 118 * u, cy - 118 * u, cx + 118 * u, cy + 118 * u, mix(fg, Color.WHITE, .4f), shade(fg, .6f), Shader.TileMode.CLAMP) })
+                // the front half of the ring passes over the planet
+                c.save(); c.rotate(-28f, cx, cy)
+                c.drawArc(RectF(cx - 247 * u, cy - 105 * u, cx + 247 * u, cy + 105 * u), 0f, 180f, false, stroke(bg, 10 * u))
+                c.drawArc(RectF(cx - 247 * u, cy - 105 * u, cx + 247 * u, cy + 105 * u), 0f, 180f, false, stroke(fg, 2 * u))
+                c.restore()
+                c.drawCircle((420 + r.nextInt(80)) * u, (180 + r.nextInt(50)) * u, 9 * u, fill(mix(pick(pal, r), Color.WHITE, .3f)))
+                val px = (100 + r.nextInt(40)) * u; val py = (220 + r.nextInt(40)) * u
+                c.drawLine(px - 8 * u, py, px + 8 * u, py, stroke(fg, 2 * u)); c.drawLine(px, py - 8 * u, px, py + 8 * u, stroke(fg, 2 * u))
+            }
+            // a circle, a block with a ring cut out, an arch with three bars
+            else -> {
+                c.drawCircle(300 * u, 212 * u, 102 * u, fill(fg))
+                c.drawRect(84 * u, 348 * u, 300 * u, 516 * u, fill(fg))
+                c.drawLine(84 * u, 348 * u, 300 * u, 348 * u, stroke(bg, 18 * u))
+                c.drawPath(Path().apply { moveTo(324 * u, 516 * u); lineTo(324 * u, 324 * u); arcTo(RectF(324 * u, 216 * u, 540 * u, 432 * u), 180f, 180f); lineTo(540 * u, 516 * u); close() }, fill(fg2))
+                c.drawCircle(192 * u, 432 * u, 56 * u, fill(bg))
+                for (k in 0 until 3) c.drawRect(366 * u, (380 + k * 39) * u, 498 * u, (398 + k * 39) * u, fill(bg))
+            }
+        }
     }
 }

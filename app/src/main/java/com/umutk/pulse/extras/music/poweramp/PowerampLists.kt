@@ -4,6 +4,7 @@ import com.umutk.pulse.extras.music.foldHas
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Shuffle
 import com.umutk.pulse.extras.music.shownArtist
@@ -132,6 +133,8 @@ private sealed interface Lib {
     object Songs : Lib
     object Folders : Lib
     object Stats : Lib
+    /** The library map: regions of a kind of music, four lenses (LatentJam's idea, our own drawing). */
+    object Map : Lib
     /** The music recap: a full page that replaces the library (the same ad gate as the music screen). */
     object Recap : Lib
     object Favs : Lib
@@ -252,6 +255,7 @@ fun LibraryScreen(
         Lib.Songs -> tr("All songs", "Tüm şarkılar")
         Lib.Folders -> tr("Folders", "Klasörler")
         Lib.Stats -> tr("Statistics", "İstatistikler")
+        Lib.Map -> tr("Map", "Harita")
         Lib.Recap -> tr("Music recap", "Müzik özeti")
         Lib.Favs -> tr("Favourites", "Favoriler")
         Lib.More -> tr("More categories", "Daha fazla kategori")
@@ -315,6 +319,7 @@ fun LibraryScreen(
                     Triple(Icons.Rounded.History, Color(0xFF5BA0D9), Lib.Quick(1) to quickNames[1]),
                     Triple(Icons.Rounded.Star, Color(0xFFD9A05B), Lib.Favs to tr("Favourites", "Favoriler")),
                     Triple(Icons.Rounded.BarChart, Color(0xFF5BB5A8), Lib.Stats to tr("Statistics", "İstatistikler")),
+                    Triple(Icons.Rounded.Public, Color(0xFF6B8CD9), Lib.Map to tr("Map", "Harita")),
                     Triple(Icons.Rounded.Insights, Color(0xFFC0609A), Lib.Recap to tr("Music recap", "Müzik özeti")),
                     // the online services are rows like the others, at the end of the list
                     Triple(Icons.Rounded.PlayArrow, Color(0xFFFF0033), Lib.Online(0) to "YouTube Music"),
@@ -376,6 +381,7 @@ fun LibraryScreen(
                 SongList(items, current, style, onPlay, onPlayTracks, stars)
             }
             Lib.Stats -> StatsPage(style)
+            Lib.Map -> com.umutk.pulse.extras.music.LibraryMapPage(tracks, style.solid, style.text, style.textDim, style.accent, onPlay = { l, sh -> onPlayTracks(if (sh) l.shuffled() else l, 0) })
             Lib.Recap -> Unit
             Lib.More -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 8.dp)) {
                 val hidden = listOf(

@@ -26,13 +26,13 @@ internal object CoverScenes {
 
     /** The kinds that suit a genre best (the others still come now and then). */
     fun forGenre(g: CoverArt.Genre): List<Int> = when (g) {
-        CoverArt.Genre.JAZZ -> listOf(32, 36, 18, 19, 22, 24, 26, 28, 21, 13)
+        CoverArt.Genre.JAZZ -> listOf(150, 153, 32, 36, 18, 19, 22, 24, 26, 28, 21, 13)
         CoverArt.Genre.ROCK -> listOf(34, 35, 15, 23, 27, 10, 19, 28, 12, 24)
-        CoverArt.Genre.POP -> listOf(38, 33, 25, 14, 12, 8, 13, 28, 20, 21)
-        CoverArt.Genre.ELECTRONIC -> listOf(36, 39, 9, 27, 24, 11, 20, 28, 21, 16)
+        CoverArt.Genre.POP -> listOf(151, 153, 38, 33, 25, 14, 12, 8, 13, 28, 20, 21)
+        CoverArt.Genre.ELECTRONIC -> listOf(150, 152, 36, 39, 9, 27, 24, 11, 20, 28, 21, 16)
         CoverArt.Genre.HIPHOP -> listOf(37, 34, 24, 27, 12, 10, 26, 8, 28, 23)
-        CoverArt.Genre.CLASSICAL -> listOf(32, 35, 18, 19, 22, 17, 16, 13, 25, 15)
-        CoverArt.Genre.OTHER -> listOf(33, 37, 39, 38, 14, 15, 16, 17, 23, 25, 21, 22)
+        CoverArt.Genre.CLASSICAL -> listOf(151, 152, 32, 35, 18, 19, 22, 17, 16, 13, 25, 15)
+        CoverArt.Genre.OTHER -> listOf(150, 151, 152, 153, 33, 37, 39, 38, 14, 15, 16, 17, 23, 25, 21, 22)
     }
 
     fun draw(kind: Int, c: Canvas, s: Float, pal: IntArray, r: Random, name: String, artist: String) {

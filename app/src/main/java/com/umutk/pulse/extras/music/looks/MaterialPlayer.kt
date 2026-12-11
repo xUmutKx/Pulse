@@ -231,7 +231,7 @@ fun MaterialPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Mo
     val accent = remember(art, base) { art?.let { coverColor(it, base) }?.let { c -> if (c.luminance() < .3f) androidx.compose.ui.graphics.lerp(c, Color.White, .45f) else c } ?: base }
     // the cover colour flows into the next one instead of jumping
     val dyn by androidx.compose.animation.animateColorAsState(accent, tween(700), label = "dyn")
-    val tabs = listOf(tr("All songs", "Tüm şarkılar"),tr("Albums", "Albümler"), tr("Artists", "Sanatçılar"), tr("Playlists", "Listeler"), tr("Folders", "Klasörler"), tr("Recent", "Son eklenenler"))
+    val tabs = listOf(tr("All songs", "Tüm şarkılar"),tr("Albums", "Albümler"), tr("Artists", "Sanatçılar"), tr("Playlists", "Listeler"), tr("Folders", "Klasörler"), tr("Recent", "Son eklenenler"), tr("Map", "Harita"))
     var tab by remember { mutableIntStateOf(0) }
     var query by remember { mutableStateOf("") }
     var group by remember { mutableStateOf<String?>(null) }
@@ -359,6 +359,8 @@ fun MaterialPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Mo
                     else -> emptyMap()
                 }
                 val g = group
+                // the map of the library (regions of a kind of music, four lenses)
+                if (tab == 6) { com.umutk.pulse.extras.music.LibraryMapPage(library, pbg, TXT, SUB, accent, onPlay = { l, sh -> playPicked(l, 0, sh) }); return@Box }
                 // the recent tab: the songs with a date of being added, the last added first
                 val recents = songs.filter { it.dateAdded > 0 }.sortedByDescending { it.dateAdded }
                 if (tab == 0 || tab == 5 || g != null) {
