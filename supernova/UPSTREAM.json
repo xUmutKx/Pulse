@@ -1,0 +1,52 @@
+{
+  "name": "Supernova Launcher",
+  "repo": "https://github.com/tanujnotes/Supernova",
+  "license": "AGPL-3.0-only",
+  "base": "v0.3.5",
+  "base_commit": "a358d1c96914eb8f2a99b753e4768e450d34be39",
+  "map": [
+    [
+      "app/src/main",
+      "supernova/src/main"
+    ]
+  ],
+  "renames": {
+    "app/src/main/res/drawable/ic_action_assistant.xml": "supernova/src/main/res/drawable-anydpi-v26/ic_action_assistant.xml",
+    "app/src/main/res/drawable/ic_action_dock.xml": "supernova/src/main/res/drawable-anydpi-v26/ic_action_dock.xml",
+    "app/src/main/res/drawable/ic_action_drawer.xml": "supernova/src/main/res/drawable-anydpi-v26/ic_action_drawer.xml",
+    "app/src/main/res/drawable/ic_action_feed.xml": "supernova/src/main/res/drawable-anydpi-v26/ic_action_feed.xml",
+    "app/src/main/res/drawable/ic_action_home.xml": "supernova/src/main/res/drawable-anydpi-v26/ic_action_home.xml",
+    "app/src/main/res/drawable/ic_action_lock.xml": "supernova/src/main/res/drawable-anydpi-v26/ic_action_lock.xml",
+    "app/src/main/res/drawable/ic_action_notifications.xml": "supernova/src/main/res/drawable-anydpi-v26/ic_action_notifications.xml",
+    "app/src/main/res/drawable/ic_action_previews.xml": "supernova/src/main/res/drawable-anydpi-v26/ic_action_previews.xml",
+    "app/src/main/res/drawable/ic_action_private_space.xml": "supernova/src/main/res/drawable-anydpi-v26/ic_action_private_space.xml",
+    "app/src/main/res/drawable/ic_action_quick_settings.xml": "supernova/src/main/res/drawable-anydpi-v26/ic_action_quick_settings.xml",
+    "app/src/main/res/drawable/ic_action_recents.xml": "supernova/src/main/res/drawable-anydpi-v26/ic_action_recents.xml",
+    "app/src/main/res/drawable/ic_action_search.xml": "supernova/src/main/res/drawable-anydpi-v26/ic_action_search.xml",
+    "app/src/main/res/drawable/ic_action_settings.xml": "supernova/src/main/res/drawable-anydpi-v26/ic_action_settings.xml",
+    "app/src/main/res/drawable/ic_action_status_bar.xml": "supernova/src/main/res/drawable-anydpi-v26/ic_action_status_bar.xml",
+    "app/src/main/res/drawable/ic_action_voice.xml": "supernova/src/main/res/drawable-anydpi-v26/ic_action_voice.xml",
+    "app/src/main/res/mipmap-anydpi/ic_launcher.xml": "supernova/src/main/res/mipmap-anydpi-v26/sn_ic_launcher.xml",
+    "app/src/main/res/mipmap-anydpi/ic_launcher_settings.xml": "supernova/src/main/res/mipmap-anydpi-v26/ic_launcher_settings.xml",
+    "app/src/main/res/xml/file_paths.xml": "supernova/src/main/res/xml/sn_file_paths.xml"
+  },
+  "skip": [
+    "app/src/main/res/resources.properties",
+    "app/src/main/res/values-de/*",
+    "app/src/main/res/values-es/*",
+    "app/src/main/res/values-fr/*",
+    "app/src/main/res/values-it/*",
+    "app/src/main/res/values-pl/*",
+    "app/src/main/res/values-pt-rBR/*",
+    "app/src/main/res/values-ru/*",
+    "app/src/main/res/values-zh-rCN/*"
+  ],
+  "watch": [
+    "app/build.gradle.kts",
+    "gradle/libs.versions.toml"
+  ],
+  "notes": [
+    "Pulse ships English and Turkish only, so upstream's translations are skipped and its per-app language picker is off (AppLanguage.offered = false).",
+    "SupernovaApp is a holder in Pulse, not the Application; upstream's Application-only code is left out of it."
+  ]
+}

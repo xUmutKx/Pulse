@@ -46,9 +46,9 @@ import com.supernova.launcher.data.Pref
 import com.supernova.launcher.data.PrefWrite
 import com.supernova.launcher.databinding.ActivityOnboardingBinding
 import com.supernova.launcher.runLogged
-import com.supernova.launcher.ui.AnimationScale
 import com.supernova.launcher.ui.LabelFont
 import com.supernova.launcher.ui.LauncherViewModel
+import com.supernova.launcher.ui.PressScale
 import com.supernova.launcher.ui.WideScreen
 import com.supernova.launcher.ui.settings.AboutLinks
 import com.supernova.launcher.ui.settings.EnumLabels
@@ -111,7 +111,7 @@ class OnboardingActivity : AppCompatActivity() {
     // The backup brought its own home screen and settings: nothing is left
     // to set up but making it the home app, as the last page would.
     private val backup = com.supernova.launcher.ui.BackupTransfer(
-        this, { viewModel }, onImported = { askHomeRoleThen { finishOnboarding(askAnimations = false) } }
+        this, { viewModel }, onImported = { askHomeRoleThen(::finishOnboarding) }
     )
 
     // What Set as my home screen does once the default-home prompt answers
@@ -144,6 +144,7 @@ class OnboardingActivity : AppCompatActivity() {
         setUpWindow()
         setUpPreview()
 
+        listOf(binding.onboardingWelcome.welcomeGetStarted, binding.onboardingNext).forEach(PressScale::attach)
         binding.onboardingWelcome.welcomeGetStarted.setOnClickListener { goTo(STEP_LOOK) }
         binding.onboardingWelcome.welcomeImport.setOnClickListener { backup.pickImportFile() }
         binding.onboardingWelcome.welcomePrivacy.setOnClickListener {
@@ -174,10 +175,10 @@ class OnboardingActivity : AppCompatActivity() {
             seedJob = lifecycleScope.launch {
                 withContext(NonCancellable) { viewModel.seedDefaultLayout() }
             }
-            // The first run starts on the wallpaper's colours, so that is the
-            // colour step's pick until another is tapped. Once per run: a
-            // rotation keeps whatever was picked since.
-            if (savedInstanceState == null) choose(OnboardingChoices.wallpaperWrites(wallpaperColors?.first, accents))
+            // The first run starts on the wallpaper's colours and on Roomy, so
+            // those are the colour and density steps' picks until another is
+            // tapped. Once per run: a rotation keeps whatever was picked since.
+            if (savedInstanceState == null) choose(OnboardingChoices.start(wallpaperColors?.first, accents, profile))
         }
         // The preview and the chosen tiles follow the settings and the layout
         // as they change.
@@ -322,7 +323,9 @@ class OnboardingActivity : AppCompatActivity() {
                     ?: return@mapNotNull null
                 // An icon edited in Settings is the launcher's to draw.
                 val edited = catalog.overrideFor(app.userSerial, app.packageName, app.className) != null
-                if (app.userSerial == 0L && !edited) components[item.id] = "${app.packageName}/${app.className}"
+                if (app.userSerial == catalog.ownSerial && !edited) {
+                    components[item.id] = "${app.packageName}/${app.className}"
+                }
                 val icon = catalog.iconFor(app) ?: return@mapNotNull null
                 item.id to (icon.constantState?.newDrawable(resources)?.mutate() ?: icon)
             }
@@ -331,7 +334,7 @@ class OnboardingActivity : AppCompatActivity() {
         return icons
     }
 
-    // The preview's items' launcher components (the primary profile's), by
+    // The preview's items' launcher components (its own profile's), by
     // item id, as the last pass found them: what PreviewIcons draws (an
     // icon edited in Settings stays out).
     @Volatile private var previewComponents: Map<String, String> = emptyMap()
@@ -480,7 +483,8 @@ class OnboardingActivity : AppCompatActivity() {
         val current = prefs
         val gridMoves = writes.any {
             it.spec == Pref.gridCols && it.value != current.gridCols ||
-                it.spec == Pref.gridRows && it.value != current.gridRows
+                it.spec == Pref.gridRows && it.value != current.gridRows ||
+                it.spec == Pref.dockCount && it.value != current.dockCount
         }
         viewModel.setAll(writes, replant = gridMoves && !isRerun)
         // Shown now: the chosen tile, and the preview with the icons it has
@@ -636,7 +640,8 @@ class OnboardingActivity : AppCompatActivity() {
             val image = ImageView(this)
             if (source != null) {
                 val icon = runCatching {
-                    renderer.render(source, shape = current.iconShape, customShape = custom, glass = finish.glass)
+                    val glass = FinishSamples.glass(finish, current)
+                    renderer.render(source, shape = current.iconShape, customShape = custom, glass = glass)
                 }.getOrNull()
                 image.setImageDrawable(icon)
                 if (finish.themed) image.colorFilter = FinishSamples.duotone(accent)
@@ -769,15 +774,9 @@ class OnboardingActivity : AppCompatActivity() {
         OnboardingHomeHandover.finished(this)
     }
 
-    // askAnimations: false once answered, and for a restored backup, which
-    // brings its own animation setting.
-    private fun finishOnboarding(askAnimations: Boolean = true) {
+    private fun finishOnboarding() {
         if (isRerun) {
             finishRun()
-            return
-        }
-        if (askAnimations && AnimationScale.systemAnimationsOff(this)) {
-            askAnimationsThen { finishOnboarding(askAnimations = false) }
             return
         }
         lifecycleScope.launch {
@@ -792,14 +791,6 @@ class OnboardingActivity : AppCompatActivity() {
                 viewModel.markOnboardingComplete()
             }
             finishRun()
-        }
-    }
-
-    // AnimationsQuestion, on the home screen when it finished this run.
-    private fun askAnimationsThen(then: () -> Unit) {
-        AnimationsQuestion.ask(OnboardingHomeHandover.dialogHost(this) ?: this) { off ->
-            viewModel.setAll(listOf(PrefWrite(Pref.disableAnimations, off)))
-            then()
         }
     }
 
@@ -866,7 +857,7 @@ class OnboardingActivity : AppCompatActivity() {
         private const val SHAPE_IDLE = 0x9EFFFFFF.toInt()
         private const val ACCENT_LIFT = 0.25f
 
-        private const val FINISH_COLUMNS = 5
+        private const val FINISH_COLUMNS = 3
         private const val FINISH_TILE_DP = 104
         private const val FINISH_PLATE_DP = 50
         private const val FINISH_ICON_DP = 36

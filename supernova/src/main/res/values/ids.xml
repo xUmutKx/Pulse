@@ -28,6 +28,10 @@
     <item name="tag_icon_app" type="id" />
     <item name="tag_tile_highlight" type="id" />
     <item name="tag_tile_highlight_key" type="id" />
+    <!-- View tag: the hold-to-repeat a stepper button runs (Steppers). -->
+    <item name="tag_stepper_repeat" type="id" />
+    <!-- View tag: the nudge an icon's swipe is playing (IconSwipeNudge). -->
+    <item name="tag_swipe_nudge" type="id" />
     <!-- Accessibility actions on a home screen icon: a move without a drag
          (ItemMoveActions). -->
     <item name="a11y_move_left" type="id" />
@@ -43,4 +47,7 @@
     <item name="a11y_taller" type="id" />
     <item name="a11y_shorter" type="id" />
     <item name="folder_base_top" type="id" />
+    <!-- Accessibility action on a swipe-to-open folder inside a folder: it
+         opens, as its tap launches the first app. -->
+    <item name="a11y_open_folder" type="id" />
 </resources>
