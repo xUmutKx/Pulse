@@ -31,7 +31,7 @@ Rule from the user: no build until the work is done. Then one build after VoxelC
 
 ## 2. Mini games and VoxelCraft
 - [x] Delete 294 mini games (shelf, descriptions, covers; a DELETED set keeps them out even where the page knows them)
-- [~] Voxel fixes: done = items dropped in the world, villagers with jobs + trade screen, doors as panels with halves in sync, joystick locked while a panel is open, village car crash (rcar); already right = roads at 90°, UV inset; left = water/plant render check on the device
+- [x] Voxel fixes (ONARIM 1-10): drops, villager jobs + trade, doors, joystick lock, rcar crash, roads 90°, UV inset, seagrass water (no hanging water cubes, surface over plants; screenshot checked)
 - [ ] Nether / End / Aether, mobs, mods (91-point roadmap)
 
 ## 3. Launcher
