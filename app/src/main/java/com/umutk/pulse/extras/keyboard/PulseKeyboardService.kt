@@ -1841,9 +1841,15 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 t = when { two != lw && KeyboardDictionary.isKnown(two) -> two; one != lw && KeyboardDictionary.isKnown(one) -> one; else -> null }
                 // a missed space: two known words run together ("nasılsınbugün" -> "nasılsın bugün"), the split nearest the middle wins
                 // and only two words that are written together somewhere: a long word missing from the list ("beğenemedin", "hacettepe") is not split
-                if (t == null && lw.length >= 5) {
-                    t = (4..lw.length - 4).sortedBy { kotlin.math.abs(it - lw.length / 2) }
-                        .firstOrNull { i -> KeyboardDictionary.isKnown(lw.substring(0, i)) && KeyboardDictionary.isKnown(lw.substring(i)) && lw.substring(0, i).length >= 4 && lw.substring(i).length >= 4 && KeyboardDictionary.pairBoost(lw.substring(0, i), lw.substring(i)) > 0f }
+                // (the shortest part is a setting, 4 letters by default; a part that is an ending, "sana" of "baksana", is never split off, and a word with endings stays whole)
+                val mp = KeyboardPrefs.splitMin.coerceIn(2, 8)
+                if (t == null && KeyboardPrefs.splitOn && lw.length >= maxOf(5, mp * 2) && !(lang.code == "tr" && KeyboardDictionary.trSuffixed(lw))) {
+                    t = (mp..lw.length - mp).sortedBy { kotlin.math.abs(it - lw.length / 2) }
+                        .firstOrNull { i ->
+                            val a = lw.substring(0, i); val b = lw.substring(i)
+                            KeyboardDictionary.isKnown(a) && KeyboardDictionary.isKnown(b) && !KeyboardDictionary.endingLike(b) &&
+                                (a.length >= 4 || KeyboardDictionary.isShortWord(a)) && (b.length >= 4 || KeyboardDictionary.isShortWord(b)) && KeyboardDictionary.pairBoost(a, b) > 0f
+                        }
                         ?.let { i -> lw.substring(0, i) + " " + lw.substring(i) }
                 }
                 // several slips in one word ("rşyler", "isiyyprum", "fslna"): nothing above reaches them, so a common listed word a little further away is taken
@@ -4123,9 +4129,13 @@ class PulseKeyboardService : InputMethodService(), KbActions {
 
     /** Two words run together with a slip in one of them: one half a word of the list, the other a near word ("kşabye" -> "kısa bye"). Null when there is no such pair. */
     private fun looseSplit(code: String, lower: String): String? {
+        if (!KeyboardPrefs.splitOn) return null
+        // a word with endings is one word ("baksana" is not offered as "bak sana")
+        if (KeyboardLayouts.dict(code) == "tr" && KeyboardDictionary.trSuffixed(lower)) return null
         var best: Pair<String, Float>? = null
         for (i in 2..lower.length - 2) {
             val a = lower.substring(0, i); val b = lower.substring(i)
+            if (KeyboardDictionary.endingLike(b)) continue
             val aw = KeyboardDictionary.isWord(code, a); val bw = KeyboardDictionary.isWord(code, b)
             if (!aw && !bw) continue
             val ca = if (aw) KeyboardDictionary.Cand(a, 0f, 0f) else KeyboardDictionary.correct(code, a, .9f).filter { !KeyboardDictionary.isBanned(it.word) }.minByOrNull { it.cost } ?: continue
@@ -4226,7 +4236,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         // two words that run together (a key typed for the space among them) are split before any other mending
         // (a word the person typed together by habit is learned as a word, and a word of the list can be two common ones: both are split too; only an inflected form is left whole)
         val ownBase = codes.maxOfOrNull { KeyboardDictionary.baseScore(it, lower) } ?: 0f
-        val split = if (!fast && !stretched && lower.length >= 6 && !(tr && KeyboardDictionary.trKnown(lower) && ownBase == 0f)) codes.firstNotNullOfOrNull { KeyboardDictionary.splitWords(it, lower, ownBase) }?.let { KeyboardDictionary.Cand(it, 0f, .5f) } else null
+        val split = if (!fast && !stretched && lower.length >= 5 && !(tr && KeyboardDictionary.trKnown(lower) && ownBase == 0f)) codes.firstNotNullOfOrNull { KeyboardDictionary.splitWords(it, lower, ownBase) }?.let { KeyboardDictionary.Cand(it, 0f, .5f) } else null
         // the neural model (CharLm, trained on open Turkish and English text): every near word is weighed by how well it fits the sentence before it, the typing
         // cost (in bits, NN_LAM per unit) taken off; the typed word wins unless a near word beats it by a margin (a real word needs a bigger one).
         // It also reaches a missing or an extra letter ("mrhaba", "gelyorum"), which the old rule could not afford, and orders the bar by the sentence.

@@ -404,15 +404,21 @@ object KeyboardDictionary {
         "a", "i", "an", "as", "at", "be", "by", "do", "go", "he", "if", "in", "is", "it", "me", "my", "no", "of", "on", "or", "so", "to", "up", "us", "we")
 
     /** Two words typed without the space between them ("birdahaki"): the split whose two parts are known words and likeliest together, or null. */
-    fun splitWords(code: String, w: String, own: Float = 0f): String? {
-        if (w.length < 8 || w.length > 24) return null
+    fun splitWords(code: String, w: String, own: Float = 0f, minPart: Int = KeyboardPrefs.splitMin): String? {
+        if (!KeyboardPrefs.splitOn) return null
+        val mp = minPart.coerceIn(2, 8)
+        if (w.length < mp * 2 || w.length < 5 || w.length > 24) return null
         // a word of the list, an inflected form of one, or a learned word is never split
         if (own > 0f || isWord(code, w)) return null
+        // a Turkish word with endings ("baksana", "gelsene", "yapsalar") is one word, whether or not its base made the list
+        if (d(code) == "tr" && trSuffixed(w)) return null
         var best: String? = null; var bestScore = -1f
         fun pair(a: String, b: String) {
             // every part is a word of three letters or more, and the last one is not an ending (siz, den, nin...): "dikkatsiz" and "olandan" are one word
             // never a part shorter than four letters ("sıfırlayınca" is not "sıfır layınca"), and both parts real words of the list (a learned word does not count)
-            if (a.length < 4 || b.length < 4 || b in chainSet) return
+            if (a.length < mp || b.length < mp || endingLike(b)) return
+            // a short part (under four letters, when the setting allows it) only splits off a common short word ("bir", "ben", "çok"), never a piece
+            if ((a.length < 4 && a !in shortWords) || (b.length < 4 && b !in shortWords)) return
             if (!inLexicon(code, a) || !inLexicon(code, b)) return
             // both parts must be common words (a brand or a rare word that happens to split is left alone). The cheap look-up goes first: a word of the list scores
             // at once, and only then is the (slow) check of inflected Turkish forms asked, so a long run-together word no longer takes a long time
@@ -426,11 +432,11 @@ object KeyboardDictionary {
         }
         for (i in 1 until w.length) pair(w.substring(0, i), w.substring(i))
         // a letter typed in place of the space, one of the keys under the thumb (z x c v b n m): "selamncanım" is "selam canım"
-        for (i in 3 until w.length - 2) if (w[i] in "zxcvbnm") pair(w.substring(0, i), w.substring(i + 1))
+        for (i in maxOf(3, mp) until w.length - 2) if (w[i] in "zxcvbnm") pair(w.substring(0, i), w.substring(i + 1))
         if (best != null) return best
         // three words run together ("bugünhavaçok"): each part a common word of three letters or more (or one of the short ones)
-        if (w.length < 12) return null
-        fun ok(x: String) = x.length >= 4 && score(code, x) >= 9f && inLexicon(code, x)
+        if (w.length < maxOf(12, mp * 3)) return null
+        fun ok(x: String) = x.length >= maxOf(4, mp) && score(code, x) >= 9f && inLexicon(code, x)
         var bestSc = -1f
         for (i in 4 until w.length - 7) for (j in i + 4 until w.length - 3) {
             val a = w.substring(0, i); val b = w.substring(i, j); val c = w.substring(j)
@@ -440,6 +446,29 @@ object KeyboardDictionary {
             if (sc > bestSc) { bestSc = sc; best = "$a $b $c" }
         }
         return best
+    }
+
+    /** Words that are also Turkish endings: the imperative -sana/-sene, -salar/-seler, the question -mısın, the person endings. Never split off as a word of their own. */
+    private val endingWords = setOf("sana", "sene", "sanıza", "senize", "sanız", "seniz", "salar", "seler", "salardı", "selerdi", "sınız", "siniz", "sunuz", "sünüz",
+        "mısın", "misin", "musun", "müsün", "mısınız", "misiniz", "musunuz", "müsünüz", "mıyım", "miyim", "muyum", "müyüm", "mıyız", "miyiz", "muyuz", "müyüz",
+        "dır", "dir", "dur", "dür", "tır", "tir", "tur", "tür", "lar", "ler", "ları", "leri", "daki", "deki", "dan", "den", "tan", "ten", "sın", "sin", "sun", "sün")
+
+    /** One of the short everyday words ("bir", "ben", "çok", "the") that a split may leave on its own. */
+    fun isShortWord(w: String): Boolean = w.lowercase(Locale("tr", "TR")) in shortWords
+
+    /** An ending (or a word that is also one), which a split must never leave standing alone: "baksana" is not "bak sana". */
+    fun endingLike(w: String): Boolean { val l = w.lowercase(Locale("tr", "TR")); return l in endingWords || l in chainSet }
+
+    /** A Turkish word with endings on a base of the lists (also the imperative and conditional forms the ending table leaves out, -sana, -sene, -salar). */
+    fun trSuffixed(w: String): Boolean {
+        val l = w.lowercase(Locale("tr", "TR"))
+        if (trKnown(l)) return true
+        val lx = lexes["tr"] ?: return false
+        for (e in endingWords) if (e.length >= 3 && l.length - e.length >= 2 && l.endsWith(e)) {
+            val base = l.dropLast(e.length)
+            if (harmony(base, e) && (trBaseWord(lx, base) || trKnown(base))) return true
+        }
+        return false
     }
 
     /** A word of either language (the word lists, the endings, or a word the person already uses). */
