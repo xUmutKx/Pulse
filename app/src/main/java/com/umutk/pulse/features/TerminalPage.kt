@@ -31,6 +31,29 @@ import com.umutk.pulse.Shell
 import com.umutk.pulse.T
 
 /** Commands offered while typing, after the favourites and the history (a short list of what is used on a phone shell). */
+/** Commands the terminal answers itself. */
+private val TERM_BUILTIN = setOf("neofetch", "clear", "adb", "shizuku", "launcher", "pkg", "apt")
+
+/** pkg / apt in Pulse's shell: the built-in commands count as installed; Android's own tools are already there; others are not offered (no package store). */
+private fun pkgOut(c: String): String {
+    val t = c.split(Regex("\\s+"))
+    val sub = t.getOrNull(1).orEmpty()
+    val names = t.drop(2).filter { !it.startsWith("-") }
+    val builtIn = mapOf("neofetch" to "neofetch", "adb" to "adb (through Shizuku or root)", "android-tools" to "adb (through Shizuku or root)")
+    return when (sub) {
+        "install", "add" -> if (names.isEmpty()) "usage: pkg install <name>\n" else names.joinToString("") { n ->
+            when {
+                n in builtIn -> "$n: built into Pulse's terminal, ready: ${builtIn[n]}\n"
+                java.io.File("/system/bin/$n").exists() || java.io.File("/system/xbin/$n").exists() -> "$n: already on the phone (/system/bin/$n)\n"
+                else -> "$n: not available. Pulse's terminal is the phone's own shell; it has no package store (Termux has one).\n"
+            }
+        }
+        "list", "list-installed" -> "Built in: " + TERM_BUILTIN.sorted().joinToString(" ") + "\nAndroid tools: toybox " + runCatching { java.io.File("/system/bin").list()?.size ?: 0 }.getOrDefault(0) + " commands in /system/bin\n"
+        "update", "upgrade" -> "Nothing to update: the built-in commands come with Pulse.\n"
+        else -> "usage: pkg install <name> | pkg list\n"
+    }
+}
+
 private val TERM_COMMON = listOf("ls", "ls -la", "cd ", "pwd", "cat ", "cp ", "mv ", "rm ", "mkdir ", "echo ", "grep ", "find ", "chmod ", "df -h", "du -sh *", "ps -A", "top -n 1", "ping -c 4 ", "curl -I ",
     "adb devices", "adb shell ", "adb install ", "shizuku", "getprop ", "pm list packages", "dumpsys battery", "dumpsys deviceidle", "dumpsys batterystats", "logcat -d", "settings get ", "am start ", "cmd package ", "wm size", "wm density", "uname -a", "date", "id", "whoami", "neofetch")
 
@@ -250,7 +273,12 @@ fun TerminalPage(windows: Boolean = false) {
     LaunchedEffect(Unit) { if (termHistory.isEmpty()) termHistory.addAll(tp.getString("hist", "").orEmpty().split('\n').filter { it.isNotBlank() }.take(50)) }
     fun saveFavs() { tp.edit().putString("favs", favs.joinToString("\n")).apply() }
     fun go() {
-        val c = cmd.trim()
+        // a keyboard that still put a capital first ("Neofetch", "Ls"): a known command is taken in lower case
+        val c = cmd.trim().let { t ->
+            val w = t.substringBefore(' ')
+            val known = TERM_BUILTIN + TERM_COMMON.map { it.substringBefore(' ') }
+            if (w != w.lowercase() && w.lowercase() in known) w.lowercase() + t.removePrefix(w) else t
+        }
         if (c.isEmpty()) return
         termHistory.remove(c); termHistory.add(0, c); hi = -1
         while (termHistory.size > 50) termHistory.removeAt(termHistory.lastIndex)
@@ -261,6 +289,8 @@ fun TerminalPage(windows: Boolean = false) {
         // neofetch is part of the terminal, as if it were installed
         if (c == "neofetch" || c.startsWith("neofetch ")) { TermSession.text += "$ $c\n" + neofetchOut(ctx, if (windows) com.umutk.pulse.T.id else null); cmd = ""; return }
         if (c == "clear") { TermSession.text = ""; cmd = ""; return }
+        // pkg / apt: Pulse's shell has no package store of its own; what the terminal answers itself is listed, the rest is said plainly
+        if (c == "pkg" || c == "apt" || c.startsWith("pkg ") || c.startsWith("apt ")) { TermSession.text += "$ $c\n" + pkgOut(c); cmd = ""; return }
         // the launcher looks the settings no longer list (One UI, ColorOS ...): "launcher look <id>", "launcher look" alone lists them
         if (c == "launcher look" || c.startsWith("launcher look ")) {
             TermSession.text += "$ $c\n" + com.umutk.pulse.extras.launcher.LauncherPrefs.lookCommand(ctx, c.removePrefix("launcher look").trim()) + "\n"; cmd = ""; return
@@ -327,7 +357,7 @@ fun TerminalPage(windows: Boolean = false) {
             Text("$ ", color = green, fontSize = 14.sp, fontFamily = FontFamily.Monospace)
             androidx.compose.foundation.text.BasicTextField(cmd, { cmd = it }, singleLine = true,
                 textStyle = androidx.compose.ui.text.TextStyle(color = fg, fontSize = 14.sp, fontFamily = FontFamily.Monospace), cursorBrush = androidx.compose.ui.graphics.SolidColor(green),
-                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Go, autoCorrect = false),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.None, imeAction = androidx.compose.ui.text.input.ImeAction.Go, autoCorrect = false, keyboardType = androidx.compose.ui.text.input.KeyboardType.Ascii),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onGo = { go() }), modifier = Modifier.weight(1f))
             // the star keeps this command as a favourite (or takes it away)
             Text(if (cmd.trim().isNotEmpty() && cmd.trim() in favs) "\u2605" else "\u2606", color = if (cmd.trim().isNotEmpty() && cmd.trim() in favs) Color(0xFFFFD54F) else fg, fontSize = 18.sp,
