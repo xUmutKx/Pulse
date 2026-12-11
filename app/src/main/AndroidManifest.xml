@@ -234,7 +234,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
-        <activity android:name=".FilePickActivity" android:exported="true" android:theme="@style/Theme.Pulse" android:label="@string/files_name" android:icon="@drawable/launch_files" android:roundIcon="@drawable/launch_files" android:excludeFromRecents="true">
+        <activity android:name=".FilePickActivity" android:process=":filepick" android:exported="true" android:theme="@style/Theme.Pulse" android:label="@string/files_name" android:icon="@drawable/launch_files" android:roundIcon="@drawable/launch_files" android:excludeFromRecents="true">
             <intent-filter>
                 <action android:name="android.intent.action.GET_CONTENT" />
                 <category android:name="android.intent.category.DEFAULT" />

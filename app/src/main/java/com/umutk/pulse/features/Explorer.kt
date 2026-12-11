@@ -219,8 +219,12 @@ fun pickMatches(mime: String?, f: File): Boolean {
     if (mime.isNullOrBlank() || f.isDirectory) return true
     val types = mime.split(',').map { it.trim() }.filter { it.isNotEmpty() }
     if (types.isEmpty() || types.any { it == "*/*" }) return true
-    // a file whose kind the system does not know (a model file, a data file) can be picked when the asking app accepts the "any binary" type
-    val m = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(f.extension.lowercase()) ?: return types.any { it.equals("application/octet-stream", true) }
+    // "any binary" takes every file: installers (SAI, …) ask for it and then could not pick an APK, whose own type is the package-archive one
+    if (types.any { it.equals("application/octet-stream", true) || it.equals("application/*", true) }) return true
+    val ext = f.extension.lowercase()
+    // app bundles (XAPK, APKS, APKM) have no system type: they count as APKs and as zip files, which they are
+    if (ext in setOf("apk", "xapk", "apks", "apkm") && types.any { t -> t.equals("application/vnd.android.package-archive", true) || t.equals("application/zip", true) || t.equals("application/x-zip-compressed", true) }) return true
+    val m = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: return false
     return types.any { t -> if (t.endsWith("/*")) m.startsWith(t.dropLast(1)) else m.equals(t, true) }
 }
 
@@ -1571,7 +1575,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                         val square = RoundedCornerShape(percent = 22)
                         if (thumb != null) Image(thumb, null, Modifier.size(isz.dp).clip(square), contentScale = ContentScale.Crop, filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium)
                         else Box(Modifier.size(isz.dp).clip(square).background(T.panel), contentAlignment = Alignment.Center) {
-                            ExIcon(if (f.isDirectory) "folder" else "filetypes", Look.accent, (isz * 11 / 20).dp)
+                            if (f.isDirectory) ExFolderIcon(f, Look.accent, (isz * 11 / 20).dp) else ExIcon("filetypes", Look.accent, (isz * 11 / 20).dp)
                         }
                     }
                     Text(shownName, Modifier.fillMaxWidth().padding(top = 4.dp), color = T.text, fontSize = (12 * tsg).sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
@@ -1607,7 +1611,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                     }) {
                         ExBadged(f, maxOf(isz, 40).dp) {
                             if (thumb != null) Image(thumb, null, Modifier.size(maxOf(isz, 40).dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop, filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium)
-                            else ExIcon(if (f.isDirectory) "folder" else "filetypes", Look.accent, (isz * 11 / 20).dp)
+                            else if (f.isDirectory) ExFolderIcon(f, Look.accent, (isz * 11 / 20).dp) else ExIcon("filetypes", Look.accent, (isz * 11 / 20).dp)
                         }
                         if (peeking && ExPeekHold.path == f.path) {
                             // Back closes the preview
@@ -2294,6 +2298,23 @@ internal fun ExGlyph(material: ImageVector, fluent: String, tint: Color, size: D
 }
 
 /** Material outline icons in the Material looks; the Windows looks use the nearest Fluent glyph they already have. */
+/** The well-known folders (Download, DCIM, Pictures, Music, Movies, Documents) carry a small sign of what is in them on the folder icon. */
+private val EX_FOLDER_SIGN = mapOf("download" to "download", "dcim" to "image", "pictures" to "image", "screenshots" to "image", "camera" to "image",
+    "music" to "music", "audio" to "music", "podcasts" to "music", "ringtones" to "music", "recordings" to "music",
+    "movies" to "video", "videos" to "video", "documents" to "document")
+
+@Composable
+private fun ExFolderIcon(f: File, tint: Color, size: Dp) {
+    val sign = EX_FOLDER_SIGN[f.name.lowercase()]
+    if (sign == null) { ExIcon("folder", tint, size); return }
+    Box(Modifier.size(size)) {
+        ExIcon("folder", tint, size)
+        Box(Modifier.align(Alignment.BottomEnd).size(size * .52f).clip(androidx.compose.foundation.shape.CircleShape).background(T.panel), contentAlignment = Alignment.Center) {
+            ExIcon(sign, tint, size * .36f)
+        }
+    }
+}
+
 @Composable
 private fun ExIcon(k: String, tint: Color, size: Dp = 22.dp, rot: Float = 0f) = androidx.compose.runtime.key(T.id) {
     val m = Modifier.rotate(rot)

@@ -24,9 +24,9 @@ Rule from the user: no build until the work is done. Then one build after VoxelC
 - [ ] When several files arrive, a pill at the top shows them all (works for photos, not files)
 - [ ] ⋮ menu: Copy item first; long press shows the name; copy menu only as small as the ⋮ menu
 - [ ] Bug-report build in Files: the bottom-right + blocks things; ⋮ icon at the top right; AMOLED black pill
-- [ ] Special icons for Download / Photos / Music folders in the Pulse file picker; finger drag
-- [ ] APK files cannot be picked in some apps (picker filter); allow picking several XAPKs
-- [ ] "Files loading" never finishes → faster, open straight away
+- [x] Special icons for Download / Photos / Music folders in the Pulse file picker; finger drag
+- [x] APK files cannot be picked in some apps (picker filter); allow picking several XAPKs
+- [x] "Files loading" never finishes → faster, open straight away
 - [x] APK installer: the split-APK button crashes → fix or remove it
 
 ## 2. Mini games and VoxelCraft
