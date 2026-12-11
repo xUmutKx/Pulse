@@ -779,7 +779,55 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
-        <activity-alias android:name=".YtxLauncher" android:enabled="false" android:targetActivity="com.umutk.pulse.extras.ytx.YtxActivity" android:exported="true" android:icon="@drawable/launch_ytx_round" android:roundIcon="@drawable/launch_ytx_round" android:label="YTXTube">
+        <activity-alias android:name=".YtxLauncher" android:enabled="false" android:targetActivity="com.umutk.pulse.extras.ytx.YtxActivity" android:exported="true" android:icon="@drawable/launch_ytx" android:roundIcon="@drawable/launch_ytx" android:label="YTXTube">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassYtxLauncher" android:enabled="false" android:targetActivity="com.umutk.pulse.extras.ytx.YtxActivity" android:exported="true" android:icon="@drawable/launch_ytx_glass" android:roundIcon="@drawable/launch_ytx_glass" android:label="YTXTube">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassNavyYtxLauncher" android:enabled="false" android:targetActivity="com.umutk.pulse.extras.ytx.YtxActivity" android:exported="true" android:icon="@drawable/launch_ytx_glass_navy" android:roundIcon="@drawable/launch_ytx_glass_navy" android:label="YTXTube">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassSkyYtxLauncher" android:enabled="false" android:targetActivity="com.umutk.pulse.extras.ytx.YtxActivity" android:exported="true" android:icon="@drawable/launch_ytx_glass_sky" android:roundIcon="@drawable/launch_ytx_glass_sky" android:label="YTXTube">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassPurpleYtxLauncher" android:enabled="false" android:targetActivity="com.umutk.pulse.extras.ytx.YtxActivity" android:exported="true" android:icon="@drawable/launch_ytx_glass_purple" android:roundIcon="@drawable/launch_ytx_glass_purple" android:label="YTXTube">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassPinkYtxLauncher" android:enabled="false" android:targetActivity="com.umutk.pulse.extras.ytx.YtxActivity" android:exported="true" android:icon="@drawable/launch_ytx_glass_pink" android:roundIcon="@drawable/launch_ytx_glass_pink" android:label="YTXTube">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassCyanYtxLauncher" android:enabled="false" android:targetActivity="com.umutk.pulse.extras.ytx.YtxActivity" android:exported="true" android:icon="@drawable/launch_ytx_glass_cyan" android:roundIcon="@drawable/launch_ytx_glass_cyan" android:label="YTXTube">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassGreenYtxLauncher" android:enabled="false" android:targetActivity="com.umutk.pulse.extras.ytx.YtxActivity" android:exported="true" android:icon="@drawable/launch_ytx_glass_green" android:roundIcon="@drawable/launch_ytx_glass_green" android:label="YTXTube">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassAmberYtxLauncher" android:enabled="false" android:targetActivity="com.umutk.pulse.extras.ytx.YtxActivity" android:exported="true" android:icon="@drawable/launch_ytx_glass_amber" android:roundIcon="@drawable/launch_ytx_glass_amber" android:label="YTXTube">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -2505,7 +2553,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".BrowserLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_browser_round" android:roundIcon="@drawable/launch_browser_round" android:label="Browser">
+        <activity-alias android:name=".BrowserLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_browser" android:roundIcon="@drawable/launch_browser" android:label="Browser">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -2654,6 +2702,54 @@
             </intent-filter>
         </activity-alias>
         <activity-alias android:name=".TerminalLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_terminal" android:roundIcon="@drawable/launch_terminal" android:label="Terminal">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassTerminalLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_terminal_glass" android:roundIcon="@drawable/launch_terminal_glass" android:label="Terminal">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassNavyTerminalLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_terminal_glass_navy" android:roundIcon="@drawable/launch_terminal_glass_navy" android:label="Terminal">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassSkyTerminalLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_terminal_glass_sky" android:roundIcon="@drawable/launch_terminal_glass_sky" android:label="Terminal">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassPurpleTerminalLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_terminal_glass_purple" android:roundIcon="@drawable/launch_terminal_glass_purple" android:label="Terminal">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassPinkTerminalLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_terminal_glass_pink" android:roundIcon="@drawable/launch_terminal_glass_pink" android:label="Terminal">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassCyanTerminalLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_terminal_glass_cyan" android:roundIcon="@drawable/launch_terminal_glass_cyan" android:label="Terminal">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassGreenTerminalLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_terminal_glass_green" android:roundIcon="@drawable/launch_terminal_glass_green" android:label="Terminal">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassAmberTerminalLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_terminal_glass_amber" android:roundIcon="@drawable/launch_terminal_glass_amber" android:label="Terminal">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -3950,8 +4046,56 @@
         <!-- the first-start setup of one of Pulse's apps on its own: asks only for what that app needs (see StandaloneSetup.kt) -->
         <activity android:name=".StandaloneSetupActivity" android:exported="false" android:theme="@style/Theme.Pulse" android:configChanges="orientation|screenSize|keyboardHidden|uiMode" />
         <!-- Circle to Search (ported from AKS-Labs/CircleToSearch, GPL-3.0) -->
-        <activity android:name=".extras.cts.CtsActivity" android:exported="true" android:label="@string/cts_app_name" android:icon="@drawable/cts_logo" android:roundIcon="@drawable/cts_logo" android:theme="@style/Theme.Pulse.Cts" android:launchMode="singleTop" android:taskAffinity="com.umutk.pulse.cts" android:configChanges="orientation|screenSize|keyboardHidden|uiMode" />
-        <activity-alias android:name=".CtsLauncher" android:enabled="false" android:targetActivity=".extras.cts.CtsActivity" android:exported="true" android:icon="@drawable/launch_cts_round" android:roundIcon="@drawable/launch_cts_round" android:label="@string/cts_app_name">
+        <activity android:name=".extras.cts.CtsActivity" android:exported="true" android:label="@string/cts_app_name" android:icon="@drawable/launch_cts" android:roundIcon="@drawable/launch_cts" android:theme="@style/Theme.Pulse.Cts" android:launchMode="singleTop" android:taskAffinity="com.umutk.pulse.cts" android:configChanges="orientation|screenSize|keyboardHidden|uiMode" />
+        <activity-alias android:name=".CtsLauncher" android:enabled="false" android:targetActivity=".extras.cts.CtsActivity" android:exported="true" android:icon="@drawable/launch_cts" android:roundIcon="@drawable/launch_cts" android:label="@string/cts_app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassCtsLauncher" android:enabled="false" android:targetActivity=".extras.cts.CtsActivity" android:exported="true" android:icon="@drawable/launch_cts_glass" android:roundIcon="@drawable/launch_cts_glass" android:label="@string/cts_app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassNavyCtsLauncher" android:enabled="false" android:targetActivity=".extras.cts.CtsActivity" android:exported="true" android:icon="@drawable/launch_cts_glass_navy" android:roundIcon="@drawable/launch_cts_glass_navy" android:label="@string/cts_app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassSkyCtsLauncher" android:enabled="false" android:targetActivity=".extras.cts.CtsActivity" android:exported="true" android:icon="@drawable/launch_cts_glass_sky" android:roundIcon="@drawable/launch_cts_glass_sky" android:label="@string/cts_app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassPurpleCtsLauncher" android:enabled="false" android:targetActivity=".extras.cts.CtsActivity" android:exported="true" android:icon="@drawable/launch_cts_glass_purple" android:roundIcon="@drawable/launch_cts_glass_purple" android:label="@string/cts_app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassPinkCtsLauncher" android:enabled="false" android:targetActivity=".extras.cts.CtsActivity" android:exported="true" android:icon="@drawable/launch_cts_glass_pink" android:roundIcon="@drawable/launch_cts_glass_pink" android:label="@string/cts_app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassCyanCtsLauncher" android:enabled="false" android:targetActivity=".extras.cts.CtsActivity" android:exported="true" android:icon="@drawable/launch_cts_glass_cyan" android:roundIcon="@drawable/launch_cts_glass_cyan" android:label="@string/cts_app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassGreenCtsLauncher" android:enabled="false" android:targetActivity=".extras.cts.CtsActivity" android:exported="true" android:icon="@drawable/launch_cts_glass_green" android:roundIcon="@drawable/launch_cts_glass_green" android:label="@string/cts_app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassAmberCtsLauncher" android:enabled="false" android:targetActivity=".extras.cts.CtsActivity" android:exported="true" android:icon="@drawable/launch_cts_glass_amber" android:roundIcon="@drawable/launch_cts_glass_amber" android:label="@string/cts_app_name">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

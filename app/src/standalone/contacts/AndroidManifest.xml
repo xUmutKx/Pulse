@@ -666,5 +666,29 @@
         <meta-data android:name="xposedminversion" tools:node="remove" />
         <meta-data android:name="xposedscope" tools:node="remove" />
         <meta-data android:name="xposedsharedprefs" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassYtxLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassNavyYtxLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassSkyYtxLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassPurpleYtxLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassPinkYtxLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassCyanYtxLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassGreenYtxLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassAmberYtxLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassCtsLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassNavyCtsLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassSkyCtsLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassPurpleCtsLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassPinkCtsLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassCyanCtsLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassGreenCtsLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassAmberCtsLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassTerminalLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassNavyTerminalLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassSkyTerminalLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassPurpleTerminalLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassPinkTerminalLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassCyanTerminalLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassGreenTerminalLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassAmberTerminalLauncher" tools:node="remove" />
     </application>
 </manifest>

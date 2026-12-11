@@ -758,8 +758,8 @@ private fun ExtraAppsCard() {
         Triple("GameHubLauncher", R.drawable.ic_ad_gamehub, "Game Hub"),
         Triple("HealthLauncher", R.drawable.ic_ad_health_fg, tr("Health", "Sağlık")),
         Triple("TerminalLauncher", R.drawable.launch_terminal, "Terminal"),
-        Triple("YtxLauncher", R.drawable.ytx_ic_glass, "YTXTube"),
-        Triple("CtsLauncher", R.drawable.cts_ic_qs_circle_to_search, "Circle to Search"),
+        Triple("YtxLauncher", R.drawable.launch_ytx, "YTXTube"),
+        Triple("CtsLauncher", R.drawable.launch_cts, "Circle to Search"),
     // ArtCraft installs APK files: it is not in the Play build (its launcher entry is removed from the manifest there)
     ).filter {
         (it.first != "ArtCraftLauncher" || (BuildConfig.APK_INSTALL && !BuildConfig.SAFE)) &&
