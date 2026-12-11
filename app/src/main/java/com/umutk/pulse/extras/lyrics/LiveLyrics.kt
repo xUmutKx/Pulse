@@ -86,7 +86,7 @@ object LiveLyrics {
     /** The lyrics are written into the song's own tag when the format allows it (MP3); see [Lyrics.keep]. */
     fun embed(c: Context) = true
     /** How the notification tells the song's title from the lyric line: "underline" (title underlined, line bold), "thin" (the one-line view shows the line plain, the open view bold), "bold" (both bold). */
-    fun emphasis(c: Context) = prefs(c).getString("emphasis", "underline") ?: "underline"
+    fun emphasis(c: Context) = prefs(c).getString("emphasis", "bold") ?: "bold"
     fun setEmphasis(c: Context, v: String) = prefs(c).edit().putString("emphasis", v).apply()
     /** The line as the one-line (collapsed) notification text. */
     fun collapsed(c: Context, line: String) = if (emphasis(c) == "thin") line else bold(line)
@@ -189,7 +189,7 @@ object LiveLyrics {
             'ğ' -> { lo('g'); sb.append('\u0306') }
             'ö' -> { lo('o'); sb.append('\u0308') }
             'ü' -> { lo('u'); sb.append('\u0308') }
-            'ı' -> sb.appendCodePoint(0x1D6CA)   // bold small iota: a dotless i as heavy as the rest
+            'ı' -> sb.appendCodePoint(0x1D778)   // sans-serif bold small iota: a dotless i in the same sans bold as the rest (the serif one was missing on many phones)
             'Ç' -> { up('C'); sb.append('\u0327') }
             'Ş' -> { up('S'); sb.append('\u0327') }
             'Ğ' -> { up('G'); sb.append('\u0306') }
@@ -413,8 +413,9 @@ class LiveLyricsTicker(private val ctx: Context, private val engine: MusicPlayer
             val boldLen = if (sung >= 0) LiveLyrics.bold(trio.second.take(k)).length else shownCur.length
             if (st != null && boldLen > 0) sp.setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), st, st + boldLen, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
-        val collapsedCur = if (sung >= 0) LiveLyrics.collapsed(ctx, trio.second.take(k)) + trio.second.drop(k) else LiveLyrics.collapsed(ctx, trio.second)
-        val boldLen2 = if (sung >= 0) LiveLyrics.collapsed(ctx, trio.second.take(k)).length else collapsedCur.length
+        // the one-line view is the whole line at once in bold (word by word, the start of each line was plain and hard to see there)
+        val collapsedCur = LiveLyrics.collapsed(ctx, trio.second)
+        val boldLen2 = if (LiveLyrics.emphasis(ctx) == "thin") 0 else collapsedCur.length
         val boldLine = android.text.SpannableString(collapsedCur).also { if (boldLen2 > 0) it.setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, boldLen2, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
         // low importance: the lyric line sits in the shade and never pops up over the screen (the channel is new, the old one kept its pop-up setting)
         // default importance but no sound and no vibration: the lyrics sit in the shade opened out (the silent group of the shade folds them to one line); the channel is new, an old one keeps its importance
