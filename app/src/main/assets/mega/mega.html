@@ -39774,7 +39774,7 @@ const Voxel={
   /* block light: every block that gives light (torches, lamps, glowstone, lava...) lights the faces around it, out to 8 blocks, warm; it shines at night too (drawn as the faces' own glow) */
   const LS=[];if(SHD){const LB=this._lb||(this._lb=(()=>{const a=new Uint8Array(2048);for(let i=1;i<2048;i++){const b=this.B[i];a[i]=b&&b.light&&!b.portal?1:0}return a})());
    for(let y=0;y<Math.min(SH,topY+9);y++)for(let z=bz-8;z<bz+24;z++)for(let x=bx-8;x<bx+24;x++){const t=gt(x,y,z);if(t&&LB[t])LS.push(x+.5,y+.5,z+.5)}}
-  const blOf=(ax,ay,az)=>{let m=0;for(let i=0;i<LS.length;i+=3){const dx=LS[i]-ax-.5,dy=LS[i+1]-ay-.5,dz=LS[i+2]-az-.5,q=dx*dx+dy*dy+dz*dz;if(q<64){const v=1-Math.sqrt(q)/8;if(v>m)m=v}}return m*m};
+  const OG=this._og||(this._og=(()=>{const g=[];for(const k of [17,18,55,72,73,74,174,175,176,177,178,179,180])g[k]=.24;return g})()),blOf=(ax,ay,az)=>{let m=0;for(let i=0;i<LS.length;i+=3){const dx=LS[i]-ax-.5,dy=LS[i+1]-ay-.5,dz=LS[i+2]-az-.5,q=dx*dx+dy*dy+dz*dz;if(q<64){const v=1-Math.sqrt(q)/8;if(v>m)m=v}}return m*m};
   const FS=[1,.55,.8,.8,.68,.68],P0=[0,1,2,3],P1=[1,0,3,2],VB=this._vb||(this._vb=new Float64Array(12)),SB=this._sb||(this._sb=new Float64Array(4));
   for(let y=0;y<topY;y++)for(let lz=0;lz<C;lz++)for(let lx=0;lx<C;lx++){const x=cx*C+lx,z=cz*C+lz,ci=lx|(lz<<4)|(y<<8),t=CK[ci];if(!t)continue;const B=this.B[t];if(!B)continue;
    if(OP[t]&&lx>0&&lx<15&&lz>0&&lz<15&&y>0&&y<SH-1&&OP[CK[ci+1]]&&OP[CK[ci-1]]&&OP[CK[ci+16]]&&OP[CK[ci-16]]&&OP[CK[ci+256]]&&OP[CK[ci-256]])continue;
@@ -39840,7 +39840,7 @@ const Voxel={
      if(B.liquid&&((F.ax!==1&&c[11]===1&&!aboveLiq)||(F.ax===1&&F.s)))VB[k*3+1]-=.12;
      const s1=OP[gt(x+c[3],y+c[4],z+c[5])],s2=OP[gt(x+c[6],y+c[7],z+c[8])],c3=OP[gt(x+c[9],y+c[10],z+c[12])];
      SB[k]=AO[(s1&&s2)?0:3-(s1+s2+c3)]*fs}
-    const pm=F.front?P0:P1,fl=F.front?F.fl:!F.fl,bq=o.p.length/3;if(LS.length&&o===out.s){while(o.b.length<bq)o.b.push(0);const e=B.light?0:blOf(x+d[0],y+d[1],z+d[2]);o.b.push(e,e,e,e)}
+    const pm=F.front?P0:P1,fl=F.front?F.fl:!F.fl,bq=o.p.length/3;const og=OG[t];if((LS.length||og)&&o===out.s){while(o.b.length<bq)o.b.push(0);const e=B.light?0:Math.max(og||0,LS.length?blOf(x+d[0],y+d[1],z+d[2]):0);o.b.push(e,e,e,e)}
     const u0=(tile%16)/16+.0005,v1=1-(tile>>4)/48-.0003,u1=u0+1/16-.001,v0=v1-1/48+.0004;
     for(let j=0;j<4;j++){const k=pm[j];o.p.push(VB[k*3],VB[k*3+1],VB[k*3+2]);o.n.push(d[0],d[1],d[2]);
      const uu=(j&1)?(fl?u0:u1):(fl?u1:u0),vv=j<2?v0:v1;o.u.push(uu,vv);const sv=SB[k];o.c.push(sv,sv,sv)}
