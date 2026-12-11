@@ -339,7 +339,15 @@ fun AppManagerScreen(onOpen: (String) -> Unit) {
                 (show == AmShow.DISABLED || showDisabled || !a.disabled) &&
                 !(hidePulse && a.pkg == "com.umutk.pulse") &&
                 (query.isBlank() || a.label.contains(query, true) || a.pkg.contains(query, true))
-        }.sortedWith(comparatorFor(sort).let { if (asc) it else it.reversed() })
+        }.let { list ->
+            // Recent (installed / updated): the newest first, whatever the sort says, unless a sort other than the default name order was chosen
+            val byName = sort == AmSort.NAME && asc
+            when {
+                show == AmShow.RECENT_INSTALL && byName -> list.sortedByDescending { it.installed }
+                show == AmShow.RECENT_UPDATE && byName -> list.sortedByDescending { it.updated }
+                else -> list.sortedWith(comparatorFor(sort).let { if (asc) it else it.reversed() })
+            }
+        }
     }
 
     // the debloater opens over this list (its own screen, with Back)
