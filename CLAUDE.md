@@ -74,3 +74,4 @@ Looks: Windows 95, XP, 7, 10, 11, Material, AMOLED (+ One UI, ColorOS where they
 - A translucent launch theme can make a launcher open an activity "behind"; keep launch themes opaque unless the look is Win11.
 - VoxelCraft lives in `extras/src/voxelcraft/` (voxel.js + textures), not in `assets/mega`. After changing it run `python3 -I scripts/voxelpack.py`
   and put the printed size and SHA-256 into the "voxelcraft" entry of `HdWalls.fallback` (InlinePack.kt), or the download is refused.
+  Also raise that entry's version on every pack change: phones only fetch the pack again when the version is newer than the one installed (it stayed at 1.0.0 once and nobody got the fixes).
