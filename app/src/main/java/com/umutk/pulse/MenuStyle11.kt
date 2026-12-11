@@ -15,8 +15,8 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.Modifier
 
-/** Windows 11: a see-through acrylic panel with rounded corners and a thin edge. */
-fun menuStyle11(w: PTheme) = MenuStyle(bg = w.panel.copy(alpha = .85f), ink = w.text, sub = w.sub, shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, w.text.copy(alpha = .1f)), rowV = 6.dp, rowH = 14.dp, font = 13.sp, iconSize = 16.dp, rowMin = 36.dp, hiBg = w.text.copy(alpha = .08f), hiInk = w.text)
+/** Windows 11: an acrylic panel (nearly solid: over a page the rows behind made it hard to read) with rounded corners and a thin edge. */
+fun menuStyle11(w: PTheme) = MenuStyle(bg = w.panel.copy(alpha = .97f), ink = w.text, sub = w.sub, shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, w.text.copy(alpha = .1f)), rowV = 6.dp, rowH = 14.dp, font = 13.sp, iconSize = 16.dp, rowMin = 36.dp, hiBg = w.text.copy(alpha = .08f), hiInk = w.text)
 
 /** Message box icon of this look: Fluent blue circle with "i", or yellow rounded triangle with "!". */
 @androidx.compose.runtime.Composable

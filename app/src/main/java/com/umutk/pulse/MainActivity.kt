@@ -669,7 +669,9 @@ private fun ModernShell(page: String, go: (String) -> Unit, menus: MenuHost, bod
         }
         }
         // the menu: labelled by default like the real Task Manager, drawn over the content so the page keeps its width; the hamburger folds it to icons
-        Column(Modifier.width(if (wide) 210.dp else 52.dp).fillMaxHeight().then(if (wide) Modifier.background(t.bg.copy(alpha = if (t.id == "win11") .55f else .97f)).border(1.dp, t.line.copy(alpha = .5f)) else Modifier).padding(vertical = 8.dp).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.Start) {
+        // open, the panel is a solid sheet: over the app's picture it draws the same blurred picture (no page showing through), otherwise the look's own colour
+        val pane = Modifier.paneGlass()
+        Column(Modifier.width(if (wide) 210.dp else 52.dp).fillMaxHeight().then(if (wide) (if (paneGlassOn()) pane else Modifier.background(t.bg.copy(alpha = .97f))).border(1.dp, t.line.copy(alpha = .5f)) else Modifier).padding(vertical = 8.dp).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.Start) {
             NavItem("menu", "Pulse", false, wide) { wide = !wide }
             Spacer(Modifier.height(6.dp))
             visible.forEach { NavItem(it.icon, pageName(it.id, it.label), page == it.id, wide) { _ -> go(it.id); wide = false } }

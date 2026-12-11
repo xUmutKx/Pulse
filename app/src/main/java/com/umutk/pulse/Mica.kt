@@ -10,6 +10,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -184,4 +187,39 @@ fun rememberWindowBlur(corner: Dp): Boolean {
 fun safeBlur(w: android.view.Window, radius: Int) {
     if (android.os.Build.VERSION.SDK_INT < 31) return
     runCatching { w.decorView; w.setBackgroundBlurRadius(radius) }
+}
+
+/** True when the Windows 11 look has a picture behind the app: the side panel and the menus then draw it behind them (see [paneGlass]). */
+fun paneGlassOn(): Boolean = T.id == "win11" && Backdrop.mode != "off" && Backdrop.image != null
+
+/**
+ * The side panel and the pop-up menus over the app's picture: the same blurred picture, at the same place on screen, under the same veil and
+ * material tint as the page, then a panel fill. Nothing of the page behind shows through, and the tone matches the rest of the app.
+ * Without a picture it adds nothing; callers keep their own solid fill then.
+ */
+@Composable
+fun Modifier.paneGlass(shape: androidx.compose.ui.graphics.Shape = androidx.compose.ui.graphics.RectangleShape): Modifier {
+    if (!paneGlassOn()) return this
+    val t = T
+    val img = Backdrop.blurred ?: Backdrop.image ?: return this
+    val view = androidx.compose.ui.platform.LocalView.current
+    var at by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(Offset.Zero) }
+    val launcher = Backdrop.mode == "launcher"
+    val veil = if (launcher) (if (Backdrop.launcherDark) Color(0xFF0E0E10).copy(alpha = .62f) else Color(0xFF202020).copy(alpha = .4f))
+        else t.bg.copy(alpha = ((70 - Opt.glass.coerceIn(0, 70)) / 100f))
+    val over = if (Look.effect == "none") Color.Transparent else overPicture(Look.effect, t.dark)
+    // a little more body than the page, so the panel reads as one sheet above it
+    val fill = if (t.dark) Color.Black.copy(alpha = .26f) else Color.White.copy(alpha = .45f)
+    return this
+        .onGloballyPositioned { lc -> val o = IntArray(2); view.getLocationOnScreen(o); val p = lc.positionInRoot(); at = Offset(o[0] + p.x, o[1] + p.y) }
+        .clip(shape)
+        .drawBehind {
+            val a = Backdrop.area
+            val aw = if (a[2] > 0f) a[2] else size.width; val ah = if (a[3] > 0f) a[3] else size.height
+            val r = Backdrop.crop(img, aw, ah)
+            val w = r[2].toInt().coerceIn(1, img.width); val h = r[3].toInt().coerceIn(1, img.height)
+            drawImage(img, srcOffset = IntOffset(r[0].toInt().coerceIn(0, img.width - w), r[1].toInt().coerceIn(0, img.height - h)), srcSize = IntSize(w, h),
+                dstOffset = IntOffset((a[0] - at.x).toInt(), (a[1] - at.y).toInt()), dstSize = IntSize(aw.toInt(), ah.toInt()))
+            drawRect(veil); drawRect(over); drawRect(fill)
+        }
 }

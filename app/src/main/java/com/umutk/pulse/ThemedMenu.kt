@@ -80,12 +80,15 @@ private fun menuStyleCurrent(w: PTheme) = MenuStyle(bg = w.panel, ink = w.text, 
 @Composable
 fun ThemedMenu(expanded: Boolean, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val s = menuStyle(LocalWindowLook.current)
+    // over the app's picture (Windows 11) the menu draws the same blurred picture behind its rows, the way the side panel does: one tone, nothing of the page showing through
+    val glass = paneGlassOn() && LocalWindowLook.current.id !in setOf("win95", "xp", "win7")
+    val pane = Modifier.paneGlass(s.shape)
     CompositionLocalProvider(LocalMenuStyle provides s) {
         DropdownMenu(
             expanded, onDismiss,
             // never taller than most of the screen: a long menu scrolls like a list instead of running off the bottom
-            modifier = (if (s.border != null) Modifier.border(s.border, s.shape) else Modifier).then(s.edge).heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .8f).dp),
-            shape = s.shape, containerColor = s.bg, tonalElevation = 0.dp, content = {
+            modifier = (if (glass) pane else Modifier).then(if (s.border != null) Modifier.border(s.border, s.shape) else Modifier).then(s.edge).heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .8f).dp),
+            shape = s.shape, containerColor = if (glass) Color.Transparent else s.bg, tonalElevation = 0.dp, content = {
                 // the rows unfold from the top as the menu opens (on top of the panel's own grow), on the GPU layer only
                 val k = remember { androidx.compose.animation.core.Animatable(0f) }
                 androidx.compose.runtime.LaunchedEffect(Unit) { k.animateTo(1f, androidx.compose.animation.core.tween(190, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) }

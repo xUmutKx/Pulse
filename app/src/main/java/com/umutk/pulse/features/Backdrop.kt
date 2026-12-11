@@ -40,6 +40,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -86,14 +88,32 @@ object Backdrop {
     var launcherDark by mutableStateOf(false)
     fun setLauncherDark(c: Context, on: Boolean) { launcherDark = on; c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("backdrop_launcher_dark", on).apply() }
 
+    /** The launcher's blur on any picture (a custom one too): a real blur of the sharp picture, as the launcher draws it, from Android 12. */
+    var launcherBlur by mutableStateOf(false)
+    /** Turning it on starts the amount at the launcher's own blur; the slider still moves it. */
+    fun setLauncherBlur(c: Context, on: Boolean) {
+        launcherBlur = on
+        if (on) runCatching { com.umutk.pulse.extras.launcher.LauncherPrefs.load(c); blur = com.umutk.pulse.extras.launcher.LauncherPrefs.blurAmt.toFloat().coerceIn(0f, MAX_BLUR) }
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("backdrop_launcher_blur", on).putFloat("backdrop_blur2", blur).apply()
+        Thread { runCatching { rebuildBlur() } }.start()
+    }
+    /** True when the picture is drawn with the real blur (the launcher's glass, or the launcher blur switch). */
+    fun realBlur(): Boolean = (mode == "launcher" || launcherBlur) && android.os.Build.VERSION.SDK_INT >= 31
+    /** Largest blur, the launcher's own top value. */
+    const val MAX_BLUR = 60f
+
+    /** Where the picture is drawn, in screen pixels (left, top, width, height): the menus and the side panel draw the same picture behind them at the same place. */
+    var area by mutableStateOf(floatArrayOf(0f, 0f, 0f, 0f))
+
     fun load(c: Context) {
         val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         mode = p.getString("backdrop", "off") ?: "off"
         launcherDark = p.getBoolean("backdrop_launcher_dark", false)
         custom = p.getString("backdrop_uri", null)
         blur = p.getFloat("backdrop_blur2", 8f)
+        launcherBlur = p.getBoolean("backdrop_launcher_blur", false)
         // an extra app (Files) that chose the launcher's glass for itself: only this process shows it, Pulse's own choice is not written
-        if (forceLauncher) { mode = "launcher"; runCatching { com.umutk.pulse.extras.launcher.LauncherPrefs.load(c); blur = com.umutk.pulse.extras.launcher.LauncherPrefs.blurAmt.toFloat().coerceIn(0f, 40f) } }
+        if (forceLauncher) { mode = "launcher"; runCatching { com.umutk.pulse.extras.launcher.LauncherPrefs.load(c); blur = com.umutk.pulse.extras.launcher.LauncherPrefs.blurAmt.toFloat().coerceIn(0f, MAX_BLUR) } }
         align = p.getString("backdrop_align", "center") ?: "center"
         fx = p.getFloat("backdrop_fx", .5f)
         // older choices only had Top/Middle/Bottom: they become the vertical focus
@@ -107,7 +127,7 @@ object Backdrop {
     fun set(c: Context, m: String, uri: Uri? = null) {
         val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         // the launcher's glass starts with the launcher's own blur amount, until the blur slider is moved (then that amount stays)
-        if (m == "launcher" && !p.contains("backdrop_blur2")) runCatching { com.umutk.pulse.extras.launcher.LauncherPrefs.load(c); blur = com.umutk.pulse.extras.launcher.LauncherPrefs.blurAmt.toFloat().coerceIn(0f, 40f) }
+        if (m == "launcher" && !p.contains("backdrop_blur2")) runCatching { com.umutk.pulse.extras.launcher.LauncherPrefs.load(c); blur = com.umutk.pulse.extras.launcher.LauncherPrefs.blurAmt.toFloat().coerceIn(0f, MAX_BLUR) }
         if (uri != null) runCatching { c.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
         custom = uri?.toString() ?: custom
         mode = m
@@ -341,13 +361,21 @@ fun CropEditor(img: ImageBitmap, x0: Float, y0: Float, z0: Float, blurDp: Float,
 @androidx.compose.runtime.Composable
 fun BackdropLayer(pic: ImageBitmap, bg: androidx.compose.ui.graphics.Color) {
     val m = androidx.compose.ui.Modifier.fillMaxSize()
-    if (Backdrop.mode == "launcher" && android.os.Build.VERSION.SDK_INT >= 31) {
-        androidx.compose.foundation.Image(pic, null, m.blur(Backdrop.blur.coerceIn(0f, 40f).dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop, alignment = Backdrop.alignment())
-        androidx.compose.foundation.layout.Box(m.background(if (Backdrop.launcherDark) androidx.compose.ui.graphics.Color(0xFF0E0E10).copy(alpha = .62f) else androidx.compose.ui.graphics.Color(0xFF202020).copy(alpha = .4f)))
+    // remembered on screen, so the side panel and the menus can draw the same picture behind them
+    val view = androidx.compose.ui.platform.LocalView.current
+    val at = m.then(androidx.compose.ui.Modifier.onGloballyPositioned { lc ->
+        val o = IntArray(2); view.getLocationOnScreen(o); val p = lc.positionInRoot()
+        val a = floatArrayOf(o[0] + p.x, o[1] + p.y, lc.size.width.toFloat(), lc.size.height.toFloat())
+        if (!a.contentEquals(Backdrop.area)) Backdrop.area = a
+    })
+    if (Backdrop.realBlur()) {
+        androidx.compose.foundation.Image(pic, null, at.blur(Backdrop.blur.coerceIn(0f, Backdrop.MAX_BLUR).dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop, alignment = Backdrop.alignment())
+        if (Backdrop.mode == "launcher") androidx.compose.foundation.layout.Box(m.background(if (Backdrop.launcherDark) androidx.compose.ui.graphics.Color(0xFF0E0E10).copy(alpha = .62f) else androidx.compose.ui.graphics.Color(0xFF202020).copy(alpha = .4f)))
+        else androidx.compose.foundation.layout.Box(m.background(bg.copy(alpha = ((70 - com.umutk.pulse.Opt.glass.coerceIn(0, 70)) / 100f))))
         return
     }
     val shown = Backdrop.blurred ?: pic
-    androidx.compose.foundation.Canvas(m) { with(Backdrop) { drawBackdrop(shown) } }
+    androidx.compose.foundation.Canvas(at) { with(Backdrop) { drawBackdrop(shown) } }
     androidx.compose.foundation.layout.Box(m.background(com.umutk.pulse.micaTint().copy(alpha = .04f)))
     // the see-through setting also covers the page: 70% shows the picture fully, 0% hides it under the look's background
     androidx.compose.foundation.layout.Box(m.background(bg.copy(alpha = ((70 - com.umutk.pulse.Opt.glass.coerceIn(0, 70)) / 100f))))
