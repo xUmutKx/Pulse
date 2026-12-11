@@ -1,0 +1,40 @@
+VoxelCraft: credits for third-party art
+=======================================
+
+Tinkers' Construct (https://github.com/SlimeKnights/TinkersConstruct)
+Licence: MIT, Copyright (c) 2022 SlimeKnights (full text below).
+Used, some recoloured or combined, in:
+- terrain2.png tiles 464-474: seared bricks, smeltery controller (inactive and active),
+  cobalt and ardite ore, cobalt, ardite and manyullyn blocks, crafting station top and side.
+- items.png icons for items 1406-1416: cobalt, ardite and manyullyn ingots, the hammers,
+  lumber axe, excavator, broadsword and cleaver (built from the tool part sprites).
+
+Everything else that is new in this version was drawn for VoxelCraft and is not copied:
+the Create, IndustrialCraft 2, Thaumcraft and Applied Energistics 2 inspired blocks and items,
+the redstone parts, the campfire, the enchanting table, the flowers, the dungeon blocks and all
+creature models. Those mods' own art is not used, because their licences do not allow it here
+(Create, IndustrialCraft 2 and Thaumcraft: all rights reserved or proprietary;
+Applied Energistics 2 textures: CC BY-NC-SA 3.0, which does not allow commercial use).
+
+---------------------------------------------------------------------------
+MIT License
+
+Copyright (c) 2022 SlimeKnights
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
