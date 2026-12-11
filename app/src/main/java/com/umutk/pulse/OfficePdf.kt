@@ -540,6 +540,8 @@ fun OfPdfScreen(doc: OfDoc, theme: OfTheme) {
         if (textVal.isNotBlank() || fresh) anns.add(PAnn(pg, if (tool == 4 || old?.kind == 3) 3 else 2, if (old != null) old.pts else listOf(Offset(x, y)), old?.color ?: cols[ci], textVal, old?.bg ?: 0, orig = old?.orig ?: ""))
         if (textVal.isNotBlank() || old != null) doc.dirty = true; textAt = null; editing = null; inlineBox = null
     }
+    // printed text taken from the page is edited in place on the page; added text keeps its dialog
+    val inlineEdit = editing?.let { it.kind == 3 && it.pts.size >= 2 } == true
     // search: every page is read in turn off the main thread, the hits come in as they are found
     var findOn by remember { mutableStateOf(false) }; var query by remember { mutableStateOf("") }
     val hits = remember { mutableStateListOf<PHit>() }
@@ -820,7 +822,6 @@ fun OfPdfScreen(doc: OfDoc, theme: OfTheme) {
         }
       }
     } }
-    val inlineEdit = editing?.let { it.kind == 3 && it.pts.size >= 2 } == true
     if (!inPip && !inlineEdit) textAt?.let { (pg, x, y) ->
         WinAlert(onDismissRequest = { textAt = null }, title = { Text(if (tool == 4 || editing != null) tr("Edit text", "Metni düzenle") else tr("Add text", "Yazı ekle")) },
             text = { PField(textVal, { textVal = it }, "") },
