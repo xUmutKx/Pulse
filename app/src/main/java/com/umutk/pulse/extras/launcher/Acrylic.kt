@@ -52,7 +52,8 @@ fun AcrylicBox(lookId: String, tint: Color, modifier: Modifier = Modifier, shape
     val rootV = screen ?: view.rootView
     val rootW = with(dens) { rootV.width.coerceAtLeast(1).toDp() }; val rootH = with(dens) { rootV.height.coerceAtLeast(1).toDp() }
     val at = pos + (origin ?: Offset.Zero)
-    val amount0 = (LauncherPrefs.blurAmt.dp).coerceAtLeast(4.dp)
+    // the Blur setting goes down to 0: no blur at all (it stopped at 6, and a floor of 4 kept a blur even then)
+    val amount0 = (LauncherPrefs.blurAmt.dp).coerceAtLeast(0.dp)
     // the glass style (Settings > Launcher): darker, less blurred or clearer than Pulse's own
     val style = LauncherPrefs.glassStyle
     val amount = when (style) { "soft" -> amount0 * .35f; "clear" -> amount0 * .5f; else -> amount0 }

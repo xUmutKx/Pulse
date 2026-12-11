@@ -93,7 +93,7 @@ object Backdrop {
         custom = p.getString("backdrop_uri", null)
         blur = p.getFloat("backdrop_blur2", 8f)
         // an extra app (Files) that chose the launcher's glass for itself: only this process shows it, Pulse's own choice is not written
-        if (forceLauncher) { mode = "launcher"; runCatching { com.umutk.pulse.extras.launcher.LauncherPrefs.load(c); blur = com.umutk.pulse.extras.launcher.LauncherPrefs.blurAmt.toFloat().coerceIn(4f, 40f) } }
+        if (forceLauncher) { mode = "launcher"; runCatching { com.umutk.pulse.extras.launcher.LauncherPrefs.load(c); blur = com.umutk.pulse.extras.launcher.LauncherPrefs.blurAmt.toFloat().coerceIn(0f, 40f) } }
         align = p.getString("backdrop_align", "center") ?: "center"
         fx = p.getFloat("backdrop_fx", .5f)
         // older choices only had Top/Middle/Bottom: they become the vertical focus
@@ -107,7 +107,7 @@ object Backdrop {
     fun set(c: Context, m: String, uri: Uri? = null) {
         val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         // the launcher's glass starts with the launcher's own blur amount, until the blur slider is moved (then that amount stays)
-        if (m == "launcher" && !p.contains("backdrop_blur2")) runCatching { com.umutk.pulse.extras.launcher.LauncherPrefs.load(c); blur = com.umutk.pulse.extras.launcher.LauncherPrefs.blurAmt.toFloat().coerceIn(4f, 40f) }
+        if (m == "launcher" && !p.contains("backdrop_blur2")) runCatching { com.umutk.pulse.extras.launcher.LauncherPrefs.load(c); blur = com.umutk.pulse.extras.launcher.LauncherPrefs.blurAmt.toFloat().coerceIn(0f, 40f) }
         if (uri != null) runCatching { c.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
         custom = uri?.toString() ?: custom
         mode = m
