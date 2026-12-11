@@ -103,11 +103,13 @@ object LyricsShare {
     }
 
     /** The card alone as a picture with see-through corners and no background: the cover, the song, the chosen lines and a small mark, on [card]. */
-    fun render(title: String, artist: String, art: Bitmap?, lines: List<String>, card: Int, w: Int = 1080, photo: Boolean = false): Bitmap {
+    fun render(title: String, artist: String, art: Bitmap?, lines: List<String>, card: Int, w: Int = 1080, photo: Boolean = false, blend: List<Int>? = null): Bitmap {
         val onPhoto = photo && art != null
         // on the cover photo itself: a light cover gets a pale veil and dark writing, a dark cover a dark veil and white writing
         val lightPhoto = onPhoto && ColorUtils.calculateLuminance(Bitmap.createScaledBitmap(art!!, 1, 1, true).getPixel(0, 0)) > .5
-        val ink = if (onPhoto) (if (lightPhoto) 0xFF111111.toInt() else 0xFFFFFFFF.toInt()) else readable(card)
+        // the blended card: the cover's colours run into each other, darkened a little so white writing always reads
+        val mix = blend?.takeIf { it.size >= 2 }?.map { ColorUtils.blendARGB(it, 0xFF000000.toInt(), .28f) }
+        val ink = if (onPhoto) (if (lightPhoto) 0xFF111111.toInt() else 0xFFFFFFFF.toInt()) else if (mix != null) readable(ColorUtils.blendARGB(mix[0], mix[1], .5f)) else readable(card)
         val pad = 64f
         val text = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = ink; textSize = 62f * w / 1080f; typeface = Typeface.create("sans-serif", Typeface.BOLD) }
         val k = w / 1080f
@@ -120,7 +122,15 @@ object LyricsShare {
         val h = (pad * k + head + body + foot + pad * k).toInt()
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        c.drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), 56f * k, 56f * k, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = card })
+        c.drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), 56f * k, 56f * k, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = card
+            if (mix != null) shader = android.graphics.LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), mix.toIntArray(), null, android.graphics.Shader.TileMode.CLAMP)
+        })
+        if (mix != null && mix.size >= 3) {
+            // a soft glow of a third colour from the top right, so the card is not a plain two-colour ramp
+            val g = android.graphics.RadialGradient(w * .85f, h * .15f, maxOf(w, h) * .7f, intArrayOf(ColorUtils.setAlphaComponent(mix[2], 200), ColorUtils.setAlphaComponent(mix[2], 0)), null, android.graphics.Shader.TileMode.CLAMP)
+            c.drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), 56f * k, 56f * k, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = g })
+        }
         if (onPhoto) {
             // the cover fills the card (centre crop), then the veil keeps the writing readable
             val full = RectF(0f, 0f, w.toFloat(), h.toFloat())
@@ -198,10 +208,12 @@ fun LyricsSharePage(title: String, artist: String, art: androidx.compose.ui.grap
     // a hardware bitmap cannot be read for its colours (the palette fell back to the blue-green): a software copy can
     val artBmp = remember(art) { art?.asAndroidBitmap()?.let { b -> if (android.os.Build.VERSION.SDK_INT >= 26 && b.config == Bitmap.Config.HARDWARE) b.copy(Bitmap.Config.ARGB_8888, false) else b } }
     val colors = remember(artBmp) { LyricsShare.palette(artBmp) }
-    // the last choice is the cover photo itself as the card
+    // the last choices: the cover photo itself as the card, and the cover's colours blended into one another
     val photo = artBmp != null && style == colors.size
+    val blended = style == colors.size + 1
+    val blend = if (blended) colors.take(5) else null
     val card = colors[style.coerceIn(0, colors.lastIndex)]
-    val bmp = remember(title, artist, artBmp, lines, card, photo) { LyricsShare.render(title, artist, artBmp, lines, card, 720, photo) }
+    val bmp = remember(title, artist, artBmp, lines, card, photo, blended) { LyricsShare.render(title, artist, artBmp, lines, card, 720, photo, blend) }
     val img = remember(bmp) { bmp.asImageBitmap() }
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 28.dp, vertical = 14.dp), contentAlignment = Alignment.Center) {
@@ -214,8 +226,10 @@ fun LyricsSharePage(title: String, artist: String, art: androidx.compose.ui.grap
             if (art != null) Box(Modifier.size(36.dp).clip(CircleShape).border(if (photo) 3.dp else 1.dp, if (photo) Color.White else Color.White.copy(alpha = .4f), CircleShape).clickable { onStyle(colors.size) }) {
                 Image(art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             }
+            Box(Modifier.size(36.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Brush.linearGradient(colors.take(5).map { Color(it) }))
+                .border(if (blended) 3.dp else 1.dp, if (blended) Color.White else Color.White.copy(alpha = .4f), CircleShape).clickable { onStyle(colors.size + 1) })
         }
-        Row(Modifier.padding(vertical = 18.dp).clip(RoundedCornerShape(26.dp)).background(Color.White).clickable { onShare(LyricsShare.render(title, artist, artBmp, lines, card, photo = photo)) }.padding(horizontal = 34.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(vertical = 18.dp).clip(RoundedCornerShape(26.dp)).background(Color.White).clickable { onShare(LyricsShare.render(title, artist, artBmp, lines, card, photo = photo, blend = blend)) }.padding(horizontal = 34.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             PIcon("share", Color.Black, 20.dp)
             Text(tr("Share", "Paylaş"), color = Color.Black, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 10.dp))
         }

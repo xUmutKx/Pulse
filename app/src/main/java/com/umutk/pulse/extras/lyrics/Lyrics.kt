@@ -524,7 +524,14 @@ object Lyrics {
         }
         // not marked as a miss any more: the next search gives the next likeliest find (the refused one is left out), or nothing
         missPrefs(app).edit().remove(sha(key)).apply()
+        // the copy held in memory goes too, and the line over the player, the notification and the lock screen let go of the old lyrics at once
+        memo.evictAll()
+        android.os.Handler(android.os.Looper.getMainLooper()).post { LiveLyrics.dropped() }
     }
+
+    /** One source for every place that shows lyrics: the result the lyrics button finds, as the record the lyrics pages draw. */
+    fun asRecord(r: LyricsResult, title: String, artist: String): LyricsRecord =
+        LyricsRecord(0L, title, artist, null, false, if (r.synced) null else r.lines.joinToString("\n") { it.text }, if (r.synced) lrcText(r) else null)
 
     /** The lyrics of this song were deleted twice: no lyrics are taken from the net by themselves any more, the search by hand opens instead. */
     fun manualOnly(ctx: Context, title: String, artist: String): Boolean =

@@ -125,6 +125,11 @@ object LiveLyrics {
     /** The current line whenever a notification or the lyrics widget asks for it; read by [com.umutk.pulse.widgets.music.LyricsWidget]. */
     @Volatile var currentLine: String? = null
 
+    /** Grows when a song's lyrics are deleted: everything that shows them (the line over the player, the notification, the lock screen) reads again. */
+    var forgetRev by androidx.compose.runtime.mutableIntStateOf(0)
+    /** The lyrics of a song were deleted: nothing keeps showing the old ones. */
+    fun dropped() { slot = null; notifLine = null; currentLine = null; forgetRev++ }
+
     // one track at a time: the lyrics of the last track asked for
     private var slot: Pair<String, LyricsResult?>? = null
     private var slotAt = 0L
@@ -236,7 +241,7 @@ object LiveLyrics {
 fun LiveLyricsLine(track: Track?, positionMs: Int, modifier: Modifier = Modifier, compact: Boolean = false, color: androidx.compose.ui.graphics.Color = T.text) {
     val ctx = LocalContext.current
     if (!LiveLyrics.player(ctx)) return
-    val res by produceState<LyricsResult?>(null, track?.path) { value = track?.let { LiveLyrics.resultFor(ctx, it) } }
+    val res by produceState<LyricsResult?>(null, track?.path, LiveLyrics.forgetRev) { value = track?.let { LiveLyrics.resultFor(ctx, it) } }
     val cur = LiveLyrics.lineAt(res, positionMs) ?: return
     // word by word: with word times the sung words are lit and the ones to come dimmed, so the line fills as it is sung
     val line = LiveLyrics.currentLine(res, positionMs)

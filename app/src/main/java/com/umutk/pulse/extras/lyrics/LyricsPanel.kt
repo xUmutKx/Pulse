@@ -131,13 +131,16 @@ fun LyricsPanel(track: Track?, positionMs: Int, modifier: Modifier = Modifier, o
     fun online() = scope.launch {
         busy = true; status = null
         try {
-            val r = withContext(Dispatchers.IO) { autoFind(client, artist, title, track?.durationSec?.takeIf { it > 0 }) }
+            // the same source as the lyrics button (and the notification, the lock screen): one song never shows two different lyrics
+            val r = withContext(Dispatchers.IO) {
+                track?.let { t -> Lyrics.forTrack(ctx, title, artist, t.album, t.durationSec * 1000L, t.path)?.let { Lyrics.asRecord(it, title, artist) } }
+            }
             rec = r; saved = false
             if (r == null) status = notFound
         } catch (e: Exception) { status = netError } finally { busy = false }
     }
 
-    LaunchedEffect(path) {
+    LaunchedEffect(path, LiveLyrics.forgetRev) {
         rec = null; saved = false; status = null; searching = false; results = emptyList(); query = listOf(artist, title).filter { it.isNotBlank() }.joinToString(" ")
         if (track == null) return@LaunchedEffect
         val local = withContext(Dispatchers.IO) { store.load(path, artist, title) }
