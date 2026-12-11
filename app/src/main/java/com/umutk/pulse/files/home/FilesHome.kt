@@ -245,6 +245,7 @@ fun FilesHome(onTab: (String) -> Unit, onOpenDir: (String) -> Unit, onOpenFile: 
         }
         life.lifecycle.addObserver(obs); onDispose { life.lifecycle.removeObserver(obs) }
     }
+    androidx.compose.runtime.LaunchedEffect(Unit) { withContext(Dispatchers.IO) { FilesStatsWorker.schedule(ctx.applicationContext) } }
     androidx.compose.runtime.LaunchedEffect(tick) { val n = withContext(Dispatchers.IO) { loadStats(ctx) }; StatsCache.put(ctx, n); stats = n; refreshing = false }
     // the newest files on the phone first (a download shows at once), then the app's own recent list
     val recentFiles by produceState(remember { (RecentStore.list(ctx).map { File(it) }.filter { it.isFile }).take(12) }, tick) {
@@ -522,6 +523,22 @@ fun FilesMorePage(onTab: (String) -> Unit) {
                 }
                 PIcon("chevron", T.sub, 20.dp)
             }
+        }
+    }
+}
+
+/** Measures the storage every few hours while Files is closed, so the home page opens with fresh numbers instead of a long count. */
+class FilesStatsWorker(c: Context, p: androidx.work.WorkerParameters) : androidx.work.CoroutineWorker(c, p) {
+    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        runCatching { StatsCache.put(applicationContext, loadStats(applicationContext)) }
+        Result.success()
+    }
+
+    companion object {
+        fun schedule(c: Context) = runCatching {
+            val req = androidx.work.PeriodicWorkRequestBuilder<FilesStatsWorker>(6, java.util.concurrent.TimeUnit.HOURS)
+                .setConstraints(androidx.work.Constraints.Builder().setRequiresBatteryNotLow(true).build()).build()
+            androidx.work.WorkManager.getInstance(c).enqueueUniquePeriodicWork("files_stats", androidx.work.ExistingPeriodicWorkPolicy.KEEP, req)
         }
     }
 }
