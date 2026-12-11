@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12+: the system's start window of a tool is plain black, with no Pulse logo, so a tool has one opening (its own) and never two -->
+    <style name="Theme.Pulse.Tool" parent="Theme.Pulse">
+        <item name="android:windowSplashScreenBackground">@android:color/black</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_none</item>
+    </style>
+</resources>

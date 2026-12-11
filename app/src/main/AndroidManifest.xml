@@ -2170,7 +2170,7 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" android:windowSoftInputMode="adjustResize" />
         <!-- Spotify sign-in on a whole screen (a WebView in a dialog stayed grey); sp_dc is taken from the app's cookie jar -->
         <activity android:name=".extras.music.SpotifyLoginActivity" android:exported="false" android:theme="@style/Theme.Pulse" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" />
-        <activity android:name=".ExtraToolActivity" android:exported="false" android:theme="@style/Theme.Pulse" android:documentLaunchMode="always" android:taskAffinity="com.umutk.pulse.tools"
+        <activity android:name=".ExtraToolActivity" android:exported="false" android:theme="@style/Theme.Pulse.Tool" android:documentLaunchMode="always" android:taskAffinity="com.umutk.pulse.tools"
             android:supportsPictureInPicture="true" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" android:windowSoftInputMode="adjustResize" />
 
         <!-- Messages as a real SMS app: default-app components, notifications, chat bubbles -->
