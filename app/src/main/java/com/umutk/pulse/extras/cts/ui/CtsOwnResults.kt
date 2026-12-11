@@ -350,7 +350,10 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
     // the AI answer's page lives outside the list: it was inside a list row, so scrolling the row away destroyed it and scrolling back loaded Google's
     // whole page again (the stutter); here it loads once per question, fetches no pictures, and only its text is read
     var aiRetry by remember(aiUrl) { mutableStateOf(0) }
-    val ans = rememberCtsAnswer(aiView, aiUrl + "#" + aiRetry + "#" + CtsOpt.aiSource, aiQ)
+    val ans0 = rememberCtsAnswer(aiView, aiUrl + "#" + aiRetry + "#" + CtsOpt.aiSource, aiQ)
+    // ChatGPT, DeepSeek or Gemini chosen: the question goes to its site unseen and its reply is shown here
+    val webAns = rememberWebAiAnswer(CtsOpt.aiSource, aiQ, aiRetry, makeWeb)
+    val ans = if (CtsWebAi.isWeb(CtsOpt.aiSource)) webAns else ans0
     Box(Modifier.fillMaxSize()) {
     Box(Modifier.fillMaxWidth().height(0.dp).clipToBounds()) {
         AndroidView(factory = { c -> makeWeb(c).apply { settings.blockNetworkImage = true; tag = aiUrl; if (CtsOpt.googleAi()) loadUrl(aiUrl); aiView = this } }, update = { w -> if (w.tag != aiUrl && CtsOpt.googleAi()) { w.tag = aiUrl; w.loadUrl(aiUrl) } },
@@ -407,7 +410,7 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                     var srcMenu by remember { mutableStateOf(false) }
                     Box(Modifier.weight(1f)) {
                         Row(Modifier.clip(RoundedCornerShape(12.dp)).clickable { srcMenu = true }.padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(if (CtsOpt.aiSource == "pulse") "Pulse AI" else "Google AI", color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(CtsWebAi.title(CtsOpt.aiSource), color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Spacer(Modifier.width(4.dp))
                             CIc("down", sub, 14.dp)
                         }
@@ -428,9 +431,9 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                             androidx.compose.material3.HorizontalDivider(color = line)
                             CtsAiExport.targets.forEach { t ->
                                 androidx.compose.material3.DropdownMenuItem(
-                                    leadingIcon = { CIc("send", ink, 18.dp) },
-                                    text = { Text(tr("Send to ", "Gönder: ") + t.name, color = ink) },
-                                    onClick = { srcMenu = false; CtsAiExport.send(ctxH, t, cur, null) },
+                                    trailingIcon = { if (CtsOpt.aiSource == t.id) CIc("check", ink, 18.dp) },
+                                    text = { Text(t.name, color = ink) },
+                                    onClick = { CtsOpt.aiSource = t.id; CtsOpt.save(ctxH); srcMenu = false; aiRetry++ },
                                 )
                             }
                         }
@@ -617,7 +620,7 @@ internal fun rememberCtsAnswer(w: WebView?, url: String, q: String): CtsAnswer {
         fun finish() { done = true; runCatching { wv.stopLoading(); wv.onPause() } }
         val qs = org.json.JSONObject.quote(q.trim())
         val stops = org.json.JSONArray(listOf("Ask anything", "Ask a follow-up", "Bir şey sor", "AI responses may", "Yapay zekâ yanıtları", "Yapay zeka yanıtları", "AI can make mistakes", "Yapay zeka hata", "Here are top web results", "Here are some top web results", "İşte bu konuyu keşfetmek", "İşte en iyi web sonuçları", "Konuyu keşfetmek için",
-            "Visual matches", "Görsel eşleşmeler", "Similar images", "Benzer görseller", "Bu görsel şunlara", "This image looks", "Looks similar to", "Şunlara benziyor", "People also ask", "Diğer kullanıcılar şunları da sordu", "Related searches", "İlgili aramalar"))
+            "Visual matches", "Görsel eşleşmeler", "Similar images", "Benzer görseller", "Bu görsel şunlara", "This image looks", "Looks similar to", "Şunlara benziyor", "People also ask", "Diğer kullanıcılar şunları da sordu", "Related searches", "İlgili aramalar", "Frequently asked questions", "Sık sorulan sorular", "Related questions", "İlgili sorular", "Follow-up questions", "Devam soruları", "Sıkça sorulan sorular", "FAQ", "SSS", "Suggested questions", "Önerilen sorular", "Daha fazla soru", "More questions"))
         val ui = org.json.JSONArray(ctsUiWords.toList())
         val js = "(function(){var q=$qs;var SRC=[];" + CTS_TEXT_JS + "var r=document.querySelector('[data-container-id=\"main-col\"]')||document.querySelector('main')||document.querySelector('#rcnt')||document.body;" +
             "var t=(r?tx(r):'').replace(/[ \\t]*\\n[ \\t]*/g,'\\n').replace(/\\s*\\[\\s*(?:Highlight start|Vurgu ba[şs]lang[ıi]c[ıi])\\s*\\]\\s*/gi,' \u27E6').replace(/\\s*\\[\\s*(?:Highlight end|Vurgu sonu|Vurgu biti[şs][ıi]?)\\s*\\]\\s*/gi,'\u27E7 ');var st=$stops;var i=1e9;st.forEach(function(s){var k=t.indexOf(s);if(k>0&&k<i)i=k});if(i<1e9)t=t.slice(0,i);var ui=$ui;" +
@@ -668,7 +671,10 @@ internal fun rememberCtsAnswer(w: WebView?, url: String, q: String): CtsAnswer {
  * before the answer starts) and lines repeated (a source's name said six times).
  */
 internal fun ctsCleanAnswer(t: String): String {
-    val lines = t.split('\n')
+    // the page ends with a list of other questions (frequently asked, people also ask, related …): it is not the answer, it is cut at its heading
+    val tail = Regex("^[#*\\s]*(frequently asked questions|sık(ça)? sorulan sorular|people also ask|related questions|ilgili sorular|follow-?up questions|devam soruları|suggested questions|önerilen sorular|more questions|daha fazla soru|diğer kullanıcılar şunları da sordu|faq|sss)[?:*\\s]*$", RegexOption.IGNORE_CASE)
+    val cut = t.split('\n').let { all -> val i = all.indexOfFirst { tail.matches(it.trim()) }; if (i > 0) all.take(i) else all }
+    val lines = cut
     val firstReal = lines.indexOfFirst { it.length >= 60 && !it.trimEnd().endsWith("…") && !it.trimEnd().endsWith("...") }.let { if (it < 0) lines.size else it }
     val seen = HashSet<String>()
     return lines.filterIndexed { i, l ->

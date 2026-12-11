@@ -355,7 +355,7 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
                 var srcMenu by remember { mutableStateOf(false) }
                 Box(Modifier.weight(1f)) {
                     Row(Modifier.clip(RoundedCornerShape(12.dp)).clickable { srcMenu = true }.padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (CtsOpt.aiSource == "pulse") "Pulse AI" else "Google AI", color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text(CtsWebAi.title(CtsOpt.aiSource), color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.width(4.dp)); CIc("down", sub, 14.dp)
                     }
                     androidx.compose.material3.DropdownMenu(srcMenu, { srcMenu = false }, containerColor = Color(0xFF111111),
@@ -371,9 +371,9 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
                         androidx.compose.material3.HorizontalDivider(color = line)
                         CtsAiExport.targets.forEach { t ->
                             androidx.compose.material3.DropdownMenuItem(
-                                leadingIcon = { CIc("send", ink, 18.dp) },
-                                text = { Text(tr("Send to ", "Gönder: ") + t.name, color = ink) },
-                                onClick = { srcMenu = false; CtsAiExport.send(ctx, t, (ask.ifBlank { tr("Explain this picture", "Bu görseli açıkla") }), bmp) },
+                                trailingIcon = { if (CtsOpt.aiSource == t.id) CIc("check", ink, 18.dp) },
+                                text = { Text(t.name, color = ink) },
+                                onClick = { CtsOpt.aiSource = t.id; CtsOpt.save(ctx); srcMenu = false },
                             )
                         }
                     }
@@ -401,7 +401,10 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
             // 1: the picture's answer was slow, so the question goes to another source: the AI asked in words (the text read from the picture
             // and what the visual matches are), which needs no upload and answers in a few seconds
             var alt by remember(q) { mutableStateOf(0) }
-            val ans = rememberCtsAnswer(aiView, "img:" + q + "#" + retry + "#" + alt + "#" + CtsOpt.aiSource, q)
+            val ans0 = rememberCtsAnswer(aiView, "img:" + q + "#" + retry + "#" + alt + "#" + CtsOpt.aiSource, q)
+            // ChatGPT, DeepSeek or Gemini chosen: the question goes to its site unseen and its reply is shown here
+            val webAns = rememberWebAiAnswer(CtsOpt.aiSource, q, retry, makeWeb)
+            val ans = if (CtsWebAi.isWeb(CtsOpt.aiSource)) webAns else ans0
             // Google's page is never shown: only the text read from it, else Pulse's own answer
             Box(Modifier.fillMaxWidth().height(0.dp).clipToBounds()) {
                 AndroidView(factory = { c -> makeWeb(c).also { it.settings.blockNetworkImage = true; aiView = it } }, modifier = Modifier.fillMaxWidth().requiredHeight(760.dp).graphicsLayer { alpha = 0f })
