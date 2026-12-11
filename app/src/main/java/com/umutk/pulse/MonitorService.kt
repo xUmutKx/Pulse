@@ -283,11 +283,14 @@ open class ToolkitTile : TileService() {
         // SystemUI can merge away the update sent right as the panel opens: the saved state (the last roll, the count, the picked name) is sent once more
         main.removeCallbacks(resend); main.postDelayed(resend, 220L)
     }
-    override fun onStopListening() { listening = false; listen(); main.removeCallbacks(tick); main.removeCallbacks(resend); stopFrames() }
+    override fun onStopListening() {
+        listening = false; listen(); main.removeCallbacks(tick); main.removeCallbacks(resend); stopFrames()
+        flick?.let(main::removeCallbacks); flick = null; settleFlick?.let(main::removeCallbacks); frame = null
+    }
 
     /** Paints the tile from its saved state again; a tile with its own picture of the state (the glass, the number) draws that too. */
     protected open fun repaint() = paint()
-    private val resend = Runnable { if (listening && !flashing && framesRun == null) repaint() }
+    private val resend = Runnable { if (listening && !flashing && framesRun == null && flick == null) repaint() }
     /** How the tile's own icon moves after a tap when it has no pictures of its own ([flicker]): spin, wobble, shake, bounce, pulse or pop. */
     open val motion: String get() = "toolkit"
 
@@ -369,12 +372,20 @@ open class ToolkitTile : TileService() {
         if (!act()) return
         val f = flicker()
         if (f.isNullOrEmpty()) { paint(); return }
-        // the result is already stored: the tile lights up and shows a few pictures, then settles on the real one
+        // the result is already stored: the tile lights up and shows a few pictures, then settles on the real one.
+        // A tap while the pictures run starts them again from the new result (the old run is stopped, so two runs never fight over the tile)
+        flick?.let(main::removeCallbacks); settleFlick?.let(main::removeCallbacks)
         flashing = true
         var i = 0
-        val step = object : Runnable { override fun run() { if (i < f.size) { frame = f[i++]; paint(); main.postDelayed(this, 100) } else { frame = null; flashing = false; paint(); main.postDelayed({ paint() }, 350L) } } }
-        main.removeCallbacks(step); main.post(step)
+        val step = object : Runnable { override fun run() {
+            if (i < f.size) { frame = f[i++]; paint(); main.postDelayed(this, 100) }
+            else { flick = null; frame = null; flashing = false; paint(); settleFlick = Runnable { paint() }.also { main.postDelayed(it, 350L) } }
+        } }
+        flick = step
+        main.post(step)
     }
+    private var flick: Runnable? = null
+    private var settleFlick: Runnable? = null
 }
 
 @androidx.annotation.RequiresApi(24)
@@ -418,7 +429,7 @@ class DiceTile : ToolkitTile() {
     override fun act(): Boolean { prefs.edit().putInt("dice_last", (1..6).random()).apply(); return true }
     override val picture: Int? get() = prefs.getInt("dice_last", 0).takeIf { it in 1..6 }?.let { DICE_FACES[it - 1] }
     // the die tumbles (eight frames, turning and changing face), then settles on the face that came up
-    override fun flicker(): List<Int> = DICE_SPIN.toList() + DICE_SPIN.toList() + listOfNotNull(picture)
+    override fun flicker(): List<Int> = DICE_SPIN.toList() + listOfNotNull(picture)
 }
 @androidx.annotation.RequiresApi(24)
 class BottleTile : ToolkitTile() {
@@ -523,7 +534,7 @@ class CoinTile : ToolkitTile() {
     // the side that came up; before the first toss the tile shows heads
     override val picture: Int? get() = if (prefs.getString("coin_last", "Heads") == "Tails") R.drawable.ic_coin_tails else R.drawable.ic_coin_heads
     // the coin turns over (its width goes to the edge and back), then lands on the side that came up
-    override fun flicker(): List<Int> = COIN_SPIN.toList() + COIN_SPIN.toList() + listOfNotNull(picture)
+    override fun flicker(): List<Int> = COIN_SPIN.toList() + listOfNotNull(picture)
 }
 @androidx.annotation.RequiresApi(24)
 class ScreenshotTile : ToolkitTile() {
@@ -705,8 +716,8 @@ class RotationTile : ToolkitTile() {
     }
     override fun subtitleFor(values: FloatArray?): String? =
         TileActions.rotationLabel(if (steps > 0) target() else TileActions.rotation(this))
-    // lit only at 0° (upright, locked); turned to another angle or on Auto it shows off
-    override fun active(): Boolean = (if (steps > 0) target() else TileActions.rotation(this)) == 0
+    // off (grey) upright at 0° and on Auto; lit only while the screen is turned to 90°, 180° or 270°
+    override fun active(): Boolean = (if (steps > 0) target() else TileActions.rotation(this)) in 1..3
     override val picture: Int? get() = null
     override fun act(): Boolean {
         if (steps == 0) baseIdx = order.indexOf(TileActions.rotation(this)).let { if (it < 0) 4 else it }
@@ -715,7 +726,7 @@ class RotationTile : ToolkitTile() {
         main.removeCallbacks(apply); main.postDelayed(apply, 250)
         val t = target()
         qsTile?.apply {
-            state = if (t == 0) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+            state = if (t in 1..3) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
             icon = android.graphics.drawable.Icon.createWithBitmap(turned(maxOf(t, 0) * 90f))
             subtitleCompat = TileActions.rotationLabel(t)
             updateTile()

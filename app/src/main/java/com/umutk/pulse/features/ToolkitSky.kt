@@ -138,9 +138,10 @@ private fun lastLoc(c: Context): Location? {
 @Composable
 private fun rememberLocation(gps: Boolean = true): Location? {
     val c = LocalContext.current
-    var loc by remember { mutableStateOf(lastLoc(c)) }
+    // at once: the last known fix, else the place picked in Weather; a real fix replaces it when it comes (no wait on an empty card)
+    var loc by remember { mutableStateOf(lastLoc(c) ?: weatherPlace(c)) }
     var granted by remember { mutableStateOf(hasLoc(c)) }
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted = hasLoc(c); loc = lastLoc(c) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted = hasLoc(c); loc = lastLoc(c) ?: loc ?: weatherPlace(c) }
     LaunchedEffect(Unit) { if (!granted) ask.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }
     DisposableEffect(granted, gps) {
         val lm = c.getSystemService(Context.LOCATION_SERVICE) as LocationManager
@@ -156,13 +157,12 @@ private fun rememberLocation(gps: Boolean = true): Location? {
         }
         onDispose { runCatching { lm.removeUpdates(l) } }
     }
-    // no fix 5 s after opening (location off or no signal yet): the place picked in Weather stands in, if there is one; a real fix replaces it
-    LaunchedEffect(granted) {
-        kotlinx.coroutines.delay(5000)
-        if (loc == null) com.umutk.pulse.extras.weather.WeatherStore.savedPlace(c)?.let { pl -> loc = Location("weather").apply { latitude = pl.lat; longitude = pl.lon; time = System.currentTimeMillis() } }
-    }
     return loc
 }
+
+/** The place picked in Weather, as a location, for the tools that need a place before (or without) a fix. */
+private fun weatherPlace(c: Context): Location? = runCatching { com.umutk.pulse.extras.weather.WeatherStore.savedPlace(c) }.getOrNull()
+    ?.let { pl -> Location("weather").apply { latitude = pl.lat; longitude = pl.lon; time = System.currentTimeMillis() } }
 
 /** The raw values of one sensor, null until it reports. */
 @Composable
