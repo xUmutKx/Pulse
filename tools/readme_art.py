@@ -68,31 +68,6 @@ def hero():
 """
 
 
-def header(num, title, tag):
-    w, h = 1200, 120
-    dots = "".join(f'<circle cx="{1080 + i*22}" cy="60" r="{5 - i}" fill="#fff" fill-opacity="{1 - i*.3:.1f}"/>' for i in range(3))
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" role="img" aria-label="{esc(title)}">
-{defs('s', 18, 1, .22)}
-<rect width="{w}" height="{h}" rx="22" fill="#000"/>
-<rect width="{w}" height="{h}" rx="22" fill="url(#ds)" mask="url(#ms)"/>
-<text x="44" y="72" fill="#fff" fill-opacity=".38" font-family="{MONO}" font-size="22" letter-spacing="2">{num}</text>
-<line x1="98" y1="38" x2="98" y2="82" stroke="#fff" stroke-opacity=".25" stroke-dasharray="2 5" stroke-linecap="round"/>
-<text x="122" y="70" fill="#fff" font-family="{SANS}" font-size="38" font-weight="700" letter-spacing="7">{esc(title.upper())}</text>
-<text x="124" y="96" fill="#fff" fill-opacity=".5" font-family="{SANS}" font-size="16" letter-spacing="1">{esc(tag)}</text>
-{dots}
-<rect x="0.5" y="0.5" width="{w-1}" height="{h-1}" rx="22" fill="none" stroke="#fff" stroke-opacity=".14"/>
-</svg>
-"""
-
-
-def divider():
-    w, h = 1200, 28
-    dots = "".join(
-        f'<circle cx="{x}" cy="14" r="{2.4 if x % 120 == 60 else 1.2}" fill="#888" fill-opacity="{.9 if x % 120 == 60 else .55}"/>'
-        for x in range(60, w - 40, 20))
-    return f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" role="img" aria-label="divider">{dots}</svg>\n'
-
-
 HIGHLIGHTS = [
     ("Every Windows", ["Windows 95, XP, 7, 10 and 11, Material,", "AMOLED: every screen drawn for each."]),
     ("Windows desktop", ["A real desktop launcher: windows, snap,", "Alt+Tab, Start, Task Manager, Regedit."]),
@@ -109,53 +84,54 @@ HIGHLIGHTS = [
 ]
 
 
+ACCENTS = ["#ff5ea8", "#8b7bff", "#4da3ff", "#22d3ee", "#ffb020", "#34d399",
+           "#ff4d5e", "#a3e635", "#ff7a2f", "#f472b6", "#38bdf8", "#c084fc"]
+
+
 def highlights():
     cols, cw, ch, gx, gy, pad = 3, 372, 150, 22, 22, 26
     rows = math.ceil(len(HIGHLIGHTS) / cols)
     w = pad * 2 + cols * cw + (cols - 1) * gx
     h = pad * 2 + rows * ch + (rows - 1) * gy
-    cards = []
+    grads, cards = [], []
     for i, (title, lines) in enumerate(HIGHLIGHTS):
         c, r = i % cols, i // cols
         x, y = pad + c * (cw + gx), pad + r * (ch + gy)
-        corner = "".join(f'<circle cx="{x + cw - 22 - j*12}" cy="{y + 24}" r="2" fill="#fff" fill-opacity="{.85 - j*.3:.2f}"/>' for j in range(3))
+        col = ACCENTS[i % len(ACCENTS)]
+        grads.append(f"""<radialGradient id="glow{i}" cx="{x + cw - 30}" cy="{y + 20}" r="240" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="{col}" stop-opacity=".55"/><stop offset=".45" stop-color="{col}" stop-opacity=".14"/><stop offset="1" stop-color="{col}" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="edge{i}" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="{col}" stop-opacity=".9"/><stop offset=".55" stop-color="#fff" stop-opacity=".08"/><stop offset="1" stop-color="#fff" stop-opacity=".05"/>
+  </linearGradient>""")
+        corner = "".join(f'<circle cx="{x + cw - 24 - j*13}" cy="{y + 26}" r="{3.2 - j*.6:.1f}" fill="{col}" fill-opacity="{1 - j*.3:.2f}"/>' for j in range(3))
         body = "".join(
-            f'<text x="{x + 24}" y="{y + 92 + k*24}" fill="#fff" fill-opacity=".62" font-family="{SANS}" font-size="16">{esc(t)}</text>' for k, t in enumerate(lines))
+            f'<text x="{x + 24}" y="{y + 100 + k*23}" fill="#fff" fill-opacity=".68" font-family="{SANS}" font-size="16">{esc(t)}</text>' for k, t in enumerate(lines))
         cards.append(f"""<g>
-  <rect x="{x}" y="{y}" width="{cw}" height="{ch}" rx="18" fill="#0a0a0a" stroke="#fff" stroke-opacity=".13"/>
-  <rect x="{x}" y="{y}" width="{cw}" height="{ch}" rx="18" fill="url(#dc)" fill-opacity=".6"/>
-  <text x="{x + 24}" y="{y + 32}" fill="#fff" fill-opacity=".35" font-family="{MONO}" font-size="13" letter-spacing="2">{i + 1:02d}</text>
+  <rect x="{x}" y="{y}" width="{cw}" height="{ch}" rx="18" fill="#08080a"/>
+  <rect x="{x}" y="{y}" width="{cw}" height="{ch}" rx="18" fill="url(#glow{i})"/>
+  <rect x="{x}" y="{y}" width="{cw}" height="{ch}" rx="18" fill="url(#dc)" fill-opacity=".55"/>
+  <rect x="{x + .75}" y="{y + .75}" width="{cw - 1.5}" height="{ch - 1.5}" rx="17.5" fill="none" stroke="url(#edge{i})" stroke-width="1.5"/>
+  <text x="{x + 24}" y="{y + 34}" fill="{col}" font-family="{MONO}" font-size="13" font-weight="700" letter-spacing="2">{i + 1:02d}</text>
   {corner}
-  <text x="{x + 24}" y="{y + 64}" fill="#fff" font-family="{SANS}" font-size="23" font-weight="700">{esc(title)}</text>
+  <text x="{x + 24}" y="{y + 66}" fill="#fff" font-family="{SANS}" font-size="23" font-weight="700">{esc(title)}</text>
+  <rect x="{x + 24}" y="{y + 76}" width="34" height="3" rx="1.5" fill="{col}"/>
   {body}
 </g>""")
     return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" role="img" aria-label="Highlights of Pulse">
 {defs('c', 16, .9, .16)}
+<defs>
+  {''.join(grads)}
+</defs>
 <rect width="{w}" height="{h}" rx="26" fill="#000"/>
 {''.join(cards)}
 </svg>
 """
 
 
-SECTIONS = [
-    ("highlights", "01", "Highlights", "what makes Pulse different"),
-    ("looks", "02", "Looks", "Windows 95 to 11, Material, AMOLED, One UI, ColorOS"),
-    ("apps", "03", "Apps", "33 apps inside Pulse, each also an app of its own"),
-    ("launcher", "04", "Launcher", "a Windows desktop or Supernova, as your home screen"),
-    ("toolkit", "05", "Toolkit", "50+ tools, quick settings tiles and photo tools"),
-    ("extras", "06", "Extras", "Circle to Search, Island, BlackOut, NetLab, watch and more"),
-    ("games", "07", "Games", "Game Hub, the big 3D games and the mini games"),
-    ("system", "08", "System", "task manager, battery, apps, installer, files, cleaner"),
-    ("power", "09", "Root and Shizuku", "what works better with them, and the LSPosed module"),
-    ("build", "10", "Get it and build it", "APKs, variants, building, language, licences"),
-]
-
-
 def main():
     os.makedirs(OUT, exist_ok=True)
-    files = {"hero.svg": hero(), "divider.svg": divider(), "highlights.svg": highlights()}
-    for key, num, title, tag in SECTIONS:
-        files[f"h-{key}.svg"] = header(num, title, tag)
+    files = {"hero.svg": hero(), "highlights.svg": highlights()}
     for name, text in files.items():
         with open(os.path.join(OUT, name), "w", encoding="utf-8") as f:
             f.write(text)
