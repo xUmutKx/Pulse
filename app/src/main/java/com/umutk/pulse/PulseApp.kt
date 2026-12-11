@@ -16,9 +16,11 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
      */
     override fun newImageLoader(): coil.ImageLoader {
         val proc = runCatching { if (android.os.Build.VERSION.SDK_INT >= 28) getProcessName() else packageName }.getOrDefault(packageName).substringAfter(':', "main")
+        loaderMade = true
         return coil.ImageLoader.Builder(this)
             .respectCacheHeaders(false)
-            .memoryCache { coil.memory.MemoryCache.Builder(this).maxSizePercent(0.15).build() }
+            // 10% of the process's memory class (it was 15% of the large heap, about 75 MB in every process); emptied when no Pulse screen is in front (onTrimMemory)
+            .memoryCache { coil.memory.MemoryCache.Builder(this).maxSizePercent(0.10).build() }
             .diskCache { coil.disk.DiskCache.Builder().directory(cacheDir.resolve("images_$proc")).maxSizeBytes(300L * 1024 * 1024).build() }
             .crossfade(true)
             .build()
@@ -164,9 +166,13 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
         }
     }
 
+    @Volatile private var loaderMade = false
+
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
+            // the pictures held in memory go when the screens go (they come back from the disk cache); only where a loader was made, so none is made here
+            if (loaderMade) runCatching { coil.Coil.imageLoader(this).memoryCache?.clear() }
             com.umutk.pulse.extras.music.trimArtCache()
             com.umutk.pulse.extras.video.trimVideoThumbs()
         }

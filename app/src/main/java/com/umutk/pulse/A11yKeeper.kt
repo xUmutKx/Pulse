@@ -58,7 +58,8 @@ object A11yKeeper {
                 val mine = ours(app)
                 val now = enabled(app)
                 val onNow = mine.filter { m -> now.any { same(it, m) } }
-                val wanted = (sp.getStringSet("wanted", emptySet()).orEmpty() + onNow).filter { w -> mine.any { same(it, w) } }.toSet()
+                // a service whose feature is off (the floating keyboard, BlackOut, the covers, the auto clicker) is not kept: the service janitor switches it off and it must not come back
+                val wanted = (sp.getStringSet("wanted", emptySet()).orEmpty() + onNow).filter { w -> mine.any { same(it, w) } && com.umutk.pulse.features.ServiceJanitor.needed(app, w) }.toSet()
                 if (wanted != sp.getStringSet("wanted", emptySet())) sp.edit().putStringSet("wanted", wanted).apply()
                 if (!on(app)) return@runCatching
                 val missing = wanted.filter { w -> now.none { same(it, w) } }

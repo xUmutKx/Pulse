@@ -42,10 +42,10 @@ import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Pulse's own performance record (a setting, off by default): every Pulse process, while it is on, writes a line every ten seconds (how much processor it used and which of its
+ * Pulse's own performance record (a setting, off by default; it also runs while the crash and freeze log page is open): every Pulse process, while it is on, writes a line every ten seconds (how much processor it used and which of its
  * threads used it, the memory, the heat, the slow frames) and, whenever its main thread is stuck for more than a moment, what that thread was doing. It is for finding why
- * the phone lags: Settings > Report > Crash and freeze log > Performance. The first start of the update that brought it switches it on once where it was not (to see this case); where it is
- * already on nothing changes, and a fresh install keeps it off.
+ * the phone lags: Settings > Report > Crash and freeze log > Performance. With the screen off it checks the main thread only every few seconds and writes a line a minute,
+ * so the record itself does not keep the phone awake.
  */
 object PerfLog {
     private const val PREFS = "perf_log"
@@ -58,13 +58,9 @@ object PerfLog {
 
     fun init(app: Application) {
         val sp = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        if (!sp.getBoolean("seeded208", false)) {
-            val pi = runCatching { app.packageManager.getPackageInfo(app.packageName, 0) }.getOrNull()
-            val updated = pi != null && pi.lastUpdateTime - pi.firstInstallTime > 60_000L
-            val ed = sp.edit().putBoolean("seeded208", true)
-            if (updated && !sp.contains("on")) ed.putBoolean("on", true)
-            ed.apply()
-        }
+        // an older update switched the record on once for everyone who updated; it woke every Pulse process four times a second, screen off too, so it goes off once here
+        // (the person can switch it on again in Settings > Report > Crash and freeze log > Performance)
+        if (!sp.getBoolean("off_once_1", false)) sp.edit().putBoolean("off_once_1", true).putBoolean("seeded208", true).putBoolean("on", false).apply()
         val pn = if (android.os.Build.VERSION.SDK_INT >= 28) Application.getProcessName() ?: app.packageName else app.packageName
         isMain = pn == app.packageName
         proc = if (isMain) "main" else pn.substringAfter(':')
@@ -86,7 +82,14 @@ object PerfLog {
         val app = ctx.applicationContext
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("on", v).apply()
         on = v
-        if (v) start(app) else running = false
+        if (v) start(app) else if (!visiting) running = false
+    }
+
+    @Volatile private var visiting = false
+    /** The crash and freeze log page is open: the record runs in this process while it is there (also with the switch off), so what happens now shows up. */
+    fun visit(ctx: Context, v: Boolean) {
+        visiting = v
+        if (v) start(ctx.applicationContext) else if (!on) running = false
     }
 
     // ---- frames: how long between two frames while the app is on the screen --------------------------------------------------------------------------------
@@ -139,10 +142,12 @@ object PerfLog {
         var lastHotDump = 0L
         while (running) {
             // the main thread's heartbeat: a message to it that should come back in a moment
-            val ack = AtomicBoolean(false)
+            // with the screen off the main thread is not checked (nobody sees a freeze) and the loop sleeps 5 s, so the record wakes the process rarely
+            val awake = runCatching { pm.isInteractive }.getOrDefault(true)
+            val ack = AtomicBoolean(!awake)
             val t0 = SystemClock.uptimeMillis()
-            main.post { ack.set(true) }
-            try { Thread.sleep(250) } catch (e: InterruptedException) { return }
+            if (awake) main.post { ack.set(true) }
+            try { Thread.sleep(if (awake) 250L else 5_000L) } catch (e: InterruptedException) { return }
             if (!ack.get()) {
                 var nextAt = 600L
                 var reported = false
@@ -158,7 +163,7 @@ object PerfLog {
                 if (reported) write(app, "${stamp()}  [$proc] main thread free again after ${SystemClock.uptimeMillis() - t0} ms")
             }
             val now = SystemClock.elapsedRealtime()
-            if (now - prevAt >= 10_000L) {
+            if (now - prevAt >= (if (awake) 10_000L else 60_000L)) {
                 val cur = threads()
                 val dt = (now - prevAt) / 1000.0
                 val deltas = cur.mapNotNull { (tid, v) -> val d = v.second - (prev[tid]?.second ?: v.second); if (d > 0) v.first to d else null }

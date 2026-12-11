@@ -52,7 +52,7 @@ class AppWatch : AccessibilityService() {
     private var picker: ColorPicker? = null
     private lateinit var sp: SharedPreferences
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key != null && (key.startsWith("ly_") || key.startsWith("crush") || key.startsWith("pg_") || key == "pages_apps" || key == "inv_apps" || key == "editor_apps" || key == "auto_self")) { if (key.startsWith("pg_") || key.startsWith("crush") || key == "inv_apps" || key == "auto_self") shown = ""; applyLayer(); applyRoot() }
+        if (key != null && (key.startsWith("ly_") || key.startsWith("crush") || key.startsWith("pg_") || key.startsWith("fdsys_") || key == "pages_apps" || key == "inv_apps" || key == "editor_apps" || key == "auto_self")) { if (key.startsWith("pg_") || key.startsWith("crush") || key == "inv_apps" || key == "auto_self") shown = ""; applyEvents(); applyLayer(); applyRoot() }
     }
 
     override fun onServiceConnected() {
@@ -71,7 +71,21 @@ class AppWatch : AccessibilityService() {
         sp.registerOnSharedPreferenceChangeListener(listener)
         picker = ColorPicker(this, wm!!, sp, ui) { current }
         live = this
+        applyEvents()
         applyLayer()
+    }
+
+    /**
+     * With no BlackOut feature switched on the service hears nothing (it used to get every content change and scroll of every app); with one on it hears what it needs,
+     * and the content changes and scrolls only while its dark layer is up (they move the holes over text and images).
+     */
+    private fun applyEvents() {
+        runCatching {
+            val i = serviceInfo ?: return
+            val want = if (!com.umutk.pulse.features.ServiceJanitor.blackoutNeeded(this)) 0
+                else AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or (if (layer != null) AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED or AccessibilityEvent.TYPE_VIEW_SCROLLED else 0)
+            if (i.eventTypes != want) { i.eventTypes = want; serviceInfo = i }
+        }
     }
 
     override fun onUnbind(intent: Intent?): Boolean { if (live === this) live = null; return super.onUnbind(intent) }

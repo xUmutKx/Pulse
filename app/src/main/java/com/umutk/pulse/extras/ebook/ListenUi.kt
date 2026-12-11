@@ -345,7 +345,7 @@ fun BoxScope.ListenMiniBar(col: ListenColors, bottom: Int, onOpen: () -> Unit) {
     val i = ListenEngine.item ?: return
     val ctx = LocalContext.current
     var pos by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(i.id, ListenEngine.playing) { while (true) { val d = ListenEngine.durationMs; pos = if (d > 0) ListenEngine.positionMs.toFloat() / d else 0f; delay(1000) } }
+    com.umutk.pulse.LaunchedVisible(i.id, ListenEngine.playing) { while (true) { val d = ListenEngine.durationMs; pos = if (d > 0) ListenEngine.positionMs.toFloat() / d else 0f; delay(1000) } }
     Column(Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, bottom = bottom.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(col.card).clickable { onOpen() }) {
         Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Cover(i.cover, i.title, Modifier.size(44.dp), 8)
@@ -382,7 +382,7 @@ fun ListenPlayer(col: ListenColors, shelf: List<Pair<String, String>>, onOpenBoo
     var sleeps by remember { mutableStateOf(false) }
     var linking by remember { mutableStateOf(false) }
     var sleepLeft by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(i.id) { while (true) { pos = ListenEngine.positionMs; dur = ListenEngine.durationMs; sleepLeft = if (ListenEngine.sleepAt > 0) ListenEngine.sleepAt - android.os.SystemClock.elapsedRealtime() else 0L; delay(500) } }
+    com.umutk.pulse.LaunchedVisible(i.id) { while (true) { pos = ListenEngine.positionMs; dur = ListenEngine.durationMs; sleepLeft = if (ListenEngine.sleepAt > 0) ListenEngine.sleepAt - android.os.SystemClock.elapsedRealtime() else 0L; delay(500) } }
     val ink = if (blended) Color.White else col.ink
     val sub = if (blended) Color.White.copy(alpha = .7f) else col.sub
     Box(Modifier.fillMaxSize().background(if (blended) Color.Black else col.bg)) {

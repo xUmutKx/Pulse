@@ -67,7 +67,7 @@ internal fun WinLockHost(th: PTheme) {
 @Composable
 private fun WinLockScreen(lookId: String, onOpen: () -> Unit) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
+    com.umutk.pulse.LaunchedVisible(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
     val land = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     val pic = remember(lookId, land) { wallpaperRes(lookId, land) }
     val locale = Locale.getDefault()
