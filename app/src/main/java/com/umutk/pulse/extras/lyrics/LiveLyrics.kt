@@ -102,6 +102,8 @@ object LiveLyrics {
     fun lockFont(c: Context): Int = prefs(c).getInt("lock_font", 0).let { if (it <= 0) 0 else it.coerceIn(12, 44) }
     fun setLockFont(c: Context, v: Int) = prefs(c).edit().putInt("lock_font", v).apply()
     /** How many lines the lock screen shows: the one sung and the next ones (1 to 5, 2 by default; as LockArt 4.9). */
+    /** The line in the status bar, word by word. */
+    fun statusBar(c: Context) = prefs(c).getBoolean("status_bar", false)
     fun lockLines(c: Context): Int = prefs(c).getInt("lock_lines", 2).coerceIn(1, 5)
     fun setLockLines(c: Context, v: Int) = prefs(c).edit().putInt("lock_lines", v.coerceIn(1, 5)).apply()
     /** How a new line comes in on the lock screen: "up" (the lines move up like a list, the default), "fade", "zoom" or "none" (as LockArt). */
@@ -352,6 +354,17 @@ class LiveLyricsTicker(private val ctx: Context, private val engine: MusicPlayer
             // a new song: the line of the one before is taken off at once instead of staying until the new song's first line is sung
             else if (lockFor != cur.path) { LockLyricsOverlay.hide(ctx); lockFor = null }
         } else { LockLyricsOverlay.hide(ctx); lockFor = null }
+        // the status bar: the line word by word where the notification icons are, while the phone is in use
+        if (LiveLyrics.statusBar(ctx) && st.isPlaying && cur != null && pm.isInteractive && !lockedNow()) {
+            val res = LiveLyrics.resultFor(ctx, cur)
+            val pos = engine.positionMs + AHEAD_MS
+            val cl = LiveLyrics.currentLine(res, pos)
+            val ln = LiveLyrics.lineAt(res, pos)?.second?.takeIf { it.isNotBlank() }
+            if (ln != null) {
+                val k = if (cl != null && cl.words.isNotEmpty()) LiveLyrics.sungChars(cl, pos) else -1
+                StatusLyrics.show(ctx, ln, if (k > 0) ln.take(k) else ln)
+            }
+        } else StatusLyrics.hide(ctx)
         var line = if (wanted && st.isPlaying) {
             st.current?.let { LiveLyrics.lineAt(LiveLyrics.resultFor(ctx, it), engine.positionMs + AHEAD_MS) }?.second?.takeIf { it.isNotBlank() }
         } else null
@@ -451,7 +464,7 @@ class LiveLyricsTicker(private val ctx: Context, private val engine: MusicPlayer
     fun stop() {
         clearNote()
         scope.cancel()
-        LockLyricsOverlay.hide(ctx)
+        LockLyricsOverlay.hide(ctx); StatusLyrics.hide(ctx)
         MiniLyrics.stop(ctx)
         LiveLyrics.notifLine = null
         LiveLyrics.currentLine = null
@@ -478,6 +491,7 @@ private fun LiveLyricsPage(onBack: () -> Unit) {
     val c = LocalContext.current
     var player by remember { mutableStateOf(LiveLyrics.player(c)) }
     var floating by remember { mutableStateOf(LiveLyrics.floating(c)) }
+    var sbar by remember { mutableStateOf(LiveLyrics.statusBar(c)) }
     var notif by remember { mutableStateOf(LiveLyrics.notification(c)) }
     var lock by remember { mutableStateOf(LiveLyrics.lockScreen(c)) }
     var spread by remember { mutableStateOf(LiveLyrics.spreadPlain(c)) }
@@ -551,6 +565,7 @@ private fun LiveLyricsPage(onBack: () -> Unit) {
                 floating = it; LiveLyrics.set(c, "floating", it)
                 if (it) MiniLyrics.start(c) else MiniLyrics.stop(c)
             }
+            SwitchRow(tr("In the status bar, word by word", "Durum çubuğunda, kelime kelime"), sbar) { sbar = it; LiveLyrics.set(c, "status_bar", it) }
             Text(tr("Always-on display: needs the LSPosed module, not in this build yet", "Ambiyans ekranı: LSPosed modülü gerekir, bu sürümde yok"), color = T.sub, fontSize = 12.sp)
         }
         SettingsSection(tr("Look", "Görünüm"), startOpen = true) {
