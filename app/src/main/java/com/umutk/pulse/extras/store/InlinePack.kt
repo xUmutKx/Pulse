@@ -138,6 +138,9 @@ object HdWalls {
             // Boxshelf's web shelf (the shelf drawn in a page): Game Hub's native shelf is the default, so the page comes only when it is wanted
             "boxshelf-web" -> return ExtraModule(id, "Boxshelf web shelf", "Boxshelf web rafı", "veri", "oyun", 1531011L, "1.0.0", "https://raw.githubusercontent.com/xUmutKx/Pulse/main/extras/packs/$id.zip",
                 "2b57af4455633e35ca3cd797de476ec5a4a4cac479710f9dfa13571514dc49b4", null, null, null, null, "GPL-3.0-only", null, null, "Boxshelf web shelf", "Boxshelf web rafı", 120L, "2026-12-03T00:00:00Z")
+            // VoxelCraft (the block world of the games): not in the APK, downloaded the first time it is played (asked first); built by scripts/voxelpack.py
+            "voxelcraft" -> return ExtraModule(id, "VoxelCraft", "VoxelCraft", "veri", "oyun", 564593L, "1.0.0", "https://raw.githubusercontent.com/xUmutKx/Pulse/main/extras/packs/$id.zip",
+                "603a46d2767a7bbe87d49280b2694ac70bf5f122b794556285baa03e7672b65b", null, null, null, null, "LicenseRef-Pulse", null, null, "VoxelCraft", "VoxelCraft", 120L, "2026-12-11T00:00:00Z")
             else -> return null
         }
         return ExtraModule(id, en, tr, "veri", "gorsel", size.toLong(), "1.1.0", "https://raw.githubusercontent.com/xUmutKx/Pulse/main/extras/packs/$id.zip", sha, null, null, null, null,
