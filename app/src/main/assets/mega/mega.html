@@ -39568,6 +39568,8 @@ const Voxel={
   this._uN=this._uN||{value:1};this.matSolid.onBeforeCompile=sh=>{sh.uniforms.uNight=this._uN;sh.vertexShader="attribute float bl;\nvarying float vBl;\n"+sh.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nvBl=bl;");
    sh.fragmentShader="varying float vBl;\nuniform float uNight;\n"+sh.fragmentShader.replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vBl*vec3(1.0,.78,.5)*.9*uNight;")};
   this.matPlant=new THREE.MeshPhongMaterial({map:tex,vertexColors:true,alphaTest:.5,side:THREE.DoubleSide,shininess:0,specular:0x000000});
+  /* grass, flowers and crops lean in the wind: only the top edge of each plane moves (the top of a tile in the atlas) */
+  this._uT=this._uT||{value:0};this.matPlant.onBeforeCompile=sh=>{sh.uniforms.uT=this._uT;sh.vertexShader="uniform float uT;\n"+sh.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nif(fract(uv.y*48.0)>.5){float wp=position.x*.73+position.z*.51;transformed.x+=sin(uT*1.9+wp)*.07+sin(uT*4.3+wp*2.1)*.02;transformed.z+=cos(uT*1.5+wp*1.3)*.05;}")};
   this.matWater=new THREE.MeshLambertMaterial({map:tex,vertexColors:true,transparent:true,opacity:.72,depthWrite:false,side:THREE.DoubleSide});
   this.matLava=new THREE.MeshBasicMaterial({map:tex,vertexColors:true});
   this.crack=[];for(let i=0;i<10;i++){const t=tex.clone();t.needsUpdate=true;t.repeat.set(1/16,1/48);const k=240+i;t.offset.set((k%16)/16,1-((k>>4)+1)/48);
@@ -40911,7 +40913,7 @@ const Voxel={
  explode(x,y,z){beep(80,30,.5,"sawtooth",.15);{const P=this.pl,dd=Math.hypot(P.x-x,P.y-y,P.z-z);if(dd<24)this._shake=Math.max(this._shake||0,1-dd/24)}for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++)for(let k=-3;k<=3;k++){if(i*i+j*j+k*k>10)continue;const t=this.get(x+i,y+j,z+k);if(!t||t===13||t===25)continue;if(t===24){this.tnts.push({x:x+i,y:y+j,z:z+k,t:.4+Math.random()*.4})}this.set(x+i,y+j,z+k,0);if(Math.random()<.25&&this.B[t]&&!this.B[t].liquid)this.give(this.B[t].drop!=null?this.B[t].drop||t:t,1)}
   const d=Math.hypot(this.pl.x-x-.5,this.pl.y-1-y,this.pl.z-z-.5);if(d<6){this.pl.hurt=0;this.damage(Math.round((6-d)*3));this.pl.vy=7}
   for(const list of[this.mobs,this.animals])for(const m of list.slice()){const dd=m.mesh.position.distanceTo(new THREE.Vector3(x,y,z));if(dd<6)this.hurtEnt(m,list,Math.round((6-dd)*4))}},
- update(dt){if(!this.ready)return;const P=this.pl;this.popTick(dt);if(this._inTitle&&this.menu){P.yaw+=dt*.045;this.time=this.DAYLEN*.27;if(!this._tp){let b=null;for(let a=0;a<64;a++){const r=6+a%4*9,an=a*.7,x=Math.floor(P.x+Math.cos(an)*r),z=Math.floor(P.z+Math.sin(an)*r),y=this.top(x,z);if(y>0&&(!b||y>b.y))b={x,y,z}}this._tp=b||{x:P.x,y:P.y,z:P.z}}}else this._tp=null
+ update(dt){if(!this.ready)return;const P=this.pl;this.popTick(dt);if(this._uT)this._uT.value+=dt;if(this._inTitle&&this.menu){P.yaw+=dt*.045;this.time=this.DAYLEN*.27;if(!this._tp){let b=null;for(let a=0;a<64;a++){const r=6+a%4*9,an=a*.7,x=Math.floor(P.x+Math.cos(an)*r),z=Math.floor(P.z+Math.sin(an)*r),y=this.top(x,z);if(y>0&&(!b||y>b.y))b={x,y,z}}this._tp=b||{x:P.x,y:P.y,z:P.z}}}else this._tp=null
   if(this._w!==innerWidth||this._h!==innerHeight){this._w=innerWidth;this._h=innerHeight;this.renderer.setSize(innerWidth,innerHeight);this.camera.aspect=innerWidth/innerHeight;this.camera.updateProjectionMatrix()}
   const inWater=this.B[this.get(P.x,P.y-1.2,P.z)]?.liquid,headWater=this.get(P.x,P.y,P.z)===10,inLava=this.get(P.x,P.y-1.2,P.z)===37;
   // move
