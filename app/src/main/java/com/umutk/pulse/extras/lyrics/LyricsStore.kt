@@ -57,6 +57,18 @@ class LyricsStore(ctx: Context) {
         return null
     }
 
+    /**
+     * Once: the copies kept in the app with no song linked to them go. Those were saved by themselves after a search (YouTube streams among them, which must not
+     * stay on the phone); lyrics saved by hand for a song keep their link and stay. A song on the phone finds its lyrics again when it is played.
+     */
+    fun purgeUnlinkedOnce(c: Context) {
+        val p = c.getSharedPreferences("lyrics_store", Context.MODE_PRIVATE)
+        if (p.getBoolean("purged_streams", false)) return
+        val linked = runCatching { JSONObject(links.readText()).let { m -> m.keys().asSequence().map { m.optString(it) }.toSet() } }.getOrDefault(emptySet())
+        (dir.listFiles { f -> f.name.endsWith(".json") && f.name != "links.json" } ?: emptyArray()).forEach { f -> if (f.name !in linked) f.delete() }
+        p.edit().putBoolean("purged_streams", true).apply()
+    }
+
     fun delete(r: LyricsRecord, audioPath: String?) {
         File(dir, name(r)).delete()
         if (audioPath != null) runCatching {

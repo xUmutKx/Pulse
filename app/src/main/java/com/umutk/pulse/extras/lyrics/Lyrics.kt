@@ -52,6 +52,7 @@ object Lyrics {
     private suspend fun forTrackFresh(ctx: Context, title: String, artist: String, album: String?, durationMs: Long, localPath: String?): LyricsResult? =
         withContext(Dispatchers.IO) {
             val app = ctx.applicationContext
+            runCatching { LyricsStore(app).purgeUnlinkedOnce(app) }
             // the phone first: the tag, a lyrics file named like the song, then any lyrics file that carries the song's title; the net comes after
             val local = localPath?.let { readEdit(app, it) } ?: (localPath?.let { readEmbedded(it) }) ?: readSidecar(localPath.orEmpty(), title) ?: LyricsStore(app).load(localPath, artist, title)?.let { r -> toResult(r, "saved") }
             if (local != null) {
