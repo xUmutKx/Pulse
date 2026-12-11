@@ -1169,12 +1169,9 @@ class LauncherViewModel(
     // The apps search matches: the drawer's and the unlocked private
     // space's, plus the hidden ones when the user wants them found.
     fun searchableApps(): List<LaunchableApp> {
-        val games = com.supernova.launcher.PulseBridge.games
-        // the games Game Hub holds are out of the drawer, but search still finds them
-        val gameApps = if (games.isEmpty() || state.value.prefs.searchHiddenApps) emptyList()
-        else withOverrides(state.value.apps.filter { !it.privateSpace && it.packageName in games && hiddenKey(it) !in state.value.prefs.hiddenApps })
+        // an app hidden (by hand, or a game Game Hub holds) is hidden from search too (asked by the owner); "Search hidden apps" brings them back
         val noSearch = com.supernova.launcher.data.SearchHide.keys(getApplication<Application>())
-        val all = (if (state.value.prefs.searchHiddenApps) appsForPicking() else visibleApps()) + gameApps + privateApps()
+        val all = (if (state.value.prefs.searchHiddenApps) appsForPicking() else visibleApps()) + privateApps()
         return if (noSearch.isEmpty()) all else all.filterNot { hiddenKey(it) in noSearch }
     }
 

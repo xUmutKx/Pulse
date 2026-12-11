@@ -255,6 +255,13 @@ object LauncherPrefs {
 
     private fun list(s: String?) = s.orEmpty().split(',').filter { it.isNotBlank() }
 
+    /** The apps hidden in the launcher, read straight from its file: other places that list apps (the keyboard's app panel, search) leave them out too. */
+    fun hiddenNow(c: Context): Set<String> = runCatching {
+        val p = Properties(); val f = file(c)
+        if (f.exists()) f.inputStream().use { p.load(it) } else return@runCatching c.getSharedPreferences("launcher", Context.MODE_PRIVATE).getString("hidden", "").orEmpty().split(',').filter { it.isNotBlank() }.toSet()
+        list(p.getProperty("hidden")).toSet()
+    }.getOrDefault(emptySet())
+
     fun load(c: Context) {
         val p = Properties()
         // the file is read on every load: nothing is cached between processes

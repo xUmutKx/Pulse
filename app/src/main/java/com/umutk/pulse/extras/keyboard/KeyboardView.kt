@@ -3388,6 +3388,8 @@ private fun AppsPanel(th: KbTheme, st: KbState, keyH: androidx.compose.ui.unit.D
         val pm = ctx.packageManager
         runCatching { pm.queryIntentActivities(android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER), 0) }.getOrDefault(emptyList())
             .map { it.loadLabel(pm).toString() to it.activityInfo }.distinctBy { it.second.packageName + "/" + it.second.name }.sortedBy { it.first.lowercase() }
+            // an app hidden in the launcher stays hidden here too
+            .let { l -> val hid = com.umutk.pulse.extras.launcher.LauncherPrefs.hiddenNow(ctx); if (hid.isEmpty()) l else l.filter { it.second.packageName !in hid } }
     }
     val q = st.appsQuery.trim()
     val shown = if (q.isEmpty()) apps else apps.filter { it.first.contains(q, true) }

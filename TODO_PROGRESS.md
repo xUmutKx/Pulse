@@ -38,7 +38,7 @@ Rule from the user: no build until the work is done. Then one build after VoxelC
 - [~] App drawer and moving apps inside folders do not work (drag code looks right; needs the device)
 - [x] Win11: settings open as windows; Delete; no drag bin; no shrink on right-click; Properties last; Fluent desktop icons
 - [x] Supernova: no "+ Add to home" row; hold Remove → uninstall
-- [ ] Hiding also hides from search
+- [x] Hiding also hides from search (Supernova search, Game Hub games, keyboard app panel)
 - [ ] Samsung-style round icon frame as the default
 - [ ] Every Win11 window see-through with x - □ (other looks too)
 
