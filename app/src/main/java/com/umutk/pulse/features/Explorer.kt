@@ -98,6 +98,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.key
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.boundsInRoot
@@ -1358,7 +1360,9 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                 SelSquare(T.text, { arcDelete() }) { ExIcon("delete", T.text, 24.dp) }
             }
         }
-        PCard(Modifier.then(if (arcSel.isNotEmpty()) Modifier.zIndex(1f).graphicsLayer { translationY = exScroll.value.toFloat() } else Modifier).sizeDrag(ctx) { sizing = it }.sizeOverlay(sizing, T.panel, Look.accent)) {
+        // the path bar stays at the top while the list scrolls under it (it used to scroll away with the files); its own place in the list is read before the shift
+        var pathTop by remember { mutableStateOf(0f) }
+        PCard(Modifier.onPlaced { pathTop = it.positionInParent().y }.zIndex(1f).graphicsLayer { translationY = (exScroll.value - pathTop).coerceAtLeast(0f) }.sizeDrag(ctx) { sizing = it }.sizeOverlay(sizing, T.panel, Look.accent)) {
             if (arcFile != null && arcSel.isNotEmpty()) arcBar() else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 if (dir != top || arcFile != null) Box(Modifier.clickable { if (arcFile != null) { if (arcCwd.isEmpty()) arcFile = null else arcCwd = arcCwd.trimEnd('/').substringBeforeLast('/', "").let { if (it.isEmpty()) "" else "$it/" } } else go((dir.parentFile ?: top).path) }) { PIcon("chevron", T.text, 22.dp, Modifier.rotate(180f)) }
                 val cur = buildList<Triple<String, String, () -> Unit>> {
@@ -1378,7 +1382,18 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                 val hold = remember { arrayOf(listOf<Triple<String, String, () -> Unit>>()) }
                 val trail = if (hold[0].size >= cur.size && cur.indices.all { hold[0][it].first == cur[it].first }) hold[0] else cur
                 hold[0] = trail
-                ExCrumbs(trail.map { it.second to it.third }, cur.lastIndex, Modifier.weight(1f).padding(horizontal = 4.dp))
+                // the whole path as text: a hold on a segment copies the path up to it, the copy button the folder on screen (inside an archive: the archive and the folder in it)
+                fun pathOf(key: String): String = when {
+                    key.startsWith("d:") -> key.removePrefix("d:").ifEmpty { "/" }
+                    key.startsWith("a:") -> key.removePrefix("a:")
+                    else -> (arcFile?.path ?: "") + "/" + key.removePrefix("c:").trimEnd('/')
+                }
+                val copyPath: (String) -> Unit = { t ->
+                    exCopy(ctx, t)
+                    note = tr("Path copied", "Yol kopyalandı")
+                }
+                ExCrumbs(trail.map { it.second to it.third }, cur.lastIndex, Modifier.weight(1f).padding(horizontal = 4.dp), trail.map { pathOf(it.first) }, copyPath)
+                ExAct("copy", T.sub, size = 20.dp) { copyPath(pathOf(cur.last().first)) }
                 if (!standalone) {
                     Box {
                         ExAct(listOf("sortName", "sortSize", "sortDate")[sort / 2], if (here in folderSort) Look.accent else T.sub, if (sort % 2 == 1) 180f else 0f) { sortMenu = true }
@@ -2281,9 +2296,10 @@ private fun Modifier.sizeOverlay(on: Boolean, bg: Color, fill: Color): Modifier 
     drawRect(fill, androidx.compose.ui.geometry.Offset(x - 2.dp.toPx(), 0f), androidx.compose.ui.geometry.Size(4.dp.toPx(), size.height))
 }
 
-/** The path as clickable segments with chevrons between; it scrolls sideways and stays at the end. */
+/** The path as clickable segments with chevrons between; it scrolls sideways and stays at the end. A hold on a segment copies its full path. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ExCrumbs(segs: List<Pair<String, () -> Unit>>, curIdx: Int, modifier: Modifier) {
+private fun ExCrumbs(segs: List<Pair<String, () -> Unit>>, curIdx: Int, modifier: Modifier, paths: List<String> = emptyList(), onCopy: (String) -> Unit = {}) {
     val sc = rememberScrollState()
     LaunchedEffect(segs.map { it.first }, curIdx) { snapshotFlow { sc.maxValue }.collect { sc.scrollTo(it) } }
     // the folder on screen is light grey, the other segments dark grey; never white (dark looks: both greys sit on the light side, AMOLED included)
@@ -2295,7 +2311,7 @@ private fun ExCrumbs(segs: List<Pair<String, () -> Unit>>, curIdx: Int, modifier
         segs.forEachIndexed { i, (n, act) ->
             // chevron pointing right between two segments (the down chevron turned a quarter back)
             if (i > 0) PIcon("chevron", othC, 14.dp, Modifier.rotate(-90f))
-            Box(Modifier.padding(end = 2.dp).clip(RoundedCornerShape(6.dp)).clickable(onClick = act).padding(horizontal = 6.dp, vertical = 5.dp)) {
+            Box(Modifier.padding(end = 2.dp).clip(RoundedCornerShape(6.dp)).combinedClickable(onLongClick = paths.getOrNull(i)?.let { p -> { onCopy(p) } }, onClick = act).padding(horizontal = 6.dp, vertical = 5.dp)) {
                 Text(n, color = if (i == curIdx) curC else othC, fontSize = 14.sp, fontWeight = if (i == curIdx) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1)
             }
         }

@@ -46,6 +46,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import kotlin.math.roundToInt
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -183,11 +185,35 @@ class OfPdf(private val file: File) {
                 val pg = pd.getPage(i)
                 if (pg.rotation != 0) return@runCatching false
                 val box = pg.cropBox ?: pg.mediaBox; val W = box.width; val H = box.height
+                // printed text that was edited: taken out of the page itself, the new words written in its place, font, size and colour (the patch is the fallback)
+                val edits = here.filter { it.kind == 3 && it.orig.isNotEmpty() && it.pts.size >= 2 }
+                val cuts = runCatching {
+                    PdfTextEdit.cut(pd, pg, edits.map { a -> PdfTextEdit.Edit(floatArrayOf(minOf(a.pts[0].x, a.pts[1].x), minOf(a.pts[0].y, a.pts[1].y), maxOf(a.pts[0].x, a.pts[1].x), maxOf(a.pts[0].y, a.pts[1].y)), a.text) }) { width(it, 1f) }
+                }.getOrNull() ?: edits.map { null }
+                val cutOf = HashMap<PAnn, PdfTextEdit.Cut>(); edits.forEachIndexed { k, a -> cuts.getOrNull(k)?.let { cutOf[a] = it } }
                 val cs = com.tom_roush.pdfbox.pdmodel.PDPageContentStream(pd, pg, com.tom_roush.pdfbox.pdmodel.PDPageContentStream.AppendMode.APPEND, true, true)
                 try {
                     fun rgb(c: Int) = floatArrayOf((c shr 16 and 255) / 255f, (c shr 8 and 255) / 255f, (c and 255) / 255f)
                     for (a in here) {
                         val col = rgb(a.color)
+                        val cut = cutOf[a]
+                        if (cut != null) {
+                            if (a.text.isNotBlank()) {
+                                val c = rgb(cut.rgb); cs.setNonStrokingColor(c[0], c[1], c[2])
+                                cs.beginText(); cs.setTextMatrix(cut.tm)
+                                a.text.split('\n').forEachIndexed { k, l ->
+                                    if (k > 0) cs.newLineAtOffset(0f, -1.2f)
+                                    if (l.isEmpty()) return@forEachIndexed
+                                    if (cut.own) { cs.setFont(cut.font, 1f); cs.showText(l); return@forEachIndexed }
+                                    var f0: com.tom_roush.pdfbox.pdmodel.font.PDFont? = null; val run = StringBuilder()
+                                    fun flush() { val f = f0; if (f != null && run.isNotEmpty()) { cs.setFont(f, 1f); cs.showText(run.toString()) }; run.setLength(0) }
+                                    for (ch in chars(l)) { val f = fontFor(ch) ?: continue; if (f !== f0) { flush(); f0 = f }; run.append(ch) }
+                                    flush()
+                                }
+                                cs.endText()
+                            }
+                            continue
+                        }
                         if (a.kind >= 2) {
                             val lines = a.text.split('\n'); val n = lines.size
                             var size = W * .03f; var left: Float; var base: Float
@@ -418,13 +444,14 @@ private fun pageColors(b: Bitmap, x0: Float, y0: Float, x1: Float, y1: Float): P
 }
 
 /** One mark on a page; points are 0..1 of the page width / height. kind 0 pen, 1 highlighter, 2 text, 3 text on a white patch (edit text). */
-class PAnn(val page: Int, val kind: Int, val pts: List<Offset>, val color: Int, val text: String = "", val bg: Int = 0, val size: Float = 1f)
+/** [orig]: for text taken from the page, the words that were printed there (saving then rewrites the page's own text instead of covering it). */
+class PAnn(val page: Int, val kind: Int, val pts: List<Offset>, val color: Int, val text: String = "", val bg: Int = 0, val size: Float = 1f, val orig: String = "")
 
 /** The thickness of the pen and the highlighter (1 is the old line), set in the pen's panel. */
 object PdfPen { var size by androidx.compose.runtime.mutableFloatStateOf(1f) }
 
 /** Box of a text mark in pixels (kind 3 paints it white first, hiding the original text under it). */
-private fun annBounds(a: PAnn, w: Float, h: Float, pt: android.graphics.Paint): android.graphics.RectF {
+internal fun annBounds(a: PAnn, w: Float, h: Float, pt: android.graphics.Paint): android.graphics.RectF {
     pt.textSize = w * .03f
     if (a.pts.size >= 2) { // a dragged cover box: the two corners, in any order
         val (p, q) = a.pts[0] to a.pts[1]
@@ -502,6 +529,19 @@ fun OfPdfScreen(doc: OfDoc, theme: OfTheme) {
     var textAt by remember { mutableStateOf<Triple<Int, Float, Float>?>(null) }; var editing by remember { mutableStateOf<PAnn?>(null) }; var textVal by remember { mutableStateOf("") }
     var jump by remember { mutableStateOf(false) }; var jumpText by remember { mutableStateOf("") }
     var sel by remember { mutableStateOf<PSel?>(null) }
+    // the S Pen's round menu (where it opened, in the pages' frame), the floating button's settings, the place of the page whose text is edited in place
+    LaunchedEffect(Unit) { OfPen.load(ctx) }
+    var wheelAt by remember { mutableStateOf<Offset?>(null) }; var penSetup by remember { mutableStateOf(false) }
+    var paneOrigin by remember { mutableStateOf(Offset.Zero) }
+    var inlineBox by remember { mutableStateOf<Pair<Offset, androidx.compose.ui.unit.IntSize>?>(null) }
+    fun commitText() {
+        val (pg, x, y) = textAt ?: return
+        val old = editing; val fresh = old != null && old.pts.size >= 2 && old !in anns; if (old != null) anns.remove(old)
+        if (textVal.isNotBlank() || fresh) anns.add(PAnn(pg, if (tool == 4 || old?.kind == 3) 3 else 2, if (old != null) old.pts else listOf(Offset(x, y)), old?.color ?: cols[ci], textVal, old?.bg ?: 0, orig = old?.orig ?: ""))
+        if (textVal.isNotBlank() || old != null) doc.dirty = true; textAt = null; editing = null; inlineBox = null
+    }
+    // printed text taken from the page is edited in place on the page; added text keeps its dialog
+    val inlineEdit = editing?.let { it.kind == 3 && it.pts.size >= 2 } == true
     // search: every page is read in turn off the main thread, the hits come in as they are found
     var findOn by remember { mutableStateOf(false) }; var query by remember { mutableStateOf("") }
     val hits = remember { mutableStateListOf<PHit>() }
@@ -593,7 +633,10 @@ fun OfPdfScreen(doc: OfDoc, theme: OfTheme) {
         OAct(tr("Highlight", "Vurgu"), "Edit", Icons.Outlined.BorderColor, on = tool == 2, cap = tr("Mark up", "İşaretle")) { tool = if (tool == 2) 0 else 2; if (tool == 2 && ci == 0) ci = 4 },
         OAct(tr("Add text", "Yazı ekle"), "Edit", Icons.Outlined.TextFields, on = tool == 3, cap = tr("Text", "Yazı")) { tool = if (tool == 3) 0 else 3 },
         OAct(tr("Edit text", "Metni düzenle"), "Edit", Icons.Outlined.EditNote, on = tool == 4, cap = tr("Text", "Yazı")) { tool = if (tool == 4) 0 else 4; if (tool == 4) ci = 0 },
+        OAct(tr("Eraser", "Silgi"), "Edit", Icons.Outlined.AutoFixNormal, on = tool == 6, cap = tr("Mark up", "İşaretle")) { tool = if (tool == 6) 0 else 6 },
         OAct(tr("Colour", "Renk"), "Edit", Icons.Outlined.Palette, cap = tr("Colour", "Renk")) { ci = (ci + 1) % cols.size },
+        OAct(tr("Floating button", "Yüzen düğme"), "View", Icons.Outlined.Adjust, on = OfPen.barOn, cap = tr("Pen", "Kalem")) { OfPen.barOn = !OfPen.barOn; OfPen.barTucked = false; OfPen.save(ctx) },
+        OAct(tr("Pen settings", "Kalem ayarları"), "View", Icons.Outlined.Tune, cap = tr("Pen", "Kalem")) { penSetup = true },
         OAct(tr("Select text", "Metin seç"), "Edit", Icons.Outlined.Create, on = tool == 5, cap = tr("Text", "Yazı")) { tool = if (tool == 5) 0 else 5 },
         OAct(tr("Copy text", "Metni kopyala"), "Edit", Icons.Outlined.ContentCopy, enabled = sel != null, cap = tr("Text", "Yazı")) { copySel() },
         OAct(tr("Undo", "Geri al"), "Edit", Icons.Outlined.Undo, enabled = anns.isNotEmpty(), cap = tr("Edit", "Düzenle")) { anns.removeAt(anns.size - 1) },
@@ -619,6 +662,24 @@ fun OfPdfScreen(doc: OfDoc, theme: OfTheme) {
             }) { msg -> if (!msg.startsWith("Save failed")) doc.dirty = false; Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show() }
         },
         OAct(tr("Close", "Kapat"), "File", Icons.Outlined.Close) { doc.close() },
+    )
+    // the quick actions of the S Pen's round menu and of the floating button (stable ids: the button keeps the ones chosen)
+    val penActs = listOf(
+        PenAct("pen", tr("Pen", "Kalem"), "edit", on = tool == 1) { tool = if (tool == 1) 0 else 1 },
+        PenAct("hl", tr("Highlight", "Vurgu"), "paint_brush", on = tool == 2) { tool = if (tool == 2) 0 else 2; if (tool == 2 && ci == 0) ci = 4 },
+        PenAct("eraser", tr("Eraser", "Silgi"), "paint_eraser", on = tool == 6) { tool = if (tool == 6) 0 else 6 },
+        PenAct("edit", tr("Edit text", "Metni düzenle"), "rename", on = tool == 4) { tool = if (tool == 4) 0 else 4; if (tool == 4) ci = 0 },
+        PenAct("text", tr("Add text", "Yazı ekle"), "notes", on = tool == 3) { tool = if (tool == 3) 0 else 3 },
+        PenAct("select", tr("Select text", "Metin seç"), "selectAll", on = tool == 5) { tool = if (tool == 5) 0 else 5 },
+        PenAct("color", tr("Colour", "Renk"), "palette") { ci = (ci + 1) % cols.size },
+        PenAct("undo", tr("Undo", "Geri al"), "undo", enabled = anns.isNotEmpty()) { anns.removeAt(anns.size - 1) },
+        PenAct("find", tr("Find", "Bul"), "search", on = findOn) { findOn = !findOn },
+        PenAct("zoomin", tr("Zoom in", "Yakınlaştır"), "zoomIn") { zoom = (zoom * 1.25f).coerceAtMost(4f) },
+        PenAct("fit", tr("Fit width", "Genişliğe sığdır"), "fullscreen") { zoom = .94f },
+        PenAct("prev", tr("Previous", "Önceki"), "up", enabled = here > 0) { goto(here - 1) },
+        PenAct("next", tr("Next", "Sonraki"), "down", enabled = here < p.count - 1) { goto(here + 1) },
+        PenAct("dark", tr("Dark pages", "Koyu sayfalar"), "light", on = OfficePrefs.darkPdf) { OfficePrefs.setDarkPdf(ctx, !OfficePrefs.darkPdf) },
+        PenAct("save", tr("Save a copy", "Kopya kaydet"), "save") { acts.firstOrNull { it.png == "copy" && it.group == "File" }?.click?.invoke() },
     )
     // the picture-in-picture window takes the shape of the page being read, so only the page shows in it (no white bands)
     val firstVis = list.firstVisibleItemIndex
@@ -663,7 +724,7 @@ fun OfPdfScreen(doc: OfDoc, theme: OfTheme) {
             Icon(Icons.Outlined.Close, null, Modifier.size(32.dp).clickable { findOn = false }.padding(4.dp), theme.pal.ink)
         }
         // behind the pages: pure black in the AMOLED look (as the other office apps) and with dark pages, the look's own canvas otherwise (it was see-through)
-        Box(Modifier.weight(1f).fillMaxWidth().background(if (OfficePrefs.darkPdf || theme.rid == "amoled") Color.Black else theme.pal.canvas).ofEdgeDoubleTap { d -> goto(list.firstVisibleItemIndex + d) }.ofPinchAt { f, c ->
+        Box(Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { paneOrigin = it.positionInRoot() }.background(if (OfficePrefs.darkPdf || theme.rid == "amoled") Color.Black else theme.pal.canvas).ofEdgeDoubleTap { d -> goto(list.firstVisibleItemIndex + d) }.ofPinchAt { f, c ->
             scope.launch {
                 zoomMutex.withLock {
                     val oldZoom = zoom
@@ -721,7 +782,9 @@ fun OfPdfScreen(doc: OfDoc, theme: OfTheme) {
                     items(p.count) { i -> Box(Modifier.width(widthDp * zoom)) { PdfPage(p, i, pagePx, anns.filter { it.page == i }, tool, cols[ci],
                         { a -> anns.add(a); doc.dirty = true }, { x, y, hit -> editing = hit; textVal = hit?.text ?: ""; textAt = Triple(i, x, y) },
                         sel?.takeIf { it.page == i }, { s -> sel = s },
-                        if (findOn) hits.withIndex().filter { it.value.page == i }.map { it.value to (it.index == curHit) } else emptyList())
+                        if (findOn) hits.withIndex().filter { it.value.page == i }.map { it.value to (it.index == curHit) } else emptyList(),
+                        onErase = { a -> anns.remove(a); doc.dirty = true }, onPenMenu = { at -> wheelAt = at - paneOrigin },
+                        onPlaced = if (inlineEdit && textAt?.first == i) { o, sz -> inlineBox = o to sz } else null)
                         // every page says which it is, at its lower right: page / pages
                         // half the old size and see-through, so it does not cover the page
                         Text("${i + 1} / ${p.count}", color = Color.White.copy(alpha = .75f), fontSize = 5.5.sp, lineHeight = 7.sp, modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp).alpha(.7f)
@@ -752,18 +815,20 @@ fun OfPdfScreen(doc: OfDoc, theme: OfTheme) {
                         .background(Color.White.copy(alpha = if (dragging) 1f else .8f)).border(.5.dp, Color.Black.copy(alpha = .25f), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)))
                 }
             }
+            // printed text edited in place, on the page itself (Canva-like), with a small bar to keep or drop the change
+            if (inlineEdit) inlineBox?.let { (o, sz) -> editing?.let { e -> PdfInlineText(theme, e, o - paneOrigin, sz, textVal, { textVal = it }, { commitText() }, { textAt = null; editing = null; inlineBox = null }) } }
+            if (OfPen.barOn) PenFloat(theme, penActs) { penSetup = true }
+            wheelAt?.let { at -> PenWheel(theme, at, penActs.filter { it.id in setOf("pen", "hl", "eraser", "edit", "text", "color", "undo", "select") }) { wheelAt = null } }
         }
       }
     } }
-    if (!inPip) textAt?.let { (pg, x, y) ->
+    if (!inPip && !inlineEdit) textAt?.let { (pg, x, y) ->
         WinAlert(onDismissRequest = { textAt = null }, title = { Text(if (tool == 4 || editing != null) tr("Edit text", "Metni düzenle") else tr("Add text", "Yazı ekle")) },
             text = { PField(textVal, { textVal = it }, "") },
-            confirmButton = { TextButton({
-                val old = editing; val fresh = old != null && old.pts.size >= 2 && old !in anns; if (old != null) anns.remove(old)
-                if (textVal.isNotBlank() || fresh) anns.add(PAnn(pg, if (tool == 4 || old?.kind == 3) 3 else 2, if (old != null) old.pts else listOf(Offset(x, y)), old?.color ?: cols[ci], textVal, old?.bg ?: 0))
-                if (textVal.isNotBlank() || old != null) doc.dirty = true; textAt = null; editing = null }) { Text("OK") } },
+            confirmButton = { TextButton({ commitText() }) { Text("OK") } },
             dismissButton = { TextButton({ textAt = null; editing = null }) { Text(tr("Cancel", "İptal")) } })
     }
+    if (penSetup) PenCustomize(theme, penActs) { penSetup = false }
     if (jump) WinAlert(onDismissRequest = { jump = false }, title = { Text(tr("Go to page", "Sayfaya git") + " (1-${p.count})") },
         text = { PField(jumpText, { jumpText = it.filter(Char::isDigit).take(6) }, "1-${p.count}") },
         confirmButton = { TextButton({ jump = false; jumpText.toIntOrNull()?.let { n -> scope.launch { list.scrollToItem((n - 1).coerceIn(0, p.count - 1)) } } }) { Text("OK") } },
@@ -771,7 +836,8 @@ fun OfPdfScreen(doc: OfDoc, theme: OfTheme) {
 }
 
 @Composable
-private fun PdfPage(p: OfPdf, i: Int, px: Int, anns: List<PAnn>, tool: Int, color: Int, onAdd: (PAnn) -> Unit, onText: (Float, Float, PAnn?) -> Unit, sel: PSel?, onSel: (PSel?) -> Unit, found: List<Pair<PHit, Boolean>> = emptyList()) {
+private fun PdfPage(p: OfPdf, i: Int, px: Int, anns: List<PAnn>, tool: Int, color: Int, onAdd: (PAnn) -> Unit, onText: (Float, Float, PAnn?) -> Unit, sel: PSel?, onSel: (PSel?) -> Unit, found: List<Pair<PHit, Boolean>> = emptyList(),
+                    onErase: (PAnn) -> Unit = {}, onPenMenu: (Offset) -> Unit = {}, onPlaced: ((Offset, androidx.compose.ui.unit.IntSize) -> Unit)? = null) {
     val pdfScope = androidx.compose.runtime.rememberCoroutineScope()
     val dark = OfficePrefs.darkPdf
     // a page drawn before shows at once (from memory); a new width keeps the old picture until the sharper one is ready
@@ -789,7 +855,18 @@ private fun PdfPage(p: OfPdf, i: Int, px: Int, anns: List<PAnn>, tool: Int, colo
     val appCtx = LocalContext.current.applicationContext
     val words by produceState<List<PWord>>(emptyList(), i) { value = withContext(Dispatchers.IO) { p.words(i, appCtx) } }
     var selStart by remember(i) { mutableStateOf(-1) }
-    Box(Modifier.fillMaxWidth()) {
+    // the S Pen: read before the page's tools, so a finger keeps scrolling while the pen writes, rubs out or opens the round menu
+    val annsNow by rememberUpdatedState(anns); val addNow by rememberUpdatedState(onAdd); val eraseNow by rememberUpdatedState(onErase); val menuNow by rememberUpdatedState(onPenMenu)
+    var origin by remember { mutableStateOf(Offset.Zero) }; var pageSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    val reach = with(LocalDensity.current) { 10.dp.toPx() }
+    LaunchedEffect(onPlaced != null) { if (pageSize.width > 0) onPlaced?.invoke(origin, pageSize) }
+    fun eraseAt(o: Offset) {
+        val w = pageSize.width.toFloat(); val h = pageSize.height.toFloat(); if (w <= 0f || h <= 0f) return
+        annsNow.lastOrNull { annHit(it, o, w, h, paint, reach) }?.let(eraseNow)
+    }
+    Box(Modifier.fillMaxWidth().onGloballyPositioned { origin = it.positionInRoot(); pageSize = it.size; onPlaced?.invoke(origin, it.size) }
+        .ofStylus(i, { toolNow }, { pts, kind -> cur = pts?.let { PAnn(i, kind, it, colNow, size = PdfPen.size) } },
+            { pts, kind -> addNow(PAnn(i, kind, pts, colNow, size = PdfPen.size)) }, { o -> eraseAt(o) }, { o -> menuNow(origin + o) })) {
         if (b != null) Image(b, null, Modifier.fillMaxWidth().background(bg), contentScale = ContentScale.FillWidth)
         else Box(Modifier.fillMaxWidth().aspectRatio(.707f).background(bg), contentAlignment = Alignment.Center) { Text("${i + 1}", color = Color.Gray) }
         if (anns.isNotEmpty() || tool != 0 || cur != null || found.isNotEmpty() || sel != null) Canvas(Modifier.matchParentSize()
@@ -820,13 +897,15 @@ private fun PdfPage(p: OfPdf, i: Int, px: Int, anns: List<PAnn>, tool: Int, colo
                                 val line = seg.joinToString(" ") { it.text }
                                 pdfScope.launch {
                                     val (bgc, ink) = withContext(Dispatchers.IO) { runCatching { p.render(i, px) }.getOrNull()?.let { pageColors(it, x0, y0, x1, y1) } } ?: (0xFFFFFFFF.toInt() to 0xFF000000.toInt())
-                                    onText(x0, y0, PAnn(i, 3, listOf(Offset(x0, y0), Offset(x1, y1)), ink, line, bgc))
+                                    onText(x0, y0, PAnn(i, 3, listOf(Offset(x0, y0), Offset(x1, y1)), ink, line, bgc, orig = line))
                                 }
                             }
                             else { val hit = anns.lastOrNull { it.kind >= 2 && annBounds(it, size.width.toFloat(), size.height.toFloat(), paint).contains(a.x * size.width, a.y * size.height) }
                                 onText(a.x, a.y, hit) }
                         }
                     }, onDragCancel = { cur = null })
+                else if (tool == 6) detectDragGestures(onDragStart = { o -> eraseAt(Offset(o.x / size.width, o.y / size.height)) },
+                    onDrag = { ch, _ -> ch.consume(); eraseAt(Offset(ch.position.x / size.width, ch.position.y / size.height)) })
                 else if (tool == 5) detectDragGestures(
                     onDragStart = { o -> val k = wordAt(words, o.x / size.width, o.y / size.height); selStart = k; onSel(if (k >= 0) PSel(i, k, k) else null) },
                     onDrag = { ch, _ -> val k = wordAt(words, ch.position.x / size.width, ch.position.y / size.height); if (k >= 0 && selStart >= 0) onSel(PSel(i, selStart, k)) },

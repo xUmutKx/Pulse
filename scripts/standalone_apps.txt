@@ -30,6 +30,7 @@ localsend|LocalSendLauncher|Pulse LocalSend|Pulse-LocalSend|app/src/main/java/co
 palette|PaletteLauncher|Pulse Palette|Pulse-Palette|app/src/main/java/com/umutk/pulse/extras/palette
 gamehub|GameHubLauncher|Pulse Game Hub|Pulse-GameHub|app/src/main/java/com/umutk/pulse/extras/gamehub
 health|HealthLauncher|Pulse Health|Pulse-Health|app/src/main/java/com/umutk/pulse/health
+panels|PanelsLauncher|Pulse Panels|Pulse-Panels|app/src/main/java/com/umutk/pulse/extras/panels
 blackout|BlackOutLauncher|Pulse BlackOut|Pulse-BlackOut|app/src/main/java/com/umutk/pulse/extras/blackout
 launcher|PulseLauncherIcon|Pulse Launcher|Pulse-Launcher|app/src/main/java/com/umutk/pulse/extras/launcher
 core|IconDefault|Pulse Core|Pulse-Core|app/src/main/java/com/umutk/pulse/*.kt

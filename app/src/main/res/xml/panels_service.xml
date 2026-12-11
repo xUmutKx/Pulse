@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Panels (extras/panels/PanelsService.kt): the handles and the gesture bar are its own windows; it reads which app is in front (to hide where asked and
+     for the recent apps), whether the keyboard is up, the recents key, and takes a picture of the app in front for its card in the recent apps. -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowsChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagRetrieveInteractiveWindows|flagRequestFilterKeyEvents"
+    android:notificationTimeout="150"
+    android:canRetrieveWindowContent="true"
+    android:canRequestFilterKeyEvents="true"
+    android:canTakeScreenshot="true"
+    android:description="@string/panels_service_desc" />

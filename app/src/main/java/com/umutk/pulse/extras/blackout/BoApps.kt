@@ -84,6 +84,18 @@ fun AppIcon(pkg: String, size: Int = 40) {
 /** Shows the floating bar for [target] ("*" = the app in front). False when accessibility is off, so the user is told instead of nothing happening. */
 fun openColourBar(ctx: Context, target: String): Boolean {
     val svc = AppWatch.live
+    if (svc == null && AppWatch.quiet(ctx)) {
+        // root / Shizuku / the adb grant switches the service on; the bar opens as soon as it is connected
+        val app = ctx.applicationContext
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
+        Thread {
+            AppWatch.ensure(app)
+            var n = 0
+            while (AppWatch.live == null && n++ < 40) Thread.sleep(100)
+            main.post { AppWatch.live?.openBar(target) ?: Toast.makeText(app, tr("BlackOut could not start its colour picker", "BlackOut renk seçicisini başlatamadı"), Toast.LENGTH_SHORT).show() }
+        }.start()
+        return true
+    }
     if (svc == null) {
         Toast.makeText(ctx, tr("Turn on BlackOut in Accessibility first", "Önce Erişilebilirlik'te BlackOut'u açın"), Toast.LENGTH_LONG).show()
         com.umutk.pulse.features.A11yRepair.enableOrOpen(ctx, "com.umutk.pulse.extras.blackout.AppWatch")
@@ -277,7 +289,7 @@ fun AllColorsCard(app: AppRow, mode: Privilege.Mode) {
             Text(tr("All colours", "Tüm renkler"), color = T.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
             PIcon("chevron", T.sub, 22.dp, Modifier.rotate(if (open) 180f else 0f))
         }
-        if (canOv) BoText(tr("Tap a colour in the list, then tap a colour below to turn it into that. Needs BlackOut in Settings > Accessibility.", "Listeden bir renge dokunun, sonra aşağıdan bir renge dokunarak ona çevirin. Ayarlar > Erişilebilirlik'te BlackOut gerekir."), 12)
+        if (canOv && mode == Privilege.Mode.None && !AppWatch.enabled(LocalContext.current)) BoText(tr("Needs BlackOut in Settings > Accessibility, or root.", "Ayarlar > Erişilebilirlik'te BlackOut ya da root gerekir."), 12)
         else if (open) BoText(tr("This app is not overlayable on this phone, so its colours cannot be changed with overlays. Use the LSPosed route: turn BlackOut on in LSPosed and tick this app in its scope.", "Bu uygulama bu telefonda kaplanamaz; renkleri kaplamalarla değişmez. LSPosed yolunu kullanın: LSPosed'da BlackOut'u açın ve bu uygulamayı kapsamda işaretleyin."), 12)
         if (open && canOv) SwapRows(sp, app.pkg, pickedFrom, { pickedFrom = it }) { msg = it }
         if (open && canOv) BoButtons {

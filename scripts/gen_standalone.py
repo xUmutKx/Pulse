@@ -12,7 +12,7 @@ SRC = {"files": J + "features/Explorer*.kt," + J + "files," + J + "FilesActivity
        "clock": J + "extras/lucid", "ebook": J + "extras/ebook", "browser": J + "extras/browser", "office": J + "Office*.kt", "music": J + "extras/music",
        "video": J + "extras/video", "whitenoise": J + "extras/whitenoise", "voice": J + "extras/voice", "notes": J + "extras/notes", "weather": J + "extras/weather",
        "ai": J + "extras/ai", "messages": J + "extras/messages", "screenrec": J + "extras/screenrec", "keyboard": J + "extras/keyboard", "palette": J + "extras/palette",
-       "blackout": J + "extras/blackout", "island": J + "extras/island", "notifhist": J + "extras/notifhist", "gamehub": J + "extras/gamehub", "health": J + "health",
+       "blackout": J + "extras/blackout", "panels": J + "extras/panels", "island": J + "extras/island", "notifhist": J + "extras/notifhist", "gamehub": J + "extras/gamehub", "health": J + "health",
        "ytx": J + "extras/ytx", "localsend": J + "extras/localsend", "tempmail": J + "extras/tempmail", "extrastore": J + "extras/store",
        "launcher": J + "extras/launcher", "core": J + "*.kt"}
 NAMES = {"ytx": "YTXTube", "ebook": "Pulse Books", "extrastore": "Pulse Store", "notifhist": "Pulse Notification history", "screenrec": "Pulse Screen recorder",
@@ -26,7 +26,7 @@ SHORT = {"files": "Pulse Files", "calendar": "Calendar", "contacts": "Contacts",
          "browser": "Browser", "office": "Pulse Office", "code": "Pulse Code", "terminal": "Terminal", "calculator": "Calculator", "clock": "Pulse Clock",
          "ebook": "Pulse Books", "tempmail": "TempMail", "keyboard": "Keyboard", "ai": "Pulse AI", "weather": "Weather", "messages": "Messages",
          "screenrec": "Screen Rec", "notifhist": "Notif. log", "extrastore": "Pulse Store", "localsend": "LocalSend", "palette": "Palette", "gamehub": "Game Hub",
-         "health": "Pulse Health", "blackout": "BlackOut", "launcher": "Launcher", "core": "Pulse Core"}
+         "health": "Pulse Health", "blackout": "BlackOut", "panels": "Pulse Panels", "launcher": "Launcher", "core": "Pulse Core"}
 def short(i, name):
     n = SHORT.get(i) or (name if len(name) <= 12 else name.replace("Pulse ", "")[:12])
     assert len(n) <= 12, n
@@ -70,7 +70,7 @@ COMPONENTS = {
     "shizuku": [("provider", "rikka.shizuku.ShizukuProvider")],
     "a11y_autoclick": [("service", "com.umutk.pulse.features.AutoClickService")], "a11y_cover": [("service", "com.umutk.pulse.features.CoverAccessibilityService")],
     "a11y_cache": [("service", "com.umutk.pulse.applock.CacheCleanService")], "a11y_lock": [("service", "com.umutk.pulse.applock.LockService")],
-    "a11y_blackout": [("service", "com.umutk.pulse.extras.blackout.AppWatch")], "a11y_keyboard": [("service", "com.umutk.pulse.extras.keyboard.AccessKeyboardService")],
+    "a11y_blackout": [("service", "com.umutk.pulse.extras.blackout.AppWatch")], "a11y_panels": [("service", "com.umutk.pulse.extras.panels.PanelsService")], "a11y_keyboard": [("service", "com.umutk.pulse.extras.keyboard.AccessKeyboardService")],
     "listen_island": [("service", "com.umutk.pulse.extras.island.IslandListenerService")], "listen_count": [("service", "com.umutk.pulse.features.NoteCounter")],
     "listen_lyrics": [("service", "com.umutk.pulse.extras.lyrics.LyricsListenerService")], "listen_hist": [("service", "com.umutk.pulse.extras.notifhist.NotifHistListener")],
 }
@@ -85,6 +85,7 @@ KEEP = {  # the groups each app keeps (everything else of the lists above is tak
     "island": {"overlay", "listen_island", "bluetooth"}, "notifhist": {"listen_hist"}, "gamehub": {"usage", "overlay", "packages", "shizuku", "storage"},
     "health": {"activity", "location", "bluetooth"}, "localsend": {"storage", "location", "camera"}, "ai": {"mic", "storage"}, "browser": {"storage"}, "tempmail": set(),
     "extrastore": {"install", "packages"}, "calculator": set(), "blackout": {"a11y_blackout", "usage", "shizuku", "overlay", "packages", "secure", "dnd"},
+    "panels": {"a11y_panels", "usage", "packages", "contacts", "call", "bluetooth", "secure", "dnd"},
     # Pulse Core: the main app (task manager, settings, toolkit, App lock, cleaner) without the extra apps: no messages, calls, contacts or calendar
     "core": ALL_SENSITIVE - {"sms", "call", "contacts", "calendar"},
 }
@@ -284,6 +285,8 @@ D = {
            [("A 3D shelf of cases, or a CD rack", "3B kutu rafı ya da CD rafı"), ("Play time of each game", "Her oyunun oynama süresi"), ("HTML games too", "HTML oyunlar da")]),
  "health": ("Steps, workouts and a food diary.", "Adımlar, antrenmanlar ve yemek günlüğü.", [("Workout log with sets", "Setli antrenman kaydı"), ("Rest timer", "Dinlenme sayacı"), ("Body measures and food", "Vücut ölçüleri ve yemek")]),
  "blackout": ("Switch off the screen's colour while a game or an app runs.", "Bir oyun ya da uygulama çalışırken ekranı karartma.", [("Per app rules", "Uygulamaya göre kurallar"), ("Saves battery on AMOLED", "AMOLED'de pil kazandırır"), ("Quick control", "Hızlı kontrol")]),
+ "panels": ("Edge panels and Pulse's own gesture bar and recent apps, in place of One UI Home's.", "Kenar panelleri ile Pulse'un kendi hareket çubuğu ve son uygulamaları, One UI Home'unkilerin yerine.",
+           [("Apps, contacts, tools, music and widgets on the edge", "Kenarda uygulamalar, kişiler, araçlar, müzik ve widget'lar"), ("Gesture bar and recent apps", "Hareket çubuğu ve son uygulamalar"), ("Black, Windows 11, Material or blurred", "Siyah, Windows 11, Material ya da bulanık")]),
  "launcher": ("A home screen in the style of Windows: taskbar, start menu, desktop.", "Windows tarzı ana ekran: görev çubuğu, başlat menüsü, masaüstü.",
            [("Windows 95 to 11 looks", "Windows 95'ten 11'e görünümler"), ("Task manager and widgets", "Görev yöneticisi ve widget'lar"), ("Notification panel", "Bildirim paneli")]),
 }

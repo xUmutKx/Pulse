@@ -213,6 +213,15 @@ private fun DataBackupCard() {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PButton(tr("Export", "Dışa aktar")) { save.launch("pulse-backup.zip") }
             PButton(tr("Import", "İçe aktar")) { open.launch(arrayOf("application/zip", "application/octet-stream")) }
+            // the same zip, handed to the Google Drive app's upload window (no Google library in Pulse)
+            if (remember { DriveSave.ready(ctx) }) PButton("Google Drive") {
+                scope.launch {
+                    status = tr("Preparing...", "Hazırlanıyor...")
+                    val name = DriveSave.dated("pulse-backup", "zip")
+                    val uri = withContext(Dispatchers.IO) { runCatching { DriveSave.prepare(ctx, name) { DataBackup.export(ctx, it) } }.getOrNull() }
+                    status = if (uri != null && DriveSave.open(ctx, uri, "application/zip", name)) "" else tr("Could not save", "Kaydedilemedi")
+                }
+            }
         }
         if (status.isNotEmpty()) Text(status, color = T.sub, fontSize = 12.sp)
         // the saved backups: how big each is, and a way to delete the old ones
@@ -759,6 +768,7 @@ private fun ExtraAppsCard() {
         Triple("KeyboardLauncher", R.drawable.mat_keyboard, tr("Keyboard", "Klavye")),
         Triple("PaletteLauncher", R.drawable.mat_palette, "Palette"),
         Triple("BlackOutLauncher", R.drawable.ic_ad_blackout_fg, "BlackOut"),
+        Triple("PanelsLauncher", R.drawable.ic_ad_panels_fg, "Panels"),
         Triple("IslandLauncher", R.drawable.ic_ad_island_fg, "Island"),
         Triple("GameHubLauncher", R.drawable.ic_ad_gamehub, "Game Hub"),
         Triple("HealthLauncher", R.drawable.ic_ad_health_fg, tr("Health", "Sağlık")),
@@ -775,10 +785,10 @@ private fun ExtraAppsCard() {
         (tr("Files and documents", "Dosyalar ve belgeler")) to listOf("FilesLauncher", "PhotosLauncher", "NotesLauncher", "EbookLauncher", "VoiceLauncher"),
         (tr("Media", "Medya")) to listOf("MusicLauncher", "VideoLauncher", "WhiteNoiseLauncher", "ScreenRecLauncher", "PaintLauncher", "ArtCraftLauncher", "YtxLauncher"),
         (tr("Tools and life", "Araçlar ve günlük")) to listOf("GameHubLauncher", "CalculatorLauncher", "ClockLauncher", "WeatherLauncher", "HealthLauncher", "CalendarLauncher", "ContactsLauncher", "TerminalLauncher"),
-        (tr("Communication and system", "İletişim ve sistem")) to listOf("MessagesLauncher", "NotifHistLauncher", "LocalSendLauncher", "KeyboardLauncher", "CtsLauncher", "PaletteLauncher", "BlackOutLauncher", "IslandLauncher"),
+        (tr("Communication and system", "İletişim ve sistem")) to listOf("MessagesLauncher", "NotifHistLauncher", "LocalSendLauncher", "KeyboardLauncher", "CtsLauncher", "PaletteLauncher", "BlackOutLauncher", "PanelsLauncher", "IslandLauncher"),
     )
     val routeOf = mapOf("MusicLauncher" to "music", "VideoLauncher" to "video", "WhiteNoiseLauncher" to "whitenoise", "VoiceLauncher" to "voice", "NotesLauncher" to "notes", "EbookLauncher" to "ebook", "PaintLauncher" to "paint",
-        "CalculatorLauncher" to "calculator", "TerminalLauncher" to "terminal", "ClockLauncher" to "clock", "WeatherLauncher" to "weather", "MessagesLauncher" to "messages", "ScreenRecLauncher" to "screenrec", "NotifHistLauncher" to "notifhist", "LocalSendLauncher" to "localsend", "KeyboardLauncher" to "keyboard", "PaletteLauncher" to "palette", "BlackOutLauncher" to "blackout", "GameHubLauncher" to "gamehub", "IslandLauncher" to "island", "HealthLauncher" to "health")
+        "CalculatorLauncher" to "calculator", "TerminalLauncher" to "terminal", "ClockLauncher" to "clock", "WeatherLauncher" to "weather", "MessagesLauncher" to "messages", "ScreenRecLauncher" to "screenrec", "NotifHistLauncher" to "notifhist", "LocalSendLauncher" to "localsend", "KeyboardLauncher" to "keyboard", "PaletteLauncher" to "palette", "BlackOutLauncher" to "blackout", "PanelsLauncher" to "panels", "GameHubLauncher" to "gamehub", "IslandLauncher" to "island", "HealthLauncher" to "health")
     val ownActivity = mapOf("FilesLauncher" to "FilesActivity", "CalendarLauncher" to "CalendarActivity", "ContactsLauncher" to "ContactsActivity", "ArtCraftLauncher" to "ArtCraftActivity", "YtxLauncher" to "extras.ytx.YtxActivity", "CtsLauncher" to "extras.cts.CtsActivity")
     /** Asks the launcher to put this app on the home screen; the shortcut opens the app directly, whether or not its app-drawer icon is switched on. */
     fun pinToHome(alias: String, label: String, icon: Int) {
@@ -802,7 +812,7 @@ private fun ExtraAppsCard() {
     val fluent = mapOf("YtxLauncher" to "extraYtx", "FilesLauncher" to "extraFiles", "PhotosLauncher" to "extraPhotos", "CalendarLauncher" to "extraCalendar", "ContactsLauncher" to "extraContacts",
         "PaintLauncher" to "extraPaint", "ClockLauncher" to "extraClock", "CalculatorLauncher" to "extraCalculator", "ArtCraftLauncher" to "extraArtCraft", "MusicLauncher" to "extraMusic", "VideoLauncher" to "extraVideo", "WhiteNoiseLauncher" to "extraWhiteNoise",
         "VoiceLauncher" to "extraVoice", "NotesLauncher" to "extraNotes", "EbookLauncher" to "book", "WeatherLauncher" to "extraWeather", "MessagesLauncher" to "extraMessages",
-        "ScreenRecLauncher" to "extraScreenRec", "NotifHistLauncher" to "extraNotifHist", "LocalSendLauncher" to "extraLocalSend", "KeyboardLauncher" to "extraKeyboard", "PaletteLauncher" to "extraPalette", "BlackOutLauncher" to "extraBlackOut", "IslandLauncher" to "extraIsland", "ExtraStoreLauncher" to "extraStore", "HealthLauncher" to "tool_health", "GameHubLauncher" to "extraGameHub", "CtsLauncher" to "extraCts")
+        "ScreenRecLauncher" to "extraScreenRec", "NotifHistLauncher" to "extraNotifHist", "LocalSendLauncher" to "extraLocalSend", "KeyboardLauncher" to "extraKeyboard", "PaletteLauncher" to "extraPalette", "BlackOutLauncher" to "extraBlackOut", "PanelsLauncher" to "extraPanels", "IslandLauncher" to "extraIsland", "ExtraStoreLauncher" to "extraStore", "HealthLauncher" to "tool_health", "GameHubLauncher" to "extraGameHub", "CtsLauncher" to "extraCts")
     fun cn(a: String) = android.content.ComponentName(ctx, "com.umutk.pulse." + a)
     // the alias is disabled in the manifest, so "on" is only the enabled state: the default one does not put an icon on the home screen
     fun shown(a: String) = com.umutk.pulse.extras.store.LauncherGlass.shown(ctx, a)

@@ -94,17 +94,85 @@ object LocalSendEngine {
 
     /** Visible to the nearby devices all the time Pulse runs (a setting, off by default: nothing listens on the network until the LocalSend page is opened). */
     fun alwaysOn(c: Context): Boolean = prefs(c).getBoolean("always", false)
-    fun setAlwaysOn(c: Context, on: Boolean) { prefs(c).edit().putBoolean("always", on).apply(); if (on) start(c) }
-    fun keepAlive(c: Context) { if (alwaysOn(c)) start(c) }
+    fun setAlwaysOn(c: Context, on: Boolean) { prefs(c).edit().putBoolean("always", on).apply(); if (on) boot(c) else if (holders == 0 && busy.isEmpty()) stop() }
+    fun keepAlive(c: Context) { if (alwaysOn(c)) boot(c) }
 
     fun setAlias(c: Context, a: String) { alias = a.trim().ifEmpty { Build.MODEL }; prefs(c).edit().putString("alias", alias).apply() }
 
     private fun me(announce: Boolean? = null): JSONObject = JSONObject().put("alias", alias).put("version", V).put("deviceModel", Build.MODEL).put("deviceType", "mobile")
         .put("fingerprint", fingerprint).put("port", PORT).put("protocol", "http").put("download", false).also { if (announce != null) it.put("announce", announce) }
 
+    /** Pages and sheets that use the engine (each [start] is one, each [release] gives it back); the network side stops when the last one goes. */
+    @Volatile private var holders = 0
+    /** True when this process owns LocalSend's port and can take files. */
+    var serving by mutableStateOf(false)
+    private var receiverOn = false
+    private var offerNote = false
+    private const val A_PAUSE = "com.umutk.pulse.LS_PAUSE"
+    private const val A_CANCEL = "com.umutk.pulse.LS_CANCEL"
+    private const val A_ACCEPT = "com.umutk.pulse.LS_ACCEPT"
+    private const val A_DECLINE = "com.umutk.pulse.LS_DECLINE"
+    private const val A_YIELD = "com.umutk.pulse.LS_YIELD"
+    private const val OFFER_CH = "localsend_offer"
+    private const val OFFER_ID = 7422
+
+    /** The intent of a notification button; it reaches the engine of whichever Pulse process (main, Files, ...) runs the transfer. */
+    fun action(c: Context, a: String): android.app.PendingIntent = android.app.PendingIntent.getBroadcast(c, a.hashCode(), android.content.Intent(a).setPackage(c.packageName),
+        android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
+    const val PAUSE = A_PAUSE
+    const val CANCEL = A_CANCEL
+
+    /** One receiver per process for the buttons of the notifications and for another Pulse window asking for the port. */
+    @Synchronized private fun ensureReceiver(app: Context) {
+        if (receiverOn) return
+        receiverOn = true
+        val f = android.content.IntentFilter().apply { addAction(A_PAUSE); addAction(A_CANCEL); addAction(A_ACCEPT); addAction(A_DECLINE); addAction(A_YIELD) }
+        runCatching {
+            androidx.core.content.ContextCompat.registerReceiver(app, object : android.content.BroadcastReceiver() {
+                override fun onReceive(c: Context, i: android.content.Intent) {
+                    when (i.action) {
+                        A_PAUSE -> if (busy.isNotEmpty()) paused = !paused
+                        A_CANCEL -> if (busy.isNotEmpty()) cancel()
+                        A_ACCEPT -> incoming?.decision?.complete(true)
+                        A_DECLINE -> incoming?.decision?.complete(false)
+                        // another Pulse process opened Share: it takes the port, this one stops listening (not in the middle of a transfer or an offer)
+                        A_YIELD -> if (i.getIntExtra("pid", 0) != android.os.Process.myPid() && running && busy.isEmpty() && incoming == null) {
+                            stop(); note = com.umutk.pulse.tr("Open in another Pulse window", "Başka bir Pulse penceresinde açık")
+                        }
+                    }
+                }
+            }, f, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+        }.onFailure { receiverOn = false }
+    }
+
+    /** One more page or sheet uses the engine: it starts (when it is not running) and stays until every one of them has called [release]. */
     fun start(c: Context) {
+        synchronized(this) { holders++ }
+        boot(c)
+    }
+
+    /** A page or sheet is done with the engine; with none left (and no transfer under way, and "always visible" off) the network side stops. */
+    fun release(c: Context) {
+        val app = c.applicationContext
+        val left = synchronized(this) { holders = (holders - 1).coerceAtLeast(0); holders }
+        if (left > 0) return
+        pool.execute {
+            // a transfer that is under way finishes first
+            var waited = 0
+            while (busy.isNotEmpty() && waited < 6 * 3600) { runCatching { Thread.sleep(1000) }; waited++ }
+            if (holders == 0 && !alwaysOn(app)) stop()
+        }
+    }
+
+    /** Back on a page that still holds the engine, after another Pulse window took the port: it is taken back. */
+    fun reclaim(c: Context) { if (holders > 0 && !running) boot(c) }
+
+    private fun boot(c: Context) {
         if (running) return
         val app = c.applicationContext
+        ensureReceiver(app)
+        // a Pulse window in another process may hold the port: it is asked to let go, so the files come to the window the user is looking at
+        runCatching { app.sendBroadcast(android.content.Intent(A_YIELD).setPackage(app.packageName).putExtra("pid", android.os.Process.myPid())) }
         val p = prefs(app)
         fingerprint = p.getString("fp", null) ?: UUID.randomUUID().toString().replace("-", "").also { p.edit().putString("fp", it).apply() }
         alias = p.getString("alias", null) ?: Build.MODEL
@@ -124,6 +192,38 @@ object LocalSendEngine {
         runCatching { mcast?.close() }; mcast = null
         runCatching { lock?.release() }; lock = null
         incoming?.decision?.complete(false); incoming = null
+        serving = false
+        // devices seen while it ran may be gone by the next start: they are looked for again
+        peers.clear(); seenAt.clear()
+    }
+
+    // ---------------------------------------------------------------- freshness
+
+    private val seenAt = ConcurrentHashMap<String, Long>()
+    private fun saw(ip: String, p: Peer) { peers[ip] = p; seenAt[ip] = System.currentTimeMillis() }
+
+    /** Drops the devices not heard from for [maxAgeMs] (their page closed, they left the network): a device in the list can be sent to. */
+    fun prune(maxAgeMs: Long = 75_000) {
+        val now = System.currentTimeMillis()
+        peers.keys.toList().forEach { ip ->
+            val age = now - (seenAt[ip] ?: 0L)
+            if (age > maxAgeMs) { peers.remove(ip); seenAt.remove(ip) }
+            // a device found by the subnet scan (networks without multicast) never announces itself here: it is asked again before it would be dropped
+            else if (age > maxAgeMs / 2 && running) pool.execute { runCatching { probe(ip) } }
+        }
+    }
+
+    /** Asks [p] whether it is still there (its info, plain or HTTPS); the answer also says which of the two it speaks now. */
+    private fun alive(p: Peer): Peer? {
+        for (https in listOf(p.https, !p.https)) {
+            val ok = runCatching {
+                val c = open(URL("${if (https) "https" else "http"}://${p.ip}:${p.port}/api/localsend/v2/info"), https)
+                c.connectTimeout = 1500; c.readTimeout = 2500
+                try { c.responseCode == 200 } finally { c.disconnect() }
+            }.getOrDefault(false)
+            if (ok) return if (https == p.https) p else Peer(p.alias, p.ip, p.port, https, p.fingerprint, p.model, p.type).also { saw(p.ip, it) }
+        }
+        return null
     }
 
     // ---------------------------------------------------------------- discovery
@@ -152,7 +252,7 @@ object LocalSendEngine {
             val ip = pk.address.hostAddress ?: continue
             val o = runCatching { JSONObject(String(pk.data, 0, pk.length)) }.getOrNull() ?: continue
             val peer = peerOf(o, ip) ?: continue
-            peers[ip] = peer
+            saw(ip, peer)
             // an announcement is answered by registering with the sender, so it lists this phone at once
             if (o.optBoolean("announce", false)) pool.execute { runCatching { post(peer, "register", me(false).toString().toByteArray()) } }
         }
@@ -206,7 +306,7 @@ object LocalSendEngine {
                 try { if (c.responseCode == 200) JSONObject(c.inputStream.bufferedReader().readText()) else null } finally { c.disconnect() }
             }.getOrNull() ?: continue
             val peer = peerOf(r.put("protocol", if (https) "https" else "http").put("port", PORT), ip) ?: return false
-            peers[ip] = peer
+            saw(ip, peer)
             // the found phone is told about this one too, so each lists the other (finding it was one-sided before)
             pool.execute { runCatching { post(peer, "register", me(false).toString().toByteArray()) } }
             return true
@@ -257,7 +357,7 @@ object LocalSendEngine {
     }
 
     /** Sends [uris] to [peer]: offers them, waits for the other side to accept, then uploads each file. Returns a short result line. */
-    fun send(ctx: Context, peer: Peer, uris: List<Uri>): String {
+    fun send(ctx: Context, to: Peer, uris: List<Uri>): String {
         if (uris.isEmpty()) return ""
         val cr = ctx.contentResolver
         class F(val id: String, val uri: Uri, val name: String, val size: Long, val mime: String)
@@ -266,10 +366,16 @@ object LocalSendEngine {
                 var name = "file"; var size = -1L
                 cr.query(u, null, null, null, null)?.use { q -> if (q.moveToFirst()) { q.getColumnIndex(OpenableColumns.DISPLAY_NAME).takeIf { it >= 0 }?.let { name = q.getString(it) }; q.getColumnIndex(OpenableColumns.SIZE).takeIf { it >= 0 }?.let { size = q.getLong(it) } } }
                 if (size < 0) size = cr.openAssetFileDescriptor(u, "r")?.use { it.length } ?: 0L
-                F(UUID.randomUUID().toString(), u, name, size, cr.getType(u) ?: "application/octet-stream")
+                // a plain file address (file://) answers no query: its own name and type are used instead of "file"
+                if (name == "file") u.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() }?.let { name = it }
+                val mime = cr.getType(u) ?: android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase(java.util.Locale.ROOT)) ?: "application/octet-stream"
+                F(UUID.randomUUID().toString(), u, name, size, mime)
             }.getOrNull()
         }
         if (list.isEmpty()) return "Nothing to send"
+        ensureReceiver(ctx.applicationContext)
+        // a device that was seen a while ago may have closed its page: it is asked first, so the answer is "not reachable" at once instead of a long wait
+        val peer = alive(to) ?: run { peers.remove(to.ip); seenAt.remove(to.ip); return "${to.alias} unreachable" }
         busy = "→ ${peer.alias}"; progress = 0f; cancelled = false; paused = false
         LocalSendBubble.show(ctx)
         try {
@@ -306,17 +412,48 @@ object LocalSendEngine {
         } finally { busy = ""; progress = 0f; paused = false }
     }
 
+    // ---------------------------------------------------------------- offer notification
+
+    private fun showOffer(app: Context, from: String, files: List<OfferedFile>) {
+        runCatching {
+            val nm = app.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+            if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(OFFER_CH) == null)
+                nm.createNotificationChannel(android.app.NotificationChannel(OFFER_CH, com.umutk.pulse.tr("Files offered", "Gelen dosyalar"), android.app.NotificationManager.IMPORTANCE_HIGH))
+            val b = if (Build.VERSION.SDK_INT >= 26) android.app.Notification.Builder(app, OFFER_CH) else @Suppress("DEPRECATION") android.app.Notification.Builder(app)
+            val names = files.take(3).joinToString(", ") { it.name } + if (files.size > 3) " +${files.size - 3}" else ""
+            nm.notify(OFFER_ID, b.setSmallIcon(android.R.drawable.stat_sys_download)
+                .setContentTitle(com.umutk.pulse.tr("$from wants to send", "$from dosya göndermek istiyor"))
+                .setContentText(names).setOngoing(true).setCategory(android.app.Notification.CATEGORY_MESSAGE)
+                .addAction(android.app.Notification.Action.Builder(null, com.umutk.pulse.tr("Accept", "Kabul et"), action(app, A_ACCEPT)).build())
+                .addAction(android.app.Notification.Action.Builder(null, com.umutk.pulse.tr("Decline", "Reddet"), action(app, A_DECLINE)).build())
+                .build())
+            offerNote = true
+        }
+    }
+
+    private fun hideOffer(app: Context) {
+        if (!offerNote) return
+        offerNote = false
+        runCatching { (app.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager).cancel(OFFER_ID) }
+    }
+
     // ---------------------------------------------------------------- server
 
     private fun serve(app: Context) {
-        val s = ServerSocket()
-        s.reuseAddress = true
-        s.bind(InetSocketAddress(PORT))
-        server = s
+        // the port may still be held for a moment by another Pulse window that was asked to let go: tried again until it is free
+        var s: ServerSocket? = null
+        while (running && s == null) {
+            s = runCatching { ServerSocket().apply { reuseAddress = true; bind(InetSocketAddress(PORT)) } }.getOrNull()
+            if (s == null) { note = com.umutk.pulse.tr("Another app holds LocalSend's port; files cannot be received yet", "LocalSend portu başka bir uygulamada; şimdilik dosya alınamıyor"); runCatching { Thread.sleep(1500) } }
+        }
+        if (s == null) return
+        if (!running) { runCatching { s.close() }; return }
+        server = s; serving = true; note = ""
         while (running) {
             val sock = try { s.accept() } catch (e: Exception) { break }
             pool.execute { runCatching { handle(app, sock) }; runCatching { sock.close() } }
         }
+        serving = false
     }
 
     private class Req(val method: String, val path: String, val query: Map<String, String>, val headers: Map<String, String>, val body: InputStream)
@@ -370,7 +507,7 @@ object LocalSendEngine {
             r.method == "GET" && route == "info" -> reply(sock, 200, me().toString())
             r.method == "POST" && route == "register" -> {
                 val o = runCatching { JSONObject(r.body.readBytes().toString(Charsets.UTF_8)) }.getOrNull()
-                if (o != null) peerOf(o, ip)?.let { peers[ip] = it }
+                if (o != null) peerOf(o, ip)?.let { saw(ip, it) }
                 reply(sock, 200, me().toString())
             }
             r.method == "POST" && route == "prepare-upload" -> prepare(app, sock, r, ip)
@@ -390,8 +527,11 @@ object LocalSendEngine {
         val session = UUID.randomUUID().toString()
         val d = Decision()
         incoming = Incoming(session, from, offered, d)
-        val ok = runCatching { d.get(60) }.getOrDefault(false)
+        // the offer is also a notification with Accept / Decline: the page may be closed or behind another app
+        showOffer(app, from, offered)
+        val ok = runCatching { d.get(100) }.getOrDefault(false)
         incoming = null
+        hideOffer(app)
         if (!ok) return reply(sock, 403)
         val tokens = offered.associate { it.id to UUID.randomUUID().toString() }
         sessions[session] = Session(saveDir(app), offered.associateBy { it.id }, tokens)

@@ -54,6 +54,7 @@
         <activity android:name="com.umutk.pulse.MainActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.FilePickActivity" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.FilePickOpenDoc" tools:node="remove" />
+        <provider android:name="com.umutk.pulse.PulseDocsProvider" tools:node="remove" />
         <activity android:name="com.umutk.pulse.FilesActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.CalendarActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.ContactsActivity" tools:node="remove" />
@@ -341,6 +342,16 @@
         <activity-alias android:name="com.umutk.pulse.GlassCyanHealthLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassGreenHealthLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassAmberHealthLauncher" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.panels.PanelsService" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.PanelsLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassPanelsLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassNavyPanelsLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassSkyPanelsLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassPurplePanelsLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassPinkPanelsLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassCyanPanelsLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassGreenPanelsLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassAmberPanelsLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.BlackOutLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassBlackOutLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassPurpleBlackOutLauncher" tools:node="remove" />

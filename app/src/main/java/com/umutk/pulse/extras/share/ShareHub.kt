@@ -103,9 +103,16 @@ fun ShareHub(back: () -> Unit) {
     // both engines run while the page is open and "visible" is on; leaving with a transfer under way keeps LocalSend going behind its bubble
     DisposableEffect(visible) {
         if (visible) { LocalSendEngine.start(ctx); if (relayOk) RelayHost.open(ctx) }
-        onDispose { if (!(LocalSendEngine.busy.isNotEmpty() && LocalSendBubble.show(ctx))) LocalSendEngine.stop(); if (relayOk) RelayHost.close(ctx) }
+        onDispose { if (visible) { if (LocalSendEngine.busy.isNotEmpty()) LocalSendBubble.show(ctx); LocalSendEngine.release(ctx); if (relayOk) RelayHost.close(ctx) } }
     }
-    LaunchedEffect(visible) { while (visible) { LocalSendEngine.announce(); delay(15_000) } }
+    // back on the page after Share was opened in another Pulse window (Files runs in its own process): this page takes the port back
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(owner, visible) {
+        val o = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME && visible) LocalSendEngine.reclaim(ctx) }
+        owner.lifecycle.addObserver(o); onDispose { owner.lifecycle.removeObserver(o) }
+    }
+    // devices that are not heard from any more (their page closed) leave the list, so every listed one can take files
+    LaunchedEffect(visible) { while (visible) { LocalSendEngine.announce(); delay(15_000); LocalSendEngine.prune() } }
     val node = remember { if (relayOk) RelayHost.node(ctx) else null }
     val devices: List<RelayDevice> = if (node != null) node.devices.collectAsState().value else emptyList()
     val transfers = if (node != null) node.transfers.collectAsState().value else emptyList()
@@ -121,7 +128,9 @@ fun ShareHub(back: () -> Unit) {
     var textVal by remember { mutableStateOf("") }
     var address by remember { mutableStateOf("") }
     var forget by remember { mutableStateOf<RelayDevice?>(null) }
-    var target by remember { mutableStateOf<Dev?>(null) }
+    // the device tapped before its files are picked: kept by key (saved with the page and in the process), so the picked files still go to it when the page
+    // was rebuilt behind the picker; it is looked up again at that moment, so the send uses the device as it is now
+    var target by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(ShareSend.pendingKey) }
     var more by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { LocalSendEngine.setAlias(ctx, name) }
 
@@ -131,13 +140,23 @@ fun ShareHub(back: () -> Unit) {
         payload = null
     }
 
+    fun picked(uris: List<Uri>) {
+        val key = target ?: ShareSend.pendingKey
+        target = null; ShareSend.pendingKey = null
+        if (uris.isEmpty()) return
+        val d = key?.let { ShareSend.find(ctx, it) }
+        when {
+            d != null -> sendTo(d, Payload(uris, null))
+            key != null -> { payload = Payload(uris, null); status = tr("That device is not seen any more. Tap it again when it shows up.", "O cihaz artık görünmüyor. Listede çıkınca yeniden dokun.") }
+            else -> payload = Payload(uris, null)
+        }
+    }
+
     val pickFiles = rememberLauncherForActivityResult(com.umutk.pulse.PulsePick.OpenMultipleDocuments()) { uris: List<Uri> ->
-        if (uris.isNotEmpty()) { val t = target; target = null; if (t != null) sendTo(t, Payload(uris, null)) else payload = Payload(uris, null) }
-        else target = null
+        picked(uris)
     }
     val pickMedia = rememberLauncherForActivityResult(com.umutk.pulse.PulsePick.OpenMultipleDocuments()) { uris: List<Uri> ->
-        if (uris.isNotEmpty()) { val t = target; target = null; if (t != null) sendTo(t, Payload(uris, null)) else payload = Payload(uris, null) }
-        else target = null
+        picked(uris)
     }
 
     LaunchedEffect(node) {
@@ -159,7 +178,7 @@ fun ShareHub(back: () -> Unit) {
         devices.map { d ->
             val st = when (d.presence) { Presence.CONNECTED -> tr("Connected", "Bağlı"); Presence.NEARBY -> tr("Nearby", "Yakında"); Presence.OFFLINE -> tr("Not seen", "Görünmüyor") }
             Dev("rl:" + d.id, d.name, listOf("Relay", st, if (d.isTrusted) tr("Paired", "Eşleşti") else tr("Not paired", "Eşleşmedi")).joinToString(" · "), null, d)
-        }).sortedBy { it.name.lowercase() }
+        }).let(ShareSend::oneEach).sortedBy { it.name.lowercase(java.util.Locale.ROOT) }
 
     // a pairing in progress is a window of its own
     pairings.firstOrNull { !it.stage.isFinished || it.stage is PairingStage.Failed || it.stage is PairingStage.Declined }?.let { s ->
@@ -251,6 +270,8 @@ fun ShareHub(back: () -> Unit) {
             }
         }
         if (status.isNotEmpty()) Text(status, color = T.sub, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
+        // why files cannot come in right now (the port is held elsewhere): said on the page, not only in the settings
+        if (visible && LocalSendEngine.note.isNotEmpty() && !LocalSendEngine.serving) Text(LocalSendEngine.note, color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
 
         ReceivedFiles()
 
@@ -267,7 +288,7 @@ fun ShareHub(back: () -> Unit) {
                 when {
                     !d.ready -> { val r = d.rl; if (r != null && node != null) scope.launch { runCatching { node.pair(r.id) } } }
                     p != null -> sendTo(d, p)
-                    else -> { target = d; pickFiles.launch(arrayOf("*/*")) }
+                    else -> { target = d.key; ShareSend.pendingKey = d.key; pickFiles.launch(arrayOf("*/*")) }
                 }
             }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -301,7 +322,7 @@ fun ShareHub(back: () -> Unit) {
                 PButton(tr("Receive", "Al"), compact = true) { if (!QuickShare.openReceive(ctx)) Toast.makeText(ctx, tr("Quick Share was not found on this phone", "Bu telefonda Quick Share bulunamadı"), Toast.LENGTH_LONG).show() }
                 PButton(tr("Send", "Gönder"), compact = true) {
                     val p = payload
-                    if (p == null) pickFiles.launch(arrayOf("*/*")).also { target = null; status = tr("Pick files, then tap Send again", "Dosyaları seç, sonra yeniden Gönder'e dokun") }
+                    if (p == null) pickFiles.launch(arrayOf("*/*")).also { target = null; ShareSend.pendingKey = null; status = tr("Pick files, then tap Send again", "Dosyaları seç, sonra yeniden Gönder'e dokun") }
                     else { QuickShare.send(ctx, p.uris, p.text); payload = null }
                 }
             }
@@ -427,6 +448,35 @@ internal object QuickShare {
 
 /** Sends a payload to one device of either kind (shared by the page and the system's share sheet). */
 internal object ShareSend {
+    /** The device tapped before the file picker opened (by key), in case the page is rebuilt meanwhile. */
+    @Volatile var pendingKey: String? = null
+
+    /** The device with this key as it is listed now (LocalSend peer or Relay device), or null when it is gone. */
+    fun find(ctx: Context, key: String): Dev? {
+        if (key.startsWith("ls:")) return LocalSendEngine.peers.values.firstOrNull { "ls:" + it.fingerprint + it.ip == key }
+            ?.let { p -> Dev(key, p.alias, listOf("LocalSend", p.model, p.ip).filter { it.isNotEmpty() }.joinToString(" · "), p, null) }
+        if (key.startsWith("rl:") && RelayHost.supported()) return RelayHost.node(ctx).devices.value.firstOrNull { "rl:" + it.id == key }
+            ?.let { d -> Dev(key, d.name, "Relay", null, d) }
+        return null
+    }
+
+    /**
+     * A phone with Pulse shows up twice (LocalSend and Relay): one row is kept, the one that can take files without pairing (LocalSend), unless the Relay one is paired.
+     * Tapping the unpaired Relay twin started a pairing instead of sending.
+     */
+    fun oneEach(all: List<Dev>): List<Dev> {
+        fun norm(s: String) = s.trim().lowercase(java.util.Locale.ROOT)
+        val ls = all.filter { it.ls != null }.map { norm(it.name) }.toSet()
+        val pairedRelay = all.filter { it.rl != null && it.rl.isTrusted }.map { norm(it.name) }.toSet()
+        return all.filter { d ->
+            when {
+                d.rl != null && !d.rl.isTrusted -> norm(d.name) !in ls
+                d.ls != null -> norm(d.name) !in pairedRelay
+                else -> true
+            }
+        }
+    }
+
     fun send(ctx: Context, d: Dev, p: Payload, scope: kotlinx.coroutines.CoroutineScope, report: (String) -> Unit) {
         if (d.ls != null) {
             // a text goes to a LocalSend device as a small text file
@@ -443,6 +493,9 @@ internal object ShareSend {
                     r.startsWith("Sent") -> tr("Sent to ${d.name}", "${d.name} cihazına gönderildi")
                     r.endsWith("declined") -> tr("${d.name} declined", "${d.name} reddetti")
                     r.endsWith("busy") -> tr("${d.name} is busy with another transfer", "${d.name} başka bir aktarımla meşgul")
+                    r.endsWith("unreachable") -> tr("${d.name} cannot be reached. Share has to be open on it (or \"Visible\" on).", "${d.name} cihazına ulaşılamadı. Onda Paylaş açık olmalı (ya da \"Görünür\" açık).")
+                    r == "Cancelled" -> tr("Cancelled", "İptal edildi")
+                    r.startsWith("Upload failed") || r.startsWith("Failed") || r.startsWith("Error") -> tr("Could not send to ${d.name}: ", "${d.name} cihazına gönderilemedi: ") + r
                     else -> r
                 })
             }

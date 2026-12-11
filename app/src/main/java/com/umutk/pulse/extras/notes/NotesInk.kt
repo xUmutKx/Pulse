@@ -136,6 +136,57 @@ object NotesInk {
 
     fun moved(st: InkStroke, d: Offset) = st.copy(pts = st.pts.map { it + d })
 
+    /**
+     * A closed hand-drawn shape made neat, as Samsung Notes does when the pen rests at the end of a shape: a triangle, a rectangle
+     * (squared to the page when it is nearly straight) or an ellipse. Null when the stroke is open or matches none of them.
+     */
+    fun shape(pts: List<Offset>): List<Offset>? {
+        if (pts.size < 10) return null
+        val b = bounds(listOf(InkStroke(0, 0f, pts))) ?: return null
+        val big = maxOf(b.width, b.height)
+        if (big < 24f || (pts.first() - pts.last()).getDistance() > big * .28f) return null
+        val ring = pts + pts.first()
+        val corners = simplify(ring, big * .09f).dropLast(1).toMutableList()
+        // the stroke's start is kept by the split even when it lies along a side: drop every corner that is not one
+        var k = 0
+        while (corners.size > 3 && k < corners.size) {
+            val prev = corners[(k - 1 + corners.size) % corners.size]; val next = corners[(k + 1) % corners.size]
+            if (segDist(corners[k], prev, next) < big * .09f) { corners.removeAt(k); k = 0 } else k++
+        }
+        fun straight(a: Offset, c: Offset) = kotlin.math.abs(a.x - c.x) < big * .12f || kotlin.math.abs(a.y - c.y) < big * .12f
+        when (corners.size) {
+            3 -> return corners + corners.first()
+            4 -> {
+                val aligned = (0 until 4).all { straight(corners[it], corners[(it + 1) % 4]) }
+                return if (aligned) listOf(Offset(b.left, b.top), Offset(b.right, b.top), Offset(b.right, b.bottom), Offset(b.left, b.bottom), Offset(b.left, b.top))
+                else corners + corners.first()
+            }
+        }
+        // an ellipse: every point about as far from the middle as the box says it should be
+        val cx = b.center.x; val cy = b.center.y; val rx = (b.width / 2).coerceAtLeast(1f); val ry = (b.height / 2).coerceAtLeast(1f)
+        val r = pts.map { hypot((it.x - cx) / rx, (it.y - cy) / ry) }
+        val mean = r.average().toFloat()
+        val dev = kotlin.math.sqrt(r.sumOf { ((it - mean) * (it - mean)).toDouble() } / r.size).toFloat()
+        if (dev > .14f || mean < .7f) return null
+        return List(73) { i -> val a = i * Math.PI * 2 / 72; Offset(cx + rx * kotlin.math.cos(a).toFloat(), cy + ry * kotlin.math.sin(a).toFloat()) }
+    }
+
+    /** The corners of a path (Douglas–Peucker): the points that stand out from the line between their neighbours by more than [eps]. */
+    private fun simplify(p: List<Offset>, eps: Float): List<Offset> {
+        if (p.size < 3) return p
+        var far = 0; var dist = 0f
+        for (i in 1 until p.size - 1) { val d = segDist(p[i], p.first(), p.last()); if (d > dist) { dist = d; far = i } }
+        // a closed ring: its two ends meet, so the farthest point from the start splits it
+        if (p.first() == p.last() || (p.first() - p.last()).getDistance() < 1e-3f) {
+            far = (1 until p.size - 1).maxByOrNull { (p[it] - p.first()).getDistance() } ?: return p
+            val a = simplify(p.subList(0, far + 1), eps); val b = simplify(p.subList(far, p.size), eps)
+            return a.dropLast(1) + b
+        }
+        if (dist <= eps) return listOf(p.first(), p.last())
+        val a = simplify(p.subList(0, far + 1), eps); val b = simplify(p.subList(far, p.size), eps)
+        return a.dropLast(1) + b
+    }
+
     /** Whether some part of the stroke passes within [r] of [p]. */
     fun near(st: InkStroke, p: Offset, r: Float): Boolean {
         val pts = st.pts
@@ -285,22 +336,30 @@ fun InkLayer(
                         var anchor = down.position
                         var since = System.currentTimeMillis()
                         var erased = false
+                        var neat = false
                         while (true) {
                             val ev: PointerEvent? = withTimeoutOrNull(120) { awaitPointerEvent() }
                             val now = System.currentTimeMillis()
                             if (ev == null) {
-                                if (snap && use == InkMode.PEN && lineEnd == null && live.size > 2 && now - since > 450) lineEnd = live.last()
+                                if (snap && use == InkMode.PEN && lineEnd == null && !neat && live.size > 2 && now - since > 450) {
+                                    val sh = NotesInk.shape(live.toList())
+                                    if (sh != null) { live.clear(); live += sh; liveRel.clear(); neat = true } else lineEnd = live.last()
+                                }
                                 continue
                             }
                             val c = ev.changes.firstOrNull() ?: break
                             if (!c.pressed) break
                             // the pen's side button turns this stroke into erasing
                             if (c.type == PointerType.Stylus && ev.buttons.isSecondaryPressed && !erased) { erased = true }
-                            if (lineEnd != null) lineEnd = c.position
+                            if (neat) { }
+                            else if (lineEnd != null) lineEnd = c.position
                             else {
                                 live += c.position; liveRel += pressureOf(c)
                                 if ((c.position - anchor).getDistance() > thresh) { anchor = c.position; since = now }
-                                else if (snap && use == InkMode.PEN && live.size > 2 && now - since > 450) lineEnd = c.position
+                                else if (snap && use == InkMode.PEN && live.size > 2 && now - since > 450) {
+                                    val sh = NotesInk.shape(live.toList())
+                                    if (sh != null) { live.clear(); live += sh; liveRel.clear(); neat = true } else lineEnd = c.position
+                                }
                             }
                             c.consume()
                         }
@@ -312,7 +371,7 @@ fun InkLayer(
                                 live.size == 1 -> listOf(a, a + Offset(0.1f, 0f))
                                 else -> live.toList()
                             }
-                            val rel = if (end == null && kind == 0 && gain > 0f && pts.size == live.size) liveRel.toList() else emptyList()
+                            val rel = if (!neat && end == null && kind == 0 && gain > 0f && pts.size == liveRel.size) liveRel.toList() else emptyList()
                             if (!erased) onStroke(InkStroke(color, width, pts, rel, kind))
                             else if (live.size <= 3) onPenMenu()   // the side button only tapped: the pen's menu
                             else {

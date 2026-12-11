@@ -121,6 +121,7 @@ fun ExtraStoreScreen(onBack: () -> Unit = {}) {
     var askRemove by remember { mutableStateOf<ExtraModule?>(null) }
     var settings by rememberSaveable { mutableStateOf(false) }
     var iconsOpen by rememberSaveable { mutableStateOf(false) }
+    var sources by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         StoreCatalog.refresh(ctx)
@@ -152,9 +153,11 @@ fun ExtraStoreScreen(onBack: () -> Unit = {}) {
         installed.filterIsInstance<ModuleEntry>().sumOf { StoreInstaller.installedBytes(ctx, it.m) }
     }
 
-    BackHandler(enabled = openKey != null || settings || iconsOpen) { if (iconsOpen) iconsOpen = false else if (settings) settings = false else openKey = null }
+    BackHandler(enabled = openKey != null || settings || iconsOpen || sources) { if (sources) sources = false else if (iconsOpen) iconsOpen = false else if (settings) settings = false else openKey = null }
     val detail = entries.firstOrNull { it.key == openKey }
-    if (iconsOpen) {
+    if (sources) {
+        StoreSourcesScreen { sources = false }
+    } else if (iconsOpen) {
         ExtraIconsScreen(builtinIconRows()) { iconsOpen = false }
     } else if (settings) {
         StoreSettingsScreen(modules) { settings = false }
@@ -171,6 +174,8 @@ fun ExtraStoreScreen(onBack: () -> Unit = {}) {
             LazyColumn(Modifier.weight(1f).padding(horizontal = 16.dp), state = ExtraListScroll.state, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 // only the apps: the downloaded packs are in Settings > About (Downloaded packs) and in the launcher's Microsoft Store
                 item { BuiltinRows() }
+                // F-Droid, GitHub, Obtainium and a Steam library: apps from outside Pulse, after its own ones
+                item { StoreSourcesRow { sources = true } }
             }
         }
     }
@@ -403,6 +408,7 @@ private fun builtinRows(): List<BuiltinRow> {
         BuiltinRow(tr("Device manager", "Cihaz yöneticisi"), tr("Galaxy Buds and the watch: stop the music and noise control when taken out", "Galaxy Buds: çıkarınca müzik ve gürültü denetimi dursun"), "sensors", "tool:buds", route = "buds") { launchExtra(ctx, "com.umutk.pulse.ExtraToolActivity", "buds") },
         BuiltinRow("Paint", tr("Draw and edit pictures", "Resim çiz ve düzenle"), "palette", "app:PaintLauncher", cls = "com.umutk.pulse.ExtraToolActivity", route = "paint") { launchExtra(ctx, "com.umutk.pulse.ExtraToolActivity", "paint") },
         BuiltinRow("BlackOut", tr("Greys to true black on AMOLED: LSPosed module, colour rules, dropper, dark pages", "AMOLED'de griler gerçek siyah: LSPosed modülü, renk kuralları, damlalık, koyu sayfalar"), "shield", "app:BlackOutLauncher", cls = "com.umutk.pulse.ExtraToolActivity", route = "blackout") { launchExtra(ctx, "com.umutk.pulse.ExtraToolActivity", "blackout") },
+        BuiltinRow(tr("Panels", "Paneller"), tr("Edge panels, edge handles, gesture navigation and recent apps that keep working without One UI Home", "One UI Home olmadan da çalışan kenar panelleri, tutamaçlar, hareketle gezinme ve son uygulamalar"), "apps", "app:PanelsLauncher", cls = "com.umutk.pulse.ExtraToolActivity", route = "panels") { launchExtra(ctx, "com.umutk.pulse.ExtraToolActivity", "panels") },
         BuiltinRow("Island", tr("A pill over the camera: the song, notifications, charger, headset, volume, torch and screenshots", "Kameranın üstünde bir hap: şarkı, bildirimler, şarj, kulaklık, ses, fener ve ekran görüntüleri"), "phone", "app:IslandLauncher", cls = "com.umutk.pulse.ExtraToolActivity", route = "island") { launchExtra(ctx, "com.umutk.pulse.ExtraToolActivity", "island") },
         BuiltinRow(tr("Voice", "Ses kaydı"), tr("Voice recordings", "Ses kayıtları"), "menu", "app:VoiceLauncher", cls = "com.umutk.pulse.ExtraToolActivity", route = "voice") { launchExtra(ctx, "com.umutk.pulse.ExtraToolActivity", "voice") },
         BuiltinRow(tr("Notes", "Notlar"), tr("Notes and lists", "Notlar ve listeler"), "notes", "app:NotesLauncher", cls = "com.umutk.pulse.ExtraToolActivity", route = "notes") { launchExtra(ctx, "com.umutk.pulse.ExtraToolActivity", "notes") },

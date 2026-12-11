@@ -2189,6 +2189,14 @@ Hepsi kodda hazır; hiçbiri cihazda denenmedi. Bir derleme (`derle`) sonrası h
 
 - Files > Uygulamalar: uzun basınca seçim, çöp kutusuyla toplu kaldırma (root/Shizuku ile hepsi birden, gizliler önce gösterilip; yoksa sistemin sorusu sırayla); sistem uygulamaları seçilemez; REQUEST_DELETE_PACKAGES izni (derlenmedi)
 
+- Paylaş: dosyalar karşıya gidiyor (Files penceresiyle port çakışması bitti, görünmeyen cihaz listeden düşüyor, gelen dosya bildirimde Kabul/Reddet, seçici açıkken dokunulan cihaz unutulmuyor, aynı telefon tek satır) (derlenmedi)
+
+- Files: yol çubuğu kaydırırken üstte kalıyor; kopyala düğmesi ve parçaya basılı tutunca yol kopyalanıyor (derlenmedi)
+
+- Ek uygulamalar > Uygulama kaynakları: F-Droid arama ve kurma, GitHub sürüm APK'ları, Obtainium (dışa aktarımı içe al, Obtainium'u kur, projeyi Obtainium'a gönder), herkese açık Steam kütüphanesi; buradan kurulanlarda güncelleme denetimi (derlenmedi)
+
+- Yedek ve Kişiler: Google Drive'a kaydet (Drive uygulamasının yükleme penceresi; kütüphane yok, APK büyümüyor) (derlenmedi)
+
 ## Planlananlar (kullanıcı istedi, henüz yapılmadı)
 - GameFibre (mrtnkl/gamefibre, lisans dosyası YOK): kullanıcı yazardan izin alacak; izin metni gelmeden kodunu kopyalama. Önce fikir/arayüz (sıralama, listeler, favoriler, etiket süzme) kendi kodumuzla.
 - GameHub: Android oyunları (yüklü + gizli) için GameFibre tarzı daha iyi arayüz ve sıralama.
@@ -2556,6 +2564,13 @@ Hepsi kodda hazır; hiçbiri cihazda denenmedi. Bir derleme (`derle`) sonrası h
 - Durum çubuğu tetikleyicisi varsayılan kapalı ve aşağı çekince bildirim/hızlı panel açılır (hızlı panel engellenmiyordu)
 - Klavye: Win ve boşluk basılı tutma varsayılan Pulse CTS; Win tuşu için ayrı seçim (Pulse / telefonun / Google / kapalı)
 - Klavye: türünü geç bildiren alan (önce tipsiz, sonra metin/sayı) hemen yeniden dizilir: terminal tuşları kalmaz, sayı alanında sayılar anında gelir
+
+## 2026-12-11 (derlenmedi) — Notes: Samsung Notes'tan geçiş, Office: PDF düzenleme ve S Pen
+- Notes > Ayarlar > Veri: "Samsung Notes'u aktar" (root ile sdoc.db + .sdocx dosyaları okunur, aslı filesDir/notes/samsung'a yedeklenir; başlık, metin, el yazısı, resim ve ses, klasör, sabitleme, hatırlatıcı, çöp kutusu taşınır; aynı not iki kez gelmez) ve ".sdocx dosyası aktar" (root yoksa); içe aktarmadaki zip içinden .sdocx de okunur. Kilitli notlar şifreli: başlık ve uyarı gelir, aslı yedekte durur
+- Notes: kâğıt çizgisi (yok / çizgili / kareli / noktalı), çizip basılı tutunca şekil düzeltme (üçgen, dikdörtgen, elips; olmazsa eski düz çizgi)
+- Office PDF: "Metni düzenle" artık PDF'nin kendi yazısını değiştiriyor (beyaz yama yok): harfler sayfadan çıkarılır, yeni yazı aynı yazı tipi, boy ve renkle yazılır, satırın kalanı kayar; yazı tipi harfi yazamıyorsa sistem yazı tipi; olmazsa eski yama. Düzenleme sayfanın üstünde yerinde (onay/vazgeç çubuğu)
+- Office PDF S Pen: kalem araç seçmeden yazar (ayardan kapanır), parmak kaydırır; silgi ucu veya yan tuş basılıyken silgi; yan tuşa basınca ya da kalemi basılı tutunca yuvarlak hızlı menü kalemin olduğu yerde; Silgi aracı ribbon'da
+- Office PDF yüzen düğme (AssistiveTouch gibi): sürüklenir, kenara yapışır, kenara gizlenir (ince sekme), dokununca hızlı işlemler paneli, basılı tutunca/Özelleştir ile öğe seçimi; Görünüm > Yüzen düğme ile kapanır
 
 ## 2026-12-11 Ada + Expressive Cutout (derlenmedi)
 - Ada, Expressive Cutout'un (GPL-3.0) kurallarıyla yeniden çizildi: Material'da yaylar (170/380/800, .45/.6/.8), 17 dp hap ve 30 dp kart köşeleri, 44 dp tonlu düğmeler, Material You renkleri, uygulama adı ve saat

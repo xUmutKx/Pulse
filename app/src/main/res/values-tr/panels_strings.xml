@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="panels_service_desc">Panels tutamaçlarını ekranın kenarlarında, hareket çubuğunu altta ve son uygulamalarını gösterir. Hangi uygulamanın önde olduğunu (istediğin yerde gizlenmek ve son uygulamalarını listelemek için), klavyenin açık olup olmadığını ve son uygulamalar tuşunu fark eder; son uygulamalardaki kartı için her uygulamanın küçük bir resmini tutar. Hiçbir şey telefonun dışında saklanmaz ya da gönderilmez.</string>
+</resources>

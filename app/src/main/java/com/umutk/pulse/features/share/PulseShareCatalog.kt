@@ -38,6 +38,7 @@ object PulseShareCatalog {
         "palette" to ShareSpec(listOf("palette_studio"), listOf()),
         "gamehub" to ShareSpec(listOf("cover_tried", "gamehub"), listOf()),
         "health" to ShareSpec(listOf(), listOf()),
+        "panels" to ShareSpec(listOf("panels_data"), listOf()),
         "blackout" to ShareSpec(listOf("blackout", "hookstatus"), listOf()),
         "launcher" to ShareSpec(listOf("launcher", "launcher_note", "pulse_device_accent", "pulse_news", "pulse_phone_wall", "pulse_quick_tiles", "win_notepad", "win_tasks"), listOf()),
     )

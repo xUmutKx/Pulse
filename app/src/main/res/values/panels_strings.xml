@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="panels_service_desc">Panels shows its handles on the edges of the screen, its gesture bar at the bottom and its recent apps. It notices which app is in front (to hide where you asked and to list your recent apps), whether the keyboard is up, and the recents key, and keeps a small picture of each app for its card in the recent apps. Nothing is stored outside the phone or sent.</string>
+</resources>

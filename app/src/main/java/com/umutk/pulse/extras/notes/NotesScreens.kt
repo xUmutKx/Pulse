@@ -415,6 +415,7 @@ fun NRow(icon: String, title: String, value: String = "", trailing: (@Composable
 fun SettingsView(
     notes: List<Note>, rev: Int, onBack: () -> Unit, onDlg: (NDlg) -> Unit, onChanged: () -> Unit, onStats: () -> Unit,
     onTrash: () -> Unit, onSetEncrypt: (Boolean) -> Unit, onExport: () -> Unit, onExportMd: () -> Unit, onImport: () -> Unit, onRemovePin: () -> Unit,
+    onSamsung: () -> Unit = {}, onSdocx: () -> Unit = {},
 ) {
     val ctx = LocalContext.current
     var open by remember { mutableStateOf(setOf("list", "paper", "security", "data")) }
@@ -455,6 +456,7 @@ fun SettingsView(
         item {
             NSection(tr("Paper", "Kağıt"), "paper" in open, { toggle("paper") }) {
                 NRow("palette", tr("Editor paper", "Düzenleyici kağıdı"), tr(paper.en, paper.tr), onClick = { onDlg(NDlg.Paper) })
+                NRow("view", tr("Paper lines", "Kağıt çizgisi"), NotesPrefs.patterns.firstOrNull { it.first == NotesPrefs.pattern(ctx) }?.let { tr(it.second, it.third) }.orEmpty(), onClick = { onDlg(NDlg.Pattern) })
             }
         }
         item {
@@ -474,6 +476,8 @@ fun SettingsView(
                 NRow("save", tr("Export as JSON", "JSON olarak dışa aktar"), onClick = { onExport() })
                 NRow("save", tr("Export as Markdown", "Markdown olarak dışa aktar"), onClick = { onExportMd() })
                 NRow("download", tr("Import notes", "Not içe aktar"), onClick = { onImport() })
+                NRow("download", tr("Bring over Samsung Notes", "Samsung Notes'u aktar"), tr("Root", "Root"), onClick = { onSamsung() })
+                NRow("download", tr("Import Samsung Notes files", "Samsung Notes dosyası aktar"), ".sdocx", onClick = { onSdocx() })
                 NRow("performance", tr("Statistics", "İstatistikler"), onClick = { onStats() })
             }
         }

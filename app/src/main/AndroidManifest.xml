@@ -258,20 +258,33 @@
                 <category android:name="android.intent.category.OPENABLE" />
             </intent-filter>
         </activity>
+        <!-- on only while Pulse stands in for the phone's own picker (Files settings, root): open, save-as and folder requests of every app.
+             GET_CONTENT is FilePickActivity's own filter, so it is not repeated here (the app would be listed twice). -->
         <activity-alias android:name=".FilePickOpenDoc" android:targetActivity=".FilePickActivity" android:enabled="false" android:exported="true" android:label="@string/files_name" android:icon="@drawable/launch_files">
-            <intent-filter android:priority="999">
+            <intent-filter>
                 <action android:name="android.intent.action.OPEN_DOCUMENT" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.OPENABLE" />
                 <data android:mimeType="*/*" />
             </intent-filter>
-            <intent-filter android:priority="999">
-                <action android:name="android.intent.action.GET_CONTENT" />
+            <intent-filter>
+                <action android:name="android.intent.action.CREATE_DOCUMENT" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.OPENABLE" />
                 <data android:mimeType="*/*" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.OPEN_DOCUMENT_TREE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity-alias>
+        <!-- the phone's storage as documents (see PulseDocsProvider.kt): the picker's answers are its addresses; only the system and apps given an address reach it -->
+        <provider android:name=".PulseDocsProvider" android:authorities="${applicationId}.docs" android:process=":filepick" android:exported="true"
+            android:grantUriPermissions="true" android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+        </provider>
         <activity android:name=".FilesActivity" android:process=":files" android:theme="@style/Theme.Pulse.Files" android:exported="true" android:label="@string/files_name" android:icon="@drawable/launch_files" android:roundIcon="@drawable/launch_files" android:launchMode="singleTask" android:taskAffinity="com.umutk.pulse.files" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode">
                     <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -2172,7 +2185,7 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" android:windowSoftInputMode="adjustResize" />
         <!-- Spotify sign-in on a whole screen (a WebView in a dialog stayed grey); sp_dc is taken from the app's cookie jar -->
         <activity android:name=".extras.music.SpotifyLoginActivity" android:exported="false" android:theme="@style/Theme.Pulse" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" />
-        <activity android:name=".ExtraToolActivity" android:exported="false" android:theme="@style/Theme.Pulse" android:documentLaunchMode="always" android:taskAffinity="com.umutk.pulse.tools"
+        <activity android:name=".ExtraToolActivity" android:exported="false" android:theme="@style/Theme.Pulse.Tool" android:documentLaunchMode="always" android:taskAffinity="com.umutk.pulse.tools"
             android:supportsPictureInPicture="true" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" android:windowSoftInputMode="adjustResize" />
 
         <!-- Messages as a real SMS app: default-app components, notifications, chat bubbles -->
@@ -3463,6 +3476,61 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+        <!-- Panels: edge panels, and Pulse's own gesture bar and recent apps in place of One UI Home's (extras/panels). -->
+        <activity-alias android:name=".PanelsLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_panels" android:roundIcon="@drawable/launch_panels" android:label="Panels">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassPanelsLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_panels_glass" android:roundIcon="@drawable/launch_panels_glass" android:label="Panels">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassNavyPanelsLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_panels_glass_navy" android:roundIcon="@drawable/launch_panels_glass_navy" android:label="Panels">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassSkyPanelsLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_panels_glass_sky" android:roundIcon="@drawable/launch_panels_glass_sky" android:label="Panels">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassPurplePanelsLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_panels_glass_purple" android:roundIcon="@drawable/launch_panels_glass_purple" android:label="Panels">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassPinkPanelsLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_panels_glass_pink" android:roundIcon="@drawable/launch_panels_glass_pink" android:label="Panels">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassCyanPanelsLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_panels_glass_cyan" android:roundIcon="@drawable/launch_panels_glass_cyan" android:label="Panels">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassGreenPanelsLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_panels_glass_green" android:roundIcon="@drawable/launch_panels_glass_green" android:label="Panels">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassAmberPanelsLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_panels_glass_amber" android:roundIcon="@drawable/launch_panels_glass_amber" android:label="Panels">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
         <activity-alias android:name=".BlackOutLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_blackout" android:roundIcon="@drawable/launch_blackout" android:label="BlackOut">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -3707,6 +3775,12 @@
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/blackout_watch" />
+        </service>
+        <!-- Panels: the handles, the gesture bar and the recent apps (extras/panels/PanelsService.kt). -->
+        <service android:name="com.umutk.pulse.extras.panels.PanelsService" android:exported="true" android:label="Pulse · Panels"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/panels_service" />
         </service>
         <!-- Keyboard anywhere: a keyboard window over any app, even without a text field (extras/keyboard/AccessKeyboard.kt). -->
         <service android:name="com.umutk.pulse.extras.keyboard.AccessKeyboardService" android:exported="true" android:label="Pulse · Keyboard anywhere"
