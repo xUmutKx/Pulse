@@ -133,6 +133,8 @@ fun SubScreen(id: String, back: () -> Unit) {
         (id == "relay") && (BuildConfig.APP_LOCALSEND) -> com.umutk.pulse.extras.share.ShareHub(back)
         (id == "recap") && (BuildConfig.APP_MUSIC) -> com.umutk.pulse.extras.music.stats.RecapScreen(back)
         (id == "speedtest") && (BuildConfig.APP_CORE) -> com.umutk.pulse.extras.speedtest.SpeedTestScreen(back)
+        (id == "maps") && (BuildConfig.APP_CORE) -> com.umutk.pulse.extras.maps.MapsHub(back)
+        (id == "camera") && (BuildConfig.APP_CORE) -> com.umutk.pulse.extras.camera.CameraHub(back)
         (id == "netlab") && (BuildConfig.APP_CORE) -> com.umutk.pulse.extras.netlab.NetLabScreen(back)
         (id == "chargewatts") && (BuildConfig.APP_CORE) -> com.umutk.pulse.extras.charging.ChargingWattsScreen(back)
         (id == "mediatools") && (BuildConfig.APP_CORE) -> com.umutk.pulse.extras.mediatools.MediaToolsScreen(back)

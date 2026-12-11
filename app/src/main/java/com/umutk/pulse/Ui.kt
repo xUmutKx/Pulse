@@ -47,6 +47,8 @@ val T get() = Look.current
 val pageGutter get() = if (T.material) 16.dp else 12.dp
 
 private fun material(k: String): ImageVector = when (k) {
+    "camera" -> Icons.Outlined.PhotoCamera; "location", "myLocation" -> if (k == "myLocation") Icons.Outlined.MyLocation else Icons.Outlined.Place; "layers" -> Icons.Outlined.Layers; "navigation" -> Icons.Outlined.Navigation
+    "sleep" -> Icons.Outlined.Bedtime; "bolt" -> Icons.Outlined.Bolt; "star" -> Icons.Outlined.StarOutline; "fullscreen" -> Icons.Outlined.Fullscreen; "panorama" -> Icons.Outlined.Panorama; "document" -> Icons.Outlined.Description; "hyperlapse" -> Icons.Outlined.FastForward
     "meal" -> Icons.Outlined.Restaurant; "add" -> Icons.Outlined.Add; "pin" -> Icons.Outlined.PushPin; "bookmark" -> Icons.Outlined.Bookmark; "lock" -> Icons.Outlined.Lock; "unlock" -> Icons.Outlined.LockOpen
     "undo" -> Icons.Outlined.Undo; "redo" -> Icons.Outlined.Redo; "restore" -> Icons.Outlined.Restore; "share" -> Icons.Outlined.Share; "newfile" -> Icons.Outlined.NoteAdd
     "image" -> Icons.Outlined.Image; "bell" -> Icons.Outlined.Notifications; "calendar" -> Icons.Outlined.CalendarMonth; "save" -> Icons.Outlined.Save
@@ -145,7 +147,8 @@ fun PIcon(k0: String, tint: Color, size: Dp = 22.dp, modifier: Modifier = Modifi
 /** Keys with no Fluent path of their own: the nearest glyph that exists, so no look shows the "info" circle for them. */
 private val FL_ALIAS = mapOf("archive" to "zip", "attach" to "link", "bgwork" to "processes", "block" to "forceStop", "call" to "phone",
     "chevronRight" to "forward", "columns" to "gridView", "convert" to "refresh", "function" to "code", "installer" to "apkPackage",
-    "photos" to "image", "resize" to "fullscreen", "school" to "book", "shuffle" to "rotate")
+    "photos" to "image", "resize" to "fullscreen", "school" to "book", "shuffle" to "rotate",
+    "layers" to "gridView", "navigation" to "compass", "myLocation" to "location", "panorama" to "fullscreen", "hyperlapse" to "forward")
 
 /** An icon of the left menu: the look's own icon. */
 @Composable

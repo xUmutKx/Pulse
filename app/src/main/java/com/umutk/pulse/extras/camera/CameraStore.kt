@@ -1,0 +1,72 @@
+package com.umutk.pulse.extras.camera
+
+import android.content.ContentValues
+import android.content.Context
+import android.graphics.Bitmap
+import android.media.MediaScannerConnection
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import java.io.File
+import java.io.FileOutputStream
+import java.io.OutputStream
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/** Where the camera's photos and videos go: DCIM/Pulse, so the phone's gallery and Pulse Photos list them. */
+object CameraStore {
+    private const val DIR = "Pulse"
+    fun stamp(): String = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+
+    /** A new file in DCIM/Pulse; [write] fills it, and the gallery is told. Returns its address, or null when it could not be written. */
+    fun save(c: Context, name: String, mime: String, write: (OutputStream) -> Unit): Uri? = runCatching {
+        val video = mime.startsWith("video/")
+        if (Build.VERSION.SDK_INT >= 29) {
+            val v = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, name); put(MediaStore.MediaColumns.MIME_TYPE, mime)
+                put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_DCIM}/$DIR"); put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+            val coll = if (video) MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY) else MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            val uri = c.contentResolver.insert(coll, v) ?: return null
+            c.contentResolver.openOutputStream(uri)!!.use(write)
+            c.contentResolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+            uri
+        } else {
+            val f = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM), DIR).apply { mkdirs() }.let { File(it, name) }
+            FileOutputStream(f).use(write)
+            MediaScannerConnection.scanFile(c, arrayOf(f.absolutePath), arrayOf(mime), null)
+            Uri.fromFile(f)
+        }
+    }.getOrNull()
+
+    fun jpeg(c: Context, b: Bitmap, tag: String, q: Int = 95): Uri? = save(c, "PULSE_${stamp()}_$tag.jpg", "image/jpeg") { b.compress(Bitmap.CompressFormat.JPEG, q, it) }
+    fun jpegBytes(c: Context, bytes: ByteArray, tag: String): Uri? = save(c, "PULSE_${stamp()}_$tag.jpg", "image/jpeg") { it.write(bytes) }
+
+    /**
+     * A video file for MediaRecorder or the encoder. On Android 10+ it is a pending gallery entry written through a file descriptor;
+     * [done] makes it visible (or removes it when nothing was recorded).
+     */
+    class VideoOut(val fd: java.io.FileDescriptor?, val path: String?, val close: (Boolean) -> Unit)
+
+    fun video(c: Context, tag: String): VideoOut? = runCatching {
+        val name = "PULSE_${stamp()}_$tag.mp4"
+        if (Build.VERSION.SDK_INT >= 29) {
+            val v = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, name); put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
+                put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_DCIM}/$DIR"); put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+            val uri = c.contentResolver.insert(MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), v) ?: return null
+            val pfd = c.contentResolver.openFileDescriptor(uri, "rw") ?: return null
+            VideoOut(pfd.fileDescriptor, null) { ok ->
+                runCatching { pfd.close() }
+                if (ok) c.contentResolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+                else c.contentResolver.delete(uri, null, null)
+            }
+        } else {
+            val f = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM), DIR).apply { mkdirs() }.let { File(it, name) }
+            VideoOut(null, f.absolutePath) { ok -> if (ok) MediaScannerConnection.scanFile(c, arrayOf(f.absolutePath), arrayOf("video/mp4"), null) else f.delete() }
+        }
+    }.getOrNull()
+}

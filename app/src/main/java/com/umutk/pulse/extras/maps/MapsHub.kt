@@ -1,0 +1,495 @@
+package com.umutk.pulse.extras.maps
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.pm.PackageManager
+import android.graphics.PointF
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.os.Build
+import android.os.Bundle
+import android.os.Looper
+import android.speech.tts.TextToSpeech
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import com.umutk.pulse.PButton
+import com.umutk.pulse.PChip
+import com.umutk.pulse.PField
+import com.umutk.pulse.PIcon
+import com.umutk.pulse.PSwitch
+import com.umutk.pulse.T
+import com.umutk.pulse.tr
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
+import org.maplibre.android.MapLibre
+import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.geometry.LatLngBounds
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression
+import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.Property
+import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.sources.GeoJsonSource
+import java.util.Locale
+import kotlin.math.hypot
+
+private const val EMPTY = """{"type":"FeatureCollection","features":[]}"""
+
+/** Pulse Maps: a 3D map with search, routes, spoken turn-by-turn navigation, saved (offline) areas, satellite views and a few secrets. */
+@Composable
+fun MapsHub(back: () -> Unit) {
+    if (Build.VERSION.SDK_INT < 23) {
+        BackHandler { back() }
+        Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            PIcon("location", T.sub, 48.dp)
+            Text(tr("Maps needs Android 6 or newer.", "Haritalar Android 6 veya üstü ister."), color = T.text, fontSize = 15.sp, modifier = Modifier.padding(top = 12.dp))
+        }
+        return
+    }
+    val ctx = LocalContext.current
+    val sp = remember { ctx.getSharedPreferences("maps", Context.MODE_PRIVATE) }
+    val scope = rememberCoroutineScope()
+    val dens = LocalDensity.current.density
+
+    // settings
+    var sourceId by remember { mutableStateOf(sp.getString("source", null) ?: if (T.dark) "dark" else "liberty") }
+    var threeD by remember { mutableStateOf(sp.getBoolean("3d", true)) }
+    var amoled by remember { mutableStateOf(sp.getBoolean("amoled", T.id == "amoled")) }
+    var night by remember { mutableStateOf(sp.getBoolean("night", false)) }
+    fun save() = sp.edit().putString("source", sourceId).putBoolean("3d", threeD).putBoolean("amoled", amoled).putBoolean("night", night).apply()
+
+    // where the person is
+    var me by remember { mutableStateOf<Location?>(null) }
+    var follow by remember { mutableStateOf(false) }
+    var hasLoc by remember { mutableStateOf(ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) }
+    val askLoc = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r -> hasLoc = r.values.any { it }; if (hasLoc) follow = true }
+
+    // search, place, route, navigation
+    var query by remember { mutableStateOf("") }
+    val results = remember { mutableStateListOf<Place>() }
+    var place by remember { mutableStateOf<Place?>(null) }
+    var profile by remember { mutableStateOf(sp.getString("profile", "car") ?: "car") }
+    var route by remember { mutableStateOf<Route?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var navigating by remember { mutableStateOf(false) }
+    var stepIdx by remember { mutableIntStateOf(0) }
+    var spoken by remember { mutableIntStateOf(0) }          // 0: nothing said for this step, 1: said at 300 m, 2: said at 80 m
+    var lastReroute by remember { mutableStateOf(0L) }
+    var panel by remember { mutableStateOf<String?>(null) }   // "layers" or null
+    var egg by remember { mutableStateOf<Landmark?>(null) }
+    var bearing by remember { mutableFloatStateOf(0f) }
+
+    // offline
+    val saved = remember { mutableStateListOf<SavedArea>() }
+    var saving by remember { mutableStateOf<Float?>(null) }
+    var saveMsg by remember { mutableStateOf("") }
+    fun reloadSaved() = MapOffline.list(ctx) { l -> saved.clear(); saved.addAll(l) }
+
+    val tts = remember { arrayOfNulls<TextToSpeech>(1) }
+    DisposableEffect(Unit) {
+        tts[0] = TextToSpeech(ctx) { ok -> if (ok == TextToSpeech.SUCCESS) tts[0]?.language = if (tr("en", "tr") == "tr") Locale("tr", "TR") else Locale.getDefault() }
+        onDispose { tts[0]?.shutdown() }
+    }
+    fun say(s: String) { tts[0]?.speak(s, TextToSpeech.QUEUE_FLUSH, null, "pulse-nav") }
+
+    // the map view and its lifecycle
+    val view = remember { MapLibre.getInstance(ctx); MapView(ctx).also { it.onCreate(null) } }
+    var map by remember { mutableStateOf<MapLibreMap?>(null) }
+    var style by remember { mutableStateOf<Style?>(null) }
+    val owner = LocalLifecycleOwner.current
+    DisposableEffect(owner) {
+        val obs = LifecycleEventObserver { _, e ->
+            when (e) {
+                Lifecycle.Event.ON_START -> view.onStart(); Lifecycle.Event.ON_RESUME -> view.onResume()
+                Lifecycle.Event.ON_PAUSE -> view.onPause(); Lifecycle.Event.ON_STOP -> view.onStop()
+                else -> {}
+            }
+        }
+        owner.lifecycle.addObserver(obs)
+        if (owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) view.onStart()
+        if (owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) view.onResume()
+        onDispose {
+            owner.lifecycle.removeObserver(obs)
+            view.onPause(); view.onStop(); view.onDestroy()
+        }
+    }
+    LaunchedEffect(view) {
+        view.getMapAsync { m ->
+            m.uiSettings.setLogoEnabled(false)
+            m.uiSettings.setCompassEnabled(false)
+            m.uiSettings.setAttributionTintColor(android.graphics.Color.GRAY)
+            val last = sp.getString("cam", null)?.split(',')?.mapNotNull { it.toDoubleOrNull() }
+            m.moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder()
+                .target(if (last != null && last.size == 3) LatLng(last[0], last[1]) else LatLng(39.0, 35.0))
+                .zoom(last?.getOrNull(2) ?: 5.0).tilt(if (threeD) 45.0 else 0.0).build()))
+            m.addOnCameraMoveStartedListener { reason -> if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) follow = false }
+            m.addOnCameraIdleListener {
+                val c = m.cameraPosition; bearing = c.bearing.toFloat()
+                c.target?.let { t -> sp.edit().putString("cam", "${t.latitude},${t.longitude},${c.zoom}").apply() }
+            }
+            m.addOnMapClickListener { p ->
+                // a famous building under the finger: it lights up, the camera circles it and it tells a line
+                val proj = m.projection; val tap = proj.toScreenLocation(p)
+                val hit = Landmarks.all.minByOrNull { val s = proj.toScreenLocation(LatLng(it.lat, it.lon)); hypot((s.x - tap.x).toDouble(), (s.y - tap.y).toDouble()) }
+                    ?.takeIf { val s = proj.toScreenLocation(LatLng(it.lat, it.lon)); hypot((s.x - tap.x).toDouble(), (s.y - tap.y).toDouble()) < 48 * dens && m.cameraPosition.zoom >= 13 }
+                if (hit != null) {
+                    egg = hit
+                    m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(LatLng(hit.lat, hit.lon))
+                        .zoom(17.0).tilt(60.0).bearing(m.cameraPosition.bearing + 160).build()), 4000)
+                    true
+                } else { results.clear(); false }
+            }
+            m.addOnMapLongClickListener { p ->
+                scope.launch {
+                    place = MapNav.reverse(p.latitude, p.longitude) ?: Place(tr("Dropped pin", "İşaretlenen yer"), "", p.latitude, p.longitude)
+                    route = null
+                }
+                true
+            }
+            map = m
+        }
+    }
+
+    // style: reloaded when the source or a look switch changes, then Pulse's layers go on top
+    LaunchedEffect(map, sourceId, threeD, amoled, night) {
+        val m = map ?: return@LaunchedEffect
+        val src = MapSources.byId(ctx, sourceId)
+        m.setStyle(Style.Builder().fromUri(MapSources.styleUri(ctx, src, amoled))) { s ->
+            MapSources.decorate(s, threeD, amoled, night)
+            s.addSource(GeoJsonSource("pulse-route", EMPTY))
+            s.addSource(GeoJsonSource("pulse-me", EMPTY))
+            s.addSource(GeoJsonSource("pulse-pin", EMPTY))
+            s.addSource(GeoJsonSource("pulse-eggs", Landmarks.geoJson()))
+            val accent = String.format("#%06X", 0xFFFFFF and T.accent.toArgb())
+            s.addLayer(LineLayer("pulse-route-casing", "pulse-route").withProperties(PropertyFactory.lineColor("#0B3D91"),
+                PropertyFactory.lineWidth(10f), PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)))
+            s.addLayer(LineLayer("pulse-route-line", "pulse-route").withProperties(PropertyFactory.lineColor(accent),
+                PropertyFactory.lineWidth(6f), PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)))
+            // the landmarks glow softly from street level, so they can be found
+            s.addLayer(CircleLayer("pulse-eggs-glow", "pulse-eggs").withProperties(
+                PropertyFactory.circleColor(Expression.get("c")), PropertyFactory.circleOpacity(0.35f),
+                PropertyFactory.circleBlur(1f), PropertyFactory.circleRadius(Expression.interpolate(Expression.linear(), Expression.zoom(),
+                    Expression.stop(12, 0), Expression.stop(14, 14), Expression.stop(18, 60)))))
+            s.addLayer(CircleLayer("pulse-pin", "pulse-pin").withProperties(PropertyFactory.circleColor("#E5484D"),
+                PropertyFactory.circleRadius(8f), PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(3f)))
+            s.addLayer(CircleLayer("pulse-me-halo", "pulse-me").withProperties(PropertyFactory.circleColor("#2F80ED"),
+                PropertyFactory.circleOpacity(0.18f), PropertyFactory.circleRadius(22f)))
+            s.addLayer(CircleLayer("pulse-me", "pulse-me").withProperties(PropertyFactory.circleColor("#2F80ED"),
+                PropertyFactory.circleRadius(8f), PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(3f)))
+            style = s
+        }
+    }
+    // Pulse's layers follow the state
+    LaunchedEffect(style, route) { (style?.getSource("pulse-route") as? GeoJsonSource)?.setGeoJson(route?.let { MapNav.lineJson(it.coords) } ?: EMPTY) }
+    LaunchedEffect(style, place) { (style?.getSource("pulse-pin") as? GeoJsonSource)?.setGeoJson(place?.let { MapNav.pointJson(it.lat, it.lon).toString() } ?: EMPTY) }
+    LaunchedEffect(style, me) { (style?.getSource("pulse-me") as? GeoJsonSource)?.setGeoJson(me?.let { MapNav.pointJson(it.latitude, it.longitude).toString() } ?: EMPTY) }
+
+    // location updates
+    @SuppressLint("MissingPermission")
+    DisposableEffect(hasLoc) {
+        val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val l = object : LocationListener {
+            override fun onLocationChanged(loc: Location) { if (me == null || loc.provider == LocationManager.GPS_PROVIDER || me?.provider != LocationManager.GPS_PROVIDER) me = loc }
+            override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+            override fun onProviderEnabled(provider: String) {}
+            override fun onProviderDisabled(provider: String) {}
+        }
+        if (hasLoc) runCatching {
+            listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER).filter { lm.isProviderEnabled(it) }.forEach { p ->
+                lm.getLastKnownLocation(p)?.let { if (me == null) me = it }
+                lm.requestLocationUpdates(p, 1000L, 2f, l, Looper.getMainLooper())
+            }
+        }
+        onDispose { runCatching { lm.removeUpdates(l) } }
+    }
+
+    fun routeTo(p: Place) {
+        val from = me ?: run { if (!hasLoc) askLoc.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)); return }
+        busy = true
+        scope.launch {
+            val r = MapNav.route(from.latitude, from.longitude, p.lat, p.lon, profile)
+            busy = false; route = r; stepIdx = 0; spoken = 0
+            if (r == null) saveMsg = tr("No route found", "Rota bulunamadı")
+            else if (!navigating) map?.let { m ->
+                val b = LatLngBounds.Builder(); r.coords.forEach { b.include(LatLng(it[1], it[0])) }
+                runCatching { m.animateCamera(CameraUpdateFactory.newLatLngBounds(b.build(), (60 * dens).toInt()), 900) }
+            }
+        }
+    }
+
+    // following the person, and the navigation's turns, voice and re-routing
+    LaunchedEffect(me, follow, navigating) {
+        val loc = me ?: return@LaunchedEffect
+        val m = map ?: return@LaunchedEffect
+        if (follow || navigating) m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder()
+            .target(LatLng(loc.latitude, loc.longitude))
+            .zoom(if (navigating) 17.0 else maxOf(m.cameraPosition.zoom, 15.0))
+            .tilt(if (navigating) 60.0 else m.cameraPosition.tilt)
+            .bearing(if (navigating && loc.hasBearing()) loc.bearing.toDouble() else m.cameraPosition.bearing).build()), 800)
+        val r = route ?: return@LaunchedEffect
+        if (!navigating) return@LaunchedEffect
+        // the turn that comes next: skip the ones already passed
+        while (stepIdx < r.steps.size - 1 && MapNav.meters(loc.latitude, loc.longitude, r.steps[stepIdx].lat, r.steps[stepIdx].lon) < 20) { stepIdx++; spoken = 0 }
+        val st = r.steps.getOrNull(stepIdx) ?: return@LaunchedEffect
+        val d = MapNav.meters(loc.latitude, loc.longitude, st.lat, st.lon)
+        if (st.type == "arrive" && d < 25) { say(st.text); navigating = false; route = null; return@LaunchedEffect }
+        if (spoken < 1 && d < 300 && d > 100) { say(tr("In ${MapNav.distText(d)}, ", "${MapNav.distText(d)} sonra ") + st.text.replaceFirstChar { it.lowercase() }); spoken = 1 }
+        if (spoken < 2 && d <= 80) { say(st.text); spoken = 2 }
+        // off the route by more than 60 m: a new route from here (at most every 10 s)
+        val now = System.currentTimeMillis()
+        if (MapNav.offRoute(loc.latitude, loc.longitude, r.coords) > 60 && now - lastReroute > 10_000) {
+            lastReroute = now
+            place?.let { p -> say(tr("Rerouting", "Rota yeniden hesaplanıyor")); routeTo(p) }
+        }
+    }
+
+    BackHandler {
+        when {
+            panel != null -> panel = null
+            egg != null -> egg = null
+            navigating -> { navigating = false; tts[0]?.stop() }
+            place != null || route != null -> { place = null; route = null }
+            results.isNotEmpty() -> results.clear()
+            else -> back()
+        }
+    }
+
+    val glass = if (T.dark || amoled) Color(0xE6000000) else Color(0xF2FFFFFF)
+    val ink = if (T.dark || amoled) Color.White else Color(0xFF111111)
+    val shape = RoundedCornerShape(if (T.material) 24.dp else T.radius.coerceAtLeast(6.dp))
+
+    Box(Modifier.fillMaxSize().background(if (amoled) Color.Black else T.bg)) {
+        AndroidView({ view }, Modifier.fillMaxSize())
+
+        // top: back, search and the results
+        Column(Modifier.fillMaxWidth().statusBarsPadding().padding(10.dp)) {
+            if (navigating) {
+                val r = route; val st = r?.steps?.getOrNull(stepIdx)
+                Row(Modifier.fillMaxWidth().clip(shape).background(Color(0xFF0B5D3B)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PIcon("navigation", Color.White, 34.dp)
+                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                        val d = me?.let { st?.let { s -> MapNav.meters(it.latitude, it.longitude, s.lat, s.lon) } }
+                        if (d != null) Text(MapNav.distText(d), color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                        Text(st?.text ?: "", color = Color.White, fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            } else {
+                Row(Modifier.fillMaxWidth().clip(shape).background(glass).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(40.dp).clickable { back() }, contentAlignment = Alignment.Center) { PIcon("back", ink, 20.dp) }
+                    PField(query, { query = it }, tr("Search places", "Yer ara"), Modifier.weight(1f), icon = "search", onDone = {
+                        val q = query.trim(); if (q.isEmpty()) return@PField
+                        busy = true
+                        scope.launch {
+                            val c = map?.cameraPosition?.target
+                            val l = MapNav.search(q, me?.latitude ?: c?.latitude, me?.longitude ?: c?.longitude)
+                            results.clear(); results.addAll(l); busy = false
+                            if (l.isEmpty()) saveMsg = tr("Nothing found", "Bir şey bulunamadı")
+                        }
+                    })
+                }
+                if (results.isNotEmpty()) Column(Modifier.padding(top = 6.dp).fillMaxWidth().clip(shape).background(glass).heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
+                    results.forEach { p ->
+                        Row(Modifier.fillMaxWidth().clickable {
+                            place = p; route = null; results.clear(); follow = false
+                            map?.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(LatLng(p.lat, p.lon)).zoom(16.0).tilt(if (threeD) 50.0 else 0.0).build()), 900)
+                        }.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            PIcon("location", T.accent, 20.dp)
+                            Column(Modifier.padding(start = 10.dp)) {
+                                Text(p.name, color = ink, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (p.detail.isNotBlank()) Text(p.detail, color = ink.copy(alpha = .6f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            }
+            if (saveMsg.isNotBlank()) {
+                LaunchedEffect(saveMsg) { delay(2500); saveMsg = "" }
+                Text(saveMsg, color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp).clip(shape).background(Color(0xCC000000)).padding(horizontal = 12.dp, vertical = 6.dp))
+            }
+        }
+
+        // right: layers, 3D, north, my location
+        Column(Modifier.align(Alignment.CenterEnd).padding(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            @Composable fun Fab(key: String?, label: String?, on: Boolean = false, click: () -> Unit) =
+                Box(Modifier.size(46.dp).clip(shape).background(if (on) T.accent else glass).clickable { click() }, contentAlignment = Alignment.Center) {
+                    if (key != null) PIcon(key, if (on) Color.White else ink, 22.dp) else Text(label ?: "", color = if (on) Color.White else ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                }
+            Fab("layers", null) { panel = "layers"; reloadSaved() }
+            Fab(null, "3D", threeD) {
+                threeD = !threeD; save()
+                map?.let { m -> m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(m.cameraPosition).tilt(if (threeD) 60.0 else 0.0).build()), 600) }
+            }
+            Fab("compass", null, bearing != 0f) { map?.let { m -> m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(m.cameraPosition).bearing(0.0).build()), 500) } }
+            Fab("myLocation", null, follow) {
+                if (!hasLoc) askLoc.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                else follow = true
+            }
+        }
+
+        // bottom: the chosen place and its route, or the navigation's remaining distance
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(10.dp)) {
+            val p = place; val r = route
+            if (navigating && r != null) {
+                Row(Modifier.fillMaxWidth().clip(shape).background(glass).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(MapNav.timeText(r.seconds), color = ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                        Text(MapNav.distText(r.meters), color = ink.copy(alpha = .65f), fontSize = 13.sp)
+                    }
+                    PButton(tr("End", "Bitir"), danger = true) { navigating = false; tts[0]?.stop() }
+                }
+            } else if (p != null) {
+                Column(Modifier.fillMaxWidth().clip(shape).background(glass).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(p.name, color = ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (p.detail.isNotBlank()) Text(p.detail, color = ink.copy(alpha = .6f), fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                        Box(Modifier.size(36.dp).clickable { place = null; route = null }, contentAlignment = Alignment.Center) { PIcon("close", ink, 18.dp) }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("car" to tr("Car", "Araba"), "bike" to tr("Bike", "Bisiklet"), "foot" to tr("Walk", "Yürüyüş")).forEach { (id, n) ->
+                            PChip(profile == id, n) { profile = id; sp.edit().putString("profile", id).apply(); if (route != null) routeTo(p) }
+                        }
+                    }
+                    if (r != null) Text("${MapNav.timeText(r.seconds)} · ${MapNav.distText(r.meters)}", color = ink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PButton(if (busy) "…" else tr("Route", "Rota"), Modifier.weight(1f)) { routeTo(p) }
+                        if (r != null) PButton(tr("Start", "Başlat"), Modifier.weight(1f)) {
+                            navigating = true; follow = true; stepIdx = 0; spoken = 0
+                            r.steps.firstOrNull()?.let { say(it.text) }
+                        }
+                    }
+                }
+            }
+        }
+
+        // a landmark's secret
+        egg?.let { e ->
+            Column(Modifier.align(Alignment.Center).padding(32.dp).clip(shape).background(glass).border(2.dp, Color(android.graphics.Color.parseColor(e.colour)), shape)
+                .clickable { egg = null }.padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("✨ " + Landmarks.name(e), color = ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                Text(Landmarks.line(e), color = ink.copy(alpha = .8f), fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+            }
+        }
+
+        // the layers panel: map sources, look switches, own source and saved areas
+        if (panel == "layers") Box(Modifier.fillMaxSize().background(Color(0x66000000)).clickable { panel = null }) {
+            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(max = 560.dp).clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+                .background(if (amoled) Color.Black else T.panel).clickable(remember { MutableInteractionSource() }, null) {}.navigationBarsPadding()
+                .verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(tr("Map", "Harita"), color = T.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                MapSources.list(ctx).forEach { s ->
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (s.id == sourceId) T.accent.copy(alpha = .16f) else Color.Transparent)
+                        .clickable { sourceId = s.id; save() }.padding(horizontal = 10.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        PIcon(if (s.satellite) "globe" else "layers", if (s.id == sourceId) T.accent else T.sub, 20.dp)
+                        Text(tr(s.en, s.trName), color = T.text, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(start = 10.dp))
+                        if (s.id == sourceId) PIcon("check", T.accent, 18.dp)
+                    }
+                }
+                Spacer(Modifier.size(4.dp))
+                @Composable fun Switch(n: String, on: Boolean, set: (Boolean) -> Unit) = Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(n, color = T.text, fontSize = 15.sp, modifier = Modifier.weight(1f)); PSwitch(on, set)
+                }
+                Switch(tr("3D buildings", "3D binalar"), threeD) { threeD = it; save() }
+                Switch(tr("AMOLED black", "AMOLED siyah"), amoled) { amoled = it; save() }
+                Switch(tr("City lights", "Şehir ışıkları"), night) { night = it; save() }
+
+                // the person's own tile address (for example a service they have the right to use)
+                var custom by remember { mutableStateOf(MapSources.customUrl(ctx)) }
+                Text(tr("Own source", "Kendi kaynağın"), color = T.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    PField(custom, { custom = it }, "https://…/{z}/{x}/{y}.png", Modifier.weight(1f), icon = "link")
+                    Spacer(Modifier.width(8.dp))
+                    PButton(tr("Add", "Ekle"), compact = true) {
+                        MapSources.setCustomUrl(ctx, custom)
+                        if (MapSources.custom(ctx) != null) { sourceId = "custom"; save() } else saveMsg = tr("The address needs https and {z}", "Adres https ve {z} içermeli")
+                    }
+                }
+
+                // saved areas
+                Text(tr("Offline", "Çevrimdışı"), color = T.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 8.dp))
+                val src = MapSources.byId(ctx, sourceId)
+                val pr = saving
+                if (pr != null) Text("${(pr * 100).toInt()}%", color = T.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                else if (!src.offline) Text(tr("This source can't be saved offline.", "Bu kaynak çevrimdışı kaydedilemez."), color = T.sub, fontSize = 13.sp)
+                else PButton(tr("Save this area", "Bu alanı kaydet"), Modifier.fillMaxWidth(), icon = null) {
+                    val m = map ?: return@PButton
+                    val b = m.projection.visibleRegion.latLngBounds
+                    val z = MapOffline.fitZoom(b, 0, minOf(src.maxZoom, 16))
+                    saving = 0f
+                    val name = "${tr(src.en, src.trName)} · ${"%.3f".format(b.center.latitude)}, ${"%.3f".format(b.center.longitude)}"
+                    MapOffline.save(ctx, MapSources.styleUri(ctx, src, amoled), b, z, name, src.id, ctx.resources.displayMetrics.density,
+                        { saving = it }, { ok, err -> saving = null; saveMsg = if (ok) tr("Saved up to zoom $z", "Yakınlaştırma $z'e kadar kaydedildi") else (err ?: tr("Couldn't save", "Kaydedilemedi")); reloadSaved() })
+                }
+                saved.forEach { a ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        PIcon("download", if (a.done) T.accent else T.sub, 18.dp)
+                        Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                            Text(a.name, color = T.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("%.1f MB".format(a.bytes / 1048576.0) + if (a.done) "" else tr(" · incomplete", " · yarım"), color = T.sub, fontSize = 12.sp)
+                        }
+                        Box(Modifier.size(36.dp).clickable { MapOffline.delete(a.region) { reloadSaved() } }, contentAlignment = Alignment.Center) { PIcon("delete", T.sub, 18.dp) }
+                    }
+                }
+            }
+        }
+    }
+}
