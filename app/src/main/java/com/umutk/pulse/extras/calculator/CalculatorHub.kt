@@ -1,6 +1,5 @@
 package com.umutk.pulse.extras.calculator
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -62,10 +61,12 @@ fun CalculatorHub(back: () -> Unit) {
     var err by remember { mutableStateOf(false) }
     var mem by remember { mutableDoubleStateOf(0.0) }
     var showHistory by remember { mutableStateOf(false) }
-    // held turned on its side the calculator opens as the advanced one (the scientific keys); with a wide screen the graph sits beside it
+    // held on its side the calculator's own screen is the scientific one (not a separate mode); with a very wide screen the graph sits beside it
     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
     val landscape = cfg.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-    var mode by rememberSaveable { mutableStateOf(if (landscape) "scientific" else "standard") }
+    var mode by rememberSaveable { mutableStateOf("standard") }
+    // the main screen: the plain keys upright, the scientific keys sideways
+    val atMain = mode == "standard" || (landscape && mode == "scientific")
     var menu by remember { mutableStateOf(false) }
     val history = remember { mutableStateListOf<String>() }
     val ops = "+−×÷"
@@ -118,7 +119,17 @@ fun CalculatorHub(back: () -> Unit) {
     // a big screen: the calculator and two panes of the user's choice side by side (three in one)
     val wide = cfg.screenWidthDp >= 900
     var sides by remember { mutableStateOf(CalcSides.get(ctx)) }
-    BackHandler { if (showHistory) showHistory = false else if (mode != "standard") mode = "standard" else back() }
+    // Back from any other screen of the calculator (history, converter, math tools, graph, programmer) comes to the main screen; only there it leaves the app.
+    // The callback is added again whenever the screen changes, so it is always the newest one and nothing added after it (by the window around the
+    // calculator) can take Back first and close the app.
+    val onBack by androidx.compose.runtime.rememberUpdatedState<() -> Unit> { if (showHistory) showHistory = false else if (menu) menu = false else if (!atMain) mode = "standard" else back() }
+    val dispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    val life = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(dispatcher, life, mode, showHistory, menu, landscape) {
+        val cb = object : androidx.activity.OnBackPressedCallback(true) { override fun handleOnBackPressed() { onBack() } }
+        dispatcher?.addCallback(life, cb)
+        onDispose { cb.remove() }
+    }
 
     // a sum with brackets goes through the scientific parser, the plain ones through the simple one
     fun ev(x0: String): Double? { val x = com.umutk.pulse.extras.calculator.Sci.tidy(x0); return if ('(' in x || ')' in x) com.umutk.pulse.extras.calculator.Sci.eval(x) else Calc.eval(x) }
@@ -169,26 +180,24 @@ fun CalculatorHub(back: () -> Unit) {
 
     Row(Modifier.fillMaxSize().background(com.umutk.pulse.pageBg)) {
     Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = if (classic) 6.dp else 10.dp)) {
-        // title row: back, the mode's name, history (standard) and the menu (the other modes and the look of the window)
-        if (round && mode == "standard") Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(44.dp).clickable { showHistory = !showHistory }, contentAlignment = Alignment.Center) { PIcon("history", if (showHistory) Look.accent else T.text, 24.dp) }
+        // title row: the mode's name, history (upright main screen) and the menu (the other modes and the look of the window); no back key, the system Back does that
+        if (round && atMain) Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (!landscape) Box(Modifier.size(44.dp).clickable { showHistory = !showHistory }, contentAlignment = Alignment.Center) { PIcon("history", if (showHistory) Look.accent else T.text, 24.dp) }
             Spacer(Modifier.weight(1f))
             Box(Modifier.size(44.dp).clickable { mode = "convert"; showHistory = false }, contentAlignment = Alignment.Center) { PIcon("scale", T.text, 24.dp) }
-            Box(Modifier.size(44.dp).clickable { mode = "scientific"; showHistory = false }, contentAlignment = Alignment.Center) { PIcon("function", T.text, 24.dp) }
-            Box(Modifier.size(44.dp).clickable { mode = "advanced"; showHistory = false }, contentAlignment = Alignment.Center) { PIcon("calc", T.text, 24.dp) }
+            Box(Modifier.size(44.dp).clickable { mode = "advanced"; showHistory = false }, contentAlignment = Alignment.Center) { PIcon("function", T.text, 24.dp) }
             Box(Modifier.size(44.dp).clickable { rotate() }, contentAlignment = Alignment.Center) { PIcon("rotate", T.text, 24.dp) }
             Box(Modifier.size(44.dp).clickable { menu = true }, contentAlignment = Alignment.Center) { PIcon("menu", T.text, 24.dp) }
         } else Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).clickable { back() }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 22.dp) }
-            Text(modeTitle(mode), color = T.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            if (mode == "standard") Box(Modifier.size(40.dp).clickable { showHistory = !showHistory }, contentAlignment = Alignment.Center) { PIcon("history", if (showHistory) Look.accent else T.text, 22.dp) }
-            if (mode == "standard") Box(Modifier.size(40.dp).clickable { mode = "advanced"; showHistory = false }, contentAlignment = Alignment.Center) { PIcon("calc", T.text, 22.dp) }
+            Text(modeTitle(if (atMain) "standard" else mode), color = T.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 8.dp))
+            if (atMain && !landscape) Box(Modifier.size(40.dp).clickable { showHistory = !showHistory }, contentAlignment = Alignment.Center) { PIcon("history", if (showHistory) Look.accent else T.text, 22.dp) }
+            if (atMain) Box(Modifier.size(40.dp).clickable { mode = "advanced"; showHistory = false }, contentAlignment = Alignment.Center) { PIcon("function", T.text, 22.dp) }
             Box(Modifier.size(40.dp).clickable { rotate() }, contentAlignment = Alignment.Center) { PIcon("rotate", T.text, 22.dp) }
             Box(Modifier.size(40.dp).clickable { menu = true }, contentAlignment = Alignment.Center) { PIcon("menu", T.text, 22.dp) }
         }
         if (menu) CalcMenu(mode, { if (it == "scan") scan() else mode = it; showHistory = false; menu = false }, if (wide) sides else null, { sides = it; CalcSides.set(ctx, it) }) { menu = false }
         // the history floats over the calculator in a window of its own: the display and the keys stay where they are and show below it (a tap outside closes it)
-        if (showHistory && mode == "standard") {
+        if (showHistory && atMain && !landscape) {
             val dens = androidx.compose.ui.platform.LocalDensity.current
             androidx.compose.ui.window.Popup(alignment = Alignment.TopCenter, offset = androidx.compose.ui.unit.IntOffset(0, with(dens) { 56.dp.roundToPx() }),
                 onDismissRequest = { showHistory = false }, properties = androidx.compose.ui.window.PopupProperties(focusable = true)) {
@@ -198,32 +207,24 @@ fun CalculatorHub(back: () -> Unit) {
                 }
             }
         }
-        if (mode != "standard") {
+        if (!atMain) {
+            // the other screens (Back brings the main screen again, see the Back callback above)
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                // Back leaves the pane for the plain calculator first, never the whole app
-                BackHandler { mode = "standard" }
                 when (mode) {
-                    // a very wide screen: the keys and the graph side by side
-                    "scientific" -> if (landscape && cfg.screenWidthDp >= 1100) androidx.compose.foundation.layout.Row(Modifier.fillMaxSize()) {
-                        Box(Modifier.weight(.55f).fillMaxSize()) { SciPane(classic) }
-                        Box(Modifier.weight(.45f).fillMaxSize()) { GraphPane() }
-                    } else SciPane(classic)
+                    "scientific" -> SciPane(classic)
                     "graph" -> GraphPane(); "convert" -> ConvertPane(); "advanced" -> AdvancedPane(); else -> ProgrammerPane(classic)
                 }
             }
             return@Column
         }
-        if (round && landscape) {
-            // sideways: two panes, the display (and the last sums) on the left, the keys on the right
-            Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.Bottom, horizontalAlignment = Alignment.End) {
-                    history.take(3).reversed().forEach { h -> Text(h, color = T.sub.copy(alpha = .7f), fontSize = 14.sp, maxLines = 1, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth().clickable { e = h.substringAfter("= "); done = true }) }
-                    Text(if (scanNote.isNotEmpty()) scanNote else preview?.let { "= " + grouped(it) } ?: " ", color = T.sub, fontSize = 18.sp, maxLines = 1, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
-                    FitLine(grouped(shown), T.text, 56, Modifier.fillMaxWidth().padding(top = 4.dp))
-                }
-                CalcPad(listOf(listOf("C", "⌫", "%", "÷"), listOf("7", "8", "9", "×"), listOf("4", "5", "6", "−"), listOf("1", "2", "3", "+"), listOf("( )", "0", ".", "=")), false, Modifier.weight(1f).fillMaxHeight().padding(vertical = 6.dp), onLong = { k -> if (k == "( )" && e.isNotEmpty()) { e = "(" + e.trim() + ")"; done = false } }) { press(it) }
+        if (landscape) {
+            // sideways the main screen is the scientific one; a very wide screen puts the graph beside the keys
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                if (cfg.screenWidthDp >= 1100) Row(Modifier.fillMaxSize()) {
+                    Box(Modifier.weight(.55f).fillMaxSize()) { SciPane(classic) }
+                    Box(Modifier.weight(.45f).fillMaxSize()) { GraphPane() }
+                } else SciPane(classic)
             }
-            Spacer(Modifier.height(8.dp))
             return@Column
         }
         if (round) {
@@ -234,26 +235,6 @@ fun CalculatorHub(back: () -> Unit) {
             }
             RoundPad(listOf(listOf("C", "⌫", "%", "÷"), listOf("7", "8", "9", "×"), listOf("4", "5", "6", "−"), listOf("1", "2", "3", "+"), listOf("( )", "0", ".", "=")), onLong = { k -> if (k == "( )" && e.isNotEmpty()) { e = "(" + e.trim() + ")"; done = false } }) { press(it) }
             Spacer(Modifier.height(48.dp))
-            return@Column
-        }
-        val rowsL = if (classic) listOf(
-            listOf("MC", "MR", "M+", "M−"), listOf("CE", "C", "⌫", "÷"), listOf("7", "8", "9", "×"), listOf("4", "5", "6", "−"), listOf("1", "2", "3", "+"), listOf("±", "0", ".", "="),
-        ) else listOf(
-            listOf("MC", "MR", "M+", "M−"), listOf("%", "CE", "C", "⌫"), listOf("1/x", "x²", "√", "÷"), listOf("7", "8", "9", "×"), listOf("4", "5", "6", "−"), listOf("1", "2", "3", "+"), listOf("±", "0", ".", "="),
-        )
-        if (landscape) {
-            // sideways: the display on the left, the keys on the right
-            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Bottom) {
-                    history.take(4).reversed().forEach { h -> Text(h, color = T.sub, fontSize = 13.sp, maxLines = 1, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth().clickable { e = h.substringAfter("= "); done = true }) }
-                    Column(Modifier.fillMaxWidth().then(if (classic) Modifier.background(Color.White).frame(T, raised = false) else Modifier).padding(horizontal = 12.dp, vertical = 8.dp), horizontalAlignment = Alignment.End) {
-                        Text(if (scanNote.isNotEmpty()) scanNote else preview?.let { "= " + grouped(it) } ?: if (mem != 0.0) "M" else " ", color = if (classic) Color.Black else T.sub, fontSize = 16.sp, maxLines = 1)
-                        FitLine(grouped(shown), if (classic) Color.Black else T.text, 46, Modifier.fillMaxWidth())
-                    }
-                }
-                CalcPad(rowsL, classic, Modifier.weight(1.2f).fillMaxHeight(), onLong = { k -> if (k == "( )" && e.isNotEmpty()) { e = "(" + e.trim() + ")"; done = false } }) { press(it) }
-            }
-            Spacer(Modifier.height(8.dp))
             return@Column
         }
         // display
@@ -275,7 +256,7 @@ fun CalculatorHub(back: () -> Unit) {
         Spacer(Modifier.height(44.dp))
     }
     // the side panes of the big screen (not beside a pane that is already open full)
-    if (wide && mode == "standard") sides.forEach { p ->
+    if (wide && atMain) sides.filter { !(landscape && it == "scientific") }.forEach { p ->
         Box(Modifier.width(1.dp).fillMaxHeight().background(T.sub.copy(alpha = .2f)))
         Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 8.dp)) {
             Text(modeTitle(p), color = T.sub, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(vertical = 10.dp))
@@ -348,7 +329,7 @@ internal fun CalcPad(rows: List<List<String>>, classic: Boolean, modifier: Modif
 
 private fun modeTitle(m: String) = when (m) {
     "scientific" -> tr("Scientific", "Bilimsel"); "graph" -> tr("Graphing", "Grafik"); "convert" -> tr("Converter", "Dönüştürücü")
-    "programmer" -> tr("Programmer", "Programcı"); "advanced" -> tr("Advanced", "Gelişmiş"); "history" -> tr("History", "Geçmiş"); else -> tr("Calculator", "Hesap makinesi")
+    "programmer" -> tr("Programmer", "Programcı"); "advanced" -> tr("Math tools", "Matematik araçları"); "history" -> tr("History", "Geçmiş"); else -> tr("Calculator", "Hesap makinesi")
 }
 
 /** The menu: the modes, and the look of the calculator (Windows 11 / 10 / 7 / XP / 95, Material, AMOLED). */
@@ -356,15 +337,19 @@ private fun modeTitle(m: String) = when (m) {
 private fun CalcMenu(mode: String, onMode: (String) -> Unit, sides: List<String>?, onSides: (List<String>) -> Unit, onClose: () -> Unit) {
     var look by remember { mutableStateOf(false) }
     val c = com.umutk.pulse.LocalExtraLook.current
+    val sideways = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     if (look && c != null) com.umutk.pulse.SetLookDialog(tr("Look", "Görünüm"), com.umutk.pulse.ExtraToolLook.ids, c.id, { com.umutk.pulse.ExtraToolLook.name(it) }, { c.set(it) }) { look = false; onClose() }
     else com.umutk.pulse.WinAlert(onDismissRequest = onClose, title = { Text(tr("Calculator", "Hesap makinesi")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                listOf("standard" to "calc", "scientific" to "function", "advanced" to "calc", "graph" to "performance", "convert" to "scale", "programmer" to "terminal", "scan" to "image").forEach { (m, icon) ->
+                // the scientific keys are not a mode of their own: they are the main screen when the phone is on its side
+                listOf("standard" to "calc", "advanced" to "function", "graph" to "performance", "convert" to "scale", "programmer" to "terminal", "scan" to "image")
+                    // a sum read from a photo lands on the upright keys' display, so it is offered upright only
+                    .filter { it.first != "scan" || !sideways }.forEach { (m, icon) ->
                     Row(Modifier.fillMaxWidth().clickable { onMode(m) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        PIcon(icon, if (m == mode) Look.accent else T.text, 22.dp)
+                        PIcon(icon, if (m == mode || (m == "standard" && mode == "scientific")) Look.accent else T.text, 22.dp)
                         Spacer(Modifier.size(12.dp))
-                        Text(if (m == "scan") tr("Sum from a photo", "Fotoğraftan işlem") else modeTitle(m), color = if (m == mode) Look.accent else T.text, fontSize = 16.sp)
+                        Text(if (m == "scan") tr("Sum from a photo", "Fotoğraftan işlem") else modeTitle(m), color = if (m == mode || (m == "standard" && mode == "scientific")) Look.accent else T.text, fontSize = 16.sp)
                     }
                 }
                 // a big screen: the two panes beside the calculator, picked here (two at most)

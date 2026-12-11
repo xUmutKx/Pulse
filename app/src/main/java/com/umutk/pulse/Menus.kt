@@ -205,7 +205,8 @@ object AppPlace {
         App("CalendarLauncher", "Calendar", "Takvim", "calendar", Icons.Outlined.CalendarMonth) { c, _ -> launchExtra(c, "com.umutk.pulse.CalendarActivity") },
         App("ContactsLauncher", "Contacts", "Kişiler", "person", Icons.Outlined.Person) { c, _ -> launchExtra(c, "com.umutk.pulse.ContactsActivity") },
         App("PaintLauncher", "Paint", "Paint", "palette", Icons.Outlined.Brush) { c, _ -> launchExtra(c, TOOL, "paint") },
-        App("CalculatorLauncher", "Calculator", "Hesap makinesi", "calc", Icons.Outlined.Calculate) { c, _ -> launchExtra(c, TOOL, "calculator") },
+        // opened from inside Pulse the calculator is an inner screen of the same window (no second entry in the recent apps; Back returns to Pulse)
+        App("CalculatorLauncher", "Calculator", "Hesap makinesi", "calc", Icons.Outlined.Calculate) { _, open -> open("calculator") },
         App("CodeLauncher", "Code", "Kod", "code", Icons.Outlined.Code) { c, _ -> launchExtra(c, TOOL, "code") },
         App("TerminalLauncher", "Terminal", "Terminal", "terminal", Icons.Outlined.Terminal) { c, _ -> launchExtra(c, TOOL, "terminal") },
         App("ClockLauncher", "Clock", "Saat", "clock", Icons.Outlined.AccessTime) { c, _ -> launchExtra(c, TOOL, "clock") },

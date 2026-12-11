@@ -115,7 +115,10 @@ internal object NumberMath {
     }
 }
 
-/** The advanced number pane: write a number (or two, or a list, or complex numbers) and every fact about it shows at once. */
+/**
+ * Math tools: write a number (or two, or a list, or complex numbers) and the facts about it show at once, sorted under short headings;
+ * the last two tabs are the graph of y = f(x) and the 3D surface z = f(x, y).
+ */
 @Composable
 internal fun AdvancedPane() {
     var tab by rememberSaveable { mutableStateOf("number") }
@@ -124,15 +127,30 @@ internal fun AdvancedPane() {
     var list by rememberSaveable { mutableStateOf("4, 8, 15, 16, 23, 42") }
     var z1 by rememberSaveable { mutableStateOf("3+4i") }
     var z2 by rememberSaveable { mutableStateOf("1-2i") }
+    val tabs = listOf(
+        "number" to ("calc" to tr("Number", "Sayı")), "two" to ("function" to tr("Two numbers", "İki sayı")), "list" to ("performance" to tr("Statistics", "İstatistik")),
+        "complex" to ("rotate" to tr("Complex", "Karmaşık")), "graph" to ("performance" to tr("Graph", "Grafik")), "3d" to ("globe" to tr("3D graph", "3B grafik")),
+    )
     Column(Modifier.fillMaxSize().padding(horizontal = 6.dp)) {
-        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("number" to ("calc" to tr("Number", "Sayı")), "two" to ("function" to tr("Two numbers", "İki sayı")), "list" to ("performance" to tr("List", "Liste")), "complex" to ("rotate" to tr("Complex", "Karmaşık"))).forEach { (k, v) ->
-                val on = tab == k
-                Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(if (on) Look.accent.copy(alpha = .18f) else T.panel).clickable { tab = k }.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    PIcon(v.first, if (on) Look.accent else T.text, 18.dp)
-                    Text(v.second, color = if (on) Look.accent else T.sub, fontSize = 11.sp, maxLines = 1)
+        // the tabs in two rows of three, so every name reads whole
+        tabs.chunked(3).forEach { row ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                row.forEach { (k, v) ->
+                    val on = tab == k
+                    Row(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(if (on) Look.accent.copy(alpha = .18f) else T.panel).clickable { tab = k }.padding(vertical = 8.dp, horizontal = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                        PIcon(v.first, if (on) Look.accent else T.text, 18.dp)
+                        Spacer(Modifier.size(6.dp))
+                        Text(v.second, color = if (on) Look.accent else T.text, fontSize = 13.sp, maxLines = 1)
+                    }
                 }
             }
+        }
+        Spacer(Modifier.size(4.dp))
+        if (tab == "graph" || tab == "3d") {
+            // the graphs need the room that is left (no scroll around them: a finger on them pans, pinches and turns)
+            Box(Modifier.weight(1f).fillMaxWidth()) { androidx.compose.runtime.key(tab) { GraphPane(start3d = tab == "3d") } }
+            return@Column
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             when (tab) {
@@ -143,7 +161,13 @@ internal fun AdvancedPane() {
                     if (x == null) Fact(tr("Result", "Sonuç"), "—")
                     else {
                         if (n != null) {
+                            Sec(tr("About the number", "Sayının özellikleri"))
                             Fact(tr("Prime", "Asal"), if (NumberMath.isPrime(n)) tr("Yes", "Evet") else tr("No", "Hayır"))
+                            Fact(tr("Even / odd", "Çift / tek"), if (n % 2 == 0L) tr("Even", "Çift") else tr("Odd", "Tek"))
+                            Fact(tr("Fibonacci number", "Fibonacci sayısı"), if (NumberMath.isFib(n)) tr("Yes", "Evet") else tr("No", "Hayır"))
+                            Fact(tr("Digit sum", "Rakamlar toplamı"), abs(n).toString().sumOf { it - '0' }.toString())
+                            if (n in 1..1_000_000_000) Fact(tr("Collatz steps", "Collatz adımı"), NumberMath.collatz(n).toString())
+                            Sec(tr("Factors", "Çarpanlar"))
                             Fact(tr("Prime factors", "Asal çarpanlar"), NumberMath.factorText(n))
                             val dv = if (abs(n) <= 1_000_000_000_000L) NumberMath.divisors(n) else emptyList()
                             if (dv.isNotEmpty()) {
@@ -151,20 +175,19 @@ internal fun AdvancedPane() {
                                 val s = dv.sum()
                                 Fact(tr("Sum of divisors", "Bölenler toplamı"), "$s" + if (s - abs(n) == abs(n)) "  · " + tr("perfect number", "mükemmel sayı") else "")
                             }
-                            Fact(tr("Even / odd", "Çift / tek"), if (n % 2 == 0L) tr("Even", "Çift") else tr("Odd", "Tek"))
-                            Fact(tr("Fibonacci number", "Fibonacci sayısı"), if (NumberMath.isFib(n)) tr("Yes", "Evet") else tr("No", "Hayır"))
-                            Fact(tr("Digit sum", "Rakamlar toplamı"), abs(n).toString().sumOf { it - '0' }.toString())
+                            Sec(tr("Written other ways", "Başka yazılışlar"))
                             if (n in 1..3999) Fact(tr("Roman", "Roma rakamı"), NumberMath.roman(n.toInt()))
                             Fact(tr("Binary", "İkilik"), java.lang.Long.toBinaryString(n), mono = true)
                             Fact(tr("Octal", "Sekizlik"), java.lang.Long.toOctalString(n), mono = true)
                             Fact(tr("Hex", "Onaltılık"), java.lang.Long.toHexString(n).uppercase(), mono = true)
-                            if (n in 0..2000) Fact("n!", NumberMath.fact(n.toInt()).toString().let { if (it.length > 60) it.take(12) + "…  (${it.length} " + tr("digits", "basamak") + ")" else it })
-                            if (n in 1..1_000_000_000) Fact(tr("Collatz steps", "Collatz adımı"), NumberMath.collatz(n).toString())
-                        } else Fact(tr("As a fraction", "Kesir olarak"), NumberMath.fraction(x))
+                        } else { Sec(tr("Written other ways", "Başka yazılışlar")); Fact(tr("As a fraction", "Kesir olarak"), NumberMath.fraction(x)) }
+                        Sec(tr("Powers and roots", "Üsler ve kökler"))
                         Fact("x²", Sci.show(x * x)); Fact("x³", Sci.show(x * x * x))
                         Fact("√x", if (x >= 0) Sci.show(sqrt(x)) else NumberMath.cshow(0.0 to sqrt(-x)))
                         Fact("∛x", Sci.show(Math.cbrt(x)))
                         if (x != 0.0) Fact("1/x", Sci.show(1 / x) + "  = " + NumberMath.fraction(1 / x))
+                        if (n != null && n in 0..2000) Fact("n!", NumberMath.fact(n.toInt()).toString().let { if (it.length > 60) it.take(12) + "…  (${it.length} " + tr("digits", "basamak") + ")" else it })
+                        Sec(tr("Logarithms and angles", "Logaritma ve açılar"))
                         if (x > 0) { Fact("ln x", Sci.show(kotlin.math.ln(x))); Fact("log₁₀ x", Sci.show(kotlin.math.log10(x))); Fact("log₂ x", Sci.show(kotlin.math.log2(x))) }
                         Fact("eˣ", Sci.show(kotlin.math.exp(x)))
                         Fact("sin / cos / tan (°)", listOf(kotlin.math.sin(Math.toRadians(x)), kotlin.math.cos(Math.toRadians(x)), kotlin.math.tan(Math.toRadians(x))).joinToString("  ·  ") { Sci.show(it) })
@@ -179,22 +202,30 @@ internal fun AdvancedPane() {
                     if (x == null || y == null) Fact(tr("Result", "Sonuç"), "—")
                     else {
                         val m = x.takeIf { it == kotlin.math.floor(it) && abs(it) < 9e15 }?.toLong(); val k = y.takeIf { it == kotlin.math.floor(it) && abs(it) < 9e15 }?.toLong()
+                        Sec(tr("Division", "Bölme"))
+                        if (y != 0.0) Fact("a / b", Sci.show(x / y) + "  = " + NumberMath.fraction(x / y))
                         if (m != null && k != null) {
+                            if (k != 0L) Fact(tr("Whole division", "Tam bölme"), "${m / k}  " + tr("remainder", "kalan") + " ${m % k}")
+                            if (k != 0L) Fact("a mod b", Math.floorMod(m, k).toString())
                             Fact(tr("GCD", "EBOB"), NumberMath.gcd(m, k).toString())
                             Fact(tr("LCM", "EKOK"), NumberMath.lcm(m, k).toString())
-                            if (k != 0L) Fact("a mod b", Math.floorMod(m, k).toString())
-                            if (k != 0L) Fact(tr("Whole division", "Tam bölme"), "${m / k}  " + tr("remainder", "kalan") + " ${m % k}")
-                            if (m in 0..2000 && k in 0..2000) { Fact("C(a, b)", NumberMath.nCr(m.toInt(), k.toInt()).toString()); Fact("P(a, b)", NumberMath.nPr(m.toInt(), k.toInt()).toString()) }
                             Fact(tr("Coprime", "Aralarında asal"), if (NumberMath.gcd(m, k) == 1L) tr("Yes", "Evet") else tr("No", "Hayır"))
                         }
-                        if (y != 0.0) Fact("a / b", Sci.show(x / y) + "  = " + NumberMath.fraction(x / y))
-                        Fact("aᵇ", Sci.show(Math.pow(x, y)))
-                        if (x > 0 && y != 0.0) Fact("ᵇ√a", Sci.show(Math.pow(x, 1 / y)))
-                        if (x > 0 && y > 0 && y != 1.0) Fact("log_b a", Sci.show(kotlin.math.ln(x) / kotlin.math.ln(y)))
+                        Sec(tr("Percent", "Yüzde"))
                         if (y != 0.0) Fact(tr("a is what % of b", "a, b'nin yüzde kaçı"), Sci.show(x / y * 100) + " %")
                         Fact(tr("a % of b", "b'nin %a'sı"), Sci.show(y * x / 100))
                         if (x != 0.0) Fact(tr("Change a → b", "Değişim a → b"), Sci.show((y - x) / abs(x) * 100) + " %")
+                        Sec(tr("Powers and logarithms", "Üs ve logaritma"))
+                        Fact("aᵇ", Sci.show(Math.pow(x, y)))
+                        if (x > 0 && y != 0.0) Fact("ᵇ√a", Sci.show(Math.pow(x, 1 / y)))
+                        if (x > 0 && y > 0 && y != 1.0) Fact("log_b a", Sci.show(kotlin.math.ln(x) / kotlin.math.ln(y)))
+                        if (m != null && k != null && m in 0..2000 && k in 0..2000) {
+                            Sec(tr("Counting", "Sayma"))
+                            Fact("C(a, b)", NumberMath.nCr(m.toInt(), k.toInt()).toString()); Fact("P(a, b)", NumberMath.nPr(m.toInt(), k.toInt()).toString())
+                        }
+                        Sec(tr("Geometry", "Geometri"))
                         Fact(tr("Hypotenuse √(a²+b²)", "Hipotenüs √(a²+b²)"), Sci.show(kotlin.math.hypot(x, y)))
+                        Fact(tr("Rectangle area a×b", "Dikdörtgen alanı a×b"), Sci.show(x * y))
                     }
                 }
                 "list" -> {
@@ -207,16 +238,20 @@ internal fun AdvancedPane() {
                         val varP = v.sumOf { (it - mean) * (it - mean) } / n
                         val varS = if (n > 1) v.sumOf { (it - mean) * (it - mean) } / (n - 1) else 0.0
                         val modeV = v.groupingBy { it }.eachCount().let { c -> val mx = c.values.max(); if (mx < 2) emptyList() else c.filter { it.value == mx }.keys.sorted() }
+                        Sec(tr("Totals", "Toplamlar"))
                         Fact(tr("Count", "Adet"), "$n"); Fact(tr("Sum", "Toplam"), Sci.show(v.sum()))
+                        Fact(tr("Min / max", "En küçük / en büyük"), Sci.show(s.first()) + "  /  " + Sci.show(s.last()))
+                        Sec(tr("Averages", "Ortalamalar"))
                         Fact(tr("Mean", "Ortalama"), Sci.show(mean)); Fact(tr("Median", "Ortanca"), Sci.show(med))
                         Fact(tr("Mode", "Tepe değer"), if (modeV.isEmpty()) "—" else modeV.joinToString(", ") { Sci.show(it) })
-                        Fact(tr("Min / max", "En küçük / en büyük"), Sci.show(s.first()) + "  /  " + Sci.show(s.last()))
+                        if (v.all { it > 0 }) Fact(tr("Geometric mean", "Geometrik ortalama"), Sci.show(Math.exp(v.sumOf { kotlin.math.ln(it) } / n)))
+                        if (v.all { it != 0.0 }) Fact(tr("Harmonic mean", "Harmonik ortalama"), Sci.show(n / v.sumOf { 1 / it }))
+                        Sec(tr("Spread", "Yayılım"))
                         Fact(tr("Range", "Açıklık"), Sci.show(s.last() - s.first()))
                         Fact(tr("Std dev (population)", "Std sapma (kitle)"), Sci.show(sqrt(varP)))
                         Fact(tr("Std dev (sample)", "Std sapma (örneklem)"), Sci.show(sqrt(varS)))
                         Fact(tr("Variance", "Varyans"), Sci.show(varP))
-                        if (v.all { it > 0 }) Fact(tr("Geometric mean", "Geometrik ortalama"), Sci.show(Math.exp(v.sumOf { kotlin.math.ln(it) } / n)))
-                        if (v.all { it != 0.0 }) Fact(tr("Harmonic mean", "Harmonik ortalama"), Sci.show(n / v.sumOf { 1 / it }))
+                        Sec(tr("Other", "Diğer"))
                         Fact(tr("Sorted", "Sıralı"), s.joinToString(", ") { Sci.show(it) })
                         val ints = v.filter { it == kotlin.math.floor(it) }.map { it.toLong() }
                         if (ints.size == n && n > 1) { Fact(tr("GCD", "EBOB"), ints.reduce { p, q -> NumberMath.gcd(p, q) }.toString()); Fact(tr("LCM", "EKOK"), ints.fold(BigInteger.ONE) { p, q -> if (q == 0L) BigInteger.ZERO else p.multiply(BigInteger.valueOf(q)).abs().divide(p.gcd(BigInteger.valueOf(q)).max(BigInteger.ONE)) }.toString()) }
@@ -231,6 +266,7 @@ internal fun AdvancedPane() {
                     if (p == null) Fact(tr("Result", "Sonuç"), "—")
                     else {
                         val (a1, b1) = p
+                        Sec("z₁")
                         Fact("|z₁|", Sci.show(kotlin.math.hypot(a1, b1)))
                         Fact("arg z₁", Sci.show(Math.toDegrees(kotlin.math.atan2(b1, a1))) + "°")
                         Fact(tr("Conjugate", "Eşlenik"), NumberMath.cshow(a1 to -b1))
@@ -239,6 +275,7 @@ internal fun AdvancedPane() {
                         run { val r = sqrt(kotlin.math.hypot(a1, b1)); val t = kotlin.math.atan2(b1, a1) / 2; Fact("√z₁", NumberMath.cshow(r * kotlin.math.cos(t) to r * kotlin.math.sin(t))) }
                         if (q != null) {
                             val (a2, b2) = q
+                            Sec("z₁ " + tr("and", "ve") + " z₂")
                             Fact("z₁ + z₂", NumberMath.cshow(a1 + a2 to b1 + b2))
                             Fact("z₁ − z₂", NumberMath.cshow(a1 - a2 to b1 - b2))
                             Fact("z₁ × z₂", NumberMath.cshow(a1 * a2 - b1 * b2 to a1 * b2 + b1 * a2))
@@ -252,6 +289,10 @@ internal fun AdvancedPane() {
         }
     }
 }
+
+/** A short heading over a group of facts. */
+@Composable
+private fun Sec(title: String) = Text(title, color = Look.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp, start = 4.dp))
 
 /** One fact: its name on the left, the value on the right (a tap copies the value). */
 @Composable
