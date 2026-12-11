@@ -61,6 +61,7 @@ class AppWatch : AccessibilityService() {
         io.execute { try {
             if (Privilege.mode != Privilege.Mode.None) {
                 Privilege.run("settings put secure accessibility_display_inversion_enabled ${invertValue()}")
+                SysForceDark.keep(this, sp, force = true)
                 // the screen filter survives an app restart: clear it unless the user has Dark pages or an app list on
                 val wanted = sp.getBoolean("pg_on", false) || !(sp.getStringSet("pages_apps", emptySet()).isNullOrEmpty())
                 if (!wanted) PageDark.clear()
@@ -83,6 +84,8 @@ class AppWatch : AccessibilityService() {
         if (e.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val pkg = e.packageName?.toString() ?: return
         val cls = e.className?.toString().orEmpty()
+        // phones that put force dark back (screen off, battery saver, their own "optimisations"): set it again, at most once a minute
+        if (::sp.isInitialized && (SysForceDark.wanted(sp) || SysForceDark.wantedInvert(sp))) io.execute { SysForceDark.keep(this, sp) }
         // the system UI (shade, volume) is ignored, but the recents screen counts as leaving the app
         if (pkg == "com.android.systemui" && !cls.contains("Recents", true)) {
             reassert()

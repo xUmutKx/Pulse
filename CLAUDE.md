@@ -47,7 +47,7 @@ Looks: Windows 95, XP, 7, 10, 11, Material, AMOLED (+ One UI, ColorOS where they
   Full build: `_scripts/build_one.sh Pulse <version>` (bump `versionName`/`versionCode` in `app/build.gradle.kts`).
   Run long jobs with `nohup setsid sh … &`; wait for `=== Pulse <ver> OK|FAIL` as the LAST line of `_logs/build_seq.log`.
 - Build cache is off globally (`org.gradle.caching=false`).
-- Agents split by file ownership; they never start Gradle.
+- **Never use subagents (the Agent tool).** The owner wants every piece of work done directly in the main session.
 
 ## Icons
 

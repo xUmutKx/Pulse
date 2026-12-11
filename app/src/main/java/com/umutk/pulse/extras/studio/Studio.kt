@@ -104,6 +104,29 @@ private fun kindOf(c: Context, u: Uri, name: String): String {
     }
 }
 
+/** Pulse's own file picker (the Files page) for [mimes]; [multi]: several files at once. */
+internal fun pulsePickIntent(c: Context, mimes: Array<String>, multi: Boolean = false): android.content.Intent =
+    android.content.Intent(android.content.Intent.ACTION_GET_CONTENT).setClass(c, com.umutk.pulse.FilePickActivity::class.java)
+        .setType(if (mimes.size == 1) mimes[0] else "*/*").putExtra(android.content.Intent.EXTRA_MIME_TYPES, mimes)
+        .putExtra(android.content.Intent.EXTRA_ALLOW_MULTIPLE, multi)
+
+/** the files a picker handed back (one, or the whole selection) */
+internal fun pickedUris(r: androidx.activity.result.ActivityResult): List<Uri> {
+    val d = r.data ?: return emptyList()
+    val clip = d.clipData
+    if (clip != null && clip.itemCount > 0) return (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri }
+    return listOfNotNull(d.data)
+}
+
+/** FilmCraft's New: an empty project at once, a black frame of the chosen shape to build on (videos and photos are added from the timeline). */
+internal fun newEmptyFilm(c: Context, frame: String) {
+    StudioFile.pendingAspect = frame
+    val (fw, fh) = when (frame) { "9:16" -> 1080 to 1920; "1:1" -> 1080 to 1080; "4:5" -> 1080 to 1350; else -> 1920 to 1080 }
+    val f = File(c.cacheDir, "studio_blank_" + System.currentTimeMillis() + ".png")
+    runCatching { val b = android.graphics.Bitmap.createBitmap(fw / 4, fh / 4, android.graphics.Bitmap.Config.RGB_565); b.eraseColor(android.graphics.Color.BLACK); f.outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
+    studioOpen(c, Uri.fromFile(f)); StudioFile.kind = "video"; StudioFile.name = tr("Untitled", "Adsız") + ".mp4"
+}
+
 internal fun nameOf(c: Context, u: Uri): String = runCatching {
     c.contentResolver.query(u, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
 }.getOrNull() ?: u.lastPathSegment?.substringAfterLast('/') ?: "file"
@@ -232,10 +255,9 @@ fun StudioScreen(back: () -> Unit, app: String = "") {
     // Open goes through Pulse's own file picker (the kind asked for first); the system one only when that cannot start
     val pulsePick = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> r.data?.data?.let { studioOpen(c, it) } }
     fun open(kind: String) {
+        // PhotoCraft lists photos, FilmCraft videos, SoundCraft sounds; the Studio's own page every kind
         val mimes = when (kind) { "image" -> arrayOf("image/*"); "video" -> arrayOf("video/*"); "audio" -> arrayOf("audio/*"); else -> arrayOf("image/*", "video/*", "audio/*") }
-        val i = android.content.Intent(android.content.Intent.ACTION_GET_CONTENT).setClass(c, com.umutk.pulse.FilePickActivity::class.java)
-            .setType(if (mimes.size == 1) mimes[0] else "*/*").putExtra(android.content.Intent.EXTRA_MIME_TYPES, mimes)
-        if (runCatching { pulsePick.launch(i) }.isSuccess) return
+        if (runCatching { pulsePick.launch(pulsePickIntent(c, mimes)) }.isSuccess) return
         pick.launch(mimes)
     }
     @Suppress("unused") fun openSystem(kind: String) { pick.launch(when (kind) { "image" -> arrayOf("image/*"); "video" -> arrayOf("video/*"); "audio" -> arrayOf("audio/*"); else -> arrayOf("image/*", "video/*", "audio/*") }) }
@@ -256,18 +278,13 @@ fun StudioScreen(back: () -> Unit, app: String = "") {
         when {
             StudioFile.isOpen && StudioFile.kind == "image" -> PhotoCraft(u, StudioFile.blank, onHome = home, onOpen = { open("image") }, onNew = {})
             StudioFile.isOpen && u != null && StudioFile.kind == "audio" -> SoundCraft(u, onHome = home, onOpen = { open("audio") }, onRecord = { rec = true })
-            StudioFile.isOpen && u != null -> FilmCraft(u, onHome = home, onOpen = { open("video") })
+            StudioFile.isOpen && u != null -> FilmCraft(u, onHome = home, onOpen = { open("video") }, onNew = { newFilm = true })
             cur.isNotEmpty() -> CRAFT_APPS.firstOrNull { it.key == cur }?.let { a -> CraftHome(a, onHome = home, onNew = { newFile(a.key) }, onOpen = { open(a.kind) }) }
             else -> StudioHome(back, pickApp = { cur = it }, newFile = { newFile(it) }, open = { open(it) })
         }
     }
     // FilmCraft's New: the frame first, then the video; the frame is set on the project when it opens
-    if (newFilm) NewFilmDialog(craftPal(CRAFT_FILM), { newFilm = false }) { frame -> newFilm = false; StudioFile.pendingAspect = frame
-        // an empty project at once: a black frame of the chosen shape to build on (videos and photos are added from the timeline)
-        val (fw, fh) = when (frame) { "9:16" -> 1080 to 1920; "1:1" -> 1080 to 1080; "4:5" -> 1080 to 1350; else -> 1920 to 1080 }
-        val f = File(c.cacheDir, "studio_blank_" + System.currentTimeMillis() + ".png")
-        runCatching { val b = android.graphics.Bitmap.createBitmap(fw / 4, fh / 4, android.graphics.Bitmap.Config.RGB_565); b.eraseColor(android.graphics.Color.BLACK); f.outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
-        studioOpen(c, Uri.fromFile(f)); StudioFile.kind = "video"; StudioFile.name = tr("Untitled", "Adsız") + ".mp4" }
+    if (newFilm) NewFilmDialog(craftPal(CRAFT_FILM), { newFilm = false }) { frame -> newFilm = false; newEmptyFilm(c, frame) }
     if (newPhoto) NewCanvasDialog(craftPal(CRAFT_PHOTO), { newPhoto = false }) { w, h, col -> newPhoto = false; StudioFile.newBlank(w, h, col) }
     if (rec) RecordDialog(craftPal(CRAFT_SOUND), { rec = false }) { f -> rec = false; studioOpen(c, Uri.fromFile(f)); StudioFile.name = f.name; StudioFile.kind = "audio" }
 }

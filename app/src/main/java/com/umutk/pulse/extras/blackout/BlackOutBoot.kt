@@ -9,7 +9,7 @@ class BlackOutBoot : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         if (i.action != Intent.ACTION_BOOT_COMPLETED) return
         val sp = c.getSharedPreferences("blackout", Context.MODE_PRIVATE)
-        val pages = sp.getBoolean("pg_on", false); val fd = sp.getBoolean("fdsys_on", false); val dark = sp.getBoolean("sysdark_on", false)
+        val pages = sp.getBoolean("pg_on", false); val fd = sp.getBoolean("fdsys_on", false) || sp.getBoolean("fdsys_inv", false); val dark = sp.getBoolean("sysdark_on", false)
         if (!pages && !fd && !dark) return
         val pending = goAsync()
         Thread {
@@ -17,9 +17,14 @@ class BlackOutBoot : BroadcastReceiver() {
                 Thread.sleep(25_000)   // root is not ready right at boot
                 if (Privilege.detect(sp.getString("prefer", "auto") ?: "auto") != Privilege.Mode.None) {
                     if (pages) PageDark.apply(PageDark.fromPrefs(sp))
-                    if (fd) Privilege.run("setprop debug.hwui.force_dark true")
                     if (dark) Privilege.run("cmd uimode night yes")
-                }
+                    if (fd) {
+                        // some phones set debug.hwui.force_dark back once more after boot (their own settings service starts late): check twice
+                        SysForceDark.apply(c, true, deep = true)
+                        Thread.sleep(30_000)
+                        SysForceDark.keep(c, sp, force = true)
+                    }
+                } else if (sp.getBoolean("fdsys_inv", false)) SysForceDark.applyInvert(c, true)
             } finally { pending.finish() }
         }.start()
     }

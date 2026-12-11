@@ -2,6 +2,8 @@
 <!-- AMOLED launcher icon: a white line drawing on the black rounded square (vector, sharp at every size) -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
     <path android:fillColor="#FF000000" android:pathData="M54,0 C96,0 108,12 108,54 C108,96 96,108 54,108 C12,108 0,96 0,54 C0,12 12,0 54,0 Z" />
-    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="5.5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M32,39 L48,54 L32,69" />
-    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="5.5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M56,70 H76" />
+    <!-- a window with a prompt -->
+    <path android:strokeColor="#FFFFFFFF" android:strokeLineCap="round" android:strokeLineJoin="round" android:strokeWidth="5.5" android:pathData="M31,28 H77 C82,28 86,32 86,37 V71 C86,76 82,80 77,80 H31 C26,80 22,76 22,71 V37 C22,32 26,28 31,28 Z" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeLineCap="round" android:strokeLineJoin="round" android:strokeWidth="5.5" android:pathData="M36,45 L46,54 L36,63" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeLineCap="round" android:strokeLineJoin="round" android:strokeWidth="5.5" android:pathData="M54,64 H71" />
 </vector>

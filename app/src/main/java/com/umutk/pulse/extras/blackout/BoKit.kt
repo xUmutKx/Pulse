@@ -44,12 +44,44 @@ import com.umutk.pulse.PIcon
 import com.umutk.pulse.PSlider
 import com.umutk.pulse.PSwitch
 import com.umutk.pulse.T
+import com.umutk.pulse.colorOs
+import com.umutk.pulse.tr
+import com.umutk.pulse.oneUi
+import com.umutk.pulse.win7Authentic
+import com.umutk.pulse.win95Authentic
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 
 /** The pieces of the BlackOut pages: cards, rows, buttons and sliders that take their look from the look the page is in. */
 
 val OkGreen = Color(0xFF4CAF50)
 val WarnAmber = Color(0xFFFFB74D)
 val BadRed = Color(0xFFF44336)
+
+/** What PCard paints under its content in the current look (as Ui.kt PCard does), so text on a card can be checked against it. */
+fun boCardFill(): Color = when {
+    oneUi || colorOs || T.material -> T.panel
+    win7Authentic -> Color.White
+    win95Authentic -> Color(0xFFC0C0C0)
+    T.tabs -> T.bg
+    else -> T.panel
+}.copy(alpha = 1f)
+
+/**
+ * [c] when it reads on [on] (contrast 3.5:1 or more), otherwise near-black or near-white, whichever reads.
+ * Win 7 / 95 cards stay white / grey while a dark mode gives light text, and a dark AMOLED page must never get dark text: this catches both.
+ */
+fun readable(c: Color, on: Color = boCardFill()): Color {
+    val b = on.luminance()
+    fun ok(x: Color): Boolean { val a = x.copy(alpha = 1f).luminance(); return (maxOf(a, b) + .05f) / (minOf(a, b) + .05f) >= 3.5f }
+    if (ok(c)) return c
+    // a coloured note (green, amber, red) keeps its hue, only darker on a light card or lighter on a dark one
+    val toward = if (b > .4f) Color.Black else Color.White
+    for (f in floatArrayOf(.35f, .55f, .75f)) { val m = androidx.compose.ui.graphics.lerp(c.copy(alpha = 1f), toward, f); if (ok(m)) return m }
+    return if (b > .4f) Color(0xFF1A1A1A) else Color(0xFFF2F2F2)
+}
 
 /** The grey a page writes small notes in. */
 val dimColor: Color get() = T.sub
@@ -61,18 +93,28 @@ fun BoCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() ->
 
 @Composable
 fun BoText(t: String, size: Int = 13, color: Color = T.sub, bold: Boolean = false, modifier: Modifier = Modifier, mono: Boolean = false, maxLines: Int = Int.MAX_VALUE) {
-    Text(t, color = color, fontSize = size.sp, fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal, modifier = modifier, maxLines = maxLines, fontFamily = if (mono) FontFamily.Monospace else null)
+    Text(t, color = readable(color), fontSize = size.sp, fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal, modifier = modifier, maxLines = maxLines, fontFamily = if (mono) FontFamily.Monospace else null)
 }
 
-/** A title with a note under it, and a switch at the end. */
+/**
+ * A title with a note under it, and a switch at the end. The whole row toggles. Text is always drawn in a colour that reads on the card
+ * (light on dark and AMOLED black, dark on light). A row that cannot work yet keeps full-contrast text and a readable switch; a tap on it
+ * shows [blocked] (why) instead of doing nothing.
+ */
 @Composable
-fun BoSwitchRow(title: String, sub: String = "", on: Boolean, enabled: Boolean = true, bold: Boolean = false, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).padding(end = 8.dp)) {
-            Text(title, color = if (enabled) T.text else T.sub, fontSize = 15.sp, fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal)
-            if (sub.isNotEmpty()) BoText(sub)
+fun BoSwitchRow(title: String, sub: String = "", on: Boolean, enabled: Boolean = true, bold: Boolean = false, blocked: String? = null, onChange: (Boolean) -> Unit) {
+    var why by remember { mutableStateOf(false) }
+    val tap: (Boolean) -> Unit = { v -> if (enabled) onChange(v) else why = !why }
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { tap(!on) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                Text(title, color = readable(T.text).copy(alpha = if (enabled) 1f else .8f), fontSize = 15.sp, fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal)
+                if (sub.isNotEmpty()) BoText(sub)
+            }
+            // the look's own switch, never the faded disabled one: a disabled switch on black was the unreadable part
+            Box(Modifier.alpha(if (enabled) 1f else .7f)) { PSwitch(on, tap, true) }
         }
-        PSwitch(on, onChange, enabled)
+        if (why && !enabled) BoText(blocked ?: tr("Needs root or Shizuku (Settings > Root access).", "Root ya da Shizuku gerekir (Ayarlar > Root erişimi)."), 13, WarnAmber, modifier = Modifier.padding(bottom = 4.dp))
     }
 }
 
@@ -135,10 +177,10 @@ fun BoNavRow(icon: String, title: String, sub: String, big: Boolean = false, bad
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, color = T.text, fontSize = if (big) 18.sp else 16.sp, fontWeight = FontWeight.Medium)
+                Text(title, color = readable(T.text), fontSize = if (big) 18.sp else 16.sp, fontWeight = FontWeight.Medium)
                 BoText(sub, 14)
             }
-            if (badge != null) Text(badge, color = if (badge == "ON") OkGreen else T.sub, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+            if (badge != null) Text(badge, color = readable(if (badge == "ON") OkGreen else T.sub), fontSize = 13.sp, fontWeight = FontWeight.Medium,
                 modifier = Modifier.padding(end = 6.dp).clip(RoundedCornerShape(8.dp)).background(T.text.copy(alpha = .1f)).padding(horizontal = 8.dp, vertical = 3.dp))
             PIcon("chevron", T.sub, 22.dp, Modifier.rotate(-90f))
         }

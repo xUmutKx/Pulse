@@ -1063,7 +1063,7 @@ internal fun NewFilmDialog(pal: CraftPal, dismiss: () -> Unit, create: (String) 
         }
         Row(Modifier.padding(top = 12.dp)) {
             Spacer(Modifier.weight(1f))
-            CrText(pal, tr("Choose video", "Video seç"), primary = true, icon = "file-plus") { create(frames[sel].first) }
+            CrText(pal, tr("Create", "Oluştur"), primary = true, icon = "file-plus") { create(frames[sel].first) }
         }
     }
 }

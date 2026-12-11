@@ -368,42 +368,92 @@ fun PageViewPicker(pkg: String, mode: Privilege.Mode) {
 
 // ---- whole-phone cards ----------------------------------------------------------------------------------------------------------------------------
 
-/** Android's own "Override force-dark" (developer options) through root, for every app that has a light theme. */
+/** Android's own "Override force-dark" (developer options) for every app with a light theme: root or Shizuku, kept on when the phone resets it. */
 @Composable
 fun SystemForceDarkCard(mode: Privilege.Mode, sp: SharedPreferences) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
-    var on by remember { mutableStateOf(sp.getBoolean("fdsys_on", false)) }
+    var on by remember { mutableStateOf(SysForceDark.wanted(sp)) }
+    var inv by remember { mutableStateOf(SysForceDark.wantedInvert(sp)) }
     var now by remember { mutableStateOf<String?>(null) }
-    var msg by remember { mutableStateOf<String?>(null) }
+    var msg by remember { mutableStateOf<Pair<String, Boolean>?>(null) }   // text, ok
     var supported by remember { mutableStateOf<Boolean?>(null) }
-    fun read() { scope.launch { now = withContext(Dispatchers.IO) { Privilege.run("getprop debug.hwui.force_dark").text.trim().ifBlank { "(not set)" } } } }
-    LaunchedEffect(mode) { if (mode != Privilege.Mode.None) { read(); supported = withContext(Dispatchers.IO) { RootOpts.answers("[ \"\$(getprop ro.build.version.sdk)\" -ge 29 ]") } } }
+    var secure by remember { mutableStateOf(SysForceDark.canWriteSecure(ctx)) }
+    val power = mode != Privilege.Mode.None
+    fun read() { scope.launch { now = withContext(Dispatchers.IO) { SysForceDark.read().ifBlank { "(not set)" } } } }
+    LaunchedEffect(mode) {
+        supported = SysForceDark.supported
+        if (power) {
+            read()
+            // the phone may have put it back while BlackOut was closed
+            withContext(Dispatchers.IO) { SysForceDark.keep(ctx, sp, force = true) }
+            read()
+        }
+    }
+    val noPower = tr("Needs root or Shizuku (Settings > Root access).", "Root ya da Shizuku gerekir (Ayarlar > Root erişimi).")
     BoCard {
-        BoSwitchRow(if (on) tr("Force dark is ON (all light apps)", "Zorla koyu AÇIK (tüm açık uygulamalar)") else tr("Force dark is off", "Zorla koyu kapalı"), tr("Same as Developer options > Override force-dark. Needs root, no LSPosed.", "Geliştirici seçenekleri > Zorla koyuyu geçersiz kıl ile aynı. Root gerekir, LSPosed gerekmez."), on, mode != Privilege.Mode.None && supported != false, bold = true) { v ->
+        BoSwitchRow(if (on) tr("Force dark is ON (all light apps)", "Zorla koyu AÇIK (tüm açık uygulamalar)") else tr("Force dark is off", "Zorla koyu kapalı"),
+            tr("Same as Developer options > Override force-dark.", "Geliştirici seçenekleri > Zorla koyuyu geçersiz kıl ile aynı."),
+            on, power && supported != false, bold = true, blocked = if (supported == false) tr("Android 10 or newer.", "Android 10 ya da üstü.") else noPower) { v ->
             on = v; sp.edit().putBoolean("fdsys_on", v).apply()
             scope.launch {
-                val o = withContext(Dispatchers.IO) {
-                    if (v) RootOpts.remember(sp, "fd") { Privilege.run("getprop debug.hwui.force_dark").text.trim() }
-                    Privilege.run("setprop debug.hwui.force_dark ${if (v) "true" else "false"}; getprop debug.hwui.force_dark")
+                val (got, ok) = withContext(Dispatchers.IO) {
+                    if (v) RootOpts.remember(sp, "fd") { SysForceDark.read() }
+                    SysForceDark.apply(ctx, v, deep = true)
                 }
-                now = o.text.trim().ifBlank { "(not set)" }
-                msg = if (o.text.trim() == (if (v) "true" else "false")) tr("Done. Apps pick it up when they start: close them in recents and open them again.", "Tamam. Uygulamalar başlarken alır: son uygulamalardan kapatıp yeniden açın.") else tr("The phone did not take it: ", "Telefon kabul etmedi: ") + o.text.take(120)
+                now = got.ifBlank { "(not set)" }
+                msg = if (ok) tr("Done. Open apps switch now; an app that stays light switches when it is opened again.", "Tamam. Açık uygulamalar şimdi geçer; açık kalan bir uygulama yeniden açılınca geçer.") to true
+                    else tr("The phone did not take it: ", "Telefon kabul etmedi: ") + got.take(120) to false
+            }
+        }
+        if (SysForceDark.hasInvert) BoSwitchRow(tr("Make more apps dark", "Daha fazla uygulamayı koyulaştır"), tr("Android 16: also apps that block force dark.", "Android 16: force dark'ı engelleyen uygulamalar da."),
+            inv, power || secure, blocked = noPower) { v ->
+            inv = v; sp.edit().putBoolean("fdsys_inv", v).apply()
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) { SysForceDark.applyInvert(ctx, v) }
+                if (!ok) msg = tr("The phone did not take it.", "Telefon kabul etmedi.") to false
             }
         }
         SupportLine(mode, supported)
-        now?.let { BoText("Android: debug.hwui.force_dark = $it", modifier = Modifier.padding(top = 6.dp)) }
-        BoBtn(tr("Reset to original", "Aslına döndür"), mode != Privilege.Mode.None, Modifier.padding(top = 8.dp)) {
-            scope.launch {
-                val (orig, o) = withContext(Dispatchers.IO) {
-                    val orig = RootOpts.original(sp, "fd") ?: "false"
-                    RootOpts.forget(sp, "fd")
-                    orig to Privilege.run("setprop debug.hwui.force_dark ${if (orig == "true") "true" else "false"}; getprop debug.hwui.force_dark")
+        now?.let { BoText("Android: ${SysForceDark.PROP} = $it", modifier = Modifier.padding(top = 6.dp), mono = true) }
+        val resets = sp.getInt("fdsys_resets", 0)
+        if (on && resets > 0) BoText(tr("The phone switched it off $resets time(s); BlackOut switched it back on.", "Telefon $resets kez kapattı; BlackOut yeniden açtı."), 13, WarnAmber)
+        if (on && !AppWatch.enabled(ctx)) BoText(tr("Kept on after a reset while the accessibility service is on.", "Erişilebilirlik hizmeti açıkken sıfırlamadan sonra açık tutulur."), 13)
+        BoButtons {
+            BoBtn(tr("Apply again", "Yeniden uygula"), power && on) {
+                scope.launch {
+                    val (got, ok) = withContext(Dispatchers.IO) { SysForceDark.apply(ctx, true, deep = true) }
+                    now = got.ifBlank { "(not set)" }
+                    msg = (if (ok) tr("Applied.", "Uygulandı.") else tr("The phone did not take it: ", "Telefon kabul etmedi: ") + got.take(120)) to ok
                 }
-                on = orig == "true"; sp.edit().putBoolean("fdsys_on", on).apply()
-                now = o.text.trim().ifBlank { "(not set)" }; msg = tr("Back to the setting from before BlackOut.", "BlackOut'tan önceki ayara dönüldü.")
+            }
+            BoBtn(tr("Reset to original", "Aslına döndür"), power) {
+                scope.launch {
+                    val (orig, o) = withContext(Dispatchers.IO) {
+                        val orig = RootOpts.original(sp, "fd") ?: "false"
+                        RootOpts.forget(sp, "fd")
+                        orig to SysForceDark.apply(ctx, orig == "true", deep = true)
+                    }
+                    on = orig == "true"; sp.edit().putBoolean("fdsys_on", on).putInt("fdsys_resets", 0).apply()
+                    now = o.first.ifBlank { "(not set)" }; msg = tr("Back to the setting from before BlackOut.", "BlackOut'tan önceki ayara dönüldü.") to true
+                }
             }
         }
-        msg?.let { BoText(it, modifier = Modifier.padding(top = 4.dp)) }
+        if (!power && !secure) {
+            // no root, no Shizuku: the same switch from a computer, once
+            BoText(tr("From a computer (adb):", "Bilgisayardan (adb):"), 13, T.text, bold = true, modifier = Modifier.padding(top = 6.dp))
+            BoText(SysForceDark.adbLines(ctx, true), 12, mono = true)
+            BoButtons {
+                BoLink(tr("Copy", "Kopyala")) {
+                    (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("adb", SysForceDark.adbLines(ctx, true)))
+                    msg = tr("Copied.", "Kopyalandı.") to true
+                }
+                BoLink(tr("Check again", "Yeniden denetle")) { secure = SysForceDark.canWriteSecure(ctx) }
+            }
+        } else if (power && !secure && SysForceDark.hasInvert) BoLink(tr("Let Pulse write it without root", "Pulse root olmadan yazabilsin")) {
+            scope.launch { withContext(Dispatchers.IO) { SysForceDark.grantSecure(ctx) }; secure = SysForceDark.canWriteSecure(ctx) }
+        }
+        msg?.let { (t, ok) -> BoText(t, 13, if (ok) OkGreen else BadRed, modifier = Modifier.padding(top = 4.dp)) }
     }
 }
 
@@ -748,10 +798,15 @@ fun PageCard(mode: Privilege.Mode, prefs: SharedPreferences, showMaster: Boolean
             }
             if (mode == Privilege.Mode.None) BoText(tr("Needs root or Shizuku first (Settings > Root access).", "Önce root ya da Shizuku gerekir (Ayarlar > Root erişimi)."), 13, WarnAmber)
             msg?.let { BoText(it, 13, BadRed, modifier = Modifier.padding(top = 4.dp)) }
-            var fdOn by remember { mutableStateOf(false) }
-            BoSwitchRow(tr("Android force dark (manual, all apps)", "Android zorla koyu (elle, tüm uygulamalar)"), "", fdOn, mode != Privilege.Mode.None) { v ->
-                fdOn = v
-                scope.launch { withContext(Dispatchers.IO) { Privilege.run("setprop debug.hwui.force_dark ${if (v) "true" else "false"}") } }
+            val fdCtx = androidx.compose.ui.platform.LocalContext.current
+            var fdOn by remember { mutableStateOf(SysForceDark.wanted(prefs)) }
+            BoSwitchRow(tr("Android force dark (all apps)", "Android zorla koyu (tüm uygulamalar)"), "", fdOn, mode != Privilege.Mode.None && SysForceDark.supported,
+                blocked = tr("Needs root or Shizuku (Settings > Root access).", "Root ya da Shizuku gerekir (Ayarlar > Root erişimi).")) { v ->
+                fdOn = v; prefs.edit().putBoolean("fdsys_on", v).apply()
+                scope.launch {
+                    val ok = withContext(Dispatchers.IO) { if (v) RootOpts.remember(prefs, "fd") { SysForceDark.read() }; SysForceDark.apply(fdCtx, v, deep = true).second }
+                    if (!ok) msg = tr("The phone did not take force dark.", "Telefon zorla koyuyu kabul etmedi.")
+                }
             }
         }
     }

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AMOLED launcher icon: a white line drawing on the black rounded square (vector, sharp at every size) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FF000000" android:pathData="M54,0 C96,0 108,12 108,54 C108,96 96,108 54,108 C12,108 0,96 0,54 C0,12 12,0 54,0 Z" />
+    <!-- a page with a folded corner and a small bar chart: documents, sheets and slides -->
+    <path android:strokeColor="#FFFFFFFF" android:strokeLineCap="round" android:strokeLineJoin="round" android:strokeWidth="5.5" android:pathData="M38,26 H60 L74,40 V78 C74,80.5 72.5,82 70,82 H38 C35.5,82 34,80.5 34,78 V30 C34,27.5 35.5,26 38,26 Z" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeLineCap="round" android:strokeLineJoin="round" android:strokeWidth="4.5" android:pathData="M60,26 V36 C60,38.5 61.5,40 64,40 H74" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeLineCap="round" android:strokeLineJoin="round" android:strokeWidth="5.5" android:pathData="M44,72 V64 M54,72 V54 M64,72 V60" />
+</vector>

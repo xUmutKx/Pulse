@@ -121,7 +121,7 @@ private fun reset(e: Edit) {
  */
 @OptIn(UnstableApi::class)
 @Composable
-internal fun FilmCraft(u: Uri, onHome: () -> Unit, onOpen: () -> Unit) {
+internal fun FilmCraft(u: Uri, onHome: () -> Unit, onOpen: () -> Unit, onNew: () -> Unit = {}) {
     val c = LocalContext.current
     val pal = craftPal(CRAFT_FILM)
     val hot = Color(0xFF4096F3); val playhead = Color(0xFF5895EC); val shade = Color(0xFF3F3F3F); val clipBar = Color(0xFF3A3A46); val audioClip = Color(0xFF1C7A5E)
@@ -183,8 +183,10 @@ internal fun FilmCraft(u: Uri, onHome: () -> Unit, onOpen: () -> Unit) {
             if (list.isNotEmpty()) proj.on = true
         }
     }
-    val pickVideo = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { addClips(it) }
-    val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { addClips(it) }
+    // clips come through Pulse's own picker (several at once); the system one only when that cannot start
+    val pickSys = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { addClips(it) }
+    val pickPulse = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> addClips(pickedUris(r)) }
+    fun pickClips(vararg mimes: String) { val m = arrayOf(*mimes); if (runCatching { pickPulse.launch(pulsePickIntent(c, m, multi = true)) }.isFailure) pickSys.launch(m) }
     // effects found online: a video joins the sequence as a clip, a sound is kept in Downloads
     var fx by remember { mutableStateOf(false) }
     if (fx) FxSearchDialog(pal, true, { fx = false }) { f, isVideo ->
@@ -231,14 +233,15 @@ internal fun FilmCraft(u: Uri, onHome: () -> Unit, onOpen: () -> Unit) {
 
     val menus = listOf(
         CrMenu(tr("File", "Dosya"), listOf(
-            CrItem(tr("Import…", "İçe aktar…"), "folder-open") { onOpen() },
+            CrItem(tr("New project…", "Yeni proje…"), "file-plus") { onNew() },
+            CrItem(tr("Open…", "Aç…"), "folder-open") { onOpen() },
             CrItem(tr("Export Media…", "Medyayı dışa aktar…"), "save") { doExport() },
             CrItem(tr("Close Project", "Projeyi kapat"), "x") { onHome() },
         )),
         CrMenu(tr("Edit", "Düzen"), listOf(CrItem(tr("Revert", "Geri döndür"), "undo-2") { reset(e) })),
         CrMenu(tr("Clip", "Klip"), listOf(
-            CrItem(tr("Add video…", "Video ekle…"), "video-plus") { pickVideo.launch(arrayOf("video/*")) },
-            CrItem(tr("Add photo…", "Foto ekle…"), "image-plus") { pickPhoto.launch(arrayOf("image/*")) },
+            CrItem(tr("Add video…", "Video ekle…"), "video-plus") { pickClips("video/*") },
+            CrItem(tr("Add photo…", "Foto ekle…"), "image-plus") { pickClips("image/*") },
             CrItem(tr("Effects online…", "İnternetten efekt…"), "sparkles") { fx = true },
             CrItem(tr("Split at playhead", "Oynatma noktasında böl"), "scissors") { split() },
             CrItem(tr("Duplicate", "Çoğalt"), "copy") { proj.duplicate(proj.sel) },
@@ -322,7 +325,7 @@ internal fun FilmCraft(u: Uri, onHome: () -> Unit, onOpen: () -> Unit) {
         }
     }
     val clipsTab = CrTab("film", tr("Clips", "Klipler")) {
-        ClipPanel(pal, proj, addVideo = { pickVideo.launch(arrayOf("video/*")) }, addPhoto = { pickPhoto.launch(arrayOf("image/*")) }, seek = { seekProj(it) }, effects = { fx = true })
+        ClipPanel(pal, proj, addVideo = { pickClips("video/*") }, addPhoto = { pickClips("image/*") }, seek = { seekProj(it) }, effects = { fx = true })
     }
     val sound = CrTab("volume", tr("Essential Sound", "Temel ses")) {
         CrSlider(pal, tr("Clip Volume", "Klip ses düzeyi"), e.volume * 100, 0f..300f, { "${it.toInt()}%" }) { e.volume = it / 100f }
@@ -362,7 +365,7 @@ internal fun FilmCraft(u: Uri, onHome: () -> Unit, onOpen: () -> Unit) {
                 if (proj.on) Row(Modifier.fillMaxWidth().height(84.dp)) {
                     Column(Modifier.width(34.dp).fillMaxHeight().background(pal.panel2), verticalArrangement = Arrangement.SpaceEvenly, horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("V1", color = pal.dim, fontSize = 11.sp)
-                        CrBtn(pal, "plus", size = 28.dp) { pickVideo.launch(arrayOf("video/*", "image/*")) }
+                        CrBtn(pal, "plus", size = 28.dp) { pickClips("video/*", "image/*") }
                     }
                     ClipTrack(pal, proj, pal.accent, playhead, seek = { player.pause(); proj.playing = false; seekProj(it) }, modifier = Modifier.weight(1f).fillMaxHeight())
                 }
@@ -476,9 +479,7 @@ internal fun SoundCraft(u: Uri, onHome: () -> Unit, onOpen: () -> Unit, onRecord
     }
     if (addTo >= 0) CrDialog(pal, tr("Audio ${addTo + 2}", "Ses ${addTo + 2}"), { addTo = -1 }) {
         CrText(pal, tr("File…", "Dosya…"), icon = "folder-open") {
-            val i = android.content.Intent(android.content.Intent.ACTION_GET_CONTENT).setClass(c, com.umutk.pulse.FilePickActivity::class.java).setType("audio/*")
-                .putExtra(android.content.Intent.EXTRA_MIME_TYPES, arrayOf("audio/*", "video/*"))
-            if (runCatching { auxPick.launch(i) }.isFailure) auxSys.launch(arrayOf("audio/*", "video/*"))
+            if (runCatching { auxPick.launch(pulsePickIntent(c, arrayOf("audio/*", "video/*"))) }.isFailure) auxSys.launch(arrayOf("audio/*", "video/*"))
         }
         CrText(pal, tr("New recording…", "Yeni kayıt…"), icon = "mic") { recFor = addTo; addTo = -1 }
         CrText(pal, tr("Effects online…", "İnternetten efekt…"), icon = "sparkles") { fxFor = addTo; addTo = -1 }

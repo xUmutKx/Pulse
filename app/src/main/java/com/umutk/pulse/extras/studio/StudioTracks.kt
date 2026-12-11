@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -33,6 +34,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -53,6 +55,7 @@ import java.io.File
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /** One clip on SoundCraft's tracks 2–4: a file, a recording or an effect, placed at [offset] ms on the first track's timeline. */
 internal class AuxClip(val uri: Uri, val name: String) {
@@ -106,17 +109,35 @@ internal fun AuxTrackRow(
             path?.let { com.umutk.pulse.extras.music.TrackWave.peaks(c, it) }
         }
     }
+    // the track's fader: a slider in a small window (the volume button, or a long press on the header)
+    var volDlg by remember(clip) { mutableStateOf(false) }
+    if (volDlg && clip != null) CrDialog(pal, tr("Audio $n", "Ses $n"), { volDlg = false }) {
+        CrSlider(pal, tr("Volume", "Ses düzeyi"), clip.volume * 100f, 0f..200f, { "${it.toInt()}%" }) { clip.volume = (it / 5f).roundToInt() * 5f / 100f }
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+            CrText(pal, "100%", icon = "undo-2") { clip.volume = 1f }
+            CrText(pal, if (clip.mute) tr("Unmute", "Sesi aç") else tr("Mute", "Sessiz"), on = clip.mute, icon = "volume") { clip.mute = !clip.mute }
+            CrText(pal, "OK", primary = true, icon = "check") { volDlg = false }
+        }
+    }
     Row(modifier.fillMaxWidth()) {
-        Column(Modifier.width(92.dp).fillMaxHeight().background(pal.panel2).border(1.dp, pal.border).padding(6.dp)) {
+        Column(Modifier.width(92.dp).fillMaxHeight().background(pal.panel2).border(1.dp, pal.border)
+            .pointerInput(clip) { detectTapGestures(onLongPress = { if (clip != null) volDlg = true }) }.padding(6.dp)) {
             Text(tr("Audio $n", "Ses $n"), color = pal.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (clip != null) {
                     Text("M", color = if (clip.mute) Color.Black else pal.dim, fontSize = 11.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.clip(RoundedCornerShape(2.dp)).background(if (clip.mute) Color(0xFFE89428) else pal.field).clickable { clip.mute = !clip.mute }.padding(horizontal = 6.dp, vertical = 2.dp))
+                    CrBtn(pal, "volume", on = clip.volume != 1f, size = 22.dp) { volDlg = true }
                     CrBtn(pal, "x", size = 22.dp) { onRemove() }
                 } else CrBtn(pal, "plus", size = 26.dp) { onAdd() }
             }
-            if (clip != null) Text(clip.name, color = pal.dim, fontSize = 9.sp, maxLines = 1)
+            if (clip != null) {
+                // the fader's level as a thin bar under the buttons
+                Box(Modifier.padding(top = 3.dp).fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(pal.field)) {
+                    Box(Modifier.fillMaxWidth((clip.volume / 2f).coerceIn(0f, 1f)).fillMaxHeight().background(if (clip.mute) pal.faint else clipC))
+                }
+                Text(clip.name, color = pal.dim, fontSize = 9.sp, maxLines = 1)
+            }
         }
         Canvas(Modifier.weight(1f).fillMaxHeight().background(if (CraftView.amoled) Color.Black else Color(0xFF1E1E1F))
             .pointerInput(clip, mainDur, v0, v1) {
