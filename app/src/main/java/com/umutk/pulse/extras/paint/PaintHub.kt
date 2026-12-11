@@ -91,8 +91,8 @@ private const val H = 1200
  */
 private class PaintState(private val dir: java.io.File? = null) {
     var bmp: Bitmap = blank()
-    private val undoStack = ArrayDeque<UPic>()
-    private val redoStack = ArrayDeque<UPic>()
+    private val undoStack = kotlin.collections.ArrayDeque<UPic>()
+    private val redoStack = kotlin.collections.ArrayDeque<UPic>()
     /** the newest step still holds the whole picture (its change is being made) */
     private var fresh = false
     private val rnd = java.util.Random()
