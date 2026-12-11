@@ -1270,6 +1270,8 @@ object FilesPrefs {
     var startBrowse by mutableStateOf(false) // the standalone app opens on the Browse page, not the Home page
     /** How see-through the glass window is, 10..95 %; -1 = the look's own amount (the default, unchanged). */
     var glassAmt by mutableStateOf(-1)
+    /** Deleted files go to the bin first (on by default). Files keeps its own switch: the standalone app never loads Pulse's settings, so it always deleted for good. */
+    var recycle by mutableStateOf(true)
     var glass by mutableStateOf(true)        // the standalone app is see-through (blurred behind) in the glass looks (Windows 11); off: opaque
     var analysis by mutableStateOf(false)    // the folder sizes / file types / cleanup icons in the header (the menu and the home page reach them anyway)
     var radius by mutableStateOf(1)          // card corner radius: small / medium / large
@@ -1288,6 +1290,7 @@ object FilesPrefs {
         if (loaded) return
         loaded = true
         val p = sp(c)
+        recycle = com.umutk.pulse.ownPrefs(c, "pulse_settings").getBoolean("files_recycle", true)
         start = p.getString("ex_start", "") ?: ""; hidden = p.getBoolean("ex_hidden", false); grid = p.getBoolean("ex_grid", false); columnsAll = p.getBoolean("ex_columns_all", false); if (!p.getBoolean("ex_columns_v2", false)) p.edit().putBoolean("ex_columns", true).putBoolean("ex_columns_v2", true).apply(); columns = p.getBoolean("ex_columns", true); selIcons = p.getBoolean("ex_selicons", true)
         icon = p.getInt("ex_icon", 1); confirm = p.getBoolean("ex_confirm", true); ext = p.getBoolean("ex_ext", true); sort = p.getInt("ex_sort_all", 0)
         stdFolders = p.getBoolean("ex_std", true); bookmarks = p.getBoolean("ex_bm", true); barMarks = p.getBoolean("ex_barmarks", false); menuActs = (p.getString("ex_menuacts", MENU_DEFAULT) ?: MENU_DEFAULT).let { m ->
@@ -1430,17 +1433,17 @@ fun FilesSettings() {
         Sec(tr("Look", "Görünüm"), "palette") {
         val looks = listOf("app" to tr("App theme", "Uygulama teması"), "material" to "Material You", "amoled" to "AMOLED black", "coloros" to "ColorOS", "win11" to "Windows 11",
             "win10" to "Windows 10", "win7" to "Windows 7", "xp" to "Windows XP", "win95" to "Windows 95", "oneui" to "One UI")
-        com.umutk.pulse.files.home.FilesNavSettingsRow()
-        FilesPickRow("palette", tr("Look", "Görünüm"), looks.map { it.second }, looks.indexOfFirst { it.first == FilesLook.theme }.coerceAtLeast(0),
+        if (hit(tr("Bottom bar", "Alt çubuk"))) com.umutk.pulse.files.home.FilesNavSettingsRow()
+        if (hit(tr("Look", "Görünüm"), *looks.map { it.second }.toTypedArray())) FilesPickRow("palette", tr("Look", "Görünüm"), looks.map { it.second }, looks.indexOfFirst { it.first == FilesLook.theme }.coerceAtLeast(0),
             { n -> val id = looks[n].first; Box(Modifier.width(64.dp)) { com.umutk.pulse.ThemePreview(if (id == "app") Look.theme else com.umutk.pulse.Themes.first { it.id == id }) } }) { FilesLook.set(ctx, looks[it].first) }
         }
         Sec(tr("Colours", "Renkler"), "light") {
             val canDyn = android.os.Build.VERSION.SDK_INT >= 31
-            if (canDyn) Row(verticalAlignment = Alignment.CenterVertically) {
+            if (canDyn && hit("Material You")) Row(verticalAlignment = Alignment.CenterVertically) {
                 Ic("palette"); Text("Material You", Modifier.weight(1f).padding(start = 12.dp), color = T.text, fontSize = 15.sp)
                 com.umutk.pulse.PSwitch(FilesLook.dynamic, { FilesLook.setDynamic(ctx, it) })
             }
-            run {
+            if (hit(tr("Accent", "Vurgu"))) run {
                 var dots by remember { mutableStateOf(false) }
                 Row(Modifier.fillMaxWidth().clickable { dots = true }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Ic("palette"); Text(tr("Accent", "Vurgu"), Modifier.weight(1f).padding(start = 12.dp), color = T.text, fontSize = 15.sp)
@@ -1455,13 +1458,13 @@ fun FilesSettings() {
                     } } } } },
                     confirmButton = { TextButton({ dots = false }) { Text(tr("Close", "Kapat")) } })
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            if (hit("AMOLED")) Row(verticalAlignment = Alignment.CenterVertically) {
                 Ic("light"); Text("AMOLED", Modifier.weight(1f).padding(start = 12.dp), color = T.text, fontSize = 15.sp)
                 com.umutk.pulse.PSwitch(FilesLook.theme == "amoled", { FilesLook.set(ctx, if (it) "amoled" else "app") })
             }
         }
         Sec(tr("Language", "Dil"), "globe") {
-            FilesPickRow("globe", tr("Language", "Dil"), listOf("English", "Türkçe"), if (com.umutk.pulse.Opt.lang == "tr") 1 else 0, null) { FilesLook.setLang(ctx, if (it == 1) "tr" else "en") }
+            if (hit(tr("Language", "Dil"), "English", "Türkçe")) FilesPickRow("globe", tr("Language", "Dil"), listOf("English", "Türkçe"), if (com.umutk.pulse.Opt.lang == "tr") 1 else 0, null) { FilesLook.setLang(ctx, if (it == 1) "tr" else "en") }
         }
         Sec(tr("Files", "Dosyalar"), "folder") {
             Chips(tr("Start folder", "Başlangıç klasörü"), "folder", folders.map { it.second }, folders.indexOfFirst { it.first == fp.start }.coerceAtLeast(0)) { fp.start = folders[it].first }
@@ -1470,7 +1473,7 @@ fun FilesSettings() {
             // the three views as small pictures: the picked one has the accent edge
             val detail0 = com.umutk.pulse.filesPrefs(ctx).getInt("ex_detail", 0) == 1
             var viewPick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(if (fp.grid) 1 else if (detail0) 2 else 0) }
-            ViewStylePicker(viewPick) { m ->
+            if (hit(tr("View", "Görünüm"), tr("List", "Liste"), tr("Grid", "Izgara"), tr("Detailed list", "Detaylı liste"))) ViewStylePicker(viewPick) { m ->
                 viewPick = m; fp.grid = m == 1
                 com.umutk.pulse.filesPrefs(ctx).edit().putInt("ex_detail", if (m == 2) 1 else 0).apply()
             }
@@ -1491,10 +1494,10 @@ fun FilesSettings() {
             SwRow(tr("Show file extensions", "Dosya uzantılarını göster"), "notes", fp.ext) { fp.ext = it }
             SwRow(tr("Confirm before delete", "Silmeden önce sor"), "delete", fp.confirm) { fp.confirm = it }
             // the recycle bin switch: same Opt.recycle and "recycle" pref as before, written without Opt.save (that would write Pulse's other settings)
-            SwRow(tr("Recycle bin", "Çöp kutusu"), "recycle", com.umutk.pulse.Opt.recycle, tr("Deleted files wait there; off deletes for good", "Silinen dosyalar orada bekler; kapalıyken kalıcı silinir")) {
-                com.umutk.pulse.Opt.recycle = it; com.umutk.pulse.ownPrefs(ctx, "pulse_settings").edit().putBoolean("recycle", it).apply()
+            SwRow(tr("Recycle bin", "Çöp kutusu"), "recycle", FilesPrefs.recycle, tr("Deleted files wait there; off deletes for good", "Silinen dosyalar orada bekler; kapalıyken kalıcı silinir")) {
+                FilesPrefs.recycle = it; com.umutk.pulse.ownPrefs(ctx, "pulse_settings").edit().putBoolean("files_recycle", it).apply()
             }
-            if (com.umutk.pulse.Opt.recycle) Row(Modifier.fillMaxWidth().clickable { openTool("recycle") }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (FilesPrefs.recycle && hit(tr("Open Recycle bin", "Çöp kutusunu aç"))) Row(Modifier.fillMaxWidth().clickable { openTool("recycle") }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Ic("recycle")
                 Text(tr("Open Recycle bin", "Çöp kutusunu aç"), color = T.text, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(start = 12.dp))
                 PIcon("chevron", T.sub, 18.dp)
@@ -1519,12 +1522,12 @@ fun FilesSettings() {
             val acts = listOf("delete", "open", "pick", "none")
             var swL by remember { mutableStateOf(ps.getString("swL", "delete") ?: "delete") }
             var swR by remember { mutableStateOf(ps.getString("swR", "delete") ?: "delete") }
-            FilesPickRow("back", tr("Swipe left", "Sola kaydır"), acts.map { swipeLabel(it) }, acts.indexOf(swL).coerceAtLeast(0), null) { swL = acts[it]; ps.edit().putString("swL", swL).apply() }
-            FilesPickRow("chevron", tr("Swipe right", "Sağa kaydır"), acts.map { swipeLabel(it) }, acts.indexOf(swR).coerceAtLeast(0), null) { swR = acts[it]; ps.edit().putString("swR", swR).apply() }
+            if (hit(tr("Swipe left", "Sola kaydır"))) FilesPickRow("back", tr("Swipe left", "Sola kaydır"), acts.map { swipeLabel(it) }, acts.indexOf(swL).coerceAtLeast(0), null) { swL = acts[it]; ps.edit().putString("swL", swL).apply() }
+            if (hit(tr("Swipe right", "Sağa kaydır"))) FilesPickRow("chevron", tr("Swipe right", "Sağa kaydır"), acts.map { swipeLabel(it) }, acts.indexOf(swR).coerceAtLeast(0), null) { swR = acts[it]; ps.edit().putString("swR", swR).apply() }
         }
         Sec(tr("Appearance of rows", "Satır görünümü"), "gridView") {
             SwRow(tr("Transparency", "Şeffaflık"), "light", fp.glass, tr("See-through Files window in Windows 11 (next time it opens)", "Windows 11'de şeffaf Dosyalar penceresi (bir sonraki açılışta)")) { fp.glass = it }
-            if (fp.glass) {
+            if (fp.glass && hit(tr("See-through amount", "Saydamlık miktarı"), tr("Transparency", "Şeffaflık"))) {
                 // a chosen amount between clear and solid (the look's own until one is picked)
                 Text(tr("See-through amount: ", "Saydamlık miktarı: ") + (if (fp.glassAmt < 0) tr("look's own", "temanınki") else "${fp.glassAmt}%"), color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(start = 44.dp, top = 2.dp))
                 com.umutk.pulse.PSlider((if (fp.glassAmt < 0) 80 else fp.glassAmt).toFloat(), { fp.glassAmt = it.toInt().coerceIn(10, 95) }, 10f..95f, onDone = { fp.save(ctx) })
@@ -1537,7 +1540,7 @@ fun FilesSettings() {
                 Chips(tr("Row corner radius", "Satır köşe yarıçapı"), "gridView", listOf(tr("Small", "Küçük"), tr("Medium", "Orta"), tr("Large", "Büyük")), fp.radius) { fp.radius = it }
             }
         }
-        Sec(tr("File menu", "Dosya menüsü"), "more") { ExMenuEditor() }
+        Sec(tr("File menu", "Dosya menüsü"), "more") { if (hit(tr("File menu", "Dosya menüsü"))) ExMenuEditor() }
         Sec(tr("Drawer", "Çekmece"), "bookmark") {
             SwRow(tr("Standard folders", "Standart klasörler"), "folder", fp.stdFolders, tr("DCIM, Downloads, Movies… in the menu", "DCIM, İndirilenler, Filmler… menüde")) { fp.stdFolders = it }
             SwRow(tr("Bookmarks", "Yer imleri"), "bookmark", fp.bookmarks, tr("Your saved folders in the menu", "Kayıtlı klasörlerin menüde")) { fp.bookmarks = it }
@@ -1545,7 +1548,7 @@ fun FilesSettings() {
             SwRow(tr("Bookmarks above the list", "Yer imleri listenin üstünde"), "star", fp.barMarks, tr("Your bookmarked folders as chips at the top of Browse", "Yer imli klasörlerin Gözat'ın en üstünde")) { fp.barMarks = it }
             SwRow(tr("Storage info", "Depolama bilgisi"), "disk", fp.storageInfo, tr("Used and free space in the menu", "Menüde kullanılan ve boş alan")) { fp.storageInfo = it }
             // Library: each standard folder can be shown or hidden in the menu's Library section
-            Text(tr("Library", "Kütüphane"), color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+            if (q.isEmpty()) Text(tr("Library", "Kütüphane"), color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
             fp.libFolders.forEach { rel ->
                 SwRow(File(rel).name, "folder", rel !in fp.libHidden, rel) { on ->
                     fp.libHidden = if (on) fp.libHidden - rel else fp.libHidden + rel
@@ -1554,7 +1557,7 @@ fun FilesSettings() {
             }
             // Manage bookmarks: the folders starred in the file manager, each with a trash icon
             var marks by remember { mutableStateOf(sp(ctx).getString("ex_marks", "").orEmpty().lines().filter { it.isNotBlank() }) }
-            marks.forEach { m ->
+            marks.filter { hit(java.io.File(it).name, it) }.forEach { m ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Ic("bookmark"); Text(java.io.File(m).name.ifEmpty { "/" }, Modifier.weight(1f).padding(start = 12.dp), color = T.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Box(Modifier.size(36.dp).clickable { marks = marks - m; sp(ctx).edit().putString("ex_marks", marks.joinToString("\n")).apply() }, contentAlignment = Alignment.Center) { PIcon("delete", T.sub, 20.dp) }

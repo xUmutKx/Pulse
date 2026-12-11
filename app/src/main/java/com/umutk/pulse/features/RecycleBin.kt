@@ -63,7 +63,20 @@ object RecycleBin {
         remember(t, f); true
     }.getOrDefault(false)
 
-    fun items(): List<File> = dir().listFiles()?.filter { it.name != ".origins" }?.sortedByDescending { it.lastModified() }.orEmpty()
+    /** When a file went into the bin: the time at the front of its bin name (a move keeps the file's own date, so that one cannot be used). */
+    fun trashedAt(f: File): Long = f.name.substringBefore('-').toLongOrNull() ?: f.lastModified()
+
+    private const val KEEP_MS = 30L * 24 * 3600 * 1000
+
+    /** What is in the bin, newest first; anything older than 30 days is deleted for good first. */
+    fun items(): List<File> {
+        val all = dir().listFiles()?.filter { it.name != ".origins" }.orEmpty()
+        val now = System.currentTimeMillis()
+        val (old, keep) = all.partition { now - trashedAt(it) > KEEP_MS }
+        old.forEach { runCatching { it.deleteRecursively() } }
+        if (old.isNotEmpty()) old.forEach { forget(it.name) }
+        return keep.sortedByDescending { trashedAt(it) }
+    }
 
     /** Puts a trashed file back where it was; falls back to Downloads/Pulse/restored when that place is taken or gone. */
     fun restore(f: File): String {
@@ -91,24 +104,27 @@ object RecycleBin {
 fun RecycleBinPage() {
     var refresh by remember { mutableStateOf(0) }
     var note by remember { mutableStateOf("") }
-    val files = remember(refresh) { RecycleBin.items() }
-    val origin = remember(refresh) { RecycleBin.map() }
+    // read off the main thread: a full bin (or its first move into Download/Pulse) left the page black for a long time
+    val files by androidx.compose.runtime.produceState<List<File>?>(null, refresh) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { RecycleBin.items() } }
+    val origin by androidx.compose.runtime.produceState(emptyMap<String, String>(), refresh) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { RecycleBin.map() } }
     // an opaque page: opened as a desktop window of the Windows launcher it showed the wallpaper through its rows
     Column(Modifier.fillMaxSize().background(T.bg).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        PHead(com.umutk.pulse.tr("Recycle bin", "Geri dönüşüm kutusu"), com.umutk.pulse.tr("${files.size} items", "${files.size} öğe"), guide = "recycle")
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            PButton(com.umutk.pulse.tr("Empty bin", "Kutuyu boşalt"), danger = true) { RecycleBin.empty(); note = com.umutk.pulse.tr("Bin emptied", "Kutu boşaltıldı"); refresh++ }
+        val list = files.orEmpty()
+        PHead(com.umutk.pulse.tr("Recycle bin", "Geri dönüşüm kutusu"), com.umutk.pulse.tr("${list.size} items · kept 30 days", "${list.size} öğe · 30 gün saklanır"), guide = "recycle")
+        if (list.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+            PButton(com.umutk.pulse.tr("Empty now", "Şimdi boşalt"), danger = true) { RecycleBin.empty(); note = com.umutk.pulse.tr("Bin emptied", "Kutu boşaltıldı"); refresh++ }
         }
         if (note.isNotEmpty()) Text(note, color = T.sub, fontSize = 12.sp)
-        if (files.isEmpty()) Text(com.umutk.pulse.tr("The bin is empty.", "Kutu boş."), color = T.sub, fontSize = 13.sp)
-        files.forEach { f ->
+        if (files != null && list.isEmpty()) Text(com.umutk.pulse.tr("The bin is empty.", "Kutu boş."), color = T.sub, fontSize = 13.sp)
+        list.forEach { f ->
             PCard(Modifier.fillMaxWidth().background(T.panel.copy(alpha = 1f), RoundedCornerShape(T.radius))) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     PIcon("delete", T.sub, 20.dp)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(f.name.substringAfter('-').substringAfter('-'), color = T.text, fontSize = 14.sp, maxLines = 1)
-                        Text(origin[f.name] ?: "unknown place", color = T.sub, fontSize = 11.sp, maxLines = 1)
+                        val left = ((30L * 24 * 3600 * 1000 - (System.currentTimeMillis() - RecycleBin.trashedAt(f))) / (24L * 3600 * 1000)).coerceAtLeast(0)
+                        Text((origin[f.name] ?: "?") + "  ·  " + com.umutk.pulse.tr("$left days left", "$left gün kaldı"), color = T.sub, fontSize = 11.sp, maxLines = 1)
                     }
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {

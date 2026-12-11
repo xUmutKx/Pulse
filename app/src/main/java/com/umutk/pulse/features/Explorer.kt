@@ -307,7 +307,7 @@ private fun FilesPageInner() {
     val body: @Composable () -> Unit = { com.umutk.pulse.LookFade(FilesLook.theme) {
         tabBack()
         // full screen is a Dialog that covers the app, so the settings screen opens inside it (the app's sub screen would sit behind)
-        androidx.compose.runtime.CompositionLocalProvider(com.umutk.pulse.LocalOpenTool provides { id -> if (full && id == "files_settings") settings = true else openTool(id) }) {
+        androidx.compose.runtime.CompositionLocalProvider(com.umutk.pulse.LocalOpenTool provides { id -> if (full && id == "files_settings") settings = true else if (id == "recycle" && (standalone || full)) { settings = false; tab = "bin" } else openTool(id) }) {
         if (settings && full) {
             androidx.activity.compose.BackHandler { settings = false }
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
@@ -592,9 +592,9 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     val deleteNow: (List<File>) -> Unit = { files ->
         sel = emptySet()
         scope.launch {
-            val u = withContext(Dispatchers.IO) { if (Opt.recycle) exTrash(top, files) else { FileJobs.deleteTracked(ctx, files); null } }
+            val u = withContext(Dispatchers.IO) { if (FilesPrefs.recycle) exTrash(top, files) else { FileJobs.deleteTracked(ctx, files); null } }
             pushUndo(u)
-            note = if (u == null && Opt.recycle) "Could not delete" else ""
+            note = if (u == null && FilesPrefs.recycle) "Could not delete" else ""
             refresh++
         }
     }
@@ -1101,6 +1101,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                         showHidden = !showHidden; FilesPrefs.hidden = showHidden; FilesPrefs.save(ctx)
                     }
                     row(tr("Sizes and dates", "Boyut ve tarih"), Icons.Outlined.Straighten, showSizes) { showSizes = !showSizes }
+                    row(tr("Recycle bin", "Çöp kutusu"), Icons.Outlined.Delete) { onTab("bin") }
                     row(tr("Recent", "Son"), Icons.Outlined.History, recentView) { recentView = !recentView; query = "" }
                     row(tr("Empty folders", "Boş klasörler"), Icons.Outlined.FolderOff) { finder = "empty" }
                     row(tr("Large files", "Büyük dosyalar"), Icons.Outlined.SdStorage) { finder = "large" }
@@ -1915,7 +1916,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
             if (often.isNotEmpty()) ExDrawerHead(tr("Frequent", "Sık kullanılanlar"))
             often.forEach { p -> ExDrawerRow("history", File(p).name.ifEmpty { "/" }, here == p) { pick(p) } }
             ExDrawerDivider()
-            if (Opt.recycle) ExDrawerRow("delete", tr("Trash", "Çöp kutusu"), false) { drawer = false; onTab("bin") }
+            if (FilesPrefs.recycle) ExDrawerRow("delete", tr("Trash", "Çöp kutusu"), false) { drawer = false; onTab("bin") }
             ExDrawerRow("settings", tr("Settings", "Ayarlar"), false) { drawer = false; openToolFn("files_settings") }
             ExDrawerRow("info", tr("About", "Hakkında"), false) { drawer = false; about = true }
             // the play build's ad at the foot of the side menu (nothing in the foss build)
@@ -2029,17 +2030,17 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
 
     bulk?.let { files ->
         val title = if (files.size > 1) "Delete Items" else if (files[0].isDirectory) "Delete Folder" else "Delete File"
-        val msg = if (Opt.recycle) (if (files.size == 1) tr("Move this item to the Recycle Bin?", "Bu öğe Çöp Kutusuna taşınsın mı?") else tr("Move these ${files.size} items to the Recycle Bin?", "Bu ${files.size} öğe Çöp Kutusuna taşınsın mı?"))
+        val msg = if (FilesPrefs.recycle) (if (files.size == 1) tr("Move this item to the Recycle Bin?", "Bu öğe Çöp Kutusuna taşınsın mı?") else tr("Move these ${files.size} items to the Recycle Bin?", "Bu ${files.size} öğe Çöp Kutusuna taşınsın mı?"))
             else (if (files.size == 1) tr("Are you sure you want to permanently delete this item?", "Bu öğeyi kalıcı olarak silmek istediğinizden emin misiniz?") else tr("Are you sure you want to permanently delete these ${files.size} items?", "Bu ${files.size} öğeyi kalıcı olarak silmek istediğinizden emin misiniz?"))
         if (T.material) MaterialDeleteDialog(title, msg, { bulk = null }) { bulk = null; deleteNow(files) }
         else {
         WinAlert(onDismissRequest = { bulk = null },
             title = { Text(if (files.size > 1) "Delete Items" else if (files[0].isDirectory) "Delete Folder" else "Delete File") },
-            text = { Text(if (Opt.recycle) (if (files.size == 1) tr("Move this item to the Recycle Bin?", "Bu öğe Çöp Kutusuna taşınsın mı?") else tr("Move these ${files.size} items to the Recycle Bin?", "Bu ${files.size} öğe Çöp Kutusuna taşınsın mı?"))
+            text = { Text(if (FilesPrefs.recycle) (if (files.size == 1) tr("Move this item to the Recycle Bin?", "Bu öğe Çöp Kutusuna taşınsın mı?") else tr("Move these ${files.size} items to the Recycle Bin?", "Bu ${files.size} öğe Çöp Kutusuna taşınsın mı?"))
                 else (if (files.size == 1) tr("Are you sure you want to permanently delete this item?", "Bu öğeyi kalıcı olarak silmek istediğinizden emin misiniz?") else tr("Are you sure you want to permanently delete these ${files.size} items?", "Bu ${files.size} öğeyi kalıcı olarak silmek istediğinizden emin misiniz?")), fontSize = 13.sp) },
             // the Windows looks draw their own button, so the red text stays on Material only
             confirmButton = { TextButton({ bulk = null; deleteNow(files) }) { Text("Delete", color = if (com.umutk.pulse.LocalWindowLook.current.id in com.umutk.pulse.winButtonLooks) Color.Unspecified else Color(0xFFC42B1C)) } },
-            dismissButton = { TextButton({ bulk = null }) { Text(tr("Cancel", "İptal")) } }, iconKey = if (Opt.recycle) "recycle" else "close")
+            dismissButton = { TextButton({ bulk = null }) { Text(tr("Cancel", "İptal")) } }, iconKey = if (FilesPrefs.recycle) "recycle" else "close")
         }
     }
 
