@@ -1351,7 +1351,7 @@ internal fun exInfoParts(dir: Boolean, items: Int, size: Long?, ms: Long, count:
     return p.joinToString("  ·  ")
 }
 
-/** Settings > Files: collapsible sections (look, colours, language, files), every header and row with an icon of the look's pack. */
+/** Settings > Files: a list of sections, each opening as its own page (look, colours, language, files), every header and row with an icon of the look's pack. */
 @Composable
 fun FilesSettings() {
     val ctx = LocalContext.current
@@ -1364,13 +1364,29 @@ fun FilesSettings() {
     var find by remember { mutableStateOf("") }
     val q = find.trim().lowercase()
     fun hit(vararg names: String?) = q.isEmpty() || names.any { it != null && it.lowercase().contains(q) }
-    com.umutk.pulse.PField(find, { find = it }, tr("Search settings", "Ayarlarda ara"), Modifier.fillMaxWidth())
+    // page by page: the list of sections, and one section's settings on a page of its own (back returns to the list)
+    var page by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    if (page != null) androidx.activity.compose.BackHandler { page = null }
+    if (page == null) com.umutk.pulse.PField(find, { find = it }, tr("Search settings", "Ayarlarda ara"), Modifier.fillMaxWidth())
     @Composable
     fun Ic(k: String) = PIcon(k, T.text, 22.dp)
     @Composable
-    fun Sec(title: String, k: String, open: Boolean = false, c: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
-        if (q.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(8.dp), content = c)
-        else com.umutk.pulse.SetSection(title, { PIcon(k, Look.accent, 24.dp) }, open, c)
+    fun Sec(title: String, k: String, @Suppress("UNUSED_PARAMETER") open: Boolean = false, c: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+        when {
+            q.isNotEmpty() -> Column(verticalArrangement = Arrangement.spacedBy(8.dp), content = c)
+            page == null -> Row(Modifier.fillMaxWidth().clickable { page = title }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.runtime.key(T.id) { PIcon(k, Look.accent, 24.dp) }
+                Text(title, Modifier.weight(1f).padding(start = 14.dp), color = T.text, fontSize = 16.sp)
+                PIcon("chevronRight", T.sub, 18.dp)
+            }
+            page == title -> Column(Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(40.dp).clickable { page = null }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 22.dp) }
+                    Text(title, Modifier.weight(1f).padding(start = 8.dp), color = T.text, fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                }
+                Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp), content = c)
+            }
+        }
     }
     @Composable
     fun SwRow(title: String, k: String, on: Boolean, desc: String? = null, f: (Boolean) -> Unit) { if (hit(title, desc)) Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1390,7 +1406,7 @@ fun FilesSettings() {
     val folders = listOf("" to tr("Storage", "Depolama")) + listOf("DCIM", "Download", "Documents", "Pictures", "Music", "Movies").filter { java.io.File(top, it).isDirectory }.map { "$top/$it" to it }
     // a detailed example: what a root folder, a folder, a folder shown by name only and files show under their names with these choices
     // the preview is a closed section of its own (it took the whole top of the page before)
-    if (q.isEmpty()) com.umutk.pulse.PCard { Sec(tr("Preview", "Önizleme"), "view") {
+    if (q.isEmpty() && (page == null || page == tr("Preview", "Önizleme"))) com.umutk.pulse.PCard { Sec(tr("Preview", "Önizleme"), "view") {
         val now = System.currentTimeMillis()
         // one example row: an icon, the name, what the row shows under it, and the kind of place it stands for
         @Composable fun Example(icon: String, name: String, sub: String, caption: String) {
