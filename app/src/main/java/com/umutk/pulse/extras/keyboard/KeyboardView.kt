@@ -312,6 +312,7 @@ private fun KeyboardViewBody(th: KbTheme, st: KbState, act: KbActions, modifier:
     // the bar that stays when the keyboard slides down out of the window
     val barPx = with(LocalDensity.current) { kbBarHeight().toPx() }
     var handleRect by remember { mutableStateOf<Rect?>(null) }
+    val floatDrag = remember { BooleanArray(1) }
     var gripRect by remember { mutableStateOf<Rect?>(null) }
     val rootHue = LocalHue.current
     // the gamepad paints no board of its own: its buttons float over whatever the game shows
@@ -327,6 +328,7 @@ private fun KeyboardViewBody(th: KbTheme, st: KbState, act: KbActions, modifier:
             d.consume()
             var last = d.position
             var moved = 0f
+            floatDrag[0] = true
             while (true) {
                 val ev = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
                 val c = ev.changes.firstOrNull { it.id == d.id } ?: break
@@ -342,6 +344,8 @@ private fun KeyboardViewBody(th: KbTheme, st: KbState, act: KbActions, modifier:
                 // the keyboard is 92 percent wide: its free room is the other 8, from the left edge to the right one
                 KeyboardPrefs.floatX = (KeyboardPrefs.floatX + dx / (st.rootW * free).coerceAtLeast(1f)).coerceIn(0f, 1f)
             }
+            floatDrag[0] = false
+            st.refreshInsets?.invoke()
             KeyboardPrefs.saveFloat()
             // a tap on the handle (no drag): the line turns into an X; a tap on the X closes the keyboard. A drag only moves it (and puts the X back to a line),
             // so a touch on the handle never closes the keyboard by itself
@@ -377,7 +381,8 @@ private fun KeyboardViewBody(th: KbTheme, st: KbState, act: KbActions, modifier:
                     // the keyboard's place tells the system which part of the window takes touches; the rest of the window belongs to the app
                     val bnd = c.boundsInRoot()
                     val r = intArrayOf(bnd.left.roundToInt(), bnd.top.roundToInt(), bnd.right.roundToInt(), bnd.bottom.roundToInt())
-                    if (!r.contentEquals(st.floatRect)) { st.floatRect = r; st.refreshInsets?.invoke() }
+                    // (while the handle is dragged the touches stay with this window anyway: the system is asked again once, when the finger lifts, not on every frame)
+                    if (!r.contentEquals(st.floatRect)) { st.floatRect = r; if (!floatDrag[0]) st.refreshInsets?.invoke() }
                 }
                 .clip(RoundedCornerShape(16.dp)).keyboardBoard(th).boardWash(KeyboardPrefs.boardFxNow)
                 else if (one == "off") Modifier.fillMaxWidth() else Modifier.fillMaxWidth(.82f).align(if (one == "left") Alignment.TopStart else Alignment.TopEnd))
