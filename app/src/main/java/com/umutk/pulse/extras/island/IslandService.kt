@@ -61,9 +61,9 @@ class IslandListenerService : NotificationListenerService() {
     override fun onListenerDisconnected() { live = null; super.onListenerDisconnected() }
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val imp = runCatching { currentRanking.let { r -> android.service.notification.NotificationListenerService.Ranking().also { x -> r.getRanking(sbn.key, x) }.importance } }.getOrDefault(3)
-        IslandService.live?.let { it.light(sbn, imp); it.onNotification(sbn) }
+        IslandService.live?.let { it.light(sbn, imp); it.onNotification(sbn, imp) }
     }
-    override fun onNotificationRemoved(sbn: StatusBarNotification) { IslandService.live?.let { it.remove("n:" + sbn.key); it.led?.remove(sbn.key); com.umutk.pulse.extras.island.ess.EssSources.onRemoved(it, sbn.key) } }
+    override fun onNotificationRemoved(sbn: StatusBarNotification) { IslandService.live?.let { it.remove("n:" + sbn.key); it.led?.remove(sbn.key); com.umutk.pulse.extras.island.ess.EssSources.onRemoved(it, sbn.key); it.countUnread() } }
 }
 
 /** Starts the island again after a restart, when it was on. */
@@ -90,12 +90,15 @@ class IslandService : Service() {
         fun demo(c: Context) { live?.demo() }
         fun testLight() { live?.testLight() }
         fun relayoutLight() { live?.relayoutLight() }
+        /** A look's set, the privacy dots or the status bar settings changed: the island draws, hosts and watches again. */
+        fun restyle() { live?.let { s -> s.main.post { s.view?.restyle(); s.win?.restyle(); s.watchPriv(); s.refresh() } } }
     }
 
     internal val main = Handler(Looper.getMainLooper())
     private lateinit var wm: WindowManager
     internal var view: IslandView? = null
-    private lateinit var lp: WindowManager.LayoutParams
+    internal var win: IslandWindow? = null
+    private var netCb: android.net.ConnectivityManager.NetworkCallback? = null
     private val items = LinkedHashMap<String, IslandItem>()
     private val expire = HashMap<String, Runnable>()
     private val labels = HashMap<String, String>()
@@ -136,26 +139,24 @@ class IslandService : Service() {
         if (!Compat.canOverlay(this)) { stopSelf(); return }
         live = this
         wm = getSystemService(WindowManager::class.java)
-        val d = resources.displayMetrics.density
         val v = IslandView(this)
-        lp = WindowManager.LayoutParams(1, 1, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
-            PixelFormat.TRANSLUCENT).apply {
-            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            if (Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-            title = "Pulse island"
-        }
-        v.onSize = { w, h -> lp.width = w; lp.height = h; lp.x = (IslandPrefs.x * d).toInt(); lp.y = (IslandPrefs.top * d).toInt(); runCatching { wm.updateViewLayout(v, lp) } }
+        // a plain overlay, or a window of its own that blurs what is under it when the look's set asks for the launcher's blur (IslandWindow)
+        val w = IslandWindow(this, v)
+        v.onSize = { a, b -> w.size(a, b) }
         v.onTransport = { a -> transport(a) }
-        v.onDismiss = { id -> remove(id) }
+        v.onDismiss = { id -> dismissed(id) }
         v.onLong = { openSettings() }
-        view = v
+        view = v; win = w
         v.visibility = android.view.View.GONE
-        if (runCatching { wm.addView(v, lp) }.isFailure) { stopSelf(); return }
+        v.locked = runCatching { getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked }.getOrDefault(false)
+        if (!w.attach()) { stopSelf(); return }
         led = NotifLed(this, wm)
         cacheLabels()
         registerSources()
         runCatching { com.umutk.pulse.extras.island.ess.EssSources.register(this) }
+        watchNet()
+        watchPriv()
+        countUnread()
         main.post(poll)
         refresh()
     }
@@ -172,20 +173,74 @@ class IslandService : Service() {
         runCatching { contentResolver.unregisterContentObserver(shots) }
         torchCb?.let { runCatching { getSystemService(CameraManager::class.java).unregisterTorchCallback(it) } }
         led?.hide(); led = null
-        view?.let { v -> runCatching { wm.removeView(v) } }
+        IslandPriv.stop(this)
+        IslandPriv.restoreBar()
+        netCb?.let { k -> runCatching { getSystemService(android.net.ConnectivityManager::class.java).unregisterNetworkCallback(k) } }; netCb = null
+        win?.detach(); win = null
         view = null
         super.onDestroy()
     }
 
     // ---- what is shown ----------------------------------------------------------------------------------------------------------------------
-    private fun refresh() { view?.setItems(items.values.filter { IslandPrefs.enabled(it.kind) }) }
+    internal fun refresh() {
+        val shown = items.values.filter { IslandPrefs.enabled(it.kind) }
+        view?.setItems(shown)
+        bar(shown.isNotEmpty())
+    }
+
+    // ---- root / Shizuku (IslandPriv) ------------------------------------------------------------------------------------------------------------
+    /** The privacy dots follow the camera, the microphone and the location (as set). */
+    internal fun watchPriv() { IslandPriv.watch(this) { d -> view?.dots = d } }
+
+    /** The status bar's parts go away while the island stands in for them (always, or only while it shows something); whole again on the lock screen when set. */
+    private fun bar(busy: Boolean) {
+        val lockedNow = view?.locked == true
+        val hide = IslandPrefs.on && IslandPrefs.sb && !(IslandPrefs.sbLock && lockedNow) && (IslandPrefs.sbMode != "busy" || busy)
+        IslandPriv.statusBar(hide)
+    }
+
+    /** How many notifications of other apps wait in the shade (for the resting pill's badge). */
+    internal fun countUnread() {
+        val l = IslandListenerService.live ?: return
+        val n = runCatching { l.activeNotifications.count { it.packageName != packageName && it.isClearable && it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 } }.getOrDefault(0)
+        main.post { view?.unread = n }
+    }
+
+    /** Wi-Fi, mobile data or nothing, for the resting pill. */
+    private fun watchNet() {
+        if (Build.VERSION.SDK_INT < 24) return
+        runCatching {
+            val cm = getSystemService(android.net.ConnectivityManager::class.java)
+            val cb = object : android.net.ConnectivityManager.NetworkCallback() {
+                override fun onCapabilitiesChanged(n: android.net.Network, caps: android.net.NetworkCapabilities) {
+                    val k = when {
+                        caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
+                        caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) -> "cell"
+                        else -> "other"
+                    }
+                    main.post { view?.net = k }
+                }
+                override fun onLost(n: android.net.Network) { main.post { view?.net = "none" } }
+            }
+            cm.registerDefaultNetworkCallback(cb)
+            netCb = cb
+        }
+    }
+
+    /** An alert was slid away: it may go from the shade too (as set). */
+    private fun dismissed(id: String) {
+        val key = items[id]?.key
+        if (IslandPrefs.dismissClears && key != null) runCatching { IslandListenerService.live?.cancelNotification(key) }
+        remove(id)
+    }
 
     fun post(item: IslandItem) {
         if (!IslandPrefs.enabled(item.kind)) return
         main.post {
             items[item.id] = item
             expire.remove(item.id)?.let { main.removeCallbacks(it) }
-            if (item.ttl > 0) Runnable { remove(item.id) }.also { expire[item.id] = it; main.postDelayed(it, item.ttl) }
+            val ttl = if (item.ttl > 0) IslandPrefs.ttlOf(item.kind, item.ttl) else 0L
+            if (ttl > 0) Runnable { remove(item.id) }.also { expire[item.id] = it; main.postDelayed(it, ttl) }
             refresh()
         }
     }
@@ -249,7 +304,7 @@ class IslandService : Service() {
         }
         main.post {
             items["music"] = IslandItem("music", "music", title, artist, lastArt, lastColor, if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else -1f, playing = playing, prio = 2, at = old?.at ?: System.currentTimeMillis(),
-                lyric = lyric, sung = sung,
+                lyric = lyric, sung = sung, app = labels[pkg].orEmpty(), pkg = pkg, pos = pos.coerceAtLeast(0L), dur = if (dur > 0) dur else -1L,
                 onTap = { packageManager.getLaunchIntentForPackage(pkg)?.let { startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } })
             refresh()
         }
@@ -279,10 +334,13 @@ class IslandService : Service() {
     fun relayoutLight() { main.post { led?.relayout() } }
 
     // ---- notifications of other apps ------------------------------------------------------------------------------------------------------------
-    fun onNotification(sbn: StatusBarNotification) {
+    fun onNotification(sbn: StatusBarNotification, importance: Int = NotificationManager.IMPORTANCE_DEFAULT) {
+        countUnread()
         // codes, progress, calls, timers and navigation first (ess/EssSources): those have a card of their own
         if (runCatching { com.umutk.pulse.extras.island.ess.EssSources.onPosted(this, sbn) }.getOrDefault(false)) return
-        if (!IslandPrefs.notif || sbn.packageName == packageName) return
+        if (!IslandPrefs.notif || sbn.packageName == packageName || sbn.packageName in IslandPrefs.blockApps) return
+        // a notification that makes no sound stays in the shade (as set, after Expressive Cutout)
+        if (IslandPrefs.ignoreSilent && importance < NotificationManager.IMPORTANCE_DEFAULT) return
         val n = sbn.notification
         if (n.flags and Notification.FLAG_ONGOING_EVENT != 0 || n.flags and Notification.FLAG_GROUP_SUMMARY != 0 || n.category == Notification.CATEGORY_TRANSPORT || n.category == Notification.CATEGORY_PROGRESS || n.category == Notification.CATEGORY_SERVICE) return
         val ex = n.extras
@@ -291,8 +349,22 @@ class IslandService : Service() {
         if (title.isEmpty() && text.isEmpty()) return
         val icon = runCatching { packageManager.getApplicationIcon(sbn.packageName).toBitmap(96, 96) }.getOrNull()
         val pi = n.contentIntent
-        post(IslandItem("n:" + sbn.key, "notif", title.ifEmpty { labels[sbn.packageName] ?: sbn.packageName }, text, icon, ttl = 5500, prio = 3,
+        val app = labels[sbn.packageName] ?: sbn.packageName
+        post(IslandItem("n:" + sbn.key, "notif", title.ifEmpty { app }, text, icon, ttl = 5500, prio = 3, acts = if (IslandPrefs.showActs) actsOf(n, title) else emptyList(),
+            at = sbn.postTime, app = app, pkg = sbn.packageName, key = sbn.key,
             onTap = { runCatching { pi?.send() ?: packageManager.getLaunchIntentForPackage(sbn.packageName)?.let { startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } }))
+    }
+
+    /** The notification's own buttons (up to three): one that takes text opens the small reply dialog, the others run as the shade runs them. */
+    private fun actsOf(n: Notification, who: String): List<IslandAct> = (n.actions ?: emptyArray()).filter { it.title != null && it.actionIntent != null }.take(3).map { a ->
+        val reply = a.remoteInputs?.any { it.allowFreeFormInput } == true
+        IslandAct(a.title.toString()) {
+            if (reply) {
+                val id = System.nanoTime().toString()
+                IslandReplyActivity.pending[id] = a
+                runCatching { startActivity(Intent(this, IslandReplyActivity::class.java).putExtra(IslandReplyActivity.EXTRA, id).putExtra(IslandReplyActivity.EXTRA_TITLE, who).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            } else runCatching { a.actionIntent.send() }
+        }
     }
 
     // ---- the system's own events -----------------------------------------------------------------------------------------------------------------
@@ -305,10 +377,21 @@ class IslandService : Service() {
                     val now = i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
                     val pct = (100f * i.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) / i.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)).toInt()
                     if (now && !plugged || (now && items.containsKey("charge"))) post(IslandItem("charge", "charge", "Charging", "$pct%", level = pct / 100f, ttl = 4500, prio = 3))
-                    if (!now && plugged) remove("charge")
+                    if (!now && plugged) { remove("charge"); post(IslandItem("unplug", "unplug", com.umutk.pulse.tr("Unplugged", "Şarjdan çıkarıldı"), "$pct%", level = pct / 100f, ttl = 3000, prio = 3)) }
                     plugged = now
                 }
-                Intent.ACTION_USER_PRESENT -> led?.clear()
+                Intent.ACTION_USER_PRESENT -> {
+                    led?.clear()
+                    view?.locked = false; refresh()
+                    post(IslandItem("unlock", "unlock", com.umutk.pulse.tr("Unlocked", "Kilit açıldı"), "", ttl = 1500, prio = 3))
+                }
+                Intent.ACTION_SCREEN_OFF -> { view?.locked = true; if (view?.isOpen == true) view?.collapse(); refresh() }
+                Intent.ACTION_SCREEN_ON -> { view?.locked = runCatching { getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked }.getOrDefault(false); refresh() }
+                "android.hardware.usb.action.USB_STATE" -> {
+                    val on = i.getBooleanExtra("connected", false)
+                    if (on && !usbOn) post(IslandItem("usb", "usb", "USB", com.umutk.pulse.tr("Connected", "Bağlandı"), ttl = 3000, prio = 3))
+                    usbOn = on
+                }
                 Intent.ACTION_HEADSET_PLUG -> if (i.getIntExtra("state", 0) == 1) post(IslandItem("headset", "headset", "Headphones", "Connected", ttl = 3500, prio = 3))
                 BluetoothDevice.ACTION_ACL_CONNECTED -> {
                     val dev = if (Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java) else @Suppress("DEPRECATION") i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
@@ -333,6 +416,7 @@ class IslandService : Service() {
     }
 
     private var torchCb: CameraManager.TorchCallback? = null
+    private var usbOn = false
 
     private val shots = object : ContentObserver(main) {
         override fun onChange(selfChange: Boolean) { main.removeCallbacks(shotCheck); main.postDelayed(shotCheck, 700) }
@@ -362,6 +446,7 @@ class IslandService : Service() {
     private fun registerSources() {
         val f = IntentFilter().apply {
             addAction(Intent.ACTION_BATTERY_CHANGED); addAction(Intent.ACTION_USER_PRESENT); addAction(Intent.ACTION_HEADSET_PLUG); addAction(BluetoothDevice.ACTION_ACL_CONNECTED); addAction("android.media.VOLUME_CHANGED_ACTION")
+            addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF); addAction("android.hardware.usb.action.USB_STATE")
         }
         val pf = IntentFilter().apply { addAction(Intent.ACTION_PACKAGE_ADDED); addAction(Intent.ACTION_PACKAGE_FULLY_REMOVED); addDataScheme("package") }
         if (Build.VERSION.SDK_INT >= 33) { registerReceiver(receiver, f, Context.RECEIVER_EXPORTED); registerReceiver(receiver, pf, Context.RECEIVER_EXPORTED) } else { registerReceiver(receiver, f); registerReceiver(receiver, pf) }

@@ -137,3 +137,7 @@ SOFTWARE.
 ## sdocx (reading Samsung Notes files)
 
 - **sdocx** by twangodev (GPL-3.0, crates.io/crates/sdocx): the layout of Samsung Notes' `.sdocx` files (the note header, the page and layer records, the stroke points and pressures, the text and the media list) follows this crate. Pulse reads the files with its own Kotlin code (`extras/notes/SamsungNotesImport.kt`); nothing of Samsung Notes itself is copied.
+
+## Expressive Cutout (the island's look rules, gestures and root / Shizuku features)
+
+- **Expressive Cutout** by Evan Koehler (GPL-3.0, github.com/EvanKoe/expressive-cutout): the island's Material look follows its design rules (a near-black body with a soft shadow, 17 dp pill and 30 dp card corners, tonal 44 dp buttons, Material You colours, Material 3 Expressive springs), and its ideas for gestures, the resting pill's widgets, per-app and per-event rules, the quick reply, the privacy dots and the status bar flags (through Shizuku or root). No file of it is copied; the island is drawn and run by Pulse's own code (extras/island).

@@ -2571,3 +2571,16 @@ Hepsi kodda hazır; hiçbiri cihazda denenmedi. Bir derleme (`derle`) sonrası h
 - Office PDF: "Metni düzenle" artık PDF'nin kendi yazısını değiştiriyor (beyaz yama yok): harfler sayfadan çıkarılır, yeni yazı aynı yazı tipi, boy ve renkle yazılır, satırın kalanı kayar; yazı tipi harfi yazamıyorsa sistem yazı tipi; olmazsa eski yama. Düzenleme sayfanın üstünde yerinde (onay/vazgeç çubuğu)
 - Office PDF S Pen: kalem araç seçmeden yazar (ayardan kapanır), parmak kaydırır; silgi ucu veya yan tuş basılıyken silgi; yan tuşa basınca ya da kalemi basılı tutunca yuvarlak hızlı menü kalemin olduğu yerde; Silgi aracı ribbon'da
 - Office PDF yüzen düğme (AssistiveTouch gibi): sürüklenir, kenara yapışır, kenara gizlenir (ince sekme), dokununca hızlı işlemler paneli, basılı tutunca/Özelleştir ile öğe seçimi; Görünüm > Yüzen düğme ile kapanır
+
+## 2026-12-11 Ada + Expressive Cutout (derlenmedi)
+- Ada, Expressive Cutout'un (GPL-3.0) kurallarıyla yeniden çizildi: Material'da yaylar (170/380/800, .45/.6/.8), 17 dp hap ve 30 dp kart köşeleri, 44 dp tonlu düğmeler, Material You renkleri, uygulama adı ve saat
+- Her görünümün (Material, AMOLED, One UI, ColorOS, 11, 10, 7, XP, 95) kendi ada ayarı: gövde (görünümün kendi, siyah, tek renk, geçişli, şeffaf renk, tamamen şeffaf, Material You, kapak rengi), açık kartın ayrı gövdesi, köşeler (hepsi / üst-alt / tek tek), gölge, kenar çizgisi, yazı, düğme stili/şekli/boyu/yerleşimi, simge şekli/boyu/rengi, ilerleme çubuğu, hareket; tüm görünümlere kopyala ve sıfırla
+- Launcher bulanıklığı (Android 12+): ada kendi bulanık penceresinde, gücü launcher'daki gibi ya da ayrı
+- Tasarım: yüzen ada ya da üst kenara yapışık kart
+- Bildirim: kartı hemen aç, sessizleri atla, bildirimin düğmeleri, yanıt kutusu (IslandReplyActivity), kaydırınca bildirimden de sil, uygulama başına gizle / yalnız küçük hap, olay başına renk ve süre
+- Yeni olaylar: şarjdan çıkarma, USB, kilit açılması; kilit ekranında gizle
+- Hareketler: dokunma, açık karta dokunma, 4 yön kaydırma, uzun basma ayrı ayrı seçilir
+- Boş hap: solda/sağda saat, tarih, pil (halka/hap), ağ, okunmamış sayısı, kendi yazı
+- Root / Shizuku (IslandPriv): gizlilik noktaları (kamera, mikrofon, konum), durum çubuğu simgelerini/saati/açılır bildirimleri gizleme (her zaman ya da ada bir şey gösterirken; kilit ekranında tam)
+- Ayarlar 12 kategori sayfasına bölündü, canlı önizleme (örnek: şarkı, bildirim, arama, şarj, boş; açık/kapalı; koyu/açık arka plan)
+
