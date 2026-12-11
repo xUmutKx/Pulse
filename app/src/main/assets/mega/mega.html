@@ -40057,6 +40057,10 @@ const Voxel={
    if(it){const id=+it.dataset.id;if(this.creative&&!this.inv[id])this.inv[id]=this.B[id]?1:1;const e2=this.hot.indexOf(id);if(e2>=0)this.hot[e2]=this.hot[this.sel];this.hot[this.sel]=id;this.refreshHand();this.drawHud();this.renderPanel();return}
    if(rc){const i=+rc.dataset.r,r=this.RECIPES[i];this._ri=i;if(this.canCraft(r)){for(const k in r.i){if(k==="fuel"){this.take(this.has(101)?101:this.has(6)?6:4,1)}else this.take(+k,r.i[k])}this.give(r.o,r.n||1);this.stat("crafted");beep(500,800,.08,"square",.04);this.checkGoals()}this.renderPanel()}}},
  /* the survival inventory as in the original: armour, the player, a 2x2 crafting grid, 27 slots and the hotbar; a tap picks a stack up, the next tap puts it down */
+ /* a placed block settles in with a short scale bounce over its own faces */
+ popIn(x,y,z,id){const B=this.B[id];if(!B||B.cross||B.door||!B.t||!this.ftex)return;const t=B.t,M=k=>new THREE.MeshLambertMaterial({map:this.ftex(k),transparent:true,alphaTest:.3}),sd=M(t[1]??t[0]),mt=[sd,sd,M(t[0]),M(t[2]??t[0]),sd,sd];
+  const o=new THREE.Mesh(this._popG||(this._popG=new THREE.BoxGeometry(1,1,1)),mt);o.position.set(x+.5,y+.5,z+.5);this.scene.add(o);(this._pops=this._pops||[]).push({o,t:0})},
+ popTick(dt){const a=this._pops;if(!a||!a.length)return;for(let i=a.length-1;i>=0;i--){const q=a[i];q.t+=dt;const k=q.t/.16;if(k>=1){this.scene.remove(q.o);for(const m of new Set(q.o.material)){m.dispose()}a.splice(i,1);continue}q.o.scale.setScalar(1.002+.13*Math.sin(Math.PI*k)*(1-k*.4))}},
  mcInv(T){const P=this.pl,cg=this._cg=this._cg||[null,null,null,null],ic=(id,n,a,k,sel)=>'<div class="it'+(sel?" sel":"")+'" data-'+a+'="'+k+'"'+(id?' title="'+this.nameOf(id)+'"':'')+'>'+(id?'<img src="'+this.icon(id)+'"><b>'+(n>1?n:"")+'</b>':'')+'</div>';
   const arm=(P.arm||{}),hold=this._held;let h='<div class="mci"><div class="mca">'+["h","c","l","b"].map(k=>ic(arm[k],1,"arm",k,false)).join("")+'</div><canvas class="mcs" width="72" height="144"></canvas>'+
    '<div class="mcc"><div class="mct">'+T("Crafting","Üretim")+'</div><div class="mcg">'+cg.map((c,k)=>ic(c&&c.id,c&&c.n,"cg",k,false)).join("")+'</div><span class="mcar">➜</span>';
@@ -40907,7 +40911,7 @@ const Voxel={
  explode(x,y,z){beep(80,30,.5,"sawtooth",.15);{const P=this.pl,dd=Math.hypot(P.x-x,P.y-y,P.z-z);if(dd<24)this._shake=Math.max(this._shake||0,1-dd/24)}for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++)for(let k=-3;k<=3;k++){if(i*i+j*j+k*k>10)continue;const t=this.get(x+i,y+j,z+k);if(!t||t===13||t===25)continue;if(t===24){this.tnts.push({x:x+i,y:y+j,z:z+k,t:.4+Math.random()*.4})}this.set(x+i,y+j,z+k,0);if(Math.random()<.25&&this.B[t]&&!this.B[t].liquid)this.give(this.B[t].drop!=null?this.B[t].drop||t:t,1)}
   const d=Math.hypot(this.pl.x-x-.5,this.pl.y-1-y,this.pl.z-z-.5);if(d<6){this.pl.hurt=0;this.damage(Math.round((6-d)*3));this.pl.vy=7}
   for(const list of[this.mobs,this.animals])for(const m of list.slice()){const dd=m.mesh.position.distanceTo(new THREE.Vector3(x,y,z));if(dd<6)this.hurtEnt(m,list,Math.round((6-dd)*4))}},
- update(dt){if(!this.ready)return;const P=this.pl;if(this._inTitle&&this.menu){P.yaw+=dt*.045;this.time=this.DAYLEN*.27;if(!this._tp){let b=null;for(let a=0;a<64;a++){const r=6+a%4*9,an=a*.7,x=Math.floor(P.x+Math.cos(an)*r),z=Math.floor(P.z+Math.sin(an)*r),y=this.top(x,z);if(y>0&&(!b||y>b.y))b={x,y,z}}this._tp=b||{x:P.x,y:P.y,z:P.z}}}else this._tp=null
+ update(dt){if(!this.ready)return;const P=this.pl;this.popTick(dt);if(this._inTitle&&this.menu){P.yaw+=dt*.045;this.time=this.DAYLEN*.27;if(!this._tp){let b=null;for(let a=0;a<64;a++){const r=6+a%4*9,an=a*.7,x=Math.floor(P.x+Math.cos(an)*r),z=Math.floor(P.z+Math.sin(an)*r),y=this.top(x,z);if(y>0&&(!b||y>b.y))b={x,y,z}}this._tp=b||{x:P.x,y:P.y,z:P.z}}}else this._tp=null
   if(this._w!==innerWidth||this._h!==innerHeight){this._w=innerWidth;this._h=innerHeight;this.renderer.setSize(innerWidth,innerHeight);this.camera.aspect=innerWidth/innerHeight;this.camera.updateProjectionMatrix()}
   const inWater=this.B[this.get(P.x,P.y-1.2,P.z)]?.liquid,headWater=this.get(P.x,P.y,P.z)===10,inLava=this.get(P.x,P.y-1.2,P.z)===37;
   // move
@@ -41000,7 +41004,7 @@ const Voxel={
    else if(h&&this.B[h]&&hit&&hit.t!=null&&(this.inv[h]||this.creative)){const pv=hit.prev,ex=this.get(pv.x,pv.y,pv.z);
     if(!ex||this.B[ex]?.liquid||this.B[ex]?.cross&&ex!==7){const inP=Math.abs(pv.x+.5-P.x)<.8&&Math.abs(pv.z+.5-P.z)<.8&&pv.y+1>P.y-1.62&&pv.y<P.y+.2;
      const okC=!this.B[h].cross||this.solidAt(pv.x,pv.y-1,pv.z);
-     if((!inP||this.B[h].cross)&&okC&&(!this.B[h].door||!this.get(pv.x,pv.y+1,pv.z))&&this.take(h,1)){this.set(pv.x,pv.y,pv.z,h);if(this.B[h].door)this.set(pv.x,pv.y+1,pv.z,this.B[h].pair[1]);this.stat("placed");this.swing=1;this.sfx(this.matOf(h),.8,.12);this.checkGoals()}}}}
+     if((!inP||this.B[h].cross)&&okC&&(!this.B[h].door||!this.get(pv.x,pv.y+1,pv.z))&&this.take(h,1)){this.set(pv.x,pv.y,pv.z,h);this.popIn(pv.x,pv.y,pv.z,h);if(this.B[h].door)this.set(pv.x,pv.y+1,pv.z,this.B[h].pair[1]);this.stat("placed");this.swing=1;this.sfx(this.matOf(h),.8,.12);this.checkGoals()}}}}
   this.heroTick(dt);this.ambTick(dt);this.effTick(dt);
   if(this.dungeons&&!this.creative)for(const D of this.dungeons)if(!D.spawned&&Math.hypot(P.x-D.x,P.z-D.z)<13&&Math.abs(P.y-D.y)<8){D.spawned=true;for(let i=0;i<3;i++)this.spawnAt(Math.floor(D.x)+(i-1),D.y,Math.floor(D.z)+(i%2),i===2?"crawler":"wraith")}
   // TNT
