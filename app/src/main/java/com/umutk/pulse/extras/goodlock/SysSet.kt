@@ -78,7 +78,7 @@ object SysSet {
     private val SCALES = listOf("0" to "Off", "0.25" to "0.25×", "0.5" to "0.5×", "0.75" to "0.75×", "1.0" to "1×", "1.5" to "1.5×", "2.0" to "2×", "5.0" to "5×")
     private val TIMEOUTS = listOf("15000" to "15 s", "30000" to "30 s", "60000" to "1 min", "120000" to "2 min", "300000" to "5 min", "600000" to "10 min", "1800000" to "30 min")
 
-    const val G_DISPLAY = "display"; const val G_ANIM = "anim"; const val G_DEV = "dev"; const val G_BAR = "bar"; const val G_SOUND = "sound"
+    const val G_DISPLAY = "display"; const val G_ANIM = "anim"; const val G_DEV = "dev"; const val G_BAR = "bar"; const val G_SOUND = "sound"; const val G_LOCK = "lock"; const val G_NET = "net"; const val G_NOTIF = "notif"
 
     val CATALOG: List<Key> = listOf(
         // display
@@ -114,6 +114,38 @@ object SysSet {
         Key("system", "haptic_feedback_enabled", "Touch vibration", "Dokunma titreşimi", "A short buzz on key presses and holds.", "Tuşlarda ve basılı tutmada kısa titreşim.", Kind.Toggle, G_SOUND),
         Key("system", "sound_effects_enabled", "Touch sounds", "Dokunma sesleri", "A click on taps.", "Dokunmalarda tık sesi.", Kind.Toggle, G_SOUND),
         Key("system", "dtmf_tone", "Dial pad tones", "Tuş takımı sesleri", "Tones while dialling.", "Numara çevirirken sesler.", Kind.Toggle, G_SOUND),
+        Key("secure", "charging_sounds_enabled", "Charging sound", "Şarj sesi", "A sound when the charger is plugged in.", "Şarj takılınca ses.", Kind.Toggle, G_SOUND),
+        Key("global", "charging_vibration_enabled", "Charging vibration", "Şarj titreşimi", "A buzz when the charger is plugged in.", "Şarj takılınca titreşim.", Kind.Toggle, G_SOUND),
+        // lock screen and waking (the Tweaker set)
+        Key("secure", "doze_always_on", "Always-on display", "Her zaman açık ekran", "The clock and icons stay on a dark screen.", "Kapalı ekranda saat ve simgeler kalır.", Kind.Toggle, G_LOCK),
+        Key("secure", "doze_pulse_on_double_tap", "Double tap to wake", "Uyandırmak için iki dokun", "Two taps on the off screen wake it.", "Kapalı ekrana iki dokunuş uyandırır.", Kind.Toggle, G_LOCK),
+        Key("secure", "wake_gesture_enabled", "Lift to wake", "Kaldırınca uyan", "Picking the phone up wakes the screen.", "Telefonu kaldırınca ekran uyanır.", Kind.Toggle, G_LOCK),
+        Key("secure", "doze_pulse_on_pick_up", "Lift to check", "Kaldırınca bak", "Picking it up shows the clock on the dark screen.", "Kaldırınca karanlık ekranda saat görünür.", Kind.Toggle, G_LOCK),
+        Key("secure", "camera_double_tap_power_gesture_disabled", "Power twice: camera off", "Güç iki kez: kamera kapalı", "Two presses of power no longer open the camera.", "Güce iki kez basınca kamera açılmaz.", Kind.Toggle, G_LOCK),
+        Key("secure", "lock_screen_show_notifications", "Notifications on lock screen", "Kilit ekranında bildirimler", "Notifications appear on the lock screen.", "Bildirimler kilit ekranında görünür.", Kind.Toggle, G_LOCK),
+        Key("secure", "lock_screen_allow_private_notifications", "Private content on lock screen", "Kilit ekranında özel içerik", "Message text is shown on the lock screen.", "Mesaj metni kilit ekranında görünür.", Kind.Toggle, G_LOCK),
+        Key("secure", "lockdown_in_power_menu", "Lockdown in power menu", "Güç menüsünde kilitleme", "A power menu button that locks out fingerprint and face.", "Parmak izi ve yüzü kapatan güç menüsü düğmesi.", Kind.Toggle, G_LOCK),
+        Key("secure", "lockscreen.power_button_instantly_locks", "Power button locks at once", "Güç düğmesi hemen kilitler", "The phone locks as soon as power is pressed.", "Güce basınca telefon hemen kilitlenir.", Kind.Toggle, G_LOCK),
+        Key("system", "screen_brightness_mode", "Adaptive brightness", "Uyarlanır parlaklık", "Brightness follows the light around.", "Parlaklık ortam ışığını izler.", Kind.Toggle, G_DISPLAY),
+        Key("secure", "night_display_activated", "Night light", "Gece ışığı", "Warmer colours for the evening.", "Akşam için daha sıcak renkler.", Kind.Toggle, G_DISPLAY),
+        Key("secure", "font_weight_adjustment", "Bold text", "Kalın yazı", "Every text a step heavier (Android 12+).", "Tüm yazılar bir kademe kalın (Android 12+).", Kind.Toggle, G_DISPLAY, off = "0", on = "300"),
+        Key("global", "low_power", "Battery saver", "Pil tasarrufu", "The system's battery saver.", "Sistemin pil tasarrufu.", Kind.Toggle, G_DISPLAY),
+        // notifications
+        Key("global", "heads_up_notifications_enabled", "Pop-up notifications", "Açılır bildirimler", "New notifications float over the screen.", "Yeni bildirimler ekranın üstünde belirir.", Kind.Toggle, G_NOTIF),
+        Key("global", "notification_bubbles", "Bubbles", "Baloncuklar", "Chats can float as bubbles.", "Sohbetler baloncuk olarak yüzebilir.", Kind.Toggle, G_NOTIF),
+        Key("secure", "show_notification_snooze", "Snooze button", "Erteleme düğmesi", "Notifications can be snoozed.", "Bildirimler ertelenebilir.", Kind.Toggle, G_NOTIF),
+        Key("secure", "notification_history_enabled", "Notification history", "Bildirim geçmişi", "Dismissed notifications are kept for 24 hours.", "Kapatılan bildirimler 24 saat tutulur.", Kind.Toggle, G_NOTIF),
+        Key("global", "sms_outgoing_check_max_count", "SMS limit", "SMS sınırı", "How many texts an app may send in 30 minutes before Android asks.", "Bir uygulamanın Android sormadan 30 dakikada gönderebileceği SMS sayısı.", Kind.Choice, G_NOTIF,
+            listOf("30" to "30", "100" to "100", "1000" to "1000", "99999" to "∞")),
+        // network
+        Key("global", "private_dns_mode", "Private DNS", "Özel DNS", "Encrypted DNS: off, automatic, or the host below.", "Şifreli DNS: kapalı, otomatik ya da aşağıdaki sunucu.", Kind.Choice, G_NET,
+            listOf("off" to tr("Off", "Kapalı"), "opportunistic" to tr("Automatic", "Otomatik"), "hostname" to tr("Host", "Sunucu"))),
+        Key("global", "private_dns_specifier", "Private DNS host", "Özel DNS sunucusu", "For example dns.adguard.com or one.one.one.one.", "Örneğin dns.adguard.com ya da one.one.one.one.", Kind.Text, G_NET),
+        Key("global", "captive_portal_mode", "Captive portal check", "Giriş sayfası denetimi", "Android tests each Wi-Fi for a sign-in page (0 off).", "Android her Wi-Fi'de giriş sayfası arar (0 kapalı).", Kind.Toggle, G_NET),
+        Key("global", "data_roaming", "Data roaming", "Veri dolaşımı", "Mobile data abroad.", "Yurt dışında mobil veri.", Kind.Toggle, G_NET),
+        Key("global", "adb_wifi_enabled", "Wireless debugging", "Kablosuz hata ayıklama", "ADB over Wi-Fi (Android 11+).", "Wi-Fi üzerinden ADB (Android 11+).", Kind.Toggle, G_NET),
+        Key("global", "ble_scan_always_enabled", "Bluetooth scanning", "Bluetooth taraması", "Apps may find nearby devices with Bluetooth off.", "Bluetooth kapalıyken de yakın cihazlar bulunur.", Kind.Toggle, G_NET),
+        Key("global", "wifi_scan_always_enabled", "Wi-Fi scanning", "Wi-Fi taraması", "Location may use Wi-Fi with Wi-Fi off.", "Wi-Fi kapalıyken de konum Wi-Fi kullanır.", Kind.Toggle, G_NET),
     )
 
     /** The status bar icons that can be hidden (the "icon_blacklist" key of AOSP; Pixel, LineageOS and most phones read it, Samsung in part). */
@@ -237,8 +269,9 @@ object SysSet {
 private val GROUPS = listOf(
     SysSet.G_DISPLAY to ("Display" to "Ekran"), SysSet.G_ANIM to ("Animation speed" to "Animasyon hızı"), SysSet.G_DEV to ("Developer options" to "Geliştirici seçenekleri"),
     SysSet.G_BAR to ("Status bar" to "Durum çubuğu"), SysSet.G_SOUND to ("Sound and touch" to "Ses ve dokunma"),
+    SysSet.G_LOCK to ("Lock screen and waking" to "Kilit ekranı ve uyanma"), SysSet.G_NOTIF to ("Notifications" to "Bildirimler"), SysSet.G_NET to ("Network" to "Ağ"),
 )
-private fun groupIcon(g: String) = when (g) { SysSet.G_DISPLAY -> "phone"; SysSet.G_ANIM -> "speed"; SysSet.G_DEV -> "bug"; SysSet.G_BAR -> "notifications"; else -> "volume" }
+private fun groupIcon(g: String) = when (g) { SysSet.G_DISPLAY -> "phone"; SysSet.G_ANIM -> "speed"; SysSet.G_DEV -> "bug"; SysSet.G_BAR -> "notifications"; SysSet.G_LOCK -> "lock"; SysSet.G_NOTIF -> "bell"; SysSet.G_NET -> "wifi"; else -> "volume" }
 
 /** The page: the tweaks in collapsible sections, then every key of the three hives with plain names, a search over all of it, and Undo all. */
 @Composable
@@ -298,6 +331,7 @@ fun SysSetPage(onBack: () -> Unit) {
                     }
                 }
                 if (!isOpen) return@forEach
+                if (g == SysSet.G_LOCK && hit(tr("Lock screen widgets", "Kilit ekranı widget'ları"), "widget")) item(key = "lockwidgets") { LockWidgetRows() }
                 if (extraDensity) item(key = "density") {
                     val now = remember(rev) { SysSet.densityNow(ctx) }
                     SetLine("scale", tr("Display size", "Ekran boyutu"), tr("How big everything is drawn (dpi).", "Her şeyin ne büyüklükte çizildiği (dpi)."), "$now dpi", { askDensity = true })
@@ -428,4 +462,40 @@ private fun Modifier.scrollBar(state: androidx.compose.foundation.lazy.LazyListS
     val top = (h - thumb) * (state.firstVisibleItemIndex.toFloat() / (total - seen).coerceAtLeast(1)).coerceIn(0f, 1f)
     drawRoundRect(color.copy(alpha = .7f), topLeft = androidx.compose.ui.geometry.Offset(size.width - 4.dp.toPx(), top),
         size = androidx.compose.ui.geometry.Size(3.dp.toPx(), thumb), cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
+}
+
+
+/** Widgets on the lock screen: on/off, the widgets (each removable), where the card sits and how it comes up. */
+@Composable
+private fun LockWidgetRows() {
+    val ctx = LocalContext.current
+    var rev by remember { mutableIntStateOf(0) }
+    var on by remember { mutableStateOf(com.umutk.pulse.features.LockWidgets.on(ctx)) }
+    var picking by remember { mutableStateOf(false) }
+    var askAnim by remember { mutableStateOf(false) }
+    var askTop by remember { mutableStateOf(false) }
+    val add = com.umutk.pulse.extras.launcher.rememberWidgetAdd(onSave = { id, _ -> com.umutk.pulse.features.LockWidgets.add(ctx, id) }) { rev++ }
+    val anims = listOf("rise" to tr("Rise", "Yüksel"), "fade" to tr("Fade", "Belir"), "scale" to tr("Pop", "Büyü"), "none" to tr("None", "Yok"))
+    val tops = listOf(.18f to tr("Top", "Üst"), .3f to tr("Under the clock", "Saatin altı"), .42f to tr("Middle", "Orta"), .58f to tr("Low", "Alt"))
+    Column {
+        SetLine("widgets", tr("Lock screen widgets", "Kilit ekranı widget'ları"), tr("Any app's widgets over the lock screen (accessibility: Pulse Cover).", "Herhangi bir uygulamanın widget'ları kilit ekranında (erişilebilirlik: Pulse Cover)."), null,
+            { on = !on; com.umutk.pulse.features.LockWidgets.setOn(ctx, on) }) { PSwitch(on, { on = it; com.umutk.pulse.features.LockWidgets.setOn(ctx, it) }) }
+        if (on) {
+            val ids = remember(rev) { com.umutk.pulse.features.LockWidgets.ids(ctx) }
+            val mgr = remember { android.appwidget.AppWidgetManager.getInstance(ctx) }
+            ids.forEach { id ->
+                val info = remember(id) { mgr.getAppWidgetInfo(id) }
+                val name = remember(id) { info?.loadLabel(ctx.packageManager) ?: "#$id" }
+                SetLine(null, name, info?.provider?.packageName, null, {}) {
+                    Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).clickable { com.umutk.pulse.features.LockWidgets.remove(ctx, id); rev++ }, contentAlignment = Alignment.Center) { PIcon("delete", T.sub, 20.dp) }
+                }
+            }
+            SetLine("add", tr("Add widget", "Widget ekle"), null, null, { picking = true })
+            SetLine("speed", tr("Opening", "Açılış"), null, anims.firstOrNull { it.first == com.umutk.pulse.features.LockWidgets.anim(ctx) }?.second, { askAnim = true })
+            SetLine("height", tr("Place", "Yer"), null, tops.minByOrNull { kotlin.math.abs(it.first - com.umutk.pulse.features.LockWidgets.top(ctx)) }?.second, { askTop = true })
+        }
+    }
+    if (picking) com.umutk.pulse.extras.launcher.WidgetPickDialog(onPick = { picking = false; add(it) }, onDismiss = { picking = false })
+    if (askAnim) ChoiceDialog(tr("Opening", "Açılış"), anims.map { it.second }, anims.indexOfFirst { it.first == com.umutk.pulse.features.LockWidgets.anim(ctx) }, { com.umutk.pulse.features.LockWidgets.setAnim(ctx, anims[it].first); rev++ }, { askAnim = false })
+    if (askTop) ChoiceDialog(tr("Place", "Yer"), tops.map { it.second }, tops.indexOfFirst { it.first == com.umutk.pulse.features.LockWidgets.top(ctx) }, { com.umutk.pulse.features.LockWidgets.setTop(ctx, tops[it].first); rev++ }, { askTop = false })
 }

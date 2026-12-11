@@ -377,13 +377,14 @@ private fun WidgetCardPicture(info: AppWidgetProviderInfo, onTap: () -> Unit) {
  * own setup screen when it has one, and saves the placement. [onAdded] runs after it is saved.
  */
 @Composable
-fun rememberWidgetAdd(onAdded: () -> Unit): (AppWidgetProviderInfo) -> Unit {
+fun rememberWidgetAdd(onSave: ((Int, AppWidgetProviderInfo) -> Unit)? = null, onAdded: () -> Unit): (AppWidgetProviderInfo) -> Unit {
     val ctx = LocalContext.current
     val host = LauncherWidgetHost.get(ctx)
     var pendingId by remember { mutableStateOf(-1) }
     var pendingInfo by remember { mutableStateOf<AppWidgetProviderInfo?>(null) }
 
     fun save(id: Int, info: AppWidgetProviderInfo) {
+        if (onSave != null) { onSave(id, info); onAdded(); return }
         LauncherPrefs.widgets = LauncherPrefs.widgets + "$id|${info.provider.packageName}|${info.provider.className}"
         LauncherPrefs.save(ctx)
         onAdded()

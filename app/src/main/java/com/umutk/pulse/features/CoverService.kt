@@ -392,6 +392,9 @@ class CoverAccessibilityService : android.accessibilityservice.AccessibilityServ
         override fun onReceive(c: Context, i: Intent) {
             // the launcher (another process) asks for a system action: lock the screen, open the notification shade
             if (i.action == "com.umutk.pulse.action.GLOBAL") { performGlobalAction(i.getIntExtra("g", 0)); return }
+            // widgets on the lock screen: up when the screen comes on locked, away on unlock or screen off
+            runCatching { LockWidgets.onEvent(this@CoverAccessibilityService, i.action) }
+            if (i.action == Intent.ACTION_USER_PRESENT) return
             // the screen went off: the cover can stand in for the always-on display
             if (i.action == Intent.ACTION_SCREEN_OFF) { tick.removeCallbacks(idleCheck); CoverService.onScreenOff(this@CoverAccessibilityService); return }
             // the idle count only runs while the screen is on: with it off the service does not wake the phone every few seconds
@@ -540,7 +543,7 @@ class CoverAccessibilityService : android.accessibilityservice.AccessibilityServ
         runCatching { EdgePanel.show(this) }
         lastTouch = android.os.SystemClock.uptimeMillis(); tick.removeCallbacks(idleCheck); tick.postDelayed(idleCheck, 3000)
         runCatching {
-            androidx.core.content.ContextCompat.registerReceiver(this, power, android.content.IntentFilter().apply { addAction(Intent.ACTION_POWER_CONNECTED); addAction(Intent.ACTION_POWER_DISCONNECTED); addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF); addAction("com.umutk.pulse.action.GLOBAL") }, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+            androidx.core.content.ContextCompat.registerReceiver(this, power, android.content.IntentFilter().apply { addAction(Intent.ACTION_POWER_CONNECTED); addAction(Intent.ACTION_POWER_DISCONNECTED); addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_USER_PRESENT); addAction("com.umutk.pulse.action.GLOBAL") }, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
         }
     }
     override fun onAccessibilityEvent(event: android.view.accessibility.AccessibilityEvent?) {
