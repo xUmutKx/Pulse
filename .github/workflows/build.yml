@@ -301,6 +301,18 @@ jobs:
             gh release create ocr-lib-17 ocr-*.so.gz --target "$GITHUB_SHA" --prerelease --latest=false --title "OCR library (ML Kit 17.0.0)" --notes "The text recognition library Pulse downloads on first use (ML Kit bundled text recognition 17.0.0, native part). Not an app."
             rm -rf bc bc.aar ocr-*.so.gz
           fi
+      # ML Kit Translate's native part, left out of the free APKs: downloaded from this release on first use (made once)
+      - name: Translate library release (once)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view tr-lib-17 >/dev/null 2>&1; then
+            curl -sfLo tr.aar https://dl.google.com/android/maven2/com/google/mlkit/translate/17.0.3/translate-17.0.3.aar
+            unzip -q tr.aar 'jni/*' -d trj
+            for a in arm64-v8a armeabi-v7a x86_64; do gzip -9 -n -c "trj/jni/$a/libtranslate_jni.so" > "tr-$a.so.gz"; done
+            gh release create tr-lib-17 tr-*.so.gz --target "$GITHUB_SHA" --prerelease --latest=false --title "Translate library (ML Kit 17.0.3)" --notes "The on-phone translation library Pulse downloads on first use (ML Kit Translate 17.0.3, native part). Not an app."
+            rm -rf trj tr.aar tr-*.so.gz
+          fi
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}

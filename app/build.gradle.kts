@@ -126,6 +126,9 @@ android {
     // older processors still have the "armv8.0" build)
     // the ML Kit text library's native part (10 MB) is not in the APK: Pulse downloads it from its own release (ocr-lib-17) on first use, see MlKitOcr
     packaging { jniLibs { useLegacyPackaging = true; excludes += listOf("**/libggml-cpu-android_armv8.2_1.so", "**/libmlkit_google_ocr_pipeline.so", "**/libonnxruntime.so", "**/libonnxruntime4j_jni.so") } }
+    // ML Kit Translate's native part (6.8 MB packed) is left out of the free builds and downloaded on first use from Pulse's release (CtsLocalTr.Native);
+    // the Google Play build keeps it inside (Play does not allow downloaded code)
+    androidComponents { onVariants { v -> if (v.productFlavors.any { it.second == "foss" }) v.packaging.jniLibs.excludes.add("**/libtranslate_jni.so") } }
     // PDFBox's character maps for Chinese, Japanese and Korean fonts (about 2.5 MB): a PDF that uses one of those fonts shows no text from that font in the book reader; every other PDF reads as before.
     // They are assets of pdfbox-android (not Java resources), so they are left out by name with the assets pattern
     // Boxshelf's web pages are a downloaded pack (extras/packs/boxshelf-web.zip): Game Hub's native shelf is the default

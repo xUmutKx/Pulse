@@ -39,6 +39,7 @@ internal object CtsLocalTr {
     }
     /** Downloads one pack (true when it is on the phone). Runs on a worker thread. */
     fun download(lang: String, wifiOnly: Boolean = false): Boolean {
+        if (!Native.ensure()) return false
         val m = manager() ?: return false; val md = model(lang) ?: return false; val dc = conditions(wifiOnly) ?: return false
         val t = runCatching { m.javaClass.methods.first { it.name == "download" && it.parameterCount == 2 }.invoke(m, md, dc) }.getOrNull() ?: return false
         return runCatching { await<Any?>(t, 600); true }.getOrDefault(false) && lang in downloaded()
@@ -60,6 +61,7 @@ internal object CtsLocalTr {
         if (from == to) return lines
         val have = downloaded()
         if (from !in have || to !in have) return null
+        if (!Native.ensure()) return null
         val ob = cls("com.google.mlkit.nl.translate.TranslatorOptions\$Builder")!!.getConstructor().newInstance()
         ob.javaClass.getMethod("setSourceLanguage", String::class.java).invoke(ob, from)
         ob.javaClass.getMethod("setTargetLanguage", String::class.java).invoke(ob, to)
@@ -70,6 +72,74 @@ internal object CtsLocalTr {
             lines.map { l -> await<String>(m.invoke(tr, l)!!, 20) ?: l }
         } finally { runCatching { tr.javaClass.getMethod("close").invoke(tr) } }
     }.getOrNull()
+
+    /**
+     * The translator's native library: inside the Google Play build; the free builds leave it out of the APK (6.8 MB) and download it once from Pulse's own
+     * release, check it and add it to the app's library path (the same way as the text reader's library, MlKitOcr).
+     */
+    private object Native {
+        private const val BASE = "https://github.com/xUmutKx/Pulse/releases/download/tr-lib-17/"
+        private val SHA = mapOf(
+            "arm64-v8a" to "35b3d0366291347e3f25e80e809ee398d716aea49cd03278007fedd526a1496f",
+            "armeabi-v7a" to "cdf803c7a17cadf5f53314365dd3c999746d98c510863c636de62c7acd8cb016",
+            "x86_64" to "d7e1b7be14a5cd2c20331c9a511efb3e98b777347abf7eb9bce9166fcb246975",
+        )
+        @Volatile private var ready = false
+        @Volatile private var failedAt = 0L
+
+        private fun sha256(f: java.io.File): String {
+            val md = java.security.MessageDigest.getInstance("SHA-256")
+            f.inputStream().use { i -> val b = ByteArray(64 * 1024); while (true) { val n = i.read(b); if (n <= 0) break; md.update(b, 0, n) } }
+            return md.digest().joinToString("") { "%02x".format(it) }
+        }
+
+        /** Blocking (worker thread): true when the library is loaded. */
+        @Synchronized fun ensure(): Boolean {
+            if (ready) return true
+            if (runCatching { System.loadLibrary("translate_jni") }.isSuccess) { ready = true; return true }
+            if (System.currentTimeMillis() - failedAt < 10 * 60_000L) return false
+            val c = runCatching { Class.forName("android.app.ActivityThread").getMethod("currentApplication").invoke(null) as Context? }.getOrNull() ?: return false
+            val abi = android.os.Build.SUPPORTED_ABIS.firstOrNull { it in SHA } ?: return false
+            val dir = java.io.File(c.filesDir, "trlib").apply { mkdirs() }
+            val so = java.io.File(dir, "libtranslate_jni.so")
+            return runCatching {
+                if (!so.isFile || sha256(so) != SHA[abi]) {
+                    val tmp = java.io.File(dir, "lib.part")
+                    val conn = java.net.URL(BASE + "tr-$abi.so.gz").openConnection() as java.net.HttpURLConnection
+                    conn.connectTimeout = 15_000; conn.readTimeout = 30_000; conn.instanceFollowRedirects = true
+                    try {
+                        if (conn.responseCode !in 200..299) error("HTTP ${conn.responseCode}")
+                        java.util.zip.GZIPInputStream(conn.inputStream.buffered()).use { i -> tmp.outputStream().use { o -> i.copyTo(o) } }
+                    } finally { conn.disconnect() }
+                    if (sha256(tmp) != SHA[abi]) { tmp.delete(); error("not the expected library") }
+                    so.delete(); if (!tmp.renameTo(so)) { tmp.copyTo(so, true); tmp.delete() }
+                }
+                so.setReadOnly()
+                addLibraryDir(CtsLocalTr::class.java.classLoader!!, dir)
+                System.load(so.absolutePath)
+                ready = true
+                true
+            }.getOrElse { android.util.Log.w("CtsLocalTr", "translate library", it); failedAt = System.currentTimeMillis(); false }
+        }
+
+        /** Puts [dir] first in the class loader's library folders, so ML Kit's own System.loadLibrary finds the downloaded library. */
+        private fun addLibraryDir(cl: ClassLoader, dir: java.io.File) {
+            val pl = dalvik.system.BaseDexClassLoader::class.java.getDeclaredField("pathList").apply { isAccessible = true }.get(cl)
+            val cls = pl.javaClass
+            val dirsF = cls.getDeclaredField("nativeLibraryDirectories").apply { isAccessible = true }
+            @Suppress("UNCHECKED_CAST") val dirs = (dirsF.get(pl) as List<java.io.File>).toMutableList()
+            if (dirs.none { it == dir }) dirs.add(0, dir)
+            dirsF.set(pl, dirs)
+            val sysF = cls.getDeclaredField("systemNativeLibraryDirectories").apply { isAccessible = true }
+            @Suppress("UNCHECKED_CAST") val all = ArrayList(dirs).apply { addAll(sysF.get(pl) as List<java.io.File>) }
+            val elements = if (android.os.Build.VERSION.SDK_INT >= 26) {
+                cls.getDeclaredMethod("makePathElements", List::class.java).apply { isAccessible = true }.invoke(null, all)
+            } else {
+                cls.getDeclaredMethod("makePathElements", List::class.java, java.io.File::class.java, List::class.java).apply { isAccessible = true }.invoke(null, all, null, ArrayList<java.io.IOException>())
+            }
+            cls.getDeclaredField("nativeLibraryPathElements").apply { isAccessible = true }.set(pl, elements)
+        }
+    }
 
     private fun prefs(c: Context) = c.getSharedPreferences("cts_prefs", Context.MODE_PRIVATE)
     /** "online" (Google Translate), "local" (the packs; online for a language without a pack when [fallback]). */
