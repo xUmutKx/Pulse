@@ -429,7 +429,7 @@ private fun MusicSettingsBody(engine: MusicPlayerEngine, which: SettingsFor, onR
         if (bVid) SwitchRow("Spotify Canvas", bSpot) { bSpot = it; ArtCanvas.setSpotify(c, it) }
         val lib = MusicLibrary.tracks.value
         com.umutk.pulse.extras.music.looks.SpotifyShelf(lib) { found -> if (found.isNotEmpty()) engine.playQueue(found, 0) }
-        if (ArtCanvas.spDc(c).isNotEmpty()) com.umutk.pulse.PButton(tr("Sign out of Spotify", "Spotify'dan çık"), Modifier.padding(vertical = 6.dp)) { ArtCanvas.setSpDc(c, "") }
+        SpotifyAccountBox(c)
     }
 
     if (which == SettingsFor.POWERAMP && cat == "background") FlatSection("Poweramp") {
@@ -547,34 +547,10 @@ private fun FadeCurve(seconds: Int, onChange: (Int) -> Unit) {
 private fun ArtCanvasSettings(c: Context) {
     var ap by remember { mutableStateOf(ArtCanvas.apple(c)) }
     var spc by remember { mutableStateOf(ArtCanvas.spotify(c)) }
-    var dc by remember { mutableStateOf(ArtCanvas.spDc(c)) }
-    var login by remember { mutableStateOf(false) }
-    var edit by remember { mutableStateOf(false) }
     Text(tr("Animated artwork", "Hareketli kapak"), color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
     SwitchRow(tr("Apple Music animated artwork", "Apple Music hareketli kapak"), ap) { ap = it; ArtCanvas.setApple(c, it) }
     Text(tr("Shows the animated album artwork of Apple Music behind the player when the album has one", "Albümün Apple Music'te hareketli kapağı varsa oynatıcının arkasında gösterir"), color = T.sub, fontSize = 12.sp)
     SwitchRow(tr("Spotify Canvas", "Spotify Canvas"), spc) { spc = it; ArtCanvas.setSpotify(c, it) }
     Text(tr("Shows the looping video of the track from Spotify. Requires a Spotify token", "Parçanın Spotify'daki döngü videosunu gösterir. Spotify jetonu gerekir"), color = T.sub, fontSize = 12.sp)
-    Row(Modifier.fillMaxWidth().clickable { if (dc.isBlank()) login = true else edit = true }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        PIcon("key", T.sub, 22.dp)
-        Column(Modifier.weight(1f).padding(start = 10.dp)) {
-            Text(tr("Spotify token", "Spotify jetonu"), color = T.text, fontSize = 15.sp)
-            Text(if (dc.isBlank()) tr("The sp_dc cookie of Spotify. Spotify lyrics use the same token", "Spotify'ın sp_dc çerezi. Spotify sözleri de aynı jetonu kullanır") else "sp_dc ••••" + dc.takeLast(4), color = T.sub, fontSize = 12.sp)
-        }
-        PIcon("person", T.sub, 22.dp, Modifier.clickable { login = true })
-    }
-    if (login) SpotifyLoginDialog { v -> login = false; if (!v.isNullOrBlank()) { dc = v; ArtCanvas.setSpDc(c, v) } }
-    if (edit) {
-        var t by remember { mutableStateOf(dc) }
-        com.umutk.pulse.WinAlert({ edit = false }, title = { Text(tr("Spotify token", "Spotify jetonu")) },
-            confirmButton = { Text("OK", Modifier.clickable { dc = t.trim(); ArtCanvas.setSpDc(c, dc); edit = false }) },
-            dismissButton = { Text(tr("Cancel", "İptal"), Modifier.clickable { edit = false }) }, text = { Column {
-            Text(tr("Paste the sp_dc cookie of open.spotify.com, or sign in", "open.spotify.com'un sp_dc çerezini yapıştır ya da giriş yap"), color = T.sub, fontSize = 12.sp)
-            BasicTextField(t, { t = it }, singleLine = true, textStyle = TextStyle(color = T.text, fontSize = 14.sp), cursorBrush = SolidColor(T.text),
-                modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp))
-            Row(Modifier.clickable { edit = false; login = true }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                PIcon("person", T.sub, 20.dp); Text(tr("Sign in to Spotify", "Spotify'a giriş yap"), color = T.text, fontSize = 14.sp, modifier = Modifier.padding(start = 8.dp))
-            }
-        } })
-    }
+    SpotifyAccountBox(c)
 }
