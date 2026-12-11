@@ -230,6 +230,7 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
         // the cover of the video that starts (a video on the phone: the system's own thumbnail, which is quick); the others get theirs when they play
         val coverAt = items[at].takeIf { it.local }?.let { coverBytes(ctx, it) }
         ExoPlayer.Builder(ctx, rf).net(ctx, prefs, items.any { it.uri.scheme?.startsWith("http") == true }).build().apply {
+            com.umutk.pulse.extras.buds.AudioOuts.bind(ctx, "video", this)
             setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), prefs.audioFocus)
             setHandleAudioBecomingNoisy(prefs.pauseNoisy)
             // a YouTube video (ytv:<id>) is given its picture and sound below, once they are fetched; a file or a link plays at once

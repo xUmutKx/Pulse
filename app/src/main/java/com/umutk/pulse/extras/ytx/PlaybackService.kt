@@ -120,7 +120,7 @@ class PlaybackService : MediaSessionService() {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .setSeekBackIncrementMs(10_000)
             .setSeekForwardIncrementMs(10_000)
-            .build()
+            .build().also { com.umutk.pulse.extras.buds.AudioOuts.bind(this, "ytx", it) }
         val openApp = PendingIntent.getActivity(
             this, 0,
             Intent(this, YtxActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),

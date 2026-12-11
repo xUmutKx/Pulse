@@ -57,7 +57,7 @@ class MusicPlayerEngine private constructor(context: Context) {
         )
         .setHandleAudioBecomingNoisy(true)
         .setWakeMode(C.WAKE_MODE_LOCAL)
-        .build()
+        .build().also { com.umutk.pulse.extras.buds.AudioOuts.bind(app, "music", it) }
 
     val equalizer = Equalizer().also { it.restore(app) }
 

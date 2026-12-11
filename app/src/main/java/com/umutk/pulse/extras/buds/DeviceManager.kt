@@ -41,9 +41,11 @@ fun DeviceManagerScreen(back: () -> Unit) {
         Row(Modifier.padding(horizontal = pageGutter, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PChip(tab == 0, tr("Buds", "Buds")) { tab = 0 }
             PChip(tab == 1, tr("Watch", "Saat")) { tab = 1 }
+            PChip(tab == 2, tr("Sound", "Ses")) { tab = 2 }
         }
         Box(Modifier.fillMaxSize()) {
             if (tab == 0) BudsScreen(back, embedded = true)
+            else if (tab == 2) Box(Modifier.fillMaxSize().padding(horizontal = pageGutter)) { AudioOutsPage() }
             else Column(Modifier.fillMaxSize().padding(horizontal = pageGutter)) { WatchLinkRow(); com.umutk.pulse.features.WatchManagerTool() }
         }
     }
