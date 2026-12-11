@@ -373,6 +373,18 @@ fun FilesHome(onTab: (String) -> Unit, onOpenDir: (String) -> Unit, onOpenFile: 
                         repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
+                // without the usage access the system gives an app's program size only: its data (a game's downloads, a chat's media) has nowhere to go but Other.
+                // The line asks for the access; coming back from the settings page measures again (ON_START) and the data moves to Apps
+                val usageOk = remember(tick) { com.umutk.pulse.features.AppLock.usageGranted(ctx) }
+                if (!usageOk && !picking) Text(
+                    tr("Apps count only their program now; their data is in Other. Tap to allow usage access so it is counted under Apps.",
+                        "Uygulamalar şu an yalnız program boyutuyla sayılıyor; verileri Diğer'de. Uygulamalar altında sayılması için dokunup kullanım erişimine izin ver."),
+                    color = accent, fontSize = 13.sp,
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp).clickable {
+                        runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS, android.net.Uri.parse("package:" + ctx.packageName)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                            .onFailure { runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+                    },
+                )
             }
         }
         if (recentFiles.isNotEmpty()) {
