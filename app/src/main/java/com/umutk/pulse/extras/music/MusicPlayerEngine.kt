@@ -134,6 +134,8 @@ class MusicPlayerEngine private constructor(context: Context) {
     private var crossing = false
     private var crossIdx = -1
     private var crossX = 1L
+    // once the incoming song is the louder one the screens already show it (art, colours, title move over), so it never looks like the old song is still on
+    private var showNext = false
     private val HANDOVER_MS = 150L
 
     private fun crossPlayer(): ExoPlayer = xp ?: ExoPlayer.Builder(app)
@@ -205,6 +207,7 @@ class MusicPlayerEngine private constructor(context: Context) {
             val left = d - player.currentPosition
             if (left <= HANDOVER_MS) { handover(); return }
             val k = (left.toFloat() / crossX).coerceIn(0f, 1f)
+            if (k < .5f && !showNext) { showNext = true; publish() }
             if (mixRate != 1f) {
                 // equal-power blend, and the incoming song eases back from the matched tempo to its own as it takes over
                 player.volume = kotlin.math.sin(k * Math.PI / 2).toFloat()
@@ -223,6 +226,7 @@ class MusicPlayerEngine private constructor(context: Context) {
     private fun handover() {
         val at = crossPlayer().currentPosition
         crossing = false
+        showNext = false
         main2.removeCallbacks(xTick)
         xp?.stop()
         xp?.clearMediaItems()
@@ -234,6 +238,7 @@ class MusicPlayerEngine private constructor(context: Context) {
     private fun cancelCrossfade() {
         if (!crossing) return
         crossing = false
+        if (showNext) { showNext = false; publish() }
         main2.removeCallbacks(xTick)
         xp?.stop()
         xp?.clearMediaItems()
@@ -533,8 +538,8 @@ class MusicPlayerEngine private constructor(context: Context) {
     private fun publish() {
         val empty = player.mediaItemCount == 0
         _state.value = PlaybackState(
-            current = player.currentMediaItem?.toTrack(),
-            index = if (empty) -1 else player.currentMediaItemIndex,
+            current = (if (crossing && showNext && crossIdx in 0 until player.mediaItemCount) player.getMediaItemAt(crossIdx) else player.currentMediaItem)?.toTrack(),
+            index = if (empty) -1 else if (crossing && showNext && crossIdx in 0 until player.mediaItemCount) crossIdx else player.currentMediaItemIndex,
             isPlaying = player.isPlaying,
             queue = queue(),
         )

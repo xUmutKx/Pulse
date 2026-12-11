@@ -426,7 +426,11 @@ internal object MegaGames {
         Item("hillrace", "Hill Race", icon = "🏔️", cat = "RACING") to listOf("p12_hill_car", "p12_hill_bmx", "p12_hill_haul", "p12_hill_tank", "p12_hill_moon", "p12_hill_monster", "p12_hill_ice", "hillclimb"),
         Item("quizzer", "Quiz Show", icon = "❓", cat = "QUIZ") to listOf("p13_mil", "p13_mil_hist", "p13_mil_sci", "p13_mil_geo", "p13_blitz_all", "p13_blitz_sport", "p13_riddle", "p13_duel", "p13_duel_pro"),
         Item("wordhunt", "Word Hunt", icon = "🔤", cat = "WORD") to listOf("p13_wd5", "p13_wd4", "p13_wd6", "p13_wdanimal", "p13_wdcity", "p13_wdfood", "p13_wdblitz", "p13_wdduo"),
-        Item("wordplay", "Word Play", icon = "🅰️", cat = "WORD") to listOf("wd_rhyme", "wd_rhyme_rush", "wd_sort", "wd_sort_rush", "wd_typing", "wd_typing_blitz"),
+        Item("wordmark", "Wordmark", icon = "🅰️", cat = "WORD") to listOf("wd_anagram", "wd_anagram_hard", "wd_ladder", "wd_cross", "wd_vowel", "wd_wsearch", "wd_emoji", "wd_emoji_triple", "wd_rhyme", "wd_rhyme_rush", "wd_sort", "wd_sort_rush", "wd_typing", "wd_typing_blitz", "fc_spell", "fc_hang", "fc_match", "fc2_scramble"),
+        Item("braingym", "Brain Gym", icon = "🧠", cat = "QUIZ") to listOf("fc_shade", "fc_seq", "fc2_capital"),
+        Item("stacker", "Stacker", icon = "🏗️", cat = "HYPER") to listOf("p7_stack", "p7_cake", "p7_crane"),
+        Item("gravflip", "Gravity Flip", icon = "🔁", cat = "ARCADE") to listOf("gravity", "hc_flip"),
+        Item("pongs", "Pong", icon = "🏓", cat = "ARCADE") to listOf("pong", "ar_duel"),
         Item("kidsmatch", "Colour & Match", icon = "🎨", cat = "PUZZLE") to listOf("kd_colour", "kd_shadow", "kd_mirror"),
         Item("logicbits", "Logic Bits", icon = "🧩", cat = "PUZZLE") to listOf("pz_bin", "pz_roll", "pz_trace"),
         Item("kitchen", "Kitchen Rush", icon = "🍳", cat = "ARCADE") to listOf("barista", "burger"),
@@ -463,6 +467,8 @@ ar_drop, dicepoker, pegsol, hc_match, ar_chimney, pz_lock, life, st_beads, hc_ca
 st2_follow, fc2_numword, st_rhythm, pz_herd, sp_putt, ar_flip, hc_lanes, st_magnet, hc_slice, pz_ops, st_squeeze, pz_parity,
 st_toggle, wd_drop, ar_split, fc_digits, pz_nono, wd_drop_fast, st_slime, hangman, wordplay, hc_keepup, sub, mastermind,
 hc_zig, st3_breath, wd_ladder_tough, st2_simon, ar_worm, hc_peg
+,
+kd_maze, pz_beam, rh_beatmake
 """.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
 
     val LIST: List<Item> = (CURATED + EXTRA.filter { e -> e.cat != "STRESS" && CURATED.none { it.id == e.id } })
