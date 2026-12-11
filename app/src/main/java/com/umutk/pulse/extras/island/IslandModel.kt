@@ -15,4 +15,10 @@ class IslandItem(
     val playing: Boolean = false, val onTap: (() -> Unit)? = null, val at: Long = System.currentTimeMillis(),
     /** The lyric line being sung (a song with timed lyrics), and how many of its letters are sung already (-1: the line has no word times). */
     val lyric: String? = null, val sung: Int = -1,
+    /** The app it came from (its name is shown above the title) and its package (for the per-app rules and clearing it from the shade). */
+    val app: String = "", val pkg: String = "",
+    /** The notification's key in the shade, so sliding it away can clear it there too. */
+    val key: String? = null,
+    /** A song's played and whole length, in ms (-1: unknown). */
+    val pos: Long = -1L, val dur: Long = -1L,
 )

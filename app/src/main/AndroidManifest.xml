@@ -1527,6 +1527,8 @@
         <receiver android:name="com.umutk.pulse.extras.island.IslandBoot" android:exported="true">
             <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter>
         </receiver>
+        <!-- the quick reply of an island notification (extras/island/IslandReplyActivity.kt) -->
+        <activity android:name="com.umutk.pulse.extras.island.IslandReplyActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:taskAffinity="" android:windowSoftInputMode="adjustResize|stateVisible" />
         <activity-alias android:name=".IslandLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_island" android:roundIcon="@drawable/launch_island" android:label="Island">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
