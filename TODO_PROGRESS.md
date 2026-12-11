@@ -53,7 +53,7 @@ Rule from the user: no build until the work is done. Then one build after VoxelC
 - [x] Live translation + local language packs, two-finger scroll/zoom, copy menu, AI answer format, ChatGPT/DeepSeek handoff
 - [ ] Opening animation: no big shrink at the start, selection must not vanish
 - [ ] AI answer accuracy (sometimes nonsense)
-- [ ] Copying the same text 3 times shows nothing
+- [x] Copying the same thing 3 times showed nothing: every copy shows its bar at once, the same paste is not started twice, an identical file already there is skipped
 
 ## 6. YTX / Music
 - [x] YTX partial download
