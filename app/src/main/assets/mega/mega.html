@@ -40014,7 +40014,7 @@ const Voxel={
    else if(kind==="whisper"){nz(0,3,"bandpass",2400,.05);nz(.6,2.4,"bandpass",1700,.04)}
    else if(kind==="wind"){nz(0,6,"lowpass",500,.07)}
    else{const sc=[0,3,7,10,6,1],r=rand(300,420);for(let i=0;i<4;i++){const n=sc[(Math.random()*sc.length)|0];osc("triangle",r*Math.pow(2,n/12),r*Math.pow(2,n/12)*.995,i*.7,1.6,.045)}}}catch(e){}},
- optGet(){if(!this.opt){let o={};try{o=JSON.parse(localStorage.getItem("vxOpt")||"{}")}catch(e){}this.opt=Object.assign({fov:85,snd:1,amb:1,sens:1,shd:1,arm:0,btn:0,rt:1},o)}return this.opt},
+ optGet(){if(!this.opt){let o={};try{o=JSON.parse(localStorage.getItem("vxOpt")||"{}")}catch(e){}if(!o.av){o.arm=1;o.av=1}this.opt=Object.assign({fov:85,snd:1,amb:1,sens:1,shd:1,arm:1,btn:0,rt:1,lk:1},o)}return this.opt},
  optSave(){try{localStorage.setItem("vxOpt",JSON.stringify(this.opt))}catch(e){}},
  optApply(){const o=this.optGet();if(this.camera){this.camera.fov=o.fov;this.camera.updateProjectionMatrix()}this.shaderApply()},
  /* "shaders": richer colour grading on the canvas and a soft vignette, tinted by the dimension (hot red in the Nether, violet in the End) */
@@ -40046,7 +40046,7 @@ const Voxel={
   p.innerHTML='<div class="w"><h3>'+T("Settings","Ayarlar")+'<button data-o="x">✕</button></h3><div class="set">'+
    '<label>'+T("Field of view","Görüş alanı")+' <b id="vxFovV">'+o.fov+'</b><input type="range" min="60" max="110" value="'+o.fov+'" data-r="fov"></label>'+
    '<label>'+T("Look speed","Bakış hızı")+' <b id="vxSensV">'+o.sens.toFixed(1)+'</b><input type="range" min="0.4" max="2.5" step="0.1" value="'+o.sens+'" data-r="sens"></label>'+
-   B("fx",this.fx,T("Shadows and light","Gölge ve ışık"))+B("shd",o.shd,T("Shaders","Shader"))+B("rt",o.rt,T("Ray tracing","Işın izleme"))+B("snd",o.snd,T("Sounds","Sesler"))+B("amb",o.amb,T("Ambience","Ortam sesleri"))+B("arm",o.arm,T("Arm with items","Eşyayla kol"))+B("btn",o.btn,T("Buttons","Tuşlar"))+
+   B("fx",this.fx,T("Shadows and light","Gölge ve ışık"))+B("shd",o.shd,T("Shaders","Shader"))+B("rt",o.rt,T("Ray tracing","Işın izleme"))+B("snd",o.snd,T("Sounds","Sesler"))+B("amb",o.amb,T("Ambience","Ortam sesleri"))+B("arm",o.arm,T("Arm with items","Eşyayla kol"))+B("btn",o.btn,T("Buttons","Tuşlar"))+B("lk",o.lk,T("Block info","Blok bilgisi"))+
    '<label>'+T("Camera","Kamera")+'<button data-o="view" class="on">'+[T("First person","Birinci şahıs"),T("Behind","Arkadan"),T("Front","Önden"),T("Isometric","İzometrik")][this.viewMode()]+'</button></label>'+'<label>'+T("Textures","Dokular")+'<button data-o="tex" class="on">'+({classic:T("Classic","Klasik"),modern:T("Modern","Modern"),pack:T("My pack","Paketim")}[this.texMode()])+'</button></label>'+
    '<label>'+T("Texture pack","Doku paketi")+'<button data-o="texpick">📦 .zip</button><input type="file" accept=".zip,application/zip" id="vxPackIn" style="display:none"></label></div></div>';
   {const fi=p.querySelector("#vxPackIn");if(fi)fi.onchange=async()=>{const f=fi.files&&fi.files[0];if(!f)return;try{const n=await this.packLoad(f);toast("✓ "+n)}catch(er){toast(T("No block textures in this zip","Bu zip'te blok dokusu yok"))}this.renderSet(p,T)}}
@@ -40981,13 +40981,17 @@ const Voxel={
  viewMode(){if(this._view==null)this._view=+(localStorage.getItem("vxView")||0)||0;return this._view},
  setView(v){this._view=v;localStorage.setItem("vxView",String(v))},
  viewCam(P,dt){if(this._carryMob){const m=this._carryMob.mesh,c=this.camera,f=new THREE.Vector3(0,-.55,-1.1).applyQuaternion(c.quaternion).add(c.position);m.position.copy(f);m.rotation.y=P.yaw+Math.PI;m.scale.setScalar((this._carryMob._sc||1)*.7)}if(IN.keys.has("f5")){if(!this._f5){this._f5=1;this.setView((this.viewMode()+1)%4)}}else this._f5=0;
-  const v=this.viewMode(),me=this.meModel();if(!v){me.visible=false;if(this.hand&&this._hidH){this.hand.visible=true;this._hidH=0}return}
+  const v=this.viewMode(),me=this.meModel();if(!v){me.visible=false;if(this.hand&&this._hidH){this.hand.visible=true;this._hidH=0}if(this.renderer&&this.renderer.clippingPlanes.length)this.renderer.clippingPlanes=[];{const x=this.hud&&this.hud.querySelector(".x");if(x&&x.style.display)x.style.display=""}return}
   if(this.hand&&this.hand.visible){this.hand.visible=false;this._hidH=1}
-  const c=this.camera,h=c.position.clone();if(v===3){/* isometric: a fixed corner view from high above, the player in the middle */const D=11;c.position.set(h.x+D,h.y+D*1.15,h.z+D);c.lookAt(h.x,h.y-1,h.z)}
+  const c=this.camera,h=c.position.clone();if(v===3){/* isometric: a fixed corner view from high above, the player in the middle */const D=17;c.position.set(h.x+D,h.y+D*1.3,h.z+D);c.lookAt(h.x,h.y-1,h.z);this.isoCut(P)}else this.isoCut(null);{const x=this.hud&&this.hud.querySelector(".x");if(x)x.style.display=v===3?"none":""}
   const fw=new THREE.Vector3(0,0,-1).applyEuler(c.rotation),dir=v===1?fw.clone().negate():fw.clone();let d=.3;while(v!==3&&d<4){const t=d+.2;if(this.solidAt(h.x+dir.x*t,h.y+dir.y*t,h.z+dir.z*t))break;d=t}
   if(v!==3)c.position.copy(h).addScaledVector(dir,d);if(v===2)c.rotation.set(-P.pitch,P.yaw+Math.PI,0);
   me.visible=true;me.position.set(P.x,P.y-1.62-(this._cr?.28:0),P.z);me.rotation.y=P.yaw+Math.PI;const L=me.userData,mv=Math.hypot(P.x-(L.lx??P.x),P.z-(L.lz??P.z));L.lx=P.x;L.lz=P.z;L.ph=(L.ph||0)+mv*4.2;const sw=Math.min(1,mv/(dt||.016)/4)*.75*Math.sin(L.ph);
   if(L.legs){L.legs[0].rotation.x=sw;L.legs[1].rotation.x=-sw}if(L.arms){L.arms[0].rotation.x=-sw+(this.swing>0?-this.swing*1.4:0);L.arms[1].rotation.x=sw}if(L.head)L.head.rotation.x=-P.pitch*.6},
+ /* under a roof or in a cave the isometric view cuts everything above the player's head away, as dungeon games do, so the player stays in sight */
+ isoCut(P){const R=this.renderer;if(!R)return;let roof=false;if(P){const x=Math.floor(P.x),z=Math.floor(P.z),y0=Math.floor(P.y)+1;for(let y=y0;y<y0+14&&!roof;y++)for(const[a,b]of[[0,0],[1,1],[2,2],[1,0],[0,1]])if(this.solidAt(x+a,y,z+b)){roof=true;break}}
+  if(!roof){if(R.clippingPlanes.length)R.clippingPlanes=[];return}
+  const pl=this._cutPl=this._cutPl||new THREE.Plane(new THREE.Vector3(0,-1,0),0);pl.constant=Math.floor(P.y)+1.05;if(!R.clippingPlanes.length)R.clippingPlanes=[pl]},
  meModel(){if(this._me)return this._me;const g=new THREE.Group(),T="steve",P=(...a)=>this.mpart(g,T,64,64,...a);
   const hd=new THREE.Group();hd.position.set(0,24/16,0);g.add(hd);this.mpart(hd,T,64,64,8,8,8,0,0,0,4,0);g.userData.head=hd;P(8,12,4,16,16,0,18,0);
   g.userData.arms=[[-6,40,16],[6,32,48]].map(([x,u,v])=>{const p=new THREE.Group();p.position.set(x/16,24/16,0);g.add(p);this.mpart(p,T,64,64,4,12,4,u,v,0,-6,0);return p});
@@ -41027,8 +41031,26 @@ const Voxel={
   beep(520,340,.12,"triangle",.05);toast("🛡️ "+this.nameOf(h));this.drawHud();return true},
  damage(n){if(this.creative||this.pl.hurt>0||this._inTitle)return;if(this.blocking()){n*=.35;beep(900,600,.08,"square",.05)}n=n*[.5,.5,1,1.5][this.diff??2]*(1-Math.min(20,this.armorPts())*.04);this.pl.hp-=n;this.pl.hurt=.6;beep(180,60,.18,'sawtooth',.08);try{cv3d.style.boxShadow='inset 0 0 140px rgba(255,0,0,.55)';clearTimeout(this._ft);this._ft=setTimeout(()=>{cv3d.style.boxShadow=''},220)}catch(e){}if(this.pl.hp<=0)this.respawn();this.drawHud()},
  respawn(){this.stat("deaths");if(this.hardcore&&!this.creative){this.creative=true;this.flying=true;Object.assign(this.pl,{hp:20,hurt:2});toast("☠ "+(typeof tr==="function"?tr("Game over! Spectating","Oyun bitti! İzleyici"):"Game over"));this.drawHud();return}const p=this.spawnPt||this.findSpawn();this.eff={};this.pl.sit=null;Object.assign(this.pl,{x:p.x,y:p.y,z:p.z,vy:0,hp:20,water:20,food:Math.max(this.pl.food,12),hurt:2,fallY:p.y,air:10});toast(typeof tr==="function"?tr("You died","Öldün"):"You died");this.drawHud()},
- touchDown(e){this._td={t:performance.now(),moved:0}},
- touchUp(ok){const d=this._td;this._td=null;this._hold=false;if(ok&&d&&!d.held&&d.moved<14&&performance.now()-d.t<320&&!this.menu)this._tap=true},
+ touchDown(e){this._td={t:performance.now(),moved:0,x:e&&e.clientX,y:e&&e.clientY}},
+ touchUp(ok){const d=this._td;this._td=null;this._hold=false;if(ok&&d&&!d.held&&d.moved<14&&performance.now()-d.t<320&&!this.menu){if(this.viewMode()===3&&d.x!=null)this._isoTap=[d.x,d.y];else this._tap=true}},
+ /* the isometric view is played like a dungeon crawler: a tap on the ground walks there, a tap on a creature walks up to it and strikes */
+ isoPick(cx,cy){const r=this.renderer.domElement.getBoundingClientRect(),v=new THREE.Vector2((cx-r.left)/r.width*2-1,-(cy-r.top)/r.height*2+1),rc=new THREE.Raycaster();rc.setFromCamera(v,this.camera);
+  const o=rc.ray.origin,dir=rc.ray.direction;let best=null,bd=80;
+  for(const list of[this.mobs,this.animals])for(const m of list){const p=m.mesh.position,c=new THREE.Vector3(p.x,p.y+m.h*.5,p.z),t=c.clone().sub(o).dot(dir);if(t<0||t>bd)continue;if(o.clone().addScaledVector(dir,t).distanceTo(c)<Math.max(m.r,.7)){bd=t;best={ent:m,list}}}
+  if(best)return best;for(let t=0;t<80;t+=.2){const q=o.clone().addScaledVector(dir,t),b=this.get(Math.floor(q.x),Math.floor(q.y),Math.floor(q.z));if(b&&!this.B[b]?.cross&&!this.B[b]?.liquid)return{x:Math.floor(q.x)+.5,z:Math.floor(q.z)+.5}}return null},
+ isoMv(P,dt){if(this._isoTap){const g=this.isoPick(...this._isoTap);this._isoTap=null;if(g){this._isoGo=g;this._isoT=0}}
+  if(this.viewMode()!==3){this._isoGo=null;return null}
+  /* the stick moves on the screen, as in a top-down dungeon game: up goes up the screen whichever way the player faces */
+  {const ax=AX(),ay=AY(),m=Math.hypot(ax,ay);if(m>.15){this._isoGo=null;const u=-ay,dx=(ax-u)*.7071,dz=(-u-ax)*.7071;P.yaw=Math.atan2(-dx,-dz);this.isoStep(P);return{x:0,y:-Math.min(1,m)}}}
+  const g=this._isoGo;if(!g)return null;
+  this._isoT+=dt;if(this._isoT>8){this._isoGo=null;return null}
+  if(g.ent&&(g.list.indexOf(g.ent)<0||g.ent.hp<=0)){this._isoGo=null;return null}
+  const tx=g.ent?g.ent.mesh.position.x:g.x,tz=g.ent?g.ent.mesh.position.z:g.z,dx=tx-P.x,dz=tz-P.z,d=Math.hypot(dx,dz);P.yaw=Math.atan2(-dx,-dz);
+  if(g.ent&&d<2.3){this._isoCd=(this._isoCd||0)-dt;if(this._isoCd<=0){this._isoCd=.45;this.attack(g.ent,g.list);this.swing=1}return{x:0,y:0}}
+  if(!g.ent&&d<.45){this._isoGo=null;return{x:0,y:0}}
+  this.isoStep(P);return{x:0,y:-Math.min(1,d/1.2+.35)}},
+ /* walking into a block one high hops onto it, so the tapped or steered walk does not stall at every step */
+ isoStep(P){if(!P.onGround)return;const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw),x=P.x+fx*.7,z=P.z+fz*.7,fy=P.y-1.62;if(this.solidAt(x,fy+.5,z)&&!this.solidAt(x,fy+1.5,z)&&!this.solidAt(x,fy+2.5,z)){P.vy=7.8;P.onGround=false}},
  dragLook(dx,dy){if(this._td)this._td.moved+=Math.abs(dx)+Math.abs(dy);if(!this.pl||this.menu)return;const k=.0055*this.optGet().sens;this.pl.yaw-=dx*k;this.pl.pitch=clamp(this.pl.pitch-dy*k,-1.5,1.5)},
  /* a mined block falls out as a small item that spins and bobs on the ground (as in the real game); walking near picks it up, it flies to the player first */
  /* the realistic car of CyberDrift, borrowed for the village cars (Voxel had none of its own, and a village with a car stopped the world from starting) */
@@ -41057,7 +41079,7 @@ const Voxel={
  /* Jade-style look box at the top middle: the block looked at (its name, how far the digging is, the tool it needs) or the animal / mob (its name and a health bar) */
  lookInfo(hit,dt){if(!this.hud)return;this._lkT=(this._lkT||0)-dt;if(this._lkT>0)return;this._lkT=.12;
   let el=this.hud.querySelector("#vxLook");if(!el){el=document.createElement("div");el.id="vxLook";el.style.cssText="position:absolute;left:50%;top:calc(10px + var(--safe-top,0px));transform:translateX(-50%);display:none;align-items:center;gap:8px;background:rgba(16,0,16,.82);border:2px solid #2a0f5a;outline:1px solid #000;padding:5px 10px 5px 6px;color:#fff;font-size:12px;text-shadow:1px 1px 0 #3f3f3f;pointer-events:none;min-width:120px";this.hud.appendChild(el)}
-  if(!hit||this.menu||this._inTitle){el.style.display="none";return}
+  if(!hit||this.menu||this._inTitle||!this.optGet().lk||this.viewMode()===3){el.style.display="none";return}
   let h="";
   if(hit.ent){const e=hit.ent;e._hp0=Math.max(e._hp0||0,e.hp);const f=Math.max(0,Math.min(1,e.hp/(e._hp0||1)));const nm=(e.name||e.kind||"").toString();
    h='<div><div style="font-size:13px">'+(nm?nm[0].toUpperCase()+nm.slice(1):"?")+'</div><div style="margin-top:3px;width:110px;height:5px;background:#3a0a0a;border:1px solid #000"><div style="width:'+(f*100).toFixed(0)+'%;height:100%;background:'+(f>.5?'#4ad04a':f>.25?'#e0c040':'#e04040')+'"></div></div></div>'}
@@ -41108,7 +41130,7 @@ const Voxel={
     if(f.mesh){f.mesh.position.set(f.fx,f.y+Math.sin(performance.now()/600)*.04,f.fz);f.mesh.rotation.y=P.yaw+Math.PI/2*0}f.x=Math.floor(f.fx);f.z=Math.floor(f.fz);if(P.sit){P.x=f.fx;P.z=f.fz;P.y=f.y+1.55}}
    else{P.x=f.x+.5;P.z=f.z+.5;P.y=f.y+.55+1.2;if(Math.hypot(AX(),AY())>.6||IN.act.c){P.sit=null;P.y=f.y+1.65}}
    P.vy=0;P.onGround=true;P.fallY=P.y}
-  else if(!this.menu){const mv={x:AX(),y:AY()},bo=this.optGet().btn,cr=bo&&IN.actRaw.jump&&!this.flying;this._cr=cr;if(this._btnA!==bo){this._btnA=bo;this.btnApply()}this._spT=(mv.y<-.9&&!cr&&!inWater&&!this.flying&&(P.food==null||P.food>6))?(this._spT||0)+dt:0;const run=this._spT>.35;{const fv=this.optGet().fov+(run?9:0);if(Math.abs(this.camera.fov-fv)>.05){this.camera.fov+=(fv-this.camera.fov)*Math.min(1,dt*8);this.camera.updateProjectionMatrix()}}const sp=(this.flying?9:inWater?3:4.6)*(cr?.32:1)*(run?1.32:1)*(this.eff&&this.eff.sp>0?1.45:1)*dt,f=[-Math.sin(P.yaw),-Math.cos(P.yaw)],r=[Math.cos(P.yaw),-Math.sin(P.yaw)];
+  else if(!this.menu){const mv=this.isoMv(P,dt)||{x:AX(),y:AY()},bo=this.optGet().btn,cr=bo&&IN.actRaw.jump&&!this.flying;this._cr=cr;if(this._btnA!==bo){this._btnA=bo;this.btnApply()}this._spT=(mv.y<-.9&&!cr&&!inWater&&!this.flying&&(P.food==null||P.food>6))?(this._spT||0)+dt:0;const run=this._spT>.35;{const fv=this.viewMode()===3?36:this.optGet().fov+(run?9:0);if(Math.abs(this.camera.fov-fv)>.05){this.camera.fov+=(fv-this.camera.fov)*Math.min(1,dt*8);this.camera.updateProjectionMatrix()}}const sp=(this.flying?9:inWater?3:4.6)*(cr?.32:1)*(run?1.32:1)*(this.eff&&this.eff.sp>0?1.45:1)*dt,f=[-Math.sin(P.yaw),-Math.cos(P.yaw)],r=[Math.cos(P.yaw),-Math.sin(P.yaw)];
    const mx=(-mv.y*f[0]+mv.x*r[0])*sp,mz=(-mv.y*f[1]+mv.x*r[1])*sp;let blocked=false;
    /* crouching keeps the player on the edge of a block (no stepping off) */const edge=(X,Z)=>cr&&P.onGround&&!this.solidAt(X,P.y-1.75,Z);
    if(mx){if(!this.collide(P.x+mx,P.y,P.z)&&!edge(P.x+mx,P.z))P.x+=mx;else blocked=!cr}
