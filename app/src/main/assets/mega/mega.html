@@ -39864,6 +39864,8 @@ const Voxel={
  take(id,n){if(this.creative&&this.B[id])return true;n=n||1;if((this.inv[id]||0)<n)return false;this.inv[id]-=n;if(this.inv[id]<=0){delete this.inv[id];const h=this.hot.indexOf(id);if(h>=0)this.hot[h]=0}this.drawHud();return true},
  held(){return this.hot[this.sel]||0},
  pickTier(){const h=this.held();return h>=110&&h<=113?h-109:h>=420&&h<=426?[5,5,6,7,7,5,4][h-420]:0},
+ /* a sword held while crouching guards: it is raised across the chest and takes most of a blow */
+ blocking(){const h=this.held();return !!this._cr&&(h>=120&&h<=123||h>=430&&h<=437)},
  swordDmg(){const h=this.held();return h>=120&&h<=123?[3,4,6,8][h-120]:h>=430&&h<=437?[9,10,12,13,14,10,9,18][h-430]:1},
  /* ---------- icons (block faces from the atlas, items drawn) ---------- */
  icon(id){this._ic=this._ic||{};if(this._ic[id])return this._ic[id];const c=document.createElement("canvas");c.width=c.height=32;const x=c.getContext("2d");x.imageSmoothingEnabled=false;
@@ -40962,7 +40964,7 @@ const Voxel={
  armorPts(){const a=this.pl&&this.pl.arm;if(!a)return 0;let s=0;for(const k in a)if(a[k])s+=this.ARM[a[k]][1];return s},
  equip(h){const A=this.ARM[h];if(!A)return false;const P=this.pl;P.arm=P.arm||{};const old=P.arm[A[0]];P.arm[A[0]]=h;this.take(h,1);if(old)this.give(old,1);
   beep(520,340,.12,"triangle",.05);toast("🛡️ "+this.nameOf(h));this.drawHud();return true},
- damage(n){if(this.creative||this.pl.hurt>0||this._inTitle)return;n=n*[.5,.5,1,1.5][this.diff??2]*(1-Math.min(20,this.armorPts())*.04);this.pl.hp-=n;this.pl.hurt=.6;beep(180,60,.18,'sawtooth',.08);try{cv3d.style.boxShadow='inset 0 0 140px rgba(255,0,0,.55)';clearTimeout(this._ft);this._ft=setTimeout(()=>{cv3d.style.boxShadow=''},220)}catch(e){}if(this.pl.hp<=0)this.respawn();this.drawHud()},
+ damage(n){if(this.creative||this.pl.hurt>0||this._inTitle)return;if(this.blocking()){n*=.35;beep(900,600,.08,"square",.05)}n=n*[.5,.5,1,1.5][this.diff??2]*(1-Math.min(20,this.armorPts())*.04);this.pl.hp-=n;this.pl.hurt=.6;beep(180,60,.18,'sawtooth',.08);try{cv3d.style.boxShadow='inset 0 0 140px rgba(255,0,0,.55)';clearTimeout(this._ft);this._ft=setTimeout(()=>{cv3d.style.boxShadow=''},220)}catch(e){}if(this.pl.hp<=0)this.respawn();this.drawHud()},
  respawn(){this.stat("deaths");if(this.hardcore&&!this.creative){this.creative=true;this.flying=true;Object.assign(this.pl,{hp:20,hurt:2});toast("☠ "+(typeof tr==="function"?tr("Game over! Spectating","Oyun bitti! İzleyici"):"Game over"));this.drawHud();return}const p=this.spawnPt||this.findSpawn();this.eff={};this.pl.sit=null;Object.assign(this.pl,{x:p.x,y:p.y,z:p.z,vy:0,hp:20,water:20,food:Math.max(this.pl.food,12),hurt:2,fallY:p.y,air:10});toast(typeof tr==="function"?tr("You died","Öldün"):"You died");this.drawHud()},
  touchDown(e){this._td={t:performance.now(),moved:0}},
  touchUp(ok){const d=this._td;this._td=null;this._hold=false;if(ok&&d&&!d.held&&d.moved<14&&performance.now()-d.t<320&&!this.menu)this._tap=true},
@@ -41202,7 +41204,7 @@ const Voxel={
   if(this._inTitle&&this.menu&&this._tp){this.camera.position.set(this._tp.x+.5,this._tp.y+(this.camera.aspect<1?9:3.2),this._tp.z+.5);this.camera.rotation.set(this.camera.aspect<1?-.42:-.12,P.yaw+(this._tpa=(this._tpa||0)+dt*.03),0)}else{{const sk=this._shake>0?(this._shake=Math.max(0,this._shake-dt*1.6)):0;this.camera.position.set(P.x+(Math.random()-.5)*sk*.35,P.y+bob-(this._cr?.28:0)+(Math.random()-.5)*sk*.3,P.z+(Math.random()-.5)*sk*.35)};this.camera.rotation.set(P.pitch,P.yaw,0);this.viewCam(P,dt)}
   const sw=Math.sin(Math.min(1,this.swing)*Math.PI),sw2=Math.sin(Math.sqrt(Math.min(1,this.swing))*Math.PI);this._bobT=(this._bobT||0)+dt*((IN.joyX||IN.joyY)?7:0);
   /* the hand keeps to the lower right of any screen shape: upright screens are narrow, so it comes nearer and inward (it was off the edge there) */const cam=this.camera,hz=cam.aspect<1?.5:.62,hw=hz*Math.tan(cam.fov*Math.PI/360)*cam.aspect,hx=Math.min(.38,hw*.55),hy=-Math.min(.34,hz*Math.tan(cam.fov*Math.PI/360)*.56);
-  this.hand.scale.setScalar(cam.aspect<1?.72:1);this.hand.position.set(hx-sw2*.16+Math.sin(this._bobT)*.015,hy+bob*.5-sw*.1+Math.abs(Math.cos(this._bobT))*.012,-hz-sw*.06);{const cb=this._cbPose||0;if(cb===1)this.hand.rotation.set(-sw*.5,-sw2*.6,-sw*.7);else if(cb===2){this.hand.rotation.set(-sw*.25,sw2*.1,0);this.hand.position.z-=sw*.22}else this.hand.rotation.set(-sw*.9,sw2*.45,sw*.35)}
+  this.hand.scale.setScalar(cam.aspect<1?.72:1);this.hand.position.set(hx-sw2*.16+Math.sin(this._bobT)*.015,hy+bob*.5-sw*.1+Math.abs(Math.cos(this._bobT))*.012,-hz-sw*.06);{const cb=this._cbPose||0;if(this.blocking()&&sw<.05){this.hand.rotation.set(.15,.9,1.1);this.hand.position.x-=.14;this.hand.position.y+=.06}else if(cb===1)this.hand.rotation.set(-sw*.5,-sw2*.6,-sw*.7);else if(cb===2){this.hand.rotation.set(-sw*.25,sw2*.1,0);this.hand.position.z-=sw*.22}else this.hand.rotation.set(-sw*.9,sw2*.45,sw*.35)}
   this.ovT-=dt;if(this.ovT<=0){this.ovT=1;this.drawHud();this.checkGoals();$("hudText").textContent=this.creative?"Creative":""}
   this.saveT+=dt;if(this.saveT>20){this.saveT=0;this.save()}
   this.renderer.render(this.scene,this.camera)},
