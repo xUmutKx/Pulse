@@ -42,7 +42,7 @@ class FilePickActivity : ComponentActivity() {
     // a picker left for over a minute comes back on the Recent files, not in the folder it was left in
     override fun onStart() {
         super.onStart()
-        if (System.currentTimeMillis() - leftAt > STALE_MS) com.umutk.pulse.files.home.FilesHomeNav.openRecent = true
+        if (System.currentTimeMillis() - leftAt > STALE_MS) com.umutk.pulse.files.home.FilesHomeNav.pickHome = true
     }
     override fun onStop() { super.onStop(); leftAt = System.currentTimeMillis(); AppLookGuard.leave(this) }
     override fun onDestroy() { super.onDestroy(); leftAt = System.currentTimeMillis() }

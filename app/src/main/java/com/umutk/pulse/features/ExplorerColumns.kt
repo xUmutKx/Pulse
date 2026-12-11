@@ -65,6 +65,7 @@ internal fun ExColumnsPane(
     filter: String = "all", onFilter: () -> Unit = {},
     onSelect: (File) -> Unit = {}, onMore: () -> Unit = {}, onBack: () -> Unit = {}, onSearch: () -> Unit = {},
     sel: Set<String> = emptySet(), onToggle: (File) -> Unit = {},
+    sort: Int = 0,
 ) {
     val narrow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 900
     val ctx = LocalContext.current
@@ -141,7 +142,7 @@ internal fun ExColumnsPane(
                         val enter = remember { androidx.compose.animation.core.Animatable(0f) }
                         LaunchedEffect(Unit) { enter.animateTo(1f, androidx.compose.animation.core.tween(220)) }
                         Box(Modifier.fillMaxHeight().graphicsLayer { alpha = enter.value; translationX = (1f - enter.value) * 40.dp.toPx() }) {
-                            ExColumn(folder, showHidden, filter, mark = next?.path ?: picked?.path, last = i == chain.lastIndex,
+                            ExColumn(folder, showHidden, filter, sort = sort, mark = next?.path ?: picked?.path, last = i == chain.lastIndex,
                                 onFolder = { if (sel.isNotEmpty()) onToggle(it) else onGo(it.path) }, onFile = { if (sel.isNotEmpty()) onToggle(it) else picked = it }, onLong = onSelect, sel = sel)
                         }
                     }
@@ -159,10 +160,10 @@ internal fun ExColumnsPane(
 /** One column: the contents of [folder], folders first, then files; the row of [mark] is marked. */
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-private fun ExColumn(folder: File, showHidden: Boolean, filter: String, mark: String?, last: Boolean, onFolder: (File) -> Unit, onFile: (File) -> Unit, onLong: (File) -> Unit = {}, sel: Set<String> = emptySet()) {
-    val list by produceState<List<File>?>(null, folder.path, showHidden, filter) {
+private fun ExColumn(folder: File, showHidden: Boolean, filter: String, sort: Int = 0, mark: String?, last: Boolean, onFolder: (File) -> Unit, onFile: (File) -> Unit, onLong: (File) -> Unit = {}, sel: Set<String> = emptySet()) {
+    val list by produceState<List<File>?>(null, folder.path, showHidden, filter, sort) {
         value = withContext(Dispatchers.IO) {
-            runCatching { folder.listFiles()?.filter { (showHidden || !it.name.startsWith(".")) && exFilterOk(it, filter) }?.sortedWith(compareBy({ !it.isDirectory }, { it.name.lowercase() })) }.getOrNull() ?: emptyList()
+            runCatching { folder.listFiles()?.filter { (showHidden || !it.name.startsWith(".")) && exFilterOk(it, filter) }?.let { exSort(it, sort) } }.getOrNull() ?: emptyList()
         }
     }
     val smallScreen = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp < 600

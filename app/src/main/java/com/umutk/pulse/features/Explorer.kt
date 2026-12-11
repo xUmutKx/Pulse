@@ -251,7 +251,10 @@ private fun FilesPageInner() {
     val standalone = ctx is com.umutk.pulse.FilesActivity
     // the standalone Files app starts on its home page (storage, recent, types); inside Pulse the explorer opens at once
     // an archive is already on its way in (set the moment the intent arrives, before the content:// copy that can take a second): skip the home flash
-    var tab by rememberSaveable { mutableStateOf(if (standalone && !FilesPrefs.startBrowse && !FilesLaunch.opening) "home" else "files") }
+    val picking = ctx is com.umutk.pulse.FilePickActivity
+    var tab by rememberSaveable { mutableStateOf(if (picking || (standalone && !FilesPrefs.startBrowse && !FilesLaunch.opening)) "home" else "files") }
+    // a picker left for over a minute comes back on its home page (types and Recent), not in the folder it was left in
+    LaunchedEffect(com.umutk.pulse.files.home.FilesHomeNav.pickHome) { if (com.umutk.pulse.files.home.FilesHomeNav.pickHome) { com.umutk.pulse.files.home.FilesHomeNav.pickHome = false; if (picking) tab = "home" } }
     val top = remember { Environment.getExternalStorageDirectory() }
     // a tool opened from the Files home (Storage analyze, file types...) or from More goes back where it was opened, not to Browse
     var toolFrom by rememberSaveable { mutableStateOf("") }
@@ -262,7 +265,8 @@ private fun FilesPageInner() {
         // Back from any other tab of the standalone app goes to the home page first
         // (a tool tab also registers with the shared back arrow at the top of the window, which used to close the app from a type list)
         com.umutk.pulse.InnerBackStep(standalone && tab != "home" && tab != "files") { if (tab in setOf("tree", "types", "cache", "apps") && toolFrom.isNotEmpty()) back() else tab = "home" }
-        androidx.activity.compose.BackHandler(enabled = standalone && tab == "files") { tab = "home" }
+        androidx.activity.compose.BackHandler(enabled = (standalone || picking) && tab == "files") { tab = "home" }
+        androidx.activity.compose.BackHandler(enabled = picking && tab in setOf("types", "apps")) { tab = "home" }
         // a tool page (Folder sizes, File types, Clean cache, Apps) always steps back to the page it was opened from, never out of the app
         androidx.activity.compose.BackHandler(enabled = !standalone && tab in setOf("tree", "types", "cache", "apps")) { back() }
     }
@@ -304,6 +308,8 @@ private fun FilesPageInner() {
     val kbd = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val focusMgr = androidx.compose.ui.platform.LocalFocusManager.current
     LaunchedEffect(tab) { if (tab != "files") { focusMgr.clearFocus(true); kbd?.hide() } }
+    val homePick = LocalFilePick.current
+    val homeMime = LocalPickMime.current
     val body: @Composable () -> Unit = { com.umutk.pulse.LookFade(FilesLook.theme) {
         tabBack()
         // full screen is a Dialog that covers the app, so the settings screen opens inside it (the app's sub screen would sit behind)
@@ -334,7 +340,7 @@ private fun FilesPageInner() {
                         val ot = com.umutk.pulse.LocalOpenTool.current
                         com.umutk.pulse.files.home.FilesHome(onTab = { if (it != "files") toolFrom = "home"; tab = it },
                             onOpenDir = { d -> ExNav.lastHere = d; tab = "files" },
-                            onOpenFile = { f -> com.umutk.pulse.files.recent.RecentStore.add(ctx, f.path); if (isArchiveFile(f) || f.extension.equals("apk", true)) { ExNav.lastHere = f.parentFile?.path ?: ExNav.lastHere; com.umutk.pulse.files.home.FilesHomeNav.pendingFile = f; tab = "files" } else com.umutk.pulse.files.home.openFileWithSystem(ctx, f) },
+                            onOpenFile = { f -> val fp = homePick; if (fp != null) { if (pickMatches(homeMime, f)) fp(f) } else { com.umutk.pulse.files.recent.RecentStore.add(ctx, f.path); if (isArchiveFile(f) || f.extension.equals("apk", true)) { ExNav.lastHere = f.parentFile?.path ?: ExNav.lastHere; com.umutk.pulse.files.home.FilesHomeNav.pendingFile = f; tab = "files" } else com.umutk.pulse.files.home.openFileWithSystem(ctx, f) } },
                             onSettings = { ot("files_settings") })
                     }
                     "files" -> if (FilesLaunch.opening && FilesLaunch.archive == null) com.umutk.pulse.Center(tr("Opening…", "Açılıyor…"))
@@ -388,7 +394,8 @@ private fun FilesPageInner() {
                 .then(if (classic) Modifier.background(w.title!!) else if (w.material) Modifier.background(if (glass) w.panel.copy(alpha = .4f) else w.panel) else Modifier)
                 .padding(start = 10.dp, end = if (classic) 3.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (standalone) Spacer(Modifier.weight(1f)) else Text("Files", Modifier.weight(1f), color = ink, fontSize = 12.sp, fontWeight = if (classic) androidx.compose.ui.text.font.FontWeight.Bold else null)
-                ExCaption(w, ink, minimise, { windowed = !windowed }, close, showMin = !standalone)
+                if (picker != null) PickConfirm.action?.let { a -> Box(Modifier.size(44.dp, 34.dp).clickable { a() }, contentAlignment = Alignment.Center) { ExIcon("check", Look.accent, 24.dp) } }
+                ExCaption(w, ink, minimise, { windowed = !windowed }, close, showMin = !standalone && picker == null, showMax = picker == null)
             }
             Box(Modifier.weight(1f).fillMaxWidth()) { body() }
         }
@@ -413,9 +420,9 @@ private fun ExOpenAnim(content: @Composable () -> Unit) {
 
 /** Minimise, maximise and close in the look's style: 95 bevelled, XP glossy squares, 7 glass, 10 and 11 flat, Material round. */
 @Composable
-private fun ExCaption(w: com.umutk.pulse.PTheme, ink: Color, onMin: () -> Unit, onMax: () -> Unit, onClose: () -> Unit, showMin: Boolean = true) {
+private fun ExCaption(w: com.umutk.pulse.PTheme, ink: Color, onMin: () -> Unit, onMax: () -> Unit, onClose: () -> Unit, showMin: Boolean = true, showMax: Boolean = true) {
     val id = w.id
-    val ks = if (showMin) 0..2 else 1..2
+    val ks = (0..2).filter { (it != 0 || showMin) && (it != 1 || showMax) }
     // kind 0 minimise, 1 maximise, 2 close
     @Composable
     fun cap(kind: Int, size: androidx.compose.ui.unit.DpSize, deco: Modifier, glyph: Color, onClick: () -> Unit) {
@@ -452,6 +459,9 @@ private fun ExCaption(w: com.umutk.pulse.PTheme, ink: Color, onMin: () -> Unit, 
         }
     }
 }
+
+/** The picker's send check, shown in the window's caption (where maximise was) while files are selected. */
+object PickConfirm { var action by mutableStateOf<(() -> Unit)?>(null) }
 
 /** Result of a cut out of an archive: the top-level files now in the clipboard folder (null when nothing was cut) and the reason it failed ("" on success). */
 private class CutResult(val tops: List<File>?, val reason: String)
@@ -565,7 +575,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     var showHidden by remember { mutableStateOf(FilesPrefs.hidden) }
     // the plain list shows names only: sizes and dates belong to the Detailed list (the menu switch below turns them on in the plain list too)
     var showSizes by rememberSaveable { mutableStateOf(false) }
-    var recentView by rememberSaveable { mutableStateOf(if (filePick == null) FilesPrefs.openRecent else ctx is com.umutk.pulse.FilePickActivity && System.currentTimeMillis() - com.umutk.pulse.FilePickActivity.leftAt > com.umutk.pulse.FilePickActivity.STALE_MS) }
+    var recentView by rememberSaveable { mutableStateOf(filePick == null && FilesPrefs.openRecent) }
     LaunchedEffect(com.umutk.pulse.files.home.FilesHomeNav.openRecent) {
         if (com.umutk.pulse.files.home.FilesHomeNav.openRecent) { com.umutk.pulse.files.home.FilesHomeNav.openRecent = false; recentView = true }
     }
@@ -974,6 +984,9 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
             selArchiveMenu = true
         } else zipAsk = selected
     }
+    val pickFiles = if (filePickMany != null) picked.filter { it.isFile && pickMatches(pickMime, it) } else emptyList()
+    SideEffect { PickConfirm.action = if (pickFiles.isNotEmpty()) ({ filePickMany?.invoke(pickFiles); sel = emptySet() }) else null }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { PickConfirm.action = null } }
     val selBar: @Composable () -> Unit = {
             // the buttons spread over the whole width of the card (no empty strip on the right); more of them than fit: the row scrolls
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -1210,7 +1223,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         LaunchedEffect(here) { folderIn.snapTo(0f); folderIn.animateTo(1f, androidx.compose.animation.core.tween(200, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
         // a selection stays in the columns (a hold there used to drop back to the list)
         val columnsNow = exColumnsFit() && FilesPrefs.columns && !recentView && arcFile == null && resultsFor == null && !searchOpen && query.isBlank()
-        if (columnsNow) ExColumnsPane(dir, top, showHidden, onGo = { go(it) }, onOpen = { openFile(it) }, onList = { FilesPrefs.columns = false; FilesPrefs.save(ctx) }, onMenu = { drawer = true }, filter = filtNow, onFilter = { sortMenu = true },
+        if (columnsNow) ExColumnsPane(dir, top, showHidden, onGo = { go(it) }, onOpen = { openFile(it) }, onList = { FilesPrefs.columns = false; FilesPrefs.save(ctx) }, onMenu = { drawer = true }, filter = filtNow, onFilter = { sortMenu = true }, sort = sort,
             sel = sel, onToggle = { f -> sel = if (f.path in sel) sel - f.path else sel + f.path },
             onSelect = { f -> sel = sel + f.path }, onMore = { ovf = true }, onSearch = { fsPage = true }, onBack = { val p = File(here).parentFile; if (here != top.path && p != null) go(p.path) else { FilesPrefs.columns = false; FilesPrefs.save(ctx) } })
         else Column(Modifier.fillMaxSize().graphicsLayer { alpha = 0.35f + 0.65f * folderIn.value; translationX = (1f - folderIn.value) * 28.dp.toPx() }.onGloballyPositioned { ExScroll.viewTop = it.positionInRoot().y }.nestedScroll(pullConn).verticalScroll(exScroll).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -1696,7 +1709,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         }
         arcFile?.let { af ->
             val all = arcAll
-            val rows = remember(all, arcCwd) { childrenOf(all.orEmpty(), arcCwd) }
+            val rows = remember(all, arcCwd, sort) { arcSorted(childrenOf(all.orEmpty(), arcCwd), sort) }
             val fmt = remember { java.text.DateFormat.getDateInstance(java.text.DateFormat.SHORT) }
             if (all == null) Text(tr("Reading…", "Okunuyor…"), color = T.sub, fontSize = 13.sp)
             else if (rows.isEmpty()) Text(tr("Empty", "Boş"), color = T.sub, fontSize = 13.sp)
@@ -2491,16 +2504,15 @@ private fun ExSortMenu(expanded: Boolean, current: Int, perFolder: Boolean, filt
         EX_FILTERS.chunked(4).forEach { rw -> Row(Modifier.padding(horizontal = 8.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) { rw.forEach { (id, label) ->
             val on = filt == id
             Box(Modifier.size(36.dp).clip(CircleShape).background(if (on) Look.accent.copy(alpha = .2f) else Color.Transparent).clickable { onFilter(id) }, contentAlignment = Alignment.Center) {
-                // each kind in the colour of its files (the same as the type badges of the list)
-                val kindTint = when (id) { "images" -> exBadgeOf("jpg"); "videos" -> exBadgeOf("mp4"); "audio" -> exBadgeOf("mp3"); "docs" -> exBadgeOf("pdf"); "archives" -> exBadgeOf("zip"); "apks" -> exBadgeOf("apk"); else -> null }?.first
-                Icon(EX_FILTER_ICONS[id] ?: Icons.Outlined.FilterList, label, Modifier.size(20.dp), if (on) Look.accent else kindTint ?: com.umutk.pulse.LocalMenuStyle.current.sub)
+                // one colour for every kind: the menu's own text colour (white on a dark menu, black on a light one), the picked one in the accent
+                Icon(EX_FILTER_ICONS[id] ?: Icons.Outlined.FilterList, label, Modifier.size(20.dp), if (on) Look.accent else com.umutk.pulse.LocalMenuStyle.current.ink)
             }
         } } }
         // the file extensions and the hidden files switches: icon buttons beside the type filters
         Row(Modifier.padding(horizontal = 8.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(Triple(extOn, onExt, Icons.Outlined.Title to tr("File extensions", "Dosya uzantıları")), Triple(hiddenOn, onHidden, Icons.Outlined.Visibility to tr("Hidden files", "Gizli dosyalar"))).forEach { (on, act, pair) ->
                 Box(Modifier.size(36.dp).clip(CircleShape).background(if (on) Look.accent.copy(alpha = .2f) else Color.Transparent).clickable { act() }, contentAlignment = Alignment.Center) {
-                    Icon(pair.first, pair.second, Modifier.size(20.dp), if (on) Look.accent else com.umutk.pulse.LocalMenuStyle.current.sub)
+                    Icon(pair.first, pair.second, Modifier.size(20.dp), if (on) Look.accent else com.umutk.pulse.LocalMenuStyle.current.ink)
                 }
             }
         }
@@ -2548,7 +2560,14 @@ internal fun exSortEntries(list: List<FileSearch.Entry>, mode: Int, dirSizes: Ma
 }
 
 /** Folders first, then the order picked by the sort icon: name, size or date, each ascending then descending. */
-private fun exSort(list: List<File>, mode: Int, dirSizes: Map<String, Long> = emptyMap()): List<File> {
+/** An archive folder's rows in the order of the sort icon (folders first when that is on). */
+internal fun arcSorted(rows: List<ARow>, mode: Int): List<ARow> {
+    val key: Comparator<ARow> = when (mode / 2) { 0 -> compareBy { it.name.lowercase() }; 1 -> compareBy { it.size }; else -> compareBy { it.time } }
+    val by = if (mode % 2 == 1) key.reversed() else key
+    return rows.sortedWith(if (FilesPrefs.foldersFirst) compareBy<ARow> { !it.dir }.then(by) else by)
+}
+
+internal fun exSort(list: List<File>, mode: Int, dirSizes: Map<String, Long> = emptyMap()): List<File> {
     val key: Comparator<File> = when (mode / 2) {
         0 -> compareBy<File> { it.name.lowercase() }
         // by size: a folder counts with everything inside it (its size is measured in the background; unmeasured ones come as the smallest for now)

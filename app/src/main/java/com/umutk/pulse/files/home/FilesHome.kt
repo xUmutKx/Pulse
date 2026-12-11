@@ -68,6 +68,8 @@ object FilesHomeNav {
     var openDrawer by mutableStateOf(false)
     /** The home page's Recent "See all": the Browse tab opens on its Recent list (it opened the plain browser before). */
     var openRecent by mutableStateOf(false)
+    /** Set when a picker comes back after a while: it shows its home page (big type tiles and Recent) again. */
+    var pickHome by mutableStateOf(false)
     /** A folder picked in the home page's folder list: the Browse tab opens it (the home page stays put until then). */
     var pendingDir by mutableStateOf<String?>(null)
     /** A file held on the home page's Recent row: the Browse tab opens its folder with that file picked. */
@@ -115,6 +117,20 @@ private val PARTS = listOf(
     // files inside folders whose name starts with a dot: the media index leaves them out, so they are measured on their own
     Part("hidden", "Hidden", "Gizli", "folder", Color(0xFFC9A227)),
 )
+
+/** The newest picture / video / document on the phone: the big tiles of the picker's home show it. */
+private fun newestOf(ctx: Context, kind: String): File? = runCatching {
+    val (uri, sel) = when (kind) {
+        "images" -> MediaStore.Images.Media.EXTERNAL_CONTENT_URI to null
+        "videos" -> MediaStore.Video.Media.EXTERNAL_CONTENT_URI to null
+        else -> MediaStore.Files.getContentUri("external") to "${MediaStore.Files.FileColumns.MIME_TYPE} IN ('application/pdf','text/plain','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.openxmlformats-officedocument.presentationml.presentation')"
+    }
+    ctx.contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.DATA), sel, null, "${MediaStore.MediaColumns.DATE_MODIFIED} DESC LIMIT 6")?.use { c ->
+        var f: File? = null
+        while (f == null && c.moveToNext()) c.getString(0)?.let { File(it) }?.takeIf { it.isFile }?.let { f = it }
+        f
+    }
+}.getOrNull()
 
 /** The newest files on the phone, when the app may read them: the recent list is filled up with these. */
 private fun newestFiles(ctx: Context): List<File> {
@@ -233,6 +249,7 @@ fun FilesHome(onTab: (String) -> Unit, onOpenDir: (String) -> Unit, onOpenFile: 
     val tile = if (dk) Color(0xFF161616) else T.panel
     val accent = T.accent
     val mono = if (mat) FontFamily.Monospace else FontFamily.Default
+    val picking = ctx is com.umutk.pulse.FilePickActivity
     // the last numbers show at once; the fresh ones come in behind them
     var stats by remember { mutableStateOf(StatsCache.get(ctx)) }
     // read again when the app comes back from the recent apps or the home screen, and on a pull down from the top
@@ -292,7 +309,27 @@ fun FilesHome(onTab: (String) -> Unit, onOpenDir: (String) -> Unit, onOpenFile: 
                 Box(Modifier.size(44.dp).clickable { onSettings() }, contentAlignment = Alignment.Center) { PIcon("settings", fg, 26.dp) }
             }
         }
-        item {
+        // a picker for another app: three big tiles with the newest picture, video and document open the files of that kind
+        if (picking) item {
+            val kinds = listOf(Triple("images", tr("Images", "Resimler"), "image"), Triple("videos", tr("Videos", "Videolar"), "video"), Triple("docs", tr("Documents", "Belgeler"), "document"))
+            Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                kinds.forEach { (k, n, ic) ->
+                    val newest by produceState<File?>(null, k, tick) { value = withContext(Dispatchers.IO) { newestOf(ctx, k) } }
+                    Box(box(Modifier.weight(1f).height(132.dp)).clickable { FilesHomeNav.kind = k; onTab("types") }) {
+                        val th = newest?.let { if (k == "docs") null else exThumb(it) }
+                        if (th != null) androidx.compose.foundation.Image(th, null, Modifier.fillMaxSize().clip(RoundedCornerShape(if (mat) 14.dp else 0.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                        else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { PIcon(ic, sub, 40.dp) }
+                        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(if (th != null) Color.Black.copy(alpha = .45f) else Color.Transparent).padding(horizontal = 10.dp, vertical = 6.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                PIcon(ic, if (th != null) Color.White else fg, 16.dp)
+                                Text(" $n", color = if (th != null) Color.White else fg, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (!picking) item {
             Caption(tr("Storage", "Depolama"))
             val s = stats
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {

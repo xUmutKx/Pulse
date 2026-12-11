@@ -1494,6 +1494,13 @@ fun FilesSettings() {
             run { var quick by remember { mutableStateOf(ShareMenuPref.people(ctx)) }
                 SwRow(tr("Quick share to people", "Kişilere hızlı paylaşım"), "contacts", quick) { quick = it; ShareMenuPref.setPeople(ctx, it) } }
             SwRow(tr("Open on the Browse page", "Gözat sayfasında aç"), "folder", fp.startBrowse) { fp.startBrowse = it }
+            // root: Pulse's picker in place of the phone's own one (every app's "choose a file")
+            run { var take by remember { mutableStateOf(PickerTakeover.on(ctx)) }
+                val sc = androidx.compose.runtime.rememberCoroutineScope()
+                var why by remember { mutableStateOf("") }
+                SwRow(tr("Replace the system file picker (root)", "Sistem dosya seçicisinin yerine geç (root)"), "folder", take, why.ifEmpty { null }) { v ->
+                    sc.launch { val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.umutk.pulse.files.root.RootFs.ensureChecked(); PickerTakeover.set(ctx, v) }; why = r; if (r.isEmpty()) take = v }
+                } }
             SwRow(tr("Size, type and cleanup icons in the header", "Başlıkta boyut, tür ve temizlik simgeleri"), "disk", fp.analysis) { fp.analysis = it }
             SwRow(tr("Show file extensions", "Dosya uzantılarını göster"), "notes", fp.ext) { fp.ext = it }
             SwRow(tr("Confirm before delete", "Silmeden önce sor"), "delete", fp.confirm) { fp.confirm = it }

@@ -112,6 +112,9 @@ fun TypeBreakdownScreen(root: File, onBack: () -> Unit) {
     var askBulk by remember { mutableStateOf(false) }
     // the order of a list: size (biggest first), name, date (newest first) or the folder it lies in
     var sortBy by remember { mutableStateOf(0) }
+    // picking for another app: a tap hands the file back instead of opening it
+    val pick = LocalFilePick.current
+    val pickMime = LocalPickMime.current
     val listState = rememberLazyListState()
     // a long press then a slide over the rows picks every row the finger passes
     fun rowAt(y: Float): String? = listState.layoutInfo.visibleItemsInfo.firstOrNull { y >= it.offset && y < it.offset + it.size }?.key as? String
@@ -260,7 +263,7 @@ fun TypeBreakdownScreen(root: File, onBack: () -> Unit) {
                                     ) { change, dx -> change.consume(); sc.launch { off.snapTo((off.value + dx).coerceIn(-boxW * .7f, boxW * .7f)) } }
                                 }
                                 .combinedClickable(
-                                    onClick = { if (sel.isNotEmpty()) sel = if (picked) sel - f.file.path else sel + f.file.path else tbOpen(ctx, f.file) },
+                                    onClick = { if (sel.isNotEmpty()) sel = if (picked) sel - f.file.path else sel + f.file.path else if (pick != null) { if (pickMatches(pickMime, f.file)) pick(f.file) } else tbOpen(ctx, f.file) },
                                     onLongClick = { sel = if (picked) sel - f.file.path else sel + f.file.path },
                                 ).padding(vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
