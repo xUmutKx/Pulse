@@ -1288,6 +1288,7 @@ private fun KeysPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
     val extraRow = (if (th.samsung) KeyboardPrefs.samProRow else KeyboardPrefs.proRowAt(land)) && (!KeyboardPrefs.ringPad || KeyboardPrefs.ringExtra)
     val terminalKeys = st.terminal && st.plain && st.termKeys && !extraRow
     if (extraRow && !KeyboardPrefs.proBottom) ExtraRow(th, st, act, keyH)
+    if (KeyboardPrefs.editRow && KeyboardPrefs.editAt == "top") EditRow(th, st, act, keyH)
     if (terminalKeys) {
         TerminalKeyRow(th, st, act, keyH, listOf("esc", "tab", "ctrl", "alt", "shiftm", "fn"))
         if (st.fnOpen) {
@@ -1424,6 +1425,7 @@ private fun KeysPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
     }
     if (KeyboardPrefs.bottomBright < 100) Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = (100 - KeyboardPrefs.bottomBright) / 100f)))
     }
+    if (KeyboardPrefs.editRow && KeyboardPrefs.editAt != "top") Box { EditRow(th, st, act, keyH); if (KeyboardPrefs.bottomBright < 100) Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = (100 - KeyboardPrefs.bottomBright) / 100f))) }
     if (extraRow && KeyboardPrefs.proBottom) Box { ExtraRow(th, st, act, keyH); if (KeyboardPrefs.bottomBright < 100) Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = (100 - KeyboardPrefs.bottomBright) / 100f))) }
 }
 
@@ -1463,6 +1465,20 @@ private fun KeysetPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx
 }
 
 /** The extra row (and a second one when it is on): Esc, Tab, Ctrl, Alt, Win, arrows, F-keys, ... as many as the user put there. The modifier keys wait for the next key. */
+/** The tool-key row (Settings > Keyboard): any toolbar tool as a key, drawn with the look's own bar icons. */
+@Composable
+private fun EditRow(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.compose.ui.unit.Dp) {
+    val ids = KeyboardPrefs.editKeys.split(',').filter { id -> ExtraKeys.toolbar.any { it.first == id } }
+    if (ids.isEmpty()) return
+    Row(Modifier.fillMaxWidth().height(keyH * .78f), verticalAlignment = Alignment.CenterVertically) {
+        ids.forEach { id ->
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                BarIcon(th, toolIcon(th, id), on = toolOn(id, st)) { when (id) { "selectAll", "copy", "cut", "paste", "undo", "redo" -> act.edit(id); "emoji" -> act.emojiPanel(); "lang" -> act.lang(); else -> act.menu(id) } }
+            }
+        }
+    }
+}
+
 @Composable
 private fun ExtraRow(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.compose.ui.unit.Dp) {
     @Composable fun one(list: String) {

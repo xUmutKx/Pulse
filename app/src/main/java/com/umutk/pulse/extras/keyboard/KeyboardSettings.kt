@@ -625,6 +625,11 @@ private fun KeyboardSettingsBody(back: () -> Unit) {
                 Switch(tr("Second extra row", "İkinci ek satır"), tr("Fn, Home, End, Page keys, editing keys", "Fn, Home, End, Page tuşları, düzenleme tuşları"), KeyboardPrefs.proRow2) { KeyboardPrefs.proRow2 = it; save() }
                 if (KeyboardPrefs.proRow2) ItemPicker(ExtraKeys.all.map { it.id to it.label }, KeyboardPrefs.proKeys2) { KeyboardPrefs.proKeys2 = it; save() }
             }
+            Switch(tr("Tool keys row", "Araç tuşları satırı"), tr("Select all, copy, undo, redo …", "Tümünü seç, kopyala, geri al, yinele …"), KeyboardPrefs.editRow) { KeyboardPrefs.editRow = it; save() }
+            if (KeyboardPrefs.editRow) {
+                Switch(tr("Above the keys", "Tuşların üstünde"), "", KeyboardPrefs.editAt == "top") { KeyboardPrefs.editAt = if (it) "top" else "bottom"; save() }
+                ItemPicker(ExtraKeys.toolbar, KeyboardPrefs.editKeys, previewIcons = true) { KeyboardPrefs.editKeys = it; save() }
+            }
             Text(tr("Toolbar", "Araç çubuğu"), color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp))
             ItemPicker(ExtraKeys.toolbar, KeyboardPrefs.toolbarItems) { KeyboardPrefs.toolbarItems = it; KeyboardPrefs.menuItems = KeyboardPrefs.menuItems.split(',').filter { id -> id !in it.split(',') }.joinToString(","); save() }
             Text(tr("Menu (the three dots)", "Menü (üç nokta)"), color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp))
