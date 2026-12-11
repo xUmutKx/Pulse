@@ -313,6 +313,19 @@ jobs:
             gh release create tr-lib-17 tr-*.so.gz --target "$GITHUB_SHA" --prerelease --latest=false --title "Translate library (ML Kit 17.0.3)" --notes "The on-phone translation library Pulse downloads on first use (ML Kit Translate 17.0.3, native part). Not an app."
             rm -rf trj tr.aar tr-*.so.gz
           fi
+      - name: Terminal tools release (once)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view tools-bb-1 >/dev/null 2>&1; then
+            for a in aarch64 armv7 x86_64; do
+              curl -sfLo bb.apk "https://dl-cdn.alpinelinux.org/alpine/v3.20/main/$a/busybox-static-1.36.1-r31.apk"
+              mkdir -p bbx && tar -xzf bb.apk -C bbx bin/busybox.static 2>/dev/null || tar -xzf bb.apk -C bbx
+              gzip -9 -n -c bbx/bin/busybox.static > "bb-$a.gz"; rm -rf bbx bb.apk
+            done
+            gh release create tools-bb-1 bb-*.gz --target "$GITHUB_SHA" --prerelease --latest=false --title "Terminal tools (busybox 1.36.1)" --notes "Static busybox 1.36.1 (Alpine busybox-static) that Pulse Terminal downloads with pkg install busybox. Not an app."
+            rm -f bb-*.gz
+          fi
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}

@@ -45,7 +45,7 @@ private fun pkgOut(c: String): String {
             when {
                 n in builtIn -> "$n: built into Pulse's terminal, ready: ${builtIn[n]}\n"
                 java.io.File("/system/bin/$n").exists() || java.io.File("/system/xbin/$n").exists() -> "$n: already on the phone (/system/bin/$n)\n"
-                else -> "$n: not available. Pulse's terminal is the phone's own shell; it has no package store (Termux has one).\n"
+                else -> "$n: not available. Pulse's terminal is the phone's own shell; busybox is the one package (pkg install busybox), it brings 300+ commands.\n"
             }
         }
         "list", "list-installed" -> "Built in: " + TERM_BUILTIN.sorted().joinToString(" ") + "\nAndroid tools: toybox " + runCatching { java.io.File("/system/bin").list()?.size ?: 0 }.getOrDefault(0) + " commands in /system/bin\n"
@@ -61,7 +61,7 @@ private val TERM_COMMON = listOf("ls", "ls -la", "cd ", "pwd", "cat ", "cp ", "m
 private val termHistory = mutableStateListOf<String>()
 
 /** Persistent shell child process owned by Pulse (no Termux). Output is live; the working directory is read back after every command. */
-private object TermSession {
+internal object TermSession {
     var text by mutableStateOf("")
     var cwd by mutableStateOf("")
     var asRoot by mutableStateOf(false)
@@ -99,6 +99,8 @@ private object TermSession {
             append("\n[shell closed]\n")
         }.start()
         send("cd \"$home\"", echo = false)
+        // busybox set up for the root / Shizuku shell: its commands are on the PATH again
+        if (root || shizuku) send(TermBusybox.pathLine(), echo = false)
     }
 
     private fun append(s: String) {
@@ -290,6 +292,12 @@ fun TerminalPage(windows: Boolean = false) {
         if (c == "neofetch" || c.startsWith("neofetch ")) { TermSession.text += "$ $c\n" + neofetchOut(ctx, if (windows) com.umutk.pulse.T.id else null); cmd = ""; return }
         if (c == "clear") { TermSession.text = ""; cmd = ""; return }
         // pkg / apt: Pulse's shell has no package store of its own; what the terminal answers itself is listed, the rest is said plainly
+        // busybox is the one package there is: downloaded from Pulse's release and checked
+        val pw = c.split(Regex("\\s+"))
+        if ((pw.firstOrNull() == "pkg" || pw.firstOrNull() == "apt") && pw.getOrNull(1) in setOf("install", "add") && "busybox" in pw.drop(2)) {
+            TermSession.text += "$ $c\n"; TermBusybox.install(ctx, home) { line -> android.os.Handler(android.os.Looper.getMainLooper()).post { TermSession.appendOut(line) } }; cmd = ""; return
+        }
+        if (c == "busybox-setup") { TermSession.text += "$ $c\n"; if (TermSession.asRoot || TermSession.asShizuku) TermBusybox.setupPrivileged(ctx) else TermSession.appendOut("open the root or Shizuku shell first"); cmd = ""; return }
         if (c == "pkg" || c == "apt" || c.startsWith("pkg ") || c.startsWith("apt ")) { TermSession.text += "$ $c\n" + pkgOut(c); cmd = ""; return }
         // the launcher looks the settings no longer list (One UI, ColorOS ...): "launcher look <id>", "launcher look" alone lists them
         if (c == "launcher look" || c.startsWith("launcher look ")) {
