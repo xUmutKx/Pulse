@@ -3753,6 +3753,11 @@ class PulseKeyboardService : InputMethodService(), KbActions {
 
         // the copied text (quick paste) waits at the right in the middle of a text too: whatever filled the bar, an empty right slot takes it
 
+        // the right end belongs to the quick paste while it waits: an emoji or a word that took it moves to the left end instead
+        if (currentInputConnection != null && quickClip != null && !st.emailBar && !emailField && !st.plain && (quickPinned || quickDeadline <= 0L || SystemClock.uptimeMillis() < quickDeadline) && slotWords.size == 3 && st.slots.size == 3 && st.slots[2].isNotBlank() && !st.slots[2].startsWith("\u0001")) {
+            slotWords = arrayOf(slotWords[2], slotWords[1], "")
+            st.slots = listOf(st.slots[2], st.slots[1], "")
+        }
         if (currentInputConnection != null && slotWords.size >= 3 && st.slots.size >= 3 && st.slots[2].isBlank()) showClipSlot()
 
     }

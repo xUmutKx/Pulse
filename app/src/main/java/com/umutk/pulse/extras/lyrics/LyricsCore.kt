@@ -44,6 +44,21 @@ private val wordTag = Regex("""<\d+:\d{1,2}(?:[.:]\d{1,3})?>""")
 private val onlyNumbers = Regex("""[\d:.,\s\-–>\[\]]+""")
 private val stamp = Regex("""\[(\d+):(\d{1,2})(?:[.:](\d{1,3}))?]""")
 
+// a line of only dots, notes or dashes ("...", "♪ ♪", "—") is not a lyric: the live view moves on to the next sung words instead
+private val onlyMarks = Regex("""[\s.…·•♪♫♬♩\-–—_*~()\[\]]+""")
+// credits and source lines the sites put among the lyrics ("Lyrics by …", "Official lyrics provided by Musixmatch", "作词 : …", "Söz: …")
+private val credit = Regex(
+    """^\s*(?:\(?\s*(?:official\s+)?lyrics?\s+(?:by|provided|from|powered|licensed|courtesy)\b.*|.*\b(?:musixmatch|lyricfind|genius\.com|netease|lrclib)\b.*|(?:written|composed|produced|arranged|mixed|mastered)\s+by\b.*|(?:lyrics?|music|composer|producer|arranger|writer|vocals?|paroles|musique|söz(?:ler)?|müzik|beste|düzenleme|yapımcı|作词|作曲|编曲|制作人|词|曲)\s*[:：].*|\[(?:verse|chorus|pre-chorus|hook|bridge|intro|outro|refrain|nakarat)[^\]]*]|\((?:verse|chorus|hook|bridge|intro|outro)[^)]*\))\s*$""",
+    RegexOption.IGNORE_CASE,
+)
+
+/** True for a line that is no lyric at all: only dots or notes, or a credit / source / section line. Such lines are dropped everywhere. */
+fun isLyricJunk(text: String): Boolean = text.isNotEmpty() && (onlyMarks.matches(text) || credit.matches(text))
+
+/** Plain lyrics without the dot-only lines, credits and section headers. */
+fun cleanPlainLyrics(s: String): String =
+    s.lines().filterNot { isLyricJunk(it.trim()) }.joinToString("\n").replace(Regex("\n{3,}"), "\n\n").trim()
+
 private fun tagMs(t: String): Long {
     val m = Regex("""(\d+):(\d{1,2})(?:[.:](\d{1,3}))?""").matchEntire(t) ?: return 0L
     return m.groupValues[1].toLong() * 60_000 + m.groupValues[2].toLong() * 1_000 + m.groupValues[3].padEnd(3, '0').toLong()
@@ -59,6 +74,7 @@ fun parseLrc(lrc: String): List<LrcLine> {
         val body = raw.substring(stamps.last().range.last + 1)
         val text = body.replace(wordTag, "").replace(stamp, "").trim()
         if (text.isNotEmpty() && onlyNumbers.matches(text)) continue
+        if (isLyricJunk(text)) continue
         // the word tags give the moment each word (or syllable) starts
         val tags = wordTag.findAll(body).toList()
         val words = tags.mapIndexedNotNull { i, t ->

@@ -117,7 +117,7 @@ internal fun TrackSheet(
                 } else w.setDimAmount(if (canvasLive) .6f else .88f)
             }
         }
-        val bg = if (canvasLive && tint != null) androidx.compose.ui.graphics.lerp(SheetBg, tint, .32f).copy(alpha = .95f) else SheetBg
+        val bg = if (canvasLive && tint != null) androidx.compose.ui.graphics.lerp(SheetBg, tint, .12f).copy(alpha = .96f) else SheetBg
         Box(Modifier.fillMaxWidth(.94f).clip(RoundedCornerShape(28.dp)).background(bg)) {
             if (art != null && !canvasLive) {
                 Image(art, null, Modifier.matchParentSize().blur(40.dp).alpha(.45f), contentScale = ContentScale.Crop)
@@ -153,29 +153,32 @@ internal fun TrackSheet(
                 }
                 if (onFindArt != null) SheetRow(Icons.Rounded.Image, tr("Album Art", "Albüm kapağı")) { close(); onFindArt() }
                 Line()
-                Row(Modifier.fillMaxWidth()) {
-                    SheetCell(Icons.Rounded.Info, tr("Info / Tags", "Bilgi / Etiket"), Modifier.weight(1f)) { close(); onInfo() }
-                    // a long press turns the canvas off (or back on) for every song and every look
-                    SheetCell(Icons.Rounded.Movie, "Canvas", Modifier.weight(1f), onLong = {
+                Spacer(Modifier.height(10.dp))
+                // the rest as one even grid of tiles: icon over a short name
+                val online = com.umutk.pulse.extras.music.OnlineArt.isOnline(track.path)
+                val tiles = buildList<Tile> {
+                    add(Tile(Icons.Rounded.Info, tr("Info", "Bilgi")) { close(); onInfo() })
+                    add(Tile(Icons.Rounded.Movie, "Canvas", onLong = {
                         val on = !com.umutk.pulse.extras.music.MusicSettings.videoCanvas(ctx)
                         com.umutk.pulse.extras.music.MusicSettings.setVideoCanvas(ctx, on)
                         if (!on) com.umutk.pulse.extras.music.VideoView.front = false
                         Toast.makeText(ctx, if (on) tr("Canvas on", "Canvas açık") else tr("Canvas off everywhere", "Canvas her yerde kapalı"), Toast.LENGTH_SHORT).show()
                         close()
-                    }) { pane = "canvas" }
+                    }) { pane = "canvas" })
+                    if (online) {
+                        add(Tile(Icons.Rounded.Movie, tr("Video", "Video")) { com.umutk.pulse.extras.music.VideoView.off = false; com.umutk.pulse.extras.music.VideoView.front = true; close() })
+                        add(Tile(Icons.Rounded.Image, tr("Cover", "Kapak")) { com.umutk.pulse.extras.music.VideoView.off = !com.umutk.pulse.extras.music.VideoView.off; close() })
+                    }
+                    add(Tile(Icons.Rounded.Mic, tr("Artist", "Sanatçı")) { val v = groupKey(track, 1); if (v.isNullOrBlank()) pane = "artist" else { close(); com.umutk.pulse.extras.music.MusicNav.artist = v } })
+                    add(Tile(Icons.Rounded.Album, tr("Album", "Albüm")) { val v = groupKey(track, 0); if (v.isNullOrBlank()) pane = "album" else { close(); com.umutk.pulse.extras.music.MusicNav.album = v } })
+                    if (!online) add(Tile(Icons.Rounded.Folder, tr("Folder", "Klasör")) { pane = "folder" })
+                    add(Tile(Icons.Rounded.LibraryMusic, tr("Genre", "Tür")) { val v = groupKey(track, 2); if (v.isNullOrBlank()) pane = "genre" else { close(); com.umutk.pulse.extras.music.MusicNav.genre = v } })
                 }
-                if (com.umutk.pulse.extras.music.OnlineArt.isOnline(track.path)) Row(Modifier.fillMaxWidth()) {
-                    SheetCell(Icons.Rounded.Movie, tr("Video", "Video"), Modifier.weight(1f)) { com.umutk.pulse.extras.music.VideoView.off = false; com.umutk.pulse.extras.music.VideoView.front = true; close() }
-                    SheetCell(Icons.Rounded.Image, tr("Cover", "Kapak"), Modifier.weight(1f)) { com.umutk.pulse.extras.music.VideoView.off = !com.umutk.pulse.extras.music.VideoView.off; close() }
-                }
-                Line()
-                Row(Modifier.fillMaxWidth()) {
-                    SheetCell(Icons.Rounded.Mic, tr("Artist", "Sanatçı"), Modifier.weight(1f)) { val v = groupKey(track, 1); if (v.isNullOrBlank()) pane = "artist" else { close(); com.umutk.pulse.extras.music.MusicNav.artist = v } }
-                    SheetCell(Icons.Rounded.Album, tr("Album", "Albüm"), Modifier.weight(1f)) { val v = groupKey(track, 0); if (v.isNullOrBlank()) pane = "album" else { close(); com.umutk.pulse.extras.music.MusicNav.album = v } }
-                }
-                Row(Modifier.fillMaxWidth()) {
-                    SheetCell(Icons.Rounded.Folder, tr("Folder", "Klasör"), Modifier.weight(1f)) { pane = "folder" }
-                    SheetCell(Icons.Rounded.LibraryMusic, tr("Genre", "Tür"), Modifier.weight(1f)) { val v = groupKey(track, 2); if (v.isNullOrBlank()) pane = "genre" else { close(); com.umutk.pulse.extras.music.MusicNav.genre = v } }
+                tiles.chunked(4).forEach { row ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                        row.forEach { t -> SheetTile(t, Modifier.weight(1f).padding(horizontal = 4.dp)) }
+                        repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
                 }
             }
         }
@@ -298,13 +301,18 @@ private fun SheetRow(icon: ImageVector, label: String, onClick: () -> Unit) {
     }
 }
 
+private class Tile(val icon: ImageVector, val label: String, val onLong: (() -> Unit)? = null, val onClick: () -> Unit)
+
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-private fun SheetCell(icon: ImageVector, label: String, modifier: Modifier, onLong: (() -> Unit)? = null, onClick: () -> Unit) {
-    Row(modifier.combinedClickable(onLongClick = onLong, onClick = onClick).padding(vertical = 13.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, tint = Color.White, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(10.dp))
-        Text(label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+private fun SheetTile(t: Tile, modifier: Modifier) {
+    Column(
+        modifier.clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = .07f)).combinedClickable(onLongClick = t.onLong, onClick = t.onClick).padding(vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(t.icon, null, tint = Color.White, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.height(6.dp))
+        Text(t.label, color = Color.White.copy(alpha = .9f), fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

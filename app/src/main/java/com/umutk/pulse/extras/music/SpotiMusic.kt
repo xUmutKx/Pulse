@@ -64,8 +64,15 @@ fun SpotiMusicHome(tracks: List<Track>, onPlayTracks: (List<Track>, Int) -> Unit
         scope.launch {
             val songs = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { ArtCanvas.spotifyPlaylistTracks(ctx.applicationContext, id) }.getOrNull().orEmpty() }
             val found = ArtCanvas.matchLocal(songs, tracks)
-            spNote = tr("${found.size} of ${songs.size} songs are on this phone", "${songs.size} şarkının ${found.size} tanesi bu telefonda")
-            if (found.isNotEmpty()) onPlayTracks(found, 0)
+            when {
+                songs.isEmpty() -> spNote = tr("Spotify sent nothing. Sign in again in Settings.", "Spotify bir şey göndermedi. Ayarlar'dan yeniden giriş yap.")
+                // most of the list is on the phone: play those; else the whole list plays online (found on YouTube Music), as Spotify would
+                found.size * 2 >= songs.size -> { spNote = ""; onPlayTracks(found, 0) }
+                else -> {
+                    spNote = tr("Playing online", "Çevrimiçi çalınıyor")
+                    OnlineMusic.start(ctx, songs.map { (t, a) -> OnlineMusic.Hit(t, a, null, "sp", null) }, 0, 30)
+                }
+            }
         }
     }
     val spotify = remember(spLists) {
