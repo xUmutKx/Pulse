@@ -40155,6 +40155,16 @@ const Voxel={
     for(let i=0;i<16;i++){if(d[P(i,0)+3]<100)cp(P(i,0),P(i,1));if(d[P(i,15)+3]<100)cp(P(i,15),P(i,14))}x.putImageData(im,X0,Y0)};fillEdge(69);fillEdge(70);fillEdge(71)}
   // the street lantern on top of a lamp post (tile 764): warm glass in a black iron frame with a cross of bars
   for(let i=0;i<256;i++){const X=i&15,Y=i>>4,fr=X<2||X>13||Y<2||Y>13||X===7||X===8||Y===7||Y===8,r=rn();px(764,X,Y,fr?(r<.5?"#1c1c1c":"#262626"):r<.25?"#ffd36b":r<.6?"#ffc44a":r<.9?"#ffb733":"#fff0b0")}
+  // plain one-colour tiles get a real surface, kept in their own colour: wool a woven knit, quartz smooth with a soft bevel, concrete a fine grain,
+  // quartz bricks a brick bond, coloured glowstone a cracked glow
+  {const avg=t=>{const d=x.getImageData(t%16*16,(t>>4)*16,16,16).data;let r=0,g=0,b=0,n=0;for(let k=0;k<d.length;k+=4)if(d[k+3]>200){r+=d[k];g+=d[k+1];b+=d[k+2];n++}return n?[r/n,g/n,b/n]:[200,200,200]};
+   const sh=(c,f)=>"rgb("+c.map(v=>Math.max(0,Math.min(255,Math.round(v*f)))).join(",")+")";
+   const wool=t=>{const c=avg(t);for(let Y=0;Y<16;Y++)for(let X=0;X<16;X++){const v=((X+(Y>>1))&3)===0?.86:((X-(Y>>1))&3)===2?1.08:1,r=.95+rn()*.1;px(t,X,Y,sh(c,v*r))}};
+   const quartz=t=>{const c=avg(t);for(let Y=0;Y<16;Y++)for(let X=0;X<16;X++){const e=X===0||Y===0?1.06:X===15||Y===15?.88:1;px(t,X,Y,sh(c,e*(.98+rn()*.04)))}};
+   const conc=t=>{const c=avg(t);for(let Y=0;Y<16;Y++)for(let X=0;X<16;X++){const r=rn();px(t,X,Y,sh(c,r<.08?.9:r>.94?1.07:.97+rn()*.05))}};
+   const bricks=t=>{const c=avg(t);for(let Y=0;Y<16;Y++)for(let X=0;X<16;X++){const row=Y>>2,j=(Y&3)===3||((X+(row&1)*4)&7)===7;px(t,X,Y,sh(c,j?.82:.97+rn()*.06))}};
+   const glow=t=>{const c=avg(t);for(let Y=0;Y<16;Y++)for(let X=0;X<16;X++){const r=rn();px(t,X,Y,sh(c,r<.15?.7:r<.3?1.25:.95+rn()*.12))}};
+   [64,232,131,132].forEach(wool);[233,234,235].forEach(quartz);for(let t=512;t<=527;t++)conc(t);bricks(595);for(let t=560;t<=567;t++)glow(t)}
   // a lamp post: a black iron pole (tile 763)
   for(let i=0;i<256;i++){const X=i&15,r=rn();px(763,X,i>>4,X===7||X===8?(r<.5?"#2b2b2b":"#333"):r<.3?"#161616":"#1d1d1d")}
   // the oak door: vertical planks in a frame; the top half has two panes of glass
