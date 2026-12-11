@@ -1,0 +1,18 @@
+{
+  "name": "ArtCraft Android (unofficial ArtCraft app builds)",
+  "repo": "https://github.com/MostafaXS1/artcraft-android",
+  "license": "MIT (builder); the apps MIT OR Apache-2.0; names and icons reserved by the ArtCraft Team",
+  "kind": "release-link",
+  "pulse": [
+    "app/src/main/java/com/umutk/pulse/ArtCraft.kt",
+    "app/src/main/java/com/umutk/pulse/ArtCraftActivity.kt",
+    "app/src/main/assets/artcraft/"
+  ],
+  "base": "newest at runtime",
+  "track": "tags",
+  "notes": [
+    "Pulse lists the APKs of the newest release with assets and downloads them from there, so the links follow upstream by themselves.",
+    "The icons in app/src/main/assets/artcraft come from launcher/assets/app-icons of this repo (launcher.png from launcher/assets/app-icon); add the icon of any new app there.",
+    "Package names are com.artcraft.<app> (lib/launcher_generator.py); builds before v0.7 used ai.storyteller.<app>. The launcher ships as Artcraft-launcher.apk, package com.artcraft.launcher."
+  ]
+}

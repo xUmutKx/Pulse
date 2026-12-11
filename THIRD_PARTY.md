@@ -128,3 +128,8 @@ SOFTWARE.
 
 - **WaDeepDark** by Dhangofa (MIT, github.com/Dhangofa/WaDeepDark): the WhatsApp "deep dark" switch follows its colour choices (pure black pages, #151515 bars and incoming bubbles, darker outgoing bubbles, alpha kept). No file of it is copied; Pulse does it with its own colour rules.
 - **CorePatch** by LSPosed / coderstory (GPL-2.0, github.com/LSPosed/CorePatch): the "Ignore signature mismatch" and "Allow downgrade" switches of BlackOut's module, and the installer's root route that keeps an app's data while it replaces a differently signed or older one. The code is written for Pulse.
+
+## ArtCraft Android (the ArtCraft page) and CalibRaw
+
+- **ArtCraft Android** by MostafaXS1 and contributors (MIT, github.com/MostafaXS1/artcraft-android): unofficial Android builds of the ArtCraft apps. Pulse lists and downloads the APKs of its newest release; no code of it is in Pulse. The app icons in `app/src/main/assets/artcraft/` come from that repository's `launcher/assets`; the ArtCraft names and icons belong to the ArtCraft Team.
+- **CalibRaw** by Duecki1 (github.com/Duecki1/CalibRaw): Pulse opens RAW photos in it when it is installed, and links its newest release otherwise.

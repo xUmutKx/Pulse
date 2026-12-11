@@ -30,7 +30,9 @@ import java.util.zip.Inflater
 /** ArtCraft: the Android side of the PC launcher. The apps come from the newest release of MostafaXS1/artcraft-android (third-party builds of the Storytold apps). Icons are read straight from each APK over HTTP (no full download), a download puts the APK in Download/ArtCraft, and the installed app is found by its package name. */
 object ArtCraft {
     const val API = "https://api.github.com/repos/MostafaXS1/artcraft-android/releases"
-    const val PKG_PREFIX = "ai.storyteller."   // the builder's default package name (see the repo README)
+    // the builder's default package is com.artcraft.<app> (lib/launcher_generator.py upstream); builds before v0.7 used ai.storyteller.<app>
+    const val PKG_PREFIX = "com.artcraft."
+    private const val OLD_PKG_PREFIX = "ai.storyteller."
 
     class Item(val app: String, val file: String, val url: String, val size: Long, val updated: Long = 0L)
     enum class State { NONE, INSTALL, UPDATE, INSTALLED }
@@ -52,8 +54,20 @@ object ArtCraft {
     fun dir(c: Context) = File(c.filesDir, "artcraft").apply { mkdirs() }
     fun shared(): File = com.umutk.pulse.PulseDirs.artcraft().apply { mkdirs() }
     // "cadcraft-release.apk" and "cadcraft-0.9.0.apk" are both the app "Cadcraft"
-    fun appName(file: String) = file.substringBefore("-").replaceFirstChar { it.uppercase() }
-    fun pkgOf(item: Item) = PKG_PREFIX + item.app.lowercase()
+    // "Artcraft-launcher.apk" is the ArtCraft Launcher (com.artcraft.launcher), not an app called "Artcraft"
+    fun appName(file: String) = if (file.lowercase().startsWith("artcraft-launcher")) "Launcher" else file.substringBefore("-").replaceFirstChar { it.uppercase() }
+    /** The package of the app: the current default, or the older one when only that one is installed. */
+    fun pkgOf(item: Item): String {
+        val id = item.app.lowercase()
+        return PKG_PREFIX + id
+    }
+    fun pkgOf(c: Context, item: Item): String {
+        val now = pkgOf(item)
+        val old = OLD_PKG_PREFIX + item.app.lowercase()
+        val pm = c.packageManager
+        val has = { p: String -> runCatching { pm.getPackageInfo(p, 0); true }.getOrDefault(false) }
+        return if (!has(now) && has(old)) old else now
+    }
 
     /** Download mode: "apk" = a separate APK in Download/ArtCraft (default), "pulse" = Pulse's own download manager. */
     var mode by mutableStateOf("apk")
@@ -297,7 +311,7 @@ object ArtCraft {
         val pm = c.packageManager
         val f = fileFor(c, item)
         val fileNew = fileIsCurrent(f, item)
-        val pkg = if (f.exists()) (pm.getPackageArchiveInfo(f.path, 0)?.packageName ?: pkgOf(item)) else pkgOf(item)
+        val pkg = if (f.exists()) (pm.getPackageArchiveInfo(f.path, 0)?.packageName ?: pkgOf(c, item)) else pkgOf(c, item)
         val pi = try { pm.getPackageInfo(pkg, 0) } catch (e: Exception) { null }
         val installed = pi?.let { com.umutk.pulse.Compat.longVersion(it) } ?: -1L
         if (installed < 0) return if (fileNew) State.INSTALL else State.NONE
@@ -314,13 +328,13 @@ object ArtCraft {
     }
 
     fun open(c: Context, item: Item) {
-        c.packageManager.getLaunchIntentForPackage(pkgOf(item))?.let { c.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        c.packageManager.getLaunchIntentForPackage(pkgOf(c, item))?.let { c.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
     /** The installed version name, or the one in the downloaded APK when nothing is installed. */
     fun versionOf(c: Context, item: Item): String? {
         val pm = c.packageManager
-        return try { pm.getPackageInfo(pkgOf(item), 0).versionName } catch (e: Exception) {
+        return try { pm.getPackageInfo(pkgOf(c, item), 0).versionName } catch (e: Exception) {
             fileFor(c, item).takeIf { it.exists() }?.let { pm.getPackageArchiveInfo(it.path, 0)?.versionName }
         }
     }
@@ -328,7 +342,7 @@ object ArtCraft {
     /** The trash button: removes the downloaded APK and, when the app is installed, opens its uninstall screen. */
     fun trash(c: Context, item: Item) {
         fileFor(c, item).takeIf { it.exists() }?.delete()
-        val pkg = pkgOf(item)
+        val pkg = pkgOf(c, item)
         val installed = try { c.packageManager.getPackageInfo(pkg, 0); true } catch (e: Exception) { false }
         if (installed) c.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         ui { status = tr("Removed ", "Silindi: ") + item.app }

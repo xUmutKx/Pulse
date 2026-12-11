@@ -5,7 +5,7 @@ Every FOSS project Pulse takes code, data or an APK from has a record in tools/f
 
     {
       "name": "YTXTube", "repo": "https://github.com/Koustubh12345/YTXTube", "license": "GPL-3.0-only",
-      "kind": "port",                 # vendored | port | apk-mirror | dependency | native-pin | data | reference
+      "kind": "port",                 # vendored | port | apk-mirror | release-link | dependency | native-pin | data | reference
       "pulse": ["app/src/main/java/com/umutk/pulse/extras/ytx"],   # where it lives in Pulse
       "base": "v2.2.0",               # upstream tag (or commit) the Pulse copy is built on
       "base_commit": "...",           # filled in by this script
@@ -50,7 +50,7 @@ def run(*cmd, cwd=None, check=True):
 
 
 FOSS_DIR = os.path.join(ROOT, "tools", "foss")
-PRE_RELEASE = re.compile(r"(alpha|beta|rc|pre|dev|nightly|snapshot)", re.I)
+PRE_RELEASE = re.compile(r"(alpha|beta|rc|pre|dev|nightly|snapshot|test)", re.I)
 
 
 def configs():
@@ -101,6 +101,9 @@ def norm(v):
 
 
 def is_newer(cfg, cur, new):
+    # a release-link is read from the upstream's newest release by Pulse itself, on the phone: nothing to bump
+    if cfg.get("kind") == "release-link":
+        return False
     if "?" in (cur, new) or "-" == new or cur == "not recorded":
         return False
     if cfg.get("track") == "head":
@@ -207,7 +210,7 @@ def main():
                        "native-pin": "move the pinned commit and rebuild the JNI"}.get(c.get("kind", "vendored"), "compare by hand")
                 if c.get("kind") == "port" and not c.get("map"):
                     how = "compare by hand"
-            state = ("UPDATE: " + how) if old else ("base not recorded: compare by hand" if cur == "not recorded" and new != "-"
+            state = ("UPDATE: " + how) if old else ("Pulse reads the newest release itself" if c.get("kind") == "release-link" else"base not recorded: compare by hand" if cur == "not recorded" and new != "-"
                                                      else "nothing to merge" if new == "-" else "up to date")
             print(f"{d:22} {short(cur):14} newest {short(new):14} {state}")
         sys.exit(10 if behind else 0)
