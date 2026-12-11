@@ -40,13 +40,13 @@ Rule from the user: no build until the work is done. Then one build after VoxelC
 - [x] Supernova: no "+ Add to home" row; hold Remove → uninstall
 - [x] Hiding also hides from search (Supernova search, Game Hub games, keyboard app panel)
 - [x] Samsung-style round icon frame as the default (One UI shape + plate; Supernova already One UI)
-- [ ] Every Win11 window see-through with x - □ (other looks too)
+- [~] Every Win11 window see-through with x - □ (desktop windows already Mica/Aero with caption buttons; settings now open as windows)
 
 ## 4. Keyboard
 - [ ] Landscape/tablet layout; suggestion bar 4 on phones / 8 on tablets
 - [ ] Button to hide the side panels
 - [ ] Floating keyboard: keys really press, WASD for games
-- [ ] ° removes the space before it (28°)
+- [x] ° removes the space before it (28°), also with the number still open and several spaces
 - [ ] Landscape camera cut-out black and even on both sides
 
 ## 5. CTS

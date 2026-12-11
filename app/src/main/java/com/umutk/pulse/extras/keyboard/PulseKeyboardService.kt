@@ -1604,9 +1604,13 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         }
         if (s.length == 1 && (st.ctrl > 0 || st.alt > 0 || st.win > 0 || st.shiftMod > 0) && sendChord(s[0])) return
         // a degree sign right behind a number goes against it ("28°", not "28 °"): a space the keyboard or a slip put between them is taken out
-        if ((s == "°" || s == "℃" || s == "℉") && !st.plain && word.isEmpty()) {
-            val bt = c.getTextBeforeCursor(3, 0)?.toString().orEmpty()
-            if (bt.length >= 2 && bt.last() == ' ' && bt[bt.length - 2].isDigit()) { c.deleteSurroundingText(1, 0); c.commitText(s, 1); lastWasSpace = false; afterText(); return }
+        if ((s == "°" || s == "℃" || s == "℉" || s == "′" || s == "″") && !st.plain) {
+            // a number still open as a word is closed first (without a space), then every space between it and the sign goes
+            if (word.isNotEmpty()) finishWord("", false)
+            val bt = c.getTextBeforeCursor(8, 0)?.toString().orEmpty()
+            val sp = bt.length - bt.trimEnd(' ', '\u00A0').length
+            if (sp > 0 && bt.length > sp && bt[bt.length - sp - 1].isDigit()) c.deleteSurroundingText(sp, 0)
+            c.commitText(s, 1); lastWasSpace = false; punctTyped = false; afterText(); return
         }
         var ch = s[0]
         val letter = ch.isLetter() || (ch == '\'' && word.isNotEmpty())
