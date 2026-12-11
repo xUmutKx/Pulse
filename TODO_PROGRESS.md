@@ -30,7 +30,7 @@ Rule from the user: no build until the work is done. Then one build after VoxelC
 - [x] APK installer: the split-APK button crashes → fix or remove it
 
 ## 2. Mini games and VoxelCraft
-- [ ] Delete 294 mini games (the list is in the message from the other session; copy below)
+- [x] Delete 294 mini games (shelf, descriptions, covers; a DELETED set keeps them out even where the page knows them)
 - [ ] Voxel fixes: items dropped in the world, village roads at 90°, villagers with jobs + trade screen, door halves in sync, water/plant render, UV inset, joystick locked while the inventory is open, chunk queue
 - [ ] Nether / End / Aether, mobs, mods (91-point roadmap)
 
