@@ -39775,6 +39775,14 @@ const Voxel={
   for(let y=0;y<topY;y++)for(let lz=0;lz<C;lz++)for(let lx=0;lx<C;lx++){const x=cx*C+lx,z=cz*C+lz,ci=lx|(lz<<4)|(y<<8),t=CK[ci];if(!t)continue;const B=this.B[t];if(!B)continue;
    if(OP[t]&&lx>0&&lx<15&&lz>0&&lz<15&&y>0&&y<SH-1&&OP[CK[ci+1]]&&OP[CK[ci-1]]&&OP[CK[ci+16]]&&OP[CK[ci-16]]&&OP[CK[ci+256]]&&OP[CK[ci-256]])continue;
    if(B.portal){const tile=B.t[0],o=out.w,s=[1,1,1,1];quad(o,[[x,y,z+.5],[x+1,y,z+.5],[x,y+1,z+.5],[x+1,y+1,z+.5]],[0,0,1],tile,s);quad(o,[[x+1,y,z+.5],[x,y,z+.5],[x+1,y+1,z+.5],[x,y+1,z+.5]],[0,0,-1],tile,s);quad(o,[[x+.5,y,z+1],[x+.5,y,z],[x+.5,y+1,z+1],[x+.5,y+1,z]],[1,0,0],tile,s);quad(o,[[x+.5,y,z],[x+.5,y,z+1],[x+.5,y+1,z],[x+.5,y+1,z+1]],[-1,0,0],tile,s);continue}
+   if(B.door){// a door is a thin panel, never the crossed planes of a plant: shut it stands in the middle of the wall, open it swings to the side; both halves read the same wall, so they always turn together
+    const o=out.p,[U0,V0,U1,V1]=uvOf(B.t[0]),uw=U1-U0,vh=V1-V0,T=.1875,alongX=!!(OP[gt(x-1,y,z)]||OP[gt(x+1,y,z)])||!(OP[gt(x,y,z-1)]||OP[gt(x,y,z+1)])&&!!(OP[gt(x-1,y+(B.door==="lo"?1:-1),z)]||OP[gt(x+1,y+(B.door==="lo"?1:-1),z)]);
+    let a0,a1,c0,c1;if(!B.open){if(alongX){a0=0;a1=1;c0=.5-T/2;c1=.5+T/2}else{a0=.5-T/2;a1=.5+T/2;c0=0;c1=1}}else{if(alongX){a0=0;a1=T;c0=0;c1=1}else{a0=0;a1=1;c0=0;c1=T}}
+    const fc=(v,nr,f0,f1)=>{const b0=o.p.length/3,sh=nr[1]>0?1:nr[1]<0?.55:nr[0]?.8:.68;for(let k=0;k<4;k++){o.p.push(x+v[k][0],y+v[k][1],z+v[k][2]);o.n.push(nr[0],nr[1],nr[2]);o.c.push(sh,sh,sh)}
+     o.u.push(U0+uw*f0,V0,U0+uw*f1,V0,U0+uw*f0,V1,U0+uw*f1,V1);o.i.push(b0,b0+1,b0+2,b0+2,b0+1,b0+3)};
+    fc([[a0,0,c1],[a1,0,c1],[a0,1,c1],[a1,1,c1]],[0,0,1],a0,a1);fc([[a1,0,c0],[a0,0,c0],[a1,1,c0],[a0,1,c0]],[0,0,-1],1-a1,1-a0);
+    fc([[a1,0,c1],[a1,0,c0],[a1,1,c1],[a1,1,c0]],[1,0,0],1-c1,1-c0);fc([[a0,0,c0],[a0,0,c1],[a0,1,c0],[a0,1,c1]],[-1,0,0],c0,c1);
+    if(B.door==="hi")fc([[a0,1,c1],[a1,1,c1],[a0,1,c0],[a1,1,c0]],[0,1,0],a0,a1);else fc([[a0,0,c0],[a1,0,c0],[a0,0,c1],[a1,0,c1]],[0,-1,0],a0,a1);continue}
    if(B.cross){const tile=B.t[0],o=out.p,s=[1,1,1,1];
     if(t===7){// torch: a little 3D stick (2x10 pixels of its picture), standing on a block or leaning out from the wall it is fixed to
      const U=(tile%16)/16,V=1-(tile>>4)/48,pu=1/256,pv=1/768,u0=U+7*pu,u1=U+9*pu,vt=V-6*pv,vb=V-16*pv,vf=V-8*pv;
