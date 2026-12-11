@@ -1,0 +1,73 @@
+# TODO_PROGRESS
+
+Work continues from this file. `[x]` = done in code (not compiled or tried on the device unless it says so), `[~]` = partly done, `[ ]` = not started.
+The older task list is in `docs/PROGRESS.md` (kept as it was).
+
+Rule from the user: no build until the work is done. Then one build after VoxelCraft, then another build plus a Kotlin check.
+
+## 1. Files
+- [x] Home: no black tint in light Material You / One UI / ColorOS (black only for dark Material or AMOLED)
+- [x] Material dialogs (e.g. Look picker) opaque; only Win11 is see-through
+- [x] Files settings page background follows the Files look (no white cards on black)
+- [ ] Bottom bar you can edit: add/remove tabs (Home, Browse, Share, Search, Bin, More)
+- [ ] Recycle Bin black screen: open it as a tab inside Files (drawer Trash row → tab "bin")
+- [ ] Browser ⋮ menu: Show/Hide hidden files
+- [ ] Animations: tab switch, folder open, list items
+- [ ] Theme picker screen colours in every look
+- [ ] Landscape: no preview, and the empty row with only ⋮ at the top right
+- [ ] Column view: back arrow at the top, long-press selection, ⋮ menu; column view in settings
+- [ ] Deleting many files is slow → delete them together, fast
+- [ ] Copying the tree path does not copy (shows "eee")
+- [ ] Measure storage in the background while Files is closed
+- [ ] Select archive/APK/XAPK/ZIP → compress / split into parts
+- [ ] Folder sizes: keyboard closes when it opens
+- [ ] When several files arrive, a pill at the top shows them all (works for photos, not files)
+- [ ] ⋮ menu: Copy item first; long press shows the name; copy menu only as small as the ⋮ menu
+- [ ] Bug-report build in Files: the bottom-right + blocks things; ⋮ icon at the top right; AMOLED black pill
+- [ ] Special icons for Download / Photos / Music folders in the Pulse file picker; finger drag
+- [ ] APK files cannot be picked in some apps (picker filter); allow picking several XAPKs
+- [ ] "Files loading" never finishes → faster, open straight away
+- [ ] APK installer: the split-APK button crashes → fix or remove it
+
+## 2. Mini games and VoxelCraft
+- [ ] Delete 294 mini games (the list is in the message from the other session; copy below)
+- [ ] Voxel fixes: items dropped in the world, village roads at 90°, villagers with jobs + trade screen, door halves in sync, water/plant render, UV inset, joystick locked while the inventory is open, chunk queue
+- [ ] Nether / End / Aether, mobs, mods (91-point roadmap)
+
+## 3. Launcher
+- [~] App drawer and moving apps inside folders do not work (drag code looks right; needs the device)
+- [x] Win11: settings open as windows; Delete; no drag bin; no shrink on right-click; Properties last; Fluent desktop icons
+- [x] Supernova: no "+ Add to home" row; hold Remove → uninstall
+- [ ] Hiding also hides from search
+- [ ] Samsung-style round icon frame as the default
+- [ ] Every Win11 window see-through with x - □ (other looks too)
+
+## 4. Keyboard
+- [ ] Landscape/tablet layout; suggestion bar 4 on phones / 8 on tablets
+- [ ] Button to hide the side panels
+- [ ] Floating keyboard: keys really press, WASD for games
+- [ ] ° removes the space before it (28°)
+- [ ] Landscape camera cut-out black and even on both sides
+
+## 5. CTS
+- [x] Live translation + local language packs, two-finger scroll/zoom, copy menu, AI answer format, ChatGPT/DeepSeek handoff
+- [ ] Opening animation: no big shrink at the start, selection must not vanish
+- [ ] AI answer accuracy (sometimes nonsense)
+- [ ] Copying the same text 3 times shows nothing
+
+## 6. YTX / Music
+- [x] YTX partial download
+- [~] YTX lyrics deleted on close (old saved copies remain)
+- [ ] Music: "Audio" album, recap with YT songs, transition animation, YouTube Music tabs
+- [x] Music fade in/out on play and pause
+
+## 7. Other
+- [x] Toolkit hide/show + merged groups; captive portal sign-in; SMS copy; meal menu picture filter; Thorium WebView row
+- [ ] Toolkit: Quick Settings icons for the new tools
+- [ ] Weather: "waiting for your location" → use the chosen place after 5 s
+- [ ] Screen rotation lock: hold → auto mode; never stuck at 0°
+- [ ] Meal menu collapsed by default (today's row only)
+- [ ] Office side menu; LSPosed blackout opens Pulse's home page
+- [ ] Pulse functions to replace One UI Home (edge panel etc.)
+- [ ] GitHub issues: bugs
+- [ ] Icons: YTX / CTS / Good Lock / Device manager in 2-3 colours
