@@ -1,6 +1,5 @@
 package com.umutk.pulse.extras.calculator
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -120,8 +119,17 @@ fun CalculatorHub(back: () -> Unit) {
     // a big screen: the calculator and two panes of the user's choice side by side (three in one)
     val wide = cfg.screenWidthDp >= 900
     var sides by remember { mutableStateOf(CalcSides.get(ctx)) }
-    // Back from any other screen of the calculator (history, converter, advanced, graph, programmer) comes to the main screen; only there it leaves the app
-    BackHandler { if (showHistory) showHistory = false else if (!atMain) mode = "standard" else back() }
+    // Back from any other screen of the calculator (history, converter, math tools, graph, programmer) comes to the main screen; only there it leaves the app.
+    // The callback is added again whenever the screen changes, so it is always the newest one and nothing added after it (by the window around the
+    // calculator) can take Back first and close the app.
+    val onBack by androidx.compose.runtime.rememberUpdatedState<() -> Unit> { if (showHistory) showHistory = false else if (menu) menu = false else if (!atMain) mode = "standard" else back() }
+    val dispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    val life = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(dispatcher, life, mode, showHistory, menu, landscape) {
+        val cb = object : androidx.activity.OnBackPressedCallback(true) { override fun handleOnBackPressed() { onBack() } }
+        dispatcher?.addCallback(life, cb)
+        onDispose { cb.remove() }
+    }
 
     // a sum with brackets goes through the scientific parser, the plain ones through the simple one
     fun ev(x0: String): Double? { val x = com.umutk.pulse.extras.calculator.Sci.tidy(x0); return if ('(' in x || ')' in x) com.umutk.pulse.extras.calculator.Sci.eval(x) else Calc.eval(x) }
@@ -177,13 +185,13 @@ fun CalculatorHub(back: () -> Unit) {
             if (!landscape) Box(Modifier.size(44.dp).clickable { showHistory = !showHistory }, contentAlignment = Alignment.Center) { PIcon("history", if (showHistory) Look.accent else T.text, 24.dp) }
             Spacer(Modifier.weight(1f))
             Box(Modifier.size(44.dp).clickable { mode = "convert"; showHistory = false }, contentAlignment = Alignment.Center) { PIcon("scale", T.text, 24.dp) }
-            Box(Modifier.size(44.dp).clickable { mode = "advanced"; showHistory = false }, contentAlignment = Alignment.Center) { PIcon("calc", T.text, 24.dp) }
+            Box(Modifier.size(44.dp).clickable { mode = "advanced"; showHistory = false }, contentAlignment = Alignment.Center) { PIcon("function", T.text, 24.dp) }
             Box(Modifier.size(44.dp).clickable { rotate() }, contentAlignment = Alignment.Center) { PIcon("rotate", T.text, 24.dp) }
             Box(Modifier.size(44.dp).clickable { menu = true }, contentAlignment = Alignment.Center) { PIcon("menu", T.text, 24.dp) }
         } else Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(modeTitle(if (atMain) "standard" else mode), color = T.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 8.dp))
             if (atMain && !landscape) Box(Modifier.size(40.dp).clickable { showHistory = !showHistory }, contentAlignment = Alignment.Center) { PIcon("history", if (showHistory) Look.accent else T.text, 22.dp) }
-            if (atMain) Box(Modifier.size(40.dp).clickable { mode = "advanced"; showHistory = false }, contentAlignment = Alignment.Center) { PIcon("calc", T.text, 22.dp) }
+            if (atMain) Box(Modifier.size(40.dp).clickable { mode = "advanced"; showHistory = false }, contentAlignment = Alignment.Center) { PIcon("function", T.text, 22.dp) }
             Box(Modifier.size(40.dp).clickable { rotate() }, contentAlignment = Alignment.Center) { PIcon("rotate", T.text, 22.dp) }
             Box(Modifier.size(40.dp).clickable { menu = true }, contentAlignment = Alignment.Center) { PIcon("menu", T.text, 22.dp) }
         }
@@ -200,7 +208,7 @@ fun CalculatorHub(back: () -> Unit) {
             }
         }
         if (!atMain) {
-            // the other screens (Back brings the main screen again, see the BackHandler above)
+            // the other screens (Back brings the main screen again, see the Back callback above)
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (mode) {
                     "scientific" -> SciPane(classic)
@@ -321,7 +329,7 @@ internal fun CalcPad(rows: List<List<String>>, classic: Boolean, modifier: Modif
 
 private fun modeTitle(m: String) = when (m) {
     "scientific" -> tr("Scientific", "Bilimsel"); "graph" -> tr("Graphing", "Grafik"); "convert" -> tr("Converter", "Dönüştürücü")
-    "programmer" -> tr("Programmer", "Programcı"); "advanced" -> tr("Advanced", "Gelişmiş"); "history" -> tr("History", "Geçmiş"); else -> tr("Calculator", "Hesap makinesi")
+    "programmer" -> tr("Programmer", "Programcı"); "advanced" -> tr("Math tools", "Matematik araçları"); "history" -> tr("History", "Geçmiş"); else -> tr("Calculator", "Hesap makinesi")
 }
 
 /** The menu: the modes, and the look of the calculator (Windows 11 / 10 / 7 / XP / 95, Material, AMOLED). */
@@ -335,7 +343,7 @@ private fun CalcMenu(mode: String, onMode: (String) -> Unit, sides: List<String>
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 // the scientific keys are not a mode of their own: they are the main screen when the phone is on its side
-                listOf("standard" to "calc", "advanced" to "calc", "graph" to "performance", "convert" to "scale", "programmer" to "terminal", "scan" to "image")
+                listOf("standard" to "calc", "advanced" to "function", "graph" to "performance", "convert" to "scale", "programmer" to "terminal", "scan" to "image")
                     // a sum read from a photo lands on the upright keys' display, so it is offered upright only
                     .filter { it.first != "scan" || !sideways }.forEach { (m, icon) ->
                     Row(Modifier.fillMaxWidth().clickable { onMode(m) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {

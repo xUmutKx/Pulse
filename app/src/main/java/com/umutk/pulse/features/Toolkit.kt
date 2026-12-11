@@ -138,13 +138,18 @@ object ToolkitOpen { var tool by mutableStateOf("") }
 object ToolkitAction { var label by mutableStateOf(""); var run: (() -> Unit)? = null }
 
 private val tools = listOf(
-    Tool("Compass", "Pusula", "compass") { Compass() },
-    Tool("Level", "Su terazisi", "level") { Level() },
+    // tools that do one job in several ways sit in one window (each keeps its own hidden tile for search and the Quick Settings tiles)
+    Tool("Compass and level", "Pusula ve terazi", "compass", wide = true, flow = true) {
+        ToolGroup(Part(tr("Compass", "Pusula")) { Compass() }, Part(tr("Magnetometer", "Manyetometre")) { MagnetometerTool() },
+            Part(tr("Level", "Su terazisi")) { Level() }, Part(tr("Clinometer", "Eğim ölçer")) { ClinometerTool() })
+    },
+    Tool("Compass", "Pusula", "compass", inGroup = true) { Compass() },
+    Tool("Level", "Su terazisi", "level", inGroup = true) { Level() },
     Tool("Flashlight", "El feneri", "flash") { Flashlight() },
     Tool("Lux meter", "Işık ölçer", "light") { LuxMeter() },
     Tool("Altimeter", "Altimetre", "up", wide = true) { AltimeterTool() },
-    Tool("Magnetometer", "Manyetometre", "compass") { MagnetometerTool() },
-    Tool("Clinometer", "Eğim ölçer", "level") { ClinometerTool() },
+    Tool("Magnetometer", "Manyetometre", "compass", inGroup = true) { MagnetometerTool() },
+    Tool("Clinometer", "Eğim ölçer", "level", inGroup = true) { ClinometerTool() },
     Tool("Tone generator", "Ton üreteci", "music") { ToneTool() },
     Tool("GNSS sky", "GNSS gökyüzü", "globe", wide = true) { SkyplotTool() },
     Tool("Sun path", "Güneş yolu", "light", wide = true) { SunPathTool() },
@@ -157,7 +162,7 @@ private val tools = listOf(
     Tool("Auto clicker", "Otomatik tıklayıcı", "touch") { AutoClickerTool() },
     Tool("Coin flip", "Yazı tura", "coin", inGroup = true) { CoinFlip() },
     Tool("Spin the bottle", "Şişe çevirme", "bottle", inGroup = true) { SpinBottle() },
-    Tool("Wheel of names", "İsim çarkı", "wheel") { WheelTool() },
+    Tool("Wheel of names", "İsim çarkı", "wheel", inGroup = true) { WheelTool() },
     Tool("Magic 8 ball", "Sihirli 8 topu", "ball8", inGroup = true) { EightBallTool() },
     Tool("Rock paper scissors", "Taş kâğıt makas", "scissors", inGroup = true) { RpsTool() },
     Tool("Water", "Su", "water") { WaterTool() },
@@ -171,10 +176,16 @@ private val tools = listOf(
     Tool("Battery", "Pil", "battery", inGroup = true) { BatteryTool() },
     Tool("Memory", "Bellek", "memory", inGroup = true) { MemoryTool() },
     Tool("Temperature", "Sıcaklık", "thermal", inGroup = true) { TemperatureTool() },
-    Tool("Volume", "Ses düzeyi", "volume") { VolumeTool() },
-    Tool("Sound mode", "Ses modu", "vibrate") { SoundModeTool() },
-    Tool("Stopwatch", "Kronometre", "stopwatch") { StopwatchTool() },
-    Tool("Timer", "Zamanlayıcı", "timer") { TimerTool() },
+    Tool("Sound", "Ses", "volume", wide = true, flow = true) {
+        ToolGroup(Part(tr("Volume", "Ses düzeyi")) { VolumeTool() }, Part(tr("Sound mode", "Ses modu")) { SoundModeTool() })
+    },
+    Tool("Volume", "Ses düzeyi", "volume", inGroup = true) { VolumeTool() },
+    Tool("Sound mode", "Ses modu", "vibrate", inGroup = true) { SoundModeTool() },
+    Tool("Time", "Zaman", "stopwatch", wide = true, flow = true) {
+        ToolGroup(Part(tr("Stopwatch", "Kronometre")) { StopwatchTool() }, Part(tr("Timer", "Zamanlayıcı")) { TimerTool() }, Part(tr("Floating timer", "Yüzen sayaç")) { FloatingTimerTool() })
+    },
+    Tool("Stopwatch", "Kronometre", "stopwatch", inGroup = true) { StopwatchTool() },
+    Tool("Timer", "Zamanlayıcı", "timer", inGroup = true) { TimerTool() },
     Tool("QR reader", "QR okuyucu", "qr", action = { startQrReader(it) }),
     Tool("Network type", "Ağ türü", "globe") { NetworkModeTool() },
     Tool("DNS and TTL", "DNS ve TTL", "globe", flow = true) { BypassTool() },
@@ -184,13 +195,18 @@ private val tools = listOf(
     Tool("Screen test", "Ekran testi", "fullscreen", wide = true, flow = true) { ScreenTestTool() },
     Tool("Finder", "Bulucu", "search") { FinderTool() },
     Tool("Screen rotation", "Ekran yönü", "rotate") { RotationTool() },
-    Tool("Show touches", "Dokunma noktaları", "touch") { FlagTool("show_touches", tr("Show a dot under every finger", "Her parmağın altında nokta göster")) },
-    Tool("Pointer location", "Dokunma çizgileri", "pointer") { FlagTool("pointer_location", tr("Show touch lines and coordinates", "Dokunma çizgilerini ve koordinatları göster")) },
-    Tool("Motion cues", "Hareket noktaları", "motion") { MotionCueTool() },
+    Tool("Touch display", "Dokunma gösterimi", "touch", wide = true, flow = true) {
+        ToolGroup(Part(tr("Show touches", "Dokunma noktaları")) { FlagTool("show_touches", tr("Show a dot under every finger", "Her parmağın altında nokta göster")) },
+            Part(tr("Pointer location", "Dokunma çizgileri")) { FlagTool("pointer_location", tr("Show touch lines and coordinates", "Dokunma çizgilerini ve koordinatları göster")) },
+            Part(tr("Motion cues", "Hareket noktaları")) { MotionCueTool() })
+    },
+    Tool("Show touches", "Dokunma noktaları", "touch", inGroup = true) { FlagTool("show_touches", tr("Show a dot under every finger", "Her parmağın altında nokta göster")) },
+    Tool("Pointer location", "Dokunma çizgileri", "pointer", inGroup = true) { FlagTool("pointer_location", tr("Show touch lines and coordinates", "Dokunma çizgilerini ve koordinatları göster")) },
+    Tool("Motion cues", "Hareket noktaları", "motion", inGroup = true) { MotionCueTool() },
     Tool("Power menu", "Güç menüsü", "power") { PowerMenuTool() },
     Tool("Dink", "Dink", "dink") { Dink() },
     Tool("Screen cover", "Ekran kapağı", "lock", flow = true) { CoverTool() },
-    Tool("Floating timer", "Yüzen sayaç", "pin") { FloatingTimerTool() },
+    Tool("Floating timer", "Yüzen sayaç", "pin", inGroup = true) { FloatingTimerTool() },
     // a side panel of chosen apps, in place of One UI Home's edge panel
     Tool("Edge panel", "Kenar paneli", "apps") { EdgePanelTool() },
     Tool("Big text", "Büyük yazı", "document") { BigTextTool() },
@@ -202,7 +218,7 @@ private val tools = listOf(
     },
     Tool("Chance games", "Şans oyunları", "dice", wide = true, flow = true) {
         ToolGroup(Part(tr("Dice", "Zar")) { Dice() }, Part(tr("Coin flip", "Yazı tura")) { CoinFlip() }, Part(tr("Magic 8 ball", "Sihirli 8 topu")) { EightBallTool() },
-            Part(tr("Rock paper scissors", "Taş kâğıt makas")) { RpsTool() }, Part(tr("Spin the bottle", "Şişe çevirme")) { SpinBottle() })
+            Part(tr("Rock paper scissors", "Taş kâğıt makas")) { RpsTool() }, Part(tr("Spin the bottle", "Şişe çevirme")) { SpinBottle() }, Part(tr("Wheel of names", "İsim çarkı")) { WheelTool() })
     },
 )
 

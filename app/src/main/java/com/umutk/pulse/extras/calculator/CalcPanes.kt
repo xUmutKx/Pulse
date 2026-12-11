@@ -160,8 +160,9 @@ internal fun SciPane(classic: Boolean) {
  * Everything the scientific calculator understands works in a function (sin(x), x^2/4, abs(x)-2, ln(x), 2^x ...).
  */
 @Composable
-internal fun GraphPane() {
-    val exprs = remember { mutableStateListOf("sin(x)", "x^2/4", "", "") }
+internal fun GraphPane(start3d: Boolean = false) {
+    // a surface needs y too: the 3D one starts with a wave over x and y
+    val exprs = remember { mutableStateListOf(if (start3d) "sin(x)*cos(y)" else "sin(x)", "x^2/4", "", "") }
     var cx by rememberSaveable { mutableFloatStateOf(0f) }
     var cy by rememberSaveable { mutableFloatStateOf(0f) }
     var scale by rememberSaveable { mutableFloatStateOf(48f) }
@@ -169,7 +170,7 @@ internal fun GraphPane() {
     var h by remember { mutableFloatStateOf(1f) }
     var probe by remember { mutableStateOf<Float?>(null) }
     var deg by remember { mutableStateOf(false) }
-    var three by rememberSaveable { mutableStateOf(false) }
+    var three by rememberSaveable { mutableStateOf(start3d) }
     val colors = listOf(Color(0xFF4FC3F7), Color(0xFFFF8A65), Color(0xFF81C784), Color(0xFFBA68C8))
     val fns = exprs.map { Sci.compile(it) }
     val grid = T.text.copy(alpha = .12f); val axis = T.text.copy(alpha = .55f); val label = T.sub
