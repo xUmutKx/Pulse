@@ -354,8 +354,14 @@ class SupernovaPopupMenu(
     }
 
     /** A row that does a second thing when it is held ([onHold]; the menu closes after it). */
-    fun addRow(label: CharSequence, @DrawableRes icon: Int, onHold: () -> Unit, onClick: () -> Unit) {
-        addRow(label, icon, onClick = onClick)
+    fun addRow(
+        label: CharSequence,
+        @DrawableRes icon: Int,
+        place: MenuPlace = MenuPlace.ACTION,
+        onHold: () -> Unit,
+        onClick: () -> Unit
+    ) {
+        addRow(label, icon, place, onClick = onClick)
         holds[onClick] = onHold
     }
 
@@ -411,7 +417,6 @@ class SupernovaPopupMenu(
 
     // The actions' rows or icons, in the order shown (Pulse: the person's order).
     private val places = LinkedHashMap<View, MenuPlace>()
-    }
 
     // The icon row a menu's actions go into with popupActionIcons on. Past
     // ACTION_ICONS_PER_ROW they wrap onto another.

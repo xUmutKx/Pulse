@@ -87,7 +87,7 @@ object PaletteFactory {
     private fun blackAndWhite(): TonalPalette {
         val base = fromSeed(0xFFFFFFFF.toInt())
         fun black(ramp: IntArray) = ramp.copyOf().also { r -> ToneRamp.TONES.forEachIndexed { i, t -> if (t <= 10) r[i] = 0xFF000000.toInt() } }
-        return TonalPalette(base.primary, black(base.neutral), black(base.neutralVariant))
+        return TonalPalette(base.primary, black(base.secondary), black(base.neutral), black(base.neutralVariant))
     }
 
     // A function, so these Android 12 colors are only read on it.

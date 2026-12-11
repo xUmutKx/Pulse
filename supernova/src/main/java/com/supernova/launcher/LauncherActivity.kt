@@ -2696,7 +2696,7 @@ class LauncherActivity :
                 context = com.supernova.launcher.ui.LabelContext.DOCK
             )
             // Never shown: any text gives the line its height.
-            probe.label.setText(R.string.app_name)
+            probe.label.setText(R.string.sn_app_name)
             probe.label.minLines = probe.label.maxLines
         } else {
             probe.label.visibility = View.GONE
