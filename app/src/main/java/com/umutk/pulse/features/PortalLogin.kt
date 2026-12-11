@@ -1,5 +1,6 @@
 package com.umutk.pulse.features
 
+import androidx.activity.compose.setContent
 import android.annotation.SuppressLint
 import android.content.Context
 import android.net.ConnectivityManager
@@ -201,7 +202,7 @@ class PortalActivity : ComponentActivity() {
             else @Suppress("DEPRECATION") intent.getParcelableExtra(ConnectivityManager.EXTRA_CAPTIVE_PORTAL)
         page = intent.getStringExtra(ConnectivityManager.EXTRA_CAPTIVE_PORTAL_URL)
         if (PortalLogin.user(this).isEmpty() || PortalLogin.pass(this).isEmpty()) {
-            androidx.activity.compose.setContent { com.umutk.pulse.LookHost { PortalAsk() } }
+            setContent { com.umutk.pulse.LookHost { PortalAsk() } }
             return
         }
         signIn()
