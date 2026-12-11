@@ -48,6 +48,40 @@ object BatteryLog {
 
     fun clear(c: Context) = p(c).edit().clear().apply()
 
+    /**
+     * The time-left model: how many percent an hour the phone loses (or gains), learnt from when the percentage really moved, smoothed over the past
+     * (each new step counts a fifth). It does not jump with the current of the moment as the old estimate did.
+     */
+    fun rateSample(c: Context, pct: Int, charging: Boolean) {
+        if (pct <= 0) return
+        val s = p(c); val now = System.currentTimeMillis()
+        val mode = if (charging) 1 else -1
+        val m0 = s.getInt("r_mode", 0); val p0 = s.getInt("r_pct", -1); val t0 = s.getLong("r_t", 0L)
+        if (m0 != mode || p0 < 0 || now - t0 > 6 * 3_600_000L || now < t0) { s.edit().putInt("r_mode", mode).putInt("r_pct", pct).putLong("r_t", now).apply(); return }
+        if (pct == p0) return
+        val d = (pct - p0) * mode
+        if (d <= 0) { s.edit().putInt("r_pct", pct).putLong("r_t", now).apply(); return }
+        val h = (now - t0) / 3_600_000.0
+        s.edit().putInt("r_pct", pct).putLong("r_t", now).apply()
+        if (h < 30.0 / 3600) return
+        // charging slows down above 80 percent: those steps are kept apart so the time to full is right on both sides
+        val key = if (charging) (if (p0 >= 80) "r_chg_hi" else "r_chg") else "r_dis"
+        val rate = d / h
+        if (rate !in .2..300.0) return
+        val old = s.getFloat(key, 0f)
+        s.edit().putFloat(key, if (old <= 0f) rate.toFloat() else (old * .8 + rate * .2).toFloat()).apply()
+    }
+
+    /** Minutes until empty (on battery) or full (charging) from the learnt rates; -1 while nothing is learnt yet. */
+    fun minutesLeft(c: Context, pct: Int, charging: Boolean): Int {
+        val s = p(c)
+        if (!charging) { val r = s.getFloat("r_dis", 0f); return if (r > 0f) (pct / r * 60).toInt() else -1 }
+        val lo = s.getFloat("r_chg", 0f); val hi = s.getFloat("r_chg_hi", 0f).takeIf { it > 0f } ?: (lo / 2.5f)
+        if (lo <= 0f) return -1
+        val below = (80 - pct).coerceAtLeast(0); val above = 100 - maxOf(pct, 80)
+        return (below / lo * 60 + above / hi * 60).toInt()
+    }
+
     /** The health the user typed in, in percent; null = none, the measured figure is shown. */
     fun manualPct(c: Context): Int? = p(c).getInt("manual_pct", -1).takeIf { it in 1..150 }
 

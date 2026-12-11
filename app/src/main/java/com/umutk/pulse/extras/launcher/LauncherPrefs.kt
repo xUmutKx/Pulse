@@ -242,6 +242,8 @@ object LauncherPrefs {
     var blurAmt by mutableStateOf(30)
     /** On Windows desktops Pulse's own apps open in windows of the desktop (the default); off: each opens as an app of its own, full screen. */
     var windowedApps by mutableStateOf(true)
+    /** The look of Pulse's apps in those windows: "desktop" (the launcher's look, the default) or "own" (the look each app keeps). */
+    var windowLook by mutableStateOf("desktop")
     /** The free places (dp, "x,y") of the icons while [snapIcons] is off. */
     var iconFree by mutableStateOf<Map<String, String>>(emptyMap())
 
@@ -317,6 +319,7 @@ object LauncherPrefs {
         taskbarAutoHide = p.getProperty("taskbarAutoHide") == "true"
         iconSpace = p.getProperty("iconSpace2")?.toIntOrNull()?.coerceIn(60, 160) ?: 110
         windowedApps = p.getProperty("windowedApps") != "false"
+        windowLook = p.getProperty("windowLook") ?: "desktop"
         names = p.stringPropertyNames().filter { it.startsWith("lname.") }.associate { it.removePrefix("lname.") to p.getProperty(it) }
         iconFree = p.stringPropertyNames().filter { it.startsWith("ifree.") }.associate { it.removePrefix("ifree.") to p.getProperty(it) }
         gestureLock = p.getProperty("gestureLock") == "true"; swipeDownShade = p.getProperty("swipeDownShade") == "true"; swipeUpApps = p.getProperty("swipeUpApps") == "true"
@@ -381,6 +384,7 @@ object LauncherPrefs {
         p.setProperty("taskbarAutoHide", taskbarAutoHide.toString())
         p.setProperty("iconSpace2", iconSpace.toString())
         p.setProperty("windowedApps", windowedApps.toString())
+        p.setProperty("windowLook", windowLook)
         names.forEach { (id, v) -> p.setProperty("lname.$id", v) }
         iconFree.forEach { (id, v) -> p.setProperty("ifree.$id", v) }
         usage.forEach { (pkg, t) -> p.setProperty(USE + pkg, t.toString()) }

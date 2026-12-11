@@ -156,6 +156,7 @@ private fun LauncherSettingsPages(back: () -> Unit, fromLauncher: Boolean, start
             }
         }
         if (cat == "look") Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            ValueRow("palette", tr("Look", "Görünüm"), tr(cur.nameEn, cur.nameTr)) { pickLook = true }
             // the same stock pictures as Pulse's settings for this look; the choice is kept in the launcher
             val walls = wallsFor(cur.id)
             ValueRow("image", tr("Wallpaper", "Duvar kağıdı"), if (walls.isEmpty()) "-" else "${(LauncherPrefs.wallIndex(cur.id) + 1).coerceAtMost(walls.size)}/${walls.size}") {
@@ -329,6 +330,11 @@ private fun LauncherSettingsPages(back: () -> Unit, fromLauncher: Boolean, start
             }
             SwitchLine("notes", tr("Names under the icons", "Simgelerin altında adlar"), LauncherPrefs.labels) { LauncherPrefs.labels = it; save() }
             SwitchLine("window", tr("Open apps in windows on the Windows desktops (off: each app opens by itself)", "Windows masaüstlerinde uygulamalar pencerede açılır (kapalı: her biri kendi başına açılır)"), LauncherPrefs.windowedApps) { LauncherPrefs.windowedApps = it; save() }
+            // the look inside those windows: the desktop's own (default) or the look each app keeps in its own settings
+            if (LauncherPrefs.windowedApps) ValueRow("palette", tr("Look of apps in windows", "Penceredeki uygulamaların görünümü"),
+                if (LauncherPrefs.windowLook == "own") tr("Each app's own", "Her uygulamanın kendi") else tr("The desktop's", "Masaüstününki")) {
+                LauncherPrefs.windowLook = if (LauncherPrefs.windowLook == "own") "desktop" else "own"; save()
+            }
             SwitchLine("pin", tr("Shortcut arrow on app icons", "Uygulama simgelerinde kısayol oku"), LauncherPrefs.shortcutArrows) { LauncherPrefs.shortcutArrows = it; save() }
             SwitchLine("grid", tr("Desktop icons on a grid (off: place them anywhere)", "Masaüstü simgeleri ızgarada (kapalı: istediğin yere koy)"), LauncherPrefs.snapIcons) { LauncherPrefs.snapIcons = it; save() }
             SwitchLine("scale", tr("Gadgets on the grid (off: place and size them freely)", "Gadget'lar ızgarada (kapalı: serbest yerleştir ve boyutlandır)"), LauncherPrefs.snapWidgets) { LauncherPrefs.snapWidgets = it; save() }
@@ -489,6 +495,7 @@ private fun LauncherSettingsPages(back: () -> Unit, fromLauncher: Boolean, start
                 android.widget.Toast.makeText(ctx, if (LauncherPrefs.importSettings(ctx)) tr("Settings loaded", "Ayarlar yüklendi") else tr("No file found in Download", "Download'da dosya yok"), android.widget.Toast.LENGTH_SHORT).show()
             }
             ValueRow("restore", tr("Reset launcher", "Ana ekranı sıfırla"), "") { askReset = true }
+            ValueRow("palette", tr("Look", "Görünüm"), tr(cur.nameEn, cur.nameTr)) { pickLook = true }
         }
     }
     if (pickLook) LauncherLookDialog(openHome = !fromLauncher && LocalDesktopWin.current == null) { pickLook = false }

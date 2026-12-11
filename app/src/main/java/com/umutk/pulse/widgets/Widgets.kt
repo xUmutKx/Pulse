@@ -96,7 +96,7 @@ object WidgetData {
     /** Called on every sample; writes and refreshes the widgets at most every 5 s. */
     fun save(c: Context, s: Snap) {
         val now = System.currentTimeMillis()
-        runCatching { com.umutk.pulse.features.BatteryLog.sample(c, s.charging) }
+        runCatching { com.umutk.pulse.features.BatteryLog.sample(c, s.charging); com.umutk.pulse.features.BatteryLog.rateSample(c, s.batPct, s.charging) }
         // the widgets are redrawn every 15 s while the screen is on, every 2 minutes while it is off (a redraw wakes the launcher too)
         val on = runCatching { (c.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isInteractive }.getOrDefault(true)
         if (now - lastSaved < (if (on) 15_000 else 120_000)) return

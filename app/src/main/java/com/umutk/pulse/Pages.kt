@@ -486,7 +486,16 @@ fun SettingsPage() {
                 if (T.id == "win11") {
                     com.umutk.pulse.extras.ui.FlatSection(tr("Window material", "Pencere malzemesi")) {
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Effects.list.forEach { (id, n) -> MaterialPreview(id, n, Look.effect == id) { Cfg.setEffect(ctx, id) } }
+                            val onLauncher = com.umutk.pulse.features.Backdrop.mode == "launcher"
+                            Effects.list.forEach { (id, n) -> MaterialPreview(id, n, Look.effect == id && !onLauncher) {
+                                Cfg.setEffect(ctx, id)
+                                if (onLauncher) Thread { com.umutk.pulse.features.Backdrop.set(ctx.applicationContext, if (Opt.frosted) "phone" else "off") }.start()
+                            } }
+                            // the Pulse Launcher's Windows 11 desktop, blurred as the launcher shows it, behind Pulse
+                            MaterialPreview("launcher", tr("Launcher", "Başlatıcı"), onLauncher) {
+                                if (Look.effect == "none") Cfg.setEffect(ctx, "frosted")
+                                Thread { com.umutk.pulse.features.Backdrop.set(ctx.applicationContext, "launcher") }.start()
+                            }
                         }
                         if (Look.effect == "blur") {
                             Text(tr("Blur amount", "Bulanıklık"), color = T.sub, fontSize = 12.sp)
@@ -501,10 +510,6 @@ fun SettingsPage() {
                                 if (Look.effect == "none") Cfg.setEffect(ctx, "frosted")
                                 if (com.umutk.pulse.features.Backdrop.mode == "off") Thread { com.umutk.pulse.features.Backdrop.set(ctx.applicationContext, "phone") }.start()
                             }
-                        }
-                        // the Pulse Launcher's Windows 11 glass: its desktop picture and blur behind Pulse
-                        PSwitchRowW11(tr("Launcher glass (Windows 11)", "Başlatıcı camı (Windows 11)"), com.umutk.pulse.features.Backdrop.mode == "launcher") { on ->
-                            Thread { com.umutk.pulse.features.Backdrop.set(ctx.applicationContext, if (on) "launcher" else "off") }.start()
                         }
                         PSwitchRowW11(tr("Follow the wallpaper", "Duvar kağıdına uy"), com.umutk.pulse.features.Backdrop.mode == "phone") { on ->
                             Thread { com.umutk.pulse.features.Backdrop.set(ctx.applicationContext, if (on) "phone" else "off") }.start()
@@ -765,12 +770,13 @@ private fun MaterialPreview(id: String, label: String, selected: Boolean, onClic
         "micaAlt" -> Color(0xFF1E1E1E).copy(alpha = .7f)
         "acrylic" -> Color(0xFFFFFFFF).copy(alpha = .12f)
         "frosted" -> Color(0xFF000000).copy(alpha = .48f)
+        "launcher" -> Color(0xFF101828).copy(alpha = .45f)
         else -> Color(0xFFFFFFFF).copy(alpha = .06f)
     }
     val edge = if (id == "acrylic" || id == "tabbed") Color.White.copy(alpha = .55f) else T.line
     Column(Modifier.width(96.dp).clip(shape).clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.fillMaxWidth().height(64.dp).clip(shape)
-            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF3C6FA8), Color(0xFFB0532F), Color(0xFF5B2A7A))))
+            .background(androidx.compose.ui.graphics.Brush.linearGradient(if (id == "launcher") listOf(Color(0xFF0A1E6E), Color(0xFF2F6BFF), Color(0xFF7FB2FF)) else listOf(Color(0xFF3C6FA8), Color(0xFFB0532F), Color(0xFF5B2A7A))))
             .border(if (selected) 2.dp else 1.dp, if (selected) Look.accent else T.line, shape),
             contentAlignment = Alignment.Center) {
             Box(Modifier.fillMaxWidth(.78f).height(40.dp).clip(RoundedCornerShape(8.dp)).background(panel)

@@ -50,7 +50,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /** The battery right now, read from the sticky broadcast and BatteryManager. */
-internal class BatNow(val pct: Int, val charging: Boolean, val full: Boolean, val ma: Int, val volts: Float, val tempC: Float, val capMah: Int, val toFullMs: Long, val plug: String)
+internal class BatNow(val pct: Int, val charging: Boolean, val full: Boolean, val ma: Int, val volts: Float, val tempC: Float, val capMah: Int, val toFullMs: Long, val plug: String, val avgMa: Int = 0)
 
 internal fun batNow(c: Context): BatNow {
     val bi = c.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
@@ -68,8 +68,12 @@ internal fun batNow(c: Context): BatNow {
     val plug = when (bi?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)) {
         BatteryManager.BATTERY_PLUGGED_AC -> "AC"; BatteryManager.BATTERY_PLUGGED_USB -> "USB"; BatteryManager.BATTERY_PLUGGED_WIRELESS -> tr("Wireless", "Kablosuz"); else -> ""
     }
-    return BatNow(pct, st == BatteryManager.BATTERY_STATUS_CHARGING, st == BatteryManager.BATTERY_STATUS_FULL, ma,
-        (bi?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0) ?: 0) / 1000f, (bi?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) ?: 0) / 10f, cap, remain, plug)
+    val charging = st == BatteryManager.BATTERY_STATUS_CHARGING
+    // every reading teaches the time-left model and the measured capacity
+    runCatching { BatteryLog.rateSample(c, pct, charging); BatteryLog.sample(c, charging) }
+    val avg = (bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_AVERAGE) ?: 0).let { if (kotlin.math.abs(it) > 20000) it / 1000 else it }
+    return BatNow(pct, charging, st == BatteryManager.BATTERY_STATUS_FULL, ma,
+        (bi?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0) ?: 0) / 1000f, (bi?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) ?: 0) / 10f, cap, remain, plug, avg)
 }
 
 private fun levelColor(p: Int): Color = when {
@@ -108,9 +112,17 @@ fun BatteryRingCard() {
             }
         }
         val power = kotlin.math.abs(now.ma) * now.volts / 1000f
+        // the learnt rate first (steady); before it has learnt anything: the phone's own time to full, else the average current (not the current of the moment)
+        val learnt = remember(now.pct, now.charging) { BatteryLog.minutesLeft(ctx, now.pct, now.charging) }
+        // the fallback figure is smoothed too, so it does not jump with every reading
+        var smooth by remember { mutableStateOf(0f) }
+        val inst = if (!now.charging && now.capMah > 0) (if (now.avgMa != 0) now.avgMa else now.ma).let { a -> if (a != 0) now.capMah * now.pct / 100f / kotlin.math.abs(a) * 60f else 0f } else 0f
+        LaunchedEffect(now) { if (inst > 0f) smooth = if (smooth <= 0f) inst else smooth * .9f + inst * .1f }
         val est = when {
+            now.charging && learnt > 0 -> tr("Full in ≈ ", "Dolmasına ≈ ") + hm(learnt * 60_000L)
             now.charging && now.toFullMs > 0 -> tr("Full in ", "Dolmasına ") + hm(now.toFullMs)
-            !now.charging && now.ma != 0 && now.capMah > 0 -> tr("Left ≈ ", "Kalan ≈ ") + hm((now.capMah * now.pct / 100f / kotlin.math.abs(now.ma) * 3_600_000).toLong())
+            !now.charging && learnt > 0 -> tr("Left ≈ ", "Kalan ≈ ") + hm(learnt * 60_000L)
+            !now.charging && smooth > 0f -> tr("Left ≈ ", "Kalan ≈ ") + hm((smooth * 60_000L).toLong())
             else -> ""
         }
         if (est.isNotEmpty()) Text(est, color = col, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.CenterHorizontally))
@@ -183,6 +195,13 @@ fun BatteryAppsCard() {
     var data by remember { mutableStateOf<Pair<List<AppDrain>, Boolean>?>(null) }
     var tick by remember { mutableIntStateOf(0) }
     LaunchedEffect(tick) { data = withContext(Dispatchers.IO) { runCatching { appDrain(ctx) }.getOrDefault(emptyList<AppDrain>() to false) } }
+    // back from the usage access page (or any return to Pulse): read again, so the list is there at once once access is given
+    val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(owner) {
+        var first = true
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, ev -> if (ev == androidx.lifecycle.Lifecycle.Event.ON_RESUME) { if (first) first = false else tick++ } }
+        owner.lifecycle.addObserver(obs); onDispose { owner.lifecycle.removeObserver(obs) }
+    }
     var all by remember { mutableStateOf(false) }
     PCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
