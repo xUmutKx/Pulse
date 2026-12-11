@@ -116,11 +116,6 @@ fun RowScope.RingKey(th: KbTheme, st: KbState, act: KbActions, digit: String, le
                 }
             },
     ) {
-        val ring = th.sub.copy(alpha = .25f)
-        Canvas(Modifier.fillMaxSize()) {
-            val r = minOf(size.width, size.height) * .36f
-            drawCircle(ring, r, center, style = Stroke(1.dp.toPx()))
-        }
         Text(digit, color = th.text, fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.align(BiasAlignment(0f, 0f)))
         letters.take(8).forEachIndexed { i, ch ->
             val a = Math.toRadians(sl[i] * 45.0)

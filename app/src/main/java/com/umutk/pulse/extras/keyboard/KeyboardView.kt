@@ -1320,10 +1320,12 @@ private fun KeysPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
     if (st.page == 0 && KeyboardPrefs.ringPad) {
         // the ring keypad: each digit's letters around it, a swipe towards one types it
         RingPad.rows(lang.code).forEach { r -> Row(Modifier.fillMaxWidth()) { r.forEach { (dg, ls) -> RingKey(th, st, act, dg, ls, keyH) } } }
+        // the space sits beside 0 in the pad's last row (thin), so the bottom row stays low and short
         Row(Modifier.fillMaxWidth()) {
-            Key(th, st, act, KbKey("", KeyKind.SHIFT, n1 / 3f), keyH)
-            RingKey(th, st, act, "0", RingPad.ZERO, keyH, n1 / 3f)
-            Key(th, st, act, KbKey("", KeyKind.DELETE, n1 / 3f), keyH)
+            Key(th, st, act, KbKey("", KeyKind.SHIFT, n1 / 4f), keyH)
+            RingKey(th, st, act, "0", RingPad.ZERO, keyH, n1 / 4f)
+            Key(th, st, act, KbKey("", KeyKind.SPACE, n1 / 4f), keyH)
+            Key(th, st, act, KbKey("", KeyKind.DELETE, n1 / 4f), keyH)
         }
     } else if (st.page == 0 && KeyboardPrefs.multiTap) {
         // the phone keypad: three keys a row, the same key again gives the next letter on it
@@ -1375,7 +1377,8 @@ private fun KeysPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
     // the optional compact bottom row: lower keys and a Shift key at the left
     val low = KeyboardPrefs.bottomShift
     // sideways the space row is a tenth lower
-    val bh = (if (low) keyH * .8f else keyH) * (if (land && androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp < 600) .9f else 1f)
+    val ring = st.page == 0 && KeyboardPrefs.ringPad
+    val bh = (if (low) keyH * .8f else keyH) * (if (land && androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp < 600) .9f else 1f) * (if (ring) .72f else 1f)
     Box {
     if (th.samsung) Row(Modifier.fillMaxWidth()) {
         // the Samsung bottom row: !#1, comma, the space bar with the language's name, period, the action key (the emoji live in the toolbar)
@@ -1404,7 +1407,7 @@ private fun KeysPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
         // the key beside ?123: the three-dot menu, the emoji panel, or nothing (the emoji stay under a long press on the comma)
         if (KeyboardPrefs.bottomKey != "none" && st.page == 0) Key(th, st, act, KbKey("", if (KeyboardPrefs.bottomKey == "emoji") KeyKind.EMOJI else KeyKind.MENU, 1f), bh)
         Key(th, st, act, KbKey(",", KeyKind.COMMA, 1f - KeyboardPrefs.commaShrink / 100f, if (KeyboardPrefs.bottomKey == "emoji") KeyboardLayouts.popupComma else listOf("😀") + KeyboardLayouts.popupComma), bh)
-        Key(th, st, act, KbKey(if (KeyboardPrefs.spaceLabel) lang.name else "", KeyKind.SPACE, if (low) 4.25f else 4.3f), bh)
+        Key(th, st, act, KbKey(if (KeyboardPrefs.spaceLabel && !ring) lang.name else "", KeyKind.SPACE, if (ring) 2.2f else if (low) 4.25f else 4.3f), bh)
         Key(th, st, act, KbKey(".", KeyKind.PERIOD, 1f, KeyboardLayouts.popupPeriod), bh)
         Key(th, st, act, KbKey("", KeyKind.ENTER, 1.5f), bh)
     }
@@ -1685,6 +1688,9 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                     var curY = d.position.y
                     // the long press and the repeats fall due at a fixed time: the finger's small moves must not push them back
                     var due = android.os.SystemClock.uptimeMillis() + longMs
+                    // the number pad's 7, 8 and 9 move the cursor: 7 slid left goes left, 9 slid right goes right, 8 slid up or down goes up or down; held out there it repeats
+                    var arrowCode = 0
+                    val arrowKey = key.kind == KeyKind.CHAR && (st.numpad || st.forceLayout == "numpad") && key.label in setOf("7", "8", "9")
                     var glide = false
                     val seq = StringBuilder()
                     val startRoot = Offset(rect.left + d.position.x, rect.top + d.position.y)
@@ -1704,6 +1710,7 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                         if (ev == null) {
                             // the long press (or the next repeat of the delete key)
                             val now = android.os.SystemClock.uptimeMillis()
+                            if (arrowCode != 0) { a.arrow(arrowCode); view.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK); due = now + 70L; continue }
                             when (key.kind) {
                                 KeyKind.DELETE -> {
                                     // held long enough: a whole word per repeat instead of a letter, with a tick under the finger each time
@@ -1748,6 +1755,19 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                         curX = c.position.x
                         curY = c.position.y
                         curRoot = Offset(rect.left + c.position.x, rect.top + c.position.y)
+                        if (arrowKey) {
+                            val dv = curRoot - startRoot
+                            val far = 22.dp.toPx()
+                            val code = when (key.label) {
+                                "7" -> if (dv.x < -far) 21 else 0
+                                "9" -> if (dv.x > far) 22 else 0
+                                else -> if (dv.y < -far) 19 else if (dv.y > far) 20 else 0
+                            }
+                            if (code != 0 && arrowCode == 0) { long = true; held = true; st.preview = null; a.arrow(code); a.feedback(); due = android.os.SystemClock.uptimeMillis() + 380L }
+                            else if (code == 0 && arrowCode != 0) due = Long.MAX_VALUE / 2
+                            arrowCode = code
+                            if ((arrowCode != 0 || long) && c.pressed) continue
+                        }
                         // the finger moved away before the hold fired (a swipe down to close the keyboard, most of all on the number row and the number pad):
                         // it is not a long press, so the hold never fires for it
                         if (!long && key.kind != KeyKind.DELETE && key.kind != KeyKind.SPACE && (curRoot - startRoot).y > 26.dp.toPx()) due = Long.MAX_VALUE / 2
@@ -2900,17 +2920,28 @@ private fun ResizePanel(th: KbTheme, st: KbState, keyH: androidx.compose.ui.unit
     var h by remember(land) { mutableFloatStateOf(KeyboardPrefs.heightAt(land).toFloat()) }
     var b by remember { mutableFloatStateOf(KeyboardPrefs.bottomPad.toFloat()) }
     var sd by remember(land) { mutableFloatStateOf(KeyboardPrefs.sideAt(land).toFloat()) }
-    fun side(v: Float) { sd = v.coerceIn(0f, if (land) 200f else 400f); if (land) KeyboardPrefs.landSidePad = sd.roundToInt() else KeyboardPrefs.sidePad = sd.roundToInt() }
+    // the drag only moves a light preview of the keys (scaled on the GPU); the keyboard's real size is set once, when the finger lifts:
+    // every pixel of a drag used to resize the whole keyboard window and lay all the keys out again, and it stuttered
+    val h0 = KeyboardPrefs.heightAt(land).toFloat()
+    val sd0 = KeyboardPrefs.sideAt(land).toFloat()
+    fun side(v: Float) { sd = v.coerceIn(0f, if (land) 200f else 400f) }
+    fun commit() { if (land) { KeyboardPrefs.landHeightPct = h.roundToInt(); KeyboardPrefs.landSidePad = sd.roundToInt() } else { KeyboardPrefs.heightPct = h.roundToInt(); KeyboardPrefs.sidePad = sd.roundToInt() }; KeyboardPrefs.bottomPad = b.roundToInt() }
     val bar = Modifier.clip(RoundedCornerShape(3.dp)).background(th.accent)
     Box(Modifier.fillMaxWidth().border(2.dp, th.accent, RoundedCornerShape(6.dp))) {
-        Column { KeysPanel(th, st, NoKbActions, keyH) }
+        Column(Modifier.graphicsLayer {
+            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f, 1f)
+            scaleY = h / h0.coerceAtLeast(1f)
+            val full = size.width.coerceAtLeast(1f)
+            scaleX = ((full - (sd - sd0) * 2f * dens) / full).coerceIn(.3f, 1.5f)
+            translationY = -(b - KeyboardPrefs.bottomPad) * dens
+        }) { KeysPanel(th, st, NoKbActions, keyH) }
         // the handles sit inside the keys' own size (the window around the keyboard is taller: nothing here may grow to it)
         Box(Modifier.matchParentSize()) {
-        Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(30.dp).pointerInput(land) { detectVerticalDragGestures { _, dy -> h = (h - dy / dens / 2.2f).coerceIn(70f, 250f); if (land) KeyboardPrefs.landHeightPct = h.roundToInt() else KeyboardPrefs.heightPct = h.roundToInt() } }, contentAlignment = Alignment.Center) { Box(bar.width(56.dp).height(5.dp)) }
-        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(30.dp).pointerInput(Unit) { detectVerticalDragGestures { _, dy -> b = (b - dy / dens).coerceIn(0f, 60f); KeyboardPrefs.bottomPad = b.roundToInt() } }, contentAlignment = Alignment.Center) { Box(bar.width(56.dp).height(5.dp)) }
-        Box(Modifier.align(Alignment.CenterStart).fillMaxHeight().width(28.dp).pointerInput(land) { detectHorizontalDragGestures { _, dx -> side(sd + dx / dens) } }, contentAlignment = Alignment.Center) { Box(bar.width(5.dp).height(56.dp)) }
-        Box(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(28.dp).pointerInput(land) { detectHorizontalDragGestures { _, dx -> side(sd - dx / dens) } }, contentAlignment = Alignment.Center) { Box(bar.width(5.dp).height(56.dp)) }
-        Box(Modifier.align(Alignment.Center).clip(RoundedCornerShape(24.dp)).background(th.accent).clickable { KeyboardPrefs.save(ctx); st.panel = "keys" }.padding(horizontal = 26.dp, vertical = 12.dp)) {
+        Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(30.dp).pointerInput(land) { detectVerticalDragGestures(onDragEnd = { commit() }, onDragCancel = { commit() }) { _, dy -> h = (h - dy / dens / 2.2f).coerceIn(70f, 250f) } }, contentAlignment = Alignment.Center) { Box(bar.width(56.dp).height(5.dp)) }
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(30.dp).pointerInput(Unit) { detectVerticalDragGestures(onDragEnd = { commit() }, onDragCancel = { commit() }) { _, dy -> b = (b - dy / dens).coerceIn(0f, 60f) } }, contentAlignment = Alignment.Center) { Box(bar.width(56.dp).height(5.dp)) }
+        Box(Modifier.align(Alignment.CenterStart).fillMaxHeight().width(28.dp).pointerInput(land) { detectHorizontalDragGestures(onDragEnd = { commit() }, onDragCancel = { commit() }) { _, dx -> side(sd + dx / dens) } }, contentAlignment = Alignment.Center) { Box(bar.width(5.dp).height(56.dp)) }
+        Box(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(28.dp).pointerInput(land) { detectHorizontalDragGestures(onDragEnd = { commit() }, onDragCancel = { commit() }) { _, dx -> side(sd - dx / dens) } }, contentAlignment = Alignment.Center) { Box(bar.width(5.dp).height(56.dp)) }
+        Box(Modifier.align(Alignment.Center).clip(RoundedCornerShape(24.dp)).background(th.accent).clickable { commit(); KeyboardPrefs.save(ctx); st.panel = "keys" }.padding(horizontal = 26.dp, vertical = 12.dp)) {
             Icon(kbIcon(th, "Check"), null, tint = th.onAccent, modifier = Modifier.size(24.dp))
         }
         }
