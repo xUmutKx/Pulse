@@ -59,6 +59,11 @@ class FilesActivity : MainActivity() {
         FilesLook.load(this)
         if (FilesLook.theme == "win11") setTheme(R.style.Theme_Pulse_Files_Glass)
         super.onCreate(savedInstanceState)
+        // sideways on a phone the strip beside the camera stayed black and empty: the page now runs under the cutout edge too
+        if (android.os.Build.VERSION.SDK_INT >= 28) window.attributes = window.attributes.apply {
+            layoutInDisplayCutoutMode = if (android.os.Build.VERSION.SDK_INT >= 30) android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                else android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        }
         // the folder sizes measured while Files was closed are read in, and the root is measured again in the background
         runCatching { com.umutk.pulse.features.ExDirSizes.warm(this) }
     }

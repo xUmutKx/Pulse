@@ -316,6 +316,11 @@ private fun FilesPageInner() {
         } else {
         // Material / AMOLED in the dark: the page is pure black (#000000), never a dark grey
         val pageBg = if (wl.material && wl.dark) Color.Black else wl.bg
+        // sideways (a phone on its side) the bar floats: one round button at the bottom right, a small bar when opened, so the list keeps the whole height
+        val navFloat = standalone && androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE &&
+            com.umutk.pulse.files.home.FilesNavPrefs.floating(ctx)
+        androidx.compose.runtime.SideEffect { com.umutk.pulse.files.home.FilesNavPrefs.floatingNow = navFloat }
+        Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().then(if (standalone && glassId) Modifier.background(wl.bg.copy(alpha = wl.glassA)) else if (standalone || picker != null) Modifier.background(pageBg) else Modifier)) {
             com.umutk.pulse.StorageAccessCard()
             Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -347,9 +352,11 @@ private fun FilesPageInner() {
                 }
                 }
             }
-            if (standalone) {
+            if (standalone && !navFloat) {
                 com.umutk.pulse.files.home.FilesNavBar(tab, { tab = it }) { tab = "share" }
             }
+        }
+        if (navFloat) com.umutk.pulse.files.home.FilesFloatingNav(tab, { tab = it }, { tab = "share" }, Modifier.align(Alignment.BottomEnd))
         }
         }
         }
@@ -3197,7 +3204,7 @@ private fun androidx.compose.foundation.layout.BoxScope.ExMiniPlayer() {
 private fun androidx.compose.foundation.layout.BoxScope.ExPasteFab(count: Int, move: Boolean, onPaste: () -> Unit, onClear: () -> Unit) {
     val win = Opt.authentic && LocalWindowLook.current.id in com.umutk.pulse.winButtonLooks
     val shape = RoundedCornerShape(if (win) (if (LocalWindowLook.current.id == "win95") 0.dp else 4.dp) else 14.dp)
-    Box(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 24.dp, bottom = 16.dp + 56.dp + 12.dp)) {
+    Box(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 24.dp, bottom = 16.dp + 56.dp + 12.dp + (if (com.umutk.pulse.files.home.FilesNavPrefs.floatingNow) 60.dp else 0.dp))) {
         Box(Modifier.size(44.dp).shadow(4.dp, shape).clip(shape).background(T.panel).border(1.dp, Look.accent, shape).combinedClickable(onClick = onPaste, onLongClick = onClear), contentAlignment = Alignment.Center) {
             Icon(Icons.Outlined.ContentPaste, null, Modifier.size(22.dp), Look.accent)
         }
@@ -3255,7 +3262,7 @@ private fun androidx.compose.foundation.layout.BoxScope.ExNewFab(pick: (String) 
     val go: (String) -> Unit = { open = false; pick(it) }
     if (open && !win) Box(Modifier.fillMaxSize().clickable(indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) { open = false })
     // both children sit at the bottom-right of this box, so the speed dial grows upward from the button
-    Box(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp)) {
+    Box(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp).padding(bottom = if (com.umutk.pulse.files.home.FilesNavPrefs.floatingNow) 60.dp else 0.dp)) {
         if (open && !win) Column(Modifier.align(Alignment.BottomEnd).padding(bottom = 68.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             listOf("txt" to Icons.Outlined.NoteAdd, "folder" to Icons.Outlined.CreateNewFolder).forEach { (k, ic) ->
                 Row(Modifier.clip(RoundedCornerShape(28.dp)).background(T.panel).clickable { go(k) }.padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {

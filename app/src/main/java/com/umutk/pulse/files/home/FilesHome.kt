@@ -36,6 +36,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -413,7 +415,66 @@ object FilesNavPrefs {
         val s = com.umutk.pulse.filesPrefs(c).getString(KEY, null) ?: return listOf("home", "files", "share", "search", "more")
         return s.split(',').filter { it.isNotBlank() }.let { if ("more" in it) it else it + "more" }
     }
-    fun set(c: Context, l: List<String>) { com.umutk.pulse.filesPrefs(c).edit().putString(KEY, (l.filter { it != "more" } + "more").joinToString(",")).apply(); rev++ }
+    fun set(c: Context, l: List<String>) { com.umutk.pulse.filesPrefs(c).edit().putString(KEY, l.distinct().let { if ("more" in it) it else it + "more" }.joinToString(",")).apply(); rev++ }
+    /** Moves a chosen tab one place earlier (-1) or later (+1) in the bar. */
+    fun move(c: Context, id: String, d: Int) {
+        val l = tabs(c).toMutableList(); val i = l.indexOf(id); val j = i + d
+        if (i < 0 || j !in l.indices) return
+        l[i] = l[j]; l[j] = id; set(c, l)
+    }
+    /** True while the floating bar's button sits at the bottom right: the explorer's own round buttons move up above it. */
+    var floatingNow by mutableStateOf(false)
+    private const val FLOAT = "files_nav_float"
+    /** Sideways the bar floats: folded into one round button at the bottom right, a small floating bar when opened (on by default). */
+    fun floating(c: Context): Boolean { rev; return com.umutk.pulse.filesPrefs(c).getBoolean(FLOAT, true) }
+    fun setFloating(c: Context, on: Boolean) { com.umutk.pulse.filesPrefs(c).edit().putBoolean(FLOAT, on).apply(); rev++ }
+}
+
+/** What a bottom-bar tab does when pressed (the docked bar and the floating one). */
+internal fun filesNavGo(id: String, target: String, tab: String, onTab: (String) -> Unit, onShare: () -> Unit) {
+    when (id) {
+        "more" -> onTab("more")
+        "share" -> onShare()
+        "search" -> { FilesHomeNav.openFsPage = true; onTab("files") }
+        "recent" -> { FilesHomeNav.openRecent = true; onTab("files") }
+        "files" -> if (tab == "files") FilesHomeNav.toRoot = true else onTab(target)
+        else -> onTab(target)
+    }
+}
+
+internal fun filesNavOn(id: String, target: String, tab: String) = (tab == target && id != "recent") || (id == "more" && tab in setOf("more", "tree", "types", "cache"))
+
+/** Sideways: the bar is one round button at the bottom right; opened, a small floating bar of icons beside it that never covers the list for long. */
+@Composable
+fun FilesFloatingNav(tab: String, onTab: (String) -> Unit, onShare: () -> Unit, modifier: Modifier = Modifier) {
+    val ctx = LocalContext.current
+    val mat = T.material
+    var open by remember { mutableStateOf(false) }
+    val chosen = FilesNavPrefs.tabs(ctx)
+    val items = FilesNavPrefs.all().filter { it.first in chosen }.sortedBy { chosen.indexOf(it.first) }
+    val bg = if (filesSeeThrough()) T.panel.copy(alpha = .78f) else if (mat && T.dark) Color(0xFF1C1C1E) else T.panel
+    val fg = if (mat && T.dark) Color(0xFFBDBDC2) else T.sub
+    val shape = RoundedCornerShape(if (mat) 24.dp else if (T.id == "win11") 8.dp else 0.dp)
+    fun Modifier.card() = this.then(if (mat) Modifier.shadow(6.dp, shape) else Modifier).clip(shape).background(bg).then(if (mat) Modifier else Modifier.frame(T))
+    val cur = items.firstOrNull { filesNavOn(it.first, it.third, tab) }
+    Row(modifier.navigationBarsPadding().padding(end = 14.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.animation.AnimatedVisibility(open,
+            enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandHorizontally(expandFrom = Alignment.End),
+            exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkHorizontally(shrinkTowards = Alignment.End)) {
+            Row(Modifier.padding(end = 8.dp).card().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                items.forEach { (id, il, target) ->
+                    val on = filesNavOn(id, target, tab)
+                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(if (mat) 20.dp else 0.dp)).background(if (on) T.accent.copy(alpha = .2f) else Color.Transparent)
+                        .clickable { open = false; filesNavGo(id, target, tab, onTab, onShare) }, contentAlignment = Alignment.Center) {
+                        PIcon(il.first, if (on) T.accent else fg, 22.dp)
+                    }
+                }
+            }
+        }
+        Box(Modifier.size(48.dp).card().clickable { open = !open }, contentAlignment = Alignment.Center) {
+            PIcon(if (open) "close" else cur?.second?.first ?: "gridView", if (open) fg else T.accent, 22.dp)
+        }
+    }
 }
 
 /** Settings row: a check list of the bottom-bar tabs. */
@@ -432,13 +493,25 @@ fun FilesNavSettingsRow() {
     }
     if (open) com.umutk.pulse.WinAlert(onDismissRequest = { open = false }, title = { Text(tr("Bottom bar", "Alt çubuk")) }, text = {
         Column {
-            FilesNavPrefs.all().forEach { (id, il, _) ->
+            // the chosen tabs first, in their bar order (arrows move them), then the ones that are off
+            val all = FilesNavPrefs.all()
+            (all.filter { it.first in cur }.sortedBy { cur.indexOf(it.first) } + all.filter { it.first !in cur }).forEach { (id, il, _) ->
                 val on = id in cur
-                Row(Modifier.fillMaxWidth().clickable(enabled = id != "more") { FilesNavPrefs.set(ctx, if (on) cur - id else cur + id) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    com.umutk.pulse.PCheck(on, { FilesNavPrefs.set(ctx, if (on) cur - id else cur + id) })
+                val i = cur.indexOf(id)
+                Row(Modifier.fillMaxWidth().clickable(enabled = id != "more") { FilesNavPrefs.set(ctx, if (on) cur - id else cur + id) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    com.umutk.pulse.PCheck(on, { if (id != "more") FilesNavPrefs.set(ctx, if (on) cur - id else cur + id) })
                     PIcon(il.first, T.text, 20.dp, Modifier.padding(horizontal = 10.dp))
-                    Text(il.second, color = T.text, fontSize = 15.sp)
+                    Text(il.second, color = T.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                    if (on) {
+                        Box(Modifier.size(36.dp).clickable(enabled = i > 0) { FilesNavPrefs.move(ctx, id, -1) }, contentAlignment = Alignment.Center) { PIcon("up", if (i > 0) T.text else T.sub.copy(alpha = .35f), 18.dp) }
+                        Box(Modifier.size(36.dp).clickable(enabled = i < cur.size - 1) { FilesNavPrefs.move(ctx, id, 1) }, contentAlignment = Alignment.Center) { PIcon("down", if (i < cur.size - 1) T.text else T.sub.copy(alpha = .35f), 18.dp) }
+                    }
                 }
+            }
+            Row(Modifier.fillMaxWidth().clickable { FilesNavPrefs.setFloating(ctx, !FilesNavPrefs.floating(ctx)) }.padding(top = 10.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                PIcon("phone", T.text, 20.dp, Modifier.padding(end = 10.dp).graphicsLayer { rotationZ = 90f })
+                Text(tr("Floating when sideways", "Yatayda yüzen"), color = T.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                com.umutk.pulse.PSwitch(FilesNavPrefs.floating(ctx), { FilesNavPrefs.setFloating(ctx, it) })
             }
         }
     }, confirmButton = { androidx.compose.material3.TextButton({ open = false }) { Text(tr("Close", "Kapat")) } })
@@ -458,17 +531,8 @@ fun FilesNavBar(tab: String, onTab: (String) -> Unit, onShare: () -> Unit) {
     val items = FilesNavPrefs.all().filter { it.first in chosen }.sortedBy { chosen.indexOf(it.first) }
     Row(Modifier.fillMaxWidth().background(bg).then(if (mat) Modifier else Modifier.frame(T)).navigationBarsPadding().padding(vertical = 8.dp)) {
         items.forEach { (id, iconLabel, target) ->
-            val on = (tab == target && id != "recent") || (id == "more" && tab in setOf("more", "tree", "types", "cache"))
-            Column(Modifier.weight(1f).clickable {
-                when (id) {
-                    "more" -> onTab("more")
-                    "share" -> onShare()
-                    "search" -> { FilesHomeNav.openFsPage = true; onTab("files") }
-                    "recent" -> { FilesHomeNav.openRecent = true; onTab("files") }
-                    "files" -> if (tab == "files") FilesHomeNav.toRoot = true else onTab(target)
-                    else -> onTab(target)
-                }
-            }, horizontalAlignment = Alignment.CenterHorizontally) {
+            val on = filesNavOn(id, target, tab)
+            Column(Modifier.weight(1f).clickable { filesNavGo(id, target, tab, onTab, onShare) }, horizontalAlignment = Alignment.CenterHorizontally) {
                 Box {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         // the chosen tab: a soft accent pill on the black bar (Material / AMOLED), a flat square in the Windows looks; never a grey or tinted panel
