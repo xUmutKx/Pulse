@@ -449,7 +449,10 @@ private fun FilesRoot() = LookHost(transparent = FilesGlass.on) { th ->
     androidx.activity.compose.BackHandler { back() }
     // Windows 11: the picture chosen in Pulse's own backdrop setting is drawn behind the Files window (same as the Pulse app)
     val pic = if (th.id == "win11" && com.umutk.pulse.features.Backdrop.mode != "off") com.umutk.pulse.features.Backdrop.image else null
-    Surface(Modifier.fillMaxSize().displayCutoutPadding(), color = if (pic != null || FilesGlass.on) androidx.compose.ui.graphics.Color.Transparent else th.bg) {
+    // sideways the strip beside the camera is plain black (the page's colour, a blue one included, stops at the cut-out); the glass looks keep it see-through
+    val camStrip = pic == null && !FilesGlass.on &&
+        androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    Surface(Modifier.fillMaxSize().drawBehind { if (camStrip) drawRect(androidx.compose.ui.graphics.Color.Black) }.displayCutoutPadding(), color = if (pic != null || FilesGlass.on) androidx.compose.ui.graphics.Color.Transparent else th.bg) {
         if (pic != null) {
             com.umutk.pulse.features.BackdropLayer(pic, th.bg)
         }
