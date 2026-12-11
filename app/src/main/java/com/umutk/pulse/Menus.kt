@@ -15,6 +15,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.ViewSidebar
+import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.MovieFilter
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Terminal
@@ -171,6 +173,10 @@ object ToolPlace {
         Tool("buds", "Device manager", "Cihaz yöneticisi", "buds", true, "volume", Icons.Outlined.Headphones, "extra"),
         // the launcher's settings: its Extra apps row (Settings card and the ⋮ Apps group) left with the old "HomeLauncher" alias in 0.10.134 and is back, on by default
         Tool("launcher", "Launcher", "Ana ekran", "launcher", true, "apps", Icons.Outlined.Apps, "extra"),
+        // 3D map with navigation, saved areas and satellite (extras/maps)
+        Tool("maps", "Maps", "Haritalar", "maps", true, "location", Icons.Outlined.Map, "extra"),
+        // camera with night merge, HDR, RAW and Pro controls (extras/camera)
+        Tool("camera", "Camera", "Kamera", "camera", true, "camera", Icons.Outlined.PhotoCamera, "extra"),
     )
     private val placed = mutableStateMapOf<String, String>()
     private var loaded = false

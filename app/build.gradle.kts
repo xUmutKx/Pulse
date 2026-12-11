@@ -82,7 +82,7 @@ android {
         if (skipAssets.isNotEmpty()) android.androidResources.ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~" + cjkMaps.joinToString("") { ":!$it" } + skipAssets.joinToString("") { ":!$it" }
         // the code editor's regular expressions (joni's character tables, 3 MB of Java resources) only in Pulse Code
         if (pulseApp != "code") packaging.resources.excludes += "tables/**"
-        val libOwners = mapOf("libpulse_shelf.so" to listOf("gamehub"), "libtensorflowlite_jni.so" to listOf("photos"), "libpulse_lm.so" to listOf("keyboard"), "libpulse_search.so" to listOf("files", "launcher"), "libpulse_ytfeed.so" to listOf("ytx"))
+        val libOwners = mapOf("libpulse_shelf.so" to listOf("gamehub"), "libtensorflowlite_jni.so" to listOf("photos"), "libpulse_lm.so" to listOf("keyboard"), "libpulse_search.so" to listOf("files", "launcher"), "libpulse_ytfeed.so" to listOf("ytx"), "libmaplibre.so" to listOf("maps"))
         libOwners.filter { pulseApp !in it.value }.keys.forEach { packaging.jniLibs.excludes += "**/$it" }
         // lite for every app; Pulse AI is built from the full flavour (it needs the AI engines)
         for (fl in listOf("lite", "full")) {
@@ -161,6 +161,7 @@ dependencies {
     }
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.19.2") // (its native part is left out of the APK and downloaded with the model) the handwriting line reader of Circle to Search (PaddleOCR PP-OCRv5, extras/cts/utils/HandwritingOcr.kt)
     implementation("org.tensorflow:tensorflow-lite:2.16.1") // the gallery search names what is in a picture (EfficientNet-Lite0, assets/photoai), on the phone; Apache 2.0
+    implementation("org.maplibre.gl:android-sdk-opengl:13.8.0") // Maps (extras/maps): vector 3D map and saved areas, BSD-2; the OpenGL build (the default one needs Vulkan), about 4 MB in the APK
     implementation("com.google.zxing:core:3.5.3") // reads the QR code of an authenticator from a picture
     add("playImplementation", "com.google.mlkit:translate:17.0.3") // Circle to Search: translation on the phone with downloadable language packs
     add("playImplementation", "com.google.mlkit:language-id:17.0.6")
