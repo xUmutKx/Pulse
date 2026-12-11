@@ -7,7 +7,6 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.MediaStore
 import android.provider.Telephony
-import com.supernova.launcher.SettingsActivity
 import com.supernova.launcher.data.AppCatalog
 import com.supernova.launcher.data.ContainerType
 import com.supernova.launcher.data.DeviceProfile
@@ -111,16 +110,14 @@ object DefaultLayoutBuilder {
     fun buildItems(context: Context, catalog: AppCatalog, cols: Int, rows: Int, dockCount: Int): List<LauncherItem> {
         val pm = context.packageManager
         val apps = HashMap<String, LaunchableApp?>()
+        val own = catalog.ownSerial
         fun launchable(pkg: String?): String? =
-            pkg?.takeIf { apps.getOrPut(it) { catalog.mainActivityFor(it, userSerial = 0L) } != null }
-        // The alias is named against the app's namespace, SettingsActivity's
-        // package. Not R's: R8 renames R in release builds (to something like
-        // "tz0"), while a class the manifest names keeps its name.
-        val settingsAlias = SettingsActivity::class.java.name.substringBeforeLast('.') + ".SettingsLauncherAlias"
+            pkg?.takeIf { apps.getOrPut(it) { catalog.mainActivityFor(it, userSerial = own) } != null }
+        val settingsAlias = com.supernova.launcher.data.OwnSettings.CLASS_NAME
         fun resolve(source: Source): String? = launchable(
             when (source) {
                 Source.DefaultSms -> runCatching { Telephony.Sms.getDefaultSmsPackage(context) }.getOrNull()
-                Source.Self -> catalog.mainActivityFor(context.packageName, userSerial = 0L, className = settingsAlias)
+                Source.Self -> catalog.mainActivityFor(context.packageName, userSerial = own, className = settingsAlias)
                     ?.let { settings ->
                         apps[settings.packageName] = settings
                         settings.packageName

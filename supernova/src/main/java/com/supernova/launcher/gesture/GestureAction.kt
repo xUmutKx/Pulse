@@ -42,6 +42,11 @@ enum class GestureAction {
     ASSISTANT,
     LAUNCH_APP,
     LAUNCH_SHORTCUT,
+    // An app inside the folder whose icon was swiped, by position in the
+    // folder's own order. Payload = 0-based index; with none, the first.
+    // Only offered on a placed folder's swipe rows, where the folder is the
+    // icon the finger is on, so a home gesture has nothing to open.
+    LAUNCH_FOLDER_ITEM,
     TOGGLE_STATUS_BAR,
     TOGGLE_DOCK,
     // Payload = 0-based page index.
@@ -83,15 +88,19 @@ enum class GestureAction {
 // pre-phase-4 configurations keep behaving identically.
 object HomeButtonAction {
 
-    // The launcher actions its picker offers: the ones that make sense for a
-    // home re-press (nothing that needs the accessibility service). Nothing,
-    // the apps and their shortcuts are the picker's own.
-    val choices = listOf(
-        GestureAction.OPEN_SEARCH,
-        GestureAction.OPEN_DRAWER,
-        GestureAction.EXPAND_NOTIFICATIONS,
-        GestureAction.DEFAULT_PAGE
-    )
+    // The launcher actions its picker offers: the gestures' own, the first
+    // four leading as before, less those that need the accessibility service
+    // (#504). Nothing, the apps and their shortcuts are the picker's own.
+    val choices: List<GestureAction> = run {
+        val first = listOf(
+            GestureAction.OPEN_SEARCH,
+            GestureAction.OPEN_DRAWER,
+            GestureAction.EXPAND_NOTIFICATIONS,
+            GestureAction.DEFAULT_PAGE
+        )
+        val needsAccessibility = setOf(GestureAction.LOCK_SCREEN, GestureAction.RECENTS, GestureAction.QUICK_SETTINGS)
+        first + GestureDefaults.pickerActions.filterNot { it in first || it in needsAccessibility }
+    }
 
     fun effective(homeButtonAction: String, homeSearch: Boolean): GestureBinding =
         if (homeButtonAction.isEmpty()) {
@@ -158,12 +167,14 @@ object GestureDefaults {
     }
 
     // The launcher actions a gesture's picker offers. Launching an app, a
-    // shortcut or an intent come from the picker's other tabs, and a saved
-    // search only ever from a pinned search - listed here, it showed up as
-    // a second "Open search" that saved as Nothing.
+    // shortcut or an intent come from the picker's other tabs, a folder item
+    // only from the folder's own swipe rows, and a saved search only ever
+    // from a pinned search - listed here, it showed up as a second
+    // "Open search" that saved as Nothing.
     val pickerActions: List<GestureAction> = GestureAction.entries.filterNot {
         it == GestureAction.NONE || it == GestureAction.LAUNCH_APP || it == GestureAction.LAUNCH_SHORTCUT ||
-            it == GestureAction.LAUNCH_INTENT || it == GestureAction.SEARCH_QUERY
+            it == GestureAction.LAUNCH_INTENT || it == GestureAction.LAUNCH_FOLDER_ITEM ||
+            it == GestureAction.SEARCH_QUERY
     }
 
     // Whether a swipe up on the home screen pulls the drawer in, the gesture
