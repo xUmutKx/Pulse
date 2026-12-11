@@ -42609,7 +42609,7 @@ function renderAAA(){const ag=$("aaaGrid");if(ag.childElementCount===AAA.length)
   ["hillrace","Hill Race","🏔️","RACING","One hill racer: car, BMX, truck, tank, moon rover, monster truck or ice.",["p12_hill_car","p12_hill_bmx","p12_hill_haul","p12_hill_tank","p12_hill_moon","p12_hill_monster","p12_hill_ice"]],
   ["quizzer","Quiz Show","❓","QUIZ","Millionaire, blitz rounds, riddles and duels in one quiz.",["p13_mil","p13_mil_hist","p13_mil_sci","p13_mil_geo","p13_blitz_all","p13_blitz_sport","p13_riddle","p13_duel","p13_duel_pro"]],
   ["wordhunt","Word Hunt","🔤","WORD","Guess the word: 4, 5 or 6 letters, animals, cities, food, blitz or double.",["p13_wd5","p13_wd4","p13_wd6","p13_wdanimal","p13_wdcity","p13_wdfood","p13_wdblitz","p13_wdduo"]],
-  ["wordmark","Wordmark","🅰️","WORD","Every word game in one: unscramble, ladders, falling letters, crosswords, missing letters, word search, emoji words, rhymes, sorting, typing, spelling and hangman.",["wd_anagram","wd_anagram_hard","wd_ladder","wd_cross","wd_vowel","wd_wsearch","wd_emoji","wd_emoji_triple","wd_rhyme","wd_rhyme_rush","wd_sort","wd_sort_rush","wd_typing","wd_typing_blitz","fc_spell","fc_hang","fc_match","fc2_scramble"]],
+  ["wordmark","Wordmark","🅰️","WORD","Every word game in one: unscramble, ladders, falling letters, crosswords, missing letters, word search, emoji words, rhymes, sorting, typing, spelling and hangman.",["wd_anagram","wd_anagram_hard","wd_ladder","wd_cross","wd_vowel","wd_wsearch","wd_emoji","wd_emoji_triple","wd_rhyme","wd_rhyme_rush","wd_sort","wd_sort_rush","wd_typing","wd_typing_blitz","fc_spell","fc_hang","fc_match","fc2_scramble","wd_ladder_tough","wd_drop","wd_drop_fast","wd_cross_big","wd_missing","wd_wsearch_big"]],
   ["braingym","Brain Gym","🧠","QUIZ","Quick brain drills: memory pairs, echoes, ink check, flash cards, odd one out, sums, shades, patterns, true or false, capitals.",["fc_shade","fc_seq","fc2_capital"]],
   ["gravflip","Gravity Flip","🔁","ARCADE","Flip gravity to dodge: neon tunnel or hyper-casual.",["gravity","hc_flip"]],
   ["pongs","Pong","🏓","ARCADE","Retro pong or the court duel.",["pong","ar_duel"]],
@@ -42621,6 +42621,22 @@ function renderAAA(){const ag=$("aaaGrid");if(ag.childElementCount===AAA.length)
   ["holdline","Hold the Line","🏰","ACTION","Defend the castle wall or build turrets.",["siege","td"]],
   ["tiltfly","Tilt & Fly","🌀","ACTION","Tilt the cascade, roll the marble or fly the tunnel.",["n16_tilt","n03_marble_tilt","n01_thrust_tunnel"]]
  ];
+ /* whole engine families become one game each, every old game a skin of it */
+ for(const[id,title,icon,cat,desc,e]of[
+  ["catchfever","Catch Fever","🧺","ARCADE","Catch what falls: candy, pizza, sushi, stars, eggs, gems and more.","p14_catch"],
+  ["perfecttime","Perfect Timing","⏱️","ARCADE","Tap at the right moment: pour, flip, stack, crack the safe, defuse the bomb.","p14_timing"],
+  ["growarena","Grow Arena","🕳️","ACTION","Eat the smaller ones to grow: blobs, holes in the city, cells, planets.","p14_arena"],
+  ["hordesurv","Horde Survivor","🧟","ACTION","Survive the swarm: zombies, bats, aliens, ants, witches, robots.","p14_survivor"],
+  ["crowdgates","Crowd Gates","👥","ACTION","Run through the gates and grow your crowd.","p14_gates"],
+  ["poptap","Pop & Tap","🎈","ARCADE","Pop balloons, bubbles, bugs, ghosts and moles before they go.","p14_tap"],
+  ["idletycoon","Idle Tycoon","🏭","SIMULATION","Grow a business: cookies, lemonade, pizza, gold, dinosaurs, space.","p14_idle"],
+  ["hopacross","Hop Across","🐔","ARCADE","Hop across roads, rivers, rails and ice.","p14_hop"]])GROUPS.push([id,title,icon,cat,desc,MINIS.filter(m=>m.engine===e&&!m.skins).map(m=>m.id)]);
+ /* whole shelves of small look-alike games become one game each (the old ones are its skins): relax toys, rhythm drills, one-tap sports */
+ for(const[id,title,icon,cat,desc,f]of[
+  ["relaxtoys","Relax Toys","🫧","STRESS","Every small relax toy in one: squeeze, pop, spin, knead, rake, breathe, untangle.",m=>m.cat==="STRESS"],
+  ["rhythmlab","Rhythm Lab","🥁","RHYTHM","Every rhythm drill in one: tap the pulse, copy the melody, catch the beat, build loops.",m=>m.cat==="RHYTHM"],
+  ["sportsday","Sports Day","🏅","SPORT","One-tap sports: penalties, hoops, bowling, archery, ski, hurdles, curling, javelin and more.",m=>m.cat==="SPORT"],
+  ["clutchshots","Clutch Shots","🎯","SPORTS","Win it on the last shot: penalty duels, lobs, strikes, bullseyes and clay targets.",m=>/^n18_/.test(m.id)]])GROUPS.push([id,title,icon,cat,desc,MINIS.filter(m=>f(m)&&!m.skins).map(m=>m.id)]);
  const OLD=window.MINI_OLD={};
  for(const [id,title,icon,cat,desc,from] of GROUPS){
   const skins=from.map(f=>MINIS.find(m=>m.id===f)).filter(Boolean);
