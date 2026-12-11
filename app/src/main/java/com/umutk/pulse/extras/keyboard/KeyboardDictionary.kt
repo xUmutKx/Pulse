@@ -500,6 +500,8 @@ object KeyboardDictionary {
     private const val LEARNED_AT = 3
     /** A near miss of a listed word ("dğzelt" for "düzelt") must be kept this many times before it counts: it looks like a slip. */
     private const val LEARNED_NEAR = 30
+    /** The cost of a letter too many or too few beside its double or a neighbouring key (measured on a person's own chat: 0.5 corrected the most and changed the fewest right words). */
+    private const val LOOSE_INDEL = .5f
 
     /** Words the person took out of the learned words: never learned again by typing. */
     private val forgot: MutableSet<String> = ConcurrentHashMap.newKeySet()
@@ -510,7 +512,8 @@ object KeyboardDictionary {
     fun learned(w: String): Boolean {
         val n = user[w] ?: return false
         if (n < LEARNED_AT || w in banned) return false
-        return when (nearClass[w]) { 1 -> true; 2 -> n >= LEARNED_NEAR; else -> inAnyLexicon(w) || n >= LEARNED_NEAR }
+        // 3: one letter off a common word ("bşr", "eşy"): a slip however often it was typed, never a word of the person's
+        return when (nearClass[w]) { 1 -> true; 2 -> n >= LEARNED_NEAR; 3 -> false; else -> inAnyLexicon(w) || n >= LEARNED_NEAR }
     }
 
     private fun inAnyLexicon(w: String): Boolean = lexes.values.any { it.index.containsKey(w) } || (lexes["tr"] != null && trKnown(w))
@@ -533,7 +536,7 @@ object KeyboardDictionary {
                 val best = near.maxOfOrNull { likeness(w, it.word) } ?: 0
                 // only a word that is like no listed word is a word of its own (a name, a new word); one that is close to a listed word is a slip of it
                 // (a close one counted at once as "a form of the word" before, so the person's slips were learned the third time they were typed)
-                nearClass[w] = if (best < 55) 1 else 2
+                nearClass[w] = if (slipOfCommon(w)) 3 else if (best < 55) 1 else 2
                 File(c.filesDir, "kbd_near.txt").writeText(nearClass.entries.take(6000).joinToString("\n") { "${it.key} ${it.value}" })
             }
         }
@@ -555,6 +558,7 @@ object KeyboardDictionary {
     private fun cleanLearnedOnce(c: Context) {
         cleanV2(c)
         cleanSlipsOnce(c)
+        cleanSlipsV4(c)
     }
 
     /**
@@ -580,6 +584,49 @@ object KeyboardDictionary {
                     File(c.filesDir, "kbd_typos.txt").writeText(typos.entries.take(4000).joinToString("\n") { "${it.key} ${it.value}" })
                     File(c.filesDir, "kbd_near.txt").writeText(nearClass.entries.take(6000).joinToString("\n") { "${it.key} ${it.value}" })
                     File(c.filesDir, "kbd_clean_v3").writeText("${gone.size}")
+                    dirty = 1; writeUser(c)
+                }
+            }
+        }
+    }
+
+    // the 3000 most used Turkish words: a word no list holds that is one letter off one of these is a slip of it, not a word
+    @Volatile private var topTr: Set<String> = emptySet()
+    private fun commonWords(): Set<String> {
+        if (topTr.isNotEmpty()) return topTr
+        val lx = lexes["tr"] ?: return emptySet()
+        return lx.words.indices.sortedByDescending { lx.score[it] }.take(3000).map { lx.words[it] }.toHashSet().also { topTr = it }
+    }
+
+    /** One letter more, less, swapped or changed off one of the most used words ("bşr" for "bir", "eşy" for "şey", "falaj" for "falan"). */
+    fun slipOfCommon(w: String): Boolean {
+        // the lists only, not the endings: "falna" reads as fal + na to them, and is still "falan" typed wrong
+        if (w.length < 3 || lexes.values.any { it.index.containsKey(w) } || w in abbrWords || w in properNouns || w in seedWords || w in commonNames || forms.containsKey(w)) return false
+        val top = commonWords(); if (top.isEmpty()) return false
+        for (i in w.indices) if (w.removeRange(i, i + 1) in top) return true
+        for (i in 0 until w.length - 1) if (w.substring(0, i) + w[i + 1] + w[i] + w.substring(i + 2) in top) return true
+        val letters = "abcçdefgğhıijklmnoöprsştuüvyzqwx"
+        for (i in 0..w.length) for (ch in letters) {
+            if (i < w.length && ch != w[i] && (w.substring(0, i) + ch + w.substring(i + 1)) in top) return true
+            if ((w.substring(0, i) + ch + w.substring(i)) in top) return true
+        }
+        return false
+    }
+
+    /** Once: the learned "words" that are slips of the most used ones ("bşr" typed ninety times was learned and then never corrected) are dropped and kept from coming back. */
+    private fun cleanSlipsV4(c: Context) {
+        if (lexes["tr"] == null || File(c.filesDir, "kbd_clean_v4").exists()) return
+        if (!KeyboardPrefs.langList().map { KeyboardLayouts.dict(it) }.all { lexes.containsKey(it) }) return
+        if (!userLoaded) loadUser(c)
+        File(c.filesDir, "kbd_clean_v4").writeText("0")
+        saver.execute {
+            runCatching {
+                uncancelled {
+                    val gone = user.keys.filter { slipOfCommon(it) }
+                    gone.forEach { user.remove(it); nearClass[it] = 3 }
+                    pairs.values.forEach { m -> gone.forEach { m.remove(it) } }
+                    File(c.filesDir, "kbd_near.txt").writeText(nearClass.entries.take(6000).joinToString("\n") { "${it.key} ${it.value}" })
+                    File(c.filesDir, "kbd_clean_v4").writeText("${gone.size}")
                     dirty = 1; writeUser(c)
                 }
             }
@@ -1159,9 +1206,15 @@ object KeyboardDictionary {
     }
 
     private fun subSlow(a: Char, b: Char): Float {
-        // the slips this person makes most (o for ı, ğ for ü, p for o, more than fifty times) cost the least
-        confusion["" + a + b]?.let { n -> return if (n >= 50) .12f else .2f }
+        // the slips this person makes most (o for ı, ğ for ü, p for o) cost less, by how often they were seen: a learned pair of keys that are
+        // neither neighbours nor the same letter without its accent ("a" for "n") only costs a little less than any other letter, or a word
+        // with two such slips ("timamm" -> "reklam") came out cheaper than the meant one
         val fa = foldc(a); val fb = foldc(b)
+        confusion["" + a + b]?.let { n ->
+            if (fa == fb) return if (n >= 50) .1f else .15f
+            if (near(a, b) || near(fa, fb)) return if (n >= 50) .3f else if (n >= 10) .4f else .5f
+            if (n >= 20) return .7f
+        }
         return if (fa == fb) .15f else if (near(a, b) || near(fa, fb)) .5f else 1f
     }
 
@@ -1179,12 +1232,13 @@ object KeyboardDictionary {
 
     /**
      * Weighted edit distance (substitution, insertion, deletion, swap of two neighbours); stops early beyond [limit].
-     * A letter more or less costs 1, so a path within [limit] never leaves the band of that many places beside the diagonal: only the band is worked out.
+     * A letter more or less costs at least [LOOSE_INDEL], so a path within [limit] never leaves the band of limit / LOOSE_INDEL places beside the diagonal: only the band is worked out.
      */
     private fun distance(a: String, b: String, limit: Float, r0: FloatArray, r1: FloatArray, r2: FloatArray, tt: TouchTab? = null): Float {
         val n = a.length; val m = b.length
         if (n >= 31 || m >= 31) return limit + 1
-        val k = limit.toInt()
+        // a letter more or less costs 1, or LOOSE_INDEL when it doubles its neighbour or sits on a key next to it: the band is as wide as that allows
+        val k = (limit / LOOSE_INDEL).toInt()
         if (abs(n - m) > k) return limit + 1
         val far = 1e9f
         var prev2 = r0; var prev = r1; var cur = r2
@@ -1196,7 +1250,10 @@ object KeyboardDictionary {
             val ai = a[i - 1]
             for (j in lo..hi) {
                 val bj = b[j - 1]
-                var v = minOf(prev[j - 1] + (if (ai == bj) 0f else if (tt != null) touchCost(tt, i - 1, ai, bj) else sub(ai, bj)), prev[j] + 1f, cur[j - 1] + 1f)
+                // a typed letter too many is cheap when it repeats or touches the letter beside it ("gelirr", "fslna"); a letter missing, when it was a double
+                val extra = if ((i > 1 && (a[i - 2] == ai || near(a[i - 2], ai))) || (i < n && (a[i] == ai || near(a[i], ai)))) LOOSE_INDEL else 1f
+                val missing = if (j > 1 && b[j - 2] == bj) LOOSE_INDEL else 1f
+                var v = minOf(prev[j - 1] + (if (ai == bj) 0f else if (tt != null) touchCost(tt, i - 1, ai, bj) else sub(ai, bj)), prev[j] + extra, cur[j - 1] + missing)
                 if (i > 1 && j > 1 && ai == b[j - 2] && a[i - 2] == bj) v = minOf(v, prev2[j - 2] + .6f)
                 cur[j] = v
                 if (v < rowMin) rowMin = v

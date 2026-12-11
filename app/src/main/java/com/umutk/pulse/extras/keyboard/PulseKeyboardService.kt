@@ -1815,9 +1815,10 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 val two = lw.replace(Regex("(.)\\1{2,}"), "$1$1"); val one = lw.replace(Regex("(.)\\1{2,}"), "$1")
                 t = when { two != lw && KeyboardDictionary.isKnown(two) -> two; one != lw && KeyboardDictionary.isKnown(one) -> one; else -> null }
                 // a missed space: two known words run together ("nasılsınbugün" -> "nasılsın bugün"), the split nearest the middle wins
+                // and only two words that are written together somewhere: a long word missing from the list ("beğenemedin", "hacettepe") is not split
                 if (t == null && lw.length >= 5) {
                     t = (4..lw.length - 4).sortedBy { kotlin.math.abs(it - lw.length / 2) }
-                        .firstOrNull { i -> KeyboardDictionary.isKnown(lw.substring(0, i)) && KeyboardDictionary.isKnown(lw.substring(i)) && lw.substring(0, i).length >= 4 && lw.substring(i).length >= 4 }
+                        .firstOrNull { i -> KeyboardDictionary.isKnown(lw.substring(0, i)) && KeyboardDictionary.isKnown(lw.substring(i)) && lw.substring(0, i).length >= 4 && lw.substring(i).length >= 4 && KeyboardDictionary.pairBoost(lw.substring(0, i), lw.substring(i)) > 0f }
                         ?.let { i -> lw.substring(0, i) + " " + lw.substring(i) }
                 }
                 if (t != null && typed[0].isUpperCase()) t = t!!.replaceFirstChar { it.titlecase(lang.locale) }
@@ -1920,8 +1921,20 @@ class PulseKeyboardService : InputMethodService(), KbActions {
      * a word of 1-3 letters is never changed; a space is never taken away (two words are never glued into one); a split gives two words of 4+ letters each;
      * a word further back ([back]) is only changed when the fix is one letter off and a word of the dictionary (about 90% sure).
      */
+    private fun shortFix(lt: String, lf: String): Boolean {
+        if (lf.length !in 3..4 || KeyboardDictionary.isKnown(lt) || KeyboardDictionary.userCount(lt) >= 2 || KeyboardDictionary.isKept(lt)) return false
+        if (KeyboardDictionary.typoFix(this, lt) == lf) return true
+        if (lf.length != 3) return false
+        val codes = dictCodes(st.lang)
+        return codes.any { KeyboardDictionary.lexScore(it, lf) >= 8f } &&
+            codes.any { code -> runCatching { KeyboardDictionary.correct(code, lt, .65f, null) }.getOrDefault(emptyList()).any { it.word == lf && it.cost <= .65f } }
+    }
+
     private fun safeFix(typed: String, fix: String, back: Boolean = false): Boolean {
         val letters = typed.count { it.isLetter() }
+        // a three-letter word is changed only when it is no word at all and one cheap slip off a common one ("bne" -> "ben", "eşy" -> "şey",
+        // "çko" -> "çok"): these were a sixth of all the slips in a person's chat, and were never corrected
+        if (letters == 3 && !back && ' ' !in fix.trim()) return shortFix(typed.lowercase(lang.locale).trim(), fix.lowercase(lang.locale).trim())
         if (letters < 4) return false
         if (fix.count { it == ' ' } < typed.count { it == ' ' }) return false
         if (fix.filter { !it.isWhitespace() }.length < typed.filter { !it.isWhitespace() }.length - 2) return false
