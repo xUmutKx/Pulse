@@ -23,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -225,7 +226,8 @@ fun AboutPage() {
 /** What BlackOut needs, read from the real checks each time. */
 class SetupState(val module: Boolean, val privilege: Boolean, val watcherNeeded: Boolean, val watcher: Boolean, val recheck: () -> Unit) {
     val moduleOrRoot get() = module || privilege
-    val watcherOk get() = !watcherNeeded || watcher
+    // root / Shizuku switches the service on by itself whenever a feature needs it
+    val watcherOk get() = !watcherNeeded || watcher || privilege
     val complete get() = moduleOrRoot && watcherOk
 }
 
@@ -267,6 +269,10 @@ fun SetupFlow(st: SetupState, mode: Privilege.Mode, prefs: SharedPreferences, on
             scope.launch { onMode(withContext(Dispatchers.IO) { Privilege.detect("root") }) }
         }
     }
+    // root is enough: the service is switched on quietly as soon as a feature needs it
+    LaunchedEffect(st.privilege, st.watcherNeeded, st.watcher) {
+        if (st.privilege && st.watcherNeeded && !st.watcher) { withContext(Dispatchers.IO) { AppWatch.ensure(ctx) }; st.recheck() }
+    }
     val powerLabel = if (Privilege.shizukuRunning()) tr("Use Shizuku", "Shizuku kullan") else tr("Use root", "Root kullan")
     val watcherLabel = if (mode != Privilege.Mode.None || AppWatch.canSelfEnable(ctx)) tr("Turn on", "Aç") else tr("Open accessibility", "Erişilebilirliği aç")
 
@@ -280,9 +286,9 @@ fun SetupFlow(st: SetupState, mode: Privilege.Mode, prefs: SharedPreferences, on
                     Body(tr("Open LSPosed or Vector, switch the Pulse module on, and tick Pulse and each app you want darkened in its scope. Then restart those apps. No LSPosed? Use root in step 3.", "LSPosed ya da Vector'ü açın, Pulse modülünü etkinleştirin, kapsamında Pulse'u ve koyulaştırmak istediğiniz her uygulamayı işaretleyin. Sonra o uygulamaları yeniden başlatın. LSPosed yok mu? 3. adımda root kullanın."))
                     BoStatus(ok[0], tr("The module runs, or root is set.", "Modül çalışıyor ya da root hazır."), tr("Not done yet.", "Henüz yapılmadı."))
                 }
-                1 -> if (!st.watcherNeeded) {
+                1 -> if (!st.watcherNeeded || (st.privilege && !st.watcher)) {
                     Heading(tr("Accessibility is not needed", "Erişilebilirlik gerekmiyor"))
-                    Body(tr("None of your switched-on colour features use it. You can continue.", "Açtığınız renk özelliklerinin hiçbiri onu kullanmıyor. Devam edebilirsiniz."))
+                    Body(if (st.watcherNeeded) tr("Root switches it on by itself.", "Root onu kendisi açar.") else tr("None of your switched-on colour features use it.", "Açtığınız renk özelliklerinin hiçbiri onu kullanmıyor."))
                 } else {
                     Heading(tr("Turn on the accessibility service", "Erişilebilirlik hizmetini açın"))
                     Body(tr("The colour picker and the per-app effects read where text and images are through the accessibility service. It never stores or sends what it sees.", "Renk seçici ve uygulama bazlı etkiler, yazıların ve resimlerin yerini erişilebilirlik hizmetiyle okur. Gördüğünü asla saklamaz ya da göndermez."))

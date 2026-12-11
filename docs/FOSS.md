@@ -12,6 +12,7 @@ and says which ones are behind (exit code 10 when any is).
 | `vendored` | Upstream source kept as its own folder or module, with Pulse's changes on top | `tools/foss_sync.py <name>` (three-way merge) |
 | `port` | Parts of an upstream rewritten into Pulse's own package | `tools/foss_sync.py <name>` when the record has a `map` and a `base`; otherwise by hand |
 | `apk-mirror` | A separate FOSS app Pulse offers to install | `tools/mirror_foss.py` / the *Mirror FOSS* workflow |
+| `release-link` | A separate app Pulse downloads straight from its upstream's newest GitHub release (ArtCraft, CalibRaw) | Nothing: Pulse reads the newest release on the phone. Add icons for new apps by hand |
 | `dependency` | A Maven library | Change the version in `app/build.gradle.kts`, run the Kotlin check |
 | `native-pin` | Native code fetched at a pinned commit | Change the commit, then a release build (the Kotlin check does not build native code) |
 | `data` | Lists, grammars, pictures or fonts taken from an upstream | Copy the new files by hand |
