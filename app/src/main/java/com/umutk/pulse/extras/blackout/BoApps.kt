@@ -173,6 +173,21 @@ fun RecolorCard(pkg: String, sp: SharedPreferences) {
                 sp.edit().putStringSet("lsp_auto_off", set).apply()
             }, enabled = autoAll)
         }
+        // dark web pages (WebDark): on by default in every app, switched off per app here
+        val wdAll = sp.getBoolean(WebDark.KEY, true)
+        var wdOn by remember(pkg) { mutableStateOf(wdAll && pkg !in (sp.getStringSet(WebDark.OFF, emptySet()) ?: emptySet())) }
+        Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(tr("Dark web pages", "Koyu web sayfaları"), color = T.text, fontSize = 14.sp)
+                BoText(if (!wdAll) tr("Off for every app in the module settings", "Modül ayarlarında tüm uygulamalar için kapalı") else tr("Pages inside this app open black and dark", "Bu uygulamadaki sayfalar siyah ve koyu açılır"), 12)
+            }
+            PSwitch(wdOn, { v ->
+                wdOn = v
+                val set = (sp.getStringSet(WebDark.OFF, emptySet()) ?: emptySet()).toMutableSet()
+                if (v) set.remove(pkg) else set.add(pkg)
+                sp.edit().putStringSet(WebDark.OFF, set).apply()
+            }, enabled = wdAll)
+        }
         BoText(if (on) tr("Colour changes are on for this app", "Bu uygulamada renk değişiklikleri açık") else tr("Off: this app keeps its own colours", "Kapalı: bu uygulama kendi renklerini korur"), 12)
         BoBtn(tr("Pick on screen", "Ekrandan seç"), modifier = Modifier.padding(top = 6.dp)) { openColourBar(ctx, pkg) }
         if (open) {
