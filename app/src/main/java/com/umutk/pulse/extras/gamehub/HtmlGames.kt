@@ -5,15 +5,10 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Paint
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
-import android.text.Layout
-import android.text.StaticLayout
-import android.text.TextPaint
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.webkit.WebResourceRequest
@@ -27,7 +22,7 @@ import java.util.zip.ZipInputStream
 
 /*
  * Games of your own that are web pages: a single .html file, or a .zip with an index.html (and its pictures, scripts, sounds). They are copied into Pulse's
- * own folder, get a cover drawn from their name, sit on the shelf like any game and open full screen in their own window, every game under an address of its own
+ * own folder, get a box drawn from their name and kind, sit on the shelf like any game and open full screen in their own window, every game under an address of its own
  * (so one game's saves never meet another's).
  */
 internal object HtmlGames {
@@ -44,6 +39,8 @@ internal object HtmlGames {
         val a = JSONArray(prefs(c).getString("htmlGames", "[]"))
         List(a.length()) { i -> a.getJSONObject(i).let { Item(it.getString("id"), it.getString("name"), it.optString("desc")) } }
     }.getOrDefault(emptyList()).filter { File(dir(c, it.id), "index.html").isFile }
+        // the games added before the drawn boxes get theirs once
+        .onEach { if (!File(dir(c, it.id), COVER_MARK).isFile) runCatching { makeCover(c, it.id, it.name, it.desc) } }
 
     fun get(c: Context, pkg: String): Item? = list(c).firstOrNull { it.id == idOf(pkg) }
 
@@ -91,7 +88,7 @@ internal object HtmlGames {
         val title = Regex("<title[^>]*>([^<]{1,80})</title>", RegexOption.IGNORE_CASE).find(text)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotEmpty() }
         val name = (title ?: fileName.substringBeforeLast('.').replace('_', ' ').replace('-', ' ').trim().takeIf { it.isNotEmpty() } ?: "HTML game").take(60)
         val desc = Regex("<meta[^>]+name=[\"']description[\"'][^>]+content=[\"']([^\"']{1,300})", RegexOption.IGNORE_CASE).find(text)?.groupValues?.get(1)?.trim().orEmpty()
-        makeCover(c, id, name)
+        makeCover(c, id, name, desc)
         save(c, list(c) + Item(id, name, desc))
         true
     }.getOrDefault(false)
@@ -102,23 +99,16 @@ internal object HtmlGames {
         save(c, list(c).filter { it.id != id })
     }
 
-    /** A cover drawn from the name: a colour from it, its first letters big, the whole name under them. */
-    private fun makeCover(c: Context, id: String, name: String) {
-        val w = 600; val h = 900
-        val hue = ((name.hashCode() and 0x7fffffff) % 360).toFloat()
-        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val cv = Canvas(bmp)
-        val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        p.shader = android.graphics.LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), Color.HSVToColor(floatArrayOf(hue, .55f, .55f)), Color.HSVToColor(floatArrayOf((hue + 40f) % 360f, .7f, .25f)), android.graphics.Shader.TileMode.CLAMP)
-        cv.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
-        val big = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = 260f; isFakeBoldText = true; textAlign = Paint.Align.CENTER; alpha = 230 }
-        val letters = name.split(' ').filter { it.isNotEmpty() }.take(2).joinToString("") { it.take(1).uppercase() }.ifEmpty { "H" }
-        cv.drawText(letters, w / 2f, 420f, big)
-        val tp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = 54f; isFakeBoldText = true }
-        val lay = StaticLayout.Builder.obtain(name, 0, name.length, tp, w - 100).setAlignment(Layout.Alignment.ALIGN_CENTER).setMaxLines(3).setEllipsize(android.text.TextUtils.TruncateAt.END).build()
-        cv.save(); cv.translate(50f, 540f); lay.draw(cv); cv.restore()
-        File(dir(c, id), "cover.jpg").outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+    /** Marks a game whose box is the drawn one (older games get theirs once, see [list]). */
+    private const val COVER_MARK = "cover.v2"
+
+    /** The box drawn for a web game when it is added (see [CoverArt]): its kind and mark read from its name and description. */
+    private fun makeCover(c: Context, id: String, name: String, desc: String) {
+        val (cat, icon) = CoverArt.guess("$name $desc")
+        val bmp = CoverArt.draw(600, 900, name, icon, cat, name)
+        File(dir(c, id), "cover.jpg").outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) }
         bmp.recycle()
+        File(dir(c, id), COVER_MARK).writeText("")
     }
 
     fun open(c: Context, pkg: String) {
