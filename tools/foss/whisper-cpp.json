@@ -1,0 +1,15 @@
+{
+  "name": "whisper.cpp",
+  "repo": "https://github.com/ggml-org/whisper.cpp",
+  "license": "MIT",
+  "kind": "native-pin",
+  "pulse": [
+    ".github/workflows/build.yml (WHISPER_COMMIT)",
+    "aistt/"
+  ],
+  "base": "f92e1e4d1056700c39d4e86c1140f0a088fe1ab6",
+  "track": "head",
+  "notes": [
+    "2026-12-11: newer commit held back for the same reason as llama.cpp: native build only."
+  ]
+}

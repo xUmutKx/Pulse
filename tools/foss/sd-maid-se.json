@@ -1,0 +1,11 @@
+{
+  "name": "SD Maid SE (cleaner folder lists)",
+  "repo": "https://github.com/d4rken-org/sdmaid-se",
+  "license": "GPL-3.0-only",
+  "kind": "data",
+  "pulse": [
+    "app/src/main/assets/expendables/"
+  ],
+  "base": "not recorded",
+  "track": "tags"
+}

@@ -90,7 +90,7 @@ package (`com.supernova.launcher`); the changes for Pulse are: no Application cl
 first use), no HOME filter or drawer icon (Pulse's launcher holds the home role and hands the screen over), its own FileProvider class,
 three resource names prefixed `sn_`, an AMOLED-black dark palette and dark theme by default, and a Settings row back to Pulse's looks.
 Under GPL-3.0 section 13 the combined work is distributed with the module's AGPL-3.0 terms intact; its source is this repository.
-The copy is Supernova 0.3.5 (`supernova/UPSTREAM.json` names the exact upstream commit); upstream's translations and its
+The copy is Supernova 0.3.5 (`tools/foss/supernova.json` names the exact upstream commit); upstream's translations and its
 per-app language picker are left out, as Pulse ships English and Turkish. Updates are merged with `tools/foss_sync.py` (see `docs/FOSS.md`).
 
 ## TextGrab (Circle to Search text selection)
@@ -128,6 +128,11 @@ SOFTWARE.
 
 - **WaDeepDark** by Dhangofa (MIT, github.com/Dhangofa/WaDeepDark): the WhatsApp "deep dark" switch follows its colour choices (pure black pages, #151515 bars and incoming bubbles, darker outgoing bubbles, alpha kept). No file of it is copied; Pulse does it with its own colour rules.
 - **CorePatch** by LSPosed / coderstory (GPL-2.0, github.com/LSPosed/CorePatch): the "Ignore signature mismatch" and "Allow downgrade" switches of BlackOut's module, and the installer's root route that keeps an app's data while it replaces a differently signed or older one. The code is written for Pulse.
+
+## ArtCraft Android (the ArtCraft page) and CalibRaw
+
+- **ArtCraft Android** by MostafaXS1 and contributors (MIT, github.com/MostafaXS1/artcraft-android): unofficial Android builds of the ArtCraft apps. Pulse lists and downloads the APKs of its newest release; no code of it is in Pulse. The app icons in `app/src/main/assets/artcraft/` come from that repository's `launcher/assets`; the ArtCraft names and icons belong to the ArtCraft Team.
+- **CalibRaw** by Duecki1 (github.com/Duecki1/CalibRaw): Pulse opens RAW photos in it when it is installed, and links its newest release otherwise.
 
 ## sdocx (reading Samsung Notes files)
 

@@ -66,11 +66,11 @@ object Shell {
      * 2 nsenter into PID 1's mount namespace. Output includes stderr.
      */
     fun runRoot(cmd: String, mode: Int = 0): String = if (!BuildConfig.ROOT_ALLOWED) "" else exec {
-        ProcessBuilder(rootCommand(cmd, mode)).redirectErrorStream(true).start().also { runCatching { it.outputStream.close() } }
+        ProcessBuilder(rootArgs(cmd, mode)).redirectErrorStream(true).start().also { runCatching { it.outputStream.close() } }
     }
 
-    /** The su command line of one root mount view (see [runRoot]); for callers that read raw bytes rather than text. */
-    fun rootCommand(cmd: String, mode: Int = 0): List<String> = when (mode) {
+    /** The su command line for [cmd] in root view [mode] (see [runRoot]); for callers that read raw bytes from the process. */
+    fun rootArgs(cmd: String, mode: Int = 0): List<String> = when (mode) {
         1 -> listOf("su", "--mount-master", "-c", cmd)
         2 -> listOf("su", "-c", "nsenter -t 1 -m -- sh -c " + q(cmd))
         3 -> listOf("su", "-M", "-c", cmd)                                  // Magisk short form of --mount-master

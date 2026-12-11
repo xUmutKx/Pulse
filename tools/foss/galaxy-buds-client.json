@@ -1,0 +1,14 @@
+{
+  "name": "GalaxyBudsClient (protocol notes)",
+  "repo": "https://github.com/ThePBone/GalaxyBudsClient",
+  "license": "GPL-3.0-only",
+  "kind": "reference",
+  "pulse": [
+    "app/src/main/java/com/umutk/pulse/extras/buds/"
+  ],
+  "base": "not recorded",
+  "notes": [
+    "Pulse's own code following this project's method, design or data format; nothing to merge."
+  ],
+  "track": "tags"
+}

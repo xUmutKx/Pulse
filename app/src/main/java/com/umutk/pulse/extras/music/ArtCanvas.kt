@@ -78,6 +78,43 @@ object ArtCanvas {
     fun setSpotify(c: Context, v: Boolean) { sp(c).edit().putBoolean("spotify", v).apply(); version.intValue++ }
     fun spDc(c: Context): String = sp(c).getString("sp_dc", "").orEmpty()
     fun setSpDc(c: Context, v: String) { sp(c).edit().putString("sp_dc", v.trim().removePrefix("sp_dc=")).remove("tok").remove("tok_at").apply(); version.intValue++ }
+    /** The web player's access token while it is still fresh (about an hour), or null. */
+    fun accessToken(c: Context): String? { val p = sp(c); val t = p.getString("tok", null) ?: return null; return t.takeIf { spDc(c).isNotBlank() && System.currentTimeMillis() - p.getLong("tok_at", 0) < 50 * 60_000L } }
+
+    /**
+     * Signing out for real: the saved sp_dc, the cached tokens, the official login's tokens and Spotify's cookies and site data in the app's
+     * web jar. Only clearing the saved value was not enough: spotifyToken() puts sp_dc back into the jar on every fetch, and the sign-in
+     * window takes a session it finds there at once, so the person came straight back signed in.
+     */
+    fun signOut(c: Context) {
+        clientTok = null
+        sp(c).edit().remove("sp_dc").remove("tok").remove("tok_at").remove("ctok").apply()
+        runCatching { com.umutk.pulse.extras.spotify.SpotifyAuth.logout(c) }
+        val clear = Runnable { clearSpotifyWeb() }
+        if (Looper.myLooper() == Looper.getMainLooper()) clear.run() else Handler(Looper.getMainLooper()).post(clear)
+        version.intValue++
+    }
+
+    private val SPOTIFY_SITES = listOf("https://open.spotify.com", "https://accounts.spotify.com", "https://www.spotify.com", "https://spotify.com",
+        "https://challenge.spotify.com", "https://login.spotify.com", "https://login5.spotify.com")
+
+    /** Every Spotify cookie in the app's jar is expired (host-only and .spotify.com forms), and the sites' stored data is removed. */
+    private fun clearSpotifyWeb() {
+        runCatching {
+            val cm = CookieManager.getInstance()
+            val gone = "Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/; Secure"
+            SPOTIFY_SITES.forEach { u ->
+                val names = cm.getCookie(u).orEmpty().split(';').map { it.substringBefore('=').trim() }.filter { it.isNotEmpty() }.toSet() + "sp_dc" + "sp_key"
+                names.forEach { n ->
+                    cm.setCookie(u, "$n=; $gone")
+                    cm.setCookie(u, "$n=; Domain=.spotify.com; $gone")
+                    cm.setCookie(u, "$n=; Domain=${android.net.Uri.parse(u).host}; $gone")
+                }
+            }
+            cm.flush()
+        }
+        SPOTIFY_SITES.forEach { u -> runCatching { android.webkit.WebStorage.getInstance().deleteOrigin(u) } }
+    }
     val version = androidx.compose.runtime.mutableIntStateOf(0)
 
     private val http by lazy { OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS).build() }

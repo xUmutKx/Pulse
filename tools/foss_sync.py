@@ -1,32 +1,40 @@
 #!/usr/bin/env python3
-"""Bring a vendored FOSS module up to a newer upstream release with a three-way merge.
+"""Keep Pulse's FOSS parts in step with their upstream projects.
 
-Each vendored module keeps an UPSTREAM.json next to its sources (see docs/FOSS.md):
+Every FOSS project Pulse takes code, data or an APK from has a record in tools/foss/<id>.json (see docs/FOSS.md):
 
     {
-      "name": "Supernova Launcher",
-      "repo": "https://github.com/tanujnotes/Supernova",
-      "license": "AGPL-3.0-only",
-      "base": "v0.3.5",                      # upstream tag (or commit) the Pulse copy is built on
-      "base_commit": "a358d1c...",          # filled in by this script
-      "map": [["app/src/main", "supernova/src/main"]],   # upstream dir -> Pulse dir
-      "renames": {"app/src/main/res/xml/file_paths.xml": "supernova/src/main/res/xml/sn_file_paths.xml"},
-      "skip": ["app/src/main/res/values-de/*"],          # upstream files Pulse never takes (glob patterns)
-      "watch": ["app/build.gradle.kts", "gradle/libs.versions.toml"]  # shown as a diff, merged by hand
+      "name": "YTXTube", "repo": "https://github.com/Koustubh12345/YTXTube", "license": "GPL-3.0-only",
+      "kind": "port",                 # vendored | port | apk-mirror | release-link | dependency | native-pin | data | reference
+      "pulse": ["app/src/main/java/com/umutk/pulse/extras/ytx"],   # where it lives in Pulse
+      "base": "v2.2.0",               # upstream tag (or commit) the Pulse copy is built on
+      "base_commit": "...",           # filled in by this script
+      "track": "tags",                # tags (default) or head, for a project with no releases
+      "map": [["app/src/main/java/com/tensei/ytxtube", "app/src/main/java/com/umutk/pulse/extras/ytx"]],
+      "renames": {"upstream/path": "pulse/path"},
+      "rewrite": [["com.tensei.ytxtube", "com.umutk.pulse.extras.ytx"]],   # applied to upstream text before merging
+      "skip": ["app/src/main/res/values-de/*"],    # upstream files Pulse never takes (glob patterns)
+      "new_files": "copy",            # copy (default) or report: whether new upstream files come in by themselves
+      "watch": ["app/build.gradle.kts"],           # upstream build files, shown as a diff, merged by hand
+      "gradle": "group:artifact",     # kind dependency: the version is read from app/build.gradle.kts
+      "mirror": "fossify-messages",   # kind apk-mirror: the id in tools/mirror_foss.py and extras/manifest.json
+      "notes": ["what Pulse changed on purpose"]
     }
 
-For every upstream file that changed between `base` and the new release:
+A record with "map" can be merged. For every upstream file that changed between `base` and the new release:
   * Pulse never touched it      -> the new upstream file is copied in
   * Pulse changed it too        -> `git merge-file` (Pulse side first); clashes get <<<<<<< pulse / >>>>>>> upstream markers
-  * new upstream file           -> copied in (or reported if Pulse already has a different file there)
+  * new upstream file           -> copied in (or only listed, with "new_files": "report")
   * deleted upstream            -> deleted if Pulse never touched it, otherwise kept and reported
 Pulse-only files are never touched. Afterwards `base`/`base_commit` point at the new release.
 
 Usage (from the repository root):
-    python3 -I tools/foss_sync.py supernova                # to the newest upstream tag
-    python3 -I tools/foss_sync.py supernova --to v0.3.6    # to a given tag or commit
-    python3 -I tools/foss_sync.py supernova --check        # only say whether a newer tag exists
-    python3 -I tools/foss_sync.py --list                   # every module with an UPSTREAM.json
+    python3 -I tools/foss_sync.py --list                    # every FOSS part, its kind and the version Pulse is on
+    python3 -I tools/foss_sync.py --check                   # every FOSS part: Pulse's version and upstream's newest
+    python3 -I tools/foss_sync.py ytxtube --check           # one of them
+    python3 -I tools/foss_sync.py supernova                 # merge the newest upstream tag in
+    python3 -I tools/foss_sync.py supernova --to v0.3.6     # or a given tag or commit
+    python3 -I tools/foss_sync.py supernova --dry-run       # only print what would change
 Needs git. Stdlib only.
 """
 import argparse, filecmp, fnmatch, json, os, re, shutil, subprocess, sys, tempfile
@@ -41,23 +49,76 @@ def run(*cmd, cwd=None, check=True):
     return r
 
 
+FOSS_DIR = os.path.join(ROOT, "tools", "foss")
+PRE_RELEASE = re.compile(r"(alpha|beta|rc|pre|dev|nightly|snapshot|test)", re.I)
+
+
 def configs():
     out = {}
-    for d in sorted(os.listdir(ROOT)):
-        p = os.path.join(ROOT, d, "UPSTREAM.json")
-        if os.path.isfile(p):
-            out[d] = p
+    if os.path.isdir(FOSS_DIR):
+        for f in sorted(os.listdir(FOSS_DIR)):
+            if f.endswith(".json"):
+                out[f[:-5]] = os.path.join(FOSS_DIR, f)
     return out
+
+
+def current_version(cfg):
+    """The version Pulse is on: from the build file for a dependency, the mirror manifest for an APK, else base."""
+    if cfg.get("gradle"):
+        build = open(os.path.join(ROOT, cfg.get("gradle_file", "app/build.gradle.kts"))).read()
+        m = re.search(re.escape(cfg["gradle"]) + r":([^\"\s]+)\"", build)
+        return m.group(1) if m else "?"
+    if cfg.get("mirror"):
+        try:
+            man = json.load(open(os.path.join(ROOT, "extras", "manifest.json")))
+            for e in man.get("moduller", []):
+                if e.get("id") == cfg["mirror"]:
+                    return str(e.get("surum", "?"))
+        except (OSError, ValueError):
+            pass
+        return "?"
+    return cfg.get("base", "?")
+
+
+def newest(cfg):
+    """Upstream's newest release tag (pre-releases left out), or its newest commit for track=head."""
+    if cfg.get("kind") == "reference" or not cfg["repo"].startswith("https://") or cfg["repo"].count("/") < 4:
+        return "-"
+    if cfg.get("track") == "head":
+        r = run("git", "ls-remote", cfg["repo"], "HEAD", check=False)
+        return r.stdout.split()[0][:8] if r.returncode == 0 and r.stdout else "?"
+    every = remote_tags(cfg["repo"], check=False)
+    tags = [t for t in every if not PRE_RELEASE.search(t)] or every
+    return tags[-1] if tags else "?"
+
+
+def short(v):
+    return v[:8] if re.fullmatch(r"[0-9a-f]{40}", v) else v
+
+
+def norm(v):
+    return v[1:] if v[:1] in "vV" and v[1:2].isdigit() else v
+
+
+def is_newer(cfg, cur, new):
+    # a release-link is read from the upstream's newest release by Pulse itself, on the phone: nothing to bump
+    if cfg.get("kind") == "release-link":
+        return False
+    if "?" in (cur, new) or "-" == new or cur == "not recorded":
+        return False
+    if cfg.get("track") == "head":
+        return not (cur.startswith(new) or new.startswith(cur[:8]))
+    return version_key(norm(new)) > version_key(norm(cur))
 
 
 def version_key(tag):
     return [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", tag)]
 
 
-def remote_tags(repo):
-    r = run("git", "ls-remote", "--tags", "--refs", repo)
+def remote_tags(repo, check=True):
+    r = run("git", "ls-remote", "--tags", "--refs", repo, check=check)
     tags = [l.split("refs/tags/", 1)[1] for l in r.stdout.splitlines() if "refs/tags/" in l]
-    return sorted(tags, key=version_key)
+    return sorted(tags, key=lambda t: version_key(norm(t)))
 
 
 def export(clone, ref, paths, dest):
@@ -68,6 +129,24 @@ def export(clone, ref, paths, dest):
         return
     tar = subprocess.run(["git", "archive", ref, *present], cwd=clone, capture_output=True, check=True).stdout
     subprocess.run(["tar", "-x", "-C", dest], input=tar, check=True)
+
+
+def rewrite_tree(cfg, d):
+    """Apply the record's text rewrites (package names and the like) to an exported upstream tree."""
+    pairs = cfg.get("rewrite", [])
+    if not pairs:
+        return
+    for dp, _, fs in os.walk(d):
+        for f in fs:
+            p = os.path.join(dp, f)
+            if not is_text(p):
+                continue
+            t = open(p, encoding="utf-8", errors="surrogateescape").read()
+            u = t
+            for a_, b_ in pairs:
+                u = u.replace(a_, b_)
+            if u != t:
+                open(p, "w", encoding="utf-8", errors="surrogateescape").write(u)
 
 
 def files_under(base_dir):
@@ -103,31 +182,53 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("module", nargs="?")
     ap.add_argument("--to", help="upstream tag or commit (default: newest tag)")
-    ap.add_argument("--check", action="store_true", help="only report whether a newer tag exists")
+    ap.add_argument("--check", action="store_true", help="report Pulse's version and upstream's newest (all records without a module)")
     ap.add_argument("--list", action="store_true")
     ap.add_argument("--dry-run", action="store_true", help="report what would change, write nothing")
     a = ap.parse_args()
 
     cfgs = configs()
-    if a.list or not a.module:
+    if a.list or (not a.module and not a.check):
         for d, p in cfgs.items():
             c = json.load(open(p))
-            print(f"{d}: {c['name']} {c['base']} ({c['repo']}, {c['license']})")
+            print(f"{d:22} {c.get('kind', 'vendored'):11} {short(current_version(c)):14} {c['name']} ({c['license']})")
         return
+    if a.check:
+        names = [a.module] if a.module else list(cfgs)
+        behind = 0
+        for d in names:
+            if d not in cfgs:
+                sys.exit(f"tools/foss/{d}.json not found")
+            c = json.load(open(cfgs[d]))
+            cur, new = current_version(c), newest(c)
+            old = is_newer(c, cur, new)
+            behind += old
+            how = ""
+            if old:
+                how = {"vendored": f"python3 -I tools/foss_sync.py {d}", "port": f"python3 -I tools/foss_sync.py {d}",
+                       "dependency": "raise the version in the build file", "apk-mirror": "run the Mirror FOSS workflow",
+                       "native-pin": "move the pinned commit and rebuild the JNI"}.get(c.get("kind", "vendored"), "compare by hand")
+                if c.get("kind") == "port" and not c.get("map"):
+                    how = "compare by hand"
+            state = ("UPDATE: " + how) if old else ("Pulse reads the newest release itself" if c.get("kind") == "release-link" else"base not recorded: compare by hand" if cur == "not recorded" and new != "-"
+                                                     else "nothing to merge" if new == "-" else "up to date")
+            print(f"{d:22} {short(cur):14} newest {short(new):14} {state}")
+        sys.exit(10 if behind else 0)
     if a.module not in cfgs:
-        sys.exit(f"{a.module}/UPSTREAM.json not found")
+        sys.exit(f"tools/foss/{a.module}.json not found")
     cfg_path = cfgs[a.module]
     cfg = json.load(open(cfg_path))
+    if not cfg.get("map"):
+        sys.exit(f"{a.module} is a {cfg.get('kind')} record with no map: update it as docs/FOSS.md says for that kind")
 
-    tags = remote_tags(cfg["repo"])
-    target = a.to or (tags[-1] if tags else None)
-    if not target:
-        sys.exit("no upstream tags; pass --to <commit>")
-    if a.check:
-        newer = [t for t in tags if version_key(t) > version_key(cfg["base"])]
-        print(f"{a.module}: on {cfg['base']}, upstream newest {tags[-1] if tags else '?'}"
-              + (f" -> update with: python3 -I tools/foss_sync.py {a.module}" if newer else " (up to date)"))
-        sys.exit(10 if newer else 0)
+    if a.to:
+        target = a.to
+    elif cfg.get("track") == "head":
+        target = run("git", "ls-remote", cfg["repo"], "HEAD").stdout.split()[0]
+    else:
+        target = newest(cfg)
+    if target == "?":
+        sys.exit("no upstream release found; pass --to <tag or commit>")
     if target == cfg["base"]:
         print(f"{a.module} is already on {target}")
         return
@@ -148,6 +249,8 @@ def main():
         base_dir, new_dir = os.path.join(tmp, "base"), os.path.join(tmp, "new")
         export(clone, base_commit, paths, base_dir)
         export(clone, new_commit, paths, new_dir)
+        rewrite_tree(cfg, base_dir)
+        rewrite_tree(cfg, new_dir)
         watch_diff = ""
         for w in cfg.get("watch", []):
             d = run("git", "diff", base_commit, new_commit, "--", w, cwd=clone, check=False)
@@ -189,7 +292,7 @@ def main():
                     clashing_new.append(pp)
                 elif not in_p:
                     added.append(pp)
-                    if not a.dry_run:
+                    if not a.dry_run and cfg.get("new_files", "copy") == "copy":
                         os.makedirs(os.path.dirname(pulse), exist_ok=True)
                         shutil.copyfile(n, pulse)
             else:  # deleted upstream
@@ -214,7 +317,7 @@ def main():
         print(f"{a.module}: {env_ref} ({base_commit[:8]}) -> {target} ({new_commit[:8]})")
         show("taken from upstream", copied)
         show("merged cleanly", merged)
-        show("new upstream files", added)
+        show("new upstream files" + (" (not copied: new_files is report)" if cfg.get("new_files") == "report" else ""), added)
         show("deleted (unchanged in Pulse)", deleted)
         show("CONFLICTS - fix the <<<<<<< pulse / >>>>>>> upstream blocks", conflicts)
         show("new upstream file, Pulse already has a different one (left as is)", clashing_new)

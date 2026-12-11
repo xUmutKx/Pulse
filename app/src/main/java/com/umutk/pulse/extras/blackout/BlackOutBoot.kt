@@ -10,12 +10,15 @@ class BlackOutBoot : BroadcastReceiver() {
         if (i.action != Intent.ACTION_BOOT_COMPLETED) return
         val sp = c.getSharedPreferences("blackout", Context.MODE_PRIVATE)
         val pages = sp.getBoolean("pg_on", false); val fd = sp.getBoolean("fdsys_on", false) || sp.getBoolean("fdsys_inv", false); val dark = sp.getBoolean("sysdark_on", false)
-        if (!pages && !fd && !dark) return
+        val watch = watcherNeeded(sp) && !AppWatch.enabled(c)
+        if (!pages && !fd && !dark && !watch) return
         val pending = goAsync()
         Thread {
             try {
                 Thread.sleep(25_000)   // root is not ready right at boot
                 if (Privilege.detect(sp.getString("prefer", "auto") ?: "auto") != Privilege.Mode.None) {
+                    // the per-app effects' accessibility service: root switches it back on, nothing to tap
+                    if (watch) AppWatch.ensure(c)
                     if (pages) PageDark.apply(PageDark.fromPrefs(sp))
                     if (dark) Privilege.run("cmd uimode night yes")
                     if (fd) {

@@ -1,0 +1,14 @@
+{
+  "name": "CalibRaw (RAW photo editor, opened for RAW files)",
+  "repo": "https://github.com/Duecki1/CalibRaw",
+  "license": "see upstream",
+  "kind": "release-link",
+  "pulse": [
+    "app/src/main/java/com/umutk/pulse/ImageViewer.kt"
+  ],
+  "base": "newest at runtime",
+  "track": "tags",
+  "notes": [
+    "Pulse opens a RAW file in de.duecki.calibraw when it is installed, else its releases/latest page; nothing of its code is in Pulse."
+  ]
+}

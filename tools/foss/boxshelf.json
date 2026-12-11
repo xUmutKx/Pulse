@@ -1,0 +1,14 @@
+{
+  "name": "Boxshelf (web pages pack)",
+  "repo": "https://github.com/sassiestrhihno/boxshelf-source",
+  "license": "see upstream",
+  "kind": "reference",
+  "pulse": [
+    "extras/packs/boxshelf-web.zip"
+  ],
+  "base": "not recorded",
+  "notes": [
+    "Pulse's own code following this project's method, design or data format; nothing to merge."
+  ],
+  "track": "tags"
+}

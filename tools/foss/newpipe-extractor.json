@@ -1,0 +1,15 @@
+{
+  "name": "NewPipeExtractor",
+  "repo": "https://github.com/TeamNewPipe/NewPipeExtractor",
+  "license": "GPL-3.0-only",
+  "kind": "dependency",
+  "pulse": [
+    "app/build.gradle.kts"
+  ],
+  "gradle": "com.github.TeamNewPipe:NewPipeExtractor",
+  "notes": [
+    "YTX's YouTube streams. A new release often fixes YouTube changes; its version starts with v.",
+    "2026-12-11: v0.27.1 held back. Its API changed (PoTokenProvider lost the web-embed, Android and iOS methods; setFetchIosClient and Description.HTML are gone), so YTX's YtxPoTokenProvider, YTXTubeApplication and YouTube.kt need rewriting. Do it together with the YTXTube v2.3.0 update, which already targets the new extractor, and test playback on a phone."
+  ],
+  "track": "tags"
+}

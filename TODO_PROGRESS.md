@@ -42,7 +42,13 @@ Build 1 (48718635515) failed: Supernova homeClosed (fixed). Build 2 + Kotlin che
   - [x] #53 crack stages (already there) · #54 turquoise underwater fog · #55 deep cave darkening · #57 glowing ores
   - [x] #22 seasons · #13 sharks + bears · #15 waystones · #19 combo attacks · #27 quarry · #29 EMC table · #30 rails + minecarts
   - [x] #36 isometric view · #41 sword guard · Nether floater (fireballs) + Hogman (neutral) · End shell box (homing shards, lift) · Boomer (burst mob)
-  - [ ] still open: smart moving (crawl/climb), chest lid animation, Create gears/belts, IC2 power, Thaumcraft, Tinkers smeltery, AE storage, Millénaire, backpacks, carry-on, tropical dimension
+  - [x] Mods (pack 1.2.0): Create-style rotation (water wheel, crank, shafts, cogs, millstone, fan, belts), IC2-style power (generator, solar, BatBox, cable, macerator, electric furnace), Thaumcraft-style magic (vis crystals, arcane workbench, crucible, wands, thaumometer, greatwood/silverwood), Tinkers-style smeltery (cobalt, ardite, manyullyn, hammer 3x3, excavator, lumber axe, broadsword, cleaver), AE-style ME storage (controller, drives, cells, terminal)
+  - [x] Redstone (dust, lever, torch, block, plate, lamp, piston, doors), campfire cooking, enchanting table (sharpness, efficiency, fortune), fishing rod, minimap, eye of ender, stronghold corridors and rooms, Ender Dragon with End crystals
+  - [x] 21 new creatures: stray, bogged, wither skeleton, husk, drowned, witch, pillager, vindicator, evoker, enderman, blaze, phantom, silverfish, ravager, 5 dinosaurs, fire drake, dragon
+  - [x] Dungeons dimension: isometric walled arena, endless waves with elites, a fire drake every 5th wave and a dragon every 10th, emeralds and an emerald shop, artifact buttons
+  - [x] Villages: watchtower, balcony house, windmill, fountain square, flower garden, market stalls; 14 flowers by biome; every plant tuft turned and sized differently
+  - [x] Mods menu (in the game menu): mod kit, Dungeons, the End, creature spawner, guide; creative tab "Mods". Art: Tinkers' Construct MIT (CREDITS.txt), the rest drawn new
+  - [ ] still open: smart moving (crawl/climb), chest lid animation, Millénaire, backpacks, carry-on, tropical dimension
 
 ## 3. Launcher
 - [~] App drawer and moving apps inside folders do not work (drag code looks right; needs the device)

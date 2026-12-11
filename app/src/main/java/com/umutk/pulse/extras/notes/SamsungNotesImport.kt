@@ -328,7 +328,7 @@ object SamsungNotesImport {
     /** A file of another app, read through root as raw bytes (cat to our side of the pipe, so no copy is left behind with the wrong owner). */
     private fun rootBytes(path: String, mode: Int): ByteArray? = if (!BuildConfig.ROOT_ALLOWED) null else runCatching {
         val cmd = "cat " + q(path)
-        val p = ProcessBuilder(Shell.rootCommand(cmd, mode)).start()
+        val p = ProcessBuilder(Shell.rootArgs(cmd, mode)).start()
         runCatching { p.outputStream.close() }
         Thread { runCatching { p.errorStream.readBytes() } }.apply { isDaemon = true; start() }
         val out = p.inputStream.readBytes()

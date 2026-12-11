@@ -131,8 +131,13 @@ fun WatcherReminder(sp: SharedPreferences, mode: Privilege.Mode) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val needs = watcherNeeded(sp)
     var on by remember { mutableStateOf(AppWatch.enabled(ctx)) }
-    LaunchedEffect(needs) { on = AppWatch.enabled(ctx) }
-    if (!needs || on) return
+    var tried by remember { mutableStateOf(false) }
+    // root is enough: the service is switched on quietly, and the card shows only when that did not work
+    LaunchedEffect(needs, mode) {
+        on = AppWatch.enabled(ctx)
+        if (needs && !on && AppWatch.quiet(ctx)) { on = withContext(Dispatchers.IO) { AppWatch.ensure(ctx) }; tried = true }
+    }
+    if (!needs || on || (AppWatch.quiet(ctx) && !tried)) return
     BoCard {
         BoText(tr("The watcher is off", "İzleyici kapalı"), 16, WarnAmber, bold = true)
         BoText(tr("Effects only work while the accessibility service is on.", "Etkiler yalnız erişilebilirlik hizmeti açıkken çalışır."), 14)

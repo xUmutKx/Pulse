@@ -273,6 +273,20 @@ class AppWatch : AccessibilityService() {
             true
         } catch (_: Exception) { false }
 
+        /**
+         * Switches the service on without asking anyone: root or Shizuku writes the setting, else the one-time adb grant does.
+         * Blocking (call it off the main thread). True when the service is on afterwards.
+         */
+        fun ensure(c: Context): Boolean {
+            if (enabled(c)) return true
+            if (Privilege.mode != Privilege.Mode.None) runCatching { enableWithPower() }
+            else if (canSelfEnable(c)) enableSelf(c)
+            return enabled(c)
+        }
+
+        /** Can the service be switched on with no prompt (root, Shizuku or the adb grant)? */
+        fun quiet(c: Context) = Privilege.mode != Privilege.Mode.None || canSelfEnable(c)
+
         fun enabled(c: Context): Boolean =
             (android.provider.Settings.Secure.getString(c.contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: "").contains(ID)
     }

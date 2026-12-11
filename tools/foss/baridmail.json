@@ -1,0 +1,14 @@
+{
+  "name": "Baridmail (temp mail calls)",
+  "repo": "https://github.com/mm6x",
+  "license": "MIT",
+  "kind": "reference",
+  "pulse": [
+    "app/src/main/java/com/umutk/pulse/extras/tempmail/TempMailHub.kt"
+  ],
+  "base": "not recorded",
+  "notes": [
+    "Pulse's own code following this project's method, design or data format; nothing to merge."
+  ],
+  "track": "tags"
+}

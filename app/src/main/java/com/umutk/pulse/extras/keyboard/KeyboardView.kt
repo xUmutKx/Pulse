@@ -481,6 +481,7 @@ private fun Panel(p: String, th: KbTheme, st: KbState, act: KbActions, keyH: and
             } else { val eth = emojiTh(th); Box(Modifier.fillMaxWidth().keyboardBoard(eth)) { EmojiPanel(eth, st, act, keyH) } }
             "menu" -> MenuPanel(th, st, act, keyH)
             "menuEdit" -> MenuEditPanel(th, st, keyH)
+            "barEdit" -> MenuEditPanel(th, st, keyH, bar = true)
             "clip" -> { if (st.numpad) NumPanelClose(th, st); ClipPanel(th, st, act, keyH) }
             "gamepad" -> GamepadPanel(th, act)
             "auth" -> { if (st.numpad) NumPanelClose(th, st); AuthPanel(th, st, act, keyH) }
@@ -787,7 +788,11 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
         if (!samBar && (KeyboardPrefs.barTools || st.panel != "keys")) BarIcon(th, if (st.toolbar || st.panel != "keys") kbIcon(th, "Close") else kbIcon(th, "ExpandMore")) { if (st.panel != "keys") st.panel = "keys" else st.toolbar = !st.toolbar }
         if ((st.toolbar && KeyboardPrefs.barTools) || samBar) {
             // the icons share the width evenly; only when they would be smaller than a finger's reach does the row scroll
-            val selected = if (th.samsung) listOf("emoji", "translate", "clip", "settings") else KeyboardPrefs.toolbarItems.split(',').filter { id -> id != "menu" && ExtraKeys.toolbar.any { it.first == id } }
+            // the person's own tools (the edit shortcuts select all, copy, cut, paste first by default); a list left empty falls back to the default tools,
+            // so the arrow never opens an empty bar. The Samsung look keeps its four round buttons until the bar is edited
+            val own = KeyboardPrefs.toolbarItems.split(',').filter { id -> id != "menu" && ExtraKeys.toolbar.any { it.first == id } }
+            val selected = if (th.samsung && !KeyboardPrefs.barEdited) listOf("emoji", "translate", "clip", "settings")
+                else own.ifEmpty { ExtraKeys.DEFAULT_TOOLBAR.split(',').filter { it != "menu" } }
             val shown = selected + if (landscape) listOf("notes", "arrows").filterNot { it in selected } else emptyList()
             BoxWithConstraints(Modifier.weight(1f)) {
                 val slot = if (shown.isEmpty()) maxWidth else maxOf(44.dp, maxWidth / shown.size)
@@ -806,6 +811,8 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
                 val bothHidden = KeyboardPrefs.sideLeftHidden && KeyboardPrefs.sideRightHidden
                 FluentBarIcon(th, "fullscreen", on = bothHidden) { val h = !bothHidden; KeyboardPrefs.sideLeftHidden = h; KeyboardPrefs.sideRightHidden = h; KeyboardPrefs.save(ctxT) }
             }
+            // the pencil: the bar is edited right here (which tools, in which order), on a page of its own
+            if (!samBar) FluentBarIcon(th, "edit") { st.panel = "barEdit" }
             // the three dots always sit at the right end, drawn in Fluent
             if (th.samsung || KeyboardPrefs.toolbarItems.split(',').contains("menu")) FluentBarIcon(th, "more", on = toolOn("menu", st)) { act.menu("menu") }
         } else if (st.inline.isNotEmpty() && !floatingKeyboard) {
@@ -1894,7 +1901,7 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                             key.kind == KeyKind.DELETE && KeyboardPrefs.quickDelete && !quick && dx < -28.dp.toPx() -> { quick = true; a.quickDeleteStart(); startX = c.position.x }
                             key.kind == KeyKind.DELETE && quick -> a.quickDelete((-dx / 14.dp.toPx()).toInt().coerceAtLeast(0))
                             // sliding along the space key moves the cursor, held first or not
-                            key.kind == KeyKind.SPACE && KeyboardPrefs.cursorControl && !spaceDragged && (abs(dx) > 18.dp.toPx() || abs(c.position.y - startY) > 18.dp.toPx()) -> { spaceDragged = true; assistantHold = false; st.cursorDrag = true; long = true; startX = c.position.x; startY = c.position.y; lastStep = 0; lastLine = 0; a.feedback() }
+                            key.kind == KeyKind.SPACE && KeyboardPrefs.cursorControl && !spaceDragged && (abs(dx) > KeyboardPrefs.spaceDead.dp.toPx() || abs(c.position.y - startY) > KeyboardPrefs.spaceDead.dp.toPx()) -> { spaceDragged = true; assistantHold = false; st.cursorDrag = true; long = true; startX = c.position.x; startY = c.position.y; lastStep = 0; lastLine = 0; a.feedback() }
                             spaceDragged && key.kind == KeyKind.SPACE -> {
                                 // across: the cursor follows the finger in proportion to the slide (a letter per 9 dp at first), and a longer slide goes faster (the distance squared adds on),
                                 // so a short slide is precise and a long one crosses a whole line at once; every move of the finger is applied whole (no cap of a few letters a step)
@@ -2632,26 +2639,35 @@ private fun MenuPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
 }
 
 @Composable
-private fun MenuEditPanel(th: KbTheme, st: KbState, keyH: androidx.compose.ui.unit.Dp) {
+private fun MenuEditPanel(th: KbTheme, st: KbState, keyH: androidx.compose.ui.unit.Dp, bar: Boolean = false) {
     val ctx = LocalContext.current
-    val chosen = KeyboardPrefs.menuItems.split(',').filter { id -> ExtraKeys.menu.any { it.first == id } }
+    // the three-dot menu, or (bar) the row of tools the arrow at the left of the bar opens
+    val source = if (bar) ExtraKeys.toolbar else ExtraKeys.menu
+    val chosen = (if (bar) KeyboardPrefs.toolbarItems else KeyboardPrefs.menuItems).split(',').filter { id -> source.any { it.first == id } }
     val current by rememberUpdatedState(chosen)
     var dragId by remember { mutableStateOf<String?>(null) }
     var dragOffset by remember { mutableFloatStateOf(0f) }
     val rowHeightPx = with(LocalDensity.current) { (keyH * .54f).coerceAtLeast(34.dp).toPx() }
 
     fun apply(next: List<String>) {
-        val selected = next.distinct().filter { id -> ExtraKeys.menu.any { it.first == id } }
-        KeyboardPrefs.menuItems = selected.joinToString(",")
+        val selected = next.distinct().filter { id -> source.any { it.first == id } }
         val selectedSet = selected.toSet()
-        KeyboardPrefs.toolbarItems = KeyboardPrefs.toolbarItems.split(',').filter { it !in selectedSet }.joinToString(",")
+        if (bar) {
+            // a tool sits in one place: taken onto the bar, it leaves the three-dot menu (the dots themselves stay at the bar's end)
+            KeyboardPrefs.toolbarItems = (selected + (if ("menu" in KeyboardPrefs.toolbarItems.split(',') && "menu" !in selectedSet) listOf("menu") else emptyList())).joinToString(",")
+            KeyboardPrefs.menuItems = KeyboardPrefs.menuItems.split(',').filter { it.isNotBlank() && it !in selectedSet }.joinToString(",")
+            KeyboardPrefs.barEdited = true
+        } else {
+            KeyboardPrefs.menuItems = selected.joinToString(",")
+            KeyboardPrefs.toolbarItems = KeyboardPrefs.toolbarItems.split(',').filter { it !in selectedSet }.joinToString(",")
+        }
         KeyboardPrefs.save(ctx)
     }
 
     Column(Modifier.fillMaxWidth().height(panelHeight(st, keyH)).background(th.menu)) {
         Row(Modifier.fillMaxWidth().height(34.dp).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Close, tr("Close", "Kapat"), tint = th.sub, modifier = Modifier.size(20.dp).clickable { st.panel = "menu" })
-            Text(tr("Edit three-dot menu", "Üç nokta menüsünü düzenle"), color = th.text, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+            Icon(Icons.Rounded.Close, tr("Close", "Kapat"), tint = th.sub, modifier = Modifier.size(20.dp).clickable { if (bar) { st.panel = "keys"; st.toolbar = true } else st.panel = "menu" })
+            Text(if (bar) tr("Edit the arrow bar", "Ok çubuğunu düzenle") else tr("Edit three-dot menu", "Üç nokta menüsünü düzenle"), color = th.text, fontSize = 13.sp, fontWeight = FontWeight.Medium,
                 modifier = Modifier.weight(1f).padding(start = 8.dp), maxLines = 1)
         }
         Column(
@@ -2660,7 +2676,7 @@ private fun MenuEditPanel(th: KbTheme, st: KbState, keyH: androidx.compose.ui.un
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             chosen.forEachIndexed { index, id ->
-                val def = ExtraKeys.menu.first { it.first == id }
+                val def = source.first { it.first == id }
                 Row(
                     Modifier.fillMaxWidth().height((keyH * .54f).coerceAtLeast(34.dp))
                         .graphicsLayer { translationY = if (dragId == id) dragOffset else 0f; alpha = if (dragId == id) .75f else 1f }
@@ -2701,7 +2717,7 @@ private fun MenuEditPanel(th: KbTheme, st: KbState, keyH: androidx.compose.ui.un
                 }
             }
         }
-        val available = ExtraKeys.menu.filter { (id, _) -> id !in chosen }
+        val available = source.filter { (id, _) -> id !in chosen && !(bar && id == "menu") }
         LazyVerticalGrid(
             GridCells.Fixed(4),
             Modifier.fillMaxWidth().weight(1f),
@@ -2761,7 +2777,7 @@ private fun ClipPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
     // the clipboard search: what holds the words typed (texts only; a picture never matches a word)
     val shown = remember(st.clipItems, query) {
         val q = query?.trim().orEmpty()
-        if (q.isEmpty()) st.clipItems else st.clipItems.filter { it.image == null && it.text.contains(q, ignoreCase = true) }
+        if (q.isEmpty()) st.clipItems else st.clipItems.filter { (it.image == null || it.isFile) && it.text.contains(q, ignoreCase = true) }
     }
     Column(Modifier.fillMaxWidth().then(if (st.clipName != null || searching) Modifier else Modifier.height(panelHeight(st, keyH))).background(th.menu)) {
         val listMod = if (searching) Modifier.height(keyH * 2.4f) else Modifier.weight(1f)
@@ -2776,6 +2792,8 @@ private fun ClipPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
             Text(if (selecting) "${sel.size} " + tr("selected", "seçili") else tr("Clipboard", "Pano") + " · ${st.clipItems.size}", color = th.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
             if (selecting) {
                 Text(tr("All", "Tümü"), color = th.accent, fontSize = 14.sp, modifier = Modifier.clickable { sel = st.clipItems.map { it.id }.toSet() }.padding(8.dp))
+                // the picked ones pasted together, in the order they were copied (several photos, files or texts at once)
+                Text(tr("Paste", "Yapıştır"), color = th.accent, fontSize = 14.sp, modifier = Modifier.clickable { act.pasteClips(st.clipItems.filter { it.id in sel }.sortedBy { it.time }); sel = emptySet() }.padding(8.dp))
                 Text(tr("Delete", "Sil"), color = th.accent, fontSize = 14.sp, modifier = Modifier.clickable { act.clipDelete(sel); sel = emptySet() }.padding(8.dp))
                 Text(tr("Cancel", "Vazgeç"), color = th.sub, fontSize = 14.sp, modifier = Modifier.clickable { sel = emptySet() }.padding(8.dp))
             } else {
@@ -2806,7 +2824,7 @@ private fun ClipPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
             }
         }
         if (shown.isEmpty() && searching) Box(listMod.fillMaxWidth(), contentAlignment = Alignment.Center) { Text("—", color = th.sub, fontSize = 18.sp) }
-        else if (st.clipItems.isEmpty()) Box(listMod.fillMaxWidth(), contentAlignment = Alignment.Center) { Text(tr("Copied texts and pictures appear here", "Kopyalanan metin ve resimler burada görünür"), color = th.sub, fontSize = 14.sp) }
+        else if (st.clipItems.isEmpty()) Box(listMod.fillMaxWidth(), contentAlignment = Alignment.Center) { Text(tr("Copied texts, pictures and files appear here", "Kopyalanan metin, resim ve dosyalar burada görünür"), color = th.sub, fontSize = 14.sp) }
         else if (KeyboardPrefs.clipLayout != "list") {
             val grid = KeyboardPrefs.clipLayout == "grid"
             val tile: @Composable (ClipItem) -> Unit = { it2 ->
@@ -2868,6 +2886,8 @@ private fun ClipPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
                             .then(if (p.id in sel) Modifier.border(2.dp, th.accent, RoundedCornerShape(12.dp)) else Modifier)
                             .combinedClickable(onClick = { if (selecting) sel = if (p.id in sel) sel - p.id else sel + p.id else act.pasteClip(p) }, onLongClick = { menuFor = p })) {
                             bm?.let { androidx.compose.foundation.Image(it, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop) }
+                            // a copied file (a zip, a document): its kind and its name; a video its first frame with the play mark
+                            if (p.isFile) ClipFileMark(p.image!!, bm != null, Modifier.matchParentSize())
                             if (p.pinned) Icon(kbIcon(th, "PushPin"), null, tint = th.accent, modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(14.dp).rotate(45f))
                         }
                     }
@@ -2943,9 +2963,38 @@ private fun ClipThumb(path: String, modifier: Modifier = Modifier, full: Boolean
         if (value == null) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { KbThumbs.load(path) }
     }
     val b = bmp
+    // a copied file that is no picture: its kind and name (a video shows its first frame with the play mark)
+    if (!KbThumbs.isPicture(path)) {
+        Box((if (full) modifier.height(if (b != null) 140.dp else 90.dp) else Modifier.size(56.dp)).clip(RoundedCornerShape(6.dp)).background(Color.Gray.copy(alpha = .3f))) {
+            if (b != null) androidx.compose.foundation.Image(b, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            ClipFileMark(path, b != null, Modifier.matchParentSize(), small = !full)
+        }
+        return
+    }
     // in the grid views the picture takes the width of its tile and keeps its own shape (a tall one is tall, a wide one wide)
     if (b != null) androidx.compose.foundation.Image(b, null, if (full) modifier.fillMaxWidth() else Modifier.height(56.dp).clip(RoundedCornerShape(6.dp)), contentScale = if (crop) androidx.compose.ui.layout.ContentScale.Crop else if (full) androidx.compose.ui.layout.ContentScale.FillWidth else androidx.compose.ui.layout.ContentScale.Fit)
     else Box((if (full) modifier.height(90.dp) else Modifier.size(56.dp)).clip(RoundedCornerShape(6.dp)).background(Color.Gray.copy(alpha = .3f)))
+}
+
+/** The mark of a copied file in the clipboard: a play mark over a video's frame, otherwise the file's kind (ZIP, PDF, APK) and its name. */
+@Composable
+private fun ClipFileMark(path: String, hasFrame: Boolean, modifier: Modifier, small: Boolean = false) {
+    val f = java.io.File(path)
+    Box(modifier, contentAlignment = Alignment.Center) {
+        // a video: the same black disc with a white play mark as in the bar (drawn, so it looks alike in every style)
+        if (hasFrame) Canvas(Modifier.size(if (small) 18.dp else 30.dp)) {
+            drawCircle(Color.Black.copy(alpha = .78f))
+            val r = size.minDimension / 2f
+            drawPath(androidx.compose.ui.graphics.Path().apply {
+                moveTo(center.x - r * .32f, center.y - r * .45f); lineTo(center.x + r * .5f, center.y); lineTo(center.x - r * .32f, center.y + r * .45f); close()
+            }, Color.White)
+        }
+        else Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(6.dp)) {
+            Text(f.extension.uppercase().take(4).ifEmpty { "FILE" }, color = Color.White, fontSize = if (small) 11.sp else 18.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.background(Color.Black.copy(alpha = .35f), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
+            if (!small) Text(f.name, color = Color.White, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
+        }
+    }
 }
 
 /** Resizing on the keyboard itself: pull the top edge for the height, the bottom edge for the space below, the side edges for the space at the sides. */

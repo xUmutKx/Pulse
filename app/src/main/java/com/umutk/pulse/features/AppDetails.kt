@@ -435,7 +435,7 @@ fun AppDetailsScreen(pkg: String, onBack: () -> Unit) {
 private fun IconCard(icon: String, title: String, subtitle: String, bold: Boolean = false, onClick: (() -> Unit)? = null, onPin: (() -> Unit)? = null) {
     PCard(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            com.umutk.pulse.extras.gamehub.FluentIcon(icon, Look.accent, 20.dp)
+            FluIcon(icon, 20.dp)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(title, color = T.text, fontSize = 13.sp, fontWeight = if (bold) FontWeight.SemiBold else null)
@@ -447,12 +447,21 @@ private fun IconCard(icon: String, title: String, subtitle: String, bold: Boolea
     }
 }
 
+/** The page's icons: the filled Fluent glyph in its own Fluent colour; with line icons chosen for menus, the thin Fluent outline in the text colour. */
+@Composable
+private fun FluIcon(key: String, size: androidx.compose.ui.unit.Dp) {
+    if (com.umutk.pulse.IconStyle.of(com.umutk.pulse.IconCat.MENU) != "line" && com.umutk.pulse.FluentColor.map.containsKey(key)) com.umutk.pulse.FluentColorGlyph(key, T.text, size)
+    else com.umutk.pulse.extras.gamehub.FluentIcon(key, T.text, size)
+}
+
 private fun LazyListScope.section(title: String, icon: String, expanded: Boolean, onToggle: () -> Unit) {
     item(key = "sec|$title".substringBefore(" (")) {
         Row(Modifier.fillMaxWidth().padding(top = 10.dp).clickable(onClick = onToggle).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            com.umutk.pulse.extras.gamehub.FluentIcon(icon, Look.accent, 16.dp)
+            FluIcon(icon, 18.dp)
             Spacer(Modifier.width(6.dp))
-            Text(title.uppercase(), color = Look.accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            // the look's own text colour (white on dark, black on light), not the accent: a dark accent could not be read on a dark page
+            // upper case by the language shown, so the Turkish "i" becomes "İ" (Linkler -> LİNKLER), not "I"
+            Text(title.uppercase(java.util.Locale.forLanguageTag(tr("en", "tr"))), color = T.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             Box(Modifier.graphicsLayer { rotationZ = if (expanded) 180f else 0f }) { com.umutk.pulse.extras.gamehub.FluentIcon("chevron", T.sub, 16.dp) }
         }
     }

@@ -45,5 +45,5 @@ object ExtraKeys {
         "apps" to "Open an app", "emojimix" to "Emoji mix", "torch" to "Flashlight", "websearch" to "Search the web", "alarm" to "Set an alarm",
     )
     const val DEFAULT_MENU = "theme,languages,resize,incognito,keyPreview,cursorLeft,cursorRight,arrows,proRow,keyset,numbers,dict,notes,aiWrite,findFile"
-    const val DEFAULT_TOOLBAR = "layout,clip,auth,menu,translate,settings"
+    const val DEFAULT_TOOLBAR = "selectAll,copy,cut,paste,layout,clip,auth,menu,translate,settings"
 }
