@@ -6,6 +6,8 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas as ACanvas
 import android.graphics.Paint as APaint
 import android.graphics.RectF
+import com.umutk.pulse.extras.studio.PixelUndo
+import com.umutk.pulse.extras.studio.UPic
 import android.provider.MediaStore
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -83,13 +85,16 @@ private val PALETTE = listOf(
 
 private const val W = 900
 private const val H = 1200
-private const val UNDO_MAX = 300
-
-/** The picture, the undo steps and the pen. Every change to the bitmap bumps [rev] so the canvas draws it again. */
-private class PaintState {
+/**
+ * The picture, the undo steps and the pen. Every change to the bitmap bumps [rev] so the canvas draws it again.
+ * 300 steps back: a step keeps only the part of the picture that changed, and when memory is short the oldest go to files in [dir].
+ */
+private class PaintState(private val dir: java.io.File? = null) {
     var bmp: Bitmap = blank()
-    private val undoStack = ArrayDeque<Bitmap>()
-    private val redoStack = ArrayDeque<Bitmap>()
+    private val undoStack = kotlin.collections.ArrayDeque<UPic>()
+    private val redoStack = kotlin.collections.ArrayDeque<UPic>()
+    /** the newest step still holds the whole picture (its change is being made) */
+    private var fresh = false
     private val rnd = java.util.Random()
     var rev by mutableIntStateOf(0)
     var tool by mutableStateOf(PaintTool.PENCIL)
@@ -102,15 +107,30 @@ private class PaintState {
 
     private fun blank() = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888).also { it.eraseColor(android.graphics.Color.WHITE) }
 
-    fun push() {
-        undoStack.addLast(bmp.copy(Bitmap.Config.ARGB_8888, false))
-        // up to 300 steps, fewer for a big picture (a third of the app's memory at most)
-        while (undoStack.size > UNDO_MAX || (undoStack.size > 2 && undoStack.sumOf { it.allocationByteCount.toLong() } > Runtime.getRuntime().maxMemory() / 3)) undoStack.removeFirst()
-        redoStack.clear()
+    /** the newest step, now that its change is made, keeps only the part that changed (none: the step goes) */
+    private fun settle() {
+        if (!fresh) return
+        fresh = false
+        val p = undoStack.removeLastOrNull() ?: return
+        PixelUndo.shrink(p, bmp)?.let { undoStack.addLast(it) }
     }
 
-    fun undo() { if (undoStack.isNotEmpty()) { redoStack.addLast(bmp.copy(Bitmap.Config.ARGB_8888, false)); bmp = undoStack.removeLast().copy(Bitmap.Config.ARGB_8888, true); rev++ } }
-    fun redo() { if (redoStack.isNotEmpty()) { undoStack.addLast(bmp.copy(Bitmap.Config.ARGB_8888, false)); bmp = redoStack.removeLast().copy(Bitmap.Config.ARGB_8888, true); rev++ } }
+    fun push() {
+        settle()
+        undoStack.addLast(PixelUndo.save(bmp)); fresh = true
+        redoStack.forEach { it.drop() }; redoStack.clear()
+        val budget = Runtime.getRuntime().maxMemory() / 4
+        while (true) {
+            val disk = PixelUndo.fit(undoStack.toList(), dir, budget)
+            val mem = undoStack.sumOf { it.memBytes }
+            if (undoStack.size > PixelUndo.STEPS || disk > PixelUndo.DISK_MAX || (mem > budget && undoStack.size > 2)) undoStack.removeFirst().drop() else break
+        }
+    }
+
+    fun undo() { settle(); val p = undoStack.removeLastOrNull() ?: return; val r = PixelUndo.restore(p, bmp) ?: return; bmp = r.first; redoStack.addLast(r.second); rev++ }
+    fun redo() { val p = redoStack.removeLastOrNull() ?: return; val r = PixelUndo.restore(p, bmp) ?: return; bmp = r.first; undoStack.addLast(r.second); rev++ }
+    /** frees the steps' files */
+    fun close() { undoStack.forEach { it.drop() }; undoStack.clear(); redoStack.forEach { it.drop() }; redoStack.clear() }
 
     /** The spray: a cloud of small dots around the point, as many as the size asks for. */
     private fun spray(p: Offset) {
@@ -240,7 +260,8 @@ private val WINDOWS_BASES = setOf("95", "2003", "2013", "2017", "365")
 @Composable
 fun PaintHub(back: () -> Unit) {
     val ctx = LocalContext.current
-    val st = remember { PaintState() }
+    val st = remember { PaintState(PixelUndo.dir(ctx.cacheDir, "paint")) }
+    androidx.compose.runtime.DisposableEffect(st) { onDispose { st.close() } }
     BackHandler { back() }
     val pick = rememberLauncherForActivityResult(com.umutk.pulse.PulsePick.GetContent()) { uri ->
         if (uri != null) runCatching {
