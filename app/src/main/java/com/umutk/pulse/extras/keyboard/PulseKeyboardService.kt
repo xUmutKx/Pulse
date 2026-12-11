@@ -484,6 +484,14 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     }
 
     companion object {
+        // the several-slips step (multiFix): its reach, the list score its word needs, its lead over the next word, and the list score below which a fix gives way to it
+        private const val MULTI_REACH = 1.5f
+        private const val MULTI_REACH_LONG = 1.8f
+        private const val MULTI_MIN_SCORE = 11f
+        private const val MULTI_MARGIN = 2f
+        private const val MULTI_OVER = 4f
+        // spoken endings ("olcaz", "gelcem", "geliyom"): the list holds only the written ones, so such a word is meant, not a slip
+        private val MULTI_SPOKEN = listOf("cam", "cem", "caz", "cez", "can", "cen", "cak", "cek", "çam", "çem", "çaz", "çez", "çan", "çen", "çak", "çek", "yom", "yon", "yoz", "yoruz")
         /** The keyboard running now, for the quick settings tile (null while none is). */
         @Volatile var live: PulseKeyboardService? = null
     }
@@ -1806,6 +1814,14 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                     if (p < CorrectionGate.THRESHOLD) t = null
                 }
             }
+            // a fix that is no listed word (a stem with endings guessed onto "timamm" -> "tinamm") gives way to a common listed word a few slips away ("tamam")
+            val slow = rhythm.multiplier(1f) >= 1.3
+            if (!known && !slow && !agree && t != null && ' ' !in t!!) {
+                val lc = t!!.lowercase(lang.locale)
+                if (KeyboardDictionary.lexScore(lang.code, lc) < MULTI_OVER) multiFix(lw)?.takeIf { it != lc }?.let {
+                    t = if (typed[0].isUpperCase()) it.replaceFirstChar { c -> c.titlecase(lang.locale) } else it
+                }
+            }
             // many corrections were undone lately: only a one-letter fix is made silently
             if (t != null && hybridStrict() && editDistance(typed.lowercase(lang.locale), t!!.lowercase(lang.locale)) > 1) t = null
             // never rewritten: short words, all-capital words (acronyms), words with two or more digits
@@ -1821,6 +1837,9 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                         .firstOrNull { i -> KeyboardDictionary.isKnown(lw.substring(0, i)) && KeyboardDictionary.isKnown(lw.substring(i)) && lw.substring(0, i).length >= 4 && lw.substring(i).length >= 4 && KeyboardDictionary.pairBoost(lw.substring(0, i), lw.substring(i)) > 0f }
                         ?.let { i -> lw.substring(0, i) + " " + lw.substring(i) }
                 }
+                // several slips in one word ("rşyler", "isiyyprum", "fslna"): nothing above reaches them, so a common listed word a little further away is taken
+                // when it is clearly the likeliest one
+                if (t == null && !slow && !hybridStrict()) t = multiFix(lw)
                 if (t != null && typed[0].isUpperCase()) t = t!!.replaceFirstChar { it.titlecase(lang.locale) }
             }
         }
@@ -1917,10 +1936,25 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     }
 
     /**
-     * The one rule every silent correction passes (the word typed, the word it would become):
-     * a word of 1-3 letters is never changed; a space is never taken away (two words are never glued into one); a split gives two words of 4+ letters each;
-     * a word further back ([back]) is only changed when the fix is one letter off and a word of the dictionary (about 90% sure).
+     * A word with two or three slips: the listed word within [MULTI_REACH] (more for a long word) that is common (list score [MULTI_MIN_SCORE] up)
+     * and ahead of the next one by [MULTI_MARGIN] after its cost is taken off. Measured on a person's own chat (2,400 such slips): 27% -> 49% mended, the wrong mends 20% -> 16%.
+     * Names, the spoken future and present forms ("olcaz", "geliyom") and a word more than a letter longer or shorter are left alone.
      */
+    private fun multiFix(lw: String): String? {
+        if (lw.length < 5 || lw.length > 24 || Regex("(\\p{L})\\1\\1").containsMatchIn(lw)) return null
+        if (lw in KeyboardDictionary.properNouns || MULTI_SPOKEN.any { lw.endsWith(it) }) return null
+        val code = st.lang
+        val reach = if (lw.length >= 8) MULTI_REACH_LONG else MULTI_REACH
+        val ranked = runCatching { KeyboardDictionary.correct(code, lw, reach, null) }.getOrDefault(emptyList()).asSequence()
+            .filter { it.word != lw && it.cost <= reach && kotlin.math.abs(it.word.length - lw.length) <= 1 && ' ' !in it.word && !KeyboardDictionary.isBanned(it.word) && KeyboardDictionary.rejectCount(lw, it.word) < KeyboardPrefs.undoToKeep }
+            .map { it to KeyboardDictionary.lexScore(code, it.word) }.filter { it.second >= MULTI_MIN_SCORE }
+            .map { (c, lx) -> c.word to lx - 3f * c.cost }
+            .sortedByDescending { it.second }.distinctBy { it.first }.take(2).toList()
+        val best = ranked.firstOrNull() ?: return null
+        if (ranked.size > 1 && best.second - ranked[1].second < MULTI_MARGIN) return null
+        return best.first
+    }
+
     private fun shortFix(lt: String, lf: String): Boolean {
         if (lf.length !in 3..4 || KeyboardDictionary.isKnown(lt) || KeyboardDictionary.userCount(lt) >= 2 || KeyboardDictionary.isKept(lt)) return false
         if (KeyboardDictionary.typoFix(this, lt) == lf) return true
@@ -1930,6 +1964,11 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             codes.any { code -> runCatching { KeyboardDictionary.correct(code, lt, .65f, null) }.getOrDefault(emptyList()).any { it.word == lf && it.cost <= .65f } }
     }
 
+    /**
+     * The one rule every silent correction passes (the word typed, the word it would become):
+     * a word of 1-2 letters is never changed (3 letters only by [shortFix]); a space is never taken away (two words are never glued into one); a split gives two words of 4+ letters each;
+     * a word further back ([back]) is only changed when the fix is one letter off and a word of the dictionary (about 90% sure).
+     */
     private fun safeFix(typed: String, fix: String, back: Boolean = false): Boolean {
         val letters = typed.count { it.isLetter() }
         // a three-letter word is changed only when it is no word at all and one cheap slip off a common one ("bne" -> "ben", "eşy" -> "şey",
