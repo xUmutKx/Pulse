@@ -353,12 +353,10 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "folder" to tr("Files: menu and search in the path row when turned, real previews, no half-drawn page after turning.", "Dosyalar: yan çevrilince menü ve arama yol satırında, gerçek önizlemeler, döndürünce yarım kalan sayfa yok."),
-    "home" to tr("Supernova: Samsung / Theme Park icons on every icon, recents in the dock row when turned, tablet big mode.", "Supernova: Samsung / Theme Park simgeleri her simgede, yan çevrilince son uygulamalar dock satırında, tablet büyük mod."),
-    "apps" to tr("App manager: scrollbar, Keep filter, foldable searchable sections, shortcuts to the home screen.", "Uygulama yöneticisi: kaydırma çubuğu, Filtreyi koru, katlanır ve aranabilir bölümler, ana ekrana kısayol."),
-    "notes" to tr("Notes: styles shown as you write, marks hidden.", "Notlar: biçimler yazarken görünür, işaretler gizli."),
-    "download" to tr("Installer: Windows 11 window with blur.", "Yükleyici: bulanık Windows 11 penceresi."),
-    "play" to tr("VoxelCraft: 3rd person and isometric views, seasons, minecarts, new mobs, combos and much more.", "VoxelCraft: 3. şahıs ve izometrik görünüm, mevsimler, maden arabaları, yeni yaratıklar, kombolar ve çok daha fazlası."),
+    "headset" to tr("Two headphones at once: music, video and YTX each on its own headphone, or the same sound on all (Device manager > Sound).", "Aynı anda iki kulaklık: müzik, video ve YTX her biri kendi kulaklığında ya da hepsinde aynı ses (Cihaz yöneticisi > Ses)."),
+    "image" to tr("Photos and Contacts apps are back.", "Fotoğraflar ve Kişiler uygulamaları geri geldi."),
+    "play" to tr("VoxelCraft: isometric fighting mode with tap to walk and strike, foes in packs, one tap from first person.", "VoxelCraft: dokunarak yürüme ve vurma, sürü halinde düşmanlarla izometrik savaş modu, birinci şahıstan tek dokunuş."),
+    "book" to tr("VoxelCraft: recipe book beside the grid, desert villages of sandstone, a roof for each house, no trees through houses.", "VoxelCraft: ızgaranın yanında tarif kitabı, kumtaşı çöl köyleri, her eve ayrı çatı, evlerden ağaç çıkmıyor."),
 )/** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
 fun WhatsNew(onDone: () -> Unit) {
