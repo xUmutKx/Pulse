@@ -357,7 +357,12 @@ private val WHATS_NEW = listOf(
     "shuffle" to tr("Smart shuffle learns from skips and keeps the same artist from repeating. Four new cover styles.", "Akıllı karıştırma atlananlardan öğreniyor, aynı sanatçıyı tekrarlamıyor. Dört yeni kapak stili."),
     "video" to tr("YTXTube home feed mixes many channels instead of one.", "YTXTube ana akışı tek kanal yerine birçok kanalı karıştırıyor."),
     "folder" to tr("File picker: Images, Videos, Documents tiles, sort in folders and archives; root can replace the system picker.", "Dosya seçici: Görseller, Videolar, Belgeler kutuları, klasör ve arşivde sıralama; root ile sistem seçicinin yerine geçer."),
-    "game" to tr("VoxelCraft: fewer towers, blended villages, working doors, isometric attack.", "VoxelCraft: daha az kule, araziye oturan köyler, düzgün kapılar, izometrik saldırı."),
+    "game" to tr("Games: 245 minigames instead of 599 (look-alikes are skins of one game); Drift 3D map, city size and car picker.", "Oyunlar: 599 yerine 245 mini oyun (benzerler tek oyunun teması); Drift 3D harita, şehir boyutu ve araç seçimi."),
+    "lyrics" to tr("Live lyrics in the status bar word by word; notification lyrics bold, junk lines dropped.", "Durum çubuğunda kelime kelime canlı söz; bildirim sözleri kalın, gereksiz satırlar atılıyor."),
+    "lock" to tr("Widgets on the lock screen with an opening animation, and more system switches.", "Kilit ekranında açılış animasyonlu widget'lar ve daha fazla sistem anahtarı."),
+    "keyboard" to tr("Keyboard: set each key's four edges by dragging them in a live preview.", "Klavye: her tuşun dört kenarını canlı önizlemede sürükleyerek ayarla."),
+    "wifi" to tr("Wi-Fi portal sign-in is faster and starts by itself when you join.", "Wi-Fi portal girişi daha hızlı ve ağa girince kendiliğinden başlıyor."),
+    "save" to tr("Faster copying; backups leave out covers and keep only recent copies.", "Daha hızlı kopyalama; yedekler kapakları dışarıda bırakıyor, yalnızca yeni kopyaları tutuyor."),
 )/** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
 fun WhatsNew(onDone: () -> Unit) {
