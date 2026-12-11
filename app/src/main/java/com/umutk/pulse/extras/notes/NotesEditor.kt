@@ -584,8 +584,10 @@ private fun MIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, desc: S
 private fun NFieldTV(value: TextFieldValue, onChange: (TextFieldValue) -> Unit, hint: String, ink: Color, sub: Color, size: Int, modifier: Modifier) {
     BasicTextField(
         value, onChange, modifier,
-        textStyle = TextStyle(color = ink, fontSize = size.sp),
+        textStyle = TextStyle(color = ink, fontSize = size.sp, lineHeight = (size * 1.45f).sp),
         cursorBrush = SolidColor(T.accent),
+        // the note is written as it looks: styles shown, their marks hidden (the stored text keeps them)
+        visualTransformation = androidx.compose.runtime.remember(size, T.accent) { NoteLiveStyle(size, T.accent) },
         decorationBox = { inner ->
             Box(contentAlignment = Alignment.TopStart) {
                 if (value.text.isEmpty()) Text(hint, color = sub, fontSize = size.sp)

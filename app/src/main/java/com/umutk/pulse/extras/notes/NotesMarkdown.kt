@@ -115,3 +115,61 @@ fun highlight(text: String, q: String, accent: Color): AnnotatedString {
         }
     }
 }
+
+/**
+ * The writing field shows the note as it will look (as Samsung Notes does): bold is bold, a heading is big, a highlight is marked; the marks that make them
+ * (**, *, __, ~~, ==, "# ") stay in the text but are drawn almost to nothing, so the field never shows raw symbols. The text and its places do not change.
+ */
+class NoteLiveStyle(private val size: Int, private val accent: Color) : androidx.compose.ui.text.input.VisualTransformation {
+    override fun filter(text: AnnotatedString): androidx.compose.ui.text.input.TransformedText =
+        androidx.compose.ui.text.input.TransformedText(noteStyled(text.text, size, accent), androidx.compose.ui.text.input.OffsetMapping.Identity)
+    override fun equals(other: Any?) = other is NoteLiveStyle && other.size == size && other.accent == accent
+    override fun hashCode() = size * 31 + accent.hashCode()
+}
+
+private val HIDE = SpanStyle(color = Color.Transparent, fontSize = 1.sp, letterSpacing = 0.sp)
+
+internal fun noteStyled(t: String, size: Int, accent: Color): AnnotatedString = androidx.compose.ui.text.AnnotatedString.Builder(t).apply {
+    var at = 0
+    for (line in t.split("\n")) {
+        val end = at + line.length
+        when {
+            line.startsWith("## ") -> { addStyle(HIDE, at, at + 3); addStyle(SpanStyle(fontSize = (size + 3).sp, fontWeight = FontWeight.SemiBold), at + 3, end) }
+            line.startsWith("# ") -> { addStyle(HIDE, at, at + 2); addStyle(SpanStyle(fontSize = (size + 7).sp, fontWeight = FontWeight.Bold), at + 2, end) }
+            line.startsWith("> ") -> { addStyle(SpanStyle(color = accent, fontWeight = FontWeight.Bold), at, at + 1); addStyle(SpanStyle(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic), at + 2, end) }
+            line.startsWith("- ") || line.startsWith("* ") -> addStyle(SpanStyle(color = accent, fontWeight = FontWeight.Bold), at, at + 1)
+            else -> NUM.find(line)?.let { m -> addStyle(SpanStyle(color = accent, fontWeight = FontWeight.SemiBold), at, at + m.groupValues[1].length + 1) }
+        }
+        CHECK.find(line)?.let { m ->
+            val box = line.indexOf('[')
+            if (box >= 0) addStyle(SpanStyle(color = accent, fontWeight = FontWeight.Bold), at + box, at + box + 3)
+            if (m.groupValues[1] != " ") addStyle(SpanStyle(textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough, color = Color.Gray), at + box + 4, end)
+        }
+        // inline marks: each pair styles what lies between it; the marks themselves are hidden
+        val open = HashMap<String, Int>()
+        var i = 0
+        while (i < line.length) {
+            val mk = when {
+                line.startsWith("**", i) -> "**"; line.startsWith("__", i) -> "__"; line.startsWith("~~", i) -> "~~"; line.startsWith("==", i) -> "=="
+                line[i] == '*' -> "*"; else -> null
+            }
+            if (mk == null) { i++; continue }
+            val st = open.remove(mk)
+            if (st == null) open[mk] = i
+            else {
+                val style = when (mk) {
+                    "**" -> SpanStyle(fontWeight = FontWeight.Bold)
+                    "*" -> SpanStyle(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)
+                    "__" -> SpanStyle(textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline)
+                    "~~" -> SpanStyle(textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough)
+                    else -> SpanStyle(background = Color(0x88FFEB3B))
+                }
+                addStyle(HIDE, at + st, at + st + mk.length)
+                addStyle(style, at + st + mk.length, at + i)
+                addStyle(HIDE, at + i, at + i + mk.length)
+            }
+            i += mk.length
+        }
+        at = end + 1
+    }
+}.toAnnotatedString()
