@@ -296,6 +296,10 @@ private fun FilesPageInner() {
             }
         }
     }
+    // a tab change (Folder sizes, File types, …) puts the keyboard away: it stayed open over the new page from the search field it was opened beside
+    val kbd = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val focusMgr = androidx.compose.ui.platform.LocalFocusManager.current
+    LaunchedEffect(tab) { if (tab != "files") { focusMgr.clearFocus(true); kbd?.hide() } }
     val body: @Composable () -> Unit = { com.umutk.pulse.LookFade(FilesLook.theme) {
         tabBack()
         // full screen is a Dialog that covers the app, so the settings screen opens inside it (the app's sub screen would sit behind)
