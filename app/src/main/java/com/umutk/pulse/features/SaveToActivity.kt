@@ -1,5 +1,8 @@
 package com.umutk.pulse.features
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -94,7 +97,31 @@ class SaveToActivity : ComponentActivity() {
                 Text(tr("Save to…", "Şuraya kaydet…"), color = T.text, fontSize = 24.sp)
                 Spacer(Modifier.height(12.dp))
                 if (list.size == 1) com.umutk.pulse.PNameField(name, { name = it }, tr("Name", "Ad"), Modifier.fillMaxWidth())
-                else Text(tr("${list.size} files", "${list.size} dosya"), color = T.sub, fontSize = 14.sp)
+                else {
+                    // every incoming file in one pill: its kind and its name (the count alone hid which files came)
+                    val names = remember(list) { list.map { nameOf(it) } }
+                    Text(tr("${list.size} files", "${list.size} dosya"), color = T.sub, fontSize = 13.sp)
+                    Spacer(Modifier.height(6.dp))
+                    Column(Modifier.fillMaxWidth().heightIn(max = 180.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp)).background(T.bg).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        names.forEach { n ->
+                            val ext = n.substringAfterLast('.', "").lowercase()
+                            val ic = when {
+                                ext in setOf("jpg", "jpeg", "png", "webp", "gif", "heic", "bmp") -> "image"
+                                ext in setOf("mp4", "mkv", "webm", "mov", "avi", "3gp") -> "video"
+                                ext in setOf("mp3", "m4a", "flac", "ogg", "wav", "opus", "aac") -> "music"
+                                ext in setOf("apk", "xapk", "apks", "apkm") -> "android"
+                                ext in setOf("zip", "rar", "7z", "tar", "gz") -> "zip"
+                                else -> "document"
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                com.umutk.pulse.PIcon(ic, com.umutk.pulse.Look.accent, 18.dp)
+                                Spacer(Modifier.width(8.dp))
+                                Text(n, color = T.text, fontSize = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
                 Spacer(Modifier.height(10.dp))
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     dirs.forEach { d -> PChip(target.path == d.path, d.name) { target = d } }
