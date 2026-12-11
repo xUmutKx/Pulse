@@ -2189,6 +2189,14 @@ Hepsi kodda hazır; hiçbiri cihazda denenmedi. Bir derleme (`derle`) sonrası h
 
 - Files > Uygulamalar: uzun basınca seçim, çöp kutusuyla toplu kaldırma (root/Shizuku ile hepsi birden, gizliler önce gösterilip; yoksa sistemin sorusu sırayla); sistem uygulamaları seçilemez; REQUEST_DELETE_PACKAGES izni (derlenmedi)
 
+- Paylaş: dosyalar karşıya gidiyor (Files penceresiyle port çakışması bitti, görünmeyen cihaz listeden düşüyor, gelen dosya bildirimde Kabul/Reddet, seçici açıkken dokunulan cihaz unutulmuyor, aynı telefon tek satır) (derlenmedi)
+
+- Files: yol çubuğu kaydırırken üstte kalıyor; kopyala düğmesi ve parçaya basılı tutunca yol kopyalanıyor (derlenmedi)
+
+- Ek uygulamalar > Uygulama kaynakları: F-Droid arama ve kurma, GitHub sürüm APK'ları, Obtainium (dışa aktarımı içe al, Obtainium'u kur, projeyi Obtainium'a gönder), herkese açık Steam kütüphanesi; buradan kurulanlarda güncelleme denetimi (derlenmedi)
+
+- Yedek ve Kişiler: Google Drive'a kaydet (Drive uygulamasının yükleme penceresi; kütüphane yok, APK büyümüyor) (derlenmedi)
+
 ## Planlananlar (kullanıcı istedi, henüz yapılmadı)
 - GameFibre (mrtnkl/gamefibre, lisans dosyası YOK): kullanıcı yazardan izin alacak; izin metni gelmeden kodunu kopyalama. Önce fikir/arayüz (sıralama, listeler, favoriler, etiket süzme) kendi kodumuzla.
 - GameHub: Android oyunları (yüklü + gizli) için GameFibre tarzı daha iyi arayüz ve sıralama.

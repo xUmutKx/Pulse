@@ -213,6 +213,15 @@ private fun DataBackupCard() {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PButton(tr("Export", "Dışa aktar")) { save.launch("pulse-backup.zip") }
             PButton(tr("Import", "İçe aktar")) { open.launch(arrayOf("application/zip", "application/octet-stream")) }
+            // the same zip, handed to the Google Drive app's upload window (no Google library in Pulse)
+            if (remember { DriveSave.ready(ctx) }) PButton("Google Drive") {
+                scope.launch {
+                    status = tr("Preparing...", "Hazırlanıyor...")
+                    val name = DriveSave.dated("pulse-backup", "zip")
+                    val uri = withContext(Dispatchers.IO) { runCatching { DriveSave.prepare(ctx, name) { DataBackup.export(ctx, it) } }.getOrNull() }
+                    status = if (uri != null && DriveSave.open(ctx, uri, "application/zip", name)) "" else tr("Could not save", "Kaydedilemedi")
+                }
+            }
         }
         if (status.isNotEmpty()) Text(status, color = T.sub, fontSize = 12.sp)
         // the saved backups: how big each is, and a way to delete the old ones
