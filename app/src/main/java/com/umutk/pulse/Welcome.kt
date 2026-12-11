@@ -353,10 +353,10 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "volume" to tr("Two headphones at once: music, video and YTX each on its own headphone, or the same sound on all (Device manager > Sound).", "Aynı anda iki kulaklık: müzik, video ve YTX her biri kendi kulaklığında ya da hepsinde aynı ses (Cihaz yöneticisi > Ses)."),
-    "image" to tr("Photos and Contacts apps are back.", "Fotoğraflar ve Kişiler uygulamaları geri geldi."),
-    "play" to tr("VoxelCraft: isometric fighting mode with tap to walk and strike, foes in packs, one tap from first person.", "VoxelCraft: dokunarak yürüme ve vurma, sürü halinde düşmanlarla izometrik savaş modu, birinci şahıstan tek dokunuş."),
-    "book" to tr("VoxelCraft: recipe book beside the grid, desert villages of sandstone, a roof for each house, no trees through houses.", "VoxelCraft: ızgaranın yanında tarif kitabı, kumtaşı çöl köyleri, her eve ayrı çatı, evlerden ağaç çıkmıyor."),
+    "delete" to tr("Files: the recycle bin works and opens inside Files, keeps files 30 days, Empty now on top and in the ⋮ menu.", "Dosyalar: çöp kutusu çalışıyor ve Dosyalar içinde açılıyor, dosyaları 30 gün saklıyor, üstte Şimdi boşalt, ⋮ menüsünde."),
+    "phone" to tr("Files sideways: the bar floats at the bottom right, pictures in the columns, settings page by page, bar order can be changed.", "Dosyalar yatay: alt bar sağ altta yüzüyor, sütunlarda önizleme, ayarlar sayfa sayfa, alt bar sırası değiştirilebilir."),
+    "image" to tr("New launcher icons: sharp AMOLED and glass icons, Fluent pictures without a plate.", "Yeni başlatıcı ikonları: net AMOLED ve cam ikonlar, arka plansız Fluent görseller."),
+    "play" to tr("VoxelCraft: the inventory fits the screen, the recipe book is beside the crafting grid.", "VoxelCraft: envanter ekrana sığıyor, tarif kitabı üretim ızgarasının yanında."),
 )/** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
 fun WhatsNew(onDone: () -> Unit) {
