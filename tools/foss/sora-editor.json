@@ -8,7 +8,8 @@
   ],
   "gradle": "io.github.rosemoe:editor",
   "notes": [
-    "language-textmate is raised to the same version."
+    "language-textmate is raised to the same version.",
+    "2026-12-11: 0.24.7 held back. It needs compileSdk 37 (Pulse compiles against 36 with AGP 8.5.2) and minSdk 23 (Pulse's is 21). Update together with AGP and compileSdk."
   ],
   "track": "tags"
 }
