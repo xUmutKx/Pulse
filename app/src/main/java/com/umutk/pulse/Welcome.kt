@@ -353,13 +353,12 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "play" to tr("VoxelCraft: no more pits, plains and hills, textured cars and furniture.", "VoxelCraft: çukurlar yok, ovalar ve tepeler, dokulu arabalar ve mobilyalar."),
-    "play" to tr("VoxelCraft: Shaders off means plain light; textured furniture, real stairs.", "VoxelCraft: Shader kapalıyken sade ışık; dokulu mobilyalar, gerçek merdivenler."),
-    "play" to tr("VoxelCraft: wide villages with paths, work houses (bar, blacksmith, library), cars to drive.", "VoxelCraft: yollu geniş köyler, iş evleri (bar, demirci, kütüphane), sürülebilir arabalar."),
-    "play" to tr("VoxelCraft: ray tracing, glowing torches and lamps, moonlit nights, slab roofs, pixel font.", "VoxelCraft: ışın izleme, ışık saçan meşale ve lambalar, aylı geceler, yarım blok çatılar, piksel font."),
-    "play" to tr("GameHub: opens on the game you played last, web games too.", "GameHub: en son oynadığın oyunda açılır, web oyunları da."),
-    "search" to tr("Circle to Search: half-screen sheet, small picture beside the AI answer, pictures reach Duck.ai, Brave and ChatGPT.", "Ekranda Ara: yarım ekran sayfa, AI cevabının yanında küçük fotoğraf, Duck.ai, Brave ve ChatGPT'ye fotoğraf gider."),
-    "edit" to tr("Keyboard: quick-pasted screenshots stay in the clipboard.", "Klavye: hızlı yapıştırılan ekran görüntüleri panoda kalır."),
+    "folder" to tr("Files: menu and search in the path row when turned, real previews, no half-drawn page after turning.", "Dosyalar: yan çevrilince menü ve arama yol satırında, gerçek önizlemeler, döndürünce yarım kalan sayfa yok."),
+    "home" to tr("Supernova: Samsung / Theme Park icons on every icon, recents in the dock row when turned, tablet big mode.", "Supernova: Samsung / Theme Park simgeleri her simgede, yan çevrilince son uygulamalar dock satırında, tablet büyük mod."),
+    "apps" to tr("App manager: scrollbar, Keep filter, foldable searchable sections, shortcuts to the home screen.", "Uygulama yöneticisi: kaydırma çubuğu, Filtreyi koru, katlanır ve aranabilir bölümler, ana ekrana kısayol."),
+    "notes" to tr("Notes: styles shown as you write, marks hidden.", "Notlar: biçimler yazarken görünür, işaretler gizli."),
+    "download" to tr("Installer: Windows 11 window with blur.", "Yükleyici: bulanık Windows 11 penceresi."),
+    "play" to tr("VoxelCraft: 3rd person and isometric views, seasons, minecarts, new mobs, combos and much more.", "VoxelCraft: 3. şahıs ve izometrik görünüm, mevsimler, maden arabaları, yeni yaratıklar, kombolar ve çok daha fazlası."),
 )/** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
 fun WhatsNew(onDone: () -> Unit) {
