@@ -411,9 +411,9 @@ fun BackdropSettings() {
             }
             PChip(bd.mode == "custom", "Own picture") { pick.launch(arrayOf("image/*")) }
         }
-        // linear 0-40 dp: small moves change little, 0 is sharp; the blur is rendered once on release
+        // linear 0-60 dp (the launcher's range): small moves change little, 0 is sharp; the blur is rendered once on release
         val b = bd.blur
-        SliderRow("Blur ${b.toInt()}", (b / 40f).coerceIn(0f, 1f), 0f..1f, { bd.blur = it * 40f }) { bd.saveBlur(ctx) }
+        SliderRow("Blur ${b.toInt()}", (b / bd.MAX_BLUR).coerceIn(0f, 1f), 0f..1f, { bd.blur = it * bd.MAX_BLUR }) { bd.saveBlur(ctx) }
         var editing by remember { mutableStateOf(false) }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (bd.image != null) PButton(tr("Edit", "Düzenle"), icon = androidx.compose.material.icons.Icons.Outlined.Crop) { editing = true }

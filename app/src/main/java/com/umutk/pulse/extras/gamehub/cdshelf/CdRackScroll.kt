@@ -332,7 +332,7 @@ fun CdRackScroll(
                             if (travel > TAP_SLOP) {
                                 if (!started) {
                                     if (out && !leafing) state.case.onGrab()
-                                    if (!out) state.onDragStart(change.uptimeMillis / 1000f)
+                                    if (!out) state.onDragStart((change.uptimeMillis - down.uptimeMillis) / 1000f)
                                     started = true
                                 }
                                 if (leafing) {
@@ -344,7 +344,9 @@ fun CdRackScroll(
                                     // the row counts, and up the row is back
                                     // through the rack: the cases follow the finger.
                                     val along = dx * ROW_X + dy * ROW_Y
-                                    state.onDrag(-along / max(rack.pitchPx, 1f), change.uptimeMillis / 1000f)
+                                    // Pulse: seconds since the finger went down, not since the phone started: uptime in a Float
+                                    // lost the milliseconds after a few days awake, the samples read 0 s apart and a flick had no speed (the rack stopped dead)
+                                    state.onDrag(-along / max(rack.pitchPx, 1f), (change.uptimeMillis - down.uptimeMillis) / 1000f)
                                 }
                                 change.consume()
                             }

@@ -554,8 +554,11 @@ fun SettingsPage() {
                         }
                         // the blur of the picture behind the app: every material with a picture (the launcher's glass too), not only frosted glass
                         if (Opt.frosted || com.umutk.pulse.features.Backdrop.mode != "off") {
+                            // the launcher's blur on any picture, a custom one too: a real blur like the launcher's windows, starting at the launcher's amount
+                            if (com.umutk.pulse.features.Backdrop.mode != "launcher" && android.os.Build.VERSION.SDK_INT >= 31)
+                                PSwitchRowW11(tr("Launcher blur", "Başlatıcı bulanıklığı"), com.umutk.pulse.features.Backdrop.launcherBlur) { on -> com.umutk.pulse.features.Backdrop.setLauncherBlur(ctx.applicationContext, on) }
                             Text("${tr("Blur", "Bulanıklık")} ${com.umutk.pulse.features.Backdrop.blur.toInt()}", color = T.sub, fontSize = 12.sp)
-                            PSlider(com.umutk.pulse.features.Backdrop.blur / 40f, { com.umutk.pulse.features.Backdrop.blur = it * 40f }, 0f..1f) {
+                            PSlider(com.umutk.pulse.features.Backdrop.blur / com.umutk.pulse.features.Backdrop.MAX_BLUR, { com.umutk.pulse.features.Backdrop.blur = it * com.umutk.pulse.features.Backdrop.MAX_BLUR }, 0f..1f) {
                                 Thread { com.umutk.pulse.features.Backdrop.saveBlur(ctx.applicationContext) }.start()
                             }
                         }
