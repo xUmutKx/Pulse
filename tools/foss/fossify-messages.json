@@ -1,0 +1,13 @@
+{
+  "name": "Fossify Messages",
+  "repo": "https://github.com/FossifyOrg/Messages",
+  "license": "GPL-3.0-only",
+  "kind": "apk-mirror",
+  "pulse": [
+    "extras/apks/",
+    "extras/manifest.json"
+  ],
+  "mirror": "fossify-messages",
+  "base": "1.10.3",
+  "track": "tags"
+}

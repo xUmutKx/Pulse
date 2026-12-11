@@ -1,0 +1,14 @@
+{
+  "name": "NewPipeExtractor",
+  "repo": "https://github.com/TeamNewPipe/NewPipeExtractor",
+  "license": "GPL-3.0-only",
+  "kind": "dependency",
+  "pulse": [
+    "app/build.gradle.kts"
+  ],
+  "gradle": "com.github.TeamNewPipe:NewPipeExtractor",
+  "notes": [
+    "YTX's YouTube streams. A new release often fixes YouTube changes; its version starts with v."
+  ],
+  "track": "tags"
+}

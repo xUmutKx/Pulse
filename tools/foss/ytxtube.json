@@ -1,0 +1,36 @@
+{
+  "name": "YTXTube",
+  "repo": "https://github.com/Koustubh12345/YTXTube",
+  "license": "GPL-3.0-only",
+  "kind": "port",
+  "pulse": [
+    "app/src/main/java/com/umutk/pulse/extras/ytx/"
+  ],
+  "base": "v2.2.0",
+  "track": "tags",
+  "map": [
+    [
+      "app/src/main/java/com/tensei/ytxtube",
+      "app/src/main/java/com/umutk/pulse/extras/ytx"
+    ]
+  ],
+  "rewrite": [
+    [
+      "com.tensei.ytxtube",
+      "com.umutk.pulse.extras.ytx"
+    ]
+  ],
+  "skip": [
+    "app/src/main/java/com/tensei/ytxtube/MainActivity.kt",
+    "app/src/main/java/com/tensei/ytxtube/YTXTubeApplication.kt"
+  ],
+  "new_files": "report",
+  "watch": [
+    "app/build.gradle.kts",
+    "gradle/libs.versions.toml"
+  ],
+  "notes": [
+    "Runs inside Pulse with Pulse's own looks (AMOLED by default); upstream's activity and Application are not used.",
+    "Resources and manifest entries live in Pulse's app module, so a new upstream screen may need strings or manifest lines added by hand."
+  ]
+}

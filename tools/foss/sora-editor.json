@@ -1,0 +1,14 @@
+{
+  "name": "Sora Editor",
+  "repo": "https://github.com/Rosemoe/sora-editor",
+  "license": "LGPL-2.1-only",
+  "kind": "dependency",
+  "pulse": [
+    "app/build.gradle.kts"
+  ],
+  "gradle": "io.github.rosemoe:editor",
+  "notes": [
+    "language-textmate is raised to the same version."
+  ],
+  "track": "tags"
+}

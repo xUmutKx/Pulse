@@ -1,0 +1,14 @@
+{
+  "name": "WattFlow (charging power reading)",
+  "repo": "(EzyAppCo)",
+  "license": "MIT",
+  "kind": "reference",
+  "pulse": [
+    "app/src/main/java/com/umutk/pulse/extras/charging/ChargingWatts.kt"
+  ],
+  "base": "not recorded",
+  "notes": [
+    "Pulse's own code following this project's method, design or data format; nothing to merge."
+  ],
+  "track": "tags"
+}

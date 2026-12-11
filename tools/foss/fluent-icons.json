@@ -1,0 +1,11 @@
+{
+  "name": "Fluent UI System Icons",
+  "repo": "https://github.com/microsoft/fluentui-system-icons",
+  "license": "MIT",
+  "kind": "data",
+  "pulse": [
+    "app/src/main/java/com/umutk/pulse/FluentPaths.kt (tools/fetch_icons.py)"
+  ],
+  "base": "not recorded",
+  "track": "head"
+}

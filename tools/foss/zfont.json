@@ -1,0 +1,14 @@
+{
+  "name": "zFont community fonts (index, fetched)",
+  "repo": "https://github.com/zFont/main",
+  "license": "see upstream",
+  "kind": "reference",
+  "pulse": [
+    "app/src/main/java/com/umutk/pulse/features/FontChanger.kt"
+  ],
+  "base": "not recorded",
+  "notes": [
+    "Pulse's own code following this project's method, design or data format; nothing to merge."
+  ],
+  "track": "tags"
+}

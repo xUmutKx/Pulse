@@ -1,0 +1,14 @@
+{
+  "name": "Motion cues",
+  "repo": "https://github.com/davidv/motion-sickness-app",
+  "license": "GPL-3.0-only",
+  "kind": "port",
+  "pulse": [
+    "app/src/main/java/com/umutk/pulse/MotionCues.kt"
+  ],
+  "base": "not recorded",
+  "track": "head",
+  "notes": [
+    "The repository cannot be reached anonymously any more."
+  ]
+}

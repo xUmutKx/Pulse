@@ -1,0 +1,11 @@
+{
+  "name": "Free Exercise DB",
+  "repo": "https://github.com/yuhonas/free-exercise-db",
+  "license": "Unlicense",
+  "kind": "data",
+  "pulse": [
+    "Extra store pack gym-anim"
+  ],
+  "base": "not recorded",
+  "track": "head"
+}

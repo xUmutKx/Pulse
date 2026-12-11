@@ -1,0 +1,12 @@
+{
+  "name": "Unexpected Keyboard (layout data, icon font)",
+  "repo": "https://github.com/Julow/Unexpected-Keyboard",
+  "license": "GPL-3.0-only",
+  "kind": "data",
+  "pulse": [
+    "app/src/main/res/font/kb_special.ttf",
+    "keyboard layout (srcs/layouts/latn_qwerty_us.xml)"
+  ],
+  "base": "not recorded",
+  "track": "tags"
+}

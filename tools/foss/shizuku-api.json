@@ -1,0 +1,42 @@
+{
+  "name": "Shizuku API",
+  "repo": "https://github.com/RikkaApps/Shizuku-API",
+  "license": "Apache-2.0",
+  "kind": "vendored",
+  "pulse": [
+    "app/src/main/java/rikka/",
+    "app/src/main/java/moe/shizuku/"
+  ],
+  "base": "5ab1d6f844ca6d24fff691bdaa3bc44c308ce1ca",
+  "track": "head",
+  "map": [
+    [
+      "api/src/main/java/rikka",
+      "app/src/main/java/rikka"
+    ],
+    [
+      "provider/src/main/java/rikka",
+      "app/src/main/java/rikka"
+    ],
+    [
+      "provider/src/main/java/moe",
+      "app/src/main/java/moe"
+    ],
+    [
+      "aidl/src/main/java/moe",
+      "app/src/main/java/moe"
+    ],
+    [
+      "shared/src/main/java/moe",
+      "app/src/main/java/moe"
+    ],
+    [
+      "shared/src/main/java/rikka",
+      "app/src/main/java/rikka"
+    ]
+  ],
+  "new_files": "report",
+  "notes": [
+    "Only the Java sources Pulse needs are kept; the AIDL files are not part of the copy."
+  ]
+}

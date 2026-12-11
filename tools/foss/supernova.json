@@ -2,8 +2,13 @@
   "name": "Supernova Launcher",
   "repo": "https://github.com/tanujnotes/Supernova",
   "license": "AGPL-3.0-only",
+  "kind": "vendored",
+  "pulse": [
+    "supernova/"
+  ],
   "base": "v0.3.5",
   "base_commit": "a358d1c96914eb8f2a99b753e4768e450d34be39",
+  "track": "tags",
   "map": [
     [
       "app/src/main",

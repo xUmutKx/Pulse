@@ -1,0 +1,14 @@
+{
+  "name": "Relay",
+  "repo": "(not public)",
+  "license": "Apache-2.0",
+  "kind": "vendored",
+  "pulse": [
+    "app/src/main/java/com/vythera/relay/"
+  ],
+  "base": "not recorded",
+  "notes": [
+    "Copied as it is; the upstream repository could not be found, so it is checked by hand."
+  ],
+  "track": "tags"
+}

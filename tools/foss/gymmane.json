@@ -1,0 +1,11 @@
+{
+  "name": "GymMane (with Workout Guide and Everkinetic pictures)",
+  "repo": "https://github.com/InlitX/GymMane",
+  "license": "GPL-3.0-only (code), CC BY-SA 4.0 (pictures)",
+  "kind": "data",
+  "pulse": [
+    "Extra store pack gym"
+  ],
+  "base": "not recorded",
+  "track": "tags"
+}

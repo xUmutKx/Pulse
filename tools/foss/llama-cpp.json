@@ -1,0 +1,15 @@
+{
+  "name": "llama.cpp (and its Android example)",
+  "repo": "https://github.com/ggml-org/llama.cpp",
+  "license": "MIT",
+  "kind": "native-pin",
+  "pulse": [
+    ".github/workflows/build.yml (LLAMA_COMMIT)",
+    "localai/"
+  ],
+  "base": "a691b2345844ce1b430201fc5fd404ce062e05f2",
+  "track": "head",
+  "notes": [
+    "localai/'s JNI (ai_chat.cpp, com.arm.aichat) is from examples/llama.android at this commit. Moving the pin needs the JNI checked against the new API and a native build, so it is never done by the Kotlin check alone."
+  ]
+}

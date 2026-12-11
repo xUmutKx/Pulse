@@ -1,0 +1,31 @@
+{
+  "name": "Circle to Search",
+  "repo": "https://github.com/AKS-Labs/CircleToSearch",
+  "license": "GPL-3.0-or-later",
+  "kind": "port",
+  "pulse": [
+    "app/src/main/java/com/umutk/pulse/extras/cts/"
+  ],
+  "base": "v0.6",
+  "track": "tags",
+  "map": [
+    [
+      "app/src/main/java/com/akslabs/circletosearch",
+      "app/src/main/java/com/umutk/pulse/extras/cts"
+    ]
+  ],
+  "rewrite": [
+    [
+      "com.akslabs.circletosearch",
+      "com.umutk.pulse.extras.cts"
+    ]
+  ],
+  "skip": [
+    "app/src/main/java/com/akslabs/circletosearch/MainActivity.kt"
+  ],
+  "new_files": "report",
+  "notes": [
+    "The offline translator module (OCR-translation) and its native library are not taken.",
+    "Onboarding and the wobble demo screens are not taken (new_files: report)."
+  ]
+}
