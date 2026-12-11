@@ -152,7 +152,8 @@ private fun LicencesPage() {
                 "Debloat list: Universal Android Debloater (Next Generation).\n" +
                 "Windows 7 gadget art (clocks, CPU Meter, Calendar, Battery, Drive Info): the Windows Sidebar gadgets from the Gadgets-ESR1 pack.\n" +
                 "Material and Fluent icons: Google Material Symbols, Microsoft Fluent System Icons (MIT).\n" +
-                "Shizuku API: RikkaApps Shizuku (MIT).",
+                "Shizuku API: RikkaApps Shizuku (MIT).\n" +
+                "CyberDrift: Ferrari 458 Italia model by vicent091036, CC BY 4.0 (sketchfab.com); car models from the Kenney Car Kit, CC0 (kenney.nl); building facades Facade021A, 023A, 024A, 025A from ambientCG, CC0 (ambientcg.com).",
                 color = T.sub, fontSize = 12.sp)
         }
         Text("Icons in the Windows themes: Microsoft Fluent System Icons (MIT). The Shizuku API files are from RikkaApps Shizuku (MIT).", color = T.sub, fontSize = 11.sp)
