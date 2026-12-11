@@ -40832,6 +40832,29 @@ const Voxel={
  touchDown(e){this._td={t:performance.now(),moved:0}},
  touchUp(ok){const d=this._td;this._td=null;this._hold=false;if(ok&&d&&!d.held&&d.moved<14&&performance.now()-d.t<320&&!this.menu)this._tap=true},
  dragLook(dx,dy){if(this._td)this._td.moved+=Math.abs(dx)+Math.abs(dy);if(!this.pl||this.menu)return;const k=.0055*this.optGet().sens;this.pl.yaw-=dx*k;this.pl.pitch=clamp(this.pl.pitch-dy*k,-1.5,1.5)},
+ /* a mined block falls out as a small item that spins and bobs on the ground (as in the real game); walking near picks it up, it flies to the player first */
+ dropAt(id,n,x,y,z){if(!this.scene||!window.THREE){this.give(id,n);return}
+  this._dtex=this._dtex||{};let tex=this._dtex[id];
+  if(!tex){const im=new Image();tex=new THREE.Texture(im);im.onload=()=>{tex.needsUpdate=true};im.src=this.icon(id);tex.magFilter=THREE.NearestFilter;tex.minFilter=THREE.NearestFilter;tex.generateMipmaps=false;this._dtex[id]=tex}
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,alphaTest:.15,depthWrite:false}));sp.scale.set(.36,.36,.36);sp.position.set(x+.5,y+.45,z+.5);this.scene.add(sp);
+  const L=this.itemEnts=this.itemEnts||[];
+  // the same item lying close joins the stack already there
+  for(const e of L)if(e.id===id&&!e.fly&&Math.abs(e.s.position.x-x-.5)<1&&Math.abs(e.s.position.z-z-.5)<1&&Math.abs(e.s.position.y-y)<1.5){e.n+=n;this.scene.remove(sp);sp.material.dispose();return}
+  L.push({id,n,s:sp,vx:(Math.random()-.5)*1.6,vy:3,vz:(Math.random()-.5)*1.6,t:0,ph:Math.random()*6})},
+ dropsTick(dt){const L=this.itemEnts;if(!L||!L.length)return;const P=this.pl;if(!P)return;
+  for(let i=L.length-1;i>=0;i--){const e=L[i],p=e.s.position;e.t+=dt;
+   const dx=P.x-p.x,dz=P.z-p.z,dy=(P.y-1.1)-p.y,d2=dx*dx+dz*dz;
+   if(e.fly||(e.t>.45&&d2<2.4&&Math.abs(dy)<2.2)){e.fly=true;p.x+=dx*Math.min(1,dt*12);p.y+=dy*Math.min(1,dt*12);p.z+=dz*Math.min(1,dt*12);
+    if(d2<.12||e.t>60){this.give(e.id,e.n);this.sfx?this.sfx("pop",1.6,.08):beep(900,40,.05,"sine",.04);this.scene.remove(e.s);e.s.material.dispose();L.splice(i,1);this.drawHud()}continue}
+   if(!e.rest){e.vy-=16*dt;const nx=p.x+e.vx*dt,nz=p.z+e.vz*dt,ny=p.y+e.vy*dt;
+    if(!this.solidAt(Math.floor(nx),Math.floor(p.y),Math.floor(nz))){p.x=nx;p.z=nz}else{e.vx=0;e.vz=0}
+    if(e.vy<0&&this.solidAt(Math.floor(p.x),Math.floor(ny-.2),Math.floor(p.z))){p.y=Math.floor(ny-.2)+1.2;e.vy=0;e.vx*=.3;e.vz*=.3;e.rest=true;e.base=p.y}else p.y=ny;
+    if(p.y<-20){this.scene.remove(e.s);L.splice(i,1);continue}}
+   else{p.y=e.base+Math.sin(e.t*2.6+e.ph)*.07;if(!this.solidAt(Math.floor(p.x),Math.floor(e.base-.3),Math.floor(p.z))){e.rest=false;e.vy=0}}
+   e.s.material.rotation=Math.sin(e.t*1.7+e.ph)*.25;
+   // items left lying for five minutes are gone, as in the real game
+   if(e.t>300){this.scene.remove(e.s);e.s.material.dispose();L.splice(i,1)}}},
+ dropsClear(){const L=this.itemEnts;if(L&&this.scene)for(const e of L){this.scene.remove(e.s);e.s.material.dispose()}this.itemEnts=[]},
  explode(x,y,z){beep(80,30,.5,"sawtooth",.15);for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++)for(let k=-3;k<=3;k++){if(i*i+j*j+k*k>10)continue;const t=this.get(x+i,y+j,z+k);if(!t||t===13||t===25)continue;if(t===24){this.tnts.push({x:x+i,y:y+j,z:z+k,t:.4+Math.random()*.4})}this.set(x+i,y+j,z+k,0);if(Math.random()<.25&&this.B[t]&&!this.B[t].liquid)this.give(this.B[t].drop!=null?this.B[t].drop||t:t,1)}
   const d=Math.hypot(this.pl.x-x-.5,this.pl.y-1-y,this.pl.z-z-.5);if(d<6){this.pl.hurt=0;this.damage(Math.round((6-d)*3));this.pl.vy=7}
   for(const list of[this.mobs,this.animals])for(const m of list.slice()){const dd=m.mesh.position.distanceTo(new THREE.Vector3(x,y,z));if(dd<6)this.hurtEnt(m,list,Math.round((6-dd)*4))}},
@@ -40839,6 +40862,9 @@ const Voxel={
   if(this._w!==innerWidth||this._h!==innerHeight){this._w=innerWidth;this._h=innerHeight;this.renderer.setSize(innerWidth,innerHeight);this.camera.aspect=innerWidth/innerHeight;this.camera.updateProjectionMatrix()}
   const inWater=this.B[this.get(P.x,P.y-1.2,P.z)]?.liquid,headWater=this.get(P.x,P.y,P.z)===10,inLava=this.get(P.x,P.y-1.2,P.z)===37;
   // move
+  // an open inventory, chest or crafting panel holds the stick: the player stays put while the panel is used (the stick under it kept walking)
+  if(this.menu&&!this._inTitle){IN.joyX=0;IN.joyY=0;if(typeof joyEnd==="function")joyEnd()}
+  this.dropsTick(dt);
   if(P.sit&&P.sit.type==="car"){const f=P.sit;f.fx=f.fx??f.x+.5;f.fz=f.fz??f.z+.5;f.fy=f.fy??f.y;f.sp=f.sp||0;f.hd=f.hd??P.yaw;
    // driving: forward and back on the stick, steering with the view; it climbs one block, rolls down slopes and stops at walls; crouch gets out
    const ay=AY(),ax=AX();f.sp+=((-ay)*11-f.sp)*Math.min(1,dt*2.2);f.hd+=(-ax*Math.sign(f.sp||1)*Math.min(1,Math.abs(f.sp)/3))*dt*1.8;P.yaw+=(f.hd-P.yaw)*Math.min(1,dt*3);
@@ -40888,7 +40914,7 @@ const Voxel={
     this.mineT+=dt;this._digT=(this._digT||0)-dt;if(this._digT<=0&&time>.06){this._digT=.24;this.sfx(this.matOf(hit.t),.45,.09)}const st=Math.min(9,Math.floor(this.mineT/time*10));this.crackMesh.visible=time>.06;this.crackMesh.material=this.crack[st];this.crackMesh.position.set(hit.x+.5,hit.y+.5,hit.z+.5);
     if(this.mineT>=time){this.crackMesh.visible=false;this.mineAt=null;this.stat("mined");this.set(hit.x,hit.y,hit.z,0);if(B.door){const oy=B.door==="lo"?1:-1;if(this.B[this.get(hit.x,hit.y+oy,hit.z)]?.door)this.set(hit.x,hit.y+oy,hit.z,0)}if(B.store)this.spill(hit.x+","+hit.y+","+hit.z);
      if(hit.t===24){this.tnts.push({x:hit.x,y:hit.y,z:hit.z,t:3})}
-     else if(!this.creative&&!(need&&tier<need)){let d=B.drop!=null?B.drop:hit.t;if(hit.t===5&&Math.random()<.06)d=Math.random()<.5?107:38;if(hit.t===31){const q=Math.random();if(q<.1)d=38;else if(q<.2)d=pick([500,501,502,503]);else if(q<.32)d=649}if(d)this.give(d,1);if(B.extra)this.give(B.extra[0],B.extra[1])}
+     else if(!this.creative&&!(need&&tier<need)){let d=B.drop!=null?B.drop:hit.t;if(hit.t===5&&Math.random()<.06)d=Math.random()<.5?107:38;if(hit.t===31){const q=Math.random();if(q<.1)d=38;else if(q<.2)d=pick([500,501,502,503]);else if(q<.32)d=649}if(d)this.dropAt(d,1,hit.x,hit.y,hit.z);if(B.extra)this.dropAt(B.extra[0],B.extra[1],hit.x,hit.y,hit.z)}
      this.sfx(this.matOf(hit.t),1,.22);this.checkGoals()}}
    else{this.mineAt=null;this.crackMesh.visible=false}}
   else{this._aLatch=false;this._fm=0;this.mineAt=null;this.crackMesh.visible=false;this.swing=Math.max(0,this.swing-dt*8)}
@@ -41005,7 +41031,7 @@ const Voxel={
   localStorage.setItem(key,JSON.stringify({v:5,seed:this.seed,saved:[...this.saved].map(k=>{const cx=Math.round(k/65536);return cx+","+(k-cx*65536)}),rdone:this.dim==='o'?[]:["0,0"],portal:this.portal||null,inv:this.inv,hot:this.hot,pl,time:this.time,goal:this.goal,adv:this.adv||{},st:this.st||{},cr:this.creative,bp:this.bp||{},stores:this.stores||{},crops:this.crops||[],golems:this.golems,village:this.village||null,villages:this.villages||[],arenas:this.arenas||[],furn:fu,dun:this.dungeons||[],S:this.S,SH:this.SH,fly:this.flying}));
   const W=this.worlds(),me=W.find(w=>w.id===this.wid);if(me){me.t=Date.now();if(me.seed==null)me.seed=this.seed;localStorage.setItem("vxWorlds",JSON.stringify(W))}}catch(e){}},
  skey(){const d=this.dim||"o",b=this.wid?"voxel5w"+this.wid:"voxel4";return d==="o"?b:b+"_"+d},
- load(){try{const d=JSON.parse(localStorage.getItem(this.skey())||"null");if(d)this.portal=d.portal||null;if(!d||d.SH!==this.SH)return false;
+ load(){this.dropsClear();try{const d=JSON.parse(localStorage.getItem(this.skey())||"null");if(d)this.portal=d.portal||null;if(!d||d.SH!==this.SH)return false;
   this.cks.clear();this.cs.clear();this.saved.clear();this.loadedK.clear();this.rdone.clear();this.pend=null;this.cmod.clear();this._lcx=NaN;
   if(d.v===5){this.seed=d.seed;for(const s of d.saved||[]){const[a,b]=s.split(",").map(Number);this.saved.add(a*65536+b)}
    if(this.dim!=='o'){for(const k of this.saved){const c=this.ckLoad(k);if(c){this.cks.set(k,c);this.cs.set(k,2);this.loadedK.add(k)}}if(!this.cks.size)return false}}
