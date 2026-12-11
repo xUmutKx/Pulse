@@ -120,13 +120,14 @@ object Kyk {
             val list = out.getOrPut(d) { LinkedHashMap() }.getOrPut(kind) { ArrayList() }
             body.split(',', ';', '|').mapNotNull { dish(it) }.forEach { list += it }
         }
-        return out.map { (k, m) -> KDay(k, listOf("b", "l", "d").mapNotNull { kk -> m[kk]?.takeIf { it.isNotEmpty() }?.let { Meal(kk, it) } }) }.filter { it.meals.isNotEmpty() }.sortedBy { it.key }
+        // the same text twice in a meal is shown once
+        return out.map { (k, m) -> KDay(k, listOf("b", "l", "d").mapNotNull { kk -> m[kk]?.let { MealMenu.uniq(it) }?.takeIf { it.isNotEmpty() }?.let { Meal(kk, it) } }) }.filter { it.meals.isNotEmpty() }.sortedBy { it.key }
     }
 
     fun days(c: Context): List<KDay> = runCatching {
         val a = JSONArray(p(c).getString("days", "[]"))
         (0 until a.length()).map { i -> a.getJSONObject(i).let { o -> KDay(o.getString("k"), o.getJSONArray("m").let { ma -> (0 until ma.length()).map { j -> ma.getJSONObject(j).let { mo ->
-            Meal(mo.getString("t"), mo.getJSONArray("d").let { da -> (0 until da.length()).map { q -> da.getJSONObject(q).let { MealMenu.Dish(it.getString("n"), "", it.optInt("c")) } } }) } } }) } }
+            Meal(mo.getString("t"), MealMenu.uniq(mo.getJSONArray("d").let { da -> (0 until da.length()).map { q -> da.getJSONObject(q).let { MealMenu.Dish(it.getString("n"), "", it.optInt("c")) } } })) } } }) } }
     }.getOrDefault(emptyList())
     /** New days are merged in (a new month next to the old one; a day given again is replaced). */
     fun merge(c: Context, add: List<KDay>): List<KDay> {
