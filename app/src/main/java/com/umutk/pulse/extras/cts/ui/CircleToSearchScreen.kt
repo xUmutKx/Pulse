@@ -1267,11 +1267,15 @@ fun CircleToSearchScreen(
     }
     // a picture that is opened (gallery, camera, shared) is searched whole at once: no circle is waited for
     var wordSelected by remember { mutableStateOf(false) }
+    // the question typed on the bottom line: kept here so the sheet opening or the layout changing never wipes it, and the whole-picture search waits while it is written
+    var typed by remember { mutableStateOf("") }
     LaunchedEffect(uploadedImage) {
         val up = uploadedImage ?: return@LaunchedEffect
         // the photo stays whole on screen for a moment (its text can be picked and copied first); the search opens after that,
         // and not at all once words were picked
         kotlinx.coroutines.delay(3000)
+        // something is being typed on the bottom line: the search waits for its Enter instead of jumping open under the fingers
+        while (typed.isNotEmpty() && uploadedImage === up) kotlinx.coroutines.delay(300)
         if (wordSelected) return@LaunchedEffect
         // a newer picture replaces the one on screen and its open result page at once (it was ignored while the old one was selected)
         if (selectedBitmap === up || uploadedImage !== up) return@LaunchedEffect
@@ -3519,7 +3523,6 @@ fun CircleToSearchScreen(
                                     )
 
                                     // the line to type a question: sent with the whole picture to its AI page (or searched as text when there is no picture)
-                                    var typed by remember { mutableStateOf("") }
                                     val sendTyped = {
                                         val t = typed.trim()
                                         if (t.isNotEmpty()) {
@@ -3537,6 +3540,16 @@ fun CircleToSearchScreen(
                                                     isSearching = true
                                                 } else uploadedImage = pic
                                                 scope.launch { scaffoldState.bottomSheetState.expand() }
+                                            } else {
+                                                // no picture: the words are searched, the AI answer on top of the results
+                                                webMerged = webMergedLayout == "own"
+                                                webOthersOff = !uiPreferences.getOthersOn()
+                                                webSheetTop = null; webTouched = false; webScrolled = false
+                                                webSearchQuery = t
+                                                val first = webSearchEngines.firstOrNull() ?: com.umutk.pulse.extras.cts.data.privacyEngineForText(t)
+                                                showWebSearchPicker = false
+                                                webSearchEngine = first
+                                                if (!webSearchInitialized.contains(first)) webSearchInitialized.add(first)
                                             }
                                         }
                                     }
