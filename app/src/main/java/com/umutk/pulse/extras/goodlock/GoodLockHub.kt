@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -167,6 +168,7 @@ fun GoodLockHub(onBack: () -> Unit) {
     fun latest(m: Module): String? = store[m.pkg]?.name?.takeIf { it.isNotBlank() }
     fun hasUpdate(m: Module): Boolean = store[m.pkg]?.let { it.code > m.code && m.code > 0L } == true
     val list = mods.orEmpty()
+    val acc = stableAccent()
     // the names of the modules this phone does not have, in their groups (a name in no group goes to "Other")
     val missing = NAMES.filter { n -> list.none { isModuleLabel(it.label, n) } }
     val grouped = CATEGORIES.map { (title, names) -> title to names.filter { it in missing } }.toMutableList()
@@ -193,10 +195,9 @@ fun GoodLockHub(onBack: () -> Unit) {
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(m.label, color = T.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(m.version + (latest(m)?.takeIf { upd }?.let { "  →  $it" } ?: ""), color = if (upd) Look.accent else T.sub, fontSize = 13.sp)
+                        Text(m.version + (latest(m)?.takeIf { upd }?.let { "  →  $it" } ?: ""), color = if (upd) acc else T.sub, fontSize = 13.sp)
                     }
-                    if (upd) Text(tr("Update", "Güncelle"), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium,
-                        modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Look.accent).clickable { openStore(ctx, m.pkg) }.padding(horizontal = 12.dp, vertical = 6.dp))
+                    if (upd) GetButton(m.pkg, m.label, acc, filled = true) { reload() }
                     Spacer(Modifier.width(6.dp))
                     // the system asks for the confirmation itself
                     Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).clickable { com.umutk.pulse.features.AppUninstall.run(ctx, m.pkg) { reload() } }, contentAlignment = Alignment.Center) {
@@ -216,9 +217,11 @@ fun GoodLockHub(onBack: () -> Unit) {
                                 Text(n, color = T.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 KNOWN[n]?.let { store[it]?.name }?.takeIf { it.isNotBlank() }?.let { Text(it, color = T.sub, fontSize = 13.sp) }
                             }
-                            Row(Modifier.clip(RoundedCornerShape(10.dp)).border(1.dp, Look.accent, RoundedCornerShape(10.dp)).clickable { KNOWN[n]?.let { openStore(ctx, it) } ?: openMirror(ctx, n) }.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                PIcon("download", Look.accent, 16.dp); Spacer(Modifier.width(5.dp))
-                                Text(tr("Download", "İndir"), color = Look.accent, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                            val known = KNOWN[n]
+                            if (known != null) GetButton(known, n, acc, filled = false) { reload() }
+                            else Row(Modifier.clip(RoundedCornerShape(10.dp)).border(1.dp, acc, RoundedCornerShape(10.dp)).clickable { openMirror(ctx, n) }.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                PIcon("download", acc, 16.dp); Spacer(Modifier.width(5.dp))
+                                Text(tr("Download", "İndir"), color = acc, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                             }
                         }
                     }
@@ -266,10 +269,63 @@ private fun openModule(ctx: Context, pkg: String) {
     runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 
+/**
+ * This screen's accent, read only while the screen is in front: on the way out Pulse's own look comes back (AppLookGuard)
+ * and the buttons would flash in its colour for a frame or two.
+ */
+@Composable
+private fun stableAccent(): Color {
+    val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
+    val now = Look.accent
+    var kept by remember { mutableStateOf(now) }
+    androidx.compose.runtime.SideEffect { if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) kept = now }
+    return if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) now else kept
+}
+
+// one download at a time per module, kept across recompositions and list reloads (package -> progress, -1 while unknown)
+private val loading = androidx.compose.runtime.mutableStateMapOf<String, Float>()
+
+/**
+ * Update (filled) or Download (outlined): fetches the module from Samsung's store server inside Pulse and opens the installer;
+ * while it runs the button fills up as a progress bar. When the store gives no file, the module's APKMirror page opens instead.
+ */
+@Composable
+private fun GetButton(pkg: String, label: String, acc: Color, filled: Boolean, onDone: () -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val p = loading[pkg]
+    val fg = if (filled) com.umutk.pulse.onAccent(acc) else acc
+    val shape = RoundedCornerShape(10.dp)
+    Box(
+        Modifier.clip(shape).then(if (filled) Modifier.background(acc) else Modifier.border(1.dp, acc, shape))
+            .clickable(enabled = p == null) {
+                loading[pkg] = -1f
+                scope.launch {
+                    val f = withContext(Dispatchers.IO) { ModuleDownload.fetch(ctx.applicationContext, pkg) { v -> scope.launch { if (pkg in loading) loading[pkg] = v } } }
+                    loading.remove(pkg)
+                    if (f != null) { ModuleDownload.install(ctx, f); onDone() } else openStore(ctx, pkg, label)
+                }
+            },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        // the part already downloaded, drawn in the text colour at low strength so the label stays readable in every look
+        if (p != null && p >= 0f) Box(Modifier.matchParentSize()) { Box(Modifier.fillMaxWidth(p.coerceIn(0f, 1f)).fillMaxHeight().background(fg.copy(alpha = .22f))) }
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            PIcon("download", fg, 16.dp); Spacer(Modifier.width(5.dp))
+            val text = when {
+                p == null -> if (filled) tr("Update", "Güncelle") else tr("Download", "İndir")
+                p < 0f -> "…"
+                else -> "${(p * 100).toInt()}%"
+            }
+            Text(text, color = fg, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        }
+    }
+}
+
 /** The app's page in the Galaxy Store (where the update is made), else its page on the store's website. */
-private fun openStore(ctx: Context, pkg: String) {
+private fun openStore(ctx: Context, pkg: String, fallback: String? = null) {
     val label = runCatching { ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(pkg, 0)).toString() }
-        .getOrDefault(NAMES.firstOrNull { KNOWN[it] == pkg } ?: pkg)
+        .getOrDefault(fallback ?: NAMES.firstOrNull { KNOWN[it] == pkg } ?: pkg)
     openMirror(ctx, label)
 }
 
