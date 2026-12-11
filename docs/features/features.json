@@ -1,0 +1,1433 @@
+{
+ "t": "Pulse",
+ "d": "One app. Every look. Every tool.",
+ "c": [
+  {
+   "t": "Looks",
+   "k": "looks",
+   "c": [
+    {
+     "t": "The looks",
+     "c": [
+      {
+       "t": "Every screen, dialog, menu, button, switch, icon and animation is drawn for each look. A look changes at once; nothing needs a restart."
+      },
+      {
+       "t": "Windows 95, XP, 7, 10 and 11 (each with a dark version), Windows Phone tiles, Material You, AMOLED (pure #000000), plus One UI and ColorOS styles where they exist."
+      },
+      {
+       "t": "Light, dark or follow the system. The system's own dark mode never re-colours Pulse."
+      },
+      {
+       "t": "Accent colour for Windows 11, Windows 10 and Material: White, the phone's Material You colour, or a colour saved in Palette."
+      },
+      {
+       "t": "Backdrop for the sidebar looks: None, Mica, Mica Alt, Acrylic or Glass. Windows 11 is the only see-through look: frosted glass where the phone blurs, with a Transparency switch and level (Settings > General)."
+      },
+      {
+       "t": "Window material",
+       "d": "Pulse can use the launcher's Windows 11 blur behind its own pages (Files too)."
+      },
+      {
+       "t": "Pop-ups, dialogs and menus in the Windows, Material or AMOLED black style; every dialog is lightly see-through in every look."
+      },
+      {
+       "t": "Icons",
+       "d": "Microsoft Fluent outline, filled and colour sets; Windows 11 Fluent colour, Fluent filled and line packs; about 180 Windows 7 / Vista pictures; XP icon pack; downloadable icon packs for Windows 95, XP, 7, old Windows 11, One UI and ColorOS. Menus keep one icon style (line by default)."
+      },
+      {
+       "t": "Start-up sounds and click sounds of every Windows; the Pulse app can play the look's start-up sound when it opens (off by default)."
+      },
+      {
+       "t": "Boot and sign-in screens of each Windows at start (switchable)."
+      },
+      {
+       "t": "Wallpapers",
+       "d": "each look has its own wallpaper with a preview and sliders to place it; 4K wallpaper packs for Windows 7, 10, 11 and XP in the store. The Windows 11 default is the dark bloom, with a wide version for a turned phone; the phone's wallpaper follows the launcher."
+      },
+      {
+       "t": "System font changer and Pulse's own text size."
+      },
+      {
+       "t": "Extra apps keep their own look (Files, Photos, Calendar, Contacts, Messages, Music …) and never mix it with Pulse's. Material is their default."
+      }
+     ],
+     "d": "Windows 95, XP, 7, 10, 11, Windows Phone, Material You, AMOLED, One UI, ColorOS"
+    },
+    {
+     "t": "Palette",
+     "c": [
+      {
+       "t": "A live wallpaper, icon packs made from your own colours, colour palettes taken from a picture, widgets and automations."
+      },
+      {
+       "t": "Colours saved in Palette show up as accent choices in the Material looks."
+      },
+      {
+       "t": "Its files live under Download/Pulse/Palette."
+      }
+     ],
+     "d": "wallpapers, icon packs and colours"
+    }
+   ]
+  },
+  {
+   "t": "Apps",
+   "k": "apps",
+   "c": [
+    {
+     "t": "Files and documents",
+     "c": [
+      {
+       "t": "Pulse Files",
+       "c": [
+        {
+         "t": "Browse",
+         "d": "list, grid and column view (with picture previews, a large preview pane that shows real pages of photos, videos, PDF and Office files, and quick actions); folder tree; animated tab switch and folder open; sideways the menu and search sit in the path row."
+        },
+        {
+         "t": "Bottom bar you edit",
+         "d": "Home, Browse, Share, Search, Bin, More, reorderable; sideways it folds into one floating round button."
+        },
+        {
+         "t": "Fast search of the whole phone (a native Rust indexer), file-type breakdown with previews, large and duplicate file finders, folder sizes measured in the background."
+        },
+        {
+         "t": "Archives",
+         "d": "zip, 7z, rar and tar; browse like a folder with thumbnails, open a picture straight from the archive, extract, compress to zip or 7z, paste into a zip, split into parts; a zip opened from any other app opens in Pulse."
+        },
+        {
+         "t": "File menu",
+         "d": "two rows of six icons that you can rearrange; bulk rename; swipe actions on each file; hold Copy to copy a path, or copy a folder's whole tree drawn like tree."
+        },
+        {
+         "t": "Recycle Bin",
+         "d": "on by default, opens inside Files, keeps deleted files 30 days with the days left on each, Empty now."
+        },
+        {
+         "t": "Private folder and folder lock",
+         "d": "any folder can be locked with fingerprint or screen lock (padlock badge; its files are left out of searches and galleries); Hide for Pulse only, gallery and players, or every app."
+        },
+        {
+         "t": "Cleanup",
+         "d": "suggestions with the total that can be freed: temporary files, thumbnails and cache, large files, files unused for a year, old downloads, installer APKs, empty files and folders."
+        },
+        {
+         "t": "Root browsing of /data/data, where every installed app shows its own icon."
+        },
+        {
+         "t": "HTML pages open full screen in Pulse's HTML viewer and are served from their folder like a web server, so three.js pages, ES modules, import maps, WebGL and sound work."
+        },
+        {
+         "t": "Code and text",
+         "d": "plain text files of any name open in the code editor; \"Open as\" with icons."
+        },
+        {
+         "t": "Share sheet",
+         "d": "apps shared to lately first, then messaging apps; optional quick share to people."
+        },
+        {
+         "t": "File picker of its own: a home page with Images, Videos and Documents tiles and Recents, only the kinds the asking app wants; with root it can replace the system file picker."
+        },
+        {
+         "t": "Copying goes through the kernel and copies several files at once; long operations show their message for five seconds."
+        },
+        {
+         "t": "App manager inside Files (see System)."
+        }
+       ],
+       "d": "file manager, archives, search, cleanup, recycle bin, private folder"
+      },
+      {
+       "t": "Pulse Office",
+       "c": [
+        {
+         "t": "Word, Excel and PowerPoint open and edit documents (docx, xlsx and the old xls / ppt formats too)."
+        },
+        {
+         "t": "Each window is drawn in the look you pick: Windows 95 and 2003 menus with gradients, or the flat 2013 and 365 ribbons, with a Home ribbon, zoom bar and status bar. Each ribbon tab is one scrolling row."
+        },
+        {
+         "t": "PDF",
+         "d": "viewer and PDF tools, each in its own dialog: join PDFs, take pages out, rotate, pictures to PDF. Pure black behind the pages in AMOLED."
+        },
+        {
+         "t": "Convert",
+         "d": "PowerPoint and spreadsheets to PDF (one page per slide, real text and pictures); text documents, CSV and JSON to other formats; all on the phone, no network."
+        },
+        {
+         "t": "Scan document with the camera, Find and replace, new documents from templates, a recent files list."
+        },
+        {
+         "t": "Text files open in a Notepad-style editor drawn per look."
+        }
+       ],
+       "d": "Word, Excel, PowerPoint, PDF: open and edit"
+      },
+      {
+       "t": "Pulse Notes",
+       "c": [
+        {
+         "t": "Notes and lists, written as they look: bold, italic, underline, strike, highlight, headings and lists, with the marks hidden."
+        },
+        {
+         "t": "Code notes with colours; drawing with a Paint-style toolbar; an ink layer for the S Pen (pen-only settings appear once a pen touches the screen; a finger draws with the pen tools otherwise)."
+        },
+        {
+         "t": "A photo goes where the cursor is; the + tools sit in a floating card."
+        },
+        {
+         "t": "A Saved page shared by Pulse, the keyboard and Circle to Search; Pulse AI can read the saves."
+        },
+        {
+         "t": "Notes show in the keyboard. Black (AMOLED) by default."
+        },
+        {
+         "t": "Sticky note widget",
+         "d": "a tilted paper note on the home screen; a tap opens it in place to write on at once (Windows 7 style)."
+        }
+       ],
+       "d": "notes, lists, code notes, drawing, S Pen"
+      },
+      {
+       "t": "Pulse Code",
+       "c": [
+        {
+         "t": "Sora Editor with the VS Code grammars: Python, HTML, JS/TS, JSON, XML, CSS, Kotlin, Java, C/C++, Go, Rust, PHP, Shell, SQL, YAML and about 30 more; the language is found from the name or the first lines."
+        },
+        {
+         "t": "Line numbers, block lines, folding, a project tree from a folder or a zip, the files opened lately."
+        },
+        {
+         "t": "AMOLED black by default; tools always in view; an HTML page runs in a preview."
+        },
+        {
+         "t": "Pulse AI edits your code on the phone."
+        }
+       ],
+       "d": "code editor with VS Code grammars and Pulse AI"
+      },
+      {
+       "t": "Pulse Books",
+       "c": [
+        {
+         "t": "Reads EPUB and more, with shelves, collections and reading statistics."
+        },
+        {
+         "t": "Free books to download from Project Gutenberg."
+        },
+        {
+         "t": "Audiobooks found on the phone (a folder of chapters is one book) or added by hand."
+        },
+        {
+         "t": "Podcasts",
+         "d": "search, popular shows of your country, any RSS address, follow and download."
+        },
+        {
+         "t": "Every page of the library bar can be switched off."
+        }
+       ],
+       "d": "EPUB reader, Project Gutenberg, audiobooks, podcasts"
+      }
+     ]
+    },
+    {
+     "t": "Media",
+     "c": [
+      {
+       "t": "Pulse Music Player",
+       "c": [
+        {
+         "t": "Looks",
+         "c": [
+          {
+           "t": "Material",
+           "d": "a now-playing sheet that follows your finger over the library, lyrics over the cover, live level bars, colour that fades from cover to cover."
+          },
+          {
+           "t": "Poweramp",
+           "d": "full-screen cover backdrop (or black), waveform seek bar of about half a minute that scrolls with the music, rotary sleep-timer dial (0–120 min), stars on the cover."
+          },
+          {
+           "t": "Winamp with its real skins (picked in a strip with previews; lyrics drawn in the title bar; slow-falling visualizer bars) and Windows Media Player."
+          },
+          {
+           "t": "BitChord",
+           "d": "its mesh backdrop, per-line lyric blur, search over the library."
+          },
+          {
+           "t": "Spotify look",
+           "d": "filter chips, quick tiles, shelves; a full-screen canvas player with Playing from, Liked Songs, devices, queue; Spotify's mini player; Grey, black or blended background."
+          },
+          {
+           "t": "A separate Lyrics look."
+          }
+         ]
+        },
+        {
+         "t": "Library and play",
+         "c": [
+          {
+           "t": "Every song on the phone (downloads and messengers too); albums, artists, genres, folders; a song without tags still lands in a group. \"Artist - Song\" titles are split cleanly."
+          },
+          {
+           "t": ".m3u / .m3u8 playlists, list or square-cover grid; Play and Shuffle on every list; smart shuffle that learns from skips and avoids repeats."
+          },
+          {
+           "t": "Mixes by mood (energetic, chill, focus, happy) and a daily mix; suggestions under the now-playing page."
+          },
+          {
+           "t": "Library map",
+           "d": "every song on one zoomable map by genre or artist, with lenses for plays, never played and skips; play or shuffle a region."
+          },
+          {
+           "t": "Search through songs, artists, albums and, from three letters on, the lyrics."
+          },
+          {
+           "t": "Equalizer (also by genre), crossfade, fade in and out on play and pause, sleep timer, sound quality line (format, sample rate, bit depth, bitrate)."
+          }
+         ]
+        },
+        {
+         "t": "Online",
+         "c": [
+          {
+           "t": "YouTube Music inside the player (Home, Explore, Library; your liked songs and playlists when signed in in YTXTube); when the queue ends it goes on with YouTube Music's own radio."
+          },
+          {
+           "t": "Spotify",
+           "d": "sign in, your playlists and Liked Songs as a shelf, played online when the songs are not on the phone."
+          },
+          {
+           "t": "Canvas from Apple Music and Spotify behind every look, matched by name and artist, kept on the phone as a short loop after the first play."
+          },
+          {
+           "t": "BitChord addons",
+           "d": "search lossless / Hi-Res across addons, play or download into Music/Pulse Lossless."
+          },
+          {
+           "t": "Download online songs; online playlists from YouTube and Spotify links."
+          }
+         ]
+        },
+        {
+         "t": "Lyrics",
+         "c": [
+          {
+           "t": "Synced and word-synced lyrics (LRCLIB, NetEase and more), search by song or by text, a lyrics editor, lyrics sharing."
+          },
+          {
+           "t": "Lock screen lyrics (1 to 5 lines, move / fade / zoom), live lyrics in the status bar word by word, and bold notification lyrics."
+          }
+         ]
+        },
+        {
+         "t": "Covers, tags, stats",
+         "c": [
+          {
+           "t": "Album art search online (iTunes), tag editor in a see-through panel, missing genres, years and albums filled online."
+          },
+          {
+           "t": "Cover maker",
+           "d": "over 80 drawn cover styles (vinyl, cassette, polaroid, Bauhaus, Mondrian, landscapes, paintings …) for songs with no art."
+          },
+          {
+           "t": "Year in music / Recap in many animated styles (card, liquid, collage, poster, aurora, rays, bubbles, Wrapped)."
+          },
+          {
+           "t": "Widgets for every skin: Winamp 4×2 and 4×1, Winamp visualizer, Poweramp, plain player; a media notification with cover and lyrics."
+          },
+          {
+           "t": "Poweramp backup import and export (playlists, play counts, covers; stars through root)."
+          },
+          {
+           "t": "Internet radio from the open radio-browser.info directory (search, by country), played through the player."
+          },
+          {
+           "t": "Sound outputs",
+           "d": "with two headphones, music, video and YTX can each play on their own one, or all on every one. 🧪"
+          }
+         ]
+        }
+       ],
+       "d": "Poweramp, Winamp, WMP, BitChord and Spotify looks; lyrics, canvas, recap"
+      },
+      {
+       "t": "YTXTube",
+       "c": [
+        {
+         "t": "YouTube and YouTube Music without ads, with SponsorBlock (self-promotion skipped by default), Shorts, background play and picture-in-picture (with subtitles in PiP)."
+        },
+        {
+         "t": "Downloads of videos and music, partial downloads too; a Downloads tab with popular series and films."
+        },
+        {
+         "t": "Player: pull down to the mini window or to a cinema view, brightness and volume swipes, speed in 0.1 steps, quality panel, HDR formats, captions, scrub preview, live chat, comments (and posting them), the Nyan Cat seek bar."
+        },
+        {
+         "t": "Home feed tuned by your own taste engine, spread over several channels; next video pre-cached so it opens at once; a slow line never piles up fetches."
+        },
+        {
+         "t": "Sign in for your subscriptions; 3 videos per row sideways; TV mode; a video can be opened in the music player."
+        },
+        {
+         "t": "Series and movies page with Watch now."
+        },
+        {
+         "t": "Built from YTXTube 2.2.0 (GPL-3.0), changed for Pulse."
+        }
+       ],
+       "d": "YouTube and YouTube Music without ads"
+      },
+      {
+       "t": "Pulse Video Player",
+       "c": [
+        {
+         "t": "Searches subtitles online from inside the player (yifysubtitles, no account); subtitles in picture-in-picture; spoken-word highlighting; one size slider for upright, sideways and the small window."
+        },
+        {
+         "t": "TheIntroDB",
+         "d": "skip intros and recaps."
+        },
+        {
+         "t": "A small window you can throw; brightness and volume gestures; pull down to send the video to the small window."
+        },
+        {
+         "t": "Bottom bar with Videos, YouTube (trending), Link (play an address), History and Settings."
+        },
+        {
+         "t": "Damaged spots in a file are jumped over instead of stopping the video."
+        },
+        {
+         "t": "Background audio, equalizer, cast, zoom, shuffle; Edit in Studio; a home-screen widget."
+        }
+       ],
+       "d": "subtitle search, small window, intro skip"
+      },
+      {
+       "t": "Pulse Photos",
+       "c": [
+        {
+         "t": "Albums and a timeline; search by what is in a picture."
+        },
+        {
+         "t": "Viewer with a film strip that stays centred, zoom that hides the bars, double tap to zoom out, one-tap delete."
+        },
+        {
+         "t": "Editor with a PhotoCraft button; Edit in Studio; share."
+        },
+        {
+         "t": "Can be the default app for pictures."
+        }
+       ],
+       "d": "gallery, search by content, editor"
+      },
+      {
+       "t": "Studio",
+       "c": [
+        {
+         "t": "PhotoCraft",
+         "d": "real layers (new, duplicate, delete, order, hide, merge, opacity), brush kinds (brush, pencil, pen, marker, highlighter, airbrush, crayon, calligraphy), erasers, bucket, shapes, text on its own layer, eyedropper, crop, up to 300 steps back."
+        },
+        {
+         "t": "Adjustments: Levels, Curves, Exposure, Vibrance, Hue/Saturation, Shadows/Highlights, Color Balance, Photo Filter, Black & White, Posterize, Threshold, Invert; Filter Gallery; Unsharp Mask, five blurs, noise, vignette."
+        },
+        {
+         "t": "Remove background on the phone (U²-Net small model, downloaded once)."
+        },
+        {
+         "t": "Keyboard shortcuts, S Pen side button erases, paste a picture from the clipboard, document presets (paper, screen, social, photo, icon)."
+        },
+        {
+         "t": "FilmCraft",
+         "d": "program monitor, a clip timeline (add videos and photos, split, trim, reorder, fade, duplicate), effects (Sepia, Warm, Cool, Vintage, Noir, Vivid …), text titles, frames 16:9 / 9:16 / 1:1 / 4:5, Lumetri, export as one video."
+        },
+        {
+         "t": "SoundCraft",
+         "d": "four tracks, clips that move, mute per track, Bounce Mix, fades and presets (Nightcore, Slowed, Chipmunk, Deep, 30 s ringtone), recording."
+        },
+        {
+         "t": "Free sound and video effects found online (Openverse, Wikimedia Commons) straight into the timeline."
+        },
+        {
+         "t": "\"Edit in Studio\" from the gallery, the photo editor, the video player and the music player."
+        }
+       ],
+       "d": "PhotoCraft, FilmCraft, SoundCraft"
+      },
+      {
+       "t": "Media tools",
+       "c": [
+        {
+         "t": "Compress pictures, videos and music with one strength and a live preview of the first result."
+        },
+        {
+         "t": "GIF editor",
+         "d": "make a GIF from a video or pictures, cut, turn, resize, crop, speed, text, colour, optimise."
+        },
+        {
+         "t": "Cut a part of a video or audio, or keep only its sound, without re-encoding."
+        },
+        {
+         "t": "Convert files from one kind to another; PDF join and page ranges."
+        }
+       ],
+       "d": "compress, GIF, cut, convert, PDF"
+      },
+      {
+       "t": "Pulse White Noise",
+       "c": [
+        {
+         "t": "A mixer of ambient sounds and bird songs, each with its own level; presets you can save; a timer; plays in the background."
+        }
+       ],
+       "d": "ambient mixer and bird songs"
+      },
+      {
+       "t": "Pulse Voice Recorder and Pulse Screen recorder",
+       "c": [
+        {
+         "t": "Voice recorder",
+         "d": "record, play back, trim and rename, a list of recordings; call recordings are listed apart."
+        },
+        {
+         "t": "Screen recorder",
+         "d": "the screen with sound, a small control over the screen, a quick settings tile."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "t": "Everyday",
+     "c": [
+      {
+       "t": "Pulse Keyboard",
+       "c": [
+        {
+         "t": "Typing",
+         "c": [
+          {
+           "t": "Autocorrect that learns",
+           "d": "a touch model, Turkish endings (spoken ones like *geliyom*, *yapcam* are left as typed), your own typos, word pairs from real sentences, and words with two or more slips (*rşyler → şeyler*). Measured on 21,000 real typos: 65–70% corrected. A Rust language model for next-word suggestions that follow the whole sentence."
+          },
+          {
+           "t": "Swipe typing, word suggestions (never cut; a long one gets smaller), blocked suggestions, statistics and a heat map of your keys, train autocorrect."
+          },
+          {
+           "t": "Layouts: QWERTY (Turkish QWERTY), number pad for number fields, Phone (T9) and the Ring keypad (letters in a circle around each digit, typed by a swipe)."
+          },
+          {
+           "t": "Hold a key for accents, Shift + key for its extra character, corner swipes for Select all / Cut / Copy / Paste, your own eight-direction swipe shortcuts per key, each key's edges set by dragging in a live preview."
+          },
+          {
+           "t": "One-handed, resizable, split, landscape and tablet layouts, a floating keyboard (with WASD for games through root or Shizuku)."
+          },
+          {
+           "t": "Offline voice typing with Whisper (Pulse AI), and an AI fix key."
+          }
+         ]
+        },
+        {
+         "t": "Look and feel",
+         "c": [
+          {
+           "t": "Themes (including SwiftKey, Samsung, Google and Material light themes), brightness, RGB light, colour wash (6), per-key effects (tint, blob, glass, glow), key motion (pop, sink, bounce) and touch sounds made in the app."
+          }
+         ]
+        },
+        {
+         "t": "Panels",
+         "c": [
+          {
+           "t": "Emoji with search and kaomoji, a symbol tab (all Unicode symbol blocks, searchable), stickers, presets."
+          },
+          {
+           "t": "Clipboard history with pins and pictures; a new screenshot or download shows up for quick paste within seconds; one-time SMS codes show in the bar the moment they arrive."
+          },
+          {
+           "t": "Translation bar with a swap button; Dictionary (Wiktionary and Wikipedia), Calculator, Convert and Grammar tiles; file search; extra key row (Ctrl, Alt, Win, Shift, arrows, F keys)."
+          },
+          {
+           "t": "Toolbar, extra rows and menu are edited as keys you drag."
+          }
+         ]
+        }
+       ],
+       "d": "autocorrect that learns, swipe typing, clipboard, effects, AI"
+      },
+      {
+       "t": "Pulse Messages",
+       "c": [
+        {
+         "t": "SMS and MMS with attachments; can be the default messages app."
+        },
+        {
+         "t": "Reply, mark read and copy a code from the notification; bubbles; mute, pin, block; undo send; signature; automatic spam blocking."
+        },
+        {
+         "t": "50 chat themes, custom accents, AMOLED black, theme-matched quick reactions, an MSN look."
+        },
+        {
+         "t": "People and Business tabs, the three people you write most on top, search, share and export a chat, backup of every conversation to a text file."
+        }
+       ],
+       "d": "SMS and MMS, bubbles, 50 chat themes"
+      },
+      {
+       "t": "Pulse Contacts and Pulse Calendar",
+       "c": [
+        {
+         "t": "Contacts",
+         "d": "search and edit, call history, WhatsApp and Beeper actions, WhatsApp photos, Samsung call backgrounds (root), opens from other apps' contact pictures; on Samsung new contacts are saved in the phone's own account."
+        },
+        {
+         "t": "Calendar",
+         "d": "month, week and day views, events and reminders, holidays, in every look."
+        },
+        {
+         "t": "Both can be the default for their links; a Contacts widget."
+        }
+       ]
+      },
+      {
+       "t": "Pulse Clock",
+       "c": [
+        {
+         "t": "Alarms with a wake-up check (volume rises step by step; volume keys or the power key silence it) and alarm customisation."
+        },
+        {
+         "t": "Timer, stopwatch, world clock, a Pomodoro timer with four faces (digits, ring, bold, tomato)."
+        }
+       ],
+       "d": "alarms with a wake-up check, timer, stopwatch, world clock"
+      },
+      {
+       "t": "Pulse Weather",
+       "c": [
+        {
+         "t": "The forecast from several sources combined: hourly and daily, humidity, wind, the last forecast offline."
+        },
+        {
+         "t": "Drawn scenery under the sky of the hour (sun and moon move with the real sunrise and sunset): mountains, sea, city, forest, mosques, villages, deserts, Everest, a jungle waterfall, a neon city in the rain, the northern lights …, picked to fit the weather."
+        },
+        {
+         "t": "Sun arc, moon phase, weather alerts, weather map, places as chips."
+        },
+        {
+         "t": "Widgets: a background-free weather and clock widget and Weather, scenery (resizable)."
+        }
+       ],
+       "d": "several sources, drawn scenery, alerts"
+      },
+      {
+       "t": "Pulse Calculator",
+       "c": [
+        {
+         "t": "A key layout per look with animated keys; standard and scientific; history."
+        },
+        {
+         "t": "Sideways it shows the scientific keys beside the number keys; a very wide screen adds a graph."
+        },
+        {
+         "t": "An Advanced pane with number facts (prime, factors, divisors, bases …) and a photo sum."
+        }
+       ],
+       "d": "standard, scientific, graph, in every look"
+      },
+      {
+       "t": "Pulse Browser, Pulse TempMail, Pulse Notification history",
+       "c": [
+        {
+         "t": "Browser",
+         "d": "tabs and a download manager, hands video links to the player, in every look."
+        },
+        {
+         "t": "TempMail",
+         "d": "a throw-away e-mail address in one tap, read the mail that arrives, nothing kept after."
+        },
+        {
+         "t": "Notification history",
+         "d": "saves every notification, searchable, per app."
+        }
+       ]
+      },
+      {
+       "t": "Pulse Health",
+       "c": [
+        {
+         "t": "Step counter, heart rate from the camera flash, location tracking: each asked for only when you turn it on."
+        },
+        {
+         "t": "Gym library with animated exercises, a workout log with sets, a rest timer, body measures and a food diary."
+        }
+       ],
+       "d": "steps, gym library, workouts, food diary"
+      },
+      {
+       "t": "Pulse AI",
+       "c": [
+        {
+         "t": "Local chat with llama.cpp and speech to text with whisper.cpp; nothing leaves the phone."
+        },
+        {
+         "t": "Models are downloaded into Download/Pulse/AI, or any GGUF already on the phone is used where it is; models are suggested by the phone's memory."
+        },
+        {
+         "t": "Reads pictures (OCR), your saves, and works in the keyboard, Code and Circle to Search."
+        },
+        {
+         "t": "An orange mascot that shows in the Island while the model answers, and a Clippy assistant."
+        },
+        {
+         "t": "In the full and Play builds (not in lite and mini)."
+        }
+       ],
+       "d": "chat and speech to text on the phone"
+      },
+      {
+       "t": "Pulse LocalSend and Relay",
+       "c": [
+        {
+         "t": "LocalSend",
+         "d": "files and text to nearby phones and computers over Wi-Fi, nothing through the internet, a quick tile."
+        },
+        {
+         "t": "Relay",
+         "d": "pair with the Relay desktop app or another phone and send files and text; what arrives goes to Download/Pulse/Share."
+        }
+       ],
+       "d": "send files over Wi-Fi"
+      },
+      {
+       "t": "Pulse Store",
+       "c": [
+        {
+         "t": "Downloads, updates and lists packs: 4K wallpapers, icon packs, Winamp skins, the gym animations, the Clippy pack, the Boxshelf web shelf, VoxelCraft."
+        },
+        {
+         "t": "Installs every Pulse app as an app of its own, with each version to pick from."
+        },
+        {
+         "t": "In the launcher it is drawn as the Microsoft Store of Windows 11 (see-through, places rail) or Windows 10."
+        }
+       ],
+       "d": "extra packs and the standalone apps"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "t": "Launcher",
+   "k": "launcher",
+   "c": [
+    {
+     "t": "Windows desktop launcher",
+     "c": [
+      {
+       "t": "A Windows desktop in the look you pick (Windows 11 first and default; 10, 7, Phone, XP, 95; One UI, ColorOS, Terminal, Material and AMOLED fold below)."
+      },
+      {
+       "t": "Desktop shortcuts drawn in the look's own icons: This PC, Recycle Bin, File Explorer, Paint, Command Prompt; links to files, pictures and folders."
+      },
+      {
+       "t": "Real windows",
+       "d": "drag, resize from the side edges, snap to a half (drag to an edge or Win+arrows), maximise, minimise, bring to front; Mica glass in 11, dark windows in 10. Pulse apps open in desktop windows and take the desktop's look."
+      },
+      {
+       "t": "Alt+Tab and Win+Tab as cards; a taskbar whose buttons scroll and never run under the tray."
+      },
+      {
+       "t": "A physical keyboard (or Pulse's with its Win key) works as on a PC: Win alone is Start, Win+X / R / E / I / S / D / L / M / A / V / Tab / arrows, Win+Shift+S, Win+/ for the shortcut guide, Alt+F4, Ctrl+Esc."
+      },
+      {
+       "t": "Lock (Win+L) with that Windows' lock and sign-in screens; Shut down and Restart screens (\"Working on updates\")."
+      },
+      {
+       "t": "Windows tools over what the phone really reports: Task Manager, Services, Startup apps, Registry Editor (the phone's settings database), Device Manager, Event Viewer, Disk Management, Windows Security, Task Scheduler, Windows Update (Pulse updates), Control Panel with search, Command Prompt (neofetch with the look's logo), Terminal."
+      },
+      {
+       "t": "Run box",
+       "d": "cmd, terminal, regedit, devmgmt, eventvwr, diskmgmt, taskschd, control, calc, notepad …"
+      },
+      {
+       "t": "Settings inside Pulse, no hand-off: Wi-Fi with the networks around, Bluetooth and pairing, NFC, USB, cameras, location, airplane mode, Do not disturb, dark mode, screen timeout, text size, battery saver, date and time, lock screen lyrics, charging sounds, lift and double tap to wake, heads-up, bubbles, private DNS, roaming."
+      },
+      {
+       "t": "Clipboard history (Win+V), mouse right click, a Windows error box, volume and brightness display, a mouse arrow where you touch."
+      },
+      {
+       "t": "Widgets and gadgets",
+       "d": "resize by the corner, lock to another widget's size or a square, one tap gives every widget the same size; Windows 7 gadgets (nine clock faces, CPU meter, battery, drive), XP and 95 classics, Windows 11 tiles."
+      },
+      {
+       "t": "Microsoft Store for packs; ArtCraft and Store on the desktop by a switch."
+      },
+      {
+       "t": "Pulse keeps the home role (with root or Shizuku it takes it back if the system gives it away)."
+      }
+     ],
+     "d": "windows, taskbar, Start, shortcuts, Windows tools"
+    },
+    {
+     "t": "Supernova",
+     "c": [
+      {
+       "t": "A clean home with a clock, widgets and a glass dock (recent suggestions at the far right behind a divider); apps grouped by category in the drawer."
+      },
+      {
+       "t": "Folders with 2×2, 3+2, 3+3 or 3×3 previews on a visible box; drawer folders move by hold and drag. 🧪 Dragging apps into drawer folders still needs a device check."
+      },
+      {
+       "t": "Eight swipes per icon (and per drawer tile), set on a live picture of the icon: open an app, one of its screens, one of its shortcuts, or a launcher action."
+      },
+      {
+       "t": "Hold an app: it lifts at once and follows the finger; held still, its menu opens. Select many apps with tick rings."
+      },
+      {
+       "t": "Search: apps by default; app shortcuts (WhatsApp, Beeper chats), contacts and \"Search Google for …\" each switched on in settings; brand marks for web shortcuts."
+      },
+      {
+       "t": "The phone's icon theme (Samsung Themes, Theme Park) on every icon; Samsung-style round icon frames; icon packs; wallpapers with dimming and blur."
+      },
+      {
+       "t": "Sideways: recents in the dock's row, two rows of icons; tablets: 7 rows and a big mode with 4 or 5 columns."
+      },
+      {
+       "t": "Newly installed apps stay off the home screen by default; hidden apps are hidden from search too; backup and export."
+      }
+     ],
+     "d": "the Material and AMOLED home screen"
+    },
+    {
+     "t": "Lock screen, edge panel and navigation",
+     "c": [
+      {
+       "t": "Widgets on the lock screen with an opening animation."
+      },
+      {
+       "t": "Edge panel in place of One UI Home's: a thin handle at the side; a swipe or tap slides out a column of chosen apps."
+      },
+      {
+       "t": "Try Pulse's launcher, or any other, without making it the default."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "t": "Toolkit",
+   "k": "toolkit",
+   "c": [
+    {
+     "t": "Measure",
+     "c": [
+      {
+       "t": "Compass and level in one window, with a Magnetometer (3 axes, µT, graph) and a Clinometer with height finder."
+      },
+      {
+       "t": "Altimeter",
+       "d": "barometer blended with the weather model's sea-level pressure, GPS and map height; elevation graph, climbed and descended, pressure trend."
+      },
+      {
+       "t": "Lux meter, Sound meter (decibel), Tone generator (sine, square, triangle, saw)."
+      }
+     ],
+     "d": "compass, level, altimeter, sound meter, lux meter"
+    },
+    {
+     "t": "Sky and Earth",
+     "c": [
+      {
+       "t": "GNSS sky",
+       "d": "the satellites above you, seen and used."
+      },
+      {
+       "t": "Sun path",
+       "d": "sunrise, sunset, solar noon, golden hour, midnight sun and polar night, the sun's bearing and height."
+      },
+      {
+       "t": "Tides for the nearest sea; Earth: a globe with earthquakes, satellites and rocket launches."
+      }
+     ],
+     "d": "GNSS sky, sun path, tides, Earth"
+    },
+    {
+     "t": "Phone and screen",
+     "c": [
+      {
+       "t": "Screen test",
+       "d": "dead pixels, touch, multi-touch, colours, uniformity, contrast, grid, response, brightness, burn-in, edge to edge."
+      },
+      {
+       "t": "Resolution and Screen scale, Screen rotation (fixed angles, hold for auto), Show touches, Pointer location."
+      },
+      {
+       "t": "Sensors off, microphone and camera in use, Network type, DNS and TTL, Power menu, Screenshot, Flashlight."
+      },
+      {
+       "t": "Performance controls and a System overview (battery, memory, temperature in one window)."
+      },
+      {
+       "t": "Big text",
+       "d": "a message full screen, sideways, as large as the screen takes."
+      }
+     ],
+     "d": "screen test, resolution, rotation, touches, sensors off"
+    },
+    {
+     "t": "Time and helpers",
+     "c": [
+      {
+       "t": "Stopwatch, Timer and a Floating timer over every app."
+      },
+      {
+       "t": "Clipboard, Counter, Water (glasses today), Finder (files by name), Meal menu (a canteen, school or hospital menu read into Pulse, with a picture and calories for each dish and two notices a day)."
+      },
+      {
+       "t": "QR and barcode reader",
+       "d": "QR, Data Matrix, Aztec, PDF417, EAN, UPC, Code 128 / 39 / 93, ITF, Codabar, inverted codes; small, far, pale and blurry codes read."
+      },
+      {
+       "t": "Song search",
+       "d": "Shazam's fingerprint made on the phone (SongRec), with AudD and ACRCloud as back-ups, and a quick tile."
+      },
+      {
+       "t": "Auto clicker, Floating keyboard, Edge panel, Watch manager, Screen cover, Dink."
+      },
+      {
+       "t": "Motion cues against motion sickness: a field of dots fixed in the world while the car moves; taps go through."
+      }
+     ],
+     "d": "stopwatch, timer, floating timer, clipboard, counter, water"
+    },
+    {
+     "t": "Fun",
+     "c": [
+      {
+       "t": "Dice, Coin flip, Magic 8 ball, Rock paper scissors (vs phone or two players), Spin the bottle, Wheel of names: one window, and dice, coin and sound mode work right in the Quick Settings panel."
+      }
+     ],
+     "d": "chance games"
+    },
+    {
+     "t": "Photo tools",
+     "c": [
+      {
+       "t": "ASCII art from a picture and Halftone QR (a QR code made of a photo), saved to the gallery."
+      }
+     ],
+     "d": "ASCII art, halftone QR"
+    },
+    {
+     "t": "Quick Settings tiles",
+     "c": [
+      {
+       "t": "Screen cover, Motion cues, Auto clicker, Floating timer, Keyboard, Colour picker, QR, Song search, Speed test, Screen recorder, LocalSend, Circle to Search, Private DNS, the monitor, dice, coin, sound mode, meal menu, performance, system overview, screen test, resolution, chance games, rotation and more."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "t": "Extras",
+   "k": "extras",
+   "c": [
+    {
+     "t": "Circle to Search",
+     "c": [
+      {
+       "t": "Opens from the assistant role, a long hold on the middle of the bottom edge, the accessibility button or shortcut, a tile or the launcher; root fallback on Samsung."
+      },
+      {
+       "t": "Pick",
+       "d": "circle an area, tap an object (the rectangle it lands in), drag across text, double tap for the whole picture."
+      },
+      {
+       "t": "Text results",
+       "d": "Google on top, merged with DuckDuckGo, Brave and Mojeek (Bing and Yahoo when nothing comes), in one column or 2×2; tracking removed."
+      },
+      {
+       "t": "AI answer from Google AI or Pulse AI (nothing sent to Google), with sources as chips, follow-up questions in a full-screen chat, styled bold and bullets; ChatGPT, DeepSeek, Duck.ai and Brave tabs."
+      },
+      {
+       "t": "Picture search with Lens and Bing woven together, the page titles of the matches, six first and More."
+      },
+      {
+       "t": "OCR on the phone (ML Kit, downloaded on first use), a downloadable handwriting reader (PaddleOCR PP-OCRv5), sideways and upside-down text turned upright."
+      },
+      {
+       "t": "Live screen translation with local language packs, covering the original letters in place."
+      },
+      {
+       "t": "QR and barcodes read live in the camera; links, numbers and places open at once."
+      },
+      {
+       "t": "A camera and gallery home with screenshots first; a screenshot toolbar (long capture, edit, share, delete)."
+      }
+     ],
+     "d": "circle, tap or drag anything on the screen"
+    },
+    {
+     "t": "Pulse Island",
+     "c": [
+      {
+       "t": "Calls with their buttons, music, timers and ringing alarms, one-time codes with Copy, download and upload progress, navigation, Wi-Fi, hotspot, airplane mode, sound mode, low battery, Bluetooth device battery: each source with its own switch."
+      },
+      {
+       "t": "Word-synced lyrics across the island for any player."
+      },
+      {
+       "t": "Drawn in every look: a bevelled Windows 95 window, a Luna XP window, Aero glass in 7, flat in 10, Mica in 11, the pill in Material, AMOLED, One UI and ColorOS."
+      }
+     ],
+     "d": "a pill over the camera"
+    },
+    {
+     "t": "Screen cover and StandBy",
+     "c": [
+      {
+       "t": "A black cover with a clock, date, battery and your own text, like an always-on display: dozens of clock styles, nine positions."
+      },
+      {
+       "t": "Advanced cover (StandBy): full-screen widgets and two-widget \"duo\" pages (clocks, calendar, battery, media, panels, tools), iOS StandBy skins; opens by itself while charging, also sideways."
+      },
+      {
+       "t": "Charging animations, Neofetch among them, and the charging power in watts."
+      }
+     ],
+     "d": "always-on clock, charging animations"
+    },
+    {
+     "t": "BlackOut",
+     "c": [
+      {
+       "t": "Turns the screen black while a game or an app runs, per app rules, saves battery on AMOLED, quick control (also from the LSPosed module)."
+      }
+     ],
+     "d": "switch off the screen's colour per app"
+    },
+    {
+     "t": "App lock, Vault and Authenticator",
+     "c": [
+      {
+       "t": "App lock",
+       "d": "pattern, PIN or password with fingerprint; covers the app before it shows, also in bubbles and floating windows; drawn in the look."
+      },
+      {
+       "t": "Vault",
+       "d": "a password vault with logins, secure notes, cards, identities and SSH keys (Bitwarden kinds, import), with an autofill service."
+      },
+      {
+       "t": "Authenticator",
+       "d": "TOTP codes (SHA-1, SHA-256, SHA-512)."
+      }
+     ]
+    },
+    {
+     "t": "Device manager",
+     "c": [
+      {
+       "t": "Galaxy Buds",
+       "d": "battery, which bud is in the ear, noise control (also by movement), touch controls, equalizer, 360 audio, find my earbuds, pause when taken out."
+      },
+      {
+       "t": "Watch over wireless debugging: install APKs and Pulse Watch, send files, screenshot, 30 s screen recording, shell, logcat, the watch's apps with Open, Pull, Disable and Remove."
+      },
+      {
+       "t": "Sound outputs per source with two headphones. 🧪"
+      },
+      {
+       "t": "Bluetooth auto-play when the car or a headset connects, resume on a wired headset, pause on unplug or USB DAC."
+      }
+     ],
+     "d": "Galaxy Buds, Wear OS watch, sound outputs"
+    },
+    {
+     "t": "Pulse Watch",
+     "c": [
+      {
+       "t": "Works on its own, Wear OS 3+, made for a round screen; the crown scrolls every list and turns every value."
+      },
+      {
+       "t": "Six faces, AMOLED black; Stopwatch, Timer, World clock, Pomodoro, Heart rate, Steps, Breathe, Compass, Battery, Calculator, Notes, Counter, Dice and coin, Metronome, Flashlight, Water, Tip, Reaction, Convert."
+      },
+      {
+       "t": "Messages, Calendar, a phone and media remote, a games hub, a music player, YouTube on the watch, a Files explorer and fast Wi-Fi transfer."
+      },
+      {
+       "t": "Still planned (see wear/PLAN.md): watch faces in the Windows looks, notifications and lyrics with reply."
+      }
+     ],
+     "d": "a Wear OS app of its own"
+    },
+    {
+     "t": "NetLab and speed test",
+     "c": [
+      {
+       "t": "NetLab",
+       "d": "devices on Wi-Fi with names, kind, model and open ports; a Wi-Fi map per spot on a floor grid and an access point roaming log; channel spectrum for 2.4 / 5 / 6 GHz; services scan (SSH, HTTP/S, MQTT, Home Assistant, SMB, RDP, printers, cameras …); traceroute; WHOIS (RDAP); a Bluetooth LE explorer with GATT services; latency under load."
+      },
+      {
+       "t": "Speed test",
+       "d": "a dial with ping, jitter, download, upload and the provider; a history of 300 runs; a quick tile."
+      },
+      {
+       "t": "Wi-Fi portal sign-in",
+       "d": "types the saved name and password into a captive portal by itself as soon as the network asks."
+      },
+      {
+       "t": "Network usage per app (mobile and Wi-Fi)."
+      }
+     ],
+     "d": "Wi-Fi map, port scan, traceroute, BLE"
+    },
+    {
+     "t": "Good Lock, SetEdit and system tweaks",
+     "c": [
+      {
+       "t": "Good Lock manager: which Samsung Good Lock modules are installed, their versions, newer versions in Samsung's store."
+      },
+      {
+       "t": "SetEdit",
+       "d": "system, secure and global settings, with what you changed kept so it can be undone."
+      },
+      {
+       "t": "Status-bar icon tuning, Samsung's \"battery icon only\", font changer."
+      }
+     ]
+    },
+    {
+     "t": "More extras",
+     "c": [
+      {
+       "t": "Colour picker over the screen with a magnifier, hue / saturation / brightness, hex and rgb, saved colours."
+      },
+      {
+       "t": "ArtCraft launcher for the ArtCraft APKs (download, install, update)."
+      },
+      {
+       "t": "Troubleshoot",
+       "d": "search a catalogue of device problems, run read-only checks, see the fixes."
+      },
+      {
+       "t": "Downloads with several connections that keep running in the background; a link finder for pages; readable names for film and episode files."
+      },
+      {
+       "t": "Terminal",
+       "d": "the phone's shell with root and Shizuku, busybox, ADB-style quick commands, pkg / apt answers, Run in Termux."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "t": "Games",
+   "k": "games",
+   "c": [
+    {
+     "t": "Game Hub",
+     "c": [
+      {
+       "t": "Your games on a Boxshelf 3D shelf of cases (Steam, PS5, Switch, Xbox …), on a CD rack with Boxshelf's own sounds, or a classic grid; every shelf opens on the game played last."
+      },
+      {
+       "t": "Covers drawn on demand, each built-in game with its own disc print and booklet; play time of each game."
+      },
+      {
+       "t": "In-game menu",
+       "d": "a thin line on the screen edge that opens a black panel with real brightness and volume sliders and the screen cover."
+      },
+      {
+       "t": "On-screen action buttons only for the keys a game uses, each with a role icon."
+      },
+      {
+       "t": "Built-in and web games can be put on the home screen; launchers find them by name (\"voxel\", \"craft\", \"minecraft\")."
+      },
+      {
+       "t": "Chess, Checkers and Connect 4 against a bot (four levels), two players on one phone, or two phones over Bluetooth."
+      },
+      {
+       "t": "An optional native shelf drawn with Rust and wgpu."
+      }
+     ],
+     "d": "3D box shelf, CD rack, play time, in-game menu"
+    },
+    {
+     "t": "The big games",
+     "c": [
+      {
+       "t": "VoxelCraft 3D",
+       "d": "an endless world of chunks with biomes, caves and ores; villages with work houses, villagers who trade, roads, lamps and parked cars you can drive; crafting with a recipe book, furnace, cooking (41 foods), armour, backpacks; the Nether, the End, the Aether, the Twilight Forest and a Dungeons arena; seasons, rails and minecarts, waystones, redstone, enchanting, fishing; dinosaurs and 21 more creatures; mod blocks (rotation machines, power, magic); first person, third person and an isometric fighting mode; shaders with ray-traced light; title screen with world list, seeds, Survival / Creative / Hardcore."
+      },
+      {
+       "t": "Calradia: Warband Conquest",
+       "d": "a campaign map and an on-foot world that are one place (Praven, Dhirim, Jelkala …); armies met on the map are fought on foot beside your soldiers."
+      },
+      {
+       "t": "CyberDrift Highway / Drift 3D: a neon city at night or daylight roads, traffic lights, Most Wanted-style heat and police chases, synthwave music, map and car picker."
+      },
+      {
+       "t": "Lost Path",
+       "d": "a night walk in 3D; eight houses with their own fears, five memories to bring back."
+      },
+      {
+       "t": "Blade Arena, Nebula Voyager, SpellMerge Dungeon, Neon Fighter 2D, Horde Survivors, Bastion Defense, Dungeon Delvers, Stress Toys."
+      }
+     ],
+     "d": "VoxelCraft, Calradia, CyberDrift, Lost Path and more"
+    },
+    {
+     "t": "Mini games",
+     "c": [
+      {
+       "t": "Puzzle: 2048 Neon, Tetris, Sudoku Mini, Minesweeper, Sokoban, Same Game, Pipe Mania, Memory Match, Simon Says, Tic-Tac-Toe AI …"
+      },
+      {
+       "t": "Board: Checkers, Othello, Connect 4, Battleship, 8-Ball Pool."
+      },
+      {
+       "t": "Arcade: Cyber Snake, Pellet Chase, Neon Pinball, Space Invaders, Asteroid Miner, Retro Pong, Cyber Bird, Hill Climb, Turbo Racer, Mini Golf, Strike Bowling, Neon Arena FPS, Marble Run 3D, 3D Metro Dash …"
+      },
+      {
+       "t": "Strategy and idle: Turret Defense, Pixel Village, Empire, Road City, Idle Tycoon, Cookie Factory, Cyber Farm, Factory Line, Wasteland …"
+      },
+      {
+       "t": "Quiz Show with modes, topics and difficulty."
+      },
+      {
+       "t": "Games of one engine are one game; the 🎨 button switches its skin while playing."
+      }
+     ],
+     "d": "245 mini games plus 32 bigger ones"
+    }
+   ]
+  },
+  {
+   "t": "System",
+   "k": "system",
+   "c": [
+    {
+     "t": "Task manager",
+     "c": [
+      {
+       "t": "Processes",
+       "d": "apps and background processes in groups, CPU and memory each, End task."
+      },
+      {
+       "t": "Performance",
+       "d": "live graphs for CPU, memory, storage, network, GPU, battery and temperature; Thermal, Battery, Storage and Memory pages with a verdict and 30-minute graphs."
+      },
+      {
+       "t": "App history",
+       "d": "foreground time per app today, unlocks, notification count, as a list or a pie chart."
+      },
+      {
+       "t": "Startup apps (switch boot receivers off with root or Shizuku) and Services (root)."
+      }
+     ],
+     "d": "processes, performance, app history, startup, services"
+    },
+    {
+     "t": "Device and battery",
+     "c": [
+      {
+       "t": "Device",
+       "d": "system, CPU and per-core frequencies and governors, memory, storage, battery, network with a latency test, thermal zones, display, camera, sensors, media and DRM, system properties, a short benchmark."
+      },
+      {
+       "t": "Battery",
+       "d": "level ring, live current, power and temperature, battery use by app, health (cycles, capacity reported and measured from the charge counter), time left that learns how your phone drains and charges."
+      },
+      {
+       "t": "Battery and performance analyzer",
+       "d": "what wakes the phone for Pulse, slow and frozen frames per screen, the crash log, and with root or Shizuku Android's own battery record; a background report."
+      },
+      {
+       "t": "Monitoring",
+       "d": "a floating monitor, live numbers in a notification, alerts for temperature, battery and memory, a watchdog that restarts what Android stopped."
+      },
+      {
+       "t": "20+ home-screen widgets in every look: battery, memory, storage, network, temperature, clocks, downloads, photo frame, contacts, sticky note, weather; a Widgets page that draws each live."
+      }
+     ],
+     "d": "device info, battery health, analyzers"
+    },
+    {
+     "t": "App manager and debloater",
+     "c": [
+      {
+       "t": "Apps",
+       "d": "search, filter (All, User, System, Disabled, Battery limit, Xposed modules, hidden), sort (name, size, install date, last used), open, app settings, force stop, uninstall, extract APK."
+      },
+      {
+       "t": "App page",
+       "d": "links first, then activities, services, receivers, actions and permissions in folded, searchable sections; an activity or action can go on the home screen."
+      },
+      {
+       "t": "Permission audit of dangerous permissions; leftovers of removed apps."
+      },
+      {
+       "t": "Debloat",
+       "d": "every system app marked Safe, Expert or Unsafe with a description (Universal Android Debloater list), size, sort, removal for your user only, Reinstall tab, Undo last (root)."
+      }
+     ]
+    },
+    {
+     "t": "Installer",
+     "c": [
+      {
+       "t": "Installs APK, APKS, APKM, XAPK and zip bundles; a zip with several apps becomes one install per app; streams into the system installer with root or Shizuku."
+      },
+      {
+       "t": "Modes: dialog, background, auto and silent; downgrades that keep data and app data restore with root; Xposed module detection with an LSPosed button; optional biometrics."
+      },
+      {
+       "t": "Install window in Windows 11, Material or AMOLED with three loaders; it can be hidden while the install goes on; its own Uninstaller window (keep data, this user only, switch off)."
+      }
+     ],
+     "d": "APK, APKS, APKM, XAPK, zip bundles"
+    },
+    {
+     "t": "Storage, cleaner and backup",
+     "c": [
+      {
+       "t": "Cache cleaner (SD Maid SE rules; Trim all with root or Shizuku; never clears contacts, dialer or messaging caches), folder sizes, type breakdown, temperature graph."
+      },
+      {
+       "t": "Storage info",
+       "d": "Pulse's own data split into kinds that open to their folders."
+      },
+      {
+       "t": "Everything Pulse writes lives under Download/Pulse (Share, Backup, AI, Crash, Desktop, ArtCraft, Updates, Palette); nothing at the storage root."
+      },
+      {
+       "t": "Automatic backups (covers and pictures can be left out; older than two weeks are removed, the newest two stay)."
+      },
+      {
+       "t": "Updates",
+       "d": "checks GitHub at most every 12 hours, each APK updates to its own kind (32-bit to 32-bit)."
+      },
+      {
+       "t": "Crash report",
+       "d": "the last crash with device details, filters (Crashes, ANR, Memory), a bug report on the next start."
+      },
+      {
+       "t": "Accessibility keeper",
+       "d": "Pulse's services are put back on when Android switches them off (root, Shizuku or secure settings)."
+      }
+     ]
+    },
+    {
+     "t": "Permissions",
+     "c": [
+      {
+       "t": "Every app asks only for what it needs, on its first screen, with the reason and an Allow button."
+      },
+      {
+       "t": "Usage access",
+       "d": "app history and per-app network use. All files access: folder, cache and file tools."
+      },
+      {
+       "t": "Display over other apps",
+       "d": "floating monitor and overlays. Notifications and notification access: alerts, Island, notification history."
+      },
+      {
+       "t": "Install unknown apps",
+       "d": "the installer. Internet: downloads, lyrics, weather, online music, the debloat list."
+      },
+      {
+       "t": "Biometrics",
+       "d": "optional install confirmation and locks. Camera: heart rate, QR, Circle to Search camera."
+      },
+      {
+       "t": "Activity recognition and location",
+       "d": "steps and the sky tools. SMS: Messages. Accessibility: App lock, BlackOut, Circle to Search, screen cover, auto clicker, edge panel."
+      },
+      {
+       "t": "Termux run command",
+       "d": "Run in Termux. Query all packages: the app list."
+      }
+     ],
+     "d": "what Pulse asks for and why"
+    }
+   ]
+  },
+  {
+   "t": "Root and Shizuku",
+   "k": "root",
+   "c": [
+    {
+     "t": "Pulse works without root. Root or Shizuku unlock more."
+    },
+    {
+     "t": "Root",
+     "d": "the full process list, kernel data and temperature zones; services; startup switches; cache trimming; the screenshot tool; the root tab in Files; silent installs, downgrades that keep data and app data restore; the debloater; Samsung call backgrounds; the system file picker replaced."
+    },
+    {
+     "t": "Shizuku",
+     "d": "the same shell commands as root for startup switches, killing and force-stopping apps and the terminal; silent installs; Private DNS; system settings switches; accessibility services turned on in the background; the floating keyboard's real key presses."
+    },
+    {
+     "t": "LSPosed module",
+     "d": "signature check off, downgrades, backup, screenshots in secure apps, tethering, WhatsApp black, a BlackOut shortcut."
+    },
+    {
+     "t": "Without them you still get memory, battery, storage, network, device info, sensors, the dialog installer, downloads, Files, the toolkit, widgets and the floating monitor."
+    }
+   ]
+  },
+  {
+   "t": "Versions",
+   "k": "build",
+   "c": [
+    {
+     "t": "Which APK",
+     "c": [
+      {
+       "t": "Pulse-.apk",
+       "d": "Full: everything, with Pulse AI (local chat and speech)."
+      },
+      {
+       "t": "Pulse--lite.apk",
+       "d": "The full app without Pulse AI."
+      },
+      {
+       "t": "Pulse--mini.apk",
+       "d": "The safe build: no root or Shizuku, no SMS / MMS, no accessibility services, no APK installs."
+      },
+      {
+       "t": "Pulse--nosms.apk",
+       "d": "The full app without SMS / MMS."
+      },
+      {
+       "t": "Pulse--32bit.apk",
+       "d": "For 32-bit phones (armeabi-v7a)."
+      },
+      {
+       "t": "Pulse--.apk",
+       "d": "Each Pulse app on its own (Files, Music, Video, Keyboard, YTXTube, Office, Code, Game Hub …), 64- and 32-bit in one APK."
+      },
+      {
+       "t": "PulseWatch.apk",
+       "d": "The Wear OS app."
+      },
+      {
+       "t": "Every APK is signed with the same key, so a new one installs over the old one."
+      }
+     ],
+     "d": "full, lite, mini, 32-bit, standalone apps, watch"
+    },
+    {
+     "t": "Language",
+     "c": [
+      {
+       "t": "Pulse follows the phone language by default. English or Türkçe can be picked on the About page."
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
