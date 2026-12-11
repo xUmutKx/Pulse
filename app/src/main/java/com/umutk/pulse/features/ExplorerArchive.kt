@@ -1441,6 +1441,11 @@ fun FilesSettings() {
                 Thread { com.umutk.pulse.features.Backdrop.load(ctx.applicationContext) }.start()
             }
         }
+        // tab and folder animations; off: everything appears at once
+        if (hit(tr("Animations", "Animasyonlar"))) Sec(tr("Animations", "Animasyonlar"), "sparkle") {
+            var an by remember { mutableStateOf(FilesAnim.on(ctx)) }
+            SwRow(tr("Animations", "Animasyonlar"), "sparkle", an) { v -> an = v; FilesAnim.set(ctx, v) }
+        }
         Sec(tr("Colours", "Renkler"), "light") {
             val canDyn = android.os.Build.VERSION.SDK_INT >= 31
             if (canDyn && hit("Material You")) Row(verticalAlignment = Alignment.CenterVertically) {

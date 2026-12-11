@@ -330,11 +330,16 @@ private fun FilesPageInner() {
         Column(Modifier.fillMaxSize().then(if (standalone && glassId) Modifier.background(wl.bg.copy(alpha = wl.glassA)) else if (standalone || picker != null) Modifier.background(pageBg) else Modifier)) {
             com.umutk.pulse.StorageAccessCard()
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                // a soft fade and slide between the tabs (it felt abrupt before)
-                androidx.compose.animation.AnimatedContent(tab, transitionSpec = {
-                    (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)) + androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(260)) { it / 24 }) togetherWith
-                        androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(140))
-                }, label = "filesTab") { tb ->
+                // a light fade and lift between the tabs: only the new tab is composed (the old cross-fade kept both heavy pages alive and stuttered),
+                // drawn on the GPU layer without an offscreen copy; Settings > Animations off shows the tab at once
+                val tb = tab
+                val tabIn = remember { androidx.compose.animation.core.Animatable(1f) }
+                LaunchedEffect(tb) { if (FilesAnim.on(ctx)) { tabIn.snapTo(0f); tabIn.animateTo(1f, androidx.compose.animation.core.tween(160, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) } else tabIn.snapTo(1f) }
+                Box(Modifier.fillMaxSize().graphicsLayer {
+                    val v = tabIn.value
+                    alpha = .4f + .6f * v; translationY = (1f - v) * 10.dp.toPx()
+                    compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
+                }) {
                 when (tb) {
                     "home" -> {
                         val ot = com.umutk.pulse.LocalOpenTool.current
@@ -403,11 +408,18 @@ private fun FilesPageInner() {
     }
 }
 
+/** Files' animations switch (Files settings): off, tabs and folders appear at once. */
+object FilesAnim {
+    @Volatile private var cached: Boolean? = null
+    fun on(c: android.content.Context): Boolean = cached ?: com.umutk.pulse.filesPrefs(c).getBoolean("anim", true).also { cached = it }
+    fun set(c: android.content.Context, v: Boolean) { cached = v; com.umutk.pulse.filesPrefs(c).edit().putBoolean("anim", v).apply() }
+}
+
 /** Opening animation: grows from the centre while fading in (95 and XP only zoom, quicker; Opt.authentic off keeps the one soft zoom for every look). */
 @Composable
 private fun ExOpenAnim(content: @Composable () -> Unit) {
     // the standalone Files app (launcher entry) opens without the zoom; only the window inside Pulse animates
-    if (LocalContext.current is com.umutk.pulse.FilesActivity) { content(); return }
+    if (LocalContext.current is com.umutk.pulse.FilesActivity || !FilesAnim.on(LocalContext.current)) { content(); return }
     val id = T.id
     val retro = Opt.authentic && (id == "win95" || id == "xp")
     val p = remember { androidx.compose.animation.core.Animatable(0f) }
@@ -1220,13 +1232,13 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         // a wide screen (a tablet turned sideways): columns, as in a file manager of a computer, instead of one list with an empty right side (the list view is one tap away)
         // a folder that opens slides in a little from the right and fades up
         val folderIn = remember { androidx.compose.animation.core.Animatable(1f) }
-        LaunchedEffect(here) { folderIn.snapTo(0f); folderIn.animateTo(1f, androidx.compose.animation.core.tween(200, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+        LaunchedEffect(here) { if (FilesAnim.on(ctx)) { folderIn.snapTo(0f); folderIn.animateTo(1f, androidx.compose.animation.core.tween(150, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) } }
         // a selection stays in the columns (a hold there used to drop back to the list)
         val columnsNow = exColumnsFit() && FilesPrefs.columns && !recentView && arcFile == null && resultsFor == null && !searchOpen && query.isBlank()
         if (columnsNow) ExColumnsPane(dir, top, showHidden, onGo = { go(it) }, onOpen = { openFile(it) }, onList = { FilesPrefs.columns = false; FilesPrefs.save(ctx) }, onMenu = { drawer = true }, filter = filtNow, onFilter = { sortMenu = true }, sort = sort,
             sel = sel, onToggle = { f -> sel = if (f.path in sel) sel - f.path else sel + f.path },
             onSelect = { f -> sel = sel + f.path }, onMore = { ovf = true }, onSearch = { fsPage = true }, onBack = { val p = File(here).parentFile; if (here != top.path && p != null) go(p.path) else { FilesPrefs.columns = false; FilesPrefs.save(ctx) } })
-        else Column(Modifier.fillMaxSize().graphicsLayer { alpha = 0.35f + 0.65f * folderIn.value; translationX = (1f - folderIn.value) * 28.dp.toPx() }.onGloballyPositioned { ExScroll.viewTop = it.positionInRoot().y }.nestedScroll(pullConn).verticalScroll(exScroll).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        else Column(Modifier.fillMaxSize().graphicsLayer { alpha = 0.5f + 0.5f * folderIn.value; translationX = (1f - folderIn.value) * 16.dp.toPx(); compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha }.onGloballyPositioned { ExScroll.viewTop = it.positionInRoot().y }.nestedScroll(pullConn).verticalScroll(exScroll).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         // the bookmarked folders as a row of chips above the list: off by default (it took room at the top; they are in the menu), a setting turns it on
         if (FilesPrefs.barMarks && bookmarks.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             bookmarks.forEach { p -> PChip(here == p, if (p == top.path) "Storage" else File(p).name) { go(p) } }
