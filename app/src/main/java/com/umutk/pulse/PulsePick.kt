@@ -406,11 +406,11 @@ internal fun PickerBody(mode: String, mimes: List<String>, suggested: String, on
         lyrDone = true
     }
     val listRaw = (if (searching) found else raw)?.let { l ->
-        val dirs = l.filter { it.isDirectory }.let { d -> if (searching) d else d.sortedWith { a, b -> nameOrder.compare(a.name, b.name) } }
+        val dirs = l.filter { it.isDirectory }.let { d -> if (searching) d else d.sortedWith(Comparator<File> { a, b -> nameOrder.compare(a.name, b.name) }) }
         val cmp: Comparator<File> = when (sortBy) {
-            0 -> Comparator { a, b -> nameOrder.compare(a.name, b.name) }
+            0 -> Comparator<File> { a, b -> nameOrder.compare(a.name, b.name) }
             2 -> compareBy { it.length() }
-            3 -> compareBy<File> { it.extension.lowercase() }.then(Comparator { a, b -> nameOrder.compare(a.name, b.name) })
+            3 -> compareBy<File> { it.extension.lowercase() }.then(Comparator<File> { a, b -> nameOrder.compare(a.name, b.name) })
             else -> compareBy { it.lastModified() }
         }
         val files = l.filter { it.isFile && (kind == 0 || kindOf(it) == kind) }.let { f -> if (searching) f else f.sortedWith(cmp).let { s -> if (desc) s.reversed() else s } }
