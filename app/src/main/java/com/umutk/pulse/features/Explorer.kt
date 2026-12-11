@@ -1519,10 +1519,10 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                             LaunchedEffect(copyHint) { if (copyHint != null) { kotlinx.coroutines.delay(1600); copyHint = null } }
                             Text(copyHint ?: tr("Copy", "Kopyala"), color = if (copyHint != null) Color(0xFFFF8A00) else st.sub, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
                             Row(Modifier.padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                listOf(
-                                    Triple("link", tr("Copy path", "Yolu kopyala")) { menuOf = null; copyAsk = false; exCopy(ctx, f.path); note = tr("Path copied", "Yol kopyalandı") },
-                                    Triple("folder", tr("Copy tree (names)", "Ağacı kopyala (adlar)")) { menuOf = null; copyAsk = false; scope.launch { exCopy(ctx, withContext(Dispatchers.IO) { exTree(f) }); note = tr("Tree copied", "Ağaç kopyalandı") } },
-                                    Triple("copy", tr("Copy tree (paths)", "Ağacı kopyala (yollar)")) { menuOf = null; copyAsk = false; scope.launch { exCopy(ctx, withContext(Dispatchers.IO) { exTreePaths(f) }); note = tr("Paths copied", "Yollar kopyalandı") } },
+                                listOf<Triple<String, String, () -> Unit>>(
+                                    Triple("link", tr("Copy path", "Yolu kopyala"), { menuOf = null; copyAsk = false; exCopy(ctx, f.path); note = tr("Path copied", "Yol kopyalandı") }),
+                                    Triple("folder", tr("Copy tree (names)", "Ağacı kopyala (adlar)"), { menuOf = null; copyAsk = false; scope.launch { exCopy(ctx, withContext(Dispatchers.IO) { exTree(f) }); note = tr("Tree copied", "Ağaç kopyalandı") } }),
+                                    Triple("copy", tr("Copy tree (paths)", "Ağacı kopyala (yollar)"), { menuOf = null; copyAsk = false; scope.launch { exCopy(ctx, withContext(Dispatchers.IO) { exTreePaths(f) }); note = tr("Paths copied", "Yollar kopyalandı") } }),
                                 ).forEach { (ic, label, go) ->
                                     Box(Modifier.size(42.dp).clip(androidx.compose.foundation.shape.CircleShape).combinedClickable(onLongClick = { copyHint = label }, onClick = go), contentAlignment = Alignment.Center) { ExIcon(ic, st.ink, 20.dp) }
                                 }
