@@ -90,6 +90,8 @@ internal object HtmlGames {
         val desc = Regex("<meta[^>]+name=[\"']description[\"'][^>]+content=[\"']([^\"']{1,300})", RegexOption.IGNORE_CASE).find(text)?.groupValues?.get(1)?.trim().orEmpty()
         makeCover(c, id, name, desc)
         save(c, list(c) + Item(id, name, desc))
+        // the game is opened once for a few seconds, plays itself, and a busy frame of it becomes its cover (the drawn one stands until then)
+        runCatching { c.startActivity(Intent(c, HtmlGameActivity::class.java).putExtra("id", id).putExtra("shoot", true).apply { if (c !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }) }
         true
     }.getOrDefault(false)
 
@@ -122,6 +124,7 @@ internal object HtmlGames {
 class HtmlGameActivity : Activity() {
     private var web: WebView? = null
     private val suffix = ".hgame.pulse.local"
+    private var runner: ShotRunner? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -139,7 +142,13 @@ class HtmlGameActivity : Activity() {
         w.settings.allowFileAccess = false
         w.isLongClickable = false
         w.setOnLongClickListener { true }
+        val shoot = intent.getBooleanExtra("shoot", false)
         w.webViewClient = object : WebViewClient() {
+            // frames of the game are taken for its cover: right after it is added it plays itself for a few seconds, later while it is played
+            override fun onPageFinished(view: WebView, url: String?) {
+                if (runner != null || isFinishing) return
+                runner = ShotRunner(this@HtmlGameActivity, view, HtmlGames.PREFIX + id, shoot, { cb -> cb(true) }, { if (shoot) finish() }).also { it.start() }
+            }
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 val u = request.url
                 val host = u.host ?: return null
@@ -169,7 +178,7 @@ class HtmlGameActivity : Activity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) immersive() }
     override fun onPause() { super.onPause(); web?.onPause() }
     override fun onResume() { super.onResume(); web?.onResume() }
-    override fun onDestroy() { web?.let { (it.parent as? ViewGroup)?.removeView(it); it.destroy() }; web = null; super.onDestroy() }
+    override fun onDestroy() { runner?.stop(save = true); runner = null; web?.let { (it.parent as? ViewGroup)?.removeView(it); it.destroy() }; web = null; super.onDestroy() }
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() { finish() }
