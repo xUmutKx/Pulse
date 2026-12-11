@@ -40929,7 +40929,7 @@ const Voxel={
  /* camera: first person, behind or in front of the player (F5 or Settings); the camera stops short of walls; the player's own body shows outside first person */
  viewMode(){if(this._view==null)this._view=+(localStorage.getItem("vxView")||0)||0;return this._view},
  setView(v){this._view=v;localStorage.setItem("vxView",String(v))},
- viewCam(P,dt){if(IN.keys.has("f5")){if(!this._f5){this._f5=1;this.setView((this.viewMode()+1)%4)}}else this._f5=0;
+ viewCam(P,dt){if(this._carry){const m=this._carry.mesh,c=this.camera,f=new THREE.Vector3(0,-.55,-1.1).applyQuaternion(c.quaternion).add(c.position);m.position.copy(f);m.rotation.y=P.yaw+Math.PI;m.scale.setScalar((this._carry._sc||1)*.7)}if(IN.keys.has("f5")){if(!this._f5){this._f5=1;this.setView((this.viewMode()+1)%4)}}else this._f5=0;
   const v=this.viewMode(),me=this.meModel();if(!v){me.visible=false;if(this.hand&&this._hidH){this.hand.visible=true;this._hidH=0}return}
   if(this.hand&&this.hand.visible){this.hand.visible=false;this._hidH=1}
   const c=this.camera,h=c.position.clone();if(v===3){/* isometric: a fixed corner view from high above, the player in the middle */const D=11;c.position.set(h.x+D,h.y+D*1.15,h.z+D);c.lookAt(h.x,h.y-1,h.z)}
@@ -41099,7 +41099,9 @@ const Voxel={
   else{this._aLatch=false;this._fm=0;this.mineAt=null;this.crackMesh.visible=false;this.swing=Math.max(0,this.swing-dt*8)}
   // B: use / place / eat
   if(this._tap&&!this.menu){this._tap=false;const h=this.held();
-   if(hit&&hit.ent)this.attack(hit.ent,hit.list);
+   if(this._carry&&hit&&hit.prev){/* carrying a creature: it is set down where the player taps */const a=this._carry,pv=hit.prev;this._carry=null;a.mesh.scale.setScalar(a._sc||1);a.mesh.position.set(pv.x+.5,pv.y,pv.z+.5);a.vy=0;this.animals.push(a);this.sfx("grass",.8,.12)}
+   else if(!this._carry&&this._cr&&!h&&hit&&hit.ent&&hit.list===this.animals&&!hit.ent.villager&&(hit.ent.h||1)<1.6){/* crouching with an empty hand picks a small creature up */const a=hit.ent;this.animals.splice(this.animals.indexOf(a),1);this._carry=a;a._sc=a.mesh.scale.x;this.sfx("grass",1.2,.1)}
+   else if(hit&&hit.ent)this.attack(hit.ent,hit.list);
    else if(hit&&hit.furn)this.useFurn(hit.furn);
    else if(h===134&&hit&&hit.t===25&&this.lightFrame(hit.prev.x,hit.prev.y,hit.prev.z,25,56)){}
    else if(h===104&&hit&&hit.t===32&&this.lightFrame(hit.prev.x,hit.prev.y,hit.prev.z,32,249)){this.take(104,1)}
