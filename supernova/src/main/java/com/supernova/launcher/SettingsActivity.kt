@@ -1055,7 +1055,8 @@ class SettingsActivity : AppCompatActivity() {
         val grouped = groups.flatMap { it.second }.toSet()
         val unplaced = shown.filter { it.title !in grouped }
         return buildList {
-            add(
+            // Pulse owns the home role and its own settings: the "Default launcher" card is not offered on top of the list there
+            if (!PulseBridge.present) add(
                 SettingItem.SectionLink(
                     R.string.default_launcher,
                     icon = R.drawable.ic_settings_default,

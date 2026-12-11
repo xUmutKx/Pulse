@@ -148,6 +148,7 @@ private class SelectionCallback(
     private val canSelectAll: () -> Boolean,
     private val webSearch: ((String) -> Unit)?,
     private val finished: () -> Unit,
+    private val copied: () -> Unit = {},
 ) : ActionMode.Callback2() {
     override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
         menu.add(0, 1, 0, android.R.string.copy)
@@ -164,7 +165,7 @@ private class SelectionCallback(
     override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean {
         val t = text()
         when (item.itemId) {
-            1 -> copyOnce(context, t)
+            1 -> { copyOnce(context, t); copied() }
             2 -> { selectAll(); return true }
             3 -> runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, t), null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             4 -> webSearch?.invoke(t) ?: runCatching { context.startActivity(Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, t).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
@@ -266,7 +267,7 @@ fun WordSelectionOverlay(
     // the panel waits a moment after the finger lifts (the pick can still be widened or moved by its handles), then slides up
     LaunchedEffect(autoSearch, selStart, selEnd, dragging) {
         if (autoSearch == 0 || dragging || selStart == null) return@LaunchedEffect
-        kotlinx.coroutines.delay(750)
+        kotlinx.coroutines.delay(1800)
         val q = textNow.value
         if (q.isNotBlank() && !dragging) onWebSearch?.invoke(q)
     }
@@ -275,7 +276,7 @@ fun WordSelectionOverlay(
         if (has && !dragging && showMenu) {
             if (mode == null) mode = view.startActionMode(SelectionCallback(context, { textNow.value }, { rectNow.value },
                 { if (words.isNotEmpty()) { selStart = 0; selEnd = words.size - 1; recompute() } },
-                { words.isNotEmpty() && !(selStart == 0 && selEnd == words.size - 1) }, onWebSearch, { mode = null }), ActionMode.TYPE_FLOATING)
+                { words.isNotEmpty() && !(selStart == 0 && selEnd == words.size - 1) }, onWebSearch, { mode = null }, { autoSearch = 0 }), ActionMode.TYPE_FLOATING)
             else mode?.invalidate()
         } else { mode?.finish(); mode = null }
     }
