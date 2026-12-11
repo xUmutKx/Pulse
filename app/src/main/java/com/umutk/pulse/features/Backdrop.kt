@@ -80,11 +80,16 @@ object Backdrop {
     private val PACK = intArrayOf(R.drawable.win11_wall_1, R.drawable.win11_wall_2, R.drawable.win11_wall_3, R.drawable.win11_wall_4, R.drawable.win11_wall_5, R.drawable.win11_wall_6, R.drawable.win11_wall_7, R.drawable.win11_wall_8, R.drawable.win11_wall_9, R.drawable.win11_wall_10, R.drawable.win11_wall_11, R.drawable.win11_wall_12, R.drawable.win11_wall_13, R.drawable.win11_wall_14, R.drawable.win11_wall_15, R.drawable.win11_wall_16,
         R.drawable.mw11_1, R.drawable.mw11_2, R.drawable.mw11_3, R.drawable.mw11_4, R.drawable.mw11_5, R.drawable.mw11_6, R.drawable.mw11_7, R.drawable.mw11_8, R.drawable.mw11_9, R.drawable.mw11_10, R.drawable.mw11_11, R.drawable.mw11_12, R.drawable.mw11_13, R.drawable.mw11_14, R.drawable.mw11_15, R.drawable.mw11_16, R.drawable.mw11_17, R.drawable.mw11_18, R.drawable.win11_wall_17)
 
+    /** Set by an extra app before [load]: the Pulse Launcher's Windows 11 glass in this process only. */
+    @Volatile var forceLauncher = false
+
     fun load(c: Context) {
         val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         mode = p.getString("backdrop", "off") ?: "off"
         custom = p.getString("backdrop_uri", null)
         blur = p.getFloat("backdrop_blur2", 8f)
+        // an extra app (Files) that chose the launcher's glass for itself: only this process shows it, Pulse's own choice is not written
+        if (forceLauncher) { mode = "launcher"; runCatching { com.umutk.pulse.extras.launcher.LauncherPrefs.load(c); blur = com.umutk.pulse.extras.launcher.LauncherPrefs.blurAmt.toFloat().coerceIn(4f, 40f) } }
         align = p.getString("backdrop_align", "center") ?: "center"
         fx = p.getFloat("backdrop_fx", .5f)
         // older choices only had Top/Middle/Bottom: they become the vertical focus
@@ -97,6 +102,8 @@ object Backdrop {
 
     /** Saves the choice and renders the blurred picture; call off the main thread. */
     fun set(c: Context, m: String, uri: Uri? = null) {
+        // the launcher's glass also takes the launcher's own blur amount
+        if (m == "launcher") runCatching { com.umutk.pulse.extras.launcher.LauncherPrefs.load(c); blur = com.umutk.pulse.extras.launcher.LauncherPrefs.blurAmt.toFloat().coerceIn(4f, 40f) }
         if (uri != null) runCatching { c.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
         custom = uri?.toString() ?: custom
         mode = m
@@ -119,6 +126,12 @@ object Backdrop {
     private fun source(c: Context): Bitmap? = when (mode) {
         "phone" -> runCatching { (WallpaperManager.getInstance(c).drawable as? BitmapDrawable)?.bitmap }.getOrNull()
         "opening" -> decodeRes(c, R.drawable.splash_win11_wallpaper)
+        // the Pulse Launcher's own Windows 11 desktop picture: the app gets the same glass as the launcher's taskbar and menus
+        "launcher" -> runCatching {
+            com.umutk.pulse.extras.launcher.LauncherPrefs.load(c)
+            val land = c.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+            com.umutk.pulse.extras.launcher.launcherWallpaperBitmap(c, "win11", land)?.asAndroidBitmap()
+        }.getOrNull()
         "custom" -> custom?.let { u -> runCatching {
             val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             c.contentResolver.openInputStream(Uri.parse(u))?.use { BitmapFactory.decodeStream(it, null, o) }

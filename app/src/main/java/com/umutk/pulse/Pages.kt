@@ -502,6 +502,10 @@ fun SettingsPage() {
                                 if (com.umutk.pulse.features.Backdrop.mode == "off") Thread { com.umutk.pulse.features.Backdrop.set(ctx.applicationContext, "phone") }.start()
                             }
                         }
+                        // the Pulse Launcher's Windows 11 glass: its desktop picture and blur behind Pulse
+                        PSwitchRowW11(tr("Launcher glass (Windows 11)", "Başlatıcı camı (Windows 11)"), com.umutk.pulse.features.Backdrop.mode == "launcher") { on ->
+                            Thread { com.umutk.pulse.features.Backdrop.set(ctx.applicationContext, if (on) "launcher" else "off") }.start()
+                        }
                         PSwitchRowW11(tr("Follow the wallpaper", "Duvar kağıdına uy"), com.umutk.pulse.features.Backdrop.mode == "phone") { on ->
                             Thread { com.umutk.pulse.features.Backdrop.set(ctx.applicationContext, if (on) "phone" else "off") }.start()
                         }

@@ -66,6 +66,7 @@ class FilesActivity : MainActivity() {
         lastOrient = resources.configuration.orientation
         FilesLook.load(this)
         if (FilesLook.theme == "win11") setTheme(R.style.Theme_Pulse_Files_Glass)
+        com.umutk.pulse.features.Backdrop.forceLauncher = FilesLook.theme == "win11" && com.umutk.pulse.filesPrefs(this).getBoolean("launcher_glass", false)
         super.onCreate(savedInstanceState)
         // sideways on a phone the strip beside the camera stayed black and empty: the page now runs under the cutout edge too
         if (android.os.Build.VERSION.SDK_INT >= 28) window.attributes = window.attributes.apply {

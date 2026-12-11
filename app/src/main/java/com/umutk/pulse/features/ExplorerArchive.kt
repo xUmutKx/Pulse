@@ -1437,6 +1437,15 @@ fun FilesSettings() {
         if (hit(tr("Look", "Görünüm"), *looks.map { it.second }.toTypedArray())) FilesPickRow("palette", tr("Look", "Görünüm"), looks.map { it.second }, looks.indexOfFirst { it.first == FilesLook.theme }.coerceAtLeast(0),
             { n -> val id = looks[n].first; Box(Modifier.width(64.dp)) { com.umutk.pulse.ThemePreview(if (id == "app") Look.theme else com.umutk.pulse.Themes.first { it.id == id }) } }) { FilesLook.set(ctx, looks[it].first) }
         }
+        // Windows 11: the Pulse Launcher's glass (its desktop picture, blurred) behind Files only
+        if (FilesLook.theme == "win11") Sec(tr("Launcher glass", "Başlatıcı camı"), "image") {
+            var lg by remember { mutableStateOf(com.umutk.pulse.filesPrefs(ctx).getBoolean("launcher_glass", false)) }
+            SwRow(tr("Launcher glass (Windows 11)", "Başlatıcı camı (Windows 11)"), "image", lg) { v ->
+                lg = v; com.umutk.pulse.filesPrefs(ctx).edit().putBoolean("launcher_glass", v).apply()
+                com.umutk.pulse.features.Backdrop.forceLauncher = v
+                Thread { com.umutk.pulse.features.Backdrop.load(ctx.applicationContext) }.start()
+            }
+        }
         Sec(tr("Colours", "Renkler"), "light") {
             val canDyn = android.os.Build.VERSION.SDK_INT >= 31
             if (canDyn && hit("Material You")) Row(verticalAlignment = Alignment.CenterVertically) {
