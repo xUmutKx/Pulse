@@ -353,6 +353,7 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
+    "keyboard" to tr("Keyboard autocorrect mends words with several slips at once (fslna to falan, isiyyprum to istiyorum).", "Klavye oto düzeltme birden çok harfi kaymış kelimeleri de düzeltiyor (fslna, falan; isiyyprum, istiyorum)."),
     "music" to tr("Library map: your songs on one zoomable map by genre or artist; play or shuffle a region.", "Kütüphane haritası: şarkıların tür ya da sanatçıya göre tek haritada; bir bölgeyi çal ya da karıştır."),
     "shuffle" to tr("Smart shuffle learns from skips and keeps the same artist from repeating. Four new cover styles.", "Akıllı karıştırma atlananlardan öğreniyor, aynı sanatçıyı tekrarlamıyor. Dört yeni kapak stili."),
     "video" to tr("YTXTube home feed mixes many channels instead of one.", "YTXTube ana akışı tek kanal yerine birçok kanalı karıştırıyor."),
