@@ -68,7 +68,7 @@ object AccessKeyboard {
 
     private fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     fun on(c: Context) = prefs(c).getBoolean("on", false)
-    fun setOn(c: Context, v: Boolean) { prefs(c).edit().putBoolean("on", v).apply(); if (v) com.umutk.pulse.features.ServiceJanitor.wake(c, "com.umutk.pulse.extras.keyboard.AccessKeyboardService") }
+    fun setOn(c: Context, v: Boolean) { prefs(c).edit().putBoolean("on", v).apply(); AccessKeyboardService.instance?.applyEvents(); if (v) com.umutk.pulse.features.ServiceJanitor.wake(c, "com.umutk.pulse.extras.keyboard.AccessKeyboardService") }
     /** The strip that opens by itself when a field is focused (it keeps the phone's own keyboard down): off, the phone's keyboard comes up as usual and the floating one is opened by its button. */
     fun auto(c: Context) = prefs(c).getBoolean("auto", false)
     /** With no field focused, the keys go to the app in front as key presses (Shizuku or root), not into the pad's box. */
@@ -131,6 +131,7 @@ class AccessKeyboardService : AccessibilityService() {
         super.onServiceConnected()
         instance = this
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
+        applyEvents()
         if (AccessKeyboard.on(this)) {
             refreshBubbleVisibility()
             if (KbAnywhere.consumePendingShow(this)) showPad()
@@ -210,6 +211,19 @@ class AccessKeyboardService : AccessibilityService() {
      * The floating keyboard: the whole Pulse keyboard (its look, languages, emoji, clipboard and menu) in a window of its own that stays open on top of any app or game,
      * moved by its handle. It writes into the field that has the focus, and into a box of its own where there is none. It never takes focus; while open, it keeps the phone's keyboard hidden.
      */
+    /**
+     * What the system sends this service: nothing while the floating keyboard is off (it used to get every screen change of every app and asked for the focused field
+     * each time, the processor cost of an idle phone); focus and window changes while it is on; every content change only while the pad is open.
+     */
+    fun applyEvents() {
+        runCatching {
+            val i = serviceInfo ?: return
+            val want = if (!AccessKeyboard.on(this)) 0
+                else AccessibilityEvent.TYPE_VIEW_FOCUSED or AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or (if (pad != null) AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED else 0)
+            if (i.eventTypes != want) { i.eventTypes = want; serviceInfo = i }
+        }
+    }
+
     private fun showPad() {
         if (pad != null) return
         val w = wm ?: return
@@ -313,6 +327,7 @@ class AccessKeyboardService : AccessibilityService() {
         pad = v; padOwner = o
         hasField = focusedField()?.also { runCatching { it.recycle() } } != null
         runCatching { w.addView(v, params) }.onFailure { pad = null; padParams = null; o.stop(); padOwner = null; padState = null }
+        applyEvents()
         if (pad != null) {
             systemKeyboard(hidden = true)
             Thread({
@@ -547,13 +562,16 @@ class AccessKeyboardService : AccessibilityService() {
         val v = pad ?: return
         runCatching { wm?.removeView(v) }
         padOwner?.stop(); padOwner = null; pad = null; padParams = null; padState = null
+        applyEvents()
         AccessScratch.text = ""
         systemKeyboard(hidden = false)
         refreshBubbleVisibility()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
-        if (!AccessKeyboard.on(this)) { hideKeys(); hidePad(); hideBubble(); return }
+        if (!AccessKeyboard.on(this)) { hideKeys(); hidePad(); hideBubble(); applyEvents(); return }
+        // with the pad closed and the strip not opening by itself, nothing here needs the focused field (an IPC to the app in front)
+        if (pad == null && !AccessKeyboard.auto(this)) return
         when (event.eventType) {
             AccessibilityEvent.TYPE_VIEW_FOCUSED, AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED, AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED, AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
                 val f = focusedField()
