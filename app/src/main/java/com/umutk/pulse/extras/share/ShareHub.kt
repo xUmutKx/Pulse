@@ -134,6 +134,12 @@ fun ShareHub(back: () -> Unit) {
     var more by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { LocalSendEngine.setAlias(ctx, name) }
 
+    fun sendTo(d: Dev, p: Payload) {
+        status = ""
+        ShareSend.send(ctx, d, p, scope) { status = it }
+        payload = null
+    }
+
     fun picked(uris: List<Uri>) {
         val key = target ?: ShareSend.pendingKey
         target = null; ShareSend.pendingKey = null
@@ -144,12 +150,6 @@ fun ShareHub(back: () -> Unit) {
             key != null -> { payload = Payload(uris, null); status = tr("That device is not seen any more. Tap it again when it shows up.", "O cihaz artık görünmüyor. Listede çıkınca yeniden dokun.") }
             else -> payload = Payload(uris, null)
         }
-    }
-
-    fun sendTo(d: Dev, p: Payload) {
-        status = ""
-        ShareSend.send(ctx, d, p, scope) { status = it }
-        payload = null
     }
 
     val pickFiles = rememberLauncherForActivityResult(com.umutk.pulse.PulsePick.OpenMultipleDocuments()) { uris: List<Uri> ->
