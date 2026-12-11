@@ -167,6 +167,8 @@ private val ACCESS_ROWS = listOf(
         "Draws over other apps. Reads no screen content.", "Diğer uygulamaların üstüne çizer. Ekran içeriğini okumaz."),
     AccessRow("com.umutk.pulse.extras.blackout.AppWatch", "BlackOut", "BlackOut",
         "Sees the app in front, to change its colors.", "Önde olan uygulamaya göre renkleri değiştirir."),
+    AccessRow("com.umutk.pulse.extras.panels.PanelsService", "Panels", "Paneller",
+        "Draws the edge panels, the edge handles and the gesture bar over apps; reads only which app is in front.", "Kenar panellerini, tutamaçları ve hareket çubuğunu uygulamaların üstüne çizer; yalnızca önde olan uygulamayı okur."),
     AccessRow("com.umutk.pulse.extras.keyboard.AccessKeyboardService", "Keyboard anywhere", "Her yerde klavye",
         "Shows a movable keyboard over apps; it writes into a focused text field or lets you copy text where there is none.", "Uygulamaların üstünde taşınabilir klavye açar; seçili alana yazar, alan yoksa metni kopyalamanı sağlar."),
 )

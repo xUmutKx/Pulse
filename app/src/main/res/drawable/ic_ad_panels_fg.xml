@@ -1,0 +1,11 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Panels: a screen with a panel on its right edge (three dots) and lines of items: white line glyph, like the other extra apps -->
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="4.9" android:fillColor="#00000000" android:strokeLineJoin="round"
+        android:pathData="M38.6,29 H69.4 A7.4,7.4 0 0 1 76.8,36.4 V71.6 A7.4,7.4 0 0 1 69.4,79 H38.6 A7.4,7.4 0 0 1 31.2,71.6 V36.4 A7.4,7.4 0 0 1 38.6,29 Z" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="3.85" android:strokeLineCap="round" android:fillColor="#00000000"
+        android:pathData="M40.5,46.3 H48.8 M40.5,55.1 H45.5 M40.5,63.9 H48.8" />
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+        android:pathData="M64.45,36.4 A6.05,6.05 0 0 1 70.5,42.45 V65.55 A6.05,6.05 0 0 1 64.45,71.6 A6.05,6.05 0 0 1 58.4,65.55 V42.45 A6.05,6.05 0 0 1 64.45,36.4 Z
+            M64.45,43 a2.2,2.2 0 1 0 0,4.4 a2.2,2.2 0 1 0 0,-4.4 Z M64.45,51.8 a2.2,2.2 0 1 0 0,4.4 a2.2,2.2 0 1 0 0,-4.4 Z M64.45,60.6 a2.2,2.2 0 1 0 0,4.4 a2.2,2.2 0 1 0 0,-4.4 Z" />
+</vector>

@@ -78,7 +78,7 @@ object ExtraToolLook {
         "voice" -> VoiceLook.get(c); "notes" -> NotesLook.get(c); "weather" -> WeatherLook.get(c); "ai" -> AiLook.get(c)
         "paint" -> PaintLook.get(c); "calculator" -> CalculatorLook.get(c); "localsend" -> LocalSendLook.get(c)
         "keyboard" -> KeyboardLook.get(c); "goodlock" -> GoodLockLook.get(c); "browser" -> BrowserLook.get(c)
-        "office" -> OfficeLook.get(c); else -> ExtraToolLook.get(c)
+        "office" -> OfficeLook.get(c); "panels" -> PanelsLook.get(c); else -> ExtraToolLook.get(c)
     }
 }
 
@@ -114,6 +114,8 @@ val GoodLockLook = ToolLook("goodlock_look")
 val BrowserLook = ToolLook("browser_look", "amoled")
 // Office opens Material until another look is picked; the documents themselves keep their own separate Office look (OfficePrefs / OfTheme)
 val OfficeLook = ToolLook("office_look", "material")
+// Panels (the edge panels and gesture navigation) opens black (AMOLED) until another look is picked
+val PanelsLook = ToolLook("panels_look", "amoled")
 
 /** Present only inside [ExtraToolActivity]: the page can offer the look choice, inside Pulse itself it is null. */
 class ExtraLookControl(val id: String, val set: (String) -> Unit)
@@ -174,7 +176,7 @@ open class ExtraToolActivity : ComponentActivity() {
     private fun enter() { toolLook?.apply(this) }
 
     // the own look store of each tool (null: the shared ExtraToolLook)
-    internal fun storeOf(start: String): ToolLook? = when (start) { "voice" -> VoiceLook; "notes" -> NotesLook; "weather" -> WeatherLook; "ai" -> AiLook; "paint" -> PaintLook; "calculator" -> CalculatorLook; "localsend" -> LocalSendLook; "keyboard" -> KeyboardLook; "goodlock" -> GoodLockLook; "browser" -> BrowserLook; "office" -> OfficeLook; else -> null }
+    internal fun storeOf(start: String): ToolLook? = when (start) { "voice" -> VoiceLook; "notes" -> NotesLook; "weather" -> WeatherLook; "ai" -> AiLook; "paint" -> PaintLook; "calculator" -> CalculatorLook; "localsend" -> LocalSendLook; "keyboard" -> KeyboardLook; "goodlock" -> GoodLockLook; "browser" -> BrowserLook; "office" -> OfficeLook; "panels" -> PanelsLook; else -> null }
 
     // Windows 11: the window is see-through and blurs what is behind it, in every tool (the theme is fixed at start; a look change restarts the page)
     private var glass = false
@@ -311,6 +313,7 @@ open class ExtraToolActivity : ComponentActivity() {
             "localsend" -> "launch_localsend" to tr("Share", "Paylaş")
             "palette" -> "launch_palette" to "Palette"
             "blackout" -> "launch_blackout" to "BlackOut"
+            "panels" -> "launch_panels" to tr("Panels", "Paneller")
             "gamehub" -> "launch_gamehub" to "Game Hub"
             "island" -> "launch_island" to "Island"
             "keyboard" -> "launch_keyboard" to tr("Keyboard", "Klavye")
@@ -373,6 +376,7 @@ open class ExtraToolActivity : ComponentActivity() {
             n.endsWith("LocalSendLauncher") -> "localsend"
             n.endsWith("PaletteLauncher") -> "palette"
             n.endsWith("BlackOutLauncher") -> "blackout"
+            n.endsWith("PanelsLauncher") -> "panels"
             n.endsWith("GameHubLauncher") -> "gamehub"
             n.endsWith("HealthLauncher") -> "health"
             n.endsWith("IslandLauncher") -> "island"

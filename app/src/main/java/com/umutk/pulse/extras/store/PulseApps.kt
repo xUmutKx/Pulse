@@ -359,6 +359,6 @@ private fun launchIconOf(id: String): Int? = when (id) {
     "ai" -> com.umutk.pulse.R.drawable.launch_ai; "weather" -> com.umutk.pulse.R.drawable.launch_weather; "messages" -> com.umutk.pulse.R.drawable.launch_messages
     "screenrec" -> com.umutk.pulse.R.drawable.launch_screenrec; "notifhist" -> com.umutk.pulse.R.drawable.launch_notifhist; "extrastore" -> com.umutk.pulse.R.drawable.launch_store
     "localsend" -> com.umutk.pulse.R.drawable.launch_localsend; "palette" -> com.umutk.pulse.R.drawable.launch_palette; "gamehub" -> com.umutk.pulse.R.drawable.launch_gamehub
-    "health" -> com.umutk.pulse.R.drawable.launch_health; "blackout" -> com.umutk.pulse.R.drawable.launch_blackout; "launcher" -> com.umutk.pulse.R.drawable.ic_ti_11
+    "health" -> com.umutk.pulse.R.drawable.launch_health; "blackout" -> com.umutk.pulse.R.drawable.launch_blackout; "panels" -> com.umutk.pulse.R.drawable.launch_panels; "launcher" -> com.umutk.pulse.R.drawable.ic_ti_11
     else -> null
 }
