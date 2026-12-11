@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -84,7 +85,16 @@ fun ThemedMenu(expanded: Boolean, onDismiss: () -> Unit, content: @Composable Co
             expanded, onDismiss,
             // never taller than most of the screen: a long menu scrolls like a list instead of running off the bottom
             modifier = (if (s.border != null) Modifier.border(s.border, s.shape) else Modifier).then(s.edge).heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .8f).dp),
-            shape = s.shape, containerColor = s.bg, tonalElevation = 0.dp, content = content,
+            shape = s.shape, containerColor = s.bg, tonalElevation = 0.dp, content = {
+                // the rows unfold from the top as the menu opens (on top of the panel's own grow), on the GPU layer only
+                val k = remember { androidx.compose.animation.core.Animatable(0f) }
+                androidx.compose.runtime.LaunchedEffect(Unit) { k.animateTo(1f, androidx.compose.animation.core.tween(190, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) }
+                androidx.compose.foundation.layout.Column(Modifier.graphicsLayer {
+                    alpha = k.value; translationY = (1f - k.value) * -10.dp.toPx(); scaleY = .9f + .1f * k.value
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f, 0f)
+                    compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
+                }) { content() }
+            },
             // not focusable: the activity keeps the keys, so the volume keys still reach MainActivity while a menu is open (they close it) instead of changing the volume
             properties = androidx.compose.ui.window.PopupProperties(focusable = false),
         )

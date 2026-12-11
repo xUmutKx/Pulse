@@ -139,6 +139,7 @@ fun FilesCleanupScreen(root: File, onBack: () -> Unit, onTool: (String) -> Unit)
         picked = groups.orEmpty().filter { it.key in setOf("temp", "cache", "empty", "emptyDirs") }.flatMap { g -> g.files.map { it.path } }.toSet()
     }
     val all = groups
+    val anim = remember { com.umutk.pulse.features.FilesAnim.on(ctx) }
     val pickedBytes = all?.flatMap { it.files }?.filter { it.path in picked && it.isFile }?.sumOf { it.length() } ?: 0L
 
     Column(Modifier.fillMaxSize()) {
@@ -148,19 +149,32 @@ fun FilesCleanupScreen(root: File, onBack: () -> Unit, onTool: (String) -> Unit)
             Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).clickable(enabled = all != null) { rev++ }, contentAlignment = Alignment.Center) { PIcon("refresh", T.text, 22.dp) }
         }
         if (all == null) {
-            Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                com.umutk.pulse.Busy()
-                Text(tr("Looking… $seen files", "Aranıyor… $seen dosya"), color = T.sub, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+            // a sweeping ring while the storage is searched (a still spinner when Files' animations are off)
+            Column(Modifier.fillMaxWidth().padding(top = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (anim) {
+                    val spin = androidx.compose.animation.core.rememberInfiniteTransition(label = "scan")
+                    val a by spin.animateFloat(0f, 360f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1100, easing = androidx.compose.animation.core.LinearEasing)), label = "a")
+                    val sw by spin.animateFloat(40f, 220f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(900), androidx.compose.animation.core.RepeatMode.Reverse), label = "s")
+                    val ink = T.accent; val track = T.line
+                    androidx.compose.foundation.Canvas(Modifier.size(96.dp)) {
+                        val st = androidx.compose.ui.graphics.drawscope.Stroke(8.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                        drawArc(track, 0f, 360f, false, style = st)
+                        drawArc(ink, a, sw, false, style = st)
+                    }
+                } else com.umutk.pulse.Busy()
+                Text(tr("Looking… $seen files", "Aranıyor… $seen dosya"), color = T.sub, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp))
             }
             return@Column
         }
         val total = all.sumOf { it.bytes }
+        // the total counts up from zero when the search ends (and down after a delete)
+        val shownTotal by androidx.compose.animation.core.animateFloatAsState(total.toFloat(), if (anim) androidx.compose.animation.core.tween(700, easing = androidx.compose.animation.core.FastOutSlowInEasing) else androidx.compose.animation.core.snap(), label = "total")
         LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 14.dp)) {
             // suggestions: the total that can go, and the shortcuts to the other cleaners
             item {
                 Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(RoundedCornerShape(T.radius)).background(T.panel).padding(16.dp)) {
                     Text(tr("Suggestions", "Öneriler"), color = T.sub, fontSize = 12.sp)
-                    Text(human(total), color = T.text, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
+                    Text(human(shownTotal.toLong()), color = T.text, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
                     Text(tr("can be freed", "boşaltılabilir"), color = T.sub, fontSize = 13.sp)
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -172,7 +186,8 @@ fun FilesCleanupScreen(root: File, onBack: () -> Unit, onTool: (String) -> Unit)
             items(all.filter { it.files.isNotEmpty() }, key = { it.key }) { g ->
                 val isOpen = g.key in open
                 val inG = g.files.count { it.path in picked }
-                Column(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(T.radius)).background(T.panel).animateContentSize()) {
+                val turn by androidx.compose.animation.core.animateFloatAsState(if (isOpen) 180f else 0f, if (anim) androidx.compose.animation.core.tween(200) else androidx.compose.animation.core.snap(), label = "chev")
+                Column((if (anim) Modifier.animateItem() else Modifier).fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(T.radius)).background(T.panel).animateContentSize()) {
                     Row(Modifier.fillMaxWidth().clickable { open = if (isOpen) open - g.key else open + g.key }.padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         PCheck(inG == g.files.size, { on -> picked = if (on) picked + g.files.map { it.path } else picked - g.files.map { it.path }.toSet() })
                         PIcon(g.icon, T.accent, 24.dp)
@@ -180,7 +195,7 @@ fun FilesCleanupScreen(root: File, onBack: () -> Unit, onTool: (String) -> Unit)
                             Text(g.title, color = T.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                             Text(g.note + "  ·  " + (if (g.key == "emptyDirs") "${g.files.size}" else "${g.files.size} · ${human(g.bytes)}"), color = T.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        Box(Modifier.rotate(if (isOpen) 180f else 0f)) { PIcon("chevron", T.sub, 20.dp) }
+                        Box(Modifier.rotate(turn)) { PIcon("chevron", T.sub, 20.dp) }
                     }
                     if (isOpen) g.files.take(300).forEach { f ->
                         Row(Modifier.fillMaxWidth().clickable { picked = if (f.path in picked) picked - f.path else picked + f.path }.padding(start = 12.dp, end = 12.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -210,7 +225,9 @@ fun FilesCleanupScreen(root: File, onBack: () -> Unit, onTool: (String) -> Unit)
                     }
                     runCatching { android.media.MediaScannerConnection.scanFile(ctx, picked.toTypedArray(), null, null) }
                     android.widget.Toast.makeText(ctx, tr("$gone deleted", "$gone silindi"), android.widget.Toast.LENGTH_SHORT).show()
-                    busy = false; rev++
+                    // what is gone leaves the list in place (the groups slide up, the total counts down) instead of a new search
+                    val left = withContext(Dispatchers.IO) { groups.orEmpty().map { g -> CleanGroup(g.key, g.icon, g.title, g.note, g.files.filter { it.exists() }) } }
+                    groups = left; picked = picked.filter { File(it).exists() }.toSet(); busy = false
                 }
             }.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
             Row(verticalAlignment = Alignment.CenterVertically) {
