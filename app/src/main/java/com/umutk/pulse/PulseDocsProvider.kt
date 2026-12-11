@@ -1,0 +1,199 @@
+package com.umutk.pulse
+
+import android.content.Context
+import android.database.Cursor
+import android.database.MatrixCursor
+import android.graphics.Point
+import android.net.Uri
+import android.os.CancellationSignal
+import android.os.Environment
+import android.os.ParcelFileDescriptor
+import android.provider.DocumentsContract
+import android.provider.DocumentsContract.Document
+import android.provider.DocumentsContract.Root
+import android.provider.DocumentsProvider
+import android.webkit.MimeTypeMap
+import java.io.File
+import java.io.FileNotFoundException
+
+/**
+ * The phone's storage as Android documents, read through Pulse's all-files access. Pulse's picker hands other apps addresses of this
+ * provider, the same kind the phone's own picker hands out: an app can keep them (persistable), write a new file into them, and
+ * a folder it is given (open document tree) can be browsed and written below, like a folder picked in the phone's own picker.
+ * It also shows Pulse's storage in the side panel of the phone's own picker.
+ *
+ * A document id is "raw:" and the file's full path.
+ */
+class PulseDocsProvider : DocumentsProvider() {
+
+    override fun onCreate(): Boolean = true
+
+    private fun fileOf(id: String): File {
+        if (!id.startsWith(PREFIX)) throw FileNotFoundException(id)
+        val f = File(id.removePrefix(PREFIX))
+        // nothing outside the shared storage (no "..", no app data folders)
+        val path = runCatching { f.canonicalPath }.getOrElse { throw FileNotFoundException(id) }
+        if (PulseDocs.volumes().none { path == it.path || path.startsWith(it.path + "/") }) throw FileNotFoundException(id)
+        return f
+    }
+
+    override fun queryRoots(projection: Array<out String>?): Cursor {
+        val c = MatrixCursor(projection ?: ROOT_COLS)
+        val ctx = context ?: return c
+        PulseDocs.volumes().forEachIndexed { i, v ->
+            c.newRow().apply {
+                add(Root.COLUMN_ROOT_ID, if (i == 0) "primary" else v.name)
+                add(Root.COLUMN_DOCUMENT_ID, PulseDocs.idOf(v))
+                add(Root.COLUMN_FLAGS, Root.FLAG_SUPPORTS_CREATE or Root.FLAG_SUPPORTS_IS_CHILD or Root.FLAG_SUPPORTS_SEARCH or Root.FLAG_LOCAL_ONLY)
+                add(Root.COLUMN_TITLE, ctx.getString(R.string.files_name))
+                add(Root.COLUMN_SUMMARY, if (i == 0) tr("Internal storage", "Dahili depolama") else tr("Memory card", "Hafıza kartı") + " " + v.name)
+                add(Root.COLUMN_ICON, R.drawable.launch_files)
+                add(Root.COLUMN_AVAILABLE_BYTES, runCatching { v.usableSpace }.getOrDefault(0L))
+                add(Root.COLUMN_MIME_TYPES, "*/*")
+            }
+        }
+        return c
+    }
+
+    override fun queryDocument(documentId: String, projection: Array<out String>?): Cursor =
+        MatrixCursor(projection ?: DOC_COLS).also { row(it, fileOf(documentId)) }
+
+    override fun queryChildDocuments(parentDocumentId: String, projection: Array<out String>?, sortOrder: String?): Cursor {
+        val c = MatrixCursor(projection ?: DOC_COLS)
+        fileOf(parentDocumentId).listFiles().orEmpty().filter { !it.name.startsWith(".") }.forEach { row(c, it) }
+        return c
+    }
+
+    override fun querySearchDocuments(rootId: String, query: String, projection: Array<out String>?): Cursor {
+        val c = MatrixCursor(projection ?: DOC_COLS)
+        val vols = PulseDocs.volumes()
+        val base = if (rootId == "primary") vols.firstOrNull() else vols.firstOrNull { it.name == rootId }
+        val want = PulsePick.fold(query)
+        if (base == null || want.isEmpty()) return c
+        val todo = ArrayDeque<File>().apply { add(base) }
+        var n = 0; var seen = 0
+        while (todo.isNotEmpty() && n < 200 && seen < 40_000) {
+            val dir = todo.removeFirst()
+            for (f in dir.listFiles().orEmpty()) {
+                seen++
+                if (f.name.startsWith(".")) continue
+                if (PulsePick.fold(f.name).contains(want)) { row(c, f); n++ }
+                if (f.isDirectory && !(dir.name == "Android" && (f.name == "data" || f.name == "obb"))) todo.add(f)
+            }
+        }
+        return c
+    }
+
+    override fun getDocumentType(documentId: String): String = PulseDocs.mimeOf(fileOf(documentId))
+
+    override fun isChildDocument(parentDocumentId: String, documentId: String): Boolean = runCatching {
+        val p = fileOf(parentDocumentId).canonicalPath; val d = fileOf(documentId).canonicalPath
+        d == p || d.startsWith("$p/")
+    }.getOrDefault(false)
+
+    override fun openDocument(documentId: String, mode: String, signal: CancellationSignal?): ParcelFileDescriptor {
+        val f = fileOf(documentId)
+        val m = ParcelFileDescriptor.parseMode(mode)
+        if (m and ParcelFileDescriptor.MODE_CREATE != 0 || mode.contains('w')) f.parentFile?.mkdirs()
+        return ParcelFileDescriptor.open(f, m)
+    }
+
+    override fun openDocumentThumbnail(documentId: String, sizeHint: Point?, signal: CancellationSignal?): android.content.res.AssetFileDescriptor {
+        val f = fileOf(documentId)
+        val px = (sizeHint?.let { maxOf(it.x, it.y) } ?: 256).coerceIn(64, 512)
+        val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeFile(f.path, o)
+        var s = 1
+        while (o.outWidth / (s * 2) >= px && o.outHeight / (s * 2) >= px) s *= 2
+        val bmp = android.graphics.BitmapFactory.decodeFile(f.path, android.graphics.BitmapFactory.Options().apply { inSampleSize = s }) ?: throw FileNotFoundException(documentId)
+        val out = File(context!!.cacheDir, "docthumbs").apply { mkdirs() }.let { File(it, Integer.toHexString(f.path.hashCode()) + ".jpg") }
+        out.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, it) }
+        bmp.recycle()
+        val pfd = ParcelFileDescriptor.open(out, ParcelFileDescriptor.MODE_READ_ONLY)
+        return android.content.res.AssetFileDescriptor(pfd, 0, android.content.res.AssetFileDescriptor.UNKNOWN_LENGTH)
+    }
+
+    override fun createDocument(parentDocumentId: String, mimeType: String, displayName: String): String {
+        val dir = fileOf(parentDocumentId)
+        val clean = displayName.replace('/', '_').trim().ifEmpty { "file" }
+        if (mimeType == Document.MIME_TYPE_DIR) {
+            val d = freeName(File(dir, clean))
+            if (!d.mkdirs()) throw FileNotFoundException(d.path)
+            return PulseDocs.idOf(d)
+        }
+        // "report" asked as a PDF becomes "report.pdf", the way the phone's own picker names it
+        val ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(mimeType)
+        val named = if (ext != null && !clean.lowercase(java.util.Locale.ROOT).endsWith(".$ext") && PulseDocs.mimeOf(File(clean)) != mimeType) "$clean.$ext" else clean
+        val f = freeName(File(dir, named))
+        if (!f.createNewFile()) throw FileNotFoundException(f.path)
+        return PulseDocs.idOf(f)
+    }
+
+    override fun deleteDocument(documentId: String) {
+        val f = fileOf(documentId)
+        if (!(if (f.isDirectory) f.deleteRecursively() else f.delete())) throw FileNotFoundException(documentId)
+        revokeDocumentPermission(documentId)
+    }
+
+    override fun renameDocument(documentId: String, displayName: String): String {
+        val f = fileOf(documentId)
+        val to = File(f.parentFile, displayName.replace('/', '_').trim())
+        if (to.exists() || !f.renameTo(to)) throw FileNotFoundException(to.path)
+        revokeDocumentPermission(documentId)
+        return PulseDocs.idOf(to)
+    }
+
+    private fun row(c: MatrixCursor, f: File) {
+        val dir = f.isDirectory
+        val w = f.canWrite()
+        var flags = 0
+        if (dir) { if (w) flags = flags or Document.FLAG_DIR_SUPPORTS_CREATE }
+        else if (w) flags = flags or Document.FLAG_SUPPORTS_WRITE
+        if (w) flags = flags or Document.FLAG_SUPPORTS_DELETE or Document.FLAG_SUPPORTS_RENAME
+        val mime = PulseDocs.mimeOf(f)
+        if (mime.startsWith("image/")) flags = flags or Document.FLAG_SUPPORTS_THUMBNAIL
+        c.newRow().apply {
+            add(Document.COLUMN_DOCUMENT_ID, PulseDocs.idOf(f))
+            add(Document.COLUMN_DISPLAY_NAME, f.name)
+            add(Document.COLUMN_MIME_TYPE, mime)
+            add(Document.COLUMN_SIZE, if (dir) null else f.length())
+            add(Document.COLUMN_LAST_MODIFIED, f.lastModified())
+            add(Document.COLUMN_FLAGS, flags)
+            // older apps ask for the file's path ("_data") to read it directly
+            add("_data", f.path)
+        }
+    }
+
+    companion object {
+        const val PREFIX = "raw:"
+        private val ROOT_COLS = arrayOf(Root.COLUMN_ROOT_ID, Root.COLUMN_DOCUMENT_ID, Root.COLUMN_FLAGS, Root.COLUMN_TITLE, Root.COLUMN_SUMMARY, Root.COLUMN_ICON, Root.COLUMN_AVAILABLE_BYTES, Root.COLUMN_MIME_TYPES)
+        private val DOC_COLS = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED, Document.COLUMN_FLAGS)
+    }
+}
+
+/** Addresses of [PulseDocsProvider] for the picker's answers. Null when this app is built without the provider (the apps on their own): the caller falls back to FileProvider. */
+object PulseDocs {
+    fun authority(c: Context) = c.packageName + ".docs"
+
+    fun available(c: Context): Boolean = runCatching { c.packageManager.resolveContentProvider(authority(c), 0) != null }.getOrDefault(false)
+
+    /** The phone's storage and any memory card (the folders the provider serves). */
+    fun volumes(): List<File> {
+        val out = ArrayList<File>()
+        out += File(runCatching { Environment.getExternalStorageDirectory().canonicalPath }.getOrDefault("/storage/emulated/0"))
+        runCatching {
+            File("/storage").listFiles().orEmpty().filter { it.isDirectory && it.name != "emulated" && it.name != "self" && it.canRead() }
+                .forEach { out += File(it.canonicalPath) }
+        }
+        return out
+    }
+
+    fun idOf(f: File): String = PulseDocsProvider.PREFIX + runCatching { f.canonicalPath }.getOrDefault(f.absolutePath)
+
+    fun mimeOf(f: File): String = if (f.isDirectory) Document.MIME_TYPE_DIR
+        else MimeTypeMap.getSingleton().getMimeTypeFromExtension(f.extension.lowercase(java.util.Locale.ROOT)) ?: "application/octet-stream"
+
+    fun uriOf(c: Context, f: File): Uri? = if (available(c)) DocumentsContract.buildDocumentUri(authority(c), idOf(f)) else null
+
+    fun treeOf(c: Context, dir: File): Uri? = if (available(c)) DocumentsContract.buildTreeDocumentUri(authority(c), idOf(dir)) else null
+}

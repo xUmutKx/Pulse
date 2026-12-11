@@ -55,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -147,11 +148,22 @@ object PulsePick {
         }
     }
 
+    private val MARKS = Regex("\\p{Mn}+")
+    /** A name made easy to search: marks taken off (ç→c, ş→s, ğ→g, ö→o, ü→u, İ→i) and dotless ı read as i, all small letters in a fixed (not the phone's) language. */
+    fun fold(s: String): String = MARKS.replace(java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD), "").replace('ı', 'i').lowercase(java.util.Locale.ROOT)
+
     /** True when [name] fits the wanted types ("image/*", "audio/mpeg", "*/*"); an unknown type is let through so a file is never hidden by mistake. */
     fun fits(name: String, mimes: List<String>): Boolean {
-        if (mimes.isEmpty() || mimes.any { it == "*/*" || it.isBlank() }) return true
-        val m = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase()) ?: return true
-        return mimes.any { w -> w == m || (w.endsWith("/*") && m.startsWith(w.removeSuffix("*"))) }
+        val want = mimes.map { it.substringBefore(';').trim().lowercase(java.util.Locale.ROOT) }
+        if (want.isEmpty() || want.any { it == "*/*" || it == "*" || it.isBlank() }) return true
+        val ext = name.substringAfterLast('.', "").lowercase(java.util.Locale.ROOT)
+        // a picture, song or video asked for by its group is known by the extension too (Android's table calls an .ogg "application/ogg" on some phones)
+        val group = when (ext) { in EXT_IMG -> "image/"; in EXT_VID -> "video/"; in EXT_AUD -> "audio/"; else -> null }
+        if (group != null && want.any { it == "$group*" }) return true
+        val m = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)?.lowercase(java.util.Locale.ROOT) ?: return true
+        // "image/jpg" is how some apps write "image/jpeg"
+        val same = { w: String -> w == m || (w == "image/jpg" && m == "image/jpeg") }
+        return want.any { w -> same(w) || (w.endsWith("/*") && m.startsWith(w.removeSuffix("*"))) }
     }
 }
 
@@ -291,17 +303,54 @@ private fun places(ctx: Context): List<PickPlace> {
     return out
 }
 
+/** A name in the same order as Turkish speakers sort it (c before ç, ı before i), the case and the marks counted only to break a tie. */
+private val nameOrder: Comparator<String> = run {
+    val coll = java.text.Collator.getInstance(java.util.Locale("tr", "TR")).apply { strength = java.text.Collator.SECONDARY }
+    Comparator { a, b -> coll.compare(a, b) }
+}
+
+/** Files and folders under [base] whose name holds [q] (letters folded, see [PulsePick.fold]), nearest folders first; stops at [limit] or when [alive] says so. */
+private fun searchFiles(base: File, q: String, limit: Int = 400, alive: () -> Boolean): List<File> {
+    val want = PulsePick.fold(q)
+    if (want.isEmpty()) return emptyList()
+    val out = ArrayList<File>()
+    val todo = ArrayDeque<File>().apply { add(base) }
+    var seen = 0
+    while (todo.isNotEmpty() && out.size < limit && seen < 40_000 && alive()) {
+        val dir = todo.removeFirst()
+        val kids = dir.listFiles() ?: continue
+        for (f in kids) {
+            seen++
+            if (f.name.startsWith(".")) continue
+            if (PulsePick.fold(f.name).contains(want)) { out += f; if (out.size >= limit) break }
+            // Android/data and Android/obb are other apps' own folders (closed to every app since Android 11)
+            if (f.isDirectory && !(dir.name == "Android" && (f.name == "data" || f.name == "obb"))) todo.add(f)
+        }
+    }
+    return out
+}
+
+/** "name (1).ext", "name (2).ext" ... the first one that is free in the folder. */
+internal fun freeName(f: File): File {
+    if (!f.exists()) return f
+    val base = f.nameWithoutExtension; val ext = f.extension.let { if (it.isEmpty()) "" else ".$it" }
+    var i = 1
+    while (true) { val n = File(f.parentFile, "$base ($i)$ext"); if (!n.exists()) return n; i++ }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun PickerBody(mode: String, mimes: List<String>, suggested: String, onCancel: () -> Unit, onPicked: (List<File>) -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val sp = remember { ctx.getSharedPreferences("pulse_pick", Context.MODE_PRIVATE) }
-    var top by remember { mutableStateOf(Environment.getExternalStorageDirectory()) }
+    val storage = remember { Environment.getExternalStorageDirectory() }
+    var top by remember { mutableStateOf(storage) }
     var cur by remember { mutableStateOf(top) }
     var name by remember { mutableStateOf(suggested) }
     var drawer by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf<String?>(null) }
     var kind by remember { mutableStateOf(0) }
+    var clash by remember { mutableStateOf<File?>(null) }
     // picking a file opens on Recent: the newest files of the phone, in one list; a place in the side panel browses the folders
     val canRecent = mode == "open" || mode == "multi"
     // a song is wanted: the picker opens the folder that holds the most songs, not the list of recent files
@@ -313,22 +362,34 @@ internal fun PickerBody(mode: String, mimes: List<String>, suggested: String, on
     var grid by remember(viewKey) { mutableStateOf(sp.getBoolean("viewGrid:$viewKey", sp.getBoolean("viewGrid", false))) }
     var sortMenu by remember { mutableStateOf(false) }
     val ticked = remember { mutableStateListOf<File>() }
+    // a file the asking app takes: folders always open; in folder mode no file is taken, it is only shown (dimmed) for its place
+    val takes: (File) -> Boolean = { f -> f.isDirectory || (mode != "folder" && PulsePick.fits(f.name, mimes)) }
     // until the music folder is known the list waits (it would otherwise show the storage root first)
     var resolved by remember { mutableStateOf(!wantsAudio) }
     LaunchedEffect(wantsAudio) {
         if (wantsAudio) { withContext(kotlinx.coroutines.Dispatchers.IO) { musicFolder(ctx) }?.let { cur = it }; resolved = true }
     }
-    // the folder is read off the main thread: a folder with thousands of pictures must not freeze the window
+    // the folder is read off the main thread: a folder with thousands of pictures must not freeze the window.
+    // Every file is listed: the ones the asking app does not take stay in their place, dimmed, so the folder looks as it is
     val raw by produceState<List<File>?>(null, cur, mode, recents, resolved) {
         value = null
         if (!resolved) return@produceState
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             if (recents) return@withContext recentFiles(ctx, mimes)
-            val all = cur.listFiles().orEmpty().filter { !it.name.startsWith(".") }
-            all.filter { it.isDirectory } + (if (mode == "folder") emptyList() else all.filter { it.isFile && PulsePick.fits(it.name, mimes) })
+            cur.listFiles().orEmpty().filter { !it.name.startsWith(".") }
         }
     }
     val q = search?.trim().orEmpty()
+    // search: the whole tree under the open folder (from Recent: the whole storage), letters folded so "sarki" finds "Şarkı" and "ISTANBUL" finds "istanbul"
+    val found by produceState<List<File>?>(null, q, cur, recents) {
+        value = null
+        if (q.isEmpty()) return@produceState
+        kotlinx.coroutines.delay(250)
+        val job = coroutineContext[kotlinx.coroutines.Job]
+        val base = if (recents) storage else cur
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { searchFiles(base, q) { job?.isActive != false } }
+    }
+    val searching = q.isNotEmpty()
     // songs: which have lyrics already (in the file, a .lrc/.txt beside it, or saved). Read after the list is shown, a few at a time;
     // when all are known the songs with lyrics go to the bottom, dimmed, under a line
     val lyr = remember(raw) { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
@@ -344,35 +405,46 @@ internal fun PickerBody(mode: String, mimes: List<String>, suggested: String, on
         }
         lyrDone = true
     }
-    val listRaw = raw?.let { l ->
-        val dirs = l.filter { it.isDirectory && (q.isEmpty() || it.name.contains(q, true)) }.sortedBy { it.name.lowercase() }
+    val listRaw = (if (searching) found else raw)?.let { l ->
+        val dirs = l.filter { it.isDirectory }.let { d -> if (searching) d else d.sortedWith { a, b -> nameOrder.compare(a.name, b.name) } }
         val cmp: Comparator<File> = when (sortBy) {
-            0 -> compareBy { it.name.lowercase() }
+            0 -> Comparator { a, b -> nameOrder.compare(a.name, b.name) }
             2 -> compareBy { it.length() }
-            3 -> compareBy<File> { it.extension.lowercase() }.thenBy { it.name.lowercase() }
+            3 -> compareBy<File> { it.extension.lowercase() }.then(Comparator { a, b -> nameOrder.compare(a.name, b.name) })
             else -> compareBy { it.lastModified() }
         }
-        val files = l.filter { it.isFile && (kind == 0 || kindOf(it) == kind) && (q.isEmpty() || it.name.contains(q, true)) }
-            .sortedWith(cmp).let { s -> if (desc) s.reversed() else s }
+        val files = l.filter { it.isFile && (kind == 0 || kindOf(it) == kind) }.let { f -> if (searching) f else f.sortedWith(cmp).let { s -> if (desc) s.reversed() else s } }
         dirs + files
     }
-    val list = if (listRaw == null || !lyrDone || !wantsAudio) listRaw
+    val list = if (listRaw == null || !lyrDone || !wantsAudio || searching) listRaw
         else listRaw.filter { it.isDirectory } + listRaw.filter { it.isFile && lyr[it.path] != true } + listRaw.filter { it.isFile && lyr[it.path] == true }
-    val featured = if (recents) list.orEmpty().filter { it.isFile }.take(6) else emptyList()
+    val featured = if (recents && !searching) list.orEmpty().filter { it.isFile }.take(6) else emptyList()
     val featuredPaths = remember(featured) { featured.mapTo(HashSet()) { it.path } }
     val listBelowFeatured = list?.filterNot { it.path in featuredPaths }
-    val firstWithLyrics = if (list == null || !lyrDone || !wantsAudio) -1 else list.indexOfFirst { it.isFile && lyr[it.path] == true }
-    val up: () -> Unit = { if (drawer) drawer = false else if (search != null) { search = null } else if (ticked.isNotEmpty()) ticked.clear() else if (recents) onCancel() else if (cur != top) cur = cur.parentFile ?: top else onCancel() }
+    val firstWithLyrics = if (list == null || !lyrDone || !wantsAudio || searching) -1 else list.indexOfFirst { it.isFile && lyr[it.path] == true }
+    val up: () -> Unit = { if (drawer) drawer = false else if (clash != null) clash = null else if (search != null) { search = null } else if (ticked.isNotEmpty()) ticked.clear() else if (recents) onCancel() else if (cur != top) cur = cur.parentFile ?: top else onCancel() }
     BackHandler { up() }
+    fun go(dir: File) {
+        // a folder found by search may sit on another place than the one open: the place it is under becomes the top
+        if (!dir.path.startsWith(top.path)) top = if (dir.path.startsWith(storage.path)) storage else File("/storage/" + dir.path.removePrefix("/storage/").substringBefore('/'))
+        cur = dir; recents = false; search = null; ticked.clear(); noteFrequent(ctx, dir)
+    }
     fun open(f: File) {
         when {
-            f.isDirectory -> { cur = f; ticked.clear(); noteFrequent(ctx, f) }
+            f.isDirectory -> go(f)
+            !takes(f) -> android.widget.Toast.makeText(ctx, tr("This app does not take this kind of file", "Bu uygulama bu dosya türünü almıyor"), android.widget.Toast.LENGTH_SHORT).show()
             mode == "multi" -> if (f in ticked) ticked.remove(f) else ticked.add(f)
             mode == "save" -> name = f.name
             else -> onPicked(listOf(f))
         }
     }
+    fun tap(f: File, on: Boolean) { if (ticked.isNotEmpty() && f.isFile && mode != "save") { if (!takes(f)) return; if (on) ticked.remove(f) else ticked.add(f) } else open(f) }
+    fun hold(f: File, on: Boolean) { if (f.isFile && takes(f) && (mode == "multi" || mode == "open")) { if (mode == "open") onPicked(listOf(f)) else if (on) ticked.remove(f) else ticked.add(f) } }
+    fun save(f: File) { runCatching { f.parentFile?.mkdirs(); if (!f.exists()) f.createNewFile() }; onPicked(listOf(f)) }
+    val topName = when { top == storage -> tr("Internal storage", "Dahili depolama"); top.path.startsWith("/storage/") -> tr("Memory card", "Hafıza kartı"); else -> top.name }
     val sel = ticked.isNotEmpty()
+    val searchFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(search != null) { if (search != null) runCatching { searchFocus.requestFocus() } }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             // the bar on top (there is none at the bottom): places, the folder, search, sort, view; with files ticked it shows their number and the tick that takes them
@@ -380,19 +452,28 @@ internal fun PickerBody(mode: String, mimes: List<String>, suggested: String, on
                 if (sel) {
                     Box(Modifier.size(44.dp).clickable { ticked.clear() }, contentAlignment = Alignment.Center) { PIcon("close", T.text, 22.dp) }
                     Text("${ticked.size}", color = T.text, fontSize = 18.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).padding(horizontal = 6.dp))
-                    Box(Modifier.size(44.dp).clickable { ticked.clear(); ticked.addAll((list ?: emptyList()).filter { it.isFile }) }, contentAlignment = Alignment.Center) { PIcon("selectAll", T.text, 22.dp) }
+                    Box(Modifier.size(44.dp).clickable { ticked.clear(); ticked.addAll((list ?: emptyList()).filter { it.isFile && takes(it) }) }, contentAlignment = Alignment.Center) { PIcon("selectAll", T.text, 22.dp) }
                     Box(Modifier.size(48.dp).clickable { onPicked(ticked.toList()) }, contentAlignment = Alignment.Center) { PIcon("check", T.accent, 26.dp) }
                 } else {
                     Box(Modifier.size(44.dp).clickable { drawer = !drawer }, contentAlignment = Alignment.Center) { PIcon("menu", T.text, 24.dp) }
-                    if (!recents && cur != top) Box(Modifier.size(40.dp).clickable { cur = cur.parentFile ?: top }, contentAlignment = Alignment.Center) { PIcon("chevron", T.text, 20.dp, Modifier.rotate(180f)) }
+                    if (search == null && !recents && cur != top) Box(Modifier.size(40.dp).clickable { cur = cur.parentFile ?: top }, contentAlignment = Alignment.Center) { PIcon("chevron", T.text, 20.dp, Modifier.rotate(180f)) }
                     if (search != null) {
                         androidx.compose.foundation.text.BasicTextField(
                             search.orEmpty(), { search = it }, singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = T.text, fontSize = 16.sp),
-                            cursorBrush = androidx.compose.ui.graphics.SolidColor(T.accent), modifier = Modifier.weight(1f).padding(horizontal = 8.dp, vertical = 10.dp),
+                            cursorBrush = androidx.compose.ui.graphics.SolidColor(T.accent),
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+                            modifier = Modifier.weight(1f).padding(horizontal = 8.dp, vertical = 10.dp).focusRequester(searchFocus),
+                            decorationBox = { inner ->
+                                Box {
+                                    if (search.isNullOrEmpty()) Text(if (recents) tr("Search the phone", "Telefonda ara") else tr("Search in", "Şurada ara:") + " " + (if (cur == top) topName else cur.name),
+                                        color = T.sub, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    inner()
+                                }
+                            },
                         )
-                    } else Text(if (recents) tr("Recent", "Son eklenenler") else cur.path.removePrefix(top.path).ifEmpty { "/" }, color = T.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 6.dp))
-                    Box(Modifier.size(40.dp).clickable { search = if (search == null) "" else null }, contentAlignment = Alignment.Center) { PIcon("search", T.text, 22.dp) }
-                    Box {
+                    } else Text(if (recents) tr("Recent", "Son eklenenler") else if (cur == top) topName else cur.name, color = T.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 6.dp))
+                    Box(Modifier.size(40.dp).clickable { search = if (search == null) "" else null }, contentAlignment = Alignment.Center) { PIcon(if (search == null) "search" else "close", T.text, 22.dp) }
+                    if (search == null) Box {
                         Box(Modifier.size(40.dp).clickable { sortMenu = true }, contentAlignment = Alignment.Center) { PIcon("sort", T.text, 22.dp) }
                         // the same themed menu as the file manager's, each order with its icon; the chosen one is ticked (a second tap turns the direction)
                         ThemedMenu(sortMenu, { sortMenu = false }) {
@@ -403,17 +484,40 @@ internal fun PickerBody(mode: String, mimes: List<String>, suggested: String, on
                         }
                     }
                     Box(Modifier.size(40.dp).clickable { grid = !grid; sp.edit().putBoolean("viewGrid:$viewKey", grid).apply() }, contentAlignment = Alignment.Center) { PIcon(if (grid) "listView" else "gridView", T.text, 22.dp) }
-                    Box(Modifier.size(40.dp).clickable { onCancel() }, contentAlignment = Alignment.Center) { PIcon("close", T.text, 22.dp) }
-                    if (mode == "folder") Box(Modifier.size(48.dp).clickable { onPicked(listOf(cur)) }, contentAlignment = Alignment.Center) { PIcon("check", T.accent, 26.dp) }
+                    if (search == null) Box(Modifier.size(40.dp).clickable { onCancel() }, contentAlignment = Alignment.Center) { PIcon("close", T.text, 22.dp) }
+                    if (mode == "folder" && search == null && !recents) Box(Modifier.size(48.dp).clickable { onPicked(listOf(cur)) }, contentAlignment = Alignment.Center) { PIcon("check", T.accent, 26.dp) }
+                }
+            }
+            // where the open folder is: each step back to the place is one tap
+            if (!recents && search == null) {
+                val crumbs = remember(cur, top) { generateSequence(cur) { if (it == top) null else it.parentFile }.toList().reversed().takeIf { it.firstOrNull() == top } ?: listOf(cur) }
+                val crumbScroll = rememberScrollState()
+                LaunchedEffect(crumbs) { crumbScroll.scrollTo(crumbScroll.maxValue) }
+                Row(Modifier.fillMaxWidth().horizontalScroll(crumbScroll).padding(horizontal = 10.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    crumbs.forEachIndexed { i, d ->
+                        if (i > 0) PIcon("chevron", T.sub, 14.dp)
+                        val last = i == crumbs.lastIndex
+                        Text(if (d == top) topName else d.name, color = if (last) T.accent else T.sub, fontSize = 13.sp, fontWeight = if (last) FontWeight.Medium else FontWeight.Normal, maxLines = 1,
+                            modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(6.dp)).clickable(enabled = !last) { cur = d; ticked.clear() }.padding(horizontal = 6.dp, vertical = 6.dp))
+                    }
                 }
             }
             if (mode == "save") Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                PNameField(name, { name = it }, "", Modifier.weight(1f))
+                PNameField(name, { name = it; clash = null }, "", Modifier.weight(1f))
                 Box(Modifier.size(48.dp).clickable(enabled = name.isNotBlank()) {
                     val f = File(cur, name.trim())
-                    runCatching { if (!f.exists()) f.createNewFile() }
-                    onPicked(listOf(f))
+                    // a file of that name is there already: replace it or keep both, never written over unasked
+                    if (f.isFile) clash = f else save(f)
                 }, contentAlignment = Alignment.Center) { PIcon("check", if (name.isNotBlank()) T.accent else T.sub, 26.dp) }
+            }
+            clash?.let { f ->
+                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr("Already here", "Bu adla bir dosya var"), color = T.sub, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    Text(tr("Replace", "Değiştir"), color = T.accent, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                        modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(6.dp)).clickable { clash = null; save(f) }.padding(horizontal = 10.dp, vertical = 8.dp))
+                    Text(tr("Keep both", "İkisini de tut"), color = T.accent, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                        modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(6.dp)).clickable { clash = null; save(freeName(f)) }.padding(horizontal = 10.dp, vertical = 8.dp))
+                }
             }
             // what to show: the kinds of files in this folder
             if (mode != "folder") Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -446,18 +550,20 @@ internal fun PickerBody(mode: String, mimes: List<String>, suggested: String, on
                     }
                 }
             }
-            if (listBelowFeatured == null) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { PLoader(Modifier.size(28.dp)) }
-            else if (listBelowFeatured.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { PIcon("folder", T.sub, 48.dp) }
+            if (searching && found == null) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { PLoader(Modifier.size(28.dp)) }
+            else if (search != null && !searching) Box(Modifier.weight(1f).fillMaxWidth())
+            else if (listBelowFeatured == null) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { PLoader(Modifier.size(28.dp)) }
+            else if (listBelowFeatured.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { PIcon(if (searching) "search" else "folder", T.sub, 48.dp) }
             else if (grid) androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
                 androidx.compose.foundation.lazy.grid.GridCells.Adaptive(112.dp), Modifier.weight(1f).fillMaxWidth(),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(listBelowFeatured, key = { it.path }) { f ->
                     val on = f in ticked
+                    val ok = takes(f)
                     Column(
-                        Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).background(if (on) T.accent.copy(alpha = .22f) else androidx.compose.ui.graphics.Color.Transparent)
-                            .combinedClickable(onClick = { if (sel && f.isFile && mode != "save") { if (on) ticked.remove(f) else ticked.add(f) } else open(f) },
-                                onLongClick = { if (f.isFile && (mode == "multi" || mode == "open")) { if (mode == "open") onPicked(listOf(f)) else if (on) ticked.remove(f) else ticked.add(f) } })
+                        Modifier.alpha(if (ok) 1f else .38f).clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).background(if (on) T.accent.copy(alpha = .22f) else androidx.compose.ui.graphics.Color.Transparent)
+                            .combinedClickable(onClick = { tap(f, on) }, onLongClick = { hold(f, on) })
                             .padding(4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
@@ -474,12 +580,12 @@ internal fun PickerBody(mode: String, mimes: List<String>, suggested: String, on
                 itemsIndexed(listBelowFeatured, key = { _, f -> f.path }) { idx, f ->
                     val on = f in ticked
                     val hasLyrics = lyr[f.path] == true
+                    val ok = takes(f)
                     Column {
                     if (idx == firstWithLyrics && idx > 0) Text(tr("With lyrics", "Sözü olanlar"), color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(start = 14.dp, top = 12.dp, bottom = 4.dp))
                     Row(
-                        Modifier.fillMaxWidth().alpha(if (hasLyrics) .42f else 1f).background(if (on) T.accent.copy(alpha = .18f) else androidx.compose.ui.graphics.Color.Transparent)
-                            .combinedClickable(onClick = { if (sel && f.isFile && mode != "save") { if (on) ticked.remove(f) else ticked.add(f) } else open(f) },
-                                onLongClick = { if (f.isFile && (mode == "multi" || mode == "open")) { if (mode == "open") onPicked(listOf(f)) else if (on) ticked.remove(f) else ticked.add(f) } })
+                        Modifier.fillMaxWidth().alpha(if (!ok) .38f else if (hasLyrics) .42f else 1f).background(if (on) T.accent.copy(alpha = .18f) else androidx.compose.ui.graphics.Color.Transparent)
+                            .combinedClickable(onClick = { tap(f, on) }, onLongClick = { hold(f, on) })
                             .padding(horizontal = 14.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -487,9 +593,12 @@ internal fun PickerBody(mode: String, mimes: List<String>, suggested: String, on
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
                             Text(f.name, color = T.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (f.isFile) Text(sizeText(f.length()) + " · " + java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(f.lastModified())), color = T.sub, fontSize = 12.sp, maxLines = 1)
+                            // a search result says where it is; a file in the folder says its size and date
+                            val where = f.parent.orEmpty().removePrefix(storage.path).ifEmpty { "/" }
+                            if (searching) Text(where, color = T.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            else if (f.isFile) Text(sizeText(f.length()) + " · " + java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(f.lastModified())), color = T.sub, fontSize = 12.sp, maxLines = 1)
                         }
-                        if (mode == "multi" && f.isFile) PCheck(on, { if (on) ticked.remove(f) else ticked.add(f) })
+                        if (mode == "multi" && f.isFile && ok) PCheck(on, { if (on) ticked.remove(f) else ticked.add(f) })
                     }
                     }
                 }
@@ -499,14 +608,14 @@ internal fun PickerBody(mode: String, mimes: List<String>, suggested: String, on
         if (drawer) {
             Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = .45f)).clickable { drawer = false })
             Column(Modifier.fillMaxHeight().width(260.dp).background(T.bg).padding(top = 8.dp)) {
-                if (canRecent) Row(Modifier.fillMaxWidth().clickable { recents = true; drawer = false }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (canRecent) Row(Modifier.fillMaxWidth().clickable { recents = true; search = null; drawer = false }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     PIcon("history", T.accent, 22.dp)
                     Spacer(Modifier.width(14.dp))
                     Text(tr("Recent", "Son eklenenler"), color = T.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Text(tr("Places", "Konumlar"), color = T.sub, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
                 places(ctx).forEach { p ->
-                    Row(Modifier.fillMaxWidth().clickable { top = if (p.icon == "disk") p.dir else Environment.getExternalStorageDirectory(); cur = p.dir; recents = false; drawer = false; noteFrequent(ctx, p.dir) }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().clickable { top = if (p.icon == "disk") p.dir else storage; cur = p.dir; recents = false; search = null; drawer = false; noteFrequent(ctx, p.dir) }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         PIcon(p.icon, T.accent, 22.dp)
                         Spacer(Modifier.width(14.dp))
                         Text(p.name, color = T.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -516,4 +625,3 @@ internal fun PickerBody(mode: String, mimes: List<String>, suggested: String, on
         }
     }
 }
-

@@ -258,20 +258,33 @@
                 <category android:name="android.intent.category.OPENABLE" />
             </intent-filter>
         </activity>
+        <!-- on only while Pulse stands in for the phone's own picker (Files settings, root): open, save-as and folder requests of every app.
+             GET_CONTENT is FilePickActivity's own filter, so it is not repeated here (the app would be listed twice). -->
         <activity-alias android:name=".FilePickOpenDoc" android:targetActivity=".FilePickActivity" android:enabled="false" android:exported="true" android:label="@string/files_name" android:icon="@drawable/launch_files">
-            <intent-filter android:priority="999">
+            <intent-filter>
                 <action android:name="android.intent.action.OPEN_DOCUMENT" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.OPENABLE" />
                 <data android:mimeType="*/*" />
             </intent-filter>
-            <intent-filter android:priority="999">
-                <action android:name="android.intent.action.GET_CONTENT" />
+            <intent-filter>
+                <action android:name="android.intent.action.CREATE_DOCUMENT" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.OPENABLE" />
                 <data android:mimeType="*/*" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.OPEN_DOCUMENT_TREE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity-alias>
+        <!-- the phone's storage as documents (see PulseDocsProvider.kt): the picker's answers are its addresses; only the system and apps given an address reach it -->
+        <provider android:name=".PulseDocsProvider" android:authorities="${applicationId}.docs" android:process=":filepick" android:exported="true"
+            android:grantUriPermissions="true" android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+        </provider>
         <activity android:name=".FilesActivity" android:process=":files" android:theme="@style/Theme.Pulse.Files" android:exported="true" android:label="@string/files_name" android:icon="@drawable/launch_files" android:roundIcon="@drawable/launch_files" android:launchMode="singleTask" android:taskAffinity="com.umutk.pulse.files" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode">
                     <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
