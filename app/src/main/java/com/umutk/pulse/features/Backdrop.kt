@@ -82,10 +82,14 @@ object Backdrop {
 
     /** Set by an extra app before [load]: the Pulse Launcher's Windows 11 glass in this process only. */
     @Volatile var forceLauncher = false
+    /** The launcher's glass, darker (like its Task Manager). */
+    var launcherDark by mutableStateOf(false)
+    fun setLauncherDark(c: Context, on: Boolean) { launcherDark = on; c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("backdrop_launcher_dark", on).apply() }
 
     fun load(c: Context) {
         val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         mode = p.getString("backdrop", "off") ?: "off"
+        launcherDark = p.getBoolean("backdrop_launcher_dark", false)
         custom = p.getString("backdrop_uri", null)
         blur = p.getFloat("backdrop_blur2", 8f)
         // an extra app (Files) that chose the launcher's glass for itself: only this process shows it, Pulse's own choice is not written
@@ -269,4 +273,24 @@ fun CropEditor(img: ImageBitmap, x0: Float, y0: Float, z0: Float, blurDp: Float,
             }
         }
     }
+}
+
+
+/**
+ * The picture behind a see-through Pulse page. The launcher's glass is drawn exactly as the launcher's Windows 11 windows draw it (its desktop picture
+ * under a real 28 dp blur and the window frame's dark tint), so Pulse and the launcher look the same; the other choices keep the pre-rendered soft copy.
+ */
+@androidx.compose.runtime.Composable
+fun BackdropLayer(pic: ImageBitmap, bg: androidx.compose.ui.graphics.Color) {
+    val m = androidx.compose.ui.Modifier.fillMaxSize()
+    if (Backdrop.mode == "launcher" && android.os.Build.VERSION.SDK_INT >= 31) {
+        androidx.compose.foundation.Image(pic, null, m.blur(28.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop, alignment = Backdrop.alignment())
+        androidx.compose.foundation.layout.Box(m.background(if (Backdrop.launcherDark) androidx.compose.ui.graphics.Color(0xFF0E0E10).copy(alpha = .62f) else androidx.compose.ui.graphics.Color(0xFF202020).copy(alpha = .4f)))
+        return
+    }
+    val shown = Backdrop.blurred ?: pic
+    androidx.compose.foundation.Canvas(m) { with(Backdrop) { drawBackdrop(shown) } }
+    androidx.compose.foundation.layout.Box(m.background(com.umutk.pulse.micaTint().copy(alpha = .04f)))
+    // the see-through setting also covers the page: 70% shows the picture fully, 0% hides it under the look's background
+    androidx.compose.foundation.layout.Box(m.background(bg.copy(alpha = ((70 - com.umutk.pulse.Opt.glass.coerceIn(0, 70)) / 100f))))
 }

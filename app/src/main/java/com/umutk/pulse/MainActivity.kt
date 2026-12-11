@@ -349,11 +349,7 @@ private fun Root() = LookHost(transparent = FilesGlass.on) { th ->
         if (pic != null) {
             // drawn with the crop from the background editor (position and zoom)
             // the blurred copy is rendered once (off the main thread) when the choice changes; here it is only drawn
-            val shown = com.umutk.pulse.features.Backdrop.blurred ?: pic
-            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) { with(com.umutk.pulse.features.Backdrop) { drawBackdrop(shown) } }
-            Box(Modifier.fillMaxSize().background(com.umutk.pulse.micaTint().copy(alpha = .04f)))
-            // the see-through setting also covers the page: 70% shows the picture fully, 0% hides it under the look's background
-            Box(Modifier.fillMaxSize().background(th.bg.copy(alpha = ((70 - com.umutk.pulse.Opt.glass.coerceIn(0, 70)) / 100f))))
+            com.umutk.pulse.features.BackdropLayer(pic, th.bg)
         }
         val wctx = androidx.compose.ui.platform.LocalContext.current
         com.umutk.pulse.TabletLayout.load(wctx)
@@ -440,11 +436,7 @@ private fun FilesRoot() = LookHost(transparent = FilesGlass.on) { th ->
     val pic = if (th.id == "win11" && com.umutk.pulse.features.Backdrop.mode != "off") com.umutk.pulse.features.Backdrop.image else null
     Surface(Modifier.fillMaxSize().displayCutoutPadding(), color = if (pic != null || FilesGlass.on) androidx.compose.ui.graphics.Color.Transparent else th.bg) {
         if (pic != null) {
-            val shown = com.umutk.pulse.features.Backdrop.blurred ?: pic
-            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) { with(com.umutk.pulse.features.Backdrop) { drawBackdrop(shown) } }
-            Box(Modifier.fillMaxSize().background(com.umutk.pulse.micaTint().copy(alpha = .04f)))
-            // the see-through setting also covers the page: 70% shows the picture fully, 0% hides it under the look's background
-            Box(Modifier.fillMaxSize().background(th.bg.copy(alpha = ((70 - com.umutk.pulse.Opt.glass.coerceIn(0, 70)) / 100f))))
+            com.umutk.pulse.features.BackdropLayer(pic, th.bg)
         }
         androidx.compose.runtime.CompositionLocalProvider(LocalOpenTool provides { sub = it }) {
             // below the status bar and the clock, so the back arrow and title stay reachable

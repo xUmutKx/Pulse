@@ -496,7 +496,7 @@ fun SettingsPage() {
                                     android.graphics.Bitmap.createScaledBitmap(b, 48, (48f * b.height / b.width).toInt().coerceAtLeast(1), true).asImageBitmap()
                                 }.getOrNull() }
                             }
-                            val darkGlass = onLauncher && Opt.glass <= 25
+                            val darkGlass = onLauncher && com.umutk.pulse.features.Backdrop.launcherDark
                             Effects.list.forEach { (id, n) -> MaterialPreview(id, n, Look.effect == id && !onLauncher, wall) {
                                 Cfg.setEffect(ctx, id)
                                 if (onLauncher) Thread { com.umutk.pulse.features.Backdrop.set(ctx.applicationContext, if (Opt.frosted) "phone" else "off") }.start()
@@ -504,13 +504,13 @@ fun SettingsPage() {
                             // the Pulse Launcher's Windows 11 desktop, blurred as the launcher shows it, behind Pulse
                             MaterialPreview("launcher", tr("Launcher", "Başlatıcı"), onLauncher && !darkGlass, wall) {
                                 if (Look.effect == "none") Cfg.setEffect(ctx, "frosted")
-                                if (Opt.glass <= 25) { Opt.glass = 45; Opt.save(ctx) }
+                                com.umutk.pulse.features.Backdrop.setLauncherDark(ctx, false)
                                 Thread { com.umutk.pulse.features.Backdrop.set(ctx.applicationContext, "launcher") }.start()
                             }
                             // the same glass, darker: like the launcher's Task Manager (near-black over the blurred desktop)
                             MaterialPreview("launcherDark", tr("Launcher dark", "Başlatıcı koyu"), darkGlass, wall) {
                                 if (Look.effect == "none") Cfg.setEffect(ctx, "frosted")
-                                Opt.glass = 22; Opt.save(ctx)
+                                com.umutk.pulse.features.Backdrop.setLauncherDark(ctx, true)
                                 if (Look.mode == "light") Cfg.setMode(ctx, "dark")
                                 Thread { com.umutk.pulse.features.Backdrop.set(ctx.applicationContext, "launcher") }.start()
                             }
@@ -788,8 +788,8 @@ private fun MaterialPreview(id: String, label: String, selected: Boolean, wall: 
         "micaAlt" -> Color(0xFF1E1E1E).copy(alpha = .7f)
         "acrylic" -> Color(0xFFFFFFFF).copy(alpha = .12f)
         "frosted" -> Color(0xFF000000).copy(alpha = .48f)
-        "launcher" -> Color(0xFF101828).copy(alpha = .45f)
-        "launcherDark" -> Color(0xFF0B0B0E).copy(alpha = .78f)
+        "launcher" -> Color(0xFF202020).copy(alpha = .4f)
+        "launcherDark" -> Color(0xFF0E0E10).copy(alpha = .62f)
         else -> Color(0xFFFFFFFF).copy(alpha = .06f)
     }
     val edge = if (id == "acrylic" || id == "tabbed") Color.White.copy(alpha = .55f) else T.line
