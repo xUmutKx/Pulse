@@ -541,10 +541,10 @@ private fun InstallMultiBody(paths: List<String>, onDone: () -> Unit) {
     val results = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
     val icons = remember { androidx.compose.runtime.mutableStateMapOf<String, ImageBitmap?>() }
     LaunchedEffect(paths) {
-        val (list, b) = withContext(Dispatchers.IO) { Installer.inspectAll(ctx, paths.map { Uri.fromFile(File(it)) }) }
+        val (list, b) = withContext(Dispatchers.IO) { runCatching { Installer.inspectAll(ctx, paths.map { Uri.fromFile(File(it)) }) }.getOrElse { emptyList<Picked>() to (it.message ?: it.javaClass.simpleName) } }
         items = list; bad = b
         sel = list.filter { it.pkg !in Installer.black && !it.mismatch }.toSet()
-        list.forEach { pk -> icons[pk.pkg] = withContext(Dispatchers.IO) { pk.files.firstOrNull()?.let { apkIcon(ctx, it.path) } } }
+        list.forEach { pk -> icons[pk.pkg] = withContext(Dispatchers.IO) { runCatching { pk.files.firstOrNull()?.let { apkIcon(ctx, it.path) } }.getOrNull() } }
     }
     val outcome = Installer.outcome
     LaunchedEffect(outcome) {

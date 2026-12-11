@@ -240,9 +240,23 @@ object Installer {
         val ok = ArrayList<Picked>()
         val bad = ArrayList<String>()
         for (u in joinParts(c, uris)) {
-            try { ok += splitApps(c, inspect(c, u), u) } catch (e: Exception) { bad += "${u.lastPathSegment.orEmpty().substringAfterLast('/')}: ${e.message.orEmpty()}" }
+            try { ok += splitApps(c, inspect(c, u), u) } catch (e: Throwable) { bad += "${u.lastPathSegment.orEmpty().substringAfterLast('/')}: ${e.message ?: e.javaClass.simpleName}" }
         }
-        return ok to bad.joinToString("; ")
+        return mergeSplits(ok) to bad.joinToString("; ")
+    }
+
+    /**
+     * Loose split APKs of one app picked together (base.apk + split_config.*.apk) became one install each, and the splits alone crashed or failed:
+     * they are joined into one bundle, the base first.
+     */
+    private fun mergeSplits(list: List<Picked>): List<Picked> = list.groupBy { it.pkg }.flatMap { (pkg, g) ->
+        if (pkg.isEmpty() || g.size < 2 || g.any { it.type != "APK" }) return@flatMap g
+        fun isSplit(p: Picked) = p.parts.firstOrNull()?.name?.let { n -> n.startsWith("split_") || n.startsWith("config.") } == true
+        val base = g.filterNot { isSplit(it) }.maxByOrNull { it.parts.firstOrNull()?.length() ?: 0L } ?: g.maxByOrNull { it.parts.firstOrNull()?.length() ?: 0L }!!
+        // two full APKs of one app (two versions) stay apart: only splits join a base
+        if (g.count { !isSplit(it) } > 1) return@flatMap g
+        val parts = base.parts + g.filter { it !== base }.flatMap { it.parts }
+        listOf(Picked("APKS", parts, base.label, base.pkg, base.version, base.code, base.minSdk, base.targetSdk, base.sigs, base.installedCode, base.installedSigs, base.icon, base.src))
     }
 
     private fun displayName(c: Context, u: Uri): String =

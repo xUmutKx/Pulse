@@ -27,7 +27,7 @@ Rule from the user: no build until the work is done. Then one build after VoxelC
 - [ ] Special icons for Download / Photos / Music folders in the Pulse file picker; finger drag
 - [ ] APK files cannot be picked in some apps (picker filter); allow picking several XAPKs
 - [ ] "Files loading" never finishes → faster, open straight away
-- [ ] APK installer: the split-APK button crashes → fix or remove it
+- [x] APK installer: the split-APK button crashes → fix or remove it
 
 ## 2. Mini games and VoxelCraft
 - [ ] Delete 294 mini games (the list is in the message from the other session; copy below)
