@@ -31,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -69,6 +70,7 @@ sealed class NDlg {
     object Sort : NDlg()
     object Font : NDlg()
     object Paper : NDlg()
+    object Pattern : NDlg()
     object DefaultColor : NDlg()
     object Template : NDlg()
     object EmptyTrash : NDlg()
@@ -220,6 +222,53 @@ fun NotesHub(onBack: () -> Unit) {
         }
     }
     val notifPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    // Samsung Notes: all of it through root, or picked .sdocx files; read away from the screen, added in one go
+    val samsungScope = androidx.compose.runtime.rememberCoroutineScope()
+    var samsungBusy by remember { mutableStateOf(false) }
+    fun samsungDone(r: SamsungNotesImport.Result) {
+        samsungBusy = false
+        if (r.notes.isNotEmpty()) {
+            save(r.notes + notes)
+            r.notes.filter { it.remindAt > 0 }.forEach { NotesReminders.schedule(ctx, it) }
+        }
+        noteToast(ctx, when {
+            r.error == "root" || (r.error == "notfound" && com.umutk.pulse.Shell.root != true) -> tr("Root is needed to read Samsung Notes; pick its .sdocx files instead", "Samsung Notes'u okumak için root gerekli; .sdocx dosyalarını seçebilirsin")
+            r.error == "notfound" || r.error == "empty" -> tr("No Samsung Notes notes found", "Samsung Notes notu bulunamadı")
+            r.notes.isEmpty() && r.skipped > 0 -> tr("All ${r.skipped} notes were brought over before", "${r.skipped} notun hepsi daha önce aktarıldı")
+            r.notes.isEmpty() -> tr("No notes found", "Not bulunamadı")
+            else -> tr("${r.notes.size} notes brought over from Samsung Notes", "Samsung Notes'tan ${r.notes.size} not aktarıldı") +
+                (if (r.locked > 0) tr(" (${r.locked} locked: only titles)", " (${r.locked} kilitli: yalnız başlık)") else "")
+        })
+    }
+    fun samsungRoot() {
+        if (samsungBusy) return
+        samsungBusy = true
+        noteToast(ctx, tr("Reading Samsung Notes…", "Samsung Notes okunuyor…"))
+        samsungScope.launch {
+            val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                if (com.umutk.pulse.Shell.root != true) com.umutk.pulse.Shell.detectRoot()
+                runCatching { SamsungNotesImport.fromRoot(ctx, Sdocx.paperWidth(ctx)) }.getOrElse { SamsungNotesImport.Result(emptyList(), 0, 0, "empty") }
+            }
+            samsungDone(r)
+        }
+    }
+    val pickSdocx = rememberLauncherForActivityResult(com.umutk.pulse.PulsePick.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty() && !samsungBusy) {
+            samsungBusy = true
+            samsungScope.launch {
+                val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val picked = uris.mapNotNull { u ->
+                        runCatching {
+                            val name = ctx.contentResolver.query(u, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null } ?: u.lastPathSegment.orEmpty()
+                            name to (ctx.contentResolver.openInputStream(u)?.use { it.readBytes() } ?: return@runCatching null)
+                        }.getOrNull()
+                    }
+                    runCatching { SamsungNotesImport.fromPicked(ctx, picked, Sdocx.paperWidth(ctx)) }.getOrElse { SamsungNotesImport.Result(emptyList(), 0, 0) }
+                }
+                samsungDone(r)
+            }
+        }
+    }
 
     // a request from outside: a new note from the widget, or a note from a notification or the shortcut
     androidx.compose.runtime.LaunchedEffect(entry) {
@@ -292,6 +341,7 @@ fun NotesHub(onBack: () -> Unit) {
                 onExport = { exportJson.launch("pulse-notes.json") }, onExportMd = { exportMd.launch("pulse-notes.md") },
                 onImport = { importJson.launch(arrayOf("application/json", "text/*", "application/octet-stream")) },
                 onRemovePin = { dlg = NDlg.RemovePin },
+                onSamsung = { samsungRoot() }, onSdocx = { pickSdocx.launch(arrayOf("application/octet-stream", "application/zip", "*/*")) },
             )
             NScreen.Stats -> StatsView(notes, onBack = { screen = NScreen.Settings })
             NScreen.Saved -> SavedView(onBack = { screen = NScreen.Home }, onToNote = { t, b -> newNote(title = t, body = b) })
@@ -372,6 +422,9 @@ fun NotesHub(onBack: () -> Unit) {
         }, { dlg = null })
         NDlg.Paper -> NPick(tr("Paper", "Kağıt"), NotesPrefs.papers.map { it.id to tr(it.en, it.tr) }, NotesPrefs.paper(ctx).id, { k ->
             NotesPrefs.setPaper(ctx, k); rev++; dlg = null
+        }, { dlg = null })
+        NDlg.Pattern -> NPick(tr("Paper lines", "Kağıt çizgisi"), NotesPrefs.patterns.map { it.first to tr(it.second, it.third) }, NotesPrefs.pattern(ctx), { k ->
+            NotesPrefs.setPattern(ctx, k); rev++; dlg = null
         }, { dlg = null })
         NDlg.DefaultColor -> NSwatch(tr("New note colour", "Yeni not rengi"), NotesPrefs.defaultColor(ctx), { v ->
             NotesPrefs.setDefaultColor(ctx, v); rev++; dlg = null

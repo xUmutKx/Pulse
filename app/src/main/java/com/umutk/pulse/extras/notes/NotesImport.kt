@@ -20,7 +20,8 @@ import java.util.zip.ZipInputStream
 /**
  * Notes brought in from other apps, into Pulse Notes.
  * - Google Keep: its Google Takeout export (the .zip, or the .json files in it): title, text, check lists, pin, colour and date are kept; trashed notes are left out.
- * - Samsung Notes and others: notes saved as text files (.txt / .md), or shared as text to "Pulse Notes" (Keep and Samsung Notes both share a note as text).
+ * - Samsung Notes: its own .sdocx files (text, handwriting, pictures and recordings; see SamsungNotesImport), and everything at once through root.
+ * - Others: notes saved as text files (.txt / .md), or shared as text to "Pulse Notes" (Keep and Samsung Notes both share a note as text).
  */
 object NotesImport {
     private val keepColors = mapOf(
@@ -59,9 +60,11 @@ object NotesImport {
     /** The notes in the picked files (zips are opened and read inside). */
     fun read(c: Context, uris: List<Uri>): List<Note> {
         val out = ArrayList<Note>()
+        val sdocx = ArrayList<Pair<String, ByteArray>>()
         fun one(name: String, bytes: ByteArray) {
             val low = name.lowercase()
             when {
+                low.endsWith(".sdocx") -> sdocx += name to bytes
                 low.endsWith(".json") -> keep(String(bytes, Charsets.UTF_8), "Keep")?.let(out::add)
                 low.endsWith(".txt") || low.endsWith(".md") -> text(String(bytes, Charsets.UTF_8), name.substringAfterLast('/'), "Imported")?.let(out::add)
             }
@@ -77,6 +80,8 @@ object NotesImport {
                 }
             }
         }
+        // Samsung Notes files: read into notes, the originals kept in Pulse
+        if (sdocx.isNotEmpty()) out += SamsungNotesImport.fromPicked(c, sdocx, Sdocx.paperWidth(c)).notes
         return out
     }
 

@@ -51,6 +51,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -93,6 +95,7 @@ fun NoteEditor(
     val surface = if (plain) Color.Transparent else Color(paper.bg)
     val ink = if (plain) fg else Color(paper.ink)
     val inkSub = ink.copy(alpha = .6f)
+    val pattern = remember(rev) { NotesPrefs.pattern(ctx) }
     val shape = RoundedCornerShape(if (T.material) 16.dp else T.radius.coerceAtMost(8.dp))
     val edge = if (plain) Modifier else if (T.bevel) Modifier.bevel(false) else Modifier.border(1.dp, T.line, shape)
     val date = remember { SimpleDateFormat("d MMM HH:mm", Locale.getDefault()) }
@@ -414,7 +417,7 @@ fun NoteEditor(
                 .clip(shape).background(surface, shape).then(edge)
                 .verticalScroll(rememberScrollState()).padding(14.dp),
         ) {
-            Box(Modifier.fillMaxWidth().heightIn(min = pageMin).pointerInput(Unit) {
+            Box(Modifier.fillMaxWidth().heightIn(min = pageMin).paperLines(pattern, ink).pointerInput(Unit) {
                 // watches without taking anything: a pen touching the page is noted once, and in the keyboard mode it picks the last pen tool
                 awaitPointerEventScope {
                     while (true) {
@@ -661,4 +664,19 @@ internal fun noteSegments(t: String): List<NoteSeg> {
     }
     out += NoteSeg(from, t.length, null)
     return out
+}
+
+/** The notebook lines under the note (ruled, squared or dotted), spaced to the text's line height, in a faint shade of the ink. */
+private fun Modifier.paperLines(pattern: String, ink: Color): Modifier = if (pattern == "none") this else drawBehind {
+    val step = 28.dp.toPx()
+    val c = ink.copy(alpha = if (pattern == "dots") .28f else .13f)
+    val w = 1.dp.toPx()
+    when (pattern) {
+        "lines" -> { var y = step; while (y < size.height) { drawLine(c, Offset(0f, y), Offset(size.width, y), w); y += step } }
+        "grid" -> {
+            var y = step; while (y < size.height) { drawLine(c, Offset(0f, y), Offset(size.width, y), w); y += step }
+            var x = step; while (x < size.width) { drawLine(c, Offset(x, 0f), Offset(x, size.height), w); x += step }
+        }
+        "dots" -> { var y = step; while (y < size.height) { var x = step; while (x < size.width) { drawCircle(c, 1.4.dp.toPx(), Offset(x, y)); x += step }; y += step } }
+    }
 }

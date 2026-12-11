@@ -133,3 +133,7 @@ SOFTWARE.
 
 - **ArtCraft Android** by MostafaXS1 and contributors (MIT, github.com/MostafaXS1/artcraft-android): unofficial Android builds of the ArtCraft apps. Pulse lists and downloads the APKs of its newest release; no code of it is in Pulse. The app icons in `app/src/main/assets/artcraft/` come from that repository's `launcher/assets`; the ArtCraft names and icons belong to the ArtCraft Team.
 - **CalibRaw** by Duecki1 (github.com/Duecki1/CalibRaw): Pulse opens RAW photos in it when it is installed, and links its newest release otherwise.
+
+## sdocx (reading Samsung Notes files)
+
+- **sdocx** by twangodev (GPL-3.0, crates.io/crates/sdocx): the layout of Samsung Notes' `.sdocx` files (the note header, the page and layer records, the stroke points and pressures, the text and the media list) follows this crate. Pulse reads the files with its own Kotlin code (`extras/notes/SamsungNotesImport.kt`); nothing of Samsung Notes itself is copied.
