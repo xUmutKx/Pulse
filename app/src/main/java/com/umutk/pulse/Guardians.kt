@@ -203,7 +203,7 @@ fun ThermalGuardian() {
     val lh by Sampler.longHistory.collectAsState()
     var zones by remember { mutableStateOf<List<Guard.Zone>>(emptyList()) }
     val cores = remember { Hw.cores() }
-    LaunchedEffect(Unit) { while (true) { zones = withContext(Dispatchers.IO) { Guard.zones() }; delay(2500) } }
+    LaunchedVisible(Unit) { while (true) { zones = withContext(Dispatchers.IO) { Guard.zones() }; delay(2500) } }
     val hot = maxOf(zones.maxOfOrNull { it.c } ?: 0f, s.cpuTemp)
     val ratios = s.cores.mapIndexedNotNull { i, c -> cores.getOrNull(i)?.maxMhz?.takeIf { it > 0 }?.let { c.mhz.toFloat() / it } }
     val speed = if (ratios.isEmpty()) 1f else ratios.average().toFloat()
@@ -253,7 +253,7 @@ fun BatteryGuardian() {
     val s by Sampler.snap.collectAsState()
     val lh by Sampler.longHistory.collectAsState()
     var b by remember { mutableStateOf<Guard.Bat?>(null) }
-    LaunchedEffect(Unit) { while (true) { b = withContext(Dispatchers.IO) { Guard.battery(ctx) }; delay(5000) } }
+    LaunchedVisible(Unit) { while (true) { b = withContext(Dispatchers.IO) { Guard.battery(ctx) }; delay(5000) } }
     val ma = kotlin.math.abs(s.batMa)
     val watts = ma * s.batV / 1000f
     val recent = lh["ma"].orEmpty().takeLast(12)
@@ -408,7 +408,7 @@ fun MemoryGuardian() {
     var top by remember { mutableStateOf<List<Proc>>(emptyList()) }
     var msg by remember { mutableStateOf("") }
     val root = s.root
-    LaunchedEffect(root) { while (true) { top = withContext(Dispatchers.IO) { try { Sampler.processes().sortedByDescending { it.rssMb }.take(8) } catch (e: Throwable) { emptyList() } }; delay(4000) } }
+    LaunchedVisible(root) { while (true) { top = withContext(Dispatchers.IO) { try { Sampler.processes().sortedByDescending { it.rssMb }.take(8) } catch (e: Throwable) { emptyList() } }; delay(4000) } }
     val total = s.ramTotalMb.coerceAtLeast(1)
     val frac = s.ramUsedMb.toFloat() / total
     val col = if (frac > .9f) Color(0xFFC0392B) else if (frac > .75f) Color(0xFFE67E22) else resColor("memory")

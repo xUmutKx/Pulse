@@ -511,8 +511,8 @@ private fun LiveLyricsPage(onBack: () -> Unit) {
     var st by remember { mutableStateOf(LyricsAuto.status(c)) }
     var wordPass by remember { mutableStateOf(LyricsAuto.wordPassOn(c)) }
     var wst by remember { mutableStateOf(LyricsAuto.wordStatus(c)) }
-    androidx.compose.runtime.LaunchedEffect(wordPass) { while (true) { wst = LyricsAuto.wordStatus(c); kotlinx.coroutines.delay(2000) } }
-    androidx.compose.runtime.LaunchedEffect(autoAll) { while (true) { st = LyricsAuto.status(c); kotlinx.coroutines.delay(2000) } }
+    com.umutk.pulse.LaunchedVisible(wordPass) { while (true) { wst = LyricsAuto.wordStatus(c); kotlinx.coroutines.delay(2000) } }
+    com.umutk.pulse.LaunchedVisible(autoAll) { while (true) { st = LyricsAuto.status(c); kotlinx.coroutines.delay(2000) } }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).clickable { onBack() }, contentAlignment = Alignment.Center) { com.umutk.pulse.PIcon("back", T.text, 22.dp) }

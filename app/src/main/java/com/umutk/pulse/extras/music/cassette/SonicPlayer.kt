@@ -72,7 +72,7 @@ private val Glow = Color(0xFFF2F2F2)
 fun SonicPlayer(engine: MusicPlayerEngine, st: PlaybackState, library: List<Track>, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     var pos by remember { mutableIntStateOf(0) }
     var dur by remember { mutableIntStateOf(0) }
-    LaunchedEffect(st.current, st.isPlaying) { while (true) { pos = engine.positionMs; dur = engine.durationMs; delay(if (st.isPlaying) 250L else 900L) } }
+    com.umutk.pulse.LaunchedVisible(st.current, st.isPlaying) { while (true) { pos = engine.positionMs; dur = engine.durationMs; delay(if (st.isPlaying) 250L else 900L) } }
     val turn by rememberInfiniteTransition(label = "platter").animateFloat(0f, 360f, infiniteRepeatable(tween(1800, easing = LinearEasing), RepeatMode.Restart), label = "spin")
     val progress = if (dur > 0) (pos / dur.toFloat()).coerceIn(0f, 1f) else 0f
     // the arm swings in when a record plays, and back to its rest when it stops

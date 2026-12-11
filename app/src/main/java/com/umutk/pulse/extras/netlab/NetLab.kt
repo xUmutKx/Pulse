@@ -292,7 +292,7 @@ private fun SignalPage() {
     val ctx = LocalContext.current
     var i by remember { mutableStateOf(NetLab.info(ctx)) }
     // looked at once a second: walk around and watch it
-    LaunchedEffect(Unit) { while (true) { i = withContext(Dispatchers.IO) { NetLab.info(ctx) }; delay(1000) } }
+    com.umutk.pulse.LaunchedVisible(Unit) { while (true) { i = withContext(Dispatchers.IO) { NetLab.info(ctx) }; delay(1000) } }
     val pct = ((i.rssi + 100) * 2).coerceIn(0, 100)
     val verdict = when { i.rssi <= -127 -> tr("Not on Wi-Fi", "Wi-Fi'da değil"); i.rssi >= -55 -> tr("Strong", "Güçlü"); i.rssi >= -67 -> tr("Good", "İyi"); i.rssi >= -78 -> tr("Weak", "Zayıf"); else -> tr("Very weak", "Çok zayıf") }
     PCard {

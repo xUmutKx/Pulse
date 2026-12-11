@@ -324,7 +324,7 @@ fun CoresPage() {
     val h by Sampler.history.collectAsState()
     NeedFastSamples()
     var info by remember { mutableStateOf<List<Hw.CoreInfo>>(emptyList()) }
-    LaunchedEffect(Unit) { while (true) { info = withContext(Dispatchers.IO) { Hw.cores() }; delay(3000) } }
+    LaunchedVisible(Unit) { while (true) { info = withContext(Dispatchers.IO) { Hw.cores() }; delay(3000) } }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         PHead("Cores", "${s.cores.size} cores")
         // each core keeps its own colour; tapping a legend entry hides or shows that core's line

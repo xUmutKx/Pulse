@@ -97,7 +97,7 @@ fun BitChordPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Mo
     val canvas = com.umutk.pulse.extras.music.rememberArtCanvas(cur?.title, cur?.artist, cur?.album, cur?.path)
     var pos by remember { mutableIntStateOf(0) }
     var dur by remember { mutableIntStateOf(0) }
-    LaunchedEffect(cur, st.isPlaying) { while (true) { pos = engine.positionMs; dur = engine.durationMs; delay(if (st.isPlaying) 200L else 1000L) } }
+    com.umutk.pulse.LaunchedVisible(cur, st.isPlaying) { while (true) { pos = engine.positionMs; dur = engine.durationMs; delay(if (st.isPlaying) 200L else 1000L) } }
     var page by remember { mutableIntStateOf(0) } // 0 player, 1 lyrics, 2 queue, 3 library
     androidx.activity.compose.BackHandler(enabled = page != 0) { page = 0 }
     val land = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
