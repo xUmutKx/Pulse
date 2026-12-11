@@ -454,15 +454,53 @@ internal fun SoundCraft(u: Uri, onHome: () -> Unit, onOpen: () -> Unit, onRecord
     val peaks by produceState<FloatArray?>(null, u) {
         value = withContext(Dispatchers.IO) {
             val path = if (u.scheme == "file") u.path else runCatching { com.umutk.pulse.extras.mediatools.cacheCopy(c, u, StudioFile.name).path }.getOrNull()
-            path?.let { com.umutk.pulse.extras.music.TrackWave.peaks(c, it) }
+            path?.let { com.umutk.pulse.extras.music.TrackWave.peaks(c, it) { part -> value = part } } ?: FloatArray(0)
         }
+    }
+    var sweep by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(peaks == null) { while (peaks == null) { sweep = (System.currentTimeMillis() % 1400) / 1400f; delay(30) } }
+    // tracks 2–4: one clip each (a file, a recording or an effect), played with the first and mixed into the bounce
+    val aux = remember(u) { androidx.compose.runtime.mutableStateListOf<AuxClip?>(null, null, null) }
+    AuxPlayback(aux, player)
+    var addTo by remember { mutableIntStateOf(-1) }
+    var recFor by remember { mutableIntStateOf(-1) }
+    var fxFor by remember { mutableIntStateOf(-1) }
+    fun place(i: Int, uri: Uri, name: String) { if (i in 0..2) aux[i] = AuxClip(uri, name).apply { offset = if (dur > 0) pos.coerceIn(0L, dur.toLong()) else 0L } }
+    val auxPick = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val i = addTo; addTo = -1
+        r.data?.data?.let { place(i, it, nameOf(c, it)) }
+    }
+    val auxSys = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val i = addTo; addTo = -1
+        uri?.let { place(i, it, nameOf(c, it)) }
+    }
+    if (addTo >= 0) CrDialog(pal, tr("Audio ${addTo + 2}", "Ses ${addTo + 2}"), { addTo = -1 }) {
+        CrText(pal, tr("File…", "Dosya…"), icon = "folder-open") {
+            val i = android.content.Intent(android.content.Intent.ACTION_GET_CONTENT).setClass(c, com.umutk.pulse.FilePickActivity::class.java).setType("audio/*")
+                .putExtra(android.content.Intent.EXTRA_MIME_TYPES, arrayOf("audio/*", "video/*"))
+            if (runCatching { auxPick.launch(i) }.isFailure) auxSys.launch(arrayOf("audio/*", "video/*"))
+        }
+        CrText(pal, tr("New recording…", "Yeni kayıt…"), icon = "mic") { recFor = addTo; addTo = -1 }
+        CrText(pal, tr("Effects online…", "İnternetten efekt…"), icon = "sparkles") { fxFor = addTo; addTo = -1 }
+    }
+    if (recFor >= 0) RecordDialog(pal, { recFor = -1 }) { f -> place(recFor, Uri.fromFile(f), f.name); recFor = -1 }
+    if (fxFor >= 0) FxSearchDialog(pal, false, { fxFor = -1 }) { f, isVideo ->
+        val i = fxFor; fxFor = -1
+        scope.launch { place(i, keepFx(c, f, isVideo) ?: Uri.fromFile(f), f.name) }
     }
     fun bounce() {
         busy = true; player.pause()
         scope.launch {
             val out = File(c.cacheDir, "studio_" + System.currentTimeMillis() + ".m4a")
-            val err = export(c, u, out, e, dur, true)
-            val msg = if (err == null) runCatching { com.umutk.pulse.extras.mediatools.saveFile(c, StudioFile.name.substringBeforeLast('.') + "_bounce.m4a", "audio/mp4", out) }.getOrNull() ?: out.name else err
+            var err = export(c, u, out, e, dur, true)
+            val clips = aux.filterNotNull()
+            var file = out
+            if (err == null && clips.isNotEmpty()) {
+                val mixed = File(c.cacheDir, "studio_mix_" + System.currentTimeMillis() + ".m4a")
+                err = mixDown(c, out, clips, if (dur > 0) (e.start * dur).toLong() else 0L, e.speed, mixed)
+                file = mixed
+            }
+            val msg = if (err == null) runCatching { com.umutk.pulse.extras.mediatools.saveFile(c, StudioFile.name.substringBeforeLast('.') + "_bounce.m4a", "audio/mp4", file) }.getOrNull() ?: out.name else err
             busy = false
             android.widget.Toast.makeText(c, msg, android.widget.Toast.LENGTH_SHORT).show()
         }
@@ -550,7 +588,7 @@ internal fun SoundCraft(u: Uri, onHome: () -> Unit, onOpen: () -> Unit, onRecord
         },
     ) {
         Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().weight(1f)) {
+            Row(Modifier.fillMaxWidth().weight(1.6f)) {
                 // track header
                 Column(Modifier.width(92.dp).fillMaxHeight().background(pal.panel2).border(1.dp, pal.border).padding(6.dp)) {
                     Text(tr("Audio 1", "Ses 1"), color = pal.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -591,6 +629,11 @@ internal fun SoundCraft(u: Uri, onHome: () -> Unit, onOpen: () -> Unit, onRecord
                     if (p != null && p.isNotEmpty()) {
                         val i0 = (v0 * p.size).toInt(); val i1 = (v1 * p.size).toInt().coerceAtMost(p.size); val n = max(1, i1 - i0); val bw = size.width / n
                         for (i in i0 until i1) { val hh = p[i] * (h - 18) * .95f; val x = (i - i0) * bw; drawRect(Color(0xFFE6EEF6), Offset(x, top + 14 + (h - 14 - hh) / 2), Size(max(1f, bw * .75f), hh)) }
+                    } else if (p == null) {
+                        // still reading the file: a sweep along the lane
+                        val t = sweep
+                        drawLine(Color(0xFF3A3A3C), Offset(0f, top + h / 2), Offset(size.width, top + h / 2), 2f)
+                        drawLine(clipC, Offset(size.width * t, top + h / 2), Offset(min(size.width, size.width * t + size.width * .2f), top + h / 2), 3f)
                     } else drawLine(Color(0xFFE6EEF6), Offset(0f, top + h / 2), Offset(size.width, top + h / 2), 1f)
                     // the selection and what is left out
                     drawRect(Color.Black.copy(alpha = .45f), Offset(xOf(0f), top), Size(max(0f, xOf(e.start) - xOf(0f)), h))
@@ -600,6 +643,7 @@ internal fun SoundCraft(u: Uri, onHome: () -> Unit, onOpen: () -> Unit, onRecord
                     if (dur > 0) { val px = xOf(pos.toFloat() / dur); drawLine(playheadC, Offset(px, 0f), Offset(px, size.height), 2f) }
                 }
             }
+            for (i in 0..2) AuxTrackRow(pal, i + 2, aux[i], dur, v0, v1, pos, { addTo = i }, { aux[i] = null }, Modifier.weight(1f))
         }
     }
 }

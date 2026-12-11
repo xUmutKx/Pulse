@@ -104,7 +104,7 @@ private fun kindOf(c: Context, u: Uri, name: String): String {
     }
 }
 
-private fun nameOf(c: Context, u: Uri): String = runCatching {
+internal fun nameOf(c: Context, u: Uri): String = runCatching {
     c.contentResolver.query(u, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
 }.getOrNull() ?: u.lastPathSegment?.substringAfterLast('/') ?: "file"
 

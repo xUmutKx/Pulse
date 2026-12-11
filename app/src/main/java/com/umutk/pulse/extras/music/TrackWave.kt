@@ -23,20 +23,21 @@ object TrackWave {
     private fun key(path: String): String { val f = File(path); return "$path|${f.length()}|${f.lastModified()}" }
 
     /** The loudness along the song, [BARS] values from 0.12 to 1, or null when the song cannot be read. */
-    suspend fun peaks(ctx: Context, path: String): FloatArray? = withContext(Dispatchers.IO) {
+    suspend fun peaks(ctx: Context, path: String, partial: ((FloatArray) -> Unit)? = null): FloatArray? = withContext(Dispatchers.IO) {
         val k = key(path)
         mem.get(k)?.let { return@withContext it }
         val name = java.security.MessageDigest.getInstance("MD5").digest(k.toByteArray()).joinToString("") { "%02x".format(it) }
         val disk = File(File(ctx.cacheDir, "wave").apply { mkdirs() }, "$name.bin")
         runCatching { disk.takeIf { it.isFile && it.length() == BARS.toLong() }?.readBytes()?.let { b -> FloatArray(BARS) { (b[it].toInt() and 0xFF) / 255f } } }.getOrNull()
             ?.let { mem.put(k, it); return@withContext it }
-        val p = runCatching { decode(path) }.getOrNull() ?: return@withContext null
+        val p = runCatching { decode(path, partial) }.getOrNull() ?: return@withContext null
         mem.put(k, p)
         runCatching { disk.writeBytes(ByteArray(BARS) { (p[it] * 255f).toInt().coerceIn(0, 255).toByte() }) }
         p
     }
 
-    private fun decode(path: String): FloatArray? {
+    private fun decode(path: String, partial: ((FloatArray) -> Unit)? = null): FloatArray? {
+        var shown = System.currentTimeMillis()
         val ex = MediaExtractor()
         try {
             ex.setDataSource(path)
@@ -78,6 +79,12 @@ object TrackWave {
                             else { val sb = bb.asShortBuffer(); while (sb.hasRemaining()) { val v = abs(sb.get().toInt()) / 32768f; if (v > m) m = v } }
                             val idx = ((info.presentationTimeUs.toDouble() / durUs) * BARS).toInt().coerceIn(0, BARS - 1)
                             if (m > peaks[idx]) peaks[idx] = m
+                            // what is read so far, a few times a second (the wave fills in from the left instead of an empty lane)
+                            if (partial != null && System.currentTimeMillis() - shown > 250) {
+                                shown = System.currentTimeMillis()
+                                val mx0 = peaks.maxOrNull() ?: 0f
+                                if (mx0 > 0f) partial(FloatArray(BARS) { if (it > idx) 0f else sqrt(peaks[it] / mx0).coerceIn(.12f, 1f) })
+                            }
                             codec.releaseOutputBuffer(o, false)
                             if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) outDone = true
                         }
