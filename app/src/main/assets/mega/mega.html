@@ -39571,6 +39571,8 @@ const Voxel={
   /* grass, flowers and crops lean in the wind: only the top edge of each plane moves (the top of a tile in the atlas) */
   this._uT=this._uT||{value:0};this.matPlant.onBeforeCompile=sh=>{sh.uniforms.uT=this._uT;sh.vertexShader="uniform float uT;\n"+sh.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nif(fract(uv.y*48.0)>.5){float wp=position.x*.73+position.z*.51;transformed.x+=sin(uT*1.9+wp)*.07+sin(uT*4.3+wp*2.1)*.02;transformed.z+=cos(uT*1.5+wp*1.3)*.05;}")};
   this.matWater=new THREE.MeshLambertMaterial({map:tex,vertexColors:true,transparent:true,opacity:.72,depthWrite:false,side:THREE.DoubleSide});
+  /* the water's surface rolls in slow waves */
+  this.matWater.onBeforeCompile=sh=>{sh.uniforms.uT=this._uT;sh.vertexShader="uniform float uT;\n"+sh.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nfloat fy=fract(position.y);if(fy>.8&&fy<.95){transformed.y+=sin(uT*1.6+position.x*.9+position.z*.6)*.035+sin(uT*2.7-position.z*1.3)*.02-.04;}")};
   this.matLava=new THREE.MeshBasicMaterial({map:tex,vertexColors:true});
   this.crack=[];for(let i=0;i<10;i++){const t=tex.clone();t.needsUpdate=true;t.repeat.set(1/16,1/48);const k=240+i;t.offset.set((k%16)/16,1-((k>>4)+1)/48);
    this.crack.push(new THREE.MeshBasicMaterial({map:t,transparent:true,alphaTest:.1,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,opacity:.85}))}
