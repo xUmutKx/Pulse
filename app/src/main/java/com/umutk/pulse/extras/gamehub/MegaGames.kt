@@ -557,21 +557,10 @@ kd_maze, pz_beam, rh_beatmake
         return made(item)
     }
 
-    /** A 400 x 600 picture: a colour of its own (from its name), the game's mark large in the upper part, its group above and its name below. */
+    /** A box drawn for the game (see [CoverArt]): a look for its group, its mark large, its name set in a face of its own. */
     private fun made(item: Item): android.graphics.Bitmap {
-        val w = 400; val h = 600
-        val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
-        val cv = android.graphics.Canvas(bmp)
-        val hue = (kotlin.math.abs(item.id.hashCode()) % 360).toFloat()
-        val top = android.graphics.Color.HSVToColor(floatArrayOf(hue, .62f, .85f)); val bottom = android.graphics.Color.HSVToColor(floatArrayOf((hue + 24f) % 360f, .75f, .30f))
-        cv.drawRect(0f, 0f, w.toFloat(), h.toFloat(), android.graphics.Paint().apply { shader = android.graphics.LinearGradient(0f, 0f, 0f, h.toFloat(), top, bottom, android.graphics.Shader.TileMode.CLAMP) })
-        cv.drawCircle(w * .5f, 250f, 150f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = 0x33FFFFFF })
-        if (item.icon.isNotEmpty()) cv.drawText(item.icon, w / 2f, 250f + 70f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textSize = 190f; textAlign = android.graphics.Paint.Align.CENTER })
-        if (item.cat.isNotEmpty()) cv.drawText(item.cat, w / 2f, 62f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = 0xCCFFFFFF.toInt(); textSize = 26f; letterSpacing = .2f; textAlign = android.graphics.Paint.Align.CENTER; isFakeBoldText = true })
-        val tp = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE; textSize = 46f; isFakeBoldText = true; setShadowLayer(8f, 0f, 3f, 0xAA000000.toInt()) }
-        val lay = android.text.StaticLayout.Builder.obtain(item.name, 0, item.name.length, tp, w - 60).setAlignment(android.text.Layout.Alignment.ALIGN_CENTER).setMaxLines(3).setEllipsize(android.text.TextUtils.TruncateAt.END).build()
-        cv.save(); cv.translate(30f, 440f); lay.draw(cv); cv.restore()
-        return bmp
+        val g = if (item.icon.isEmpty() || item.cat.isEmpty()) CoverArt.guess(item.name + " " + (DESC[item.id]?.first ?: EXTRA_DESC[item.id].orEmpty())) else null
+        return CoverArt.draw(480, 720, item.name, item.icon.ifEmpty { g!!.second }, item.cat.ifEmpty { g!!.first }, item.id)
     }
 
     /** The big 3D games whose name (or a word people search them by) holds [q]: they are listed in the launchers' search. */
