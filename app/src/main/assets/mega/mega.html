@@ -40031,12 +40031,13 @@ const Voxel={
    '<label>'+T("Field of view","Görüş alanı")+' <b id="vxFovV">'+o.fov+'</b><input type="range" min="60" max="110" value="'+o.fov+'" data-r="fov"></label>'+
    '<label>'+T("Look speed","Bakış hızı")+' <b id="vxSensV">'+o.sens.toFixed(1)+'</b><input type="range" min="0.4" max="2.5" step="0.1" value="'+o.sens+'" data-r="sens"></label>'+
    B("fx",this.fx,T("Shadows and light","Gölge ve ışık"))+B("shd",o.shd,T("Shaders","Shader"))+B("rt",o.rt,T("Ray tracing","Işın izleme"))+B("snd",o.snd,T("Sounds","Sesler"))+B("amb",o.amb,T("Ambience","Ortam sesleri"))+B("arm",o.arm,T("Arm with items","Eşyayla kol"))+B("btn",o.btn,T("Buttons","Tuşlar"))+
-   '<label>'+T("Textures","Dokular")+'<button data-o="tex" class="on">'+({classic:T("Classic","Klasik"),modern:T("Modern","Modern"),pack:T("My pack","Paketim")}[this.texMode()])+'</button></label>'+
+   '<label>'+T("Camera","Kamera")+'<button data-o="view" class="on">'+[T("First person","Birinci şahıs"),T("Behind","Arkadan"),T("Front","Önden")][this.viewMode()]+'</button></label>'+'<label>'+T("Textures","Dokular")+'<button data-o="tex" class="on">'+({classic:T("Classic","Klasik"),modern:T("Modern","Modern"),pack:T("My pack","Paketim")}[this.texMode()])+'</button></label>'+
    '<label>'+T("Texture pack","Doku paketi")+'<button data-o="texpick">📦 .zip</button><input type="file" accept=".zip,application/zip" id="vxPackIn" style="display:none"></label></div></div>';
   {const fi=p.querySelector("#vxPackIn");if(fi)fi.onchange=async()=>{const f=fi.files&&fi.files[0];if(!f)return;try{const n=await this.packLoad(f);toast("✓ "+n)}catch(er){toast(T("No block textures in this zip","Bu zip'te blok dokusu yok"))}this.renderSet(p,T)}}
   p.oninput=e=>{const r=e.target.dataset.r;if(!r)return;o[r]=+e.target.value;if(r==="fov"){p.querySelector("#vxFovV").textContent=o.fov;this.optApply()}else p.querySelector("#vxSensV").textContent=o.sens.toFixed(1);this.optSave()};
   p.onclick=e=>{const b=e.target.closest("[data-o]");if(!b)return;const k=b.dataset.o;if(k==="x"){this.closePanel();return}
    if(k==="texpick"){p.querySelector("#vxPackIn")?.click();return}
+   if(k==="view"){this.setView((this.viewMode()+1)%3);this.renderSet(p,T);return}
    if(k==="tex"){const L=["modern","classic"].concat(localStorage.getItem("vxPackAtlas")?["pack"]:[]),m=this.texMode();localStorage.setItem("vxTexMode",L[(L.indexOf(m)+1)%L.length]);this.packApply();this.renderSet(p,T);return}
    if(k==="fx"){this.fx=!this.fx;localStorage.setItem("vxFx",this.fx?"1":"0");this.applyFx()}else{o[k]=o[k]?0:1;this.optSave();if(k==="shd")this.shaderApply();if(k==="arm")this.refreshHand();if(k==="btn")this.btnApply&&this.btnApply();if(k==="rt"||k==="shd")for(const kk of Object.keys(this.chunks)){const[a,b]=kk.split(",").map(Number);this.buildChunk(a,b)}}this.renderSet(p,T)}},
  renderPanel(){const p=this.hud.querySelector("#vxPanel"),T=(e,t)=>typeof tr==="function"?tr(e,t):e;const TT=["title","worlds","nw"].includes(this.menu)&&this._inTitle;p.classList.toggle("menu",this.menu==="menu"&&!TT);p.classList.toggle("ttl",!!TT);this.hud.classList.toggle("ttl",!!TT);if(this.hand)this.hand.visible=!TT;p.onclick=null;p.oninput=null;
@@ -40861,6 +40862,20 @@ const Voxel={
    else if(e.dino){if(e.kind==="tyrant"){this.give(438,1);this.give(404,3);this.give(403,4);this.give(407,6);this.give(35,1);if(e.arena)e.arena.done=true;this.boss=null;this.bossBar(null);this.stat("boss");toast("👑 "+(typeof tr==="function"?tr("Tyrant defeated","Tiran yenildi"):"Tyrant defeated"));try{rewardCoins(50)}catch(x){}}else{this.give(440,e.kind==="rex"?3:1);if(e.kind==="rex"||Math.random()<.5)this.give(407,e.kind==="rex"?2:1);try{rewardCoins(e.kind==="rex"?8:3)}catch(x){}}}
    else{if(e.kind==="golem"){this.give(102,3);this.golems++}else if(e.kind==="wraith"){this.give(101,2);if(Math.random()<.15)this.give(104,1);if(Math.random()<.2)this.give(125,1)}else if(e.kind==="crawler"){this.give(124,1)}else this.give(105,1);try{rewardCoins(e.kind==="golem"?10:3)}catch(x){}}
    this.checkGoals()}},
+ /* camera: first person, behind or in front of the player (F5 or Settings); the camera stops short of walls; the player's own body shows outside first person */
+ viewMode(){if(this._view==null)this._view=+(localStorage.getItem("vxView")||0)||0;return this._view},
+ setView(v){this._view=v;localStorage.setItem("vxView",String(v))},
+ viewCam(P,dt){if(IN.keys.has("f5")){if(!this._f5){this._f5=1;this.setView((this.viewMode()+1)%3)}}else this._f5=0;
+  const v=this.viewMode(),me=this.meModel();if(!v){me.visible=false;if(this.hand&&this._hidH){this.hand.visible=true;this._hidH=0}return}
+  if(this.hand&&this.hand.visible){this.hand.visible=false;this._hidH=1}
+  const c=this.camera,h=c.position.clone(),fw=new THREE.Vector3(0,0,-1).applyEuler(c.rotation),dir=v===1?fw.clone().negate():fw.clone();let d=.3;while(d<4){const t=d+.2;if(this.solidAt(h.x+dir.x*t,h.y+dir.y*t,h.z+dir.z*t))break;d=t}
+  c.position.copy(h).addScaledVector(dir,d);if(v===2)c.rotation.set(-P.pitch,P.yaw+Math.PI,0);
+  me.visible=true;me.position.set(P.x,P.y-1.62-(this._cr?.28:0),P.z);me.rotation.y=P.yaw+Math.PI;const L=me.userData,mv=Math.hypot(P.x-(L.lx??P.x),P.z-(L.lz??P.z));L.lx=P.x;L.lz=P.z;L.ph=(L.ph||0)+mv*4.2;const sw=Math.min(1,mv/(dt||.016)/4)*.75*Math.sin(L.ph);
+  if(L.legs){L.legs[0].rotation.x=sw;L.legs[1].rotation.x=-sw}if(L.arms){L.arms[0].rotation.x=-sw+(this.swing>0?-this.swing*1.4:0);L.arms[1].rotation.x=sw}if(L.head)L.head.rotation.x=-P.pitch*.6},
+ meModel(){if(this._me)return this._me;const g=new THREE.Group(),T="steve",P=(...a)=>this.mpart(g,T,64,64,...a);
+  const hd=new THREE.Group();hd.position.set(0,24/16,0);g.add(hd);this.mpart(hd,T,64,64,8,8,8,0,0,0,4,0);g.userData.head=hd;P(8,12,4,16,16,0,18,0);
+  g.userData.arms=[[-6,40,16],[6,32,48]].map(([x,u,v])=>{const p=new THREE.Group();p.position.set(x/16,24/16,0);g.add(p);this.mpart(p,T,64,64,4,12,4,u,v,0,-6,0);return p});
+  this.mleg(g,T,64,64,4,12,4,0,16,-2,12,0);this.mleg(g,T,64,64,4,12,4,16,48,2,12,0);g.scale.setScalar(.9);g.visible=false;this.scene.add(g);return this._me=g},
  /* eating scatters a few crumbs from just below the view */
  crumbs(){const c=this.camera,f=new THREE.Vector3(0,-.18,-.45).applyQuaternion(c.quaternion).add(c.position),C=[0xc8843c,0xe0b070,0x8a4a20,0xd9a05b];
   for(let k=0;k<8;k++){const b=new THREE.Mesh(this._crG||(this._crG=new THREE.BoxGeometry(.035,.035,.035)),new THREE.MeshBasicMaterial({color:C[k%4]}));b.position.copy(f);b.userData={vx:(Math.random()-.5)*1.4,vy:Math.random()*1.2,vz:(Math.random()-.5)*1.4,t:0};this.scene.add(b);(this._crumbs=this._crumbs||[]).push(b)}},
@@ -41086,7 +41101,7 @@ const Voxel={
   // camera + hand bob
   const bob=(IN.joyX||IN.joyY)&&P.onGround?Math.sin(performance.now()/110)*.04:0;
   // the title's panorama looks out over the land from above the player (from the player's own eyes it was the inside of a block, flat brown)
-  if(this._inTitle&&this.menu&&this._tp){this.camera.position.set(this._tp.x+.5,this._tp.y+(this.camera.aspect<1?9:3.2),this._tp.z+.5);this.camera.rotation.set(this.camera.aspect<1?-.42:-.12,P.yaw+(this._tpa=(this._tpa||0)+dt*.03),0)}else{{const sk=this._shake>0?(this._shake=Math.max(0,this._shake-dt*1.6)):0;this.camera.position.set(P.x+(Math.random()-.5)*sk*.35,P.y+bob-(this._cr?.28:0)+(Math.random()-.5)*sk*.3,P.z+(Math.random()-.5)*sk*.35)};this.camera.rotation.set(P.pitch,P.yaw,0)}
+  if(this._inTitle&&this.menu&&this._tp){this.camera.position.set(this._tp.x+.5,this._tp.y+(this.camera.aspect<1?9:3.2),this._tp.z+.5);this.camera.rotation.set(this.camera.aspect<1?-.42:-.12,P.yaw+(this._tpa=(this._tpa||0)+dt*.03),0)}else{{const sk=this._shake>0?(this._shake=Math.max(0,this._shake-dt*1.6)):0;this.camera.position.set(P.x+(Math.random()-.5)*sk*.35,P.y+bob-(this._cr?.28:0)+(Math.random()-.5)*sk*.3,P.z+(Math.random()-.5)*sk*.35)};this.camera.rotation.set(P.pitch,P.yaw,0);this.viewCam(P,dt)}
   const sw=Math.sin(Math.min(1,this.swing)*Math.PI),sw2=Math.sin(Math.sqrt(Math.min(1,this.swing))*Math.PI);this._bobT=(this._bobT||0)+dt*((IN.joyX||IN.joyY)?7:0);
   /* the hand keeps to the lower right of any screen shape: upright screens are narrow, so it comes nearer and inward (it was off the edge there) */const cam=this.camera,hz=cam.aspect<1?.5:.62,hw=hz*Math.tan(cam.fov*Math.PI/360)*cam.aspect,hx=Math.min(.38,hw*.55),hy=-Math.min(.34,hz*Math.tan(cam.fov*Math.PI/360)*.56);
   this.hand.scale.setScalar(cam.aspect<1?.72:1);this.hand.position.set(hx-sw2*.16+Math.sin(this._bobT)*.015,hy+bob*.5-sw*.1+Math.abs(Math.cos(this._bobT))*.012,-hz-sw*.06);this.hand.rotation.set(-sw*.9,sw2*.45,sw*.35);
