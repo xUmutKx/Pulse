@@ -177,6 +177,16 @@ object CtsSystem {
             "*) settings put secure enabled_accessibility_services \"\$CUR:\$ID\" ;; esac; settings put secure accessibility_enabled 1")
     }
 
+    /** Pulse's screenshot service is wanted from now on (the screenshot take-over): switched on now and put back when the phone turns it off. */
+    fun wantA11y(c: Context) {
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("a11y_wanted", true).apply()
+        if (isA11yOn(c) || !privileged()) return
+        val id = a11y(c)
+        Privilege.run("ID='$id'; CUR=\"\$(settings get secure enabled_accessibility_services)\"; " +
+            "case \":\$CUR:\" in *\":\$ID:\"*) ;; null|\"\") settings put secure enabled_accessibility_services \"\$ID\" ;; " +
+            "*) settings put secure enabled_accessibility_services \"\$CUR:\$ID\" ;; esac; settings put secure accessibility_enabled 1")
+    }
+
     /** Without root: the system's own "Digital assistant app" picker, where Pulse can be chosen. */
     fun openAssistantPicker(c: Context) {
         val tries = listOf(

@@ -195,6 +195,11 @@ fun ScreenRecHub(back: () -> Unit) {
         SettingChoice("sensors", tr("Frame rate", "Kare hızı"), "$fps fps") { dlg = "fps" }
         SettingChoice("stopwatch", tr("Time limit", "Süre sınırı"), limitName(limit)) { dlg = "limit" }
 
+        // screenshots: Pulse's toolbar with its preview and effect, and (root) in place of Samsung's toolbar
+        Spacer(Modifier.height(16.dp))
+        Text(tr("Screenshots", "Ekran görüntüleri"), color = T.sub, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 4.dp))
+        ShotSettings()
+
         // saved recordings
         Spacer(Modifier.height(16.dp))
         Text(tr("Recordings", "Kayıtlar"), color = T.sub, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
