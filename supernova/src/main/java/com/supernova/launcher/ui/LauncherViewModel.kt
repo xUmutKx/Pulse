@@ -665,6 +665,17 @@ class LauncherViewModel(
     // The launcher can turn dark or light with no pref changing: the
     // system's dark mode, or Schedule's and Auto's boundaries. Each of those
     // recreates the activity, which calls this so themed icons re-tint.
+    // The phone's own icon theme (Samsung Themes / Theme Park) changed while the launcher was away: icons are drawn again from it.
+    fun refreshSystemIconTheme() {
+        viewModelScope.launch {
+            val changed = withContext(Dispatchers.Default) { catalog.syncSystemIconTheme() }
+            if (!changed) return@launch
+            requestRefresh(immediate = true)
+            iconGeneration.value += 1
+            withContext(Dispatchers.Default) { catalog.warmIcons(homeApps(repository.modelFlow.first()) + appsFlow.value) }
+        }
+    }
+
     fun refreshThemedIcons() {
         if (!prefsApplied) return
         viewModelScope.launch {

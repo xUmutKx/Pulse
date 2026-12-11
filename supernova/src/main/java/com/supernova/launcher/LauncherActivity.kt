@@ -1168,6 +1168,7 @@ class LauncherActivity :
 
     override fun onResume() {
         super.onResume()
+        viewModel.refreshSystemIconTheme()
         // Back from an app by Home: the home task came up with no intent for this activity; the press is handled as one
         if (startedSinceResume && stoppedOnce && !newIntentSinceStart && SystemClock.uptimeMillis() - homeKeyAt < HOME_KEY_WINDOW_MS) homePressed(fromApp = true)
         // Settings' Add card → Widget (left by Settings, which cannot send an intent here)

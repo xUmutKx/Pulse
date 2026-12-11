@@ -297,7 +297,30 @@ class AppCatalog(
         "$DISK_FORMAT|${context.resources.displayMetrics.densityDpi}|$iconShape|${customShapeSpec?.encode()}|" +
             "${iconRenderer.reshapeLegacy}|${iconRenderer.normalizeSize}|${iconRenderer.shadow}|" +
             "${iconRenderer.glass}|$themedIcons|" +
-            "$themedIconsAutogen|${iconPacks.loadedPack()}|$packStamp|${iconPacks.themeKey()}"
+            "$themedIconsAutogen|${iconPacks.loadedPack()}|$packStamp|${iconPacks.themeKey()}" + "|" + systemIconTheme()
+
+    // The icon theme the phone itself applies (a Samsung theme or a Theme Park icon set): the system hands out its icons for the apps,
+    // but the apps' packages do not change, so icons kept on disk from before were shown until the cache was cleared by hand (only the
+    // icons drawn fresh - the suggestions - had the theme). The theme's name is part of the disk folder's signature and is checked on resume.
+    fun systemIconTheme(): String = runCatching {
+        val cr = context.contentResolver
+        listOf("current_sec_appicon_theme_package", "current_sec_active_themepackage", "current_sec_theme_package")
+            .joinToString(",") { android.provider.Settings.System.getString(cr, it).orEmpty() }
+            .trim(',')
+    }.getOrDefault("")
+
+    private var appliedSystemTheme: String? = null
+
+    // True when the phone's icon theme changed since the icons were drawn: every icon is dropped so the theme's icons show at once.
+    fun syncSystemIconTheme(): Boolean = synchronized(renderLock) {
+        val now = systemIconTheme()
+        val before = appliedSystemTheme
+        appliedSystemTheme = now
+        if (before == null || before == now) return false
+        iconCache.evictAll()
+        dominantColors.clear()
+        true
+    }
 
     // The loaded pack's own install time: an updated pack draws afresh.
     private var packStamp = 0L
