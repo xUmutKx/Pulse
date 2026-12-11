@@ -1037,7 +1037,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                     ThemedMenu(selMore, { selMore = false }) {
                         // the quick actions first, as one row of icons: cut, copy, rename, delete, share
                         Row(Modifier.padding(horizontal = 6.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                            val mc = com.umutk.pulse.LocalMenuStyle.current.text
+                            val mc = com.umutk.pulse.LocalMenuStyle.current.ink
                             @Composable fun q(k: String, on: Boolean = true, act: () -> Unit) = Box(Modifier.size(44.dp).alpha(if (on) 1f else .3f).clip(RoundedCornerShape(22.dp)).clickable(enabled = on) { selMore = false; act() }, contentAlignment = Alignment.Center) { ExIcon(k, mc, 22.dp) }
                             q("cut") { clip = Clip(picked, true); sel = emptySet(); note = tr("${picked.size} cut", "${picked.size} öğe kesildi") }
                             q("copy") { clip = Clip(picked, false); sel = emptySet(); note = tr("${picked.size} copied", "${picked.size} öğe kopyalandı") }
