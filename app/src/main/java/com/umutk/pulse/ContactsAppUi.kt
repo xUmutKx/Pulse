@@ -135,7 +135,7 @@ private fun ctKey(v: androidx.compose.ui.graphics.vector.ImageVector): String = 
     Icons.Outlined.Groups, Icons.Outlined.Group -> "users"; Icons.Outlined.GroupAdd, Icons.Outlined.Add -> "add"
     Icons.Outlined.Search -> "search"; Icons.Outlined.MoreVert -> "more"; Icons.Outlined.Close -> "close"; Icons.Outlined.Check -> "check"
     Icons.Outlined.Edit -> "edit"; Icons.Outlined.Share -> "share"; Icons.Outlined.Delete -> "delete"; Icons.Outlined.SelectAll -> "check"
-    Icons.Outlined.Call -> "phone"; Icons.Outlined.Sms -> "chat"; Icons.Outlined.Email -> "mail"; Icons.Outlined.Place -> "globe"
+    Icons.Outlined.Call -> "phone"; Icons.Outlined.Sms, Icons.Outlined.Chat -> "chat"; Icons.Outlined.Email -> "mail"; Icons.Outlined.Place -> "globe"
     Icons.Outlined.Cake -> "calendar"; Icons.Outlined.EditNote -> "notes"; Icons.Outlined.PhotoCamera -> "image"
     Icons.Outlined.MergeType -> "dupes"; Icons.Outlined.Settings -> "settings"; Icons.Outlined.FileDownload -> "download"
     Icons.Outlined.FileUpload -> "upload"; Icons.Outlined.Palette -> "palette"; Icons.Outlined.DarkMode -> "light"
@@ -373,7 +373,7 @@ fun CtRoot() {
                 is CtScreen.Edit -> CtEditScreen(s.id, s.seed, onBack = { pop() }, onSaved = { tick++; pop() })
                 is CtScreen.Group -> CtGroupScreen(groups.firstOrNull { it.id == s.id }, list.filter { it.id in (members[s.id] ?: emptySet()) },
                     onBack = { pop() }, onOpen = { push(CtScreen.Detail(it)) }, onDelete = { scope.launch { withContext(Dispatchers.IO) { ctDeleteGroup(ctx, s.id) }; tick++; pop() } })
-                CtScreen.Settings -> CtSettings(onBack = { pop() },
+                CtScreen.Settings -> CtSettings(onBack = { pop() }, onChanged = { tick++ },
                     onImport = { importL.launch(arrayOf("text/x-vcard", "text/vcard", "text/plain", "*/*")) }, onExport = { expIds = null; exportL.launch("contacts.vcf") })
                 CtScreen.Dupes -> CtDupes(list, onBack = { pop() }, onMerged = { tick++ })
             }
@@ -1201,11 +1201,24 @@ private fun CtDupes(all: List<CtContact>, onBack: () -> Unit, onMerged: () -> Un
 // ------------------------------------------------------------------------------------------------------------ settings
 
 @Composable
-private fun CtSettings(onBack: () -> Unit, onImport: () -> Unit, onExport: () -> Unit) {
+private fun CtSettings(onBack: () -> Unit, onImport: () -> Unit, onExport: () -> Unit, onChanged: () -> Unit = {}) {
     val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
     fun save() = CtPrefs.save(ctx)
     val matYou = CtPrefs.look == "material" && Build.VERSION.SDK_INT >= 31
     var dlg by remember { mutableStateOf("") }
+    // WhatsApp pictures: null idle; running shows done/total; the result replaces it
+    var waBusy by remember { mutableStateOf(false) }
+    var waDone by remember { mutableStateOf(0 to 0) }
+    var waRes by remember { mutableStateOf<CtWaResult?>(null) }
+    fun waRun(replace: Boolean) {
+        waBusy = true; waDone = 0 to 0; waRes = null
+        scope.launch {
+            val r = withContext(Dispatchers.IO) { ctWaPhotos(ctx, replace) { d, t -> waDone = d to t } }
+            waRes = r; waBusy = false
+            if (r.added + r.replaced > 0) onChanged()
+        }
+    }
     Column(Modifier.fillMaxSize()) {
         CtTopBar(ctr("Settings", "Ayarlar"), onBack)
         val setSc = rememberScrollState()
@@ -1268,20 +1281,52 @@ private fun CtSettings(onBack: () -> Unit, onImport: () -> Unit, onExport: () ->
             listOf(Triple(Icons.Outlined.FileDownload, ctr("Import .vcf", "İçe aktar .vcf"), onImport), Triple(Icons.Outlined.FileUpload, ctr("Export .vcf", "Dışa aktar .vcf"), onExport)).forEach { (ic, t, f) ->
                 SetRow({ CtGlyph(ic, null, tint = T.sub) }, t, null, { f() })
             }
+            SetRow({ CtGlyph(Icons.Outlined.Chat, null, tint = T.sub) }, ctr("WhatsApp photos", "WhatsApp fotoğrafları"), ctr("Root", "Root"), { if (!waBusy) dlg = "wa" })
             }
         }
     }
+    CtWaDialog(waBusy, waDone, waRes) { waRes = null }
     when (dlg) {
         "look" -> SetLookDialog(ctr("Look", "Görünüm"), CtPrefs.looks, CtPrefs.look, { lookNames0[it] ?: it }, { CtPrefs.look = it; save() }) { dlg = "" }
         "accent" -> SetColorDialog(ctr("Accent", "Vurgu"), accentsFor(T.material), CtPrefs.accent, { CtPrefs.accent = it; save() }) { dlg = "" }
         "lang" -> SetPickDialog(ctr("Language", "Dil"), listOf("en" to "English", "tr" to "Türkçe"), CtPrefs.lang, { CtPrefs.lang = it; save() }, { dlg = "" })
         "order" -> SetPickDialog(ctr("Name order", "Ad sırası"), listOf(true to "Ada Lovelace", false to "Lovelace Ada"), CtPrefs.firstFirst, { CtPrefs.firstFirst = it; save() }, { dlg = "" })
         "sort" -> SetPickDialog(ctr("Sort by", "Sırala"), listOf("first" to ctr("First name", "Ad"), "last" to ctr("Surname", "Soyad")), CtPrefs.sortBy, { CtPrefs.sortBy = it; save() }, { dlg = "" })
+        "wa" -> SetPickDialog(ctr("WhatsApp photos", "WhatsApp fotoğrafları"),
+            listOf(false to ctr("Contacts without a photo", "Fotoğrafı olmayan kişiler"), true to ctr("All matched contacts (replace photos)", "Eşleşen tüm kişiler (fotoğrafları değiştir)")),
+            null as Boolean?, { waRun(it == true) }, { dlg = "" })
         "saveTo" -> {
             val accs = remember { ctAccounts(ctx) }
             SetPickDialog(ctr("Save new contacts to", "Yeni kişileri kaydet"), listOf("" to ctr("Phone", "Telefon")) + accs.map { (t, n) -> "$t|$n" to (if (t == "com.google") "Google · $n" else n) }, CtPrefs.saveTo, { CtPrefs.saveTo = it; save() }, { dlg = "" })
         }
     }
+}
+
+@Composable
+private fun CtWaDialog(busy: Boolean, done: Pair<Int, Int>, res: CtWaResult?, onClose: () -> Unit) {
+    if (!busy && res == null) return
+    com.umutk.pulse.WinAlert({ if (!busy) onClose() }, containerColor = T.panel, title = { Text(ctr("WhatsApp photos", "WhatsApp fotoğrafları")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (busy) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    PLoader(); if (done.second > 0) Text("${done.first} / ${done.second}", color = T.text)
+                }
+                else if (res != null) when (res.error) {
+                    "root" -> Text(ctr("Root access is needed to read WhatsApp's pictures.", "WhatsApp resimlerini okumak için root gerekli."), color = T.text)
+                    "whatsapp" -> Text(ctr("WhatsApp is not installed.", "WhatsApp yüklü değil."), color = T.text)
+                    "none" -> Text(ctr("No profile pictures found in WhatsApp.", "WhatsApp'ta profil resmi bulunamadı."), color = T.text)
+                    else -> {
+                        val lines = listOf(
+                            res.added to ctr("added", "eklendi"), res.replaced to ctr("replaced", "değiştirildi"),
+                            res.kept to ctr("already had a photo", "zaten fotoğrafı vardı"), res.failed to ctr("failed", "yazılamadı"),
+                            res.unmatched to ctr("not in contacts", "kişilerde yok"))
+                        Text("${res.found} " + ctr("pictures in WhatsApp", "WhatsApp resmi"), color = T.sub, fontSize = 13.sp)
+                        lines.filter { it.first > 0 || it === lines[0] }.forEach { (n, l) -> Text("$n $l", color = T.text) }
+                    }
+                }
+            }
+        },
+        confirmButton = { if (!busy) IconButton(onClose) { CtGlyph(Icons.Outlined.Check, null, tint = ctAcc) } })
 }
 
 private val lookNames0 = mapOf("material" to "Material", "oneui" to "Samsung", "coloros" to "ColorOS", "win11" to "Windows 11", "win10" to "Windows 10", "win7" to "Windows 7", "xp" to "Windows XP", "win95" to "Windows 95")
