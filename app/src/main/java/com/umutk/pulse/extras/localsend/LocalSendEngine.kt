@@ -205,7 +205,12 @@ object LocalSendEngine {
     /** Drops the devices not heard from for [maxAgeMs] (their page closed, they left the network): a device in the list can be sent to. */
     fun prune(maxAgeMs: Long = 75_000) {
         val now = System.currentTimeMillis()
-        peers.keys.toList().forEach { ip -> if (now - (seenAt[ip] ?: 0L) > maxAgeMs) { peers.remove(ip); seenAt.remove(ip) } }
+        peers.keys.toList().forEach { ip ->
+            val age = now - (seenAt[ip] ?: 0L)
+            if (age > maxAgeMs) { peers.remove(ip); seenAt.remove(ip) }
+            // a device found by the subnet scan (networks without multicast) never announces itself here: it is asked again before it would be dropped
+            else if (age > maxAgeMs / 2 && running) pool.execute { runCatching { probe(ip) } }
+        }
     }
 
     /** Asks [p] whether it is still there (its info, plain or HTTPS); the answer also says which of the two it speaks now. */
