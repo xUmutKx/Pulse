@@ -228,6 +228,8 @@ interface KbActions {
     fun clipDelete(ids: Set<Long>) {}
     fun clipClear() {}
     fun pasteClip(item: ClipItem) {}
+    /** Several clipboard items pasted one after the other (the picked ones). */
+    fun pasteClips(items: List<ClipItem>) {}
     /** A long press on a suggestion: it turns into the "never suggest again" button. */
     fun slotLong(i: Int) {}
     /** A stronger buzz for a long press on a suggestion, so the hold is felt before the word changes. */

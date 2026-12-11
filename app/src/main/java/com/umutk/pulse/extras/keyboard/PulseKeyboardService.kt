@@ -218,6 +218,9 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             return
         }
         lastClipSig = sig
+        // several things copied at once (photos, files picked together in the gallery or Files): every one goes into the clipboard, and the bar holds them as one stack
+        val uris = (0 until clip.itemCount).mapNotNull { runCatching { clip.getItemAt(it).uri }.getOrNull() }.distinct()
+        if (uris.size > 1) { takeMany(clip, uris); return }
         val item = clip.getItemAt(0)
         val uri = item.uri
         // an e-mail address that was copied is remembered, so its first letters offer it in any field
@@ -234,7 +237,10 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             // a copied video waits in the bar's right slot like a downloaded one (its picture with the play mark), from a copy in the app's cache
             val mime = uriType.ifEmpty { clip.description.getMimeType(0) ?: "video/mp4" }
             scope.launch(Dispatchers.IO) {
-                val f = runCatching {
+                // kept in the clipboard list too (it was offered in the bar only, and gone after a minute)
+                val kept = runCatching { ClipStore.addFile(this@PulseKeyboardService, uri, uriType.ifEmpty { mime }) }.getOrNull()
+                kept?.let { k -> withContext(Dispatchers.Main) { st.clipItems = k.first } }
+                val f = kept?.second?.image?.let { java.io.File(it) }?.takeIf { it.isFile && it.length() > 0 } ?: runCatching {
                     val name = contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null } ?: "video.mp4"
                     val dir = java.io.File(cacheDir, "clipvideo").apply { deleteRecursively(); mkdirs() }
                     java.io.File(dir, name.replace(Regex("[\\\\/:*?\"<>|]"), "_")).also { out -> contentResolver.openInputStream(uri)?.use { ins -> out.outputStream().use { ins.copyTo(it) } } }
@@ -274,7 +280,10 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             // a copied file (music, video, an APK, a document): it waits in the bar's right slot to be pasted into a chat, from a copy in the app's cache (not saved anywhere else)
             val mime = clip.description.getMimeType(0) ?: "application/octet-stream"
             scope.launch(Dispatchers.IO) {
-                val f = runCatching {
+                // kept in the clipboard list too (a zip, an APK, a document: it was offered in the bar only, and gone after a minute)
+                val kept = runCatching { ClipStore.addFile(this@PulseKeyboardService, uri, uriType.ifEmpty { mime }) }.getOrNull()
+                kept?.let { k -> withContext(Dispatchers.Main) { st.clipItems = k.first } }
+                val f = kept?.second?.image?.let { java.io.File(it) }?.takeIf { it.isFile && it.length() > 0 } ?: runCatching {
                     val name = contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null } ?: "file"
                     val dir = java.io.File(cacheDir, "clipfile").apply { deleteRecursively(); mkdirs() }
                     java.io.File(dir, name.replace(Regex("[\\\\/:*?\"<>|]"), "_")).also { out -> contentResolver.openInputStream(uri)?.use { ins -> out.outputStream().use { ins.copyTo(it) } } }
@@ -301,7 +310,50 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 shotItem = null; shotVideo = null; st.shotVideo = false; st.shotFile = ""; st.shotThumb = null; quickClip = t; quickAt = SystemClock.uptimeMillis(); quickLeft = 1; quickPinned = false; st.quickPinned = false; armQuick(); updateSuggestions()
                 // the clipboard list is written off the main thread: a long copy (a page, a log) took seconds to save there, or failed, and the bar's quick paste never showed
                 scope.launch(Dispatchers.IO) { runCatching { ClipStore.addText(this@PulseKeyboardService, t) }.getOrNull()?.let { l -> withContext(Dispatchers.Main) { st.clipItems = l } } }
-                if (t.length <= 600) st.clips = (listOf(t) + st.clips.filter { it != t }).take(20) }
+                if (t.length <= 600) st.clips = (listOf(t) + st.clips.filter { it != t }).take(20)
+                // several texts copied at once (messages picked together): the others go into the clipboard list too
+                if (clip.itemCount > 1) {
+                    val more = (1 until clip.itemCount).mapNotNull { i -> runCatching { clip.getItemAt(i).coerceToText(this)?.toString()?.trim() }.getOrNull()?.takeIf { it.isNotEmpty() && it != "?" } }
+                    if (more.isNotEmpty()) scope.launch(Dispatchers.IO) { var l: List<ClipItem>? = null; more.asReversed().forEach { m -> l = runCatching { ClipStore.addText(this@PulseKeyboardService, m) }.getOrNull() ?: l }; l?.let { r -> withContext(Dispatchers.Main) { st.clipItems = r } } }
+                } }
+        }
+    }
+
+    /**
+     * Several photos or files copied at once: each is kept in the clipboard list (a picture as a picture, anything else as a file under its own name),
+     * and the bar's right slot holds them as one stack, so one tap pastes them all.
+     */
+    private fun takeMany(clip: android.content.ClipData, uris: List<android.net.Uri>) {
+        scope.launch(Dispatchers.IO) {
+            var l: List<ClipItem>? = null
+            val kept = ArrayList<Pair<java.io.File, String>>()
+            for ((n, u) in uris.take(30).withIndex()) {
+                val type = runCatching { contentResolver.getType(u) }.getOrNull().orEmpty().ifEmpty { runCatching { clip.description.getMimeType(minOf(n, clip.description.mimeTypeCount - 1)) }.getOrNull().orEmpty() }
+                runCatching {
+                    if (type.startsWith("image/")) {
+                        val r = ClipStore.addImage(this@PulseKeyboardService, u); l = r
+                        r.firstOrNull { it.src == u.toString() && it.image != null }?.image?.let { kept += java.io.File(it) to (java.net.URLConnection.guessContentTypeFromName(it) ?: "image/jpeg") }
+                    } else {
+                        val (r, added) = ClipStore.addFile(this@PulseKeyboardService, u, type.ifEmpty { "application/octet-stream" }); l = r
+                        added?.image?.let { p -> kept += java.io.File(p) to (added.mime ?: "application/octet-stream") }
+                    }
+                }
+            }
+            val files = kept.filter { it.first.isFile && it.first.length() > 0 }
+            val first = files.firstOrNull()
+            val thumb = first?.let { (f, m) -> if (m.startsWith("image/")) slotPicture(f, -1L) else KbThumbs.load(f.path, 240) }
+            val more = files.drop(1).take(2).mapNotNull { (f, m) -> runCatching { if (m.startsWith("image/")) slotPicture(f, -1L) else KbThumbs.load(f.path, 240) }.getOrNull() }
+            withContext(Dispatchers.Main) {
+                l?.let { st.clipItems = it }
+                if (first == null) return@withContext
+                quickClip = null; shotItem = null; shotVideo = first.first; shotVideoMime = first.second
+                shotGroup = files.map { it.first }.take(12); st.shotCount = shotGroup.size; st.shotThumbs = more
+                shotAt = SystemClock.uptimeMillis(); shotPinned = false; st.quickPinned = false
+                st.shotThumb = thumb; st.shotVideo = false; st.shotVideoPath = ""
+                st.shotFile = if (thumb == null) first.first.extension.uppercase().take(4).ifEmpty { "FILE" } else ""; st.shotFileName = if (thumb == null) first.first.name else ""
+                shotExpiry.removeCallbacks(shotExpire); shotExpiry.postDelayed(shotExpire, 60_000L)
+                updateSuggestions()
+            }
         }
     }
 
@@ -418,6 +470,19 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         currentInputConnection?.performContextMenuAction(android.R.id.paste) == true
     }.getOrDefault(false)
 
+    override fun pasteClips(items: List<ClipItem>) {
+        if (items.isEmpty()) return
+        scope.launch {
+            items.forEachIndexed { i, it ->
+                // texts one under the other; a picture or a file gets a moment, so the chat takes each one
+                if (i > 0 && it.image == null && items[i - 1].image == null) currentInputConnection?.commitText("\n", 1)
+                pasteClip(it)
+                if (it.image != null && i < items.size - 1) delay(450)
+            }
+            st.panel = "keys"
+        }
+    }
+
     override fun pasteClip(item: ClipItem) {
         val c = currentInputConnection ?: return
         finishWord("", false)
@@ -432,6 +497,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             }
             quickClip = null; st.panel = "keys"; afterText(); updateSuggestions(); return
         }
+        // a copied file (a zip, a document, a video): pasted as that file, into a field that takes it or through the phone's own paste
+        if (item.isFile) { pasteVideo(java.io.File(path), item.mime ?: "application/octet-stream"); st.panel = "keys"; return }
         val info = currentInputEditorInfo
         val types = if (info != null) androidx.core.view.inputmethod.EditorInfoCompat.getContentMimeTypes(info) else emptyArray()
         val ok = types.any { it.startsWith("image/") || it == "*/*" }
@@ -776,7 +843,15 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         quickClip = null; shotItem = null; shotVideo = file; shotVideoMime = mime; st.shotVideo = false; st.shotVideoPath = ""; st.shotFile = ""; st.shotFileName = ""; shotAt = SystemClock.uptimeMillis(); shotPinned = false; st.quickPinned = false
         // only a screenshot is kept in the clipboard history too; a camera photo or a downloaded picture is offered in the bar for a moment and nothing more
         val isShot = (file.name + "/" + file.path).lowercase(Locale.ROOT).let { both -> listOf("screenshot", "screen_shot", "screen shot", "screen-shot", "screencap", "screen_cap", "ekran g", "ekran_g", "ekrang", "capture", "smartselect", "scrnshot").any { it in both } }
-        if (!st.incognito && isShot) scope.launch(Dispatchers.IO) { runCatching { val l = ClipStore.addImage(this@PulseKeyboardService, android.net.Uri.fromFile(file)); withContext(Dispatchers.Main) { st.clipItems = l } } }
+        // every screenshot of a burst goes into the clipboard (only the newest did, and the others reached the bar alone), each once the phone has finished writing it
+        // (a copy taken half written could look the same as the next screenshot's and was merged into it)
+        fun shotName(p: String) = p.lowercase(Locale.ROOT).let { both -> listOf("screenshot", "screen_shot", "screen shot", "screen-shot", "screencap", "screen_cap", "ekran g", "ekran_g", "ekrang", "capture", "smartselect", "scrnshot").any { it in both } }
+        val shots = batchPaths.filter { shotName(it) }.map { java.io.File(it) }.ifEmpty { if (isShot) listOf(file) else emptyList() }
+        if (!st.incognito && shots.isNotEmpty()) scope.launch(Dispatchers.IO) {
+            var l: List<ClipItem>? = null
+            for (f in shots.sortedBy { it.lastModified() }) runCatching { ClipStore.settle(f); if (f.isFile && f.length() > 0) l = ClipStore.addImage(this@PulseKeyboardService, android.net.Uri.fromFile(f)) }
+            l?.let { r -> withContext(Dispatchers.Main) { st.clipItems = r } }
+        }
         st.shotThumb = withContext(Dispatchers.IO) { slotPicture(file, hit.first) }
         // the stack shows its pictures side by side (up to three, each a different one), not one picture repeated behind itself
         st.shotThumbs = if (shotGroup.size > 1) withContext(Dispatchers.IO) {
@@ -2562,7 +2637,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 val items = grp.toList()
                 scope.launch {
                     for (f in items) {
-                        pasteVideo(f, java.net.URLConnection.guessContentTypeFromName(f.name) ?: "image/jpeg")
+                        pasteVideo(f, java.net.URLConnection.guessContentTypeFromName(f.name) ?: if (shotVideoMime.startsWith("image/")) "image/jpeg" else "application/octet-stream")
                         delay(450)
                     }
                 }
@@ -2570,7 +2645,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             } else if (v != null) pasteVideo(v, shotVideoMime) else shotItem?.let { pasteClip(it) }
             // a picture pasted from the bar stays in the clipboard list, also when its original is deleted afterwards
             if (!st.incognito) {
-                val kept = (if (v != null && grp.size > 1) grp.toList() else listOfNotNull(v)).filter { shotVideoMime.startsWith("image/") || java.net.URLConnection.guessContentTypeFromName(it.name)?.startsWith("image/") == true }
+                val own = java.io.File(filesDir, "clips").path + java.io.File.separator
+                val kept = (if (v != null && grp.size > 1) grp.toList() else listOfNotNull(v)).filter { !it.path.startsWith(own) && (shotVideoMime.startsWith("image/") || java.net.URLConnection.guessContentTypeFromName(it.name)?.startsWith("image/") == true) }
                 val keptId = if (v == null) shotItem?.id else null
                 scope.launch(Dispatchers.IO) {
                     runCatching {
