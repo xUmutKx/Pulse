@@ -178,9 +178,9 @@ internal val QUICK = listOf(
     }, { c -> (c.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES }),
     QTile(Icons.Outlined.Nfc, "NFC", "NFC", settings(Settings.ACTION_NFC_SETTINGS), { c -> runCatching { android.nfc.NfcAdapter.getDefaultAdapter(c)?.isEnabled == true }.getOrDefault(false) }),
     QTile(Icons.Outlined.Sync, "Sync", "Eşitleme", { c ->
-        val on = android.content.ContentResolver.getMasterSyncAutomatically()
-        android.content.ContentResolver.setMasterSyncAutomatically(!on)
-    }, { android.content.ContentResolver.getMasterSyncAutomatically() }),
+        runCatching { val on = android.content.ContentResolver.getMasterSyncAutomatically(); android.content.ContentResolver.setMasterSyncAutomatically(!on) }
+            .onFailure { runCatching { c.startActivity(android.content.Intent(Settings.ACTION_SYNC_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+    }, { runCatching { android.content.ContentResolver.getMasterSyncAutomatically() }.getOrDefault(false) }),
     QTile(Icons.Outlined.Settings, "All settings", "Tüm ayarlar", settings(Settings.ACTION_SETTINGS)),
 )
 

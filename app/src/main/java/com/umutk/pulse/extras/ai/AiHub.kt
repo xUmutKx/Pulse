@@ -261,14 +261,14 @@ private fun AiModelsPage() {
         }
         if (found.isNotEmpty()) {
             item { Section(tr("Search results", "Arama sonuçları")) }
-            items(found, key = { "f" + it.id }) { m -> ModelRow(m, tick, false) { tick++ } }
+            items(found.distinctBy { it.id }, key = { "f" + it.id }) { m -> ModelRow(m, tick, false) { tick++ } }
         }
         if (onPhone.isNotEmpty()) {
             item { Section(tr("Already on the phone", "Telefonda zaten olanlar")) }
-            items(onPhone, key = { "p" + it.id }) { m -> ModelRow(m, tick, false) { tick++ } }
+            items(onPhone.distinctBy { it.id }, key = { "p" + it.id }) { m -> ModelRow(m, tick, false) { tick++ } }
         }
         item { Section(tr("Chat", "Sohbet")) }
-        items((CHAT_MODELS.filter { it.projector == null } + extras.filter { it.kind == "chat" && it.path == null && it.projector == null }).sortedBy { it.bytes }, key = { "c" + it.id }) { m -> ModelRow(m, tick, m == rec) { tick++ } }
+        items((CHAT_MODELS.filter { it.projector == null } + extras.filter { it.kind == "chat" && it.path == null && it.projector == null }).distinctBy { it.id }.sortedBy { it.bytes }, key = { "c" + it.id }) { m -> ModelRow(m, tick, m == rec) { tick++ } }
         item { Section(tr("Vision (sees pictures)", "Görsel (resim görür)")) }
         items(CHAT_MODELS.filter { it.projector != null }, key = { "v" + it.id }) { m -> ModelRow(m, tick, false) { tick++ } }
         item { Section(tr("Speech to text (lyrics)", "Konuşmadan yazıya (şarkı sözleri)")) }

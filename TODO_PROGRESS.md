@@ -67,7 +67,7 @@ Rule from the user: no build until the work is done. Then one build after VoxelC
 - [x] Weather: "waiting for your location" → the chosen place after 5 s (Toolkit sky tools and the Weather app: last fix, else first saved city)
 - [x] Screen rotation lock: hold → auto mode; taps go round 0→90→180→270→Auto, never stuck at 0°
 - [x] Meal menu collapsed by default (today's row only), chevron opens address, days, notify
-- [ ] Office side menu; LSPosed blackout opens Pulse's home page
+- [x] Office side menu (whole collapsed strip / pull-down brings the bar back, A43); LSPosed blackout opens BlackOut (MODULE_SETTINGS alias, A51)
 - [ ] Pulse functions to replace One UI Home (edge panel etc.)
 - [ ] GitHub issues: bugs
-- [ ] Icons: YTX / CTS / Good Lock / Device manager in 2-3 colours
+- [x] Icons: YTX / CTS / Good Lock / Device manager in 2-3 colours (A14)
