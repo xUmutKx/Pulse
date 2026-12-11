@@ -638,7 +638,8 @@ fun ThemePreview(thRaw: PTheme) {
     val winBg = th.wall ?: androidx.compose.ui.graphics.SolidColor(th.bg)
     val cardShape = RoundedCornerShape(th.radius.coerceAtMost(8.dp))
     if (th.id == "oneui") { Box(Modifier.fillMaxWidth().aspectRatio(1.3f).background(winBg)) { OneUiPreview(th) }; return }
-    Box(Modifier.fillMaxWidth().aspectRatio(1.3f).background(winBg).border(1.dp, th.line)) {
+    // AMOLED is black on a black dialog: a visible grey edge so its preview does not vanish
+    Box(Modifier.fillMaxWidth().aspectRatio(1.3f).background(winBg).border(1.dp, if (thRaw.id == "amoled") Color(0xFF5A5A5A) else th.line)) {
         // the look's own wallpaper behind the little window, so the choice is seen before picking anything
         ThemeWallPicture(thRaw.id, Modifier.fillMaxSize())
         Column {
