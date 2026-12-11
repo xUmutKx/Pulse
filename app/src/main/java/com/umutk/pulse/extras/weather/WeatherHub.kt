@@ -124,7 +124,9 @@ fun WeatherHub(onBack: () -> Unit) {
             quick?.let { q -> WeatherStore.cachedFor(ctx, q.lat, q.lon)?.let { (f, at) -> fc = f; place = q; WeatherStore.setPlace(ctx, q); WeatherStore.makeLast(ctx, q.lat, q.lon); WeatherWidgets.refreshAllAsync(ctx); fresh = System.currentTimeMillis() - at < 60_000L } }
             if (fresh) return@launch
             busy = true
-            val spot = if (p.device) deviceLocation(ctx)?.let { Place(p.name, it.latitude, it.longitude, true) } else p
+            // the phone's place is waited for 5 s at most; then the last place it gave, else the first saved city, stands in (a real fix replaces it next time)
+            val spot = if (p.device) (kotlinx.coroutines.withTimeoutOrNull(5000) { deviceLocation(ctx) }?.let { Place(p.name, it.latitude, it.longitude, true) }
+                ?: WeatherStore.lastDevice(ctx)?.let { Place(p.name, it.first, it.second, true) } ?: cities.firstOrNull { !it.device }) else p
             if (spot == null) {
                 if (fc == null) error = tr("No location fix yet. Search a city.", "Konum henüz alınamadı. Bir şehir arayın.")
             } else {
