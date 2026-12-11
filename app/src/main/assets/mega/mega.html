@@ -40841,15 +40841,19 @@ const Voxel={
 
  spawnMob(){const a=rand(0,6.28),r=rand(14,22);const x=Math.floor(this.cl(this.pl.x+Math.cos(a)*r)),z=Math.floor(this.cl(this.pl.z+Math.sin(a)*r));const y=this.top(x,z);
   const bi=this.dim==='o'&&this.colH&&this.N?this.colH(x+this._ox,z+this._oz)[1]:0,q=Math.random();
-  const kind=this.dim!=='o'?(q<.18?"golem":q<.6?"crawler":"wraith"):bi===1&&q<.5?"mummy":q<.13?"golem":q<.33?"crawler":q<.5?"spider":q<.66?"slime":"wraith",g=new THREE.Group();
+  const kind=this.dim!=='o'?(q<.18?"golem":q<.6?"crawler":"wraith"):bi===1&&q<.5?"mummy":q<.13?"golem":q<.3?"crawler":q<.44?"spider":q<.56?"slime":q<.7?"boomer":"wraith",g=new THREE.Group();
   const X=this.MOBX[kind];g.add(X?this.extraMob(kind):this.mobModel(kind));
   g.position.set(x+.5,y+1,z+.5);this.scene.add(g);
   this.mobs.push(X?{mesh:g,kind,hp:X.hp,h:X.h,r:X.r,spd:X.spd,dmg:X.dmg,legs:g.children[0].userData.legs,cd:1,vy:0,hit:0}:{mesh:g,kind,hp:kind==="golem"?24:kind==="crawler"?10:12,h:kind==="golem"?2.6:kind==="crawler"?.8:2.4,r:kind==="golem"?1:.8,spd:kind==="golem"?1.3:kind==="crawler"?3.2:2.2,cd:1,vy:0,hit:0})},
  /* more night creatures: a bouncing slime, a long-legged spider that leaps, a mummy of the desert */
- MOBX:{slime:{hp:8,h:.9,r:.7,spd:2.4,dmg:2},spider:{hp:10,h:.8,r:1,spd:3.6,dmg:3},mummy:{hp:14,h:2,r:.8,spd:1.8,dmg:4}},
+ MOBX:{boomer:{hp:12,h:1.7,r:.6,spd:2.3,dmg:0},slime:{hp:8,h:.9,r:.7,spd:2.4,dmg:2},spider:{hp:10,h:.8,r:1,spd:3.6,dmg:3},mummy:{hp:14,h:2,r:.8,spd:1.8,dmg:4}},
  extraMob(kind){const g=new THREE.Group();
   if(kind==="slime"){const o=new THREE.Mesh(new THREE.BoxGeometry(.9,.9,.9),new THREE.MeshLambertMaterial({color:0x6cc349,transparent:true,opacity:.7}));o.position.y=.45;g.add(o);this.pbox(.5,.5,.5,0x4fa233,0,.42,0,g);
    for(const s2 of[-1,1])this.box(.14,.14,.02,0x1f3a14,s2*.2,.6,.46,g);this.box(.1,.06,.02,0x1f3a14,0,.36,.46,g)}
+  else if(kind==="boomer"){/* a mossy green walker with no arms: it creeps up, hisses, swells and bursts */
+   const parts=[];for(const[x,z]of[[-.13,-.13],[.13,-.13],[-.13,.13],[.13,.13]]){const p=new THREE.Group();p.position.set(x,.38,z);g.add(p);parts.push(this.pbox(.24,.38,.24,0x4caf3c,0,-.19,0,p,0x2f7a24,.4));(g.userData.legs=g.userData.legs||[]).push(p)}
+   parts.push(this.pbox(.48,.82,.3,0x4caf3c,0,.79,0,g,0x2f7a24,.4),this.pbox(.5,.5,.5,0x52b842,0,1.45,0,g,0x2f7a24,.35));
+   for(const s2 of[-1,1])this.box(.12,.12,.02,0x0a0a0a,s2*.11,1.52,.255,g);this.box(.1,.16,.02,0x0a0a0a,0,1.36,.255,g);this.box(.22,.06,.02,0x0a0a0a,0,1.3,.255,g);g.userData.flash=parts.map(m=>m.material)}
   else if(kind==="spider"){this.pbox(.7,.5,.8,0x2e2620,0,.5,-.25,g,0x1e1814,.3);this.pbox(.5,.42,.46,0x3a3028,0,.5,.36,g);for(const s2 of[-1,1]){this.box(.08,.08,.02,0xd01010,s2*.12,.58,.595,g);this.box(.06,.06,.02,0xd01010,s2*.2,.46,.595,g)}
    for(let i=0;i<4;i++)for(const s2 of[-1,1]){const p=new THREE.Group();p.position.set(s2*.3,.55,.3-i*.2);g.add(p);const m=this.pbox(.9,.08,.08,0x2e2620,s2*.42,-.12,0,p);m.rotation.z=s2*-.45;(g.userData.legs=g.userData.legs||[]).push(p)}}
   else{this.leg(g,.22,.8,0xd8ccae,-.12,0,.8);this.leg(g,.22,.8,0xd8ccae,.12,0,.8);this.pbox(.5,.7,.28,0xe2d6b8,0,1.15,0,g,0xb8aa88,.35);this.pbox(.46,.46,.46,0xe2d6b8,0,1.74,0,g,0xb8aa88,.35);
@@ -41094,7 +41098,10 @@ const Voxel={
    if(m.kind==="spider"&&d<5&&m.ground&&Math.random()<dt*1.4)m.vy=7;
    if(this.MOBX[m.kind]&&m.legs){m.wt=(m.wt||0)+dt*m.spd*3;const sw=Math.sin(m.wt)*.4;m.legs.forEach((l,i)=>{if(m.kind==="spider")l.rotation.y=i%2?sw:-sw;else l.rotation.x=i%2?sw:-sw})}
    if(m.dino){m.wt=(m.wt||0)+dt*m.spd*2.2;const sw=Math.sin(m.wt)*.55;if(m.legs)m.legs.forEach((l,i)=>l.rotation.x=i%2?sw:-sw);if(m.jaw)m.jaw.rotation.x=d<m.reach+2?.35+Math.sin(m.wt*2)*.2:.05;if(m.kind==="raptor"&&d<6&&m.ground&&Math.random()<dt*1.5)m.vy=7}
-   fallE(m);m.cd-=dt;if(d<(m.reach||(m.kind==="golem"?1.8:1.3))&&Math.abs(p.y-(P.y-1.6))<(m.dino?3:2)&&m.cd<=0){m.cd=m.kind==="raptor"?.8:1.1;this.damage(m.dmg||(m.kind==="golem"?6:m.kind==="crawler"?3:4));if(m.dino&&m.kind!=="raptor")beep(90,50,.35,"sawtooth",.12);const k=m.kind==="golem"?10:5;P.vy=5;this._kx=dx/d*k;this._kz=dz/d*k}}
+   if(m.kind==="boomer"){const near=d<2.8&&Math.abs(p.y-(P.y-1.6))<2.5&&!this.creative;m.fuse=Math.max(0,(m.fuse||0)+(near?dt:-dt*1.5));if(near&&!m.hiss){m.hiss=1;beep(1400,300,.6,"sawtooth",.04)}if(!near)m.hiss=0;
+    const f=m.fuse/1.5,fl=f>0&&Math.sin(m.fuse*(10+f*20))>0?.7*f+.25:0;for(const mt of m.mesh.children[0].userData.flash||[]){mt.emissive&&mt.emissive.setScalar(fl)}m.mesh.scale.setScalar(1+f*.18);
+    if(m.fuse>=1.5){this.scene.remove(m.mesh);this.mobs.splice(this.mobs.indexOf(m),1);this.explode(Math.floor(p.x),Math.floor(p.y+.5),Math.floor(p.z));this.stat("boom");continue}}
+   fallE(m);m.cd-=dt;if(m.kind!=="boomer"&&d<(m.reach||(m.kind==="golem"?1.8:1.3))&&Math.abs(p.y-(P.y-1.6))<(m.dino?3:2)&&m.cd<=0){m.cd=m.kind==="raptor"?.8:1.1;this.damage(m.dmg||(m.kind==="golem"?6:m.kind==="crawler"?3:4));if(m.dino&&m.kind!=="raptor")beep(90,50,.35,"sawtooth",.12);const k=m.kind==="golem"?10:5;P.vy=5;this._kx=dx/d*k;this._kz=dz/d*k}}
   if(this._kx){const nx=P.x+this._kx*dt,nz=P.z+this._kz*dt;if(!this.collide(nx,P.y,P.z))P.x=nx;if(!this.collide(P.x,P.y,nz))P.z=nz;this._kx*=.85;this._kz*=.85;if(Math.abs(this._kx)+Math.abs(this._kz)<.2)this._kx=this._kz=0}
   // rebuild what changed
   let n=0;for(const k of this.dirty){if(n>=1)break;this.dirty.delete(k);if(!this.chunks[k])continue;n++;const[a,b]=k.split(",").map(Number);this.buildChunk(a,b)}if(!n)this.pump(5)

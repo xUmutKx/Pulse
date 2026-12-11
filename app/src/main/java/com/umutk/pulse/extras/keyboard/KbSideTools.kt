@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -84,7 +85,7 @@ private fun SideNotes(th: KbTheme, st: KbState, act: KbActions, keyH: Dp) {
                 val tint = if (on) th.accent else th.text
                 Box(Modifier.weight(1f).height(30.dp).padding(1.dp).clip(RoundedCornerShape(8.dp)).background(if (on) th.accent.copy(alpha = .25f) else androidx.compose.ui.graphics.Color.Transparent).clickable { act.feedback(); tap() }, contentAlignment = Alignment.Center) {
                     androidx.compose.foundation.Canvas(Modifier.size(20.dp)) {
-                        androidx.compose.ui.graphics.drawscope.scale(size.width / 24f, pivot = androidx.compose.ui.geometry.Offset.Zero) { paths.forEach { drawPath(it, tint) } }
+                        scale(size.width / 24f, pivot = androidx.compose.ui.geometry.Offset.Zero) { paths.forEach { drawPath(it, tint) } }
                     }
                 }
             }
