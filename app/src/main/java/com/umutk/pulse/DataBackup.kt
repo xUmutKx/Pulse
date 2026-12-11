@@ -25,8 +25,17 @@ object DataBackup {
     // the bundled packs (ambient sounds, Winamp skins) ship with the app, so the backup leaves them out
     private val DROP = setOf("covers", "artist_art", "lyrics-cache", "lyrics-hits", "lyrics_index.gz", "music_library.tsv", "widget_blur_bg.jpg", "store", "kbd", "restore", "extras/ambient", "extras/skins")
     private const val MAX_FILE = 100L * 1024 * 1024
+    /** The pictures that can be left out on request: the song covers Pulse wrote back, canvases, app icons, game covers, download snapshots. */
+    private val PICTURES = setOf("cover_backup", "canvas_clips", "appicons", "dl_snapshot", "gamehub", "boxshelf")
+    private fun opts(c: Context) = c.getSharedPreferences("backup_opts", Context.MODE_PRIVATE)
+    /** Leave the covers and other pictures out of the backup (on by default: they are big and found again). */
+    fun noPictures(c: Context) = opts(c).getBoolean("no_pictures", true)
+    fun setNoPictures(c: Context, v: Boolean) = opts(c).edit().putBoolean("no_pictures", v).apply()
+    private fun isPicture(rel: String) = PICTURES.any { rel == it || rel.startsWith("$it/") } ||
+        (rel.substringAfterLast('/').lowercase().let { n -> (n.contains("cover") || n.contains("art")) && (n.endsWith(".jpg") || n.endsWith(".png") || n.endsWith(".webp")) })
+    private var skipPictures = true
     private fun keepFile(rel: String, size: Long) =
-        size <= MAX_FILE && DROP.none { rel == it || rel.startsWith("$it/") } && !rel.endsWith(".tmp") && !rel.endsWith(".bad") && !rel.startsWith("autobackup.") && !rel.startsWith("gamehub/icon_")
+        size <= MAX_FILE && !(skipPictures && isPicture(rel)) && DROP.none { rel == it || rel.startsWith("$it/") } && !rel.endsWith(".tmp") && !rel.endsWith(".bad") && !rel.startsWith("autobackup.") && !rel.startsWith("gamehub/icon_")
 
     /** What a restore put back, for the message shown after import. */
     class Restored(val files: Int, val prefs: List<String>, val folders: List<String>)
@@ -35,6 +44,7 @@ object DataBackup {
 
     /** Every file the export writes, as (zip name, source file). */
     private fun entries(ctx: Context): List<Pair<String, File>> {
+        skipPictures = noPictures(ctx)
         val pd = prefsDir(ctx)
         val prefs = pd.walkTopDown().filter { it.isFile && it.name !in SKIP_PREFS }
             .map { PREFS + it.relativeTo(pd).invariantSeparatorsPath to it }

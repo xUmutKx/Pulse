@@ -189,11 +189,16 @@ private fun DataBackupCard() {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(tr("Back up once a week", "Haftada 1 yedekle"), color = T.text, fontSize = 14.sp)
-                Text(tr("Pulse and keyboard zips in Download/Pulse backup, the last 4 of each",
-                    "Pulse ve klavye zip'leri Download/Pulse backup içinde, her birinin son 4'ü"), color = T.sub, fontSize = 12.sp)
+                Text(tr("Download/Pulse backup; older than 2 weeks are deleted, the newest 2 always stay",
+                    "Download/Pulse backup; 2 haftadan eskiler silinir, en yeni 2 tanesi hep kalır"), color = T.sub, fontSize = 12.sp)
                 if (lastAuto > 0) Text(tr("Last: ", "Son: ") + java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(lastAuto)), color = T.sub, fontSize = 12.sp)
             }
             PSwitch(auto, { auto = it; AutoBackup.setEnabled(ctx, it) })
+        }
+        var noPics by remember { mutableStateOf(DataBackup.noPictures(ctx)) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("Leave out covers and pictures", "Kapakları ve resimleri dahil etme"), color = T.text, fontSize = 14.sp, modifier = Modifier.weight(1f))
+            PSwitch(noPics, { noPics = it; DataBackup.setNoPictures(ctx, it); scope.launch { info = withContext(Dispatchers.IO) { DataBackup.summary(ctx) } } })
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PButton(tr("Back up now", "Şimdi yedekle")) {

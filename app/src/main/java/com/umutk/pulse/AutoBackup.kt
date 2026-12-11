@@ -17,7 +17,9 @@ import java.util.Locale
  * On/off and the time of the last run are plain marker files in filesDir, so every process (Pulse, the keyboard, the extra apps) sees the same.
  */
 object AutoBackup {
-    private const val KEEP = 4
+    /** The newest ones always stay (in case they are needed); the rest go once they are two weeks old. */
+    private const val KEEP = 2
+    private const val MAX_AGE = 14L * 24 * 60 * 60 * 1000
     private const val FOLDER = "Pulse/Backup"
     // once a week, on by default
     private const val WEEK = 6L * 24 * 3600_000L
@@ -58,16 +60,19 @@ object AutoBackup {
             // only the newest few stay (the ones this install can see)
             runCatching {
                 val old = ArrayList<Pair<String, android.net.Uri>>()
-                c.contentResolver.query(MediaStore.Downloads.EXTERNAL_CONTENT_URI, arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME),
+                val ages = HashMap<String, Long>()
+                c.contentResolver.query(MediaStore.Downloads.EXTERNAL_CONTENT_URI, arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.DATE_ADDED),
                     "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ? AND ${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ?", arrayOf("$rel%", "$prefix%"), null)?.use { q ->
                     while (q.moveToNext()) {
                         val n = q.getString(1)
                         // "pulse-" must not pick up the keyboard zips
                         if (prefix == "pulse-" && n.startsWith("pulse-keyboard-")) continue
                         old += n to android.content.ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, q.getLong(0))
+                        ages[n] = q.getLong(2) * 1000L
                     }
                 }
-                old.sortedByDescending { it.first }.drop(KEEP).forEach { runCatching { c.contentResolver.delete(it.second, null, null) } }
+                val now = System.currentTimeMillis()
+                old.sortedByDescending { it.first }.drop(KEEP).filter { now - (ages[it.first] ?: now) > MAX_AGE }.forEach { runCatching { c.contentResolver.delete(it.second, null, null) } }
             }
             return true
         }
@@ -75,7 +80,7 @@ object AutoBackup {
         if (!dir.isDirectory) return false
         ok = File(dir, name).outputStream().use { write(it); true }
         dir.listFiles { f -> f.name.startsWith(prefix) && (prefix != "pulse-" || !f.name.startsWith("pulse-keyboard-")) }
-            ?.sortedByDescending { it.name }?.drop(KEEP)?.forEach { it.delete() }
+            ?.sortedByDescending { it.name }?.drop(KEEP)?.filter { System.currentTimeMillis() - it.lastModified() > MAX_AGE }?.forEach { it.delete() }
         return ok
     }
 
