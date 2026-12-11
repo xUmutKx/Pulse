@@ -177,7 +177,11 @@ private fun ExColumn(folder: File, showHidden: Boolean, filter: String, mark: St
                 val picked = f.path in sel
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (picked) Look.accent.copy(alpha = .30f) else if (on) Look.accent.copy(alpha = if (last) .22f else .14f) else androidx.compose.ui.graphics.Color.Transparent)
                     .combinedClickable(onLongClick = { onLong(f) }) { if (f.isDirectory) onFolder(f) else onFile(f) }.padding(horizontal = 8.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                    PIcon(if (picked) "check" else if (f.isDirectory) "folder" else "document", if (f.isDirectory || picked) Look.accent else T.sub, if (smallScreen) 18.dp else 22.dp)
+                    // files show their own small picture (photo, video frame, PDF page, APK icon …) like the list does; a type icon when there is none
+                    val th = if (!picked && f.isFile) exThumb(f) else null
+                    val isz = if (smallScreen) 30.dp else 36.dp
+                    if (th != null) androidx.compose.foundation.Image(th, null, Modifier.size(isz).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop)
+                    else Box(Modifier.size(isz), contentAlignment = Alignment.Center) { PIcon(if (picked) "check" else if (f.isDirectory) "folder" else exKindIcon(f), if (f.isDirectory || picked) Look.accent else T.sub, if (smallScreen) 20.dp else 24.dp) }
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(f.name, color = T.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -199,11 +203,21 @@ private fun ExDetails(ctx: Context, f: File, onOpen: (File) -> Unit) {
             val ext = f.extension.lowercase()
             if (f.isFile && ext in setOf("jpg", "jpeg", "png", "webp", "gif", "bmp"))
                 runCatching { android.graphics.BitmapFactory.decodeFile(f.path, android.graphics.BitmapFactory.Options().apply { inSampleSize = 4 })?.asImageBitmap() }.getOrNull()
+            else if (f.isFile && ext == "pdf") runCatching {
+                // the first page of a PDF, drawn on white
+                android.os.ParcelFileDescriptor.open(f, android.os.ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
+                    android.graphics.pdf.PdfRenderer(pfd).use { r -> r.openPage(0).use { pg ->
+                        val w = 600; val h = (w * pg.height / pg.width.coerceAtLeast(1)).coerceIn(1, 1600)
+                        val b = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888); b.eraseColor(android.graphics.Color.WHITE)
+                        pg.render(b, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY); b.asImageBitmap()
+                    } }
+                }
+            }.getOrNull()
             else null
         }
     }
-    val thumb = shared ?: decoded
-    if (thumb != null) androidx.compose.foundation.Image(thumb, f.name, Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(12.dp)).background(T.panel), contentScale = ContentScale.Fit)
+    val thumb = decoded ?: shared
+    if (thumb != null) androidx.compose.foundation.Image(thumb, f.name, Modifier.fillMaxWidth().height(260.dp).clip(RoundedCornerShape(12.dp)).background(T.panel), contentScale = ContentScale.Fit)
     else Box(Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(12.dp)).background(T.panel), contentAlignment = Alignment.Center) { PIcon(if (f.isDirectory) "folder" else exKindIcon(f), Look.accent, 44.dp) }
     Text(f.name, color = T.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
     if (f.isFile) {

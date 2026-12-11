@@ -75,7 +75,7 @@ fun RecentScreen(onOpen: (File) -> Unit, onClose: () -> Unit, onLong: (File) -> 
         LazyColumn(Modifier.fillMaxSize()) {
             item { Head(tr("Recently opened", "Son açılanlar")) }
             if (recent.isEmpty()) item { Empty(tr("Nothing yet", "Henüz yok")) }
-            items(if (pickMime == null) recent else recent.sortedBy { !com.umutk.pulse.features.pickMatches(pickMime, it) }) { f -> Entry(f, f.parentFile?.name.orEmpty(), exDate(f.lastModified(), FilesPrefs.dateFmt), { onOpen(f) }, { onLong(f) }, dimmed = !com.umutk.pulse.features.pickMatches(pickMime, f)) }
+            items(if (pickMime == null) recent else recent.filter { com.umutk.pulse.features.pickMatches(pickMime, it) }) { f -> Entry(f, f.parentFile?.name.orEmpty(), exDate(f.lastModified(), FilesPrefs.dateFmt), { onOpen(f) }, { onLong(f) }, dimmed = !com.umutk.pulse.features.pickMatches(pickMime, f)) }
 
             item { Head(tr("New files", "Yeni gelenler")) }
             val list = arrivals
@@ -84,7 +84,7 @@ fun RecentScreen(onOpen: (File) -> Unit, onClose: () -> Unit, onLong: (File) -> 
                 list.isEmpty() && !RecentStore.canListAll(ctx) -> item { Empty(tr("No access", "Erişim yok")) }
                 list.isEmpty() -> item { Empty(tr("Nothing yet", "Henüz yok")) }
                 else -> {
-                    items(if (pickMime == null) list else list.sortedBy { !com.umutk.pulse.features.pickMatches(pickMime, File(it.path)) }, key = { it.path }) { a -> Entry(File(a.path), File(a.path).parentFile?.name.orEmpty(), exDate(a.addedMs, FilesPrefs.dateFmt), { onOpen(File(a.path)) }, { onLong(File(a.path)) }, dimmed = !com.umutk.pulse.features.pickMatches(pickMime, File(a.path))) }
+                    items(if (pickMime == null) list else list.filter { com.umutk.pulse.features.pickMatches(pickMime, File(it.path)) }, key = { it.path }) { a -> Entry(File(a.path), File(a.path).parentFile?.name.orEmpty(), exDate(a.addedMs, FilesPrefs.dateFmt), { onOpen(File(a.path)) }, { onLong(File(a.path)) }, dimmed = !com.umutk.pulse.features.pickMatches(pickMime, File(a.path))) }
                     // the end of what is loaded: reaching it reads the next page
                     if (!ended) item { LaunchedEffect(list.size) { more() }; Box(Modifier.fillMaxWidth().height(40.dp)) }
                 }

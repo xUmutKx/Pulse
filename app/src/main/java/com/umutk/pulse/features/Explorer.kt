@@ -701,17 +701,19 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         delay(350); resultsFor = query.trim()
     }
     val filtNow = filtDir[here] ?: filtAll
-    val shownState by produceState<List<File>?>(null, listing, query, filtNow, recentView, recents, arcFile) {
+    val shownState by produceState<List<File>?>(null, listing, query, filtNow, recentView, recents, arcFile, pickMime) {
         val l = listing
+        // an app asking for one kind of file (an APK installer: APKs only) sees only those files; folders stay so it can go into them
+        val kindOk: (File, Boolean) -> Boolean = { f, isDir -> pickMime == null || isDir || pickMatches(pickMime, f) }
         value = withContext(Dispatchers.Default) {
             when {
                 arcFile != null -> emptyList()
-                recentView -> recents.map { File(it) }.filter { it.exists() }
+                recentView -> recents.map { File(it) }.filter { it.exists() && kindOk(it, it.isDirectory) }
                 l == null -> null
                 else -> {
                     val q = query.trim()
                     val out = ArrayList<File>(l.files.size)
-                    for (i in l.files.indices) { val f = l.files[i]; if ((q.isEmpty() || f.name.contains(q, ignoreCase = true)) && exFilterOk(f, filtNow, l.dir[i])) out += f }
+                    for (i in l.files.indices) { val f = l.files[i]; if ((q.isEmpty() || f.name.contains(q, ignoreCase = true)) && exFilterOk(f, filtNow, l.dir[i]) && kindOk(f, l.dir[i])) out += f }
                     out
                 }
             }
@@ -1033,6 +1035,17 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                         selMore = true
                     }) { ExGlyph(Icons.Outlined.MoreVert, "more", T.text, 24.dp) }
                     ThemedMenu(selMore, { selMore = false }) {
+                        // the quick actions first, as one row of icons: cut, copy, rename, delete, share
+                        Row(Modifier.padding(horizontal = 6.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                            val mc = com.umutk.pulse.LocalMenuStyle.current.text
+                            @Composable fun q(k: String, on: Boolean = true, act: () -> Unit) = Box(Modifier.size(44.dp).alpha(if (on) 1f else .3f).clip(RoundedCornerShape(22.dp)).clickable(enabled = on) { selMore = false; act() }, contentAlignment = Alignment.Center) { ExIcon(k, mc, 22.dp) }
+                            q("cut") { clip = Clip(picked, true); sel = emptySet(); note = tr("${picked.size} cut", "${picked.size} öğe kesildi") }
+                            q("copy") { clip = Clip(picked, false); sel = emptySet(); note = tr("${picked.size} copied", "${picked.size} öğe kopyalandı") }
+                            q("rename") { val one = picked.singleOrNull(); if (one != null) { name = one.name; dialog = "rename" to one } else { bulkBase = ""; bulkFind = ""; bulkRepl = ""; bulkRen = picked } }
+                            q("delete") { askDelete(picked) }
+                            q("share", picked.any { it.isFile }) { shareSheet = picked }
+                        }
+                        Box(Modifier.fillMaxWidth().padding(vertical = 2.dp).height(1.dp).background(com.umutk.pulse.LocalMenuStyle.current.sub.copy(alpha = .3f)))
                         val archives = archivesIn(picked)
                         if (archives.isEmpty()) {
                             ThemedMenuItem(tr("Compress", "Sıkıştır"), { selMore = false; zipAsk = picked }, icon = Icons.Outlined.FolderZip)
