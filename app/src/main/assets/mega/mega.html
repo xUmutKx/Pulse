@@ -39671,7 +39671,7 @@ const Voxel={
   const darkOak=(x,y,z)=>{const th=randi(6,8);for(let a=0;a<2;a++)for(let b=0;b<2;b++)trunk(x+a,y,z+b,th,224);if(Math.random()<.5)this.set(x-1,y+th-2,z,224);blob(x,y+th,z,4,2,4,225);blob(x+1,y+th+1,z+1,3,1,3,225)};
   const fallen=(x,y,z,LOG)=>{const ax=Math.random()<.5,len=randi(3,5);for(let k=0;k<len;k++){const X=x+(ax?k:0),Z=z+(ax?0:k);if(this.get(X,y,Z)||!this.get(X,y-1,Z))break;this.set(X,y,Z,LOG);if(Math.random()<.25&&!this.get(X,y+1,Z))this.set(X,y+1,Z,31)}};
   const hugeMush=(x,y,z)=>{const th=randi(4,6),cap=Math.random()<.5?91:90;trunk(x,y,z,th,92);const R=cap===90?3:2;for(let a=-R;a<=R;a++)for(let b=-R;b<=R;b++){if(Math.abs(a)===R&&Math.abs(b)===R)continue;this.set(x+a,y+th,z+b,cap);if(cap===91&&(Math.abs(a)===R||Math.abs(b)===R))for(let k=1;k<=2;k++)this.set(x+a,y+th-k,z+b,cap)}};
-  for(let lx=0;lx<16;lx++)for(let lz=0;lz<16;lz++){const x=x0+lx,z=z0+lz,[h,B0]=this.colH(x,z),t=this.get(x,h,z),y=h+1;if(this.get(x,y,z)===10&&this.get(x,y+1,z)===10){const q=Math.random();if(q<.06)this.set(x,y,z,q<.03?pick([1056, 1057, 1058, 1059, 1060, 1061, 1062]):1063);continue}if(this.get(x,y,z))continue;
+  for(let lx=0;lx<16;lx++)for(let lz=0;lz<16;lz++){const x=x0+lx,z=z0+lz,[h,B0]=this.colH(x,z),t=this.get(x,h,z),y=h+1;if(this.get(x,y,z)===10&&this.get(x,y+1,z)===10){const q=Math.random();if(q<.06)this.set(x,y,z,q<.03?pick([1056, 1057, 1058, 1059, 1060, 1061, 1062]):1063);continue}if(this.get(x,y,z))continue;if(this._houseR&&this._houseR.some(R=>x>=R[0]&&x<=R[2]&&z>=R[1]&&z<=R[3]))continue;
    const r=Math.random(),g=t===1||t===8||t===172;
    if(g){let done=true;
     if(B0===8){if(r<.028)cherry(x,y,z);else if(r<.04)bush(x,y,z,220,221);else if(r<.2&&t===1)this.set(x,y,z,223);else done=false}
@@ -40046,13 +40046,13 @@ const Voxel={
   p.onclick=e=>{if(e.target.closest("[data-m]")){this.menu="menu";this.renderPanel()}}},
  renderSet(p,T){const o=this.optGet(),B=(k,on,a,b)=>'<label>'+a+'<button data-o="'+k+'" class="'+(on?"on":"")+'">'+(on?T("On","Açık"):T("Off","Kapalı"))+'</button></label>';
   p.innerHTML='<div class="w"><h3>'+T("Settings","Ayarlar")+'<button data-o="x">✕</button></h3><div class="set">'+
-   '<label>'+T("Field of view","Görüş alanı")+' <b id="vxFovV">'+o.fov+'</b><input type="range" min="60" max="110" value="'+o.fov+'" data-r="fov"></label>'+
+   '<label>'+T("Field of view","Görüş alanı")+' <b id="vxFovV">'+o.fov+'</b><input type="range" min="60" max="110" value="'+o.fov+'" data-r="fov"></label>'+'<label>'+T("Isometric distance","İzometrik uzaklık")+' <b id="vxIzV">'+(o.iz||10)+'</b><input type="range" min="5" max="24" value="'+(o.iz||10)+'" data-r="iz"></label>'+
    '<label>'+T("Look speed","Bakış hızı")+' <b id="vxSensV">'+o.sens.toFixed(1)+'</b><input type="range" min="0.4" max="2.5" step="0.1" value="'+o.sens+'" data-r="sens"></label>'+
    B("fx",this.fx,T("Shadows and light","Gölge ve ışık"))+B("shd",o.shd,T("Shaders","Shader"))+B("rt",o.rt,T("Ray tracing","Işın izleme"))+B("snd",o.snd,T("Sounds","Sesler"))+B("amb",o.amb,T("Ambience","Ortam sesleri"))+B("arm",o.arm,T("Arm with items","Eşyayla kol"))+B("btn",o.btn,T("Buttons","Tuşlar"))+B("lk",o.lk,T("Block info","Blok bilgisi"))+
    '<label>'+T("Camera","Kamera")+'<button data-o="view" class="on">'+[T("First person","Birinci şahıs"),T("Behind","Arkadan"),T("Front","Önden"),T("Isometric","İzometrik")][this.viewMode()]+'</button></label>'+'<label>'+T("Textures","Dokular")+'<button data-o="tex" class="on">'+({classic:T("Classic","Klasik"),modern:T("Modern","Modern"),pack:T("My pack","Paketim")}[this.texMode()])+'</button></label>'+
    '<label>'+T("Texture pack","Doku paketi")+'<button data-o="texpick">📦 .zip</button><input type="file" accept=".zip,application/zip" id="vxPackIn" style="display:none"></label></div></div>';
   {const fi=p.querySelector("#vxPackIn");if(fi)fi.onchange=async()=>{const f=fi.files&&fi.files[0];if(!f)return;try{const n=await this.packLoad(f);toast("✓ "+n)}catch(er){toast(T("No block textures in this zip","Bu zip'te blok dokusu yok"))}this.renderSet(p,T)}}
-  p.oninput=e=>{const r=e.target.dataset.r;if(!r)return;o[r]=+e.target.value;if(r==="fov"){p.querySelector("#vxFovV").textContent=o.fov;this.optApply()}else p.querySelector("#vxSensV").textContent=o.sens.toFixed(1);this.optSave()};
+  p.oninput=e=>{const r=e.target.dataset.r;if(!r)return;o[r]=+e.target.value;if(r==="fov"){p.querySelector("#vxFovV").textContent=o.fov;this.optApply()}else if(r==="iz")p.querySelector("#vxIzV").textContent=o.iz;else p.querySelector("#vxSensV").textContent=o.sens.toFixed(1);this.optSave()};
   p.onclick=e=>{const b=e.target.closest("[data-o]");if(!b)return;const k=b.dataset.o;if(k==="x"){this.closePanel();return}
    if(k==="texpick"){p.querySelector("#vxPackIn")?.click();return}
    if(k==="view"){this.setView((this.viewMode()+1)%4);this.renderSet(p,T);return}
@@ -40657,7 +40657,7 @@ const Voxel={
  spawnVillagersAt(V){const n=randi(8,11);for(let i=0;i<n;i++){const baby=i>=n-3,x=V.x+randi(-12,12),z=V.z+randi(-12,12),y=this.top(x,z);const g=this.makeVillager();if(baby)g.scale.setScalar(.55);g.position.set(x+.5,y+1,z+.5);this.scene.add(g);
   this.animals.push({mesh:g,kind:"villager",villager:true,baby,hp:999,h:baby?1.05:1.9,r:baby?.35:.6,dir:rand(0,6.28),t:0,vy:0,flee:0,home:{x:V.x,z:V.z},tradeT:0})}},
  /* villages, a ruined tower and a desert well, written into the block grid */
- genStructures(hm,bio){this._vst=this._vRF=this._vBase=this._vPath=this._vWood=this._vGround=null;const S=this._RS||this.S,H=(x,z)=>hm[x+z*S];const NF=this._nf=[];const F=(type,x,y,z,r,wood)=>NF.push({type,x:x+(this._vsx||0),y,z:z+(this._vsz||0),r:r||0,wood});
+ genStructures(hm,bio){this._vRoofs=this._vst=this._vRF=this._vBase=this._vPath=this._vWood=this._vGround=null;const S=this._RS||this.S,H=(x,z)=>hm[x+z*S];const NF=this._nf=[];const F=(type,x,y,z,r,wood)=>NF.push({type,x:x+(this._vsx||0),y,z:z+(this._vsz||0),r:r||0,wood});
   const home=!!this._home,wild=!home&&Math.random()<.3;let bud=home?2:wild?0:(Math.random()<.55?1:0);const P=p=>{if(bud<=0)return false;const ok=Math.random()<Math.min(1,p*(home?1.2:1.6));if(ok)bud--;return ok};
   const fill=(x0,y0,z0,x1,y1,z1,t)=>{for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)for(let z=z0;z<=z1;z++)this.set(x,y,z,t)};
   const flat=(x0,z0,x1,z1,y)=>{/* the pad takes the ground most of the land under it has (sand where the desert is), not the village's guess */const cnt={};for(let x=x0;x<=x1;x+=2)for(let z=z0;z<=z1;z+=2){for(let yy=Math.min(this.SH-1,y+12);yy>0;yy--){const t=this.get(x,yy,z);if(t&&!this.B[t]?.liquid&&!this.B[t]?.cross&&!this.B[t]?.plant){if(t===1||t===8||t===9||t===83||t===172)cnt[t]=(cnt[t]||0)+1;break}}}
@@ -40672,8 +40672,12 @@ const Voxel={
     for(let x=x0-1;x<=x0+w;x++)for(let z=z0-1;z<=z0+d;z++){if(this.dim!=='o'&&(x<1||z<1||x>=S-1||z>=S-1))continue;
     const g=surf(x,z)||g0,top=g===3||g===2?(g0===3||g0===2?1:g0):g,under=top===9||top===83?top:2;
     const ring=x<x0||z<z0||x>=x0+w||z>=z0+d;for(let yy=y-1;yy>0&&y-yy<14;yy--){if(!soft(this.get(x,yy,z)))break;this.set(x,yy,z,under)}if(ring){if(soft(this.get(x,y,z))&&!this.get(x,y+1,z))this.set(x,y,z,top);else if(this.get(x,y-1,z)===under&&!this.get(x,y,z))this.set(x,y-1,z,top)}}};
-  const house=(x0,z0,y,w,d,door,st,role)=>{if(this._vst)st=this._vst;const M=STY[st||"oak"];found(x0,z0,y,w,d);fill(x0,y,z0,x0+w-1,y,z0+d-1,this._vBase||12);
-   const two=w>=6&&d>=6&&!role&&Math.random()<.55,H=two?6:3,base=this._vBase||(st==="sand"?41:12),RF=this._vRF||pick(this._roofs||[50,226,20]);
+  /* trees that grew where a house now stands are taken away (no leaves through its roof), and no tree grows there later */
+  const clearTrees=(x0,z0,y,w,d)=>{const L=this._houseR=this._houseR||[];L.push([x0+(this._ox||0)-3,z0+(this._oz||0)-3,x0+w+(this._ox||0)+2,z0+d+(this._oz||0)+2]);if(L.length>600)L.shift();
+    const tc=this._treeC=this._treeC||{},kind=t=>{if(tc[t]!==undefined)return tc[t];const n=(this.B[t]&&this.B[t].n)||"";return tc[t]=/plank|slab|stair|fence|door|sign/i.test(n)?0:/leaves|blossom/i.test(n)?2:/log\b|stem\b/i.test(n)?1:0};
+    for(let x=x0-2;x<x0+w+2;x++)for(let z=z0-2;z<z0+d+2;z++){const inF=x>=x0&&x<x0+w&&z>=z0&&z<z0+d;for(let yy=y+1;yy<Math.min(this.SH,y+24);yy++){const t=this.get(x,yy,z);if(!t)continue;const k=kind(t);if(k===2||k===1&&inF)this.set(x,yy,z,0)}}};
+  const house=(x0,z0,y,w,d,door,st,role)=>{if(this._vst)st=this._vst;const M=STY[st||"oak"];found(x0,z0,y,w,d);clearTrees(x0,z0,y,w,d);fill(x0,y,z0,x0+w-1,y,z0+d-1,this._vBase||12);
+   const two=w>=6&&d>=6&&!role&&Math.random()<.55,H=two?6:3,base=this._vBase||(st==="sand"?41:12),RF=this._vRoofs?pick(this._vRoofs):this._vRF||pick(this._roofs||[50,226,20]);
    for(let yy=y+1;yy<=y+H;yy++)for(let x=x0;x<x0+w;x++)for(let z=z0;z<z0+d;z++){const edge=x===x0||x===x0+w-1||z===z0||z===z0+d-1;if(!edge){this.set(x,yy,z,two&&yy===y+4?M[1]===M[0]?6:(st==="stone"?6:M[1]):0);continue}
     const corner=(x===x0||x===x0+w-1)&&(z===z0||z===z0+d-1),post=corner||((x-x0)%3===0&&(z===z0||z===z0+d-1))||((z-z0)%3===0&&(x===x0||x===x0+w-1)),win=(yy===y+2||yy===y+5)&&!post;
     this.set(x,yy,z,post?M[0]:yy===y+1?base:yy===y+4?M[0]:win?19:M[1])}
@@ -40729,11 +40733,11 @@ const Voxel={
    for(let i=-15;i<=15;i+=3)for(let j=-15;j<=15;j+=3)v+=Math.abs(H(x+i,z+j)-h);if(!best||v<best.v)best={x,z,h,v}}
   {const rx=Math.round((this._ox||0)/S),rz=Math.round((this._oz||0)/S),sx=Math.floor(rx/3),sz=Math.floor(rz/3),hh=Math.abs(Math.imul(sx,73856093)^Math.imul(sz,19349663)^this.seed)%9;
    if(wild||!(home||((rx-sx*3)+(rz-sz*3)*3===hh&&Math.random()<.7)))best=null}if(best)bud--;
-  if(best){const {x:vx,z:vz}=best;let vy=best.h;const VY=vy;{const vb=bio[vx+vz*S];
+  if(best){const {x:vx,z:vz}=best;let vy=best.h;const VY=vy;{let vb=bio[vx+vz*S];/* a village mostly on desert (or badlands) is a desert village, with sandstone houses, even if its very middle is not */{const c={};let n=0;for(let i=-12;i<=12;i+=4)for(let j=-12;j<=12;j+=4){const q=bio[Math.max(0,Math.min(S-1,vx+i))+Math.max(0,Math.min(S-1,vz+j))*S];c[q]=(c[q]||0)+1;n++}if((c[1]||0)>n*.35)vb=1;else if((c[6]||0)>n*.35)vb=6}
     // [posts, walls, roof, foundation, road, furniture wood]: plains oak and cobblestone, birch with stone bricks, forest timber frame (white walls, dark oak beams),
     // cherry pink, dark forest dark oak on mossy stone, swamp spruce with mossy roofs, taiga spruce, snow spruce under snow-covered slab roofs, desert sandstone, badlands red sandstone
     const PAL={0:[4,6,50,12,286,6],4:[78,80,6,36,286,80],7:[224,1000,226,12,286,226],8:[220,222,222,36,286,222],10:[224,226,50,32,286,226],3:[224,50,226,32,286,50],5:[51,50,226,12,286,50],9:[51,50,226,32,286,50],2:[51,50,50,36,286,50],1:[42,41,41,41,41,6],6:[84,84,84,84,83,6]}[vb]||[4,6,50,12,286,6];
-    STY.oak=[PAL[0],PAL[1],50,6,PAL[1]];this._roofs=[PAL[2]];this._snowy=vb===2||vb===5||vb===9;this._vst="oak";this._vRF=PAL[2];this._vBase=PAL[3];this._vPath=PAL[4];this._vWood=PAL[5];this._vBio=vb;this._vGround=vb===1?9:vb===6?83:vb===2?8:vb===10||vb===5||vb===9?172:1}
+    STY.oak=[PAL[0],PAL[1],50,6,PAL[1]];this._roofs=[PAL[2]];this._snowy=vb===2||vb===5||vb===9;this._vst="oak";this._vRF=PAL[2];/* each house picks its own roof from the materials of the place (oak, spruce, dark oak, brick, stone; sandstones in a desert) */this._vRoofs=vb===1?[41,42,84,20]:vb===6?[84,41,20]:vb===8?[222,6,226]:[PAL[2],6,50,226,20,12];this._vBase=PAL[3];this._vPath=PAL[4];this._vWood=PAL[5];this._vBio=vb;this._vGround=vb===1?9:vb===6?83:vb===2?8:vb===10||vb===5||vb===9?172:1}
    flat(vx-12,vz-12,vx+12,vz+12,vy);this.village={x:vx,z:vz,y:vy};
    const RD=(this._padG===9?41:this._padG===83?83:0)||this._vPath||286,RDm=()=>RD===286&&Math.random()<.18?172:RD;for(let i=-12;i<=12;i++){this.set(vx+i,vy,vz,RDm());this.set(vx,vy,vz+i,RDm())}
    /* the village is spread wide, as in the original: every building three times further from the well, over 10-15 chunks, on a pad at the height of the land where it stands,
@@ -40742,17 +40746,17 @@ const Voxel={
       at a right angle to it (no slanting paths), lit by black lamp posts; in a desert the pads and the streets are sand and sandstone, never grass */
    const SPK=1.5,ox0=this._ox,oz0=this._oz,gH=(X,Z)=>Math.max(this.SEA+1,this.colH(X,Z)[0]),hasC=(X,Z)=>this.cks.has(((X+this._ox)>>4)*65536+((Z+this._oz)>>4));
    const hot=(X,Z)=>{const b=this.colH(X+this._ox,Z+this._oz)[1];return b===1?9:b===6?83:0};
-   const pad=(x0,z0,x1,z1,y)=>{for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++){const g=hasC(x,z),hs=hot(x,z);for(let yy=Math.max(1,y-6);yy<y;yy++){const t=this.get(x,yy,z);if(!g||!t||this.B[t]?.liquid||this.B[t]?.cut)this.set(x,yy,z,hs||2)}this.set(x,y,z,hs||this._vGround||1);for(let yy=y+1;yy<Math.min(this.SH,y+28);yy++)if(!g||this.get(x,yy,z))this.set(x,yy,z,0)}};
+   const pad=(x0,z0,x1,z1,y)=>{for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++){const g=hasC(x,z),hs=hot(x,z);for(let yy=Math.max(1,y-6);yy<y;yy++){const t=this.get(x,yy,z);if(!g||!t||this.B[t]?.liquid||this.B[t]?.cut)this.set(x,yy,z,hs||2)}this.set(x,y,z,hs||this._padG||this._vGround||1);for(let yy=y+1;yy<Math.min(this.SH,y+28);yy++)if(!g||this.get(x,yy,z))this.set(x,yy,z,0)}};
    const lamp=(X,Y,Z)=>{this.set(X,Y+1,Z,291);this.set(X,Y+2,Z,291);this.set(X,Y+3,Z,1215)};
    let lp=0;
    const seg=(xa,za,xb,zb,wide)=>{// one straight stretch of street along x or along z (local coordinates)
     const alongX=za===zb,n=Math.abs(alongX?xb-xa:zb-za),dx=alongX?Math.sign(xb-xa):0,dz=alongX?0:Math.sign(zb-za);
     for(let k=0;k<=n;k++){const x=xa+dx*k,z=za+dz*k;if(Math.abs(x-vx)<=12&&Math.abs(z-vz)<=12)continue;
-     const y=gH(x+ox0,z+oz0),ws=alongX?[[0,-1],[0,0],[0,1]].slice(wide?0:1):[[0,0],[1,0]];
+     const y=gH(x+ox0,z+oz0),ws=wide&&alongX?[[0,-1],[0,0],[0,1]]:[[0,0]];/* side streets are one block wide */
      for(const[a,b]of ws){const g=hasC(x+a,z+b),hs=hot(x+a,z+b);this.set(x+a,y,z+b,hs?41:(a||b)?RDm():RD);for(let q=y-3;q<y;q++)if(!g||!this.get(x+a,q,z+b))this.set(x+a,q,z+b,hs||2);for(let q=y+1;q<y+4;q++)if(!g||this.get(x+a,q,z+b))this.set(x+a,q,z+b,0)}
-     const sx=alongX?0:2,sz=alongX?(wide?2:2):0;
-     if(++lp%9===0){const lx=x+sx,lz=z+sz;this.set(lx,y,lz,hot(lx,lz)||this._vGround||1);lamp(lx,y,lz)}
-     else if(lp%9===5){const ex=x-(sx?1:0),ez=z-(sz?2:0);if(!this.get(ex,y+1,ez)){this.set(ex,y,ez,hot(ex,ez)||this._vGround||1);F(pick(["bench","barrel","flowerpot","mailbox","flowerpot","bench"]),ex,y+1,ez,sx?1:0)}}
+     const sx=alongX?0:1,sz=alongX?(wide?2:1):0;
+     if(++lp%9===0){const lx=x+sx,lz=z+sz;this.set(lx,y,lz,hot(lx,lz)||this._padG||this._vGround||1);lamp(lx,y,lz)}
+     else if(lp%9===5){const ex=x-(sx?1:0),ez=z-(sz?2:0);if(!this.get(ex,y+1,ez)){this.set(ex,y,ez,hot(ex,ez)||this._padG||this._vGround||1);F(pick(["bench","barrel","flowerpot","mailbox","flowerpot","bench"]),ex,y+1,ez,sx?1:0)}}
      else if(lp%23===11&&Math.random()<.75){const cx2=x+(alongX?0:1),cz2=z+(alongX?1:0);F("car",cx2,y+1,cz2,0);const c=NF[NF.length-1];c.col=pick(["#c62828","#1565c0","#2e7d32","#f9a825","#6a1b9a","#eeeeee","#37474f"]);c.hd=alongX?Math.PI/2:0}}};
    const path=(x1,z1)=>{seg(vx,vz,x1,vz,true);seg(x1,vz,x1,z1,false)};
    // every path is laid first and every building after, so no path cuts a hole through a wall built before it
@@ -40993,7 +40997,7 @@ const Voxel={
  viewCam(P,dt){if(this._carryMob){const m=this._carryMob.mesh,c=this.camera,f=new THREE.Vector3(0,-.55,-1.1).applyQuaternion(c.quaternion).add(c.position);m.position.copy(f);m.rotation.y=P.yaw+Math.PI;m.scale.setScalar((this._carryMob._sc||1)*.7)}if(IN.keys.has("f5")){if(!this._f5){this._f5=1;this.setView((this.viewMode()+1)%4)}}else this._f5=0;
   const v=this.viewMode(),me=this.meModel();if(!v){me.visible=false;if(this.hand&&this._hidH){this.hand.visible=true;this._hidH=0}if(this.renderer&&this.renderer.clippingPlanes.length)this.renderer.clippingPlanes=[];{const x=this.hud&&this.hud.querySelector(".x");if(x&&x.style.display)x.style.display=""}return}
   if(this.hand&&this.hand.visible){this.hand.visible=false;this._hidH=1}
-  const c=this.camera,h=c.position.clone();if(v===3){/* isometric: a fixed corner view from high above, the player in the middle */const D=17;c.position.set(h.x+D,h.y+D*1.3,h.z+D);c.lookAt(h.x,h.y-1,h.z);this.isoCut(P)}else this.isoCut(null);{const x=this.hud&&this.hud.querySelector(".x");if(x)x.style.display=v===3?"none":""}
+  const c=this.camera,h=c.position.clone();if(v===3){/* isometric: a fixed corner view from high above, the player in the middle */const D=Math.max(5,Math.min(24,this._izL??this.optGet().iz??10));c.position.set(h.x+D,h.y+D*1.3,h.z+D);c.lookAt(h.x,h.y-1,h.z);this.isoCut(P)}else this.isoCut(null);{const x=this.hud&&this.hud.querySelector(".x");if(x)x.style.display=v===3?"none":""}
   const fw=new THREE.Vector3(0,0,-1).applyEuler(c.rotation),dir=v===1?fw.clone().negate():fw.clone();let d=.3;while(v!==3&&d<4){const t=d+.2;if(this.solidAt(h.x+dir.x*t,h.y+dir.y*t,h.z+dir.z*t))break;d=t}
   if(v!==3)c.position.copy(h).addScaledVector(dir,d);if(v===2)c.rotation.set(-P.pitch,P.yaw+Math.PI,0);
   me.visible=true;me.position.set(P.x,P.y-1.62-(this._cr?.28:0),P.z);me.rotation.y=P.yaw+Math.PI;const L=me.userData,mv=Math.hypot(P.x-(L.lx??P.x),P.z-(L.lz??P.z));L.lx=P.x;L.lz=P.z;L.ph=(L.ph||0)+mv*4.2;const sw=Math.min(1,mv/(dt||.016)/4)*.75*Math.sin(L.ph);
@@ -41061,7 +41065,7 @@ const Voxel={
   this.isoStep(P);return{x:0,y:-Math.min(1,d/1.2+.35)}},
  /* walking into a block one high hops onto it, so the tapped or steered walk does not stall at every step */
  isoStep(P){if(!P.onGround)return;const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw),x=P.x+fx*.7,z=P.z+fz*.7,fy=P.y-1.62;if(this.solidAt(x,fy+.5,z)&&!this.solidAt(x,fy+1.5,z)&&!this.solidAt(x,fy+2.5,z)){P.vy=7.8;P.onGround=false}},
- dragLook(dx,dy){if(this._td)this._td.moved+=Math.abs(dx)+Math.abs(dy);if(!this.pl||this.menu)return;const k=.0055*this.optGet().sens;this.pl.yaw-=dx*k;this.pl.pitch=clamp(this.pl.pitch-dy*k,-1.5,1.5)},
+ dragLook(dx,dy){if(this._td)this._td.moved+=Math.abs(dx)+Math.abs(dy);if(!this.pl||this.menu)return;if(this.viewMode()===3){/* in the isometric view an up or down drag brings the camera nearer or further */const o=this.optGet();o.iz=Math.max(5,Math.min(24,(o.iz||10)+dy*.04));clearTimeout(this._izS);this._izS=setTimeout(()=>this.optSave(),400);return}const k=.0055*this.optGet().sens;this.pl.yaw-=dx*k;this.pl.pitch=clamp(this.pl.pitch-dy*k,-1.5,1.5)},
  /* a mined block falls out as a small item that spins and bobs on the ground (as in the real game); walking near picks it up, it flies to the player first */
  /* the realistic car of CyberDrift, borrowed for the village cars (Voxel had none of its own, and a village with a car stopped the world from starting) */
  rcar(color){try{return typeof Drift3D!=="undefined"&&Drift3D.rcar?Drift3D.rcar.call(this,color):null}catch(e){return null}},
@@ -41172,7 +41176,7 @@ const Voxel={
    if(hit&&hit.ent){if(!this._aLatch){this._aLatch=true;this.attack(hit.ent,hit.list)}}
    else if(hit&&hit.furn){this._fm=(this._fm||0)+dt;if(this._fm>.7){this._fm=0;const f=hit.furn,id=+Object.keys(this.FURN).find(k=>this.FURN[k]===f.type);this.delFurn(f);if(!this.creative)this.give(id,1);this.sfx("wood",1,.2)}}
    else if(hit&&hit.t!=null){const key=hit.x+","+hit.y+","+hit.z;if(this.mineAt!==key){this.mineAt=key;this.mineT=0}
-    const B=this.B[hit.t],need=B.tier||0,tier=this.pickTier();let time=B.h<0?Infinity:B.h*(need&&tier<need?5:1)/(tier&&need?[1,2,4,6,8,10,13,16][tier]:1)*.75;if(this.creative)time=.12;
+    const B=this.B[hit.t],need=B.tier||0,tier=this.pickTier();let time=B.h<0?Infinity:B.h*(need&&tier<need?5:1)/(tier&&need?[1,2,4,6,8,10,13,16][tier]:1)*.75;if(this.creative)time=.12;if(!this.creative&&(B.h<0||need&&tier<need))this._failT=.3;
     this.mineT+=dt;this._mf=time>0&&time<Infinity?this.mineT/time:0;this._digT=(this._digT||0)-dt;if(this._digT<=0&&time>.06){this._digT=.24;this.sfx(this.matOf(hit.t),.45,.09)}const st=Math.min(9,Math.floor(this.mineT/time*10));this.crackMesh.visible=time>.06;this.crackMesh.material=this.crack[st];this.crackMesh.position.set(hit.x+.5,hit.y+.5,hit.z+.5);
     if(this.mineT>=time){this.crackMesh.visible=false;this.mineAt=null;this.stat("mined");this.set(hit.x,hit.y,hit.z,0);if(B.door){const oy=B.door==="lo"?1:-1;if(this.B[this.get(hit.x,hit.y+oy,hit.z)]?.door)this.set(hit.x,hit.y+oy,hit.z,0)}if(B.store)this.spill(hit.x+","+hit.y+","+hit.z);if(B.way&&this.stores)delete this.stores["ws:"+(this.dim||"o")+":"+hit.x+","+hit.y+","+hit.z];if(B.quarry){const k=hit.x+","+hit.y+","+hit.z;this.spill("q:"+k);if(this.stores)delete this.stores["qs:"+k]}
      if(hit.t===24){this.tnts.push({x:hit.x,y:hit.y,z:hit.z,t:3})}
@@ -41304,8 +41308,8 @@ const Voxel={
   // the title's panorama looks out over the land from above the player (from the player's own eyes it was the inside of a block, flat brown)
   if(this._inTitle&&this.menu&&this._tp){this.camera.position.set(this._tp.x+.5,this._tp.y+(this.camera.aspect<1?9:3.2),this._tp.z+.5);this.camera.rotation.set(this.camera.aspect<1?-.42:-.12,P.yaw+(this._tpa=(this._tpa||0)+dt*.03),0)}else{{const sk=this._shake>0?(this._shake=Math.max(0,this._shake-dt*1.6)):0;this.camera.position.set(P.x+(Math.random()-.5)*sk*.35,P.y+bob-(this._cr?.28:0)+(Math.random()-.5)*sk*.3,P.z+(Math.random()-.5)*sk*.35)};this.camera.rotation.set(P.pitch,P.yaw,0);this.viewCam(P,dt)}
   const sw=Math.sin(Math.min(1,this.swing)*Math.PI),sw2=Math.sin(Math.sqrt(Math.min(1,this.swing))*Math.PI);this._bobT=(this._bobT||0)+dt*((IN.joyX||IN.joyY)?7:0);
-  /* the hand keeps to the lower right of any screen shape: upright screens are narrow, so it comes nearer and inward (it was off the edge there) */const cam=this.camera,hz=cam.aspect<1?.5:.62,hw=hz*Math.tan(cam.fov*Math.PI/360)*cam.aspect,hx=Math.min(.38,hw*.55),hy=-Math.min(.34,hz*Math.tan(cam.fov*Math.PI/360)*.56);
-  this.hand.scale.setScalar(cam.aspect<1?.72:1);this.hand.position.set(hx-sw2*.16+Math.sin(this._bobT)*.015,hy+bob*.5-sw*.1+Math.abs(Math.cos(this._bobT))*.012,-hz-sw*.06);{const cb=this._cbPose||0;if(this.blocking()&&sw<.05){this.hand.rotation.set(.15,.9,1.1);this.hand.position.x-=.14;this.hand.position.y+=.06}else if(cb===1)this.hand.rotation.set(-sw*.5,-sw2*.6,-sw*.7);else if(cb===2){this.hand.rotation.set(-sw*.25,sw2*.1,0);this.hand.position.z-=sw*.22}else this.hand.rotation.set(-sw*.9,sw2*.45,sw*.35)}
+  /* the hand keeps to the lower right of any screen shape: upright screens are narrow, so it comes nearer and inward (it was off the edge there) */const cam=this.camera,hz=cam.aspect<1?.5:.62,hw=hz*Math.tan(cam.fov*Math.PI/360)*cam.aspect,hx=Math.min(.31,hw*.45),hy=-Math.min(.3,hz*Math.tan(cam.fov*Math.PI/360)*.5);
+  this.hand.scale.setScalar(cam.aspect<1?.72:1);/* hitting what the tool cannot break, the hand jars back and shakes */this._failT=Math.max(0,(this._failT||0)-dt);const fj=this._failT>0?Math.sin(performance.now()*.09)*.025*this._failT/.3:0;this.hand.position.set(hx-sw2*.16+Math.sin(this._bobT)*.015+fj,hy+bob*.5-sw*.1+Math.abs(Math.cos(this._bobT))*.012-Math.abs(fj)*.6,-hz-sw*.06+Math.abs(fj)*2);{const cb=this._cbPose||0;if(this.blocking()&&sw<.05){this.hand.rotation.set(.15,.9,1.1);this.hand.position.x-=.14;this.hand.position.y+=.06}else if(cb===1)this.hand.rotation.set(-sw*.5,-sw2*.6,-sw*.7);else if(cb===2){this.hand.rotation.set(-sw*.25,sw2*.1,0);this.hand.position.z-=sw*.22}else this.hand.rotation.set(-sw*.9,sw2*.45,sw*.35)}
   this.ovT-=dt;if(this.ovT<=0){this.ovT=1;this.drawHud();this.checkGoals();$("hudText").textContent=this.creative?"Creative":""}
   this.saveT+=dt;if(this.saveT>20){this.saveT=0;this.save()}
   this.renderer.render(this.scene,this.camera)},
