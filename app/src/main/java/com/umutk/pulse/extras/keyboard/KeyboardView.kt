@@ -792,6 +792,13 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
                     }
                 }
             }
+            // a wide tablet keyboard with tools at its sides: one button folds both away (the keys take the whole width) and brings them back
+            val cfgT = androidx.compose.ui.platform.LocalConfiguration.current
+            val ctxT = LocalContext.current
+            if (cfgT.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE && cfgT.smallestScreenWidthDp >= 600 && cfgT.screenWidthDp >= 900 && !floatingKeyboard && (KeyboardPrefs.sideLeft != "none" || KeyboardPrefs.sideRight != "none")) {
+                val bothHidden = KeyboardPrefs.sideLeftHidden && KeyboardPrefs.sideRightHidden
+                FluentBarIcon(th, "fullscreen", on = bothHidden) { val h = !bothHidden; KeyboardPrefs.sideLeftHidden = h; KeyboardPrefs.sideRightHidden = h; KeyboardPrefs.save(ctxT) }
+            }
             // the three dots always sit at the right end, drawn in Fluent
             if (th.samsung || KeyboardPrefs.toolbarItems.split(',').contains("menu")) FluentBarIcon(th, "more", on = toolOn("menu", st)) { act.menu("menu") }
         } else if (st.inline.isNotEmpty() && !floatingKeyboard) {
@@ -852,10 +859,10 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
                 // does its text get smaller, down to two lines at the worst
                 fun plain(x: String) = x.isNotEmpty() && x[0] !in "\u0001\u0002\u0003" && !x.startsWith(EmojiData.EMOJI_PACK)
                 val barAll = with(dens) { barW.toDp().value }
-                // a wide bar (landscape, a tablet) shows more words after the three: about one per 100 dp past the first three, eight at most
+                // a wide bar shows more words after the three: four in all on a phone in landscape, eight on a tablet (about one per 100 dp)
                 val cfgB = androidx.compose.ui.platform.LocalConfiguration.current
                 val wideBar = cfgB.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE || cfgB.smallestScreenWidthDp >= 600
-                val extraN = if (!wideBar || st.plain || !KeyboardPrefs.suggestions || st.banAsk >= 0) 0 else minOf(st.more.size, 8, (barAll / 100f).toInt() - 3).coerceAtLeast(0)
+                val extraN = if (!wideBar || st.plain || !KeyboardPrefs.suggestions || st.banAsk >= 0) 0 else minOf(st.more.size, if (cfgB.smallestScreenWidthDp >= 600) 5 else 1, (barAll / 100f).toInt() - 3).coerceAtLeast(0)
                 val barDp = if (extraN > 0) barAll * 3f / (3 + extraN) else barAll
                 // an e-mail address goes on two lines (the name, then @ and the domain), so it never pushes the other words off the bar
                 fun mailOf(x: String) = x.length > 3 && '@' in x && ' ' !in x && x.indexOf('@') > 0

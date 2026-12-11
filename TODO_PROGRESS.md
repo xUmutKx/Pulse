@@ -44,7 +44,7 @@ Rule from the user: no build until the work is done. Then one build after VoxelC
 
 ## 4. Keyboard
 - [ ] Landscape/tablet layout; suggestion bar 4 on phones / 8 on tablets
-- [ ] Button to hide the side panels
+- [x] Button to hide the side panels
 - [ ] Floating keyboard: keys really press, WASD for games
 - [x] ° removes the space before it (28°), also with the number still open and several spaces
 - [ ] Landscape camera cut-out black and even on both sides
