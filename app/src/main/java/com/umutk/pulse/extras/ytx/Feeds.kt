@@ -228,7 +228,8 @@ class FeedState(
                         val seen = current.mapTo(HashSet()) { it.id }
                         val all = page.videos.filter { seen.add(it.id) && Taste.ok(it) && it.id !in skip }
                         // seen at an earlier time: left out, unless that would leave the page empty
-                        if (freshOnRefresh) all.filter { it.id !in shown }.ifEmpty { all } else all
+                        val pick = if (freshOnRefresh) all.filter { it.id !in shown }.ifEmpty { all } else all
+                        if (cacheKey == "home") FeedMix.diversify(pick, before = current, hot = FeedMix.hotChannels()) else pick
                     }
                     // the page goes on below the cards already there: the list keeps its rows (same keys), only the new ones are laid out
                     if (added.isNotEmpty()) videos = videos + added
@@ -264,7 +265,8 @@ class FeedState(
             val ex = extra.iterator()
             fresh.values.forEachIndexed { i, v -> out += v; if (i % 2 == 1 && ex.hasNext()) out += ex.next() }
             ex.forEachRemaining { out += it }
-            out
+            // spread out: the channel just watched gets one card, no channel more than two, no run of the same subject
+            if (cacheKey == "home") FeedMix.diversify(out, hot = FeedMix.hotChannels()) else out
         }
         if (mixed.isEmpty()) first else FeedPage(mixed, token)
     }
@@ -272,8 +274,15 @@ class FeedState(
     /** The related videos of the three last watched (in parallel; nothing when nothing was watched or the network fails). */
     private suspend fun relatedToWatched(): List<VideoItem> = kotlinx.coroutines.coroutineScope {
         if (cacheKey != "home") return@coroutineScope emptyList()
-        WatchedLog.all().take(3).map { v -> async { runCatching { YouTube.details(v.id).related.take(8) }.getOrDefault(emptyList()) } }
-            .flatMap { it.await() }.distinctBy { it.id }.shuffled()
+        // seeds from several different channels (the last ten watched, one per channel), and from each only what is NOT by that same channel:
+        // the related list of a video is mostly the same channel, and that filled the home with one channel after one video
+        val seeds = WatchedLog.all().take(10).distinctBy { it.channel.lowercase() }.take(4)
+        val lists = seeds.map { v -> async { runCatching { YouTube.details(v.id).related.filter { r -> !r.channel.equals(v.channel, true) }.shuffled().take(6) }.getOrDefault(emptyList()) } }
+            .map { it.await() }
+        // taken in turns from each seed, so the newest one does not lead the whole list
+        val out = ArrayList<VideoItem>(); val seen = HashSet<String>()
+        for (i in 0 until (lists.maxOfOrNull { it.size } ?: 0)) lists.forEach { l -> l.getOrNull(i)?.let { if (seen.add(it.id)) out += it } }
+        out
     }
 
     fun reset() {
