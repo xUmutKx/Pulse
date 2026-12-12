@@ -163,6 +163,11 @@ dependencies {
     implementation("org.tensorflow:tensorflow-lite:2.16.1") // the gallery search names what is in a picture (EfficientNet-Lite0, assets/photoai), on the phone; Apache 2.0
     implementation("org.maplibre.gl:android-sdk-opengl:13.8.0") // Maps (extras/maps): vector 3D map and saved areas, BSD-2; the OpenGL build (the default one needs Vulkan), about 4 MB in the APK
     implementation("com.google.zxing:core:3.5.3") // reads the QR code of an authenticator from a picture
+    // Punk Store (extras/punk, GPL-3.0, tools/port_punkstore.py): Google Play through Aurora's gplayapi (Apache-2.0, it needs its protobuf classes on the compile path),
+    // the APK sites read as HTML with jsoup (MIT)
+    implementation("com.gitlab.AuroraOSS:gplayapi:3.6.3")
+    implementation("com.google.protobuf:protobuf-javalite:4.34.1")
+    implementation("org.jsoup:jsoup:1.18.1")
     add("playImplementation", "com.google.mlkit:translate:17.0.3") // Circle to Search: translation on the phone with downloadable language packs
     add("playImplementation", "com.google.mlkit:language-id:17.0.6")
     add("playImplementation", "com.google.android.gms:play-services-mlkit-text-recognition:19.0.1") // reads the text of a photo on the phone (calculator, keyboard scan); the play build only

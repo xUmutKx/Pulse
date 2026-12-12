@@ -21,4 +21,6 @@ class IslandItem(
     val key: String? = null,
     /** A song's played and whole length, in ms (-1: unknown). */
     val pos: Long = -1L, val dur: Long = -1L,
+    /** A coloured light turns around the island's edge while this is in front (Pulse AI while it answers). */
+    val glow: Boolean = false,
 )

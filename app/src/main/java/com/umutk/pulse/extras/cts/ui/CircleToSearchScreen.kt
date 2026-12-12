@@ -1378,7 +1378,7 @@ fun CircleToSearchScreen(
             )
             if (emailRegex.matches(txt)) entities.add(SmartEntity.Email(txt, wordBounds, context.getString(R.string.cts_entity_type_email)))
             else if (upiRegex.matches(txt)) entities.add(SmartEntity.Upi(txt, wordBounds, context.getString(R.string.cts_entity_type_upi)))
-            else if (urlRegex.matches(txt) && !ctsLooksLikeFileName(txt)) entities.add(SmartEntity.Url(txt, wordBounds, context.getString(R.string.cts_entity_type_link)))
+            else if (urlRegex.matches(txt) && !ctsLooksLikeFileName(txt)) entities.add(ctsUrlEntity(txt, wordBounds, context.getString(R.string.cts_entity_type_link), screen = uploadedImage == null))
         }
         detectedEntities = entities
     }
@@ -3458,6 +3458,45 @@ fun CircleToSearchScreen(
             }
 
             // 5. Bottom Bar — Material 3 Expressive two-row card
+            // the bar can be pulled up or down so the words under it can be picked: it glides on with the finger's speed and settles at
+            // the bottom, the middle or the top; where it settled is kept for the next time
+            val barPrefs = remember { context.getSharedPreferences("cts_bar", android.content.Context.MODE_PRIVATE) }
+            val barScreenH = with(density) { androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp.toPx() }
+            val barTopGap = with(density) { 56.dp.toPx() }
+            var barH by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+            val barRange = (barScreenH - barH - barTopGap).coerceAtLeast(0f)
+            val barStops = remember(barRange) { listOf(0f, -barRange / 2f, -barRange) }
+            val barY = remember { androidx.compose.animation.core.Animatable(0f) }
+            LaunchedEffect(barRange) {
+                if (barH > 0 && !barY.isRunning) barY.snapTo(barStops[barPrefs.getInt("stop", 0).coerceIn(0, 2)])
+            }
+            val barDrag = Modifier
+                .offset { androidx.compose.ui.unit.IntOffset(0, barY.value.toInt()) }
+                .onSizeChanged { barH = it.height }
+                .pointerInput(barRange) {
+                    val vt = androidx.compose.ui.input.pointer.util.VelocityTracker()
+                    detectVerticalDragGestures(
+                        onDragStart = { vt.resetTracking() },
+                        onVerticalDrag = { ch, dy ->
+                            vt.addPosition(ch.uptimeMillis, ch.position)
+                            ch.consume()
+                            scope.launch { barY.snapTo((barY.value + dy).coerceIn(-barRange, 0f)) }
+                        },
+                        onDragEnd = {
+                            val v = vt.calculateVelocity().y
+                            val aim = barY.value + v * 0.2f
+                            val i = barStops.indices.minByOrNull { kotlin.math.abs(barStops[it] - aim) } ?: 0
+                            barPrefs.edit().putInt("stop", i).apply()
+                            scope.launch {
+                                barY.animateTo(barStops[i], androidx.compose.animation.core.spring(dampingRatio = 0.78f, stiffness = 260f), initialVelocity = v)
+                            }
+                        },
+                        onDragCancel = {
+                            val i = barStops.indices.minByOrNull { kotlin.math.abs(barStops[it] - barY.value) } ?: 0
+                            scope.launch { barY.animateTo(barStops[i]) }
+                        }
+                    )
+                }
             androidx.compose.animation.AnimatedVisibility(
                 visible = isUIVisible && !isEntityExtractMode && !isTranslatorMode && !wordSelected,
                 enter = slideInVertically(
@@ -3476,6 +3515,7 @@ fun CircleToSearchScreen(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
+                        .then(barDrag)
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp, vertical = 16.dp),
                     shape = RoundedCornerShape(28.dp),
@@ -3780,7 +3820,7 @@ fun CircleToSearchScreen(
                                             )
                                             if (emailRegex.matches(txt)) entities.add(SmartEntity.Email(txt, wordBounds, context.getString(R.string.cts_entity_type_email)))
                                             else if (upiRegex.matches(txt)) entities.add(SmartEntity.Upi(txt, wordBounds, context.getString(R.string.cts_entity_type_upi)))
-                                            else if (urlRegex.matches(txt) && !ctsLooksLikeFileName(txt)) entities.add(SmartEntity.Url(txt, wordBounds, context.getString(R.string.cts_entity_type_link)))
+                                            else if (urlRegex.matches(txt) && !ctsLooksLikeFileName(txt)) entities.add(ctsUrlEntity(txt, wordBounds, context.getString(R.string.cts_entity_type_link), screen = uploadedImage == null))
                                         }
                                         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                                             isExtractingEntities = false
@@ -4154,7 +4194,7 @@ fun CircleToSearchScreen(
                                     clipboard.setPrimaryClip(clip)
 
                                     val intent = when(entity) {
-                                        is SmartEntity.Url -> android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(if (!entity.text.startsWith("http")) "http://${entity.text}" else entity.text))
+                                        is SmartEntity.Url -> android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(if (entity.cut) (com.umutk.pulse.extras.cts.CtsScreenLinks.complete(entity.text + "…") ?: ("https://www.google.com/search?q=" + android.net.Uri.encode(entity.text))) else if (!entity.text.startsWith("http")) "http://${entity.text}" else entity.text))
                                         is SmartEntity.Email -> android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:${entity.text}"))
                                         is SmartEntity.Phone -> android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:${entity.text}"))
                                         is SmartEntity.Upi -> android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("upi://pay?pa=${entity.text}"))
@@ -4177,7 +4217,7 @@ fun CircleToSearchScreen(
                             .clickable {
                                 try {
                                     val intent = when(entity) {
-                                        is SmartEntity.Url -> android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(if (!entity.text.startsWith("http")) "http://${entity.text}" else entity.text))
+                                        is SmartEntity.Url -> android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(if (entity.cut) (com.umutk.pulse.extras.cts.CtsScreenLinks.complete(entity.text + "…") ?: ("https://www.google.com/search?q=" + android.net.Uri.encode(entity.text))) else if (!entity.text.startsWith("http")) "http://${entity.text}" else entity.text))
                                         is SmartEntity.Email -> android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:${entity.text}"))
                                         is SmartEntity.Phone -> android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:${entity.text}"))
                                         is SmartEntity.Upi -> android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("upi://pay?pa=${entity.text}"))
@@ -4195,7 +4235,7 @@ fun CircleToSearchScreen(
                         border = androidx.compose.foundation.BorderStroke(1.dp, entity.sourceColor.copy(alpha = 0.3f))
                     ) {
                         Text(
-                            text = entity.text,
+                            text = if (entity is SmartEntity.Url && entity.cut) com.umutk.pulse.tr("Cut off: ", "Eksik: ") + entity.text + "…" else entity.text,
                             style = MaterialTheme.typography.labelSmall.copy(
                                 color = Color.White,
                                 fontWeight = FontWeight.Bold
@@ -5014,4 +5054,13 @@ internal fun ctsLooksPhone(line: String, range: IntRange, cand: String): Boolean
 }
 
 /** A link in recognised text: with its scheme or "www.", or a host ending in a real top-level domain (ASCII), so "57.Aşağıdaki" or "3.5" is no link. */
+/** A link chip: an address the app cut ("…") is read back whole from the screen behind; when it can't be, the chip says it is cut and searches it. */
+internal fun ctsUrlEntity(txt: String, bounds: android.graphics.RectF, type: String, screen: Boolean = true): SmartEntity.Url {
+    // an opened photo is not the screen behind, so its addresses are never filled in from the screen
+    val whole = if (screen) com.umutk.pulse.extras.cts.CtsScreenLinks.complete(txt) else null
+    if (whole != null) return SmartEntity.Url(whole, bounds, type)
+    if (com.umutk.pulse.extras.cts.CtsScreenLinks.isCut(txt)) return SmartEntity.Url(txt.trim().trimEnd('.', '…'), bounds, type, cut = true)
+    return SmartEntity.Url(txt, bounds, type)
+}
+
 internal val CTS_URL_RE = Regex("""(?i)\b(?:https?://|www\.)[^\s]+|\b(?=[a-z0-9-]*[a-z])[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*\.(?:com|net|org|edu|gov|co|io|me|tr|de|uk|app|dev|info|tv|ai)(?:\.(?:tr|uk|de|jp|au|br|in))?(?![a-z0-9-])(?:/[^\s]*)?""")

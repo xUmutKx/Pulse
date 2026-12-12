@@ -28,6 +28,21 @@
         <service android:name="com.umutk.pulse.applock.LockService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.blackout.AppWatch" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.keyboard.AccessKeyboardService" tools:node="remove" />
+        <!-- Punk Store installs APK files: not in this build -->
+        <activity android:name="com.umutk.pulse.extras.punk.PunkActivity" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.PunkLauncher" tools:node="remove" />
+        <activity android:name="com.umutk.pulse.extras.punk.CrashReportActivity" tools:node="remove" />
+        <provider android:name="com.umutk.pulse.extras.punk.PunkFileProvider" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.punk.DownloadService" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.punk.UpdateJobService" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.punk.InstallReceiver" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.punk.DlActionReceiver" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.punk.UpdatesWidget" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.punk.UpdatesMaterialWidget" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.punk.DownloadsWidget" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.punk.DownloadsMaterialWidget" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.punk.ReposWidget" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.punk.ReposMaterialWidget" tools:node="remove" />
         <activity android:name="com.umutk.pulse.ArtCraftActivity" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.ArtCraftLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassArtCraftLauncher" tools:node="remove" />

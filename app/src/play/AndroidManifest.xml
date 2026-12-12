@@ -13,6 +13,21 @@
     <uses-permission android:name="android.permission.READ_CALL_LOG" tools:node="remove" />
     <application>
         <!-- ArtCraft downloads and installs APK files of another project: not in the Play build -->
+        <!-- Punk Store installs APK files: not in this build -->
+        <activity android:name="com.umutk.pulse.extras.punk.PunkActivity" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.PunkLauncher" tools:node="remove" />
+        <activity android:name="com.umutk.pulse.extras.punk.CrashReportActivity" tools:node="remove" />
+        <provider android:name="com.umutk.pulse.extras.punk.PunkFileProvider" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.punk.DownloadService" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.punk.UpdateJobService" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.punk.InstallReceiver" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.punk.DlActionReceiver" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.punk.UpdatesWidget" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.punk.UpdatesMaterialWidget" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.punk.DownloadsWidget" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.punk.DownloadsMaterialWidget" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.punk.ReposWidget" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.punk.ReposMaterialWidget" tools:node="remove" />
         <activity android:name="com.umutk.pulse.ArtCraftActivity" tools:node="remove" />
         <!-- every launcher icon of ArtCraft goes with it: an alias whose activity is gone breaks the whole package ("can't install" on every phone) -->
         <activity-alias android:name="com.umutk.pulse.ArtCraftLauncher" tools:node="remove" />

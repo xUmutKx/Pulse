@@ -1,0 +1,19 @@
+name: App pages
+# Refreshes the page repository of every standalone app (github.com/xUmutKx/Pulse-<App>, private, no code): README, screenshots
+# and a release with the newest APK of the app found in Pulse's releases. A Pulse release does the same for the apps it built.
+# Needs the APPS_TOKEN secret (a token that can create and write to xUmutKx's repositories).
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Publish the app pages
+        env:
+          APPS_TOKEN: ${{ secrets.APPS_TOKEN }}
+        run: |
+          if [ -z "$APPS_TOKEN" ]; then echo "::error::APPS_TOKEN is not set"; exit 1; fi
+          GH_TOKEN="$APPS_TOKEN" bash scripts/publish_standalone.sh - --pages
