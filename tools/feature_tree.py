@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Puts the feature list into the feature map page.
 
-docs/features/features.json is the list: {"t": title, "d": detail, "c": [children], "k": section key}.
+docs/features/features.json is the list: {"t": title, "d": detail, "c": [children], "k": section key, "i": icon,
+"g": a picture under docs/}.
 Edit it, then run `python3 -I tools/feature_tree.py` from the repository root; the data is written
 inside docs/features/index.html so the page works as one file, with no server, and the still
 picture of the map that the README shows is drawn again as docs/features/preview.svg.
@@ -77,14 +78,14 @@ def preview(data):
             out.append(f'<path d="M{sec_x+214} {y0 + len(kids)*ROW/2:.1f} C{sec_x+250} {y0 + len(kids)*ROW/2:.1f} '
                        f'{sub_x-40} {cy:.1f} {sub_x-12} {cy:.1f}" fill="none" stroke="{col}" stroke-opacity=".45" stroke-width="1.4"/>')
             out.append(f'<circle cx="{sub_x-6}" cy="{cy:.1f}" r="3.2" fill="{col}"/>')
-            out.append(f'<text x="{sub_x+6}" y="{cy+5:.1f}" fill="#fff" fill-opacity=".9" font-size="15">{escape(short(k["t"]))}</text>')
+            out.append(f'<text x="{sub_x+6}" y="{cy+5:.1f}" fill="#fff" fill-opacity=".9" font-size="15">{escape((k.get("i", "") + "  " if k.get("i") else "") + short(k["t"]))}</text>')
             out.append(f'<text x="{W-30}" y="{cy+5:.1f}" fill="{col}" font-size="13" text-anchor="end">{leaves(k)}</text>')
             y += ROW
         cy = y0 + len(kids) * ROW / 2
         marks.append(cy)
         out.append(f'<rect x="{sec_x}" y="{cy-16:.1f}" width="214" height="32" rx="16" fill="{col}" fill-opacity=".16" stroke="{col}" stroke-opacity=".8"/>')
-        out.append(f'<circle cx="{sec_x+18}" cy="{cy:.1f}" r="4.5" fill="{col}"/>')
-        out.append(f'<text x="{sec_x+32}" y="{cy+5.5:.1f}" fill="#fff" font-size="16" font-weight="600">{escape(s["t"])}</text>')
+        out.append(f'<circle cx="{sec_x+14}" cy="{cy:.1f}" r="3.5" fill="{col}"/>')
+        out.append(f'<text x="{sec_x+26}" y="{cy+5.5:.1f}" fill="#fff" font-size="16" font-weight="600">{escape((s.get("i", "") + " " if s.get("i") else "") + s["t"])}</text>')
         out.append(f'<text x="{sec_x+200}" y="{cy+5:.1f}" fill="#fff" fill-opacity=".6" font-size="13" text-anchor="end">{leaves(s)}</text>')
         y += GAP
     y -= GAP

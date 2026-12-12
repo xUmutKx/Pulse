@@ -14,206 +14,206 @@
 <path d="M38 123.0 H70" stroke="#fff" stroke-opacity=".3" stroke-width="1.4"/>
 <path d="M38 123.0 V1272.0" stroke="#fff" stroke-opacity=".3" stroke-width="1.4"/>
 <text x="30" y="48" fill="#fff" font-size="24" font-weight="700" letter-spacing="6">PULSE</text>
-<text x="146" y="48" fill="#fff" fill-opacity=".55" font-size="15" letter-spacing="2">297 FEATURES · THE MAP</text>
+<text x="146" y="48" fill="#fff" fill-opacity=".55" font-size="15" letter-spacing="2">300 FEATURES · THE MAP</text>
 <path d="M284 123.0 C320 123.0 290 109.5 318 109.5" fill="none" stroke="#ff5ea8" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="109.5" r="3.2" fill="#ff5ea8"/>
-<text x="336" y="114.5" fill="#fff" fill-opacity=".9" font-size="15">The looks</text>
+<text x="336" y="114.5" fill="#fff" fill-opacity=".9" font-size="15">🪟  The looks</text>
 <text x="730" y="114.5" fill="#ff5ea8" font-size="13" text-anchor="end">13</text>
 <path d="M284 123.0 C320 123.0 290 136.5 318 136.5" fill="none" stroke="#ff5ea8" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="136.5" r="3.2" fill="#ff5ea8"/>
-<text x="336" y="141.5" fill="#fff" fill-opacity=".9" font-size="15">Palette</text>
+<text x="336" y="141.5" fill="#fff" fill-opacity=".9" font-size="15">🎨  Palette</text>
 <text x="730" y="141.5" fill="#ff5ea8" font-size="13" text-anchor="end">3</text>
 <rect x="70" y="107.0" width="214" height="32" rx="16" fill="#ff5ea8" fill-opacity=".16" stroke="#ff5ea8" stroke-opacity=".8"/>
-<circle cx="88" cy="123.0" r="4.5" fill="#ff5ea8"/>
-<text x="102" y="128.5" fill="#fff" font-size="16" font-weight="600">Looks</text>
+<circle cx="84" cy="123.0" r="3.5" fill="#ff5ea8"/>
+<text x="96" y="128.5" fill="#fff" font-size="16" font-weight="600">🎨 Looks</text>
 <text x="270" y="128.0" fill="#fff" fill-opacity=".6" font-size="13" text-anchor="end">16</text>
 <path d="M284 202.5 C320 202.5 290 175.5 318 175.5" fill="none" stroke="#4da3ff" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="175.5" r="3.2" fill="#4da3ff"/>
-<text x="336" y="180.5" fill="#fff" fill-opacity=".9" font-size="15">Files and documents</text>
-<text x="730" y="180.5" fill="#4da3ff" font-size="13" text-anchor="end">36</text>
+<text x="336" y="180.5" fill="#fff" fill-opacity=".9" font-size="15">📁  Files and documents</text>
+<text x="730" y="180.5" fill="#4da3ff" font-size="13" text-anchor="end">37</text>
 <path d="M284 202.5 C320 202.5 290 202.5 318 202.5" fill="none" stroke="#4da3ff" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="202.5" r="3.2" fill="#4da3ff"/>
-<text x="336" y="207.5" fill="#fff" fill-opacity=".9" font-size="15">Media</text>
-<text x="730" y="207.5" fill="#4da3ff" font-size="13" text-anchor="end">58</text>
+<text x="336" y="207.5" fill="#fff" fill-opacity=".9" font-size="15">🎧  Media</text>
+<text x="730" y="207.5" fill="#4da3ff" font-size="13" text-anchor="end">59</text>
 <path d="M284 202.5 C320 202.5 290 229.5 318 229.5" fill="none" stroke="#4da3ff" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="229.5" r="3.2" fill="#4da3ff"/>
-<text x="336" y="234.5" fill="#fff" fill-opacity=".9" font-size="15">Everyday</text>
+<text x="336" y="234.5" fill="#fff" fill-opacity=".9" font-size="15">☀️  Everyday</text>
 <text x="730" y="234.5" fill="#4da3ff" font-size="13" text-anchor="end">42</text>
 <rect x="70" y="186.5" width="214" height="32" rx="16" fill="#4da3ff" fill-opacity=".16" stroke="#4da3ff" stroke-opacity=".8"/>
-<circle cx="88" cy="202.5" r="4.5" fill="#4da3ff"/>
-<text x="102" y="208.0" fill="#fff" font-size="16" font-weight="600">Apps</text>
-<text x="270" y="207.5" fill="#fff" fill-opacity=".6" font-size="13" text-anchor="end">136</text>
+<circle cx="84" cy="202.5" r="3.5" fill="#4da3ff"/>
+<text x="96" y="208.0" fill="#fff" font-size="16" font-weight="600">📱 Apps</text>
+<text x="270" y="207.5" fill="#fff" fill-opacity=".6" font-size="13" text-anchor="end">138</text>
 <path d="M284 295.5 C320 295.5 290 268.5 318 268.5" fill="none" stroke="#8b7bff" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="268.5" r="3.2" fill="#8b7bff"/>
-<text x="336" y="273.5" fill="#fff" fill-opacity=".9" font-size="15">Windows desktop launcher</text>
+<text x="336" y="273.5" fill="#fff" fill-opacity=".9" font-size="15">🖥️  Windows desktop launcher</text>
 <text x="730" y="273.5" fill="#8b7bff" font-size="13" text-anchor="end">13</text>
 <path d="M284 295.5 C320 295.5 290 295.5 318 295.5" fill="none" stroke="#8b7bff" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="295.5" r="3.2" fill="#8b7bff"/>
-<text x="336" y="300.5" fill="#fff" fill-opacity=".9" font-size="15">Supernova</text>
+<text x="336" y="300.5" fill="#fff" fill-opacity=".9" font-size="15">🚀  Supernova</text>
 <text x="730" y="300.5" fill="#8b7bff" font-size="13" text-anchor="end">8</text>
 <path d="M284 295.5 C320 295.5 290 322.5 318 322.5" fill="none" stroke="#8b7bff" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="322.5" r="3.2" fill="#8b7bff"/>
-<text x="336" y="327.5" fill="#fff" fill-opacity=".9" font-size="15">Lock screen, edge panel and…</text>
+<text x="336" y="327.5" fill="#fff" fill-opacity=".9" font-size="15">🔒  Lock screen, edge panel and…</text>
 <text x="730" y="327.5" fill="#8b7bff" font-size="13" text-anchor="end">3</text>
 <rect x="70" y="279.5" width="214" height="32" rx="16" fill="#8b7bff" fill-opacity=".16" stroke="#8b7bff" stroke-opacity=".8"/>
-<circle cx="88" cy="295.5" r="4.5" fill="#8b7bff"/>
-<text x="102" y="301.0" fill="#fff" font-size="16" font-weight="600">Launcher</text>
+<circle cx="84" cy="295.5" r="3.5" fill="#8b7bff"/>
+<text x="96" y="301.0" fill="#fff" font-size="16" font-weight="600">🖥️ Launcher</text>
 <text x="270" y="300.5" fill="#fff" fill-opacity=".6" font-size="13" text-anchor="end">24</text>
 <path d="M284 442.5 C320 442.5 290 361.5 318 361.5" fill="none" stroke="#ffb020" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="361.5" r="3.2" fill="#ffb020"/>
-<text x="336" y="366.5" fill="#fff" fill-opacity=".9" font-size="15">Measure</text>
+<text x="336" y="366.5" fill="#fff" fill-opacity=".9" font-size="15">📏  Measure</text>
 <text x="730" y="366.5" fill="#ffb020" font-size="13" text-anchor="end">3</text>
 <path d="M284 442.5 C320 442.5 290 388.5 318 388.5" fill="none" stroke="#ffb020" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="388.5" r="3.2" fill="#ffb020"/>
-<text x="336" y="393.5" fill="#fff" fill-opacity=".9" font-size="15">Sky and Earth</text>
+<text x="336" y="393.5" fill="#fff" fill-opacity=".9" font-size="15">🌍  Sky and Earth</text>
 <text x="730" y="393.5" fill="#ffb020" font-size="13" text-anchor="end">3</text>
 <path d="M284 442.5 C320 442.5 290 415.5 318 415.5" fill="none" stroke="#ffb020" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="415.5" r="3.2" fill="#ffb020"/>
-<text x="336" y="420.5" fill="#fff" fill-opacity=".9" font-size="15">Phone and screen</text>
+<text x="336" y="420.5" fill="#fff" fill-opacity=".9" font-size="15">📲  Phone and screen</text>
 <text x="730" y="420.5" fill="#ffb020" font-size="13" text-anchor="end">5</text>
 <path d="M284 442.5 C320 442.5 290 442.5 318 442.5" fill="none" stroke="#ffb020" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="442.5" r="3.2" fill="#ffb020"/>
-<text x="336" y="447.5" fill="#fff" fill-opacity=".9" font-size="15">Time and helpers</text>
+<text x="336" y="447.5" fill="#fff" fill-opacity=".9" font-size="15">⏱️  Time and helpers</text>
 <text x="730" y="447.5" fill="#ffb020" font-size="13" text-anchor="end">6</text>
 <path d="M284 442.5 C320 442.5 290 469.5 318 469.5" fill="none" stroke="#ffb020" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="469.5" r="3.2" fill="#ffb020"/>
-<text x="336" y="474.5" fill="#fff" fill-opacity=".9" font-size="15">Fun</text>
+<text x="336" y="474.5" fill="#fff" fill-opacity=".9" font-size="15">🎲  Fun</text>
 <text x="730" y="474.5" fill="#ffb020" font-size="13" text-anchor="end">1</text>
 <path d="M284 442.5 C320 442.5 290 496.5 318 496.5" fill="none" stroke="#ffb020" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="496.5" r="3.2" fill="#ffb020"/>
-<text x="336" y="501.5" fill="#fff" fill-opacity=".9" font-size="15">Photo tools</text>
+<text x="336" y="501.5" fill="#fff" fill-opacity=".9" font-size="15">🖼️  Photo tools</text>
 <text x="730" y="501.5" fill="#ffb020" font-size="13" text-anchor="end">1</text>
 <path d="M284 442.5 C320 442.5 290 523.5 318 523.5" fill="none" stroke="#ffb020" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="523.5" r="3.2" fill="#ffb020"/>
-<text x="336" y="528.5" fill="#fff" fill-opacity=".9" font-size="15">Quick Settings tiles</text>
+<text x="336" y="528.5" fill="#fff" fill-opacity=".9" font-size="15">🔲  Quick Settings tiles</text>
 <text x="730" y="528.5" fill="#ffb020" font-size="13" text-anchor="end">1</text>
 <rect x="70" y="426.5" width="214" height="32" rx="16" fill="#ffb020" fill-opacity=".16" stroke="#ffb020" stroke-opacity=".8"/>
-<circle cx="88" cy="442.5" r="4.5" fill="#ffb020"/>
-<text x="102" y="448.0" fill="#fff" font-size="16" font-weight="600">Toolkit</text>
+<circle cx="84" cy="442.5" r="3.5" fill="#ffb020"/>
+<text x="96" y="448.0" fill="#fff" font-size="16" font-weight="600">🧰 Toolkit</text>
 <text x="270" y="447.5" fill="#fff" fill-opacity=".6" font-size="13" text-anchor="end">20</text>
 <path d="M284 684.0 C320 684.0 290 562.5 318 562.5" fill="none" stroke="#22d3ee" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="562.5" r="3.2" fill="#22d3ee"/>
-<text x="336" y="567.5" fill="#fff" fill-opacity=".9" font-size="15">Circle to Search</text>
+<text x="336" y="567.5" fill="#fff" fill-opacity=".9" font-size="15">🔍  Circle to Search</text>
 <text x="730" y="567.5" fill="#22d3ee" font-size="13" text-anchor="end">9</text>
 <path d="M284 684.0 C320 684.0 290 589.5 318 589.5" fill="none" stroke="#22d3ee" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="589.5" r="3.2" fill="#22d3ee"/>
-<text x="336" y="594.5" fill="#fff" fill-opacity=".9" font-size="15">Pulse Island</text>
+<text x="336" y="594.5" fill="#fff" fill-opacity=".9" font-size="15">🏝️  Pulse Island</text>
 <text x="730" y="594.5" fill="#22d3ee" font-size="13" text-anchor="end">3</text>
 <path d="M284 684.0 C320 684.0 290 616.5 318 616.5" fill="none" stroke="#22d3ee" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="616.5" r="3.2" fill="#22d3ee"/>
-<text x="336" y="621.5" fill="#fff" fill-opacity=".9" font-size="15">Screen cover and StandBy</text>
+<text x="336" y="621.5" fill="#fff" fill-opacity=".9" font-size="15">🌙  Screen cover and StandBy</text>
 <text x="730" y="621.5" fill="#22d3ee" font-size="13" text-anchor="end">3</text>
 <path d="M284 684.0 C320 684.0 290 643.5 318 643.5" fill="none" stroke="#22d3ee" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="643.5" r="3.2" fill="#22d3ee"/>
-<text x="336" y="648.5" fill="#fff" fill-opacity=".9" font-size="15">BlackOut</text>
+<text x="336" y="648.5" fill="#fff" fill-opacity=".9" font-size="15">⬛  BlackOut</text>
 <text x="730" y="648.5" fill="#22d3ee" font-size="13" text-anchor="end">1</text>
 <path d="M284 684.0 C320 684.0 290 670.5 318 670.5" fill="none" stroke="#22d3ee" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="670.5" r="3.2" fill="#22d3ee"/>
-<text x="336" y="675.5" fill="#fff" fill-opacity=".9" font-size="15">App lock, Vault and…</text>
+<text x="336" y="675.5" fill="#fff" fill-opacity=".9" font-size="15">🔐  App lock, Vault and…</text>
 <text x="730" y="675.5" fill="#22d3ee" font-size="13" text-anchor="end">3</text>
 <path d="M284 684.0 C320 684.0 290 697.5 318 697.5" fill="none" stroke="#22d3ee" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="697.5" r="3.2" fill="#22d3ee"/>
-<text x="336" y="702.5" fill="#fff" fill-opacity=".9" font-size="15">Device manager</text>
+<text x="336" y="702.5" fill="#fff" fill-opacity=".9" font-size="15">🎧  Device manager</text>
 <text x="730" y="702.5" fill="#22d3ee" font-size="13" text-anchor="end">4</text>
 <path d="M284 684.0 C320 684.0 290 724.5 318 724.5" fill="none" stroke="#22d3ee" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="724.5" r="3.2" fill="#22d3ee"/>
-<text x="336" y="729.5" fill="#fff" fill-opacity=".9" font-size="15">Pulse Watch</text>
+<text x="336" y="729.5" fill="#fff" fill-opacity=".9" font-size="15">⌚  Pulse Watch</text>
 <text x="730" y="729.5" fill="#22d3ee" font-size="13" text-anchor="end">4</text>
 <path d="M284 684.0 C320 684.0 290 751.5 318 751.5" fill="none" stroke="#22d3ee" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="751.5" r="3.2" fill="#22d3ee"/>
-<text x="336" y="756.5" fill="#fff" fill-opacity=".9" font-size="15">NetLab and speed test</text>
+<text x="336" y="756.5" fill="#fff" fill-opacity=".9" font-size="15">📡  NetLab and speed test</text>
 <text x="730" y="756.5" fill="#22d3ee" font-size="13" text-anchor="end">4</text>
 <path d="M284 684.0 C320 684.0 290 778.5 318 778.5" fill="none" stroke="#22d3ee" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="778.5" r="3.2" fill="#22d3ee"/>
-<text x="336" y="783.5" fill="#fff" fill-opacity=".9" font-size="15">Good Lock, SetEdit and system…</text>
+<text x="336" y="783.5" fill="#fff" fill-opacity=".9" font-size="15">🛠️  Good Lock, SetEdit and system…</text>
 <text x="730" y="783.5" fill="#22d3ee" font-size="13" text-anchor="end">3</text>
 <path d="M284 684.0 C320 684.0 290 805.5 318 805.5" fill="none" stroke="#22d3ee" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="805.5" r="3.2" fill="#22d3ee"/>
-<text x="336" y="810.5" fill="#fff" fill-opacity=".9" font-size="15">More extras</text>
+<text x="336" y="810.5" fill="#fff" fill-opacity=".9" font-size="15">➕  More extras</text>
 <text x="730" y="810.5" fill="#22d3ee" font-size="13" text-anchor="end">5</text>
 <rect x="70" y="668.0" width="214" height="32" rx="16" fill="#22d3ee" fill-opacity=".16" stroke="#22d3ee" stroke-opacity=".8"/>
-<circle cx="88" cy="684.0" r="4.5" fill="#22d3ee"/>
-<text x="102" y="689.5" fill="#fff" font-size="16" font-weight="600">Extras</text>
+<circle cx="84" cy="684.0" r="3.5" fill="#22d3ee"/>
+<text x="96" y="689.5" fill="#fff" font-size="16" font-weight="600">✨ Extras</text>
 <text x="270" y="689.0" fill="#fff" fill-opacity=".6" font-size="13" text-anchor="end">39</text>
 <path d="M284 871.5 C320 871.5 290 844.5 318 844.5" fill="none" stroke="#34d399" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="844.5" r="3.2" fill="#34d399"/>
-<text x="336" y="849.5" fill="#fff" fill-opacity=".9" font-size="15">Game Hub</text>
+<text x="336" y="849.5" fill="#fff" fill-opacity=".9" font-size="15">🕹️  Game Hub</text>
 <text x="730" y="849.5" fill="#34d399" font-size="13" text-anchor="end">7</text>
 <path d="M284 871.5 C320 871.5 290 871.5 318 871.5" fill="none" stroke="#34d399" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="871.5" r="3.2" fill="#34d399"/>
-<text x="336" y="876.5" fill="#fff" fill-opacity=".9" font-size="15">The big games</text>
-<text x="730" y="876.5" fill="#34d399" font-size="13" text-anchor="end">5</text>
+<text x="336" y="876.5" fill="#fff" fill-opacity=".9" font-size="15">🏆  The big games</text>
+<text x="730" y="876.5" fill="#34d399" font-size="13" text-anchor="end">6</text>
 <path d="M284 871.5 C320 871.5 290 898.5 318 898.5" fill="none" stroke="#34d399" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="898.5" r="3.2" fill="#34d399"/>
-<text x="336" y="903.5" fill="#fff" fill-opacity=".9" font-size="15">Mini games</text>
+<text x="336" y="903.5" fill="#fff" fill-opacity=".9" font-size="15">👾  Mini games</text>
 <text x="730" y="903.5" fill="#34d399" font-size="13" text-anchor="end">6</text>
 <rect x="70" y="855.5" width="214" height="32" rx="16" fill="#34d399" fill-opacity=".16" stroke="#34d399" stroke-opacity=".8"/>
-<circle cx="88" cy="871.5" r="4.5" fill="#34d399"/>
-<text x="102" y="877.0" fill="#fff" font-size="16" font-weight="600">Games</text>
-<text x="270" y="876.5" fill="#fff" fill-opacity=".6" font-size="13" text-anchor="end">18</text>
+<circle cx="84" cy="871.5" r="3.5" fill="#34d399"/>
+<text x="96" y="877.0" fill="#fff" font-size="16" font-weight="600">🎮 Games</text>
+<text x="270" y="876.5" fill="#fff" fill-opacity=".6" font-size="13" text-anchor="end">19</text>
 <path d="M284 1005.0 C320 1005.0 290 937.5 318 937.5" fill="none" stroke="#ff7a2f" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="937.5" r="3.2" fill="#ff7a2f"/>
-<text x="336" y="942.5" fill="#fff" fill-opacity=".9" font-size="15">Task manager</text>
+<text x="336" y="942.5" fill="#fff" fill-opacity=".9" font-size="15">📊  Task manager</text>
 <text x="730" y="942.5" fill="#ff7a2f" font-size="13" text-anchor="end">4</text>
 <path d="M284 1005.0 C320 1005.0 290 964.5 318 964.5" fill="none" stroke="#ff7a2f" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="964.5" r="3.2" fill="#ff7a2f"/>
-<text x="336" y="969.5" fill="#fff" fill-opacity=".9" font-size="15">Device and battery</text>
+<text x="336" y="969.5" fill="#fff" fill-opacity=".9" font-size="15">🔋  Device and battery</text>
 <text x="730" y="969.5" fill="#ff7a2f" font-size="13" text-anchor="end">5</text>
 <path d="M284 1005.0 C320 1005.0 290 991.5 318 991.5" fill="none" stroke="#ff7a2f" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="991.5" r="3.2" fill="#ff7a2f"/>
-<text x="336" y="996.5" fill="#fff" fill-opacity=".9" font-size="15">App manager and debloater</text>
+<text x="336" y="996.5" fill="#fff" fill-opacity=".9" font-size="15">🧹  App manager and debloater</text>
 <text x="730" y="996.5" fill="#ff7a2f" font-size="13" text-anchor="end">4</text>
 <path d="M284 1005.0 C320 1005.0 290 1018.5 318 1018.5" fill="none" stroke="#ff7a2f" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="1018.5" r="3.2" fill="#ff7a2f"/>
-<text x="336" y="1023.5" fill="#fff" fill-opacity=".9" font-size="15">Installer</text>
+<text x="336" y="1023.5" fill="#fff" fill-opacity=".9" font-size="15">📥  Installer</text>
 <text x="730" y="1023.5" fill="#ff7a2f" font-size="13" text-anchor="end">3</text>
 <path d="M284 1005.0 C320 1005.0 290 1045.5 318 1045.5" fill="none" stroke="#ff7a2f" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="1045.5" r="3.2" fill="#ff7a2f"/>
-<text x="336" y="1050.5" fill="#fff" fill-opacity=".9" font-size="15">Storage, cleaner and backup</text>
+<text x="336" y="1050.5" fill="#fff" fill-opacity=".9" font-size="15">💾  Storage, cleaner and backup</text>
 <text x="730" y="1050.5" fill="#ff7a2f" font-size="13" text-anchor="end">7</text>
 <path d="M284 1005.0 C320 1005.0 290 1072.5 318 1072.5" fill="none" stroke="#ff7a2f" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="1072.5" r="3.2" fill="#ff7a2f"/>
-<text x="336" y="1077.5" fill="#fff" fill-opacity=".9" font-size="15">Permissions</text>
+<text x="336" y="1077.5" fill="#fff" fill-opacity=".9" font-size="15">🔑  Permissions</text>
 <text x="730" y="1077.5" fill="#ff7a2f" font-size="13" text-anchor="end">7</text>
 <rect x="70" y="989.0" width="214" height="32" rx="16" fill="#ff7a2f" fill-opacity=".16" stroke="#ff7a2f" stroke-opacity=".8"/>
-<circle cx="88" cy="1005.0" r="4.5" fill="#ff7a2f"/>
-<text x="102" y="1010.5" fill="#fff" font-size="16" font-weight="600">System</text>
+<circle cx="84" cy="1005.0" r="3.5" fill="#ff7a2f"/>
+<text x="96" y="1010.5" fill="#fff" font-size="16" font-weight="600">⚙️ System</text>
 <text x="270" y="1010.0" fill="#fff" fill-opacity=".6" font-size="13" text-anchor="end">30</text>
 <path d="M284 1165.5 C320 1165.5 290 1111.5 318 1111.5" fill="none" stroke="#ff4d5e" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="1111.5" r="3.2" fill="#ff4d5e"/>
-<text x="336" y="1116.5" fill="#fff" fill-opacity=".9" font-size="15">Pulse works without root…</text>
+<text x="336" y="1116.5" fill="#fff" fill-opacity=".9" font-size="15">✅  No root needed</text>
 <text x="730" y="1116.5" fill="#ff4d5e" font-size="13" text-anchor="end">1</text>
 <path d="M284 1165.5 C320 1165.5 290 1138.5 318 1138.5" fill="none" stroke="#ff4d5e" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="1138.5" r="3.2" fill="#ff4d5e"/>
-<text x="336" y="1143.5" fill="#fff" fill-opacity=".9" font-size="15">Root</text>
+<text x="336" y="1143.5" fill="#fff" fill-opacity=".9" font-size="15">⚡  Root</text>
 <text x="730" y="1143.5" fill="#ff4d5e" font-size="13" text-anchor="end">1</text>
 <path d="M284 1165.5 C320 1165.5 290 1165.5 318 1165.5" fill="none" stroke="#ff4d5e" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="1165.5" r="3.2" fill="#ff4d5e"/>
-<text x="336" y="1170.5" fill="#fff" fill-opacity=".9" font-size="15">Shizuku</text>
+<text x="336" y="1170.5" fill="#fff" fill-opacity=".9" font-size="15">🔧  Shizuku</text>
 <text x="730" y="1170.5" fill="#ff4d5e" font-size="13" text-anchor="end">1</text>
 <path d="M284 1165.5 C320 1165.5 290 1192.5 318 1192.5" fill="none" stroke="#ff4d5e" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="1192.5" r="3.2" fill="#ff4d5e"/>
-<text x="336" y="1197.5" fill="#fff" fill-opacity=".9" font-size="15">LSPosed module</text>
+<text x="336" y="1197.5" fill="#fff" fill-opacity=".9" font-size="15">🧩  LSPosed module</text>
 <text x="730" y="1197.5" fill="#ff4d5e" font-size="13" text-anchor="end">1</text>
 <path d="M284 1165.5 C320 1165.5 290 1219.5 318 1219.5" fill="none" stroke="#ff4d5e" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="1219.5" r="3.2" fill="#ff4d5e"/>
-<text x="336" y="1224.5" fill="#fff" fill-opacity=".9" font-size="15">Without them you still get…</text>
+<text x="336" y="1224.5" fill="#fff" fill-opacity=".9" font-size="15">🙂  Without root or Shizuku</text>
 <text x="730" y="1224.5" fill="#ff4d5e" font-size="13" text-anchor="end">1</text>
 <rect x="70" y="1149.5" width="214" height="32" rx="16" fill="#ff4d5e" fill-opacity=".16" stroke="#ff4d5e" stroke-opacity=".8"/>
-<circle cx="88" cy="1165.5" r="4.5" fill="#ff4d5e"/>
-<text x="102" y="1171.0" fill="#fff" font-size="16" font-weight="600">Root and Shizuku</text>
+<circle cx="84" cy="1165.5" r="3.5" fill="#ff4d5e"/>
+<text x="96" y="1171.0" fill="#fff" font-size="16" font-weight="600">⚡ Root and Shizuku</text>
 <text x="270" y="1170.5" fill="#fff" fill-opacity=".6" font-size="13" text-anchor="end">5</text>
 <path d="M284 1272.0 C320 1272.0 290 1258.5 318 1258.5" fill="none" stroke="#c8c8c8" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="1258.5" r="3.2" fill="#c8c8c8"/>
-<text x="336" y="1263.5" fill="#fff" fill-opacity=".9" font-size="15">Which APK</text>
+<text x="336" y="1263.5" fill="#fff" fill-opacity=".9" font-size="15">📦  Which APK</text>
 <text x="730" y="1263.5" fill="#c8c8c8" font-size="13" text-anchor="end">8</text>
 <path d="M284 1272.0 C320 1272.0 290 1285.5 318 1285.5" fill="none" stroke="#c8c8c8" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="1285.5" r="3.2" fill="#c8c8c8"/>
-<text x="336" y="1290.5" fill="#fff" fill-opacity=".9" font-size="15">Language</text>
+<text x="336" y="1290.5" fill="#fff" fill-opacity=".9" font-size="15">🌐  Language</text>
 <text x="730" y="1290.5" fill="#c8c8c8" font-size="13" text-anchor="end">1</text>
 <rect x="70" y="1256.0" width="214" height="32" rx="16" fill="#c8c8c8" fill-opacity=".16" stroke="#c8c8c8" stroke-opacity=".8"/>
-<circle cx="88" cy="1272.0" r="4.5" fill="#c8c8c8"/>
-<text x="102" y="1277.5" fill="#fff" font-size="16" font-weight="600">Versions</text>
+<circle cx="84" cy="1272.0" r="3.5" fill="#c8c8c8"/>
+<text x="96" y="1277.5" fill="#fff" font-size="16" font-weight="600">📦 Versions</text>
 <text x="270" y="1277.0" fill="#fff" fill-opacity=".6" font-size="13" text-anchor="end">9</text>
 <circle cx="38" cy="697.5" r="6" fill="#fff"><animate attributeName="r" values="5;8;5" dur="2.4s" repeatCount="indefinite"/></circle>
 <text x="380.0" y="1343" fill="#fff" fill-opacity=".75" font-size="15" text-anchor="middle" letter-spacing="1">Tap to open the live map: drag, zoom, search, open every branch</text>
