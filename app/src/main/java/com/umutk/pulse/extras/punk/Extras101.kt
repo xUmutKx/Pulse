@@ -66,7 +66,8 @@ object PriceAlarm {
     fun on(c: Context) = sp101(c).getBoolean("priceAlarm", true)
 
     suspend fun check(c: Context) = withContext(Dispatchers.IO) {
-        if (!on(c)) return@withContext
+        // the prices are kept for the history chart even with the alarm off; only the notification follows the switch
+        val alarm = on(c)
         val p = sp101(c)
         val ids = (p.getString("wish", "") ?: "").split(',').filter { it.startsWith("steam:") }.map { it.removePrefix("steam:") }.filter { it.all(Char::isDigit) && it.isNotBlank() }.take(60)
         if (ids.isEmpty()) return@withContext
@@ -77,18 +78,26 @@ object PriceAlarm {
         }.getOrNull() ?: return@withContext
         val root = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull() ?: return@withContext
         val e = p.edit()
+        val onSale = ArrayList<SteamWidgets.Sale>()
         ids.forEach { id ->
             val po = runCatching { root[id]?.jsonObject?.get("data")?.jsonObject?.get("price_overview")?.jsonObject }.getOrNull()
             val disc = po?.get("discount_percent")?.jsonPrimitive?.intOrNull ?: 0
             val price = po?.get("final_formatted")?.jsonPrimitive?.contentOrNull.orEmpty()
             val before = p.getInt("sale_$id", 0)
-            if (disc > before) {
+            po?.get("final")?.jsonPrimitive?.intOrNull?.let { PriceHistory.add(c, id, it, po?.get("currency")?.jsonPrimitive?.contentOrNull.orEmpty()) }
+            if (alarm && disc > before) {
                 val name = runCatching { SteamStoreApi.nameAny(id.toLong()) }.getOrNull() ?: "Steam"
                 notify(c, id, name, t("%$disc indirim", "$disc% off") + if (price.isNotBlank()) " · $price" else "")
             }
             e.putInt("sale_$id", disc)
+            if (disc > 0 && onSale.size < 6) runCatching {
+                val name = SteamStoreApi.nameAny(id.toLong()) ?: "Steam"
+                onSale += SteamWidgets.Sale(id.toLong(), name, disc, price, po?.get("initial_formatted")?.jsonPrimitive?.contentOrNull.orEmpty(), true)
+            }
         }
         e.apply()
+        // the Steam sales widget: the wishlist games on sale, then Steam's own specials
+        runCatching { SteamWidgets.saveSales(c, onSale, cc) }
     }
 
     private fun notify(c: Context, id: String, name: String, text: String) {
@@ -99,6 +108,41 @@ object PriceAlarm {
         val pi = PendingIntent.getActivity(c, id.hashCode(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         nm.notify(("sale" + id).hashCode(), NotificationCompat.Builder(c, "punk_sales").setSmallIcon(android.R.drawable.star_on)
             .setContentTitle(name).setContentText(text).setSubText(t("İstek listen", "Your wishlist")).setAutoCancel(true).setContentIntent(pi).build())
+    }
+}
+
+/** The prices seen for a Steam game, one a day, kept on the phone (Steam has no price history of its own; SteamDB's sits behind its check). */
+object PriceHistory {
+    class Pt(val day: Long, val cents: Int)
+    private const val KEEP = 400
+
+    fun of(c: Context, id: String): List<Pt> = (sp101(c).getString("ph_$id", "") ?: "").split(';').mapNotNull { e ->
+        val (d, v) = e.split(':').takeIf { it.size == 2 } ?: return@mapNotNull null
+        Pt(d.toLongOrNull() ?: return@mapNotNull null, v.toIntOrNull() ?: return@mapNotNull null)
+    }
+    fun curOf(c: Context, id: String) = sp101(c).getString("phc_$id", "").orEmpty()
+
+    @Synchronized fun add(c: Context, id: String, cents: Int, currency: String) {
+        if (cents <= 0) return
+        val p = sp101(c)
+        // a new currency (the store country changed) starts the history over
+        val old = if (currency.isNotBlank() && currency != curOf(c, id) && curOf(c, id).isNotBlank()) emptyList() else of(c, id)
+        val today = System.currentTimeMillis() / 86_400_000L
+        val pts = (old.filter { it.day != today } + Pt(today, cents)).sortedBy { it.day }.takeLast(KEEP)
+        val e = p.edit().putString("ph_$id", pts.joinToString(";") { "${it.day}:${it.cents}" })
+        if (currency.isNotBlank()) e.putString("phc_$id", currency)
+        e.apply()
+    }
+
+    /** Asks Steam for today's price of one game and keeps it. */
+    suspend fun refresh(c: Context, id: String) = withContext(Dispatchers.IO) {
+        val p = sp101(c)
+        val cc = (p.getString("steamDbCc", null) ?: java.util.Locale.getDefault().country).lowercase().take(2).ifBlank { "us" }
+        val body = runCatching {
+            http.newCall(okhttp3.Request.Builder().url("https://store.steampowered.com/api/appdetails?appids=$id&filters=price_overview&cc=$cc").build()).execute().use { r -> if (r.isSuccessful) r.body?.string() else null }
+        }.getOrNull() ?: return@withContext
+        val po = runCatching { json.parseToJsonElement(body).jsonObject[id]?.jsonObject?.get("data")?.jsonObject?.get("price_overview")?.jsonObject }.getOrNull() ?: return@withContext
+        po["final"]?.jsonPrimitive?.intOrNull?.let { add(c, id, it, po["currency"]?.jsonPrimitive?.contentOrNull.orEmpty()) }
     }
 }
 

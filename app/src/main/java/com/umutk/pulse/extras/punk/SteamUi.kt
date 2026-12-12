@@ -125,6 +125,7 @@ fun SteamThinTopBar(s: Store, onBack: () -> Unit, onNav: (String) -> Unit) {
 
 @Composable
 fun SteamTopBar2(s: Store, onNav: (String) -> Unit) {
+    if (Steam.win11) { Win11TopBar(s, onNav); return }
     Column(Modifier.fillMaxWidth().background(Steam.topBrush).gloss().statusBarsPadding().padding(bottom = 4.dp).drawBehind { Steam.topAccent?.let { drawRect(it, androidx.compose.ui.geometry.Offset(0f, size.height - 3.dp.toPx()), androidx.compose.ui.geometry.Size(size.width, 3.dp.toPx())) } }) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(Steam.corner.dp)).background(Steam.card).border(1.dp, Steam.edgeLo, RoundedCornerShape(Steam.corner.dp)).clickable { onNav("search") }.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -201,11 +202,12 @@ fun QuickRow(items: List<QA>, onNav: (String) -> Unit, extra: @Composable () -> 
 }
 
 @Composable
-private fun H(text: String, modifier: Modifier = Modifier) = Text(text, modifier.padding(horizontal = 16.dp, vertical = 12.dp), color = W, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+private fun H(text: String, modifier: Modifier = Modifier) { if (Steam.win11) Win11Heading(text, modifier) else Text(text, modifier.padding(horizontal = 16.dp, vertical = 12.dp), color = W, fontSize = 21.sp, fontWeight = FontWeight.Bold) }
 
 @Composable
 private fun SeeAll(onClick: () -> Unit) = Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentAlignment = Alignment.CenterEnd) {
-    Text(t("Tümünü gör", "See All"), Modifier.clip(RoundedCornerShape(Steam.corner.dp)).background(Color(0xFFDCDEDF)).clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 8.dp), color = Color(0xFF1B1D23), fontWeight = FontWeight.SemiBold)
+    if (Steam.win11) Text(t("Tümünü gör", "See all"), Modifier.clip(RoundedCornerShape(6.dp)).background(Color(0x0FFFFFFF)).border(1.dp, Color(0x14FFFFFF), RoundedCornerShape(6.dp)).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 7.dp), color = Color.White, fontSize = 13.sp)
+    else Text(t("Tümünü gör", "See All"), Modifier.clip(RoundedCornerShape(Steam.corner.dp)).background(Color(0xFFDCDEDF)).clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 8.dp), color = Color(0xFF1B1D23), fontWeight = FontWeight.SemiBold)
 }
 
 /** Büyük dikey kapsül (Steam ana sayfa kayan afişleri). */
@@ -541,11 +543,13 @@ fun SteamDetail(s: Store, item: AppItem, onBack: () -> Unit, onOpen: (String) ->
                 a.extra["langs"]?.let { lg -> Text(t("DİLLER", "LANGUAGES"), Modifier.padding(top = 16.dp, bottom = 6.dp), color = W, fontSize = 16.sp); Text(lg.take(300), color = Steam.dim, fontSize = 13.sp) }
             }
             if (s.launches[a.pkg] != null) Text(t("Açılış: ${s.launches[a.pkg]} kez", "Launched ${s.launches[a.pkg]} times"), Modifier.padding(top = 8.dp), color = Steam.dim, fontSize = 13.sp)
+            if (a.source == "STEAM") PriceHistoryCard(s, a, Modifier.padding(top = 16.dp))
             // ---- ATÖLYE VE PAZAR (bu oyuna ait)
             if (a.source == "STEAM") steamId.toIntOrNull()?.let { id ->
                 Text(t("ATÖLYE VE PAZAR", "WORKSHOP AND MARKET"), Modifier.padding(top = 18.dp, bottom = 8.dp), color = W, fontSize = 16.sp)
                 GameWorkshopMarket(id)
             }
+            if (a.source != "STEAM") RunsHere(s, a, Modifier.padding(top = 16.dp))
             // ---- GİZLİLİK RAPORU
             if (a.source != "STEAM") {
                 Text(t("GİZLİLİK RAPORU", "PRIVACY REPORT"), Modifier.padding(top = 16.dp, bottom = 8.dp), color = W, fontSize = 16.sp)

@@ -61,16 +61,7 @@ fun SteamSettingsScreen(s: Store, onBack: () -> Unit, onGoogleLogin: () -> Unit,
             }
 
             SteamSection(t("Tasarım", "Design"))
-            Design.values().forEach { d ->
-                val (title, sub) = when (d) {
-                    Design.STEAM -> t("Steam", "Steam") to t("Bugünkü Steam mobil (ana tema)", "Today's Steam mobile (default)")
-                    Design.STEAM2013 -> "Steam 2013" to t("Karbon siyahı, camsı yeşil düğmeler", "Carbon black, glassy green buttons")
-                    Design.STEAM2006 -> "Steam 2006" to t("Zeytin yeşili, kabartmalı kenarlar", "Olive green, bevelled edges")
-                    Design.MATERIAL -> "Material You" to t("Android'in kendi renkleri", "Android's own colors")
-                    else -> com.umutk.pulse.extras.punklooks.winTitle(d)
-                }
-                SteamChoiceRow(title, sub, s.design == d) { s.changeDesign(d) }
-            }
+            ThemePickerRow(s)
             SteamSwitchRow(t("Açılış animasyonu", "Startup animation"), on = s.splash) { s.changeSplash(it) }
             SteamSwitchRow(t("Yüzen dock", "Floating dock"), t("Alt çubuk ekranın üstünde yüzen yuvarlak bir dock olur", "Bottom bar becomes a floating rounded dock"), s.floatDock) { s.changeFloatDock(it) }
             SteamChoiceRow(t("Basılı tutunca: alttan açılan sayfa", "Long-press: bottom sheet"), t("Uygulamalara basılı tutunca alttan yukarı çıkan işlem sayfası", "Action sheet that slides up from the bottom"), s.longPress == LongPressMode.SHEET) { s.changeLongPress(LongPressMode.SHEET) }

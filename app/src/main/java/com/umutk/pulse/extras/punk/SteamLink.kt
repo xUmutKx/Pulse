@@ -70,18 +70,52 @@ object SteamLink {
         val badges = maxOf(count("Badges"), count("Rozetler"))
 
         var note: String? = null
-        val full: List<Game> = try { fullList(id) } catch (e: LoginRedirect) {
+        // 1) SteamDB (default, every game on the account; its human check is done by the user in the SteamDB window)
+        val fromDb: List<Game> = if (runCatching { SteamDbWeb.ctx }.isSuccess) runCatching { SteamDbWeb.games(id) }.getOrDefault(emptyList()) else emptyList()
+        // 2) fallback: Steam Web API (GetOwnedGames) with the Steam sign-in's web token or a Web API key, then the community pages
+        val api: List<Game> = if (fromDb.isNotEmpty()) emptyList() else runCatching { ownedGames(id) }.getOrDefault(emptyList())
+        val full: List<Game> = if (fromDb.isNotEmpty()) emptyList() else if (api.isNotEmpty()) api else try { fullList(id) } catch (e: LoginRedirect) {
             note = t("Steam tam oyun listesini yalnızca giriş yapınca gösteriyor. 'Steam ile giriş yap' ile tüm oyunların gelir; şimdilik profilde görünen oyunlar listelendi.",
                      "Steam only shows the full games list when signed in. Use 'Sign in with Steam' to get all games; showing games visible on the profile for now."); emptyList()
         } catch (e: Exception) { note = t("Oyun listesi okunamadı: ", "Could not read games list: ") + (e.message ?: ""); emptyList() }
-        // Giriş yoksa / liste gizliyse: SteamDB'den (WebView ile) kullanıcının oyunlarını çek
-        val fromDb: List<Game> = if (full.isEmpty() && runCatching { SteamDbWeb.ctx }.isSuccess) runCatching { SteamDbWeb.games(id) }.getOrDefault(emptyList()) else emptyList()
         if (fromDb.isNotEmpty()) note = t("Oyun listesi SteamDB'den alındı.", "Games list came from SteamDB.")
-        val games = full.ifEmpty { fromDb }.ifEmpty { profileGames(xml, html) }
+        val games = fromDb.ifEmpty { full }.ifEmpty { profileGames(xml, html) }
         if (full.isEmpty() && games.isEmpty() && note == null) note = t("Oyun listesi boş ya da 'Oyun ayrıntıları' gizli (Steam > Profil > Gizlilik ayarları).", "Games list is empty or 'Game details' is private (Steam > Profile > Privacy settings).")
         Profile(id, tag(xml, "steamID").ifBlank { id }, tag(xml, "avatarFull"), level, games.sortedByDescending { it.minutes },
             partial = full.isEmpty() && fromDb.isEmpty(), gameCount = maxOf(gameCount, games.size), friends = friends, badges = badges,
             headline = tag(xml, "headline"), since = tag(xml, "memberSince"), online = tag(xml, "stateMessage").replace(Regex("<[^>]+>"), " ").trim(), note = note)
+    }
+
+    /** Web API key from steamcommunity.com/dev/apikey (optional; set on the Steam account page). */
+    @Volatile var apiKey: String = ""
+
+    /** The signed-in account's web token, the one Steam's own web pages use for api.steampowered.com. */
+    private fun webToken(): String? {
+        if (!loggedIn) return null
+        val urls = listOf("https://store.steampowered.com/pointssummary/ajaxgetasyncconfig", "https://steamcommunity.com/pointssummary/ajaxgetasyncconfig")
+        for (u in urls) runCatching {
+            val o = json.parseToJsonElement(getText(u)).jsonObject
+            o["data"]?.jsonObject?.get("webapi_token")?.jsonPrimitive?.content?.takeIf { it.length > 20 }?.let { return it }
+        }
+        // the community page carries it too, in its config attribute
+        runCatching { getText("https://steamcommunity.com/my/") }.getOrNull()?.let { h ->
+            Regex("&quot;webapi_token&quot;:&quot;([^&]+)&quot;").find(h)?.groupValues?.get(1)?.let { return it }
+            Regex("\"webapi_token\":\"([^\"]+)\"").find(h)?.groupValues?.get(1)?.let { return it }
+        }
+        return null
+    }
+
+    /** All owned games through IPlayerService/GetOwnedGames (names included, free games played included). Empty when neither a token nor a key is at hand. */
+    fun ownedGames(id: String): List<Game> {
+        val auth = webToken()?.let { "access_token=" + java.net.URLEncoder.encode(it, "UTF-8") }
+            ?: apiKey.trim().takeIf { it.length >= 20 }?.let { "key=$it" } ?: return emptyList()
+        val lang = if (I18n.isTr) "turkish" else "english"
+        val body = getText("https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?$auth&steamid=$id&include_appinfo=1&include_played_free_games=1&include_free_sub=1&skip_unvetted_apps=0&language=$lang&format=json")
+        val games = json.parseToJsonElement(body).jsonObject["response"]?.jsonObject?.get("games")?.jsonArray.orEmpty()
+        return games.mapNotNull { e ->
+            val o = e.jsonObject
+            Game(o["appid"]?.jsonPrimitive?.longOrNull ?: return@mapNotNull null, o["name"]?.jsonPrimitive?.content ?: "?", o["playtime_forever"]?.jsonPrimitive?.intOrNull ?: 0)
+        }
     }
 
     /** Tam oyun listesi: önce XML, olmazsa yeni React sayfasındaki gömülü JSON. Girişsizse LoginRedirect fırlatır. */

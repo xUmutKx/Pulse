@@ -1,4 +1,13 @@
 (function () {
+  // the games table is paged: show every row at once so the whole list is in the page
+  try {
+    var jq = window.jQuery;
+    if (jq && jq.fn && jq.fn.dataTable) jq('table.dataTable').each(function () { var dt = jq(this).DataTable(); if (dt.page.len() !== -1) dt.page.len(-1).draw(false); });
+  } catch (e) {}
+  try {
+    var sel = document.querySelectorAll('select[name$="_length"], .dt-length select, .dataTables_length select');
+    for (var si = 0; si < sel.length; si++) { var sl = sel[si]; for (var oi = 0; oi < sl.options.length; oi++) if (sl.options[oi].value === '-1' && sl.value !== '-1') { sl.value = '-1'; sl.dispatchEvent(new Event('change', { bubbles: true })); } }
+  } catch (e) {}
   var t = document.body ? document.body.innerText : '';
   var o = { title: document.title, len: t.length, games: [], value: '', level: '', played: '', xp: '' };
   var m;
