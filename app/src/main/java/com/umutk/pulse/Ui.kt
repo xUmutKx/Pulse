@@ -127,7 +127,8 @@ fun PIcon(k0: String, tint: Color, size: Dp = 22.dp, modifier: Modifier = Modifi
         if (id != 0) { Image(painterResource(id), null, modifier.size(size), colorFilter = ColorFilter.tint(tint)); return }
         // a key with no Material picture used to show the "info" circle: the Fluent glyph of that key is drawn instead (below)
         val v = material(k)
-        if (v != Icons.Outlined.Info || k == "info" || !FluentPaths.map.containsKey(k)) { Icon(v, null, modifier.size(size), tint); return }
+        if (v == Icons.Outlined.Info && k != "info") FL_ALIAS[k]?.let { a -> material(a).takeIf { it != Icons.Outlined.Info } }?.let { Icon(it, null, modifier.size(size), tint); return }
+        if (v != Icons.Outlined.Info || k == "info" || !(FluentPaths.map.containsKey(k) || FL_ALIAS[k]?.let { FluentPaths.map.containsKey(it) } == true)) { Icon(v, null, modifier.size(size), tint); return }
     }
     // each design keeps its own icon set: Win95 / XP / Win7 their PNG packs, Win10 and Win11 only the Fluent vectors (Fluent is the last resort for the rest)
     val pack = when (T.id) {
@@ -148,7 +149,10 @@ fun PIcon(k0: String, tint: Color, size: Dp = 22.dp, modifier: Modifier = Modifi
 private val FL_ALIAS = mapOf("archive" to "zip", "attach" to "link", "bgwork" to "processes", "block" to "forceStop", "call" to "phone",
     "chevronRight" to "forward", "columns" to "gridView", "convert" to "refresh", "function" to "code", "installer" to "apkPackage",
     "photos" to "image", "resize" to "fullscreen", "school" to "book", "shuffle" to "rotate",
-    "layers" to "gridView", "navigation" to "compass", "myLocation" to "location", "panorama" to "fullscreen", "hyperlapse" to "forward")
+    "layers" to "gridView", "navigation" to "compass",
+    // the extra apps and tools named by their own key (Settings, the ⋮ menu): the glyph of what they are, never the "info" circle
+    "tool_setedit" to "tune", "extraSetEdit" to "tune", "setedit" to "tune", "tool_studio" to "video", "extraStudio" to "video", "studio" to "video",
+    "tool_maps" to "location", "extraMaps" to "location", "maps" to "location", "tool_camera" to "camera", "extraCamera" to "camera", "myLocation" to "location", "panorama" to "fullscreen", "hyperlapse" to "forward")
 
 /** An icon of the left menu: the look's own icon. */
 @Composable
