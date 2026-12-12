@@ -21,6 +21,7 @@ calculator|CalculatorLauncher|Pulse Calculator|Pulse-Calculator|app/src/main/jav
 clock|ClockLauncher|Pulse Clock|Pulse-Clock|app/src/main/java/com/umutk/pulse/extras/lucid
 ebook|EbookLauncher|Pulse Books|Pulse-Books|app/src/main/java/com/umutk/pulse/extras/ebook
 tempmail|TempMailLauncher|Pulse TempMail|Pulse-TempMail|app/src/main/java/com/umutk/pulse/extras/tempmail
+bookmarks|BookmarksLauncher|Pulse Bookmarks|Pulse-Bookmarks|app/src/main/java/com/umutk/pulse/extras/bookmarks
 keyboard|KeyboardLauncher|Pulse Keyboard|Pulse-Keyboard|app/src/main/java/com/umutk/pulse/extras/keyboard
 ai|AiLauncher|Pulse AI|Pulse-AI|app/src/main/java/com/umutk/pulse/extras/ai
 weather|WeatherLauncher|Pulse Weather|Pulse-Weather|app/src/main/java/com/umutk/pulse/extras/weather

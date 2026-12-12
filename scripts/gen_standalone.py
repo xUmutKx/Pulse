@@ -10,7 +10,7 @@ J = "app/src/main/java/com/umutk/pulse/"
 SRC = {"files": J + "features/Explorer*.kt," + J + "files," + J + "FilesActivity.kt", "photos": J + "Photos*.kt," + J + "ImageViewer.kt", "calendar": J + "Calendar*.kt", "contacts": J + "Contacts*.kt," + J + "Ct*.kt",
        "paint": J + "extras/paint", "calculator": J + "extras/calculator", "code": J + "extras/code", "terminal": J + "features/TerminalPage.kt",
        "clock": J + "extras/lucid", "ebook": J + "extras/ebook", "browser": J + "extras/browser", "office": J + "Office*.kt", "music": J + "extras/music",
-       "video": J + "extras/video", "whitenoise": J + "extras/whitenoise", "voice": J + "extras/voice", "notes": J + "extras/notes", "weather": J + "extras/weather",
+       "video": J + "extras/video", "whitenoise": J + "extras/whitenoise", "voice": J + "extras/voice", "notes": J + "extras/notes", "bookmarks": J + "extras/bookmarks", "weather": J + "extras/weather",
        "ai": J + "extras/ai", "messages": J + "extras/messages", "screenrec": J + "extras/screenrec", "keyboard": J + "extras/keyboard", "palette": J + "extras/palette",
        "blackout": J + "extras/blackout", "panels": J + "extras/panels", "island": J + "extras/island", "notifhist": J + "extras/notifhist", "gamehub": J + "extras/gamehub", "health": J + "health",
        "ytx": J + "extras/ytx", "localsend": J + "extras/localsend", "tempmail": J + "extras/tempmail", "extrastore": J + "extras/store",
@@ -18,12 +18,12 @@ SRC = {"files": J + "features/Explorer*.kt," + J + "files," + J + "FilesActivity
        "launcher": J + "extras/launcher", "core": J + "*.kt"}
 NAMES = {"ytx": "YTXTube", "ebook": "Pulse Books", "extrastore": "Pulse Store", "notifhist": "Pulse Notification history", "screenrec": "Pulse Screen recorder",
          "whitenoise": "Pulse White Noise", "ai": "Pulse AI", "launcher": "Pulse Launcher", "core": "Pulse Core"}
-SKIP = {"artcraft", "punk"}  # another project's apps (they install APKs): only inside Pulse itself
+SKIP = {"artcraft", "punk", "photocraft", "filmcraft", "soundcraft", "studio", "cts"}  # (the Studio apps and Circle to Search: not yet apps of their own)  # another project's apps (they install APKs): only inside Pulse itself
 # the launcher entries got shorter names (Pulse Music ...): the long ones still make the names of the repositories
 OLD_LABEL = {"music": "Music Player", "video": "Video Player", "voice": "Voice Recorder", "screenrec": "Screen recorder", "notifhist": "Notification history"}
 # the name under the icon on the phone: at most 12 characters, so a launcher never cuts it with "..." (Pulse X when it fits, else the app's own word)
 SHORT = {"files": "Pulse Files", "calendar": "Calendar", "contacts": "Contacts", "photos": "Pulse Photos", "ytx": "YTXTube", "island": "Pulse Island",
-         "music": "Pulse Music", "video": "Pulse Video", "whitenoise": "White Noise", "voice": "Pulse Voice", "notes": "Pulse Notes", "paint": "Pulse Paint",
+         "music": "Pulse Music", "video": "Pulse Video", "whitenoise": "White Noise", "voice": "Pulse Voice", "notes": "Pulse Notes", "bookmarks": "Bookmarks", "paint": "Pulse Paint",
          "browser": "Browser", "office": "Pulse Office", "code": "Pulse Code", "terminal": "Terminal", "calculator": "Calculator", "clock": "Pulse Clock",
          "ebook": "Pulse Books", "tempmail": "TempMail", "keyboard": "Keyboard", "ai": "Pulse AI", "weather": "Weather", "messages": "Messages",
          "screenrec": "Screen Rec", "notifhist": "Notif. log", "extrastore": "Pulse Store", "localsend": "LocalSend", "palette": "Palette", "gamehub": "Game Hub",
@@ -80,7 +80,7 @@ KEEP = {  # the groups each app keeps (everything else of the lists above is tak
     "files": {"storage", "install", "packages", "shizuku", "usage"}, "photos": {"storage", "wallpaper"}, "calendar": {"calendar"}, "contacts": {"contacts", "call"},
     "messages": {"sms", "contacts"}, "music": {"storage", "bluetooth", "listen_lyrics"}, "video": {"storage", "overlay"}, "ytx": {"install"},
     "code": {"storage"}, "terminal": {"storage", "shizuku"}, "ebook": {"storage"}, "office": {"storage"}, "paint": {"storage"}, "palette": {"storage", "wallpaper"},
-    "weather": {"location"}, "voice": {"mic", "storage"}, "screenrec": {"mic", "overlay", "storage", "shizuku"}, "whitenoise": set(), "notes": set(), "clock": {"overlay"},
+    "weather": {"location"}, "voice": {"mic", "storage"}, "screenrec": {"mic", "overlay", "storage", "shizuku"}, "whitenoise": set(), "notes": set(), "bookmarks": set(), "clock": {"overlay"},
     "keyboard": {"mic", "camera", "storage", "contacts", "a11y_keyboard", "listen_count", "shizuku"},  # shizuku: keeps Pulse Keyboard the default (ime set through root or Shizuku)
     "launcher": {"overlay", "usage", "packages", "contacts", "calendar", "storage", "listen_count", "listen_island", "secure", "dnd", "bluetooth", "location", "shizuku", "call"},
     "island": {"overlay", "listen_island", "bluetooth"}, "notifhist": {"listen_hist"}, "gamehub": {"usage", "overlay", "packages", "shizuku", "storage"},
@@ -261,6 +261,8 @@ D = {
  "whitenoise": ("Calm sounds to mix for sleep and focus.", "Uyku ve odaklanma için karıştırılabilen sakin sesler.",
            [("Mix several sounds", "Birkaç sesi karıştır"), ("A timer to stop", "Durdurmak için sayaç"), ("Plays in the background", "Arka planda çalar")]),
  "voice": ("A voice recorder.", "Ses kaydedici.", [("Record and play back", "Kaydet ve dinle"), ("Trim and rename", "Kırp ve yeniden adlandır"), ("Keeps the list of recordings", "Kayıt listesini tutar")]),
+ "bookmarks": ("Your bookmarks from every browser in one place.", "Tüm tarayıcılardaki yer imlerin tek yerde.",
+           [("Folders and search", "Klasörler ve arama"), ("Opens in any browser", "Her tarayıcıda açar"), ("Shows in the keyboard", "Klavyede görünür")]),
  "notes": ("Notes, with lists and code.", "Liste ve kod destekli notlar.", [("Notes and lists", "Notlar ve listeler"), ("Code notes with colours", "Renkli kod notları"), ("Shows in the keyboard", "Klavyede görünür")]),
  "paint": ("A drawing app.", "Çizim uygulaması.", [("Brushes and layers", "Fırçalar ve katmanlar"), ("Open and save pictures", "Resim aç ve kaydet"), ("All the looks of Pulse", "Pulse'un tüm görünümleri")]),
  "browser": ("A small web browser.", "Küçük bir web tarayıcısı.", [("Tabs and a download manager", "Sekmeler ve indirme yöneticisi"), ("Hands video links to the player", "Video bağlantılarını oynatıcıya verir"), ("In every look", "Her görünümde")]),
