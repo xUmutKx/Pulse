@@ -852,7 +852,7 @@ Voxel={
  /* ---------- furniture: chairs to sit on, tables, beds to sleep through the night, boats to row ---------- */
  ftex(t){this._ftx=this._ftx||{};if(this._ftx[t])return this._ftx[t];const c=document.createElement("canvas");c.width=c.height=16;if(this.atlasCanvas)c.getContext("2d").drawImage(this.atlasCanvas,t%16*16,(t>>4)*16,16,16,0,0,16,16);const x=new THREE.CanvasTexture(c);x.magFilter=THREE.NearestFilter;x.minFilter=THREE.NearestFilter;x.generateMipmaps=false;return this._ftx[t]=x},
  WOOLD:new Set(["santa","snowman","giftred","giftblue","nutcracker","bunny","giftgreen","elf","reindeer"]),
- furnMesh(f){const g=new THREE.Group(),M=t=>new THREE.MeshLambertMaterial({map:this.ftex(t),alphaTest:this.B[171]&&t===this.B[171].t[0]?.4:0}),B=(w,h,d,x,y,z,t)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M(t));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;g.add(m);return m};
+ furnMesh(f){const g=new THREE.Group(),FMC=this._fmc=this._fmc||{},M=t=>FMC[t]||(FMC[t]=new THREE.MeshLambertMaterial({map:this.ftex(t),alphaTest:this.B[171]&&t===this.B[171].t[0]?.4:0})),B=(w,h,d,x,y,z,t)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M(t));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;g.add(m);return m};
   const wd=f.wood&&this.B[f.wood]?this.B[f.wood].t[0]:4;
   if(f.type==="chair"){B(.8,.12,.8,0,.5,0,wd);for(const[a,b]of[[-.32,-.32],[.32,-.32],[-.32,.32],[.32,.32]])B(.12,.45,.12,a,.22,b,wd);B(.8,.6,.12,0,.86,.34,wd)}
   else if(f.type==="table"){B(1,.12,1,0,.88,0,wd);for(const[a,b]of[[-.38,-.38],[.38,-.38],[-.38,.38],[.38,.38]])B(.14,.82,.14,a,.41,b,wd)}
@@ -862,7 +862,7 @@ Voxel={
    for(const[a,b]of[[-.72,-.85],[.72,-.85],[-.72,.85],[.72,.85]]){Q(.24,.5,.5,a,.25,b,tyre);Q(.26,.2,.2,a,.25,b,dark)}Q(.3,.14,.06,-.5,.6,-1.31,L("#fff6c0",1));Q(.3,.14,.06,.5,.6,-1.31,L("#fff6c0",1));Q(.3,.12,.06,-.5,.6,1.31,L("#ff3020",1));Q(.3,.12,.06,.5,.6,1.31,L("#ff3020",1))}
   else if(f.type==="cart"){/* an iron tub on four wheels, open at the top */const ir=22;B(.9,.08,1.2,0,.18,0,ir);B(.9,.42,.08,0,.43,.56,ir);B(.9,.42,.08,0,.43,-.56,ir);B(.08,.42,1.2,.41,.43,0,ir);B(.08,.42,1.2,-.41,.43,0,ir);for(const[a,b]of[[-.42,-.4],[.42,-.4],[-.42,.4],[.42,.4]])B(.08,.18,.18,a,.1,b,1)}
   else if(f.type==="boat"){B(1.4,.18,2.2,0,.1,0,wd);B(1.4,.45,.14,0,.35,1.04,wd);B(1.4,.45,.14,0,.35,-1.04,wd);B(.14,.45,2.2,.63,.35,0,wd);B(.14,.45,2.2,-.63,.35,0,wd);B(1.2,.08,.3,0,.32,.3,wd)}
-  else if(f.type==="chest"){/* a wooden chest with iron bands and a lid hinged at the back: it swings open while the chest is in use */const LM=t=>new THREE.MeshLambertMaterial({map:this.ftex(t)}),bw=wd,ir=22;
+  else if(f.type==="chest"){/* a wooden chest with iron bands and a lid hinged at the back: it swings open while the chest is in use */const LM=M,bw=wd,ir=22;
    B(.86,.56,.78,0,.28,0,bw);B(.88,.07,.8,0,.08,0,ir);B(.88,.07,.8,0,.5,0,ir);
    const lid=new THREE.Group();lid.position.set(0,.56,.39);g.add(lid);const L=(w,h,d,x,y,z,t)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),LM(t));m.position.set(x,y,z);m.castShadow=true;lid.add(m)};
    L(.86,.24,.78,0,.12,-.39,bw);L(.88,.06,.8,0,.03,-.39,ir);L(.12,.16,.04,0,-.02,-.8,ir);lid.rotation.x=f.open?1.15:0;g.userData.lid=lid}
