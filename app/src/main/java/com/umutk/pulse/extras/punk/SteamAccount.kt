@@ -89,6 +89,7 @@ fun SteamAccountScreen(s: Store, onBack: () -> Unit, onNav: (String) -> Unit = {
                             SteamRow(t("Hesabı değiştir", "Change Account"), s.steamWho.ifBlank { p.id }, onClick = { s.steamLogout() })
                             SteamRow(t("Yenile", "Refresh"), t("Profili ve oyunları yeniden yükle", "Reload profile and games"), dark = true, onClick = { s.loadSteamProfile(s.steamWho.ifBlank { p.id }) }, chevron = false)
                             SteamRow(t("Çıkış yap", "Sign Out"), null, dark = true, onClick = { s.steamLogout() }, chevron = false)
+                            if (s.steamKey.isNotBlank()) SteamKeyBox(s)
                             Spacer(Modifier.height(40.dp))
                         }
                     }
@@ -231,7 +232,7 @@ private fun SteamConnect(s: Store, onBack: () -> Unit, onLogin: () -> Unit) {
             Spacer(Modifier.height(12.dp))
             SteamBigButton(if (s.steamLoading) t("Bağlanıyor…", "Connecting…") else t("Profili bağla", "Link profile"), color = Steam.panel2, enabled = who.isNotBlank() && !s.steamLoading) { s.loadSteamProfile(who) }
             s.steamAccErr?.let { Text(it, Modifier.padding(top = 10.dp), color = Color(0xFFE07B53), fontSize = 13.sp) }
-            Text(t("Girişsiz yalnızca profilde görünen (son/çok oynanan) oyunlar gelir. Profil herkese açık olmalı.", "Without signing in only games shown on the profile (recent / most played) are listed. The profile must be public."), Modifier.padding(top = 10.dp), color = Steam.dim, fontSize = 12.sp)
+            Text(t("Tüm oyunlar SteamDB'den gelir; SteamDB doğrulama isterse kutucuğu sen işaretlersin. Profil herkese açık olmalı.", "Every game comes from SteamDB; if SteamDB asks for a check, you tick its box. The profile must be public."), Modifier.padding(top = 10.dp), color = Steam.dim, fontSize = 12.sp)
         }
         if (s.steamLoading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Steam.blue, trackColor = Steam.panel)
         SteamDbCard(s)
@@ -313,6 +314,27 @@ private fun SteamGameAchievements(s: Store, g: SteamLink.Game, onBack: () -> Uni
                 }
             }
             item { Spacer(Modifier.height(40.dp)) }
+        }
+    }
+}
+
+/** Optional Steam Web API key: every owned game (GetOwnedGames) without signing in. Signing in needs no key. */
+@Composable
+private fun SteamKeyBox(s: Store) {
+    var key by remember(s.steamKey) { mutableStateOf(s.steamKey) }
+    SteamSection(t("Web API anahtarı (isteğe bağlı)", "Web API key (optional)"), Modifier.padding(top = 20.dp))
+    Column(Modifier.fillMaxWidth().background(Steam.panel).padding(20.dp)) {
+        Text(t("Steam ile giriş yaptıysan gerekmez: tüm oyunlar zaten gelir. Giriş yapmadan tüm oyunlar için steamcommunity.com/dev/apikey adresinden ücretsiz anahtar alıp buraya yapıştır.",
+               "Not needed when signed in with Steam: every game already comes. To get every game without signing in, take a free key at steamcommunity.com/dev/apikey and paste it here."), color = Steam.dim, fontSize = 12.sp)
+        Spacer(Modifier.height(10.dp))
+        SteamField(key, { key = it.trim() }, t("Anahtar (32 karakter)", "Key (32 characters)"), password = true, leading = Icons.Filled.Key)
+        Spacer(Modifier.height(10.dp))
+        Row {
+            SteamBigButton(t("Kaydet ve yenile", "Save and reload"), color = Steam.panel2, enabled = key != s.steamKey && (key.isEmpty() || key.length >= 20), modifier = Modifier.weight(1f)) {
+                s.changeSteamKey(key); if (s.steamWho.isNotBlank() || s.steamId.isNotBlank() || s.steamLoggedIn) s.loadSteamProfile(s.steamWho.ifBlank { s.steamId })
+            }
+            Spacer(Modifier.width(10.dp))
+            SteamBigButton(t("Anahtar al", "Get a key"), color = Steam.panel2, modifier = Modifier.weight(1f)) { Browser.open("https://steamcommunity.com/dev/apikey") }
         }
     }
 }

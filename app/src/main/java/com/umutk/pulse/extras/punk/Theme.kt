@@ -16,7 +16,7 @@ class Pal(val bg: Color, val panel: Color, val panel2: Color, val card: Color, v
           val greenA: Color, val greenB: Color, val top: Color, val topEnd: Color, val row: Color, val btn: Color, val link: Color, val hero: List<Color>, val corner: Int,
           val pGrad: List<Color> = emptyList(), val edgeHi: Color = Color.Transparent, val edgeLo: Color = Color.Transparent,
           val glossy: Boolean = false, val carbon: Boolean = false, val topAccent: Color? = null,
-          val detailBg: Color? = null, val box: Color? = null, val buy: List<Color>? = null, val wish: Color? = null)
+          val detailBg: Color? = null, val box: Color? = null, val buy: List<Color>? = null, val wish: Color? = null, val mica: Boolean = false)
 
 /** Modern Steam mobil (kullanıcının ekran görüntülerinden örneklenen gerçek renkler): üst/alt çubuk #1F2127, sayfa/panel #2A2C34, arama #333842, mavi #1A9FFF, mağaza sayfası #121A24→#172330, kutu #1B2838, satın alma #3B4650 */
 val PAL_MODERN = Pal(Color(0xFF1F2127), Color(0xFF2A2C34), Color(0xFF333842), Color(0xFF2A2C34), Color(0xFF66C0F4), Color(0xFFC7D5E0), Color(0xFF8F98A0),
@@ -31,6 +31,41 @@ val PAL_2013 = Pal(Color(0xFF1B1B1B), Color(0xFF232323), Color(0xFF333333), Colo
 val PAL_2006 = Pal(Color(0xFF4C5844), Color(0xFF3E4637), Color(0xFF5A6A50), Color(0xFF3E4637), Color(0xFFC4B550), Color(0xFFD8DED3), Color(0xFFA0AA95),
     Color(0xFF8C9E6B), Color(0xFF5F6F47), Color(0xFF5A6A50), Color(0xFF3E4637), Color(0xFF455139), Color(0xFF5A6A50), Color(0xFFE5E2DF), listOf(Color(0xFF3E4637), Color(0xFF5A6A50), Color(0xFF889180)), 0,
     pGrad = listOf(Color(0xFF4A5640), Color(0xFF3E4637)), edgeHi = Color(0xFF889180), edgeLo = Color(0xFF282E22), topAccent = Color(0xFFC4B550))
+
+/** Microsoft Store on Windows 11, dark: Mica base, layered cards, the accent blue on the Get buttons, rounded 8 px corners. */
+val PAL_WIN11 = Pal(Color(0xFF202020), Color(0xFF2B2B2B), Color(0xFF353535), Color(0xFF2D2D2D), Color(0xFF60CDFF), Color(0xFFFFFFFF), Color(0xFFC5C5C5),
+    Color(0xFF1A86D9), Color(0xFF005FB8), Color(0xFF1C1C1C), Color(0xFF1C1C1C), Color(0xFF2B2B2B), Color(0xFF4CC2FF), Color(0xFF99EBFF),
+    listOf(Color(0xFF0F2B46), Color(0xFF1F4E79), Color(0xFF4CC2FF)), 8,
+    pGrad = listOf(Color(0xFF2B2B2B), Color(0xFF2B2B2B)), edgeHi = Color(0xFF3A3A3A), edgeLo = Color(0xFF1C1C1C),
+    detailBg = Color(0xFF1C1C1C), box = Color(0xFF2B2B2B), buy = listOf(Color(0xFF2D2D2D), Color(0xFF2D2D2D)), wish = Color(0xFF1F3A4F), mica = true)
+
+/** The Windows 10 Store, dark: flat, square corners, the #0078D7 accent. */
+val PAL_WIN10 = Pal(Color(0xFF171717), Color(0xFF1F1F1F), Color(0xFF2B2B2B), Color(0xFF1F1F1F), Color(0xFF3B9CFF), Color(0xFFFFFFFF), Color(0xFFA0A0A0),
+    Color(0xFF0078D7), Color(0xFF005A9E), Color(0xFF1F1F1F), Color(0xFF1F1F1F), Color(0xFF1F1F1F), Color(0xFF0078D7), Color(0xFF3B9CFF),
+    listOf(Color(0xFF003E6B), Color(0xFF0063B1), Color(0xFF0078D7)), 0,
+    pGrad = listOf(Color(0xFF1F1F1F), Color(0xFF1F1F1F)),
+    detailBg = Color(0xFF171717), box = Color(0xFF1F1F1F), buy = listOf(Color(0xFF2B2B2B), Color(0xFF2B2B2B)), wish = Color(0xFF0B3A5E))
+
+/** Windows 7 Aero: dark glass, the blue title gradient with a gloss, the green of the progress bars. */
+val PAL_WIN7 = Pal(Color(0xFF0F2236), Color(0xFF17324F), Color(0xFF234A72), Color(0xFF17324F), Color(0xFF6CC7FF), Color(0xFFFFFFFF), Color(0xFFA9C2D9),
+    Color(0xFF4CB84C), Color(0xFF2B8A2B), Color(0xFF3A6EA5), Color(0xFF163A63), Color(0xFF1A3858), Color(0xFF2E7BC4), Color(0xFF8CD3FF),
+    listOf(Color(0xFF0B2A4A), Color(0xFF1D5A92), Color(0xFF6CC7FF)), 6,
+    pGrad = listOf(Color(0xFF1F4268), Color(0xFF12293F)), edgeHi = Color(0xFF6E9BC8), edgeLo = Color(0xFF081626), glossy = true, topAccent = Color(0xFF8CD3FF),
+    detailBg = Color(0xFF0C1C2D), box = Color(0xFF17324F), buy = listOf(Color(0xFF2C5F94), Color(0xFF1B416A)), wish = Color(0xFF1F4A3A))
+
+/** Windows XP Luna: the blue title bar, the green Start button, glossy bars, the dark Royale Noir body so the store's light text reads. */
+val PAL_WINXP = Pal(Color(0xFF121522), Color(0xFF1C2238), Color(0xFF2A3354), Color(0xFF1C2238), Color(0xFF8AB4FF), Color(0xFFFFFFFF), Color(0xFFB4BED6),
+    Color(0xFF4FB34F), Color(0xFF2E8B2E), Color(0xFF0058EE), Color(0xFF0A3FC4), Color(0xFF1A2036), Color(0xFF3A7BF2), Color(0xFF8AB4FF),
+    listOf(Color(0xFF0A246A), Color(0xFF245EDC), Color(0xFF3C9B3C)), 6,
+    pGrad = listOf(Color(0xFF26305A), Color(0xFF161B30)), edgeHi = Color(0xFF5A78D8), edgeLo = Color(0xFF080A14), glossy = true, topAccent = Color(0xFFF7A21B),
+    detailBg = Color(0xFF0E1120), box = Color(0xFF1C2238), buy = listOf(Color(0xFF3C9B3C), Color(0xFF2A7A2A)), wish = Color(0xFF3A2E12))
+
+/** Windows 95: the teal desktop, the navy title bar, square grey panels with the raised 3D edge. */
+val PAL_WIN95 = Pal(Color(0xFF006A6A), Color(0xFF404040), Color(0xFF505050), Color(0xFF404040), Color(0xFFFFFF80), Color(0xFFFFFFFF), Color(0xFFC0C0C0),
+    Color(0xFF000080), Color(0xFF000060), Color(0xFF000080), Color(0xFF000080), Color(0xFF404040), Color(0xFF000080), Color(0xFFFFFF80),
+    listOf(Color(0xFF000080), Color(0xFF004C8C), Color(0xFF008080)), 0,
+    pGrad = listOf(Color(0xFF404040), Color(0xFF404040)), edgeHi = Color(0xFFDFDFDF), edgeLo = Color(0xFF000000),
+    detailBg = Color(0xFF005858), box = Color(0xFF404040), buy = listOf(Color(0xFF505050), Color(0xFF505050)), wish = Color(0xFF000060))
 
 /** Anlık temaya göre değişen Steam renkleri (Compose durumu: tema değişince arayüz kendiliğinden yenilenir). */
 object Steam {
@@ -50,7 +85,7 @@ object Steam {
     val greenA get() = pal.greenA; val greenB get() = pal.greenB; val hero get() = pal.hero; val corner get() = pal.corner
     val priceBg = Color(0xFF4C6B22)
     /** 2006 teması: sivri köşeli, kabartma (bevel) kenarlı */
-    val bevel get() = pal === PAL_2006 || com.umutk.pulse.extras.punklooks.winBevel(pal)
+    val bevel get() = pal === PAL_2006 || pal === PAL_WIN95
     val panelGrad get() = if (amoled) listOf(Color.Black, Color(0xFF080808)) else pal.pGrad
     val edgeHi get() = if (amoled) Color(0xFF181818) else pal.edgeHi
     val edgeLo get() = if (amoled) Color.Black else pal.edgeLo
@@ -59,6 +94,9 @@ object Steam {
     val box get() = if (amoled) Color(0xFF080808) else pal.box ?: pal.panel
     val buy get() = if (amoled) listOf(Color(0xFF101010), Color(0xFF101010)) else pal.buy ?: listOf(pal.panel2, pal.panel)
     val wish get() = if (amoled) Color(0xFF0C0C0C) else pal.wish ?: pal.panel2
+    /** Windows 11: Mica arka planı, sol dikey gezinme, Fluent tarzı üst çubuk */
+    val win11 get() = pal === PAL_WIN11
+    val mica get() = pal.mica && !amoled
     val topBrush get() = Brush.verticalGradient(if (amoled) listOf(Color.Black, Color.Black) else listOf(top, topEnd))
 }
 
@@ -75,9 +113,7 @@ private fun steamScheme() = darkColorScheme(
 @Composable
 fun PunkTheme(design: Design, dark: Boolean, amoled: Boolean, content: @Composable () -> Unit) {
     val ctx = LocalContext.current
-    val scheme = when (design) {
-        Design.STEAM, Design.STEAM2013, Design.STEAM2006, Design.WIN11, Design.WIN10, Design.WIN7, Design.WINXP, Design.WIN95 -> steamScheme()
-        Design.MATERIAL -> {
+    val scheme = if (design.steam) steamScheme() else run {
             val useDark = dark || amoled
             val base = if (Build.VERSION.SDK_INT >= 31) {
                 if (useDark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
@@ -88,9 +124,25 @@ fun PunkTheme(design: Design, dark: Boolean, amoled: Boolean, content: @Composab
                 surfaceContainerHighest = Color(0xFF1C1C1C), surfaceContainerLow = Color(0xFF050505),
                 surfaceVariant = Color(0xFF121212),
             ) else base
-        }
     }
     MaterialTheme(colorScheme = scheme, content = content)
 }
 
-fun palFor(d: Design) = when (d) { Design.STEAM2013 -> PAL_2013; Design.STEAM2006 -> PAL_2006; else -> com.umutk.pulse.extras.punklooks.winPal(d) ?: PAL_MODERN }
+fun palFor(d: Design) = when (d) {
+    Design.STEAM2013 -> PAL_2013; Design.STEAM2006 -> PAL_2006
+    Design.WIN11 -> PAL_WIN11; Design.WIN10 -> PAL_WIN10; Design.WIN7 -> PAL_WIN7; Design.WINXP -> PAL_WINXP; Design.WIN95 -> PAL_WIN95
+    else -> PAL_MODERN
+}
+
+/** The name of a look and the line under it, for the design lists and the theme picker. */
+fun designTitle(d: Design): Pair<String, String> = when (d) {
+    Design.STEAM -> "Steam" to t("Bugünkü Steam mobil", "Today's Steam mobile")
+    Design.STEAM2013 -> "Steam 2013" to t("Karbon siyahı, yeşil vurgular", "Carbon black, green accents")
+    Design.STEAM2006 -> "Steam 2006" to t("Zeytin yeşili, kabartmalı kenarlar", "Olive green, raised edges")
+    Design.WIN11 -> "Microsoft Store" to t("Windows 11: Mica, yuvarlak köşeler", "Windows 11: Mica, rounded corners")
+    Design.WIN10 -> "Windows 10 Store" to t("Düz, köşeli, mavi vurgu", "Flat, square, blue accent")
+    Design.WIN7 -> "Windows 7" to t("Aero camı, parlak çubuklar", "Aero glass, glossy bars")
+    Design.WINXP -> "Windows XP" to t("Luna mavisi, yeşil düğmeler", "Luna blue, green buttons")
+    Design.WIN95 -> "Windows 95" to t("Turkuaz masaüstü, kabartmalı kenarlar", "Teal desktop, raised edges")
+    Design.MATERIAL -> "Material You" to t("Android'in kendi renkleri", "Android's own colours")
+}

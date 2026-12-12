@@ -142,7 +142,7 @@ fun Root(s: Store) {
     LaunchedEffect(inner) { val k = inner.toString(); if (inner.pkg == null && k != listKey) { if (listKey.isNotEmpty()) saver.removeState(listKey); listKey = k } }
     LaunchedEffect(tab) { if (tab != Tab.SEARCH) saver.removeState("steamSearch") }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
-    Box(Modifier.fillMaxSize().then(if (s.design.steam && Steam.carbon) Modifier.carbon() else Modifier)) {
+    Box(Modifier.fillMaxSize().then(if (s.design.steam && Steam.carbon) Modifier.carbon() else if (s.design.steam && Steam.mica) Modifier.mica() else Modifier)) {
         if (splash) SplashOverlayHost(s) { splash = false }
         // Tam ekran sayfalar arası geçiş: ayrıntı sağdan kayarak gelir, diğerleri yumuşak solma + hafif büyüme
         val full = FullNav(achScreen, steamAcc, about, login, if (app != null && !s.design.steam) openPkg else null, nativePage)
@@ -167,10 +167,14 @@ fun Root(s: Store) {
         } else if (fApp != null) {
             if (s.design.steam) SteamDetail(s, fApp, { openPkg = null }, onOpen = { openPkg = it }) { openPkg = null; category = it } else DetailScreen(s, fApp) { openPkg = null }
         } else {
+            val onTab: (Tab) -> Unit = { if (it == Tab.SEARCH && tab != Tab.SEARCH) prevTab = tab; tab = it; openPkg = null; category = null; wishlist = false; settings = false }
+            val imeUp = androidx.compose.foundation.layout.WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
+            Win11Frame(s.design == Design.WIN11, tab, s.updateCount, s.orderedTabs(), onTab) {
             Scaffold(
-                containerColor = if (s.design.steam && Steam.carbon) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.background,
+                containerColor = if (s.design.steam && (Steam.carbon || Steam.mica)) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.background,
                 topBar = { if (s.design.steam && tab == Tab.MENU && app == null && !wishlist && !settings && category == null) SteamMenuTopBar(s) { nav(it) } else if (s.design.steam && app != null) SteamThinTopBar(s, { openPkg = null }) { nav(it) } else if (s.design.steam && !wishlist && !settings && (if (tab == Tab.SEARCH) prevTab else tab) == Tab.STORE && category == null) SteamTopBar2(s) { nav(it) } },
-                bottomBar = { Column { DownloadDock(s) { openPkg = null; category = null; wishlist = false; settings = false; tab = Tab.UPDATES }; BottomBar(s.design, tab, s.updateCount, s.orderedTabs(), s.floatDock && s.design.steam) { if (it == Tab.SEARCH && tab != Tab.SEARCH) prevTab = tab; tab = it; openPkg = null; category = null; wishlist = false; settings = false } } },
+                // the keyboard pushes the window up (adjustResize): the tab bar stays below it instead of riding on top of the keys
+                bottomBar = { Column { DownloadDock(s) { openPkg = null; category = null; wishlist = false; settings = false; tab = Tab.UPDATES }; if (!imeUp && s.design != Design.WIN11) BottomBar(s.design, tab, s.updateCount, s.orderedTabs(), s.floatDock && s.design.steam, onTab) } },
             ) { pad ->
                 Box(Modifier.padding(pad).fillMaxSize()) {
                     // Sekmeler arası: yöne göre kayma (sağdaki sekmeye geçince sağdan gelir)
@@ -204,6 +208,7 @@ fun Root(s: Store) {
                     if (n.pkg == null) saver.SaveableStateProvider(n.toString(), body) else body()
                     }
                 }
+            }
             }
         }
         }

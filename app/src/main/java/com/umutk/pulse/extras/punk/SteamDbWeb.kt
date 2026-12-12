@@ -34,7 +34,8 @@ object SteamDbWeb {
 
     val script by lazy { ctx.assets.open("punk/steamdb.js").bufferedReader().use { it.readText() } }
     const val UA = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
-    fun url(steamId: String, cc: String) = "https://steamdb.info/calculator/$steamId/?cc=${cc.ifBlank { DEFAULT_CC }}"
+    /** all_games: the calculator lists every game on the account, not only the played / most played ones. */
+    fun url(steamId: String, cc: String) = "https://steamdb.info/calculator/$steamId/?cc=${cc.ifBlank { DEFAULT_CC }}&all_games"
 
     /** Turns the result of assets/steamdb.js into data; the first value is the page title (a Cloudflare check page has a telling one). */
     fun parse(raw: String?, steamId: String, cc: String): Pair<String, Data?> {

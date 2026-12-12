@@ -43,7 +43,11 @@ fun SteamSearch(s: Store, onOpen: (String) -> Unit, onClose: () -> Unit) {
     // Ayrıntıdan dönünce klavye açılmasın; yalnız boş aramada odaklan
     val kb = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     LaunchedEffect(Unit) { if (q.isEmpty()) { kotlinx.coroutines.delay(120); runCatching { focus.requestFocus(); kb?.show() } } }
-    fun submit() { full = true; if (q.isNotBlank()) s.noteSearch(q) }
+    fun submit() { full = true; kb?.hide(); if (q.isNotBlank()) s.noteSearch(q) }
+    // scrolling a list closes the keyboard, so the results are not hidden under it
+    val dropList = androidx.compose.foundation.lazy.rememberLazyListState()
+    val fullList = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(dropList.isScrollInProgress, fullList.isScrollInProgress) { if (dropList.isScrollInProgress || fullList.isScrollInProgress) kb?.hide() }
 
     @Composable fun Field(mod: Modifier) = TextField(q, { q = it; if (it.isNotBlank()) full = false }, mod.focusRequester(focus), singleLine = true, placeholder = { Text(t("Ara", "Search"), color = Steam.dim) },
         leadingIcon = { IconButton(onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Geri", "Back"), tint = Steam.dim) } },
@@ -66,7 +70,7 @@ fun SteamSearch(s: Store, onOpen: (String) -> Unit, onClose: () -> Unit) {
             }
             Text(t("${st.res.size} sonuç eşleşti.", "${st.res.size} results match your search."), Modifier.padding(14.dp, 12.dp), color = Color.White, fontSize = 14.sp)
             if (st.busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 12.dp), color = Steam.blue)
-            LazyColumn { items(st.res, key = { it.pkg }) { AppRow(s, it, onOpen, showSource = false) } }
+            LazyColumn(state = fullList) { items(st.res, key = { it.pkg }) { AppRow(s, it, onOpen, showSource = false) } }
         }
         if (filterOpen) SteamFilterPanel(s, st.res) { filterOpen = false }
         return
@@ -78,7 +82,12 @@ fun SteamSearch(s: Store, onOpen: (String) -> Unit, onClose: () -> Unit) {
         Column(Modifier.fillMaxWidth().background(Steam.panel).statusBarsPadding()) {
             Field(Modifier.fillMaxWidth().padding(12.dp, 8.dp))
             if (st.busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 12.dp), color = Steam.blue)
-            LazyColumn(Modifier.heightIn(max = 460.dp)) {
+            val words = remember(q, st.res) {
+                if (!Steam.win11 || q.isBlank()) emptyList()
+                else (s.searches.filter { it.startsWith(q, true) && !it.equals(q, true) } + st.res.take(6).map { it.name }.filter { it.contains(q, true) })
+                    .distinctBy { it.lowercase() }.take(3)
+            }
+            LazyColumn(Modifier.heightIn(max = 460.dp), state = dropList) {
                 if (q.isBlank()) {
                     if (s.searches.isNotEmpty()) item { Text(t("Son aramalar", "Recent searches"), Modifier.padding(14.dp, 8.dp, 14.dp, 2.dp), color = Steam.dim, fontSize = 12.sp) }
                     items(s.searches.toList(), key = { "h:$it" }) { h ->
@@ -103,6 +112,27 @@ fun SteamSearch(s: Store, onOpen: (String) -> Unit, onClose: () -> Unit) {
                             Text(a.name, Modifier.weight(1f), color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(a.price.ifBlank { t("Ücretsiz", "Free") }, color = if (a.discount > 0) Steam.greenB else Color.White, fontSize = 13.sp)
                         }
+                    }
+                } else if (Steam.win11) {
+                    // Microsoft Store: a few search words first (magnifier), then the apps with their icon and kind
+                    items(words, key = { "w:$it" }) { w ->
+                        Row(Modifier.fillMaxWidth().clickable { q = w; submit() }.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.Search, null, tint = Steam.dim, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(14.dp))
+                            Text(w.lowercase(), color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    items(st.res.take(7), key = { it.pkg }) { a ->
+                        Row(Modifier.fillMaxWidth().clickable { s.noteSearch(q); onOpen(a.pkg) }.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            AppIcon(a, 30, 6)
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(a.name, color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(if (a.source == "STEAM") t("Oyun", "Game") else a.categories.firstOrNull()?.let { I18n.category(it) } ?: t("Uygulama", "App"), color = Steam.dim, fontSize = 12.sp, maxLines = 1)
+                            }
+                        }
+                    }
+                    item {
+                        Text(t("Tüm sonuçları göster", "See all results") + " (${st.res.size})", Modifier.fillMaxWidth().clickable { submit() }.padding(14.dp), color = Steam.link, fontSize = 14.sp)
                     }
                 } else {
                     items(st.res.take(8), key = { it.pkg }) { a ->

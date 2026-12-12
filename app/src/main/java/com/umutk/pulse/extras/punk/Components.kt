@@ -260,7 +260,8 @@ fun AppRow(s: Store, a: AppItem, onOpen: (String) -> Unit, showSource: Boolean =
 
 @Composable
 fun SectionTitle(text: String, s: Store, modifier: Modifier = Modifier) {
-    if (s.design.steam)
+    if (s.design == Design.WIN11) Win11Heading(text, modifier)
+    else if (s.design.steam)
         Text(text.uppercase(), modifier.padding(horizontal = 14.dp, vertical = 10.dp), color = Steam.blue, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
     else Text(text, modifier.padding(horizontal = 16.dp, vertical = 10.dp), style = MaterialTheme.typography.titleLarge)
 }
