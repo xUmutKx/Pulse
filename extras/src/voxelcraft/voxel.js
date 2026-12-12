@@ -1393,14 +1393,14 @@ Voxel={
    // inside: a table with chairs, a bed against the back wall, and the work of whoever lives here
    const bz=door==="s"?z0+1:z0+d-2,fz=door==="s"?z0+d-2:z0+1,wd=this._vWood||(st==="spruce"?50:6);
    F("bed",x0+1,y+1,door==="s"?z0+1:z0+d-2,door==="s"?0:2,wd);
-   if(w>=5){F("table",x0+w-2,y+1,bz,0,wd);F("chair",x0+w-3,y+1,bz,1,wd);if(d>=6)F("chair",x0+w-2,y+1,bz+(door==="s"?1:-1),door==="s"?0:2,wd)}
+   if(w>=5){F("table",x0+w-2,y+1,bz,0,wd);F("chair",x0+w-3,y+1,bz,3,wd);if(d>=6)F("chair",x0+w-2,y+1,bz+(door==="s"?1:-1),door==="s"?0:2,wd)}
    this.set(x0+w-2,y+3,fz,7);
    if(role==="smith"){this.set(x0+1,y+1,fz,22);this.set(x0+2,y+1,fz,33);this.set(x0+w-2,y+1,fz,21)}
-   else if(role==="library"){for(let x=x0+1;x<x0+w-1;x++){if(x===dx)continue;this.set(x,y+1,fz,23);this.set(x,y+2,fz,23)}}
+   else if(role==="library"){for(let x=x0+1;x<x0+w-1;x++){if(x===dx)continue;this.set(x,y+1,fz,23);this.set(x,y+2,fz,23)}if(w>=6&&d>=6){const rz=bz+(door==="s"?2:-2);F("desk",x0+2,y+1,rz,door==="s"?2:0,wd);F("officechair",x0+2,y+1,rz+(door==="s"?-1:1),door==="s"?2:0,wd);F("tablelamp",x0+3,y+1,rz,0)}}
    else if(role==="farmer"){this.set(x0+1,y+1,fz,45);this.set(x0+1,y+2,fz,45);this.set(x0+2,y+1,fz,39)}
    else if(role==="clinic"){F("hbed",x0+1,y+1,z0+1,0);F("medcab",x0+w-2,y+1,fz,door==="s"?0:2);F("iv",x0+2,y+1,z0+1,0);F("fak",x0+w-2,y+1,bz,0)}
    else if(role==="bar"){const cz=bz+(door==="s"?1:-1),sz=cz+(door==="s"?1:-1);for(let x=x0+2;x<=x0+w-3;x++)this.set(x,y+1,cz,253);this.set(x0+1,y+1,fz,1088);this.set(x0+1,y+2,fz,1088);this.set(x0+2,y+1,fz,1088);
-    for(let x=x0+2;x<=Math.min(x0+3,x0+w-3);x++)F("chair",x,y+1,sz,door==="s"?2:0,wd);this.set(x0+2,y+3,cz,7)}
+    for(let x=x0+2;x<=Math.min(x0+3,x0+w-3);x++)F("chair",x,y+1,sz,door==="s"?0:2,wd);this.set(x0+2,y+3,cz,7)}
    else if(role==="tailor"){this.set(x0+1,y+1,fz,48);this.set(x0+2,y+1,fz,93);this.set(x0+1,y+2,fz,47);this.set(x0+w-2,y+1,fz,94);this.set(x0+w-3,y+1,fz,47)}
    else if(role==="shop"){this.set(x0+1,y+1,fz,1088);this.set(x0+1,y+2,fz,1088);this.set(x0+2,y+1,fz,1090);for(let x=x0+2;x<=x0+w-3;x++)this.set(x,y+1,bz+(door==="s"?1:-1),253)}
    else if(role==="cook"){this.set(x0+1,y+1,fz,229);this.set(x0+2,y+1,fz,228);this.set(x0+w-2,y+1,fz,240);this.set(x0+w-2,y+2,fz,240)}
@@ -1481,9 +1481,11 @@ Voxel={
      try{pad(vx+ax-2,vz+az-2,vx+ax+w+1,vz+az+d+1,gy);fn()}finally{this._ox=ox0;this._oz=oz0;this._vsx=this._vsz=0;vy=VY}}JOBS.length=0};
    fill(vx-1,vy-3,vz-1,vx+1,vy,vz+1,12);fill(vx,vy-2,vz,vx,vy,vz,10);for(const[a,b]of[[-1,-1],[1,-1],[-1,1],[1,1]]){this.set(vx+a,vy+1,vz+b,4);this.set(vx+a,vy+2,vz+b,4)}fill(vx-1,vy+3,vz-1,vx+1,vy+3,vz+1,6);
    // the work houses: a bar, the blacksmith, the library, a tailor, the farmer, a shop and the clinic
-   at(-9,-9,6,6,()=>{house(vx-9,vz-9,vy,6,6,"s","oak","bar");if(Math.random()<.7)cellar(vx-9,vz-9,vy,6,6)});at(3,-9,6,6,()=>house(vx+3,vz-9,vy,6,6,"s","spruce","smith"));at(-9,4,6,6,()=>house(vx-9,vz+4,vy,6,6,"n","stone","library"));
-   at(3,5,7,6,()=>{house(vx+3,vz+5,vy,7,6,"n","brick","tailor");if(Math.random()<.5)cellar(vx+3,vz+5,vy,7,6)});
-   at(-15,-3,5,5,()=>house(vx-15,vz-3,vy,5,5,"s","spruce","farmer"));at(10,-3,5,6,()=>house(vx+10,vz-3,vy,5,6,"s","oak","shop"));at(10,5,5,5,()=>house(vx+10,vz+5,vy,5,5,"n","stone","clinic"));
+   // every village shuffles who works where and what each house is built from, so no two villages look alike
+   const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a},MATS=["oak","spruce","stone","brick","cherry","dark"];
+   const bigR=shuf(["bar","smith","library","tailor"]),smlR=shuf(["farmer","shop","clinic"]);
+   const SLOT=[[-9,-9,6,6,"s",bigR[0]],[3,-9,6,6,"s",bigR[1]],[-9,4,6,6,"n",bigR[2]],[3,5,7,6,"n",bigR[3]],[-15,-3,5,5,"s",smlR[0]],[10,-3,5,6,"s",smlR[1]],[10,5,5,5,"n",smlR[2]]];
+   for(const[a,b,w,d,dr,role]of SLOT){const m=pick(MATS);at(a,b,w,d,()=>{house(vx+a,vz+b,vy,w,d,dr,m,role);if(w>=6&&Math.random()<(role==="bar"?.7:.35))cellar(vx+a,vz+b,vy,w,d)})}
    F("table",vx+2,vy+1,vz+2,0);F("chair",vx+2,vy+1,vz+3,0);F("chair",vx+3,vy+1,vz+2,1);
    for(let x=vx-9;x<=vx-4;x++)for(let z=vz+1;z<=vz+2;z++){this.set(x,vy,z,2);this.set(x,vy+1,z,pick([39,40,31,38]))}
    for(const[a,b]of[[-2,-2],[2,2],[-2,2],[2,-2]]){this.set(vx+a*3,vy+1,vz+b,12);this.set(vx+a*3,vy+2,vz+b,7)}
@@ -1512,6 +1514,9 @@ Voxel={
     for(let a=-1;a<=3;a++)for(let b=-1;b<=3;b++)if(a<0||a>2||b<0||b>2){this.set(tx+a,vy+7,tz+b,6);if(a===-1||a===3||b===-1||b===3)this.set(tx+a,vy+8,tz+b,(a+b)%2?4:0)}this.set(tx+1,vy+8,tz+1,7)});
    const post=(X,Z)=>{if(!this.get(X,vy+1,Z)&&!this.get(X,vy+2,Z)&&!this.get(X,vy+3,Z)&&this.get(X,vy,Z)!==RD){this.set(X,vy+1,Z,291);this.set(X,vy+2,Z,291);this.set(X,vy+3,Z,this._vLamp||1215)}};
    for(let i=-12;i<=12;i+=6)if(Math.abs(i)>3)for(const s of[-1,1]){post(vx+i,vz+s*2);post(vx+s*2,vz+i)}
+   // street life: benches, barrels, flower pots, mailboxes and crates scattered along the roads, different every time
+   {const DEC=["bench","barrel","flowerpot","barrel","flowerpot","mailbox","bench","basket"],free=(X,Z)=>!this.get(X,vy+1,Z)&&!this.get(X,vy+2,Z)&&this.get(X,vy,Z)&&this.get(X,vy,Z)!==RD;
+    for(let i=-14;i<=14;i++)if(Math.abs(i)>4&&Math.random()<.16)for(const s of[-1,1]){if(Math.random()<.5)continue;const along=Math.random()<.5,X=along?vx+i:vx+s*3,Z=along?vz+s*3:vz+i;if(free(X,Z))F(pick(DEC),X,vy+1,Z,along?(s>0?0:2):(s>0?1:3))}}
    // fields around the village (wheat, carrots, potatoes, tomatoes in rows with water in the middle), a farm with a fenced pen and a barn
    const field=(fx,fz,w,d,crop)=>{flat(fx-1,fz-1,fx+w,fz+d,vy);for(let x=fx-1;x<=fx+w;x++)for(let z=fz-1;z<=fz+d;z++){const edge=x===fx-1||x===fx+w||z===fz-1||z===fz+d;if(edge){this.set(x,vy,z,4);continue}
      if((z-fz)%4===2){this.set(x,vy,z,10);continue}this.set(x,vy,z,1195);this.set(x,vy+1,z,crop+(Math.random()<.7?3:Math.random()<.5?2:1))}
