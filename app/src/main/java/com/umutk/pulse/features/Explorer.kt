@@ -1768,7 +1768,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                     },
                     onLongClick = { arcSel = if (picked) arcSel - p else arcSel + p },
                 ).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    ExIcon(if (r.dir) "folder" else "filetypes", Look.accent, 22.dp)
+                    ArcThumb(af, p, r.name, r.dir, r.size)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(r.name, color = T.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1903,7 +1903,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     if (fsPage) FilesSearchPage(top, showHidden, onOpen = { f -> fsPage = false; if (f.isDirectory) go(f.path) else { f.parentFile?.let { go(it.path) }; openFile(f) } }, onClose = { fsPage = false })
     htmlView?.let { h -> ExHtmlViewer(h, { htmlView = null }) { htmlView = null; com.umutk.pulse.ofOpenText(ctx, h) } }
     binView?.let { b -> ExBinViewer(b) { binView = null } }
-    imgView?.let { f -> ExImgOverlay(f) { imgView = null; refresh++ } }
+    imgView?.let { f -> ExImgOverlay(f, shown) { imgView = null; refresh++ } }
     codeView?.let { c -> com.umutk.pulse.extras.code.CodeEditorDialog(c) { codeView = null } }
     lrcView?.let { c -> com.umutk.pulse.extras.code.LrcEditorDialog(c) { lrcView = null } }
     arcInfo?.let { p ->
@@ -3837,10 +3837,13 @@ internal fun exColumnsFit(): Boolean {
 
 /** A picture opened from Files: Pulse's viewer lies over the page (the pictures of its folder can be swiped); Back or the close button returns to the same place. */
 @Composable
-private fun ExImgOverlay(f: File, onClose: () -> Unit) {
+private fun ExImgOverlay(f: File, order: List<File> = emptyList(), onClose: () -> Unit) {
     val items = remember(f.path) {
         androidx.compose.runtime.mutableStateListOf<com.umutk.pulse.ImgSrc>().also { l ->
-            val sib = f.parentFile?.let { com.umutk.pulse.imgSiblingsOf(it) }.orEmpty()
+            // the pictures of this folder in the order Files shows them (its sort), so a swipe goes to the one beside it in the list
+            val img = com.umutk.pulse.IMG_EXTS + setOf("heic", "heif", "avif")
+            val listed = order.filter { it.isFile && it.extension.lowercase() in img && it.parentFile?.path == f.parentFile?.path }
+            val sib = listed.ifEmpty { f.parentFile?.let { com.umutk.pulse.imgSiblingsOf(it) }.orEmpty() }
             val list = if (sib.any { it.absolutePath == f.absolutePath }) sib else listOf(f)
             list.forEach { l.add(com.umutk.pulse.ImgSrc(android.net.Uri.fromFile(it), it, it.name)) }
         }
