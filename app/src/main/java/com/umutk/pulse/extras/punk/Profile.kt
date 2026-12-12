@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -220,33 +221,77 @@ private fun EditProfile(s: Store, onDone: () -> Unit) {
             photo?.let { java.io.File(it).delete() }; photo = f.absolutePath
         }
     }
-    AlertDialog(onDismissRequest = onDone,
-        confirmButton = { TextButton({ s.saveProfile(name, av, bio); s.saveCustom(cover, status, photo, show); onDone() }) { Text(t("Kaydet", "Save")) } },
-        dismissButton = { TextButton(onDone) { Text(t("Vazgeç", "Cancel")) } },
-        title = { Text(t("Profili düzenle", "Edit profile")) },
-        text = { Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
-            OutlinedTextField(name, { name = it.take(24) }, singleLine = true, label = { Text(t("Ad", "Name")) })
-            OutlinedTextField(status, { status = it.take(40) }, singleLine = true, label = { Text(t("Durum / unvan", "Status / title")) }, modifier = Modifier.padding(top = 8.dp))
-            OutlinedTextField(bio, { bio = it.take(120) }, label = { Text(t("Hakkında", "About")) }, modifier = Modifier.padding(top = 8.dp))
-            Text(t("Avatar", "Avatar"), Modifier.padding(top = 12.dp), fontWeight = FontWeight.SemiBold)
-            Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                avatarColors.forEachIndexed { i, (a, b) ->
-                    Box(Modifier.size(34.dp).clip(RoundedCornerShape(6.dp)).background(Brush.linearGradient(listOf(a, b))).border(if (av == i && photo == null) 3.dp else 0.dp, Color.White, RoundedCornerShape(6.dp)).clickable { av = i; photo?.let { java.io.File(it).delete() }; photo = null })
+    val save = { s.saveProfile(name, av, bio); s.saveCustom(cover, status, photo, show); onDone() }
+    // Steam's own Edit Profile page: a full screen in the store's colours, the cover and avatar on top as the profile shows them,
+    // UPPERCASE section titles, dark boxes for the text, square pickers with a blue ring, and a green Save at the bottom
+    androidx.compose.ui.window.Dialog(onDone, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        @Composable fun Section(title: String) = Text(title.uppercase(), Modifier.padding(start = 16.dp, top = 18.dp, bottom = 6.dp), color = Steam.dim, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        @Composable fun Field(v: String, onV: (String) -> Unit, title: String, single: Boolean = true) {
+            Section(title)
+            androidx.compose.foundation.text.BasicTextField(v, onV, Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(3.dp)).background(Color(0xFF0E141B))
+                .border(1.dp, Color(0xFF000000).copy(alpha = .5f), RoundedCornerShape(3.dp)).padding(horizontal = 12.dp, vertical = 11.dp).let { if (single) it else it.heightIn(min = 72.dp) },
+                singleLine = single, textStyle = androidx.compose.ui.text.TextStyle(color = Steam.text, fontSize = 15.sp),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(Steam.blue))
+        }
+        Column(Modifier.fillMaxSize().background(Steam.bg)) {
+            // the top bar
+            Row(Modifier.fillMaxWidth().background(Steam.top).statusBarsPadding().padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onDone) { Icon(Icons.Filled.Close, t("Vazgeç", "Cancel"), tint = Steam.text) }
+                Text(t("PROFİLİ DÜZENLE", "EDIT PROFILE"), Modifier.weight(1f), color = Steam.text, fontWeight = FontWeight.Bold, fontSize = 16.sp, letterSpacing = 1.sp)
+            }
+            Column(Modifier.weight(1f).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                // the profile as it will look: the cover, the avatar square, the name and status
+                Box(Modifier.fillMaxWidth().height(132.dp).background(Brush.verticalGradient(coverPresets[cover.mod(coverPresets.size)]))) {
+                    Row(Modifier.align(Alignment.BottomStart).padding(16.dp), verticalAlignment = Alignment.Bottom) {
+                        val shape = RoundedCornerShape(4.dp)
+                        if (photo != null) coil.compose.AsyncImage(java.io.File(photo!!), null, Modifier.size(84.dp).clip(shape).border(2.dp, Steam.blue, shape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                        else { val (ca, cb) = avatarColors[av.mod(avatarColors.size)]
+                            Box(Modifier.size(84.dp).clip(shape).background(Brush.linearGradient(listOf(ca, cb))).border(2.dp, Steam.blue, shape), contentAlignment = Alignment.Center) {
+                                Text(name.take(1).uppercase(), fontSize = 40.sp, fontWeight = FontWeight.Black, color = Color.White) } }
+                        Column(Modifier.padding(start = 14.dp, bottom = 4.dp)) {
+                            Text(name.ifBlank { "—" }, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            if (status.isNotBlank()) Text(status, color = Steam.dim, fontSize = 13.sp, maxLines = 1)
+                        }
+                    }
                 }
+                Field(name, { name = it.take(24) }, t("Profil adı", "Profile name"))
+                Field(status, { status = it.take(40) }, t("Durum / unvan", "Status / title"))
+                Field(bio, { bio = it.take(120) }, t("Özet", "Summary"), single = false)
+                Section(t("Avatar", "Avatar"))
+                Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    avatarColors.forEachIndexed { i, (a, b) ->
+                        val on = av == i && photo == null
+                        Box(Modifier.size(46.dp).clip(RoundedCornerShape(3.dp)).background(Brush.linearGradient(listOf(a, b))).border(if (on) 2.dp else 1.dp, if (on) Steam.blue else Color.Black.copy(alpha = .4f), RoundedCornerShape(3.dp))
+                            .clickable { av = i; photo?.let { java.io.File(it).delete() }; photo = null })
+                    }
+                }
+                Row(Modifier.padding(start = 16.dp, top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.clip(RoundedCornerShape(2.dp)).background(Steam.panel2).clickable { pick.launch("image/*") }.padding(horizontal = 14.dp, vertical = 9.dp)) { Text(t("Fotoğraf yükle", "Upload a photo"), color = Steam.text, fontSize = 14.sp) }
+                    if (photo != null) Box(Modifier.clip(RoundedCornerShape(2.dp)).background(Steam.panel2).clickable { photo?.let { java.io.File(it).delete() }; photo = null }.padding(horizontal = 14.dp, vertical = 9.dp)) { Text(t("Kaldır", "Remove"), color = Steam.text, fontSize = 14.sp) }
+                }
+                Section(t("Profil arka planı", "Profile background"))
+                Row(Modifier.padding(horizontal = 16.dp).horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    coverPresets.forEachIndexed { i, g -> Box(Modifier.size(width = 52.dp, height = 70.dp).clip(RoundedCornerShape(3.dp)).background(Brush.verticalGradient(g)).border(if (cover == i) 2.dp else 1.dp, if (cover == i) Steam.blue else Color.Black.copy(alpha = .4f), RoundedCornerShape(3.dp)).clickable { cover = i }) }
+                }
+                Section(t("Vitrin (en çok 4 uygulama) · ${show.size}/4", "Featured showcase (up to 4 apps) · ${show.size}/4"))
+                androidx.compose.foundation.layout.FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    s.libApps.take(40).forEach { a ->
+                        val on = a.pkg in show
+                        Box(Modifier.clip(RoundedCornerShape(2.dp)).background(if (on) Steam.blue.copy(alpha = .25f) else Steam.panel).border(1.dp, if (on) Steam.blue else Color.Transparent, RoundedCornerShape(2.dp))
+                            .clickable { if (on) show.remove(a.pkg) else if (show.size < 4) show.add(a.pkg) }.padding(horizontal = 10.dp, vertical = 7.dp)) {
+                            Text(a.name, color = if (on) Color.White else Steam.text, fontSize = 13.sp, maxLines = 1)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(20.dp))
             }
-            Row(Modifier.padding(top = 6.dp)) {
-                OutlinedButton({ pick.launch("image/*") }) { Text(t("Galeriden fotoğraf seç", "Pick a photo")) }
-                if (photo != null) TextButton({ photo?.let { java.io.File(it).delete() }; photo = null }) { Text(t("Kaldır", "Remove")) }
+            // Cancel and the green Save, as at the foot of Steam's page
+            Row(Modifier.fillMaxWidth().background(Steam.panel).navigationBarsPadding().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
+                Box(Modifier.clip(RoundedCornerShape(2.dp)).background(Steam.panel2).clickable(onClick = onDone).padding(horizontal = 18.dp, vertical = 11.dp)) { Text(t("Vazgeç", "Cancel"), color = Steam.text) }
+                Box(Modifier.clip(RoundedCornerShape(2.dp)).background(Brush.horizontalGradient(listOf(Color(0xFF75B022), Color(0xFF588A1B)))).clickable(onClick = save).padding(horizontal = 22.dp, vertical = 11.dp)) { Text(t("Kaydet", "Save"), color = Color(0xFFD2EFA9), fontWeight = FontWeight.Bold) }
             }
-            Text(t("Kapak teması", "Cover theme"), Modifier.padding(top = 12.dp), fontWeight = FontWeight.SemiBold)
-            Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                coverPresets.forEachIndexed { i, g -> Box(Modifier.size(width = 30.dp, height = 40.dp).clip(RoundedCornerShape(4.dp)).background(Brush.verticalGradient(g)).border(if (cover == i) 3.dp else 0.dp, Color.White, RoundedCornerShape(4.dp)).clickable { cover = i }) }
-            }
-            Text(t("Vitrin (en çok 4 uygulama)", "Showcase (up to 4 apps)"), Modifier.padding(top = 12.dp), fontWeight = FontWeight.SemiBold)
-            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                s.libApps.take(40).forEach { a -> FilterChip(a.pkg in show, { if (a.pkg in show) show.remove(a.pkg) else if (show.size < 4) show.add(a.pkg) }, { Text(a.name, maxLines = 1) }) }
-            }
-        } })
+        }
+    }
 }
 
 /** Steam mobil "You" sayfası: bordo başlık, kare avatar, üç kutu, mavi düğme, düz satırlar. */
