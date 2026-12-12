@@ -1256,6 +1256,7 @@
         <service android:name="com.umutk.pulse.extras.music.CoverRepairService" android:exported="false" android:foregroundServiceType="dataSync" />
         <service android:name="com.umutk.pulse.extras.gamehub.CoverService" android:exported="false" android:foregroundServiceType="dataSync" />
         <service android:name="com.umutk.pulse.features.SongFloatService" android:exported="false" android:foregroundServiceType="microphone" />
+        <activity android:name="com.umutk.pulse.features.SongPlayActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:noHistory="true" android:taskAffinity="" />
         <service android:name="com.umutk.pulse.features.ZipService" android:exported="false" android:foregroundServiceType="dataSync" />
         <!-- Termux's answer to a command Pulse's terminal ran in it (RUN_COMMAND) -->
         <receiver android:name="com.umutk.pulse.features.TermuxResultReceiver" android:exported="false" />

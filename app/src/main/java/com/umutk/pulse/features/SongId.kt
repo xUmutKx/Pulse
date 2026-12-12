@@ -94,7 +94,7 @@ object SongId {
     }
 
     /** Pulse's own recogniser first (off by default: Shazam, else Google listens; Pulse's is the backup when neither is on the phone). */
-    fun ownFirst(c: Context) = p(c).getBoolean("own_first", false)
+    fun ownFirst(c: Context) = p(c).getBoolean("own_first", true)
     fun setOwnFirst(c: Context, v: Boolean) = p(c).edit().putBoolean("own_first", v).apply()
     /** Set by the quick panel tile when no app can listen: the page starts listening as soon as it opens. */
     @Volatile var autoListen = false
@@ -157,8 +157,11 @@ object SongId {
     fun listenFree(turkish: Boolean, stop: () -> Boolean, level: (Float) -> Unit): ShazamSig.Song? {
         val rate = 16_000
         val min = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT).coerceAtLeast(4096)
-        val rec = runCatching { AudioRecord(MediaRecorder.AudioSource.MIC, rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, min * 4) }.getOrNull() ?: return null
-        if (rec.state != AudioRecord.STATE_INITIALIZED) { rec.release(); return null }
+        // the voice-recognition input has no noise suppression or level control that eat the music (the plain one is the fallback)
+        val rec = listOf(MediaRecorder.AudioSource.VOICE_RECOGNITION, MediaRecorder.AudioSource.MIC).firstNotNullOfOrNull { src ->
+            runCatching { AudioRecord(src, rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, min * 4) }.getOrNull()
+                ?.takeIf { r -> (r.state == AudioRecord.STATE_INITIALIZED).also { ok -> if (!ok) r.release() } }
+        } ?: return null
         val all = ShortArray(rate * 13); var n = 0
         val buf = ShortArray(min / 2)
         val checks = ArrayDeque(listOf(4, 7, 10, 13))
@@ -178,12 +181,14 @@ object SongId {
                     runCatching { ShazamSig.identify(all.copyOfRange(maxOf(0, n - rate * 12), n), turkish) }.getOrNull()?.let { return it }
                 }
             }
-        } finally { runCatching { rec.stop() }; rec.release(); lastPcm = all.copyOfRange(maxOf(0, n - rate * 10), n) }
+        } finally { runCatching { rec.stop() }; rec.release(); lastPcm = all.copyOfRange(maxOf(0, n - rate * 10), n); heard = all.copyOf(n) }
         return null
     }
 
     /** What the last listen heard (up to its last 10 s, 16 kHz mono): the second, free service is asked with it. */
     @Volatile var lastPcm: ShortArray = ShortArray(0)
+    /** All the last listen heard (up to 13 s): kept for the tries in the background (see [SongRetry]). */
+    @Volatile var heard: ShortArray = ShortArray(0)
 
     /** The heard samples as a 16 kHz mono WAV. */
     fun wavOf(pcm: ShortArray): ByteArray {
@@ -336,11 +341,12 @@ internal fun SongIdTool() {
                 if (m == null && !cancel) {
                     // nothing found here: the phone's own recogniser listens next, Shazam when it is installed, else Google's song search
                     val hand = if (ownFirst) SongId.fallback(ctx) else null
+                    val kept = SongRetry.afterMiss(ctx)
                     if (hand != null && runCatching { ctx.startActivity(hand.second) }.isSuccess) note = tr("No match, asking ", "Eşleşme yok, soruluyor: ") + hand.first
-                    else note = tr("No match", "Eşleşme yok")
+                    else note = kept
                 }
             }
-                .onFailure { note = tr("No connection", "Bağlantı yok") }
+                .onFailure { note = SongRetry.afterMiss(ctx) }
         }
     }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { mic = it; if (it) listen() }

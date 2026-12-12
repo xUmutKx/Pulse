@@ -68,16 +68,18 @@ class SongFloatService : Service() {
                     }
             }.getOrNull()
             if (m != null) SongHistory.add(this, m)
-            main.post { done(m) }
+            // nothing found: what was heard is kept and asked again in the background (when online, through other services)
+            val miss = if (m == null && !cancel) SongRetry.afterMiss(this) else null
+            main.post { done(m, miss) }
         }.start()
         return START_NOT_STICKY
     }
 
-    private fun done(m: SongId.Match?) {
+    private fun done(m: SongId.Match?, miss: String? = null) {
         running = false; searching = false
         val nm = getSystemService(NotificationManager::class.java)
-        val text = m?.let { listOf(it.title, it.artist).filter { s -> s.isNotBlank() }.joinToString(" · ") } ?: tr("No match", "Eşleşme yok")
-        if (m != null) runCatching { nm.notify(ID_DONE, note(CH_DONE, m.title, m.artist, m)) }
+        val text = m?.let { listOf(it.title, it.artist).filter { s -> s.isNotBlank() }.joinToString(" · ") } ?: miss ?: tr("No match", "Eşleşme yok")
+        if (m != null) SongRetry.notifyFound(this, m)
         label?.text = text
         pill?.let { p -> p.animate().setStartDelay(3500).alpha(0f).setDuration(600).withEndAction { removePill(); stopSelf() }.start() } ?: stopSelf()
         if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else @Suppress("DEPRECATION") stopForeground(true)

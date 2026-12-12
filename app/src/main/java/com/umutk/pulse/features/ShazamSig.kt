@@ -44,10 +44,11 @@ object ShazamSig {
             val sp = out.copyOf()
             for (p in 0..1022) sp[p] = max(sp[p], max(sp[p + 1], sp[p + 2]))
             // (as SongRec: the earlier frames take this one's peak; this frame keeps its own values, it does not take theirs back)
-            for (p in 0..1024) for (back in intArrayOf(1, 3, 6)) {
+            // (as SongRec: the maximum carries on from pass to pass, 1 then 3 then 6 back)
+            for (p in 0..1024) { var mv = sp[p]; for (back in intArrayOf(1, 3, 6)) {
                 val former = spread[(spPos - back) and 255]
-                former[p] = max(former[p], sp[p])
-            }
+                mv = max(former[p], mv); former[p] = mv
+            } }
             System.arraycopy(sp, 0, spread[spPos], 0, 1025)
             spPos = (spPos + 1) and 255; spWritten++
             if (spWritten >= 46) recognise(fft[(fPos - 46) and 255], spread, spPos, spWritten, bands)
@@ -65,7 +66,8 @@ object ShazamSig {
             if (f46[b] <= mx) continue
             for (o in intArrayOf(-53, -45, 165, 172, 179, 186, 193, 200, 214, 221, 228, 235, 242, 249)) mx = max(mx, spread[(spPos + o) and 255][b - 1])
             if (f46[b] <= mx) continue
-            fun m(v: Float) = max(ln(v), 1f / 64f) * 1477.3f + 6144f
+            // log of the magnitude, the magnitude held at 1/64 first (it was the log that was held, which flattened every quiet peak and broke the match)
+            fun m(v: Float) = ln(max(v, 1f / 64f)) * 1477.3f + 6144f
             val mag = m(f46[b]); val before = m(f46[b - 1]); val after = m(f46[b + 1])
             val v1 = mag * 2 - before - after
             if (v1 <= 0f) continue
