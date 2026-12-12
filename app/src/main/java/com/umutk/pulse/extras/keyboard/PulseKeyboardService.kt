@@ -154,6 +154,25 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     private var peak: String? = null
     // a letter was typed right behind "word." with no space: the space and a capital are put in when the word ends, unless it is an address
     private var dotFix = false
+    // ---- links typed before: their first part ("pulse" of pulse.app) is never taken for a sentence end, so no space follows its dot ----
+    private var linkStemCache: Set<String>? = null
+    private fun linkStems(): Set<String> = linkStemCache ?: (getSharedPreferences("pulse_kb_links", MODE_PRIVATE).getString("stems", "").orEmpty()
+        .split('\n').filter { it.isNotBlank() }.toSet()).also { linkStemCache = it }
+
+    /** The word just ended is a link (a.b, with a known ending, or with ://): its first part is kept (not in incognito or passwords). */
+    private fun learnLink(c: android.view.inputmethod.InputConnection) {
+        if (st.incognito || passwordField || !KeyboardPrefs.learn) return
+        val bt = c.getTextBeforeCursor(120, 0)?.toString().orEmpty()
+        val tok = (if (word.isNotEmpty() && bt.endsWith(word)) bt else bt + word).takeLastWhile { !it.isWhitespace() }.trimEnd('.', ',', ')', '!', '?')
+        val host = tok.substringAfter("://").removePrefix("www.").substringBefore('/')
+        if (!Regex("^[a-zA-Z0-9-]{2,40}(\\.[a-zA-Z0-9-]{1,40})*\\.[a-zA-Z]{2,12}$").matches(host) || host.contains("..")) return
+        val stem = host.substringBefore('.').lowercase()
+        if (stem.length < 3 || stem in linkStems()) return
+        val all = (listOf(stem) + linkStems()).take(300)
+        getSharedPreferences("pulse_kb_links", MODE_PRIVATE).edit().putString("stems", all.joinToString("\n")).apply()
+        linkStemCache = all.toSet()
+    }
+
     private val siteNames = setOf("google", "youtube", "facebook", "instagram", "twitter", "github", "gmail", "wikipedia", "amazon", "netflix", "whatsapp", "reddit", "linkedin", "yahoo", "bing", "spotify", "twitch", "tiktok", "pinterest", "microsoft", "apple", "discord", "telegram", "hepsiburada", "trendyol", "sahibinden", "yemeksepeti", "ciceksepeti", "gittigidiyor", "mynet", "hurriyet", "milliyet", "sabah", "haberturk", "sozcu", "cnn", "bbc", "ebay", "paypal", "dropbox", "medium", "stackoverflow", "gitlab", "openai", "anthropic", "claude", "chatgpt", "yandex", "outlook", "hotmail", "icloud", "zoom", "steam", "epicgames", "roblox", "minecraft", "xbox", "playstation", "nintendo", "samsung", "huawei", "xiaomi", "turkcell", "vodafone", "turktelekom", "ptt", "edevlet", "meb", "osym", "ais", "ziraat", "isbank", "garanti", "akbank", "yapikredi", "enpara", "papara", "booking", "airbnb", "tripadvisor", "uber", "getir", "n11")
     private val tlds = setOf("com", "net", "org", "edu", "gov", "io", "co", "me", "app", "dev", "info", "biz", "tr", "uk", "de", "fr", "es", "it", "ru", "us", "tv", "xyz", "online", "site", "tech", "store", "ai", "gg", "ly", "to", "cc", "eu", "nl", "pl", "jp", "cn", "br", "in", "au", "ca", "ch", "se", "no", "fi", "dk", "gen", "web", "html", "php", "py", "kt", "js", "ts", "txt", "md", "json", "xml", "css", "java", "cpp", "sh", "yml", "csv", "pdf", "png", "jpg", "zip", "apk", "exe", "mp3", "mp4", "doc", "docx", "xls", "xlsx", "gz", "tar", "rs", "go", "rb", "sql", "log", "ini", "cfg", "bat", "svg", "gif", "webp", "ttf", "iso")
     private var corrAt = 0L
@@ -1053,7 +1072,20 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                     }
                 }
                 out
-            }.getOrNull() }
+            }.getOrNull() } ?: runCatching {
+                // the file list leaves out other apps' files that are not media (an APK, a zip, a PDF a browser saved): the Download folder itself is looked at
+                if (!android.os.Environment.isExternalStorageManager()) return@runCatching null
+                val dl = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
+                val now = System.currentTimeMillis()
+                (listOf(dl) + (dl.listFiles()?.filter { it.isDirectory && !it.name.startsWith(".") } ?: emptyList())).asSequence()
+                    .flatMap { (it.listFiles() ?: emptyArray()).asSequence() }
+                    .filter { f -> f.isFile && f.length() > 0 && !f.name.startsWith(".") && !f.name.startsWith("temp_") && listOf(".part", ".crdownload", ".tmp", ".pending").none { f.name.endsWith(it, true) } && (now - f.lastModified()) in 0..maxAge * 1000L }
+                    .map { f -> f to (android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(f.extension.lowercase()) ?: if (f.extension.equals("apk", true)) "application/vnd.android.package-archive" else "application/octet-stream") }
+                    .filter { (_, m) -> !m.startsWith("image/") && !m.startsWith("video/") }
+                    .maxByOrNull { it.first.lastModified() }
+                    ?.let { (f, m) -> Triple(-(f.path.hashCode().toLong() xor f.lastModified()), f.path, m) }
+                    ?.takeIf { it.first !in filesTaken }
+            }.getOrNull()
         } ?: return
         val (id, path, mime) = hit
         filesTaken += id
@@ -1884,7 +1916,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             // a full stop behind a word of the dictionary ends a sentence (not in addresses, passwords or numbers): the space and the capital come with the next letter
             val before = word.toString().lowercase(lang.locale)
             // the names of well-known sites are not sentence ends ("youtube." goes on as "youtube.com")
-            val dotOk = ch == '.' && before.length >= 3 && before !in siteNames && KeyboardDictionary.isKnown(before) && !st.plain && !emailField && !urlNow() && KeyboardPrefs.autoSpace
+            val dotOk = ch == '.' && before.length >= 3 && before !in siteNames && before !in linkStems() && KeyboardDictionary.isKnown(before) && !st.plain && !emailField && !urlNow() && KeyboardPrefs.autoSpace
             if (!finishWord(s, false, s)) c.commitText(s, 1)
             punctTyped = ch in ",;!?:" || dotOk
             dotEnd = ch in "!?" || dotOk
@@ -2378,7 +2410,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         endFlash()
         val c = currentInputConnection ?: return
         termKey(' ')
-        captureEmail(c); commitNumber()
+        captureEmail(c); commitNumber(); learnLink(c)
         st.emojiQuery?.let { if (st.panel == "emoji") { if (it.isNotEmpty() && !it.endsWith(" ")) st.emojiQuery = "$it "; return } }
         st.noteDraft?.let { if (st.panel == "notes" || KbSidePad.typing) { st.noteDraft = "$it "; return } }
         if (st.clipName != null && st.panel == "clip") return
@@ -2694,8 +2726,17 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             val w = slotWords.getOrNull(i).orEmpty()
             val ic = currentInputConnection
             if (w.isEmpty() || ic == null) return
-            if (termWord.isNotEmpty()) ic.deleteSurroundingText(termWord.length, 0)
-            ic.commitText("$w ", 1)
+            // only the rest of the word is written: a terminal does not hand its text to the keyboard, so deleting what was typed and writing the
+            // whole word again doubled it ("gi" became "gigit"); a word that does not continue the typed letters takes them back by delete keys first
+            val typed = termWord.toString()
+            if (typed.isNotEmpty() && w.startsWith(typed)) ic.commitText(w.substring(typed.length) + " ", 1)
+            else {
+                repeat(typed.length) {
+                    ic.sendKeyEvent(softKey(SystemClock.uptimeMillis(), KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL, 0))
+                    ic.sendKeyEvent(softKey(SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DEL, 0))
+                }
+                ic.commitText("$w ", 1)
+            }
             termWord.setLength(0); termNote(w); termLineStart = false
             updateSuggestions(); return
         }
@@ -3684,6 +3725,13 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         }
         // A terminal interprets these as control characters (Ctrl+C interrupts, Ctrl+D sends EOF, Ctrl+Z suspends); never turn them into editor actions.
         if (st.terminal && st.plain && st.ctrl > 0 && st.alt == 0 && st.win == 0) {
+            // Ctrl+V: the clipboard is written into the terminal as text (a terminal's own ^V only quotes the next key)
+            if (ch.lowercaseChar() == 'v') {
+                val clip = runCatching { (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).primaryClip?.getItemAt(0)?.coerceToText(this)?.toString() }.getOrNull()
+                if (!clip.isNullOrEmpty()) currentInputConnection?.commitText(clip, 1)
+                useModifiers(); if (st.shift == 1) st.shift = 0
+                return true
+            }
             val code = KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD)
                 .getEvents(charArrayOf(ch.lowercaseChar()))
                 ?.firstOrNull { it.action == KeyEvent.ACTION_DOWN && it.keyCode !in setOf(59, 60, 57, 58, 113, 114, 117, 118) }
@@ -3747,13 +3795,18 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         return true
     }
 
+    private var lastEscAt = 0L
+
     override fun extraKey(id: String) {
         val d = ExtraKeys.byId(id) ?: return
         if (id == "copy") { edit(id); return }
         finishWord("", false); lastGlide = null; lastWasSpace = false
         when (id) {
             // Ctrl + Shift + Esc on the key bar: the Task Manager (the keyboard used to close at that chord)
-            "esc" -> if (st.ctrl > 0 && st.shiftMod > 0) { openTaskManager(); useModifiers(); st.ctrl = 0; st.shiftMod = 0 } else if (d.code != 0) sendKey(d.code)
+            "esc" -> if (st.ctrl > 0 && st.shiftMod > 0) { openTaskManager(); useModifiers(); st.ctrl = 0; st.shiftMod = 0 }
+                // in a terminal, Esc twice quickly is Ctrl+C (stops what runs)
+                else if (st.terminal && SystemClock.uptimeMillis() - lastEscAt < 450L) { lastEscAt = 0L; sendKey(KeyEvent.KEYCODE_C, KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON) }
+                else { lastEscAt = SystemClock.uptimeMillis(); if (d.code != 0) sendKey(d.code) }
             "ctrl" -> st.ctrl = (st.ctrl + 1) % 3
             "alt" -> st.alt = (st.alt + 1) % 3
             "win" -> st.win = (st.win + 1) % 3
