@@ -1226,6 +1226,8 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
         
         // Clear repository at the source to prevent any "ghost" flash of old data
         BitmapRepository.clear()
+        // the addresses of the screen behind, read whole (the picture only has what the app fitted on screen)
+        CtsScreenLinks.capture(this)
 
         takeScreenshotNow(searchModeOverride)
     }
