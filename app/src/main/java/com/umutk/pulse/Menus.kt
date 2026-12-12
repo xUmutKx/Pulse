@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.Bookmark
 import androidx.compose.material.icons.outlined.ViewSidebar
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.PhotoCamera
@@ -226,6 +227,7 @@ object AppPlace {
         App("WhiteNoiseLauncher", "White noise", "Beyaz gürültü", "volume", Icons.Outlined.Waves) { c, _ -> launchExtra(c, TOOL, "whitenoise") },
         App("VoiceLauncher", "Voice recorder", "Ses kaydedici", "voice", Icons.Outlined.Mic) { c, _ -> launchExtra(c, TOOL, "voice") },
         App("NotesLauncher", "Notes", "Notlar", "notes", Icons.Outlined.Notes) { c, _ -> launchExtra(c, TOOL, "notes") },
+        App("BookmarksLauncher", "Bookmarks", "Yer imleri", "bookmark", Icons.Outlined.Bookmark) { c, _ -> launchExtra(c, TOOL, "bookmarks") },
         App("WeatherLauncher", "Weather", "Hava durumu", "weather", Icons.Outlined.WbSunny) { c, _ -> launchExtra(c, TOOL, "weather") },
         App("AiLauncher", "Pulse AI", "Pulse AI", "star", Icons.Outlined.AutoAwesome) { c, _ -> launchExtra(c, TOOL, "ai") },
         App("MessagesLauncher", "Messages", "Mesajlar", "chat", Icons.Outlined.Message) { _, o -> o("messages") },

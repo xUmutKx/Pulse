@@ -700,5 +700,7 @@
         <activity-alias android:name="com.umutk.pulse.GlassCyanTerminalLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassGreenTerminalLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassAmberTerminalLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.BookmarksLauncher" tools:node="remove" />
+        <activity android:name="com.umutk.pulse.extras.bookmarks.BookmarkShareActivity" tools:node="remove" />
     </application>
 </manifest>

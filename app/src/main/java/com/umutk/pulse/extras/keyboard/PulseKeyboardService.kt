@@ -3038,6 +3038,14 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             st.panel = "keys"
             return
         }
+        // a link picked in the Bookmarks panel: the link goes in at the cursor
+        if (id.startsWith("bmIn:")) {
+            val b = runCatching { com.umutk.pulse.extras.bookmarks.Bookmarks.load(this).firstOrNull { it.id == id.removePrefix("bmIn:") } }.getOrNull() ?: return
+            finishWord("", false)
+            currentInputConnection?.commitText(b.url, 1)
+            st.panel = "keys"
+            return
+        }
         if (id.startsWith("notePin:")) {
             runCatching {
                 val all = com.umutk.pulse.extras.notes.NotesStore.load(this)
@@ -3102,6 +3110,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             "gif" -> { finishWord("", false); st.emojiQuery = null; st.gifSearch = false; st.emojiTab = 12; st.panel = "emoji" }
             // Notes opens in the keyboard itself (a list to pick from, and the text of the field saved as a note); the app is one tap away inside it
             "notes" -> { st.noteDraft = null; st.panel = if (st.panel == "notes") "keys" else "notes" }
+            "bookmarks" -> { st.panel = if (st.panel == "bookmarks") "keys" else "bookmarks" }
+            "bookmarksApp" -> { st.panel = "keys"; runCatching { startActivity(android.content.Intent().setClassName(this, "com.umutk.pulse.ExtraToolActivity").putExtra("route", "bookmarks").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
             "aiWrite" -> st.panel = if (st.panel == "aiWrite") "keys" else "aiWrite"
             "notesApp" -> { st.panel = "keys"; runCatching { startActivity(android.content.Intent().setClassName(this, "com.umutk.pulse.ExtraToolActivity").putExtra("route", "notes").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
             // the board's pin (or a swipe on a card): pinned notes stay first, here and in Notes

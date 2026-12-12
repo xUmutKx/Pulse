@@ -759,6 +759,7 @@ private fun ExtraAppsCard() {
         Triple("WhiteNoiseLauncher", R.drawable.ic_whitenoise, tr("White noise", "Beyaz gürültü")),
         Triple("VoiceLauncher", R.drawable.mat_voice, tr("Voice recorder", "Ses kaydedici")),
         Triple("NotesLauncher", R.drawable.mat_notes, tr("Notes", "Notlar")),
+        Triple("BookmarksLauncher", R.drawable.launch_bookmarks, tr("Bookmarks", "Yer imleri")),
         Triple("EbookLauncher", R.drawable.mat_notes, tr("Books", "Kitaplar")),
         Triple("WeatherLauncher", R.drawable.mat_weather, tr("Weather", "Hava durumu")),
         Triple("MessagesLauncher", R.drawable.mat_messages, tr("Messages", "Mesajlar")),
@@ -782,12 +783,12 @@ private fun ExtraAppsCard() {
     }
     // the apps in catalogs: a heading before each group
     val catalog = listOf(
-        (tr("Files and documents", "Dosyalar ve belgeler")) to listOf("FilesLauncher", "PhotosLauncher", "NotesLauncher", "EbookLauncher", "VoiceLauncher"),
+        (tr("Files and documents", "Dosyalar ve belgeler")) to listOf("FilesLauncher", "PhotosLauncher", "NotesLauncher", "BookmarksLauncher", "EbookLauncher", "VoiceLauncher"),
         (tr("Media", "Medya")) to listOf("MusicLauncher", "VideoLauncher", "WhiteNoiseLauncher", "ScreenRecLauncher", "PaintLauncher", "ArtCraftLauncher", "YtxLauncher"),
         (tr("Tools and life", "Araçlar ve günlük")) to listOf("GameHubLauncher", "CalculatorLauncher", "ClockLauncher", "WeatherLauncher", "HealthLauncher", "CalendarLauncher", "ContactsLauncher", "TerminalLauncher"),
         (tr("Communication and system", "İletişim ve sistem")) to listOf("MessagesLauncher", "NotifHistLauncher", "LocalSendLauncher", "KeyboardLauncher", "CtsLauncher", "PaletteLauncher", "BlackOutLauncher", "PanelsLauncher", "IslandLauncher"),
     )
-    val routeOf = mapOf("MusicLauncher" to "music", "VideoLauncher" to "video", "WhiteNoiseLauncher" to "whitenoise", "VoiceLauncher" to "voice", "NotesLauncher" to "notes", "EbookLauncher" to "ebook", "PaintLauncher" to "paint",
+    val routeOf = mapOf("MusicLauncher" to "music", "VideoLauncher" to "video", "WhiteNoiseLauncher" to "whitenoise", "VoiceLauncher" to "voice", "NotesLauncher" to "notes", "BookmarksLauncher" to "bookmarks", "EbookLauncher" to "ebook", "PaintLauncher" to "paint",
         "CalculatorLauncher" to "calculator", "TerminalLauncher" to "terminal", "ClockLauncher" to "clock", "WeatherLauncher" to "weather", "MessagesLauncher" to "messages", "ScreenRecLauncher" to "screenrec", "NotifHistLauncher" to "notifhist", "LocalSendLauncher" to "localsend", "KeyboardLauncher" to "keyboard", "PaletteLauncher" to "palette", "BlackOutLauncher" to "blackout", "PanelsLauncher" to "panels", "GameHubLauncher" to "gamehub", "IslandLauncher" to "island", "HealthLauncher" to "health")
     val ownActivity = mapOf("FilesLauncher" to "FilesActivity", "CalendarLauncher" to "CalendarActivity", "ContactsLauncher" to "ContactsActivity", "ArtCraftLauncher" to "ArtCraftActivity", "YtxLauncher" to "extras.ytx.YtxActivity", "CtsLauncher" to "extras.cts.CtsActivity")
     /** Asks the launcher to put this app on the home screen; the shortcut opens the app directly, whether or not its app-drawer icon is switched on. */

@@ -149,6 +149,7 @@ fun SubScreen(id: String, back: () -> Unit) {
         (id == "voice") && (BuildConfig.APP_VOICE) -> com.umutk.pulse.extras.voice.VoiceHub(back)
         (id == "notes") && (BuildConfig.APP_NOTES) -> com.umutk.pulse.extras.notes.NotesHub(back)
         (id == "tempmail") && (BuildConfig.APP_TEMPMAIL) -> com.umutk.pulse.extras.tempmail.TempMailHub(back)
+        (id == "bookmarks") && (BuildConfig.APP_CORE || BuildConfig.APP_KEYBOARD) -> com.umutk.pulse.extras.bookmarks.BookmarksHub(back)
         (id == "ebook") && (BuildConfig.APP_EBOOK) -> com.umutk.pulse.extras.ebook.EbookHub(back)
         (id == "weathermap") && (BuildConfig.APP_WEATHER) -> com.umutk.pulse.extras.weathermap.WeatherMapHub(back)
         (id == "ai") && (BuildConfig.APP_AI) -> com.umutk.pulse.extras.ai.AiHub(back)

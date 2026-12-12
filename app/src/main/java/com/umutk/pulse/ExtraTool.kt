@@ -75,7 +75,7 @@ object ExtraToolLook {
 
     /** The look saved for a standalone extra app; launcher windows use this instead of Pulse's active look. */
     fun extraToolSavedLook(c: Context, start: String): String = when (start) {
-        "voice" -> VoiceLook.get(c); "notes" -> NotesLook.get(c); "weather" -> WeatherLook.get(c); "ai" -> AiLook.get(c)
+        "voice" -> VoiceLook.get(c); "notes" -> NotesLook.get(c); "bookmarks" -> BookmarksLook.get(c); "weather" -> WeatherLook.get(c); "ai" -> AiLook.get(c)
         "paint" -> PaintLook.get(c); "calculator" -> CalculatorLook.get(c); "localsend" -> LocalSendLook.get(c)
         "keyboard" -> KeyboardLook.get(c); "goodlock" -> GoodLockLook.get(c); "browser" -> BrowserLook.get(c)
         "office" -> OfficeLook.get(c); "panels" -> PanelsLook.get(c); else -> ExtraToolLook.get(c)
@@ -99,6 +99,7 @@ class ToolLook(private val file: String, private val default: String = "material
 val VoiceLook = ToolLook("voice_look")
 // Notes opens black (AMOLED) until another look is picked
 val NotesLook = ToolLook("notes_look", "amoled")
+val BookmarksLook = ToolLook("bookmarks_look", "amoled")
 val WeatherLook = ToolLook("weather_look")
 val AiLook = ToolLook("ai_look")
 val PaintLook = ToolLook("paint_look")
@@ -176,7 +177,7 @@ open class ExtraToolActivity : ComponentActivity() {
     private fun enter() { toolLook?.apply(this) }
 
     // the own look store of each tool (null: the shared ExtraToolLook)
-    internal fun storeOf(start: String): ToolLook? = when (start) { "voice" -> VoiceLook; "notes" -> NotesLook; "weather" -> WeatherLook; "ai" -> AiLook; "paint" -> PaintLook; "calculator" -> CalculatorLook; "localsend" -> LocalSendLook; "keyboard" -> KeyboardLook; "goodlock" -> GoodLockLook; "browser" -> BrowserLook; "office" -> OfficeLook; "panels" -> PanelsLook; else -> null }
+    internal fun storeOf(start: String): ToolLook? = when (start) { "voice" -> VoiceLook; "notes" -> NotesLook; "bookmarks" -> BookmarksLook; "weather" -> WeatherLook; "ai" -> AiLook; "paint" -> PaintLook; "calculator" -> CalculatorLook; "localsend" -> LocalSendLook; "keyboard" -> KeyboardLook; "goodlock" -> GoodLockLook; "browser" -> BrowserLook; "office" -> OfficeLook; "panels" -> PanelsLook; else -> null }
 
     // Windows 11: the window is see-through and blurs what is behind it, in every tool (the theme is fixed at start; a look change restarts the page)
     private var glass = false
@@ -304,6 +305,7 @@ open class ExtraToolActivity : ComponentActivity() {
             "code" -> "launch_code" to tr("Code", "Kod")
             "clock" -> "launch_clock" to tr("Clock", "Saat")
             "tempmail" -> "launch_tempmail" to "TempMail"
+            "bookmarks" -> "launch_bookmarks" to tr("Bookmarks", "Yer imleri")
             "ebook" -> "launch_books" to tr("Books", "Kitaplar")
             "messages" -> "launch_messages" to tr("Messages", "Mesajlar")
             "screenrec" -> "launch_screenrec" to tr("Screen recorder", "Ekran kaydı")
@@ -367,6 +369,7 @@ open class ExtraToolActivity : ComponentActivity() {
             n.endsWith("CodeLauncher") || n.endsWith("CodeOpenActivity") -> "code"
             n.endsWith("ClockLauncher") -> "clock"
             n.endsWith("TempMailLauncher") -> "tempmail"
+            n.endsWith("BookmarksLauncher") -> "bookmarks"
             n.endsWith("EbookLauncher") -> "ebook"
             n.endsWith("MessagesLauncher") || n.endsWith("MsgComposeLauncher") || n.endsWith("MsgComposeActivity") || n.endsWith("MsgBubbleActivity") -> "messages"
             n.endsWith("AiBubbleActivity") -> "ai"

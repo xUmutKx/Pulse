@@ -1281,6 +1281,12 @@
             <intent-filter><action android:name="android.intent.action.SEND" /><category android:name="android.intent.category.DEFAULT" /><data android:mimeType="text/plain" /></intent-filter>
             <intent-filter><action android:name="android.intent.action.SEND_MULTIPLE" /><category android:name="android.intent.category.DEFAULT" /><data android:mimeType="text/plain" /></intent-filter>
         </activity>
+        <!-- Bookmarks: a link shared to Pulse is saved there without a window (see extras/bookmarks) -->
+        <activity android:name="com.umutk.pulse.extras.bookmarks.BookmarkShareActivity" android:exported="true" android:label="Pulse · Bookmarks" android:icon="@drawable/launch_bookmarks" android:excludeFromRecents="true" android:noHistory="true" android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter><action android:name="android.intent.action.SEND" /><category android:name="android.intent.category.DEFAULT" /><data android:mimeType="text/plain" /></intent-filter>
+            <intent-filter><action android:name="android.intent.action.SEND_MULTIPLE" /><category android:name="android.intent.category.DEFAULT" /><data android:mimeType="text/plain" /></intent-filter>
+            <intent-filter><action android:name="android.intent.action.SEND" /><category android:name="android.intent.category.DEFAULT" /><data android:mimeType="application/json" /><data android:mimeType="application/zip" /><data android:mimeType="text/html" /></intent-filter>
+        </activity>
         <activity android:name="com.umutk.pulse.extras.keyboard.ScanTextActivity" android:exported="false" android:excludeFromRecents="true" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <service android:name="com.umutk.pulse.features.AutoClickTile" android:exported="true" android:label="Auto clicker" android:icon="@drawable/ic_qs_cursor"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
@@ -2960,6 +2966,12 @@
             </intent-filter>
         </activity-alias>
         <activity-alias android:name=".TempMailLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_tempmail" android:roundIcon="@drawable/launch_tempmail" android:label="TempMail">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".BookmarksLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_bookmarks" android:roundIcon="@drawable/launch_bookmarks" android:label="Bookmarks">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
