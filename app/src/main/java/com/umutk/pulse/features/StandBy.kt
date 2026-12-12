@@ -19,6 +19,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -207,16 +209,42 @@ internal class StandByOwner : LifecycleOwner, SavedStateRegistryOwner {
     fun resume() { if (reg.currentState != Lifecycle.State.DESTROYED) reg.currentState = Lifecycle.State.RESUMED }
 }
 
-/** The advanced cover window: a full-screen black overlay that swipes between the chosen pages; a double tap closes it. */
+/**
+ * The advanced cover window: a full-screen black overlay that swipes between the chosen pages; a double tap closes it.
+ * A long press and a drag cut an open window into it ([StandByHole]): the app below shows and works there, and the pages move into the largest black part that is left.
+ */
 object StandBy {
     private var view: ComposeView? = null
     private var owner: StandByOwner? = null
     private var host: Context? = null
+    private var wm: WindowManager? = null
+    private var lp: WindowManager.LayoutParams? = null
+    private val bands = ArrayList<StandByBand>()
+    private var select: StandBySelectView? = null
+    private var selFrom: android.graphics.PointF? = null
+    private var selTo: android.graphics.PointF? = null
+    private var sw = 0; private var sh = 0
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    private var turns: android.content.ComponentCallbacks? = null
+    /** The open window in screen pixels (null: the cover is whole). */
+    internal var hole by mutableStateOf<android.graphics.Rect?>(null); private set
+    /** The corner of the pages' window on the screen (it moves beside the open window). */
+    internal var origin by mutableStateOf(androidx.compose.ui.unit.IntOffset.Zero); private set
+    /** False when the black part left beside the window is too small for the pages: it stays plain black. */
+    internal var roomy by mutableStateOf(true); private set
+    /** True while a window is being dragged out: the cover steps aside so the app below shows. */
+    internal var selecting by mutableStateOf(false); private set
     /** True when the automatic trigger started it (so the trigger may also close it again). */
     var autoStarted = false
     val showing get() = view != null
 
     fun toggle(ctx: Context): Boolean = if (showing) { hide(ctx); false } else show(ctx)
+
+    private fun screen(w: WindowManager, c: Context): Pair<Int, Int> {
+        val b = if (android.os.Build.VERSION.SDK_INT >= 30) w.currentWindowMetrics.bounds
+        else android.util.DisplayMetrics().also { @Suppress("DEPRECATION") w.defaultDisplay.getRealMetrics(it) }.let { android.graphics.Rect(0, 0, it.widthPixels, it.heightPixels) }
+        return b.width() to b.height()
+    }
 
     fun show(ctx: Context, auto: Boolean = false): Boolean {
         if (view != null) return true
@@ -250,19 +278,117 @@ object StandBy {
             isFocusable = true; isFocusableInTouchMode = true
             setOnKeyListener { _, code, _ -> code == android.view.KeyEvent.KEYCODE_BACK }
         }
-        view = v; owner = o; host = base; autoStarted = auto
-        runCatching { wm.addView(v, lp) }.onFailure { view = null; o.stop(); owner = null; host = null; return false }
+        view = v; owner = o; host = base; autoStarted = auto; this.wm = wm; this.lp = lp
+        screen(wm, app).let { sw = it.first; sh = it.second }
+        hole = StandByHole.load(app)?.let { StandByHole.toRect(it, sw, sh) }
+        runCatching { wm.addView(v, lp) }.onFailure { view = null; o.stop(); owner = null; host = null; this.wm = null; this.lp = null; return false }
         v.post { v.requestFocus() }
+        place(app)
+        // the phone turned: the window keeps its place on the screen (kept as a share of it) and the parts are laid out again
+        turns = object : android.content.ComponentCallbacks {
+            override fun onConfigurationChanged(c: android.content.res.Configuration) {
+                main.postDelayed({
+                    val w = this@StandBy.wm ?: return@postDelayed
+                    screen(w, app).let { sw = it.first; sh = it.second }
+                    hole = StandByHole.load(app)?.let { StandByHole.toRect(it, sw, sh) }
+                    place(app)
+                }, 300)
+            }
+            @Deprecated("Deprecated in Java") override fun onLowMemory() {}
+        }.also { app.registerComponentCallbacks(it) }
         return true
+    }
+
+    /** Puts the pages' window and the black parts where the open window leaves room: the pages in the largest part, plain black in the others. */
+    private fun place(c: Context) {
+        val w = wm ?: return; val v = view ?: return; val p = lp ?: return
+        bands.forEach { runCatching { w.removeViewImmediate(it) } }; bands.clear()
+        val h = hole
+        val dp = c.resources.displayMetrics.density
+        if (h == null) {
+            p.width = WindowManager.LayoutParams.MATCH_PARENT; p.height = WindowManager.LayoutParams.MATCH_PARENT; p.x = 0; p.y = 0
+            origin = androidx.compose.ui.unit.IntOffset.Zero; roomy = true
+        } else {
+            val parts = StandByHole.parts(h, sw, sh)
+            val big = parts.maxByOrNull { it.width().toLong() * it.height() }
+            if (big == null) { hole = null; StandByHole.save(c, null, sw, sh); place(c); return }
+            p.width = big.width(); p.height = big.height(); p.x = big.left; p.y = big.top
+            origin = androidx.compose.ui.unit.IntOffset(big.left, big.top)
+            // a window over (nearly) the whole screen leaves no room for a clock: the part stays black
+            roomy = minOf(big.width(), big.height()) >= 150 * dp
+            // the other parts: plain black bands; touches inside the window reach the app below, as no window of the cover lies over it
+            val flags = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+            parts.filter { it !== big }.forEach { r ->
+                val b = StandByBand(host ?: c, r.left, r.top)
+                val bl = WindowManager.LayoutParams(r.width(), r.height(), p.type, flags, PixelFormat.TRANSLUCENT).apply {
+                    gravity = Gravity.TOP or Gravity.START; x = r.left; y = r.top
+                    if (android.os.Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                    screenBrightness = p.screenBrightness
+                }
+                if (runCatching { w.addView(b, bl) }.isSuccess) bands.add(b)
+            }
+        }
+        runCatching { w.updateViewLayout(v, p) }
+    }
+
+    /** A double tap at a point of the screen: on the window's frame it closes the window, anywhere else it closes the cover. */
+    internal fun doubleTapAt(c: Context, x: Float, y: Float) {
+        val h = hole
+        val dp = c.resources.displayMetrics.density
+        if (h != null && StandByHole.onFrame(h, x, y, 36 * dp)) { hole = null; StandByHole.save(c, null, sw, sh); place(c); return }
+        hide(c)
+    }
+
+    /** A long press at a point of the screen: the cover steps aside (dimmed) and the drag that follows draws the new window. */
+    internal fun beginSelect(c: Context, x: Float, y: Float) {
+        val w = wm ?: return; val p = lp ?: return
+        if (select != null) return
+        view?.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+        selecting = true
+        bands.forEach { it.alpha = 0f }
+        val s = StandBySelectView(host ?: c)
+        val sl = WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, p.type,
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, PixelFormat.TRANSLUCENT).apply {
+            gravity = Gravity.TOP or Gravity.START
+            if (android.os.Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        }
+        if (runCatching { w.addView(s, sl) }.isFailure) { selecting = false; bands.forEach { it.alpha = 1f }; return }
+        select = s; selFrom = android.graphics.PointF(x, y); selTo = android.graphics.PointF(x, y)
+        s.drag(x, y, x, y)
+    }
+
+    internal fun moveSelect(x: Float, y: Float) {
+        val f = selFrom ?: return
+        selTo = android.graphics.PointF(x, y)
+        select?.drag(f.x, f.y, x, y)
+    }
+
+    /** The drag ended: a rectangle large enough becomes the window; a small one (a long press with no drag) closes the window, so the cover is whole again. */
+    internal fun endSelect(c: Context, cancel: Boolean = false) {
+        val f = selFrom; val t = selTo
+        select?.let { s -> s.stop(); runCatching { wm?.removeViewImmediate(s) } }
+        select = null; selFrom = null; selTo = null; selecting = false
+        bands.forEach { it.alpha = 1f }
+        if (cancel || f == null || t == null) return
+        val dp = c.resources.displayMetrics.density
+        val r = android.graphics.Rect(minOf(f.x, t.x).toInt(), minOf(f.y, t.y).toInt(), maxOf(f.x, t.x).toInt(), maxOf(f.y, t.y).toInt())
+        hole = if (r.width() >= 48 * dp && r.height() >= 48 * dp && r.intersect(0, 0, sw, sh)) r else null
+        StandByHole.save(c, hole, sw, sh)
+        place(c)
     }
 
     fun hide(ctx: Context) {
         val v = view ?: return
-        runCatching { ((host ?: ctx.applicationContext).getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeView(v) }
-        owner?.stop(); owner = null; view = null; host = null; autoStarted = false
+        val w = (host ?: ctx.applicationContext).getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        select?.let { s -> s.stop(); runCatching { w.removeViewImmediate(s) } }; select = null; selecting = false
+        bands.forEach { runCatching { w.removeViewImmediate(it) } }; bands.clear()
+        runCatching { w.removeView(v) }
+        turns?.let { runCatching { ctx.applicationContext.unregisterComponentCallbacks(it) } }; turns = null
+        owner?.stop(); owner = null; view = null; host = null; autoStarted = false; wm = null; lp = null
         // the two tiles re-read their state, so a cover closed by a double tap does not stay lit
         val app = ctx.applicationContext
-        if (android.os.Build.VERSION.SDK_INT >= 24) runCatching { android.service.quicksettings.TileService.requestListeningState(app, android.content.ComponentName(app, CoverTile::class.java)) }
         if (android.os.Build.VERSION.SDK_INT >= 24) runCatching { android.service.quicksettings.TileService.requestListeningState(app, android.content.ComponentName(app, CoverTile::class.java)) }
     }
 }
@@ -290,14 +416,50 @@ private fun StandByUi(ctx: Context, onClose: () -> Unit) {
     LaunchedEffect(Unit) { if (curtainOn) reveal.animateTo(1f, androidx.compose.animation.core.tween(330, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
     val closeIt: () -> Unit = { sc.launch { if (curtainOn) reveal.animateTo(0f, androidx.compose.animation.core.tween(330, easing = androidx.compose.animation.core.FastOutSlowInEasing)); onClose() } }
     val faceAlpha = ((reveal.value - .55f) / .45f).coerceIn(0f, 1f)
+    val hole = StandBy.hole
+    val origin = StandBy.origin
+    val dens = androidx.compose.ui.platform.LocalDensity.current.density
     Box(
         Modifier.fillMaxSize()
+            // while a window is dragged out the cover steps aside, so the app below shows through the dimmed screen
+            .graphicsLayer { alpha = if (StandBy.selecting) 0f else 1f }
             .drawBehind {
                 val half = size.height / 2f * reveal.value
                 drawRect(Color.Black, androidx.compose.ui.geometry.Offset.Zero, androidx.compose.ui.geometry.Size(size.width, half))
                 drawRect(Color.Black, androidx.compose.ui.geometry.Offset(0f, size.height - half), androidx.compose.ui.geometry.Size(size.width, half))
             }
-            .pointerInput(pages) { detectTapGestures(onDoubleTap = { closeIt() }) }
+            // a long press, then a drag: the rectangle becomes the open window (checked before the taps and the swipe, which it takes the gesture from)
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                    // not null: the finger lifted or moved before the long press, so it is a tap or a swipe
+                    val early = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                        var over = false
+                        while (!over) {
+                            val c = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
+                            over = c == null || !c.pressed || (c.position - down.position).getDistance() > viewConfiguration.touchSlop
+                        }
+                        true
+                    }
+                    if (early != null) return@awaitEachGesture
+                    val o = StandBy.origin
+                    StandBy.beginSelect(ctx, down.position.x + o.x, down.position.y + o.y)
+                    while (true) {
+                        val c = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
+                        if (c == null) { StandBy.endSelect(ctx, cancel = true); break }
+                        c.consume()
+                        if (!c.pressed) { StandBy.endSelect(ctx); break }
+                        StandBy.moveSelect(c.position.x + o.x, c.position.y + o.y)
+                    }
+                }
+            }
+            .pointerInput(pages) {
+                detectTapGestures(onDoubleTap = { at ->
+                    // on the open window's frame a double tap closes only the window
+                    val h = StandBy.hole; val o = StandBy.origin
+                    if (h != null && StandByHole.onFrame(h, at.x + o.x, at.y + o.y, 36 * dens)) StandBy.doubleTapAt(ctx, at.x + o.x, at.y + o.y) else closeIt()
+                })
+            }
             .pointerInput(pages) {
                 var acc = 0f
                 detectHorizontalDragGestures(onDragStart = { acc = 0f }, onDragEnd = {
@@ -306,7 +468,16 @@ private fun StandByUi(ctx: Context, onClose: () -> Unit) {
             },
     ) {
         val together = remember { StandByPrefs.together(ctx) } && pages.size > 1
-        if (together) {
+        // the open window's dashed frame, the part of it that runs past this window
+        if (hole != null) Canvas(Modifier.fillMaxSize()) {
+            val o = 2 * dens
+            drawRect(Color.White.copy(alpha = .4f), Offset(hole.left - o - origin.x, hole.top - o - origin.y),
+                androidx.compose.ui.geometry.Size(hole.width() + 2 * o, hole.height() + 2 * o),
+                style = Stroke(1.5f * dens, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6 * dens, 6 * dens))))
+        }
+        // the black part beside a window over (nearly) the whole screen has no room for a clock: it stays black
+        if (!StandBy.roomy) Unit
+        else if (together) {
             // several covers at once: two or three in a row (a column when upright), four as a 2×2 grid
             val shown = pages.take(4)
             val land = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
@@ -321,7 +492,7 @@ private fun StandByUi(ctx: Context, onClose: () -> Unit) {
         AnimatedContent(page, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "standby", modifier = Modifier.fillMaxSize().offset(dx.dp, dy.dp).graphicsLayer { alpha = faceAlpha }) { i ->
             Box(Modifier.fillMaxSize().padding(24.dp).then(if (night) Modifier.background(Color.Transparent) else Modifier)) { PageView(ctx, pages[i.coerceIn(0, pages.lastIndex)], ink, tick) }
         }
-        if (pages.size > 1 && !together) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (pages.size > 1 && !together && StandBy.roomy) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             pages.indices.forEach { Box(Modifier.size(6.dp).clip(RoundedCornerShape(3.dp)).background(ink.copy(alpha = if (it == page) .8f else .25f))) }
         }
     }
