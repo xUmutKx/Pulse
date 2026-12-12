@@ -56,9 +56,10 @@ data class Handle(val side: String, val on: Boolean, val pos: Float, val length:
             o.optInt("len", d.length), o.optInt("w", d.width), o.optInt("t", d.touch), o.optInt("c", d.color), o.optDouble("al", d.alpha.toDouble()).toFloat(),
             o.optString("in", d.inward), o.optString("a1", d.along1), o.optString("a2", d.along2), o.optString("dbl", d.dbl), o.optString("hold", d.hold))
         val DEFAULTS = listOf(
-            Handle("right", true, .32f, 110, 4, 22, 0xFFFFFFFF.toInt(), .55f, "panel", "none", "none", "none", "none"),
-            Handle("left", false, .32f, 110, 4, 22, 0xFFFFFFFF.toInt(), .55f, "back", "none", "none", "none", "panel"),
-            Handle("bottom", false, .5f, 120, 4, 18, 0xFFFFFFFF.toInt(), .55f, "panel", "none", "none", "none", "none"),
+            // not drawn (alpha 0) and a thin strip along the edge, long enough to find without looking: it opens only by a swipe, and being thin it takes few taps meant for the app under it
+            Handle("right", true, .36f, 190, 4, 12, 0xFFFFFFFF.toInt(), 0f, "panel", "none", "none", "none", "none"),
+            Handle("left", false, .36f, 190, 4, 12, 0xFFFFFFFF.toInt(), 0f, "back", "none", "none", "none", "panel"),
+            Handle("bottom", false, .5f, 160, 4, 12, 0xFFFFFFFF.toInt(), 0f, "panel", "none", "none", "none", "none"),
         )
     }
 }
@@ -82,7 +83,7 @@ object PanelsCfg {
     var hideLock by mutableStateOf(true)
     var blacklist by mutableStateOf<Set<String>>(emptySet())
     var haptic by mutableStateOf(true)
-    var minSwipe by mutableIntStateOf(24)        // dp
+    var minSwipe by mutableIntStateOf(14)        // dp
     var holdMs by mutableIntStateOf(450)
     var autoClose by mutableStateOf(true)        // a tap on an item closes the panel
     var rememberLast by mutableStateOf(true)     // opens on the panel that was shown last
@@ -106,13 +107,15 @@ object PanelsCfg {
     var corner by mutableIntStateOf(24)          // dp
     var border by mutableStateOf(true)
     var panelWidth by mutableIntStateOf(300)     // dp
-    var panelHeight by mutableFloatStateOf(.62f) // part of the screen's height
+    var panelHeight by mutableFloatStateOf(.9f) // part of the screen's height
     var anim by mutableStateOf("slide")          // slide / fade / scale / rotation / book / none
     var animMs by mutableIntStateOf(260)
     var cols by mutableIntStateOf(4)
     var iconSize by mutableIntStateOf(48)        // dp
     var iconShape by mutableStateOf("squircle")  // original / circle / squircle / rounded / square / teardrop
     var iconPack by mutableStateOf("")           // an installed icon pack's package, "" none
+    var customLabels by mutableStateOf<Map<String, String>>(emptyMap())  // an app's own name on the panels (comp or package -> name)
+    var iconTick by mutableIntStateOf(0)          // bumped when a custom icon picture changes
     var themedIcons by mutableStateOf(false)     // Android 13 monochrome icons tinted with the accent
     var labels by mutableStateOf(true)
     var labelSize by mutableIntStateOf(12)       // sp
@@ -156,7 +159,7 @@ object PanelsCfg {
         }.getOrDefault(Handle.DEFAULTS)
         hideLandscape = p.getBoolean("hideLandscape", false); hideKeyboard = p.getBoolean("hideKeyboard", true); hideLock = p.getBoolean("hideLock", true)
         blacklist = p.getStringSet("blacklist", emptySet()).orEmpty().toSet(); haptic = p.getBoolean("haptic", true)
-        minSwipe = p.getInt("minSwipe", 24); holdMs = p.getInt("holdMs", 450); autoClose = p.getBoolean("autoClose", true)
+        minSwipe = p.getInt("minSwipe", 14); holdMs = p.getInt("holdMs", 450); autoClose = p.getBoolean("autoClose", true)
         rememberLast = p.getBoolean("rememberLast", true); lastPanel = p.getInt("lastPanel", 0); showName = p.getBoolean("showName", true)
         showEdit = p.getBoolean("showEdit", true); lockItems = p.getBoolean("lockItems", false); appSort = p.getString("appSort", "name") ?: "name"
         hiddenApps = p.getStringSet("hiddenApps", emptySet()).orEmpty().toSet(); quickSearch = p.getBoolean("quickSearch", true)
@@ -164,7 +167,7 @@ object PanelsCfg {
         theme = p.getString("theme", "black") ?: "black"; bgColor = p.getInt("bgColor", 0xFF000000.toInt()); bgAlpha = p.getFloat("bgAlpha", 1f)
         textColor = p.getInt("textColor", 0xFFFFFFFF.toInt()); accentColor = p.getInt("accentColor", 0xFF4CC2FF.toInt()); blur = p.getInt("blur", 40)
         dim = p.getFloat("dim", .35f); corner = p.getInt("corner", 24); border = p.getBoolean("border", true); panelWidth = p.getInt("panelWidth", 300)
-        panelHeight = p.getFloat("panelHeight", .62f); anim = p.getString("anim", "slide") ?: "slide"; animMs = p.getInt("animMs", 260); cols = p.getInt("cols", 4)
+        panelHeight = p.getFloat("panelHeight", .9f); anim = p.getString("anim", "slide") ?: "slide"; animMs = p.getInt("animMs", 260); cols = p.getInt("cols", 4)
         iconSize = p.getInt("iconSize", 48); iconShape = p.getString("iconShape", "squircle") ?: "squircle"; iconPack = p.getString("iconPack", "") ?: ""
         themedIcons = p.getBoolean("themedIcons", false); labels = p.getBoolean("labels", true); labelSize = p.getInt("labelSize", 12)
         labelLines = p.getInt("labelLines", 1); spacing = p.getInt("spacing", 10)
@@ -176,7 +179,30 @@ object PanelsCfg {
         recStyle = p.getString("recStyle", "cards") ?: "cards"; recThumbs = p.getBoolean("recThumbs", true); recKill = p.getBoolean("recKill", true)
         recMax = p.getInt("recMax", 20); recSource = p.getString("recSource", "auto") ?: "auto"; recDays = p.getInt("recDays", 3)
         autoBackup = p.getBoolean("autoBackup", false)
+        customLabels = runCatching { JSONObject(p.getString("customLabels", "{}") ?: "{}").let { o -> o.keys().asSequence().associateWith { k -> o.optString(k) } } }.getOrDefault(emptyMap())
         loaded = true
+        migrate(c)
+    }
+
+    /**
+     * Once: what was still left at the old defaults takes the new ones (an unseen, thin handle that opens by a swipe; a taller panel; the clipboard panel).
+     * A value the owner had changed stays as it was.
+     */
+    private fun migrate(c: Context) {
+        val p = prefs(c)
+        if (p.getInt("migrated", 0) >= 2) return
+        if (p.contains("handles")) handles = handles.map { h ->
+            var n = h
+            if (h.alpha == .55f) n = n.copy(alpha = 0f)
+            if (h.touch == 22 || h.touch == 18) n = n.copy(touch = 12)
+            if (h.length == 110 || h.length == 120) n = n.copy(length = if (h.side == "bottom") 160 else 190)
+            n
+        }
+        if (p.getInt("minSwipe", 24) == 24) minSwipe = 14
+        if (p.getFloat("panelHeight", .62f) == .62f) panelHeight = .9f
+        if (panels.none { it.type == "clipboard" }) panels = panels.take(1) + Panel("p_clip", "Clipboard", "clipboard") + panels.drop(1)
+        p.edit().putInt("migrated", 2).apply()
+        save(c)
     }
 
     fun save(c: Context) {
@@ -198,6 +224,7 @@ object PanelsCfg {
             .putString("navHold", navHold).putString("navSide", navSide).putBoolean("navLandscape", navLandscape).putBoolean("navKeyRecents", navKeyRecents)
             .putString("recStyle", recStyle).putBoolean("recThumbs", recThumbs).putBoolean("recKill", recKill).putInt("recMax", recMax)
             .putString("recSource", recSource).putInt("recDays", recDays).putBoolean("autoBackup", autoBackup)
+            .putString("customLabels", JSONObject().apply { customLabels.forEach { (k, v) -> put(k, v) } }.toString())
             .apply()
         rev++
         if (autoBackup) runCatching { PanelsBackup.writeAuto(c) }
@@ -210,6 +237,7 @@ object PanelsCfg {
         Panel("p_apps", "Apps", "items", listOf(
             PItem("action", "screenshot"), PItem("action", "split"), PItem("action", "notifications"), PItem("action", "quick"),
         )),
+        Panel("p_clip", "Clipboard", "clipboard"),
         Panel("p_all", "All apps", "apps"),
         Panel("p_tools", "Tools", "tools", listOf("wifi", "bluetooth", "torch", "rotate", "dnd", "sound", "location", "airplane", "data", "saver", "nfc", "screenshot").map { PItem("action", it) }),
         Panel("p_recent", "Recent", "recents"),

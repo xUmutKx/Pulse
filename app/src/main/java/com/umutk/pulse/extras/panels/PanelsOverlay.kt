@@ -197,6 +197,7 @@ private fun PanelPage(c: Context, p: Panel, st: PStyle, close: () -> Unit) {
         "tools" -> ToolsPage(c, p, st, close)
         "music" -> MusicPage(c, st)
         "widgets" -> WidgetsPage(c, p, st)
+        "clipboard" -> ClipboardPage(c, st, close)
         else -> ItemsPage(c, p, st, close)
     }
 }
@@ -243,6 +244,10 @@ private fun ItemPic(c: Context, it: PItem, st: PStyle) {
         "action" -> { val t = PanelsService.instance?.stateTick ?: 0; GlyphTile(PanelsActions.action(it.a)?.glyph ?: "panel", st, remember(t, it.a) { PanelsActions.state(c, it.a) }) }
         "setting" -> GlyphTile("setting", st)
         "web" -> GlyphTile("web", st)
+        // a Toolkit tool: its own icon from the look's set on a round tile
+        "tool" -> Box(Modifier.size(s).clip(CircleShape).background(st.tile), contentAlignment = Alignment.Center) {
+            com.umutk.pulse.PIcon(com.umutk.pulse.features.ToolkitCatalog.find(it.a)?.icon ?: "toolbox", st.text, s * .5f)
+        }
         "folder" -> Box(Modifier.size(s).clip(RoundedCornerShape(s * .28f)).background(st.tile).padding(s * .12f)) {
             val kids = it.kids.take(4)
             Column(verticalArrangement = Arrangement.spacedBy(s * .04f)) {
@@ -263,6 +268,7 @@ internal fun itemLabel(c: Context, it: PItem): String = it.label.ifBlank {
         "setting" -> PanelsActions.SETTINGS.firstOrNull { s -> s.first == it.a }?.let { s -> tr(s.second, s.third) } ?: it.a.substringAfterLast('.')
         "web" -> it.a.removePrefix("https://").removePrefix("http://").substringBefore('/')
         "folder" -> tr("Folder", "Klasör")
+        "tool" -> com.umutk.pulse.features.ToolkitCatalog.find(it.a)?.let { t -> tr(t.label, t.trLabel) } ?: it.a
         else -> it.a
     }
 }
@@ -307,9 +313,10 @@ private fun ItemMenu(c: Context, m: PItem, st: PStyle, onRemove: (() -> Unit)?, 
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (st.bg.alpha < .9f) st.bg.copy(alpha = .96f) else st.tile.copy(alpha = 1f).let { t -> if (st.bg == Color.Black) Color(0xFF141414) else t }).padding(vertical = 6.dp)) {
             Text(itemLabel(c, m), color = st.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             if (m.kind == "app") {
-                if (PanelsActions.rooted()) MenuRow("popup", tr("Open in a pop-up window", "Açılır pencerede aç"), st, dismiss) { PanelsActions.popup(c, m.a); close() }
+                MenuRow("popup", tr("Open in a pop-up window", "Açılır pencerede aç"), st, dismiss) { PanelsActions.popup(c, m.a); close() }
                 MenuRow("split", tr("Open in split screen", "Bölünmüş ekranda aç"), st, dismiss) { PanelsActions.launch(c, m.a, adjacent = true); close() }
                 MenuRow("info", tr("App info", "Uygulama bilgisi"), st, dismiss) { PanelsActions.appInfo(c, m.a.substringBefore('/')); close() }
+                MenuRow("edit", tr("Change icon and name", "İkonu ve adı değiştir"), st, dismiss) { close(); PanelsNav.icon = m.a; PanelsActions.openSettings(c) }
             }
             if (onRemove != null) MenuRow("trash", tr("Remove from the panel", "Panelden kaldır"), st, dismiss) { onRemove() }
         }
@@ -416,8 +423,12 @@ private fun RecentPage(c: Context, st: PStyle, close: () -> Unit) {
     val list by produceState<List<String>?>(null) { value = withContext(Dispatchers.IO) { PanelsActions.recentPackages(c, PanelsCfg.recDays, 16) } }
     val l = list ?: return
     if (l.isEmpty()) { UsageHint(c, st); return }
+    var menu by remember { mutableStateOf<PItem?>(null) }
+    Box(Modifier.fillMaxSize()) {
     LazyVerticalGrid(GridCells.Fixed(PanelsCfg.cols.coerceIn(1, 8)), Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(PanelsCfg.spacing.dp)) {
-        items(l) { p -> val label = remember(p) { PanelsIcons.label(c, p) }; Cell(label, st, { PanelsActions.launch(c, p); if (PanelsCfg.autoClose) close() }) { AppIconImg(c, p, PanelsCfg.iconSize.dp) } }
+        items(l, key = { it }) { p -> val label = remember(p, PanelsCfg.rev) { PanelsIcons.label(c, p) }; Cell(label, st, { PanelsActions.launch(c, p); if (PanelsCfg.autoClose) close() }, { menu = PItem("app", p) }) { AppIconImg(c, p, PanelsCfg.iconSize.dp) } }
+    }
+    menu?.let { m -> ItemMenu(c, m, st, onRemove = null, close = close) { menu = null } }
     }
 }
 

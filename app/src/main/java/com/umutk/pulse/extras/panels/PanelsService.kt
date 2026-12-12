@@ -244,6 +244,45 @@ class PanelsService : AccessibilityService() {
 
     fun stateChanged() { main.postDelayed({ stateTick++ }, 400) }
 
+    /** After a clip is chosen in the clipboard panel: once the panel is gone, the field that has the cursor gets it pasted (none: it stays on the clipboard). */
+    fun pasteSoon() {
+        main.postDelayed({
+            runCatching {
+                val n = rootInActiveWindow?.findFocus(android.view.accessibility.AccessibilityNodeInfo.FOCUS_INPUT)
+                if (n != null && n.isEditable) n.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_PASTE)
+            }
+        }, 420)
+    }
+
+    /**
+     * A plain tap on a handle is given to the app under it: the strip lets touches through for a moment and the same tap is made again
+     * where the finger was. The handle opens only by a swipe and no longer swallows taps at the edge of the screen.
+     */
+    private fun passTap(v: View, x: Float, y: Float, long: Boolean) {
+        if (Build.VERSION.SDK_INT < 24) return
+        val lp = v.layoutParams as? WindowManager.LayoutParams ?: return
+        lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        runCatching { wm.updateViewLayout(v, lp) }
+        val back = Runnable {
+            val l = v.layoutParams as? WindowManager.LayoutParams ?: return@Runnable
+            if (v.visibility == View.VISIBLE && overlay == null) { l.flags = l.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv(); runCatching { wm.updateViewLayout(v, l) } }
+        }
+        main.postDelayed({
+            val path = android.graphics.Path().apply { moveTo(x.coerceAtLeast(0f), y.coerceAtLeast(0f)) }
+            val g = android.accessibilityservice.GestureDescription.Builder()
+                .addStroke(android.accessibilityservice.GestureDescription.StrokeDescription(path, 0, if (long) 600 else 40)).build()
+            val ok = runCatching {
+                dispatchGesture(g, object : GestureResultCallback() {
+                    override fun onCompleted(d: android.accessibilityservice.GestureDescription?) { main.postDelayed(back, 60) }
+                    override fun onCancelled(d: android.accessibilityservice.GestureDescription?) { main.postDelayed(back, 60) }
+                }, main)
+            }.getOrDefault(false)
+            if (!ok) main.post(back)
+        }, 30)
+        // whatever happens, the strip takes touches again
+        main.postDelayed(back, 1500)
+    }
+
     // ---- the panel and the recent apps ----
 
     fun openPanel(side: String = "right") = main.post { showOverlay("panel", side) }
@@ -388,7 +427,12 @@ class PanelsService : AccessibilityService() {
                     removeCallbacks(holdRun)
                     if (e.actionMasked == MotionEvent.ACTION_UP && !moved && !done) {
                         val now = android.os.SystemClock.uptimeMillis()
-                        if (h.dbl != "none" && now - lastTap < 320) { lastTap = 0; fire(this, h.dbl, h.side) } else lastTap = now
+                        if (h.dbl != "none" && now - lastTap < 320) { lastTap = 0; fire(this, h.dbl, h.side) }
+                        else {
+                            lastTap = now
+                            // with no double-tap action the tap was never the handle's: it goes to the app under it at once
+                            if (h.dbl == "none") passTap(this, e.rawX, e.rawY, e.eventTime - e.downTime > 450 && h.hold == "none")
+                        }
                     }
                 }
             }

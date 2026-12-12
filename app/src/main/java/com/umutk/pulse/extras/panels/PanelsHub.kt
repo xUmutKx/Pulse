@@ -86,7 +86,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 /** A page of the settings asked for from outside (the + of a panel opens its editor). */
-object PanelsNav { var edit by mutableStateOf<String?>(null) }
+object PanelsNav { var edit by mutableStateOf<String?>(null); var icon by mutableStateOf<String?>(null) }
 
 private const val ALIAS = "PanelsLauncher"
 
@@ -107,10 +107,73 @@ private fun sideName(s: String) = when (s) { "left" -> tr("Left edge", "Sol kena
 
 private fun typeName(t: String) = when (t) {
     "apps" -> tr("All apps", "Tüm uygulamalar"); "contacts" -> tr("People", "Kişiler"); "recents" -> tr("Recent apps", "Son uygulamalar")
-    "tools" -> tr("Tools", "Araçlar"); "music" -> tr("Music", "Müzik"); "widgets" -> tr("Widgets", "Widget'lar"); else -> tr("Apps and shortcuts", "Uygulamalar ve kısayollar")
+    "tools" -> tr("Tools", "Araçlar"); "music" -> tr("Music", "Müzik"); "widgets" -> tr("Widgets", "Widget'lar"); "clipboard" -> tr("Clipboard", "Pano"); else -> tr("Apps and shortcuts", "Uygulamalar ve kısayollar")
 }
 
-private val TYPES = listOf("items", "apps", "tools", "recents", "contacts", "music", "widgets")
+/** An app's own icon and name on the panels: a picture of the person's choosing (cut to the panels' shape) and a name of their own; Reset gives back the app's. */
+@Composable
+private fun AppIconEditor(comp: String) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var name by remember(comp) { mutableStateOf(PanelsCfg.customLabels[comp].orEmpty()) }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { u ->
+        if (u != null) scope.launch(Dispatchers.IO) { PanelsIcons.setCustom(ctx, comp, u); withContext(Dispatchers.Main) { PanelsCfg.save(ctx) } }
+    }
+    Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), horizontalArrangement = Arrangement.Center) { AppIconImg(ctx, comp, 72.dp) }
+    Text(remember(comp, PanelsCfg.rev) { PanelsIcons.ownLabel(ctx, comp) }, color = T.sub, fontSize = 13.sp, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    PNameField(name, { name = it; PanelsCfg.customLabels = if (it.isBlank()) PanelsCfg.customLabels - comp else PanelsCfg.customLabels + (comp to it.trim()); PanelsCfg.save(ctx) }, tr("Name on the panels", "Panellerdeki ad"))
+    ButtonRow("image", tr("Pick a picture as the icon", "İkon olarak bir resim seç")) { runCatching { pick.launch("image/*") } }
+    ButtonRow("delete", tr("Reset to the app's own", "Uygulamanın kendisine döndür")) {
+        name = ""; PanelsIcons.clearCustom(ctx, comp); PanelsCfg.customLabels = PanelsCfg.customLabels - comp; PanelsCfg.save(ctx)
+    }
+}
+
+private fun typeNote(t: String) = when (t) {
+    "clipboard" -> tr("What you copied, as cards; tap to paste", "Kopyaladıkların kart kart; dokun, yapıştır")
+    "apps" -> tr("Every app with a search", "Aramalı tüm uygulamalar")
+    "tools" -> tr("Quick switches and Toolkit tools", "Hızlı anahtarlar ve Toolkit araçları")
+    "recents" -> tr("The apps used last", "Son kullanılan uygulamalar")
+    "contacts" -> tr("Favourite people", "Favori kişiler")
+    "music" -> tr("What is playing, with controls", "Çalan parça ve kontroller")
+    "widgets" -> tr("Widgets of your apps", "Uygulamalarının widget'ları")
+    else -> tr("Apps, pairs, shortcuts, tools, links", "Uygulamalar, ikililer, kısayollar, araçlar, bağlantılar")
+}
+
+/** A small drawing of a panel of kind [t]: the shape of what it shows, in the panel's black. */
+@Composable
+private fun TypePreview(t: String) {
+    val fg = Color.White
+    val dim = Color.White.copy(alpha = .18f)
+    val acc = Color(PanelsCfg.accentColor)
+    Box(Modifier.width(54.dp).height(84.dp).clip(RoundedCornerShape(12.dp)).background(Color.Black).border(1.dp, Color.White.copy(alpha = .16f), RoundedCornerShape(12.dp)).padding(6.dp)) {
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            when (t) {
+                "clipboard" -> {
+                    Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(dim))
+                    repeat(3) { i -> Box(Modifier.fillMaxWidth().height(if (i == 1) 20.dp else 13.dp).clip(RoundedCornerShape(4.dp)).background(if (i == 1) Color.White.copy(alpha = .3f) else dim)) }
+                }
+                "apps" -> {
+                    Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(dim))
+                    repeat(4) { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { repeat(3) { Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(fg.copy(alpha = .55f))) } } }
+                }
+                "tools" -> repeat(4) { r -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { repeat(3) { i -> Box(Modifier.size(11.dp).clip(CircleShape).background(if ((r + i) % 3 == 0) acc else dim)) } } }
+                "recents" -> repeat(3) { Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(11.dp).clip(RoundedCornerShape(3.dp)).background(fg.copy(alpha = .55f))); Spacer(Modifier.width(4.dp)); Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(dim)) } }
+                "contacts" -> repeat(3) { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { repeat(3) { Box(Modifier.size(11.dp).clip(CircleShape).background(fg.copy(alpha = .45f))) } } }
+                "music" -> {
+                    Box(Modifier.fillMaxWidth().height(36.dp).clip(RoundedCornerShape(5.dp)).background(Color.White.copy(alpha = .28f)))
+                    Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(dim))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) { repeat(3) { i -> Box(Modifier.size(if (i == 1) 11.dp else 7.dp).clip(CircleShape).background(if (i == 1) acc else fg.copy(alpha = .6f))) } }
+                }
+                "widgets" -> { Box(Modifier.fillMaxWidth().height(28.dp).clip(RoundedCornerShape(5.dp)).background(Color.White.copy(alpha = .26f))); Box(Modifier.fillMaxWidth().height(28.dp).clip(RoundedCornerShape(5.dp)).background(dim)) }
+                else -> repeat(3) { r -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { repeat(3) { i -> Box(Modifier.size(11.dp).clip(if ((r + i) % 2 == 0) RoundedCornerShape(3.dp) else CircleShape).background(if ((r + i) % 2 == 0) fg.copy(alpha = .55f) else dim)) } } }
+            }
+        }
+    }
+}
+
+private fun typeGlyph(t: String) = when (t) { "apps" -> "apps"; "contacts" -> "person"; "recents" -> "clock"; "tools" -> "quick"; "music" -> "music"; "widgets" -> "widgets"; "clipboard" -> "clipboard"; else -> "panel" }
+
+private val TYPES = listOf("items", "clipboard", "apps", "tools", "recents", "contacts", "music", "widgets")
 
 private fun themeName(t: String) = when (t) {
     "win11" -> "Windows 11"; "material" -> "Material"; "blur" -> tr("Blurred (like One UI)", "Bulanık (One UI gibi)"); "blurLight" -> tr("Blurred light", "Bulanık açık")
@@ -140,6 +203,7 @@ fun PanelsHub(onBack: () -> Unit) {
     var ready by remember { mutableStateOf(PanelsCfg.loaded) }
     var page by rememberSaveable { mutableStateOf(PanelsNav.edit?.let { "panel:$it" } ?: "home") }
     LaunchedEffect(PanelsNav.edit) { PanelsNav.edit?.let { page = "panel:$it"; PanelsNav.edit = null } }
+    LaunchedEffect(PanelsNav.icon) { PanelsNav.icon?.let { page = "icon:$it"; PanelsNav.icon = null } }
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) { PanelsCfg.load(ctx); runCatching { Shell.detectRoot() } }
         ready = true
@@ -150,6 +214,7 @@ fun PanelsHub(onBack: () -> Unit) {
     val title = when {
         editing != null -> PanelsCfg.panels.firstOrNull { it.id == editing }?.name?.ifBlank { tr("Panel", "Panel") } ?: tr("Panel", "Panel")
         page.startsWith("handle:") -> sideName(page.removePrefix("handle:"))
+        page.startsWith("icon:") -> tr("Icon and name", "İkon ve ad")
         page == "blacklist" -> tr("Hidden in these apps", "Bu uygulamalarda gizli")
         page == "hidden" -> tr("Apps left out of All apps", "Tüm uygulamalar'dan çıkarılanlar")
         else -> "Panels"
@@ -165,6 +230,7 @@ fun PanelsHub(onBack: () -> Unit) {
             when {
                 editing != null -> PanelEditor(editing) { page = "home" }
                 page.startsWith("handle:") -> HandleEditor(page.removePrefix("handle:"))
+                page.startsWith("icon:") -> AppIconEditor(page.removePrefix("icon:"))
                 page == "blacklist" -> AppSetPage(PanelsCfg.blacklist, byPackage = true, tr("The handles and the gesture bar step aside in the apps ticked here.", "Tutamaçlar ve hareket çubuğu burada işaretli uygulamalarda çekilir.")) { PanelsCfg.blacklist = it; PanelsCfg.save(ctx) }
                 page == "hidden" -> AppSetPage(PanelsCfg.hiddenApps, byPackage = false, tr("The apps ticked here are not shown on the All apps panel.", "Burada işaretli uygulamalar Tüm uygulamalar panelinde gösterilmez.")) { PanelsCfg.hiddenApps = it; PanelsCfg.save(ctx) }
                 else -> HomePage({ page = it }, scope)
@@ -207,7 +273,7 @@ private fun <K> PickRow(icon: String, title: String, options: List<Pair<K, Strin
 
 @Composable
 private fun ActionRow(title: String, cur: String, onPick: (String) -> Unit) =
-    PickRow("touch", title, PanelsActions.ACTIONS.map { it.id to it.label }, cur, onPick)
+    PickRow("touch", title, PanelsActions.ACTIONS.map { it.id to it.label } + (if (cur.startsWith("act:")) listOf(cur to PanelsActions.name(cur)) else emptyList()), cur, onPick)
 
 /** A colour row: the colour as a dot; the dialog has ready colours and a picker for any other. */
 @Composable
@@ -287,7 +353,7 @@ private fun ColumnScope.HomePage(go: (String) -> Unit, scope: kotlinx.coroutines
         val list = PanelsCfg.panels
         list.forEachIndexed { i, p ->
             Row(Modifier.fillMaxWidth().clickable { go("panel:${p.id}") }.heightIn(min = 52.dp).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                PanelGlyph(when (p.type) { "apps" -> "apps"; "contacts" -> "person"; "recents" -> "clock"; "tools" -> "quick"; "music" -> "music"; "widgets" -> "widgets"; else -> "panel" }, T.text, 22.dp)
+                PanelGlyph(typeGlyph(p.type), T.text, 22.dp)
                 Column(Modifier.weight(1f).padding(start = 14.dp)) {
                     Text(p.name.ifBlank { typeName(p.type) }, color = T.text, fontSize = 16.sp)
                     Text(typeName(p.type) + if (p.type == "items") " · ${p.items.size}" else if (p.type == "widgets") " · ${p.widgets.size}" else "", color = T.sub, fontSize = 13.sp)
@@ -298,10 +364,24 @@ private fun ColumnScope.HomePage(go: (String) -> Unit, scope: kotlinx.coroutines
             }
         }
         ButtonRow("add", tr("Add a panel", "Panel ekle")) { add = true }
-        if (add) SetPickDialog(tr("Kind of panel", "Panel türü"), TYPES.map { it to typeName(it) }, "", { t ->
-            val p = Panel("p_" + System.currentTimeMillis().toString(36), typeName(t), t)
-            PanelsCfg.panels = PanelsCfg.panels + p; PanelsCfg.save(ctx); go("panel:${p.id}")
-        }, { add = false })
+        // each kind with a small picture of what the panel looks like, so the choice is seen before it is made
+        if (add) WinAlert({ add = false }, title = { Text(tr("Kind of panel", "Panel türü")) }, text = {
+            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
+                TYPES.forEach { t ->
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable {
+                        add = false
+                        val p = Panel("p_" + System.currentTimeMillis().toString(36), typeName(t), t)
+                        PanelsCfg.panels = PanelsCfg.panels + p; PanelsCfg.save(ctx); go("panel:${p.id}")
+                    }.padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        TypePreview(t)
+                        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                            Text(typeName(t), color = T.text, fontSize = 15.sp)
+                            Text(typeNote(t), color = T.sub, fontSize = 12.sp, lineHeight = 16.sp)
+                        }
+                    }
+                }
+            }
+        }, confirmButton = { TextButton({ add = false }) { Text(tr("Cancel", "İptal"), color = T.accent) } })
     }
 
     // ---- handles ----
@@ -676,13 +756,14 @@ private fun ItemsEditor(p: Panel, set: ((Panel) -> Panel) -> Unit) {
                 when (it.kind) {
                     "app" -> AppIconImg(ctx, it.a, 32.dp)
                     "pair" -> Box(Modifier.size(32.dp)) { AppIconImg(ctx, it.a, 20.dp, Modifier.align(Alignment.TopStart)); AppIconImg(ctx, it.b, 20.dp, Modifier.align(Alignment.BottomEnd)) }
+                    "tool" -> PIcon(com.umutk.pulse.features.ToolkitCatalog.find(it.a)?.icon ?: "toolbox", T.text, 22.dp)
                     else -> PanelGlyph(when (it.kind) { "action" -> PanelsActions.action(it.a)?.glyph ?: "panel"; "contact" -> "person"; "setting" -> "setting"; "web" -> "web"; "folder" -> "folder"; else -> "panel" }, T.text, 22.dp)
                 }
             }
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                 Text(remember(it) { itemLabel(ctx, it) }, color = T.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(when (it.kind) { "app" -> tr("App", "Uygulama"); "pair" -> tr("App pair (split screen)", "Uygulama çifti (bölünmüş ekran)"); "contact" -> it.a; "action" -> tr("Action", "Eylem")
-                    "setting" -> tr("Settings page", "Ayarlar sayfası"); "web" -> it.a; "folder" -> tr("Folder · ${it.kids.size}", "Klasör · ${it.kids.size}"); else -> it.kind }, color = T.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    "setting" -> tr("Settings page", "Ayarlar sayfası"); "web" -> it.a; "folder" -> tr("Folder · ${it.kids.size}", "Klasör · ${it.kids.size}"); "tool" -> "Toolkit"; else -> it.kind }, color = T.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Box(Modifier.size(34.dp).clickable(enabled = i > 0) { set { q -> q.copy(items = q.items.toMutableList().apply { add(i - 1, removeAt(i)) }) } }, contentAlignment = Alignment.Center) { PanelGlyph("up", if (i > 0) T.sub else T.sub.copy(alpha = .25f), 18.dp) }
             Box(Modifier.size(34.dp).clickable(enabled = i < p.items.lastIndex) { set { q -> q.copy(items = q.items.toMutableList().apply { add(i + 1, removeAt(i)) }) } }, contentAlignment = Alignment.Center) { PanelGlyph("down", if (i < p.items.lastIndex) T.sub else T.sub.copy(alpha = .25f), 18.dp) }
@@ -690,12 +771,12 @@ private fun ItemsEditor(p: Panel, set: ((Panel) -> Panel) -> Unit) {
         }
     }
     val kinds = when (p.type) {
-        "tools" -> listOf("action", "setting")
+        "tools" -> listOf("action", "tool", "setting")
         "contacts" -> listOf("contact")
-        else -> listOf("app", "pair", "folder", "contact", "action", "setting", "web")
+        else -> listOf("app", "pair", "folder", "tool", "contact", "action", "setting", "web")
     }
     val kindName = mapOf("app" to tr("Apps", "Uygulamalar"), "pair" to tr("App pair (two apps side by side)", "Uygulama çifti (yan yana iki uygulama)"), "folder" to tr("Folder", "Klasör"),
-        "contact" to tr("Contact", "Kişi"), "action" to tr("Action or quick switch", "Eylem ya da hızlı anahtar"), "setting" to tr("Settings page", "Ayarlar sayfası"), "web" to tr("Web link", "Web bağlantısı"))
+        "contact" to tr("Contact", "Kişi"), "action" to tr("Action or quick switch", "Eylem ya da hızlı anahtar"), "setting" to tr("Settings page", "Ayarlar sayfası"), "web" to tr("Web link", "Web bağlantısı"), "tool" to tr("Toolkit tool", "Toolkit aracı"))
     var kindOpen by remember { mutableStateOf(false) }
     ButtonRow("add", tr("Add", "Ekle")) { if (kinds.size == 1) adding = kinds[0] else kindOpen = true }
     if (kindOpen) SetPickDialog(tr("Add", "Ekle"), kinds.map { it to kindName.getValue(it) }, "", { adding = it }, { kindOpen = false })
@@ -707,6 +788,7 @@ private fun ItemsEditor(p: Panel, set: ((Panel) -> Panel) -> Unit) {
             else AppPickDialog(tr("Apps in the folder", "Klasördeki uygulamalar"), true, { l -> if (l.isNotEmpty()) add(PItem("folder", label = folderName!!, kids = l.map { PItem("app", it) })) }) { folderName = null; adding = null }
         "contact" -> LaunchedEffect(Unit) { adding = null; runCatching { pickContact.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)) } }
         "action" -> SetPickDialog(tr("Action", "Eylem"), PanelsActions.ACTIONS.filter { it.id != "none" }.map { it.id to it.label }, "", { add(PItem("action", it)) }, { adding = null })
+        "tool" -> SetPickDialog(tr("Toolkit tool", "Toolkit aracı"), com.umutk.pulse.features.ToolkitCatalog.list().sortedBy { tr(it.label, it.trLabel).lowercase() }.map { it.key to tr(it.label, it.trLabel) }, "", { add(PItem("tool", it)) }, { adding = null })
         "setting" -> SetPickDialog(tr("Settings page", "Ayarlar sayfası"), PanelsActions.SETTINGS.map { it.first to tr(it.second, it.third) }, "", { add(PItem("setting", it)) }, { adding = null })
         "web" -> TextDialog(tr("Web link", "Web bağlantısı"), tr("Address", "Adres"), tr("Name (optional)", "Ad (isteğe bağlı)"), { a, b ->
             add(PItem("web", if (a.startsWith("http://") || a.startsWith("https://")) a else "https://$a", label = b))
