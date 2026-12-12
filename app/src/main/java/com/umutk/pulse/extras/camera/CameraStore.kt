@@ -41,6 +41,28 @@ object CameraStore {
         }
     }.getOrNull()
 
+    /**
+     * Location tags: the phone's last known place written into the picture's EXIF (GPS), before the motion-photo video is added.
+     * Returns the bytes unchanged when there is no permission or no place.
+     */
+    @android.annotation.SuppressLint("MissingPermission")
+    fun geotag(c: Context, jpeg: ByteArray): ByteArray = runCatching {
+        if (androidx.core.content.ContextCompat.checkSelfPermission(c, android.Manifest.permission.ACCESS_FINE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED &&
+            androidx.core.content.ContextCompat.checkSelfPermission(c, android.Manifest.permission.ACCESS_COARSE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED) return jpeg
+        val lm = c.getSystemService(Context.LOCATION_SERVICE) as android.location.LocationManager
+        val loc = lm.getProviders(true).mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }.maxByOrNull { it.time } ?: return jpeg
+        val f = File(c.cacheDir, "geo_${System.nanoTime()}.jpg")
+        try {
+            f.writeBytes(jpeg)
+            android.media.ExifInterface(f.absolutePath).apply {
+                setLatLong(loc.latitude, loc.longitude)
+                if (loc.hasAltitude()) setAttribute(android.media.ExifInterface.TAG_GPS_ALTITUDE, "${(loc.altitude * 100).toLong().coerceAtLeast(0)}/100")
+                saveAttributes()
+            }
+            f.readBytes()
+        } finally { f.delete() }
+    }.getOrDefault(jpeg)
+
     fun jpeg(c: Context, b: Bitmap, tag: String, q: Int = 95): Uri? = save(c, "PULSE_${stamp()}_$tag.jpg", "image/jpeg") { b.compress(Bitmap.CompressFormat.JPEG, q, it) }
     fun jpegBytes(c: Context, bytes: ByteArray, tag: String): Uri? = save(c, "PULSE_${stamp()}_$tag.jpg", "image/jpeg") { it.write(bytes) }
 

@@ -28,8 +28,20 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.focusable
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -129,7 +141,11 @@ fun CameraHub(back: () -> Unit) {
     LaunchedEffect(secure) { if (secure && Build.VERSION.SDK_INT >= 27) act?.setShowWhenLocked(true) }
 
     // settings, kept between visits
-    var mode by remember { mutableStateOf(if (capture == "video" || action == MediaStore.INTENT_ACTION_VIDEO_CAMERA) CamMode.VIDEO else CamMode.PHOTO) }
+    var mode by remember { mutableStateOf(when {
+        capture == "video" || action == MediaStore.INTENT_ACTION_VIDEO_CAMERA -> CamMode.VIDEO
+        capture == null && prefs.getBoolean("keepmode", false) -> CamMode.entries.firstOrNull { it.name == prefs.getString("mode", null) } ?: CamMode.PHOTO
+        else -> CamMode.PHOTO
+    }) }
     var ratio by remember { mutableStateOf(prefs.getString("ratio", "3:4") ?: "3:4") }      // 3:4, 9:16, 1:1, Full
     var highRes by remember { mutableStateOf(prefs.getBoolean("hires", false)) }
     var flash by remember { mutableIntStateOf(prefs.getInt("flash", 0)) }
@@ -145,13 +161,29 @@ fun CameraHub(back: () -> Unit) {
     var video4k by remember { mutableStateOf(prefs.getBoolean("v4k", false)) }
     var video60 by remember { mutableStateOf(prefs.getBoolean("v60", false)) }
     var stabilise by remember { mutableStateOf(prefs.getBoolean("stab", true)) }
+    // Samsung Camera's other settings
+    var keepMode by remember { mutableStateOf(prefs.getBoolean("keepmode", false)) }
+    var volKey by remember { mutableIntStateOf(prefs.getInt("volkey", 0)) }        // 0 take picture / record, 1 zoom, 2 volume
+    var mirror by remember { mutableStateOf(prefs.getBoolean("mirror", true)) }     // save selfies as previewed
+    var geotag by remember { mutableStateOf(prefs.getBoolean("geotag", false)) }
+    var motionLen by remember { mutableIntStateOf(prefs.getInt("motionlen", 1)) }   // 0 short, 1 standard, 2 long
+    var quality by remember { mutableIntStateOf(prefs.getInt("quality", 0)) }       // 0 maximum, 1 high, 2 standard
+    var hevc by remember { mutableStateOf(prefs.getBoolean("hevc", false)) }
+    val jpegQ = when (quality) { 1 -> 92; 2 -> 85; else -> 97 }
+    engine.jpegQuality = jpegQ
+    engine.hevc = hevc
+    engine.motionBeforeUs = when (motionLen) { 0 -> 1_500_000L; 2 -> 3_500_000L; else -> 2_500_000L }
+    engine.motionAfterMs = when (motionLen) { 0 -> 1_000L; 2 -> 2_000L; else -> 1_500L }
+    val askLoc = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r -> if (r.values.none { it }) geotag = false }
     // AI alignment for Night and Unlimited: Photon's FlowNet, downloaded on request (FlowPack); off, or not downloaded, keeps the global shift
     var aiAlign by remember { mutableStateOf(prefs.getBoolean("aialign", true)) }
     var aiHave by remember { mutableStateOf(FlowPack.installed(ctx)) }
     var aiLoad by remember { mutableStateOf<Float?>(null) }
     fun saveSettings() = prefs.edit().putString("ratio", ratio).putBoolean("hires", highRes).putInt("flash", flash).putBoolean("motion", motionOn)
         .putBoolean("grid", grid).putBoolean("level", level).putBoolean("peaking", peaking).putBoolean("histo", histo).putBoolean("sound", shutterSound)
-        .putBoolean("watermark", watermark).putBoolean("rawtoo", rawToo).putBoolean("v4k", video4k).putBoolean("v60", video60).putBoolean("stab", stabilise).apply()
+        .putBoolean("watermark", watermark).putBoolean("rawtoo", rawToo).putBoolean("v4k", video4k).putBoolean("v60", video60).putBoolean("stab", stabilise)
+        .putBoolean("keepmode", keepMode).putInt("volkey", volKey).putBoolean("mirror", mirror).putBoolean("geotag", geotag).putInt("motionlen", motionLen)
+        .putInt("quality", quality).putBoolean("hevc", hevc).apply()
 
     // mode options
     var nightFrames by remember { mutableIntStateOf(8) }
@@ -206,7 +238,8 @@ fun CameraHub(back: () -> Unit) {
     // the photo session follows the camera, shape, size, RAW need and motion photo
     val wantRaw = mode == CamMode.RAW || (mode == CamMode.PRO && rawToo)
     val wantMotion = motionOn && mode == CamMode.PHOTO
-    LaunchedEffect(tex, cam?.id, wide, highRes, wantRaw, wantMotion, running && mode.video) {
+    LaunchedEffect(mode, keepMode) { if (keepMode && capture == null) prefs.edit().putString("mode", mode.name).apply() }
+    LaunchedEffect(tex, cam?.id, wide, highRes, wantRaw, wantMotion, motionLen, running && mode.video) {
         val t = tex ?: return@LaunchedEffect; val c = cam ?: return@LaunchedEffect
         if (running && mode.video) return@LaunchedEffect
         runCatching { engine.openPhoto(c, t, engine.previewSize(c, aspect), pictureSize(c), wantRaw, wantMotion); engine.set(manual) }
@@ -236,6 +269,7 @@ fun CameraHub(back: () -> Unit) {
 
     fun finishPicture(b: Bitmap, tag: String, extraFilter: android.graphics.ColorMatrix? = null): Uri? {
         var out = b
+        if (cam?.front == true && mirror) out = mirrored(out)
         if (ratio == "1:1") { val s = minOf(out.width, out.height); out = Bitmap.createBitmap(out, (out.width - s) / 2, (out.height - s) / 2, s, s) }
         out = Merge.filter(out, extraFilter ?: CamFilters.all[filter].m)
         if (watermark) {
@@ -243,7 +277,8 @@ fun CameraHub(back: () -> Unit) {
             val c = android.graphics.Canvas(out); val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE; textSize = out.width / 32f; setShadowLayer(4f, 0f, 0f, android.graphics.Color.BLACK) }
             c.drawText("Pulse · " + SimpleDateFormat("d MMM yyyy HH:mm", Locale.getDefault()).format(Date()), out.width / 30f, out.height - out.width / 30f, p)
         }
-        val u = CameraStore.jpeg(ctx, out, tag)
+        val bytes = java.io.ByteArrayOutputStream().also { out.compress(Bitmap.CompressFormat.JPEG, jpegQ, it) }.toByteArray()
+        val u = CameraStore.jpegBytes(ctx, if (geotag) CameraStore.geotag(ctx, bytes) else bytes, tag)
         lastThumb = Bitmap.createScaledBitmap(out, 160, (160f * out.height / out.width).toInt().coerceAtLeast(1), true); lastUri = u
         return u
     }
@@ -268,15 +303,23 @@ fun CameraHub(back: () -> Unit) {
                 when (mode) {
                     CamMode.PHOTO, CamMode.PRO, CamMode.FOOD -> {
                         click()
-                        val j = engine.shoot(deviceDeg) ?: return@launch
+                        val j = engine.shoot(deviceDeg, focusFirst = true) ?: return@launch
+                        engine.releaseFocus()
                         if (capture == "image") { busy = tr("Saving", "Kaydediliyor"); withContext(Dispatchers.IO) { handBackPicture(act, j, captureOut) }; return@launch }
                         val ring = engine.motion
                         if (mode == CamMode.PRO && rawToo) withContext(Dispatchers.IO) { saveDng(ctx, engine, 1, deviceDeg) }
                         if (mode == CamMode.PHOTO && filter == 0 && !watermark && ratio != "1:1") {
                             busy = if (ring != null) tr("Saving motion photo", "Hareketli fotoğraf kaydediliyor") else null
-                            val clip = ring?.clip(ctx.cacheDir, engine.jpegOrientation(deviceDeg))
-                            lastUri = withContext(Dispatchers.IO) { MotionRing.save(ctx, j, clip) }
-                            lastThumb = withContext(Dispatchers.Default) { Merge.decode(j, 200_000) }
+                            val clip = ring?.clip(ctx.cacheDir, engine.jpegOrientation(deviceDeg), engine.motionBeforeUs, engine.motionAfterMs)
+                            // a selfie as it was previewed (mirrored), and the place, go into the picture before the clip is added
+                            val bytes = withContext(Dispatchers.Default) {
+                                var x = j
+                                if (c.front && mirror) x = java.io.ByteArrayOutputStream().also { mirrored(Merge.decode(j, 60_000_000)).compress(Bitmap.CompressFormat.JPEG, jpegQ, it) }.toByteArray()
+                                if (geotag) x = CameraStore.geotag(ctx, x)
+                                x
+                            }
+                            lastUri = withContext(Dispatchers.IO) { MotionRing.save(ctx, bytes, clip) }
+                            lastThumb = withContext(Dispatchers.Default) { Merge.decode(bytes, 200_000) }
                         } else withContext(Dispatchers.Default) {
                             finishPicture(Merge.decode(j, 60_000_000), if (mode == CamMode.FOOD) "FOOD" else "", if (mode == CamMode.FOOD) CamFilters.food else null)
                         }
@@ -363,7 +406,8 @@ fun CameraHub(back: () -> Unit) {
                     }
                     CamMode.DOUBLE -> {
                         click()
-                        val j = engine.shoot(deviceDeg) ?: return@launch
+                        val j = engine.shoot(deviceDeg, focusFirst = true) ?: return@launch
+                        engine.releaseFocus()
                         val b = withContext(Dispatchers.Default) { Merge.decode(j, 13_000_000) }
                         val first = doubleFirst
                         if (first == null) doubleFirst = b
@@ -414,6 +458,25 @@ fun CameraHub(back: () -> Unit) {
         }
     }
 
+    // the modes of the strip, in order; a swipe on the preview or on the strip moves one step (Samsung's camera does the same)
+    fun stripModes(): List<CamMode> = listOf(CamMode.NIGHT, CamMode.PRO, CamMode.PHOTO, CamMode.VIDEO) + (if (mode.more) listOf(mode) else emptyList())
+    fun stepMode(dir: Int) {
+        if (running || capture != null || busy != null) return
+        val order = stripModes(); val i = order.indexOf(mode).coerceAtLeast(0) + dir
+        when {
+            i >= order.size -> sheet = "more"
+            i >= 0 -> { mode = order[i]; doubleFirst = null }
+        }
+    }
+    fun volumeKey(up: Boolean) {
+        when (volKey) {
+            0 -> shutter()
+            1 -> cam?.let { c -> manual = manual.copy(zoom = (manual.zoom * if (up) 1.25f else 0.8f).coerceIn(c.zoom.lower, c.zoom.upper)) }
+        }
+    }
+    val keys = remember { FocusRequester() }
+    LaunchedEffect(sheet) { if (sheet == null) runCatching { keys.requestFocus() } }
+
     BackHandler {
         when {
             sheet != null -> sheet = null
@@ -435,7 +498,14 @@ fun CameraHub(back: () -> Unit) {
         return
     }
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    Box(Modifier.fillMaxSize().background(Color.Black).focusRequester(keys).focusable().onPreviewKeyEvent { e ->
+        // the volume keys: take a picture (or start / stop a video), zoom, or stay the volume (Settings > Volume keys)
+        val code = e.nativeKeyEvent.keyCode
+        if (volKey == 2 || sheet != null || (code != android.view.KeyEvent.KEYCODE_VOLUME_UP && code != android.view.KeyEvent.KEYCODE_VOLUME_DOWN)) return@onPreviewKeyEvent false
+        val ne = e.nativeKeyEvent
+        if (ne.action == android.view.KeyEvent.ACTION_DOWN && (ne.repeatCount == 0 || volKey == 1)) volumeKey(code == android.view.KeyEvent.KEYCODE_VOLUME_UP)
+        true
+    }) {
         Column(Modifier.fillMaxSize()) {
             // top: the quick-settings icons (flash, timer, shape, size, motion photo, settings), like Samsung's
             Row(Modifier.fillMaxWidth().statusBarsPadding().height(52.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -462,15 +532,36 @@ fun CameraHub(back: () -> Unit) {
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 Box(Modifier.fillMaxWidth().aspectRatio(if (ratio == "1:1" && !mode.video) 1f else 1f / aspect)
                     .pointerInput(cam?.id) {
-                        detectTapGestures { p ->
-                            focusAt = p
-                            val x = p.x / size.width; val y = p.y / size.height
-                            if (cam?.front == true) engine.focusAt(1 - y, 1 - x) else engine.focusAt(y, 1 - x)
+                        // one finger: a tap focuses there, a sideways swipe changes the mode; two fingers zoom
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            var dx = 0f; var dy = 0f; var multi = false; var swiped = false
+                            val slop = viewConfiguration.touchSlop
+                            val swipeAt = 64.dp.toPx()
+                            while (true) {
+                                val ev = awaitPointerEvent()
+                                val pressed = ev.changes.filter { it.pressed }
+                                if (pressed.isEmpty()) {
+                                    if (!multi && !swiped && abs(dx) < slop && abs(dy) < slop) {
+                                        val p = down.position
+                                        focusAt = p
+                                        val x = p.x / size.width; val y = p.y / size.height
+                                        if (cam?.front == true) engine.focusAt(1 - y, 1 - x) else engine.focusAt(y, 1 - x)
+                                    }
+                                    break
+                                }
+                                if (pressed.size >= 2) {
+                                    multi = true
+                                    val z = ev.calculateZoom()
+                                    cam?.let { c -> if (z != 1f) manual = manual.copy(zoom = (manual.zoom * z).coerceIn(c.zoom.lower, c.zoom.upper)) }
+                                    ev.changes.forEach { it.consume() }
+                                } else if (!multi) {
+                                    val ch = pressed.first(); val d = ch.positionChange(); dx += d.x; dy += d.y
+                                    if (!swiped && abs(dx) > swipeAt && abs(dx) > abs(dy) * 1.5f) { swiped = true; stepMode(if (dx < 0) 1 else -1) }
+                                    if (swiped) ch.consume()
+                                }
+                            }
                         }
-                    }
-                    .pointerInput(cam?.id) {
-                        detectTransformGestures { _, _, z, _ -> val c = cam ?: return@detectTransformGestures
-                            manual = manual.copy(zoom = (manual.zoom * z).coerceIn(c.zoom.lower, c.zoom.upper)) }
                     }) {
                     AndroidView({ c -> TextureView(c).also { tv ->
                         texView[0] = tv
@@ -545,12 +636,35 @@ fun CameraHub(back: () -> Unit) {
 
             // the mode strip
             val strip = if (capture != null) emptyList() else listOf(CamMode.NIGHT, CamMode.PRO, CamMode.PHOTO, CamMode.VIDEO)
-            if (capture == null) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 8.dp), horizontalArrangement = Arrangement.Center) {
-                Spacer(Modifier.width(24.dp))
-                strip.forEach { m -> ModeTab(m.label, mode == m) { if (!running) { mode = m; doubleFirst = null } } }
-                if (mode.more) ModeTab(mode.label, true) {}
-                ModeTab(tr("MORE", "DAHA"), false) { if (!running) sheet = "more" }
-                Spacer(Modifier.width(24.dp))
+            // Samsung-like: the chosen mode sits in the middle, a finger swipe on the strip (or the preview) moves to the next one
+            if (capture == null) {
+                val stripScroll = rememberScrollState()
+                val centers = remember { mutableStateMapOf<String, Float>() }
+                var stripW by remember { mutableIntStateOf(0) }
+                val half = with(LocalDensity.current) { (stripW / 2).toDp() }
+                LaunchedEffect(mode, stripW, centers[mode.name]) {
+                    val cx = centers[mode.name] ?: return@LaunchedEffect
+                    stripScroll.animateScrollTo((cx - stripW / 2f).roundToInt().coerceAtLeast(0))
+                }
+                Row(Modifier.fillMaxWidth().onSizeChanged { stripW = it.width }
+                    .pointerInput(Unit) {
+                        var acc = 0f; var done = false
+                        detectHorizontalDragGestures(onDragStart = { acc = 0f; done = false }) { ch, d ->
+                            acc += d
+                            if (!done && abs(acc) > 40.dp.toPx()) { done = true; stepMode(if (acc < 0) 1 else -1) }
+                            ch.consume()
+                        }
+                    }
+                    .horizontalScroll(stripScroll, enabled = false).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(Modifier.width(half))
+                    stripModes().forEach { m ->
+                        Box(Modifier.onGloballyPositioned { centers[m.name] = it.positionInParent().x + it.size.width / 2f }) {
+                            ModeTab(m.label, mode == m) { if (!running) { mode = m; doubleFirst = null } }
+                        }
+                    }
+                    ModeTab(tr("MORE", "DAHA"), false) { if (!running) sheet = "more" }
+                    Spacer(Modifier.width(half))
+                }
             }
 
             // gallery, shutter, switch
@@ -585,52 +699,81 @@ fun CameraHub(back: () -> Unit) {
                     }
                 }
             }
-            "settings" -> Sheet({ sheet = null }) {
-                Text(tr("Camera settings", "Kamera ayarları"), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 8.dp))
-                SetRow(tr("Motion photo", "Hareketli fotoğraf"), motionOn) { motionOn = it; saveSettings() }
-                SetRow(tr("Grid lines", "Kılavuz çizgileri"), grid) { grid = it; saveSettings() }
-                SetRow(tr("Level", "Su terazisi"), level) { level = it; saveSettings() }
-                SetRow(tr("Focus peaking (Pro)", "Odak vurgusu (Pro)"), peaking) { peaking = it; saveSettings() }
-                SetRow(tr("Histogram (Pro)", "Histogram (Pro)"), histo) { histo = it; saveSettings() }
-                SetRow(tr("Save RAW too (Pro)", "RAW da kaydet (Pro)"), rawToo) { rawToo = it; saveSettings() }
-                SetRow(tr("Watermark", "Filigran"), watermark) { watermark = it; saveSettings() }
-                SetRow(tr("Shutter sound", "Deklanşör sesi"), shutterSound) { shutterSound = it; saveSettings() }
-                SetRow(tr("4K video", "4K video"), video4k) { video4k = it; saveSettings() }
-                SetRow(tr("60 fps video", "60 fps video"), video60) { video60 = it; saveSettings() }
-                SetRow(tr("Video stabilisation", "Video sabitleme"), stabilise) { stabilise = it; saveSettings() }
-                if (FlowPack.supported) Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(tr("AI alignment (Night)", "Yapay zeka hizalama (Gece)"), color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                    val load = aiLoad
-                    when {
-                        load != null -> Text((load * 100).toInt().let { tr("$it%", "%$it") }, color = Yellow, fontSize = 14.sp, fontWeight = FontWeight.Medium,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
-                        aiHave -> {
-                            Box(Modifier.size(36.dp).clip(CircleShape).clickable { FlowPack.delete(ctx); aiHave = false }, contentAlignment = Alignment.Center) { PIcon("delete", Color.White, 20.dp) }
-                            Spacer(Modifier.width(8.dp))
-                            PSwitch(aiAlign, { aiAlign = it; prefs.edit().putBoolean("aialign", it).apply() })
-                        }
-                        else -> Row(Modifier.clip(RoundedCornerShape(50)).clickable {
-                            aiLoad = 0f
-                            scope.launch {
-                                val ok = FlowPack.download(ctx) { p -> scope.launch { aiLoad = p } }
-                                aiLoad = null; aiHave = ok && FlowPack.installed(ctx)
-                                if (!ok) android.widget.Toast.makeText(ctx, tr("Download failed", "İndirilemedi"), android.widget.Toast.LENGTH_SHORT).show()
-                            }
-                        }.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            PIcon("download", Yellow, 18.dp); Spacer(Modifier.width(6.dp))
-                            Text("${FlowPack.SIZE_MB} MB", color = Yellow, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                        }
-                    }
-                }
+            "settings" -> {
                 // the phone's camera app: capture requests of other apps, the camera key and the double press of the power key open here
                 var defRev by remember { mutableIntStateOf(0) }
                 val isDef = remember(defRev) { com.umutk.pulse.extraIsDefault(ctx, "CameraLauncher") }
-                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(tr("Default camera", "Varsayılan kamera"), color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                    if (isDef) PIcon("check", Yellow, 20.dp)
-                    else Text(tr("Make default", "Varsayılan yap"), color = Yellow, fontSize = 14.sp, fontWeight = FontWeight.Medium,
-                        modifier = Modifier.clip(RoundedCornerShape(50)).clickable { com.umutk.pulse.extraSetDefault(ctx, "CameraLauncher") { defRev++ } }.padding(horizontal = 12.dp, vertical = 6.dp))
-                }
+                val sections = listOf(
+                    CamSection(tr("Pictures", "Fotoğraflar"), listOf(
+                        CamSet.Toggle(tr("Motion photo", "Hareketli fotoğraf"), null, motionOn) { motionOn = it; saveSettings() },
+                        CamSet.Choice(tr("Motion photo length", "Hareketli fotoğraf uzunluğu"), listOf(tr("Short (2.5 s)", "Kısa (2,5 sn)"), tr("Standard (4 s)", "Standart (4 sn)"), tr("Long (5.5 s)", "Uzun (5,5 sn)")), motionLen) { motionLen = it; saveSettings() },
+                        CamSet.Choice(tr("Picture quality", "Fotoğraf kalitesi"), listOf(tr("Maximum", "En yüksek"), tr("High", "Yüksek"), tr("Standard", "Standart")), quality) { quality = it; saveSettings() },
+                        CamSet.Toggle(tr("Save selfies as previewed", "Özçekimleri önizlendiği gibi kaydet"), null, mirror) { mirror = it; saveSettings() },
+                        CamSet.Toggle(tr("Save RAW copies (Pro)", "RAW kopyaları kaydet (Pro)"), null, rawToo) { rawToo = it; saveSettings() },
+                        CamSet.Toggle(tr("Watermark", "Filigran"), null, watermark) { watermark = it; saveSettings() },
+                    )),
+                    CamSection(tr("Videos", "Videolar"), listOf(
+                        CamSet.Choice(tr("Video size", "Video boyutu"), listOf("FHD 1080p", "UHD 4K"), if (video4k) 1 else 0) { video4k = it == 1; saveSettings() },
+                        CamSet.Choice(tr("Frame rate", "Kare hızı"), listOf("30 fps", "60 fps"), if (video60) 1 else 0) { video60 = it == 1; saveSettings() },
+                        CamSet.Toggle(tr("High efficiency video", "Yüksek verimli video"), "HEVC", hevc) { hevc = it; saveSettings() },
+                        CamSet.Toggle(tr("Video stabilisation", "Video sabitleme"), null, stabilise) { stabilise = it; saveSettings() },
+                    )),
+                    CamSection(tr("General", "Genel"), listOf(
+                        CamSet.Choice(tr("Volume keys", "Ses tuşları"), listOf(tr("Take pictures or record videos", "Fotoğraf çek veya video kaydet"), tr("Zoom in or out", "Yakınlaştır veya uzaklaştır"), tr("Control system volume", "Sistem sesini ayarla")), volKey) { volKey = it; saveSettings() },
+                        CamSet.Toggle(tr("Keep last mode", "Son modu koru"), null, keepMode) { keepMode = it; saveSettings() },
+                        CamSet.Toggle(tr("Grid lines", "Kılavuz çizgileri"), null, grid) { grid = it; saveSettings() },
+                        CamSet.Toggle(tr("Level", "Su terazisi"), null, level) { level = it; saveSettings() },
+                        CamSet.Toggle(tr("Location tags", "Konum etiketleri"), null, geotag) { on ->
+                            geotag = on; saveSettings()
+                            if (on && ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.ACCESS_FINE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED &&
+                                ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.ACCESS_COARSE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                                askLoc.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION))
+                        },
+                        CamSet.Toggle(tr("Shutter sound", "Deklanşör sesi"), null, shutterSound) { shutterSound = it; saveSettings() },
+                    )),
+                    CamSection(tr("Pro", "Pro"), listOfNotNull(
+                        CamSet.Toggle(tr("Focus peaking", "Odak vurgusu"), null, peaking) { peaking = it; saveSettings() },
+                        CamSet.Toggle(tr("Histogram", "Histogram"), null, histo) { histo = it; saveSettings() },
+                        if (FlowPack.supported) CamSet.Action(tr("AI alignment (Night)", "Yapay zeka hizalama (Gece)"), content = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            val load = aiLoad
+                            when {
+                                load != null -> Text((load * 100).toInt().let { tr("$it%", "%$it") }, color = Yellow, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+                                aiHave -> {
+                                    Box(Modifier.size(36.dp).clip(CircleShape).clickable { FlowPack.delete(ctx); aiHave = false }, contentAlignment = Alignment.Center) { PIcon("delete", Color.White, 20.dp) }
+                                    Spacer(Modifier.width(8.dp))
+                                    PSwitch(aiAlign, { aiAlign = it; prefs.edit().putBoolean("aialign", it).apply() })
+                                }
+                                else -> Row(Modifier.clip(RoundedCornerShape(50)).clickable {
+                                    aiLoad = 0f
+                                    scope.launch {
+                                        val ok = FlowPack.download(ctx) { p -> scope.launch { aiLoad = p } }
+                                        aiLoad = null; aiHave = ok && FlowPack.installed(ctx)
+                                        if (!ok) android.widget.Toast.makeText(ctx, tr("Download failed", "İndirilemedi"), android.widget.Toast.LENGTH_SHORT).show()
+                                    }
+                                }.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    PIcon("download", Yellow, 18.dp); Spacer(Modifier.width(6.dp))
+                                    Text("${FlowPack.SIZE_MB} MB", color = Yellow, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                                }
+                            }
+                            }
+                        }) {} else null,
+                    )),
+                    CamSection(tr("Other", "Diğer"), listOf(
+                        CamSet.Action(tr("Default camera", "Varsayılan kamera"), if (isDef) tr("On", "Açık") else tr("Make default", "Varsayılan yap"), accent = !isDef) {
+                            if (!isDef) com.umutk.pulse.extraSetDefault(ctx, "CameraLauncher") { defRev++ }
+                        },
+                        CamSet.Action(tr("Reset settings", "Ayarları sıfırla"), null, accent = false) {
+                            motionOn = true; motionLen = 1; quality = 0; mirror = true; rawToo = false; watermark = false
+                            video4k = false; video60 = false; hevc = false; stabilise = true
+                            volKey = 0; keepMode = false; grid = true; level = true; geotag = false; shutterSound = true
+                            peaking = true; histo = true
+                            saveSettings()
+                        },
+                    )),
+                )
+                CameraSettingsPage(tr("Camera settings", "Kamera ayarları"), sections) { sheet = null }
             }
             "filters" -> Sheet({ sheet = null }) {
                 Text(tr("Filters", "Filtreler"), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 8.dp))
@@ -760,3 +903,7 @@ private fun handBackPicture(act: android.app.Activity?, jpeg: ByteArray, out: Ur
     } else data.setData(out)
     act.runOnUiThread { act.setResult(if (ok) android.app.Activity.RESULT_OK else android.app.Activity.RESULT_CANCELED, data); act.finish() }
 }
+
+/** The picture flipped left to right, the way a selfie looked on the preview. */
+private fun mirrored(b: Bitmap): Bitmap =
+    Bitmap.createBitmap(b, 0, 0, b.width, b.height, android.graphics.Matrix().apply { preScale(-1f, 1f) }, true).also { if (it !== b) b.recycle() }
