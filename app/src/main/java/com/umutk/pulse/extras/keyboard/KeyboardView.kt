@@ -1197,7 +1197,7 @@ internal fun toolIcon(th: KbTheme, id: String): ImageVector = when (id) {
     "incognito" -> kbIcon(th, "VisibilityOff"); "arrows" -> kbIcon(th, "OpenWith"); "proRow" -> kbIcon(th, "Dashboard"); "keyset" -> kbIcon(th, "Keyboard"); "numbers" -> kbIcon(th, "Pin")
     "layout" -> kbIcon(th, "Dashboard")
     "theme" -> kbIcon(th, "Palette"); "settings" -> kbIcon(th, "Settings"); "lang", "languages" -> kbIcon(th, "Language"); "onehand" -> kbIcon(th, "TouchApp"); "float" -> kbIcon(th, "OpenWith"); "keyPreview" -> kbIcon(th, "Search"); "toys" -> kbIcon(th, "Dashboard"); "findFile" -> kbIcon(th, "Search"); "cursorLeft" -> kbIcon(th, "ArrowBack"); "cursorRight" -> kbIcon(th, "ArrowForward")
-    "autocorrect" -> kbIcon(th, "Spellcheck"); "glide" -> kbIcon(th, "Gesture"); "aifix", "aiWrite" -> androidx.compose.material.icons.Icons.Rounded.AutoAwesome
+    "autocorrect" -> kbIcon(th, "Spellcheck"); "glide" -> kbIcon(th, "Gesture"); "aifix", "aiWrite" -> androidx.compose.material.icons.Icons.Rounded.AutoAwesome; "tidy" -> kbIcon(th, "Spellcheck")
     "passgen" -> Icons.Rounded.Key; "case" -> Icons.Rounded.Spellcheck; "lineStart" -> Icons.Rounded.ChevronLeft; "lineEnd" -> Icons.Rounded.ChevronRight; "apps" -> Icons.Rounded.Apps; "emojimix" -> kbIcon(th, "EmojiEmotions"); "torch" -> Icons.Rounded.FlashlightOn; "websearch" -> Icons.Rounded.Search; "alarm" -> Icons.Rounded.Alarm; "voice" -> Icons.Rounded.Mic; "translate" -> Icons.Rounded.Translate; "email" -> Icons.Rounded.AlternateEmail; else -> kbIcon(th, "Keyboard")
 }
 

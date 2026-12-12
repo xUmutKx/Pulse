@@ -419,6 +419,12 @@ class PanelsService : AccessibilityService() {
             PanelsCfg.save(ctx)
         }
 
+        // the phone's own back gesture shares the edge: kept off the handle, so a pull opens the panel and never shows the back arrow
+        override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+            super.onLayout(changed, l, t, r, b)
+            if (Build.VERSION.SDK_INT >= 29) systemGestureExclusionRects = listOf(android.graphics.Rect(0, 0, width, height))
+        }
+
         override fun onDraw(c: Canvas) {
             val w = dp(h.width); val r = w / 2f
             val rect = when (h.side) {

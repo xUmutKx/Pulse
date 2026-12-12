@@ -563,6 +563,11 @@ object KeyboardPrefs {
             menuItems = mn.joinToString(",")
             p.edit().putBoolean("scanMenu209", true).putString("menuItems", menuItems).apply()
         }
+        // once: the offline Tidy text tile in the ⋯ menu
+        if (!p.getBoolean("tidyMenu", false)) {
+            if ("tidy" !in menuItems.split(',') && "tidy" !in toolbarItems.split(',')) menuItems = "$menuItems,tidy"
+            p.edit().putBoolean("tidyMenu", true).putString("menuItems", menuItems).apply()
+        }
         if (!p.getBoolean("aiWriteMenu", false)) {
             if ("aiWrite" !in menuItems.split(',')) menuItems = "$menuItems,aiWrite"
             p.edit().putBoolean("aiWriteMenu", true).putString("menuItems", menuItems).apply()

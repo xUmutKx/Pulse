@@ -3057,6 +3057,22 @@ class PulseKeyboardService : InputMethodService(), KbActions {
      * AI fix: the selected text (or the whole field) goes to Pulse AI on the phone, which mends spelling, punctuation, capitals and the Turkish letters,
      * and the answer replaces it. Nothing leaves the phone; without Pulse AI (or a model in it) a note says so.
      */
+    /** Offline tidy of the field (or the selection): a shouted text in sentence case, one space between words, none before , . ! ? and one after. */
+    private fun tidyText() {
+        val c = currentInputConnection ?: return
+        finishWord("", false)
+        val sel = c.getSelectedText(0)?.toString().orEmpty()
+        val whole = if (sel.isEmpty()) (c.getTextBeforeCursor(8000, 0)?.toString().orEmpty() + c.getTextAfterCursor(8000, 0)?.toString().orEmpty()) else sel
+        if (whole.isBlank()) return
+        val out = KbTidy.tidy(whole, lang.locale)
+        if (out == whole) { android.widget.Toast.makeText(this, com.umutk.pulse.tr("Nothing to tidy", "Düzeltilecek bir şey yok"), android.widget.Toast.LENGTH_SHORT).show(); return }
+        c.beginBatchEdit()
+        if (sel.isEmpty()) c.performContextMenuAction(android.R.id.selectAll)
+        c.commitText(out, 1)
+        c.endBatchEdit()
+        word.clear(); afterText()
+    }
+
     private fun aiFix() {
         val c = currentInputConnection ?: return
         if (st.incognito) return
@@ -3301,6 +3317,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             "keyPreview" -> { KeyboardPrefs.keyPopups = !KeyboardPrefs.keyPopups; runCatching { KeyboardPrefs.save(this) } }
             "autocorrect" -> { KeyboardPrefs.autocorrect = !KeyboardPrefs.autocorrect; KeyboardPrefs.save(this) }
             "aifix" -> { st.panel = "keys"; aiFix() }
+            "tidy" -> { st.panel = "keys"; tidyText() }
             // media controls (WM Keyboard's idea): the music or video playing in any app
             "media" -> { val am = getSystemService(AUDIO_SERVICE) as android.media.AudioManager; listOf(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP).forEach { a -> am.dispatchMediaKeyEvent(android.view.KeyEvent(a, android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)) } }
             "mediaNext" -> { val am = getSystemService(AUDIO_SERVICE) as android.media.AudioManager; listOf(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP).forEach { a -> am.dispatchMediaKeyEvent(android.view.KeyEvent(a, android.view.KeyEvent.KEYCODE_MEDIA_NEXT)) } }
