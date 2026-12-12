@@ -897,7 +897,82 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         openLook?.cancel()
         openLook = scope.launch { runCatching { checkShot(fromStart = true) }; runCatching { checkVideo(180) }; runCatching { checkFile(180) }; delay(600); runCatching { checkVideo(180) }; runCatching { checkFile(180) }; delay(1800); runCatching { checkFile(180) }
             // a photo just taken reaches the phone's picture list late (the camera finishes it after the shot, often more than a minute): looked at again every second and a half while the keyboard stays up
-            repeat(40) { delay(1500); if (!isInputViewShown) return@launch; runCatching { checkShot(fromStart = true) }; runCatching { checkFile(180) } } }
+            repeat(40) { n -> delay(1500); if (!isInputViewShown) return@launch; runCatching { checkShot(fromStart = true) }; runCatching { checkFile(180) }
+                // Secure Folder's screenshots (root, a setting): its picture list tells the keyboard nothing, so it is looked at every three seconds while the keyboard is up
+                if (n % 2 == 0) runCatching { checkSecureShot() } } }
+        if (KeyboardPrefs.secureShots) scope.launch { runCatching { checkSecureShot(fromStart = true) } }
+    }
+
+    /** The Secure Folder screenshots already offered (by their path), so each comes once. */
+    private val secureTaken = LinkedHashSet<String>()
+    /** The root view that sees /data/media (found once). */
+    @Volatile private var secureMode = -1
+    private val secureLock = kotlinx.coroutines.sync.Mutex()
+
+    /**
+     * Screenshots taken in Samsung's Secure Folder (another user of the phone, /data/media/150 and the like), read with root when the setting is on: the newest ones of the
+     * last moments are copied into the keyboard's cache (only read, nothing on the phone is changed) and offered in the bar like any screenshot, and kept in the clipboard.
+     */
+    private suspend fun checkSecureShot(fromStart: Boolean = false) {
+        if (st.incognito || !KeyboardPrefs.secureShots || !com.umutk.pulse.BuildConfig.ROOT_ALLOWED) return
+        if (!secureLock.tryLock()) return
+        val copies = ArrayList<Pair<java.io.File, Long>>()
+        try {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    val sh = com.umutk.pulse.Shell
+                    if (sh.root == null) sh.detectRoot()
+                    if (sh.root != true) return@runCatching
+                    if (secureMode < 0) secureMode = sh.rootSee(listOf("/data/media"))?.first ?: return@runCatching
+                    // every user but the main one (0): the newest four of each screenshot folder, with their age in seconds and their size
+                    val cmd = "now=\$(date +%s); for d in /data/media/*/DCIM/Screenshots /data/media/*/Pictures/Screenshots; do case \"\$d\" in /data/media/0/*) continue;; esac; " +
+                        "[ -d \"\$d\" ] || continue; ls -1t \"\$d\" 2>/dev/null | head -n 4 | while IFS= read -r f; do echo \"\$((now - \$(stat -c %Y \"\$d/\$f\"))) \$(stat -c %s \"\$d/\$f\") \$d/\$f\"; done; done"
+                    val limit = if (fromStart) 180 else 45
+                    val found = sh.runRoot(cmd, secureMode).lines().mapNotNull { l ->
+                        val parts = l.trim().split(' ', limit = 3)
+                        val age = parts.getOrNull(0)?.toLongOrNull() ?: return@mapNotNull null
+                        val size = parts.getOrNull(1)?.toLongOrNull() ?: return@mapNotNull null
+                        val path = parts.getOrNull(2) ?: return@mapNotNull null
+                        val name = path.substringAfterLast('/')
+                        if (name.startsWith(".") || name.substringAfterLast('.').lowercase() !in setOf("png", "jpg", "jpeg", "webp")) return@mapNotNull null
+                        Triple(age, size, path)
+                    }.filter { it.first in 2..limit && it.second > 0 && it.third !in secureTaken }
+                    if (found.isEmpty()) return@runCatching
+                    val dir = java.io.File(cacheDir, "secureshots").apply { mkdirs() }
+                    for ((age, size, path) in found.sortedBy { it.first }.take(12)) {
+                        val user = path.removePrefix("/data/media/").substringBefore('/')
+                        val out = java.io.File(dir, user + "_" + path.substringAfterLast('/'))
+                        val ok = runCatching {
+                            val p = ProcessBuilder(sh.rootArgs("cat '" + path.replace("'", "'\\''") + "'", secureMode)).start()
+                            runCatching { p.outputStream.close() }
+                            p.inputStream.use { ins -> out.outputStream().use { ins.copyTo(it) } }
+                            p.waitFor() == 0 && out.length() == size
+                        }.getOrDefault(false)
+                        if (ok) { secureTaken += path; copies += out to age } else out.delete()
+                    }
+                    while (secureTaken.size > 60) secureTaken.remove(secureTaken.first())
+                    // the cache keeps the last twenty copies
+                    dir.listFiles()?.sortedByDescending { it.lastModified() }?.drop(20)?.forEach { it.delete() }
+                }
+            }
+        } finally { secureLock.unlock() }
+        if (copies.isEmpty()) return
+        val files = copies.sortedBy { it.second }.map { it.first }
+        val file = files.first()
+        val mime = when (file.extension.lowercase()) { "png" -> "image/png"; "webp" -> "image/webp"; else -> "image/jpeg" }
+        // the newest copy wins the slot, as for any screenshot; a burst waits as one stack
+        quickClip = null; shotItem = null; shotVideo = file; shotVideoMime = mime; st.shotVideo = false; st.shotVideoPath = ""; st.shotFile = ""; st.shotFileName = ""
+        shotGroup = files.take(12); st.shotCount = shotGroup.size
+        shotAt = SystemClock.uptimeMillis(); shotPinned = false; st.quickPinned = false
+        scope.launch(Dispatchers.IO) {
+            var l: List<ClipItem>? = null
+            for (f in files.asReversed()) runCatching { l = ClipStore.addImage(this@PulseKeyboardService, android.net.Uri.fromFile(f)) }
+            l?.let { r -> withContext(Dispatchers.Main) { st.clipItems = r } }
+        }
+        st.shotThumb = withContext(Dispatchers.IO) { slotPicture(file, -1L) }
+        st.shotThumbs = if (shotGroup.size > 1) withContext(Dispatchers.IO) { shotGroup.drop(1).take(2).mapNotNull { g -> runCatching { slotPicture(g, -1L) }.getOrNull() } } else emptyList()
+        shotExpiry.removeCallbacks(shotExpire); shotExpiry.postDelayed(shotExpire, 15_000L)
+        updateSuggestions()
     }
     private suspend fun checkVideo(maxAge: Int = 60) {
         if (st.incognito) return
