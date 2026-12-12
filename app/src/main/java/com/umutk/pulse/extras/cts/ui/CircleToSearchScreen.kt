@@ -2752,7 +2752,7 @@ fun CircleToSearchScreen(
                 val lift = minOf(overlap, maxOf(bars, c.maxHeight * .25f)).toInt()
                 layout(c.maxWidth, c.maxHeight) { pl.place(0, -lift) }
             } else Modifier
-            // an opened photo zooms: two fingers pinch and move it, a double tap zooms in and back; the picture, the circling and the
+            // an opened photo zooms: two fingers pinch and move it (a double tap picks the whole photo); the picture, the circling and the
             // words go together (the same layer), so the text is still picked where it is shown
             var photoZ by remember(uploadedImage) { androidx.compose.runtime.mutableFloatStateOf(1f) }
             var photoOff by remember(uploadedImage) { mutableStateOf(Offset.Zero) }
@@ -3134,8 +3134,8 @@ fun CircleToSearchScreen(
                             )
                         }
                         // a tap on a picture, icon or card picks it at once (words keep their own tap)
-                        // a double tap picks the whole picture
-                        .pointerInput(uploadedImage) { detectTapGestures(onDoubleTap = { if (uploadedImage != null) { if (photoZ > 1.2f) { photoZ = 1f; photoOff = Offset.Zero } else photoZ = 2.5f } else selectWhole() }) { selectObjectAt(it) } }
+                        // a double tap picks the whole picture or screen (zoom stays on two fingers), ready to send
+                        .pointerInput(uploadedImage) { detectTapGestures(onDoubleTap = { photoZ = 1f; photoOff = Offset.Zero; selectWhole() }) { selectObjectAt(it) } }
                 ) {
                     // the things a tap can pick: the same soft highlight as the recognised text, faded in (a hard underline flashed before it)
                     if (screenshot != null && selectionRect == null && !wordSelected && !isEntityExtractMode && objectBoxes.isNotEmpty()) {
