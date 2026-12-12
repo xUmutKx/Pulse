@@ -357,6 +357,8 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
+    "heart" to tr("Health: Start measures steps, route and pulse by itself, no sensors to switch on.", "Sağlık: Başlat'a basınca adım, rota ve nabız kendiliğinden ölçülüyor, sensör açmaya gerek yok."),
+    "palette" to tr("New Fluent colour icons for Health, Terminal, Bookmarks and Game Hub.", "Sağlık, Terminal, Yer imleri ve Game Hub için yeni renkli Fluent ikonlar."),
     "apps" to tr("Panels: hidden drag-only edge, Samsung-style clipboard, tool items and an icon editor.", "Paneller: gizli sürükle-aç kenar, Samsung tarzı pano, araç öğeleri ve simge düzenleyici."),
     "camera" to tr("Camera: swipe between modes, AMOLED settings, sharper shots, longer motion photos.", "Kamera: modlar arası kaydırma, AMOLED ayarlar, daha net çekimler, daha uzun hareketli fotoğraflar."),
     "navigation" to tr("Maps: black controls, opens at your location, 3D lamps and trees, routing that follows the road.", "Haritalar: siyah kontroller, konumunda açılıyor, 3D lamba ve ağaçlar, yolu izleyen rota."),

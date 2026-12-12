@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bookmarks: a teal to blue bookmark with a white link on it (a Fluent colour style picture: one main gradient and accent colours) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="48dp" android:height="48dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M7,2.5 H17 C18.4,2.5 19.5,3.6 19.5,5 V20.6 C19.5,21.4 18.6,21.9 17.9,21.4 L12,17.3 L6.1,21.4 C5.4,21.9 4.5,21.4 4.5,20.6 V5 C4.5,3.6 5.6,2.5 7,2.5 Z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="4.5" android:startY="2.5" android:endX="19.5" android:endY="21.5"><item android:offset="0.00" android:color="#FF5EE7D0" /><item android:offset="0.55" android:color="#FF1FA2E8" /><item android:offset="1.00" android:color="#FF2B5FD9" /></gradient></aapt:attr></path>
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.5" android:strokeLineCap="round" android:pathData="M10.9,8.4 L11.9,7.4 C12.9,6.4 14.5,6.4 15.4,7.4 C16.4,8.3 16.4,9.9 15.4,10.9 L14.2,12.1 C13.3,13 11.9,13.1 10.9,12.3" />
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.5" android:strokeLineCap="round" android:pathData="M13.1,11.6 L12.1,12.6 C11.1,13.6 9.5,13.6 8.6,12.6 C7.6,11.7 7.6,10.1 8.6,9.1 L9.8,7.9 C10.7,7 12.1,6.9 13.1,7.7" />
+</vector>

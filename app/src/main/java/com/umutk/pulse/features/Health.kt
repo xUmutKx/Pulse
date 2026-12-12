@@ -88,6 +88,9 @@ private fun HealthMain(onBack: () -> Unit, openGym: (Int) -> Unit) {
     val sm = remember { ctx.getSystemService(Context.SENSOR_SERVICE) as SensorManager }
     val stepSensor = remember { sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) }
     val extraSensors = remember { sm.getSensorList(Sensor.TYPE_ALL).filter { EXTRA_SENSOR.containsMatchIn(it.name) } }
+    // a heart-rate sensor on the phone (some Samsung and other phones): it reads by itself while an activity runs
+    val hrSensor = remember { sm.getDefaultSensor(Sensor.TYPE_HEART_RATE) }
+    var bodyOk by remember { mutableStateOf(ContextCompat.checkSelfPermission(ctx, Manifest.permission.BODY_SENSORS) == PackageManager.PERMISSION_GRANTED) }
     val prefs = remember { ctx.getSharedPreferences("health", Context.MODE_PRIVATE) }
     val flash = remember { hasFlash(ctx) }
     val hasLoc = remember { ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_LOCATION) }
@@ -119,6 +122,10 @@ private fun HealthMain(onBack: () -> Unit, openGym: (Int) -> Unit) {
     var locOn by remember { mutableStateOf(prefs.getBoolean("loc_on", false) && actStart > 0L) }
     var fineOk by remember { mutableStateOf(ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) }
     var lastLoc by remember { mutableStateOf<Location?>(null) }
+    // steps and heart rate of the running activity: the step counter at its start (-1 until the first reading) and the sensor's live pulse
+    var actSteps0 by remember { mutableLongStateOf(prefs.getLong("act_steps0", -1L)) }
+    var liveBpm by remember { mutableStateOf(0) }
+    val hrSamples = remember { mutableListOf<Int>() }
     val extra = remember { mutableStateMapOf<String, String>() }
 
     val weight = weightTxt.replace(',', '.').toFloatOrNull()?.takeIf { it in 20f..300f } ?: 70f
@@ -134,6 +141,7 @@ private fun HealthMain(onBack: () -> Unit, openGym: (Int) -> Unit) {
                 val total = e.values[0].toLong()
                 today = HealthStore.onCounter(prefs, total)
                 sinceBoot = total
+                if (prefs.getLong("act_start", 0L) > 0L && actSteps0 < 0L) { actSteps0 = total; prefs.edit().putLong("act_steps0", total).apply() }
                 HealthStore.push(ctx)
             }
             override fun onAccuracyChanged(s: Sensor?, a: Int) {}
@@ -169,22 +177,53 @@ private fun HealthMain(onBack: () -> Unit, openGym: (Int) -> Unit) {
 
     fun setLoc(on: Boolean) { locOn = on; prefs.edit().putBoolean("loc_on", on).apply() }
     fun startAct() {
-        actStart = System.currentTimeMillis(); nowMs = actStart; actDist = 0f; finished = null; prefs.edit().putLong("act_start", actStart).putFloat("act_dist", 0f).apply()
+        actStart = System.currentTimeMillis(); nowMs = actStart; actDist = 0f; finished = null
+        actSteps0 = sinceBoot ?: -1L; liveBpm = 0; hrSamples.clear()
+        prefs.edit().putLong("act_start", actStart).putFloat("act_dist", 0f).putLong("act_steps0", actSteps0).apply()
         setLoc(actType.gps && fineOk)
     }
-    // location is asked only when a GPS activity starts; if it is refused the activity still runs, without a track
-    val askLoc = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { fineOk = it; startAct() }
+    // Start measures by itself: every sensor permission the activity needs (steps, location for a GPS activity, the heart-rate sensor) is asked
+    // in one go, and the activity starts whatever the answers; a refused one is simply left out of the measuring
+    val askStart = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
+        r[Manifest.permission.ACTIVITY_RECOGNITION]?.let { granted = it }
+        r[Manifest.permission.ACCESS_FINE_LOCATION]?.let { fineOk = it }
+        r[Manifest.permission.BODY_SENSORS]?.let { bodyOk = it }
+        startAct()
+    }
     fun toggleActivity() {
         if (actStart == 0L) {
-            if (actType.gps && hasLoc && !fineOk) askLoc.launch(Manifest.permission.ACCESS_FINE_LOCATION) else startAct()
+            val need = buildList {
+                if (stepSensor != null && !granted) add(Manifest.permission.ACTIVITY_RECOGNITION)
+                if (actType.gps && hasLoc && !fineOk) add(Manifest.permission.ACCESS_FINE_LOCATION)
+                if (hrSensor != null && !bodyOk) add(Manifest.permission.BODY_SENSORS)
+            }
+            if (need.isNotEmpty()) askStart.launch(need.toTypedArray()) else startAct()
         } else {
             actLast = System.currentTimeMillis() - actStart
             ActRecord(actType.key, actStart, actLast, actDist).also { addActRecord(prefs, it); finished = it; log = loadActLog(prefs) }
             actStart = 0L
+            // the activity's mean pulse from the sensor goes into the heart-rate log
+            if (hrSamples.isNotEmpty()) { val avg = hrSamples.average().toInt(); bpm = avg; HealthStore.addHr(prefs, avg); hrSamples.clear() }
+            liveBpm = 0
             HealthStore.push(ctx)
-            prefs.edit().putLong("act_start", 0L).putLong("act_last", actLast).apply()
+            prefs.edit().putLong("act_start", 0L).putLong("act_last", actLast).putLong("act_steps0", -1L).apply()
             setLoc(false)
         }
+    }
+    // the heart-rate sensor reads only while an activity runs (it costs battery)
+    DisposableEffect(actStart > 0L, bodyOk) {
+        if (actStart == 0L || hrSensor == null || !bodyOk) return@DisposableEffect onDispose { }
+        val l = object : SensorEventListener {
+            override fun onSensorChanged(e: SensorEvent) {
+                val v = e.values.firstOrNull()?.toInt() ?: return
+                if (v in 30..230 && e.accuracy != SensorManager.SENSOR_STATUS_UNRELIABLE && e.accuracy != SensorManager.SENSOR_STATUS_NO_CONTACT) {
+                    liveBpm = v; hrSamples += v; if (hrSamples.size > 3600) hrSamples.removeAt(0)
+                }
+            }
+            override fun onAccuracyChanged(s: Sensor?, a: Int) {}
+        }
+        sm.registerListener(l, hrSensor, SensorManager.SENSOR_DELAY_NORMAL)
+        onDispose { sm.unregisterListener(l) }
     }
     // GPS and network providers only (platform API, no Play services); updates run while the page is open
     DisposableEffect(locOn, fineOk) {
@@ -271,6 +310,15 @@ private fun HealthMain(onBack: () -> Unit, openGym: (Int) -> Unit) {
             val secs = (if (running) nowMs - actStart else actLast) / 1000
             Text("%02d:%02d:%02d".format(secs / 3600, secs % 3600 / 60, secs % 60), color = T.text, fontSize = 40.sp, fontWeight = FontWeight.SemiBold)
             if (running && locOn) Text(fmtDist(actDist), color = T.sub, fontSize = 13.sp)
+            if (running) {
+                val live = buildList {
+                    val b = sinceBoot
+                    if (stepSensor != null && granted && b != null && actSteps0 >= 0L) add("%,d ".format(b - actSteps0) + tr("steps", "adım"))
+                    if (liveBpm > 0) add("$liveBpm BPM")
+                    else if (hrSensor != null && bodyOk) add(tr("Pulse: reading...", "Nabız: okunuyor..."))
+                }
+                if (live.isNotEmpty()) Text(live.joinToString("   "), color = T.sub, fontSize = 13.sp)
+            }
             PButton(if (running) "Stop" else "Start", danger = running, icon = if (running) Icons.Filled.Stop else Icons.Filled.PlayArrow) { toggleActivity() }
         }
         finished?.let { if (actStart == 0L) FinishCard(it) }

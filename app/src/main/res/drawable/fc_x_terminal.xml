@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Terminal: a dark window with a blue title bar and a green prompt (a Fluent colour style picture: one main gradient and accent colours) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="48dp" android:height="48dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M5,3.5 H19 C20.4,3.5 21.5,4.6 21.5,6 V18 C21.5,19.4 20.4,20.5 19,20.5 H5 C3.6,20.5 2.5,19.4 2.5,18 V6 C2.5,4.6 3.6,3.5 5,3.5 Z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="2.5" android:startY="3.5" android:endX="21.5" android:endY="20.5"><item android:offset="0.00" android:color="#FF4A4F5C" /><item android:offset="1.00" android:color="#FF1B1D24" /></gradient></aapt:attr></path>
+    <path android:pathData="M5,3.5 H19 C20.4,3.5 21.5,4.6 21.5,6 V7.2 H2.5 V6 C2.5,4.6 3.6,3.5 5,3.5 Z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="2.5" android:startY="3.5" android:endX="21.5" android:endY="7.2"><item android:offset="0.00" android:color="#FF5FB7FF" /><item android:offset="1.00" android:color="#FF1A73E8" /></gradient></aapt:attr></path>
+    <path android:fillColor="#FFFF5F57" android:pathData="M5,5.35 A0.75,0.75 0 1 1 5,5.36 Z" />
+    <path android:fillColor="#FFFFBD2E" android:pathData="M7.2,5.35 A0.75,0.75 0 1 1 7.2,5.36 Z" />
+    <path android:fillColor="#00000000" android:strokeColor="#FF3DDC84" android:strokeWidth="1.6" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M6,10.4 L9,13 L6,15.6" />
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.6" android:strokeLineCap="round" android:pathData="M11,16 H17" />
+</vector>
