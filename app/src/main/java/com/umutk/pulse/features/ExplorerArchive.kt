@@ -1513,6 +1513,8 @@ fun FilesSettings() {
             run { var take by remember { mutableStateOf(PickerTakeover.on(ctx)) }
                 val sc = androidx.compose.runtime.rememberCoroutineScope()
                 var why by remember { mutableStateOf("") }
+                // an update can add screens to take over (the photo picker): put on again, quietly, while it is on
+                LaunchedEffect(Unit) { if (take) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.umutk.pulse.files.root.RootFs.ensureChecked(); PickerTakeover.set(ctx, true) } }
                 // the phone's picker stays off while this is on: it is turned back on here, before Pulse is removed
                 SwRow(tr("Replace the system file picker (root)", "Sistem dosya seçicisinin yerine geç (root)"), "folder", take,
                     why.ifEmpty { if (take) tr("Turn off before removing Pulse", "Pulse'u kaldırmadan önce kapat") else null }) { v ->

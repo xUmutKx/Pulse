@@ -285,6 +285,17 @@
                 <action android:name="android.intent.action.OPEN_DOCUMENT_TREE" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
+            <!-- the photo picker's request (photos and videos of an app's "choose a picture") -->
+            <intent-filter>
+                <action android:name="android.provider.action.PICK_IMAGES" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.provider.action.PICK_IMAGES" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity-alias>
         <!-- the phone's storage as documents (see PulseDocsProvider.kt): the picker's answers are its addresses; only the system and apps given an address reach it -->
         <provider android:name=".PulseDocsProvider" android:authorities="${applicationId}.docs" android:process=":filepick" android:exported="true"
@@ -1246,6 +1257,8 @@
         <service android:name="com.umutk.pulse.extras.gamehub.CoverService" android:exported="false" android:foregroundServiceType="dataSync" />
         <service android:name="com.umutk.pulse.features.SongFloatService" android:exported="false" android:foregroundServiceType="microphone" />
         <service android:name="com.umutk.pulse.features.ZipService" android:exported="false" android:foregroundServiceType="dataSync" />
+        <!-- Termux's answer to a command Pulse's terminal ran in it (RUN_COMMAND) -->
+        <receiver android:name="com.umutk.pulse.features.TermuxResultReceiver" android:exported="false" />
         <service android:name="com.umutk.pulse.features.FileOpService" android:exported="false" android:foregroundServiceType="dataSync" />
         <!-- Relay (extras/relay): keeps the phone listening for files and text from paired devices while the app is closed -->
         <service android:name="com.umutk.pulse.extras.relay.RelayService" android:exported="false" android:foregroundServiceType="specialUse">

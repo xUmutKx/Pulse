@@ -1960,6 +1960,12 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
             }
             if (canRoot) ExDrawerRow("folder", tr("Root (/)", "Kök (/)"), here == "/") { pick("/") }
             if (canRoot) ExDrawerRow("folder", tr("App data (/data/data)", "Uygulama verisi (/data/data)"), here == "/data/data") { pick("/data/data") }
+            // Termux's home (its files, scripts and packages): one tap, through root
+            val termux = remember { File("/data/data/com.termux/files/home").path.takeIf { runCatching { ctx.packageManager.getPackageInfo("com.termux", 0) }.isSuccess } }
+            if (canRoot && termux != null) ExDrawerRow("code", "Termux", here.startsWith("/data/data/com.termux")) { pick(termux) }
+            // Pulse's own shell home
+            val pshell = remember { File(ctx.filesDir, "home").takeIf { it.isDirectory }?.path }
+            if (pshell != null) ExDrawerRow("code", tr("Pulse shell home", "Pulse kabuk ana dizini"), here == pshell) { pick(pshell) }
             else ExDrawerRow("folder", tr("Root: not available", "Kök: yok"), false, dim = true) { }
             // the Library: the usual folders of internal storage; each one can be switched off in Files settings (Library)
             val lib = FilesPrefs.libFolders.filter { it !in FilesPrefs.libHidden }.map { File(top, it).path }.filter { File(it).isDirectory }

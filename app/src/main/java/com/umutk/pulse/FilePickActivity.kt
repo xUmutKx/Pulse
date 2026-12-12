@@ -28,7 +28,9 @@ class FilePickActivity : ComponentActivity() {
         paintWindow(look == "amoled" || Look.mode == "dark" || (Look.mode != "light" && night), look == "amoled", Themes.firstOrNull { it.id == look })
         androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
         val act = intent?.action.orEmpty()
-        val many = intent?.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false) == true
+        // the photo picker's own request (PICK_IMAGES) as well, once Pulse stands in for it: more than one when the app allows it
+        val photos = act == "android.provider.action.PICK_IMAGES"
+        val many = intent?.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false) == true || (photos && (intent?.getIntExtra("android.provider.extra.PICK_IMAGES_MAX", 1) ?: 1) > 1)
         // what the asking app wants: a folder (open document tree), a new file to write (create document), or files to read
         val mode = when (act) {
             Intent.ACTION_OPEN_DOCUMENT_TREE -> "folder"
@@ -37,7 +39,7 @@ class FilePickActivity : ComponentActivity() {
         }
         // the kinds the app asks for: the list it gives (EXTRA_MIME_TYPES), else the one type of the request
         val mimes = (intent?.getStringArrayExtra(Intent.EXTRA_MIME_TYPES)?.toList()?.takeIf { it.isNotEmpty() } ?: listOfNotNull(intent?.type))
-            .filter { it.isNotBlank() && it != "*/*" }
+            .filter { it.isNotBlank() && it != "*/*" }.ifEmpty { if (photos) listOf("image/*", "video/*") else emptyList() }
         // the name a new file is offered with: "report" asked as a PDF is "report.pdf", as the phone's own picker names it
         val title = intent?.getStringExtra(Intent.EXTRA_TITLE).orEmpty().let { t ->
             val ext = intent?.type?.let { android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(it) }

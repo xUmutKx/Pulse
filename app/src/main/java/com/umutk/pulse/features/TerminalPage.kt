@@ -32,7 +32,7 @@ import com.umutk.pulse.T
 
 /** Commands offered while typing, after the favourites and the history (a short list of what is used on a phone shell). */
 /** Commands the terminal answers itself. */
-private val TERM_BUILTIN = setOf("neofetch", "clear", "adb", "shizuku", "launcher", "pkg", "apt")
+private val TERM_BUILTIN = setOf("neofetch", "clear", "adb", "shizuku", "launcher", "pkg", "apt", "termux", "termux-setup-storage", "termux-open", "termux-open-url", "termux-clipboard-get", "termux-clipboard-set", "termux-toast", "termux-vibrate", "termux-share", "termux-battery-status", "termux-wifi-connectioninfo")
 
 /** pkg / apt in Pulse's shell: the built-in commands count as installed; Android's own tools are already there; others are not offered (no package store). */
 private fun pkgOut(c: String): String {
@@ -80,8 +80,31 @@ internal object TermSession {
             "PATH" to "$bin:/system/bin:/system/xbin:/vendor/bin:/product/bin:/apex/com.android.runtime/bin")
     }
 
+    /** The shell runs as Termux's own user, with Termux's programs (pkg, apt, python, git …) on the PATH: started through root. */
+    var asTermux by mutableStateOf(false)
+
+    /** Starts the shell inside Termux (its user, its home and its packages). Needs root and Termux; false when either is missing. */
+    @Synchronized fun startTermux(): Boolean {
+        val uid = TermuxBridge.uid() ?: return false
+        stop(); asRoot = false; asShizuku = false; asTermux = true
+        val pre = TermuxBridge.PREFIX; val h = TermuxBridge.HOME
+        cwd = h
+        val line = "cd $h 2>/dev/null; exec /system/bin/env -i HOME=$h PREFIX=$pre PATH=$pre/bin:/system/bin TMPDIR=$pre/tmp LANG=en_US.UTF-8 TERM=xterm-256color COLORTERM=truecolor " +
+            "ANDROID_DATA=/data ANDROID_ROOT=/system LD_PRELOAD=$pre/lib/libtermux-exec.so $pre/bin/bash -l"
+        val p = try { ProcessBuilder("su", uid.toString(), "-c", line).redirectErrorStream(true).start() } catch (e: Throwable) { text += "Cannot start Termux: ${e.message}\n"; asTermux = false; return false }
+        proc = p
+        pid = runCatching { p.javaClass.getDeclaredField("pid").apply { isAccessible = true }.getLong(p) }.getOrDefault(-1L)
+        Thread {
+            val r = p.inputStream.bufferedReader(); val buf = CharArray(4096)
+            while (true) { val n = try { r.read(buf) } catch (e: Exception) { -1 }; if (n < 0) break; append(String(buf, 0, n)) }
+            append("\n[termux closed]\n"); asTermux = false
+        }.start()
+        send("cd \"$h\"", echo = false)
+        return true
+    }
+
     @Synchronized fun start(home: String, root: Boolean, shizuku: Boolean = false) {
-        stop(); asRoot = root && !shizuku; asShizuku = shizuku; cwd = home
+        stop(); asRoot = root && !shizuku; asShizuku = shizuku; asTermux = false; cwd = home
         val env = envFor(home)
         // shortcut: no pty, so full-screen programs (vim, top) and Ctrl-C of the shell itself are unsupported
         val p = try {
@@ -128,7 +151,7 @@ internal object TermSession {
         // a Shizuku shell has no process id to signal: it is started again where it was
         if (asShizuku) { val d = cwd; text += "^C\n"; start(d, false, true); return }
         if (pid <= 0) return
-        Thread { runCatching { ProcessBuilder(if (asRoot) listOf("su", "-c", "pkill -2 -P $pid") else listOf("sh", "-c", "pkill -2 -P $pid")).start().waitFor() } }.start()
+        Thread { runCatching { ProcessBuilder(if (asRoot || asTermux) listOf("su", "-c", "pkill -2 -P $pid; for c in $(pgrep -P $pid); do pkill -2 -P \$c; done") else listOf("sh", "-c", "pkill -2 -P $pid")).start().waitFor() } }.start()
         text += "^C\n"
     }
     fun stop() { proc?.destroy(); proc = null }
@@ -283,9 +306,9 @@ fun TerminalPage(windows: Boolean = false) {
         val w = measurer.measure("M".repeat(40), androidx.compose.ui.text.TextStyle(fontFamily = TermMono, fontSize = size.sp), softWrap = false).size.width / 40f
         return if (w > 0f) (outW / w).toInt() - 1 else 0
     }
-    fun go() {
+    fun runLine(line: String) {
         // a keyboard that still put a capital first ("Neofetch", "Ls"): a known command is taken in lower case
-        val c = cmd.trim().let { t ->
+        val c = line.trim().let { t ->
             val w = t.substringBefore(' ')
             val known = TERM_BUILTIN + TERM_COMMON.map { it.substringBefore(' ') }
             if (w != w.lowercase() && w.lowercase() in known) w.lowercase() + t.removePrefix(w) else t
@@ -294,25 +317,43 @@ fun TerminalPage(windows: Boolean = false) {
         termHistory.remove(c); termHistory.add(0, c); hi = -1
         while (termHistory.size > 50) termHistory.removeAt(termHistory.lastIndex)
         tp.edit().putString("hist", termHistory.joinToString("\n")).apply()
-        if (!TermSession.alive) TermSession.start(TermSession.cwd.ifEmpty { home }, TermSession.asRoot, TermSession.asShizuku)
+        if (!TermSession.alive) { if (TermSession.asTermux) TermSession.startTermux() else TermSession.start(TermSession.cwd.ifEmpty { home }, TermSession.asRoot, TermSession.asShizuku) }
+        // inside Termux every line is Termux's own (its pkg, its termux-setup-storage)
+        if (TermSession.asTermux) { if (c == "exit" || c == "sh") { TermSession.text += "$ $c\n"; TermSession.start(home, false) } else if (c == "clear") TermSession.text = "" else TermSession.send(c); return }
+        // the Termux commands Pulse answers itself (storage links, open, clipboard, toast, vibrate, share, battery, Wi-Fi)
+        if (TermuxBridge.builtin(ctx, c, home)) return
+        // "termux": the shell moves into Termux (root); pkg, apt and the programs Termux installs go there by themselves when it can
+        val first = c.substringBefore(' ')
+        if (c == "termux" || (first in TermuxBridge.TERMUX_CMDS && TermuxBridge.installed(ctx))) {
+            TermSession.text += "$ $c\n"
+            if (Shell.root == true && TermSession.startTermux()) { TermSession.appendOut("Termux (root): Termux's own packages and commands; 'exit' comes back."); if (c != "termux") TermSession.send(c) ; return }
+            if (c != "termux" && TermuxBridge.runCommand(ctx, c)) return
+            TermSession.appendOut(TermuxBridge.why(ctx)); return
+        }
         // adb, shizuku and the privileged tools (pm, am, settings ...) are answered by the terminal itself
-        if (TermTools.handle(c, home)) { cmd = ""; return }
+        if (TermTools.handle(c, home)) { return }
         // neofetch is part of the terminal, as if it were installed
-        if (c == "neofetch" || c.startsWith("neofetch ")) { TermSession.text += "$ $c\n" + neofetchOut(ctx, if (windows) com.umutk.pulse.T.id else null, termCols()); cmd = ""; return }
-        if (c == "clear") { TermSession.text = ""; cmd = ""; return }
+        if (c == "neofetch" || c.startsWith("neofetch ")) { TermSession.text += "$ $c\n" + neofetchOut(ctx, if (windows) com.umutk.pulse.T.id else null, termCols()); return }
+        if (c == "clear") { TermSession.text = ""; return }
         // pkg / apt: Pulse's shell has no package store of its own; what the terminal answers itself is listed, the rest is said plainly
         // busybox is the one package there is: downloaded from Pulse's release and checked
         val pw = c.split(Regex("\\s+"))
         if ((pw.firstOrNull() == "pkg" || pw.firstOrNull() == "apt") && pw.getOrNull(1) in setOf("install", "add") && "busybox" in pw.drop(2)) {
-            TermSession.text += "$ $c\n"; TermBusybox.install(ctx, home) { line -> android.os.Handler(android.os.Looper.getMainLooper()).post { TermSession.appendOut(line) } }; cmd = ""; return
+            TermSession.text += "$ $c\n"; TermBusybox.install(ctx, home) { line -> android.os.Handler(android.os.Looper.getMainLooper()).post { TermSession.appendOut(line) } }; return
         }
-        if (c == "busybox-setup") { TermSession.text += "$ $c\n"; if (TermSession.asRoot || TermSession.asShizuku) TermBusybox.setupPrivileged(ctx) else TermSession.appendOut("open the root or Shizuku shell first"); cmd = ""; return }
-        if (c == "pkg" || c == "apt" || c.startsWith("pkg ") || c.startsWith("apt ")) { TermSession.text += "$ $c\n" + pkgOut(c); cmd = ""; return }
+        if (c == "busybox-setup") { TermSession.text += "$ $c\n"; if (TermSession.asRoot || TermSession.asShizuku) TermBusybox.setupPrivileged(ctx) else TermSession.appendOut("open the root or Shizuku shell first"); return }
+        if (c == "pkg" || c == "apt" || c.startsWith("pkg ") || c.startsWith("apt ")) { TermSession.text += "$ $c\n" + pkgOut(c); return }
         // the launcher looks the settings no longer list (One UI, ColorOS ...): "launcher look <id>", "launcher look" alone lists them
         if (c == "launcher look" || c.startsWith("launcher look ")) {
-            TermSession.text += "$ $c\n" + com.umutk.pulse.extras.launcher.LauncherPrefs.lookCommand(ctx, c.removePrefix("launcher look").trim()) + "\n"; cmd = ""; return
+            TermSession.text += "$ $c\n" + com.umutk.pulse.extras.launcher.LauncherPrefs.lookCommand(ctx, c.removePrefix("launcher look").trim()) + "\n"; return
         }
-        TermSession.send(c); cmd = ""
+        TermSession.send(c)
+    }
+    // several lines (pasted or typed): each runs in turn, as a shell runs a script
+    fun go() {
+        val lines = cmd.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
+        cmd = ""
+        lines.forEach { runLine(it) }
     }
     // Windows 11: the terminal window is see-through (the desktop shows behind the text), as Settings is
     val deskWin = com.umutk.pulse.extras.launcher.LocalDesktopWin.current
@@ -330,11 +371,11 @@ fun TerminalPage(windows: Boolean = false) {
         // the window's title line and its few buttons
         // (the buttons scroll sideways: with a large font or display size they went off the edge and pushed the title out)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("pulse@phone" + if (TermSession.asRoot) " (root)" else if (TermSession.asShizuku) " (shizuku)" else "", color = green, fontSize = 12.sp, fontFamily = TermMono, modifier = Modifier.weight(1f, fill = false).widthIn(max = 140.dp), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Text((if (TermSession.asTermux) "termux@phone" else "pulse@phone") + if (TermSession.asRoot) " (root)" else if (TermSession.asShizuku) " (shizuku)" else "", color = green, fontSize = 12.sp, fontFamily = TermMono, modifier = Modifier.weight(1f, fill = false).widthIn(max = 140.dp), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
             // copy the whole output, paste into the command line, and the text size (the output itself can be selected by holding a word)
             Text("copy", color = fg, fontSize = 13.sp, fontFamily = TermMono, modifier = Modifier.clickable { cm.setPrimaryClip(android.content.ClipData.newPlainText("terminal", TermSession.shown)); android.widget.Toast.makeText(ctx, "Copied", android.widget.Toast.LENGTH_SHORT).show() }.padding(4.dp))
-            Text("paste", color = fg, fontSize = 13.sp, fontFamily = TermMono, modifier = Modifier.clickable { cmd += cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(ctx)?.toString().orEmpty().replace('\n', ' ') }.padding(4.dp))
+            Text("paste", color = fg, fontSize = 13.sp, fontFamily = TermMono, modifier = Modifier.clickable { cmd += cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(ctx)?.toString().orEmpty() }.padding(4.dp))
             Box(Modifier.size(28.dp).clickable {
                 outputValue = outputValue.copy(selection = androidx.compose.ui.text.TextRange(0, coloured.length))
             }, contentAlignment = Alignment.Center) {
@@ -371,7 +412,8 @@ fun TerminalPage(windows: Boolean = false) {
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("$ ", color = green, fontSize = 14.sp, fontFamily = TermMono)
-            androidx.compose.foundation.text.BasicTextField(cmd, { cmd = it }, singleLine = true,
+            // grows to six lines for a long or pasted command (it went on in one line under the keyboard), then scrolls inside itself
+            androidx.compose.foundation.text.BasicTextField(cmd, { cmd = it }, singleLine = false, maxLines = 6,
                 textStyle = androidx.compose.ui.text.TextStyle(color = fg, fontSize = 14.sp, fontFamily = TermMono), cursorBrush = androidx.compose.ui.graphics.SolidColor(green),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.None, imeAction = androidx.compose.ui.text.input.ImeAction.Go, autoCorrect = false, keyboardType = androidx.compose.ui.text.input.KeyboardType.Ascii),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onGo = { go() }), modifier = Modifier.weight(1f))

@@ -63,7 +63,8 @@ object PickerTakeover {
         for (p in MEDIA_PKGS.filter(have)) {
             val gc = listOf("image/*", "video/*").flatMap { t -> matching(pm, Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType(t), p) }.toSet()
             val own = matching(pm, Intent("android.provider.action.PICK_IMAGES").setType("image/*"), p).toSet() + matching(pm, Intent("android.provider.action.PICK_IMAGES"), p)
-            out += gc - own
+            // the photo picker's own screen too: apps that ask for "a picture" (PICK_IMAGES) get Pulse Files with the photos, as GET_CONTENT does
+            out += gc + own
         }
         return out.filter { running(pm, it) }
     }
