@@ -13,6 +13,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import kotlinx.coroutines.flow.update
 import org.json.JSONObject
 
 /*
@@ -825,15 +826,61 @@ class MegaGameActivity : Activity() {
         box.animate().alpha(1f).setDuration(150).start()
         voxelCover = box
         val close = { (box.parent as? ViewGroup)?.removeView(box); voxelCover = null }
+        val retry = android.widget.TextView(this).apply {
+            text = com.umutk.pulse.tr("Try again", "Tekrar dene"); setTextColor(accent); textSize = 14f
+            gravity = android.view.Gravity.CENTER; visibility = android.view.View.GONE
+            setPadding((20 * dp).toInt(), (10 * dp).toInt(), (20 * dp).toInt(), (10 * dp).toInt())
+        }
+        box.addView(retry, android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = (14 * dp).toInt() })
+        val m = com.umutk.pulse.extras.store.HdWalls.fallback(VoxelPack.ID)
+        // a stale error from an earlier try is cleared, so the first look is a fresh download
+        com.umutk.pulse.extras.store.StoreInstaller.errors.update { it - VoxelPack.ID }
         VoxelPack.fetch(this)
         val h = android.os.Handler(android.os.Looper.getMainLooper())
         var n = 0
+        var lastPct = -1f
+        var still = 0
+        var tries = 1
+        retry.setOnClickListener {
+            retry.visibility = android.view.View.GONE; bar.visibility = android.view.View.VISIBLE
+            sub.text = com.umutk.pulse.tr("Downloading…", "İndiriliyor…"); n = 0; still = 0; tries = 1
+            com.umutk.pulse.extras.store.StoreInstaller.errors.update { it - VoxelPack.ID }
+            VoxelPack.fetch(this)
+        }
         val tick = object : Runnable {
             override fun run() {
                 if (isFinishing) return
-                if (VoxelPack.ready(this@MegaGameActivity)) { web?.evaluateJavascript("window.__voxelReady&&window.__voxelReady()", null); box.animate().alpha(0f).setDuration(200).withEndAction { close() }.start(); return }
+                if (VoxelPack.ready(this@MegaGameActivity)) {
+                    // the page starts the game itself; a page that has no hook for it is loaded again, so it never waits on a pack that is already in
+                    web?.evaluateJavascript("(function(){try{if(window.__voxelReady){window.__voxelReady();return 'y'}}catch(e){}return 'n'})()") { r -> if (r?.contains("y") != true) web?.reload() }
+                    box.animate().alpha(0f).setDuration(200).withEndAction { close() }.start(); return
+                }
+                val pct = com.umutk.pulse.extras.store.StoreInstaller.progress.value[VoxelPack.ID]
+                val err = com.umutk.pulse.extras.store.StoreInstaller.errors.value[VoxelPack.ID]
+                when {
+                    pct != null -> {
+                        sub.text = com.umutk.pulse.tr("Downloading…", "İndiriliyor…") + " ${(pct * 100).toInt()}%"
+                        bar.isIndeterminate = pct <= 0f
+                        if (pct > 0f) { bar.max = 1000; bar.progress = (pct * 1000).toInt() }
+                        // a transfer that stands still for 40 s is stopped and started again (twice), then the error shows
+                        if (pct == lastPct) still++ else { still = 0; lastPct = pct }
+                        if (still > 80) {
+                            still = 0
+                            com.umutk.pulse.extras.store.StoreInstaller.cancel(VoxelPack.ID)
+                            if (tries < 3) { tries++; h.postDelayed({ VoxelPack.fetch(this@MegaGameActivity) }, 600) }
+                            else { bar.visibility = android.view.View.INVISIBLE; sub.text = com.umutk.pulse.tr("The download stopped", "İndirme durdu"); retry.visibility = android.view.View.VISIBLE }
+                        }
+                    }
+                    err != null -> {
+                        // a failed try is made once more by itself, then the reason and a button show (it no longer looked like a download forever)
+                        if (tries < 2) { tries++; com.umutk.pulse.extras.store.StoreInstaller.errors.update { it - VoxelPack.ID }; VoxelPack.fetch(this@MegaGameActivity) }
+                        else if (retry.visibility != android.view.View.VISIBLE) { bar.visibility = android.view.View.INVISIBLE; sub.text = err; retry.visibility = android.view.View.VISIBLE }
+                    }
+                    // nothing running and not in: it is started (a try that ended without a word)
+                    m != null && retry.visibility != android.view.View.VISIBLE && n % 6 == 5 -> if (tries < 4) { tries++; VoxelPack.fetch(this@MegaGameActivity) } else { bar.visibility = android.view.View.INVISIBLE; sub.text = com.umutk.pulse.tr("Could not download", "İndirilemedi"); retry.visibility = android.view.View.VISIBLE }
+                }
                 // three minutes without it (no connection): said, and the window closes
-                if (++n > 360) { close(); android.widget.Toast.makeText(this@MegaGameActivity, com.umutk.pulse.tr("No connection", "Bağlantı yok"), android.widget.Toast.LENGTH_SHORT).show(); finish(); return }
+                if (retry.visibility != android.view.View.VISIBLE && ++n > 360) { close(); android.widget.Toast.makeText(this@MegaGameActivity, com.umutk.pulse.tr("No connection", "Bağlantı yok"), android.widget.Toast.LENGTH_SHORT).show(); finish(); return }
                 h.postDelayed(this, 500)
             }
         }
@@ -875,18 +922,23 @@ private class OpeningView(c: Context, private val pic: android.graphics.Bitmap?)
     private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
     private var fill = 0f
     private var leaving = false
+    // only when it is needed: for the first moment the cover is plain black, and the picture and line show only when the game is slow to draw
+    private var shown = false
     private val grow = android.animation.ValueAnimator.ofFloat(0f, .86f).apply {
         duration = 560
         interpolator = android.view.animation.PathInterpolator(.3f, .1f, .25f, 1f)
         addUpdateListener { fill = it.animatedValue as Float; invalidate() }
-        start()
     }
+    private val showRun = Runnable { if (!leaving) { shown = true; grow.start(); invalidate() } }
 
-    init { setBackgroundColor(Color.BLACK); isClickable = true }
+    init { setBackgroundColor(Color.BLACK); isClickable = true; postDelayed(showRun, 450) }
 
     fun finish() {
         if (leaving) return
         leaving = true
+        removeCallbacks(showRun)
+        // the game was quick: the black cover just goes, with no opening at all
+        if (!shown) { animate().alpha(0f).setDuration(120).withEndAction { (parent as? ViewGroup)?.removeView(this@OpeningView) }.start(); return }
         // the line ends its first fill, then closes, then the cover fades
         val wait = (grow.duration - grow.currentPlayTime).coerceAtLeast(0L)
         postDelayed({
@@ -905,9 +957,10 @@ private class OpeningView(c: Context, private val pic: android.graphics.Bitmap?)
         }, wait)
     }
 
-    override fun onDetachedFromWindow() { grow.cancel(); super.onDetachedFromWindow() }
+    override fun onDetachedFromWindow() { grow.cancel(); removeCallbacks(showRun); super.onDetachedFromWindow() }
 
     override fun onDraw(cv: android.graphics.Canvas) {
+        if (!shown) return
         val cx = width / 2f; val cy = height / 2f
         val lw = 150 * d; val lh = 3 * d
         var top = cy

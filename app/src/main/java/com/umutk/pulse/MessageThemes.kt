@@ -360,15 +360,16 @@ internal fun ChatBackdrop(id: String, animated: Boolean, base: Int?, translucent
         if (!translucent && base != null) Box(modifier.background(Color(base)))
         return
     }
-    val t = if (animated) {
+    // the time is read only while drawing, so a moving background redraws its canvas and never the chat above it
+    val tState: androidx.compose.runtime.State<Float> = if (animated) {
         val tr0 = rememberInfiniteTransition(label = "chat-backdrop")
-        val v by tr0.animateFloat(0f, 1f, infiniteRepeatable(tween(60_000, easing = LinearEasing), RepeatMode.Restart), label = "t")
-        v
-    } else .37f
+        tr0.animateFloat(0f, 1f, infiniteRepeatable(tween(60_000, easing = LinearEasing), RepeatMode.Restart), label = "t")
+    } else remember { androidx.compose.runtime.mutableFloatStateOf(.37f) }
     val black = (base == null && T.dark && T.bg.toArgb() == AndroidColor.BLACK) || base == AndroidColor.BLACK
     val dark = black || (base?.let { relativeLuminance(it) < .4f } ?: T.dark)
     val parts = remember(id) { bits(id.hashCode(), 90) }
     Canvas(modifier) {
+        val t = tState.value
         if (!translucent) when {
             base != null -> drawRect(Color(base))
             black -> drawRect(Color.Black)

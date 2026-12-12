@@ -285,7 +285,8 @@ open class ExtraToolActivity : ComponentActivity() {
     }
 
     /** The picture of an app that opens with [com.umutk.pulse.extras.ui.OpeningCover] (0: it opens straight away). */
-    private fun openingIcon(route: String): Int = when (route) { "goodlock" -> R.drawable.gl_goodlock; "gamehub" -> R.drawable.launch_gamehub; else -> 0 }
+    // Game Hub opens straight away (its opening is kept for starting a game, and only when that game is slow to draw)
+    private fun openingIcon(route: String): Int = when (route) { "goodlock" -> R.drawable.gl_goodlock; else -> 0 }
 
     /** The recent apps show each tool with its own name and the picture of its launcher entry, not Pulse's logo (all tools are this one activity). */
     private fun taskLook(route: String) {

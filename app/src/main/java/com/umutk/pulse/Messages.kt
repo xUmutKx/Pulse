@@ -871,7 +871,7 @@ fun MessagesScreen(back: () -> Unit) {
                             onNew = { newMode = true; newTo = "" }, onTools = { settings = true },
                             onDial = { runCatching { ctx.startActivity(Intent(Intent.ACTION_DIAL)) } }, onAttach = { newMode = true; newTo = "" })
                         else Box(Modifier.weight(1f).fillMaxWidth()) { LazyColumn(Modifier.fillMaxSize()) {
-                            items(shown, key = { it.id }) { th -> MessagesThreadRow(th, pins, muted, { if (picked.isEmpty()) { if (!(MsgPrefs.openAsBubble(ctx) && !inBubble && th.address.isNotEmpty() && com.umutk.pulse.extras.messages.MsgNotifier.popBubble(ctx, th.address, th.name ?: th.address, th.snippet, ask = false) { open = th })) open = th } else picked = if (th.address in picked) picked - th.address else picked + th.address },
+                            items(shown, key = { it.id }, contentType = { 0 }) { th -> MessagesThreadRow(th, pins, muted, { if (picked.isEmpty()) { if (!(MsgPrefs.openAsBubble(ctx) && !inBubble && th.address.isNotEmpty() && com.umutk.pulse.extras.messages.MsgNotifier.popBubble(ctx, th.address, th.name ?: th.address, th.snippet, ask = false) { open = th })) open = th } else picked = if (th.address in picked) picked - th.address else picked + th.address },
                                 selected = th.address in picked, onPick = { picked = if (th.address in picked) picked - th.address else picked + th.address },
                                 onMute = { muted = if (th.address in muted) muted - th.address else muted + th.address; MsgPrefs.setMuted(ctx, muted) },
                                 onPin = { pins = if (th.address in pins) pins - th.address else pins + th.address; MsgPrefs.setPinned(ctx, pins) },
@@ -894,7 +894,8 @@ fun MessagesScreen(back: () -> Unit) {
                     confirmButton = { PButton(tr("Block", "Engelle")) { blockAskFor = null; blocks = blocks + addr; MsgPrefs.setBlocked(ctx, blocks); open = null } },
                     dismissButton = { PButton(tr("Cancel", "İptal")) { blockAskFor = null } })
                 if (threadSearch) PField(threadQuery, { threadQuery = it }, tr("Search", "Ara"), Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp))
-                val list = msgs.orEmpty().filter { threadQuery.isBlank() || it.body.contains(threadQuery, true) }
+                // worked out once per change of the messages or the search, not on every key typed into the draft
+                val list = remember(msgs, threadQuery) { msgs.orEmpty().filter { threadQuery.isBlank() || it.body.contains(threadQuery, true) } }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     if (!msn) MessageThemeBackdrop(activeTheme, chatAnimated, Modifier.matchParentSize(), translucent = inBubble)
                     if (!msn && chatWallpaper != null) MessageWallpaper(chatWallpaper, Modifier.matchParentSize(), alpha = .25f)
@@ -904,7 +905,9 @@ fun MessagesScreen(back: () -> Unit) {
                             detectHorizontalDragGestures(onDragEnd = { showAllTimes = false }, onDragCancel = { showAllTimes = false }) { _, dx -> if (dx < -6f) showAllTimes = true }
                         }, state = listState,
                         reverseLayout = true, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(list.indices.reversed().toList()) { k ->
+                        // keyed by the message's place from the oldest, which stays the same when a new one comes in, so the rows are kept and not redrawn
+                        items(list.size, key = { list.size - 1 - it }, contentType = { i -> val m = list[list.size - 1 - i]; if (m.images.isEmpty()) 0 else 1 }) { i ->
+                            val k = list.size - 1 - i
                             if (msn) MsnMessageItem(list, k, ctx, openName ?: addr)
                             else MessagesItem(list, k, ctx, addr, bubbleColorsRevision, activeTheme, showAllTimes)
                         }
@@ -1105,7 +1108,7 @@ private fun MessagesThreadRow(th: SmsThread, pins: Set<String>, muted: Set<Strin
         }
         Spacer(Modifier.width(8.dp))
         Column(horizontalAlignment = Alignment.End) {
-            Text(shortStamp(th.date), color = T.sub, fontSize = 12.sp, maxLines = 1)
+            Text(remember(th.date) { shortStamp(th.date) }, color = T.sub, fontSize = 12.sp, maxLines = 1)
             if (th.unread > 0) Box(Modifier.padding(top = 4.dp).clip(CircleShape).background(T.accent).padding(horizontal = 6.dp, vertical = 1.dp)) {
                 Text("${th.unread}", color = onAccent(T.accent), fontSize = 11.sp)
             }
@@ -1133,20 +1136,23 @@ private fun MessagesItem(
     val hasOverride = remember(address, m.sent, bubbleColorsRevision) { MsgPrefs.hasBubbleOverride(ctx, address, m.sent) }
     val bubbleColor = remember(address, m.sent, bubbleColorsRevision) { MsgPrefs.bubbleColor(ctx, address, m.sent) }
     // a gradient theme paints the bubble in all its colours; an override or a two-colour theme in its one or two
-    val fill = if (!hasOverride) (if (m.sent) theme.outgoingColors else theme.incomingColors) else listOf(bubbleColor, bubbleColor)
-    val ink = if (fill.map { relativeLuminance(it) }.average() > 0.48) Color.Black else Color.White
+    val fill = remember(hasOverride, bubbleColor, m.sent, theme) { if (!hasOverride) (if (m.sent) theme.outgoingColors else theme.incomingColors) else listOf(bubbleColor, bubbleColor) }
+    val ink = remember(fill) { if (fill.map { relativeLuminance(it) }.average() > 0.48) Color.Black else Color.White }
+    val brush = remember(fill) { Brush.linearGradient(fill.map { Color(it) }) }
+    val code = remember(m.body) { if (m.body.isEmpty()) null else MsgCore.otp(m.body) }
+    val newDayLabel = remember(m.date, k == 0 || !sameDay(list[k - 1].date, m.date)) { if (k == 0 || !sameDay(list[k - 1].date, m.date)) dayLabel(m.date) else null }
+    val time = remember(m.date) { timeOf(m.date) }
     val link = if (ink == Color.Black) Color(0xFF174EA6) else Color(0xFF90CAF9)
     var menu by remember { mutableStateOf(false) }
     var select by remember { mutableStateOf(false) }
     var num by remember { mutableStateOf<String?>(null) }
-    val newDay = k == 0 || !sameDay(list[k - 1].date, m.date)
     Column(Modifier.fillMaxWidth()) {
-        if (newDay) Text(dayLabel(m.date), color = T.sub, fontSize = 12.sp, textAlign = TextAlign.Center,
+        if (newDayLabel != null) Text(newDayLabel, color = T.sub, fontSize = 12.sp, textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = if (m.sent) Arrangement.End else Arrangement.Start) {
             Column(horizontalAlignment = if (m.sent) Alignment.End else Alignment.Start) {
                 Box(Modifier.widthIn(max = 280.dp).clip(RoundedCornerShape(16.dp))
-                    .background(Brush.linearGradient(fill.map { Color(it) }))
+                    .background(brush)
                     .border(0.7.dp, Color(theme.accent).copy(alpha = 0.35f), RoundedCornerShape(16.dp))
                     .combinedClickable(onClick = { select = false }, onLongClick = { select = true })
                     .padding(horizontal = 12.dp, vertical = 8.dp)) {
@@ -1159,17 +1165,17 @@ private fun MessagesItem(
                         }
                         // copy the whole message: a small button at the bubble's bottom right
                         if (m.body.isNotEmpty()) Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                            MsgCore.otp(m.body)?.let { code -> Box(Modifier.clip(CircleShape).clickable { copyText(ctx, code) }.padding(3.dp)) { Text(code, color = ink.copy(alpha = .7f), fontSize = 11.sp) } }
+                            code?.let { code -> Box(Modifier.clip(CircleShape).clickable { copyText(ctx, code) }.padding(3.dp)) { Text(code, color = ink.copy(alpha = .7f), fontSize = 11.sp) } }
                             Box(Modifier.size(22.dp).clip(CircleShape).clickable { copyText(ctx, m.body) }, contentAlignment = Alignment.Center) { PIcon("copy", ink.copy(alpha = .6f), 13.dp) }
                         }
                     }
                     ThemedMenu(menu, { menu = false }) {
                         ThemedMenuItem(tr("Copy", "Kopyala"), { menu = false; copyText(ctx, m.body) }, iconKey = "copy")
-                        MsgCore.otp(m.body)?.let { code -> ThemedMenuItem(tr("Copy code $code", "$code kodunu kopyala"), { menu = false; copyText(ctx, code) }, iconKey = "copy") }
+                        code?.let { code -> ThemedMenuItem(tr("Copy code $code", "$code kodunu kopyala"), { menu = false; copyText(ctx, code) }, iconKey = "copy") }
                     }
                     if (num != null) MsgNumberMenu(true, { num = null }, num!!, ctx)
                 }
-                if (lastOfRun || showAllTimes) Text(timeOf(m.date), color = T.sub, fontSize = 11.sp)
+                if (lastOfRun || showAllTimes) Text(time, color = T.sub, fontSize = 11.sp)
             }
         }
     }
@@ -1330,14 +1336,16 @@ private fun Modifier.androidx_pointer(links: List<Triple<Int, Int, String>>, bod
 /** A picture of an MMS, decoded small; tapping opens it in a viewer. */
 @Composable
 internal fun MsgPicture(uri: Uri, ctx: Context) {
-    val bmp by produceState<android.graphics.Bitmap?>(null, uri) {
+    // decoded once: scrolling back to a picture shows it at once, with no grey box and no new decode
+    val bmp by produceState(MsgPics.cache.get(uri.toString()), uri) {
+        if (value != null) return@produceState
         value = withContext(Dispatchers.IO) {
             runCatching {
                 val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 ctx.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, o) }
                 var ss = 1; while (o.outWidth / ss > 900) ss *= 2
                 ctx.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, android.graphics.BitmapFactory.Options().apply { inSampleSize = ss }) }
-            }.getOrNull()
+            }.getOrNull()?.also { MsgPics.cache.put(uri.toString(), it) }
         }
     }
     val b = bmp
@@ -1345,4 +1353,11 @@ internal fun MsgPicture(uri: Uri, ctx: Context) {
         .clickable { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "image/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) } },
         contentScale = androidx.compose.ui.layout.ContentScale.FillWidth)
     else Box(Modifier.size(120.dp).clip(RoundedCornerShape(10.dp)).background(T.sub.copy(alpha = .2f)))
+}
+
+/** The MMS pictures already decoded, kept while the app runs (up to about 24 MB). */
+internal object MsgPics {
+    val cache = object : android.util.LruCache<String, android.graphics.Bitmap>(24 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: android.graphics.Bitmap) = value.byteCount
+    }
 }

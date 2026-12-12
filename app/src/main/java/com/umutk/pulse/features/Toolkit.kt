@@ -229,6 +229,19 @@ private val photoTools = listOf(
 )
 private val allTools get() = tools + photoTools
 
+/** The Toolkit's tools as others list them (the edge panels add them as items): [key] opens one through MainActivity's "toolkit:<key>". */
+object ToolkitCatalog {
+    class Entry(val key: String, val label: String, val trLabel: String, val icon: String)
+    fun list(): List<Entry> = allTools.map { Entry(it.label.lowercase().replace(" ", ""), it.label, it.trLabel, it.icon) }.distinctBy { it.key }
+    fun find(key: String): Entry? = list().firstOrNull { it.key == key }
+    fun open(c: Context, key: String) {
+        runCatching {
+            c.startActivity(android.content.Intent(c, com.umutk.pulse.MainActivity::class.java).putExtra("start", "toolkit:$key")
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP))
+        }
+    }
+}
+
 /**
  * The floating keyboard, as a Toolkit tile: a preview in the keyboard's own colours, a button that shows it (the same as the quick settings tile)
  * and one that opens its settings, where it is edited.

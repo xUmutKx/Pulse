@@ -22,7 +22,8 @@ import java.io.FileNotFoundException
  * a folder it is given (open document tree) can be browsed and written below, like a folder picked in the phone's own picker.
  * It also shows Pulse's storage in the side panel of the phone's own picker.
  *
- * A document id is "raw:" and the file's full path.
+ * A document id is "raw:" and the file's full path. The root opens on a picker's first page ("home:"): Recent, Pictures, Videos, Audio, Documents and Downloads,
+ * then the storage itself, so choosing Pulse Files in the phone's own picker no longer drops straight into the bare storage. The groups ("cat:...") list real files.
  */
 class PulseDocsProvider : DocumentsProvider() {
 
@@ -40,27 +41,91 @@ class PulseDocsProvider : DocumentsProvider() {
     override fun queryRoots(projection: Array<out String>?): Cursor {
         val c = MatrixCursor(projection ?: ROOT_COLS)
         val ctx = context ?: return c
-        PulseDocs.volumes().forEachIndexed { i, v ->
-            c.newRow().apply {
-                add(Root.COLUMN_ROOT_ID, if (i == 0) "primary" else v.name)
-                add(Root.COLUMN_DOCUMENT_ID, PulseDocs.idOf(v))
-                add(Root.COLUMN_FLAGS, Root.FLAG_SUPPORTS_CREATE or Root.FLAG_SUPPORTS_IS_CHILD or Root.FLAG_SUPPORTS_SEARCH or Root.FLAG_LOCAL_ONLY)
-                add(Root.COLUMN_TITLE, ctx.getString(R.string.files_name))
-                add(Root.COLUMN_SUMMARY, if (i == 0) tr("Internal storage", "Dahili depolama") else tr("Memory card", "Hafıza kartı") + " " + v.name)
-                add(Root.COLUMN_ICON, R.drawable.launch_files)
-                add(Root.COLUMN_AVAILABLE_BYTES, runCatching { v.usableSpace }.getOrDefault(0L))
-                add(Root.COLUMN_MIME_TYPES, "*/*")
-            }
+        val vols = PulseDocs.volumes()
+        c.newRow().apply {
+            add(Root.COLUMN_ROOT_ID, "primary")
+            add(Root.COLUMN_DOCUMENT_ID, HOME)
+            add(Root.COLUMN_FLAGS, Root.FLAG_SUPPORTS_CREATE or Root.FLAG_SUPPORTS_IS_CHILD or Root.FLAG_SUPPORTS_SEARCH or Root.FLAG_SUPPORTS_RECENTS or Root.FLAG_LOCAL_ONLY)
+            add(Root.COLUMN_TITLE, ctx.getString(R.string.files_name))
+            add(Root.COLUMN_SUMMARY, tr("Recent, pictures, documents and storage", "Son, resimler, belgeler ve depolama"))
+            add(Root.COLUMN_ICON, R.drawable.launch_files)
+            add(Root.COLUMN_AVAILABLE_BYTES, runCatching { vols.firstOrNull()?.usableSpace ?: 0L }.getOrDefault(0L))
+            add(Root.COLUMN_MIME_TYPES, "*/*")
         }
         return c
     }
 
+    /** The picker's first page and its groups: name and, for a group, which files it holds. */
+    private fun virtualName(id: String): String? = when (id) {
+        HOME -> context?.getString(R.string.files_name) ?: "Files"
+        "cat:recent" -> tr("Recent", "Son")
+        "cat:images" -> tr("Pictures", "Resimler")
+        "cat:videos" -> tr("Videos", "Videolar")
+        "cat:audio" -> tr("Audio", "Sesler")
+        "cat:docs" -> tr("Documents", "Belgeler")
+        else -> null
+    }
+
+    private fun virtualRow(c: MatrixCursor, id: String, name: String) {
+        c.newRow().apply {
+            add(Document.COLUMN_DOCUMENT_ID, id)
+            add(Document.COLUMN_DISPLAY_NAME, name)
+            add(Document.COLUMN_MIME_TYPE, Document.MIME_TYPE_DIR)
+            add(Document.COLUMN_SIZE, null)
+            add(Document.COLUMN_LAST_MODIFIED, null)
+            add(Document.COLUMN_FLAGS, 0)
+        }
+    }
+
+    /** The newest files of a kind, through the media index (quick, no walk of the storage). */
+    private fun mediaFiles(kind: String, limit: Int, since: Long = 0L): List<File> {
+        val ctx = context ?: return emptyList()
+        val F = android.provider.MediaStore.Files.FileColumns.MEDIA_TYPE
+        val (sel, args) = when (kind) {
+            "images" -> "$F=?" to arrayOf(android.provider.MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE.toString())
+            "videos" -> "$F=?" to arrayOf(android.provider.MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO.toString())
+            "audio" -> "$F=?" to arrayOf(android.provider.MediaStore.Files.FileColumns.MEDIA_TYPE_AUDIO.toString())
+            "docs" -> "(${android.provider.MediaStore.MediaColumns.MIME_TYPE} LIKE 'application/%' OR ${android.provider.MediaStore.MediaColumns.MIME_TYPE} LIKE 'text/%')" to emptyArray<String>()
+            else -> "$F!=? AND ${android.provider.MediaStore.MediaColumns.DATE_MODIFIED}>=?" to arrayOf(android.provider.MediaStore.Files.FileColumns.MEDIA_TYPE_NONE.toString(), (since / 1000).toString())
+        }
+        val out = ArrayList<File>()
+        runCatching {
+            @Suppress("DEPRECATION")
+            ctx.contentResolver.query(android.provider.MediaStore.Files.getContentUri("external"), arrayOf(android.provider.MediaStore.MediaColumns.DATA), sel, args,
+                "${android.provider.MediaStore.MediaColumns.DATE_MODIFIED} DESC")?.use { cur ->
+                while (cur.moveToNext() && out.size < limit) {
+                    val path = cur.getString(0) ?: continue
+                    val f = File(path)
+                    if (f.isFile && !f.name.startsWith(".") && !path.contains("/.")) out += f
+                }
+            }
+        }
+        return out
+    }
+
     override fun queryDocument(documentId: String, projection: Array<out String>?): Cursor =
-        MatrixCursor(projection ?: DOC_COLS).also { row(it, fileOf(documentId)) }
+        MatrixCursor(projection ?: DOC_COLS).also { c -> virtualName(documentId)?.let { virtualRow(c, documentId, it) } ?: row(c, fileOf(documentId)) }
 
     override fun queryChildDocuments(parentDocumentId: String, projection: Array<out String>?, sortOrder: String?): Cursor {
         val c = MatrixCursor(projection ?: DOC_COLS)
-        fileOf(parentDocumentId).listFiles().orEmpty().filter { !it.name.startsWith(".") }.forEach { row(c, it) }
+        when {
+            parentDocumentId == HOME -> {
+                listOf("cat:recent", "cat:images", "cat:videos", "cat:audio", "cat:docs").forEach { virtualRow(c, it, virtualName(it)!!) }
+                val vols = PulseDocs.volumes()
+                vols.firstOrNull()?.let { File(it, Environment.DIRECTORY_DOWNLOADS).takeIf { d -> d.isDirectory }?.let { d -> row(c, d) } }
+                // the storage itself, each volume under its own name
+                vols.forEachIndexed { i, v -> rowNamed(c, v, if (i == 0) tr("Internal storage", "Dahili depolama") else tr("Memory card", "Hafıza kartı") + " " + v.name) }
+            }
+            parentDocumentId == "cat:recent" -> mediaFiles("recent", 120, System.currentTimeMillis() - 30L * 86_400_000L).forEach { row(c, it) }
+            parentDocumentId.startsWith("cat:") -> mediaFiles(parentDocumentId.removePrefix("cat:"), 600).forEach { row(c, it) }
+            else -> fileOf(parentDocumentId).listFiles().orEmpty().filter { !it.name.startsWith(".") }.forEach { row(c, it) }
+        }
+        return c
+    }
+
+    override fun queryRecentDocuments(rootId: String, projection: Array<out String>?): Cursor {
+        val c = MatrixCursor(projection ?: DOC_COLS)
+        mediaFiles("recent", 64, System.currentTimeMillis() - 30L * 86_400_000L).forEach { row(c, it) }
         return c
     }
 
@@ -84,9 +149,12 @@ class PulseDocsProvider : DocumentsProvider() {
         return c
     }
 
-    override fun getDocumentType(documentId: String): String = PulseDocs.mimeOf(fileOf(documentId))
+    override fun getDocumentType(documentId: String): String = if (virtualName(documentId) != null) Document.MIME_TYPE_DIR else PulseDocs.mimeOf(fileOf(documentId))
 
     override fun isChildDocument(parentDocumentId: String, documentId: String): Boolean = runCatching {
+        // the first page holds everything in the storage; a group holds only itself (it is a list, not a folder to be given away)
+        if (parentDocumentId == HOME) return@runCatching documentId == HOME || documentId.startsWith("cat:") || fileOf(documentId).let { true }
+        if (parentDocumentId.startsWith("cat:")) return@runCatching documentId == parentDocumentId
         val p = fileOf(parentDocumentId).canonicalPath; val d = fileOf(documentId).canonicalPath
         d == p || d.startsWith("$p/")
     }.getOrDefault(false)
@@ -114,7 +182,8 @@ class PulseDocsProvider : DocumentsProvider() {
     }
 
     override fun createDocument(parentDocumentId: String, mimeType: String, displayName: String): String {
-        val dir = fileOf(parentDocumentId)
+        // saved on the first page or in a group: it goes to Downloads (or the storage's top)
+        val dir = if (virtualName(parentDocumentId) != null) PulseDocs.volumes().first().let { v -> File(v, Environment.DIRECTORY_DOWNLOADS).takeIf { it.isDirectory } ?: v } else fileOf(parentDocumentId)
         val clean = displayName.replace('/', '_').trim().ifEmpty { "file" }
         if (mimeType == Document.MIME_TYPE_DIR) {
             val d = freeName(File(dir, clean))
@@ -143,6 +212,17 @@ class PulseDocsProvider : DocumentsProvider() {
         return PulseDocs.idOf(to)
     }
 
+    private fun rowNamed(c: MatrixCursor, f: File, name: String) {
+        c.newRow().apply {
+            add(Document.COLUMN_DOCUMENT_ID, PulseDocs.idOf(f))
+            add(Document.COLUMN_DISPLAY_NAME, name)
+            add(Document.COLUMN_MIME_TYPE, Document.MIME_TYPE_DIR)
+            add(Document.COLUMN_SIZE, null)
+            add(Document.COLUMN_LAST_MODIFIED, f.lastModified())
+            add(Document.COLUMN_FLAGS, if (f.canWrite()) Document.FLAG_DIR_SUPPORTS_CREATE else 0)
+        }
+    }
+
     private fun row(c: MatrixCursor, f: File) {
         val dir = f.isDirectory
         val w = f.canWrite()
@@ -166,6 +246,7 @@ class PulseDocsProvider : DocumentsProvider() {
 
     companion object {
         const val PREFIX = "raw:"
+        const val HOME = "home:"
         private val ROOT_COLS = arrayOf(Root.COLUMN_ROOT_ID, Root.COLUMN_DOCUMENT_ID, Root.COLUMN_FLAGS, Root.COLUMN_TITLE, Root.COLUMN_SUMMARY, Root.COLUMN_ICON, Root.COLUMN_AVAILABLE_BYTES, Root.COLUMN_MIME_TYPES)
         private val DOC_COLS = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED, Document.COLUMN_FLAGS)
     }

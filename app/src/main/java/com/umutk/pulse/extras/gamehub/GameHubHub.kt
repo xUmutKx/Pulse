@@ -1910,7 +1910,8 @@ class GameMenuService : android.app.Service() {
         shown = pkg
         val d = resources.displayMetrics.density
         val size = (28 * d).toInt()
-        val tall = (72 * d).toInt()
+        // a taller strip: easy to catch with a thumb that pulls in from the edge
+        val tall = (140 * d).toInt()
         // the handle: a line leaning on the screen's edge (a wider strip around it takes the touch); it slides along the edge, a pull or a tap opens the panel,
         // and after the seconds set in the settings it turns fully invisible (still there to touch)
         val line = android.view.View(this).apply {
@@ -1948,7 +1949,7 @@ class GameMenuService : android.app.Service() {
                     if (moved && !held) {
                         // pulled away from the edge: the panel opens; along the edge: the handle slides up and down
                         val pull = if (onRight()) downX - ev.rawX else ev.rawX - downX
-                        if (pull > 36 * d && Math.abs(ev.rawY - downY) < pull) { if (panel == null) runCatching { openPanel(pkg) }; held = true; return@setOnTouchListener true }
+                        if (pull > 18 * d && Math.abs(ev.rawY - downY) < pull) { if (panel == null) runCatching { openPanel(pkg) }; held = true; return@setOnTouchListener true }
                         l.y = startY + (ev.rawY - downY).toInt()
                         runCatching { wm.updateViewLayout(view, l) }
                     }
@@ -1977,7 +1978,19 @@ class GameMenuService : android.app.Service() {
         handle = null; shown = null
     }
 
-    private fun closePanel() { panel?.let { v -> runCatching { wm.removeView(v) }; panelClosedAt = android.os.SystemClock.uptimeMillis() }; panel = null; h.removeCallbacks(fadeOut); h.postDelayed(fadeOut, 10_000L) }
+    /** The panel slides back into the edge it came from, then its window goes. */
+    private fun closePanel() {
+        panel?.let { v ->
+            panelClosedAt = android.os.SystemClock.uptimeMillis()
+            val dx = (if (onRight()) 1 else -1) * (v.width.takeIf { it > 0 } ?: (300 * resources.displayMetrics.density).toInt()).toFloat()
+            v.animate().cancel()
+            v.animate().translationX(dx).alpha(0f).setDuration(170).setInterpolator(android.view.animation.AccelerateInterpolator())
+                .withEndAction { runCatching { wm.removeView(v) } }.start()
+            // if the animation never ends (the view left the screen first), the window still goes
+            h.postDelayed({ if (v.isAttachedToWindow && panel !== v) runCatching { wm.removeView(v) } }, 400)
+        }
+        panel = null; h.removeCallbacks(fadeOut); h.postDelayed(fadeOut, 10_000L)
+    }
     /** When the panel last closed: a tap on the line closes it through the panel's outside touch first, and must not open it again at once. */
     private var panelClosedAt = 0L
     /** Fades the handle out (set in show for the handle of the moment). */
@@ -2205,8 +2218,11 @@ class GameMenuService : android.app.Service() {
         if (col.measuredHeight > maxH) lpPanel.height = maxH
         scroll.setOnTouchListener { _, ev -> if (ev.actionMasked == android.view.MotionEvent.ACTION_OUTSIDE) { closePanel(); true } else false }
         lastTouchAt = android.os.SystemClock.elapsedRealtime()
+        // it comes in from the edge, following the pull
+        scroll.translationX = (if (onRight()) 1 else -1) * wPanel.toFloat(); scroll.alpha = .6f
         val added = runCatching { wm.addView(scroll, lpPanel) }
-        if (added.isSuccess) panel = scroll else android.util.Log.e("GameMenu", "panel window", added.exceptionOrNull())
+        if (added.isSuccess) { panel = scroll; scroll.animate().translationX(0f).alpha(1f).setDuration(230).setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).start() }
+        else android.util.Log.e("GameMenu", "panel window", added.exceptionOrNull())
     }
 }
 

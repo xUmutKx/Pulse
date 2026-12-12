@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -263,7 +265,10 @@ fun AppDetailsScreen(pkg: String, onBack: () -> Unit) {
     var note by remember(pkg) { mutableStateOf("") }
     var confirmUninstall by remember(pkg) { mutableStateOf(false) }
     // the sections fold away (only the links are open at first); one search filters them all
-    var open by androidx.compose.runtime.saveable.rememberSaveable(pkg) { mutableStateOf(setOf("links")) }
+    // every section starts folded (the links too), so the page opens short; a tap on a title opens it
+    var open by androidx.compose.runtime.saveable.rememberSaveable(pkg) { mutableStateOf(emptySet<String>()) }
+    // a screen of the app picked to become a gesture or a panel icon: (class, intent action)
+    var asGesture by remember { mutableStateOf<Pair<String, String?>?>(null) }
     var q by remember(pkg) { mutableStateOf("") }
     val links by androidx.compose.runtime.produceState(emptyList<Pair<String, Boolean>>(), pkg) { value = withContext(Dispatchers.IO) { appLinks(ctx, pkg) } }
 
@@ -350,7 +355,7 @@ fun AppDetailsScreen(pkg: String, onBack: () -> Unit) {
         }
 
         if (d != null) {
-            // the app's links (the web addresses it opens): open by default, with a button to the system's own page for them
+            // the app's links (the web addresses it opens): folded like the rest, with a button to the system's own page for them
             if (links.isNotEmpty() || android.os.Build.VERSION.SDK_INT >= 31) {
                 section(tr("Links", "Linkler") + " (${links.size})", "link", "links" in open) { open = if ("links" in open) open - "links" else open + "links" }
                 if ("links" in open) {
@@ -383,7 +388,8 @@ fun AppDetailsScreen(pkg: String, onBack: () -> Unit) {
             }
             val acts = d.activities.filter { hit(it.name) }
             section("Activities (${acts.size})", "open", isOpen("act")) { toggle("act") }
-            if (isOpen("act")) components(acts, "open", onPin = { c -> pinShortcut(ctx, pkg, c.name, null, c.name.substringAfterLast('.')).let { note = it } }) { runComp(it.name, null) }
+            if (isOpen("act")) components(acts, "open", onPin = { c -> pinShortcut(ctx, pkg, c.name, null, c.name.substringAfterLast('.')).let { note = it } },
+                onGesture = { c -> asGesture = c.name to null }) { runComp(it.name, null) }
             val svcs = d.services.filter { hit(it.name) }
             section("Services (${svcs.size})", "services", isOpen("svc")) { toggle("svc") }
             if (isOpen("svc")) components(svcs, "services") { runComp(it.name, null) }
@@ -399,7 +405,8 @@ fun AppDetailsScreen(pkg: String, onBack: () -> Unit) {
                 items(acs, key = { it.action + "|" + it.component }) { a ->
                     val activity = d.activities.any { it.name == a.component }
                     IconCard(fnFor(a.action).icon, a.action, a.component, onClick = { runComp(a.component, a.action) },
-                        onPin = if (activity) ({ note = pinShortcut(ctx, pkg, a.component, a.action, a.action.substringAfterLast('.').lowercase().replaceFirstChar { it.uppercase() }) }) else null)
+                        onPin = if (activity) ({ note = pinShortcut(ctx, pkg, a.component, a.action, a.action.substringAfterLast('.').lowercase().replaceFirstChar { it.uppercase() }) }) else null,
+                        onGesture = if (activity) ({ asGesture = a.component to a.action }) else null)
                 }
             }
 
@@ -411,6 +418,8 @@ fun AppDetailsScreen(pkg: String, onBack: () -> Unit) {
             }
         }
     }
+
+    asGesture?.let { (cls, action) -> GestureTargetDialog(pkg, cls, action, onDone = { note = it; asGesture = null }) { asGesture = null } }
 
     if (confirmUninstall && d != null) {
         val uninstall = {
@@ -432,7 +441,7 @@ fun AppDetailsScreen(pkg: String, onBack: () -> Unit) {
 }
 
 @Composable
-private fun IconCard(icon: String, title: String, subtitle: String, bold: Boolean = false, onClick: (() -> Unit)? = null, onPin: (() -> Unit)? = null) {
+private fun IconCard(icon: String, title: String, subtitle: String, bold: Boolean = false, onClick: (() -> Unit)? = null, onPin: (() -> Unit)? = null, onGesture: (() -> Unit)? = null) {
     PCard(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             FluIcon(icon, 20.dp)
@@ -442,6 +451,8 @@ private fun IconCard(icon: String, title: String, subtitle: String, bold: Boolea
                 Text(subtitle, color = T.sub, fontSize = 11.sp)
             }
             // put on the home screen as a shortcut (as a shortcut maker does)
+            // as a gesture of an edge handle, or an icon on a panel
+            if (onGesture != null) Box(Modifier.size(36.dp).clickable(onClick = onGesture), contentAlignment = Alignment.Center) { com.umutk.pulse.extras.gamehub.FluentIcon("touch", T.sub, 18.dp) }
             if (onPin != null) Box(Modifier.size(36.dp).clickable(onClick = onPin), contentAlignment = Alignment.Center) { com.umutk.pulse.extras.gamehub.FluentIcon("home", T.sub, 18.dp) }
         }
     }
@@ -467,11 +478,55 @@ private fun LazyListScope.section(title: String, icon: String, expanded: Boolean
     }
 }
 
-private fun LazyListScope.components(list: List<CompRow>, icon: String, onPin: ((CompRow) -> Unit)? = null, onRun: (CompRow) -> Unit) {
+private fun LazyListScope.components(list: List<CompRow>, icon: String, onPin: ((CompRow) -> Unit)? = null, onGesture: ((CompRow) -> Unit)? = null, onRun: (CompRow) -> Unit) {
     if (list.isEmpty()) item { Text("None declared", color = T.sub, fontSize = 12.sp) }
     items(list, key = { "c|" + it.name }) { c ->
-        IconCard(icon, c.name.substringAfterLast('.'), c.name + (if (c.exported) " · exported" else " · not exported"), onClick = { onRun(c) }, onPin = onPin?.let { f -> { f(c) } })
+        IconCard(icon, c.name.substringAfterLast('.'), c.name + (if (c.exported) " · exported" else " · not exported"), onClick = { onRun(c) }, onPin = onPin?.let { f -> { f(c) } },
+            onGesture = onGesture?.let { f -> { f(c) } })
     }
+}
+
+/** Where a screen of the app goes: a gesture of one of the edge handles (Panels), or an icon on a panel of icons. */
+@Composable
+private fun GestureTargetDialog(pkg: String, cls: String, action: String?, onDone: (String) -> Unit, onDismiss: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val P = com.umutk.pulse.extras.panels.PanelsCfg
+    androidx.compose.runtime.LaunchedEffect(Unit) { P.load(ctx) }
+    val id = com.umutk.pulse.extras.panels.PanelsActions.activityId(pkg, cls, action)
+    val short = (action?.substringAfterLast('.') ?: cls.substringAfterLast('.'))
+    fun sideName(s: String) = when (s) { "left" -> tr("Left edge", "Sol kenar"); "bottom" -> tr("Bottom edge", "Alt kenar"); else -> tr("Right edge", "Sağ kenar") }
+    val gestures = listOf("inward" to tr("Swipe in", "İçeri kaydır"), "along1" to tr("Swipe along (up or left)", "Boyunca (yukarı ya da sola)"),
+        "along2" to tr("Swipe along (down or right)", "Boyunca (aşağı ya da sağa)"), "dbl" to tr("Double tap", "Çift dokunma"), "hold" to tr("Touch and hold", "Basılı tut"))
+    WinAlert(onDismissRequest = onDismiss, title = { Text(short) }, text = {
+        Column(Modifier.heightIn(max = 460.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+            val iconPanel = P.panels.firstOrNull { it.type == "items" }
+            if (iconPanel != null) Row(Modifier.fillMaxWidth().clickable {
+                P.panels = P.panels.map { if (it.id == iconPanel.id) it.copy(items = it.items + com.umutk.pulse.extras.panels.PItem("app", "$pkg/$cls")) else it }
+                P.save(ctx); onDone(tr("Added to the panel ", "Panele eklendi: ") + iconPanel.name)
+            }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                com.umutk.pulse.extras.gamehub.FluentIcon("extraPanels", T.text, 20.dp); Spacer(Modifier.width(10.dp))
+                Text(tr("Add to the panel ", "Panele ekle: ") + iconPanel.name, color = T.text, fontSize = 15.sp)
+            }
+            val on = P.handles.filter { it.on }
+            if (on.isEmpty()) Text(tr("No edge handle is on in Panels", "Panels'ta açık kenar tutamacı yok"), color = T.sub, fontSize = 13.sp, modifier = Modifier.padding(vertical = 8.dp))
+            on.forEach { h ->
+                Text(sideName(h.side), color = T.sub, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
+                gestures.forEach { (g, label) ->
+                    val cur = when (g) { "inward" -> h.inward; "along1" -> h.along1; "along2" -> h.along2; "dbl" -> h.dbl; else -> h.hold }
+                    Row(Modifier.fillMaxWidth().clickable {
+                        P.handles = P.handles.map { x -> if (x.side != h.side) x else when (g) { "inward" -> x.copy(inward = id); "along1" -> x.copy(along1 = id); "along2" -> x.copy(along2 = id); "dbl" -> x.copy(dbl = id); else -> x.copy(hold = id) } }
+                        P.save(ctx); onDone(sideName(h.side) + " · " + label)
+                    }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        com.umutk.pulse.extras.gamehub.FluentIcon("touch", T.text, 18.dp); Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(label, color = T.text, fontSize = 14.sp)
+                            Text(com.umutk.pulse.extras.panels.PanelsActions.name(cur), color = T.sub, fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }, confirmButton = { androidx.compose.material3.TextButton(onDismiss) { Text(tr("Cancel", "İptal"), color = T.sub) } })
 }
 
 /** The web addresses [pkg] says it opens, each with whether it opens them now (Android 12+: the system's domain verification). */

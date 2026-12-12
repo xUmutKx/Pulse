@@ -55,7 +55,19 @@ object PanelsActions {
         PAction("settings", "Panels settings", "Panels ayarları", "gear"),
     )
     fun action(id: String) = ACTIONS.firstOrNull { it.id == id }
-    fun name(id: String) = action(id)?.label ?: id
+    fun name(id: String) = action(id)?.label ?: if (id.startsWith("act:")) tr("Open ", "Aç: ") + id.removePrefix("act:").substringBefore('|').substringAfterLast('.') else id
+
+    /** An app's own screen as a gesture's action (picked in an app's details): "act:pkg/cls", with "|action" when an intent action goes with it. */
+    fun activityId(pkg: String, cls: String, action: String?) = "act:$pkg/$cls" + (action?.let { "|$it" } ?: "")
+
+    private fun activity(c: Context, id: String) {
+        val body = id.removePrefix("act:")
+        val comp = body.substringBefore('|'); val act = body.substringAfter('|', "").ifEmpty { null }
+        val cn = ComponentName.unflattenFromString(comp) ?: return
+        val i = Intent(act ?: Intent.ACTION_MAIN).setComponent(cn)
+        // a screen the app keeps to itself opens only with root
+        if (!start(c, i)) root("am start -n ${cn.flattenToShortString()}" + (act?.let { " -a $it" } ?: ""))
+    }
     /** The actions a gesture can have (the switches too: a handle can switch the flashlight). */
     val GESTURE_IDS get() = ACTIONS.map { it.id }
 
@@ -120,6 +132,7 @@ object PanelsActions {
             }
             "camera" -> start(c, Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))
             "settings" -> openSettings(c)
+            else -> if (id.startsWith("act:")) activity(c, id)
         }
     }
 
@@ -205,6 +218,7 @@ object PanelsActions {
             "action" -> run(c, it.a)
             "setting" -> start(c, Intent(it.a))
             "web" -> start(c, Intent(Intent.ACTION_VIEW, Uri.parse(if (it.a.contains("://")) it.a else "https://${it.a}")))
+            "tool" -> com.umutk.pulse.features.ToolkitCatalog.open(c, it.a)
         }
     }
 
@@ -228,10 +242,23 @@ object PanelsActions {
 
     /** An app in a small window above the others (Samsung's pop-up view), with root. */
     fun popup(c: Context, comp: String) {
-        if (!rooted()) { launch(c, comp); return }
+        if (!rooted()) { freeform(c, comp); return }
         val cn = ComponentName.unflattenFromString(comp)
         val target = cn?.flattenToShortString() ?: (c.packageManager.getLaunchIntentForPackage(comp)?.component?.flattenToShortString() ?: return)
         root("am start --windowingMode 5 -n '$target'")
+    }
+
+    /** Without root: the app is asked to open as a window (the system's freeform mode, One UI's pop-up view); where the phone ignores it, it opens as usual. */
+    private fun freeform(c: Context, comp: String) {
+        val cn = ComponentName.unflattenFromString(comp)
+        val i = (if (cn != null) Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(cn) else c.packageManager.getLaunchIntentForPackage(comp)) ?: return
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+        val dm = c.resources.displayMetrics
+        val w = (dm.widthPixels * .8f).toInt(); val h = (dm.heightPixels * .55f).toInt()
+        val l = (dm.widthPixels - w) / 2; val t = (dm.heightPixels - h) / 3
+        val o = android.app.ActivityOptions.makeBasic().setLaunchBounds(android.graphics.Rect(l, t, l + w, t + h))
+        runCatching { android.app.ActivityOptions::class.java.getMethod("setLaunchWindowingMode", Int::class.javaPrimitiveType).invoke(o, 5) }
+        if (runCatching { c.startActivity(i, o.toBundle()) }.isFailure) launch(c, comp)
     }
 
     fun appInfo(c: Context, pkg: String) { start(c, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg"))) }

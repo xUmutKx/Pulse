@@ -51,15 +51,27 @@ object PanelsIcons {
         }
     }
 
-    fun label(c: Context, comp: String): String = runCatching {
-        val cn = ComponentName.unflattenFromString(comp) ?: return@runCatching comp
+    fun label(c: Context, comp: String): String = PanelsCfg.customLabels[comp] ?: PanelsCfg.customLabels[comp.substringBefore('/')] ?: ownLabel(c, comp)
+
+    /** The app's own name, whatever the person named it on the panels. */
+    fun ownLabel(c: Context, comp: String): String = runCatching {
+        // a bare package (the recent apps) has no activity part: its app's own name (the package itself was shown before)
+        val cn = ComponentName.unflattenFromString(comp) ?: return@runCatching c.packageManager.getApplicationLabel(c.packageManager.getApplicationInfo(comp, 0)).toString()
         c.packageManager.getActivityInfo(cn, 0).loadLabel(c.packageManager).toString()
     }.getOrElse { runCatching { c.packageManager.getApplicationLabel(c.packageManager.getApplicationInfo(comp.substringBefore('/'), 0)).toString() }.getOrDefault(comp) }
 
     /** The icon of an app ("pkg/cls" or a bare package), [px] pixels wide, in the look of the settings. */
     fun app(c: Context, comp: String, px: Int): Bitmap? {
-        val key = "$comp|$px|${PanelsCfg.iconShape}|${PanelsCfg.iconPack}|${PanelsCfg.themedIcons}|${PanelsCfg.accentColor}"
+        val key = "$comp|$px|${PanelsCfg.iconShape}|${PanelsCfg.iconPack}|${PanelsCfg.themedIcons}|${PanelsCfg.accentColor}|${PanelsCfg.iconTick}"
         cache.get(key)?.let { return it }
+        // a picture the person chose for this app comes first, cut to the panels' shape
+        customFile(c, comp).takeIf { it.isFile }?.let { f ->
+            val src = runCatching { android.graphics.BitmapFactory.decodeFile(f.path) }.getOrNull()
+            if (src != null) {
+                val b = shaped(android.graphics.drawable.BitmapDrawable(c.resources, src), px, PanelsCfg.iconShape.takeIf { it != "original" } ?: "squircle", false, 0)
+                cache.put(key, b); return b
+            }
+        }
         val pm = c.packageManager
         val d: Drawable = packIcon(c, comp) ?: runCatching {
             val cn = ComponentName.unflattenFromString(comp)
@@ -69,6 +81,24 @@ object PanelsIcons {
         cache.put(key, b)
         return b
     }
+
+    private fun customFile(c: Context, comp: String): java.io.File {
+        val h = java.security.MessageDigest.getInstance("SHA-1").digest(comp.toByteArray()).joinToString("") { "%02x".format(it) }
+        return java.io.File(c.filesDir, "panel_icons/$h.png")
+    }
+
+    /** Keeps the picture at [u] as [comp]'s icon (made square, 256 px). Blocking: call off the main thread. */
+    fun setCustom(c: Context, comp: String, u: android.net.Uri) {
+        val src = runCatching { c.contentResolver.openInputStream(u)?.use { android.graphics.BitmapFactory.decodeStream(it) } }.getOrNull() ?: return
+        val side = minOf(src.width, src.height)
+        val sq = Bitmap.createBitmap(src, (src.width - side) / 2, (src.height - side) / 2, side, side)
+        val out = Bitmap.createScaledBitmap(sq, 256, 256, true)
+        val f = customFile(c, comp); f.parentFile?.mkdirs()
+        runCatching { f.outputStream().use { out.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+        clear(); PanelsCfg.iconTick++
+    }
+
+    fun clearCustom(c: Context, comp: String) { customFile(c, comp).delete(); clear(); PanelsCfg.iconTick++ }
 
     private fun packIcon(c: Context, comp: String): Drawable? {
         val pack = PanelsCfg.iconPack
@@ -118,20 +148,19 @@ object PanelsIcons {
             return out
         }
         if (path == null) { d.setBounds(0, 0, px, px); d.draw(cv); return out }
-        cv.save(); cv.clipPath(path)
-        if (ad != null) {
-            // the layers are 108 dp wide with the 72 dp middle shown: drawn a quarter bigger on each side, then cut
-            val inset = (px * -.25f).toInt()
-            ad.background?.let { it.setBounds(inset, inset, px - inset, px - inset); it.draw(cv) }
-            ad.foreground?.let { it.setBounds(inset, inset, px - inset, px - inset); it.draw(cv) }
-        } else {
-            // a plain picture: on a white ground (as Samsung shows legacy icons), drawn a little smaller so its own corners are not cut off
-            val ground = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() }
+        if (ad == null) {
+            // a plain picture that already has its own outline (a phone theme's icons, an icon pack): drawn whole, as it is. A white ground under it
+            // and a smaller copy on top made a thick white ring around every icon when the phone's theme gives shaped icons
             val bmp = d.toBitmap(px, px)
-            val hasCorners = bmp.getPixel(1, 1) ushr 24 < 40
-            if (hasCorners) { cv.drawPaint(ground); val m = (px * .14f).toInt(); d.setBounds(m, m, px - m, px - m); d.draw(cv) }
-            else cv.drawBitmap(bmp, 0f, 0f, null)
+            val hasCorners = bmp.getPixel(1, 1) ushr 24 < 40 || bmp.getPixel(px - 2, px - 2) ushr 24 < 40
+            if (hasCorners) { cv.drawBitmap(bmp, 0f, 0f, null); return out }
+            cv.save(); cv.clipPath(path); cv.drawBitmap(bmp, 0f, 0f, null); cv.restore(); return out
         }
+        cv.save(); cv.clipPath(path)
+        // the layers are 108 dp wide with the 72 dp middle shown: drawn a quarter bigger on each side, then cut
+        val inset = (px * -.25f).toInt()
+        ad.background?.let { it.setBounds(inset, inset, px - inset, px - inset); it.draw(cv) }
+        ad.foreground?.let { it.setBounds(inset, inset, px - inset, px - inset); it.draw(cv) }
         cv.restore()
         return out
     }
