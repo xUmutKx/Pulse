@@ -78,7 +78,7 @@ fun SteamHome(s: Store, onOpen: (String) -> Unit, onCategory: (String) -> Unit) 
             HorizontalPager(pager, contentPadding = PaddingValues(horizontal = 24.dp), pageSpacing = 10.dp) { i ->
                 val a = featured[i]
                 Box(Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(4.dp)).clickable { onOpen(a.pkg) }) {
-                    AsyncImage(a.screenshots.firstOrNull() ?: "", a.name, Modifier.fillMaxSize().clip(RoundedCornerShape(if (st) 3.dp else 14.dp)).background(Steam.card), contentScale = ContentScale.Crop)
+                    AsyncImage(a.screenshots.firstOrNull() ?: "", a.name, Modifier.fillMaxSize().clip(RoundedCornerShape(if (s.design.steam) 3.dp else 14.dp)).background(Steam.card), contentScale = ContentScale.Crop)
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE0E141B)))))
                     Row(Modifier.align(Alignment.BottomStart).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         AppIcon(a, 44, 4); Spacer(Modifier.width(10.dp))
