@@ -381,7 +381,8 @@ fun LibraryScreen(
                 SongList(items, current, style, onPlay, onPlayTracks, stars)
             }
             Lib.Stats -> StatsPage(style)
-            Lib.Map -> com.umutk.pulse.extras.music.LibraryMapPage(tracks, style.solid, style.text, style.textDim, style.accent, onPlay = { l, sh -> onPlayTracks(if (sh) l.shuffled() else l, 0) })
+            // the map sits on the same see-through plate as the other pages, so the blurred/blended cover shows behind it (it was a flat black card)
+            Lib.Map -> com.umutk.pulse.extras.music.LibraryMapPage(tracks, style.solid, style.text, style.textDim, style.accent, onPlay = { l, sh -> onPlayTracks(if (sh) l.shuffled() else l, 0) }, pageBg = Color.Transparent)
             Lib.Recap -> Unit
             Lib.More -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 8.dp)) {
                 val hidden = listOf(
