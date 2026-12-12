@@ -108,9 +108,11 @@
 # the floating keyboard's key server, started by name through app_process as the shell user
 -keep class com.umutk.pulse.extras.keyboard.KeyServer { public static void main(java.lang.String[]); }
 
-# Punk Store (extras/punk): the Play library reads its classes by reflection, protobuf-lite reads its fields by name
--keep class com.aurora.gplayapi.** { *; }
--keep class com.google.protobuf.** { *; }
+# Punk Store (extras/punk): the Play library's models (AuthData is saved with kotlinx.serialization, App and PlayFile are Parcelable) stay whole;
+# protobuf-lite reads a message's fields by name, so every message keeps its fields. The rest of the library and of protobuf is shrunk like any code:
+# keeping all of com.aurora.gplayapi and com.google.protobuf put their unused proto builders and getters (megabytes of code) into every APK of Pulse, the apps on their own too
+-keep class com.aurora.gplayapi.data.** { *; }
+-keepclassmembers class * extends com.google.protobuf.GeneratedMessageLite { <fields>; }
 -dontwarn org.slf4j.**
 -dontwarn javax.annotation.**
 -dontwarn org.conscrypt.**

@@ -328,7 +328,7 @@ fun SettingsScreen(s: Store, onGoogleLogin: () -> Unit = {}, onAbout: () -> Unit
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).then(if (s.design == Design.MATERIAL) Modifier.statusBarsPadding() else Modifier).padding(16.dp)) {
         SectionTitle(t("Tasarım", "Design"), s, Modifier.padding(0.dp))
         Design.values().forEach { d ->
-            val title = when (d) { Design.STEAM -> t("Steam (modern, ana)", "Steam (modern, default)"); Design.STEAM2013 -> t("Steam 2013 (mavi gradyan)", "Steam 2013 (blue gradient)"); Design.STEAM2006 -> t("Steam 2006 (zeytin yeşili)", "Steam 2006 (olive)"); else -> "Material You" }
+            val title = when (d) { Design.STEAM -> t("Steam (modern, ana)", "Steam (modern, default)"); Design.STEAM2013 -> t("Steam 2013 (mavi gradyan)", "Steam 2013 (blue gradient)"); Design.STEAM2006 -> t("Steam 2006 (zeytin yeşili)", "Steam 2006 (olive)"); Design.MATERIAL -> "Material You"; else -> com.umutk.pulse.extras.punklooks.winTitle(d).first }
             Row(Modifier.fillMaxWidth().clickable { s.changeDesign(d) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 RadioButton(s.design == d, { s.changeDesign(d) }); Text(title)
             }

@@ -66,7 +66,8 @@ fun SteamSettingsScreen(s: Store, onBack: () -> Unit, onGoogleLogin: () -> Unit,
                     Design.STEAM -> t("Steam", "Steam") to t("Bugünkü Steam mobil (ana tema)", "Today's Steam mobile (default)")
                     Design.STEAM2013 -> "Steam 2013" to t("Karbon siyahı, camsı yeşil düğmeler", "Carbon black, glassy green buttons")
                     Design.STEAM2006 -> "Steam 2006" to t("Zeytin yeşili, kabartmalı kenarlar", "Olive green, bevelled edges")
-                    else -> "Material You" to t("Android'in kendi renkleri", "Android's own colors")
+                    Design.MATERIAL -> "Material You" to t("Android'in kendi renkleri", "Android's own colors")
+                    else -> com.umutk.pulse.extras.punklooks.winTitle(d)
                 }
                 SteamChoiceRow(title, sub, s.design == d) { s.changeDesign(d) }
             }

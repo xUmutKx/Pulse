@@ -65,6 +65,8 @@ Looks: Windows 95, XP, 7, 10, 11, Material, AMOLED (+ One UI, ColorOS where they
 
 ## Releases and notes
 
+- In a notes file, each line under `## New apps` starts with the app's name ("Maps: …", "Punk Store …"): the release shows that line as the app's own
+  block with its icon, its screenshots (`docs/apps/<id>/shots.txt`, the same pictures as its page) and its APK. A line that names no app stays a line.
 - Every release updates BOTH the notes file `.github/notes/<version>.md` and the in-app "What's new" list (`WHATS_NEW` in `Welcome.kt`, shown once after an update; English + Turkish). An old list shows an old version's notes after an update, so write it again for every version.
 
 ## Pitfalls seen
