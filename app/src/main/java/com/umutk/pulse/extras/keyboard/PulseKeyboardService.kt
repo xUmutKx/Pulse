@@ -76,10 +76,18 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     private var nameField = false
     /** An address bar (Chrome's is one): search words get suggestions and corrections, an address (dots, slashes) is left alone. */
     private var uriField = false
+    private fun withWord(before: String): String {
+        if (word.isEmpty() || before.endsWith(word)) return before
+        var k = minOf(word.length - 1, before.length)
+        while (k > 0 && !before.endsWith(word.substring(0, k))) k--
+        return before.dropLast(k) + word
+    }
     private fun urlNow(): Boolean {
         // (the text before the cursor already holds the open word: adding it again made "GünaydınGünaydın", whose "nG" looked like code, so a capitalised first word of a message got no suggestions at all)
         val before = currentInputConnection?.getTextBeforeCursor(60, 0)?.toString().orEmpty()
-        val b = if (word.isNotEmpty() && before.endsWith(word)) before else before + word
+        // a web page answers a keystroke late: its text may hold only the start of the open word ("Merhab" for "Merhaba"); that start is laid over the word, not added to it
+        // ("MerhabMerhaba" had "bM" in it, which looked like code, so web boxes now and then lost every suggestion)
+        val b = withWord(before)
         if (!uriField) return linkOrCode(b.takeLastWhile { !it.isWhitespace() })
         return b.any { it == '.' || it == '/' || it == ':' || it == '@' } && !b.contains(' ')
     }
@@ -163,7 +171,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     private fun learnLink(c: android.view.inputmethod.InputConnection) {
         if (st.incognito || passwordField || !KeyboardPrefs.learn) return
         val bt = c.getTextBeforeCursor(120, 0)?.toString().orEmpty()
-        val tok = (if (word.isNotEmpty() && bt.endsWith(word)) bt else bt + word).takeLastWhile { !it.isWhitespace() }.trimEnd('.', ',', ')', '!', '?')
+        val tok = withWord(bt).takeLastWhile { !it.isWhitespace() }.trimEnd('.', ',', ')', '!', '?')
         val host = tok.substringAfter("://").removePrefix("www.").substringBefore('/')
         if (!Regex("^[a-zA-Z0-9-]{2,40}(\\.[a-zA-Z0-9-]{1,40})*\\.[a-zA-Z]{2,12}$").matches(host) || host.contains("..")) return
         val stem = host.substringBefore('.').lowercase()
