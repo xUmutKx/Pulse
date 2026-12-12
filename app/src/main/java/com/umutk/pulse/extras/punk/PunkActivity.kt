@@ -142,7 +142,7 @@ fun Root(s: Store) {
     LaunchedEffect(inner) { val k = inner.toString(); if (inner.pkg == null && k != listKey) { if (listKey.isNotEmpty()) saver.removeState(listKey); listKey = k } }
     LaunchedEffect(tab) { if (tab != Tab.SEARCH) saver.removeState("steamSearch") }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
-    Box(Modifier.fillMaxSize().then(if (s.design.steam && Steam.carbon) Modifier.carbon() else if (s.design.steam && Steam.mica) Modifier.mica() else Modifier)) {
+    Box(Modifier.fillMaxSize().then(if (s.design.steam && Steam.carbon) Modifier.carbon() else if (s.design.steam && Steam.mica) Modifier.punkWall() else Modifier)) {
         if (splash) SplashOverlayHost(s) { splash = false }
         // Tam ekran sayfalar arası geçiş: ayrıntı sağdan kayarak gelir, diğerleri yumuşak solma + hafif büyüme
         val full = FullNav(achScreen, steamAcc, about, login, if (app != null && !s.design.steam) openPkg else null, nativePage)

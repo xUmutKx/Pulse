@@ -38,6 +38,29 @@ import androidx.compose.ui.unit.sp
  * accent bar beside the selected item, a Fluent title bar with a rounded search box and the profile picture on the right.
  */
 
+/**
+ * The Windows look's background: Pulse's own wallpaper (the picture chosen in Pulse, else the Windows 11 one Pulse ships), blurred and darkened
+ * under the store's see-through panes; the plain Mica bloom only until it is read.
+ */
+@androidx.compose.runtime.Composable
+fun Modifier.punkWall(): Modifier {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        val B = com.umutk.pulse.features.Backdrop
+        if (B.image == null && B.stock == null) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { B.load(ctx.applicationContext) } }
+    }
+    val B = com.umutk.pulse.features.Backdrop
+    val img = B.blurred ?: B.image ?: B.stock ?: return this.mica()
+    return this.drawBehind {
+        // cover the window, centred
+        val s = maxOf(size.width / img.width, size.height / img.height)
+        val w = (size.width / s).toInt().coerceIn(1, img.width); val h = (size.height / s).toInt().coerceIn(1, img.height)
+        drawImage(img, srcOffset = androidx.compose.ui.unit.IntOffset((img.width - w) / 2, (img.height - h) / 2), srcSize = androidx.compose.ui.unit.IntSize(w, h),
+            dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()))
+        drawRect(Color(0xFF101010).copy(alpha = .58f))
+    }
+}
+
 /** Mica: the window's dark base with a soft bloom of the wallpaper's colours behind everything. */
 fun Modifier.mica(): Modifier = this.drawBehind {
     drawRect(Color(0xFF202020))

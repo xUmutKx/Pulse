@@ -78,7 +78,7 @@ fun SteamHome(s: Store, onOpen: (String) -> Unit, onCategory: (String) -> Unit) 
             HorizontalPager(pager, contentPadding = PaddingValues(horizontal = 24.dp), pageSpacing = 10.dp) { i ->
                 val a = featured[i]
                 Box(Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(4.dp)).clickable { onOpen(a.pkg) }) {
-                    AsyncImage(a.screenshots.firstOrNull() ?: "", a.name, Modifier.fillMaxSize().background(Steam.card), contentScale = ContentScale.Crop)
+                    AsyncImage(a.screenshots.firstOrNull() ?: "", a.name, Modifier.fillMaxSize().clip(RoundedCornerShape(if (st) 3.dp else 14.dp)).background(Steam.card), contentScale = ContentScale.Crop)
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE0E141B)))))
                     Row(Modifier.align(Alignment.BottomStart).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         AppIcon(a, 44, 4); Spacer(Modifier.width(10.dp))
@@ -143,8 +143,8 @@ fun MaterialHome(s: Store, onOpen: (String) -> Unit, onCategory: (String) -> Uni
         item {
             LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(newest) { a ->
-                    ElevatedCard(Modifier.width(150.dp).clickable { onOpen(a.pkg) }) {
-                        Column { Banner(a, Modifier.fillMaxWidth().height(90.dp), icon = 36, fade = false)
+                    Column(Modifier.width(150.dp).clickable { onOpen(a.pkg) }) {
+                        Column { Banner(a, Modifier.fillMaxWidth().height(90.dp).clip(RoundedCornerShape(14.dp)), icon = 36, fade = false)
                             Text(a.name, Modifier.padding(8.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp) }
                     }
                 }
@@ -162,7 +162,7 @@ fun AppCarousel(s: Store, list: List<AppItem>, onOpen: (String) -> Unit) {
     if (st) { LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) { items(list, key = { it.pkg }) { a -> SteamCard(s, a, Modifier.width(250.dp), onOpen) } }; return }
     LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         items(list, key = { it.pkg }) { a ->
-            Column(Modifier.width(150.dp).clip(RoundedCornerShape(if (st) 3.dp else 16.dp)).background(if (st) Steam.card else MaterialTheme.colorScheme.surfaceContainerHigh).clickable { onOpen(a.pkg) }) {
+            Column(Modifier.width(150.dp).clip(RoundedCornerShape(if (st) 3.dp else 16.dp)).background(if (st) Steam.card else Color.Transparent).clickable { onOpen(a.pkg) }) {
                 Banner(a, Modifier.fillMaxWidth().height(90.dp), icon = 36, fade = false)
                 Text(a.name, Modifier.padding(8.dp, 6.dp, 8.dp, 0.dp), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (st) Color.White else MaterialTheme.colorScheme.onSurface)
                 if (a.discount > 0 || a.source == "STEAM") PriceTag(a, Modifier.padding(8.dp, 2.dp, 8.dp, 8.dp))
@@ -310,7 +310,7 @@ fun LibraryScreen(s: Store, onOpen: (String) -> Unit) {
         if (grid) items(mine.chunked(3)) { row ->
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { a ->
-                    Column(Modifier.weight(1f).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable { onOpen(a.pkg) }.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable { onOpen(a.pkg) }.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Capsule(a, Modifier.fillMaxWidth().height(64.dp), 32, 6); Text(a.name, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
                         Text(if (!s.isInstalled(a)) t("Kurulu değil", "Not installed") else if (s.hasUpdate(a)) t("Güncelle", "Update") else (s.launches[a.pkg] ?: 0).let { "$it ${t("açılış", "launches")}" }, fontSize = 10.sp, color = if (s.hasUpdate(a)) Steam.greenA else MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -433,7 +433,7 @@ fun DetailScreen(s: Store, item: AppItem, onBack: () -> Unit) {
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { a.categories.take(3).forEach { Tag(I18n.category(it), s) }; if (a.license.isNotBlank()) Tag(a.license, s) }
             Spacer(Modifier.height(16.dp))
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(if (st) 3.dp else 20.dp)).background(if (st) Steam.panel2.copy(alpha = .5f) else MaterialTheme.colorScheme.surfaceContainerHigh).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(if (st) 3.dp else 20.dp)).background(if (st) Steam.panel2.copy(alpha = .5f) else Color.Transparent).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(if (a.source == "PLAY") (if (a.price.isBlank()) t("Ücretsiz", "Free") else a.price) + (if (a.rating > 0) "  ★ %.1f".format(a.rating) else "") else if (st) t("ÜCRETSİZ — Açık kaynak", "FREE — Open source") else t("Ücretsiz", "Free"), fontWeight = FontWeight.Bold, color = if (st) Color(0xFFBEEE11) else MaterialTheme.colorScheme.primary)
                     Text(t("Sürüm", "Version") + " ${a.versionName}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)

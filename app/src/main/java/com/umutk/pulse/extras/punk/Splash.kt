@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 /** Hızlı açılış (~1.3 sn): katalog görsellerinden çapraz akan kolaj (cihazdaki ikon paketi kullanılmaz) + patlayarak oturan logo. */
@@ -43,7 +44,9 @@ fun SplashOverlay(s: Store, onDone: () -> Unit) {
     val spin by rememberInfiniteTransition(label = "s").animateFloat(0f, 360f, infiniteRepeatable(tween(2200, easing = LinearEasing)), label = "sp")
     LaunchedEffect(Unit) {
         logo.animateTo(1.15f, spring(dampingRatio = .45f, stiffness = 500f))
-        boom.animateTo(1f, tween(260)); delay(250)
+        // only as long as the first list needs: gone as soon as apps (and their pictures) are there, never more than 2.5 s
+        kotlinx.coroutines.withTimeoutOrNull(2500) { androidx.compose.runtime.snapshotFlow { s.apps.isNotEmpty() }.first { it } }
+        boom.animateTo(1f, tween(200)); delay(120)
         fade.animateTo(0f, tween(220)); onDone()
     }
     Box(Modifier.fillMaxSize().alpha(fade.value).background(Brush.verticalGradient(listOf(Color(0xFF1B6E9E), Color(0xFF1D2C5A), Color(0xFF0B1020)))).clickable { onDone() }) {

@@ -197,7 +197,7 @@ fun ProfileScreen(s: Store, onOpen: (String) -> Unit, onWishlist: () -> Unit, on
 
 @Composable
 private fun Stat(value: String, label: String, modifier: Modifier, onClick: () -> Unit) {
-    Column(modifier.clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable(onClick = onClick).padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick).padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(value, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Steam.blue)
         Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }
@@ -349,7 +349,7 @@ private fun MaterialProfile(s: Store, onOpen: (String) -> Unit, onWishlist: () -
     val top = s.launches.entries.sortedByDescending { it.value }.mapNotNull { e -> (s.byPkg(e.key) ?: s.resolve(e.key))?.takeIf { showRemoved || s.installed.containsKey(e.key) }?.let { it to e.value } }.take(5)
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            ElevatedCard(Modifier.fillMaxWidth()) {
+            Bare(Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Avatar(s, 72); Spacer(Modifier.width(16.dp))
                     Column(Modifier.weight(1f)) {
@@ -365,15 +365,15 @@ private fun MaterialProfile(s: Store, onOpen: (String) -> Unit, onWishlist: () -
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(Triple(Icons.Filled.Android, inst.toString(), t("Kurulu", "Installed")), Triple(Icons.Filled.Favorite, s.wishlist.size.toString(), t("İstek", "Wishlist")), Triple(Icons.Filled.Download, s.getCount.toString(), t("Yükleme", "Downloads"))).forEach { (ic, v, l) ->
-                    ElevatedCard(Modifier.weight(1f)) { Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) { Icon(ic, null, tint = MaterialTheme.colorScheme.primary); Text(v, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold); Text(l, style = MaterialTheme.typography.labelSmall) } }
+                    Bare(Modifier.weight(1f)) { Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) { Icon(ic, null, tint = MaterialTheme.colorScheme.primary); Text(v, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold); Text(l, style = MaterialTheme.typography.labelSmall) } }
                 }
             }
         }
         item { FilledTonalButton({ edit = true }, Modifier.fillMaxWidth()) { Icon(Icons.Filled.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(t("Profili düzenle", "Edit profile")) } }
         item {
-            ElevatedCard(Modifier.fillMaxWidth()) {
+            Bare(Modifier.fillMaxWidth()) {
                 Column {
-                    @Composable fun Item(ic: ImageVector, title: String, sub: String? = null, f: () -> Unit) = ListItem({ Text(title) }, Modifier.clickable(onClick = f), supportingContent = sub?.let { { Text(it) } }, leadingContent = { Icon(ic, null) }, trailingContent = { Icon(Icons.Filled.ChevronRight, null) })
+                    @Composable fun Item(ic: ImageVector, title: String, sub: String? = null, f: () -> Unit) = ListItem({ Text(title) }, Modifier.clickable(onClick = f), supportingContent = sub?.let { { Text(it) } }, leadingContent = { Icon(ic, null) }, trailingContent = { Icon(Icons.Filled.ChevronRight, null) }, colors = ListItemDefaults.colors(containerColor = Color.Transparent))
                     Item(Icons.Filled.SportsEsports, t("Steam hesabı", "Steam account"), null, onSteam)
                     Item(Icons.Filled.Favorite, t("İstek listesi", "Wishlist"), null, onWishlist)
                     Item(Icons.Filled.BarChart, t("İstatistikler", "Statistics")) { onNav("stats") }
@@ -388,7 +388,7 @@ private fun MaterialProfile(s: Store, onOpen: (String) -> Unit, onWishlist: () -
         if (s.showcase.isNotEmpty()) {
             item { Text(t("Vitrin", "Showcase"), style = MaterialTheme.typography.titleMedium) }
             item { androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(s.showcase.mapNotNull { s.resolve(it) }) { a -> ElevatedCard(Modifier.width(150.dp).clickable { onOpen(a.pkg) }) { Column { Banner(a, Modifier.fillMaxWidth().height(86.dp), icon = 32, fade = false); Text(a.name, Modifier.padding(8.dp), maxLines = 1, style = MaterialTheme.typography.labelMedium) } } }
+                items(s.showcase.mapNotNull { s.resolve(it) }) { a -> Bare(Modifier.width(150.dp).clip(RoundedCornerShape(14.dp)).clickable { onOpen(a.pkg) }) { Column { Banner(a, Modifier.fillMaxWidth().height(86.dp), icon = 32, fade = false); Text(a.name, Modifier.padding(8.dp), maxLines = 1, style = MaterialTheme.typography.labelMedium) } } }
             } }
         }
         item {
@@ -398,8 +398,10 @@ private fun MaterialProfile(s: Store, onOpen: (String) -> Unit, onWishlist: () -
             }
         }
         items(top, key = { it.first.pkg }) { (a, n) ->
-            ListItem({ Text(a.name, maxLines = 1) }, Modifier.clickable { onOpen(a.pkg) }, supportingContent = { Text("$n ${t("açılış", "launches")}") }, leadingContent = { AppIcon(a, 40, 8) })
+            ListItem({ Text(a.name, maxLines = 1) }, Modifier.clickable { onOpen(a.pkg) }, supportingContent = { Text("$n ${t("açılış", "launches")}") }, leadingContent = { AppIcon(a, 40, 8) }, colors = ListItemDefaults.colors(containerColor = Color.Transparent))
         }
     }
     if (edit) EditProfile(s) { edit = false }
 }
+
+@Composable private fun Bare(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) { Column(modifier, content = content) }
