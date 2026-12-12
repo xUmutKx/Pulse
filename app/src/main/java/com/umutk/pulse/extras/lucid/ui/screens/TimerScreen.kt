@@ -223,6 +223,16 @@ fun TimerScreen(
                 )
             }
         }
+        AnimatedVisibility(
+            visible = barsVisible,
+            enter = fadeIn() + scaleIn(),
+            exit = fadeOut() + scaleOut(),
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .navigationBarsPadding()
+                .padding(end = 24.dp, bottom = 96.dp)
+                .zIndex(4f)
+        ) { com.umutk.pulse.extras.lucid.ui.components.PopOutButton(true, isLight) }
     }
 }
 

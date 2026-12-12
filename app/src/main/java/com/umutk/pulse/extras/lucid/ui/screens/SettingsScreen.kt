@@ -809,6 +809,24 @@ fun SettingsScreen(
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
+                        // Android 16: the timer and stopwatch as a chip at the top left; the system's switch for it, per app
+                        if (android.os.Build.VERSION.SDK_INT >= 36) {
+                            val ctx = androidx.compose.ui.platform.LocalContext.current
+                            val on = remember { com.umutk.pulse.extras.lucid.service.NowBarNotification(ctx).canPromote() }
+                            Row(
+                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable {
+                                    runCatching { ctx.startActivity(android.content.Intent("android.settings.APP_NOTIFICATION_PROMOTION_SETTINGS").putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName)) }
+                                        .onFailure { runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName)) } }
+                                }.padding(vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(tr("Live notifications", "Canlı bildirimler"), fontSize = 16.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
+                                    Text(if (on) tr("On", "Açık") else tr("Off", "Kapalı"), fontSize = 13.sp, color = accentColor)
+                                }
+                                Icon(imageVector = Icons.Outlined.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
                     }
                 }
             }

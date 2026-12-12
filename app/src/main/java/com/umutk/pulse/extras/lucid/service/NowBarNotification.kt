@@ -102,6 +102,30 @@ class NowBarNotification(private val context: Context) {
         return bitmap
     }
 
+    /**
+     * Android 16 Live Update: the notification as a status-bar chip (top left) that opens it large with its buttons. The system only promotes
+     * a plain one, so on 16 it is rebuilt without colour, with a ticking chronometer and, for the timer, a progress bar.
+     * [whenMs] is the wall-clock end (timer) or start (stopwatch); null while paused, then the chip shows [chipText].
+     */
+    fun promote(n: Notification, chipText: String, whenMs: Long?, countDown: Boolean, total: Int = 0, done: Int = 0, accent: Int = 0): Notification {
+        if (android.os.Build.VERSION.SDK_INT < 36) return n
+        return runCatching {
+            val b = Notification.Builder.recoverBuilder(context, n)
+            b.setColorized(false).setOngoing(true).setShortCriticalText(chipText).setRequestPromotedOngoing(true)
+            if (whenMs != null) b.setWhen(whenMs).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(countDown)
+            else b.setUsesChronometer(false).setShowWhen(false)
+            if (total > 0) {
+                val seg = Notification.ProgressStyle.Segment(total).apply { if (accent != 0) setColor(accent) }
+                b.setStyle(Notification.ProgressStyle().setProgressSegments(listOf(seg)).setProgress(done.coerceIn(0, total)).setStyledByProgress(false))
+            } else b.setStyle(Notification.BigTextStyle().bigText(n.extras.getCharSequence(Notification.EXTRA_TEXT)))
+            b.build()
+        }.getOrDefault(n)
+    }
+
+    /** Whether the system shows this app's live notifications as chips (Android 16; the user can switch it off per app). */
+    fun canPromote(): Boolean = android.os.Build.VERSION.SDK_INT < 36 ||
+        runCatching { (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).canPostPromotedNotifications() }.getOrDefault(true)
+
     fun openAppPendingIntent(initialTab: String): PendingIntent {
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or

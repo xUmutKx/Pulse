@@ -273,7 +273,8 @@ class StopwatchService : Service() {
             )
 
         builder.addExtras(buildNowBarExtras(timeText, subtitle, accent, badgeIcon))
-        return builder.build()
+        val start = if (state.running) System.currentTimeMillis() - state.liveMillis else null
+        return nowBar.promote(builder.build(), timeText, start, countDown = false)
     }
 
     private fun buildNotificationAction(

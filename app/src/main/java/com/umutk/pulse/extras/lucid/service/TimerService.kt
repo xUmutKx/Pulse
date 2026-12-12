@@ -577,7 +577,8 @@ class TimerService : Service() {
             )
 
         builder.addExtras(buildNowBarExtras(timeText, subtitle, accent, badgeIcon))
-        return builder.build()
+        val end = if (state.running && state.endRealtime > 0L) System.currentTimeMillis() + (state.endRealtime - android.os.SystemClock.elapsedRealtime()) else null
+        return nowBar.promote(builder.build(), timeText, end, countDown = true, total = state.totalSeconds, done = state.totalSeconds - state.secondsLeft, accent = accent)
     }
 
     private fun buildNotificationAction(

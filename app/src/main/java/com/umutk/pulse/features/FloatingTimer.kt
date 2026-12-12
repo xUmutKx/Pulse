@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -83,50 +84,52 @@ object FloatTimerPrefs {
  * at zero even while the window is not there. Times come from the phone's uptime, so a slow screen does not slow the clock.
  */
 internal object FloatClock {
+    // The floating window is a face of the Clock app's own timer and stopwatch: starting here starts them (with their live notification and
+    // its status-bar chip), and what is started in Clock shows here.
     var countdown by mutableStateOf(false)
-    var running by mutableStateOf(false)
-    /** The length of the countdown, in ms (what a reset goes back to). */
+    /** The countdown's length before it starts, in ms. */
     var length by mutableLongStateOf(5 * 60_000L)
-    private var value = 0L        // the stopwatch's time, or the countdown's time left, as of the last change
-    private var since = 0L        // uptime when the current run began
-    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
-    private var app: Context? = null
-    private val ring = Runnable { finish() }
-
+    private val tm get() = com.umutk.pulse.extras.lucid.service.TimerStopwatchManager.timer.value
+    private val sw get() = com.umutk.pulse.extras.lucid.service.TimerStopwatchManager.stopwatch.value
     private fun now() = android.os.SystemClock.elapsedRealtime()
+    val running: Boolean get() = if (countdown) tm.running else sw.running
 
     /** The time to show: counted up for the stopwatch, down for the countdown. */
-    fun current(): Long {
-        val run = if (running) now() - since else 0L
-        return if (countdown) (value - run).coerceAtLeast(0L) else value + run
-    }
+    fun current(): Long = if (countdown) {
+        val t = tm
+        when { t.running && t.endRealtime > 0L -> (t.endRealtime - now()).coerceAtLeast(0L); t.hasSession -> t.secondsLeft * 1000L; else -> length }
+    } else sw.liveMillis
 
     fun start(ctx: Context) {
-        app = ctx.applicationContext
-        if (running) return
-        if (countdown && value <= 0L) value = length
-        since = now(); running = true
-        handler.removeCallbacks(ring)
-        if (countdown) handler.postDelayed(ring, value)
+        val c = ctx.applicationContext
+        if (countdown) {
+            val t = tm
+            if (t.hasSession && !t.running && t.secondsLeft > 0 && !t.ringing) com.umutk.pulse.extras.lucid.service.TimerService.resume(c)
+            else com.umutk.pulse.extras.lucid.service.TimerService.start(c, (length / 1000).toInt().coerceAtLeast(1))
+        } else {
+            if (sw.hasSession) com.umutk.pulse.extras.lucid.service.StopwatchService.resume(c) else com.umutk.pulse.extras.lucid.service.StopwatchService.start(c)
+        }
     }
 
-    fun pause() { if (!running) return; value = current(); running = false; handler.removeCallbacks(ring) }
+    fun pause(ctx: Context) {
+        val c = ctx.applicationContext
+        if (countdown) com.umutk.pulse.extras.lucid.service.TimerService.pause(c) else com.umutk.pulse.extras.lucid.service.StopwatchService.stop(c)
+    }
 
-    fun toggle(ctx: Context) { if (running) pause() else start(ctx) }
+    fun toggle(ctx: Context) { if (running) pause(ctx) else start(ctx) }
 
-    fun reset() { running = false; handler.removeCallbacks(ring); value = if (countdown) length else 0L }
+    fun reset(ctx: Context) {
+        val c = ctx.applicationContext
+        if (countdown) { if (tm.hasSession) com.umutk.pulse.extras.lucid.service.TimerService.cancel(c) }
+        else if (sw.hasSession) com.umutk.pulse.extras.lucid.service.StopwatchService.cancel(c)
+    }
 
-    fun switchMode(on: Boolean) { running = false; handler.removeCallbacks(ring); countdown = on; value = if (on) length else 0L }
+    fun switchMode(on: Boolean) { countdown = on }
 
-    /** More minutes on the countdown (only while it is not running). */
-    fun add(ms: Long) { if (running || !countdown) return; value += ms; length = value }
-
-    private fun finish() {
-        running = false; value = 0L
-        val c = app ?: return
-        // time is up: a buzz and the default notification sound
-        runCatching { (c.getSystemService(Context.VIBRATOR_SERVICE) as android.os.Vibrator).let { v -> if (android.os.Build.VERSION.SDK_INT >= 26) v.vibrate(android.os.VibrationEffect.createWaveform(longArrayOf(0, 300, 150, 300, 150, 600), -1)) else @Suppress("DEPRECATION") v.vibrate(longArrayOf(0, 300, 150, 300, 150, 600), -1) } }
-        runCatching { android.media.RingtoneManager.getRingtone(c, android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION)).play() }
+    /** More minutes on the countdown: on the running timer, or on the length before it starts. */
+    fun add(ctx: Context, ms: Long) {
+        if (!countdown) return
+        if (tm.hasSession) com.umutk.pulse.extras.lucid.service.TimerService.adjust(ctx.applicationContext, (ms / 1000).toInt()) else length += ms
     }
 }
 
@@ -141,6 +144,9 @@ object FloatingTimer {
     fun show(ctx: Context): Boolean {
         val app = ctx.applicationContext
         if (view != null) return true
+        // it opens on what Clock is counting
+        val st = com.umutk.pulse.extras.lucid.service.TimerStopwatchManager
+        if (st.timer.value.hasSession) FloatClock.countdown = true else if (st.stopwatch.value.hasSession) FloatClock.countdown = false
         if (!com.umutk.pulse.Compat.canOverlay(app)) {
             app.startActivity(android.content.Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${app.packageName}")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
             return false
@@ -195,12 +201,15 @@ private fun TimerBody(ctx: Context, onDrag: (Float, Float) -> Unit, onDragEnd: (
     val ink = if (bgc.red * .3f + bgc.green * .59f + bgc.blue * .11f > .6f) Color(0xFF111111) else Color.White
     val showControls = FloatTimerPrefs.controls(ctx)
     // the window only asks the clock for the time, 10 times a second while it runs
+    val tmState by com.umutk.pulse.extras.lucid.service.TimerStopwatchManager.timer.collectAsState()
+    val swState by com.umutk.pulse.extras.lucid.service.TimerStopwatchManager.stopwatch.collectAsState()
+    val running = if (FloatClock.countdown) tmState.running else swState.running
     var shown by remember { mutableLongStateOf(FloatClock.current()) }
-    LaunchedEffect(FloatClock.running, FloatClock.countdown) {
+    LaunchedEffect(running, FloatClock.countdown, tmState, swState, FloatClock.length) {
         shown = FloatClock.current()
-        while (FloatClock.running) { delay(100); shown = FloatClock.current() }
+        while (running) { delay(100); shown = FloatClock.current() }
     }
-    val over = FloatClock.countdown && shown == 0L && !FloatClock.running
+    val over = FloatClock.countdown && tmState.ringing
     Column(
         Modifier.clip(RoundedCornerShape((16 * sc).dp)).background(bgc.copy(alpha = FloatTimerPrefs.alpha(ctx) / 100f)).padding(horizontal = (14 * sc).dp, vertical = (10 * sc).dp)
             .pointerInput(Unit) { detectDragGestures(onDragEnd = onDragEnd) { c, a -> c.consume(); onDrag(a.x, a.y) } },
@@ -208,15 +217,15 @@ private fun TimerBody(ctx: Context, onDrag: (Float, Float) -> Unit, onDragEnd: (
     ) {
         Text(clock(shown), color = if (over) Color(0xFFFF6B6B) else ink, fontSize = (34 * sc).sp, fontWeight = FontWeight.Light)
         if (showControls) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(38.dp).clip(RoundedCornerShape(19.dp)).background(Color.White.copy(alpha = .14f)).clickable { FloatClock.toggle(ctx); shown = FloatClock.current() }, contentAlignment = Alignment.Center) { PIcon(if (FloatClock.running) "pause" else "play", Color.White, 18.dp) }
-            Box(Modifier.size(38.dp).clip(RoundedCornerShape(19.dp)).background(Color.White.copy(alpha = .14f)).clickable { FloatClock.reset(); shown = FloatClock.current() }, contentAlignment = Alignment.Center) { PIcon("rotate", Color.White, 20.dp) }
+            Box(Modifier.size(38.dp).clip(RoundedCornerShape(19.dp)).background(Color.White.copy(alpha = .14f)).clickable { FloatClock.toggle(ctx); shown = FloatClock.current() }, contentAlignment = Alignment.Center) { PIcon(if (running) "pause" else "play", Color.White, 18.dp) }
+            Box(Modifier.size(38.dp).clip(RoundedCornerShape(19.dp)).background(Color.White.copy(alpha = .14f)).clickable { FloatClock.reset(ctx) }, contentAlignment = Alignment.Center) { PIcon("rotate", Color.White, 20.dp) }
             Box(Modifier.size(38.dp).clip(RoundedCornerShape(19.dp)).background(if (FloatClock.countdown) Color(0xFF3B82F6) else Color.White.copy(alpha = .14f)).clickable { FloatClock.switchMode(!FloatClock.countdown); shown = FloatClock.current() }, contentAlignment = Alignment.Center) { PIcon("timer", Color.White, 20.dp) }
             Box(Modifier.size(38.dp).clip(RoundedCornerShape(19.dp)).background(Color.White.copy(alpha = .14f)).clickable(onClick = onClose), contentAlignment = Alignment.Center) { PIcon("close", Color.White, 18.dp) }
         }
         // the countdown's length: +1 / +5 / +10 minutes while it is not running
-        if (showControls && FloatClock.countdown && !FloatClock.running) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (showControls && FloatClock.countdown) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(1, 5, 10).forEach { m ->
-                Text("+$m", color = Color.White, fontSize = 13.sp, modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = .14f)).clickable { FloatClock.add(m * 60_000L); shown = FloatClock.current() }.padding(horizontal = 12.dp, vertical = 4.dp))
+                Text("+$m", color = Color.White, fontSize = 13.sp, modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = .14f)).clickable { FloatClock.add(ctx, m * 60_000L); shown = FloatClock.current() }.padding(horizontal = 12.dp, vertical = 4.dp))
             }
         }
     }
