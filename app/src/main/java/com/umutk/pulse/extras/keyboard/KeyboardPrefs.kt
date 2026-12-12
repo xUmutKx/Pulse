@@ -582,6 +582,13 @@ object KeyboardPrefs {
             toolbarItems = toolbarItems.split(',').filter { it.isNotBlank() && it !in drop }.joinToString(",")
             p.edit().putBoolean("trimMenu2011", true).putString("menuItems", menuItems).putString("toolbarItems", toolbarItems).apply()
         }
+        // once: Bookmarks joins the menu behind the three dots, after Notes
+        if (!p.getBoolean("bookmarksMenu2112", false)) {
+            val mn = menuItems.split(',').filter { it.isNotBlank() }.toMutableList()
+            if ("bookmarks" !in mn) mn.add(if ("notes" in mn) mn.indexOf("notes") + 1 else mn.size, "bookmarks")
+            menuItems = mn.joinToString(",")
+            p.edit().putBoolean("bookmarksMenu2112", true).putString("menuItems", menuItems).apply()
+        }
         if (!p.getBoolean("menuSwipeTyping2012", false)) {
             val mn = menuItems.split(',').filter { it.isNotBlank() && it != "glide" }.toMutableList()
             if ("notes" !in mn) mn.add("notes")

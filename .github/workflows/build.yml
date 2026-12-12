@@ -377,5 +377,5 @@ jobs:
           else
             gh release create "v$VER" "${ASSETS[@]}" --target "$GITHUB_SHA" --title "Pulse $VER" --notes-file RELEASE_NOTES.md
           fi
-          # and each app to its own repository too (when APPS_TOKEN is set and the repository exists)
-          if [ -n "$APPS_TOKEN" ]; then GH_TOKEN="$APPS_TOKEN" bash scripts/publish_standalone.sh "$APP_VER"; else echo "::warning::APPS_TOKEN is not set: the apps were not sent to their own repositories"; fi
+          # and each app to its own repository too (when APPS_TOKEN is set and the repository exists); a failure there never fails the release above
+          if [ -n "$APPS_TOKEN" ]; then GH_TOKEN="$APPS_TOKEN" bash scripts/publish_standalone.sh "$APP_VER" || echo "::warning::the app pages were not updated"; else echo "::warning::APPS_TOKEN is not set: the apps were not sent to their own repositories"; fi
