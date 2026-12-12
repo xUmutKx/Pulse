@@ -83,7 +83,7 @@ object DrawerSelect {
         val root = act.findViewById<FrameLayout>(android.R.id.content)
         val row = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            background = GradientDrawable().apply { cornerRadius = px(28).toFloat(); setColor(Color.argb(235, 18, 18, 18)); setStroke(px(1), Color.argb(60, 255, 255, 255)) }
+            background = GradientDrawable().apply { cornerRadius = px(28).toFloat(); setColor(Color.BLACK); setStroke(px(1), Color.argb(60, 255, 255, 255)) }
             setPadding(px(18), px(8), px(10), px(8)); elevation = px(8).toFloat()
         }
         val n = TextView(act).apply { setTextColor(Color.WHITE); textSize = 15f; setPadding(px(4), 0, px(14), 0); typeface = android.graphics.Typeface.DEFAULT_BOLD }

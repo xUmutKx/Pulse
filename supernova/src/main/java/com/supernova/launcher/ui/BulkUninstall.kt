@@ -33,17 +33,26 @@ object BulkUninstall {
             row.addView(ImageView(act).apply { runCatching { setImageDrawable(pm.getApplicationIcon(a.packageName)) } }, LinearLayout.LayoutParams(px(36), px(36)))
             row.addView(TextView(act).apply {
                 text = a.label.ifBlank { a.packageName }
-                textSize = 15f; setPadding(px(14), 0, 0, 0)
+                textSize = 15f; setPadding(px(14), 0, 0, 0); setTextColor(android.graphics.Color.WHITE)
             })
             list.addView(row)
         }
         val scroll = ScrollView(act).apply { addView(list) }
-        com.google.android.material.dialog.MaterialAlertDialogBuilder(act)
-            .setTitle(act.getString(R.string.bulk_uninstall_title, apps.size))
+        // AMOLED black, as the selection bar: no Material grey or white sheet
+        val title = TextView(act).apply {
+            text = act.getString(R.string.bulk_uninstall_title, apps.size); textSize = 20f; setTextColor(android.graphics.Color.WHITE)
+            typeface = android.graphics.Typeface.DEFAULT_BOLD; setPadding(px(24), px(22), px(24), px(8))
+        }
+        scroll.setPadding(px(24), 0, px(24), 0)
+        val dlg = com.google.android.material.dialog.MaterialAlertDialogBuilder(act)
+            .setCustomTitle(title)
             .setView(scroll)
+            .setBackground(android.graphics.drawable.GradientDrawable().apply { cornerRadius = px(28).toFloat(); setColor(android.graphics.Color.BLACK); setStroke(px(1), android.graphics.Color.argb(60, 255, 255, 255)) })
             .setPositiveButton(R.string.uninstall) { _, _ -> run(act, apps, intentOf) }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
+        dlg.getButton(android.content.DialogInterface.BUTTON_POSITIVE)?.setTextColor(android.graphics.Color.rgb(0xFF, 0x5A, 0x5A))
+        dlg.getButton(android.content.DialogInterface.BUTTON_NEGATIVE)?.setTextColor(android.graphics.Color.WHITE)
     }
 
     private fun run(act: Activity, apps: List<LaunchableApp>, intentOf: (LaunchableApp) -> Intent) {

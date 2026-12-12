@@ -1645,7 +1645,7 @@ class LauncherActivity :
             binding = binding,
             viewModel = viewModel,
             decorateIcon = { icon, app -> itemIcons.withBadge(icon, app.packageName, app.className, app.userSerial) },
-            onAppClick = { view, app -> if (!com.supernova.launcher.ui.DrawerSelect.tap(app)) launchApp(app, view) },
+            onAppClick = { view, app -> launchApp(app, view) },
             onAppLongPress = ::longPressNewApp,
             onWebSearch = { query ->
                 val engine = com.supernova.launcher.search.WebEngine.of(viewModel.state.value.prefs)
@@ -3160,6 +3160,8 @@ class LauncherActivity :
     }
 
     private fun launchApp(app: LaunchableApp, anchor: View? = null) {
+        // picking apps: a tap inside a drawer folder picks too (it opened the app)
+        if (com.supernova.launcher.ui.DrawerSelect.tap(app)) return
         // A shortcut put in the drawer opens as a shortcut.
         if (com.supernova.launcher.data.DrawerShortcuts.isShortcut(app)) {
             launchShortcut(app.packageName, com.supernova.launcher.data.DrawerShortcuts.idOf(app), app.userSerial, anchor)
