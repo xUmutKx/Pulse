@@ -813,10 +813,8 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
                 val bothHidden = KeyboardPrefs.sideLeftHidden && KeyboardPrefs.sideRightHidden
                 FluentBarIcon(th, "fullscreen", on = bothHidden) { val h = !bothHidden; KeyboardPrefs.sideLeftHidden = h; KeyboardPrefs.sideRightHidden = h; KeyboardPrefs.save(ctxT) }
             }
-            // the pencil: the bar is edited right here (which tools, in which order), on a page of its own
-            if (!samBar) FluentBarIcon(th, "edit") { st.panel = "barEdit" }
-            // the three dots always sit at the right end, drawn in Fluent
-            if (th.samsung || KeyboardPrefs.toolbarItems.split(',').contains("menu")) FluentBarIcon(th, "more", on = toolOn("menu", st)) { act.menu("menu") }
+            // the three dots always sit at the right end, drawn in Fluent; a long press on them edits the bar right here (which tools, in which order), on a page of its own
+            if (th.samsung || KeyboardPrefs.toolbarItems.split(',').contains("menu")) FluentBarIcon(th, "more", on = toolOn("menu", st), onLongClick = { act.longFeedback(); st.panel = "barEdit" }) { act.menu("menu") }
         } else if (st.inline.isNotEmpty() && !floatingKeyboard) {
             // a password manager has something for this field (login, password, card): its own suggestions take the bar, close together,
             // each on a grey rounded back; one alone sits in the middle, several scroll with an arrow at each end
@@ -1157,11 +1155,12 @@ private fun TransBar(th: KbTheme, st: KbState, act: KbActions) {
 }
 
 /** A round bar button with a Fluent icon (the Fluent path of [key] drawn in the bar's colours). */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun FluentBarIcon(th: KbTheme, key: String, on: Boolean = false, onClick: () -> Unit) {
+private fun FluentBarIcon(th: KbTheme, key: String, on: Boolean = false, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
     val paths = remember(key) { (com.umutk.pulse.FluentPaths.map[key] ?: emptyList()).map { androidx.compose.ui.graphics.vector.PathParser().parsePathString(it).toPath() } }
     val tint = if (on) th.accent else th.text
-    Box(Modifier.size(minOf(44.dp, kbBarHeight())).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(minOf(44.dp, kbBarHeight())).combinedClickable(onClick = onClick, onLongClick = onLongClick), contentAlignment = Alignment.Center) {
         // (the Samsung look: a filled round button, no ring)
         Box((if (th.samsung) Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).background(if (on) th.accent.copy(alpha = .28f) else lerp(th.menu, th.text, .1f)) else if (th.ios) Modifier.size(30.dp) else Modifier.size(30.dp).border(1.5.dp, if (on) th.accent else th.sub, RoundedCornerShape(15.dp))), contentAlignment = Alignment.Center) {
             androidx.compose.foundation.Canvas(Modifier.size(20.dp)) {
