@@ -84,6 +84,7 @@
 -keep class com.umutk.pulse.extras.gamehub.NativeShelf { native <methods>; }
 -keep class com.umutk.pulse.features.FileSearchNative { native <methods>; }
 -keep class com.umutk.pulse.extras.ytx.YtFeedNative { native <methods>; }
+-keep class com.umutk.pulse.extras.camera.FlowNet { native <methods>; }
 
 # the code editor (Sora Editor and its TextMate engine): grammars are read by name and tm4e / joni use reflection
 -keep class io.github.rosemoe.sora.** { *; }
