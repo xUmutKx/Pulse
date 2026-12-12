@@ -1540,6 +1540,16 @@ private fun TerminalKeyRow(th: KbTheme, st: KbState, act: KbActions, keyH: andro
     }
 }
 
+/** The extra keys in the keyboard's own icon family (the same drawing style as the other keys); the keys it has no drawing for keep their own. */
+private fun extraIcon(th: KbTheme, id: String): ImageVector? = when (id) {
+    "shiftm" -> kbIcon(th, "KeyboardCapslock")
+    "left" -> kbIcon(th, "ArrowBack"); "right" -> kbIcon(th, "ArrowForward"); "up" -> kbIcon(th, "ArrowUpward"); "down" -> kbIcon(th, "ArrowDownward")
+    "del" -> kbIcon(th, "Backspace"); "selectAll" -> kbIcon(th, "SelectAll")
+    "copy" -> kbIcon(th, "ContentCopy"); "cut" -> kbIcon(th, "ContentCut"); "paste" -> kbIcon(th, "ContentPaste")
+    "undo" -> kbIcon(th, "Undo"); "redo" -> kbIcon(th, "Redo")
+    else -> extraIcon(id)
+}
+
 private fun extraIcon(id: String): ImageVector? = when (id) {
     "tab" -> Icons.Rounded.KeyboardTab; "shiftm" -> Icons.Rounded.KeyboardCapslock
     "left" -> Icons.Rounded.ArrowBack; "right" -> Icons.Rounded.ArrowForward; "up" -> Icons.Rounded.ArrowUpward; "down" -> Icons.Rounded.ArrowDownward
@@ -1600,7 +1610,7 @@ private fun ExtraCell(th: KbTheme, w: androidx.compose.ui.unit.Dp, h: androidx.c
             if (d.id == "win") androidx.compose.foundation.Canvas(Modifier.size(15.dp)) {
                 val g = size.width * .08f; val q = (size.width - g) / 2
                 for (i in 0..1) for (j in 0..1) drawRect(ink, androidx.compose.ui.geometry.Offset(i * (q + g), j * (q + g)), androidx.compose.ui.geometry.Size(q, q))
-            } else if (KeyboardPrefs.proIcons && extraIcon(d.id) != null) Icon(extraIcon(d.id)!!, null, tint = ink, modifier = Modifier.size(20.dp))
+            } else if (KeyboardPrefs.proIcons && extraIcon(th, d.id) != null) Icon(extraIcon(th, d.id)!!, null, tint = ink, modifier = Modifier.size(20.dp))
             else Text(d.label, color = ink, fontSize = 13.sp, maxLines = 1, fontWeight = if (level == 2) FontWeight.Bold else FontWeight.Normal)
         }
     }
