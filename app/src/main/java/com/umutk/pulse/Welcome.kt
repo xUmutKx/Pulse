@@ -357,6 +357,7 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
+    "apps" to tr("Panels: the panel follows your finger, can be 80 dp narrow, and has a pencil to edit it.", "Paneller: panel parmağını takip ediyor, 80 dp'ye kadar daralıyor ve düzenleme kalemi var."),
     "dice" to tr("VoxelCraft: blocks in the inventory are real 3D cubes.", "VoxelCraft: envanterdeki bloklar gerçek 3D küp."),
     "search" to tr("Circle to Search: sources switch at once, pages open faster.", "Ekranı Daire İçine Al: kaynaklar anında değişiyor, sayfalar daha hızlı açılıyor."),
     "music" to tr("Song search hears better and tries again in the background, also after you are offline.", "Şarkı arama daha iyi duyuyor, bulamazsa arka planda, çevrimdışıyken de sonra tekrar deniyor."),
