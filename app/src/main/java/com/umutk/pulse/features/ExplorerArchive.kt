@@ -458,7 +458,7 @@ internal fun archiveExtract(f: File, dest: File, job: FileJob? = null): String =
 /** The entries picked in an archive ([sel] are entry paths; a picked folder brings everything under it) written into [dest].
  *  Each file keeps its path from the picked item's parent, so a folder comes out whole with its name. Returns the files written.
  *  shortcut: each file is read out with its own pass over the archive, a single pass per archive is the upgrade. */
-internal fun archiveExtractSel(f: File, sel: Set<String>, all: List<AEntry>, dest: File): List<File> {
+internal fun archiveExtractSel(f: File, sel: Set<String>, all: List<AEntry>, dest: File, job: FileJob? = null): List<File> {
     val out = ArrayList<File>()
     val parents = sel.associateWith { it.substringBeforeLast('/', "") }
     // the targets are fixed first, then the archive is read once for all of them (a tar or 7z was read again from the start for every file)
@@ -476,7 +476,12 @@ internal fun archiveExtractSel(f: File, sel: Set<String>, all: List<AEntry>, des
         walk(f) { e, open ->
             val t = targets[e.path]
             if (t != null && !e.dir) {
-                open().use { i -> t.outputStream().buffered(256 * 1024).use { o -> i.copyTo(o, 256 * 1024) } }
+                if (job?.cancelled == true) throw Stop
+                open().use { i -> t.outputStream().buffered(256 * 1024).use { o ->
+                    // counted into the job as it goes (the notification and the bar in Files show it)
+                    val buf = ByteArray(256 * 1024)
+                    while (true) { while (job?.paused == true && !job.cancelled) Thread.sleep(150); if (job?.cancelled == true) break; val n = i.read(buf); if (n < 0) break; o.write(buf, 0, n); job?.done?.addAndGet(n.toLong()) }
+                } }
                 out += t
                 if (--left <= 0) throw Stop
             }

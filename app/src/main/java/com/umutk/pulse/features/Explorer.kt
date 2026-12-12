@@ -1258,10 +1258,15 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
             val af = arcFile ?: return
             val picks = arcSel
             val entries = arcAll.orEmpty()
-            scope.launch {
+            arcSel = emptySet()
+            // the work runs outside this screen (a notification shows it until it ends): leaving Files no longer stops it half way
+            FileJobs.scope.launch {
                 val dest = if (here) dir else File(ctx.cacheDir, "arcsel/${System.nanoTime()}")
-                val files = withContext(Dispatchers.IO) { archiveExtractSel(af, picks, entries, dest) }
-                arcSel = emptySet()
+                val total = archivePicked(picks, entries).sumOf { it.size }.coerceAtLeast(1L)
+                val job = FileJobs.begin(ctx, tr("Extracting ${af.name}", "${af.name} çıkarılıyor"), total)
+                val files = try { withContext(Dispatchers.IO) { archiveExtractSel(af, picks, entries, dest, job) } } finally {
+                    FileJobs.end(ctx, job, if (job.cancelled) tr("Cancelled", "İptal edildi") else tr("Done", "Bitti"))
+                }
                 if (here) { note = tr("Extracted ${files.size}", "${files.size} öğe çıkarıldı"); refresh++ }
                 else {
                     // a picked folder is copied as the folder, not as the files inside it: the clipboard holds the top-level picks only
