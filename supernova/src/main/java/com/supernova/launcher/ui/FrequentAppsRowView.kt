@@ -51,6 +51,7 @@ class FrequentAppsRowView @JvmOverloads constructor(
         val cellPadding = dp(8)
         entries.take(MAX_ITEMS).forEach { entry ->
             val cell = ImageView(context).apply {
+                PressScale.attach(this)
                 setPadding(cellPadding, cellPadding, cellPadding, cellPadding)
                 contentDescription = entry.label
                 foreground = context.getDrawable(R.drawable.ripple_icon)
@@ -103,7 +104,7 @@ class FrequentAppsRowView @JvmOverloads constructor(
                 clipChildren = false
                 clipToPadding = false
                 contentDescription = entry.label
-                foreground = context.getDrawable(R.drawable.ripple_icon)
+                foreground = context.getDrawable(R.drawable.focus_icon)
                 setOnClickListener { entry.onTap(it) }
                 entry.onLongPress?.let { onLongPress ->
                     setOnLongClickListener {
@@ -116,6 +117,7 @@ class FrequentAppsRowView @JvmOverloads constructor(
                 // The drawer tile's id: a drag lifts its picture from it, and
                 // a launch opens out of the icon rather than the whole cell.
                 id = R.id.appIcon
+                PressScale.attachIcon(this)
                 val drawable = entry.icon
                 setImageDrawable(drawable?.constantState?.newDrawable(resources)?.mutate() ?: drawable)
             }
@@ -127,10 +129,12 @@ class FrequentAppsRowView @JvmOverloads constructor(
                     textSize = 12f
                     maxLines = 1
                     gravity = android.view.Gravity.CENTER_HORIZONTAL
-                    setPadding(dp(LABEL_SIDE_PADDING_DP), dp(6), dp(LABEL_SIDE_PADDING_DP), 0)
+                    setPadding(dp(LABEL_SIDE_PADDING_DP), 0, dp(LABEL_SIDE_PADDING_DP), 0)
                     look?.styleLabel?.invoke(this)
                 },
-                LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
+                LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
+                    topMargin = resources.getDimensionPixelSize(R.dimen.icon_label_gap)
+                }
             )
             addView(
                 cell,

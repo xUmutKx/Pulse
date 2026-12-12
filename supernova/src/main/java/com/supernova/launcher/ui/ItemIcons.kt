@@ -37,7 +37,7 @@ class ItemIcons(private val context: Context, private val viewModel: LauncherVie
     fun withBadge(icon: Drawable?, item: LauncherItem): Drawable? =
         withBadge(icon, item.packageName, item.className, item.userSerial, item.shortcutId)
 
-    // The badge, over the icon greyed first when its work profile is paused
+    // The badge, over the icon greyed first when the app is paused
     // (PausedIcon): every caller (home, dock, drawer, folders) gets both.
     fun withBadge(
         icon: Drawable?,
@@ -46,7 +46,7 @@ class ItemIcons(private val context: Context, private val viewModel: LauncherVie
         userSerial: Long,
         shortcutId: String? = null
     ): Drawable? {
-        val shown = PausedIcon.of(icon, viewModel.state.value, userSerial)
+        val shown = PausedIcon.of(icon, viewModel.state.value, userSerial, packageName)
         val prefs = viewModel.state.value.prefs
         val badges = SupernovaNotificationListener.badgeState.value
         val target = packageName
@@ -161,14 +161,22 @@ class ItemIcons(private val context: Context, private val viewModel: LauncherVie
         )
             ?.let { return it }
         val late = onLate?.let { LateIcons() }
-        val memberIcons = previewMembers(viewModel.folderMembers(folder.id)).mapNotNull { member ->
-            if (member.itemType == ItemType.FOLDER) {
-                return@mapNotNull innerFolderIcon(member, onLate, late)
-            }
-            PausedIcon.of(previewMemberIcon(member, onLate, late), viewModel.state.value, member.userSerial)
+        val first = if (folder.swipeToOpen) viewModel.folderFirstMember(folder.id) else null
+        val icon = if (first != null) {
+            firstItemCover(first, onLate, late)
+        } else {
+            composedFolderIcon(
+                previewMembers(viewModel.folderMembers(folder.id)).mapNotNull { member ->
+                    if (member.itemType == ItemType.FOLDER) {
+                        innerFolderIcon(member, onLate, late)
+                    } else {
+                        pausedMember(member, previewMemberIcon(member, onLate, late))
+                    }
+                }
+            )
         }
         val pending = onLate != null && late?.start(viewModel.appCatalog(), onLate) == true
-        return if (pending && pendingAsNull) null else composedFolderIcon(memberIcons)
+        return if (pending && pendingAsNull) null else icon
     }
 
     // A folder inside the previewed one (#369) takes its place as its own
@@ -182,10 +190,26 @@ class ItemIcons(private val context: Context, private val viewModel: LauncherVie
                 if (member.itemType == ItemType.FOLDER) {
                     emptySlot()
                 } else {
-                    PausedIcon.of(previewMemberIcon(member, onLate, late), viewModel.state.value, member.userSerial)
+                    pausedMember(member, previewMemberIcon(member, onLate, late))
                 }
             }
         )
+
+    // A swipe-to-open folder's tap opens its first item, so with no icon of
+    // its own it looks like that item: its icon as it would show on home
+    // (pack, mask and its own Edit), with no folder plate (#474). A copy,
+    // since a caller may size it and the cache's instance is shared.
+    private fun firstItemCover(first: LauncherItem, onLate: (() -> Unit)?, late: LateIcons?): Drawable? {
+        val icon = if (first.itemType == ItemType.FOLDER) {
+            innerFolderIcon(first, onLate, late)
+        } else {
+            pausedMember(first, previewMemberIcon(first, onLate, late))
+        }
+        return icon?.let { it.constantState?.newDrawable(context.resources)?.mutate() ?: it }
+    }
+
+    private fun pausedMember(member: LauncherItem, icon: Drawable?): Drawable? =
+        PausedIcon.of(icon, viewModel.state.value, member.userSerial, member.packageName)
 
     // One member's place in a folder preview: rendered now without `late`,
     // else from the cache or an empty place while it renders.
@@ -231,7 +255,7 @@ class ItemIcons(private val context: Context, private val viewModel: LauncherVie
         val state = viewModel.state.value
         val folderLook = Styles.resolve(context, state.prefs).of(SurfaceId.FOLDER)
         val key = "${group.hashCode()}|${members.hashCode()}|$nested|${state.iconGeneration}|" +
-            "${state.prefs.hashCode()}|${state.pausedWorkProfiles.hashCode()}|" +
+            "${state.prefs.hashCode()}|${state.pausedApps.hashCode()}|" +
             "${viewModel.drawerGroups().hashCode()}|${folderLook.surface}|${folderLook.accent}"
         drawerFolderIcons.get(key)?.let { return it }
         val late = onLate?.let { LateIcons() }
@@ -262,7 +286,7 @@ class ItemIcons(private val context: Context, private val viewModel: LauncherVie
                             } else {
                                 cachedOrLater(pick.app, late = late) ?: emptySlot()
                             },
-                            viewModel.state.value, pick.app.userSerial
+                            viewModel.state.value, pick.app.userSerial, pick.app.packageName
                         )
                         is GroupPick.Folder ->
                             drawerFolderIcon(pick.group, viewModel.drawerFolderApps(pick.group), false, late)
@@ -391,11 +415,11 @@ class ItemIcons(private val context: Context, private val viewModel: LauncherVie
         }
         val stored = item.iconBase64?.takeIf { it.isNotEmpty() }
             ?.let { GalleryIconCodec.decode(it) } ?: return null
-        // An app shortcut's picture (a Fossify contact's photo) is drawn
-        // across the shape the same way every time; through glass it came
-        // out whole, small or half cleared, depending on the photo.
-        val picture = if (item.shortcutId != null) catalog.renderShortcutPicture(stored) else null
-        return picture ?: catalog.renderThemedDrawable(stored.toDrawable(context.resources))
+        return if (item.shortcutId != null) {
+            catalog.renderShortcutItem(item, stored)
+        } else {
+            catalog.renderThemedDrawable(stored.toDrawable(context.resources))
+        }
     }
 
     private companion object {

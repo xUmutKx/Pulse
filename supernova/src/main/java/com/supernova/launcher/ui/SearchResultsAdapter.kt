@@ -2,6 +2,7 @@ package com.supernova.launcher.ui
 
 import android.content.res.ColorStateList
 import android.graphics.Typeface
+import android.graphics.drawable.RippleDrawable
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.StyleSpan
@@ -9,12 +10,14 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.annotation.StringRes
+import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.widget.ImageViewCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.supernova.launcher.R
 import com.supernova.launcher.data.AppCatalog
 import com.supernova.launcher.data.LaunchableApp
 import com.supernova.launcher.data.LauncherPrefs
+import com.supernova.launcher.data.PausedApps
 import com.supernova.launcher.databinding.ItemDrawerAppBinding
 import com.supernova.launcher.databinding.ItemSearchCalcBinding
 import com.supernova.launcher.databinding.ItemSearchDividerBinding
@@ -35,12 +38,12 @@ import kotlin.math.roundToInt
 class SearchResultsAdapter(
     private val appCatalog: AppCatalog,
     private val callbacks: Callbacks,
-    // The serials of the paused work profiles, whose apps show greyed.
-    private val pausedProfiles: () -> Set<Long> = { emptySet() }
+    // The paused apps, which show greyed.
+    private val pausedApps: () -> PausedApps = { PausedApps() }
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     private fun iconFor(app: LaunchableApp) =
-        PausedIcon.of(appCatalog.iconFor(app), app.userSerial in pausedProfiles())
+        PausedIcon.of(appCatalog.iconFor(app), pausedApps().isPaused(app.userSerial, app.packageName))
 
     class Callbacks(
         val onApp: (View, LaunchableApp) -> Unit,
@@ -111,6 +114,10 @@ class SearchResultsAdapter(
     // still fires, and one already long-pressed keeps its place on screen.
     private val rowIds = mutableListOf<Long>()
     private val stableIds = mutableMapOf<String, Long>()
+    // The prefs of the latest submit, read by the rows it built. Taken on
+    // every submit, never kept from setAppearance: that runs only when the
+    // colours change, so a provider-chip or label change waited for a
+    // restart (#484).
     private var prefs: LauncherPrefs? = null
     private var accentColor: Int = 0
     private var textColor: Int = 0
@@ -168,8 +175,7 @@ class SearchResultsAdapter(
 
     // Plate text/accent and the card plate follow the active style; called
     // by the controller when it (re)applies the surface style.
-    fun setAppearance(prefs: LauncherPrefs, accent: Int, text: Int, cardSurface: Int, cardText: Int) {
-        this.prefs = prefs
+    fun setAppearance(accent: Int, text: Int, cardSurface: Int, cardText: Int) {
         accentColor = accent
         textColor = text
         cardColor = cardSurface
@@ -185,8 +191,10 @@ class SearchResultsAdapter(
         results: List<SearchResult>,
         query: String,
         topHit: TopHit?,
+        prefs: LauncherPrefs,
         oneRowApps: Boolean = false
     ) {
+        this.prefs = prefs
         rows.clear()
         results.filterIsInstance<SearchResult.Calculation>().mapTo(rows) { Row.Result(it) }
         if (topHit != null) rows.add(Row.Top(topHit))
@@ -208,7 +216,7 @@ class SearchResultsAdapter(
         // Only Google has a mark among them, so another engine keeps its row.
         val webRows = results.filterIsInstance<SearchResult.Web>().map { Row.Result(it) }
         if (SearchMarks.hasProviders(prefs)) {
-            val engine = prefs?.searchWebProvider ?: com.supernova.launcher.search.WebProvider.GOOGLE
+            val engine = prefs.searchWebProvider
             if (engine != com.supernova.launcher.search.WebProvider.GOOGLE) rows.addAll(webRows)
             rows.add(Row.Header(R.string.search_with))
             rows.add(Row.ProviderIcons(query))
@@ -225,13 +233,17 @@ class SearchResultsAdapter(
         notifyRowsChanged()
     }
 
+    // The current prefs ride with every submit so the rows can't go stale (#484).
+    @Suppress("LongParameterList")
     fun submitZeroState(
+        prefs: LauncherPrefs,
         shortcuts: List<SuggestedShortcuts.Pill>,
         frequentApps: List<LaunchableApp>,
         allApps: List<LaunchableApp>,
         folders: List<SearchResult.Folder> = emptyList(),
         recents: List<String> = emptyList()
     ) {
+        this.prefs = prefs
         rows.clear()
         if (recents.isNotEmpty()) {
             rows.add(Row.RecentHeader)
@@ -342,9 +354,20 @@ class SearchResultsAdapter(
         // long-press, out from under the finger.
         private var pillsKey: List<Any>? = null
 
+        // The colour the card's ripple was made in: a re-bind with the same
+        // colour keeps a ripple under way.
+        private var rippleColor: Int? = null
+
         fun bind(hit: TopHit) {
             val context = binding.root.context
-            (binding.root.background?.mutate() as? android.graphics.drawable.GradientDrawable)?.setColor(cardColor)
+            val plate = binding.root.background?.mutate() as? android.graphics.drawable.GradientDrawable
+            plate?.setColor(cardColor)
+            // The whole card ripples, to its own corners: on the inner row
+            // the ripple stopped short of the card's padding and the pills.
+            if (rippleColor != cardTextColor) {
+                rippleColor = cardTextColor
+                binding.root.foreground = PressScale.ripple(cardTextColor, plate?.cornerRadius ?: 0f)
+            }
             binding.topHitIcon.setImageDrawable(iconFor(hit.app))
             // Hidden while it was dragged; the holder comes back for the next
             // query.
@@ -353,11 +376,13 @@ class SearchResultsAdapter(
             binding.topHitLabel.setTextColor(cardTextColor)
             binding.topHitInfo.imageTintList = ColorStateList.valueOf(cardTextColor)
             binding.topHitInfo.setOnClickListener { callbacks.onAppInfo(hit.app) }
-            binding.topHitRow.contentDescription = hit.app.label
-            binding.topHitRow.setOnClickListener { callbacks.onApp(it, hit.app) }
+            binding.root.contentDescription = hit.app.label
+            // The launch still grows from the app's row, as it did when the
+            // row was the target.
+            binding.root.setOnClickListener { callbacks.onApp(binding.topHitRow, hit.app) }
             // Long-press lifts the icon, not the card: the menu opens under it and
             // the icon alone leaves the row while it is dragged.
-            binding.topHitRow.setOnLongClickListener {
+            binding.root.setOnLongClickListener {
                 callbacks.onAppLongPress(binding.topHitIcon, hit.app)
                 true
             }
@@ -401,7 +426,11 @@ class SearchResultsAdapter(
             val count = folders.size + apps.size
             if (grid.childCount > count) grid.removeViews(count, grid.childCount - count)
             val inflater = LayoutInflater.from(grid.context)
-            while (grid.childCount < count) grid.addView(ItemDrawerAppBinding.inflate(inflater, grid, false).root)
+            while (grid.childCount < count) {
+                val tile = ItemDrawerAppBinding.inflate(inflater, grid, false)
+                PressScale.attachIcon(tile.appIcon)
+                grid.addView(tile.root)
+            }
             folders.forEachIndexed { index, folder ->
                 val tile = ItemDrawerAppBinding.bind(grid.getChildAt(index))
                 tile.root.alpha = 1f
@@ -534,9 +563,18 @@ class SearchResultsAdapter(
         private val binding: ItemSearchRowBinding
     ) : RecyclerView.ViewHolder(binding.root) {
 
-        private fun reset() {
+        private fun reset(isFolder: Boolean = false) {
             // Hidden while it was dragged.
             binding.root.alpha = 1f
+            // A folder doesn't ripple, here or as an icon. A row that stays
+            // the same kind keeps a ripple under way.
+            val ripples = binding.root.foreground is RippleDrawable
+            if (ripples == isFolder) {
+                binding.root.foreground = AppCompatResources.getDrawable(
+                    binding.root.context,
+                    if (isFolder) R.drawable.focus_icon else R.drawable.ripple_icon
+                )
+            }
             ImageViewCompat.setImageTintList(binding.resultIcon, null)
             binding.resultLabel.setTextColor(textColor)
             binding.resultApp.visibility = View.GONE
@@ -606,7 +644,8 @@ class SearchResultsAdapter(
             val button = android.widget.ImageButton(context).apply {
                 tag = ACTION_TAG
                 setImageResource(iconRes)
-                background = null
+                background = PressScale.borderlessRipple(context)
+                PressScale.attach(this)
                 contentDescription = context.getString(labelRes)
                 if (tint) imageTintList = ColorStateList.valueOf(accentColor) else {
                     scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
@@ -642,7 +681,7 @@ class SearchResultsAdapter(
         }
 
         fun bindFolder(folder: SearchResult.Folder) {
-            reset()
+            reset(isFolder = true)
             if (folder.icon != null) {
                 binding.resultIcon.setImageDrawable(folder.icon)
             } else {

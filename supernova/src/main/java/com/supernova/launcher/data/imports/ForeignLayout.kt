@@ -56,6 +56,9 @@ internal data class ForeignGrid(
     val pageCount: Int? = null,
     val drawerCols: Int? = null,
     val drawerRows: Int? = null,
+    // The drawer's own landscape grid, where the launcher keeps one (#472).
+    val drawerColsLand: Int? = null,
+    val drawerRowsLand: Int? = null,
     val folderCols: Int? = null,
     // Icons sit on half cells.
     val subgrid: Boolean = false
@@ -79,7 +82,9 @@ internal data class ForeignGroup(
     // Ids of the drawer folders a tab holds.
     val folders: List<Long> = emptyList(),
     // A folder's own icon, as an image file's bytes.
-    val icon: ByteArray? = null
+    val icon: ByteArray? = null,
+    // The launcher's id for a category of its own, which comes with no title.
+    val category: String? = null
 )
 
 internal data class ForeignLayout(
@@ -94,5 +99,7 @@ internal data class ForeignLayout(
     val unread: Int = 0,
     // The app drawer's tabs and folders; null where the backup holds no
     // table of them.
-    val groups: List<ForeignGroup>? = null
+    val groups: List<ForeignGroup>? = null,
+    // How folder icons look; null where the backup doesn't say.
+    val folderLook: ForeignFolderLook? = null
 )

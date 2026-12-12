@@ -1,6 +1,8 @@
 package com.supernova.launcher.ui
 
 import android.appwidget.AppWidgetProviderInfo
+import android.content.Context
+import android.content.res.ColorStateList
 import android.os.Build
 import android.view.View
 import android.widget.FrameLayout
@@ -73,6 +75,16 @@ class HomeEditController(
             state = BottomSheetBehavior.STATE_HIDDEN
         }
 
+    // Locked, the sheet holds the padlock in place of the widgets. When the
+    // lock changes with edit mode open (the padlock, or Unlock on the
+    // "locked" message) the sheet turns at its peek, as if it had been
+    // that way when edit mode opened.
+    val lockedPanel = EditLockedPanel(binding, viewModel, isOpen = { isOpen }) {
+        fitSheetHeight()
+        val instant = !Animations.enabled(viewModel.state.value.prefs)
+        behavior.settle(binding.editWidgetSheet, BottomSheetBehavior.STATE_COLLAPSED, instant)
+    }
+
     private val adapter = WidgetPickerAdapter(
         onPickWidget = { info -> leaveFor { host.pickWidget(info) } },
         onPickShortcut = { target -> leaveFor { host.pickShortcut(target) } },
@@ -100,6 +112,7 @@ class HomeEditController(
             binding.editWidgetRecycler.setPadding(
                 0, 0, 0, (24 * density).toInt() + maxOf(barInsets.bottom, keyboard)
             )
+            lockedPanel.padBottom(barInsets.bottom)
             fitSheetHeight()
             overlay?.let(::applyOverlayInsets)
             insets
@@ -122,7 +135,10 @@ class HomeEditController(
         // Searching opens the sheet fully: at its peek the keyboard covered
         // both the field and the list.
         binding.editWidgetSearch.setOnFocusChangeListener { _, focused ->
-            if (focused && isOpen) behavior.state = BottomSheetBehavior.STATE_EXPANDED
+            if (focused && isOpen) {
+                val instant = !Animations.enabled(viewModel.state.value.prefs)
+                behavior.settle(binding.editWidgetSheet, BottomSheetBehavior.STATE_EXPANDED, instant)
+            }
         }
         behavior.addBottomSheetCallback(object : BottomSheetBehavior.BottomSheetCallback() {
             override fun onStateChanged(bottomSheet: View, newState: Int) {
@@ -162,7 +178,12 @@ class HomeEditController(
         val sheet = binding.editWidgetSheet
         val parentHeight = binding.root.height
         if (parentHeight <= 0) return
-        val height = parentHeight - barInsets.top
+        // The locked panel is short: the sheet rises only as far as it goes.
+        val height = if (lockedPanel.isShown) {
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+        } else {
+            parentHeight - barInsets.top
+        }
         val params = sheet.layoutParams
         if (params.height != height) {
             params.height = height
@@ -180,10 +201,14 @@ class HomeEditController(
         isOpen = true
         val ov = overlay ?: ViewEditModeBinding.bind(binding.editModeStub.inflate()).also { inflated ->
             overlay = inflated
-            inflated.editHomeMarker.setOnClickListener {
+            listOf(
+                inflated.editHomeMarker, inflated.editRemovePage, inflated.editChipWallpapers, inflated.editChipSettings
+            ).forEach(PressScale::attach)
+            inflated.root.alpha = 0f
+            inflated.editHomeMarker.onTapWhen(::isOpen) {
                 // The slot isn't a page to make home.
-                if (host.onAddPage()) return@setOnClickListener
-                if (DesktopLock.refused(activity, viewModel)) return@setOnClickListener
+                if (host.onAddPage()) return@onTapWhen
+                if (DesktopLock.refused(activity, viewModel)) return@onTapWhen
                 host.setDefaultPage(host.currentPage())
                 it.announceForAccessibility(activity.getString(R.string.edit_home_page_set))
                 // Saved in the background, so the stored home page is still
@@ -191,20 +216,21 @@ class HomeEditController(
                 // where before it stayed dim until a swipe away and back.
                 showMarker(isDefault = true)
             }
-            inflated.editRemovePage.setOnClickListener {
-                if (DesktopLock.refused(activity, viewModel)) return@setOnClickListener
+            inflated.editRemovePage.onTapWhen(::isOpen) {
+                if (DesktopLock.refused(activity, viewModel)) return@onTapWhen
                 if (!host.onAddPage() && host.canRemoveCurrentPage()) host.removeCurrentPage()
             }
-            inflated.editChipWallpapers.setOnClickListener {
+            inflated.editChipWallpapers.onTapWhen(::isOpen) {
                 exit()
                 host.openWallpapers()
             }
-            inflated.editChipSettings.setOnClickListener {
+            inflated.editChipSettings.onTapWhen(::isOpen) {
                 exit()
                 host.openSettings()
             }
         }
         applyOverlayInsets(ov)
+        // It fades in from where it is: clear, or part way through fading out.
         ov.root.visibility = View.VISIBLE
         host.setAddPageSlot(true)
 
@@ -241,10 +267,9 @@ class HomeEditController(
         pager.pivotX = pager.width / 2f
         pager.pivotY = 0f
         pager.animate().scaleX(scale).scaleY(scale).translationY(shift.toFloat()).setDuration(duration).start()
-        binding.dockBar.animate().alpha(0f).setDuration(duration).start()
-        binding.dockSwipeIndicator.animate().alpha(0f).setDuration(duration).start()
-        binding.desktopSearchBar.animate().alpha(0f).setDuration(duration).start()
-        binding.pageIndicator.animate().alpha(0f).setDuration(duration).start()
+        val fadeMs = Animations.duration(prefs, FADE_MS)
+        fadeHomeChrome(0f, fadeMs)
+        ov.root.fade(1f, fadeMs)
 
         // The sheet wears the drawer surface color, and the nav bar takes the
         // same color so the sheet reads as running under it; the window's
@@ -270,9 +295,16 @@ class HomeEditController(
         androidx.core.view.WindowInsetsControllerCompat(activity.window, binding.root)
             .isAppearanceLightNavigationBars =
             androidx.core.graphics.ColorUtils.calculateLuminance(surface) > LIGHT_SURFACE
+        val ink = WidgetPickerSheet.readableContext(activity, surface)
+        paintWidgetSheetInk(binding, adapter, ink)
+        lockedPanel.paint(ink)
 
         binding.editWidgetSearch.setText("")
-        behavior.state = BottomSheetBehavior.STATE_COLLAPSED
+        // Locked, the sheet holds the padlock in place of the widgets, and
+        // is only as tall as that.
+        lockedPanel.show(prefs.desktopLocked)
+        fitSheetHeight()
+        behavior.settle(binding.editWidgetSheet, BottomSheetBehavior.STATE_COLLAPSED, !Animations.enabled(prefs))
 
         activity.lifecycleScope.launch {
             val (cellWidth, cellHeight) = host.cellSizePx()
@@ -292,7 +324,13 @@ class HomeEditController(
         }
     }
 
-    fun exit() {
+    // The home screen's own chrome, which makes way for edit mode's.
+    private fun fadeHomeChrome(alpha: Float, durationMs: Long) =
+        listOf(binding.dockBar, binding.dockSwipeIndicator, binding.desktopSearchBar, binding.pageIndicator)
+            .forEach { it.fade(alpha, durationMs) }
+
+    // animate = false: its buttons are gone at once, for a reset nobody sees.
+    fun exit(animate: Boolean = true) {
         if (!isOpen) return
         isOpen = false
         host.cancelPageDrag()
@@ -303,15 +341,15 @@ class HomeEditController(
                 ?.hideSoftInputFromWindow(binding.editWidgetSearch.windowToken, 0)
             binding.editWidgetSearch.clearFocus()
         }
-        overlay?.root?.visibility = View.GONE
-        host.setAddPageSlot(false)
         val prefs = viewModel.state.value.prefs
+        val fadeMs = Animations.duration(prefs, FADE_MS)
+        overlay?.root?.let { root ->
+            root.fade(0f, if (animate) fadeMs else 0L) { if (!isOpen) root.visibility = View.GONE }
+        }
+        host.setAddPageSlot(false)
         val duration = Animations.duration(prefs, ZOOM_MS)
         binding.workspacePager.animate().scaleX(1f).scaleY(1f).translationY(0f).setDuration(duration).start()
-        binding.dockBar.animate().alpha(1f).setDuration(duration).start()
-        binding.dockSwipeIndicator.animate().alpha(1f).setDuration(duration).start()
-        binding.desktopSearchBar.animate().alpha(1f).setDuration(duration).start()
-        binding.pageIndicator.animate().alpha(1f).setDuration(duration).start()
+        fadeHomeChrome(1f, fadeMs)
         // Mirror applySystemChrome's resting nav-bar state.
         activity.window.navigationBarColor =
             if (prefs.transparentNav) android.graphics.Color.TRANSPARENT else android.graphics.Color.BLACK
@@ -323,7 +361,8 @@ class HomeEditController(
             activity.window.isNavigationBarContrastEnforced = !prefs.transparentNav
         }
         if (behavior.state != BottomSheetBehavior.STATE_HIDDEN) {
-            behavior.state = BottomSheetBehavior.STATE_HIDDEN
+            val instant = !animate || !Animations.enabled(prefs)
+            behavior.settle(binding.editWidgetSheet, BottomSheetBehavior.STATE_HIDDEN, instant)
         }
     }
 
@@ -367,7 +406,75 @@ class HomeEditController(
         const val MAX_SCALE = 0.84f
         const val PEEK_FRACTION = 0.22f
         const val ZOOM_MS = 220L
+        const val FADE_MS = 150L
         const val OPAQUE = 0xFF
         const val LIGHT_SURFACE = 0.5
     }
+}
+
+// What comes and goes eases out, quicker than the page's zoom, which moves
+// what is already there and keeps its own curve.
+private fun View.fade(alpha: Float, durationMs: Long, end: () -> Unit = {}) {
+    animate().cancel()
+    if (durationMs <= 0L) {
+        this.alpha = alpha
+        end()
+    } else {
+        animate().alpha(alpha).setDuration(durationMs).setInterpolator(Motion.OUT).withEndAction(end).start()
+    }
+}
+
+// Edit mode's buttons are still there to tap as they fade out with it
+// closed, and do nothing then.
+private fun View.onTapWhen(open: () -> Boolean, action: (View) -> Unit) = setOnClickListener {
+    if (open()) action(it)
+}
+
+// The sheet's text and icons in the shade that reads on its color, as
+// the standalone picker's (#498). Rows made for another shade are made
+// again.
+private fun paintWidgetSheetInk(binding: ActivityLauncherBinding, adapter: WidgetPickerAdapter, ink: Context) {
+    val primary = ink.getColor(R.color.textPrimary)
+    val secondary = ink.getColor(R.color.textSecondary)
+    androidx.core.widget.ImageViewCompat.setImageTintList(binding.editWidgetIcon, ColorStateList.valueOf(primary))
+    binding.editWidgetTitle.setTextColor(primary)
+    binding.editWidgetSearch.setTextColor(primary)
+    binding.editWidgetSearch.setHintTextColor(secondary)
+    androidx.core.widget.TextViewCompat.setCompoundDrawableTintList(
+        binding.editWidgetSearch, ColorStateList.valueOf(secondary)
+    )
+    binding.editWidgetNoMatches.setTextColor(secondary)
+    val uiMode = ink.resources.configuration.uiMode
+    if (adapter.inflationContext?.resources?.configuration?.uiMode != uiMode) {
+        adapter.inflationContext = ink
+        val list = binding.editWidgetRecycler
+        list.adapter = null
+        list.recycledViewPool.clear()
+        list.adapter = adapter
+    }
+}
+
+// The sheet settles on a scroller, which the system's animation scale
+// doesn't reach. With animations off (instant) it is put where the state
+// rests first, so the settle has nowhere to go and the state lands at once.
+// A layout pending puts the sheet back where its old state rests and the
+// behaviour settles after it, from a post: so the sheet is put in place
+// again from a post queued just ahead of that one.
+private fun BottomSheetBehavior<*>.settle(sheet: View, target: Int, instant: Boolean) {
+    if (instant && sheet.isLaidOut) {
+        placeSheet(sheet, target)
+        sheet.post { if (state != target) placeSheet(sheet, target) }
+    }
+    state = target
+}
+
+private fun BottomSheetBehavior<*>.placeSheet(sheet: View, target: Int) {
+    val parent = sheet.parent as? View ?: return
+    val top = when (target) {
+        BottomSheetBehavior.STATE_HIDDEN -> parent.height
+        BottomSheetBehavior.STATE_COLLAPSED -> parent.height - peekHeight
+        BottomSheetBehavior.STATE_EXPANDED -> expandedOffset
+        else -> return
+    }
+    androidx.core.view.ViewCompat.offsetTopAndBottom(sheet, top - sheet.top)
 }

@@ -12,7 +12,8 @@ import android.graphics.drawable.Drawable
 internal class ShortcutIcons(
     private val renderer: IconRenderer,
     private val customShape: CustomShapeSpec?,
-    private val globalShape: IconShape,
+    // Without one picked in the Edit: the app's, else the launcher's.
+    private val defaultShape: IconShape,
     private val packDrawable: (pack: String, name: String) -> Drawable?,
     private val pickedPicture: (Bitmap, IconShape) -> Drawable,
     private val themedLayer: (Drawable) -> Drawable
@@ -24,14 +25,14 @@ internal class ShortcutIcons(
     fun draw(edit: AppOverride, own: Drawable?, ownPhoto: Bitmap?): Drawable? {
         val original = edit.iconVariant == ORIGINAL
         // Original leaves the launcher's shape off; one picked in Edit stays.
-        val shape = edit.iconShape?.let(IconShape::fromName) ?: if (original) IconShape.SYSTEM else globalShape
-        val glass = if (original) IconGlass.OFF else renderer.glass
+        val shape = edit.iconShape?.let(IconShape::fromName) ?: if (original) IconShape.SYSTEM else defaultShape
+        val glass = if (original) null else renderer.glass
         if (hasPickedIcon(edit)) return picked(edit, shape, glass)
         return own?.let { ownIcon(it, ownPhoto, edit, shape, glass) }
     }
 
     // A photo or pack icon picked in the Edit, as one picked for an app.
-    private fun picked(edit: AppOverride, shape: IconShape, glass: IconGlass): Drawable? {
+    private fun picked(edit: AppOverride, shape: IconShape, glass: PaneGlass?): Drawable? {
         val photo = edit.iconBase64?.let(GalleryIconCodec::decode)
         val pack = edit.iconPackPackage
         val icon = if (photo == null && pack != null) edit.iconDrawableName?.let { packDrawable(pack, it) } else null
@@ -39,13 +40,13 @@ internal class ShortcutIcons(
             photo != null -> pickedPicture(photo, shape)
             icon == null -> null
             AppIconSource.isAppIcon(pack) -> renderer.renderOwnIcon(icon, shape, customShape, glass)
-            else -> renderer.renderPackArt(icon, shape, customShape)
+            else -> renderer.renderPackArt(icon, shape, customShape, pack)
         }
     }
 
-    private fun ownIcon(own: Drawable, ownPhoto: Bitmap?, edit: AppOverride, shape: IconShape, glass: IconGlass) =
+    private fun ownIcon(own: Drawable, ownPhoto: Bitmap?, edit: AppOverride, shape: IconShape, glass: PaneGlass?) =
         when (edit.iconVariant) {
-            ORIGINAL -> renderer.render(own, null, shape, customShape, IconGlass.OFF)
+            ORIGINAL -> renderer.render(own, null, shape, customShape, null)
             THEMED -> renderer.render(themedLayer(own), null, shape, customShape, glass)
             else -> ownPhoto?.let { renderer.renderPicture(it, shape, customShape) }
                 ?: renderer.render(own, null, shape, customShape, glass)

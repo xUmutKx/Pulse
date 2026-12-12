@@ -221,13 +221,14 @@ class CardViewBinder(
                     val tile = LinearLayout(context).apply {
                         orientation = LinearLayout.HORIZONTAL
                         gravity = Gravity.CENTER_VERTICAL
-                        foreground = context.getDrawable(R.drawable.ripple_icon)
+                        foreground = context.getDrawable(R.drawable.focus_icon)
                         // The icon's shadow falls below it, past the tile.
                         clipChildren = false
                         setOnClickListener { callbacks.onLaunchTarget(type, target, it) }
                         contentDescription = featuredLabel ?: card.name
                     }
                     val icon = ImageView(context).apply {
+                        PressScale.attach(this)
                         setImageDrawable(copied(callbacks.iconForTarget(target)))
                     }
                     val size = context.dp(56)

@@ -2,9 +2,12 @@ package com.supernova.launcher.ui.theme
 
 import android.content.Context
 import android.content.res.Configuration
+import android.os.Build
 import com.supernova.launcher.R
+import com.supernova.launcher.data.IconGlass
 import com.supernova.launcher.data.LauncherPrefs
 import com.supernova.launcher.ui.LabelStyler
+import com.supernova.launcher.ui.SearchBarConfig
 
 // Final ints for one surface; the surface color carries its effective alpha.
 class ResolvedSurface(
@@ -13,7 +16,9 @@ class ResolvedSurface(
     val accent: Int,
     // [topLeft, topRight, bottomRight, bottomLeft] in dp, or null for the
     // surface's built-in shape.
-    val cornerRadiiDp: FloatArray?
+    val cornerRadiiDp: FloatArray?,
+    // Whether the style picks the text color, rather than leaving it default.
+    val textPicked: Boolean = false
 )
 
 class ResolvedStyles(private val surfaces: Map<SurfaceId, ResolvedSurface>) {
@@ -43,7 +48,14 @@ object Styles {
         val folderBgColor: String,
         val drawerAlpha: Float,
         val dockAlpha: Float,
-        val generation: Int
+        val themedIcons: Boolean,
+        // The search bars' settings: whether each is glass.
+        val bars: String,
+        val generation: Int,
+        // Android's palette itself. The wallpaper's signal can come before
+        // the new one is in place, and what was resolved then from the old
+        // one outlived it.
+        val systemColors: List<Int>
     )
 
     private var cachedKey: Key? = null
@@ -96,12 +108,13 @@ object Styles {
         val key = Key(
             prefs.styleConfig, prefs.paletteSource.name, prefs.paletteSeed, night,
             prefs.accentColor.name + prefs.accentCustomColor, prefs.drawerBgColor, prefs.folderBgColor,
-            prefs.drawerBgOpacity, prefs.dockBgOpacity, wallpaperGeneration
+            prefs.drawerBgOpacity, prefs.dockBgOpacity, prefs.themedIcons, prefs.searchBarConfig,
+            wallpaperGeneration, SystemColors.sample(context)
         )
         cachedStyles?.let { if (key == cachedKey) return it }
 
         val palette = paletteFor(context, prefs, key)
-        val config = StyleConfig.decode(prefs.styleConfig)
+        val config = withThemedBars(StyleConfig.decode(prefs.styleConfig), prefs, night)
         val accent = ThemeEngine.accentColor(context, prefs)
         val themeText = context.getColor(R.color.textPrimary)
         val onWallpaper = context.getColor(R.color.onWallpaper)
@@ -136,7 +149,8 @@ object Styles {
                 // an older Style tab stored for another surface goes unread.
                 cornerRadiiDp = style.cornerRadii?.takeIf { id == SurfaceId.FOLDER }?.let { radii ->
                     FloatArray(4) { radii.getOrElse(it) { 0f } }
-                }
+                },
+                textPicked = styledText != null
             )
         }
 
@@ -150,6 +164,7 @@ object Styles {
         val folderLegacy = LabelStyler.parseColor(
             prefs.folderBgColor, themeSurface
         )
+        val folderText = folderText(config.styleFor(SurfaceId.FOLDER), palette, folderLegacy, themeText, onWallpaper)
 
         val drawer = resolved(
             SurfaceId.DRAWER, drawerLegacy, themeText, prefs.drawerBgOpacity,
@@ -172,9 +187,7 @@ object Styles {
                 SurfaceId.DOCK to resolved(
                     SurfaceId.DOCK, (0xFF shl 24) or DOCK_BASE_RGB, onWallpaper, prefs.dockBgOpacity
                 ),
-                SurfaceId.FOLDER to resolved(
-                    SurfaceId.FOLDER, folderLegacy, themeText, null
-                ),
+                SurfaceId.FOLDER to resolved(SurfaceId.FOLDER, folderLegacy, folderText, null),
                 SurfaceId.POPUP to popup,
                 SurfaceId.CARDS to cards,
                 SurfaceId.SEARCH_BAR to resolved(
@@ -193,6 +206,21 @@ object Styles {
         return styles
     }
 
+    // The search bars match the themed icons until coloured themselves. Not
+    // a glass one: it has no plate for the glyph's colour to be read on. As
+    // the icons, Android 13 and up.
+    private fun withThemedBars(config: StyleConfig, prefs: LauncherPrefs, night: Boolean): StyleConfig {
+        if (!prefs.themedIcons || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return config
+        val bars = SearchBarConfig.decode(prefs.searchBarConfig)
+        return listOf(
+            SurfaceId.SEARCH_BAR to bars.desktop.glass,
+            SurfaceId.DRAWER_SEARCH_BAR to bars.drawer.glass
+        ).filter { (_, glass) -> IconGlass.fromName(glass) == IconGlass.OFF }
+            .fold(config) { styles, (bar, _) ->
+                styles.with(bar, ThemedColors.barStyle(styles.styleFor(bar), themedIcons = true, night))
+            }
+    }
+
     // Cards wear the popup's colours until styled themselves. Once their
     // color or opacity is set, the text follows the plate (dark on a light
     // one), and the wallpaper's once the plate barely covers it.
@@ -203,6 +231,22 @@ object Styles {
             { base, alpha -> drawerText(base, alpha, onWallpaper) }
         }
 
+    // With no text color picked, the folder's text is read off its own
+    // color, as the drawer's is: the theme's alone left a dark folder in
+    // light mode with a dark title. A see-through folder keeps the theme's:
+    // its color says little about what the text is read on.
+    private fun folderText(
+        style: SurfaceStyle,
+        palette: TonalPalette,
+        defaultSurface: Int,
+        themeText: Int,
+        onWallpaper: Int
+    ): Int {
+        val base = colorFor(style.surface, palette) ?: defaultSurface
+        val alpha = style.alpha ?: (android.graphics.Color.alpha(base) / MAX_ALPHA)
+        return if (isSeeThrough(alpha)) themeText else Contrast.readableOn(base, DARK_TEXT, onWallpaper)
+    }
+
     private fun colorFor(spec: ColorSpec, palette: TonalPalette): Int? = when {
         spec.fixed != null -> runCatching { android.graphics.Color.parseColor(spec.fixed) }.getOrNull()
         spec.role != null && spec.tone != null -> palette.tone(spec.role, spec.tone)
@@ -210,7 +254,10 @@ object Styles {
     }
 
     private fun paletteFor(context: Context, prefs: LauncherPrefs, key: Key): TonalPalette {
-        val paletteKey = key.copy(config = "", drawerBgColor = "", folderBgColor = "", drawerAlpha = 0f, dockAlpha = 0f)
+        val paletteKey = key.copy(
+            config = "", drawerBgColor = "", folderBgColor = "", drawerAlpha = 0f, dockAlpha = 0f,
+            themedIcons = false, bars = ""
+        )
         cachedPalette?.let { if (paletteKey == cachedPaletteKey) return it }
         val fallback = ThemeEngine.accentColor(context, prefs)
         val palette = PaletteFactory.resolve(

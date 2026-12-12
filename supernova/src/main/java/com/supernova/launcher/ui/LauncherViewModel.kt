@@ -24,8 +24,9 @@ import com.supernova.launcher.data.DrawerGroupEdit
 import com.supernova.launcher.data.DrawerGroupOrder
 import com.supernova.launcher.data.DrawerGroupType
 import com.supernova.launcher.data.DrawerTarget
+import com.supernova.launcher.data.FolderCopy
+import com.supernova.launcher.data.FolderFromDrawer
 import com.supernova.launcher.data.FolderMove
-import com.supernova.launcher.data.FolderToDrawer
 import com.supernova.launcher.data.GroupPick
 import com.supernova.launcher.data.HiddenLabels
 import com.supernova.launcher.data.IconPack
@@ -37,6 +38,7 @@ import com.supernova.launcher.data.LauncherItem
 import com.supernova.launcher.data.LauncherPreferences
 import com.supernova.launcher.data.LauncherPrefs
 import com.supernova.launcher.data.LauncherRepository
+import com.supernova.launcher.data.PausedApps
 import com.supernova.launcher.data.Pref
 import com.supernova.launcher.data.PrefSpec
 import com.supernova.launcher.data.PrivateSpace
@@ -50,6 +52,7 @@ import com.supernova.launcher.gesture.GestureBinding
 import com.supernova.launcher.gesture.GestureDefaults
 import com.supernova.launcher.onboarding.DefaultLayoutBuilder
 import com.supernova.launcher.ui.ScrollEffect
+import com.supernova.launcher.runLogged
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.BufferOverflow
@@ -65,7 +68,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 class LauncherViewModel(
@@ -86,8 +91,11 @@ class LauncherViewModel(
 
     private val appsFlow = MutableStateFlow(emptyList<LaunchableApp>())
     private val privateSpaceFlow = MutableStateFlow<PrivateSpace?>(null)
-    private val pausedWorkFlow = MutableStateFlow(emptySet<Long>())
+    private val pausedAppsFlow = MutableStateFlow(PausedApps())
     private val currentPageFlow = MutableStateFlow(0)
+    // Above init: the startup scan reads it from a background thread that can
+    // get there before the constructor reaches a later line.
+    private val appListCache by lazy { com.supernova.launcher.data.AppListCache(getApplication()) }
     // Launch counts for most-used sort; device-local, collected eagerly.
     private var launchCounts: Map<String, Int> = emptyMap()
     private var recentLaunches: List<String> = emptyList()
@@ -132,16 +140,16 @@ class LauncherViewModel(
     val state = combine(
         repository.modelFlow,
         preferences.flow,
-        combine(appsFlow, privateSpaceFlow, pausedWorkFlow, ::Triple),
+        combine(appsFlow, privateSpaceFlow, pausedAppsFlow, ::Triple),
         combine(currentPageFlow, landscapeScreen, combine(tabletScreen, com.supernova.launcher.data.TabletBig.cols, com.supernova.launcher.data.TabletBig.size, ::Triple), ::Triple),
         iconGeneration
-    ) { model, prefs, (apps, privateSpace, pausedWork), (page, land, tab), generation ->
+    ) { model, prefs, (apps, privateSpace, pausedApps), (page, land, tab), generation ->
         LauncherUiState(
             model = model,
             prefs = tabletGrid(landscapeGrid(prefs, land), tab.first, tab.second, tab.third),
             apps = apps,
             privateSpace = privateSpace,
-            pausedWorkProfiles = pausedWork,
+            pausedApps = pausedApps,
             currentPage = page,
             iconGeneration = generation,
             loaded = true,
@@ -183,11 +191,18 @@ class LauncherViewModel(
     private var appliedReshape: com.supernova.launcher.data.ReshapeLegacy? = null
     private var appliedSizeNormalize: Boolean? = null
     private var appliedShadow: Boolean? = null
-    private var appliedGlass: com.supernova.launcher.data.IconGlass? = null
+    private var appliedGlass: com.supernova.launcher.data.PaneGlass? = null
     // Themed-icon colors depend on the whole palette, so track a signature.
     private var appliedThemedSig: String? = null
     private var appliedNight: Boolean? = null
+    @Volatile private var drawnLook: com.supernova.launcher.ui.theme.IconLook? = null
+    // One look refresh at a time, so one change redraws once however many
+    // signals bring it.
+    private val lookRefresh = kotlinx.coroutines.sync.Mutex()
+    // Set while the session's snapshot is written and once it is in; a
+    // failed write clears it, and the tries are counted.
     private var autoBackupWritten = false
+    private var autoBackupTries = 0
     private var shortcutsRepinned = false
 
     // Whether each of the two icon-configuration collectors has applied its
@@ -195,8 +210,8 @@ class LauncherViewModel(
     // before applyIconPack / applyIconShape / applyOverrides is thrown away
     // by their evictAll, and the workspace would draw the stock icons it
     // produced only to replace them a moment later.
-    private var prefsApplied = false
-    private var overridesApplied = false
+    @Volatile private var prefsApplied = false
+    @Volatile private var overridesApplied = false
     private val configApplied = CompletableDeferred<Unit>()
     // Held so onCleared can remove exactly this view model's listener from
     // the shared catalog.
@@ -220,8 +235,18 @@ class LauncherViewModel(
                 doRefresh()
             }
         }
-        viewModelScope.launch {
-            preferences.flow.collect { prefs ->
+        // The icon configuration's two collectors and the startup scan they
+        // release run off the main thread from the start. On a cold start the
+        // main thread is busy building the activity and its first frames for
+        // most of a second; a collector resumed there waited all of it before
+        // the first-frame warm could even begin, so the home screen came up
+        // empty and its icons arrived late (#463: home after the system had
+        // killed the launcher behind a video app). Off it, the warm runs while
+        // the activity is built.
+        viewModelScope.launch(Dispatchers.Default) {
+            // Under the look lock: refreshThemedIcons applies the look too,
+            // from the main thread.
+            preferences.flow.collect { prefs -> lookRefresh.withLock {
                 WorkspaceGeometry.allowWidgetOverlap = prefs.widgetOverlap
                 WorkspaceGeometry.allowPlacementOverlap = prefs.overlapWhenPlacing
                 val packChanged = prefs.iconPack != appliedIconPack
@@ -231,7 +256,8 @@ class LauncherViewModel(
                 val normalizeChanged = reshape != appliedReshape
                 val sizeNormalizeChanged = prefs.iconNormalization != appliedSizeNormalize
                 val shadowChanged = prefs.iconShadow != appliedShadow
-                val glassChanged = prefs.iconGlass != appliedGlass
+                val iconGlass = com.supernova.launcher.data.GlassPrefs.icons(prefs)
+                val glassChanged = iconGlass != appliedGlass
                 val themedSig = themedIconSignature(prefs)
                 val themedChanged = themedSig != appliedThemedSig
                 val resolution = iconResolution(prefs)
@@ -253,14 +279,15 @@ class LauncherViewModel(
                 appliedReshape = reshape
                 appliedSizeNormalize = prefs.iconNormalization
                 appliedShadow = prefs.iconShadow
-                appliedGlass = prefs.iconGlass
+                appliedGlass = iconGlass
                 appliedThemedSig = themedSig
                 appliedNight = night
                 // A themed-color change that dropped no icon (Themed icons
                 // off) has nothing to redraw.
                 val redraw = withContext(Dispatchers.Default) {
-                    // Before the pack: a pack loads in the mode it is set to.
-                    val nightEvicted = nightChanged && catalog.applyNight(night)
+                    // Before the pack: a pack loads in the mode and palette
+                    // it is set to.
+                    val lookChanged = applyLook(prefs)
                     if (packChanged) catalog.applyIconPack(prefs.iconPack)
                     if (shapeChanged) {
                         catalog.applyIconShape(
@@ -273,15 +300,11 @@ class LauncherViewModel(
                     }
                     if (shadowChanged) catalog.applyIconShadow(prefs.iconShadow)
                     if (glassChanged) {
-                        catalog.applyIconGlass(prefs.iconGlass)
+                        catalog.applyIconGlass(iconGlass)
                     }
                     if (resolutionChanged) catalog.applyIconResolution(resolution)
                     if (largeResolutionChanged) catalog.applyLargeIconResolution(largeResolution)
-                    val themedEvicted = themedChanged && run {
-                        val (bg, fg) = themedIconColors(prefs)
-                        catalog.applyThemedIcons(prefs.themedIcons, bg, fg, prefs.themedIconsAutogen)
-                    }
-                    themedEvicted || nightEvicted || packChanged || shapeChanged || normalizeChanged ||
+                    lookChanged || packChanged || shapeChanged || normalizeChanged ||
                         sizeNormalizeChanged || shadowChanged ||
                         glassChanged || resolutionChanged || largeResolutionChanged
                 }
@@ -297,11 +320,11 @@ class LauncherViewModel(
                     // What the home screen shows draws before it rebinds, so
                     // it changes at once rather than icon by icon; the rest
                     // follows in the refresh's warm (#288).
-                    withContext(Dispatchers.Default) { warmHomeFirst() }
+                    warmHomeFirst()
                     requestRefresh(immediate = true)
-                    iconGeneration.value += 1
+                    iconGeneration.update { it + 1 }
                 }
-            }
+            } }
         }
         // Both flows re-emit on every store write; only a real move counts.
         viewModelScope.launch {
@@ -331,15 +354,16 @@ class LauncherViewModel(
         viewModelScope.launch {
             val ready = state.first { it.loaded && it.apps.isNotEmpty() }
             if (ready.prefs.smartFolders && drawerGroups().none { it.smart }) regenerateSmartFolders()
+            translateSmartFolders()
         }
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.Default) {
             repository.modelFlow.map { it.appOverrides }.distinctUntilChanged().collect { overrides ->
-                withContext(Dispatchers.Default) { catalog.applyOverrides(overrides) }
+                catalog.applyOverrides(overrides)
                 // As above: the first emission only settles the overrides.
                 val firstConfig = !overridesApplied
                 overridesApplied = true
                 signalConfigAppliedIfReady()
-                if (!firstConfig) iconGeneration.value += 1
+                if (!firstConfig) iconGeneration.update { it + 1 }
             }
         }
         appChangeListener = { change ->
@@ -376,6 +400,8 @@ class LauncherViewModel(
                         requestRefresh(immediate = false)
                     }
                 }
+                // Only how its icons look: the rescan above finds it.
+                AppChange.Suspension -> Unit
             }
         }
         catalog.registerAppChangeListener(appChangeListener)
@@ -383,9 +409,9 @@ class LauncherViewModel(
         // collectors have applied their first emission. This is the only
         // thing that moves the generation off 0, so it is also what lets the
         // workspace bind at all.
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.Default) {
             configApplied.await()
-            withContext(Dispatchers.Default) { runStartupScan() }
+            runStartupScan()
         }
         // Safety valve for a warm that takes too long (a big icon pack, a
         // large work profile): let the workspace draw anyway.
@@ -469,15 +495,18 @@ class LauncherViewModel(
         // Behind the drawn frame: the list the drawer needs, and every other
         // icon. The first-frame icons are cache hits here.
         val apps = catalog.listLaunchableApps()
+        repository.followApps(appsFlow.value, apps, ::mainActivityOf)
         privateSpaceFlow.value = catalog.privateSpace()
-        pausedWorkFlow.value = catalog.pausedWorkProfiles()
+        pausedAppsFlow.value = catalog.pausedApps()
         appsFlow.value = apps
         appListCache.save(apps)
         pruneUninstalled(apps)
         catalog.warmIcons(apps)
     }
 
-    private val appListCache by lazy { com.supernova.launcher.data.AppListCache(getApplication()) }
+    // An app's own launcher activity, the first the system lists for it.
+    private fun mainActivityOf(packageName: String, userSerial: Long): String? =
+        catalog.mainActivityFor(packageName, userSerial)?.className
 
     // Catching up on uninstalls the launcher missed (its process was gone
     // when the app went): an item whose app is no longer installed goes, as
@@ -494,10 +523,11 @@ class LauncherViewModel(
             .forEach { (pkg, serial) -> repository.removeItemsForPackage(pkg, serial) }
     }
 
-    // Auto-add: a newly installed primary-profile app lands on the first page
-    // with a free cell, or a new last page, when the pref is on.
+    // Auto-add: an app newly installed in the launcher's own profile lands
+    // on the first page with a free cell, or a new last page, when the pref
+    // is on.
     private fun maybeAutoAddToHome(packageName: String, userSerial: Long) {
-        if (userSerial != 0L) return
+        if (userSerial != catalog.ownSerial) return
         viewModelScope.launch(Dispatchers.Default) {
             val prefs = preferences.flow.first()
             // Pulse: new apps stay off the home screen by default; a switch turned on before this rule is turned off once (it can be turned on again)
@@ -591,8 +621,9 @@ class LauncherViewModel(
         val stale = iconsStale
         iconsStale = false
         val apps = catalog.listLaunchableApps()
+        repository.followApps(appsFlow.value, apps, ::mainActivityOf)
         privateSpaceFlow.value = catalog.privateSpace()
-        pausedWorkFlow.value = catalog.pausedWorkProfiles()
+        pausedAppsFlow.value = catalog.pausedApps()
         appsFlow.value = apps
         appListCache.save(apps)
         pruneUninstalled(apps)
@@ -652,6 +683,20 @@ class LauncherViewModel(
         }
     }
 
+    // The language the app list was last made in, as the launcher was created.
+    private var language: String? = null
+
+    // Called as onDisplayDensity is, for a language change, the phone's or
+    // Supernova's own: apps are listed again under their names in it, and
+    // the smart folders take theirs.
+    fun onLanguage(tags: String) {
+        val changed = language != null && language != tags
+        language = tags
+        if (!changed) return
+        requestRefresh(immediate = true)
+        viewModelScope.launch { translateSmartFolders() }
+    }
+
     // Signature over everything themed-icon colors depend on, so a palette or
     // theme change re-tints monochrome icons even though no icon-shape pref moved.
     private fun themedIconSignature(prefs: com.supernova.launcher.data.LauncherPrefs): String {
@@ -665,9 +710,6 @@ class LauncherViewModel(
     private fun isNightMode(prefs: com.supernova.launcher.data.LauncherPrefs): Boolean =
         com.supernova.launcher.ui.theme.ThemeEngine.isNight(getApplication(), prefs)
 
-    // The launcher can turn dark or light with no pref changing: the
-    // system's dark mode, or Schedule's and Auto's boundaries. Each of those
-    // recreates the activity, which calls this so themed icons re-tint.
     // The phone's own icon theme (Samsung Themes / Theme Park) changed while the launcher was away: icons are drawn again from it.
     fun refreshSystemIconTheme() {
         viewModelScope.launch {
@@ -679,25 +721,16 @@ class LauncherViewModel(
         }
     }
 
+    // The launcher can turn dark or light, or the palette change, with no
+    // pref changing: the system's dark mode, Schedule's and Auto's
+    // boundaries, the system's colors, the wallpaper. Judged by the colors
+    // themselves, so a signal that changed none of them redraws nothing.
     fun refreshThemedIcons() {
         if (!prefsApplied) return
         viewModelScope.launch {
-            val prefs = state.value.prefs
-            val signature = themedIconSignature(prefs)
-            if (signature == appliedThemedSig) return@launch
-            appliedThemedSig = signature
-            // A day/night icon pack swaps halves too (#288).
-            val night = isNightMode(prefs)
-            val nightChanged = night != appliedNight
-            appliedNight = night
-            val evicted = withContext(Dispatchers.Default) {
-                val packEvicted = nightChanged && catalog.applyNight(night)
-                val (bg, fg) = themedIconColors(prefs)
-                (catalog.applyThemedIcons(prefs.themedIcons, bg, fg, prefs.themedIconsAutogen) || packEvicted)
-                    .also { if (it) warmHomeFirst() }
+            lookRefresh.withLock {
+                if (refreshLook(state.value.prefs)) iconGeneration.value += 1 else return@launch
             }
-            if (!evicted) return@launch
-            iconGeneration.value += 1
             // Nothing else warms after a theme flip: the drawer drew its
             // icons one by one as it was opened.
             withContext(Dispatchers.Default) {
@@ -706,24 +739,47 @@ class LauncherViewModel(
         }
     }
 
-    // Android-style themed-icon colors from the palette: a tonal plate with a
-    // contrasting tinted glyph, flipped for dark mode.
+    private suspend fun refreshLook(prefs: com.supernova.launcher.data.LauncherPrefs): Boolean {
+        appliedThemedSig = themedIconSignature(prefs)
+        appliedNight = isNightMode(prefs)
+        return withContext(Dispatchers.Default) {
+            applyLook(prefs).also { if (it) warmHomeFirst() }
+        }
+    }
+
+    // Gives the catalog the mode, palette and themed colors as they now are
+    // (a day/night icon pack swaps halves too, #288). True when the icons on
+    // screen are out of date.
+    private fun applyLook(prefs: com.supernova.launcher.data.LauncherPrefs): Boolean {
+        val look = iconLook(prefs)
+        val packEvicted = catalog.applyNight(isNightMode(prefs), look.systemColors)
+        val themedEvicted =
+            catalog.applyThemedIcons(prefs.themedIcons, look.plate, look.glyph, prefs.themedIconsAutogen)
+        val outdated = look.outdates(drawnLook, prefs.themedIcons, prefs.iconPack.isNotBlank())
+        drawnLook = look
+        return packEvicted || themedEvicted || outdated
+    }
+
+    private fun iconLook(prefs: com.supernova.launcher.data.LauncherPrefs): com.supernova.launcher.ui.theme.IconLook {
+        val (plate, glyph) = themedIconColors(prefs)
+        return com.supernova.launcher.ui.theme.IconLook(
+            plate, glyph, com.supernova.launcher.ui.theme.SystemColors.key(getApplication())
+        )
+    }
+
+    // Android's themed-icon colors from the palette (ThemedColors): a tonal
+    // plate with a contrasting tinted glyph, flipped for dark mode.
     private fun themedIconColors(prefs: com.supernova.launcher.data.LauncherPrefs): Pair<Int, Int> {
         val app = getApplication<Application>()
+        val night = isNightMode(prefs)
         val palette = com.supernova.launcher.ui.theme.PaletteFactory.resolve(
-            app,
+            com.supernova.launcher.ui.theme.ThemedColors.inMode(app, night),
             prefs.paletteSource,
             prefs.paletteSeed,
             fallbackSeed = com.supernova.launcher.ui.theme.ThemeEngine.accentColor(app, prefs)
         )
-        val night = isNightMode(prefs)
-        val bg = palette.tone(
-            com.supernova.launcher.ui.theme.PaletteRole.NEUTRAL, if (night) 20 else 90
-        )
-        val fg = palette.tone(
-            com.supernova.launcher.ui.theme.PaletteRole.PRIMARY, if (night) 80 else 40
-        )
-        return bg to fg
+        val themed = com.supernova.launcher.ui.theme.ThemedColors
+        return themed.plate(night).of(palette) to themed.glyph(night).of(palette)
     }
 
     fun folderMembers(folderId: String): List<LauncherItem> {
@@ -829,6 +885,13 @@ class LauncherViewModel(
         }
     }
 
+    // A drawer folder's copy on the home screen or in the dock: the apps
+    // given, and the folders inside it with theirs (FolderFromDrawer).
+    private fun folderCopy(group: DrawerGroup, apps: List<LaunchableApp>): List<FolderCopy> =
+        FolderFromDrawer.contents(group) {
+            drawerFolderContents(it, if (it.id == group.id) apps else drawerFolderApps(it))
+        }
+
     fun addFolderToWorkspace(
         group: DrawerGroup,
         apps: List<LaunchableApp>,
@@ -840,17 +903,19 @@ class LauncherViewModel(
         displace: List<WorkspaceGeometry.ReorderMove> = emptyList()
     ) {
         val prefs = state.value.prefs
+        val contents = folderCopy(group, apps)
         viewModelScope.launch {
             repository.addFolderToWorkspace(
-                group, apps, page, cellX, cellY, prefs.gridCols, prefs.gridRows, workspaceX, workspaceY, displace
+                group, contents, page, cellX, cellY, prefs.gridCols, prefs.gridRows, workspaceX, workspaceY, displace
             )
         }
     }
 
     fun addFolderToDock(group: DrawerGroup, apps: List<LaunchableApp>, rank: Int, preferredPage: Int = 0) {
         val prefs = state.value.prefs
+        val contents = folderCopy(group, apps)
         viewModelScope.launch {
-            repository.addFolderToDock(group, apps, rank, prefs.gridCols, prefs.gridRows, preferredPage)
+            repository.addFolderToDock(group, contents, rank, prefs.gridCols, prefs.gridRows, preferredPage)
         }
     }
 
@@ -996,7 +1061,34 @@ class LauncherViewModel(
 
     fun setDesktopPadding(horizontal: Int, vertical: Int) = persist { preferences.setDesktopPadding(horizontal, vertical) }
 
-    fun setSearchBarWidget(id: Int, provider: String) = persist { preferences.setSearchBarWidget(id, provider) }
+    // Keep newly assigned ids out of any sweep that began before the save.
+    private val searchBarWidgetCommitIds = mutableSetOf<Int>()
+
+    internal fun isSearchBarWidgetCommittedHere(id: Int): Boolean = id in searchBarWidgetCommitIds
+
+    fun setSearchBarWidget(id: Int, provider: String, expectedId: Int? = null) {
+        if (id != 0) searchBarWidgetCommitIds += id
+        viewModelScope.launch {
+            withContext(kotlinx.coroutines.NonCancellable) {
+                val context = getApplication<Application>()
+                val host = com.supernova.launcher.widget.SupernovaWidgetHost(
+                    context, com.supernova.launcher.widget.SupernovaWidgetHost.HOST_ID
+                )
+                val saved = runLogged("save search bar widget") {
+                    preferences.setSearchBarWidget(id, provider, expectedId)
+                }
+                val unused = saved.getOrElse { id }
+                if (unused != 0 && (saved.isFailure || unused != id)) {
+                    runLogged("release search bar widget") { host.deleteAppWidgetId(unused) }
+                }
+                if (saved.isFailure) {
+                    android.widget.Toast.makeText(
+                        context, R.string.widget_bind_failed, android.widget.Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+    }
 
     // Rewrites one context's slice of the labelConfig document. The transform
     // sees the stored override (values kept while switched off); an all-null
@@ -1063,32 +1155,23 @@ class LauncherViewModel(
         }
     }
 
-    // A home or dock folder moved into the drawer (FolderToDrawer). Null,
-    // and nothing moved, when the folder holds no app a drawer group can.
-    fun moveFolderToDrawer(folder: LauncherItem, target: DrawerTarget): FolderMove? {
-        val members = folderMembers(folder.id)
-        val movable = FolderToDrawer.movable(members)
-        if (movable.isEmpty()) return null
-        val move = FolderMove(listOf(folder) + members, members.size - movable.size, DrawerGroup.newId())
+    // A home or dock folder moved into the drawer (FolderToDrawer). onMoved
+    // hears it once it is saved; not when the folder holds no app a drawer
+    // group can, and nothing moved.
+    fun moveFolderToDrawer(folderId: String, target: DrawerTarget, onMoved: (FolderMove) -> Unit) {
+        val prefs = state.value.prefs
         viewModelScope.launch {
-            preferences.updateDrawerGroups { groups ->
-                FolderToDrawer.withGroupAdded(groups, folder, members, move.groupId, target)
-            }
-            repository.removeMovedFolder(folder.id)
+            repository.moveFolderToDrawer(folderId, target, prefs.gridCols, prefs.gridRows)?.let(onMoved)
         }
-        return move
     }
 
-    // The move's Undo: the group goes (and its place in a tab), and the
-    // folder comes back where it was.
+    // The move's Undo: the groups go (and their places in a tab), and the
+    // home screen comes back as it was.
     fun undoFolderMove(move: FolderMove) {
         val prefs = state.value.prefs
         viewModelScope.launch {
-            val id = move.groupId
-            preferences.updateDrawerGroups { groups -> TabFolders.forgotten(groups.filterNot { it.id == id }, id) }
-            repository.replaceItems(
-                move.items, prefs.gridCols, prefs.gridRows, prefs.dockCount * prefs.dockPages.coerceAtLeast(1)
-            )
+            val dockSlots = prefs.dockCount * prefs.dockPages.coerceAtLeast(1)
+            repository.undoFolderMove(move, prefs.gridCols, prefs.gridRows, dockSlots)
         }
     }
 
@@ -1268,10 +1351,22 @@ class LauncherViewModel(
         }
     }
 
-    fun hiddenLabels(): HiddenLabels.Count =
-        HiddenLabels.count(state.value.model)
+    fun setFolderHideLabel(folderId: String, hide: Boolean) =
+        persist { repository.setFolderHideLabel(folderId, hide) }
 
-    fun resetHiddenLabels() = persist { repository.resetHiddenLabels() }
+    // As a custom icon does, this makes a smart folder the user's.
+    fun setGroupHideLabel(id: String, hide: Boolean) = editGroup(id) { it.copy(hideLabel = hide, smart = false) }
+
+    fun hiddenLabels(): HiddenLabels.Count {
+        val count = HiddenLabels.count(state.value.model)
+        return count.copy(folders = count.folders + drawerGroups().count { it.hideLabel })
+    }
+
+    // Drawer folders go with the placed ones.
+    fun resetHiddenLabels() = persist {
+        repository.resetHiddenLabels()
+        preferences.updateDrawerGroups { groups -> groups.map { it.copy(hideLabel = false) } }
+    }
 
     // As a rename does, a custom icon makes a smart folder the user's, or the
     // next regeneration would drop it.
@@ -1436,7 +1531,11 @@ class LauncherViewModel(
     }
 
     private fun retyped(group: DrawerGroup, type: DrawerGroupType): DrawerGroup =
-        group.copy(type = type, smart = false, keepInMain = group.keepInMain ?: !leavesMainList(group))
+        group.copy(
+            type = type, smart = false, keepInMain = group.keepInMain ?: !leavesMainList(group),
+            // A tab always shows its name.
+            hideLabel = group.hideLabel && type == DrawerGroupType.FOLDER
+        )
 
     // One group changed against what is stored, not against the caller's
     // copy of it; see LauncherPreferences.updateDrawerGroups.
@@ -1597,8 +1696,8 @@ class LauncherViewModel(
             // One edit: the group goes, and so does its place in any tab.
             preferences.updateDrawerGroups { groups -> TabFolders.forgotten(groups.filterNot { it.id == id }, id) }
             // A smart folder the user deleted stays deleted as apps install
-            // (smart folders are generated, and dismissed, by name).
-            if (group.smart) preferences.dismissSmartGroup(group.name)
+            // (smart folders are generated, and dismissed, by category).
+            if (group.smart) preferences.dismissSmartGroup(LauncherPreferences.smartKey(group))
         }
     }
 
@@ -1648,19 +1747,28 @@ class LauncherViewModel(
             }
             byCategory.filterValues { it.size >= SMART_FOLDER_MIN_APPS }.map { (category, members) ->
                 DrawerGroup(
-                    name = getApplication<Application>()
-                        .getString(com.supernova.launcher.ui.settings.EnumLabels.of(category)),
+                    name = smartFolderName(category),
                     members = members,
                     type = DrawerGroupType.FOLDER,
-                    smart = true
+                    smart = true,
+                    id = category.key
                 )
             }
         }
         val (kept, tooBig) = generated.partition {
             !freshInstall || it.members.size <= SMART_FOLDER_FRESH_INSTALL_MAX_APPS
         }
-        // The store drops the dismissed names itself, in the same edit.
-        preferences.replaceSmartGroups(kept, dismiss = tooBig.mapTo(mutableSetOf()) { it.name })
+        // The store drops the dismissed ones itself, in the same edit.
+        preferences.replaceSmartGroups(kept, dismiss = tooBig.mapTo(mutableSetOf()) { it.id })
+    }
+
+    private fun smartFolderName(category: com.supernova.launcher.data.SmartCategory): String =
+        getApplication<Application>().getString(com.supernova.launcher.ui.settings.EnumLabels.of(category))
+
+    // After a language change, here or while the launcher wasn't running.
+    private suspend fun translateSmartFolders() {
+        val names = com.supernova.launcher.data.SmartCategory.entries.associate { it.key to smartFolderName(it) }
+        preferences.updateDrawerGroups { LauncherPreferences.withSmartNames(it, names) }
     }
 
     suspend fun availableIconPacks(): List<IconPack> =
@@ -1747,27 +1855,27 @@ class LauncherViewModel(
 
     // Back to what a fresh install on this screen starts with: its grid and
     // the default search bar, over an empty home screen.
-    suspend fun resetToDefaults() = repository.resetToDefaults(
-        preferences.snapshot(),
-        DeviceProfile.forDevice(getApplication()).applyTo(LauncherPrefs()).copy(
-            searchBarConfig = SearchBarConfig(desktop = DesktopSearchBarConfig.FRESH).encode()
+    suspend fun resetToDefaults() = withContext(Dispatchers.IO) {
+        repository.resetToDefaults(
+            DeviceProfile.forDevice(getApplication()).applyTo(LauncherPrefs()).copy(
+                searchBarConfig = SearchBarConfig(desktop = DesktopSearchBarConfig.FRESH).encode()
+            )
         )
-    )
+    }
 
-    suspend fun exportBackup(): String = repository.exportBackup(state.value.prefs)
+    suspend fun exportBackup(): String = repository.exportBackup()
 
     fun autoBackups(): List<java.io.File> = repository.autoBackups()
 
-    suspend fun restoreAutoBackup(file: java.io.File): LauncherRepository.ImportResult =
-        importBackup(withContext(Dispatchers.IO) { file.readText() })
-
-    // One snapshot per session, taken once the real layout has loaded.
+    // One snapshot per session, taken once the real layout has loaded. A
+    // failed write gets one more try, on a later change, not one on every
+    // change after it: each failure is a crash-log entry.
     fun writeAutoBackupOnce() {
-        if (autoBackupWritten) return
+        if (autoBackupWritten || autoBackupTries >= AUTO_BACKUP_TRIES) return
         autoBackupWritten = true
+        autoBackupTries++
         viewModelScope.launch {
-            val prefs = state.value.prefs
-            withContext(Dispatchers.Default) { repository.writeAutoBackup(prefs) }
+            autoBackupWritten = repository.writeAutoBackup()
         }
     }
 
@@ -1787,10 +1895,6 @@ class LauncherViewModel(
     // before this view model's state has loaded them.
     // Off the main thread: the decode, an install check per item and the
     // snapshot write are no work for it.
-    suspend fun importBackup(raw: String): LauncherRepository.ImportResult = withContext(Dispatchers.IO) {
-        repository.importBackup(raw, preferences.snapshot(), ::isInstalled, widgetBoundCheck())
-    }
-
     // A backup file the user picked: Supernova's own, or another launcher's,
     // whose home screen is brought over.
     // Read first, import after: the user confirms in between, told whether the
@@ -1799,14 +1903,16 @@ class LauncherViewModel(
         BackupFiles.read(getApplication(), uri)
     }
 
-    internal suspend fun importPicked(picked: PickedBackup): LauncherRepository.ImportResult =
-        withContext(Dispatchers.IO) { importPickedNow(picked) }
+    internal suspend fun importPicked(picked: PickedBackup, preview: Boolean = false): LauncherRepository.ImportResult =
+        withContext(Dispatchers.IO) { importPickedNow(picked, preview) }
 
-    private suspend fun importPickedNow(picked: PickedBackup): LauncherRepository.ImportResult =
+    private suspend fun importPickedNow(picked: PickedBackup, preview: Boolean): LauncherRepository.ImportResult =
         when (picked) {
-            is PickedBackup.Own -> importBackup(picked.json)
+            is PickedBackup.Own -> repository.importBackup(
+                picked.json, ::isInstalled, widgetBoundCheck(), preview = preview
+            )
             is PickedBackup.Other -> repository.importLayout(
-                picked.layout,
+                com.supernova.launcher.data.imports.PhonePalette.applied(getApplication(), picked.layout),
                 preferences.snapshot(),
                 LayoutConverter.Phone(
                     activityFor = catalog::launchActivity,
@@ -1815,12 +1921,29 @@ class LauncherViewModel(
                             ?.let(com.supernova.launcher.data.GalleryIconCodec::encode)
                     },
                     widgetName = ::widgetName,
-                    installed = ::isInstalled
+                    installed = ::isInstalled,
+                    groupNames = importGroupNames()
                 ),
-                ::isInstalled,
-                widgetBoundCheck()
+                widgetBoundCheck(),
+                preview = preview
             )
         }
+
+    private fun importGroupNames(): com.supernova.launcher.data.imports.GroupNames {
+        val app = getApplication<Application>()
+        return com.supernova.launcher.data.imports.GroupNames(
+            folder = app.getString(R.string.folder),
+            tab = app.getString(R.string.group_type_tab),
+            categories = mapOf(
+                "phone" to app.getString(R.string.import_tab_contacts),
+                "internet" to app.getString(R.string.import_tab_internet),
+                "games" to app.getString(R.string.category_games),
+                "media" to app.getString(R.string.import_tab_media),
+                "utility" to app.getString(R.string.import_tab_utilities),
+                "settings" to app.getString(R.string.settings)
+            )
+        )
+    }
 
     private fun isInstalled(packageName: String, userSerial: Long): Boolean =
         catalog.isInstalled(packageName, userSerial)
@@ -1883,6 +2006,8 @@ class LauncherViewModel(
     }
 
     private companion object {
+        // The session's automatic backup: the first write and one retry.
+        const val AUTO_BACKUP_TRIES = 2
         // The icon size settings' top.
         const val MAX_ICON_RESOLUTION = 2f
         // A large icon fills its 2x2 block (largeIconBoxPx), about two and a

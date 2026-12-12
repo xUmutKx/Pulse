@@ -37,10 +37,7 @@ class IconPackRepository(private val context: Context) {
     private var calendarMap: Map<String, String> = emptyMap()
     private var packageFallback: Map<String, String> = emptyMap()
     private var packResources: Resources? = null
-    private var maskDrawable: Drawable? = null
-    private var backDrawables: List<Drawable> = emptyList()
-    private var uponDrawable: Drawable? = null
-    private var iconScale: Float = 1f
+    private var plates: PackPlates = PackPlates.EMPTY
 
     // Dark or light, as the launcher is: day/night packs ship their dark
     // icons as -night resources (drawables, or the colours their vectors
@@ -82,6 +79,7 @@ class IconPackRepository(private val context: Context) {
 
     fun reload() {
         synchronized(browsed) { browsed.evictAll() }
+        forgetArtBoxes()
         val pack = loadedPackage ?: return
         loadedPackage = null
         load(pack)
@@ -97,17 +95,54 @@ class IconPackRepository(private val context: Context) {
         night = value
         // Packs opened for Edit's picker were opened in the other mode.
         if (changed) synchronized(browsed) { browsed.evictAll() }
+        if (changed) forgetArtBoxes()
         val resources = loadedPackage?.takeIf { changed && followsNight }?.let(::openResources) ?: return false
         packResources = resources
         loadDecoration()
         return true
     }
 
+    // Android's palette (SystemColors), which a pack's icons may be drawn in.
+    // Nothing tells reliably whether one uses it, so any pack's icons may.
+    private var systemColors = ""
+
+    // With no pack applied: an icon of one has still been asked for, picked
+    // for an app, a folder or a shortcut.
+    @Volatile private var packsUsed = false
+
+    // True when the palette changed and a pack's icons may have been drawn in
+    // the old one: packs are opened afresh, and the caller has to draw every
+    // icon again.
+    @Synchronized
+    fun setSystemColors(value: String): Boolean {
+        if (value == systemColors) return false
+        systemColors = value
+        synchronized(browsed) { browsed.evictAll() }
+        forgetArtBoxes()
+        val applied = loadedPackage?.takeIf { it.isNotBlank() }
+        if (applied != null) {
+            openResources(applied)?.let { packResources = it }
+            loadDecoration()
+        }
+        return applied != null || packsUsed
+    }
+
+    // The palette one icon's disk entry depends on: none without a pack's art.
+    fun systemColorsFor(pickedPack: String?): String {
+        if (pickedPack != null) packsUsed = true
+        return if (pickedPack == null && loadedPackage.isNullOrBlank()) "" else systemColors
+    }
+
     // The pack's plates, drawn from its resources as they now are.
+    // Names that aren't one of its drawables are left out, as the reference
+    // leaves them.
     private fun loadDecoration() {
-        backDrawables = backNames.mapNotNull { drawableByName(it) }
-        maskDrawable = maskName?.let { drawableByName(it) }
-        uponDrawable = uponName?.let { drawableByName(it) }
+        plates = PackPlates(
+            backs = backNames.mapNotNull { drawableByName(it) },
+            masks = maskNames.mapNotNull { drawableByName(it) },
+            upons = uponNames.mapNotNull { drawableByName(it) },
+            scale = plateScale
+        )
     }
 
     // What the loaded pack's icons were drawn under, for the disk cache's
@@ -140,8 +175,13 @@ class IconPackRepository(private val context: Context) {
 
     // A drawable of any installed pack by name, decoded at the density its
     // bitmaps ship in, as the applied pack's icons are (see decodeDensity).
-    @android.annotation.SuppressLint("DiscouragedApi")
     fun drawable(packageName: String, name: String): Drawable? {
+        packsUsed = true
+        return browsedDrawable(packageName, name)
+    }
+
+    @android.annotation.SuppressLint("DiscouragedApi")
+    private fun browsedDrawable(packageName: String, name: String): Drawable? {
         val pack = browse(packageName) ?: return null
         val known = synchronized(pack) { pack.ids }?.get(name)
         val id = (known ?: pack.resources.getIdentifier(name, "drawable", packageName)).takeIf { it != 0 }
@@ -183,8 +223,9 @@ class IconPackRepository(private val context: Context) {
         val byPackage = mutableMapOf<String, String>()
         val calendars = mutableMapOf<String, String>()
         val backs = mutableListOf<String>()
-        var mask: String? = null
-        var upon: String? = null
+        val masks = mutableListOf<String>()
+        val upons = mutableListOf<String>()
+        var scale = PackPlates.DEFAULT_SCALE
 
         readAppFilter(resources, packageName) { parser -> runLogged("parse icon pack $packageName") {
             while (parser.next() != XmlPullParser.END_DOCUMENT) {
@@ -207,10 +248,10 @@ class IconPackRepository(private val context: Context) {
                             normalizeComponent(component)?.let { calendars[it] = prefix }
                         }
                     }
-                    "iconback" -> parser.getAttributeValue(null, "img1")?.let { backs.add(it) }
-                    "iconmask" -> mask = parser.getAttributeValue(null, "img1")
-                    "iconupon" -> upon = parser.getAttributeValue(null, "img1")
-                    "scale" -> iconScale = parser.getAttributeValue(null, "factor")?.toFloatOrNull() ?: 1f
+                    "iconback" -> backs.addAll(PackPlates.images(attributesOf(parser)))
+                    "iconmask" -> masks.addAll(PackPlates.images(attributesOf(parser)))
+                    "iconupon" -> upons.addAll(PackPlates.images(attributesOf(parser)))
+                    "scale" -> scale = PackPlates.scaleOf(parser.getAttributeValue(null, "factor"), scale)
                 }
             }
         } } ?: return
@@ -219,32 +260,32 @@ class IconPackRepository(private val context: Context) {
         packageFallback = byPackage
         calendarMap = calendars
         backNames = backs
-        maskName = mask
-        uponName = upon
+        maskNames = masks
+        uponNames = upons
+        plateScale = scale
         loadedIds = PackDrawableIds.read(resources, packageName, map.values.firstOrNull())
         decodeDensity = bitmapDensity(map.values, resources, packageName)
         loadDecoration()
         followsNight = declaresNight(packageName) ||
-            (backDrawables + listOfNotNull(maskDrawable, uponDrawable)).any(::changesByNight) ||
+            plates.drawables.any(::changesByNight) ||
             sampleChangesByNight(map.values, resources)
     }
 
     // Nothing loaded: what load starts from.
     private fun forget() {
+        forgetArtBoxes()
         componentMap = emptyMap()
         packageFallback = emptyMap()
         calendarMap = emptyMap()
         packResources = null
-        maskDrawable = null
-        backDrawables = emptyList()
-        uponDrawable = null
+        plates = PackPlates.EMPTY
         backNames = emptyList()
-        maskName = null
-        uponName = null
+        maskNames = emptyList()
+        uponNames = emptyList()
+        plateScale = PackPlates.DEFAULT_SCALE
         followsNight = false
         loadedIds = null
         decodeDensity = 0
-        iconScale = 1f
     }
 
     // The loaded pack's drawables by name (PackDrawableIds): a lookup per
@@ -252,8 +293,9 @@ class IconPackRepository(private val context: Context) {
     private var loadedIds: Map<String, Int>? = null
 
     private var backNames: List<String> = emptyList()
-    private var maskName: String? = null
-    private var uponName: String? = null
+    private var maskNames: List<String> = emptyList()
+    private var uponNames: List<String> = emptyList()
+    private var plateScale = PackPlates.DEFAULT_SCALE
 
     // The flag day/night packs put in their manifest (on the application or
     // the activity launchers find them by). Not every pack has it.
@@ -348,27 +390,49 @@ class IconPackRepository(private val context: Context) {
         return drawableByName(calendarDrawableName(prefix, dayOfMonth))
     }
 
-    // The plate a pack puts behind an unthemed icon. Packs ship several
-    // iconbacks so a screen of unthemed apps doesn't come out identical; which
-    // one an app gets is picked from its own component name, so it is stable
-    // across launches and cache rebuilds but still varied across the drawer.
-    // component is null where there is nothing to key on, which takes the
-    // first back, the way this always behaved.
+    // What a pack puts on an unthemed icon. Packs ship several iconbacks
+    // (masks, upons) so a screen of unthemed apps doesn't come out
+    // identical; which one an app gets is picked from its own component
+    // name, so it is stable across launches and cache rebuilds but still
+    // varied across the drawer. component is null where there is nothing
+    // to key on, which takes the first.
     fun decoration(component: String? = null): IconPackDecoration? {
-        if (loadedPackage.isNullOrBlank()) return null
-        if (backDrawables.isEmpty() && maskDrawable == null && uponDrawable == null) return null
-        val back = when {
-            backDrawables.isEmpty() -> null
-            component == null -> backDrawables.first()
-            else -> backDrawables[backIndex(component, backDrawables.size)]
-        }
-        return IconPackDecoration(
-            back = back,
-            mask = maskDrawable,
-            upon = uponDrawable,
-            scale = iconScale
-        )
+        val pack = loadedPackage?.takeIf { it.isNotBlank() } ?: return null
+        val decoration = plates.forComponent(component) ?: return null
+        return decoration.copy(artBox = artBox(pack) ?: plateBox())
     }
+
+    // The loaded pack's backs' typical width, measured once.
+    private fun plateBox(): Float? = synchronized(artBoxes) {
+        val key = PLATES_KEY + loadedPackage
+        if (artBoxes.containsKey(key)) return artBoxes[key]
+        plates.backsBox().also { artBoxes[key] = it }
+    }
+
+    // How wide a pack's typical icon is (PackArtBox), measured once from a
+    // few of its icons spread over its list: every icon of the pack is then
+    // drawn at one scale (#458). Null for a pack with no art to measure.
+    fun artBox(packageName: String): Float? {
+        synchronized(artBoxes) { if (artBoxes.containsKey(packageName)) return artBoxes[packageName] }
+        val box = runLogged("measure icon pack $packageName") { measureArt(packageName) }.getOrNull()
+        synchronized(artBoxes) { artBoxes[packageName] = box }
+        return box
+    }
+
+    private fun measureArt(packageName: String): Float? {
+        val loaded = packageName == loadedPackage
+        val names = if (loaded) componentMap.values.distinct() else listDrawables(packageName)
+        val sample = PackArtBox.spread(names).mapNotNull { name ->
+            if (loaded) drawableByName(name) else browsedDrawable(packageName, name)
+        }
+        return PackArtBox.of(sample)
+    }
+
+    // Packs measured so far (a plate-only pack under PLATES_KEY + its
+    // name); dropped when packs are opened afresh.
+    private val artBoxes = HashMap<String, Float?>()
+
+    private fun forgetArtBoxes() = synchronized(artBoxes) { artBoxes.clear() }
 
     // Lists a pack's pickable drawables without touching the loaded-pack
     // state: the pack's own icon list (drawable.xml, which also carries the
@@ -518,6 +582,9 @@ class IconPackRepository(private val context: Context) {
         // Packs kept open for Edit's picker and per-app pack icons.
         private const val BROWSED_PACKS = 3
 
+        // Where a plate-only pack's backs' width is kept in artBoxes.
+        private const val PLATES_KEY = "plates:"
+
         // How many of a pack's icons are followed to find its bitmaps' density.
         private const val DENSITY_SAMPLES = 6
 
@@ -554,6 +621,9 @@ class IconPackRepository(private val context: Context) {
         }
     }
 
+    private fun attributesOf(parser: XmlPullParser): List<Pair<String, String>> =
+        (0 until parser.attributeCount).map { parser.getAttributeName(it) to parser.getAttributeValue(it) }
+
     private fun normalizeComponent(raw: String): String? {
         // appfilter entries look like ComponentInfo{pkg/cls}
         val inner = raw.substringAfter("ComponentInfo{", raw).substringBefore("}")
@@ -567,5 +637,10 @@ data class IconPackDecoration(
     val back: Drawable?,
     val mask: Drawable?,
     val upon: Drawable?,
-    val scale: Float
+    val scale: Float,
+    // The mask keeps what it covers instead of cutting it out (PackPlates).
+    val maskKeeps: Boolean = false,
+    // The pack's typical icon width (IconPackRepository.artBox): plated
+    // icons get the scale the pack's art gets. Null sizes each on its own.
+    val artBox: Float? = null
 )
