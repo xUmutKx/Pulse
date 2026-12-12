@@ -49,7 +49,8 @@ import com.umutk.pulse.tr
 object EdgePanel {
     private const val PREFS = "edge_panel"
     private fun p(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    fun on(c: Context) = p(c).getBoolean("on", false)
+    // off for good: Panels is the edge panel now, so this older one never draws its handle
+    @Suppress("UNUSED_PARAMETER") fun on(c: Context) = false
     fun right(c: Context) = p(c).getBoolean("right", true)
     fun apps(c: Context): List<String> = p(c).getString("apps", null)?.split('\n')?.filter { it.isNotBlank() } ?: emptyList()
     fun setApps(c: Context, l: List<String>) = p(c).edit().putString("apps", l.joinToString("\n")).apply()

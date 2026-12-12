@@ -83,6 +83,8 @@
     <color name="textInputStroke">#4D808080</color>
     <!-- The app icons' background, the logo's warm paper. -->
     <color name="launcherIconBackground">#F4F0E9</color>
+    <!-- Behind the launcher-action icons (widget sheet, shortcuts): AMOLED black, so the list shows no white tiles -->
+    <color name="actionIconBackground">#000000</color>
     <!-- First run: the page (the wallpaper shows only in the preview), its
          text, the progress segments' track, and the summaries. -->
     <color name="onboardingBackground">#0E1014</color>

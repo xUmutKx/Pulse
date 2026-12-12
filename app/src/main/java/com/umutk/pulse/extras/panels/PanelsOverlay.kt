@@ -116,7 +116,8 @@ fun panelStyle(c: Context): PStyle {
             PStyle(Color(cfg.bgColor).copy(alpha = if (cfg.blur > 0) a(cfg.bgAlpha) else cfg.bgAlpha), text, text.copy(alpha = .65f), accent, cfg.corner.dp, edge, cfg.blur > 0, text.copy(alpha = .08f))
         }
         // black: pure #000, AMOLED
-        else -> PStyle(Color.Black, Color.White, Color.White.copy(alpha = .6f), accent, cfg.corner.dp, edge, false, Color.White.copy(alpha = .08f))
+        // the accent is white here unless another colour was picked, so nothing blue shows on the AMOLED black
+        else -> PStyle(Color.Black, Color.White, Color.White.copy(alpha = .6f), if (cfg.accentColor == 0xFF4CC2FF.toInt()) Color.White else accent, cfg.corner.dp, edge, false, Color.White.copy(alpha = .08f))
     }
 }
 

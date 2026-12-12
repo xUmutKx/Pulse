@@ -5,7 +5,7 @@
      icon shape, glass and shadow as any other does. -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt">
-    <background android:drawable="@color/launcherIconBackground" />
+    <background android:drawable="@color/actionIconBackground" />
     <foreground>
         <aapt:attr name="android:drawable">
             <vector
