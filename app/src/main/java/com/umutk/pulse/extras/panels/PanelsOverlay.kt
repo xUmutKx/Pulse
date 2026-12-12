@@ -74,6 +74,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.TextStyle
@@ -161,7 +162,7 @@ internal fun PanelsUi(c: Context, side: String, closing: MutableState<Boolean>, 
         // dragged back toward its edge (on the bars, outside it, or anywhere when it has one page), the panel follows and closes when let go past a third
         .then(if (side == "bottom") Modifier else Modifier.pointerInput(side) {
             val out = if (side == "left") -1f else 1f
-            androidx.compose.foundation.gestures.detectHorizontalDragGestures(
+            detectHorizontalDragGestures(
                 onDragEnd = { dragScope.launch { if (show.value < .7f) close() else show.animateTo(1f) } },
                 onDragCancel = { dragScope.launch { show.animateTo(1f) } },
             ) { ch, d -> ch.consume(); dragScope.launch { show.snapTo((show.value - d * out / wPx).coerceIn(0f, 1f)) } }
