@@ -3359,27 +3359,36 @@ fun CircleToSearchScreen(
                                     showMenu = false
                                 }
                             )
-                            androidx.compose.material3.DropdownMenuItem(
-                                text = { Text(stringResource(R.string.cts_menu_copy_url)) },
-                                leadingIcon = {
-                                    Icon(Icons.Default.ContentCopy, contentDescription = null)
-                                },
-                                onClick = {
-                                    // Tabs are direct-upload now — copy the tab's LIVE
-                                    // url (the stored target is just an internal marker).
-                                    val currentUrl = webViews[selectedEngine]?.url ?: searchUrl
-                                    if (currentUrl != null) {
-                                        val clipboard =
-                                            context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                                        val clip = android.content.ClipData.newPlainText(
-                                            "Search URL",
-                                            currentUrl
-                                        )
-                                        clipboard.setPrimaryClip(clip)
-                                    }
-                                    showMenu = false
+                            // Copy: a tap copies the page's link; held, it opens the other copies (the searched words, title and link, the link as Markdown)
+                            var copyMore by remember { mutableStateOf(false) }
+                            fun clipOf(label: String, t: String) { (context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText(label, t)) }
+                            val liveUrl = webViews[selectedEngine]?.url ?: searchUrl
+                            val liveTitle = webViews[selectedEngine]?.title.orEmpty()
+                            @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+                            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).combinedClickable(
+                                onClick = { liveUrl?.let { clipOf("Search URL", it) }; showMenu = false },
+                                onLongClick = { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); copyMore = !copyMore },
+                            ).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.ContentCopy, contentDescription = null)
+                                Spacer(Modifier.width(12.dp))
+                                Text(stringResource(R.string.cts_menu_copy_url), modifier = Modifier.weight(1f))
+                                CIc(if (copyMore) "up" else "down", Color.White.copy(alpha = .6f), 16.dp)
+                            }
+                            if (copyMore) {
+                                val extra = listOfNotNull(
+                                    webSearchQuery?.let { com.umutk.pulse.tr("Searched words", "Aranan kelimeler") to it },
+                                    liveUrl?.let { u -> com.umutk.pulse.tr("Title and link", "Başlık ve bağlantı") to (if (liveTitle.isNotBlank()) "$liveTitle\n$u" else u) },
+                                    liveUrl?.let { u -> com.umutk.pulse.tr("Link as Markdown", "Markdown bağlantı") to "[${liveTitle.ifBlank { u }}]($u)" },
+                                    liveTitle.takeIf { it.isNotBlank() }?.let { com.umutk.pulse.tr("Page title", "Sayfa başlığı") to it },
+                                )
+                                extra.forEach { (name, text) ->
+                                    androidx.compose.material3.DropdownMenuItem(
+                                        text = { Text(name) },
+                                        leadingIcon = { Spacer(Modifier.width(24.dp)) },
+                                        onClick = { clipOf(name, text); copyMore = false; showMenu = false },
+                                    )
                                 }
-                            )
+                            }
                             androidx.compose.material3.DropdownMenuItem(
                                 text = { Text(if (gridMode) com.umutk.pulse.tr("One result", "Tek sonuç") else com.umutk.pulse.tr("Four results", "Dört sonuç")) },
                                 leadingIcon = { Icon(Icons.Default.GridView, contentDescription = null) },

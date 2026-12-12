@@ -130,10 +130,11 @@ internal fun rememberWebAiAnswer(src: String, prompt: String, retry: Int): CtsAn
         }
         repeat(150) { n ->
             delay(if (n == 0) 2500 else 1000)
-            val got = suspendCancellableCoroutine<String> { cont ->
+            // a page that was let go (the source changed) never answers its script: the wait ends after 3 s instead of hanging
+            val got = kotlinx.coroutines.withTimeoutOrNull(3000) { suspendCancellableCoroutine<String> { cont ->
                 runCatching { w.evaluateJavascript(js) { raw -> if (cont.isActive) cont.resumeWith(Result.success(runCatching { org.json.JSONArray("[" + raw + "]").getString(0) }.getOrDefault(""))) } }
                     .onFailure { if (cont.isActive) cont.resumeWith(Result.success("")) }
-            }
+            } } ?: ""
             val o = runCatching { org.json.JSONObject(got) }.getOrNull()
             when (o?.optString("s")) {
                 "login" -> { giveUp(); return@LaunchedEffect }
@@ -143,7 +144,8 @@ internal fun rememberWebAiAnswer(src: String, prompt: String, retry: Int): CtsAn
                     if (same >= 3) { done = true; runCatching { w.stopLoading(); w.onPause() }; return@LaunchedEffect }
                 }
             }
-            if (n >= 45 && !seenAny) { giveUp(); return@LaunchedEffect }
+            // a slow site: after 15 s with no word of an answer the next source is asked
+            if (n >= 15 && !seenAny) { giveUp(); return@LaunchedEffect }
         }
         failed = text.isEmpty()
         done = true
