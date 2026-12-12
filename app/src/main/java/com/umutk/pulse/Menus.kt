@@ -134,7 +134,11 @@ fun rememberMenus(go: (String) -> Unit): MenuHost {
             MenuEntry("System font", icon = Icons.Outlined.FormatSize, key = "details") { openTool("fonts") },
         )),
         *(ToolPlace.menuEntries(ctx, { go(it) }, { openTool(it) }).takeIf { it.isNotEmpty() }?.let { listOf(MenuTop("Tools", it)) } ?: emptyList()).toTypedArray(),
-        // no Apps group here any more (Maps, Camera, Extra apps): the owner asked for it to go; Extra apps opens from the left menu
+        // the Apps group without Maps, Camera and Terminal (the owner asked for those three to go): the tools placed under Extra apps, then Extra apps itself
+        MenuTop(EXTRA_APPS, listOf(
+            *ToolPlace.extraEntries(ctx, { go(it) }, { openTool(it) }).toTypedArray(),
+            MenuEntry(tr("Extra apps", "Ekstra uygulamalar"), icon = Icons.Outlined.Apps, key = "extraStore") { openTool("extrastore") },
+        )),
     )
     return MenuHost(tops) {
         if (run) RunTaskDialog { run = false }

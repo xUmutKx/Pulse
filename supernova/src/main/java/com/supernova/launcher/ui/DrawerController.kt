@@ -2917,7 +2917,8 @@ class DrawerController(
         return (metrics.widthPixels - barInsets.left - barInsets.right - sides).coerceAtLeast(1)
     }
 
-    private fun sidePaddingPx(): Int = context.dp(viewModel.state.value.prefs.drawerPaddingH + 24)
+    // Pulse: a turned phone keeps only a little of the side padding, so the grid uses the width instead of leaving wide empty edges
+    private fun sidePaddingPx(): Int = viewModel.state.value.prefs.drawerPaddingH.let { if (isLandscape()) context.dp(it / 3 + 8) else context.dp(it + 24) }
 
     // Columns for the current window. A count the user set is a PORTRAIT
     // count: honouring it literally in landscape stretches four columns over

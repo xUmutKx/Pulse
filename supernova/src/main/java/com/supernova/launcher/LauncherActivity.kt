@@ -2425,7 +2425,8 @@ class LauncherActivity :
                     alpha = .85f
                     setOnClickListener { launchApp(app, it) }
                 }
-                slot.addView(icon, FrameLayout.LayoutParams(drawnDockIconBox, drawnDockIconBox, android.view.Gravity.CENTER))
+                // fitted inside the slot (FIT_CENTER over its height) so a short row never cuts the icon
+                slot.addView(icon, FrameLayout.LayoutParams(minOf(drawnDockIconBox, dockSlotWidthPx.coerceAtLeast(1)), ViewGroup.LayoutParams.MATCH_PARENT, android.view.Gravity.CENTER))
                 if (slotIndex == firstRecent && slotIndex > 0) {
                     // the divider between the dock's own icons and the suggestions
                     val bar = View(this).apply { setBackgroundColor(0x66FFFFFF); alpha = .6f }
@@ -2452,7 +2453,8 @@ class LauncherActivity :
                     scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
                     alpha = .9f
                     setOnClickListener { launchApp(app, it) }
-                }, FrameLayout.LayoutParams(drawnDockIconBox, drawnDockIconBox, android.view.Gravity.CENTER))
+                // the slot's own height (not a square of the icon box): a turned phone's dock row is short, and a fixed square was cut at the top and bottom
+                }, FrameLayout.LayoutParams(minOf(drawnDockIconBox, dockSlotWidthPx.coerceAtLeast(1)), ViewGroup.LayoutParams.MATCH_PARENT, android.view.Gravity.CENTER))
                 binding.dockBar.addView(slot, android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
             }
         }
