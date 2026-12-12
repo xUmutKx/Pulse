@@ -155,7 +155,17 @@ internal fun PanelsUi(c: Context, side: String, closing: MutableState<Boolean>, 
     val conf = LocalConfiguration.current
     val screenH = conf.screenHeightDp.dp
     val pv = show.value
+    val dragScope = rememberCoroutineScope()
+    val wPx = with(androidx.compose.ui.platform.LocalDensity.current) { PanelsCfg.panelWidth.coerceAtLeast(80).dp.toPx() }
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = PanelsCfg.dim.coerceIn(0f, .9f) * pv))
+        // dragged back toward its edge (on the bars, outside it, or anywhere when it has one page), the panel follows and closes when let go past a third
+        .then(if (side == "bottom") Modifier else Modifier.pointerInput(side) {
+            val out = if (side == "left") -1f else 1f
+            androidx.compose.foundation.gestures.detectHorizontalDragGestures(
+                onDragEnd = { dragScope.launch { if (show.value < .7f) close() else show.animateTo(1f) } },
+                onDragCancel = { dragScope.launch { show.animateTo(1f) } },
+            ) { ch, d -> ch.consume(); dragScope.launch { show.snapTo((show.value - d * out / wPx).coerceIn(0f, 1f)) } }
+        })
         .clickable(remember { MutableInteractionSource() }, null) { close() }) {
         if (panels.isEmpty()) return@Box
         val start = if (PanelsCfg.rememberLast) PanelsCfg.lastPanel.coerceIn(0, panels.lastIndex) else 0
@@ -185,7 +195,7 @@ internal fun PanelsUi(c: Context, side: String, closing: MutableState<Boolean>, 
             Column(Modifier.fillMaxSize()) {
                 if (PanelsCfg.showName) Text(panels.getOrNull(pager.currentPage)?.name.orEmpty(), color = st.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.fillMaxWidth().padding(top = 14.dp, start = 16.dp, end = 16.dp), textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), beyondViewportPageCount = 1) { i ->
+                HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), beyondViewportPageCount = 1, userScrollEnabled = panels.size > 1) { i ->
                     Box(Modifier.fillMaxSize().padding(horizontal = if (fit <= 1) 4.dp else 10.dp, vertical = 10.dp)) {
                         androidx.compose.runtime.CompositionLocalProvider(LocalPanelFit provides fit) { PanelPage(c, panels[i], st, close) }
                     }
