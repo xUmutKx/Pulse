@@ -11,3 +11,8 @@ target_include_directories(pulseflow PRIVATE layers)
 target_compile_options(pulseflow PRIVATE -fopenmp -fno-rtti -fno-exceptions -O2 -fvisibility=hidden)
 target_link_libraries(pulseflow ncnn log -static-libstdc++)
 target_link_options(pulseflow PRIVATE -Wl,--gc-sections -Wl,-z,max-page-size=16384 -s)
+# ncnn's exported config asks for -lpthread, which the NDK no longer ships (pthreads are in libc): an empty stand-in archive satisfies it
+set(PTHREAD_STUB ${CMAKE_BINARY_DIR}/stub)
+file(MAKE_DIRECTORY ${PTHREAD_STUB})
+execute_process(COMMAND ${CMAKE_AR} rc ${PTHREAD_STUB}/libpthread.a)
+target_link_directories(pulseflow PRIVATE ${PTHREAD_STUB})
