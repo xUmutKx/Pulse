@@ -95,6 +95,19 @@ object ArtCanvas {
         version.intValue++
     }
 
+    /**
+     * A sign-in that Spotify turned down: the saved sp_dc and its tokens go, and so do Spotify's cookies in the app's web jar. Without this the
+     * dead cookie stayed in the jar (spotifyToken() writes it back on every fetch), the sign-in screen took it again the moment it opened and
+     * closed at once, and the sign-in buttons seemed to do nothing.
+     */
+    fun forgetBadSignIn(c: Context) {
+        clientTok = null
+        sp(c).edit().remove("sp_dc").remove("tok").remove("tok_at").remove("ctok").apply()
+        val clear = Runnable { clearSpotifyWeb() }
+        if (Looper.myLooper() == Looper.getMainLooper()) clear.run() else Handler(Looper.getMainLooper()).post(clear)
+        version.intValue++
+    }
+
     private val SPOTIFY_SITES = listOf("https://open.spotify.com", "https://accounts.spotify.com", "https://www.spotify.com", "https://spotify.com",
         "https://challenge.spotify.com", "https://login.spotify.com", "https://login5.spotify.com")
 
@@ -593,17 +606,26 @@ fun SpotifyLoginDialog(onDone: (String?) -> Unit) {
         val t = cm.primaryClip?.getItemAt(0)?.text?.toString().orEmpty().trim()
         Regex("""sp_dc=([^;\s]+)""").find(t)?.groupValues?.get(1) ?: t.takeIf { it.length in 80..400 && !it.contains(' ') && !it.contains('/') }
     }.getOrNull()
-    // a cookie found: tried against Spotify first; only a working one closes the window
-    fun tryCookie(v0: String) {
+    // a cookie that Spotify turned down: never taken again while this window is open (it was taken from the jar over and over)
+    var rejected by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    // a cookie found: tried against Spotify first; only a working one closes the window. [quiet]: a check made by itself on opening,
+    // whose failure clears the dead session without a red message (the person has not done anything yet)
+    fun tryCookie(v0: String, quiet: Boolean = false) {
         val v = v0.trim().removePrefix("sp_dc=").trim()
-        if (v.isEmpty() || state == "checking") return
+        if (v.isEmpty() || state == "checking" || v == rejected) return
         state = "checking"
         scope.launch {
             val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 ArtCanvas.setSpDc(ctx, v)
                 runCatching { ArtCanvas.spotifyToken(ctx) }.getOrNull() != null
             }
-            if (ok) { state = ""; onDone(v) } else { state = "fail"; typed = v; page = "menu" }
+            if (ok) { state = ""; onDone(v) }
+            else {
+                rejected = v
+                // the dead cookie leaves the jar and the settings, so the sign-in page opens on a clean sign-in, not on the old session
+                ArtCanvas.forgetBadSignIn(ctx)
+                state = if (quiet) "" else "fail"; if (!quiet) typed = v; page = "menu"
+            }
         }
     }
     fun cookieNow(): String? {
@@ -618,15 +640,22 @@ fun SpotifyLoginDialog(onDone: (String?) -> Unit) {
     }
     // a Spotify session the app already holds (signed in in Pulse's browser or on the sign-in screen): taken as it is, no second sign-in
     val start = androidx.compose.runtime.remember { ArtCanvas.spDc(ctx) }
-    fun takeSession(): Boolean {
-        val v = cookieNow() ?: ArtCanvas.spDc(ctx).takeIf { it.isNotBlank() && it != start } ?: return false
-        ArtCanvas.setSpDc(ctx, v); state = ""; onDone(v); return true
+    fun takeSession(quiet: Boolean = false): Boolean {
+        val v = (cookieNow() ?: ArtCanvas.spDc(ctx).takeIf { it.isNotBlank() && it != start })?.takeIf { it != rejected } ?: return false
+        // checked against Spotify like any other cookie: a session that only looks signed in closed the window and the sign-in came back
+        tryCookie(v, quiet = quiet); return true
     }
-    LaunchedEffect(Unit) { takeSession() }
+    LaunchedEffect(Unit) { takeSession(quiet = true) }
     // back from the sign-in screen or the browser: the session (or a copied cookie) is taken at once
     val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     androidx.compose.runtime.DisposableEffect(owner) {
-        val o = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME && page == "menu" && state != "checking" && !takeSession()) fromClip()?.let { typed = it; tryCookie(it) } }
+        // the first resume comes as the window opens (the check on opening covers it); later ones are the way back from the sign-in screen
+        var first = true
+        val o = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e != androidx.lifecycle.Lifecycle.Event.ON_RESUME) return@LifecycleEventObserver
+            if (first) { first = false; return@LifecycleEventObserver }
+            if (page == "menu" && state != "checking" && !takeSession()) fromClip()?.takeIf { it != rejected }?.let { typed = it; tryCookie(it) }
+        }
         owner.lifecycle.addObserver(o); onDispose { owner.lifecycle.removeObserver(o) }
     }
     androidx.activity.compose.BackHandler(enabled = page != "menu") { page = "menu" }
