@@ -2908,14 +2908,16 @@ private fun ClipPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
                     }
                 }
             }
-            items(shown.filter { it.image == null }, key = { it.id }) { it2 ->
+            // the copied texts under the pictures, two side by side by default (the column count of the clipboard's settings); one column keeps the roomy rows
+            val cols = KeyboardPrefs.clipCols.coerceIn(1, 3)
+            val textRow: @Composable (ClipItem, Modifier) -> Unit = { it2, cellMod ->
                 // roomy rows; a swipe to the right deletes the item, a swipe to the left makes a shortcut of it
                 var dx by remember(it2.id) { mutableFloatStateOf(0f) }
                 // a pinned item asks a second slide before it goes (the first one marks it red for three seconds)
                 var armed by remember(it2.id) { mutableStateOf(false) }
                 LaunchedEffect(armed) { if (armed) { kotlinx.coroutines.delay(3000); armed = false } }
                 val threshold = with(LocalDensity.current) { 90.dp.toPx() }
-                Box(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp)) {
+                Box(cellMod.padding(horizontal = if (cols > 1) 3.dp else 6.dp, vertical = 4.dp)) {
                     // what the swipe will do shows behind the row
                     if (dx > 8f) Box(Modifier.matchParentSize().clip(RoundedCornerShape(14.dp)).background(Color(0xFFD32F2F)), contentAlignment = Alignment.CenterStart) { Icon(kbIcon(th, "Close"), null, tint = Color.White, modifier = Modifier.padding(start = 16.dp).size(22.dp)) }
                     if (dx < -8f) Box(Modifier.matchParentSize().clip(RoundedCornerShape(14.dp)).background(th.accent), contentAlignment = Alignment.CenterEnd) { Icon(kbIcon(th, "TouchApp"), null, tint = Color.White, modifier = Modifier.padding(end = 16.dp).size(22.dp)) }
@@ -2940,9 +2942,12 @@ private fun ClipPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
                             if (it2.image != null) ClipThumb(it2.image) else Text(it2.text.take(240), color = th.text, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text(clipStamp(it2.time), color = th.sub, fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(top = 3.dp))
                         }
-                        Text(ago(now - it2.time), color = th.sub, fontSize = 11.sp, modifier = Modifier.padding(start = 8.dp))
+                        if (cols == 1) Text(ago(now - it2.time), color = th.sub, fontSize = 11.sp, modifier = Modifier.padding(start = 8.dp))
                     }
                 }
+            }
+            items(shown.filter { it.image == null }.chunked(cols), key = { r -> r.first().id }) { r ->
+                Row(Modifier.fillMaxWidth().padding(horizontal = if (cols > 1) 3.dp else 0.dp)) { r.forEach { textRow(it, Modifier.weight(1f)) }; repeat(cols - r.size) { Spacer(Modifier.weight(1f)) } }
             }
         }
         if (searching) KeysPanel(th, st, act, keyH)

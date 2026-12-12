@@ -652,11 +652,19 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         val acc = HashMap<String, Long>()
         dirs.forEach { d -> ExDirSizes.cached(d)?.let { acc[d.path] = it } }
         value = acc.toMap()
+        // the sizes are handed to the list a few at a time (each hand-over sorted and drew the whole folder again, which made a folder of many folders stutter)
+        var last = android.os.SystemClock.uptimeMillis()
         for (d in dirs) {
             if (d.path in acc) continue
             acc[d.path] = withContext(Dispatchers.IO) { ExDirSizes.measure(d) }
-            value = acc.toMap()
+            val now = android.os.SystemClock.uptimeMillis()
+            if (now - last > 250) { value = acc.toMap(); last = now }
         }
+        value = acc.toMap()
+    }
+    // how many items each folder here holds, counted off the main thread (each row counted its folder while drawing, which stalled the scroll)
+    val dirCounts by produceState(emptyMap<String, Int>(), here, refresh, viaRoot) {
+        value = withContext(Dispatchers.IO) { (viaRoot ?: dir.listFiles()?.toList()).orEmpty().filter { it.isDirectory && !it.path.startsWith("/data") }.associate { it.path to (it.list()?.size ?: 0) } }
     }
     // the folder is read and sorted off the main thread, once, with each file's kind kept (no stat while sorting or filtering): a folder of thousands of pictures opens without a freeze
     val prevHere = remember { arrayOf<String?>(null) }
@@ -1732,7 +1740,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                             // outside the standalone app — now the embedded Files tab gets it too
                             // a folder listed through root: the date (its size and its count are not read, so they are left out)
                             f is RootFile && f.isDirectory && (showSizes || detailNow) -> exInfoParts(true, 0, null, f.lastModified(), false, all = detailNow)
-                            f.isDirectory && (showSizes || detailNow) && !f.path.startsWith("/data") -> exInfoParts(true, f.list()?.size ?: 0, dirSizes[f.path], f.lastModified(), countNow || detailNow, all = detailNow)
+                            f.isDirectory && (showSizes || detailNow) && !f.path.startsWith("/data") -> exInfoParts(true, dirCounts[f.path] ?: 0, dirSizes[f.path], f.lastModified(), (countNow || detailNow) && f.path in dirCounts, all = detailNow)
                             else -> ""
                         }
                         if (sub.isNotEmpty()) Text(sub, color = T.sub, fontSize = (11 * ts).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
