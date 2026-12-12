@@ -361,7 +361,8 @@ private val WHATS_NEW = listOf(
     "settings" to tr("App info: Supernova opens Pulse's own, redesigned app info page.", "Uygulama bilgisi: Supernova artık Pulse'un yenilenen uygulama bilgisi sayfasını açıyor."),
     "edit" to tr("Keyboard: suggestions are instant in browsers again, Tidy text fixes caps and spaces, clipboard shows texts in two columns.", "Klavye: tarayıcıda öneriler yine anında geliyor, Metni düzelt büyük harf ve boşlukları düzeltiyor, panoda metinler iki sütun."),
     "globe" to tr("Maps: public transport directions, follows you on open, AMOLED look.", "Haritalar: toplu taşıma yol tarifi, açılınca konumunu takip ediyor, AMOLED görünüm."),
-    "folder" to tr("Files: smoother big folders; Supernova: tap to fill drawer folders.", "Dosyalar: büyük klasörler daha akıcı; Supernova: çekmece klasörüne dokunarak uygulama seç."),
+    "music" to tr("Music: search results stay put, a tapped song shows it is opening, mixes of similar artists.", "Müzik: arama sonuçları sabit kalıyor, basılan şarkı açılırken gösteriliyor, benzer sanatçı karışıkları."),
+    "folder" to tr("Files: smoother big folders; Supernova: tap to fill drawer folders, Pulse widgets in the widget sheet.", "Dosyalar: büyük klasörler daha akıcı; Supernova: çekmece klasörüne dokunarak uygulama seç, widget listesinde Pulse widget'ları."),
     "rotate" to tr("Circle to Search keeps the rotation; island lyrics with outline; Bookmarks as its own app; Punk Store opens Play links.", "Circle to Search dönüşü koruyor; adada çerçeveli şarkı sözü; Yer imleri ayrı uygulama; Punk Store Play linklerini açıyor."),
 )/** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
