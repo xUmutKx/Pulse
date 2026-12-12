@@ -34,8 +34,8 @@ val PAL_2006 = Pal(Color(0xFF4C5844), Color(0xFF3E4637), Color(0xFF5A6A50), Colo
 
 /** Microsoft Store on Windows 11, dark: Mica base, layered cards, the accent blue on the Get buttons, rounded 8 px corners. */
 // the cards, rows and boxes are acrylic: half see-through over the blurred wallpaper, as Windows 11 draws them (they were flat grey slabs)
-val PAL_WIN11 = Pal(Color(0xFF202020), Color(0xFF2B2B2B), Color(0xFF353535), Color(0x9E2D2D2D), Color(0xFF60CDFF), Color(0xFFFFFFFF), Color(0xFFC5C5C5),
-    Color(0xFF1A86D9), Color(0xFF005FB8), Color(0xFF1C1C1C), Color(0xFF1C1C1C), Color(0x8C2B2B2B), Color(0xFF4CC2FF), Color(0xFF99EBFF),
+val PAL_WIN11 = Pal(Color(0xFF202020), Color(0xB32B2B2B), Color(0xBF353535), Color(0x9E2D2D2D), Color(0xFF60CDFF), Color(0xFFFFFFFF), Color(0xFFC5C5C5),
+    Color(0xFF1A86D9), Color(0xFF005FB8), Color(0xB31C1C1C), Color(0xB31C1C1C), Color(0x8C2B2B2B), Color(0xFF4CC2FF), Color(0xFF99EBFF),
     listOf(Color(0xFF0F2B46), Color(0xFF1F4E79), Color(0xFF4CC2FF)), 8,
     pGrad = listOf(Color(0x9E2B2B2B), Color(0x8C2B2B2B)), edgeHi = Color(0x33FFFFFF), edgeLo = Color(0x22000000),
     detailBg = Color(0x991C1C1C), box = Color(0x9E2B2B2B), buy = listOf(Color(0xB32D2D2D), Color(0xB32D2D2D)), wish = Color(0xB31F3A4F), mica = true)

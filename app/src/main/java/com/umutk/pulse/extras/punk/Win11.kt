@@ -126,7 +126,7 @@ private fun RailItem(t: Tab, sel: Boolean, badge: Int, onClick: () -> Unit) {
 @Composable
 fun Win11TopBar(s: Store, onNav: (String) -> Unit) {
     Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 4.dp, end = 12.dp, top = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF2C2C2C))
+        Row(Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(8.dp)).background(Color(0x9E2C2C2C))
             .border(1.dp, Brush.verticalGradient(listOf(Color(0xFF3A3A3A), Color(0xFF2A2A2A))), RoundedCornerShape(8.dp))
             .drawBehind { drawRect(Color(0xFF8A8A8A), Offset(0f, size.height - 1.dp.toPx()), androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx())) }
             .clickable { onNav("search") }.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
