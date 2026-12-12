@@ -392,6 +392,7 @@ private fun builtinRows(): List<BuiltinRow> {
         BuiltinRow(tr("Calendar", "Takvim"), tr("Events and reminders", "Etkinlikler ve hatırlatıcılar"), "calendar", "app:CalendarLauncher", cls = "com.umutk.pulse.CalendarActivity") { launchExtra(ctx, "com.umutk.pulse.CalendarActivity") },
         BuiltinRow(tr("Contacts", "Kişiler"), tr("Contacts and groups", "Kişiler ve gruplar"), "users", "app:ContactsLauncher", cls = "com.umutk.pulse.ContactsActivity") { launchExtra(ctx, "com.umutk.pulse.ContactsActivity") },
         BuiltinRow("ArtCraft", tr("Drawing", "Çizim"), "menu", "app:ArtCraftLauncher", cls = "com.umutk.pulse.ArtCraftActivity") { launchExtra(ctx, "com.umutk.pulse.ArtCraftActivity") },
+        BuiltinRow("Punk Store", tr("F-Droid, Google Play and Steam in one store", "F-Droid, Google Play ve Steam tek mağazada"), "extraStore", "app:PunkLauncher", cls = "com.umutk.pulse.extras.punk.PunkActivity") { launchExtra(ctx, "com.umutk.pulse.extras.punk.PunkActivity") },
         BuiltinRow("Studio", tr("PhotoCraft, FilmCraft and SoundCraft together", "PhotoCraft, FilmCraft ve SoundCraft bir arada"), "video", "app:StudioLauncher", cls = "com.umutk.pulse.ExtraToolActivity", route = "studio") { launchExtra(ctx, "com.umutk.pulse.ExtraToolActivity", "studio") },
         BuiltinRow(tr("Browser", "Tarayıcı"), tr("Dark mode and ad blocking, the phone's own WebView", "Dark mode ve reklam engelleme, telefonun kendi WebView'ı"), "globe", "app:BrowserLauncher", cls = "com.umutk.pulse.ExtraToolActivity", route = "browser") { launchExtra(ctx, "com.umutk.pulse.ExtraToolActivity", "browser") },
         BuiltinRow(tr("Office (own app)", "Office (ayrı uygulama)"), tr("Its own launcher icon: Word, Excel, PowerPoint, PDF and PDF tools", "Kendi başlatıcı simgesi: Word, Excel, PowerPoint, PDF ve PDF araçları"), "document", "app:OfficeLauncher", cls = "com.umutk.pulse.ExtraToolActivity", route = "office") { launchExtra(ctx, "com.umutk.pulse.ExtraToolActivity", "office") },
@@ -426,6 +427,7 @@ private fun builtinRows(): List<BuiltinRow> {
         BuiltinRow(tr("APK installer", "APK yükleyici"), tr("Installs an APK with its own window", "Bir APK'yı kendi penceresiyle kurar"), "download", "tool:installer", route = "installer") { launchExtra(ctx, "com.umutk.pulse.ExtraToolActivity", "installer") },
         BuiltinRow("Good Lock", tr("Samsung's modules: installed versions and updates", "Samsung'un modülleri: kurulu sürümler ve güncellemeler"), "settings", "tool:goodlock", route = "goodlock") { launchExtra(ctx, "com.umutk.pulse.ExtraToolActivity", "goodlock") },
     ).filter { it.place != "app:ArtCraftLauncher" || (com.umutk.pulse.BuildConfig.APK_INSTALL && !com.umutk.pulse.BuildConfig.SAFE) }
+        .filter { it.place != "app:PunkLauncher" || (com.umutk.pulse.BuildConfig.APK_INSTALL && !com.umutk.pulse.BuildConfig.SAFE && android.os.Build.VERSION.SDK_INT >= 26) }
 }
 
 /** The extra apps as rows of the icon page (Extra apps > ⚙). */

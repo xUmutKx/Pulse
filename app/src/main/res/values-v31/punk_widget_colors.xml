@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="punk_wm_surface">@android:color/system_neutral2_100</color>
+    <color name="punk_wm_text">@android:color/system_neutral1_900</color>
+    <color name="punk_wm_sub">@android:color/system_neutral2_700</color>
+    <color name="punk_wm_accent">@android:color/system_accent1_600</color>
+</resources>

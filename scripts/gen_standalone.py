@@ -18,7 +18,7 @@ SRC = {"files": J + "features/Explorer*.kt," + J + "files," + J + "FilesActivity
        "launcher": J + "extras/launcher", "core": J + "*.kt"}
 NAMES = {"ytx": "YTXTube", "ebook": "Pulse Books", "extrastore": "Pulse Store", "notifhist": "Pulse Notification history", "screenrec": "Pulse Screen recorder",
          "whitenoise": "Pulse White Noise", "ai": "Pulse AI", "launcher": "Pulse Launcher", "core": "Pulse Core"}
-SKIP = {"artcraft"}
+SKIP = {"artcraft", "punk"}  # another project's apps (they install APKs): only inside Pulse itself
 # the launcher entries got shorter names (Pulse Music ...): the long ones still make the names of the repositories
 OLD_LABEL = {"music": "Music Player", "video": "Video Player", "voice": "Voice Recorder", "screenrec": "Screen recorder", "notifhist": "Notification history"}
 # the name under the icon on the phone: at most 12 characters, so a launcher never cuts it with "..." (Pulse X when it fits, else the app's own word)
@@ -116,10 +116,13 @@ def owner_of(tag, name):
         for i, alias in ALIAS_OF.items():
             if base.endswith(alias): return i
         if base == "ArtCraftLauncher" or base.endswith("ArtCraftLauncher"): return "artcraft"
+        if base.endswith("PunkLauncher"): return "punk"
         if base == "CodeOpenActivity": return "code"
         # any other alias belongs to the app that owns its target (the Messages compose aliases): removed where the target is removed, or the package cannot be installed
         t = ALIAS_TARGET.get(name)
         return owner_of("activity", t) if t else None
+    # Punk Store (extras/punk, tools/port_punkstore.py) lives only in Pulse itself
+    if name.startswith("com.umutk.pulse.extras.punk."): return "punk"
     m = re.match(r"com\.umutk\.pulse\.extras\.([a-z0-9]+)\.", name)
     if m and m.group(1) in PKG_OWNER: return PKG_OWNER[m.group(1)]
     if name.startswith("com.umutk.pulse.extras.launcher."): return "launcher"

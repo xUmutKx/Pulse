@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/punk_wr_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:paddingBottom="6dp" android:background="@drawable/punk_widget_bg_steam">
+    <LinearLayout android:id="@+id/punk_wr_head" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical"
+        android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="7dp" android:paddingBottom="7dp" android:layout_marginBottom="4dp" android:background="@drawable/punk_widget_head_steam">
+        <ImageView android:layout_width="18dp" android:layout_height="18dp" android:scaleType="fitCenter" android:src="@drawable/launch_punk" />
+        <TextView android:id="@+id/punk_wr_title" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="7dp"
+            android:text="PUNK STORE" android:textColor="#66C0F4" android:textSize="11sp" android:textStyle="bold" android:letterSpacing="0.12" android:singleLine="true" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical"
+        android:paddingStart="12dp" android:paddingEnd="12dp">
+        <ImageView android:id="@+id/punk_wr_i1" android:layout_width="28dp" android:layout_height="28dp" android:padding="2dp" android:background="@drawable/punk_widget_tile_steam" android:scaleType="centerCrop" android:visibility="gone" />
+        <TextView android:id="@+id/punk_wr_n1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="9dp" android:text="" android:textColor="#FFFFFF" android:textSize="13sp" android:singleLine="true" />
+        <TextView android:id="@+id/punk_wr_s1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="" android:textColor="#8F98A0" android:textSize="11sp" android:singleLine="true" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical"
+        android:paddingStart="12dp" android:paddingEnd="12dp">
+        <ImageView android:id="@+id/punk_wr_i2" android:layout_width="28dp" android:layout_height="28dp" android:padding="2dp" android:background="@drawable/punk_widget_tile_steam" android:scaleType="centerCrop" android:visibility="gone" />
+        <TextView android:id="@+id/punk_wr_n2" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="9dp" android:text="" android:textColor="#FFFFFF" android:textSize="13sp" android:singleLine="true" />
+        <TextView android:id="@+id/punk_wr_s2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="" android:textColor="#8F98A0" android:textSize="11sp" android:singleLine="true" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical"
+        android:paddingStart="12dp" android:paddingEnd="12dp">
+        <ImageView android:id="@+id/punk_wr_i3" android:layout_width="28dp" android:layout_height="28dp" android:padding="2dp" android:background="@drawable/punk_widget_tile_steam" android:scaleType="centerCrop" android:visibility="gone" />
+        <TextView android:id="@+id/punk_wr_n3" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="9dp" android:text="" android:textColor="#FFFFFF" android:textSize="13sp" android:singleLine="true" />
+        <TextView android:id="@+id/punk_wr_s3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="" android:textColor="#8F98A0" android:textSize="11sp" android:singleLine="true" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical"
+        android:paddingStart="12dp" android:paddingEnd="12dp">
+        <ImageView android:id="@+id/punk_wr_i4" android:layout_width="28dp" android:layout_height="28dp" android:padding="2dp" android:background="@drawable/punk_widget_tile_steam" android:scaleType="centerCrop" android:visibility="gone" />
+        <TextView android:id="@+id/punk_wr_n4" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="9dp" android:text="" android:textColor="#FFFFFF" android:textSize="13sp" android:singleLine="true" />
+        <TextView android:id="@+id/punk_wr_s4" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="" android:textColor="#8F98A0" android:textSize="11sp" android:singleLine="true" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical"
+        android:paddingStart="12dp" android:paddingEnd="12dp">
+        <ImageView android:id="@+id/punk_wr_i5" android:layout_width="28dp" android:layout_height="28dp" android:padding="2dp" android:background="@drawable/punk_widget_tile_steam" android:scaleType="centerCrop" android:visibility="gone" />
+        <TextView android:id="@+id/punk_wr_n5" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="9dp" android:text="" android:textColor="#FFFFFF" android:textSize="13sp" android:singleLine="true" />
+        <TextView android:id="@+id/punk_wr_s5" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="" android:textColor="#8F98A0" android:textSize="11sp" android:singleLine="true" />
+    </LinearLayout>
+</LinearLayout>

@@ -1,0 +1,21 @@
+{
+  "name": "Punk Store (F-Droid, Google Play and Steam store)",
+  "repo": "https://github.com/xUmutKx/PunkStore",
+  "license": "GPL-3.0",
+  "kind": "port",
+  "pulse": [
+    "app/src/main/java/com/umutk/pulse/extras/punk/",
+    "app/src/main/assets/punk/",
+    "app/src/main/res/drawable/launch_punk.xml",
+    "tools/port_punkstore.py"
+  ],
+  "base": "1.01",
+  "base_commit": "e5839dd5654073e3f80c01dc01b63db3fd817835",
+  "track": "tags",
+  "notes": [
+    "The owner's own app. Update it by cloning the new version and running python3 -I tools/port_punkstore.py <checkout>: it copies the sources into extras/punk, prefixes every resource with punk_ and applies the patches listed in the script; it stops if a patch no longer matches.",
+    "Pulse runs it in its own :punk process; self-update is off inside Pulse (PunkInfo.EMBEDDED) because Pulse ships the store.",
+    "The launcher icon is Pulse's own AMOLED one (launch_punk.xml: a black squircle, a shopping bag with a Steam-style emblem); the upstream adaptive icon is skipped.",
+    "Hidden on the play and mini builds (they cannot install APKs) and below Android 8."
+  ]
+}

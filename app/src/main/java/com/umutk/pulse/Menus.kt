@@ -21,6 +21,7 @@ import androidx.compose.material.icons.outlined.MovieFilter
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.PlayCircle
+import androidx.compose.material.icons.outlined.ShoppingBag
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.AutoAwesome
@@ -242,8 +243,11 @@ object AppPlace {
         App("CameraLauncher", "Camera", "Kamera", "camera", Icons.Outlined.PhotoCamera) { c, _ -> launchExtra(c, TOOL, "camera") },
         App("MapsLauncher", "Maps", "Haritalar", "location", Icons.Outlined.Map) { c, _ -> launchExtra(c, TOOL, "maps") },
         App("CtsLauncher", "Circle to Search", "Circle to Search", "search", Icons.Outlined.Search) { c, _ -> launchExtra(c, "com.umutk.pulse.extras.cts.CtsActivity") },
+        // Punk Store (extras/punk): F-Droid, Google Play and Steam in one store, its own process and task
+        App("PunkLauncher", "Punk Store", "Punk Store", "extraStore", Icons.Outlined.ShoppingBag) { c, _ -> launchExtra(c, "com.umutk.pulse.extras.punk.PunkActivity") },
     ).filter {
         (it.alias != "ArtCraftLauncher" || (com.umutk.pulse.BuildConfig.APK_INSTALL && !com.umutk.pulse.BuildConfig.SAFE)) &&
+            (it.alias != "PunkLauncher" || (com.umutk.pulse.BuildConfig.APK_INSTALL && !com.umutk.pulse.BuildConfig.SAFE && android.os.Build.VERSION.SDK_INT >= 26)) &&
             it.alias !in setOf("MusicLauncher", "VideoLauncher") && !Standalone.core
     } // Pulse Core lists no extra apps
     private val placed = androidx.compose.runtime.mutableStateMapOf<String, String>()
@@ -251,7 +255,7 @@ object AppPlace {
     // an app that is switched on in Settings > Apps is listed in the top-right Apps menu; the chevron there can move it to the left menu or hide it
     /** Every app from the calculator on only lives in the Extra apps list at first; Settings > Apps puts them in the ⋮ menu. */
     private val quiet = setOf("CalculatorLauncher", "ArtCraftLauncher", "MusicLauncher", "VideoLauncher", "WhiteNoiseLauncher", "VoiceLauncher", "NotesLauncher", "WeatherLauncher",
-        "MessagesLauncher", "ScreenRecLauncher", "KeyboardLauncher", "LocalSendLauncher", "NotifHistLauncher", "BrowserLauncher", "OfficeLauncher", "GameHubLauncher", "HealthLauncher", "YtxLauncher", "CameraLauncher", "MapsLauncher")
+        "MessagesLauncher", "ScreenRecLauncher", "KeyboardLauncher", "LocalSendLauncher", "NotifHistLauncher", "BrowserLauncher", "OfficeLauncher", "GameHubLauncher", "HealthLauncher", "YtxLauncher", "CameraLauncher", "MapsLauncher", "PunkLauncher")
     fun load(c: Context) {
         // Game Hub lives in the Extra apps list (once, for everyone: a place chosen before this stays only in Settings > Apps)
         if (!sp(c).getBoolean("gamehub_extra", false)) { sp(c).edit().putString("GameHubLauncher", "hidden").putBoolean("gamehub_extra", true).apply() }

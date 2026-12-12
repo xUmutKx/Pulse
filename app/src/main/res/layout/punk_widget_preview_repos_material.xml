@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:paddingBottom="6dp" android:background="@drawable/punk_widget_bg_material">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical"
+        android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="7dp" android:paddingBottom="7dp" android:layout_marginBottom="4dp" android:background="@drawable/punk_widget_head_material">
+        <ImageView android:layout_width="18dp" android:layout_height="18dp" android:scaleType="fitCenter" android:src="@drawable/launch_punk" />
+        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="7dp"
+            android:text="PUNK STORE" android:textColor="@color/punk_wm_accent" android:textSize="11sp" android:textStyle="bold" android:letterSpacing="0.12" android:singleLine="true" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical"
+        android:paddingStart="12dp" android:paddingEnd="12dp">
+        <ImageView android:layout_width="28dp" android:layout_height="28dp" android:padding="2dp" android:background="@drawable/punk_widget_tile_material" android:scaleType="centerCrop" android:src="@drawable/launch_punk" />
+        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="9dp" android:text="Punk Store  1.01" android:textColor="@color/punk_wm_text" android:textSize="13sp" android:singleLine="true" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="✓ installed" android:textColor="@color/punk_wm_sub" android:textSize="11sp" android:singleLine="true" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical"
+        android:paddingStart="12dp" android:paddingEnd="12dp">
+        <ImageView android:layout_width="28dp" android:layout_height="28dp" android:padding="2dp" android:background="@drawable/punk_widget_tile_material" android:scaleType="centerCrop" android:src="@drawable/launch_punk" />
+        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="9dp" android:text="Tracker  2.3" android:textColor="@color/punk_wm_text" android:textSize="13sp" android:singleLine="true" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="update" android:textColor="@color/punk_wm_sub" android:textSize="11sp" android:singleLine="true" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical"
+        android:paddingStart="12dp" android:paddingEnd="12dp">
+        <ImageView android:layout_width="28dp" android:layout_height="28dp" android:padding="2dp" android:background="@drawable/punk_widget_tile_material" android:scaleType="centerCrop" android:src="@drawable/launch_punk" />
+        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="9dp" android:text="Notes  0.9" android:textColor="@color/punk_wm_text" android:textSize="13sp" android:singleLine="true" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="not installed" android:textColor="@color/punk_wm_sub" android:textSize="11sp" android:singleLine="true" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical"
+        android:paddingStart="12dp" android:paddingEnd="12dp">
+        <ImageView android:layout_width="28dp" android:layout_height="28dp" android:padding="2dp" android:background="@drawable/punk_widget_tile_material" android:scaleType="centerCrop" android:src="@drawable/launch_punk" android:visibility="gone" />
+        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="9dp" android:text="" android:textColor="@color/punk_wm_text" android:textSize="13sp" android:singleLine="true" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="" android:textColor="@color/punk_wm_sub" android:textSize="11sp" android:singleLine="true" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical"
+        android:paddingStart="12dp" android:paddingEnd="12dp">
+        <ImageView android:layout_width="28dp" android:layout_height="28dp" android:padding="2dp" android:background="@drawable/punk_widget_tile_material" android:scaleType="centerCrop" android:src="@drawable/launch_punk" android:visibility="gone" />
+        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="9dp" android:text="" android:textColor="@color/punk_wm_text" android:textSize="13sp" android:singleLine="true" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="" android:textColor="@color/punk_wm_sub" android:textSize="11sp" android:singleLine="true" />
+    </LinearLayout>
+</LinearLayout>
