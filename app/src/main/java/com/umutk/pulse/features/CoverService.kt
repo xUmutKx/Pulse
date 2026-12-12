@@ -44,7 +44,7 @@ import java.util.Locale
  *  A long press starts a marching-ants selection: the dragged rectangle becomes an open window (a hole) in the cover, and touches there reach the app below.
  *  The cover is built from up to four black bands around the hole (one band when there is none), so the hole is not covered by any window of Pulse;
  *  every band draws its own part of one shared, detached content view (clock, date, battery, text).
- *  Double-tap on the hole's frame closes the hole; double-tap anywhere else closes the cover.
+ *  With a hole, a double-tap anywhere closes the hole (and a long press with no rectangle dragged); without one, a double-tap closes the cover.
  *  Used instead of AOD (CoverStore.aod), it opens when the screen goes off, wakes the screen dimmed and moves its clock a little every minute. */
 class CoverService : Service() {
     private var wm: WindowManager? = null
@@ -118,13 +118,8 @@ class CoverService : Service() {
     }
 
     private fun doubleTap(x: Float, y: Float) {
-        val h = hole
-        // the hole's frame: a strip just around it (the inside itself belongs to the app below and never reaches the cover)
-        if (h != null) {
-            val ring = (36 * dp).toInt()
-            val outer = Rect(h.left - ring, h.top - ring, h.right + ring, h.bottom + ring)
-            if (outer.contains(x.toInt(), y.toInt())) { hole = null; rebuild(); return }
-        }
+        // with an open window, a double tap anywhere on the cover closes the window first (back to the plain cover); the next one closes the cover
+        if (hole != null) { hole = null; rebuild(); return }
         stopSelf()
     }
 
@@ -144,6 +139,8 @@ class CoverService : Service() {
         val r = Rect(minOf(downX, x).toInt(), minOf(downY, y).toInt(), maxOf(downX, x).toInt(), maxOf(downY, y).toInt())
         cancelSelection()
         if (r.width() >= 48 * dp && r.height() >= 48 * dp) { r.intersect(0, 0, sw, sh); hole = r; rebuild() }
+        // a press held by mistake (no rectangle dragged out): the plain cover, no window
+        else if (hole != null) { hole = null; rebuild() }
     }
 
     private fun cancelSelection() {
