@@ -357,18 +357,13 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "navigation" to tr("New Maps app: 3D buildings, offline areas, turn-by-turn navigation with voice.", "Yeni Haritalar uygulaması: 3D binalar, çevrimdışı bölgeler, sesli adım adım yol tarifi."),
-    "camera" to tr("New Camera app: Pro, Night, HDR, Expert RAW, Astro, Panorama and more; can be the default camera.", "Yeni Kamera uygulaması: Pro, Gece, HDR, Expert RAW, Astro, Panorama ve fazlası; varsayılan kamera olabilir."),
-    "speak" to tr("Pulse AI: folded thinking, formatted answers, a floating chat bubble and the answer on the Island.", "Pulse AI: katlanan düşünme, biçimli cevaplar, yüzen sohbet balonu ve Ada'da cevap."),
-    "bookmark" to tr("Bookmarks: a link box with Telegram, browser and WhatsApp import, and a keyboard ⋮ tile.", "Yer imleri: Telegram, tarayıcı ve WhatsApp içe aktarmalı link kutusu ve klavye ⋮ kutucuğu."),
-    "apps" to tr("Punk Store 1.01 inside Pulse, and Panels: edge panels, gesture bar and recents.", "Punk Store 1.01 Pulse'un içinde; Paneller: kenar panelleri, hareket çubuğu ve son uygulamalar."),
-    "keyboard" to tr("Keyboard: files and several items in the clipboard, word splitting, space dead zone, faster suggestions.", "Klavye: panoda dosyalar ve birden çok öğe, kelime bölme, boşluk ölü bölgesi, daha hızlı öneriler."),
-    "search" to tr("CTS: ChatGPT and Gemini without sign-in, a draggable bottom bar, cut links read back whole.", "CTS: girişsiz ChatGPT ve Gemini, sürüklenebilir alt çubuk, kesik linkler tam okunuyor."),
-    "fullscreen" to tr("Screen cover: long press and drag cut a window to the app below.", "Ekran kapağı: uzun basıp sürükleyerek alttaki uygulamaya pencere aç."),
-    "palette" to tr("Island: per-look styles, quick reply and a live preview; BlackOut darkens web pages in other apps.", "Ada: görünüme göre stiller, hızlı yanıt ve canlı önizleme; BlackOut diğer uygulamalardaki web sayfalarını karartıyor."),
-    "folder" to tr("Files: sticky path bar, faster recycle bin, a picker with search and save-as.", "Dosyalar: sabit yol çubuğu, daha hızlı geri dönüşüm kutusu, aramalı ve farklı kaydetli seçici."),
-    "document" to tr("Notes import Samsung Notes; Office PDF edits real text and works with the S Pen.", "Notlar Samsung Notes'u içe alıyor; Office PDF gerçek metni düzenliyor ve S Pen ile çalışıyor."),
-    "dice" to tr("Games: reworked mini games, VoxelCraft 1.2.0 and seven new 3D stress toys.", "Oyunlar: yenilenen mini oyunlar, VoxelCraft 1.2.0 ve yedi yeni 3D stres oyuncağı."),
+    "apps" to tr("Panels: hidden drag-only edge, Samsung-style clipboard, tool items and an icon editor.", "Paneller: gizli sürükle-aç kenar, Samsung tarzı pano, araç öğeleri ve simge düzenleyici."),
+    "camera" to tr("Camera: swipe between modes, AMOLED settings, sharper shots, longer motion photos.", "Kamera: modlar arası kaydırma, AMOLED ayarlar, daha net çekimler, daha uzun hareketli fotoğraflar."),
+    "navigation" to tr("Maps: black controls, opens at your location, 3D lamps and trees, routing that follows the road.", "Haritalar: siyah kontroller, konumunda açılıyor, 3D lamba ve ağaçlar, yolu izleyen rota."),
+    "keyboard" to tr("Keyboard: long press the three dots to edit the bar; smaller quick-paste preview.", "Klavye: üç noktaya uzun basınca çubuk düzenleniyor; daha küçük hızlı yapıştırma önizlemesi."),
+    "music" to tr("Music map names more regions; Spotify sign-in no longer closes at once.", "Müzik haritası daha çok bölge adlandırıyor; Spotify girişi artık hemen kapanmıyor."),
+    "dice" to tr("Game Hub side menu and quick open; CyberDrift with pedestrians, roadworks and more traffic.", "Game Hub yan menü ve hızlı açma; CyberDrift'te yayalar, yol çalışmaları ve daha çok trafik."),
+    "folder" to tr("Files picker home page, smoother SMS, Punk Store with smaller APKs.", "Dosya seçici ana sayfası, daha akıcı SMS, daha küçük APK'lı Punk Store."),
 )/** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
 fun WhatsNew(onDone: () -> Unit) {
