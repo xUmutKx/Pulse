@@ -64,13 +64,34 @@ object MapProps {
             vs.querySourceFeatures(arrayOf("park"), null).map { it.toJson() } +
                 vs.querySourceFeatures(arrayOf("landcover"), null).map { it.toJson() }.filter { it.contains("\"wood\"") || it.contains("\"forest\"") }
         }.getOrDefault(emptyList())
-        val (props, lights) = withContext(Dispatchers.Default) { build(roads, green, area, night) }
+        // the sea, lakes and rivers: no tree or lamp stands in them (parks and woods that run into the water planted trees on it)
+        val water = runCatching { vs.querySourceFeatures(arrayOf("water"), null).map { it.toJson() } }.getOrDefault(emptyList())
+        val (props, lights) = withContext(Dispatchers.Default) { build(roads, green, area, night, water) }
         (s.getSource(SRC) as? GeoJsonSource)?.setGeoJson(props)
         (s.getSource(LIGHT_SRC) as? GeoJsonSource)?.setGeoJson(lights)
     }
 
-    private fun build(roads: List<String>, green: List<String>, area: LatLngBounds, night: Boolean): Pair<String, String> {
+    private fun build(roads: List<String>, green: List<String>, area: LatLngBounds, night: Boolean, water: List<String> = emptyList()): Pair<String, String> {
         val out = JSONArray(); val lights = JSONArray()
+        // the water areas on screen with their bounding boxes (a quick test first, the polygon only when inside the box)
+        class Wet(val poly: JSONArray, val w: Double, val e: Double, val s: Double, val n: Double)
+        val wet = ArrayList<Wet>()
+        for (j in water) {
+            val g = runCatching { JSONObject(j).optJSONObject("geometry") }.getOrNull() ?: continue
+            val polys = when (g.optString("type")) {
+                "Polygon" -> listOf(g.getJSONArray("coordinates"))
+                "MultiPolygon" -> g.getJSONArray("coordinates").let { a -> (0 until a.length()).map { a.getJSONArray(it) } }
+                else -> emptyList()
+            }
+            for (poly in polys) {
+                val outer = poly.optJSONArray(0) ?: continue
+                var w = 180.0; var e = -180.0; var so = 90.0; var n = -90.0
+                for (i in 0 until outer.length()) { val p = outer.getJSONArray(i); w = minOf(w, p.getDouble(0)); e = maxOf(e, p.getDouble(0)); so = minOf(so, p.getDouble(1)); n = maxOf(n, p.getDouble(1)) }
+                if (e < area.longitudeWest || w > area.longitudeEast || n < area.latitudeSouth || so > area.latitudeNorth) continue
+                wet += Wet(poly, w, e, so, n)
+            }
+        }
+        fun inWater(lon: Double, lat: Double) = wet.any { lon >= it.w && lon <= it.e && lat >= it.s && lat <= it.n && inPoly(lon, lat, it.poly) }
         val lat0 = area.center.latitude
         val mx = cos(Math.toRadians(lat0)) * 111320.0; val my = 110540.0
         fun inside(lon: Double, lat: Double) = lat in area.latitudeSouth..area.latitudeNorth && lon in area.longitudeWest..area.longitudeEast
@@ -97,7 +118,7 @@ object MapProps {
                 .put("geometry", JSONObject().put("type", "Polygon").put("coordinates", JSONArray().put(ring))))
         }
         fun tree(lon: Double, lat: Double, seed: Int) {
-            if (trees >= MAX_TREES || !inside(lon, lat) || !fresh(lon, lat)) return
+            if (trees >= MAX_TREES || !inside(lon, lat) || inWater(lon, lat) || !fresh(lon, lat)) return
             trees++
             val big = 1.0 + (seed and 3) * 0.18
             val crown = listOf("#2F6B34", "#3B7A3A", "#285E2E", "#4C8A3F")[seed and 3].let { if (night) "#1C3A20" else it }

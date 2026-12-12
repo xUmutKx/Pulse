@@ -88,7 +88,7 @@ object MapSources {
         // the style's own 3D layer is replaced by Pulse's, so the colour follows the night and AMOLED switches
         style.layers.filter { it is FillExtrusionLayer }.forEach { style.removeLayer(it) }
         if (!threeD) return
-        val h = Expression.coalesce(Expression.toNumber(Expression.get("render_height")), Expression.literal(8))
+        val h = Expression.coalesce(Expression.toNumber(Expression.get("render_height")), Expression.literal(5))
         val base = Expression.coalesce(Expression.toNumber(Expression.get("render_min_height")), Expression.literal(0))
         val colour = if (night || amoled)
             // lit windows: warm low buildings, gold towers

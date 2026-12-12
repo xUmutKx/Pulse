@@ -1,0 +1,149 @@
+package com.umutk.pulse.extras.maps
+
+import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import org.json.JSONArray
+import org.json.JSONObject
+import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression
+import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.layers.SymbolLayer
+import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.android.style.sources.VectorSource
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+/** Places the person keeps (a star on the place card): kept on the phone, shown on the map as gold dots, listed in the layers panel. */
+object MapBookmarks {
+    private fun sp(c: Context) = c.getSharedPreferences("maps", Context.MODE_PRIVATE)
+    fun all(c: Context): List<Place> = runCatching {
+        val a = JSONArray(sp(c).getString("bookmarks", "[]"))
+        (0 until a.length()).map { i -> a.getJSONObject(i).let { Place(it.optString("n"), it.optString("d"), it.getDouble("lat"), it.getDouble("lon")) } }
+    }.getOrDefault(emptyList())
+    private fun write(c: Context, l: List<Place>) {
+        val a = JSONArray(); l.forEach { a.put(JSONObject().put("n", it.name).put("d", it.detail).put("lat", it.lat).put("lon", it.lon)) }
+        sp(c).edit().putString("bookmarks", a.toString()).apply()
+    }
+    private fun same(a: Place, b: Place) = MapNav.meters(a.lat, a.lon, b.lat, b.lon) < 15
+    fun has(c: Context, p: Place) = all(c).any { same(it, p) }
+    /** Keeps [p], or lets it go when it is kept already; true when it is kept now. */
+    fun toggle(c: Context, p: Place): Boolean {
+        val l = all(c)
+        return if (l.any { same(it, p) }) { write(c, l.filterNot { same(it, p) }); false } else { write(c, listOf(p) + l); true }
+    }
+    fun remove(c: Context, p: Place) = write(c, all(c).filterNot { same(it, p) })
+    fun geoJson(c: Context): String {
+        val f = JSONArray()
+        all(c).forEach { f.put(MapNav.pointJson(it.lat, it.lon, JSONObject().put("name", it.name))) }
+        return JSONObject().put("type", "FeatureCollection").put("features", f).toString()
+    }
+}
+
+/** Extra layers on top of the style: every place of the map's own tiles with its name, and the kept places. */
+object MapLayers {
+    const val POI = "pulse-poi-all"
+    fun install(s: Style, c: Context, dark: Boolean) {
+        val src = s.sources.firstOrNull { it is VectorSource }?.id
+        // the styles show only the most known places (by rank); this shows all of them close up, the map's own collision keeps them from piling up
+        if (src != null && s.getLayer(POI) == null) runCatching {
+            s.addLayer(SymbolLayer(POI, src).withSourceLayer("poi").withProperties(
+                PropertyFactory.textField(Expression.coalesce(Expression.get("name:latin"), Expression.get("name"))),
+                PropertyFactory.textFont(arrayOf("Noto Sans Regular")),
+                PropertyFactory.textSize(11f),
+                PropertyFactory.textColor(if (dark) "#D8DEE6" else "#3A4048"),
+                PropertyFactory.textHaloColor(if (dark) "#000000" else "#FFFFFF"),
+                PropertyFactory.textHaloWidth(1.4f),
+                PropertyFactory.iconImage(Expression.get("class")),
+                PropertyFactory.iconSize(0.9f),
+                PropertyFactory.textOffset(arrayOf(0f, 1.1f)),
+                PropertyFactory.textAnchor("top"),
+                PropertyFactory.textOptional(true),
+            ).also { it.minZoom = 15f })
+        }
+        if (s.getSource("pulse-saved") == null) s.addSource(GeoJsonSource("pulse-saved", MapBookmarks.geoJson(c)))
+        if (s.getLayer("pulse-saved") == null) s.addLayer(CircleLayer("pulse-saved", "pulse-saved").withProperties(
+            PropertyFactory.circleColor("#F2B705"), PropertyFactory.circleRadius(7f),
+            PropertyFactory.circleStrokeColor(if (dark) "#000000" else "#FFFFFF"), PropertyFactory.circleStrokeWidth(2.5f)))
+    }
+    fun refreshSaved(s: Style?, c: Context) { (s?.getSource("pulse-saved") as? GeoJsonSource)?.setGeoJson(MapBookmarks.geoJson(c)) }
+
+    /** The named place under a tap (any place layer of the style or Pulse's), or null. */
+    fun placeAt(m: MapLibreMap, x: Float, y: Float, r: Float): Place? {
+        val box = android.graphics.RectF(x - r, y - r, x + r, y + r)
+        val f = runCatching { m.queryRenderedFeatures(box) }.getOrDefault(emptyList())
+            .firstOrNull { ft -> val n = runCatching { ft.getStringProperty("name") }.getOrNull(); !n.isNullOrBlank() && ft.hasProperty("class") && ft.geometry() is org.maplibre.geojson.Point }
+            ?: return null
+        val pt = f.geometry() as org.maplibre.geojson.Point
+        val cls = runCatching { f.getStringProperty("subclass") ?: f.getStringProperty("class") }.getOrNull().orEmpty().replace('_', ' ')
+        return Place(f.getStringProperty("name"), cls, pt.latitude(), pt.longitude())
+    }
+}
+
+/**
+ * Walking in the 3D city like in a game: a stick at the bottom left moves the camera forward, back and sideways at street level
+ * (along the way the camera looks), turning stays with two fingers on the map. While it is held the view stays low and tilted.
+ */
+@Composable
+fun WalkStick(map: MapLibreMap?, modifier: Modifier = Modifier) {
+    var knob by remember { mutableStateOf(Offset.Zero) }
+    val radius = 52f
+    LaunchedEffect(map) {
+        val m = map ?: return@LaunchedEffect
+        runCatching { m.setMaxPitchPreference(80.0) }
+        m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(m.cameraPosition).zoom(19.0).tilt(78.0).build()), 700)
+        while (true) {
+            delay(16)
+            val k = knob
+            if (k == Offset.Zero) continue
+            val c = m.cameraPosition; val t = c.target ?: continue
+            // metres per frame: up to about 6 m/s at full push
+            val fx = (k.x / radius).coerceIn(-1f, 1f); val fy = (-k.y / radius).coerceIn(-1f, 1f)
+            val step = 0.1
+            val b = Math.toRadians(c.bearing)
+            val east = (fy * sin(b) + fx * cos(b)) * step
+            val north = (fy * cos(b) - fx * sin(b)) * step
+            val lat = t.latitude + north / 110540.0
+            val lon = t.longitude + east / (111320.0 * cos(Math.toRadians(t.latitude)))
+            m.moveCamera(CameraUpdateFactory.newLatLng(LatLng(lat, lon)))
+        }
+    }
+    Box(modifier.size(130.dp).clip(CircleShape).background(Color(0x55000000)).border(1.5.dp, Color(0x88FFFFFF), CircleShape)
+        .pointerInput(Unit) {
+            detectDragGestures(onDragEnd = { knob = Offset.Zero }, onDragCancel = { knob = Offset.Zero }) { ch, d ->
+                ch.consume()
+                val n = knob + Offset(d.x / density, d.y / density)
+                val len = hypot(n.x, n.y)
+                knob = if (len > radius) n * (radius / len) else n
+            }
+        }, contentAlignment = Alignment.Center) {
+        Box(Modifier.offset { IntOffset((knob.x * density).roundToInt(), (knob.y * density).roundToInt()) }.size(54.dp).clip(CircleShape).background(Color(0xCCFFFFFF)))
+    }
+}

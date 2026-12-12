@@ -133,6 +133,7 @@ fun MapsHub(back: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var navigating by remember { mutableStateOf(false) }
     var stepIdx by remember { mutableIntStateOf(0) }
+    var walking by remember { mutableStateOf(false) }     // the street-level walk with a stick
     var spoken by remember { mutableIntStateOf(0) }          // 0: nothing said for this step, 1: said at 300 m, 2: said at 80 m
     var lastReroute by remember { mutableStateOf(0L) }
     var panel by remember { mutableStateOf<String?>(null) }   // "layers" or null
@@ -205,7 +206,12 @@ fun MapsHub(back: () -> Unit) {
                     m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(LatLng(hit.lat, hit.lon))
                         .zoom(17.0).tilt(60.0).bearing(m.cameraPosition.bearing + 160).build()), 4000)
                     true
-                } else { results.clear(); false }
+                } else {
+                    results.clear()
+                    // a shop, a café, a stop... under the finger: it opens as the chosen place (its route, keeping it)
+                    val hitPlace = if (m.cameraPosition.zoom >= 14) MapLayers.placeAt(m, tap.x, tap.y, 16 * dens) else null
+                    if (hitPlace != null) { place = hitPlace; route = null; follow = false; true } else false
+                }
             }
             m.addOnMapLongClickListener { p ->
                 scope.launch {
@@ -225,6 +231,7 @@ fun MapsHub(back: () -> Unit) {
         m.setStyle(Style.Builder().fromUri(MapSources.styleUri(ctx, src, amoled))) { s ->
             MapSources.decorate(s, threeD, amoled, night)
             MapProps.install(s, night || amoled)
+            MapLayers.install(s, ctx, night || amoled || sourceId == "dark")
             s.addSource(GeoJsonSource("pulse-route", EMPTY))
             s.addSource(GeoJsonSource("pulse-me", EMPTY))
             s.addSource(GeoJsonSource("pulse-pin", EMPTY))
@@ -441,11 +448,19 @@ fun MapsHub(back: () -> Unit) {
                 map?.let { m -> m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(m.cameraPosition).tilt(if (threeD) 60.0 else 0.0).build()), 600) }
             }
             Fab("compass", null, bearing != 0f) { map?.let { m -> m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(m.cameraPosition).bearing(0.0).build()), 500) } }
+            Fab("person", null, walking) {
+                walking = !walking
+                if (!walking) map?.let { m -> m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(m.cameraPosition).zoom(17.0).tilt(if (threeD) 50.0 else 0.0).build()), 600) }
+                else { follow = false; if (!threeD) { threeD = true; save() } }
+            }
             Fab("myLocation", null, follow) {
                 if (!hasLoc) askLoc.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
                 else follow = true
             }
         }
+
+        // walking: the stick at the bottom left
+        if (walking) WalkStick(map, Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 18.dp, bottom = if (place != null) 210.dp else 28.dp))
 
         // bottom: the chosen place and its route, or the navigation's remaining distance
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(10.dp)) {
@@ -465,6 +480,9 @@ fun MapsHub(back: () -> Unit) {
                             Text(p.name, color = ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (p.detail.isNotBlank()) Text(p.detail, color = ink.copy(alpha = .6f), fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
+                        // keep the place (a gold dot on the map, listed under Map > Saved places)
+                        var kept by remember(p) { mutableStateOf(MapBookmarks.has(ctx, p)) }
+                        Box(Modifier.size(36.dp).clickable { kept = MapBookmarks.toggle(ctx, p); MapLayers.refreshSaved(style, ctx); saveMsg = if (kept) tr("Saved", "Kaydedildi") else tr("Removed from saved", "Kaydedilenlerden çıkarıldı") }, contentAlignment = Alignment.Center) { PIcon("star", if (kept) Color(0xFFF2B705) else ink, 20.dp) }
                         Box(Modifier.size(36.dp).clickable { place = null; route = null }, contentAlignment = Alignment.Center) { PIcon("close", ink, 18.dp) }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -530,6 +548,24 @@ fun MapsHub(back: () -> Unit) {
                     PButton(tr("Add", "Ekle"), compact = true) {
                         MapSources.setCustomUrl(ctx, custom)
                         if (MapSources.custom(ctx) != null) { sourceId = "custom"; save() } else saveMsg = tr("The address needs https and {z}", "Adres https ve {z} içermeli")
+                    }
+                }
+
+                // the kept places: a tap goes there, the bin lets one go
+                val kept = remember(panel) { mutableStateListOf<Place>().also { it.addAll(MapBookmarks.all(ctx)) } }
+                Text(tr("Saved places", "Kaydedilen yerler"), color = T.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 8.dp))
+                if (kept.isEmpty()) Text(tr("Tap the star on a place to keep it here.", "Bir yerin yıldızına dokun, burada dursun."), color = T.sub, fontSize = 13.sp)
+                kept.forEach { b ->
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable {
+                        panel = null; place = b; route = null; follow = false
+                        map?.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(LatLng(b.lat, b.lon)).zoom(16.5).tilt(if (threeD) 50.0 else 0.0).build()), 900)
+                    }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        PIcon("star", Color(0xFFF2B705), 18.dp)
+                        Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                            Text(b.name, color = T.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (b.detail.isNotBlank()) Text(b.detail, color = T.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Box(Modifier.size(36.dp).clickable { MapBookmarks.remove(ctx, b); kept.remove(b); MapLayers.refreshSaved(style, ctx) }, contentAlignment = Alignment.Center) { PIcon("delete", T.sub, 18.dp) }
                     }
                 }
 
