@@ -366,6 +366,7 @@ private val WHATS_NEW = listOf(
     "battery" to tr("Charging animation: every look opens, and it wakes the screen when you plug in.", "Şarj animasyonu: her görünüm açılıyor, şarja takınca ekranı uyandırıyor."),
     "image" to tr("Photos strip glides; screen cover window closes with a double tap.", "Fotoğraf şeridi kayarak duruyor; ekran kaplamasındaki pencere çift dokunuşla kapanıyor."),
     "search" to tr("Circle to Search: more copy choices, faster AI fallback.", "Ekranı Daire İçine Al: daha çok kopyalama seçeneği, daha hızlı AI yedeği."),
+    "camera" to tr("Camera: motion photos in Pro, light trails as video, faster saving.", "Kamera: Pro'da hareketli fotoğraf, video olarak ışık izi, daha hızlı kaydetme."),
 )/** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
 fun WhatsNew(onDone: () -> Unit) {
