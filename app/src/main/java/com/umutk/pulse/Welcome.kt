@@ -357,17 +357,18 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "keyboard" to tr("Keyboard autocorrect mends words with several slips at once (fslna to falan, isiyyprum to istiyorum).", "Klavye oto düzeltme birden çok harfi kaymış kelimeleri de düzeltiyor (fslna, falan; isiyyprum, istiyorum)."),
-    "music" to tr("Library map: your songs on one zoomable map by genre or artist; play or shuffle a region.", "Kütüphane haritası: şarkıların tür ya da sanatçıya göre tek haritada; bir bölgeyi çal ya da karıştır."),
-    "shuffle" to tr("Smart shuffle learns from skips and keeps the same artist from repeating. Four new cover styles.", "Akıllı karıştırma atlananlardan öğreniyor, aynı sanatçıyı tekrarlamıyor. Dört yeni kapak stili."),
-    "video" to tr("YTXTube home feed mixes many channels instead of one.", "YTXTube ana akışı tek kanal yerine birçok kanalı karıştırıyor."),
-    "folder" to tr("File picker: Images, Videos, Documents tiles, sort in folders and archives; root can replace the system picker.", "Dosya seçici: Görseller, Videolar, Belgeler kutuları, klasör ve arşivde sıralama; root ile sistem seçicinin yerine geçer."),
-    "game" to tr("Games: 245 minigames instead of 599 (look-alikes are skins of one game); Drift 3D map, city size and car picker.", "Oyunlar: 599 yerine 245 mini oyun (benzerler tek oyunun teması); Drift 3D harita, şehir boyutu ve araç seçimi."),
-    "lyrics" to tr("Live lyrics in the status bar word by word; notification lyrics bold, junk lines dropped.", "Durum çubuğunda kelime kelime canlı söz; bildirim sözleri kalın, gereksiz satırlar atılıyor."),
-    "lock" to tr("Widgets on the lock screen with an opening animation, and more system switches.", "Kilit ekranında açılış animasyonlu widget'lar ve daha fazla sistem anahtarı."),
-    "keyboard" to tr("Keyboard: set each key's four edges by dragging them in a live preview.", "Klavye: her tuşun dört kenarını canlı önizlemede sürükleyerek ayarla."),
-    "wifi" to tr("Wi-Fi portal sign-in is faster and starts by itself when you join.", "Wi-Fi portal girişi daha hızlı ve ağa girince kendiliğinden başlıyor."),
-    "save" to tr("Faster copying; backups leave out covers and keep only recent copies.", "Daha hızlı kopyalama; yedekler kapakları dışarıda bırakıyor, yalnızca yeni kopyaları tutuyor."),
+    "navigation" to tr("New Maps app: 3D buildings, offline areas, turn-by-turn navigation with voice.", "Yeni Haritalar uygulaması: 3D binalar, çevrimdışı bölgeler, sesli adım adım yol tarifi."),
+    "camera" to tr("New Camera app: Pro, Night, HDR, Expert RAW, Astro, Panorama and more; can be the default camera.", "Yeni Kamera uygulaması: Pro, Gece, HDR, Expert RAW, Astro, Panorama ve fazlası; varsayılan kamera olabilir."),
+    "speak" to tr("Pulse AI: folded thinking, formatted answers, a floating chat bubble and the answer on the Island.", "Pulse AI: katlanan düşünme, biçimli cevaplar, yüzen sohbet balonu ve Ada'da cevap."),
+    "bookmark" to tr("Bookmarks: a link box with Telegram, browser and WhatsApp import, and a keyboard ⋮ tile.", "Yer imleri: Telegram, tarayıcı ve WhatsApp içe aktarmalı link kutusu ve klavye ⋮ kutucuğu."),
+    "apps" to tr("Punk Store 1.01 inside Pulse, and Panels: edge panels, gesture bar and recents.", "Punk Store 1.01 Pulse'un içinde; Paneller: kenar panelleri, hareket çubuğu ve son uygulamalar."),
+    "keyboard" to tr("Keyboard: files and several items in the clipboard, word splitting, space dead zone, faster suggestions.", "Klavye: panoda dosyalar ve birden çok öğe, kelime bölme, boşluk ölü bölgesi, daha hızlı öneriler."),
+    "search" to tr("CTS: ChatGPT and Gemini without sign-in, a draggable bottom bar, cut links read back whole.", "CTS: girişsiz ChatGPT ve Gemini, sürüklenebilir alt çubuk, kesik linkler tam okunuyor."),
+    "fullscreen" to tr("Screen cover: long press and drag cut a window to the app below.", "Ekran kapağı: uzun basıp sürükleyerek alttaki uygulamaya pencere aç."),
+    "palette" to tr("Island: per-look styles, quick reply and a live preview; BlackOut darkens web pages in other apps.", "Ada: görünüme göre stiller, hızlı yanıt ve canlı önizleme; BlackOut diğer uygulamalardaki web sayfalarını karartıyor."),
+    "folder" to tr("Files: sticky path bar, faster recycle bin, a picker with search and save-as.", "Dosyalar: sabit yol çubuğu, daha hızlı geri dönüşüm kutusu, aramalı ve farklı kaydetli seçici."),
+    "document" to tr("Notes import Samsung Notes; Office PDF edits real text and works with the S Pen.", "Notlar Samsung Notes'u içe alıyor; Office PDF gerçek metni düzenliyor ve S Pen ile çalışıyor."),
+    "dice" to tr("Games: reworked mini games, VoxelCraft 1.2.0 and seven new 3D stress toys.", "Oyunlar: yenilenen mini oyunlar, VoxelCraft 1.2.0 ve yedi yeni 3D stres oyuncağı."),
 )/** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
 fun WhatsNew(onDone: () -> Unit) {
