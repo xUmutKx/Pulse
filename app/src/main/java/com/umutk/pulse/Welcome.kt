@@ -357,7 +357,12 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "apps" to tr("Panels: hold the edge handle and drag it to move it where you like; the screen no longer darkens when a panel opens.", "Paneller: kenar tutamacını basılı tutup sürükleyerek istediğin yere taşı; panel açılınca ekran artık kararmıyor."),
+    "apps" to tr("Panels: hold the edge handle and drag it to move it where you like; the screen no longer darkens when a panel opens; separate height for landscape.", "Paneller: kenar tutamacını basılı tutup sürükleyerek istediğin yere taşı; panel açılınca ekran artık kararmıyor; yatay için ayrı yükseklik."),
+    "settings" to tr("App info: Supernova opens Pulse's own, redesigned app info page.", "Uygulama bilgisi: Supernova artık Pulse'un yenilenen uygulama bilgisi sayfasını açıyor."),
+    "edit" to tr("Keyboard: suggestions are instant in browsers again, Tidy text fixes caps and spaces, clipboard shows texts in two columns.", "Klavye: tarayıcıda öneriler yine anında geliyor, Metni düzelt büyük harf ve boşlukları düzeltiyor, panoda metinler iki sütun."),
+    "globe" to tr("Maps: public transport directions, follows you on open, AMOLED look.", "Haritalar: toplu taşıma yol tarifi, açılınca konumunu takip ediyor, AMOLED görünüm."),
+    "folder" to tr("Files: smoother big folders; Supernova: tap to fill drawer folders.", "Dosyalar: büyük klasörler daha akıcı; Supernova: çekmece klasörüne dokunarak uygulama seç."),
+    "rotate" to tr("Circle to Search keeps the rotation; island lyrics with outline; Bookmarks as its own app; Punk Store opens Play links.", "Circle to Search dönüşü koruyor; adada çerçeveli şarkı sözü; Yer imleri ayrı uygulama; Punk Store Play linklerini açıyor."),
 )/** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
 fun WhatsNew(onDone: () -> Unit) {
