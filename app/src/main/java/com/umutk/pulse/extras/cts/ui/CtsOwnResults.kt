@@ -352,7 +352,7 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
     var aiRetry by remember(aiUrl) { mutableStateOf(0) }
     val ans0 = rememberCtsAnswer(aiView, aiUrl + "#" + aiRetry + "#" + CtsOpt.aiSource, aiQ)
     // ChatGPT, DeepSeek or Gemini chosen: the question goes to its site unseen and its reply is shown here
-    val webAns = rememberWebAiAnswer(CtsOpt.aiSource, aiQ, aiRetry, makeWeb)
+    val webAns = rememberWebAiAnswer(CtsOpt.aiSource, aiQ, aiRetry)
     val ans = if (CtsWebAi.isWeb(CtsOpt.aiSource)) webAns else ans0
     Box(Modifier.fillMaxSize()) {
     Box(Modifier.fillMaxWidth().height(0.dp).clipToBounds()) {
@@ -410,7 +410,7 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                     var srcMenu by remember { mutableStateOf(false) }
                     Box(Modifier.weight(1f)) {
                         Row(Modifier.clip(RoundedCornerShape(12.dp)).clickable { srcMenu = true }.padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(CtsWebAi.title(CtsOpt.aiSource), color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(CtsWebAi.label(CtsOpt.aiSource, ans.via), color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Spacer(Modifier.width(4.dp))
                             CIc("down", sub, 14.dp)
                         }
@@ -592,7 +592,7 @@ internal fun ctsPlainWeb(c: android.content.Context): WebView = WebView(c).apply
 
 
 /** The AI answer read out of its page: the text so far, and whether no text could be read (then the page is shown as it is). */
-internal class CtsAnswer(val text: String, val failed: Boolean, val sources: List<Pair<String, String>> = emptyList(), val done: Boolean = false)
+internal class CtsAnswer(val text: String, val failed: Boolean, val sources: List<Pair<String, String>> = emptyList(), val done: Boolean = false, val via: String = "")
 
 private val ctsUiWords = setOf("AI Mode", "All", "Images", "Videos", "News", "Shopping", "More", "Sign in", "Tools", "Share", "Short videos", "Forums", "Web", "Maps", "Books",
     "Yapay Zeka Modu", "Yapay zeka modu", "Tümü", "Görseller", "Videolar", "Haberler", "Alışveriş", "Diğer", "Oturum aç", "Araçlar", "Paylaş", "Kısa videolar", "Forumlar", "Haritalar",

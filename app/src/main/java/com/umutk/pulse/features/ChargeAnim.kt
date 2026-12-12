@@ -227,7 +227,8 @@ private fun WordsCharge(t: Float, fill: Float, scale: Float) {
 private fun NeofetchCharge(t: Float, fill: Float, col: Color, scale: Float) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val card by androidx.compose.runtime.produceState<Pair<List<String>, List<List<NfSeg>>>>(emptyList<String>() to emptyList(), scale >= 1f) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { com.umutk.pulse.features.NeofetchText.columns(ctx, if (scale >= 1f) 99 else 5) }.getOrDefault(emptyList<String>() to emptyList()) } }
-    val total = maxOf(card.first.size, card.second.size)
+    // typed in row by row: the logo, then the lines (when the card stands the logo above them, the rows follow one another)
+    val total = card.first.size + 1 + card.second.size
     val shown = (t * 1.7f * total).toInt().coerceIn(0, total)
     val pct = (fill * 100).toInt(); val bar = 24; val on = (fill * bar).toInt().coerceIn(0, bar)
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).padding((10 * scale).dp), contentAlignment = Alignment.Center) {
@@ -236,10 +237,13 @@ private fun NeofetchCharge(t: Float, fill: Float, col: Color, scale: Float) {
         val rightCols = card.second.maxOfOrNull { l -> l.sumOf { it.text.length } } ?: 30
         val byW = maxWidth.value / (0.6f * (artCols + rightCols) + 1.6f)
         val byH = maxHeight.value / (1.25f * (total + 3).coerceAtLeast(6))
-        val fs = minOf(byW, byH).coerceIn(2.5f, if (scale >= 1f) 13f else 6f)
+        // or with the logo above the lines (a screen standing up): the larger of the two, the card picks its layout itself
+        val byWs = maxWidth.value / (0.6f * maxOf(artCols, rightCols) + 1f)
+        val byHs = maxHeight.value / (1.25f * (card.first.size + card.second.size + 4).coerceAtLeast(6))
+        val fs = maxOf(minOf(byW, byH), minOf(byWs, byHs)).coerceIn(2.5f, if (scale >= 1f) 13f else 6f)
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             com.umutk.pulse.features.NeofetchCard(card.first, card.second, fs, shown)
-            if (shown >= total) Text("[" + "#".repeat(on) + ".".repeat(bar - on) + "] $pct%", color = col, fontFamily = FontFamily.Monospace, fontSize = fs.sp, modifier = Modifier.padding(top = (4 * scale).dp))
+            if (shown >= total) Text("[" + "#".repeat(on) + ".".repeat(bar - on) + "] $pct%", color = col, fontFamily = com.umutk.pulse.features.TermMono, fontSize = fs.sp, modifier = Modifier.padding(top = (4 * scale).dp))
         }
     }
 }

@@ -7,10 +7,20 @@ import android.os.Environment
 import android.os.StatFs
 import android.os.SystemClock
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.io.File
+
+/**
+ * A real monospace font inside the app (DejaVu Sans Mono, Latin only): the phone's own "monospace" can be a proportional font (a Samsung font style changes it too),
+ * which pushed the ASCII logo out of shape and the columns out of line. The Terminal and every neofetch card draw with this one.
+ */
+val TermMono: FontFamily by lazy { FontFamily(Font(com.umutk.pulse.R.font.term_mono, FontWeight.Normal), Font(com.umutk.pulse.R.font.term_mono_bold, FontWeight.Bold)) }
 
 /** One run of a neofetch line: its text and its colour (null: the screen's own text colour). */
 class NfSeg(val text: String, val color: Color? = null, val bold: Boolean = false)
@@ -50,16 +60,20 @@ object NeofetchText {
         "          oNMm-  -mMNs          ",
     )
 
-    private fun uptime(): String {
+    private fun uptime(compact: Boolean = false): String {
         val m = SystemClock.elapsedRealtime() / 60000
         val d = m / 1440; val h = m % 1440 / 60; val mm = m % 60
+        if (compact) return listOfNotNull(if (d > 0) "${d}d" else null, if (h > 0) "${h}h" else null, "${mm}m").joinToString(" ")
         return listOfNotNull(if (d > 0) "$d day${if (d > 1) "s" else ""}" else null, if (h > 0) "$h hour${if (h > 1) "s" else ""}" else null, "$mm min${if (mm != 1L) "s" else ""}").joinToString(", ")
     }
 
     private fun readFirst(path: String): String? = runCatching { File(path).readText().trim() }.getOrNull()
 
-    /** The lines of the card. [full]: false leaves out the slow ones (the packages count and the disk) for a card that is redrawn often. */
-    fun info(ctx: Context): List<Pair<String, String>> {
+    /** The kernel without its build tail ("5.15.189-android13-8-33413713-abS911BXXSAFZG1" -> "5.15.189-android13"). */
+    private fun shortKernel(k: String): String = Regex("^[^-]+-android\\d+").find(k)?.value ?: k.substringBefore('-')
+
+    /** The lines of the card. [compact]: the short forms (kernel without its build tail, uptime as 2d 4h 9m, no ABI) for a narrow screen. */
+    fun info(ctx: Context, compact: Boolean = false): List<Pair<String, String>> {
         val dm = ctx.resources.displayMetrics
         val mi = ActivityManager.MemoryInfo().also { (ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(it) }
         val totalMem = mi.totalMem / 1048576; val usedMem = (mi.totalMem - mi.availMem) / 1048576
@@ -75,10 +89,10 @@ object NeofetchText {
         val cpu = (soc.ifBlank { Build.HARDWARE } + " (" + cores + ")" + (maxKhz?.let { " @ %.2fGHz".format(it / 1_000_000.0) } ?: ""))
         val abi = Build.SUPPORTED_ABIS.firstOrNull().orEmpty().let { if (it.startsWith("arm64")) "aarch64" else it }
         return listOf(
-            "OS" to "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) $abi",
+            "OS" to "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})" + if (compact) "" else " $abi",
             "Host" to "${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${Build.MODEL}",
-            "Kernel" to (System.getProperty("os.version") ?: "-"),
-            "Uptime" to uptime(),
+            "Kernel" to (System.getProperty("os.version")?.let { if (compact) shortKernel(it) else it } ?: "-"),
+            "Uptime" to uptime(compact),
             "Packages" to "$pkgs (pm)",
             "Shell" to "sh (Pulse Terminal)",
             "Resolution" to "${dm.widthPixels}x${dm.heightPixels} @ ${dm.densityDpi}dpi",
@@ -93,26 +107,61 @@ object NeofetchText {
         )
     }
 
-    /**
-     * The whole card as coloured lines: the logo at the left in the Android green, the info at the right, then the colour blocks. [rows] limits how many info lines show (a small
-     * card shows the first lines only).
-     */
-    fun lines(ctx: Context, rows: Int = 99): List<List<NfSeg>> {
-        val (art0, right) = columns(ctx, rows)
-        val art = art0
-        val width = art.maxOf { it.length } + 3
-        val n = maxOf(art.size, right.size)
-        return List(n) { i ->
+    private fun len(r: List<NfSeg>) = r.sumOf { it.text.length }
+
+    /** A line cut to [cols] characters, with an ellipsis where it was cut. */
+    private fun clip(r: List<NfSeg>, cols: Int): List<NfSeg> {
+        if (len(r) <= cols) return r
+        val out = ArrayList<NfSeg>(); var left = cols - 1
+        for (sg in r) { if (left <= 0) break; val t = sg.text.take(left); out.add(NfSeg(t, sg.color, sg.bold)); left -= t.length }
+        out.add(NfSeg("\u2026"))
+        return out
+    }
+
+    private fun side(art: List<List<NfSeg>>, right: List<List<NfSeg>>): List<List<NfSeg>> {
+        val width = (art.maxOfOrNull { len(it) } ?: 0) + 3
+        return List(maxOf(art.size, right.size)) { i ->
             val left = art.getOrNull(i).orEmpty()
-            listOf(NfSeg(left.padEnd(width), GREEN)) + right.getOrElse(i) { emptyList() }
+            left + NfSeg(" ".repeat(width - len(left))) + right.getOrElse(i) { emptyList() }
         }
+    }
+
+    /**
+     * The card laid out for a screen [cols] characters wide (0: no limit), so no line wraps: the logo and the lines side by side when they fit (the full lines, else the short
+     * ones), else the logo above and the short lines under it, each cut to the width.
+     */
+    private fun arrange(art: List<List<NfSeg>>, full: List<List<NfSeg>>, compact: () -> List<List<NfSeg>>, cols: Int): List<List<NfSeg>> {
+        if (cols <= 0) return side(art, full)
+        val aw = art.maxOfOrNull { len(it) } ?: 0
+        if (aw + 3 + (full.maxOfOrNull { len(it) } ?: 0) <= cols) return side(art, full)
+        val short = compact()
+        if (aw + 3 + (short.maxOfOrNull { len(it) } ?: 0) <= cols) return side(art, short)
+        val out = ArrayList<List<NfSeg>>()
+        if (aw <= cols) {
+            // the logo stands centred over the lines (as wide as the widest of them)
+            val pad = (((short.maxOfOrNull { len(it) } ?: 0).coerceAtMost(cols) - aw) / 2).coerceAtLeast(0)
+            art.forEach { out.add(if (pad > 0 && it.isNotEmpty()) listOf(NfSeg(" ".repeat(pad))) + it else it) }
+            out.add(emptyList())
+        }
+        short.forEach { out.add(clip(it, cols)) }
+        return out
+    }
+
+    /**
+     * The whole card as coloured lines: the logo in the Android green and the info, then the colour blocks. [cols]: the width of the screen in characters (0: no limit);
+     * a narrow screen gets the logo above the lines, so nothing wraps.
+     */
+    fun lines(ctx: Context, cols: Int = 0): List<List<NfSeg>> {
+        val (art0, right) = columns(ctx)
+        val art = art0.map { listOf(NfSeg(it.trimEnd(), GREEN)) }
+        return arrange(art, right, { columns(ctx, compact = true).second }, cols)
     }
 
     /**
      * The card of the Windows desktops' Command Prompt: the logo of the Windows the look is (11, 10, 7, XP, 95) in its own colours, the phone's lines at its right (the OS line names that
      * Windows). The Terminal of Pulse keeps the Android robot.
      */
-    fun windowsLines(ctx: Context, look: String): List<List<NfSeg>> {
+    fun windowsLines(ctx: Context, look: String, cols: Int = 0): List<List<NfSeg>> {
         val red = Color(0xFFF25022); val green = Color(0xFF7FBA00); val blue = Color(0xFF00A4EF); val yellow = Color(0xFFFFB900)
         val name = when (look) { "win11" -> "Windows 11"; "win10", "win10black" -> "Windows 10"; "win7" -> "Windows 7"; "xp" -> "Windows XP"; else -> "Windows 95" }
         val art = ArrayList<List<NfSeg>>()
@@ -134,29 +183,23 @@ object NeofetchText {
                 if (half == 0) addRow(emptyList())
             }
         }
-        val width = art.maxOf { r -> r.sumOf { it.text.length } } + 3
-        val right = columns(ctx).second.map { line ->
+        fun right(compact: Boolean) = columns(ctx, compact = compact).second.map { line ->
             line.map { seg ->
                 when {
                     seg.color == KEY -> NfSeg(seg.text, blue, seg.bold)
-                    seg.text.startsWith("Android ") -> NfSeg("$name (Pulse look) on " + seg.text, seg.color, seg.bold)
+                    seg.text.startsWith("Android ") -> NfSeg((if (compact) "$name on " else "$name (Pulse look) on ") + seg.text, seg.color, seg.bold)
                     seg.text == "Pulse Terminal" || seg.text == "sh (Pulse Terminal)" -> NfSeg(if (seg.text.startsWith("sh")) "cmd (Pulse)" else "Command Prompt", seg.color, seg.bold)
                     else -> seg
                 }
             }
         }
-        val n = maxOf(art.size, right.size)
-        return List(n) { i ->
-            val left = art.getOrNull(i).orEmpty()
-            val len = left.sumOf { it.text.length }
-            left + NfSeg(" ".repeat(width - len)) + right.getOrElse(i) { emptyList() }
-        }
+        return arrange(art, right(false), { right(true) }, cols)
     }
 
     /** The card in two columns: the logo lines, and the lines at its right (user@host, the phone's lines, the colour blocks). A screen that draws the columns side by side keeps the lines level whatever the font. */
-    fun columns(ctx: Context, rows: Int = 99): Pair<List<String>, List<List<NfSeg>>> {
+    fun columns(ctx: Context, rows: Int = 99, compact: Boolean = false): Pair<List<String>, List<List<NfSeg>>> {
         val art = logo(Build.VERSION.SDK_INT)
-        val info = info(ctx)
+        val info = info(ctx, compact)
         val host = (Build.MODEL.ifBlank { "phone" }).lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
         val right = ArrayList<List<NfSeg>>()
         right.add(listOf(NfSeg("pulse", Color(0xFFFFFFFF), true), NfSeg("@", Color(0xFFFFFFFF)), NfSeg(host, KEY, true)))
@@ -170,16 +213,18 @@ object NeofetchText {
 }
 
 /**
- * The card drawn in two columns, side by side: the logo, then the lines of the phone. Each column is one text with the same line height, so the lines of the phone start in one
- * column and stay level with the logo in any font. [shown] limits how many lines appear (the charging animation types them in).
- * [fs] is the largest letter size; the card measures its widest line in the monospace font and shrinks the letters until every line fits the width (and the height) it is
- * given, so no line wraps or is pushed out of its column on a narrow screen or with a large system font.
+ * The card drawn in two columns: the logo, then the lines of the phone. Each column is one text with the same line height, so the lines of the phone start in one column and stay
+ * level with the logo. [shown] limits how many lines appear (the charging animation types them in).
+ * [fs] is the largest letter size; the card measures its lines in the app's own monospace font and shrinks the letters until every line fits the width (and the height) it is given,
+ * so no line wraps. Where the logo above the lines gives larger letters (a screen standing up), the logo stands above them, centred.
  */
 @androidx.compose.runtime.Composable
 fun NeofetchCard(art: List<String>, right: List<List<NfSeg>>, fs: Float, shown: Int = Int.MAX_VALUE) {
-    val mono = androidx.compose.ui.text.font.FontFamily.Monospace
+    val mono = TermMono
+    // the logo without its blank right edge, so a centred logo is really centred
+    val logo = androidx.compose.runtime.remember(art) { art.map { it.trimEnd() } }
     fun logoText(n: Int) = androidx.compose.ui.text.buildAnnotatedString {
-        art.take(n).forEachIndexed { row, line ->
+        logo.take(n).forEachIndexed { row, line ->
             if (row > 0) append("\n")
             pushStyle(androidx.compose.ui.text.SpanStyle(color = NeofetchText.GREEN)); append(line); pop()
         }
@@ -188,39 +233,53 @@ fun NeofetchCard(art: List<String>, right: List<List<NfSeg>>, fs: Float, shown: 
         right.take(n).forEachIndexed { i, line ->
             if (i > 0) append("\n")
             line.forEach { seg ->
-                pushStyle(androidx.compose.ui.text.SpanStyle(color = seg.color ?: Color(0xFFE6E6E6), fontWeight = if (seg.bold) androidx.compose.ui.text.font.FontWeight.Bold else null)); append(seg.text); pop()
+                pushStyle(androidx.compose.ui.text.SpanStyle(color = seg.color ?: Color(0xFFE6E6E6), fontWeight = if (seg.bold) FontWeight.Bold else null)); append(seg.text); pop()
             }
         }
     }
-    androidx.compose.foundation.layout.BoxWithConstraints {
+    androidx.compose.foundation.layout.BoxWithConstraints(contentAlignment = androidx.compose.ui.Alignment.Center) {
         val measurer = androidx.compose.ui.text.rememberTextMeasurer()
         val density = androidx.compose.ui.platform.LocalDensity.current
         val cw = constraints.maxWidth; val ch = constraints.maxHeight
         val bw = constraints.hasBoundedWidth; val bh = constraints.hasBoundedHeight
-        // measured once at 10 sp with every line (not only the ones typed in so far), so the size stays the same while the card is typed in
-        val size = androidx.compose.runtime.remember(art, right, fs, cw, ch, density) {
+        // measured once at 10 sp with every line (not only the ones typed in so far), so the size stays the same while the card is typed in; the layout (side by side, or
+        // the logo above) is the one that gives the larger letters
+        val (size, stacked) = androidx.compose.runtime.remember(logo, right, fs, cw, ch, density) {
             val ref = 10f
             val st = androidx.compose.ui.text.TextStyle(fontFamily = mono, fontSize = ref.sp, lineHeight = (ref * 1.25f).sp)
-            val wl = if (art.isEmpty()) 0 else measurer.measure(logoText(art.size), st, softWrap = false).size.width
+            val wl = if (logo.isEmpty()) 0 else measurer.measure(logoText(logo.size), st, softWrap = false).size.width
             val wr = if (right.isEmpty()) 0 else measurer.measure(rightText(right.size), st, softWrap = false).size.width
             val gap = with(density) { (ref * 1.6f).dp.toPx() }
-            var f = fs
-            val total = wl + wr + gap
-            if (bw && total > 0f) f = minOf(f, ref * cw * 0.97f / total)
-            val lines = maxOf(art.size, right.size)
-            val hPx = with(density) { (ref * 1.25f).sp.toPx() } * lines
-            if (bh && hPx > 0f) f = minOf(f, ref * ch * 0.97f / hPx)
-            f.coerceAtLeast(1f)
+            val line = with(density) { (ref * 1.25f).sp.toPx() }
+            fun fit(w: Float, rows: Int): Float {
+                var f = fs
+                if (bw && w > 0f) f = minOf(f, ref * cw * 0.97f / w)
+                if (bh && rows > 0) f = minOf(f, ref * ch * 0.97f / (line * rows))
+                return f.coerceAtLeast(1f)
+            }
+            val sideF = fit(wl + wr + (if (logo.isEmpty()) 0f else gap), maxOf(logo.size, right.size))
+            val stackF = if (logo.isEmpty() || right.isEmpty()) 0f else fit(maxOf(wl, wr).toFloat(), logo.size + 1 + right.size)
+            if (stackF > sideF * 1.15f) stackF to true else sideF to false
         }
         val lh = (size * 1.25f).sp
-        androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.Top) {
-            if (art.isNotEmpty()) {
-                androidx.compose.material3.Text(logoText(shown), fontFamily = mono, fontSize = size.sp, lineHeight = lh, maxLines = art.size, softWrap = false,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Clip)
+        val logoT: @androidx.compose.runtime.Composable () -> Unit = {
+            androidx.compose.material3.Text(logoText(shown), fontFamily = mono, fontSize = size.sp, lineHeight = lh, maxLines = logo.size.coerceAtLeast(1), softWrap = false,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Clip)
+        }
+        val rightT: @androidx.compose.runtime.Composable () -> Unit = {
+            androidx.compose.material3.Text(rightText(if (stacked) (shown - logo.size - 1).coerceAtLeast(0) else shown), fontFamily = mono, fontSize = size.sp, lineHeight = lh,
+                maxLines = right.size.coerceAtLeast(1), softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Clip)
+        }
+        if (stacked) androidx.compose.foundation.layout.Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+            logoT()
+            androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.height(lh.value.dp))
+            rightT()
+        } else androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.Top) {
+            if (logo.isNotEmpty()) {
+                logoT()
                 androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.width((size * 1.6f).dp))
             }
-            androidx.compose.material3.Text(rightText(shown), fontFamily = mono, fontSize = size.sp, lineHeight = lh, maxLines = right.size.coerceAtLeast(1), softWrap = false,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Clip)
+            rightT()
         }
     }
 }

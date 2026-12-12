@@ -141,3 +141,9 @@ SOFTWARE.
 ## Expressive Cutout (the island's look rules, gestures and root / Shizuku features)
 
 - **Expressive Cutout** by Evan Koehler (GPL-3.0, github.com/EvanKoe/expressive-cutout): the island's Material look follows its design rules (a near-black body with a soft shadow, 17 dp pill and 30 dp card corners, tonal 44 dp buttons, Material You colours, Material 3 Expressive springs), and its ideas for gestures, the resting pill's widgets, per-app and per-event rules, the quick reply, the privacy dots and the status bar flags (through Shizuku or root). No file of it is copied; the island is drawn and run by Pulse's own code (extras/island).
+
+## DejaVu Sans Mono (Terminal and neofetch font)
+
+`app/src/main/res/font/term_mono.ttf` and `term_mono_bold.ttf` are DejaVu Sans Mono (Book and Bold), cut to Latin, punctuation, arrows and box drawing. DejaVu fonts are free
+(Bitstream Vera Fonts licence and the DejaVu changes in the public domain, https://dejavu-fonts.github.io/License.html). Used so the Terminal and the neofetch cards are monospace
+on every phone, also where the phone's own "monospace" is a proportional font.

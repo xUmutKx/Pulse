@@ -140,6 +140,17 @@ fun DashboardPage(onOpen: (String) -> Unit = {}) {
                 }
             }
         }
+        // SetEdit: the system settings editor, one tap from the overview
+        if (BuildConfig.APP_CORE) PCard(Modifier.fillMaxWidth().clickable { onOpen("setedit") }) {
+            androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+                PIcon("tune", T.text, 20.dp)
+                Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                    Text("SetEdit", color = T.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text(tr("System, secure and global settings", "Sistem, güvenli ve genel ayarlar"), color = T.sub, fontSize = 12.sp)
+                }
+                PIcon("chevronRight", T.sub, 18.dp)
+            }
+        }
         PCard {
             Text("Processor history (60 s)", color = T.sub, fontSize = 12.sp)
             Graph(listOf(h["cpu"].orEmpty()), listOf(resColor("cpu")), 100f, height = 70.dp)

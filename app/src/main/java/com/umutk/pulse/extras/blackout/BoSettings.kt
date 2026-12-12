@@ -111,6 +111,10 @@ fun ModulePage(mode: Privilege.Mode, sp: SharedPreferences) {
             GreyPreview(limit, keep, tint, soft)
             var web by remember { mutableStateOf(sp.getBoolean("web_black", true)) }
             BoSwitchRow(tr("Web pages inside apps too", "Uygulama içi web sayfaları da"), tr("Dark grey backgrounds of web content turn black too.", "Web içeriğinin koyu gri arka planları da siyah olur."), web) { web = it; sp.edit().putBoolean("web_black", it).apply() }
+            var wd by remember { mutableStateOf(sp.getBoolean(WebDark.KEY, true)) }
+            BoSwitchRow(tr("Dark web pages (Dark Reader)", "Koyu web sayfaları (Dark Reader)"), tr("Web views in other apps open black; light pages turn dark, white becomes pure black.", "Diğer uygulamalardaki web görünümleri siyah açılır; açık sayfalar koyulaşır, beyaz saf siyah olur."), wd) { wd = it; sp.edit().putBoolean(WebDark.KEY, it).apply() }
+            var wdf by remember { mutableStateOf(sp.getBoolean(WebDark.FILTER, false)) }
+            BoSwitchRow(tr("Invert mode", "Ters çevirme modu"), tr("Inverts the whole page, pictures stay. Faster, for pages the normal mode misses.", "Tüm sayfayı ters çevirir, resimler kalır. Daha hızlı, normal modun kaçırdığı sayfalar için."), wdf, enabled = wd) { wdf = it; sp.edit().putBoolean(WebDark.FILTER, it).apply() }
             BoText(tr("Changes apply when an app starts. If an app ignores them:", "Değişiklikler uygulama başlarken uygulanır. Bir uygulama onları yok sayarsa:"))
             BoBtn(tr("Fix settings access (root)", "Ayar erişimini düzelt (root)"), mode != Privilege.Mode.None, Modifier.padding(top = 6.dp)) {
                 scope.launch {

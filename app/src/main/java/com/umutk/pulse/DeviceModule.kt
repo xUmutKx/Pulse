@@ -24,6 +24,8 @@ private val Subs = listOf(
     Sub("overview", "Overview"), Sub("system", "System"), Sub("cpu", "CPU"), Sub("memory", "Memory"), Sub("storage", "Storage"),
     Sub("battery", "Battery"), Sub("network", "Network"), Sub("thermal", "Thermal"), Sub("display", "Display"), Sub("camera", "Camera"),
     Sub("sensors", "Sensors"), Sub("media", "Media & DRM"), Sub("features", "Features"), Sub("props", "Properties"), Sub("bench", "Benchmark"), Sub("security", "Security"),
+    // the SetEdit-like system settings editor, reachable here (it had no place of its own in the menus)
+    Sub("setedit", "SetEdit"),
 )
 
 private val OverviewTileSubs = setOf("cpu", "memory", "thermal", "battery", "network", "storage")
@@ -42,7 +44,7 @@ fun DeviceModule() {
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
             // on Overview the parts that have a tile below are not repeated up here (the tile opens them)
-            Subs.filter { p -> !(sub == "overview" && p.id in OverviewTileSubs) }.forEach { p ->
+            Subs.filter { p -> !(sub == "overview" && p.id in OverviewTileSubs) && (p.id != "setedit" || BuildConfig.APP_CORE) }.forEach { p ->
                 val on = sub == p.id
                 Column(Modifier.clickable { sub = p.id }.padding(horizontal = 10.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     FitText(p.label, if (on) Look.accent else T.sub, 13.sp, weight = if (on) FontWeight.SemiBold else FontWeight.Normal)
@@ -67,6 +69,7 @@ fun DeviceModule() {
                 "features" -> FeaturesPage()
                 "props" -> PropsPage()
                 "security" -> SecurityPage()
+                "setedit" -> if (BuildConfig.APP_CORE) com.umutk.pulse.extras.goodlock.SysSetPage { sub = "overview" } else BenchPage()
                 else -> BenchPage()
             }
         }
