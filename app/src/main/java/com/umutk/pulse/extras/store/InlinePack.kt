@@ -141,8 +141,8 @@ object HdWalls {
             // VoxelCraft (the block world of the games): not in the APK, downloaded by itself the first time it is played and whenever this version is newer; built by scripts/voxelpack.py
             "arcade" -> return ExtraModule(id, "Arcade games", "Arcade oyunları", "veri", "oyun", 15685097L, "1.0.0", "https://raw.githubusercontent.com/xUmutKx/Pulse/main/extras/packs/$id.zip",
                 "3025877111f6c105fd75bdcf55e24adf9a95a30cdf0fcad03ccb9e7d6992dc36", null, null, null, null, "LicenseRef-Pulse", null, null, "Arcade games", "Arcade oyunları", 120L, "2026-12-12T00:00:00Z")
-            "voxelcraft" -> return ExtraModule(id, "VoxelCraft", "VoxelCraft", "veri", "oyun", 575744L, "1.2.7", "https://raw.githubusercontent.com/xUmutKx/Pulse/main/extras/packs/$id.zip",
-                "a63381c84c78167f71355bfa7e314ecdc298a9434e56ee59634cfaac7d3858d2", null, null, null, null, "LicenseRef-Pulse", null, null, "VoxelCraft", "VoxelCraft", 120L, "2026-12-12T00:00:00Z")
+            "voxelcraft" -> return ExtraModule(id, "VoxelCraft", "VoxelCraft", "veri", "oyun", 576137L, "1.2.8", "https://raw.githubusercontent.com/xUmutKx/Pulse/main/extras/packs/$id.zip",
+                "1626b4d5d4f3342264a2a598af8dfeca5f130eb41f0c154de10822196cced842", null, null, null, null, "LicenseRef-Pulse", null, null, "VoxelCraft", "VoxelCraft", 120L, "2026-12-12T00:00:00Z")
             else -> return null
         }
         return ExtraModule(id, en, tr, "veri", "gorsel", size.toLong(), "1.1.0", "https://raw.githubusercontent.com/xUmutKx/Pulse/main/extras/packs/$id.zip", sha, null, null, null, null,
