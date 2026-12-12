@@ -56,17 +56,25 @@ object Merge {
     }
 
     /** Aligned average of frames. Feed with [add], read with [result]. Holds 16-bit sums, so up to 128 frames. */
-    class Stack(val w: Int, val h: Int, private val align: Boolean = true) {
+    class Stack(val w: Int, val h: Int, private val align: Boolean = true, private val net: FlowNet? = null) {
         private val r = ShortArray(w * h); private val g = ShortArray(w * h); private val b = ShortArray(w * h)
         private var ref: Triple<IntArray, Int, Int>? = null
         var count = 0; private set
         private val px = IntArray(w * h)
         private val step = max(1, min(w, h) / 270)
+        /** The first frame as the AI alignment model sees it; every later frame is warped onto it. */
+        private var refIn: FloatArray? = null
 
         fun add(f: Bitmap) {
             if (count >= 128) return
             val bm = if (f.width == w && f.height == h) f else Bitmap.createScaledBitmap(f, w, h, true)
             bm.getPixels(px, 0, w, 0, 0, w, h)
+            if (align && net != null) {
+                val inp = FlowNet.input(px, w, h)
+                val rf = refIn
+                if (rf == null) refIn = inp
+                else { val fl = net.flow(rf, inp); if (fl != null) { warpAdd(fl); count++; return } }
+            }
             var dx = 0; var dy = 0
             if (align) {
                 val l = luma(px, w, h, step)
@@ -82,6 +90,44 @@ object Merge {
                 }
             }
             count++
+        }
+
+        /**
+         * Adds the frame in [px] moved pixel by pixel onto the first frame, following the model's [flow] (first frame to this one, at the model's
+         * 512 x 384, turned on its side for a portrait frame like [FlowNet.input]). Both the flow and the frame are read bilinearly.
+         */
+        private fun warpAdd(flow: FloatArray) {
+            val mw = FlowNet.W; val mh = FlowNet.H; val plane = mw * mh
+            val portrait = h > w
+            fun fl(ch: Int, mx: Float, my: Float): Float {
+                val x = (mx - .5f).coerceIn(0f, mw - 1f); val y = (my - .5f).coerceIn(0f, mh - 1f)
+                val x0 = x.toInt(); val y0 = y.toInt(); val x1 = min(x0 + 1, mw - 1); val y1 = min(y0 + 1, mh - 1)
+                val ax = x - x0; val ay = y - y0; val o = ch * plane
+                val top = flow[o + y0 * mw + x0] * (1 - ax) + flow[o + y0 * mw + x1] * ax
+                val bot = flow[o + y1 * mw + x0] * (1 - ax) + flow[o + y1 * mw + x1] * ax
+                return top * (1 - ay) + bot * ay
+            }
+            for (y in 0 until h) for (x in 0 until w) {
+                val sx: Float; val sy: Float
+                if (!portrait) {
+                    val mx = (x + .5f) * mw / w; val my = (y + .5f) * mh / h
+                    sx = x + fl(0, mx, my) * w / mw; sy = y + fl(1, mx, my) * h / mh
+                } else {
+                    val mx = (y + .5f) * mw / h; val my = (x + .5f) * mh / w
+                    sy = y + fl(0, mx, my) * h / mw; sx = x + fl(1, mx, my) * w / mh
+                }
+                val cx = sx.coerceIn(0f, w - 1f); val cy = sy.coerceIn(0f, h - 1f)
+                val x0 = cx.toInt(); val y0 = cy.toInt(); val x1 = min(x0 + 1, w - 1); val y1 = min(y0 + 1, h - 1)
+                val ax = cx - x0; val ay = cy - y0
+                val c00 = px[y0 * w + x0]; val c10 = px[y0 * w + x1]; val c01 = px[y1 * w + x0]; val c11 = px[y1 * w + x1]
+                fun mix(sh: Int): Int {
+                    val top = (c00 shr sh and 255) * (1 - ax) + (c10 shr sh and 255) * ax
+                    val bot = (c01 shr sh and 255) * (1 - ax) + (c11 shr sh and 255) * ax
+                    return (top * (1 - ay) + bot * ay + .5f).toInt()
+                }
+                val i = y * w + x
+                r[i] = (r[i] + mix(16)).toShort(); g[i] = (g[i] + mix(8)).toShort(); b[i] = (b[i] + mix(0)).toShort()
+            }
         }
 
         /** The average; [gain] brightens it (Astro and Night lift the shadows a little after the noise is gone). */

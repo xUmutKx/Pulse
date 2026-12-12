@@ -825,5 +825,5 @@ private val EXTRA_ROUTES = mapOf(
     "PhotoCraftLauncher" to "studio:photo", "FilmCraftLauncher" to "studio:film", "SoundCraftLauncher" to "studio:sound", "StudioLauncher" to "studio", "MusicLauncher" to "music", "VideoLauncher" to "video", "WhiteNoiseLauncher" to "whitenoise", "VoiceLauncher" to "voice", "NotesLauncher" to "notes", "WeatherLauncher" to "weather",
     "MessagesLauncher" to "messages", "ScreenRecLauncher" to "screenrec", "NotifHistLauncher" to "notifhist", "BrowserLauncher" to "browser", "OfficeLauncher" to "office",
     "GameHubLauncher" to "gamehub", "LocalSendLauncher" to "localsend", "KeyboardLauncher" to "keyboard", "PaintLauncher" to "paint", "EbookLauncher" to "ebook",
-    "TempMailLauncher" to "tempmail", "ClockLauncher" to "clock", "AiLauncher" to "ai",
+    "TempMailLauncher" to "tempmail", "ClockLauncher" to "clock", "AiLauncher" to "ai", "CameraLauncher" to "camera", "MapsLauncher" to "maps",
 )

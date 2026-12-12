@@ -893,14 +893,18 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     /** A video that has just landed in the Download folder (finished in the last minute) goes to the right slot of the bar, as a picture with a play mark. */
     /** On opening: screenshots, and files and videos too (one downloaded while the keyboard was closed used to wait for the next change on the phone), again while a download is finishing. */
     private var openLook: kotlinx.coroutines.Job? = null
+    private var secureLook: kotlinx.coroutines.Job? = null
     private fun lookOnOpen() {
         openLook?.cancel()
         openLook = scope.launch { runCatching { checkShot(fromStart = true) }; runCatching { checkVideo(180) }; runCatching { checkFile(180) }; delay(600); runCatching { checkVideo(180) }; runCatching { checkFile(180) }; delay(1800); runCatching { checkFile(180) }
             // a photo just taken reaches the phone's picture list late (the camera finishes it after the shot, often more than a minute): looked at again every second and a half while the keyboard stays up
-            repeat(40) { n -> delay(1500); if (!isInputViewShown) return@launch; runCatching { checkShot(fromStart = true) }; runCatching { checkFile(180) }
-                // Secure Folder's screenshots (root, a setting): its picture list tells the keyboard nothing, so it is looked at every three seconds while the keyboard is up
-                if (n % 2 == 0) runCatching { checkSecureShot() } } }
-        if (KeyboardPrefs.secureShots) scope.launch { runCatching { checkSecureShot(fromStart = true) } }
+            repeat(40) { delay(1500); if (!isInputViewShown) return@launch; runCatching { checkShot(fromStart = true) }; runCatching { checkFile(180) } } }
+        // Secure Folder's screenshots (root, a setting): looked at only when the keyboard comes up, never in the background (it costs a root call each time). A second look
+        // a moment later catches one still being written when the keyboard opened; then nothing until the next time the keyboard comes up. A look under way is not cut short
+        // (its copies would be marked as taken and never shown): the keyboard's two opening calls share it.
+        if (KeyboardPrefs.secureShots && secureLook?.isActive != true) { secureLook = scope.launch {
+            runCatching { checkSecureShot(fromStart = true) }
+            delay(2500); if (isInputViewShown) runCatching { checkSecureShot(fromStart = true) } } }
     }
 
     /** The Secure Folder screenshots already offered (by their path), so each comes once. */
