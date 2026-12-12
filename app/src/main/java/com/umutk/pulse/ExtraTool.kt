@@ -113,6 +113,8 @@ val KeyboardLook = ToolLook("keyboard_look")
 val GoodLockLook = ToolLook("goodlock_look")
 // Browser opens AMOLED black until another look is picked, like the media players (the chrome, not the web content: that is just whatever the page itself looks like)
 val BrowserLook = ToolLook("browser_look", "amoled")
+// Maps keeps a look of its own (AMOLED until another is picked): the shared look of the players turned its icons Fluent after a Windows look was used elsewhere
+val MapsLook = ToolLook("maps_look", "amoled")
 // Office opens Material until another look is picked; the documents themselves keep their own separate Office look (OfficePrefs / OfTheme)
 val OfficeLook = ToolLook("office_look", "material")
 // Panels (the edge panels and gesture navigation) opens black (AMOLED) until another look is picked
@@ -177,7 +179,7 @@ open class ExtraToolActivity : ComponentActivity() {
     private fun enter() { toolLook?.apply(this) }
 
     // the own look store of each tool (null: the shared ExtraToolLook)
-    internal fun storeOf(start: String): ToolLook? = when (start) { "voice" -> VoiceLook; "notes" -> NotesLook; "bookmarks" -> BookmarksLook; "weather" -> WeatherLook; "ai" -> AiLook; "paint" -> PaintLook; "calculator" -> CalculatorLook; "localsend" -> LocalSendLook; "keyboard" -> KeyboardLook; "goodlock" -> GoodLockLook; "browser" -> BrowserLook; "office" -> OfficeLook; "panels" -> PanelsLook; else -> null }
+    internal fun storeOf(start: String): ToolLook? = when (start) { "voice" -> VoiceLook; "notes" -> NotesLook; "bookmarks" -> BookmarksLook; "weather" -> WeatherLook; "ai" -> AiLook; "paint" -> PaintLook; "calculator" -> CalculatorLook; "localsend" -> LocalSendLook; "keyboard" -> KeyboardLook; "goodlock" -> GoodLockLook; "browser" -> BrowserLook; "office" -> OfficeLook; "panels" -> PanelsLook; "maps" -> MapsLook; else -> null }
 
     // Windows 11: the window is see-through and blurs what is behind it, in every tool (the theme is fixed at start; a look change restarts the page)
     private var glass = false

@@ -175,11 +175,16 @@ internal fun PanelsUi(c: Context, side: String, closing: MutableState<Boolean>, 
         val w = if (side == "bottom") (conf.screenWidthDp * .94f).dp else PanelsCfg.panelWidth.dp.coerceAtMost((conf.screenWidthDp - 24).dp)
         // a narrow panel shows fewer columns, down to one icon across (each cell needs the icon and a little room)
         val fit = (((w - 20.dp) / (PanelsCfg.iconSize.dp + 18.dp)).toInt()).coerceAtLeast(1)
-        val h = (screenH * PanelsCfg.panelHeight.coerceIn(.3f, .95f))
-        val align = when (side) { "left" -> Alignment.CenterStart; "bottom" -> Alignment.BottomCenter; else -> Alignment.CenterEnd }
+        val land = conf.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        // a gap kept free at the top and the bottom (the status bar, the camera hole): in landscape the top of a tall panel was under them
+        val edge = if (land) 12.dp else 32.dp
+        val h = (screenH * PanelsCfg.panelHeight.coerceIn(.3f, .95f)).coerceAtMost(screenH - edge * 2)
+        // top by default; the upright and the landscape place are set apart
+        val bias = -1f + 2f * (if (land) PanelsCfg.panelYLand else PanelsCfg.panelY).coerceIn(0f, 1f)
+        val align = when (side) { "left" -> androidx.compose.ui.BiasAlignment(-1f, bias); "bottom" -> Alignment.BottomCenter; else -> androidx.compose.ui.BiasAlignment(1f, bias) }
         val dir = if (side == "left") -1f else 1f
         val shape = RoundedCornerShape(st.corner)
-        Box(Modifier.align(align).padding(horizontal = 10.dp, vertical = if (side == "bottom") 28.dp else 0.dp).width(w).height(h)
+        Box(Modifier.align(align).padding(horizontal = 10.dp, vertical = if (side == "bottom") 28.dp else edge).width(w).height(h)
             .graphicsLayer {
                 val q = 1f - pv
                 when (PanelsCfg.anim) {

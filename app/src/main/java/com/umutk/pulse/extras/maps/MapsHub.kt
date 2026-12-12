@@ -183,7 +183,9 @@ fun MapsHub(back: () -> Unit) {
             val last = sp.getString("cam", null)?.split(',')?.mapNotNull { it.toDoubleOrNull() }
             // the person's own place right away (the phone's last fix), close enough to read the streets; the live fix then takes over
             val here = if (startAt == "me" && hasLoc) lastFix(ctx) else null
-            if (here != null) { me = me ?: here; follow = true }
+            if (here != null) me = me ?: here
+            // opens on the person: with no saved fix yet, the first fix that comes in centres the map
+            if (startAt == "me" && hasLoc) follow = true
             m.moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder()
                 .target(when { here != null -> LatLng(here.latitude, here.longitude); last != null && last.size == 3 -> LatLng(last[0], last[1]); else -> LatLng(39.0, 35.0) })
                 .zoom(if (here != null) 16.5 else last?.getOrNull(2) ?: 5.0).tilt(if (threeD) 50.0 else 0.0).build()))
@@ -348,7 +350,7 @@ fun MapsHub(back: () -> Unit) {
         val st = r.steps.getOrNull(stepIdx) ?: return@LaunchedEffect
         val d = MapNav.meters(loc.latitude, loc.longitude, st.lat, st.lon)
         if (st.type == "arrive" && d < 25) { say(st.text); navigating = false; route = null; return@LaunchedEffect }
-        val near = if (profile == "car") 300 else 120; val now0 = if (profile == "car") 80 else 30
+        val near = if (profile == "car" || profile == "transit") 300 else 120; val now0 = if (profile == "car") 80 else 30
         if (spoken < 1 && d < near && d > now0 + 20) { say(tr("In ${MapNav.distText(d)}, ", "${MapNav.distText(d)} sonra ") + st.voice.replaceFirstChar { it.lowercase() }); spoken = 1 }
         if (spoken < 2 && d <= now0) { say(st.voice); spoken = 2 }
         // off the route by more than 60 m: a new route from here (at most every 10 s)
@@ -466,7 +468,7 @@ fun MapsHub(back: () -> Unit) {
                         Box(Modifier.size(36.dp).clickable { place = null; route = null }, contentAlignment = Alignment.Center) { PIcon("close", ink, 18.dp) }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("car" to tr("Car", "Araba"), "bike" to tr("Bike", "Bisiklet"), "foot" to tr("Walk", "Yürüyüş")).forEach { (id, n) ->
+                        listOf("car" to tr("Car", "Araba"), "transit" to tr("Transit", "Toplu taşıma"), "bike" to tr("Bike", "Bisiklet"), "foot" to tr("Walk", "Yürüyüş")).forEach { (id, n) ->
                             PChip(profile == id, n) { profile = id; sp.edit().putString("profile", id).apply(); if (route != null) routeTo(p) }
                         }
                     }

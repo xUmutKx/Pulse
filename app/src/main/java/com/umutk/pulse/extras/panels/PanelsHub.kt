@@ -444,6 +444,8 @@ private fun ColumnScope.HomePage(go: (String) -> Unit, scope: kotlinx.coroutines
         if (PanelsCfg.theme !in setOf("win11", "material")) NumRow(tr("Corners", "Köşeler"), PanelsCfg.corner.toFloat(), 0f..40f, { "${it.toInt()} dp" }) { PanelsCfg.corner = it.toInt() }
         Switch("scale", tr("Thin border", "İnce kenarlık"), PanelsCfg.border) { PanelsCfg.border = it }
         NumRow(tr("Width", "Genişlik"), PanelsCfg.panelWidth.toFloat(), 80f..420f, { "${it.toInt()} dp" }) { PanelsCfg.panelWidth = it.toInt() }
+        NumRow(tr("Position (upright)", "Konum (dikey)"), PanelsCfg.panelY * 100f, 0f..100f, { if (it < 3f) tr("Top", "En üst") else "${it.toInt()}%" }) { PanelsCfg.panelY = it / 100f }
+        NumRow(tr("Position (landscape)", "Konum (yatay)"), PanelsCfg.panelYLand * 100f, 0f..100f, { if (it < 3f) tr("Top", "En üst") else "${it.toInt()}%" }) { PanelsCfg.panelYLand = it / 100f }
         NumRow(tr("Height", "Yükseklik"), PanelsCfg.panelHeight, 0.3f..0.95f, { "${(it * 100).toInt()}%" }) { PanelsCfg.panelHeight = it }
         PickRow("motion", tr("Opening animation", "Açılış animasyonu"), listOf("slide", "fade", "scale", "rotation", "book", "none").map { it to animName(it) }, PanelsCfg.anim) { PanelsCfg.anim = it }
         if (PanelsCfg.anim != "none") NumRow(tr("Animation speed", "Animasyon hızı"), PanelsCfg.animMs.toFloat(), 80f..800f, { "${it.toInt()} ms" }) { PanelsCfg.animMs = it.toInt() }

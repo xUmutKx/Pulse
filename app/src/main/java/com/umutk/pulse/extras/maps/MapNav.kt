@@ -65,7 +65,10 @@ object MapNav {
 
     /** [profile]: car, bike or foot. [heading]: the way the person is moving (degrees), so the route starts on their side of the road. */
     suspend fun route(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, profile: String, heading: Float? = null): Route? =
-        valhalla(fromLat, fromLon, toLat, toLon, profile, heading) ?: osrm(fromLat, fromLon, toLat, toLon, profile, heading)
+        valhalla(fromLat, fromLon, toLat, toLon, profile, heading)
+            // transit: where the server has no timetables it is the walk to and between the stops
+            ?: (if (profile == "transit") valhalla(fromLat, fromLon, toLat, toLon, "foot", heading) else null)
+            ?: osrm(fromLat, fromLon, toLat, toLon, if (profile == "transit") "foot" else profile, heading)
 
     private suspend fun valhalla(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, profile: String, heading: Float?): Route? = withContext(Dispatchers.IO) {
         runCatching {
@@ -73,7 +76,7 @@ object MapNav {
             if (heading != null) start.put("heading", heading.roundToInt()).put("heading_tolerance", 45)
             val req = JSONObject()
                 .put("locations", JSONArray().put(start).put(JSONObject().put("lat", toLat).put("lon", toLon)))
-                .put("costing", when (profile) { "bike" -> "bicycle"; "foot" -> "pedestrian"; else -> "auto" })
+                .put("costing", when (profile) { "bike" -> "bicycle"; "foot" -> "pedestrian"; "transit" -> "multimodal"; else -> "auto" })
                 .put("directions_options", JSONObject().put("language", tr("en-US", "tr-TR")).put("units", "kilometers"))
             val o = JSONObject(get("https://valhalla1.openstreetmap.de/route?json=" + URLEncoder.encode(req.toString(), "UTF-8")))
             val trip = o.getJSONObject("trip")
