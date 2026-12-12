@@ -58,6 +58,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -126,7 +127,19 @@ fun panelStyle(c: Context): PStyle {
 private fun rememberShow(closing: MutableState<Boolean>, onGone: () -> Unit): Animatable<Float, androidx.compose.animation.core.AnimationVector1D> {
     val p = remember { Animatable(if (PanelsCfg.anim == "none") 1f else 0f) }
     val ms = PanelsCfg.animMs.coerceIn(60, 900)
-    LaunchedEffect(Unit) { if (PanelsCfg.anim != "none") p.animateTo(1f, tween(ms, easing = FastOutSlowInEasing)) }
+    LaunchedEffect(Unit) {
+        if (PanelsCfg.anim == "none") return@LaunchedEffect
+        // opened by a swipe on a handle: the panel follows the finger until it lets go, then settles open or slides back
+        if (PanelsDrag.following) {
+            androidx.compose.runtime.snapshotFlow { PanelsDrag.following to PanelsDrag.progress }.collect { (f, v) -> if (f) p.snapTo(v) else return@collect }
+        }
+    }
+    LaunchedEffect(Unit) {
+        if (PanelsCfg.anim == "none") return@LaunchedEffect
+        val pulled = PanelsDrag.following
+        if (pulled) androidx.compose.runtime.snapshotFlow { PanelsDrag.following }.first { !it }
+        if (!pulled || PanelsDrag.open) p.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = .9f, stiffness = 380f)) else closing.value = true
+    }
     LaunchedEffect(closing.value) { if (closing.value) { p.animateTo(0f, tween((ms * .8f).toInt(), easing = FastOutSlowInEasing)); onGone() } }
     return p
 }
@@ -149,6 +162,8 @@ internal fun PanelsUi(c: Context, side: String, closing: MutableState<Boolean>, 
         val pager = rememberPagerState(start) { panels.size }
         LaunchedEffect(pager.currentPage) { if (PanelsCfg.rememberLast) PanelsCfg.saveLast(c, pager.currentPage) }
         val w = if (side == "bottom") (conf.screenWidthDp * .94f).dp else PanelsCfg.panelWidth.dp.coerceAtMost((conf.screenWidthDp - 24).dp)
+        // a narrow panel shows fewer columns, down to one icon across (each cell needs the icon and a little room)
+        val fit = (((w - 20.dp) / (PanelsCfg.iconSize.dp + 18.dp)).toInt()).coerceAtLeast(1)
         val h = (screenH * PanelsCfg.panelHeight.coerceIn(.3f, .95f))
         val align = when (side) { "left" -> Alignment.CenterStart; "bottom" -> Alignment.BottomCenter; else -> Alignment.CenterEnd }
         val dir = if (side == "left") -1f else 1f
@@ -171,7 +186,9 @@ internal fun PanelsUi(c: Context, side: String, closing: MutableState<Boolean>, 
                 if (PanelsCfg.showName) Text(panels.getOrNull(pager.currentPage)?.name.orEmpty(), color = st.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.fillMaxWidth().padding(top = 14.dp, start = 16.dp, end = 16.dp), textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), beyondViewportPageCount = 1) { i ->
-                    Box(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 10.dp)) { PanelPage(c, panels[i], st, close) }
+                    Box(Modifier.fillMaxSize().padding(horizontal = if (fit <= 1) 4.dp else 10.dp, vertical = 10.dp)) {
+                        androidx.compose.runtime.CompositionLocalProvider(LocalPanelFit provides fit) { PanelPage(c, panels[i], st, close) }
+                    }
                 }
                 Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(34.dp)) {
@@ -182,7 +199,9 @@ internal fun PanelsUi(c: Context, side: String, closing: MutableState<Boolean>, 
                             Box(Modifier.padding(3.dp).size(if (i == pager.currentPage) 7.dp else 5.dp).clip(CircleShape).background(if (i == pager.currentPage) st.text else st.sub.copy(alpha = .45f)))
                         }
                     }
-                    Box(Modifier.size(34.dp).clip(CircleShape).clickable { close() }, contentAlignment = Alignment.Center) { PanelGlyph("close", st.sub, 18.dp) }
+                    // the pencil: this panel's own page in the settings (the close button went: a tap outside or Back closes the panel)
+                    Box(Modifier.size(34.dp).clip(CircleShape).clickable { close(); panels.getOrNull(pager.currentPage)?.let { PanelsNav.edit = it.id }; PanelsActions.openSettings(c) },
+                        contentAlignment = Alignment.Center) { PanelGlyph("edit", st.sub, 19.dp) }
                 }
             }
         }
@@ -282,7 +301,7 @@ private fun ItemsPage(c: Context, p: Panel, st: PStyle, close: () -> Unit) {
     val cols = (if (p.cols > 0) p.cols else PanelsCfg.cols).coerceIn(1, 8)
     fun tap(it: PItem) { if (it.kind == "folder") folder = it else { PanelsActions.open(c, it); if (PanelsCfg.autoClose) close() } }
     Box(Modifier.fillMaxSize()) {
-        LazyVerticalGrid(GridCells.Fixed(cols), Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(PanelsCfg.spacing.dp)) {
+        LazyVerticalGrid(GridCells.Fixed(fitCols(cols)), Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(PanelsCfg.spacing.dp, Alignment.CenterVertically)) {
             items(p.items) { it ->
                 val label = remember(it) { itemLabel(c, it) }
                 Cell(label, st, { tap(it) }, { if (it.kind != "folder") menu = it }) { ItemPic(c, it, st) }
@@ -293,7 +312,7 @@ private fun ItemsPage(c: Context, p: Panel, st: PStyle, close: () -> Unit) {
             Box(Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)).background(st.bg.copy(alpha = 1f)).clickable(remember { MutableInteractionSource() }, null) { folder = null }.padding(10.dp)) {
                 Column {
                     Text(itemLabel(c, f), color = st.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 10.dp))
-                    LazyVerticalGrid(GridCells.Fixed(cols), verticalArrangement = Arrangement.spacedBy(PanelsCfg.spacing.dp)) {
+                    LazyVerticalGrid(GridCells.Fixed(fitCols(cols)), verticalArrangement = Arrangement.spacedBy(PanelsCfg.spacing.dp)) {
                         items(f.kids) { k -> val l = remember(k) { itemLabel(c, k) }; Cell(l, st, { folder = null; tap(k) }) { ItemPic(c, k, st) } }
                     }
                 }
@@ -348,7 +367,7 @@ private fun AllAppsPage(c: Context, st: PStyle, close: () -> Unit) {
                     BasicTextField(q, { q = it }, singleLine = true, textStyle = TextStyle(color = st.text, fontSize = 14.sp), cursorBrush = SolidColor(st.accent), modifier = Modifier.fillMaxWidth())
                 }
             }
-            LazyVerticalGrid(GridCells.Fixed(PanelsCfg.cols.coerceIn(1, 8)), Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PanelsCfg.spacing.dp)) {
+            LazyVerticalGrid(GridCells.Fixed(fitCols(PanelsCfg.cols.coerceIn(1, 8))), Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PanelsCfg.spacing.dp)) {
                 items(shown, key = { it.comp }) { a -> Cell(a.label, st, { PanelsActions.launch(c, a.comp); if (PanelsCfg.autoClose) close() }, { menu = PItem("app", a.comp) }) { AppIconImg(c, a.comp, PanelsCfg.iconSize.dp) } }
             }
         }
@@ -413,7 +432,7 @@ private fun ContactsPage(c: Context, p: Panel, st: PStyle, close: () -> Unit) {
         }
         return
     }
-    LazyVerticalGrid(GridCells.Fixed(PanelsCfg.cols.coerceIn(1, 6)), Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(PanelsCfg.spacing.dp)) {
+    LazyVerticalGrid(GridCells.Fixed(fitCols(PanelsCfg.cols.coerceIn(1, 6))), Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(PanelsCfg.spacing.dp)) {
         items(all) { it -> Cell(it.label, st, { PanelsActions.open(c, it); if (PanelsCfg.autoClose) close() }) { ContactPic(c, it.b, it.label, PanelsCfg.iconSize.dp, st) } }
     }
 }
@@ -426,7 +445,7 @@ private fun RecentPage(c: Context, st: PStyle, close: () -> Unit) {
     if (l.isEmpty()) { UsageHint(c, st); return }
     var menu by remember { mutableStateOf<PItem?>(null) }
     Box(Modifier.fillMaxSize()) {
-    LazyVerticalGrid(GridCells.Fixed(PanelsCfg.cols.coerceIn(1, 8)), Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(PanelsCfg.spacing.dp)) {
+    LazyVerticalGrid(GridCells.Fixed(fitCols(PanelsCfg.cols.coerceIn(1, 8))), Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(PanelsCfg.spacing.dp)) {
         items(l, key = { it }) { p -> val label = remember(p, PanelsCfg.rev) { PanelsIcons.label(c, p) }; Cell(label, st, { PanelsActions.launch(c, p); if (PanelsCfg.autoClose) close() }, { menu = PItem("app", p) }) { AppIconImg(c, p, PanelsCfg.iconSize.dp) } }
     }
     menu?.let { m -> ItemMenu(c, m, st, onRemove = null, close = close) { menu = null } }
@@ -450,7 +469,7 @@ private fun UsageHint(c: Context, st: PStyle) {
 @Composable
 private fun ToolsPage(c: Context, p: Panel, st: PStyle, close: () -> Unit) {
     val items = p.items.ifEmpty { listOf("wifi", "bluetooth", "torch", "rotate", "dnd", "sound").map { PItem("action", it) } }
-    LazyVerticalGrid(GridCells.Fixed(PanelsCfg.cols.coerceIn(2, 6)), Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(PanelsCfg.spacing.dp)) {
+    LazyVerticalGrid(GridCells.Fixed(fitCols(PanelsCfg.cols.coerceIn(2, 6))), Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(PanelsCfg.spacing.dp)) {
         items(items) { it ->
             val label = remember(it) { itemLabel(c, it) }
             val toggle = it.kind == "action" && PanelsActions.action(it.a)?.toggle == true
@@ -605,4 +624,19 @@ private fun RecentCard(c: Context, p: String, modifier: Modifier, onOpen: () -> 
             else AppIconImg(c, p, 64.dp)
         }
     }
+}
+
+/** How many columns fit the panel's width (set by the panel for its pages). */
+internal val LocalPanelFit = androidx.compose.runtime.compositionLocalOf { 8 }
+
+@Composable
+internal fun fitCols(n: Int): Int = n.coerceAtMost(LocalPanelFit.current).coerceAtLeast(1)
+
+/** A panel being pulled out of a handle: it follows the finger ([progress], 0..1) until [release]. */
+internal object PanelsDrag {
+    var following by androidx.compose.runtime.mutableStateOf(false)
+    var progress by androidx.compose.runtime.mutableFloatStateOf(0f)
+    var open by androidx.compose.runtime.mutableStateOf(true)
+    fun start() { progress = 0f; open = true; following = true }
+    fun release(stay: Boolean) { open = stay; following = false }
 }

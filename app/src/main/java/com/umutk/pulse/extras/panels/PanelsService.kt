@@ -394,6 +394,8 @@ class PanelsService : AccessibilityService() {
         private var x0 = 0f; private var y0 = 0f
         private var moved = false; private var done = false
         private var lastTap = 0L
+        // the panel follows the finger after it opened from this swipe: how far in, and whether the last move went in
+        private var following = false; private var lastIn = 0f
         private val holdRun = Runnable { if (!moved && !done) { done = true; fire(this, h.hold, h.side) } }
 
         override fun onDraw(c: Canvas) {
@@ -420,11 +422,24 @@ class PanelsService : AccessibilityService() {
                             "bottom" -> if (abs(dy) >= abs(dx)) (if (dy < 0) h.inward else "none") else if (dx < 0) h.along1 else h.along2
                             else -> if (abs(dx) >= abs(dy)) (if (dx < 0) h.inward else "none") else if (dy < 0) h.along1 else h.along2
                         }
+                        if (a == "panel" && PanelsCfg.anim != "none" && overlay == null) { following = true; lastIn = 0f; PanelsDrag.start() }
                         fire(this, a, h.side)
+                    }
+                    if (following) {
+                        val inward = when (h.side) { "left" -> dx; "bottom" -> -dy; else -> -dx }
+                        val span = dp(if (h.side == "bottom") 360 else PanelsCfg.panelWidth.coerceAtLeast(80)).toFloat()
+                        PanelsDrag.progress = ((inward - min * .5f) / span).coerceIn(0f, 1f)
+                        lastIn = inward
                     }
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     removeCallbacks(holdRun)
+                    // let go: the panel stays open when it was pulled a quarter in (or the finger was still moving in), else it slides back
+                    if (following) {
+                        following = false
+                        val inward = when (h.side) { "left" -> e.rawX - x0; "bottom" -> y0 - e.rawY; else -> x0 - e.rawX }
+                        PanelsDrag.release(e.actionMasked == MotionEvent.ACTION_UP && (PanelsDrag.progress > .25f || inward > lastIn - dp(2)))
+                    }
                     if (e.actionMasked == MotionEvent.ACTION_UP && !moved && !done) {
                         val now = android.os.SystemClock.uptimeMillis()
                         if (h.dbl != "none" && now - lastTap < 320) { lastTap = 0; fire(this, h.dbl, h.side) }
