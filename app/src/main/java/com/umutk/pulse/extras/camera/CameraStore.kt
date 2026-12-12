@@ -55,8 +55,14 @@ object CameraStore {
         try {
             f.writeBytes(jpeg)
             android.media.ExifInterface(f.absolutePath).apply {
-                setLatLong(loc.latitude, loc.longitude)
-                if (loc.hasAltitude()) setAttribute(android.media.ExifInterface.TAG_GPS_ALTITUDE, "${(loc.altitude * 100).toLong().coerceAtLeast(0)}/100")
+                // degrees, minutes and seconds as EXIF rationals, with the hemisphere in the Ref tags
+                fun dms(v: Double): String { val a = kotlin.math.abs(v); val d = a.toInt(); val m = ((a - d) * 60).toInt(); val s = ((a - d - m / 60.0) * 3600 * 1000).toLong(); return "$d/1,$m/1,$s/1000" }
+                setAttribute(android.media.ExifInterface.TAG_GPS_LATITUDE, dms(loc.latitude))
+                setAttribute(android.media.ExifInterface.TAG_GPS_LATITUDE_REF, if (loc.latitude >= 0) "N" else "S")
+                setAttribute(android.media.ExifInterface.TAG_GPS_LONGITUDE, dms(loc.longitude))
+                setAttribute(android.media.ExifInterface.TAG_GPS_LONGITUDE_REF, if (loc.longitude >= 0) "E" else "W")
+                if (loc.hasAltitude()) setAttribute(android.media.ExifInterface.TAG_GPS_ALTITUDE_REF, if (loc.altitude >= 0) "0" else "1")
+                if (loc.hasAltitude()) setAttribute(android.media.ExifInterface.TAG_GPS_ALTITUDE, "${(kotlin.math.abs(loc.altitude) * 100).toLong()}/100")
                 saveAttributes()
             }
             f.readBytes()
