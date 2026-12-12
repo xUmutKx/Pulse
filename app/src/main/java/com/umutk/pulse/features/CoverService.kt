@@ -402,7 +402,14 @@ class CoverAccessibilityService : android.accessibilityservice.AccessibilityServ
             val now = android.os.SystemClock.uptimeMillis()
             if (i.action == Intent.ACTION_POWER_CONNECTED) {
                 // with the screen on it only plays when the setting asks for it; with the screen off it waits for the screen
-                if ((getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isInteractive) { if (StandByPrefs.chargeScreenOn(this@CoverAccessibilityService)) ChargeAnim.show(this@CoverAccessibilityService) } else chargeAt = now
+                if ((getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isInteractive) { if (StandByPrefs.chargeScreenOn(this@CoverAccessibilityService)) ChargeAnim.show(this@CoverAccessibilityService) } else {
+                    // the screen off: most phones do not wake for a charger, so the screen is woken here and the animation plays when it is on
+                    chargeAt = now
+                    if (StandByPrefs.chargeAnimOn(this@CoverAccessibilityService)) runCatching {
+                        @Suppress("DEPRECATION")
+                        (getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).newWakeLock(android.os.PowerManager.SCREEN_DIM_WAKE_LOCK or android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP, "pulse:charge").acquire(5000L)
+                    }
+                }
             } else if (i.action == Intent.ACTION_SCREEN_ON && chargeAt != 0L) {
                 if (now - chargeAt < 30_000L) ChargeAnim.show(this@CoverAccessibilityService)
                 chargeAt = 0L

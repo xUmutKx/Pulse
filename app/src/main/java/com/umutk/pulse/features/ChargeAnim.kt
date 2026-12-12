@@ -71,18 +71,25 @@ object ChargeAnim {
     private var host: Context? = null
     private val main = Handler(Looper.getMainLooper())
     private val closer = Runnable { hide() }
+    /** The last look ChargeBody draws. */
+    const val LAST = 30
 
     /** [picked] -1: the user's setting (needs the switch to be on); a number: a preview of that look. */
     fun show(ctx: Context, picked: Int = -1): Boolean {
         if (picked == -1 && !StandByPrefs.chargeAnimOn(ctx)) return false
         val pk = if (picked == -1) StandByPrefs.chargeAnim(ctx) else picked
         // 6 is "random": one of all the looks each time
-        val style = if (pk == 6) ((1..5) + (7..16)).random() else pk
-        if (style !in 1..16) return false
+        val style = if (pk == 6) ((1..5) + (7..LAST)).random() else pk
+        // every look of the picker (it once stopped at 16, so the looks after it never opened)
+        if (style !in 1..LAST) return false
         if (view != null) hide()
         val acc = CoverAccessibilityService.instance
         val app = ctx.applicationContext
-        if (acc == null && !com.umutk.pulse.Compat.canOverlay(app)) return false
+        if (acc == null && !com.umutk.pulse.Compat.canOverlay(app)) {
+            // a preview from the settings: say why nothing opens
+            if (picked != -1) android.widget.Toast.makeText(app, com.umutk.pulse.tr("Allow \"Display over other apps\" for Pulse", "Pulse için \"Diğer uygulamaların üzerinde göster\" iznini ver"), android.widget.Toast.LENGTH_LONG).show()
+            return false
+        }
         val base: Context = acc ?: app
         val wm = base.getSystemService(Context.WINDOW_SERVICE) as WindowManager
         val type = if (acc != null) WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY else WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
