@@ -931,7 +931,7 @@ internal fun rememberOwnAnswer(enabled: Boolean, q: String, found: String): Stri
     var out by remember(enabled, q) { mutableStateOf<String?>("") }
     LaunchedEffect(enabled, q) {
         if (!enabled) return@LaunchedEffect
-        if (com.umutk.pulse.extras.ai.AiEngine.chosenPath(c) == null) { out = null; return@LaunchedEffect }
+        if (com.umutk.pulse.extras.ai.AiEngine.chosenId(c) == null) { out = null; return@LaunchedEffect }
         val tr = CtsOwnData.isTurkish(q)
         // the local model is small: a plain, firm instruction keeps it on the question; the layout marks are drawn by Pulse's view
         val sys = if (tr) "Sen dikkatli bir asistansın. Türkçe yaz. Önce bir cümlelik doğru cevap, sonra gerekirse ## başlık, **kalın** önemli terimler ve kısa maddeler. Soru veya problemse adım adım çöz ve sonucu **kalın** yaz. Bilmediğin şeyi uydurma, emin değilsen söyle. Soruyu tekrar etme, sonda öneri veya özet ekleme."

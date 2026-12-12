@@ -43,6 +43,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -69,6 +71,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import com.umutk.pulse.LaunchedVisible
+import com.umutk.pulse.extras.cts.ui.ctsLoopStart
 
 /**
  * Pulse AI: local chat (llama.cpp) and speech to text (whisper.cpp), an extra app inside Pulse. Only the models are outside: they are downloaded
@@ -95,7 +98,7 @@ fun AiHub(onBack: () -> Unit) {
     val chats = remember { mutableStateListOf<ChatRec>().apply { addAll(chatsOf(c)); if (isEmpty()) add(ChatRec(newChatId(), mutableStateListOf())) } }
     // a chat opened as a bubble shows that chat (its id is in the bubble's intent)
     val act = remember(c) { var x: Context? = c; while (x is android.content.ContextWrapper && x !is android.app.Activity) x = x.baseContext; x as? android.app.Activity }
-    val inBubble = act is AiBubbleActivity
+    val inBubble = act is AiBubbleActivity || act is AiFloatChatActivity
     val bubbleChat = remember(act) { act?.intent?.getStringExtra("aiChat") }
     var cur by rememberSaveable { mutableStateOf(bubbleChat?.takeIf { id -> chats.any { it.id == id } } ?: chats.first().id) }
     var models by rememberSaveable { mutableStateOf(false) }
@@ -180,9 +183,9 @@ fun AiHub(onBack: () -> Unit) {
     }
 }
 
-private val AiBg = Color.Black
-private val AiInk = Color(0xFFFFFFFF)
-private val AiSub = Color(0xFF9A9A9A)
+internal val AiBg = Color.Black
+internal val AiInk = Color(0xFFFFFFFF)
+internal val AiSub = Color(0xFF9A9A9A)
 private val AiPanel = Color.Black
 /** Pulse AI's accent: pure white, with black on it (the + , the send button, the active bar style). */
 private val AiAccent = Color.White
@@ -317,7 +320,13 @@ private fun ModelRow(m: AiModel, tick: Int, suggested: Boolean, changed: () -> U
 }
 
 /** One message; the chat is kept on the phone between starts (the last 60). */
-private class Msg(val user: Boolean, text: String) { var text by mutableStateOf(text) }
+private class Msg(val user: Boolean, text: String, secs: Int = 0) {
+    var text by mutableStateOf(text)
+    /** How long the model thought before this answer, in seconds (0: it did not think, or the chat is from before this was kept). */
+    var secs by mutableStateOf(secs)
+}
+
+private fun msgOf(o: JSONObject) = Msg(o.getBoolean("u"), o.getString("t"), o.optInt("s", 0))
 
 /** Every chat kept on the phone (the last 40, each with its last 60 messages). The chat kept from the earlier single-chat version comes first. */
 private fun chatsOf(c: Context): List<ChatRec> {
@@ -326,7 +335,7 @@ private fun chatsOf(c: Context): List<ChatRec> {
         val a = JSONArray(c.getSharedPreferences("ai_chat", Context.MODE_PRIVATE).getString("chats", "[]"))
         for (i in 0 until a.length()) {
             val o = a.getJSONObject(i); val m = o.getJSONArray("m")
-            out += ChatRec(o.getString("id"), (0 until m.length()).map { k -> m.getJSONObject(k).let { Msg(it.getBoolean("u"), it.getString("t")) } }.toMutableStateList())
+            out += ChatRec(o.getString("id"), (0 until m.length()).map { k -> msgOf(m.getJSONObject(k)) }.toMutableStateList())
         }
     }
     if (out.isEmpty()) runCatching { loadChat(c) }.getOrDefault(emptyList()).takeIf { it.isNotEmpty() }?.let { old -> out += ChatRec(newChatId(), old.toMutableStateList()) }
@@ -344,7 +353,7 @@ private fun saveOne(c: Context, mine: List<ChatRec>, chat: ChatRec) {
 private fun saveChats(c: Context, l: List<ChatRec>) {
     val a = JSONArray()
     l.take(40).forEach { ch ->
-        val m = JSONArray(); ch.msgs.takeLast(60).forEach { m.put(JSONObject().put("u", it.user).put("t", it.text)) }
+        val m = JSONArray(); ch.msgs.takeLast(60).forEach { m.put(JSONObject().put("u", it.user).put("t", it.text).apply { if (it.secs > 0) put("s", it.secs) }) }
         a.put(JSONObject().put("id", ch.id).put("t", ch.title).put("m", m))
     }
     c.getSharedPreferences("ai_chat", Context.MODE_PRIVATE).edit().putString("chats", a.toString()).apply()
@@ -369,6 +378,8 @@ private fun AiChat(chat: ChatRec, onSaved: () -> Unit, onBusy: (Boolean) -> Unit
     val pickFile = rememberLauncherForActivityResult(com.umutk.pulse.PulsePick.OpenDocument()) { u: Uri? ->
         if (u != null) { if ((c.contentResolver.getType(u) ?: "").startsWith("image/")) picture = pictureFrom(c, u) else attached = readAttachment(c, u) }
     }
+    // a screenshot the floating bubble took comes in attached, ready to ask about
+    LaunchedEffect(AiLive.pendingShot) { AiLive.pendingShot?.let { picture = it; attached = null; AiLive.pendingShot = null } }
     if (Store.known(c, "chat").none { Store.has(c, it) } && Store.customUri(c, "chat") == null) {
         Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             PIcon("download", AiSub, 40.dp)
@@ -384,22 +395,42 @@ private fun AiChat(chat: ChatRec, onSaved: () -> Unit, onBusy: (Boolean) -> Unit
         if (chat.title.isEmpty()) chat.title = q.take(40)
         msgs += Msg(true, if (pic != null) "$q\n[${pic.first}]" else if (attached != null) "$q\n[${attached!!.first}]" else q); input = ""; attached = null
         val a = Msg(false, ""); msgs += a; busy = true; onBusy(true)
+        val think = AiThinkPref.on(c)
         job = scope.launch {
             try {
-                if (!started) {
+                // a picture needs a model that can see: the chosen one when it can, else a vision model already on the phone
+                val eye = if (pic != null && !(started && AiEngine.vision)) AiEngine.visionModel(c) else null
+                if (pic != null && !(started && AiEngine.vision) && eye == null) {
+                    a.text = tr("No model on the phone can see pictures. Download a vision model in Models.", "Telefonda resim görebilen model yok. Modeller'den görsel bir model indir."); return@launch
+                }
+                if (!started || eye != null) {
                     a.text = tr("Loading the model…", "Model yükleniyor…")
                     // a chat kept from an earlier start: its last turns go into the instructions, so the model knows where it was
-                    val earlier = msgs.dropLast(2).takeLast(8).joinToString("\n") { (if (it.user) "User: " else "Assistant: ") + it.text.take(400) }
-                    val sys = systemPrompt(c) + if (earlier.isNotBlank()) "\n\n" + tr("Earlier in this chat:", "Bu sohbette daha önce:") + "\n" + earlier else ""
-                    started = withContext(Dispatchers.Default) { runCatching { AiEngine.start(c, sys) }.getOrDefault(false) }
+                    val earlier = msgs.dropLast(2).takeLast(8).joinToString("\n") { (if (it.user) "User: " else "Assistant: ") + (if (it.user) it.text else stripThinking(it.text)).take(400) }
+                    val sys = systemPrompt(c, eye?.name ?: AiEngine.modelName(c)) + if (earlier.isNotBlank()) "\n\n" + tr("Earlier in this chat:", "Bu sohbette daha önce:") + "\n" + earlier else ""
+                    started = withContext(Dispatchers.Default) { runCatching { AiEngine.start(c, sys, eye) }.getOrDefault(false) }
                     a.text = ""
                 }
                 if (!started) { a.text = tr("The model could not be opened. Pick another one in Models.", "Model açılamadı. Modeller'den başka birini seç."); return@launch }
                 if (pic != null && !AiEngine.vision) { a.text = tr("This model cannot see pictures. Pick a vision model in Models.", "Bu model resim göremiyor. Modeller'den görsel bir model seç."); return@launch }
-                val answer = if (pic != null) AiEngine.askPicture(c, full, pic.second) else AiEngine.ask(c, full)
-                answer.collect { t -> a.text += t; list.scrollToItem(0) }
-            } catch (e: Exception) { if (a.text.isEmpty()) a.text = tr("Error: ", "Hata: ") + (e.message ?: e.javaClass.simpleName) }
-            finally { busy = false; AiLive.lastAnswer = a.text; onBusy(false); onSaved() }
+                val answer = if (pic != null) AiEngine.askPicture(c, full, pic.second, think = think, raw = true) else AiEngine.ask(c, full, think = think, raw = true)
+                val t0 = System.currentTimeMillis()
+                val raw = StringBuilder()
+                try {
+                    answer.collect { t ->
+                        raw.append(t)
+                        // a small model that goes round in circles (the same words again and again) is stopped there, as in CTS
+                        val loop = ctsLoopStart(raw)
+                        if (loop >= 0) { raw.setLength(loop); a.text = raw.toString().trimEnd(); throw LoopStop() }
+                        a.text = raw.toString()
+                        val sp = splitThinking(a.text)
+                        if (a.secs == 0 && sp.thinking.isNotEmpty() && !sp.thinkingNow) a.secs = ((System.currentTimeMillis() - t0) / 1000).toInt().coerceAtLeast(1)
+                        AiLive.progress(c, sp)
+                        list.scrollToItem(0)
+                    }
+                } catch (_: LoopStop) {}
+            } catch (e: Exception) { if (a.text.isEmpty() && e !is kotlinx.coroutines.CancellationException) a.text = tr("Error: ", "Hata: ") + (e.message ?: e.javaClass.simpleName) }
+            finally { busy = false; AiLive.lastAnswer = stripThinking(a.text); onBusy(false); onSaved() }
         }
     }
     Column(Modifier.fillMaxSize()) {
@@ -417,10 +448,15 @@ private fun AiChat(chat: ChatRec, onSaved: () -> Unit, onBusy: (Boolean) -> Unit
                             modifier = Modifier.widthIn(max = 320.dp).clip(RoundedCornerShape(16.dp)).background(AiAccent).padding(12.dp))
                     }
                 } else Column(Modifier.fillMaxWidth()) {
+                    val live = busy && m === msgs.last()
                     if (m.text.isEmpty()) Text("…", color = AiSub, fontSize = 15.sp)
                     else {
-                        SelectionContainer { AiMarkdown(cleanAnswer(m.text), AiInk) }
-                        if (!(busy && m === msgs.last())) AiCopyRow(cleanAnswer(m.text))
+                        // a reasoning model's thinking is folded away above its answer; only the answer is copied and saved
+                        val sp = splitThinking(m.text)
+                        if (sp.thinking.isNotEmpty() || (live && sp.thinkingNow)) AiThinkBlock(sp.thinking, live && sp.thinkingNow, m.secs)
+                        val ans = cleanAnswer(sp.answer)
+                        if (ans.isNotBlank()) SelectionContainer { AiMarkdown(ans, AiInk) }
+                        if (!live && ans.isNotBlank()) AiCopyRow(ans)
                     }
                 }
             }
@@ -436,6 +472,39 @@ private fun AiChat(chat: ChatRec, onSaved: () -> Unit, onBusy: (Boolean) -> Unit
             }
             if (busy) Box(Modifier.size(44.dp).clip(CircleShape).background(AiAccent).clickable { job?.cancel(); busy = false; onBusy(false) }, contentAlignment = Alignment.Center) { PIcon("stop", Color.Black, 18.dp) }
             else Box(Modifier.size(44.dp).clip(CircleShape).background(AiAccent).clickable { send() }, contentAlignment = Alignment.Center) { PIcon("forward", Color.Black, 20.dp) }
+        }
+    }
+}
+
+private class LoopStop : Exception()
+
+/** A reasoning model's thinking: one quiet line ("Thinking…" while it thinks, "Thought for 12 s" after), opened with a tap. */
+@Composable
+private fun AiThinkBlock(text: String, live: Boolean, secs: Int) {
+    var open by remember { mutableStateOf(false) }
+    val glow = if (live) androidx.compose.animation.core.rememberInfiniteTransition(label = "think").animateFloat(.45f, 1f,
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(700), androidx.compose.animation.core.RepeatMode.Reverse), label = "a").value else 1f
+    Column(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+        Row(Modifier.clip(RoundedCornerShape(12.dp)).clickable { open = !open }.background(AiInk.copy(alpha = .06f)).padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            PIcon("light", AiSub, 15.dp, Modifier.alpha(glow))
+            Text(when {
+                live -> tr("Thinking…", "Düşünüyor…")
+                secs > 0 -> tr("Thought for $secs s", "$secs sn düşündü")
+                else -> tr("Thought", "Düşündü")
+            }, color = AiSub, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp).alpha(glow))
+            PIcon("chevron", AiSub, 13.dp, Modifier.padding(start = 6.dp).graphicsLayer { rotationZ = if (open) 90f else 0f })
+        }
+        // while it thinks, its newest line shows under the closed block, so the wait does not look empty
+        if (!open && live) text.lineSequence().lastOrNull { it.isNotBlank() }?.let { line ->
+            Text(line.trim(), color = AiSub.copy(alpha = .7f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, modifier = Modifier.padding(start = 12.dp, top = 4.dp))
+        }
+        androidx.compose.animation.AnimatedVisibility(open && text.isNotBlank()) {
+            Row(Modifier.padding(top = 6.dp, start = 4.dp).height(IntrinsicSize.Min)) {
+                Box(Modifier.width(2.dp).fillMaxHeight().background(AiSub.copy(alpha = .35f)))
+                SelectionContainer { Text(text, color = AiSub, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(start = 10.dp)) }
+            }
         }
     }
 }
@@ -467,6 +536,19 @@ private fun AiSettingsDialog(onClose: () -> Unit, onModels: () -> Unit) {
                     } else { buddyOn = on; AiBuddyService.setEnabled(c, on) }
                 })
             }
+            // the floating chat bubble (Claude Chat's): over every app, it opens the chat as a panel
+            var bubbleOn by remember { mutableStateOf(AiFloat.on(c)) }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(tr("Floating chat bubble", "Yüzen sohbet balonu"), color = AiInk, fontSize = 15.sp)
+                    Text(tr("Over every app; opens the chat as a panel", "Her uygulamanın üstünde; sohbeti panel olarak açar"), color = AiSub, fontSize = 12.sp)
+                }
+                AiSwitch(bubbleOn, { on ->
+                    if (on && !com.umutk.pulse.Compat.canOverlay(c)) {
+                        runCatching { c.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + c.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    } else { bubbleOn = on; AiFloat.set(c, on) }
+                })
+            }
             Text(tr("Bar", "Çubuk"), color = AiSub, fontSize = 12.sp, modifier = Modifier.padding(start = 24.dp, top = 8.dp))
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("island" to tr("Island", "Ada"), "pill" to tr("Pill", "Hap"), "line" to tr("Line", "Çizgi"), "curtain" to tr("Curtain", "Perde"), "off" to tr("Off", "Kapalı")).forEach { (k, l) ->
@@ -475,6 +557,19 @@ private fun AiSettingsDialog(onClose: () -> Unit, onModels: () -> Unit) {
                             if (k in setOf("pill", "line", "curtain") && !com.umutk.pulse.Compat.canOverlay(c)) runCatching { c.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + c.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                             else { bar = k; AiBuddyService.setBarStyle(c, k); AiBuddyService.update(c) }
                         }.padding(horizontal = 12.dp, vertical = 6.dp))
+                }
+            }
+            // with the Island as the bar: the answer as it is written, and the turning light around it
+            if (bar == "island") {
+                var islandText by remember { mutableStateOf(AiFloat.islandText(c)) }
+                var islandRing by remember { mutableStateOf(AiFloat.islandRing(c)) }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr("Answer in the Island", "Yanıt adada"), color = AiInk, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                    AiSwitch(islandText, { islandText = it; AiFloat.setIslandText(c, it) })
+                }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr("Ring light around the Island", "Ada çevresinde halka ışığı"), color = AiInk, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                    AiSwitch(islandRing, { islandRing = it; AiFloat.setIslandRing(c, it) })
                 }
             }
             Row(Modifier.fillMaxWidth().clickable { buddySettings = true }.padding(horizontal = 24.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -486,6 +581,16 @@ private fun AiSettingsDialog(onClose: () -> Unit, onModels: () -> Unit) {
                 PIcon("bookmark", AiInk, 20.dp)
                 Text(tr("Read my saves", "Kayıtlarımı oku"), color = AiInk, fontSize = 15.sp, modifier = Modifier.padding(start = 12.dp).weight(1f))
                 AiSwitch(savesOn, { savesOn = it; AiSaves.setOn(c, it) })
+            }
+            // a reasoning model may think before it answers (slower; the thinking shows folded above the answer) or answer at once
+            var thinkOn by remember { mutableStateOf(AiThinkPref.on(c)) }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                PIcon("light", AiInk, 20.dp)
+                Column(Modifier.padding(start = 12.dp).weight(1f)) {
+                    Text(tr("Think before answering", "Yanıtlamadan önce düşün"), color = AiInk, fontSize = 15.sp)
+                    Text(tr("Slower; off answers at once", "Daha yavaş; kapalıyken hemen yanıtlar"), color = AiSub, fontSize = 12.sp)
+                }
+                AiSwitch(thinkOn, { thinkOn = it; AiThinkPref.set(c, it) })
             }
             // the model in use; a tap opens the Models page (pick, download or remove a model there)
             Row(Modifier.fillMaxWidth().clickable { onModels() }.padding(horizontal = 24.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {

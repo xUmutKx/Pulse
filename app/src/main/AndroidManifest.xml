@@ -2320,6 +2320,10 @@
         <activity android:name="com.umutk.pulse.extras.ai.AiBubbleActivity" android:exported="true" android:theme="@style/Theme.Pulse" android:allowEmbedded="true"
             android:resizeableActivity="true" android:documentLaunchMode="always" android:taskAffinity="com.umutk.pulse.aibubble" android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" />
+        <!-- Pulse AI's floating chat bubble opens the chat as a panel over the lower part of the screen -->
+        <activity android:name="com.umutk.pulse.extras.ai.AiFloatChatActivity" android:exported="false" android:theme="@style/Theme.Pulse.Floating"
+            android:launchMode="singleTask" android:taskAffinity="com.umutk.pulse.aifloat" android:excludeFromRecents="true" android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" />
         <!-- Camera as the phone's camera app: capture requests of other apps, the camera key, the double press of the power key -->
         <activity android:name=".CameraActivity" android:exported="true" android:theme="@style/Theme.Pulse.Tool" android:label="Camera" android:icon="@drawable/launch_camera" android:taskAffinity="com.umutk.pulse.tools"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" android:windowSoftInputMode="adjustResize">

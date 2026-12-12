@@ -85,7 +85,7 @@ class IslandView(ctx: Context, val preview: Boolean = false) : View(ctx) {
     private val body = Path()
     private var actAnim: ValueAnimator? = null
     private var expAnim: ValueAnimator? = null
-    private val tick = object : Runnable { override fun run() { if (cur?.playing == true && cur?.kind == "music") { invalidate(); main.postDelayed(this, 60) } } }
+    private val tick = object : Runnable { override fun run() { if (cur?.playing == true && (cur?.kind == "music" || cur?.kind == "ai")) { invalidate(); main.postDelayed(this, 60) } } }
     private val autoClose = Runnable { collapse() }
 
     private fun dp(v: Float) = v * d
@@ -202,7 +202,12 @@ class IslandView(ctx: Context, val preview: Boolean = false) : View(ctx) {
         if (next?.kind == "music" && next.lyric != null && next.lyric != cur0Lyric) invalidate()
         cur0Lyric = next?.lyric
         if (next == null) { main.removeCallbacks(endPeek); animLine(0f); main.removeCallbacks(clockTick); if (IslandPrefs.pinned()) main.post(clockTick) }
-        main.removeCallbacks(tick); if (next?.kind == "music" && next.playing) main.post(tick)
+        // Pulse AI at work: the island stays wide with the answer as it is written; when it is done it settles back after a moment
+        if (next?.kind == "ai" && !expanded) {
+            if (next.playing && next.sub.isNotEmpty()) { main.removeCallbacks(endPeek); animLine(1f) }
+            else if (!next.playing && line > 0f) { main.removeCallbacks(endPeek); main.postDelayed(endPeek, 3200) }
+        }
+        main.removeCallbacks(tick); if (next != null && next.playing && (next.kind == "music" || next.kind == "ai")) main.post(tick)
         apply()
     }
 
@@ -400,6 +405,21 @@ class IslandView(ctx: Context, val preview: Boolean = false) : View(ctx) {
         bg.style = Paint.Style.FILL
     }
 
+    private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val glowColors = intArrayOf(0xFFD97757.toInt(), 0xFFFFC857.toInt(), 0xFF7EE787.toInt(), 0xFF58A6FF.toInt(), 0xFFBC8CFF.toInt(), 0xFFD97757.toInt())
+
+    /** A ring of light turning around the inside of the edge (Claude Chat's ring), soft and wide under a thin bright line. */
+    private fun drawGlow(c: Canvas, w: Float, h: Float) {
+        val turn = (System.currentTimeMillis() % 2400L) / 2400f * 360f
+        val g = android.graphics.SweepGradient(w / 2f, h / 2f, glowColors, null)
+        g.setLocalMatrix(android.graphics.Matrix().apply { postRotate(turn, w / 2f, h / 2f) })
+        glowPaint.shader = g
+        c.save(); c.clipPath(body)   // inside the edge only, so the window never cuts it
+        glowPaint.strokeWidth = dp(7f); glowPaint.alpha = 70; c.drawPath(body, glowPaint)
+        glowPaint.strokeWidth = dp(3f); glowPaint.alpha = 255; c.drawPath(body, glowPaint)
+        c.restore()
+    }
+
     override fun onDraw(c: Canvas) {
         val s = st
         val w = curW(); val h = curH()
@@ -413,6 +433,7 @@ class IslandView(ctx: Context, val preview: Boolean = false) : View(ctx) {
         drawBody(c, w, h, s.bg, s.bgColor, s.bgColor2, s.bgDir, s.bgAlpha, if (differs) 1f - exp * .999f else 1f, shadow)
         if (differs && exp > .001f) drawBody(c, w, h, s.oBg, s.oColor, s.oColor2, s.oDir, s.oAlpha, exp, false)
         drawStroke(c)
+        cur?.let { if (it.glow && it.playing) drawGlow(c, w, h) }
         if (calibrating) { bg.style = Paint.Style.STROKE; bg.strokeWidth = dp(1.5f); bg.color = 0xFF8C9EFF.toInt(); c.drawPath(body, bg); bg.style = Paint.Style.FILL }
         // words on a body that is not there (clear) get a shadow of their own
         val clear = (if (openNow) s.oBg else s.bg) == "clear"
@@ -463,6 +484,16 @@ class IslandView(ctx: Context, val preview: Boolean = false) : View(ctx) {
     }
 
     private fun icon(c: Canvas, it: IslandItem, cx: Float, cy: Float, size0: Float, alpha: Float, spin: Boolean = false) {
+        // Pulse AI's mascot hops and sways while the model answers
+        if (it.kind == "ai" && it.playing) {
+            val t = (System.currentTimeMillis() % 900L) / 900f * 2f * Math.PI.toFloat()
+            c.save(); c.translate(0f, -abs(kotlin.math.sin(t)) * size0 * .14f); c.rotate(kotlin.math.sin(t) * 9f, cx, cy)
+            iconBody(c, it, cx, cy, size0, alpha, spin)
+            c.restore()
+        } else iconBody(c, it, cx, cy, size0, alpha, spin)
+    }
+
+    private fun iconBody(c: Canvas, it: IslandItem, cx: Float, cy: Float, size0: Float, alpha: Float, spin: Boolean) {
         val size = size0 * st.iconScale.coerceIn(.6f, 1.6f)
         val b = it.icon
         if (b != null) {
@@ -516,6 +547,18 @@ class IslandView(ctx: Context, val preview: Boolean = false) : View(ctx) {
         ink.color = fg
     }
 
+    /** Three dots that bounce one after the other while Pulse AI answers. */
+    private fun aiDots(c: Canvas, it: IslandItem, rx: Float, cy: Float, a: Float) {
+        val t = System.currentTimeMillis() / 160.0
+        ink.color = tone(it, if (it.color != 0) it.color else accent())
+        for (i in 0..2) {
+            val y = cy - dp(3.5f) * abs(Math.sin(t - i * .9).toFloat())
+            ink.alpha = (255 * a).toInt()
+            c.drawCircle(rx - dp(12f) + i * dp(6f), y, dp(2.4f), ink)
+        }
+        ink.color = fg
+    }
+
     private fun drawCompact(c: Canvas, it: IslandItem, w: Float, h: Float, a: Float) {
         if (a <= 0f) return
         val pad = (h - dp(22f)) / 2f
@@ -524,6 +567,7 @@ class IslandView(ctx: Context, val preview: Boolean = false) : View(ctx) {
         ink.alpha = (255 * a).toInt()
         when {
             it.kind == "music" -> bars(c, it, rx - dp(8f), h / 2f, false, a)
+            it.kind == "ai" && it.playing -> aiDots(c, it, rx, h / 2f, a)
             it.kind == "charge" -> { txt.textSize = dp(13f); txt.typeface = Typeface.DEFAULT_BOLD; txt.color = tone(it, 0xFF4CD964.toInt()); txt.alpha = (255 * a).toInt(); txt.textAlign = Paint.Align.RIGHT; c.drawText(it.sub, w - pad - dp(2f), h / 2f + dp(4.5f), txt); txt.textAlign = Paint.Align.LEFT; txt.color = fg }
             it.level >= 0f -> { val bx = w - pad - dp(40f); bar(c, bx, bx + dp(40f), h / 2f - dp(2f), it.level, tone(it, fg), false, a, small = true) }
             else -> { ink.color = tone(it, if (it.color != 0 && st.iconTint == "app") it.color else accent()); ink.alpha = (255 * a).toInt(); c.drawCircle(rx, h / 2f, dp(3.5f), ink); ink.color = fg }
@@ -839,6 +883,6 @@ class IslandView(ctx: Context, val preview: Boolean = false) : View(ctx) {
         p.close(); c.drawPath(p, ink)
     }
 
-    override fun onAttachedToWindow() { super.onAttachedToWindow(); if (IslandPrefs.pinned()) main.post(clockTick); if (cur?.kind == "music" && cur?.playing == true) main.post(tick) }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); if (IslandPrefs.pinned()) main.post(clockTick); if ((cur?.kind == "music" || cur?.kind == "ai") && cur?.playing == true) main.post(tick) }
     override fun onDetachedFromWindow() { super.onDetachedFromWindow(); main.removeCallbacksAndMessages(null); actAnim?.cancel(); expAnim?.cancel(); lineAnim?.cancel() }
 }
