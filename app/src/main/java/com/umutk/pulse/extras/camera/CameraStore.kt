@@ -48,7 +48,7 @@ object CameraStore {
      * A video file for MediaRecorder or the encoder. On Android 10+ it is a pending gallery entry written through a file descriptor;
      * [done] makes it visible (or removes it when nothing was recorded).
      */
-    class VideoOut(val fd: java.io.FileDescriptor?, val path: String?, val close: (Boolean) -> Unit)
+    class VideoOut(val fd: java.io.FileDescriptor?, val path: String?, val uri: Uri? = null, val close: (Boolean) -> Unit)
 
     fun video(c: Context, tag: String): VideoOut? = runCatching {
         val name = "PULSE_${stamp()}_$tag.mp4"
@@ -59,14 +59,14 @@ object CameraStore {
             }
             val uri = c.contentResolver.insert(MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), v) ?: return null
             val pfd = c.contentResolver.openFileDescriptor(uri, "rw") ?: return null
-            VideoOut(pfd.fileDescriptor, null) { ok ->
+            VideoOut(pfd.fileDescriptor, null, uri) { ok ->
                 runCatching { pfd.close() }
                 if (ok) c.contentResolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
                 else c.contentResolver.delete(uri, null, null)
             }
         } else {
             val f = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM), DIR).apply { mkdirs() }.let { File(it, name) }
-            VideoOut(null, f.absolutePath) { ok -> if (ok) MediaScannerConnection.scanFile(c, arrayOf(f.absolutePath), arrayOf("video/mp4"), null) else f.delete() }
+            VideoOut(null, f.absolutePath, Uri.fromFile(f)) { ok -> if (ok) MediaScannerConnection.scanFile(c, arrayOf(f.absolutePath), arrayOf("video/mp4"), null) else f.delete() }
         }
     }.getOrNull()
 }

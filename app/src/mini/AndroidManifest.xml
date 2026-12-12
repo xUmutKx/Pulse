@@ -65,6 +65,14 @@
         <activity-alias android:name="com.umutk.pulse.GlassGreenCalendarLauncher" android:label="Pulse Calendar" tools:replace="android:label" />
         <activity-alias android:name="com.umutk.pulse.GlassAmberCalendarLauncher" android:label="Pulse Calendar" tools:replace="android:label" />
         <activity-alias android:name="com.umutk.pulse.YtxLauncher" android:label="Pulse Tube" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassYtxLauncher" android:label="Pulse Tube" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassNavyYtxLauncher" android:label="Pulse Tube" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassSkyYtxLauncher" android:label="Pulse Tube" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassPurpleYtxLauncher" android:label="Pulse Tube" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassPinkYtxLauncher" android:label="Pulse Tube" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassCyanYtxLauncher" android:label="Pulse Tube" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassGreenYtxLauncher" android:label="Pulse Tube" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassAmberYtxLauncher" android:label="Pulse Tube" tools:replace="android:label" />
         <activity-alias android:name="com.umutk.pulse.IslandLauncher" android:label="Pulse Island" tools:replace="android:label" />
         <activity-alias android:name="com.umutk.pulse.GlassIslandLauncher" android:label="Pulse Island" tools:replace="android:label" />
         <activity-alias android:name="com.umutk.pulse.GlassPurpleIslandLauncher" android:label="Pulse Island" tools:replace="android:label" />
@@ -72,6 +80,28 @@
         <activity-alias android:name="com.umutk.pulse.GlassCyanIslandLauncher" android:label="Pulse Island" tools:replace="android:label" />
         <activity-alias android:name="com.umutk.pulse.GlassGreenIslandLauncher" android:label="Pulse Island" tools:replace="android:label" />
         <activity-alias android:name="com.umutk.pulse.GlassAmberIslandLauncher" android:label="Pulse Island" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.CameraLauncher" android:label="Pulse Camera" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassCameraLauncher" android:label="Pulse Camera" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassNavyCameraLauncher" android:label="Pulse Camera" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassSkyCameraLauncher" android:label="Pulse Camera" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassPurpleCameraLauncher" android:label="Pulse Camera" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassPinkCameraLauncher" android:label="Pulse Camera" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassCyanCameraLauncher" android:label="Pulse Camera" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassGreenCameraLauncher" android:label="Pulse Camera" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassAmberCameraLauncher" android:label="Pulse Camera" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.MapsLauncher" android:label="Pulse Maps" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassMapsLauncher" android:label="Pulse Maps" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassNavyMapsLauncher" android:label="Pulse Maps" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassSkyMapsLauncher" android:label="Pulse Maps" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassPurpleMapsLauncher" android:label="Pulse Maps" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassPinkMapsLauncher" android:label="Pulse Maps" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassCyanMapsLauncher" android:label="Pulse Maps" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassGreenMapsLauncher" android:label="Pulse Maps" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassAmberMapsLauncher" android:label="Pulse Maps" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.PhotoCraftLauncher" android:label="Pulse PhotoCraft" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.FilmCraftLauncher" android:label="Pulse FilmCraft" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.SoundCraftLauncher" android:label="Pulse SoundCraft" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.StudioLauncher" android:label="Pulse Studio" tools:replace="android:label" />
         <activity-alias android:name="com.umutk.pulse.MusicLauncher" android:label="Pulse Music Player" tools:replace="android:label" />
         <activity-alias android:name="com.umutk.pulse.GlassMusicLauncher" android:label="Pulse Music Player" tools:replace="android:label" />
         <activity-alias android:name="com.umutk.pulse.GlassPurpleMusicLauncher" android:label="Pulse Music Player" tools:replace="android:label" />
@@ -93,13 +123,6 @@
         <activity-alias android:name="com.umutk.pulse.GlassCyanWhiteNoiseLauncher" android:label="Pulse White Noise" tools:replace="android:label" />
         <activity-alias android:name="com.umutk.pulse.GlassGreenWhiteNoiseLauncher" android:label="Pulse White Noise" tools:replace="android:label" />
         <activity-alias android:name="com.umutk.pulse.GlassAmberWhiteNoiseLauncher" android:label="Pulse White Noise" tools:replace="android:label" />
-        <activity-alias android:name="com.umutk.pulse.VoiceLauncher" android:label="Pulse Voice Recorder" tools:replace="android:label" />
-        <activity-alias android:name="com.umutk.pulse.GlassVoiceLauncher" android:label="Pulse Voice Recorder" tools:replace="android:label" />
-        <activity-alias android:name="com.umutk.pulse.GlassPurpleVoiceLauncher" android:label="Pulse Voice Recorder" tools:replace="android:label" />
-        <activity-alias android:name="com.umutk.pulse.GlassPinkVoiceLauncher" android:label="Pulse Voice Recorder" tools:replace="android:label" />
-        <activity-alias android:name="com.umutk.pulse.GlassCyanVoiceLauncher" android:label="Pulse Voice Recorder" tools:replace="android:label" />
-        <activity-alias android:name="com.umutk.pulse.GlassGreenVoiceLauncher" android:label="Pulse Voice Recorder" tools:replace="android:label" />
-        <activity-alias android:name="com.umutk.pulse.GlassAmberVoiceLauncher" android:label="Pulse Voice Recorder" tools:replace="android:label" />
         <activity-alias android:name="com.umutk.pulse.NotesLauncher" android:label="Pulse Notes" tools:replace="android:label" />
         <activity-alias android:name="com.umutk.pulse.GlassNotesLauncher" android:label="Pulse Notes" tools:replace="android:label" />
         <activity-alias android:name="com.umutk.pulse.GlassPurpleNotesLauncher" android:label="Pulse Notes" tools:replace="android:label" />
@@ -138,6 +161,14 @@
         <activity-alias android:name="com.umutk.pulse.GlassGreenCodeLauncher" android:label="Pulse Code" tools:replace="android:label" />
         <activity-alias android:name="com.umutk.pulse.GlassAmberCodeLauncher" android:label="Pulse Code" tools:replace="android:label" />
         <activity-alias android:name="com.umutk.pulse.TerminalLauncher" android:label="Pulse Terminal" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassTerminalLauncher" android:label="Pulse Terminal" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassNavyTerminalLauncher" android:label="Pulse Terminal" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassSkyTerminalLauncher" android:label="Pulse Terminal" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassPurpleTerminalLauncher" android:label="Pulse Terminal" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassPinkTerminalLauncher" android:label="Pulse Terminal" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassCyanTerminalLauncher" android:label="Pulse Terminal" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassGreenTerminalLauncher" android:label="Pulse Terminal" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassAmberTerminalLauncher" android:label="Pulse Terminal" tools:replace="android:label" />
         <activity-alias android:name="com.umutk.pulse.CalculatorLauncher" android:label="Pulse Calculator" tools:replace="android:label" />
         <activity-alias android:name="com.umutk.pulse.GlassCalculatorLauncher" android:label="Pulse Calculator" tools:replace="android:label" />
         <activity-alias android:name="com.umutk.pulse.GlassPurpleCalculatorLauncher" android:label="Pulse Calculator" tools:replace="android:label" />
@@ -187,20 +218,20 @@
         <activity-alias android:name="com.umutk.pulse.GlassCyanMessagesLauncher" android:label="Pulse Messages" tools:replace="android:label" />
         <activity-alias android:name="com.umutk.pulse.GlassGreenMessagesLauncher" android:label="Pulse Messages" tools:replace="android:label" />
         <activity-alias android:name="com.umutk.pulse.GlassAmberMessagesLauncher" android:label="Pulse Messages" tools:replace="android:label" />
-        <activity-alias android:name="com.umutk.pulse.ScreenRecLauncher" android:label="Pulse Screen recorder" tools:replace="android:label" />
-        <activity-alias android:name="com.umutk.pulse.GlassScreenRecLauncher" android:label="Pulse Screen recorder" tools:replace="android:label" />
-        <activity-alias android:name="com.umutk.pulse.GlassPurpleScreenRecLauncher" android:label="Pulse Screen recorder" tools:replace="android:label" />
-        <activity-alias android:name="com.umutk.pulse.GlassPinkScreenRecLauncher" android:label="Pulse Screen recorder" tools:replace="android:label" />
-        <activity-alias android:name="com.umutk.pulse.GlassCyanScreenRecLauncher" android:label="Pulse Screen recorder" tools:replace="android:label" />
-        <activity-alias android:name="com.umutk.pulse.GlassGreenScreenRecLauncher" android:label="Pulse Screen recorder" tools:replace="android:label" />
-        <activity-alias android:name="com.umutk.pulse.GlassAmberScreenRecLauncher" android:label="Pulse Screen recorder" tools:replace="android:label" />
-        <activity-alias android:name="com.umutk.pulse.NotifHistLauncher" android:label="Pulse Notification history" tools:replace="android:label" />
-        <activity-alias android:name="com.umutk.pulse.GlassNotifHistLauncher" android:label="Pulse Notification history" tools:replace="android:label" />
-        <activity-alias android:name="com.umutk.pulse.GlassPurpleNotifHistLauncher" android:label="Pulse Notification history" tools:replace="android:label" />
-        <activity-alias android:name="com.umutk.pulse.GlassPinkNotifHistLauncher" android:label="Pulse Notification history" tools:replace="android:label" />
-        <activity-alias android:name="com.umutk.pulse.GlassCyanNotifHistLauncher" android:label="Pulse Notification history" tools:replace="android:label" />
-        <activity-alias android:name="com.umutk.pulse.GlassGreenNotifHistLauncher" android:label="Pulse Notification history" tools:replace="android:label" />
-        <activity-alias android:name="com.umutk.pulse.GlassAmberNotifHistLauncher" android:label="Pulse Notification history" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.ScreenRecLauncher" android:label="Pulse Screen Rec" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassScreenRecLauncher" android:label="Pulse Screen Rec" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassPurpleScreenRecLauncher" android:label="Pulse Screen Rec" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassPinkScreenRecLauncher" android:label="Pulse Screen Rec" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassCyanScreenRecLauncher" android:label="Pulse Screen Rec" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassGreenScreenRecLauncher" android:label="Pulse Screen Rec" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassAmberScreenRecLauncher" android:label="Pulse Screen Rec" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.NotifHistLauncher" android:label="Pulse Notif. log" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassNotifHistLauncher" android:label="Pulse Notif. log" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassPurpleNotifHistLauncher" android:label="Pulse Notif. log" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassPinkNotifHistLauncher" android:label="Pulse Notif. log" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassCyanNotifHistLauncher" android:label="Pulse Notif. log" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassGreenNotifHistLauncher" android:label="Pulse Notif. log" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassAmberNotifHistLauncher" android:label="Pulse Notif. log" tools:replace="android:label" />
         <activity-alias android:name="com.umutk.pulse.ExtraStoreLauncher" android:label="Pulse Store" tools:replace="android:label" />
         <activity-alias android:name="com.umutk.pulse.GlassExtraStoreLauncher" android:label="Pulse Store" tools:replace="android:label" />
         <activity-alias android:name="com.umutk.pulse.GlassPurpleExtraStoreLauncher" android:label="Pulse Store" tools:replace="android:label" />
@@ -238,6 +269,15 @@
         <activity-alias android:name="com.umutk.pulse.GlassCyanHealthLauncher" android:label="Pulse Health" tools:replace="android:label" />
         <activity-alias android:name="com.umutk.pulse.GlassGreenHealthLauncher" android:label="Pulse Health" tools:replace="android:label" />
         <activity-alias android:name="com.umutk.pulse.GlassAmberHealthLauncher" android:label="Pulse Health" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.PanelsLauncher" android:label="Pulse Panels" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassPanelsLauncher" android:label="Pulse Panels" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassNavyPanelsLauncher" android:label="Pulse Panels" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassSkyPanelsLauncher" android:label="Pulse Panels" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassPurplePanelsLauncher" android:label="Pulse Panels" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassPinkPanelsLauncher" android:label="Pulse Panels" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassCyanPanelsLauncher" android:label="Pulse Panels" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassGreenPanelsLauncher" android:label="Pulse Panels" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassAmberPanelsLauncher" android:label="Pulse Panels" tools:replace="android:label" />
         <activity-alias android:name="com.umutk.pulse.BlackOutLauncher" android:label="Pulse BlackOut" tools:replace="android:label" />
         <activity-alias android:name="com.umutk.pulse.GlassBlackOutLauncher" android:label="Pulse BlackOut" tools:replace="android:label" />
         <activity-alias android:name="com.umutk.pulse.GlassPurpleBlackOutLauncher" android:label="Pulse BlackOut" tools:replace="android:label" />
@@ -255,8 +295,6 @@
         <activity-alias android:name="com.umutk.pulse.GlassSkyVideoLauncher" android:label="Pulse Video Player" tools:replace="android:label" />
         <activity-alias android:name="com.umutk.pulse.GlassNavyWhiteNoiseLauncher" android:label="Pulse White Noise" tools:replace="android:label" />
         <activity-alias android:name="com.umutk.pulse.GlassSkyWhiteNoiseLauncher" android:label="Pulse White Noise" tools:replace="android:label" />
-        <activity-alias android:name="com.umutk.pulse.GlassNavyVoiceLauncher" android:label="Pulse Voice Recorder" tools:replace="android:label" />
-        <activity-alias android:name="com.umutk.pulse.GlassSkyVoiceLauncher" android:label="Pulse Voice Recorder" tools:replace="android:label" />
         <activity-alias android:name="com.umutk.pulse.GlassNavyNotesLauncher" android:label="Pulse Notes" tools:replace="android:label" />
         <activity-alias android:name="com.umutk.pulse.GlassSkyNotesLauncher" android:label="Pulse Notes" tools:replace="android:label" />
         <activity-alias android:name="com.umutk.pulse.GlassNavyPaintLauncher" android:label="Pulse Paint" tools:replace="android:label" />
@@ -279,10 +317,10 @@
         <activity-alias android:name="com.umutk.pulse.GlassSkyWeatherLauncher" android:label="Pulse Weather" tools:replace="android:label" />
         <activity-alias android:name="com.umutk.pulse.GlassNavyMessagesLauncher" android:label="Pulse Messages" tools:replace="android:label" />
         <activity-alias android:name="com.umutk.pulse.GlassSkyMessagesLauncher" android:label="Pulse Messages" tools:replace="android:label" />
-        <activity-alias android:name="com.umutk.pulse.GlassNavyScreenRecLauncher" android:label="Pulse Screen recorder" tools:replace="android:label" />
-        <activity-alias android:name="com.umutk.pulse.GlassSkyScreenRecLauncher" android:label="Pulse Screen recorder" tools:replace="android:label" />
-        <activity-alias android:name="com.umutk.pulse.GlassNavyNotifHistLauncher" android:label="Pulse Notification history" tools:replace="android:label" />
-        <activity-alias android:name="com.umutk.pulse.GlassSkyNotifHistLauncher" android:label="Pulse Notification history" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassNavyScreenRecLauncher" android:label="Pulse Screen Rec" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassSkyScreenRecLauncher" android:label="Pulse Screen Rec" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassNavyNotifHistLauncher" android:label="Pulse Notif. log" tools:replace="android:label" />
+        <activity-alias android:name="com.umutk.pulse.GlassSkyNotifHistLauncher" android:label="Pulse Notif. log" tools:replace="android:label" />
         <activity-alias android:name="com.umutk.pulse.GlassNavyExtraStoreLauncher" android:label="Pulse Store" tools:replace="android:label" />
         <activity-alias android:name="com.umutk.pulse.GlassSkyExtraStoreLauncher" android:label="Pulse Store" tools:replace="android:label" />
         <activity-alias android:name="com.umutk.pulse.GlassNavyLocalSendLauncher" android:label="Pulse LocalSend" tools:replace="android:label" />

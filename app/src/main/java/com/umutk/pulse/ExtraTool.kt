@@ -321,6 +321,8 @@ open class ExtraToolActivity : ComponentActivity() {
             "studio:film" -> "launch_filmcraft" to "FilmCraft"
             "studio:sound" -> "launch_soundcraft" to "SoundCraft"
             "studio" -> "launch_studio" to "Studio"
+            "camera" -> "launch_camera" to tr("Camera", "Kamera")
+            "maps" -> "launch_maps" to tr("Maps", "Haritalar")
             else -> return
         }
         val id = resources.getIdentifier(res, "drawable", packageName)
@@ -386,6 +388,8 @@ open class ExtraToolActivity : ComponentActivity() {
             n.endsWith("SoundCraftLauncher") -> "studio:sound"
             n.endsWith("StudioLauncher") -> "studio"
             n.endsWith("YtxSeriesActivity") -> "series"
+            n.endsWith("CameraLauncher") || n.endsWith("CameraActivity") -> "camera"
+            n.endsWith("MapsLauncher") || n.endsWith("MapsActivity") -> "maps"
             // another app's launcher entry (Files, Calendar, Contacts, Photos...) is never the music player: it must not match the "already open" check
             n.endsWith("Launcher") -> n.substringAfterLast('.')
             else -> i.getStringExtra("route") ?: "music"
@@ -412,6 +416,15 @@ class YtxSeriesActivity : ExtraToolActivity() {
         com.umutk.pulse.features.SeasonDl.pendingShow = com.umutk.pulse.features.SeasonDl.Show(id, i.getStringExtra("showName").orEmpty(), i.getStringExtra("showYear").orEmpty(), i.getStringExtra("showPoster").orEmpty(), i.getStringExtra("showKind") ?: "series")
     }
 }
+
+/**
+ * Camera as the phone's camera app: another app's "take a photo / record a clip" request, the camera key and the double press of the power key land here.
+ * It is not a document of its own, so a capture request returns its picture to the app that asked.
+ */
+class CameraActivity : ExtraToolActivity()
+
+/** Maps as the phone's map app: geo:, navigation and map links open here on their place or route. */
+class MapsActivity : ExtraToolActivity()
 
 /** The tool activity in a see-through window: the launcher's framed Pulse windows (see FramedWindow). */
 class FramedToolActivity : ExtraToolActivity()

@@ -240,6 +240,8 @@ object AppPlace {
         App("GameHubLauncher", "Game Hub", "Game Hub", "phone", Icons.Outlined.SportsEsports) { c, _ -> launchExtra(c, TOOL, "gamehub") },
         App("HealthLauncher", "Health", "Sağlık", "heart", Icons.Outlined.Favorite) { c, _ -> launchExtra(c, TOOL, "health") },
         App("YtxLauncher", "YTXTube", "YTXTube", "video", Icons.Outlined.PlayCircle) { c, _ -> launchExtra(c, "com.umutk.pulse.extras.ytx.YtxActivity") },
+        App("CameraLauncher", "Camera", "Kamera", "camera", Icons.Outlined.PhotoCamera) { c, _ -> launchExtra(c, TOOL, "camera") },
+        App("MapsLauncher", "Maps", "Haritalar", "location", Icons.Outlined.Map) { c, _ -> launchExtra(c, TOOL, "maps") },
         App("CtsLauncher", "Circle to Search", "Circle to Search", "search", Icons.Outlined.Search) { c, _ -> launchExtra(c, "com.umutk.pulse.extras.cts.CtsActivity") },
         // Punk Store (extras/punk): F-Droid, Google Play and Steam in one store, its own process and task
         App("PunkLauncher", "Punk Store", "Punk Store", "extraStore", Icons.Outlined.ShoppingBag) { c, _ -> launchExtra(c, "com.umutk.pulse.extras.punk.PunkActivity") },
@@ -253,7 +255,7 @@ object AppPlace {
     // an app that is switched on in Settings > Apps is listed in the top-right Apps menu; the chevron there can move it to the left menu or hide it
     /** Every app from the calculator on only lives in the Extra apps list at first; Settings > Apps puts them in the ⋮ menu. */
     private val quiet = setOf("CalculatorLauncher", "ArtCraftLauncher", "MusicLauncher", "VideoLauncher", "WhiteNoiseLauncher", "VoiceLauncher", "NotesLauncher", "WeatherLauncher",
-        "MessagesLauncher", "ScreenRecLauncher", "KeyboardLauncher", "LocalSendLauncher", "NotifHistLauncher", "BrowserLauncher", "OfficeLauncher", "GameHubLauncher", "HealthLauncher", "YtxLauncher", "PunkLauncher")
+        "MessagesLauncher", "ScreenRecLauncher", "KeyboardLauncher", "LocalSendLauncher", "NotifHistLauncher", "BrowserLauncher", "OfficeLauncher", "GameHubLauncher", "HealthLauncher", "YtxLauncher", "CameraLauncher", "MapsLauncher", "PunkLauncher")
     fun load(c: Context) {
         // Game Hub lives in the Extra apps list (once, for everyone: a place chosen before this stays only in Settings > Apps)
         if (!sp(c).getBoolean("gamehub_extra", false)) { sp(c).edit().putString("GameHubLauncher", "hidden").putBoolean("gamehub_extra", true).apply() }

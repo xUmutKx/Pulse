@@ -259,6 +259,8 @@ private val SETUP_APPS = listOf(
     SetupApp("MusicLauncher", "extraMusic", "Music player", "Müzik çalar"),
     SetupApp("VideoLauncher", "extraVideo", "Video player", "Video oynatıcı"),
     SetupApp("YtxLauncher", "extraVideo", "YTXTube", "YTXTube"),
+    SetupApp("CameraLauncher", "camera", "Camera", "Kamera"),
+    SetupApp("MapsLauncher", "location", "Maps", "Haritalar"),
     SetupApp("CalendarLauncher", "extraCalendar", "Calendar", "Takvim"),
     SetupApp("ContactsLauncher", "extraContacts", "Contacts", "Kişiler"),
     SetupApp("MessagesLauncher", "extraMessages", "Messages", "Mesajlar"),

@@ -14,6 +14,7 @@ SRC = {"files": J + "features/Explorer*.kt," + J + "files," + J + "FilesActivity
        "ai": J + "extras/ai", "messages": J + "extras/messages", "screenrec": J + "extras/screenrec", "keyboard": J + "extras/keyboard", "palette": J + "extras/palette",
        "blackout": J + "extras/blackout", "panels": J + "extras/panels", "island": J + "extras/island", "notifhist": J + "extras/notifhist", "gamehub": J + "extras/gamehub", "health": J + "health",
        "ytx": J + "extras/ytx", "localsend": J + "extras/localsend", "tempmail": J + "extras/tempmail", "extrastore": J + "extras/store",
+       "camera": J + "extras/camera", "maps": J + "extras/maps",
        "launcher": J + "extras/launcher", "core": J + "*.kt"}
 NAMES = {"ytx": "YTXTube", "ebook": "Pulse Books", "extrastore": "Pulse Store", "notifhist": "Pulse Notification history", "screenrec": "Pulse Screen recorder",
          "whitenoise": "Pulse White Noise", "ai": "Pulse AI", "launcher": "Pulse Launcher", "core": "Pulse Core"}
@@ -26,7 +27,7 @@ SHORT = {"files": "Pulse Files", "calendar": "Calendar", "contacts": "Contacts",
          "browser": "Browser", "office": "Pulse Office", "code": "Pulse Code", "terminal": "Terminal", "calculator": "Calculator", "clock": "Pulse Clock",
          "ebook": "Pulse Books", "tempmail": "TempMail", "keyboard": "Keyboard", "ai": "Pulse AI", "weather": "Weather", "messages": "Messages",
          "screenrec": "Screen Rec", "notifhist": "Notif. log", "extrastore": "Pulse Store", "localsend": "LocalSend", "palette": "Palette", "gamehub": "Game Hub",
-         "health": "Pulse Health", "blackout": "BlackOut", "panels": "Pulse Panels", "launcher": "Launcher", "core": "Pulse Core"}
+         "health": "Pulse Health", "blackout": "BlackOut", "panels": "Pulse Panels", "camera": "Pulse Camera", "maps": "Pulse Maps", "launcher": "Launcher", "core": "Pulse Core"}
 def short(i, name):
     n = SHORT.get(i) or (name if len(name) <= 12 else name.replace("Pulse ", "")[:12])
     assert len(n) <= 12, n
@@ -84,7 +85,7 @@ KEEP = {  # the groups each app keeps (everything else of the lists above is tak
     "launcher": {"overlay", "usage", "packages", "contacts", "calendar", "storage", "listen_count", "listen_island", "secure", "dnd", "bluetooth", "location", "shizuku", "call"},
     "island": {"overlay", "listen_island", "bluetooth"}, "notifhist": {"listen_hist"}, "gamehub": {"usage", "overlay", "packages", "shizuku", "storage"},
     "health": {"activity", "location", "bluetooth"}, "localsend": {"storage", "location", "camera"}, "ai": {"mic", "storage"}, "browser": {"storage"}, "tempmail": set(),
-    "extrastore": {"install", "packages"}, "calculator": set(), "blackout": {"a11y_blackout", "usage", "shizuku", "overlay", "packages", "secure", "dnd"},
+    "extrastore": {"install", "packages"}, "camera": {"camera", "mic", "storage"}, "maps": {"location", "storage"}, "calculator": set(), "blackout": {"a11y_blackout", "usage", "shizuku", "overlay", "packages", "secure", "dnd"},
     "panels": {"a11y_panels", "usage", "packages", "contacts", "call", "bluetooth", "secure", "dnd"},
     # Pulse Core: the main app (task manager, settings, toolkit, App lock, cleaner) without the extra apps: no messages, calls, contacts or calendar
     "core": ALL_SENSITIVE - {"sms", "call", "contacts", "calendar"},
@@ -104,7 +105,7 @@ CLASS_OWNER = {"CalendarActivity": "calendar", "ContactsActivity": "contacts", "
                "PhotoWidgetConfig": "photos", "MusicWidgetConfig": "music", "WinampWidgetConfig": "music", "VideoWidgetConfig": "video",
                "MusicWidget": "music", "MusicWidgetSquare": "music", "MusicWidgetBig": "music", "MusicWidgetSlim": "music", "WinampWidget": "music", "WinampWidgetCompact": "music",
                "LyricsWidget": "music", "VideoWidget": "video", "NoiseWidget": "whitenoise", "MusicPlaybackService": "music", "VideoPlaybackService": "video",
-               "AmbientPlaybackService": "whitenoise", "LastPlayedToggleTile": "music", "LyricsBatchService": "music", "LyricsListenerService": "music", "PushReceiver": "messages"}
+               "AmbientPlaybackService": "whitenoise", "CameraActivity": "camera", "MapsActivity": "maps", "LastPlayedToggleTile": "music", "LyricsBatchService": "music", "LyricsListenerService": "music", "PushReceiver": "messages"}
 ALIAS_TARGET = {}
 for e in doc.getElementsByTagName("activity-alias"):
     n = e.getAttributeNS(A, "name"); t = e.getAttributeNS(A, "targetActivity")
@@ -290,6 +291,10 @@ D = {
  "blackout": ("Switch off the screen's colour while a game or an app runs.", "Bir oyun ya da uygulama çalışırken ekranı karartma.", [("Per app rules", "Uygulamaya göre kurallar"), ("Saves battery on AMOLED", "AMOLED'de pil kazandırır"), ("Quick control", "Hızlı kontrol")]),
  "panels": ("Edge panels and Pulse's own gesture bar and recent apps, in place of One UI Home's.", "Kenar panelleri ile Pulse'un kendi hareket çubuğu ve son uygulamaları, One UI Home'unkilerin yerine.",
            [("Apps, contacts, tools, music and widgets on the edge", "Kenarda uygulamalar, kişiler, araçlar, müzik ve widget'lar"), ("Gesture bar and recent apps", "Hareket çubuğu ve son uygulamalar"), ("Black, Windows 11, Material or blurred", "Siyah, Windows 11, Material ya da bulanık")]),
+ "camera": ("A camera laid out like Samsung's, with Pro, night and multi-frame shots.", "Samsung düzeninde; Pro, gece ve çok kareli çekimli kamera.",
+           [("Pro controls, RAW and focus peaking", "Pro ayarlar, RAW ve odak vurgusu"), ("Night, HDR and astro shots", "Gece, HDR ve astro çekimleri"), ("Motion photos and slow motion", "Hareketli fotoğraf ve ağır çekim")]),
+ "maps": ("A 3D map with routes, voice navigation and offline areas.", "Rotalı, sesli yol tarifli ve çevrimdışı bölgeli 3D harita.",
+           [("3D buildings and satellite", "3D binalar ve uydu"), ("Routes and voice navigation", "Rotalar ve sesli yol tarifi"), ("Maps saved for offline", "Çevrimdışı kaydedilen haritalar")]),
  "launcher": ("A home screen in the style of Windows: taskbar, start menu, desktop.", "Windows tarzı ana ekran: görev çubuğu, başlat menüsü, masaüstü.",
            [("Windows 95 to 11 looks", "Windows 95'ten 11'e görünümler"), ("Task manager and widgets", "Görev yöneticisi ve widget'lar"), ("Notification panel", "Bildirim paneli")]),
 }
