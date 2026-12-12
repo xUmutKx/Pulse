@@ -2348,7 +2348,12 @@ fun CircleToSearchScreen(
                             val dim = if (preloadEnabled[engine] == false) 0.55f else 1f
                             chip(on, {
                                 aiTab = false; gridMode = false; selectedEngine = engine; imgSrcOpen = false
-                                if (!initializedEngines.contains(engine)) initializedEngines.add(engine)
+                                // the chip and the sheet answer first; the new source's web page (a WebView, built on the main thread) comes two frames later,
+                                // so the switch no longer freezes the touch
+                                if (!initializedEngines.contains(engine)) scope.launch {
+                                    androidx.compose.runtime.withFrameNanos { }; androidx.compose.runtime.withFrameNanos { }
+                                    if (!initializedEngines.contains(engine)) initializedEngines.add(engine)
+                                }
                             }) {
                                 Image(
                                     painter = painterResource(engine.iconRes),
