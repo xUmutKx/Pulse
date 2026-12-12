@@ -52,10 +52,12 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
     var dial by remember { mutableStateOf<List<OnlineMusic.Hit>>(emptyList()) }
     var lists by remember { mutableStateOf<List<OnlineArtists.Album>>(emptyList()) }
     var recent by remember { mutableStateOf<List<OnlineMusic.Hit>>(emptyList()) }
+    var mixSeeds by remember { mutableStateOf<List<OnlineMusic.Hit>>(emptyList()) }
     LaunchedEffect(tab) {
         if (tab != 0) return@LaunchedEffect
         val hist = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { OnlineMusic.history(ctx) }.getOrDefault(emptyList()) }
         recent = hist.take(12)
+        mixSeeds = hist.take(60).filter { it.artist.isNotBlank() && it.ytId != null }.groupBy { it.artist.lowercase() }.entries.sortedByDescending { it.value.size }.take(6).map { it.value.first() }
         val top = hist.map { it.artist }.filter { it.isNotBlank() }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(3).map { it.key }
         lists = top.flatMap { a -> runCatching { OnlineArtists.albums(ctx, a).take(4) }.getOrDefault(emptyList()) }.distinctBy { it.url }.take(12)
     }
@@ -72,7 +74,13 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
     BackHandler { if (played) played = false else if (album) { album = false; list = OnlineHomeCache.list; title = OnlineHomeCache.title } else if (artist != null) artist = null else onBack() }
     var playedKind by remember { mutableIntStateOf(0) }   // 0 all, 1 online, 2 on the phone
     var ytSec by remember { mutableIntStateOf(0) }       // YouTube Music's own tabs: 0 Home, 1 Explore, 2 Library
-    fun show(t: String, load: suspend () -> List<OnlineMusic.Hit>) { played = false; title = t; busy = true; scope.launch { list = runCatching { load() }.getOrDefault(emptyList()); busy = false } }
+    // each load takes a number: only the newest one may fill the list (an older search, or the home refreshing in the background, finishing late
+    // used to swap the results under your finger)
+    val seq = remember { intArrayOf(0) }
+    fun show(t: String, load: suspend () -> List<OnlineMusic.Hit>) {
+        played = false; title = t; busy = true; val my = ++seq[0]
+        scope.launch { val r = runCatching { load() }.getOrDefault(emptyList()); if (my == seq[0]) { list = r; busy = false } }
+    }
     fun openAlbum(t: String, cover: String?, load: suspend () -> List<OnlineMusic.Hit>) { albumCover = cover; album = true; list = emptyList(); show(t, load) }
     LaunchedEffect(tab) {
         // the home of the last visit shows at once (no empty flash, no tiles sliding in); the fresh one replaces it when it comes
@@ -86,10 +94,10 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
             // what was played here comes first: the "For you" list (the radio of the latest songs); with nothing played yet, your liked songs or what is popular
             fun home(t: String, load: suspend () -> List<OnlineMusic.Hit>) {
                 val keep = OnlineHomeCache.dial.isNotEmpty()
-                if (keep) scope.launch {
+                if (keep) { val my = seq[0]; scope.launch {
                     val all = runCatching { load() }.getOrDefault(emptyList())
-                    if (all.size > 9) { dial = all.take(9); list = all.drop(9); title = t; OnlineHomeCache.dial = dial; OnlineHomeCache.list = list; OnlineHomeCache.title = t }
-                } else show(t) { val all = load(); dial = all.take(9); all.drop(9).also { OnlineHomeCache.dial = dial; OnlineHomeCache.list = it; OnlineHomeCache.title = t } }
+                    if (all.size > 9 && my == seq[0] && query.isBlank() && !album && !played) { dial = all.take(9); list = all.drop(9); title = t; OnlineHomeCache.dial = dial; OnlineHomeCache.list = list; OnlineHomeCache.title = t }
+                } } else show(t) { val all = load(); dial = all.take(9); all.drop(9).also { OnlineHomeCache.dial = dial; OnlineHomeCache.list = it; OnlineHomeCache.title = t } }
             }
             if (OnlineMusic.history(ctx).isNotEmpty()) home(tr("More for you", "Senin için daha fazlası")) { OnlineMusic.forYou(ctx) }
             else if (ytIn) home(tr("Your liked songs", "Beğendiğin şarkılar")) { OnlineMusic.ytLiked(ctx) } else home(tr("Popular now", "Şu an popüler")) { OnlineMusic.youtube(ctx, "top hits this week") }
@@ -135,6 +143,15 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
         BasicTextField(query, { query = it }, singleLine = true, textStyle = TextStyle(color = T.text, fontSize = 16.sp), cursorBrush = SolidColor(Look.accent),
             modifier = sp.fillMaxWidth().focusRequester(searchFocus).clip(RoundedCornerShape(22.dp)).background(T.panel).padding(horizontal = 16.dp, vertical = 12.dp),
             decorationBox = { inner -> if (query.isEmpty()) Text(tr("Search songs", "Şarkı ara"), color = T.sub, fontSize = 16.sp); inner() })
+        // a tapped song shows that it is opening (and is tried again by itself when slow); a song that could not be opened says so for a moment
+        val opening by OnlineMusic.loading.collectAsState()
+        val couldNot by OnlineMusic.failed.collectAsState()
+        LaunchedEffect(couldNot) { if (couldNot != null) { delay(3500); OnlineMusic.failed.value = null } }
+        if (opening != null || couldNot != null) Row(sp.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(14.dp)).background(T.panel).padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (opening != null) androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), color = Look.accent, strokeWidth = 2.dp)
+            else PIcon("close", T.sub, 18.dp)
+            Text(if (opening != null) tr("Opening ", "Açılıyor: ") + opening else tr("Couldn't open ", "Açılamadı: ") + couldNot, color = T.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 10.dp))
+        }
         // YouTube Music's tabs, as in the app: Home, Explore (moods and genres), Library (your lists and liked songs); the line under the chosen one slides
         if (tab == 0 && query.isBlank() && !album && !played && artist == null) {
             val names = listOf(tr("Home", "Ana sayfa"), tr("Explore", "Keşfet"), tr("Library", "Kitaplık"))
@@ -238,6 +255,13 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
                     scope.launch { busy = true; title = ar.name; val all = OnlineArtists.artistSongs(ctx, ar.name); list = all; busy = false; if (all.isNotEmpty()) OnlineMusic.start(ctx, all, 0, max = 200) }
                 }, contentAlignment = Alignment.Center) { PIcon("play", androidx.compose.ui.graphics.Color.White, 22.dp) }
             }
+            // artists like this one, mixed (YouTube Music's radio of this artist, one artist after another)
+            Row(Modifier.padding(top = 10.dp).clip(RoundedCornerShape(18.dp)).background(T.panel).clickable {
+                openAlbum(tr("Like ", "Benzer: ") + ar.name, ar.thumb) { OnlineMusic.similarMix(ctx, ar.name) }
+            }.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                PIcon("shuffle", T.text, 18.dp)
+                Text(tr("Similar artists mix", "Benzer sanatçılar karışık"), color = T.text, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp))
+            }
             if (albums.isNotEmpty()) androidx.compose.foundation.lazy.LazyRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(albums) { al ->
                     Column(Modifier.width(110.dp).clickable { show(al.title) { OnlineArtists.albumSongs(ctx, al) } }) {
@@ -306,6 +330,9 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
                     if (lists.isNotEmpty()) item(key = "slists") {
                         SpotiShelfBlock(SpotiShelfData(tr("Suggestions", "Öneriler"), lists.mapIndexed { i, al -> SpotiItem("l$i", al.title, al.artist, { openAlbum(al.title, al.thumb) { OnlineArtists.albumSongs(ctx, al) } }) { m -> coil.compose.AsyncImage(al.thumb, null, m.background(androidx.compose.ui.graphics.Color(0xFF333333)), contentScale = ContentScale.Crop) } }))
                     }
+                    if (mixSeeds.isNotEmpty()) item(key = "ssim") {
+                        SpotiShelfBlock(SpotiShelfData(tr("Similar artists mixes", "Benzer sanatçı karışıkları"), mixSeeds.mapIndexed { i, h -> SpotiItem("m$i", tr("Like ", "Benzer: ") + h.artist, tr("Artists like this, mixed", "Benzer sanatçılar karışık"), { openAlbum(tr("Like ", "Benzer: ") + h.artist, h.thumb) { OnlineMusic.similarMix(ctx, h.artist, h.ytId) } }) { m -> coil.compose.AsyncImage(h.thumb, null, m.background(androidx.compose.ui.graphics.Color(0xFF333333)), contentScale = ContentScale.Crop) } }))
+                    }
                     if (recent.isNotEmpty()) item(key = "srecent") {
                         SpotiShelfBlock(SpotiShelfData(tr("Jump back in", "Kaldığın yerden"), recent.mapIndexed { i, h -> SpotiItem("r$i", h.title, h.artist, { com.umutk.pulse.extras.music.OnlineMusic.start(ctx, recent, i) }) { m -> coil.compose.AsyncImage(h.thumb, null, m.background(androidx.compose.ui.graphics.Color(0xFF333333)), contentScale = ContentScale.Crop) } }))
                     }
@@ -342,6 +369,22 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
                                     coil.compose.AsyncImage(al.thumb, al.title, Modifier.size(120.dp).clip(RoundedCornerShape(16.dp)).background(T.panel), contentScale = ContentScale.Crop)
                                     Text(al.title, color = T.text, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
                                     Text(al.artist, color = T.sub, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
+                }
+                // a mix of artists like each one you play most (the artists come from YouTube Music's radio, nothing fixed)
+                if (!spoti && mixSeeds.isNotEmpty()) item(key = "sim") {
+                    Column {
+                        head(tr("Similar artists mixes", "Benzer sanatçı karışıkları"))
+                        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            items(mixSeeds.size) { i ->
+                                val h = mixSeeds[i]
+                                Column(Modifier.width(120.dp).clickable { openAlbum(tr("Like ", "Benzer: ") + h.artist, h.thumb) { OnlineMusic.similarMix(ctx, h.artist, h.ytId) } }) {
+                                    coil.compose.AsyncImage(h.thumb, h.artist, Modifier.size(120.dp).clip(RoundedCornerShape(16.dp)).background(T.panel), contentScale = ContentScale.Crop)
+                                    Text(tr("Like ", "Benzer: ") + h.artist, color = T.text, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
+                                    Text(tr("Artists like this, mixed", "Benzer sanatçılar karışık"), color = T.sub, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
